@@ -41,8 +41,8 @@ final class SimAp3Trace1112 {
     static final String NAME = "1112-boss-ap3trace";
     private static final Path DIR = Path.of(System.getProperty("user.home"), "killer560s-mod-logs", "ap3finder-1112",
             System.getenv().getOrDefault("KM_TRACE_DIR", "tr"));
-    private static final BlockPos LOW = new BlockPos(27, 124, 127);
-    private static final BlockPos HIGH = new BlockPos(23, 132, 138);
+    private static BlockPos LOW = new BlockPos(27, 124, 127);
+    private static BlockPos HIGH = new BlockPos(23, 132, 138);
     private static final double REACH = 4.5;
 
     private SimAp3Trace1112() {
@@ -150,7 +150,117 @@ final class SimAp3Trace1112 {
         if (!air.isEmpty()) {
             setAir(ctx, air);
         }
+        // s3-route-1114: levers x,y,z/x,y,z (LOW then HIGH columns of a trace row), term TYPE (Auto Terminals solve the
+        // terminal a Term Aura node opens, of that forced type), arrow N (the Arrows device one click off on frame N)
+        String lv = opt(p, "levers", null);
+        if (lv != null) {
+            String[] a = lv.split("/");
+            String[] l0 = a[0].split(","), l1 = a[1].split(",");
+            LOW = new BlockPos(Integer.parseInt(l0[0]), Integer.parseInt(l0[1]), Integer.parseInt(l0[2]));
+            HIGH = new BlockPos(Integer.parseInt(l1[0]), Integer.parseInt(l1[1]), Integer.parseInt(l1[2]));
+        }
+        String term = opt(p, "term", null);
+        if (term != null) {
+            System.setProperty("killer560.bosssim.terminal", term);
+            ctx.runOnClient(mc -> {
+                Object cfg = ModUnderTest.config("com.killer560.hub.terminals.TerminalSolverConfig");
+                ModUnderTest.set(cfg, "setEnabled", true);
+                ModUnderTest.set(cfg, "setAutoTerminalsEnabled", true);
+                for (String s : new String[]{"Panes", "Rubix", "Numbers", "StartsWith", "Select", "Melody"}) {
+                    ModUnderTest.set(cfg, "setAuto" + s + "Enabled", true);
+                    ModUnderTest.set(cfg, "set" + s + "Enabled", true);
+                }
+                Object ta = ModUnderTest.staticCall("com.killer560.hub.terminalaura.TerminalAuraConfig", "getInstance");
+                ModUnderTest.call(ta, "setRange", new Class<?>[]{double.class}, new Object[]{Double.parseDouble(opt(p, "termRange", "3.0"))});
+                ModUnderTest.call(ta, "setTurnToTerminal", new Class<?>[]{boolean.class}, new Object[]{true});
+            });
+        }
+        String arrow = opt(p, "arrow", null);
+        if (arrow != null) {
+            int idx = Integer.parseInt(arrow);
+            ctx.runOnClient(mc -> {
+                Object aa = ModUnderTest.staticCall("com.killer560.hub.arrowalign.ArrowAlignConfig", "getInstance");
+                ModUnderTest.call(aa, "setSolverEnabled", new Class<?>[]{boolean.class}, new Object[]{true});
+                ModUnderTest.call(aa, "setAuraEnabled", new Class<?>[]{boolean.class}, new Object[]{true});
+                ModUnderTest.call(aa, "setAuraRange", new Class<?>[]{double.class}, new Object[]{3.0});
+                var srv = mc.getSingleplayerServer();
+                srv.execute(() -> {
+                    try {
+                        var lvl = srv.getPlayerList().getPlayers().get(0).level();
+                        Class<?> dev = Class.forName("com.killer560.hub.bosssim.BossDevices");
+                        java.lang.reflect.Method hangAll = dev.getDeclaredMethod("arrows", net.minecraft.server.level.ServerLevel.class, boolean.class);
+                        hangAll.setAccessible(true);
+                        java.lang.reflect.Field sol = dev.getDeclaredField("solution"), fr = dev.getDeclaredField("frames"),
+                                done = dev.getDeclaredField("arrowsDone");
+                        sol.setAccessible(true);
+                        fr.setAccessible(true);
+                        done.setAccessible(true);
+                        for (int k = 0; k < 500; k++) {
+                            hangAll.invoke(null, lvl, true);
+                            if (((int[]) sol.get(null))[idx] >= 0) {
+                                break;
+                            }
+                        }
+                        int[] so = (int[]) sol.get(null);
+                        var f = ((net.minecraft.world.entity.decoration.ItemFrame[]) fr.get(null))[idx];
+                        f.setRotation((so[idx] + 7) & 7);
+                        done.set(null, false);
+                        say("arrows: frame " + idx + " one click off (solution " + so[idx] + ")");
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+            });
+        }
         ctx.waitTicks(5);
+    }
+
+    /** s3-route-1114: the sim's lava bounce count (server side) and whether the Arrows device is done. */
+    private static int lavaBounces() {
+        try {
+            java.lang.reflect.Method m = Class.forName("com.killer560.hub.bosssim.BossLava").getDeclaredMethod("bounces");
+            m.setAccessible(true);
+            return (Integer) m.invoke(null);
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    private static boolean arrowsDone() {
+        try {
+            java.lang.reflect.Field d = Class.forName("com.killer560.hub.bosssim.BossDevices").getDeclaredField("arrowsDone");
+            d.setAccessible(true);
+            return d.getBoolean(null);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Events since the last call: LAVA (a bounce), TERM (a screen opened / closed), DEV (Arrows done). */
+    private static final int[] evState = {0, 0, 0};
+
+    private static void events(Minecraft mc, int t, List<String> out) {
+        int b = lavaBounces();
+        if (t < 0) {
+            evState[0] = b;
+            evState[1] = 0;
+            evState[2] = arrowsDone() ? 1 : 0;
+            return;
+        }
+        if (b > evState[0]) {
+            out.add("LAVA " + t + " " + (b - evState[0]));
+            evState[0] = b;
+        }
+        int scr = dev.testkit.compat.McCompat.screen(mc) != null ? 1 : 0;
+        if (scr != evState[1]) {
+            out.add((scr == 1 ? "TERMOPEN " : "TERMCLOSE ") + t);
+            evState[1] = scr;
+        }
+        int d = arrowsDone() ? 1 : 0;
+        if (d != evState[2]) {
+            out.add("DEV " + t);
+            evState[2] = d;
+        }
     }
 
     private static void setAir(ClientGameTestContext ctx, List<BlockPos> now) {
@@ -210,6 +320,18 @@ final class SimAp3Trace1112 {
                         l.add(b.toString());
                     }
                 }
+            }
+            // s3-route-1114: armor stands and item frames in the box, "E kind x y z box name"
+            for (var e : mc.level.entitiesForRendering()) {
+                if (!(e instanceof net.minecraft.world.entity.decoration.ArmorStand) && !(e instanceof net.minecraft.world.entity.decoration.ItemFrame)) {
+                    continue;
+                }
+                AABB a = e.getBoundingBox();
+                if (a.maxX < x1 || a.minX > x2 + 1 || a.maxY < y1 || a.minY > y2 + 1 || a.maxZ < z1 || a.minZ > z2 + 1) {
+                    continue;
+                }
+                l.add(String.format(Locale.ROOT, "E %s %s %s %s %s,%s,%s,%s,%s,%s %s", e.getClass().getSimpleName(), e.getX(), e.getY(), e.getZ(),
+                        a.minX, a.minY, a.minZ, a.maxX, a.maxY, a.maxZ, e.getName().getString().replace(' ', '_')));
             }
             return l;
         });
@@ -322,16 +444,18 @@ final class SimAp3Trace1112 {
         ctx.waitTicks(3);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", true));
         out.add(ctx.computeOnClient(mc -> row(mc, "S -1")));
+        ctx.runOnClient(mc -> events(mc, -1, out));
         int charges = 20, rc = 0;
         Set<BlockPos> broken = new LinkedHashSet<>();
         boolean boomed = false;
         int still = 0;
-        for (int t = 0; t < 300; t++) {
+        for (int t = 0; t < Integer.parseInt(opt(p, "maxt", "300")); t++) {
             ctx.waitTick();
             final int tt = t;
             Object[] s = ctx.computeOnClient(mc -> new Object[]{row(mc, "T " + tt), mc.player.position(),
                     (Boolean) ModUnderTest.staticCall(Ap3RuntimeTests.EXEC, "isRunning")});
             out.add((String) s[0]);
+            ctx.runOnClient(mc -> events(mc, tt, out));
             Vec3 pos = (Vec3) s[1];
             Vec3 eye = pos.add(0, 1.62, 0);
             if (!boomed && hasBoom) {
@@ -364,14 +488,14 @@ final class SimAp3Trace1112 {
                 }
                 out.add(b.toString());
             }
-            if (pos.y < 107 || !(Boolean) s[2] && ++still > 30) {
+            if (pos.y < Double.parseDouble(opt(p, "miny", "107")) || !(Boolean) s[2] && ++still > 30) {
                 break;
             }
         }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(Ap3RuntimeTests.EXEC, "stop", new Class<?>[]{String.class},
                 new Object[]{"test over"}));
         ctx.waitTicks(5);
-        int arch = hasBoom ? SimBossTests.gateCells(ctx, 2)[0] : -1;
+        int arch = hasBoom ? SimBossTests.gateCells(ctx, Integer.parseInt(opt(p, "gate", "2")))[0] : -1;
         out.add("END arch " + arch + " " + ctx.computeOnClient(mc -> row(mc, "F")));
         Files.write(DIR.resolve(name + ".trace"), out);
         say("route " + name + ": " + out.size() + " lines");
@@ -394,6 +518,7 @@ final class SimAp3Trace1112 {
         List<String> out = new ArrayList<>();
         out.add("# inputs " + name);
         out.add(ctx.computeOnClient(mc -> row(mc, "S -1")));
+        ctx.runOnClient(mc -> events(mc, -1, out));
         try {
             for (int t = 0; t + 1 < in.size(); t++) {
                 String[] w = in.get(t + 1).strip().split("\\s+");
@@ -416,7 +541,8 @@ final class SimAp3Trace1112 {
                 final int tt = t;
                 String r = ctx.computeOnClient(mc -> row(mc, "T " + tt));
                 out.add(r);
-                if (ctx.computeOnClient(mc -> mc.player.getY() < 107.5)) {
+                ctx.runOnClient(mc -> events(mc, tt, out));
+                if (ctx.computeOnClient(mc -> mc.player.getY() < Double.parseDouble(opt(p, "miny", "107.5")))) {
                     break;
                 }
             }
