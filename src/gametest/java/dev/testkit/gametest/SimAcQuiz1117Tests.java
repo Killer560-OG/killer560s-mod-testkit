@@ -399,7 +399,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                     java.util.concurrent.atomic.AtomicInteger removed = new java.util.concurrent.atomic.AtomicInteger(-1);
                     ctx.runOnClient(mc -> removeMobs(mc, removed));
                     ctx.waitFor(mc -> removed.get() >= 0, 400);
-                    println(name, "Oruo began: removed " + removed.get() + " mob(s), only routes can fill the countdowns");
+                    ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setEnabled", false));
+                    println(name, "Oruo began: Auto Clear off, removed " + removed.get() + " mob(s), only routes can fill the countdowns");
                 }
             }
             if (quizDoneAt < 0 && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "done"))) {
