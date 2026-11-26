@@ -70,6 +70,10 @@ public final class HxDungeonModule implements HxModule {
                     args != null && args.has("ticks") ? args.get("ticks").getAsInt() : 1);
             return null;
         });
+        HxBridge.register("dungeon.boomGap", (server, args) -> {
+            HxAbilities.setBoomGap(args != null && args.has("ticks") ? args.get("ticks").getAsInt() : 0);
+            return null;
+        });
         HxBridge.register("dungeon.reset", (server, args) -> {
             HxAbilities.resetStats();
             return null;
