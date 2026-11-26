@@ -729,6 +729,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     c.note("Auto Clear walks " + walks);
                     check(walks > 0, "Auto Clear never walked (the walk row tested nothing)");
                 });
+                // acwalk-vs-hype-1126: while Auto Clear walks to a mob it now takes the Hyperion in hand and looks down for the
+                // cast (a swap and a turn inside the walk); his own actions land in those walk ticks, and a second clear.
+                s.test("62-argrim-1126-walk-use", c -> caseAcWalk(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+                s.test("62-argrim-1126-walk-attack", c -> caseAcWalk(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+                s.test("62-argrim-1126-walk-swap", c -> caseAcWalk(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+                s.test("62-argrim-1126-walk-tp", c -> caseAcWalk(c, dev.testkit.gametest.SameTick.Act.TP, false));
+                s.test("62-argrim-1126-walk-second", c -> caseAcWalk(c, null, true));
                 s.test("62-argrim-1122-planprobe", GrimAutoRoutesTests::casePlanProbe);
                 // acnohype-1125: the server rewrites the Hyperion's slot with another item until Auto Clear reaches for it, and
                 // for 3 ticks more (as GrimAC's resync of a refused block click did in f2-q1-def-2); Auto Clear waits for it
@@ -8396,6 +8403,37 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 + c.ctx().computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "primedLastCastTicks")
                 + "/" + ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "primedWaitTicks")));
         check(d > 0, "Auto Secret never decided in the END that ended its step (nothing tested)");
+    /**
+     * A walk row (acwalk-vs-hype-1126): every etherwarp trip priced out so Auto Clear walks, his action armed by the walk
+     * line. Asserted beyond the Grim judge: it walked, it sprinted on most walk ticks, and the Hyperion was in hand with the
+     * look down on walk ticks (the swap and turn this row puts beside his action). An origin jar has no walkReadyTicks.
+     */
+    private static void caseAcWalk(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        String sw = "com.killer560.hub.pathfinding.ShortWalk";
+        long[] before = c.ctx().computeOnClient(mc -> new long[]{
+                ((Number) ModUnderTest.staticCall(sw, "walksStarted")).longValue(),
+                ((Number) ModUnderTest.staticCall(sw, "walkedTotal")).longValue(),
+                ((Number) ModUnderTest.staticCall(sw, "sprintTotal")).longValue(),
+                ((Number) ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "walkReadyTicks")).longValue()});
+        acTripPrice = 300;
+        try {
+            caseAutoClearHype(c, act, second, false, true, "- walking (");
+        } finally {
+            acTripPrice = 0;
+        }
+        long[] after = c.ctx().computeOnClient(mc -> new long[]{
+                ((Number) ModUnderTest.staticCall(sw, "walksStarted")).longValue(),
+                ((Number) ModUnderTest.staticCall(sw, "walkedTotal")).longValue(),
+                ((Number) ModUnderTest.staticCall(sw, "sprintTotal")).longValue(),
+                ((Number) ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "walkReadyTicks")).longValue()});
+        long walks = after[0] - before[0];
+        long walked = after[1] - before[1];
+        long sprinted = after[2] - before[2];
+        long ready = after[3] - before[3];
+        c.note("Auto Clear walks " + walks + ", walk ticks " + walked + ", sprinting " + sprinted + ", Hyperion ready " + ready);
+        check(walks > 0, "Auto Clear never walked (the walk row tested nothing)");
+        check(sprinted * 2 >= walked, "sprinting on only " + sprinted + " of " + walked + " walk ticks");
+        check(ready > 0, "the Hyperion was never readied during a walk (the swap and turn this row tests never went)");
     }
 
     /** Trip price every plan row starts from (0 = none learned); the walk row prices every etherwarp trip out. */
