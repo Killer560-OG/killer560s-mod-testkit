@@ -106,6 +106,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-charges", "96-ar-museum",
             // boom-eye-1020: a stack's booms aim at the block they were recorded on, whatever eye the warp's sneak leaves
             "96-ar-1020-boomsneak",
+            // sarcophagus-boom-nochange-1126: a boom the server drops while its cracked wall stands is sent again; one with nothing to blow is not
+            "96-ar-1126-boomdrop", "96-ar-1126-boomgone",
             "96-ar-398-offnode", "96-ar-398-regrow",
             // ar-nodes block (mod ar-nodes, 2026-10-11): run before 96-ar-edit's Go To, like the cases above.
             "96-ar-656-dbaddbreak", "96-ar-657-dbeditattack", "96-ar-658-dbreach", "96-ar-659-ewblockwait",
@@ -344,6 +346,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1112-breakrules" -> caseBreakRules(ctx);
                         case "96-ar-museum" -> caseMuseum(ctx);
                         case "96-ar-1020-boomsneak" -> caseBoomSneak(ctx);
+                        case "96-ar-1126-boomdrop" -> caseBoomDrop(ctx, false);
+                        case "96-ar-1126-boomgone" -> caseBoomDrop(ctx, true);
                         case "96-ar-1016-eaten" -> caseEatenHop(ctx);
                         case "1126-arstuck-spendloop" -> caseSpendLoop(ctx);
                         case "96-ar-1016-carry" -> ArMainServerCases.carryPastAwaitless(ctx);
@@ -3405,6 +3409,56 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             buildRoom(ctx, 0);
         }
         check(problems.isEmpty(), String.join("; ", problems));
+    }
+
+    /**
+     * sarcophagus-boom-nochange-1126 (his 2026-11-26 Sarcophagus: #2 BOOM went 5 ticks after #1, changed nothing, the cracked
+     * wall stood and #4 waited 7 s). Two booms on one tile at two walls; the sim drops a Superboom within 12 ticks of the last
+     * one (dev hook SimItems.testBoomGap), so #2 changes nothing. boomdrop: wall 2 is cracked brick, so it must be sent again
+     * (>= 16 ticks after) and blow it. boomgone (control): wall 2 is plain stone, nothing to blow, so it must NOT be sent again.
+     */
+    private void caseBoomDrop(ClientGameTestContext ctx, boolean control) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        forgetRunMemory(ctx);
+        BlockState cracked = Blocks.CRACKED_STONE_BRICKS.defaultBlockState();
+        BlockState wall2 = control ? Blocks.STONE.defaultBlockState() : cracked;
+        setBlocks(ctx, Map.of(new int[]{12, F, 14}, cracked, new int[]{12, F + 1, 14}, cracked,
+                new int[]{17, F, 14}, wall2, new int[]{17, F + 1, 14}, wall2));
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimItems", "testBoomGap",
+                new Class<?>[]{int.class}, new Object[]{12}));
+        try {
+            JsonObject b1 = node("BOOM", 14, 14, 90f, 0f);
+            b1.addProperty("start", true);
+            writeRoute(ctx, List.of(b1, node("BOOM", 14, 14, -90f, 0f)));
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            tpRel(ctx, 14.5, 10.5, 0f, 0f);
+            ctx.waitTicks(10);
+            long m = LogTap.mark();
+            tpRel(ctx, 14.5, 14.5, 0f, 0f);
+            boolean done = waitFor(ctx, 200, () -> logHas(m, "complete") || logHas(m, "Stopped"));
+            ctx.waitTicks(5);
+            long again = LogTap.since(m).stream().filter(l -> l.contains("sending it again")).count();
+            long sends = LogTap.since(m).stream().filter(l -> l.contains("BOOM: START+ABORT dig sent")).count();
+            println("boomdrop control=" + control + ": done " + done + ", sends " + sends + ", resent " + again
+                    + ", wall 1 air " + blockAir(ctx, 12, F + 1, 14) + ", wall 2 air " + blockAir(ctx, 17, F + 1, 14));
+            check(done && logHas(m, "complete") && !logHas(m, "Stopped"), "the route did not complete");
+            check(blockAir(ctx, 12, F + 1, 14) && blockAir(ctx, 12, F, 14), "boom #1 did not blow its wall");
+            check(logHas(m, "Boom: nothing changed") || again > 0, "boom #2 was not dropped, so the case proves nothing");
+            if (control) {
+                check(again == 0 && sends == 2, "a boom with nothing to blow was sent again (" + sends + " sends, " + again
+                        + " resends)");
+                check(!blockAir(ctx, 17, F + 1, 14), "the plain stone wall was blown");
+            } else {
+                check(again == 1 && sends == 3, "boom #2 was not sent again once (" + sends + " sends, " + again + " resends)");
+                check(blockAir(ctx, 17, F + 1, 14) && blockAir(ctx, 17, F, 14), "the resent boom did not blow wall 2");
+            }
+        } finally {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimItems", "testBoomGap",
+                    new Class<?>[]{int.class}, new Object[]{0}));
+            stopRoute(ctx);
+        }
     }
 
     /** One room of {@link #caseBoomSneak}: @return what went wrong (empty on a pass). */
