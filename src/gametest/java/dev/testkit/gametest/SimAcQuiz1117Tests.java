@@ -49,6 +49,14 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
      *  left from (-70,-24,-181). The pocket's block -63,-23,-175 (barrier blocks and walls, a one-block slit) has no warp, walk
      *  or warp chain out: Auto Clear must weigh it and never land there. The origin jar lands him in it. */
     private static final String POCKET = "1123-sim-ac-pocket";
+    /** quiz-early-1126 (his 11-26 3:56 PM: "it was going back to quiz way early again"): RETURN's setup with 14-node routes
+     *  (about 180 ticks a round trip, longer than the later countdowns) and Auto Clear Rooms switched off once Oruo begins,
+     *  so only routes can fill a countdown. It must not go back to the Quiz with a room's route still listed while the
+     *  countdown is over a second longer than the trip back (late over early, his 11-23 rule); the origin jar went back
+     *  and stood out the countdown. */
+    private static final String EARLY = "1126-sim-acquiz-early";
+    private static final Pattern BACK = Pattern.compile("question (\\d) opens in (-?\\d+) tick\\(s\\) - back to the Quiz(?: \\(the trip back ~(\\d+))?");
+    private static final Pattern WEIGHED = Pattern.compile("Quiz: (-?\\d+) tick\\(s\\) until question (\\d) opens; round trips \\(there \\+ route \\+ back\\): (.*)-> ");
     private static final java.util.Map<String, String> PINS = java.util.Map.of(
             PIN_PARTY, "MC2:CxcEUXVpeghFbnRyYW5jZQlTdXBlcnRhbGwFRmxhZ3MJTG9uZyBIYWxsDlJlZHN0b25lIENyeXB0BUZhaXJ5C0JsdWUgU2t1bGxzBUNyeXB0BUJsb29kBldpemFyZA1DcmVlcGVyIEJlYW1zBk11c2V1bQlPdmVyZ3Jvd24ITmV3IFRyYXAMR29sZGVuIE9hc2lzB1RvbWlva2EMUHVycGxlIEZsYWdzA0RpcA9TbWFsbCBXYXRlcmZhbGwGS25pZ2h0BkRyYWdvbg5SYXJlIE92ZXJncm93bgASAgAAAAACAAQAAAADAgADAgADAgAAAAAWAAEAAAAUAQASAgAAAAAAAAAAAAADAgADAgADAgAAAAAAAAAAAAEAAAASAgAAAAARAQAAAAADAgADAgADAgEAAAAEAQAEAQAEAQEAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAEAQAEAQAEAQAQAgEAAAAOAAAAAAABAwAAAAALAwEAAAAEAQAEAQAEAQAAAAAAAAEAAAAAAAEAAAAAAAALAwAAAAEAAAAAAAAAAAAPAQEAAAANAAANAAANAAEAAAALAwAAAAAFAAEAAAAGAgAAAAAAAAANAAANAAANAAAAAAALAwAAAAAAAAAAAAEAAAAXAQAAAAANAAANAAANAAAAAAALAwEAAAAMAwAAAAAHAAEAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAVAAEAAAATAwAAAAAKAgMAAAAJAAAJAAAJAAEAAAAIAQ",
             PIN_RETURN, "MC2:CxcEUXVpeghFbnRyYW5jZQlXYXRlcmZhbGwHQnV0dG9ucwVGYWlyeQVDYWdlcwVXYXRlcgVNb3NzeQVTbG90aAVCbG9vZAhPbGQgVHJhcANQaXQLV2F0ZXIgQm9hcmQLUHJpc29uIENlbGwETWFnZQNFbmQFQWRtaW4GS25pZ2h0DFNtYWxsIFN0YWlycwZUZW1wbGUKQmxhY2sgRmxhZwRDZWxsBENhZ2UAFgEAAAAADQIAAAAADgABAAAAEAIBAAAAEQABAAAAEgIBAAAAAAABAAAAAAABAAAAAAAAAAAAAAAAAAAAAAABAAAACAMBAAAADAIADAIADAIADAIADAIADAIADAIAAAAAEwEACAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAACAMBAAAACwIAAAAAAQIBAAAADwIAAAAAFQIBAAAAFAEACAMAAAAAAAAAAAAAAAAAAAAADwIAAAAAAAAAAAAAAAAACAMBAAAACQADAAAACgAAAAAADwIBAAAABAIABAIABAIACAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAIABAIABAIACAMBAAAABwABAAAABgABAAAABQEBAAAABAIABAIABAIBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAFwAAAAAAAgAEAAAAAwIAAwIAAwIAAwIAAwIAAwIAAwI");
@@ -86,7 +94,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         boolean pinParty = !Scenario.skip(PIN_PARTY);
         boolean pinRet = !Scenario.skip(PIN_RETURN);
         boolean pocket = !Scenario.skip(POCKET);
-        if (!gap && !wait && !secret && !routes && !ret && !retParty && !pinParty && !pinRet && !pocket) {
+        boolean early = !Scenario.skip(EARLY);
+        if (!gap && !wait && !secret && !routes && !ret && !retParty && !pinParty && !pinRet && !pocket && !early) {
             return;
         }
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
@@ -99,6 +108,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (pinParty) Scenario.skipped(PIN_PARTY, "Auto Clear is cheat build only");
             if (pinRet) Scenario.skipped(PIN_RETURN, "Auto Clear is cheat build only");
             if (pocket) Scenario.skipped(POCKET, "Auto Clear is cheat build only");
+            if (early) Scenario.skipped(EARLY, "Auto Clear is cheat build only");
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -115,6 +125,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (pinParty) Scenario.skipped(PIN_PARTY, "needs real room captures and room database");
             if (pinRet) Scenario.skipped(PIN_RETURN, "needs real room captures and room database");
             if (pocket) Scenario.skipped(POCKET, "needs real room captures and room database");
+            if (early) Scenario.skipped(EARLY, "needs real room captures and room database");
             return;
         }
         Scenario.ensureRoomDatabase(ctx);
@@ -150,6 +161,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             }
             if (pocket) {
                 one(ctx, POCKET, true, failures);
+            }
+            if (early) {
+                one(ctx, EARLY, true, failures);
             }
         } finally {
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
@@ -231,10 +245,10 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.QuizSolverConfig"), "setEnabled", true);
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"), "setQuizFirst", true);
             ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setEnabled", true);
-            if (name.equals(SECRET) || name.equals(ROUTES) || isReturn(name)) {
+            if (name.equals(SECRET) || name.equals(ROUTES) || isReturn(name) || name.equals(EARLY)) {
                 ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"), "setAutoClearRooms", true);
             }
-            if (isReturn(name)) {
+            if (isReturn(name) || name.equals(EARLY)) {
                 // The goal: Solo 300 or Party Secrets (the Mode setting since apmenu-1121, the Run Mode before it).
                 Object as = ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig");
                 boolean menu = java.util.Arrays.stream(as.getClass().getMethods()).anyMatch(m -> m.getName().equals("setMode"));
@@ -292,7 +306,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         java.util.Set<String> routed = new java.util.HashSet<>();
         java.nio.file.Path routesFile = null;
         String routesBefore = null;
-        if (name.equals(ROUTES) || isReturn(name)) {
+        if (name.equals(ROUTES) || isReturn(name) || name.equals(EARLY)) {
             routesFile = ctx.computeOnClient(mc -> (java.nio.file.Path) ModUnderTest.staticCall(
                     "com.killer560.hub.autoroutes.RouteStore", "routesFile"));
             try {
@@ -313,7 +327,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 // route that fits a countdown with its trips.
                 com.google.gson.JsonArray nodes = route.getAsJsonArray("nodes");
                 com.google.gson.JsonObject first = nodes.get(0).getAsJsonObject();
-                for (int i = 1; i < (isReturn(name) ? 4 : 30); i++) {
+                for (int i = 1; i < (isReturn(name) ? 4 : name.equals(EARLY) ? 14 : 30); i++) {
                     com.google.gson.JsonObject copy = first.deepCopy();
                     copy.addProperty("start", false);
                     nodes.add(copy);
@@ -349,7 +363,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     private static void body2(ClientGameTestContext ctx, String name, boolean withMobs, List<String> failures, boolean baseline,
                               java.util.Set<String> routed) {
         long mark = LogTap.mark();
-        boolean secret = name.equals(SECRET) || name.equals(ROUTES) || isReturn(name);
+        boolean secret = name.equals(SECRET) || name.equals(ROUTES) || isReturn(name) || name.equals(EARLY);
         int routedGaps = 0;
         String driver = secret ? AS : AUTO;
         if (secret) {
@@ -381,6 +395,11 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             }
             if (quizMark < 0 && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "started"))) {
                 quizMark = LogTap.mark();
+                if (name.equals(EARLY)) {
+                    ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"),
+                            "setAutoClearRooms", false));
+                    println(name, "Oruo began: Auto Clear Rooms off, only routes can fill the countdowns");
+                }
             }
             if (quizDoneAt < 0 && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "done"))) {
                 quizDoneAt = ticks;
@@ -475,6 +494,10 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         if (name.equals(PIN_PARTY) && stranded) {
             failures.add("landed in the Dragon pocket -63,-22,-175, which no warp or walk leaves");
         }
+        if (name.equals(EARLY)) {
+            early(name, log, failures);
+            return;
+        }
         if (isReturn(name)) {
             // acquizlate-1123 (killer560: "a second late rather than a second early ... no time limit"): a Quiz-gap task
             // that was started is finished: no cut (a), no gap task started once the countdown is over (b), and an answer
@@ -548,6 +571,51 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (idle < 100) {
                 failures.add("it waited only " + idle + " tick(s) at the Quiz with nothing else to do (want the locks, 100+)");
             }
+        }
+    }
+
+    /**
+     * {@link #EARLY}'s verdict: every "back to the Quiz" decision whose own countdown was weighed with a route listed (the
+     * round-trips line of the same countdown and question) fails when the countdown is over the trip back + 20 (the jar's own
+     * estimate; 40 on a jar that does not log it). The fix must also have acted: two countdowns filled with a route.
+     */
+    private static void early(String name, List<String> log, List<String> failures) {
+        Map<String, Integer> listed = new HashMap<>();
+        int filled = 0;
+        int backs = 0;
+        for (String l : log) {
+            Matcher w = WEIGHED.matcher(l);
+            if (w.find()) {
+                int rooms = 0;
+                for (String cand : w.group(3).split(";")) {
+                    rooms += cand.isBlank() ? 0 : 1;
+                }
+                listed.put(w.group(2) + "@" + w.group(1), rooms);
+                if (!l.contains("none fits, waiting at the Quiz") && !l.contains("none fits with the spare")) {
+                    filled++;
+                    println(name, "  " + l.substring(l.indexOf("[AutoSecret]")));
+                }
+            }
+            if (l.contains("- going rather than standing at the Quiz")) {
+                filled++;
+                println(name, "  " + l.substring(l.indexOf("[AutoSecret]")));
+            }
+            Matcher b = BACK.matcher(l);
+            if (b.find()) {
+                backs++;
+                long left = Long.parseLong(b.group(2));
+                long trip = b.group(3) != null ? Long.parseLong(b.group(3)) : 20;
+                Integer rooms = listed.get(b.group(1) + "@" + b.group(2));
+                println(name, "  back to the Quiz with " + left + " tick(s) left, trip back ~" + trip + ", routes listed " + rooms);
+                if (rooms != null && rooms > 0 && left > trip + 20) {
+                    failures.add("went back to the Quiz " + left + " tick(s) before question " + b.group(1) + " opened (trip back ~"
+                            + trip + ") with " + rooms + " route(s) still listed: " + l.substring(l.indexOf("[AutoSecret]")));
+                }
+            }
+        }
+        println(name, "countdowns filled with a route " + filled + ", returns to the Quiz " + backs);
+        if (filled < 2) {
+            failures.add("only " + filled + " countdown(s) were filled with a route (want 2+)");
         }
     }
 
