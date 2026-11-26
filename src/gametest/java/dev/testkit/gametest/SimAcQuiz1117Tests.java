@@ -49,9 +49,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
      *  left from (-70,-24,-181). The pocket's block -63,-23,-175 (barrier blocks and walls, a one-block slit) has no warp, walk
      *  or warp chain out: Auto Clear must weigh it and never land there. The origin jar lands him in it. */
     private static final String POCKET = "1123-sim-ac-pocket";
-    /** quiz-early-1126 (his 11-26 3:56 PM: "it was going back to quiz way early again"): RETURN's setup with 14-node routes
-     *  (about 180 ticks a round trip, longer than the later countdowns) and Auto Clear Rooms switched off once Oruo begins,
-     *  so only routes can fill a countdown. It must not go back to the Quiz with a room's route still listed while the
+    /** quiz-early-1126 (his 11-26 3:56 PM: "it was going back to quiz way early again"): RETURN's setup with 30-node routes
+     *  (longer than the later countdowns with their trips) and every mob removed on the server once Oruo begins (Auto
+     *  Clear Rooms cannot be switched off since apmenu-1121), so only routes can fill a countdown. It must not go back to the Quiz with a room's route still listed while the
      *  countdown is over a second longer than the trip back (late over early, his 11-23 rule); the origin jar went back
      *  and stood out the countdown. */
     private static final String EARLY = "1126-sim-acquiz-early";
@@ -327,7 +327,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 // route that fits a countdown with its trips.
                 com.google.gson.JsonArray nodes = route.getAsJsonArray("nodes");
                 com.google.gson.JsonObject first = nodes.get(0).getAsJsonObject();
-                for (int i = 1; i < (isReturn(name) ? 4 : name.equals(EARLY) ? 14 : 30); i++) {
+                for (int i = 1; i < (isReturn(name) ? 4 : 30); i++) {
                     com.google.gson.JsonObject copy = first.deepCopy();
                     copy.addProperty("start", false);
                     nodes.add(copy);
@@ -396,9 +396,10 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (quizMark < 0 && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "started"))) {
                 quizMark = LogTap.mark();
                 if (name.equals(EARLY)) {
-                    ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"),
-                            "setAutoClearRooms", false));
-                    println(name, "Oruo began: Auto Clear Rooms off, only routes can fill the countdowns");
+                    java.util.concurrent.atomic.AtomicInteger removed = new java.util.concurrent.atomic.AtomicInteger(-1);
+                    ctx.runOnClient(mc -> removeMobs(mc, removed));
+                    ctx.waitFor(mc -> removed.get() >= 0, 400);
+                    println(name, "Oruo began: removed " + removed.get() + " mob(s), only routes can fill the countdowns");
                 }
             }
             if (quizDoneAt < 0 && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "done"))) {
@@ -582,6 +583,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     private static void early(String name, List<String> log, List<String> failures) {
         Map<String, Integer> listed = new HashMap<>();
         int filled = 0;
+        int lateRuns = 0;
+        boolean newJar = false;
         int backs = 0;
         for (String l : log) {
             Matcher w = WEIGHED.matcher(l);
@@ -598,6 +601,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             }
             if (l.contains("- going rather than standing at the Quiz")) {
                 filled++;
+                lateRuns += l.contains("tick(s) late - going") ? 1 : 0;
                 println(name, "  " + l.substring(l.indexOf("[AutoSecret]")));
             }
             Matcher b = BACK.matcher(l);
@@ -605,6 +609,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 backs++;
                 long left = Long.parseLong(b.group(2));
                 long trip = b.group(3) != null ? Long.parseLong(b.group(3)) : 20;
+                newJar |= b.group(3) != null;
                 Integer rooms = listed.get(b.group(1) + "@" + b.group(2));
                 println(name, "  back to the Quiz with " + left + " tick(s) left, trip back ~" + trip + ", routes listed " + rooms);
                 if (rooms != null && rooms > 0 && left > trip + 20) {
@@ -613,7 +618,10 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 }
             }
         }
-        println(name, "countdowns filled with a route " + filled + ", returns to the Quiz " + backs);
+        println(name, "countdowns filled with a route " + filled + " (late " + lateRuns + "), returns to the Quiz " + backs);
+        if (newJar && lateRuns < 1) {
+            failures.add("no countdown was filled with a late route: the setup did not reach the late rule");
+        }
         if (filled < 2) {
             failures.add("only " + filled + " countdown(s) were filled with a route (want 2+)");
         }
