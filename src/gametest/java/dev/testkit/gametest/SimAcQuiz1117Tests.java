@@ -399,8 +399,10 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                     java.util.concurrent.atomic.AtomicInteger removed = new java.util.concurrent.atomic.AtomicInteger(-1);
                     ctx.runOnClient(mc -> removeMobs(mc, removed));
                     ctx.waitFor(mc -> removed.get() >= 0, 400);
-                    ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setEnabled", false));
-                    println(name, "Oruo began: Auto Clear off, removed " + removed.get() + " mob(s), only routes can fill the countdowns");
+                    // Auto Clear stays on (switching it off also stops the Autopilot's routes): every room counts as cleared
+                    // for Auto Secret instead, so no clear is weighed in a countdown.
+                    int marked = ctx.computeOnClient(mc -> markAllCleared());
+                    println(name, "Oruo began: " + marked + " room(s) marked cleared for Auto Secret, removed " + removed.get() + " mob(s), only routes can fill the countdowns");
                 }
             }
             if (quizDoneAt < 0 && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "done"))) {
@@ -625,6 +627,23 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         }
         if (filled < 2) {
             failures.add("only " + filled + " countdown(s) were filled with a route (want 2+)");
+        }
+    }
+
+    /** {@link #EARLY}: every room on the status list goes in Auto Secret's clearsDone (no gap clear is weighed). */
+    @SuppressWarnings("unchecked")
+    private static int markAllCleared() {
+        try {
+            java.lang.reflect.Field f = Class.forName(AS).getDeclaredField("clearsDone");
+            f.setAccessible(true);
+            java.util.Set<String> done = (java.util.Set<String>) f.get(null);
+            int n = 0;
+            for (SimAutopilotTests.Status st : SimAutopilotTests.readStatus(Minecraft.getInstance())) {
+                n += done.add(st.name()) ? 1 : 0;
+            }
+            return n;
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("no clearsDone in " + AS, e);
         }
     }
 
