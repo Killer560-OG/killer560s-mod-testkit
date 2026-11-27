@@ -53,6 +53,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
     private static final String PREBLOOD = "1018-sim-autosecret-preblood";
     private static final String SMALL = "1018-autosecret-small-rooms";
     private static final String CLEARWAIT = "1125-sim-acleave-clearwait";
+    private static final String FALLWAIT = "1127-sim-autosecret-fallwait";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
     private static final String FLOOR_GEN = "com.killer560.hub.roomsim.SimFloorGen";
@@ -90,15 +91,16 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         boolean preblood = !Scenario.skip(PREBLOOD);
         boolean small = !Scenario.skip(SMALL);
         boolean clearWait = !Scenario.skip(CLEARWAIT);
-        if (!handoff && !order && !arrival && !last && !preblood && !small && !clearWait) {
+        boolean fallWait = !Scenario.skip(FALLWAIT);
+        if (!handoff && !order && !arrival && !last && !preblood && !small && !clearWait && !fallWait) {
             return;
         }
         ModUnderTest.require("killer560smod");
         if (!cheatJar()) {
             // Auto Secret and Secret Aura are cheat-only: a legit jar has nothing to judge, and the case gives its own PASS
             // instead of failing "Auto Secret refused to start" (lane1125-2103 quarantined 147 for that on l263).
-            boolean[] on = {handoff, order, arrival, last, preblood, small};
-            String[] names = {HANDOFF, ORDER, ARRIVAL, LASTSECRET, PREBLOOD, SMALL};
+            boolean[] on = {handoff, order, arrival, last, preblood, small, fallWait};
+            String[] names = {HANDOFF, ORDER, ARRIVAL, LASTSECRET, PREBLOOD, SMALL, FALLWAIT};
             for (int i = 0; i < on.length; i++) {
                 if (on[i]) {
                     println(names[i], "legit jar: Auto Secret is cheat-only, nothing to judge");
@@ -131,6 +133,9 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             }
             if (clearWait) {
                 Scenario.skipped(CLEARWAIT, "needs real room captures and room database");
+            }
+            if (fallWait) {
+                Scenario.skipped(FALLWAIT, "needs real room captures and room database");
             }
             return;
         }
@@ -182,6 +187,13 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         if (clearWait) {
             try {
                 runCase(ctx, CLEARWAIT, SimAutoSecretOptimizeTests::clearWaitBody);
+            } catch (AssertionError e) {
+                failed.add(e.getMessage());
+            }
+        }
+        if (fallWait) {
+            try {
+                runCase(ctx, FALLWAIT, SimAutoSecretOptimizeTests::fallWaitBody);
             } catch (AssertionError e) {
                 failed.add(e.getMessage());
             }
@@ -390,10 +402,13 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
     /** Rooms 147 routes per floor. */
     private static final int LAST_ROOMS = 4;
     private static int lastFloor;
+    /** 1127-sim-autosecret-fallwait: chests only, each route's one node stands on a placed block he drops through. */
+    private static boolean fallMode;
     private static final String CHEAT_CFG = "com.killer560.hub.cheatutils.CheatUtilsConfig";
 
     /** One 147 room: its last secret, of what kind, the block its one-node route stands on, its total secrets. */
-    private record LastCase(String room, int id, String kind, BlockPos secret, BlockPos stand, int total) {
+    private record LastCase(String room, int id, String kind, BlockPos secret, BlockPos stand, int total,
+            BlockPos landing) {
     }
 
     /**
@@ -515,7 +530,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 String kind = (String) s[0];
                 BlockPos pos = (BlockPos) s[1];
                 // The clear-wait case judges chests only: a clicked essence registers wherever he stands (acgaps2-1121).
-                if ((pass == 0 && kindsTaken.contains(kind)) || (injectClear && !"chest".equals(kind))) {
+                if ((pass == 0 && kindsTaken.contains(kind)) || ((injectClear || fallMode) && !"chest".equals(kind))) {
                     continue;
                 }
                 int id = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
@@ -541,7 +556,15 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                         throw new RuntimeException(e);
                     }
                 });
-                cases.add(new LastCase(r.name(), id, kind, pos, stand, total));
+                BlockPos platform = null;
+                if (fallMode) {
+                    platform = dropStand(ctx, here, stand, pos);
+                    if (platform == null) {
+                        continue;
+                    }
+                }
+                cases.add(new LastCase(r.name(), id, kind, pos, platform != null ? platform : stand, total,
+                        platform == null ? null : stand));
                 kindsTaken.add(kind);
             }
         }
@@ -729,6 +752,22 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 }
             }
         }
+        if (fallMode) {
+            for (LastCase c : cases) {
+                Long end = finishedAt.get(c.room());
+                Long reg = registeredAt.get(c.room());
+                boolean gone = ctx.computeOnClient(mc -> mc.level.getBlockState(c.stand()).isAir());
+                println(name, c.room() + ": placed block " + c.stand().toShortString() + (gone ? " broken" : " STILL THERE")
+                        + ", chest registered " + reg + ", route end " + end);
+                if (end != null && !gone) {
+                    failures.add(c.room() + ": the route ended but its node never broke the block under him - no fall");
+                }
+                if (end != null && reg != null && reg <= end) {
+                    failures.add(c.room() + ": the chest registered on " + reg + ", not after the route's end " + end
+                            + " - it was in reach at the end, the case did not scaffold a fall");
+                }
+            }
+        }
         if (checked < 2) {
             failures.add("only " + checked + " route(s) ran to their end");
         }
@@ -749,6 +788,61 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 failures.add(waitRoom[0] + "'s wait ended with its secret not taken: " + waitEnd[0]);
             }
         }
+    }
+
+    /**
+     * 1127-sim-autosecret-fallwait (mod playtest-1127am-fallwait; his Cages 11-27 10:43:48: the last Dungeon Breaker node
+     * broke the floor under him and the drop landed him by the room's last chest, out of Secret Aura's reach the tick the
+     * route ended). 147's scaffolding with chests only: each room's one-node DUNGEON_BREAKER route stands on a placed block
+     * 3-6 up the column over a block the chest is in reach from, and breaks it. Judged as 147 does (the chest registered
+     * before the first warp out), plus: the chest registered AFTER the route's end (the fall was real, and the secret was
+     * out of reach at the end) and the placed block is gone.
+     */
+    private static void fallWaitBody(ClientGameTestContext ctx, List<String> failures) {
+        lastFloor = 1;
+        enterFloor(ctx);
+        awaitWarmGraph(ctx, FALLWAIT);
+        auraOn(ctx);
+        fallMode = true;
+        try {
+            lastSecretRooms(ctx, FALLWAIT, failures, 2, false);
+        } finally {
+            fallMode = false;
+        }
+    }
+
+    /**
+     * A block {@code h} (3-6) above {@code stand}, set solid, that he can etherwarp onto, over free air, from which the
+     * chest is out of Secret Aura's reach (4.5 from either eye) yet within the mod's 6-block fall range of his feet; null
+     * when no height fits (nothing is left placed then).
+     */
+    private static BlockPos dropStand(ClientGameTestContext ctx, Vec3 here, BlockPos stand, BlockPos chest) {
+        for (int h = 3; h <= 6; h++) {
+            BlockPos p = stand.above(h);
+            Vec3 f = new Vec3(p.getX() + 0.5, p.getY() + 1.0, p.getZ() + 0.5);
+            if (boxDistSq(f.add(0, 1.62, 0), chest) <= 4.8 * 4.8 || boxDistSq(f.add(0, 1.27, 0), chest) <= 4.8 * 4.8
+                    || boxDistSq(f, chest) > 5.5 * 5.5) {
+                continue;
+            }
+            int hh = h;
+            boolean free = ctx.computeOnClient(mc -> {
+                for (int y = 1; y <= hh + 2; y++) {
+                    if (!mc.level.getBlockState(stand.above(y)).isAir()) {
+                        return false;
+                    }
+                }
+                return true;
+            });
+            if (!free) {
+                continue;
+            }
+            SimAutoSecretTests.setBlock(ctx, p, net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState());
+            if (landsOn(ctx, here, p)) {
+                return p;
+            }
+            SimAutoSecretTests.setBlock(ctx, p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        }
+        return null;
     }
 
     /**
@@ -842,7 +936,13 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             node.addProperty("yaw", 0f);
             node.addProperty("pitch", 0f);
             node.addProperty("start", true);
-            node.add("blocks", new com.google.gson.JsonArray());
+            com.google.gson.JsonArray blocks = new com.google.gson.JsonArray();
+            if (c.landing() != null) {
+                BlockPos relB = (BlockPos) ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords",
+                        "toRelativeBlock", new Class<?>[]{frame.getClass(), BlockPos.class}, new Object[]{frame, c.stand()});
+                blocks.add(relB.getX() + " " + relB.getY() + " " + relB.getZ());
+            }
+            node.add("blocks", blocks);
             com.google.gson.JsonArray nodes = new com.google.gson.JsonArray();
             nodes.add(node);
             JsonObject route = new JsonObject();
