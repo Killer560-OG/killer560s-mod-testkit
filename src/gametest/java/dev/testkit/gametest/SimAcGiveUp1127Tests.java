@@ -229,9 +229,9 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
         SimAutoClearTests.Result r = SimAutoClear1020Tests.runCaseWith(ctx, "giveup-noland", () -> ModUnderTest.staticCall(AUTO,
                 "clearRoom", new Class<?>[]{String.class, Runnable.class, Consumer.class},
                 new Object[]{ROOM, (Runnable) () -> done.set("done"), (Consumer<String>) gaveUp::set}), t -> {
-                    if (!skipped.get() && LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoClear] skipped")
+                    if (!skipped.get() && LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoClear]")
                             && l.contains("no trip lands on"))) {
-                        skipped.set(true);   // the two failed trips are over: trips land again from here on
+                        skipped.set(true);   // the forced no-landing verdict is in (skip or plan again): trips land again from here on
                         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "noLandForTest",
                                 new Class<?>[]{boolean.class}, new Object[]{false}));
                     }
@@ -245,7 +245,7 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
                 + ", " + r.ticks + " tick(s), " + r.uses + " use(s), second rounds " + second;
         println(line);
         if (!skipped.get()) {
-            failures.add("no \"no trip lands on\" skip was logged - the case proves nothing: " + line);
+            failures.add("no \"no trip lands on\" verdict was logged - the case proves nothing: " + line);
         }
         if (!"dead".equals(alive) || done.get() == null || gaveUp.get() != null || !cleared) {
             failures.add(ROOM + " was not cleared with its last Zombie killed: " + line);
