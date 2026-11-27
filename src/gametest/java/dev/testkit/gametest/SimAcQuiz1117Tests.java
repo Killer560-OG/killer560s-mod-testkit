@@ -178,7 +178,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 one(ctx, POCKET, true);
             }
             if (early) {
-                one(ctx, EARLY, true, failures);
+                one(ctx, EARLY, true);
             }
             if (quizIce) {
                 quizIce(ctx);
