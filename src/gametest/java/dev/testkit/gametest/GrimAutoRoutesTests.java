@@ -181,6 +181,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1123-standeye-same-swap", c -> caseStandEye(c, dev.testkit.gametest.SameTick.Act.SWAP));
                 s.test("62-argrim-1123-standeye-same-tp", c -> caseStandEye(c, dev.testkit.gametest.SameTick.Act.TP));
             }
+            // playtest-1127am-beamseye: the puzzle autos' own warp (AutoReposition, Creeper Beams and the others) from a fresh
+            // sneak, and with his own action / a second warp in the same ticks. A legit jar has no puzzle autos: a PASS row.
+            for (Object[] bc : new Object[][]{{"", null}, {"-same-use", dev.testkit.gametest.SameTick.Act.USE},
+                    {"-same-attack", dev.testkit.gametest.SameTick.Act.ATTACK}, {"-same-swap", dev.testkit.gametest.SameTick.Act.SWAP},
+                    {"-same-tp", dev.testkit.gametest.SameTick.Act.TP}, {"-second", null}}) {
+                dev.testkit.gametest.SameTick.Act act = (dev.testkit.gametest.SameTick.Act) bc[1];
+                boolean second = "-second".equals(bc[0]);
+                s.test("62-argrim-1127-beamseye" + bc[0], dev.testkit.gametest.mod.Mod.isCheat()
+                        ? c -> caseBeamsEye(c, act, second)
+                        : c -> c.note("legit jar: the puzzle autos are cheat-only, nothing to judge"));
+            }
 
             s.test("62-argrim-walk", GrimAutoRoutesTests::caseWalk);
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1110-terrain", GrimAutoRoutesTests::caseTerrain);
@@ -3548,6 +3559,167 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             session.hx().call("dungeon.standingEye", "fresh", false);
             ctx.getInput().releaseKey(o -> o.keyShift);
             ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"}));
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+        }
+    }
+
+    private static final String REPOSITION = "com.killer560.hub.autopuzzles.AutoReposition";
+    private static final String PUZZLE_FREECAM = "com.killer560.hub.autopuzzles.FreeCam";
+    private static volatile Object beamsRepo;
+    private static boolean beamsHooked;
+
+    /** The puzzle autos' own AutoReposition, built and started the way an auto does (package-private: reflection). */
+    private static boolean beamsStart(Object repo, net.minecraft.client.Minecraft mc, BlockPos spot) {
+        try {
+            var m = Class.forName(REPOSITION).getDeclaredMethod("start", net.minecraft.client.Minecraft.class, BlockPos.class,
+                    boolean.class, boolean.class, boolean.class);
+            m.setAccessible(true);
+            return (Boolean) m.invoke(repo, mc, spot, false, false, false);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("AutoReposition.start", e);
+        }
+    }
+
+    private static void beamsCall(Object repo, String method, net.minecraft.client.Minecraft mc) {
+        try {
+            var m = Class.forName(REPOSITION).getDeclaredMethod(method, net.minecraft.client.Minecraft.class);
+            m.setAccessible(true);
+            m.invoke(repo, mc);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("AutoReposition." + method, e);
+        }
+    }
+
+    private static boolean beamsActive(Object repo) {
+        try {
+            var m = Class.forName(REPOSITION).getDeclaredMethod("isActive");
+            m.setAccessible(true);
+            return (Boolean) m.invoke(repo);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("AutoReposition.isActive", e);
+        }
+    }
+
+    private static Object beamsNew() {
+        try {
+            var fc = Class.forName(PUZZLE_FREECAM).getDeclaredConstructor(String.class);
+            fc.setAccessible(true);
+            var c = Class.forName(REPOSITION).getDeclaredConstructor(String.class, Class.forName(PUZZLE_FREECAM));
+            c.setAccessible(true);
+            return c.newInstance("Beams test", fc.newInstance("Beams test"));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("AutoReposition(String, FreeCam)", e);
+        }
+    }
+
+    /**
+     * playtest-1127am-beamseye (mod b6d71a663; his 11-27 Hypixel run: Creeper Beams' reposition warps sent the tick after the
+     * sneak were cast from the standing eye and missed). The puzzle autos' REAL AutoReposition (what Creeper Beams, Ice Fill
+     * and the other puzzle warps run), started from an unsneaked stand with the 8-block spot of 1123-standeye, ticked at
+     * START_CLIENT_TICK as the autos are, against the server that casts a fresh-sneak use from the standing eye: each run
+     * must land on the spot with no resend. {@code act}: his own action in the same ticks (use, attack, hotbar swap, a
+     * teleport accept), the feature's and his packets asserted on the wire through SameTick (done, feature windows, shared
+     * server ticks). {@code second}: a second warp, started the tick the first lands, back to the first stand. GrimAC silent
+     * is the harness's verdict.
+     */
+    private static void caseBeamsEye(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        if (!beamsHooked) {
+            beamsHooked = true;
+            ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+                Object r = beamsRepo;
+                if (r != null && mc.player != null && beamsActive(r)) {
+                    beamsCall(r, "tick", mc);
+                }
+            });
+        }
+        BlockPos spot = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 14, F - 1, 6));
+        BlockPos back = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 6, F - 1, 6));
+        session.hx().call("dungeon.standingEye", "fresh", true);
+        dev.testkit.gametest.SameTick st = null;
+        StringBuilder notes = new StringBuilder();
+        try {
+            for (int i = 0; i < 2; i++) {
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"}));
+                ctx.getInput().releaseKey(o -> o.keyShift);
+                ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+                ensureInRoom(ctx);
+                tpRel(ctx, 6.5, 6.5, 0f, 0f);
+                ctx.waitTicks(6); // the unsneaked input is on the wire: the reposition's sneak will be fresh
+                if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                    session.server().command("kill @e[type=minecraft:zombie]");
+                    session.server().command("execute as @p at @p run summon zombie ^ ^ ^2.4 {NoAI:1b,Invulnerable:1b,Silent:1b}");
+                    ctx.waitTicks(3);
+                }
+                JsonObject before = stats();
+                long m = LogTap.mark();
+                if (act != null) {
+                    st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4));
+                }
+                Object repo = beamsNew();
+                beamsRepo = repo;
+                boolean started = ctx.computeOnClient(mc -> beamsStart(repo, mc, spot));
+                check(started, "run " + i + ": AutoReposition did not start onto " + spot.toShortString());
+                if (act == dev.testkit.gametest.SameTick.Act.TP && i == 1) { // the last run: a teleport accept in the warp's ticks
+                    session.hx().call("dungeon.tp", "x", (double) ctx.computeOnClient(mc -> mc.player.getX()), "y",
+                            (double) ctx.computeOnClient(mc -> mc.player.getY()), "z", (double) ctx.computeOnClient(mc -> mc.player.getZ()),
+                            "yaw", lookYaw, "pitch", lookPitch);
+                }
+                Vec3 landed = waitLanded(ctx, 14, 6, 80);
+                int backWarps = 0;
+                if (second && landed != null) {
+                    // the second warp, started in the tick the first one's landing was seen
+                    Object repo2 = beamsNew();
+                    beamsRepo = repo2;
+                    boolean again = ctx.computeOnClient(mc -> beamsStart(repo2, mc, back));
+                    check(again, "run " + i + ": the second AutoReposition did not start");
+                    Vec3 home = waitLanded(ctx, 6, 6, 80);
+                    check(home != null, "run " + i + ": the second warp did not land back on (6,6), at " + relPos(ctx));
+                    backWarps = 1;
+                }
+                ctx.waitTicks(6);
+                beamsRepo = null;
+                ctx.runOnClient(mc -> beamsCall(repo, "cancel", mc));
+                if (st != null) {
+                    dev.testkit.gametest.SameTick s2 = st;
+                    ctx.runOnClient(mc -> s2.close());
+                    c.note("same-tick " + act + " run " + i + ": " + st.report());
+                    check(st.done() > 0, act + ": his action never went in (nothing tested)");
+                    check(st.featureWindows() > 0, act + ": the feature's warp never reached the wire (nothing tested; " + st.report() + ")");
+                    if (act != dev.testkit.gametest.SameTick.Act.ATTACK && act != dev.testkit.gametest.SameTick.Act.TP) {
+                        check(st.both() > 0 || act == dev.testkit.gametest.SameTick.Act.SWAP,
+                                act + ": no server tick carried both the warp's use and his (" + st.report() + ")");
+                    }
+                    st = null;
+                }
+                int warps = delta(before, "etherwarps");
+                int resent = 0;
+                int sent = 0;
+                for (String l : LogTap.since(m)) {
+                    sent += l.contains(": warp sent onto ") ? 1 : 0;
+                    resent += l.contains("sending the use again") ? 1 : 0;
+                }
+                notes.append(String.format(Locale.ROOT, "run %d: landed %s, %d warp(s) sent, %d server warp(s), %d resent; ", i,
+                        landed == null ? "NOT on (14,6), at " + relPos(ctx) : "on (14,6)", sent, warps, resent));
+                check(sent >= 1 + backWarps && warps >= 1 + backWarps, "run " + i + ": the reposition warp never went out (" + notes + ")");
+                // His own right click (USE) is a second warp of its own: only where the landing is judged does it not count.
+                check(landed != null || act == dev.testkit.gametest.SameTick.Act.USE, "run " + i + ": the warp landed off (14,6): " + notes);
+                check(resent == 0 || act != null, "run " + i + ": the warp was resent for want of a landing: " + notes);
+            }
+            c.note("beams reposition warp: " + notes);
+            noteFlags(c, List.of());
+        } finally {
+            beamsRepo = null;
+            if (st != null) {
+                dev.testkit.gametest.SameTick s3 = st;
+                ctx.runOnClient(mc -> s3.close());
+            }
+            session.server().command("kill @e[type=minecraft:zombie]");
+            session.hx().call("dungeon.standingEye", "fresh", false);
+            ctx.getInput().releaseKey(o -> o.keyShift);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
         }
     }
