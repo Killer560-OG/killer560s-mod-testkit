@@ -412,8 +412,8 @@ final class CraftCost1126Cases {
         try {
             Mod.staticCall("pricetooltip.PriceData", "markStartedForTest");
             Mod.staticCall("pricetooltip.PriceData", "clearForTest");
-            R.setStatic(price, "bazaarSell", Map.of("ELB", 95999.9, "AEP", 11999.9));
-            R.setStatic(price, "bazaarBuy", Map.of("ELB", 100000.0, "AEP", 12500.0));
+            R.setStatic(price, "bazaarSell", Map.of("ELB", 95999.9, "AEP", 11999.9, "TEP", 3999.9));
+            R.setStatic(price, "bazaarBuy", Map.of("ELB", 100000.0, "AEP", 12500.0, "TEP", 4100.0));
             R.setStatic(price, "lowestBin", Map.of());
             Mod.set(CFG, "setEnabled", true);
             c.onClient(mc -> {
@@ -473,6 +473,25 @@ final class CraftCost1126Cases {
                     && got.get(1).equals("32x (256x) Enchanted Lapis Lazuli Block  " + fmt(c, 3072000) + " (" + fmt(c, 24576000) + ")")
                     && got.get(2).equals("80x (640x) Absolute Ender Pearl  " + fmt(c, 960000) + " (" + fmt(c, 7680000) + ")")
                     && got.get(3).equals("Instant Buy  " + fmt(c, 4200000) + " (" + fmt(c, 33600000) + ")"), "real menu hovered: " + got);
+            // Instant Buy opens the Bazaar for the recipe's output (one command, his click) and copies N x yield = 8 as a plain number.
+            List<String> cmds = new CopyOnWriteArrayList<>();
+            java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> before = dev.testkit.harness.PacketTrace.tap;
+            dev.testkit.harness.PacketTrace.tap = p -> {
+                if (p instanceof ServerboundChatCommandPacket cp) {
+                    cmds.add(cp.command());
+                }
+            };
+            try {
+                List<int[]> rs = rows(c);
+                c.check(rs.get(3)[3] == 1, "the Instant Buy row is not clickable although its output is on the Bazaar");
+                c.check(click(c, rs.get(3)[2] + 2, rs.get(3)[1]), "a click on the Instant Buy row was not taken");
+                c.ticks(4);
+            } finally {
+                dev.testkit.harness.PacketTrace.tap = before;
+            }
+            Object ibCopied = c.onClient(mc -> Mod.staticCall(CC, "copiedForTest"));
+            c.check(cmds.equals(List.of("bz Tessellated Ender Pearl")), "the Instant Buy click sent " + cmds);
+            c.check("8".equals(ibCopied), "the Instant Buy click copied " + ibCopied + ", not 8");
             close(c);
             // The crafting table ("Craft Item") right after a recipe menu: its empty grid shows nothing, never the last recipe's rows.
             c.onClient(mc -> {
@@ -528,6 +547,7 @@ final class CraftCost1126Cases {
             c.note("lines: " + got);
             c.check(got.equals(List.of("Craft Cost  730+", "5x Alpha  500", "4x Beta  200", "1x Delta  30 BIN",
                     "1x Gamma  not on Bazaar", "Instant Buy  870+")), "panel text (no Makes line): " + got);
+            c.check(rows(c).get(5)[3] == 0, "the Instant Buy row is clickable although its output (Omega) is not on the Bazaar");
 
             int n0 = (Integer) c.onClient(mc -> Mod.staticCall(CC, "computesForTest"));
             c.ticks(20);
