@@ -9676,9 +9676,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 // needs a look that lands from both eyes or waits one tick (mod 814beef0a, standeye-ar-1123: Hypixel cast such
                 // warps from the standing eye and landed a block or two past). This 8-block warp has no such look, so the
                 // first send is 3 after firing; 2 would be the standing-eye cast, 4 or later a wasted tick (arwarpclick-1125).
-                check(same.actedAfterFiring() == 3,
+                // tl1127-await-confirm: when the click meets the await, the mod sends the warp's sneak in the click's own tick
+                // (behind the click), so on the click-gap tick (2 after firing) the sneak is already 3 ticks old: the first
+                // allowed tick is then 2 after firing, not 3.
+                int want = logHas(wl, "the warp's sneak goes out in this tick") ? 2 : 3;
+                check(same.actedAfterFiring() == want,
                         "the warp after the lever click went " + same.actedAfterFiring()
-                        + " tick(s) after firing - it must go on the first tick both the click gap and the sneak age allow (3 after firing)");
+                        + " tick(s) after firing - it must go on the first tick both the click gap and the sneak age allow (" + want + " after firing)");
                 check(item.acted() && item.dropped() == 0 && item.landTick() >= 0 && !item.turnedFirst(),
                         "the warp after an item pickup did not go and land at once (landed " + item.landTick()
                                 + ", ignored " + item.dropped() + ", turned first " + item.turnedFirst() + ")");

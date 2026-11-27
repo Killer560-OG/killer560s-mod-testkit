@@ -5343,7 +5343,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // The aura clicks with the AOTV the warp uses, so the mod's click-gap hold (mod 82b4f8cf6, 2026-11-19: Hypixel
                 // refused about one warp in five two ticks after such a click) puts the use the logged N ticks after it
                 // (3): the bound is that N, never more (ordere-1123; the case was written at 2 before the hold was raised).
-                int most = 2;
+                // At least RouteExecutor.CLICK_TO_WARP_TICKS (3): with no look landing from both eyes a warp also waits for its
+                // sneak to age (standeye-ar-1123), so 2 is no longer reachable here; 3 when the sneak goes with the click.
+                int most = 3;
                 for (String l : LogTap.since(m)) {
                     java.util.regex.Matcher g = java.util.regex.Pattern.compile("the use goes (\\d+) ticks after the click \\(click-gap hold\\)").matcher(l);
                     if (g.find()) {
