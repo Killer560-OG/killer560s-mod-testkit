@@ -25,12 +25,16 @@ import java.util.concurrent.atomic.AtomicReference;
  * <ul>
  *   <li>1122-sim-ac-dooronly-start: the decision line comes within 100 ticks of GO, a trip toward the door (an etherwarp
  *       trip or a walk) starts within 60 ticks of it, and he gets within 6 blocks of the door within 400 ticks of GO.</li>
+ *   <li>1126-sim-ac-mapopen (automation-in-mod-screens-1126, killer560 2026-11-26: "make sure that everything related to
+ *       automation keeps working in our custom menus"): the same with the Interactive Map opened just before GO and left
+ *       open: Auto Clear must make the same trip under it (he must move to the door), and the map must still be up.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcStart1122Tests implements FabricClientGameTest {
 
     private static final String CASE = "1122-sim-ac-dooronly-start";
+    private static final String MAP_CASE = "1126-sim-ac-mapopen";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String SIM_RUN = "com.killer560.hub.roomsim.SimRun";
     private static final String SIM_ITEMS = "com.killer560.hub.roomsim.SimItems";
@@ -49,19 +53,39 @@ public class SimAcStart1122Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (Scenario.skip(CASE)) {
-            return;
+        for (String name : new String[]{CASE, MAP_CASE}) {
+            if (!Scenario.skip(name)) {
+                one(ctx, name, name.equals(MAP_CASE));
+            }
         }
+    }
+
+    private void one(ClientGameTestContext ctx, String name, boolean mapOpen) {
         ModUnderTest.require("killer560smod");
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
-            Scenario.skipped(CASE, "legit jar: no Dungeons Autopilot");
+            if (mapOpen) {
+                // A legit jar has no Auto Clear: its own PASS row says nothing ran (the ship lane needs a verdict there).
+                boolean has;
+                try {
+                    Class.forName(AUTO_CLEAR);
+                    has = (Boolean) ModUnderTest.staticCall(AUTO_CLEAR, "isBusy");
+                } catch (Throwable t) {
+                    has = false;
+                }
+                String text = "legit jar: Auto Clear does not run (busy " + has + ")";
+                Report.caseStarted(name);
+                Report.caseFinished(name, has ? "FAIL" : "PASS", "n/a (singleplayer)", text, List.of(), List.of());
+                SuiteVerdict.finished(name);
+                return;
+            }
+            Scenario.skipped(name, "legit jar: no Dungeons Autopilot");
             return;
         }
         LogTap.install();
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
         if (SimMapTests.copyRoomsForOthers() < 20) {
-            Scenario.skipped(CASE, "needs real room captures and room database");
+            Scenario.skipped(name, "needs real room captures and room database");
             return;
         }
         Scenario.ensureRoomDatabase(ctx);
@@ -83,12 +107,13 @@ public class SimAcStart1122Tests implements FabricClientGameTest {
         List<String> f = new ArrayList<>();
         String detail = "";
         try {
-            detail = body(ctx, f);
+            detail = body(ctx, f, mapOpen);
         } catch (Throwable t) {
             t.printStackTrace(System.out);
             f.add("threw " + t);
         } finally {
             ctx.runOnClient(mc -> {
+                McCompat.setScreen(mc, null);
                 ModUnderTest.staticCall(PILOT, "setOn", new Class<?>[]{boolean.class}, new Object[]{false});
                 ModUnderTest.staticCall(AUTO_CLEAR, "cancel");
                 if ((Boolean) ModUnderTest.staticCall(AS, "isRunning")) {
@@ -105,16 +130,16 @@ public class SimAcStart1122Tests implements FabricClientGameTest {
         }
         boolean pass = f.isEmpty();
         String text = pass ? detail : String.join("; ", f) + " | " + detail;
-        System.out.println("[" + CASE + "] " + (pass ? "PASS" : "FAIL") + " - " + text);
-        Report.caseStarted(CASE);
-        Report.caseFinished(CASE, pass ? "PASS" : "FAIL", "n/a (singleplayer)", text, List.of(), List.of());
-        SuiteVerdict.finished(CASE);
+        System.out.println("[" + name + "] " + (pass ? "PASS" : "FAIL") + " - " + text);
+        Report.caseStarted(name);
+        Report.caseFinished(name, pass ? "PASS" : "FAIL", "n/a (singleplayer)", text, List.of(), List.of());
+        SuiteVerdict.finished(name);
         if (!pass) {
-            throw new AssertionError(CASE + ": " + text);
+            throw new AssertionError(name + ": " + text);
         }
     }
 
-    private static String body(ClientGameTestContext ctx, List<String> f) {
+    private static String body(ClientGameTestContext ctx, List<String> f, boolean mapOpen) {
         BlockPos entrance = stage(ctx, f);
         if (entrance == null) {
             return "";
@@ -122,6 +147,11 @@ public class SimAcStart1122Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(PILOT, "setOn", new Class<?>[]{boolean.class}, new Object[]{true}));
         ctx.waitTicks(20);
         long mark = LogTap.mark();
+        Vec3 start = ctx.computeOnClient(mc -> mc.player.position());
+        if (mapOpen) {
+            ctx.runOnClient(mc -> ModScreenOpen.open(mc, ModScreenOpen.Which.MAP));
+            ctx.waitTicks(2);
+        }
         ctx.runOnClient(mc -> setTicksLeft(1));
         int toGo = 0;
         while (toGo < 40 && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_RUN, "isRunning"))) {
@@ -169,6 +199,15 @@ public class SimAcStart1122Tests implements FabricClientGameTest {
         f.add(decision > 0 && decision <= 100 ? null : "no Door Only decision within 100 ticks of GO");
         f.add(trip > 0 && trip - decision <= 60 ? null : "no trip toward the door within 60 ticks of the decision (tick " + trip + ")");
         f.add(reached > 0 ? null : "never within 6 blocks of the door in 400 ticks");
+        if (mapOpen) {
+            String shown = ctx.computeOnClient(ModScreenOpen::shown);
+            double moved = ctx.computeOnClient(mc -> mc.player.position().distanceTo(start));
+            detail += String.format(Locale.US, "; under the Interactive Map: moved %.1f blocks, screen %s", moved, shown);
+            f.add(moved > 4.0 ? null : "Auto Clear did not move him under the Interactive Map");
+            f.add("InteractiveMapScreen".equals(shown) ? null : "the Interactive Map did not stay open (" + shown + ")");
+            f.add(LogTap.since(mark).stream().noneMatch(l -> l.contains("a screen opened") && l.contains("[AutoClear]"))
+                    ? null : "Auto Clear gave the trip up for the open map");
+        }
         f.removeIf(java.util.Objects::isNull);
         return detail;
     }
