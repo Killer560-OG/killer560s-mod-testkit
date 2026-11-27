@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-27T07:12:20",
- "modSource": "lane-autopilot-goback-weigh-1127",
- "modGitSha": "f5f799a708fdc110928b4952c595bf15e5a51e02",
+ "generatedAt": "2026-11-27T12:13:44",
+ "modSource": "lane-acquiz-two-fails-1127",
+ "modGitSha": "a74c0e5313c4dd1442bc41c9101eeba566e53942",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
@@ -10958,9 +10958,9 @@
    "expr": "\"\\\\bttt\\\\b\""
   },
   {
-   "id": "scorecalc.ScoreCalculatorFeature#BLAZE_DONE_WORD",
+   "id": "scorecalc.ScoreCalculatorFeature#DONE_WORD",
    "cls": "scorecalc.ScoreCalculatorFeature",
-   "field": "BLAZE_DONE_WORD",
+   "field": "DONE_WORD",
    "index": null,
    "file": "src/main/java/com/killer560/hub/scorecalc/ScoreCalculatorFeature.java",
    "line": 165,
