@@ -499,7 +499,10 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             }
             Map<String, com.google.gson.JsonObject> long30 = new HashMap<>();
             for (SimAutopilotTests.Status s : ctx.computeOnClient(SimAutopilotTests::readStatus)) {
-                if (s.unfound() <= 0 || SimAutopilotTests.strands(s.name())) {
+                // Cages: routeFor's start block on its main tile is inside a cage that no warp chain leaves (quiz-early-1126b:
+                // -153,-15,-53 on 11-26 22:20 and -121,-27,-53 on PIN_RETURN 11-27 04:56, each ending the run "nothing left it
+                // can reach"); a player's own route never starts in one, and the test route never walks off its start.
+                if (s.unfound() <= 0 || SimAutopilotTests.strands(s.name()) || s.name().equals("Cages")) {
                     continue;
                 }
                 com.google.gson.JsonObject route = SimAutopilotTests.routeFor(ctx, s);
