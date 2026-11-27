@@ -1930,7 +1930,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             warpOnto(ctx, 6.5, 18.5, 6, 14);
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
                 // a mob in front of his view for his left click to land on (his view, not the body the route turns)
-                c.server().command("execute as @p at @p run summon zombie ^ ^ ^1.5 {NoAI:1b,Invulnerable:1b,Silent:1b}");
+                // all four sides at 1.2 blocks (~ is world-aligned): his view can point any way and the pitch falls on one
+                for (String d : new String[]{"~1.2 ~ ~", "~-1.2 ~ ~", "~ ~ ~1.2", "~ ~ ~-1.2"}) {
+                    c.server().command("execute as @p at @p run summon zombie " + d + " {NoAI:1b,Invulnerable:1b,Silent:1b}");
+                }
             }
             boolean gone = waitFor(ctx, 160, () -> blockAir(ctx, 10, F + 1, 17) && blockAir(ctx, 10, F + 1, 11)
                     && blockAir(ctx, 10, F, 17) && blockAir(ctx, 10, F, 11));
