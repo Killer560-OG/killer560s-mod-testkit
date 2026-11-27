@@ -249,7 +249,9 @@ final class CheatTabsCases {
         ModScreenDriver.Node tab = abc.get(0);
         boolean fresh = c.onClient(mc -> {
             try {
-                return (Boolean) Mod.call(Mod.cls(BC_CFG).getDeclaredConstructor().newInstance(), "isHumanTurnPaths");
+                java.lang.reflect.Constructor<?> k = Mod.cls(BC_CFG).getDeclaredConstructor();
+                k.setAccessible(true); // BloodCampConfig's constructor is private (a singleton)
+                return (Boolean) Mod.call(k.newInstance(), "isHumanTurnPaths");
             } catch (ReflectiveOperationException e) {
                 throw new AssertionError(e);
             }
