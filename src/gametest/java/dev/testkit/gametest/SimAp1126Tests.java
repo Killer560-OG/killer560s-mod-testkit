@@ -99,70 +99,79 @@ public class SimAp1126Tests implements FabricClientGameTest {
         List<String> failures = new ArrayList<>();
         int judged = 0;
         for (String[] v : MID_FLOORS) {
-            String tag = "floor E" + v[0] + " I" + v[1] + " Q" + v[2] + " " + v[3] + " quizFirst=" + v[4];
-            Map<Integer, String> pins = new HashMap<>();
-            pins.put(Integer.parseInt(v[0]), "Entrance");
-            pins.put(Integer.parseInt(v[1]), "Ice Fill");
-            pins.put(Integer.parseInt(v[2]), "Quiz");
-            if (!build(ctx, MID, pins, tag, failures)) {
-                continue;
-            }
-            try {
-                hide("Quiz");
-                configure(ctx, Boolean.parseBoolean(v[4]), true, v[3]);
-                long mark = LogTap.mark();
-                if (!start(ctx)) {
-                    failures.add(tag + ": the Autopilot refused to start");
-                    continue;
+            for (int attempt = 0; attempt < 3; attempt++) {
+                String tag = "floor E" + v[0] + " I" + v[1] + " Q" + v[2] + " " + v[3] + " quizFirst=" + v[4];
+                Map<Integer, String> pins = new HashMap<>();
+                pins.put(Integer.parseInt(v[0]), "Entrance");
+                pins.put(Integer.parseInt(v[1]), "Ice Fill");
+                pins.put(Integer.parseInt(v[2]), "Quiz");
+                if (!build(ctx, MID, pins, tag, failures)) {
+                    break;
                 }
-                int revealAt = -1;
-                int yieldAt = -1;
-                int quizAt = -1;
-                int iceDoneAt = -1;
-                boolean quizDone = false;
-                String yieldLine = "";
-                int t = 0;
-                for (; t < 7 * 1200 && !(quizDone && iceDoneAt >= 0); t += 2) {
-                    ctx.waitTicks(2);
-                    if (ctx.computeOnClient(mc -> mc.level == null || mc.player == null)) {
+                try {
+                    hide("Quiz");
+                    configure(ctx, Boolean.parseBoolean(v[4]), true, v[3]);
+                    long mark = LogTap.mark();
+                    if (!start(ctx)) {
+                        failures.add(tag + ": the Autopilot refused to start");
                         break;
                     }
-                    if (revealAt < 0 && "Ice Fill".equals(ctx.computeOnClient(SimAp1126Tests::roomHere))) {
-                        revealAt = t;
-                        hide(null);   // the Quiz shows on the map while Ice Fill is under way
-                        println(MID, tag + ": in Ice Fill at " + t / 20.0 + " s - the Quiz shown on the map");
-                    }
-                    List<String> log = LogTap.since(mark);
-                    if (yieldAt < 0) {
-                        for (String l : log) {
-                            if (l.contains("Ice Fill: section") && l.contains("opening the Quiz first")) {
-                                yieldAt = t;
-                                yieldLine = l.substring(l.indexOf("Ice Fill: section"));
-                                break;
+                    int revealAt = -1;
+                    int yieldAt = -1;
+                    int quizAt = -1;
+                    int iceDoneAt = -1;
+                    boolean quizDone = false;
+                    String yieldLine = "";
+                    int t = 0;
+                    for (; t < 7 * 1200 && !(quizDone && iceDoneAt >= 0); t += 2) {
+                        ctx.waitTicks(2);
+                        if (ctx.computeOnClient(mc -> mc.level == null || mc.player == null)) {
+                            break;
+                        }
+                        if (revealAt < 0 && "Ice Fill".equals(ctx.computeOnClient(SimAp1126Tests::roomHere))) {
+                            revealAt = t;
+                            hide(null);   // the Quiz shows on the map while Ice Fill is under way
+                            println(MID, tag + ": in Ice Fill at " + t / 20.0 + " s - the Quiz shown on the map");
+                        }
+                        List<String> log = LogTap.since(mark);
+                        if (yieldAt < 0) {
+                            for (String l : log) {
+                                if (l.contains("Ice Fill: section") && l.contains("opening the Quiz first")) {
+                                    yieldAt = t;
+                                    yieldLine = l.substring(l.indexOf("Ice Fill: section"));
+                                    break;
+                                }
                             }
                         }
+                        if (quizAt < 0 && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "started"))) {
+                            quizAt = t;
+                        }
+                        if (iceDoneAt < 0 && log.stream().anyMatch(l -> l.contains(FILLED))) {
+                            iceDoneAt = t;
+                        }
+                        quizDone |= ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "done"));
                     }
-                    if (quizAt < 0 && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "started"))) {
-                        quizAt = t;
+                    String result = String.format(Locale.US, "%s: Quiz shown at %.1f s, Ice Fill stopped at %.1f s (%s), Quiz"
+                            + " opened at %.1f s, Ice Fill solved at %.1f s, Quiz %s, %.1f s", tag, revealAt / 20.0,
+                            yieldAt / 20.0, yieldLine, quizAt / 20.0, iceDoneAt / 20.0, quizDone ? "done" : "NOT done", t / 20.0);
+                    println(MID, result);
+                    if (quizAt >= 0 && (revealAt < 0 || quizAt < revealAt)) {
+                        // The run found the hidden Quiz itself (an unexplored room it went to) before Ice Fill: not the
+                        // case under test, so this floor is not judged and a new one is built (floors are random past the pins).
+                        println(MID, tag + ": the Quiz was opened before Ice Fill showed it - floor not judged, building another");
+                        continue;
                     }
-                    if (iceDoneAt < 0 && log.stream().anyMatch(l -> l.contains(FILLED))) {
-                        iceDoneAt = t;
+                    judged++;
+                    if (revealAt < 0 || yieldAt <= revealAt || quizAt <= yieldAt || iceDoneAt <= quizAt || !quizDone) {
+                        failures.add(result);
                     }
-                    quizDone |= ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "done"));
+                    break;
+                } catch (Throwable th) {
+                    failures.add(tag + ": threw " + th);
+                    th.printStackTrace(System.out);
+                } finally {
+                    cleanup(ctx);
                 }
-                String result = String.format(Locale.US, "%s: Quiz shown at %.1f s, Ice Fill stopped at %.1f s (%s), Quiz"
-                        + " opened at %.1f s, Ice Fill solved at %.1f s, Quiz %s, %.1f s", tag, revealAt / 20.0,
-                        yieldAt / 20.0, yieldLine, quizAt / 20.0, iceDoneAt / 20.0, quizDone ? "done" : "NOT done", t / 20.0);
-                println(MID, result);
-                judged++;
-                if (revealAt < 0 || yieldAt <= revealAt || quizAt <= yieldAt || iceDoneAt <= quizAt || !quizDone) {
-                    failures.add(result);
-                }
-            } catch (Throwable th) {
-                failures.add(tag + ": threw " + th);
-                th.printStackTrace(System.out);
-            } finally {
-                cleanup(ctx);
             }
         }
         if (judged < 2) {
@@ -344,6 +353,8 @@ public class SimAp1126Tests implements FabricClientGameTest {
             ModUnderTest.set(auto, "setAutoQuizEnabled", autoQuiz);
             ModUnderTest.set(auto, "setAutoIceFillEnabled", true);
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.QuizSolverConfig"), "setEnabled", true);
+            // Auto Ice Fill acts only with its solver on; an earlier case of the session may have left it off.
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.IceFillSolverConfig"), "setEnabled", true);
             Object as = ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig");
             ModUnderTest.set(as, "setQuizFirst", quizFirst);
             ModUnderTest.set(as, "setIceFillFirst", true);
