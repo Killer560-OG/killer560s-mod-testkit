@@ -1,6 +1,8 @@
 package dev.testkit.gametest;
 
 import dev.testkit.compat.McCompat;
+import dev.testkit.harness.Report;
+import dev.testkit.harness.SuiteVerdict;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
@@ -63,8 +65,7 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
                     return false;
                 }
             });
-            System.out.println("[" + NAME + "] PASS - legit jar: Auto Clear " + (present ? "class present, inert"
-                    : "absent") + " (cheat build only)");
+            verdict(null, "legit jar: Auto Clear " + (present ? "class present, inert" : "absent") + " (cheat build only)");
             return;
         }
         LogTap.install();
@@ -117,11 +118,20 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
                     McCompat.setScreen(mc, new net.minecraft.client.gui.screens.TitleScreen())));
             ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
         }
+        verdict(failures.isEmpty() ? null : String.join("; ", failures), "Supertall cleared from the nook");
         if (!failures.isEmpty()) {
-            System.out.println("[" + NAME + "] FAIL - " + String.join("; ", failures));
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
         }
-        System.out.println("[" + NAME + "] PASS");
+    }
+
+    /** The case's own row (PASS or FAIL) and its log line. */
+    private static void verdict(String failure, String detail) {
+        boolean pass = failure == null;
+        String text = pass ? detail : failure;
+        System.out.println("[" + NAME + "] " + (pass ? "PASS" : "FAIL") + " - " + text);
+        Report.caseStarted(NAME);
+        Report.caseFinished(NAME, pass ? "PASS" : "FAIL", "n/a (singleplayer)", text, List.of(), List.of());
+        SuiteVerdict.finished(NAME);
     }
 
     private static void body(ClientGameTestContext ctx, List<String> failures) {
