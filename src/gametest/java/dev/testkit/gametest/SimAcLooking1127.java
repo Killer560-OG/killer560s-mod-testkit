@@ -141,6 +141,32 @@ public class SimAcLooking1127 {
             ModUnderTest.set(cfg, "setHyperionHops", true);
         });
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
+        // the loadout SimAutoClearTests gives: AOTV for the trips, Hyperion, Spirit Sceptre
+        AtomicReference<Boolean> given = new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            UUID uuid = mc.player.getUUID();
+            server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(uuid);
+                if (sp == null) {
+                    given.set(false);
+                    return;
+                }
+                var inv = sp.getInventory();
+                for (int i = 0; i < 36; i++) {
+                    inv.setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+                }
+                String[] ids = {"ASPECT_OF_THE_VOID", "HYPERION", "BAT_WAND"};
+                for (int i = 0; i < ids.length; i++) {
+                    inv.setItem(i, (net.minecraft.world.item.ItemStack) ModUnderTest.staticCall(
+                            "com.killer560.hub.roomsim.SimItems", "build", new Class<?>[]{String.class}, new Object[]{ids[i]}));
+                }
+                given.set(true);
+            });
+        });
+        ctx.waitFor(mc -> given.get() != null, 200);
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
                 new Object[]{room}));
     }
