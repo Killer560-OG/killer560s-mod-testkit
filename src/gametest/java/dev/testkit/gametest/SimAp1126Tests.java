@@ -398,11 +398,15 @@ public class SimAp1126Tests implements FabricClientGameTest {
         return here < 0 ? null : (String) ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{here});
     }
 
-    /** The 11x11 index of the last door on the map's way from the Entrance (cell 0) into Ice Fill (cell 1), or -1. */
+    /**
+     * The 11x11 index of the last door on the map's way from the Entrance into Ice Fill, or -1. Rooms are found by name,
+     * and the door is the one taken out of the step BEFORE Ice Fill: a RoomStep's door is the way out of its room, -1 in
+     * the goal room (the first version read the goal's -1 and every run stopped "no door into Ice Fill").
+     */
     private static int doorIntoIceFill(Minecraft mc) {
         Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
-        int entrance = (Integer) ModUnderTest.call(layout, "roomOfCell", new Class<?>[]{int.class}, new Object[]{0});
-        int ice = (Integer) ModUnderTest.call(layout, "roomOfCell", new Class<?>[]{int.class}, new Object[]{2});
+        int entrance = roomNamed(layout, "Entrance");
+        int ice = roomNamed(layout, "Ice Fill");
         if (entrance < 0 || ice < 0) {
             return -1;
         }
@@ -411,14 +415,24 @@ public class SimAp1126Tests implements FabricClientGameTest {
             var find = Class.forName("com.killer560.hub.livemap.autoclear.DungeonMapPathfinder")
                     .getMethod("findPath", lc, int.class, int.class, boolean.class);
             List<?> path = (List<?>) find.invoke(null, layout, entrance, ice, true);
-            if (path == null || path.isEmpty()) {
+            if (path == null || path.size() < 2) {
                 return -1;
             }
-            Object last = path.get(path.size() - 1);
-            return (Integer) last.getClass().getMethod("door").invoke(last);
+            Object before = path.get(path.size() - 2);
+            return (Integer) before.getClass().getMethod("door").invoke(before);
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("could not read the way into Ice Fill", e);
         }
+    }
+
+    private static int roomNamed(Object layout, String name) {
+        int n = (Integer) ModUnderTest.call(layout, "roomCount", new Class<?>[0], new Object[0]);
+        for (int i = 0; i < n; i++) {
+            if (name.equals(ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{i}))) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private static boolean locked(int door) {
