@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-27T10:26:05",
- "modSource": "lane-autopilot-prerun-late-1127",
- "modGitSha": "424d7966a0fa4bafcccdbb1cd68162fff8f69b78",
+ "generatedAt": "2026-11-27T14:44:48",
+ "modSource": "lane-blooddoor141-1127",
+ "modGitSha": "d42d06e4d3e664ace76e6df64604e70e622a9797",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
