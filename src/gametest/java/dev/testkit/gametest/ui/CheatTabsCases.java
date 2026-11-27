@@ -47,7 +47,8 @@ final class CheatTabsCases {
     private static final String ACC_CFG = "autoclosechest.AutoCloseChestConfig";
     private static final String TIPS = "gui.SettingTooltips";
     private static final List<String> AUTO_ROWS = List.of("Trigger Bot", "Aura", "Mage Only", "Auto Detect Lag",
-            "Trigger Offset", "Never Miss", "Rotation", "Look Speed", "Move Around", "Freecam Mode");
+            "Trigger Offset", "Never Miss", "Rotation", "Look Speed", "Move Around", "Freecam Mode",
+            "Human Turn Paths"); // aimbank-player-1127
     // Countdown Start Sound and Start Sound Type were removed on purpose in mod b357f6de (2026-10-18: the start sound no
     // longer plays and "its rows are gone; its saved value still loads"); 392 checks the sound stays silent.
     private static final List<String> LEGIT_ROWS = List.of("Show Overlay", "Kill Popup", "Spawn Line",
@@ -208,6 +209,120 @@ final class CheatTabsCases {
                 McCompat.setScreen(mc, null);
                 Mod.call(accCfg, "setEnabled", accSaved);
                 Mod.staticCall("secrets.DungeonState", "setRoomSim", false);
+                return null;
+            });
+        }
+    }
+
+    // ---- 1127 ----------------------------------------------------------------------------------------------
+
+    /**
+     * Human Turn Paths (mod aimbank-player-1127): in the cheat jar the Auto Blood Camp tab shows the switch under Freecam
+     * Mode while the Aura is on in Rotate mode (and not in No Rotate), OFF on a fresh config; a click turns it ON and the
+     * saved file reads back ON, a second click OFF; it has its scoped tooltip. Legit jar: no tab shows the row.
+     */
+    static void aimBankSwitch(UiCase c) throws Exception {
+        boolean cheat = Mod.isCheat();
+        List<ModScreenDriver.Node> flat = c.onClient(mc -> {
+            List<ModScreenDriver.Node> out = new ArrayList<>();
+            try {
+                ModScreenDriver.flatten(new ModScreenDriver(mc).tree(), out);
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+            return out;
+        });
+        if (!cheat) {
+            for (ModScreenDriver.Node n : flat) {
+                if (n.tab() != null && !n.folder() && hasRow(labels(c, n), "Human Turn Paths")) {
+                    c.problem("legit jar: tab " + n.path() + " shows Human Turn Paths");
+                }
+            }
+            c.check(named(flat, "Auto Blood Camp").isEmpty(), "legit jar has an Auto Blood Camp tab");
+            return;
+        }
+        List<ModScreenDriver.Node> abc = named(flat, "Auto Blood Camp");
+        c.check(abc.size() == 1, "expected one Auto Blood Camp tab, found " + paths(abc));
+        if (abc.size() != 1) {
+            return;
+        }
+        ModScreenDriver.Node tab = abc.get(0);
+        boolean fresh = c.onClient(mc -> {
+            try {
+                return (Boolean) Mod.call(Mod.cls(BC_CFG).getDeclaredConstructor().newInstance(), "isHumanTurnPaths");
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+        c.check(!fresh, "a fresh Blood Camp config has Human Turn Paths ON (must default OFF)");
+        boolean[] saved = c.onClient(mc -> {
+            Object cfg = Mod.cfg(BC_CFG);
+            return new boolean[]{(Boolean) Mod.call(cfg, "isEnabledRaw"), (Boolean) Mod.call(cfg, "getAuraRaw"),
+                    (Boolean) Mod.call(cfg, "isAuraRotate"), (Boolean) Mod.call(cfg, "isHumanTurnPaths")};
+        });
+        try {
+            c.onClient(mc -> {
+                Object cfg = Mod.cfg(BC_CFG);
+                Mod.call(cfg, "setEnabled", true);
+                Mod.call(cfg, "setAuraEnabled", true);
+                Mod.call(cfg, "setAuraRotate", true);
+                Mod.call(cfg, "setHumanTurnPaths", false);
+                return null;
+            });
+            List<String> rows = labels(c, tab);
+            c.note("Auto Blood Camp (Aura on, Rotate) builds " + rows);
+            int at = -1;
+            int freecam = -1;
+            for (int i = 0; i < rows.size(); i++) {
+                if (rows.get(i).startsWith("Human Turn Paths")) {
+                    at = i;
+                } else if (rows.get(i).startsWith("Freecam Mode")) {
+                    freecam = i;
+                }
+            }
+            c.check(at >= 0, "no Human Turn Paths row with the Aura on in Rotate mode: " + rows);
+            c.check(at < 0 || freecam < 0 || at == freecam + 1, "Human Turn Paths is not right under Freecam Mode: " + rows);
+            c.check(at < 0 || rows.get(at).contains("OFF"), "the row does not read OFF: " + (at < 0 ? "" : rows.get(at)));
+            String tip = tooltip(c, "Auto Blood Camp", "Human Turn Paths", "auto blood camp/");
+            c.note("tooltip: " + tip);
+            c.check(tip != null && tip.contains("human") && tip.contains("formula"), "tooltip does not say it follows human turns"
+                    + " instead of the formula: " + tip);
+            for (boolean want : new boolean[]{true, false}) {
+                boolean[] after = c.onClient(mc -> {
+                    try {
+                        @SuppressWarnings("unchecked")
+                        List<net.minecraft.client.gui.components.AbstractWidget> ws =
+                                (List<net.minecraft.client.gui.components.AbstractWidget>) TabSweep.buildMethod()
+                                        .invoke(tab.tab(), 0, 0, 300, (Runnable) () -> { });
+                        boolean pressed = false;
+                        for (net.minecraft.client.gui.components.AbstractWidget w : ws) {
+                            if (ModScreenDriver.label(w).startsWith("Human Turn Paths")) {
+                                pressed = ModScreenDriver.press(w);
+                                break;
+                            }
+                        }
+                        boolean mem = (Boolean) Mod.call(Mod.cfg(BC_CFG), "isHumanTurnPaths");
+                        Mod.staticCall(BC_CFG, "load"); // read the saved file back
+                        boolean disk = (Boolean) Mod.call(Mod.cfg(BC_CFG), "isHumanTurnPaths");
+                        return new boolean[]{pressed, mem, disk};
+                    } catch (ReflectiveOperationException e) {
+                        throw new AssertionError(e);
+                    }
+                });
+                c.check(after[0], "the Human Turn Paths row did not take the click");
+                c.check(after[1] == want && after[2] == want, "after a click the switch is " + after[1] + " in memory and "
+                        + after[2] + " on disk, want " + want);
+            }
+            c.onClient(mc -> Mod.call(Mod.cfg(BC_CFG), "setAuraRotate", false));
+            c.check(!hasRow(labels(c, tab), "Human Turn Paths"), "Human Turn Paths shows in No Rotate mode (it only acts in Rotate)");
+        } finally {
+            c.onClient(mc -> {
+                Object cfg = Mod.cfg(BC_CFG);
+                Mod.call(cfg, "setEnabled", saved[0]);
+                Mod.call(cfg, "setAuraEnabled", saved[1]);
+                Mod.call(cfg, "setAuraRotate", saved[2]);
+                Mod.call(cfg, "setHumanTurnPaths", saved[3]);
+                Mod.call(cfg, "save");
                 return null;
             });
         }
