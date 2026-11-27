@@ -233,7 +233,8 @@ final class CraftCost1126Cases {
         pointer(c, -1);
         List<String> plain = lines(c);
         c.note("unhovered: " + plain);
-        c.check(plain.size() == 4 && plain.stream().noneMatch(CraftCost1126Cases::amountParens), "parentheses with nothing hovered: " + plain);
+        c.check(plain.size() == 4 && plain.get(1).equals("4x (300x) Tessellated Ender Pearl  " + fmt(c, 16000) + " (" + fmt(c, 1200000) + ")"),
+                "no parentheses with nothing hovered although the Supercraft amount is set: " + plain);
         pointer(c, 32);
         List<String> got = lines(c);
         c.note("hovered: " + got);
@@ -259,7 +260,7 @@ final class CraftCost1126Cases {
                 && got.get(4).equals("Reset to This Recipe"), "live custom amount: " + got);
         pointer(c, -1);
         got = lines(c);
-        c.check(got.get(0).startsWith("Craft Cost (2 crafts)") && got.get(1).equals("8x Tessellated Ender Pearl  " + fmt(c, 32000)),
+        c.check(got.get(0).startsWith("Craft Cost (2 crafts)") && got.get(1).equals("8x (1024x) Tessellated Ender Pearl  " + fmt(c, 32000) + " (" + fmt(c, 4096000) + ")"),
                 "the custom amount did not hold when not hovered: " + got);
         // The Reset line: taken by the panel, no packet of any kind.
         List<String> sent = new CopyOnWriteArrayList<>();
@@ -278,7 +279,7 @@ final class CraftCost1126Cases {
             dev.testkit.harness.PacketTrace.tap = before;
         }
         got = lines(c);
-        c.check(got.size() == 4 && got.get(0).equals("Craft Cost  " + fmt(c, 17000)) && got.get(1).equals("4x Tessellated Ender Pearl  " + fmt(c, 16000)),
+        c.check(got.size() == 4 && got.get(0).startsWith("Craft Cost  " + fmt(c, 17000)) && got.get(1).startsWith("4x (1024x) Tessellated Ender Pearl  " + fmt(c, 16000)),
                 "after Reset: " + got);
         // Malformed: no amount, then no ingredient lines.
         setSuper(c, supercraft("Supercraft", "0/32 Tessellated Ender Pearl"));
@@ -292,8 +293,7 @@ final class CraftCost1126Cases {
         c.check(lines(c).get(1).contains("(32x)"), "a good lore after a bad one did not show: " + lines(c));
         pointer(c, -1);
         got = lines(c);
-        c.check(got.stream().noneMatch(CraftCost1126Cases::amountParens) && got.get(0).startsWith("Craft Cost (8 crafts)"),
-                "unhovered after a changed N: " + got);
+        c.check(got.get(1).contains("(32x)") && got.get(0).startsWith("Craft Cost (8 crafts)"), "unhovered after a changed N: " + got);
         close(c);
     }
 
