@@ -238,7 +238,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // sarcophagus-boom-nochange-1126: a boom the server dropped (too close behind another) while its cracked wall
             // stands is sent again; his own use / attack / hotbar swap in the ticks around the resend.
             s.test("62-argrim-1126-boomretry", c -> caseBoomRetry(c, null));
-            s.test("62-argrim-1126-boomretry-same-use", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.USE));
+            s.test("62-argrim-1126-boomretry-same-use", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.USE_CLICK));
             s.test("62-argrim-1126-boomretry-same-attack", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.ATTACK));
             s.test("62-argrim-1126-boomretry-same-swap", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.SWAP));
             s.test("62-argrim-breaker", GrimAutoRoutesTests::caseBreaker);
@@ -1913,13 +1913,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         long m = LogTap.mark();
         try {
             if (act != null) {
-                if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
-                    // two mobs the crosshair can land on, one each side of the node (the two booms look opposite ways)
-                    for (double z : new double[]{16.0, 13.0}) {
-                        c.server().command(String.format(Locale.ROOT, "summon zombie 10.5 %d %.1f"
-                                + " {NoAI:1b,Invulnerable:1b,Silent:1b}", F, z));
-                    }
-                }
                 // his action starts when the feature logs that it sends the dropped boom again (not during the start warp:
                 // his use with the AOTV in hand is his own warp, which left the route with no boom to send)
                 st = ctx.computeOnClient(mc -> {
@@ -1935,6 +1928,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             startSampling(ctx);
             warpOnto(ctx, 6.5, 18.5, 6, 14);
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                // a mob in front of his view for his left click to land on (his view, not the body the route turns)
+                c.server().command("execute as @p at @p run summon zombie ^ ^ ^1.5 {NoAI:1b,Invulnerable:1b,Silent:1b}");
+            }
             boolean gone = waitFor(ctx, 160, () -> blockAir(ctx, 10, F + 1, 17) && blockAir(ctx, 10, F + 1, 11)
                     && blockAir(ctx, 10, F, 17) && blockAir(ctx, 10, F, 11));
             ctx.waitTicks(10);
