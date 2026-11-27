@@ -243,6 +243,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1127-breakerfall-ping0", c -> caseBreakerFallLag(c, 0, 0));
             s.test("62-argrim-1127-breakerfall-ping50", c -> caseBreakerFallLag(c, 50, 0));
             s.test("62-argrim-1127-breakerfall-ping100", c -> caseBreakerFallLag(c, 100, 0));
+            // newtrap-fall-hold-1127: his own action in the ticks the held column dig goes out (100 ms).
+            s.test("62-argrim-1127-breakerfall-same-use", c -> caseBreakerFallLag(c, 100, 0, dev.testkit.gametest.SameTick.Act.USE));
+            s.test("62-argrim-1127-breakerfall-same-attack", c -> caseBreakerFallLag(c, 100, 0, dev.testkit.gametest.SameTick.Act.ATTACK));
+            s.test("62-argrim-1127-breakerfall-same-swap", c -> caseBreakerFallLag(c, 100, 0, dev.testkit.gametest.SameTick.Act.SWAP));
+            s.test("62-argrim-1127-breakerfall-same-tp", c -> caseBreakerFallLag(c, 100, 0, dev.testkit.gametest.SameTick.Act.TP));
             // Multi Break at one a server tick (mod multibreak-1102): ten blocks round him, back to back; repeat with
             // -PmultiBreakRepeat=N (names "#k").
             for (int k = 1; k <= Integer.getInteger("testkit.multiBreakRepeat", 1); k++) {
@@ -2430,6 +2435,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * server still has; on the wire: the digs went, the column broke, he landed below it; GrimAC silent.
      */
     private static void caseBreakerFallLag(Session c, int ms, int stallMs) {
+        caseBreakerFallLag(c, ms, stallMs, null);
+    }
+
+    private static void caseBreakerFallLag(Session c, int ms, int stallMs, dev.testkit.gametest.SameTick.Act act) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
@@ -2474,6 +2483,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(ms));
         ctx.waitTicks(20);
         long m = LogTap.mark();
+        double fallFrom = p[1] - 0.2;
+        dev.testkit.gametest.SameTick st = act == null ? null : ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(
+                act, 1, pk -> pk instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket, 7, 8)
+                .armedBy(() -> mc.player != null && mc.player.getY() < fallFrom));
         startSampling(ctx);
         session.hx().call("dungeon.groundWatch", "on", true);
         boolean gone;
@@ -2512,6 +2525,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
         }
         printTrace("breaker fall lag", s);
+        if (st != null) {
+            dev.testkit.gametest.SameTick.judge(c, st, "breakerfall " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+        }
         int digs = count(s, "player_action");
         long corrections = LogTap.since(m).stream().filter(l -> l.contains("[Correction] Auto Routes")).count();
         int overAir = watch.get("overAir").getAsInt();
@@ -2533,7 +2549,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         // FALLTABLE: one machine-read line per case (newtrap-fall-1127 table: ping, standing-on-air ticks, GrimAC).
         println(String.format(Locale.ROOT, "FALLTABLE %s ping=%d stall=%d overAir=%d inside=%d teleports=%d grim=%d order=%s"
-                + " predicted=%s", c.name(), ms, stallMs, overAir, inside, teleports, grim, order, logHas(m, "predicted gone")));
+                + " predicted=%s digs=%d", c.name(), ms, stallMs, overAir, inside, teleports, grim, order,
+                logHas(m, "predicted gone"), digs));
         c.note(String.format(Locale.ROOT, "breaker fall lag %d ms (+%d stall): %d dig packet(s), column order %s, linger %s,"
                         + " column gone %s, ended at y %.2f (floor %d), server: %d tick(s) ground over its air, %d inside its"
                         + " blocks %s, %d correction(s), %d teleport(s), %d GrimAC line(s), predicted lines %s", ms, stallMs,
@@ -2557,7 +2574,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(!Boolean.getBoolean("testkit.fallStrict") || overAir == 0, overAir + " server tick(s) of ground over the"
                 + " server's air " + watch.get("first"));
         check(inside == 0, inside + " server tick(s) inside a block the server still has " + watch.get("first"));
-        check(corrections == 0 && teleports == 0, corrections + " correction(s), " + teleports + " teleport(s) during the fall");
+        check(corrections == 0 && (teleports == 0 || act == dev.testkit.gametest.SameTick.Act.TP), corrections + " correction(s), " + teleports + " teleport(s) during the fall");
         noteFlags(c, s);
     }
 
