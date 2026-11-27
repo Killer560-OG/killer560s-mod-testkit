@@ -293,6 +293,57 @@ public final class SimPuzzleSolveTests {
     }
 
     /**
+     * "93-solve-creeperbeams-standeye" (mod playtest-1127am, his 11-27 Hypixel run: Creeper Beams stalled 6-11 ticks five
+     * times, each a warp sent the tick after AutoReposition's sneak, resent with the same look). With the sim casting a
+     * fresh-sneak use from the standing eye ({@link dev.testkit.harness.FreshSneakEye}), every reposition warp must land on
+     * its spot with no resend; the puzzle must be solved and at least two warps sent (the feature acted).
+     */
+    public static final class CreeperBeamsStandEye extends Base {
+        public CreeperBeamsStandEye() {
+            super(new Spec("creeperbeams-standeye", "Creeper Beams", "setAutoBeamsEnabled", "isAutoBeamsEnabled",
+                    "BeamsSolverConfig", "SimCreeperPuzzle", TERM_SLOT, false, 60, Approach.NONE,
+                    "BeamsSolverFeature.getActivePairs", "sim:SimCreeperPuzzle.connected"));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolveExtra() {
+                private int sent;
+                private int arrived;
+                private int resent;
+                private int lifted;
+
+                @Override
+                void beforeAutoOn(ClientGameTestContext ctx) {
+                    dev.testkit.harness.FreshSneakEye.reset();
+                    dev.testkit.harness.FreshSneakEye.enabled = true;
+                }
+
+                @Override
+                String verdict(ClientGameTestContext ctx, int solvedAt) {
+                    lifted = dev.testkit.harness.FreshSneakEye.lifted;
+                    dev.testkit.harness.FreshSneakEye.reset();
+                    for (String l : LogTap.since(mark)) {
+                        if (!l.contains("[AutoPuzzles]")) continue;
+                        if (l.contains(": warp sent onto ")) sent++;
+                        if (l.contains(": arrived on ")) arrived++;
+                        if (l.contains("sending the use again")) resent++;
+                    }
+                    if (sent < 2) return "only " + sent + " reposition warp(s) sent - the feature did not act";
+                    if (resent > 0) return resent + " reposition warp(s) got no landing and were sent again";
+                    if (arrived < sent) return (sent - arrived) + " of " + sent + " reposition warp(s) never landed on their spot";
+                    return null;
+                }
+
+                @Override
+                String summary() {
+                    return "warps " + sent + ", arrived " + arrived + ", resent " + resent + ", standing-eye casts " + lifted;
+                }
+            };
+        }
+    }
+
+    /**
      * Boulder with Secret Aura OFF (killer560, 2026-10-06): the auto must walk down the stairs, press exactly the
      * solver's buttons, open the chest looking at it, then walk back out to the doorway. See {@link BoulderWatch}.
      */
