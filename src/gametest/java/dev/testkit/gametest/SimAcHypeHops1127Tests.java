@@ -27,9 +27,18 @@ public class SimAcHypeHops1127Tests implements FabricClientGameTest {
     /** The small rooms of the floor (his 11-27 log's congested rooms). */
     private static final Set<String> SMALL = Set.of("Hallway", "Grass Ruin", "Perch", "Cages", "Carpets", "Painting",
             "Silver Sword", "Banners", "Mossy", "Waterfall");
-    /** Origin ab18187cb on this floor (26.3 cheat): the small rooms' room ticks and the floor's. The branch must beat both. */
-    private static final int ORIGIN_SMALL = Integer.getInteger("testkit.hypehopsOriginSmall", 100000);
-    private static final int ORIGIN_TOTAL = Integer.getInteger("testkit.hypehopsOriginTotal", 100000);
+    /**
+     * Origin ab18187cb on this floor, three runs on the second PC (26.3 cheat): small rooms 262/266/270 ticks, the floor
+     * 377/386/382, trips priced 187/205/186 against 237/230/242 really taken (11-23% under). The sim's etherwarp lands in
+     * ~2 ticks (Hypixel's in 4-5), so a hop's gain over a trip barely shows here: the rooms must be no slower than origin's
+     * mean plus 3%, and the trips' price must be within 8% of what they took.
+     */
+    private static final int ORIGIN_SMALL = 266;
+    private static final int ORIGIN_TOTAL = 382;
+    private static final double SLACK = 1.03;
+    private static final double PRICE_UNDER_MAX = 0.08;
+    private static final java.util.regex.Pattern TRIP = java.util.regex.Pattern.compile(
+            "\\[AutoClear\\] trip time: etherwarp .* - (\\d+) tick\\(s\\), \\d+ use\\(s\\) sent, priced ~(\\d+)$");
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -64,6 +73,7 @@ public class SimAcHypeHops1127Tests implements FabricClientGameTest {
         }
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
         ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
+        println("floor start");
         int hopsBefore = counter(ctx, "planHops");
         int movesBefore = counter(ctx, "killPlanMoves");
         List<SimAutoClearSpeedTests.RoomTime> rooms = new ArrayList<>();
@@ -96,6 +106,14 @@ public class SimAcHypeHops1127Tests implements FabricClientGameTest {
         println("plan hops " + hopsBefore + " -> " + hopsAfter + ", plan moves " + movesBefore + " -> " + movesAfter
                 + "; small rooms " + small + " ticks (origin " + ORIGIN_SMALL + "), floor " + total + " ticks (origin "
                 + ORIGIN_TOTAL + ")");
+        int[] price = tripPrices();
+        double under = price[0] == 0 ? 1.0 : (price[0] - price[1]) / (double) price[0];
+        println("trips " + price[2] + ": took " + price[0] + " ticks, priced " + price[1] + String.format(java.util.Locale.US,
+                " (%.0f%% under)", under * 100));
+        if (price[2] < 20 || under > PRICE_UNDER_MAX) {
+            problems.add(String.format(java.util.Locale.US, "%d trips took %d ticks and were priced %d (%.0f%% under, want at"
+                    + " most %.0f%%)", price[2], price[0], price[1], under * 100, PRICE_UNDER_MAX * 100));
+        }
         long notCleared = rooms.stream().filter(r -> !r.cleared()).count();
         if (rooms.size() < 10 || notCleared > 0) {
             problems.add(rooms.size() + " room line(s), " + notCleared + " not cleared - the floor was not cleared");
@@ -103,16 +121,40 @@ public class SimAcHypeHops1127Tests implements FabricClientGameTest {
         if (hopsBefore < 0 || hopsAfter <= hopsBefore) {
             problems.add("no hop toward a group went from a room plan (plan hops " + hopsBefore + " -> " + hopsAfter + ")");
         }
-        if (small >= ORIGIN_SMALL) {
-            problems.add("the small rooms took " + small + " ticks, not under origin's " + ORIGIN_SMALL);
+        if (small > ORIGIN_SMALL * SLACK) {
+            problems.add("the small rooms took " + small + " ticks, over origin's " + ORIGIN_SMALL + " + 3%");
         }
-        if (total >= ORIGIN_TOTAL) {
-            problems.add("the floor's rooms took " + total + " ticks, not under origin's " + ORIGIN_TOTAL);
+        if (total > ORIGIN_TOTAL * SLACK) {
+            problems.add("the floor's rooms took " + total + " ticks, over origin's " + ORIGIN_TOTAL + " + 3%");
         }
         if (!problems.isEmpty()) {
             throw new AssertionError(problems.size() + " problem(s): " + String.join("; ", problems));
         }
         println("PASS");
+    }
+
+    /** From this client's log after "floor start": {ticks taken, ticks priced, trips} of the in-room etherwarp trips. */
+    private static int[] tripPrices() {
+        int[] out = new int[3];
+        java.nio.file.Path log = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("logs/latest.log");
+        boolean on = false;
+        try {
+            for (String line : java.nio.file.Files.readAllLines(log)) {
+                if (line.contains("[" + NAME + "] floor start")) {
+                    on = true;
+                    out = new int[3];
+                }
+                java.util.regex.Matcher m;
+                if (on && !line.contains("(failed)") && (m = TRIP.matcher(line)).find()) {
+                    out[0] += Integer.parseInt(m.group(1));
+                    out[1] += Integer.parseInt(m.group(2));
+                    out[2]++;
+                }
+            }
+        } catch (java.io.IOException e) {
+            println("could not read " + log + ": " + e);
+        }
+        return out;
     }
 
     private static int counter(ClientGameTestContext ctx, String method) {
