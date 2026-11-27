@@ -355,6 +355,9 @@ public class SimAp1126Tests implements FabricClientGameTest {
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.QuizSolverConfig"), "setEnabled", true);
             // Auto Ice Fill acts only with its solver on; an earlier case of the session may have left it off.
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.IceFillSolverConfig"), "setEnabled", true);
+            // An earlier case may leave Auto Close Chest off, and the Ice Fill reward chest window then stalls the run
+            // (rewardchest-screen-stall-1127 owns that fix): the Quiz after Ice Fill is what this case judges.
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig"), "setEnabled", true);
             Object as = ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig");
             ModUnderTest.set(as, "setQuizFirst", quizFirst);
             ModUnderTest.set(as, "setIceFillFirst", true);
