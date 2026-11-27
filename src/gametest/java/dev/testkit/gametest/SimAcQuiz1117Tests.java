@@ -248,6 +248,13 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (name.equals(SECRET) || name.equals(ROUTES) || isReturn(name) || name.equals(EARLY)) {
                 ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"), "setAutoClearRooms", true);
             }
+            if (name.equals(EARLY)) {
+                // Run alone nothing else switches Auto Routes on ("Auto Routes is off - no secret routes this run"): as 1017.
+                Object ar = ModUnderTest.config("com.killer560.hub.autoroutes.AutoRoutesConfig");
+                ModUnderTest.set(ar, "setEnabled", true);
+                ModUnderTest.set(ar, "setLegitMode", false);
+                ModUnderTest.set(ar, "setStartFromStartNodeOnly", true);
+            }
             if (isReturn(name) || name.equals(EARLY)) {
                 // The goal: Solo 300 or Party Secrets (the Mode setting since apmenu-1121, the Run Mode before it).
                 Object as = ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig");
@@ -620,6 +627,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                             + trip + ") with " + rooms + " route(s) still listed: " + l.substring(l.indexOf("[AutoSecret]")));
                 }
             }
+        }
+        if (log.stream().anyMatch(l -> l.contains("Auto Routes is off - no secret routes"))) {
+            failures.add("Auto Routes was off: no route could run");
         }
         println(name, "countdowns filled with a route " + filled + " (late " + lateRuns + "), returns to the Quiz " + backs);
         if (newJar && lateRuns < 1) {
