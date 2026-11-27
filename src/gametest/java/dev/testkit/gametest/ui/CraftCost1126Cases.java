@@ -335,6 +335,8 @@ final class CraftCost1126Cases {
         c.ticks(8);
         pointer(c, 10);
         c.onClient(mc -> Mod.staticCall(CC, "noteClickForTest"));
+        Object copied1 = c.onClient(mc -> Mod.staticCall(CC, "copiedForTest"));
+        c.check("8".equals(copied1), "with no Supercraft amount the click copied " + copied1 + ", not the 1x amount 8");
         openChild(c, 1);
         List<String> got = lines(c);
         c.note("child after a click (8 needed): " + got);
@@ -453,7 +455,16 @@ final class CraftCost1126Cases {
             pointer(c, -1);
             List<String> plain = lines(c);
             c.note("real menu, not hovered: " + plain);
-            c.check(plain.size() == 4 && plain.stream().noneMatch(CraftCost1126Cases::amountParens), "real menu unhovered: " + plain);
+            List<String> want = List.of("Craft Cost  " + fmt(c, 4032000) + " (" + fmt(c, 32256000) + ")",
+                    "32x (256x) Enchanted Lapis Lazuli Block  " + fmt(c, 3072000) + " (" + fmt(c, 24576000) + ")",
+                    "80x (640x) Absolute Ender Pearl  " + fmt(c, 960000) + " (" + fmt(c, 7680000) + ")",
+                    "Instant Buy  " + fmt(c, 4200000) + " (" + fmt(c, 33600000) + ")");
+            c.check(plain.equals(want), "real menu with the mouse away from the Supercraft item shows no N-craft amounts: " + plain);
+            // A click on an ingredient copies its N-craft amount (the Supercraft amount is set here) as a plain number.
+            pointer(c, 10);
+            c.onClient(mc -> Mod.staticCall(CC, "noteClickForTest"));
+            Object copied = c.onClient(mc -> Mod.staticCall(CC, "copiedForTest"));
+            c.check("256".equals(copied), "the ingredient click copied " + copied + ", not 256");
             pointer(c, 32);
             List<String> got = lines(c);
             c.note("real menu, Supercraft hovered: " + got);
@@ -462,6 +473,15 @@ final class CraftCost1126Cases {
                     && got.get(1).equals("32x (256x) Enchanted Lapis Lazuli Block  " + fmt(c, 3072000) + " (" + fmt(c, 24576000) + ")")
                     && got.get(2).equals("80x (640x) Absolute Ender Pearl  " + fmt(c, 960000) + " (" + fmt(c, 7680000) + ")")
                     && got.get(3).equals("Instant Buy  " + fmt(c, 4200000) + " (" + fmt(c, 33600000) + ")"), "real menu hovered: " + got);
+            close(c);
+            // The crafting table ("Craft Item") right after a recipe menu: its empty grid shows nothing, never the last recipe's rows.
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, new ContainerScreen(ChestMenu.sixRows(0, mc.player.getInventory(), new SimpleContainer(54)),
+                        mc.player.getInventory(), Component.literal("Craft Item")));
+                return null;
+            });
+            c.ticks(6);
+            c.check(lines(c).isEmpty(), "an empty Craft Item table shows leftover recipe rows: " + lines(c));
             close(c);
         } finally {
             Mod.set(CFG, "setEnabled", wasOn);
