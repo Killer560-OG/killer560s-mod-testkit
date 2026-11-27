@@ -244,10 +244,21 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1127-breakerfall-ping50", c -> caseBreakerFallLag(c, 50, 0));
             s.test("62-argrim-1127-breakerfall-ping100", c -> caseBreakerFallLag(c, 100, 0));
             // newtrap-fall-hold-1127: his own action in the ticks the held column dig goes out (100 ms).
-            s.test("62-argrim-1127-breakerfall-same-use", c -> caseBreakerFallLag(c, 100, 0, dev.testkit.gametest.SameTick.Act.USE));
-            s.test("62-argrim-1127-breakerfall-same-attack", c -> caseBreakerFallLag(c, 100, 0, dev.testkit.gametest.SameTick.Act.ATTACK));
-            s.test("62-argrim-1127-breakerfall-same-swap", c -> caseBreakerFallLag(c, 100, 0, dev.testkit.gametest.SameTick.Act.SWAP));
-            s.test("62-argrim-1127-breakerfall-same-tp", c -> caseBreakerFallLag(c, 100, 0, dev.testkit.gametest.SameTick.Act.TP));
+            // newtrap-sametick-fix-1127: at 100 ms ("same-") and 0 ms ("same0-"), plus a container click, his queued right
+            // click and a second fall straight after the first ("again", his use in both).
+            for (int ms : new int[]{100, 0}) {
+                String pre = "62-argrim-1127-breakerfall-same" + (ms == 0 ? "0" : "") + "-";
+                s.test(pre + "use", c -> caseBreakerFallLag(c, ms, 0, dev.testkit.gametest.SameTick.Act.USE));
+                s.test(pre + "useclick", c -> caseBreakerFallLag(c, ms, 0, dev.testkit.gametest.SameTick.Act.USE_CLICK));
+                s.test(pre + "attack", c -> caseBreakerFallLag(c, ms, 0, dev.testkit.gametest.SameTick.Act.ATTACK));
+                s.test(pre + "swap", c -> caseBreakerFallLag(c, ms, 0, dev.testkit.gametest.SameTick.Act.SWAP));
+                s.test(pre + "tp", c -> caseBreakerFallLag(c, ms, 0, dev.testkit.gametest.SameTick.Act.TP));
+                s.test(pre + "click", c -> caseBreakerFallLag(c, ms, 0, dev.testkit.gametest.SameTick.Act.CLICK));
+                s.test(pre + "again", c -> {
+                    caseBreakerFallLag(c, ms, 0, dev.testkit.gametest.SameTick.Act.USE);
+                    caseBreakerFallLag(c, ms, 0, dev.testkit.gametest.SameTick.Act.USE);
+                });
+            }
             // Multi Break at one a server tick (mod multibreak-1102): ten blocks round him, back to back; repeat with
             // -PmultiBreakRepeat=N (names "#k").
             for (int k = 1; k <= Integer.getInteger("testkit.multiBreakRepeat", 1); k++) {
@@ -2490,9 +2501,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.waitTicks(20);
         long m = LogTap.mark();
         double fallFrom = p[1] - 0.2;
+        dev.testkit.gametest.SameTick.Act A = dev.testkit.gametest.SameTick.Act.ATTACK;
+        if (act == A) {
+            // An interaction entity round the whole fall, so his left click has a target whatever the breaker's turns left
+            // his look on (newtrap-sametick-fix-1127: with nothing in his crosshair the click went nowhere).
+            c.server().command(String.format(Locale.ROOT, "summon minecraft:interaction %.2f %.2f %.2f {width:6f,height:16f,"
+                    + "response:true,Tags:[\"k560fall\"]}", p[0], p[1] - (stand + 1 - F) - 1, p[2]));
+        }
+        if (act == dev.testkit.gametest.SameTick.Act.CLICK) {
+            c.server().command("item replace entity @a hotbar.8 with air"); // his click's slot (SameTick: left empty)
+        }
+        // His left click every third tick: the breaker waits a tick for each (his own dig on a block is a second dig in the
+        // server tick, MultiBreak), so one every tick would hold the column for the whole fall.
         dev.testkit.gametest.SameTick st = act == null ? null : ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(
-                act, 1, pk -> pk instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket, 7, 8)
+                act, act == A ? 3 : 1, pk -> pk instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket, 7, 8)
                 .armedBy(() -> mc.player != null && mc.player.getY() < fallFrom));
+        int[] tps = {0};
         startSampling(ctx);
         session.hx().call("dungeon.groundWatch", "on", true);
         boolean gone;
@@ -2514,7 +2538,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(ms + stallMs));
             }
             check(onPillar, "he never got over the pillar (at " + relPos(ctx) + ")");
+            if (act == dev.testkit.gametest.SameTick.Act.CLICK) {
+                ctx.runOnClient(mc -> dev.testkit.compat.McCompat.setScreen(mc,
+                        new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+            }
             gone = waitFor(ctx, 160, () -> {
+                // His teleport accept in the fall's dig ticks: three server teleports where he is, three ticks apart.
+                if (act == dev.testkit.gametest.SameTick.Act.TP && tps[0] < 9
+                        && ctx.computeOnClient(mc -> mc.player.getY() < fallFrom) && tps[0]++ % 3 == 0) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
                 for (int y = F; y <= colTop; y++) {
                     if (!blockAir(ctx, 13, y, 12)) {
                         return false;
@@ -2528,11 +2561,24 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             at = relPos(ctx);
         } finally {
             session.hx().call("dungeon.groundWatch", "on", false);
-            ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.Latency.remove();
+                if (act == dev.testkit.gametest.SameTick.Act.CLICK) dev.testkit.compat.McCompat.setScreen(mc, null);
+            });
+            if (act == A) c.server().command("kill @e[type=minecraft:interaction,tag=k560fall]");
         }
         printTrace("breaker fall lag", s);
         if (st != null) {
-            dev.testkit.gametest.SameTick.judge(c, st, "breakerfall " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+            // On the wire: his use / right click / container click shares a server tick with a breaker dig and never
+            // comes after it (a use after a START is GrimAC PacketOrderI, newtrap-sametick-fix-1127). His left click
+            // never shares one (the dig waits a tick for it); a swap or a teleport accept only has to go out.
+            boolean shares = act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.USE_CLICK
+                    || act == dev.testkit.gametest.SameTick.Act.CLICK;
+            int after = st.playerAfterFeature();
+            dev.testkit.gametest.SameTick.judge(c, st, "breakerfall " + act, shares ? dev.testkit.gametest.SameTick.Expect.SHARE
+                    : act == A ? dev.testkit.gametest.SameTick.Expect.APART : dev.testkit.gametest.SameTick.Expect.ACTED);
+            check(!shares || after == 0, "breakerfall " + act + ": his packet followed a breaker dig in " + after
+                    + " server tick(s) (GrimAC PacketOrderI)");
         }
         int digs = count(s, "player_action");
         long corrections = LogTap.since(m).stream().filter(l -> l.contains("[Correction] Auto Routes")).count();
