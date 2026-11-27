@@ -1,6 +1,5 @@
 package dev.testkit.gametest;
 
-import dev.testkit.compat.McCompat;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
@@ -95,34 +94,32 @@ public class SimAcLooking1127 {
             ModUnderTest.set(map, "setEnabled", true);
             ModUnderTest.set(map, "setInteractiveMapEnabled", true);
         });
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class},
-                new Object[]{"gametest"}));
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
-                new Object[]{false}));
+        String code = System.getProperty("testkit.mobfloorCode", "");
         List<String> failures = new ArrayList<>();
         try {
+            // a real world: the fixed F7 with mobs that 1121-sim-acslow uses (same floor for a branch and its base)
+            if (code.isBlank()) {
+                System.setProperty("testkit.mobfloorCode", SimAcBloodFirst1118Tests.FIXED_FLOOR);
+            }
+            List<String> problems = new ArrayList<>();
+            SimMobFloorTests.buildMobFloor(ctx, problems, new ArrayList<>());
+            if (ctx.computeOnClient(mc -> mc.level == null || mc.player == null)) {
+                throw new AssertionError("the sim floor did not load: " + problems);
+            }
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
+                    new Object[]{false}));
             ctx.waitTicks(20);
             body.run(ctx, name, failures);
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
+            if (code.isBlank()) {
+                System.clearProperty("testkit.mobfloorCode");
+            }
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
                     new Object[]{true}));
-            ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
-            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setEnabled", false));
-            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "leave"));
-            ctx.runOnClient(mc -> mc.execute(() -> {
-                if (mc.level != null) {
-                    mc.level.disconnect(Component.literal("scenario over"));
-                    mc.disconnectWithSavingScreen();
-                }
-            }));
-            ctx.waitFor(mc -> mc.level == null && mc.getSingleplayerServer() == null);
-            ctx.waitTicks(40);
-            ctx.runOnClient(mc -> mc.execute(() ->
-                    McCompat.setScreen(mc, new net.minecraft.client.gui.screens.TitleScreen())));
-            ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
+            SimMobFloorTests.leave(ctx);
         }
         if (!failures.isEmpty()) {
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
