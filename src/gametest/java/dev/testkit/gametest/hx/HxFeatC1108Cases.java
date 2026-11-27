@@ -32,6 +32,7 @@ final class HxFeatC1108Cases {
         s.test("1108-puzzlehud-rows", HxFeatC1108Cases::puzzleRows);
         s.test("1109-puzzlehud-funnymap", HxFeatC1108Cases::puzzleFunnyMap);
         s.test("1118-puzzlehud-stale", HxFeatC1108Cases::puzzleStale);
+        s.test("1126-puzzlehud-tabnames", HxFeatC1108Cases::puzzleTabNames);
         s.test("1108-reparty-run", HxFeatC1108Cases::repartyRun);
         s.test("1108-reparty-notleader", HxFeatC1108Cases::repartyNotLeader);
         s.test("1109-reparty-delay", HxFeatC1108Cases::repartyDelay);
@@ -106,6 +107,47 @@ final class HxFeatC1108Cases {
                 c.check(now.stream().anyMatch(r -> r.contains(own)), own + " missing: " + now);
             }
             c.check(header(c).equals("Puzzles 0/3"), "header " + header(c));
+        } finally {
+            hub(c);
+        }
+    }
+
+    /**
+     * puzzle-count-1of6-1126 (his 8:56 PM F7: "Puzzles 1/6" with five puzzles): the map names the blaze puzzle "Higher Blaze"
+     * (or "Lower Blaze"), the tab list "Higher Or Lower", and the seeded map row was a second, never-solved row. Every map
+     * puzzle name must give the tab list's name, and the HUD must count each puzzle once.
+     */
+    private static void puzzleTabNames(Session c) {
+        // Map (room database) name -> tab list name, for every puzzle room.
+        Map<String, String> pairs = new java.util.LinkedHashMap<>();
+        for (String same : List.of("Boulder", "Creeper Beams", "Ice Fill", "Ice Path", "Quiz", "Teleport Maze", "Three Weirdos",
+                "Tic Tac Toe", "Water Board", "Bomb Defuse")) {
+            pairs.put(same, same);
+        }
+        pairs.put("Higher Blaze", "Higher Or Lower");
+        pairs.put("Lower Blaze", "Higher Or Lower");
+        for (Map.Entry<String, String> e : pairs.entrySet()) {
+            Object got = c.onClient(mc -> Mod.staticCall("scorecalc.ScoreCalculatorFeature", "tabPuzzleName", e.getKey()));
+            c.check(e.getValue().equals(got), "map name " + e.getKey() + " gives tab name " + got + ", expected " + e.getValue());
+        }
+        try (Settings set = new Settings(c).with(PUZZLE_CFG, "Enabled", true)) {
+            for (String blaze : List.of("Higher Blaze", "Lower Blaze")) {
+                dungeon(c, "puzzles", List.of(Map.of("name", "Higher Or Lower", "state", "§r§a" + DONE),
+                        Map.of("name", "Creeper Beams", "state", "§r§e" + OPEN),
+                        Map.of("name", "Ice Fill", "state", "§r§e" + OPEN),
+                        Map.of("name", "Three Weirdos", "state", "§r§e" + OPEN),
+                        Map.of("name", "Water Board", "state", "§r§e" + OPEN)));
+                c.waitUntil("five tab rows", mc -> ((List<?>) Mod.staticCall(PUZZLE, "rowsForTest")).size() == 5, 80);
+                run(c, () -> Mod.staticCall(PUZZLE, "seedFromMap", List.of(blaze, "Creeper Beams", "Ice Fill", "Three Weirdos",
+                        "Water Board"), System.currentTimeMillis()));
+                c.ctx().waitTicks(10);
+                List<String> now = rows(c);
+                c.note(blaze + ": header " + header(c) + ", rows " + now);
+                c.check(now.size() == 5, blaze + " on the map: " + now.size() + " rows, expected 5: " + now);
+                c.check(header(c).equals("Puzzles 1/5"), blaze + " on the map: header " + header(c) + ", expected Puzzles 1/5");
+                c.check(now.stream().filter(r -> r.contains("Higher Or Lower")).count() == 1
+                        && now.stream().noneMatch(r -> r.contains("Blaze")), blaze + " on the map: blaze rows " + now);
+            }
         } finally {
             hub(c);
         }
