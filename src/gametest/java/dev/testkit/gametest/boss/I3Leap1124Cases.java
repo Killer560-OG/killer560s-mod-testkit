@@ -83,9 +83,8 @@ final class I3Leap1124Cases {
         // the mod's settings menu / Interactive Map as with no screen; the leap menu it opens takes the mod screen's place.
         s.test("1126-modscreen-leap-menu", c -> underModScreen(c, dev.testkit.gametest.ModScreenOpen.Which.MENU));
         s.test("1126-modscreen-leap-map", c -> underModScreen(c, dev.testkit.gametest.ModScreenOpen.Which.MAP));
-        for (String act : new String[] {"swap", "second"}) {
-            s.test("1126-modscreen-same-leap-" + act, c -> sameTickUnderMenu(c, act));
-        }
+        s.test("1126-modscreen-same-leap-swap", c -> sameTickUnderMenu(c, "swap")); // literal names: the train greps them
+        s.test("1126-modscreen-same-leap-second", c -> sameTickUnderMenu(c, "second"));
     }
 
     private static void openModScreen(Session c, dev.testkit.gametest.ModScreenOpen.Which which) {
