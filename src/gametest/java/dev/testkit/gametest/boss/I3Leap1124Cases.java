@@ -83,7 +83,7 @@ final class I3Leap1124Cases {
         // the mod's settings menu / Interactive Map as with no screen; the leap menu it opens takes the mod screen's place.
         s.test("1126-modscreen-leap-menu", c -> underModScreen(c, dev.testkit.gametest.ModScreenOpen.Which.MENU));
         s.test("1126-modscreen-leap-map", c -> underModScreen(c, dev.testkit.gametest.ModScreenOpen.Which.MAP));
-        for (String act : new String[] {"attack", "swap", "second"}) {
+        for (String act : new String[] {"swap", "second"}) {
             s.test("1126-modscreen-same-leap-" + act, c -> sameTickUnderMenu(c, act));
         }
     }
@@ -123,42 +123,23 @@ final class I3Leap1124Cases {
         }
     }
 
-    /** Under the settings menu his keys go to the screen, so his attack / swap come straight from the game mode / inventory,
-     *  in the very tick the device line starts the leap; "second" is a second device line in that tick (one leap). */
+    /** Under the settings menu his keys go to the screen, so his swap comes straight from the inventory, in the very tick
+     *  the device line starts the leap; "second" is a second device line in that tick (one leap). No attack case: vanilla
+     *  handles the attack key only with no screen shown, so he cannot attack in that tick (a raw gameMode.attack skips the
+     *  swing and ActionGate and drew experimental PacketOrderB on its own, lm 11-27). */
     private static void sameTickUnderMenu(Session c, String act) throws Exception {
         if (!cheat()) {
             c.note("legit jar: Fast Leap is cheat-only");
             return;
         }
-        AutoCloseable on = setUp(c, "AUTO", X, Z, ACTIVE, act.equals("attack"));
+        AutoCloseable on = setUp(c, "AUTO", X, Z, ACTIVE, false);
         try {
             String me = self(c);
-            if (act.equals("attack")) {
-                c.onClient(mc -> {
-                    mc.player.setXRot(22f);
-                    return null;
-                });
-                c.ctx().waitTicks(4);
-            }
             openModScreen(c, dev.testkit.gametest.ModScreenOpen.Which.MENU);
             WireCapture.start();
             c.ctx().runOnClient(mc -> {
                 Mod.staticCall(TRACKER, "onChat", device(me));
                 switch (act) {
-                    case "attack" -> {
-                        net.minecraft.world.entity.Entity foe = mc.crosshairPickEntity;
-                        if (foe == null && mc.level != null) {
-                            for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
-                                if (e != mc.player && e instanceof net.minecraft.world.entity.LivingEntity
-                                        && (foe == null || e.distanceTo(mc.player) < foe.distanceTo(mc.player))) {
-                                    foe = e;
-                                }
-                            }
-                        }
-                        if (foe != null) {
-                            mc.gameMode.attack(mc.player, foe);
-                        }
-                    }
                     case "swap" -> mc.player.getInventory().setSelectedSlot(1);
                     default -> Mod.staticCall(TRACKER, "onChat", device(me));
                 }
@@ -171,12 +152,6 @@ final class I3Leap1124Cases {
             int clicks = count("ContainerClick");
             c.check(leapTick >= 0, "no leap packet went out: " + ticks());
             switch (act) {
-                case "attack" -> {
-                    int hit = Math.max(firstTick("AttackPacket"), firstTick("InteractPacket"));
-                    c.check(hit >= 0, "his attack never went out: " + ticks());
-                    c.check(leapTick >= hit + 1, "the leap went in or before his attack's tick (attack " + hit + ", leap "
-                            + leapTick + "): " + ticks());
-                }
                 case "swap" -> c.check(firstTick("SetCarriedItem") >= 0, "his hotbar swap never went out: " + ticks());
                 default -> c.check(count("UseItem") == 1, "two device lines in one tick: " + count("UseItem") + " uses, want 1");
             }
