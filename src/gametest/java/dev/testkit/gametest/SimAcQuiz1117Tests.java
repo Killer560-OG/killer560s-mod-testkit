@@ -632,7 +632,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (l.contains("[AutoClear] Quiz countdown")) {
                 println(name, "  " + l.replaceAll("^.*\\[AutoClear\\] ", ""));
             }
-            if (secret && l.contains("[AutoSecret] Quiz:") && l.contains("meanwhile (")) {
+            // A countdown filled by clearing the room it already stands in ("... - fits, clearing it now") is a gap pick too.
+            if (secret && l.contains("[AutoSecret] Quiz:") && (l.contains("meanwhile (") || l.contains("fits, clearing it now"))) {
                 gaps++;
                 println(name, "  " + l.substring(l.indexOf("[AutoSecret]")));
                 Matcher g = GAP_ROOM.matcher(l);
