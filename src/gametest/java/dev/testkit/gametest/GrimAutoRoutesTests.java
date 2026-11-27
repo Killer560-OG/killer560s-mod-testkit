@@ -244,8 +244,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1127-breakerfall-ping50", c -> caseBreakerFallLag(c, 50, 0));
             s.test("62-argrim-1127-breakerfall-ping100", c -> caseBreakerFallLag(c, 100, 0));
             // newtrap-fall-hold-1127: his own action in the ticks the held column dig goes out (100 ms).
-            // newtrap-sametick-fix-1127: at 100 ms ("same-") and 0 ms ("same0-"), plus a container click, his queued right
-            // click and a second fall straight after the first ("again", his use in both).
+            // newtrap-sametick-fix-1127: at 100 ms ("same-") and 0 ms ("same0-"), plus his queued right click and a second
+            // fall straight after the first ("again", his use in both). No container click: any open screen stops the route
+            // (RouteExecutor), so no breaker dig can share a tick with one (the click run sent one dig, before the screen).
             for (int ms : new int[]{100, 0}) {
                 String pre = "62-argrim-1127-breakerfall-same" + (ms == 0 ? "0" : "") + "-";
                 s.test(pre + "use", c -> caseBreakerFallLag(c, ms, 0, dev.testkit.gametest.SameTick.Act.USE));
@@ -253,7 +254,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test(pre + "attack", c -> caseBreakerFallLag(c, ms, 0, dev.testkit.gametest.SameTick.Act.ATTACK));
                 s.test(pre + "swap", c -> caseBreakerFallLag(c, ms, 0, dev.testkit.gametest.SameTick.Act.SWAP));
                 s.test(pre + "tp", c -> caseBreakerFallLag(c, ms, 0, dev.testkit.gametest.SameTick.Act.TP));
-                s.test(pre + "click", c -> caseBreakerFallLag(c, ms, 0, dev.testkit.gametest.SameTick.Act.CLICK));
                 s.test(pre + "again", c -> {
                     caseBreakerFallLag(c, ms, 0, dev.testkit.gametest.SameTick.Act.USE);
                     caseBreakerFallLag(c, ms, 0, dev.testkit.gametest.SameTick.Act.USE);
