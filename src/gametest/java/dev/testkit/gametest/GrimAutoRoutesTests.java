@@ -1899,12 +1899,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
-        setBlocks(ctx, Map.of(new int[]{13, F, 14}, "minecraft:cracked_stone_bricks",
-                new int[]{13, F + 1, 14}, "minecraft:cracked_stone_bricks",
-                new int[]{7, F, 14}, "minecraft:cracked_stone_bricks",
-                new int[]{7, F + 1, 14}, "minecraft:cracked_stone_bricks"));
-        writeRoute(ctx, List.of(ew(6, 14, 10, 14, true), node("BOOM", 10, 14, relYawTo(10, 14, 13, 14), 0f),
-                node("BOOM", 10, 14, relYawTo(10, 14, 7, 14), 0f)));
+        setBlocks(ctx, Map.of(new int[]{10, F, 17}, "minecraft:cracked_stone_bricks",
+                new int[]{10, F + 1, 17}, "minecraft:cracked_stone_bricks",
+                new int[]{10, F, 11}, "minecraft:cracked_stone_bricks",
+                new int[]{10, F + 1, 11}, "minecraft:cracked_stone_bricks"));
+        writeRoute(ctx, List.of(ew(6, 14, 10, 14, true), node("BOOM", 10, 14, relYawTo(10, 14, 10, 17), 0f),
+                node("BOOM", 10, 14, relYawTo(10, 14, 10, 11), 0f)));
         c.hx().call("dungeon.reset");
         JsonObject gap = new JsonObject();
         gap.addProperty("ticks", 12);
@@ -1926,8 +1926,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             long m = LogTap.mark();
             startSampling(ctx);
             warpOnto(ctx, 6.5, 18.5, 6, 14);
-            boolean gone = waitFor(ctx, 160, () -> blockAir(ctx, 13, F + 1, 14) && blockAir(ctx, 7, F + 1, 14)
-                    && blockAir(ctx, 13, F, 14) && blockAir(ctx, 7, F, 14));
+            boolean gone = waitFor(ctx, 160, () -> blockAir(ctx, 10, F + 1, 17) && blockAir(ctx, 10, F + 1, 11)
+                    && blockAir(ctx, 10, F, 17) && blockAir(ctx, 10, F, 11));
             ctx.waitTicks(10);
             cmd(ctx, "/ar stop");
             ctx.waitTicks(5);
@@ -1943,8 +1943,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     .getAsInt() + " dropped, resent " + again + ", both walls gone " + gone);
             check(stats.get("boomDrops").getAsInt() >= 1, "the server dropped no boom, so the case proves nothing");
             check(again >= 1, "boom #2 was dropped but never sent again");
-            check(gone, "the dropped boom's wall still stands (east " + blockAir(ctx, 13, F + 1, 14) + ", west "
-                    + blockAir(ctx, 7, F + 1, 14) + ")");
+            check(gone, "the dropped boom's wall still stands (east " + blockAir(ctx, 10, F + 1, 17) + ", other "
+                    + blockAir(ctx, 10, F + 1, 11) + ")");
             noteFlags(c, s);
         } finally {
             c.hx().call("dungeon.boomGap", new JsonObject());
