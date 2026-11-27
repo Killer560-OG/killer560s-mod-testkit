@@ -173,6 +173,7 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
                         new Object[]{r.name()}));
             }
         }
+        ctx.waitTicks(60);   // the run's live mobs are placed a little after it starts
         int emptied = emptyRoom(ctx);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
                 new Object[]{ROOM}));
@@ -207,6 +208,7 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
             return;
         }
         ctx.waitTicks(20);
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setEnabled", true));
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "noLandForTest", new Class<?>[]{boolean.class},
                 new Object[]{true}));
