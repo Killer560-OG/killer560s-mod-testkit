@@ -1,5 +1,6 @@
 package dev.testkit.gametest;
 
+import dev.testkit.gametest.mod.Mod;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.loader.api.FabricLoader;
@@ -161,32 +162,18 @@ public class ModScreensLogicTests implements FabricClientGameTest {
         if (mod < 60) {
             problems.add("only " + mod + " mod screen classes found: the jar walk did not work");
         }
-        List<String> live = ctx.computeOnClient(mc -> {
-            List<String> out = new ArrayList<>();
-            Screen before = dev.testkit.compat.McCompat.screen(mc);
-            try {
-                dev.testkit.compat.McCompat.setScreen(mc, null);
-                if (!may(mc)) out.add("no screen: automation may not run");
-                ModScreenOpen.open(mc, ModScreenOpen.Which.MENU);
-                if (!may(mc)) out.add("the settings menu holds automation back");
-                ModScreenOpen.open(mc, ModScreenOpen.Which.MAP);
-                if (!may(mc)) out.add("the Interactive Map holds automation back");
-                dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.ChatScreen("", false));
-                if (may(mc)) out.add("chat does not hold automation back");
-            } catch (Throwable t) {
-                out.add("live check threw " + t);
-            } finally {
-                dev.testkit.compat.McCompat.setScreen(mc, before);
-            }
-            return out;
-        });
-        problems.addAll(live);
+        // A logic case has no world (setScreen(null) shows the title screen, chat needs a player), so the live gate is
+        // asked of classes here; the sim/argrim/ap3 1126 cases open the real screens in a world.
+        if (!rule(Mod.cls("gui.ModScreen"))) problems.add("the settings menu holds automation back");
+        if (!rule(Mod.cls("livemap.InteractiveMapScreen"))) problems.add("the Interactive Map holds automation back");
+        if (rule(net.minecraft.client.gui.screens.ChatScreen.class)) problems.add("chat does not hold automation back");
+        if (rule(net.minecraft.client.gui.screens.PauseScreen.class)) problems.add("the pause menu does not hold automation back");
+        if (rule(net.minecraft.client.gui.screens.inventory.InventoryScreen.class)) problems.add("the inventory does not hold automation back");
         return problems;
     }
 
-    private static boolean may(net.minecraft.client.Minecraft mc) {
-        return (Boolean) ModUnderTest.staticCall(HELPER, "automationMayRun", new Class<?>[]{net.minecraft.client.Minecraft.class},
-                new Object[]{mc});
+    private static boolean rule(Class<?> c) {
+        return (Boolean) ModUnderTest.staticCall(HELPER, "isModScreenClass", new Class<?>[]{Class.class}, new Object[]{c});
     }
 
     /** Every class (nested and anonymous too) under com.killer560.hub in the loaded mod jar. */
