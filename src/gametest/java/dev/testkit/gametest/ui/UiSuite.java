@@ -597,6 +597,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "390-ui-wither-doors-fill", WitherDoorFillCases::run);
                     UiCase.run(ctx, "391-ui-cheat-tabs", CheatTabsCases::cheatTabs);
                     UiCase.run(ctx, "392-ui-blood-camp", CheatTabsCases::bloodCamp);
+                    UiCase.run(ctx, "1127-ui-aimbank-switch", CheatTabsCases::aimBankSwitch);
                     UiCase.run(ctx, "393-ui-stat-bars", c -> StatBarsCases.run(c, deny));
                     UiCase.run(ctx, "394-ui-hud-boxes", HudBoxCases::run);
                     UiCase.run(ctx, "399-ui-hud-editor-resize", HudEditorCases::resize);

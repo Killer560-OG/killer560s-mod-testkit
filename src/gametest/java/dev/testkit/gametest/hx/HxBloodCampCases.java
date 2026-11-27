@@ -164,6 +164,20 @@ final class HxBloodCampCases {
                         c -> sameTickOutside(c, a, w));
             }
         }
+        // aimbank-player-1127: Human Turn Paths. A/B against the formula turn, and the same-tick cases with a bank turn running.
+        s.test("1127-hx-bloodcamp-aimbank-ab", HxBloodCampCases::aimBankAb);
+        for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE,
+                dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK,
+                dev.testkit.gametest.SameTick.Act.TP}) {
+            s.test("1127-same-bloodaura-aimbank-" + a.name().toLowerCase(Locale.ROOT), c -> {
+                sameBank = true;
+                try {
+                    sameTickOutside(c, a, 1);
+                } finally {
+                    sameBank = false;
+                }
+            });
+        }
         s.test("1118-bloodaura-exclusive", HxBloodCampCases::auraExclusive);
         s.test("1118-bloodaura-norotate", HxBloodCampCases::auraNoRotate);
         s.test("1118-bloodaura-preaim", HxBloodCampCases::auraPreAim);
@@ -4595,6 +4609,147 @@ final class HxBloodCampCases {
     private static boolean sameMiss;
     /** The 1129-same-bloodbest cases: Best Weapon on, a harder shortbow in hotbar 3, and its swap must have gone out. */
     private static boolean sameBest;
+    /** The 1127-same-bloodaura-aimbank cases: the Aura (Rotate) run of {@link #sameTickOutside} with Human Turn Paths on. */
+    private static boolean sameBank;
+
+    // ---- 1127 Human Turn Paths ---------------------------------------------------------------------------------------
+
+    /** One Aura turn of {@link #aimBankAb}: what it measured. */
+    private record AbRun(String mode, double total, int firstMove, int onTarget, int moving, Double attack, long[] bank,
+                         int offGrid, double minErr) {
+        String text() {
+            return String.format(Locale.ROOT, "%s: turned %.1f deg, first move tick %d, on target from tick %d (%s), %d moving"
+                            + " ticks, first server attack %s ticks before the mob was due, closest %.2f deg, %d tick step(s) off the grid,"
+                            + " bank %d path(s) / %d frames / %d off-grid frames / %d fallback(s)", mode, total, firstMove, onTarget,
+                    onTarget < 0 ? "never" : (onTarget - firstMove) * 50 + " ms after the first move", moving,
+                    attack == null ? "none" : String.valueOf(attack), minErr, offGrid, bank[0], bank[1], bank[2], bank[3]);
+        }
+    }
+
+    /**
+     * Human Turn Paths A/B (mod aimbank-player-1127): the 180 turn (the landing spot ~70 degrees to his right, a husk that
+     * dies to one hit) three times: switch OFF (the formula turn, untouched: no bank path played), switch ON with no bank
+     * on disk (falls back to the formula, silently), switch ON with the subset bank loaded (the turn follows a bank path:
+     * it moved, every frame and tick step is a whole number of mouse counts, it lands inside the target and the Aura
+     * clicks). Reports each turn's on-target and click times. Legit jar: nothing turns with the switch on.
+     */
+    private static void aimBankAb(Session c) {
+        boolean cheat = Mod.isCheat();
+        try (HxKit.Settings s = base(c)) {
+            if (cheat) {
+                s.with(BC_CFG, "AuraEnabled", true);
+            }
+            s.with(BC_CFG, "HumanTurnPaths", false);
+            boolean freshOff = c.onClient(mc -> {
+                try {
+                    Object fresh = Mod.cls(BC_CFG).getDeclaredConstructor().newInstance();
+                    return !(Boolean) Mod.call(fresh, "isHumanTurnPaths");
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+            });
+            c.check(freshOff, "a fresh Blood Camp config has Human Turn Paths ON (must default OFF)");
+            watcher(c, WATCHER_IN);
+            double g = c.onClient(HxBloodCampCases::gcd);
+            List<AbRun> runs = new ArrayList<>();
+            for (int mode = 0; mode < 3; mode++) {
+                boolean on = mode > 0;
+                final int m = mode;
+                c.onClient(mc -> {
+                    Mod.call(Mod.cfg(BC_CFG), "setHumanTurnPaths", on);
+                    if (m == 2) {
+                        try {
+                            dev.testkit.gametest.AimBankFixture.load();
+                        } catch (Exception e) {
+                            throw new AssertionError(e);
+                        }
+                    } else {
+                        dev.testkit.gametest.AimBankFixture.unload();
+                    }
+                    return null;
+                });
+                stand(c, AWAY_YAW, 10f);
+                Vec3 eye = c.onClient(mc -> mc.player.getEyePosition());
+                Trip t = trip(c, Mob.FRAGILE, false, 10, null);
+                long[] bank = cheat ? c.onClient(mc -> (long[]) Mod.staticCall(BC, "auraBankStats")) : new long[4];
+                List<float[]> st = steps(t.looks);
+                double total = 0;
+                int moving = 0;
+                int firstMove = -1;
+                int offGrid = 0;
+                for (int i = 0; i < st.size(); i++) {
+                    float[] d = st.get(i);
+                    double mv = Math.hypot(d[0], d[1]);
+                    total += mv;
+                    if (mv > 1e-4) {
+                        moving++;
+                        if (firstMove < 0) {
+                            firstMove = i + 1;
+                        }
+                        for (float v : d) {
+                            double counts = v / g;
+                            if (Math.abs(counts - Math.round(counts)) > 0.02) {
+                                offGrid++;
+                            }
+                        }
+                    }
+                }
+                // On target: the body look within the husk's angular half width (0.4 blocks) of its upper chest.
+                Vec3 chest = t.end == null ? null : t.end.add(0, 1.4, 0);
+                int onTarget = -1;
+                double minErr = Double.NaN;
+                if (chest != null) {
+                    Vec3 to = chest.subtract(eye);
+                    double half = Math.toDegrees(Math.atan2(0.4, to.length()));
+                    minErr = 999;
+                    for (int i = 0; i < t.looks.size(); i++) {
+                        Vec3 dir = Vec3.directionFromRotation(t.looks.get(i)[1], t.looks.get(i)[0]);
+                        double err = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, dir.dot(to.normalize())))));
+                        minErr = Math.min(minErr, err);
+                        if (onTarget < 0 && err < half) {
+                            onTarget = i;
+                        }
+                    }
+                }
+                Double attack = t.serverLead(); // the Aura clicks on the kill timer: lead of its first server attack before due
+                AbRun r = new AbRun(mode == 0 ? "switch OFF" : mode == 1 ? "switch ON, no bank" : "switch ON, bank", total, firstMove,
+                        onTarget, moving, attack, bank, offGrid, minErr);
+                c.note(r.text());
+                runs.add(r);
+                if (!cheat) {
+                    c.check(total < 0.01, "legit jar (" + r.mode + "): he was turned " + total + " degrees");
+                }
+            }
+            if (!cheat) {
+                return;
+            }
+            AbRun off = runs.get(0);
+            AbRun none = runs.get(1);
+            AbRun bank = runs.get(2);
+            c.check(off.bank[0] == 0 && off.bank[3] == 0, "switch OFF still asked the bank (" + off.bank[0] + " paths, "
+                    + off.bank[3] + " fallbacks): OFF must be the formula untouched");
+            c.check(off.total >= 40 && off.attack != null, "switch OFF: the formula turn did not run or click - nothing to compare");
+            c.check(none.bank[0] == 0 && none.bank[3] >= 1 && none.total >= 40 && none.attack != null,
+                    "switch ON with no bank: want the formula turn (0 paths, a fallback) and a click: " + none.text());
+            c.check(bank.bank[0] >= 1, "switch ON with the bank: no bank path was played - the feature did not act");
+            c.check(bank.bank[1] >= 5, "switch ON with the bank: only " + bank.bank[1] + " frames moved the look on a bank path");
+            c.check(bank.bank[2] == 0, bank.bank[2] + " bank frame step(s) are not whole mouse counts");
+            c.check(bank.offGrid == 0, bank.offGrid + " tick step(s) of the bank turn are not whole mouse counts");
+            c.check(bank.total >= 40, "switch ON with the bank: turned only " + bank.total + " degrees");
+            c.check(bank.onTarget >= 0, "switch ON with the bank: the look never came inside the target (closest "
+                    + bank.minErr + " deg)");
+            c.check(bank.attack != null, "switch ON with the bank: the Aura never clicked");
+            c.note(String.format(Locale.ROOT, "A/B first server attack before due: formula %s ticks, bank %s ticks;"
+                            + " on target after the first move: formula %d ms, bank %d ms", off.attack, bank.attack,
+                    off.onTarget < 0 ? -1 : (off.onTarget - off.firstMove) * 50, bank.onTarget < 0 ? -1 : (bank.onTarget - bank.firstMove) * 50));
+        } finally {
+            c.onClient(mc -> {
+                dev.testkit.gametest.AimBankFixture.unload();
+                return null;
+            });
+            c.hx().removeStands();
+        }
+    }
 
     private static void sameTickOutside(Session c, dev.testkit.gametest.SameTick.Act act, int who) {
         sameTickOutside(c, act, who, 0);
@@ -4623,6 +4778,15 @@ final class HxBloodCampCases {
                         .with(BC_CFG, "NeverMiss", true).with(BC_CFG, "WorkOutside", mode == 0).with(BC_CFG, "MoveAround", mode != 0).with(BC_CFG, "WallCorner", mode == 3)
                         .custom(() -> Mod.staticCall(BC, "setHumanClicks", true), () -> Mod.staticCall(BC, "setHumanClicks", false));
                 rememberAs(100);
+                if (sameBank) {
+                    s.with(BC_CFG, "HumanTurnPaths", true).custom(() -> {
+                        try {
+                            dev.testkit.gametest.AimBankFixture.load();
+                        } catch (Exception e) {
+                            throw new AssertionError(e);
+                        }
+                    }, dev.testkit.gametest.AimBankFixture::unload);
+                }
             }
             if (sameMiss) {
                 s.with(BC_CFG, "MissPercent", 100);
@@ -4705,6 +4869,14 @@ final class HxBloodCampCases {
                     }
                 });
                 c.note(act + " run " + (run + 1) + ": " + fmt(t));
+                if (sameBank) {
+                    long[] bs = c.onClient(mc -> (long[]) Mod.staticCall(BC, "auraBankStats"));
+                    c.note(String.format(Locale.ROOT, "run %d bank: %d turn path(s), %d frames moved, %d off the count grid, %d formula fallback(s)",
+                            run + 1, bs[0], bs[1], bs[2], bs[3]));
+                    c.check(bs[0] >= 1 && bs[1] >= 5, act + " run " + (run + 1) + ": no bank turn ran (" + bs[0] + " paths, " + bs[1]
+                            + " frames) - the same-tick case did not test Human Turn Paths");
+                    c.check(bs[2] == 0, bs[2] + " bank frame(s) were not whole mouse counts");
+                }
                 int acted = who == 0 ? t.clicks : intStat(c, "auraAttacks") - aura0 - clicks;
                 c.check(t.inRoom && acted >= 1, act + " run " + (run + 1) + ": the " + (who == 0 ? "Trigger Bot" : "Aura") + " did not act (inRoom "
                         + t.inRoom + ", clicks " + acted + ") - nothing tested");
