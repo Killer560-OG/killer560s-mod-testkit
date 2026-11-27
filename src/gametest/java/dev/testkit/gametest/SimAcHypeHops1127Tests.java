@@ -9,15 +9,17 @@ import java.util.Set;
 
 /**
  * <b>1127-sim-ac-hypehops</b> (mod autoclear-hype-hops-more-1127, killer560 2026-11-27: "it doesnt use the hype to go in
- * a direction enough right now which would save it alot of time in smaller congested spaces") - Auto Clear's room kill
- * plan may hop toward a group with a Wither Impact whose own blast reaches nothing yet (KillPlanner.HOP), then cast from
- * the landing, instead of an etherwarp trip, a swap and a cast; and a trip is priced by what trips planned at that many
- * warps really took.
+ * a direction enough right now which would save it alot of time in smaller congested spaces") - Auto Clear prices an
+ * etherwarp trip by the warps it is planned at AND how far it goes (AutoClearFeature.tripCell), learned from what such
+ * trips took, so every hop-vs-trip, walk-vs-trip and room plan choice weighs a trip at its real time. (A room plan hop
+ * that replaces a trip outright, a dash and the cast from its landing, was built and dropped in fix2: on this floor and
+ * 1020-sim-ac-speed's six it never once beat the trip it would replace, and offered inside the plan search it made the
+ * plans worse, 1127b/c.)
  * <p>
  * 1020-sim-ac-speed's fifth floor (Hallway, Grass Ruin, Perch, Cages, Carpets, Painting, Silver Sword, Banners, Mossy,
  * Waterfall: the small rooms of his 11-27 Hyperion runs), the sim's live starred mobs, Auto Clear alone with the Hyperion
- * (1122-sim-ac-killplan's loadout). Asserts: the floor cleared, at least one plan hop went (the feature acted; a jar
- * without it has no counter), and the small rooms' room ticks and the floor's under what origin ab18187cb took.
+ * (1122-sim-ac-killplan's loadout). Asserts: the floor cleared, the trips' price within 8% of what they took (origin
+ * prices them 17-20% under, so origin fails here), and the small rooms' room ticks and the floor's no slower than origin's.
  */
 public class SimAcHypeHops1127Tests implements FabricClientGameTest {
 
@@ -28,13 +30,14 @@ public class SimAcHypeHops1127Tests implements FabricClientGameTest {
     private static final Set<String> SMALL = Set.of("Hallway", "Grass Ruin", "Perch", "Cages", "Carpets", "Painting",
             "Silver Sword", "Banners", "Mossy", "Waterfall");
     /**
-     * Origin ab18187cb on this floor, three runs on the second PC (26.3 cheat): small rooms 262/266/270 ticks, the floor
-     * 377/386/382, trips priced 187/205/186 against 237/230/242 really taken (11-23% under). The sim's etherwarp lands in
-     * ~2 ticks (Hypixel's in 4-5), so a hop's gain over a trip barely shows here: the rooms must be no slower than origin's
-     * mean plus 3%, and the trips' price must be within 8% of what they took.
+     * Origin 072135d36 on this floor, two runs on the second PC (26.3 cheat): small rooms 487/486 ticks, the floor
+     * 644/641, trips priced 208/203 against 261/245 really taken (17-20% under). (ab18187cb took 377-386: f08924863's
+     * way-out wait added the rest; when that is fixed these numbers come down.) The sim answers a use in the server tick
+     * that reads it, Hypixel ~1.4 ticks later (the network), the same for an etherwarp and a Wither Impact, so hop and trip
+     * compare as on Hypixel. The rooms must be no slower than origin's mean plus 3%.
      */
-    private static final int ORIGIN_SMALL = 266;
-    private static final int ORIGIN_TOTAL = 382;
+    private static final int ORIGIN_SMALL = 487;
+    private static final int ORIGIN_TOTAL = 643;
     private static final double SLACK = 1.03;
     private static final double PRICE_UNDER_MAX = 0.08;
     private static final java.util.regex.Pattern TRIP = java.util.regex.Pattern.compile(
@@ -46,6 +49,14 @@ public class SimAcHypeHops1127Tests implements FabricClientGameTest {
             return;
         }
         ModUnderTest.require("killer560smod");
+        if (!Ap3Crystal1109Cases.cheatBuild()) {
+            // A legit jar: Auto Clear, and so its trip prices, is cheat-only and must not be available there.
+            if ((Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall(AUTO, "isAvailable"))) {
+                throw new AssertionError("Auto Clear is available on a legit jar");
+            }
+            println("PASS (legit jar: Auto Clear is not available)");
+            return;
+        }
         LogTap.install();
         ctx.runOnClient(mc -> AcTickProbe.install());
         ctx.waitTicks(40);
@@ -74,7 +85,6 @@ public class SimAcHypeHops1127Tests implements FabricClientGameTest {
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
         ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
         println("floor start");
-        int hopsBefore = counter(ctx, "planHops");
         int movesBefore = counter(ctx, "killPlanMoves");
         List<SimAutoClearSpeedTests.RoomTime> rooms = new ArrayList<>();
         List<String> problems = new ArrayList<>();
@@ -91,7 +101,6 @@ public class SimAcHypeHops1127Tests implements FabricClientGameTest {
                 }
             }
         }
-        int hopsAfter = counter(ctx, "planHops");
         int movesAfter = counter(ctx, "killPlanMoves");
         int small = 0;
         int total = 0;
@@ -103,7 +112,7 @@ public class SimAcHypeHops1127Tests implements FabricClientGameTest {
             println("room " + r.room() + ": " + r.ticks() + " ticks, " + r.trips() + " trip(s), " + r.uses() + " use(s), "
                     + r.kills() + " kill(s), " + r.how());
         }
-        println("plan hops " + hopsBefore + " -> " + hopsAfter + ", plan moves " + movesBefore + " -> " + movesAfter
+        println("plan moves " + movesBefore + " -> " + movesAfter
                 + "; small rooms " + small + " ticks (origin " + ORIGIN_SMALL + "), floor " + total + " ticks (origin "
                 + ORIGIN_TOTAL + ")");
         int[] price = tripPrices();
@@ -117,9 +126,6 @@ public class SimAcHypeHops1127Tests implements FabricClientGameTest {
         long notCleared = rooms.stream().filter(r -> !r.cleared()).count();
         if (rooms.size() < 10 || notCleared > 0) {
             problems.add(rooms.size() + " room line(s), " + notCleared + " not cleared - the floor was not cleared");
-        }
-        if (hopsBefore < 0 || hopsAfter <= hopsBefore) {
-            problems.add("no hop toward a group went from a room plan (plan hops " + hopsBefore + " -> " + hopsAfter + ")");
         }
         if (small > ORIGIN_SMALL * SLACK) {
             problems.add("the small rooms took " + small + " ticks, over origin's " + ORIGIN_SMALL + " + 3%");
