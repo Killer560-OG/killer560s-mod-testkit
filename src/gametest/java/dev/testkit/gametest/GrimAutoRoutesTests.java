@@ -183,6 +183,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             // playtest-1127am-beamseye: the puzzle autos' own warp (AutoReposition, Creeper Beams and the others) from a fresh
             // sneak, and with his own action / a second warp in the same ticks. A legit jar has no puzzle autos: a PASS row.
+            // Named at runtime; written out for a ready line's preflight: 62-argrim-1127-beamseye-same-use,
+            // 62-argrim-1127-beamseye-same-attack, 62-argrim-1127-beamseye-same-swap, 62-argrim-1127-beamseye-same-tp,
+            // 62-argrim-1127-beamseye-second.
             for (Object[] bc : new Object[][]{{"", null}, {"-same-use", dev.testkit.gametest.SameTick.Act.USE},
                     {"-same-attack", dev.testkit.gametest.SameTick.Act.ATTACK}, {"-same-swap", dev.testkit.gametest.SameTick.Act.SWAP},
                     {"-same-tp", dev.testkit.gametest.SameTick.Act.TP}, {"-second", null}}) {
