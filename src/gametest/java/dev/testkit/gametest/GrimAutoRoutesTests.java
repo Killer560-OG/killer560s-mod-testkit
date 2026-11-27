@@ -1910,20 +1910,29 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         gap.addProperty("ticks", 12);
         c.hx().call("dungeon.boomGap", gap);
         dev.testkit.gametest.SameTick st = null;
+        long m = LogTap.mark();
         try {
             if (act != null) {
+                if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                    // two mobs the crosshair can land on, one each side of the node (the two booms look opposite ways)
+                    for (double z : new double[]{16.0, 13.0}) {
+                        c.server().command(String.format(Locale.ROOT, "summon zombie 10.5 %d %.1f"
+                                + " {NoAI:1b,Invulnerable:1b,Silent:1b}", F, z));
+                    }
+                }
+                // his action starts when the feature logs that it sends the dropped boom again (not during the start warp:
+                // his use with the AOTV in hand is his own warp, which left the route with no boom to send)
                 st = ctx.computeOnClient(mc -> {
                     dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket ap
                                     && ap.getAction() == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
                                     .Action.START_DESTROY_BLOCK, 0, 1)
-                            .armedBy(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
+                            .armedBy(() -> LogTap.since(m).stream().anyMatch(l -> l.contains("sending it again")));
                     t.allow(6);
                     return t;
                 });
                 ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
             }
-            long m = LogTap.mark();
             startSampling(ctx);
             warpOnto(ctx, 6.5, 18.5, 6, 14);
             boolean gone = waitFor(ctx, 160, () -> blockAir(ctx, 10, F + 1, 17) && blockAir(ctx, 10, F + 1, 11)
