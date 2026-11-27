@@ -6739,9 +6739,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         // Off the START node first: a run before this one lands him on it, and a route loaded under him fires node #1,
         // which this case's tp then broke off (62-argrim-1125-tp-armed has that on purpose).
         tpRel(ctx, 6.5, 20.5, 0f, 0f);
-        // Without runWhileOpen there is no route at all: routes always run under the mod's screens since
-        // automation-in-mod-screens-1126 (the Run While Map Open switch is gone), so only the map's own warp is left to test.
-        writeRoute(ctx, runWhileOpen ? List.of(ew(24, 10, 24, 22, true)) : null);
+        // The map's START-node warp needs a route. Since automation-in-mod-screens-1126 the route always runs under the map
+        // (Run While Map Open is gone), so its START etherwarp fires on arrival in both variants; runWhileOpen asserts it.
+        writeRoute(ctx, List.of(ew(24, 10, 24, 22, true)));
         List<Sample> s = List.of();
         try {
             ctx.waitTicks(5);
@@ -6766,7 +6766,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             String screen = ctx.computeOnClient(mc -> String.valueOf(McCompat.screen(mc)));
             int planned = plannedWarps(m);
             List<Sample> uses = useTicks(s);
-            int mapUses = uses.size() - (runWhileOpen ? 1 : 0);
+            boolean routeActed = logHas(m, "Node #1 ETHERWARP acted");
+            int mapUses = uses.size() - (routeActed ? 1 : 0);
             check(logHas(m, "Warping to the start node"), "the map press did not take the START-node warp (cell " + cell
                     + ")");
             check(landed != null, "the map warp did not bring him to the start node (24,10) - at " + relPos(ctx));
@@ -6782,13 +6783,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(landed2 != null, "Run While Map Open: the START node's etherwarp did not fire under the map (at "
                         + relPos(ctx) + ")");
                 check(logHas(m, "Node #1 ETHERWARP acted"), "the route's START node never acted");
-            } else {
-                check(!logHas(m, "Node #1 ETHERWARP acted"), "a route node acted with no route loaded");
-                // The camera never moved, and the body was given back to it once the last warp went out.
-                check(Math.abs(net.minecraft.util.Mth.wrapDegrees(look1[0] - look0[0])) < 0.01f
-                                && Math.abs(look1[1] - look0[1]) < 0.01f,
-                        "his rotation was not given back after the warps: " + look0[0] + "/" + look0[1] + " -> " + look1[0]
-                                + "/" + look1[1]);
             }
             c.note((runWhileOpen ? "map warp then route under the open map: " : "map warp, map open: ") + planned
                     + " planned, " + uses.size() + " use(s), server etherwarps +" + delta(before, "etherwarps")
