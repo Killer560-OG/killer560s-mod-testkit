@@ -157,7 +157,6 @@ final class I3Leap1124Cases {
                         }
                         if (foe != null) {
                             mc.gameMode.attack(mc.player, foe);
-                            mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
                         }
                     }
                     case "swap" -> mc.player.getInventory().setSelectedSlot(1);
