@@ -49,7 +49,7 @@ public class ModScreensLogicTests implements FabricClientGameTest {
             "autosuperboom/", "bloodcamp/", "boss/", "cheatutils/SecretAuraFeature.java", "dungeonextras/", "goldor/",
             "i4sensors/", "lightsdevice/", "terminalaura/", "terminaltrigger/", "thorn/", "witherdragons/", "powdermining/",
             "miningqol/PigeonDrillSwap.java", "leftclickew/", "pathfinding/", "livemap/autoclear/", "zpew/", "blink/",
-            "terminatorclicker/", "f7spots/");
+            "terminatorclicker/", "f7spots/", "fastleap/", "maskinvincibility/");
 
     /** file -> the text of each allowed raw screen test, with why. */
     private static final Map<String, List<String>> ALLOWED = Map.ofEntries(
@@ -83,7 +83,25 @@ public class ModScreensLogicTests implements FabricClientGameTest {
                     "McCompat.screen(client) == null ? \"standing still\"",
                     "McCompat.screen(client) == null ? \"\"")),                                          // log text
             Map.entry("terminatorclicker/TerminatorClickerFeature.java", List.of("|| McCompat.screen(client) != null || player.isDeadOrDying()")), // his held use
-            Map.entry("f7spots/StormBowFeature.java", List.of("!player.isUsingItem() || McCompat.screen(client) != null"))); // his held bow
+            Map.entry("f7spots/StormBowFeature.java", List.of("!player.isUsingItem() || McCompat.screen(client) != null")), // his held bow
+            // Fast Leap / Queue Leap / Auto Mask (killer560 2026-11-26: "no they should close the menus"): the leap and the
+            // swap run under the mod's screens; what stays raw is his own keys and clicks, and log text.
+            Map.entry("fastleap/FastLeapFeature.java", List.of(
+                    "I4LeapFeature.blocksInput() && McCompat.screen(client) == null", // I4 Prevent Inputs holds his keys up
+                    "if (McCompat.screen(client) == null) {")),                       // re-sync his keys in the world only
+            Map.entry("fastleap/FastLeapInput.java", List.of(
+                    "return McCompat.screen(client) == null || LeapManager.leapMenuScreen", // his leap click
+                    "if (McCompat.screen(client) != null) {",
+                    "if (McCompat.screen(client) != null || !I4LeapFeature.blocksInput()",
+                    "return McCompat.screen(client) == null && (LeapManager.blocksInput()")), // his blocked inputs
+            Map.entry("fastleap/FastLeapStuckLog.java", List.of("McCompat.screen(client) == null ? \"none\"")), // log text
+            Map.entry("fastleap/LeapManager.java", List.of("if (McCompat.screen(Minecraft.getInstance()) == null) {")), // key re-sync
+            Map.entry("fastleap/QueueLeap.java", List.of(
+                    "client.player == null || McCompat.screen(client) != null || !DungeonState.isInDungeon()", // his right click
+                    "LeapManager.awaitingPick() && McCompat.screen(client) == null")),                       // his pick screen
+            Map.entry("maskinvincibility/AutoMask.java", List.of(
+                    "boolean down = McCompat.screen(client) != null || KeyUtil.isBindDown",
+                    "down && !keyWasDown && McCompat.screen(client) == null"))); // his swap key
 
     private static final Pattern RAW = Pattern.compile("McCompat\\.screen\\([^()]*\\)\\s*[!=]=\\s*null");
 

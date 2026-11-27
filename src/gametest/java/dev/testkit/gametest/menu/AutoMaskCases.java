@@ -92,6 +92,72 @@ final class AutoMaskCases {
         MenuSuite.test(s, "1885-menu-automask-settings", AutoMaskCases::settings);
         MenuSuite.test(s, "1886-menu-automask-step-ticks", AutoMaskCases::stepTicks);
         MenuSuite.test(s, "1887-menu-automask-rod", AutoMaskCases::rod);
+        // automation-in-mod-screens-1126 (killer560 2026-11-26: "no they should close the menus")
+        MenuSuite.test(s, "1126-menu-automask-modscreen", AutoMaskCases::underModScreens);
+        MenuSuite.test(s, "1126-menu-automask-modscreen-same-swap", AutoMaskCases::sameSwapUnderMenu);
+        MenuSuite.test(s, "1126-menu-automask-modscreen-same-second", AutoMaskCases::secondUnderMenu);
+    }
+
+    private static void openModScreen(Session c, dev.testkit.gametest.ModScreenOpen.Which which) {
+        c.ctx().runOnClient(mc -> dev.testkit.gametest.ModScreenOpen.open(mc, which));
+        c.ctx().waitTicks(3);
+        c.check(c.onClient(mc -> dev.testkit.gametest.ModScreenOpen.stillOpen(mc, which)), "premise: the " + which
+                + " did not open (" + c.onClient(dev.testkit.gametest.ModScreenOpen::shown) + ")");
+    }
+
+    /** Full Auto under the settings menu, then under the Interactive Map: a proc swaps the mask (the server's /stats and
+     *  equip prove it), and the equipment menu took the mod screen's place, so no screen is left at the end. */
+    static void underModScreens(Session c) throws Exception {
+        with(c, "FULL_AUTO", "MASK_FIRST", true, s -> {
+            List<String> notes = new ArrayList<>();
+            wear(c, SPIRIT, "minecraft:air", BONZO);
+            openModScreen(c, dev.testkit.gametest.ModScreenOpen.Which.MENU);
+            proc(c, SPIRIT_PROC);
+            notes.add("settings menu: " + expectMaskSwap(c, "Spirit proc under the settings menu", "BONZO_MASK", 0, 0, "SPIRIT_MASK"));
+            resetState(c, false);
+            wear(c, BONZO, SPIRIT, "minecraft:air");
+            openModScreen(c, dev.testkit.gametest.ModScreenOpen.Which.MAP);
+            proc(c, BONZO_PROC);
+            notes.add("map: " + expectMaskSwap(c, "Bonzo proc under the Interactive Map", "SPIRIT_MASK", 1, 1, "BONZO_MASK"));
+            notes.forEach(c::note);
+        });
+    }
+
+    /** His hotbar swap goes in on each tick from the proc until /stats is out, the settings menu open: the swap still
+     *  happens and his swap reaches the wire (the session's GrimAC judges the ticks; run on default and experimental). */
+    static void sameSwapUnderMenu(Session c) throws Exception {
+        with(c, "FULL_AUTO", "MASK_FIRST", true, s -> {
+            wear(c, SPIRIT, "minecraft:air", BONZO);
+            openModScreen(c, dev.testkit.gametest.ModScreenOpen.Which.MENU);
+            dev.testkit.gametest.SameTick st = c.onClient(mc -> dev.testkit.gametest.SameTick.start(dev.testkit.gametest.SameTick.Act.SWAP, 1,
+                    p -> p instanceof ServerboundChatCommandPacket
+                            || p instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket, 4, 5)
+                    .armedBy(() -> "SEND_STATS".equals(String.valueOf(Mod.field(SW, "stage")))));
+            c.onClient(mc -> {
+                st.allow(5);
+                return null;
+            });
+            try {
+                proc(c, SPIRIT_PROC);
+                c.note(expectMaskSwap(c, "Spirit proc under the settings menu, his swap each tick", "BONZO_MASK", 0, 0, "SPIRIT_MASK"));
+            } finally {
+                dev.testkit.gametest.SameTick.judge(c, st, "mask swap under the settings menu with his hotbar swap",
+                        dev.testkit.gametest.SameTick.Expect.ACTED);
+            }
+        });
+    }
+
+    /** A second proc line right behind the first (the server sends both back to back), the settings menu open: one swap, one /stats. */
+    static void secondUnderMenu(Session c) throws Exception {
+        with(c, "FULL_AUTO", "MASK_FIRST", true, s -> {
+            wear(c, SPIRIT, "minecraft:air", BONZO);
+            openModScreen(c, dev.testkit.gametest.ModScreenOpen.Which.MENU);
+            proc(c, SPIRIT_PROC);
+            proc(c, SPIRIT_PROC);
+            c.note(expectMaskSwap(c, "two Spirit procs under the settings menu", "BONZO_MASK", 0, 0, "SPIRIT_MASK"));
+            c.ctx().waitTicks(20);
+            c.check(count(c, "stats") == 1, "two procs: want one /stats, server saw " + c.commands());
+        });
     }
 
     /** patch-0273: Hypixel's summon line may carry the pet's level. Each form of the summon and despawn line must move the
