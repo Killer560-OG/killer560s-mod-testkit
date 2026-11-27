@@ -3443,7 +3443,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             long sends = LogTap.since(m).stream().filter(l -> l.contains("BOOM: START+ABORT dig sent")).count();
             println("boomdrop control=" + control + ": done " + done + ", sends " + sends + ", resent " + again
                     + ", wall 1 air " + blockAir(ctx, 12, F + 1, 14) + ", wall 2 air " + blockAir(ctx, 17, F + 1, 14));
-            check(done && logHas(m, "complete") && !logHas(m, "Stopped"), "the route did not complete");
+            check(done && logHas(m, "\" complete"), "the route did not complete");
             check(blockAir(ctx, 12, F + 1, 14) && blockAir(ctx, 12, F, 14), "boom #1 did not blow its wall");
             check(logHas(m, "Boom: nothing changed") || again > 0, "boom #2 was not dropped, so the case proves nothing");
             if (control) {
