@@ -79,6 +79,10 @@ final class AutoMaskCases {
         MenuSuite.test(s, "1888-menu-maskkeybinds", AutoMaskCases::maskKeybinds);
         MenuSuite.test(s, "1889-menu-maskkeybinds-alternate", AutoMaskCases::maskKeybindsAlternate);
         MenuSuite.test(s, "1890-menu-mask-summon-levels", AutoMaskCases::summonLevels);
+        // automation-in-mod-screens-1126 (killer560 2026-11-26: "no they should close the menus"); a legit jar gets a note row (PASS)
+        MenuSuite.test(s, "1126-menu-automask-modscreen", AutoMaskCases::underModScreens);
+        MenuSuite.test(s, "1126-menu-automask-modscreen-same-swap", AutoMaskCases::sameSwapUnderMenu);
+        MenuSuite.test(s, "1126-menu-automask-modscreen-same-second", AutoMaskCases::secondUnderMenu);
         // Auto Mask is cheat-only (compiled out of legit); on a legit jar these eight read as failures in the legit menu
         // suite (preexisting-1026). Its absence from the legit menu is 511/512's job, as for every cheat tab.
         if (!Mod.isCheat()) {
@@ -92,10 +96,6 @@ final class AutoMaskCases {
         MenuSuite.test(s, "1885-menu-automask-settings", AutoMaskCases::settings);
         MenuSuite.test(s, "1886-menu-automask-step-ticks", AutoMaskCases::stepTicks);
         MenuSuite.test(s, "1887-menu-automask-rod", AutoMaskCases::rod);
-        // automation-in-mod-screens-1126 (killer560 2026-11-26: "no they should close the menus")
-        MenuSuite.test(s, "1126-menu-automask-modscreen", AutoMaskCases::underModScreens);
-        MenuSuite.test(s, "1126-menu-automask-modscreen-same-swap", AutoMaskCases::sameSwapUnderMenu);
-        MenuSuite.test(s, "1126-menu-automask-modscreen-same-second", AutoMaskCases::secondUnderMenu);
     }
 
     private static void openModScreen(Session c, dev.testkit.gametest.ModScreenOpen.Which which) {
@@ -108,6 +108,10 @@ final class AutoMaskCases {
     /** Full Auto under the settings menu, then under the Interactive Map: a proc swaps the mask (the server's /stats and
      *  equip prove it), and the equipment menu took the mod screen's place, so no screen is left at the end. */
     static void underModScreens(Session c) throws Exception {
+        if (!Mod.isCheat()) {
+            c.note("legit jar: Auto Mask is cheat-only");
+            return;
+        }
         with(c, "FULL_AUTO", "MASK_FIRST", true, s -> {
             List<String> notes = new ArrayList<>();
             wear(c, SPIRIT, "minecraft:air", BONZO);
@@ -126,6 +130,10 @@ final class AutoMaskCases {
     /** His hotbar swap goes in on each tick from the proc until /stats is out, the settings menu open: the swap still
      *  happens and his swap reaches the wire (the session's GrimAC judges the ticks; run on default and experimental). */
     static void sameSwapUnderMenu(Session c) throws Exception {
+        if (!Mod.isCheat()) {
+            c.note("legit jar: Auto Mask is cheat-only");
+            return;
+        }
         with(c, "FULL_AUTO", "MASK_FIRST", true, s -> {
             wear(c, SPIRIT, "minecraft:air", BONZO);
             openModScreen(c, dev.testkit.gametest.ModScreenOpen.Which.MENU);
@@ -149,6 +157,10 @@ final class AutoMaskCases {
 
     /** A second proc line right behind the first (the server sends both back to back), the settings menu open: one swap, one /stats. */
     static void secondUnderMenu(Session c) throws Exception {
+        if (!Mod.isCheat()) {
+            c.note("legit jar: Auto Mask is cheat-only");
+            return;
+        }
         with(c, "FULL_AUTO", "MASK_FIRST", true, s -> {
             wear(c, SPIRIT, "minecraft:air", BONZO);
             openModScreen(c, dev.testkit.gametest.ModScreenOpen.Which.MENU);
