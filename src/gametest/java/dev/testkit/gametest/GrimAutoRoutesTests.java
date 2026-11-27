@@ -281,6 +281,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // grimsame-1105: his hotbar scroll / left click in the same server tick as the chain's warps.
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1105-same-chain-swap", c -> caseChainSame(c, dev.testkit.gametest.SameTick.Act.SWAP));
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1105-same-chain-dig", c -> caseChainSame(c, dev.testkit.gametest.SameTick.Act.DIG));
+            // automation-in-mod-screens-1126: the same chain under the mod's settings menu, his swap / a teleport answer in its ticks.
+            s.test("62-argrim-1126-modscreen-same-swap", c -> cheatOr(c, () -> caseChainSame(c, dev.testkit.gametest.SameTick.Act.SWAP, true)));
+            s.test("62-argrim-1126-modscreen-same-tp", c -> cheatOr(c, () -> caseChainSame(c, dev.testkit.gametest.SameTick.Act.TP, true)));
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1025-zpchain", GrimAutoRoutesTests::caseZeroPingChain); // mod blink-1025
             // mod blink-charge-1025. Expecting flags since mod blink-keep-1027 (owner, 2026-10-27): the 12 ticks the chain
             // does not spend stay banked through its 11 server teleports, and each kept teleport costs the GrimAC lines
@@ -3254,6 +3257,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * Passes when the chain reaches its end, some server tick carried a route warp and his packet, and GrimAC is silent.
      */
     private static void caseChainSame(Session c, dev.testkit.gametest.SameTick.Act act) {
+        caseChainSame(c, act, false);
+    }
+
+    /**
+     * {@code menu} (automation-in-mod-screens-1126, killer560 2026-11-26: "make sure that everything related to automation
+     * keeps working in our custom menus"): the mod's settings menu is opened as he lands on the start node and stays open
+     * for the whole chain; the same checks, plus the menu must still be up at the end.
+     */
+    private static void caseChainSame(Session c, dev.testkit.gametest.SameTick.Act act, boolean menu) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
@@ -3274,10 +3286,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             dev.testkit.gametest.SameTick[] holder = new dev.testkit.gametest.SameTick[1];
             // Armed once the route runs: his own hand warp onto the start node is not the route's.
             warpOnto(ctx, 6.5, 10.5, 6, 6);
+            if (menu) {
+                ctx.runOnClient(mc -> ModScreenOpen.open(mc, ModScreenOpen.Which.MENU));
+            }
             holder[0] = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4));
             st = holder[0];
             Vec3 landed = waitLanded(ctx, end[0], end[1], 400);
+            String shown = ctx.computeOnClient(ModScreenOpen::shown);
             ctx.waitTicks(10);
             dev.testkit.gametest.SameTick s2 = st;
             ctx.runOnClient(mc -> s2.close());
@@ -3290,6 +3306,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + serverWarps);
             check(landed != null, act + ": the chain did not reach its end (at " + relPos(ctx) + ")");
             check(acted >= pts.length - 1, act + ": only " + acted + " route etherwarps acted");
+            check(!menu || "ModScreen".equals(shown), act + ": the settings menu did not stay open over the chain (" + shown + ")");
             check(st.done() > 0, act + ": his action never went in (nothing tested)");
             if (act == dev.testkit.gametest.SameTick.Act.DIG) {
                 // Auto Routes takes his left click while it warps (held for the next await), so no dig may reach
@@ -3311,6 +3328,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class},
                     new Object[]{"test"}));
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            if (menu) {
+                ctx.runOnClient(mc -> McCompat.setScreen(mc, null));
+            }
         }
     }
 
@@ -6719,8 +6739,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         // Off the START node first: a run before this one lands him on it, and a route loaded under him fires node #1,
         // which this case's tp then broke off (62-argrim-1125-tp-armed has that on purpose).
         tpRel(ctx, 6.5, 20.5, 0f, 0f);
-        writeRoute(ctx, List.of(ew(24, 10, 24, 22, true)));
-        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setRunWhileMapOpen", runWhileOpen));
+        // Without runWhileOpen there is no route at all: routes always run under the mod's screens since
+        // automation-in-mod-screens-1126 (the Run While Map Open switch is gone), so only the map's own warp is left to test.
+        writeRoute(ctx, runWhileOpen ? List.of(ew(24, 10, 24, 22, true)) : null);
         List<Sample> s = List.of();
         try {
             ctx.waitTicks(5);
@@ -6762,7 +6783,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         + relPos(ctx) + ")");
                 check(logHas(m, "Node #1 ETHERWARP acted"), "the route's START node never acted");
             } else {
-                check(!logHas(m, "Node #1 ETHERWARP acted"), "the route fired under the open map with the setting off");
+                check(!logHas(m, "Node #1 ETHERWARP acted"), "a route node acted with no route loaded");
                 // The camera never moved, and the body was given back to it once the last warp went out.
                 check(Math.abs(net.minecraft.util.Mth.wrapDegrees(look1[0] - look0[0])) < 0.01f
                                 && Math.abs(look1[1] - look0[1]) < 0.01f,
@@ -6775,7 +6796,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + look0[0] + "/" + look0[1] + " -> " + look1[0] + "/" + look1[1]);
         } finally {
             writeRoute(ctx, null);
-            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setRunWhileMapOpen", false));
             ctx.runOnClient(mc -> McCompat.setScreen(mc, null));
             ctx.waitTicks(3);
         }

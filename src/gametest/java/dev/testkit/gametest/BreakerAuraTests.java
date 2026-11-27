@@ -105,6 +105,8 @@ public class BreakerAuraTests implements FabricClientGameTest {
             burstRun(ctx, "1110-breaker-aura-burst-offlook" + r, -135, true);
         }
         multiBreakMigrate(ctx);
+        // automation-in-mod-screens-1126: the same Multi Break run with the mod's settings menu open over it.
+        multiBreakRun(ctx, "1126-breaker-aura-modscreen", true, 120, true);
         // SAME-TICK GRIM CASES (grimgapB-1105): his own held dig / click dig / attack / use / hotbar swap while the aura
         // digs its six picks one a tick.
         int sz = -150;
@@ -2196,6 +2198,15 @@ public class BreakerAuraTests implements FabricClientGameTest {
      * (experimental checks on in this checkout), the mod's own DigWindow counted no conflict.
      */
     private void multiBreakRun(ClientGameTestContext ctx, String name, boolean multiBreak, int cz) {
+        multiBreakRun(ctx, name, multiBreak, cz, false);
+    }
+
+    /**
+     * {@code menu} (automation-in-mod-screens-1126, killer560 2026-11-26: "make sure that everything related to automation
+     * keeps working in our custom menus"): the mod's settings menu is opened the tick the aura is configured and stays open
+     * for the whole run; every pick must still break, one a server tick, GrimAC silent, and the menu must still be up.
+     */
+    private void multiBreakRun(ClientGameTestContext ctx, String name, boolean multiBreak, int cz, boolean menu) {
         if (Scenario.skip(name)) {
             return;
         }
@@ -2251,6 +2262,9 @@ public class BreakerAuraTests implements FabricClientGameTest {
                     traceStart(ctx);
                     ctx.runOnClient(mc -> dev.testkit.harness.MultiBreakWatch.start());
                     configure(ctx, scenario, multiBreak, picks);
+                    if (menu) {
+                        ctx.runOnClient(mc -> ModScreenOpen.open(mc, ModScreenOpen.Which.MENU));
+                    }
                     try {
                         boolean gone = false;
                         for (int i = 0; i < 80 && !gone; i++) {
@@ -2296,6 +2310,13 @@ public class BreakerAuraTests implements FabricClientGameTest {
                         if (picks.size() < 5) {
                             throw new AssertionError("the ray crossed only " + picks.size() + " blocks - not a run");
                         }
+                        if (menu) {
+                            String shown = ctx.computeOnClient(ModScreenOpen::shown);
+                            scenario.log(name + ": screen at the end " + shown);
+                            if (!"ModScreen".equals(shown)) {
+                                throw new AssertionError("the settings menu did not stay open: " + shown);
+                            }
+                        }
                         if (!gone || !dug.containsAll(picks)) {
                             throw new AssertionError("not every pick broke (gone " + gone + ", dug " + dug.size() + " of "
                                     + picks.size() + ")");
@@ -2320,6 +2341,9 @@ public class BreakerAuraTests implements FabricClientGameTest {
                         ctx.runOnClient(mc -> ModUnderTest.setIfPresent(ModUnderTest.config(CONFIG),
                                 "setBreakerAuraMultiBreak", true));
                         unconfigure(ctx);
+                        if (menu) {
+                            ctx.runOnClient(mc -> dev.testkit.compat.McCompat.setScreen(mc, null));
+                        }
                     }
                 });
     }

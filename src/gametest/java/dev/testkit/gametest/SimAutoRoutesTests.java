@@ -923,18 +923,17 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         int[][] rowS = {{7, 0, 25}, {8, 0, 25}, {9, 0, 25}};
         int[][] rowB = {{19, 0, 5}, {20, 0, 5}, {21, 0, 5}, {19, 1, 5}, {20, 1, 5}, {21, 1, 5}};
         try {
-            // ---- A: no start node, after each way the map sets the hold: A1 the Go + Secret press, A2 map closed ----
-            for (int pass = 1; pass <= 2; pass++) {
+            // ---- A: no start node, after the Go + Secret press sets the hold. (A2, the map opened and closed, set it
+            // too until automation-in-mod-screens-1126: routes now run under the open map, so closing it sets nothing.)
+            mapOpenClose(ctx, "A2");
+            check(!arrivalGuard(ctx), "A2: opening and closing the Interactive Map still set the map-arrival hold");
+            for (int pass = 1; pass <= 1; pass++) {
                 String part = "A" + pass;
                 placeStone(ctx, rowA);
                 JsonObject a = node("DUNGEON_BREAKER", 20, 23, 0f, 0f);
                 a.add("blocks", blockList(rowA));
                 writeRoute(ctx, List.of(a));
-                if (pass == 1) {
-                    mapPressAndSettle(ctx, part);
-                } else {
-                    mapOpenClose(ctx, part);
-                }
+                mapPressAndSettle(ctx, part);
                 check(arrivalGuard(ctx), part + ": the map did not set the map-arrival hold - the case would prove nothing");
                 awaitCharges(ctx, 6);
                 long m = LogTap.mark();
@@ -960,8 +959,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         new Object[]{"test"}));
             }
 
-            // ---- B (control): a start node exists, so the map arrival still means start node first. The hold comes
-            // from closing the map (a Go + Secret press would warp him straight onto the start node). ----
+            // ---- B (control): a start node exists, so the map arrival still means start node first. The hold is set as
+            // a map warp's arrival sets it (a Go + Secret press would warp him straight onto the start node, and closing
+            // the map no longer sets it). ----
             placeStone(ctx, rowS);
             placeStone(ctx, rowB);
             JsonObject s = node("DUNGEON_BREAKER", 8, 23, 0f, 0f);
@@ -970,8 +970,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             JsonObject b = node("DUNGEON_BREAKER", 20, 7, 0f, 0f);
             b.add("blocks", blockList(rowB));
             writeRoute(ctx, List.of(s, b));
-            mapOpenClose(ctx, "B");
-            check(arrivalGuard(ctx), "B: the map did not set the map-arrival hold");
+            ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("autoroutes.AutoRoutesFeature", "mapArrivalGuard", true));
+            check(arrivalGuard(ctx), "B: the map-arrival hold could not be set");
             awaitCharges(ctx, 9);
             long m = LogTap.mark();
             tpRel(ctx, 20.5, 7.5, 0f, 0f);
@@ -1050,12 +1050,11 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         });
     }
 
-    /** The Interactive Map opened (Run While Map Open OFF) and closed from the arena's middle: Auto Routes' interlock 3+4. */
+    /** The Interactive Map opened and closed from the arena's middle (Auto Routes' old interlock 3+4, gone since 1126). */
     private static void mapOpenClose(ClientGameTestContext ctx, String part) {
         tpRel(ctx, 14.5, 15.5, 0f, 0f);
         ctx.waitTicks(10);
         ctx.runOnClient(mc -> {
-            ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setRunWhileMapOpen", false);
             try {
                 McCompat.setScreen(mc, (Screen) Class.forName("com.killer560.hub.livemap.InteractiveMapScreen")
                         .getConstructor(boolean.class).newInstance(true));
@@ -1286,65 +1285,56 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
-     * Run While Map Open: ON, a start node fires under the open Interactive Map screen; OFF, it does not; ON with a
-     * chest's screen open instead, it does not.
+     * 96-ar-mapopen (automation-in-mod-screens-1126, killer560 2026-11-26: "make sure that everything related to automation
+     * keeps working in our custom menus. so things like auto routes work in our interactive map or even in our mod
+     * settings"): a two-warp route, (6,6) start to (14,6) then on to (6,22), played with the Interactive Map open, then with
+     * the mod's settings menu open, for the whole run; both warps must land on the server and the screen must still be up.
+     * A chest's screen (a real server container) still holds the route back.
      */
     private void caseMapOpen(ClientGameTestContext ctx) {
         resetRoutes(ctx);
         arena(ctx, false);
         giveHotbar(ctx);
-        writeRoute(ctx, List.of(ew(6, 6, 14, 6, true)));
+        writeRoute(ctx, List.of(ew(6, 6, 14, 6, true), ew(14, 6, 6, 22, false)));
         setBlocks(ctx, Map.of(new int[]{4, F, 8}, Blocks.CHEST.defaultBlockState()));
-        try {
-            for (int pass = 0; pass < 3; pass++) {
-                boolean on = pass != 1;
-                boolean chest = pass == 2;
-                ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setRunWhileMapOpen", on));
-                tpRel(ctx, 4.5, 6.5, 0f, 0f);
-                ctx.waitTicks(10);
-                if (chest) {
-                    ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
-                    rightClick(ctx, 4, F, 8, Direction.UP);
-                } else {
-                    ctx.runOnClient(mc -> {
-                        try {
-                            McCompat.setScreen(mc, (Screen) Class.forName("com.killer560.hub.livemap.InteractiveMapScreen")
-                                    .getConstructor(boolean.class).newInstance(true));
-                        } catch (ReflectiveOperationException e) {
-                            throw new RuntimeException(e);
-                        }
-                    });
-                }
-                ctx.waitTicks(5);
-                String screen = ctx.computeOnClient(mc -> String.valueOf(McCompat.screen(mc)));
-                check(!"null".equals(screen), "pass " + pass + ": no screen opened");
-                startSampling(ctx);
-                long m = LogTap.mark();
-                tpRel(ctx, 6.5, 6.5, -90f, 0f);
-                Vec3 landed = waitLanded(ctx, 14, 6, 60);
-                List<Sample> s = stopSampling(ctx);
-                String still = ctx.computeOnClient(mc -> String.valueOf(McCompat.screen(mc)));
-                println("map open, setting " + (on ? "ON" : "OFF") + (chest ? " (chest screen)" : "") + ": "
-                        + useTicks(s).size() + " warp(s), landed " + (landed != null) + ", screen " + still);
-                if (on && !chest) {
-                    check(landed != null && useTicks(s).size() == 1, "ON: the start node did not fire under the map");
-                    check(still.contains("InteractiveMapScreen"), "ON: the map screen closed: " + still);
-                } else {
-                    check(landed == null && useTicks(s).isEmpty(), (chest ? "a chest screen" : "the map with the setting OFF")
-                            + " did not hold the route back");
-                }
-                ctx.runOnClient(mc -> {
-                    if (mc.player.containerMenu != mc.player.inventoryMenu) {
-                        mc.player.closeContainer();
-                    }
-                    McCompat.setScreen(mc, null);
-                });
-                ctx.waitTicks(5);
-                ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class},
-                        new Object[]{"test"}));
+        for (int pass = 0; pass < 3; pass++) {
+            ModScreenOpen.Which which = pass == 0 ? ModScreenOpen.Which.MAP : ModScreenOpen.Which.MENU;
+            boolean chest = pass == 2;
+            tpRel(ctx, 4.5, 6.5, 0f, 0f);
+            ctx.waitTicks(10);
+            if (chest) {
+                ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+                rightClick(ctx, 4, F, 8, Direction.UP);
+            } else {
+                ctx.runOnClient(mc -> ModScreenOpen.open(mc, which));
             }
-        } finally {
-            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setRunWhileMapOpen", false));
+            ctx.waitTicks(5);
+            String screen = ctx.computeOnClient(ModScreenOpen::shown);
+            check(!"none".equals(screen), "pass " + pass + ": no screen opened");
+            startSampling(ctx);
+            tpRel(ctx, 6.5, 6.5, -90f, 0f);
+            Vec3 landed = waitLanded(ctx, chest ? 14 : 6, chest ? 6 : 22, chest ? 60 : 120);
+            List<Sample> s = stopSampling(ctx);
+            String still = ctx.computeOnClient(ModScreenOpen::shown);
+            String label = chest ? "chest screen" : which.name();
+            println("mod screen " + label + ": " + useTicks(s).size() + " warp(s), landed " + (landed != null)
+                    + ", screen " + still);
+            if (!chest) {
+                check(landed != null && useTicks(s).size() == 2, label + ": the two-warp route did not run under the "
+                        + "screen (" + useTicks(s).size() + " warp(s), landed " + (landed != null) + ")");
+                check(ctx.computeOnClient(mc -> ModScreenOpen.stillOpen(mc, which)), label + ": the screen closed: " + still);
+            } else {
+                check(landed == null && useTicks(s).isEmpty(), "a chest screen did not hold the route back");
+            }
+            ctx.runOnClient(mc -> {
+                if (mc.player.containerMenu != mc.player.inventoryMenu) {
+                    mc.player.closeContainer();
+                }
+                McCompat.setScreen(mc, null);
+            });
+            ctx.waitTicks(5);
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class},
+                    new Object[]{"test"}));
         }
     }
 
@@ -1373,8 +1363,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 {true, false, true}, {true, true, true}, {false, false, true}, {false, true, true}};
         List<String> failures = new ArrayList<>();
         try {
-            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setRunWhileMapOpen", true));
-            for (boolean[] p : passes) {
+                        for (boolean[] p : passes) {
                 boolean legit = p[0];
                 boolean map = p[1];
                 boolean go = p[2];
@@ -1469,7 +1458,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
         } finally {
             ctx.runOnClient(mc -> {
-                ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setRunWhileMapOpen", false);
+                // (Run While Map Open is gone: routes always run under the mod's screens)
                 ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setLegitMode", false);
             });
         }
@@ -2373,7 +2362,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> {
                 Object ar = ModUnderTest.config(AR_CONFIG);
                 ModUnderTest.set(ar, "setStartFromStartNodeOnly", false);
-                ModUnderTest.set(ar, "setRunWhileMapOpen", true);
+                // (Run While Map Open is gone: routes always run under the mod's screens)
                 ModUnderTest.call(ar, "setCryptAttackTicks", new Class<?>[]{int.class}, new Object[]{100});
             });
             setArEnum(ctx, "setCryptWeapon", "CryptWeapon", "SPIRIT_SCEPTRE");
@@ -2477,7 +2466,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> {
                 Object ar = ModUnderTest.config(AR_CONFIG);
                 ModUnderTest.set(ar, "setStartFromStartNodeOnly", true);
-                ModUnderTest.set(ar, "setRunWhileMapOpen", false);
+                // (Run While Map Open is gone: routes always run under the mod's screens)
             });
             resetRoutes(ctx);
             room = saved;
@@ -2510,7 +2499,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             simSpeed(ctx, 600);
             ctx.runOnClient(mc -> {
                 Object ar = ModUnderTest.config(AR_CONFIG);
-                ModUnderTest.set(ar, "setRunWhileMapOpen", true);   // his setting
+                // (Run While Map Open is gone: routes always run under the mod's screens)
                 ModUnderTest.set(ar, "setStartFromStartNodeOnly", false);   // his setting; the map warp guards anyway
                 Object cfg = ModUnderTest.config(CHEAT_CFG);
                 ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
@@ -2775,7 +2764,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 Object ar = ModUnderTest.config(AR_CONFIG);
                 ModUnderTest.set(ar, "setEnabled", true);
                 ModUnderTest.set(ar, "setStartFromStartNodeOnly", true);
-                ModUnderTest.set(ar, "setRunWhileMapOpen", false);
+                // (Run While Map Open is gone: routes always run under the mod's screens)
             });
             setArEnum(ctx, "setKillMimic", "KillMimic", "OFF");
             simSpeed(ctx, 100);
