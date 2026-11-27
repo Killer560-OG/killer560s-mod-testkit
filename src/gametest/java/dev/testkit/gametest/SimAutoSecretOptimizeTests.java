@@ -569,7 +569,8 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
             }
         }
         println(name, "cases: " + cases);
-        if (cases.size() < 2) {
+        // A fall case needs one room (its scaffold fits few chests on a random floor); the others two.
+        if (cases.size() < (fallMode ? 1 : 2)) {
             failures.add("floor " + lastFloor + ": only " + cases.size() + " room(s) with a secret a route can stand by");
             return;
         }
@@ -768,7 +769,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 }
             }
         }
-        if (checked < 2) {
+        if (checked < (fallMode ? 1 : 2)) {
             failures.add("only " + checked + " route(s) ran to their end");
         }
         if (injectClear) {
@@ -803,6 +804,27 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         enterFloor(ctx);
         awaitWarmGraph(ctx, FALLWAIT);
         auraOn(ctx);
+        // a node with blocks to break needs a Dungeon Breaker in the hotbar ("no Dungeon Breaker in the hotbar - moving on")
+        AtomicReference<Boolean> given = new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            var uuid = mc.player.getUUID();
+            server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(uuid);
+                if (sp != null) {
+                    sp.getInventory().setItem(1, (net.minecraft.world.item.ItemStack) ModUnderTest.staticCall(
+                            "com.killer560.hub.roomsim.SimItems", "build", new Class<?>[]{String.class},
+                            new Object[]{"DUNGEONBREAKER"}));
+                }
+                given.set(sp != null);
+            });
+        });
+        ctx.waitFor(mc -> given.get() != null, 200);
+        ctx.waitTicks(10);
+        if (!Boolean.TRUE.equals(given.get())) {
+            failures.add("premise: could not give the Dungeon Breaker");
+            return;
+        }
         fallMode = true;
         try {
             lastSecretRooms(ctx, FALLWAIT, failures, 2, false);

@@ -3566,6 +3566,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     private static final String REPOSITION = "com.killer560.hub.autopuzzles.AutoReposition";
     private static final String PUZZLE_FREECAM = "com.killer560.hub.autopuzzles.FreeCam";
     private static volatile Object beamsRepo;
+    /** {repo, spot}: started by the hook at START_CLIENT_TICK, where the puzzle autos call start (its sneak then rides that tick's input). */
+    private static volatile Object[] beamsPending;
+    private static volatile Boolean beamsStarted;
     private static boolean beamsHooked;
 
     /** The puzzle autos' own AutoReposition, built and started the way an auto does (package-private: reflection). */
@@ -3588,6 +3591,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("AutoReposition." + method, e);
         }
+    }
+
+    /** Starts {@code repo} onto {@code spot} at the next START_CLIENT_TICK (as an auto does) and waits for it. */
+    private static boolean beamsStartInTick(ClientGameTestContext ctx, Object repo, BlockPos spot) {
+        beamsStarted = null;
+        beamsPending = new Object[]{repo, spot};
+        ctx.waitFor(mc -> beamsStarted != null, 40);
+        return beamsStarted;
     }
 
     private static boolean beamsActive(Object repo) {
@@ -3629,6 +3640,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         if (!beamsHooked) {
             beamsHooked = true;
             ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+                Object[] p = beamsPending;
+                if (p != null && mc.player != null) {
+                    beamsPending = null;
+                    beamsRepo = p[0];
+                    beamsStarted = beamsStart(p[0], mc, (BlockPos) p[1]);
+                    return; // the autos tick a reposition from the tick after its start
+                }
                 Object r = beamsRepo;
                 if (r != null && mc.player != null && beamsActive(r)) {
                     beamsCall(r, "tick", mc);
@@ -3660,8 +3678,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4));
                 }
                 Object repo = beamsNew();
-                beamsRepo = repo;
-                boolean started = ctx.computeOnClient(mc -> beamsStart(repo, mc, spot));
+                boolean started = beamsStartInTick(ctx, repo, spot);
                 check(started, "run " + i + ": AutoReposition did not start onto " + spot.toShortString());
                 if (act == dev.testkit.gametest.SameTick.Act.TP && i == 1) { // the last run: a teleport accept in the warp's ticks
                     session.hx().call("dungeon.tp", "x", (double) ctx.computeOnClient(mc -> mc.player.getX()), "y",
@@ -3673,8 +3690,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 if (second && landed != null) {
                     // the second warp, started in the tick the first one's landing was seen
                     Object repo2 = beamsNew();
-                    beamsRepo = repo2;
-                    boolean again = ctx.computeOnClient(mc -> beamsStart(repo2, mc, back));
+                    boolean again = beamsStartInTick(ctx, repo2, back);
                     check(again, "run " + i + ": the second AutoReposition did not start");
                     Vec3 home = waitLanded(ctx, 6, 6, 80);
                     check(home != null, "run " + i + ": the second warp did not land back on (6,6), at " + relPos(ctx));
@@ -3712,6 +3728,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.note("beams reposition warp: " + notes);
             noteFlags(c, List.of());
         } finally {
+            beamsPending = null;
             beamsRepo = null;
             if (st != null) {
                 dev.testkit.gametest.SameTick s3 = st;

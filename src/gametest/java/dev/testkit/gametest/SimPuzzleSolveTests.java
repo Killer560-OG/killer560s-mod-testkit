@@ -312,10 +312,12 @@ public final class SimPuzzleSolveTests {
                 private int arrived;
                 private int resent;
                 private int lifted;
+                private int fresh;
 
                 @Override
                 void beforeAutoOn(ClientGameTestContext ctx) {
                     dev.testkit.harness.FreshSneakEye.reset();
+                    dev.testkit.harness.FreshSneakEye.ticks = 2; // his run's misses: the use the tick after the sneak
                     dev.testkit.harness.FreshSneakEye.enabled = true;
                 }
 
@@ -328,8 +330,10 @@ public final class SimPuzzleSolveTests {
                         if (l.contains(": warp sent onto ")) sent++;
                         if (l.contains(": arrived on ")) arrived++;
                         if (l.contains("sending the use again")) resent++;
+                        if (l.contains("now, the use next tick)")) fresh++;
                     }
                     if (sent < 2) return "only " + sent + " reposition warp(s) sent - the feature did not act";
+                    if (fresh < 1) return "no reposition started from an unsneaked stand - no fresh-sneak warp was tested";
                     if (resent > 0) return resent + " reposition warp(s) got no landing and were sent again";
                     if (arrived < sent) return (sent - arrived) + " of " + sent + " reposition warp(s) never landed on their spot";
                     return null;
@@ -337,7 +341,8 @@ public final class SimPuzzleSolveTests {
 
                 @Override
                 String summary() {
-                    return "warps " + sent + ", arrived " + arrived + ", resent " + resent + ", standing-eye casts " + lifted;
+                    return "warps " + sent + ", fresh-sneak starts " + fresh + ", arrived " + arrived + ", resent " + resent
+                            + ", standing-eye casts " + lifted;
                 }
             };
         }

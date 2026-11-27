@@ -70,34 +70,34 @@ public class SimAcRoamUnseen1127 implements FabricClientGameTest {
             ModUnderTest.set(map, "setInteractiveMapEnabled", true);
         });
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class},
-                new Object[]{"gametest"}));
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
-                new Object[]{false}));
+        String code = System.getProperty("testkit.mobfloorCode", "");
         List<String> failures = new ArrayList<>();
         try {
+            // a real world: the fixed F7 with mobs of 1121-sim-acslow (SimAcLooking1127's setup; same floor on both jars)
+            if (code.isBlank()) {
+                System.setProperty("testkit.mobfloorCode", SimAcBloodFirst1118Tests.FIXED_FLOOR);
+            }
+            List<String> problems = new ArrayList<>();
+            SimMobFloorTests.buildMobFloor(ctx, problems, new ArrayList<>());
+            if (ctx.computeOnClient(mc -> mc.level == null || mc.player == null)) {
+                throw new AssertionError("the sim floor did not load: " + problems);
+            }
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
+                    new Object[]{false}));
             body(ctx, failures);
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
+            if (code.isBlank()) {
+                System.clearProperty("testkit.mobfloorCode");
+            }
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
                     new Object[]{true}));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setEnabled", false));
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
-            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "leave"));
-            ctx.runOnClient(mc -> mc.execute(() -> {
-                if (mc.level != null) {
-                    mc.level.disconnect(net.minecraft.network.chat.Component.literal("scenario over"));
-                    mc.disconnectWithSavingScreen();
-                }
-            }));
-            ctx.waitFor(mc -> mc.level == null && mc.getSingleplayerServer() == null);
-            ctx.waitTicks(40);
-            ctx.runOnClient(mc -> mc.execute(() ->
-                    McCompat.setScreen(mc, new net.minecraft.client.gui.screens.TitleScreen())));
-            ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
+            SimMobFloorTests.leave(ctx);
         }
         if (!failures.isEmpty()) {
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
@@ -137,6 +137,32 @@ public class SimAcRoamUnseen1127 implements FabricClientGameTest {
             ModUnderTest.set(cfg, "setHyperionHops", true);
         });
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
+        // the loadout SimAutoClearTests gives (AOTV for the trips, Hyperion, Spirit Sceptre), or Auto Clear gives up at once
+        AtomicReference<Boolean> given = new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            UUID uuid = mc.player.getUUID();
+            server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(uuid);
+                if (sp == null) {
+                    given.set(false);
+                    return;
+                }
+                var inv = sp.getInventory();
+                for (int i = 0; i < 36; i++) {
+                    inv.setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+                }
+                String[] ids = {"ASPECT_OF_THE_VOID", "HYPERION", "BAT_WAND"};
+                for (int i = 0; i < ids.length; i++) {
+                    inv.setItem(i, (net.minecraft.world.item.ItemStack) ModUnderTest.staticCall(
+                            "com.killer560.hub.roomsim.SimItems", "build", new Class<?>[]{String.class}, new Object[]{ids[i]}));
+                }
+                given.set(true);
+            });
+        });
+        ctx.waitFor(mc -> given.get() != null, 200);
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
                 new Object[]{room}));
         BlockPos near = center(ends[0]);
