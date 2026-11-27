@@ -439,8 +439,21 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             ctx.runOnClient(mc -> removeMobs(mc, removed));
             ctx.waitFor(mc -> removed.get() >= 0, 400);
             int gone = removed.get();
+            // A discarded mob is not a kill: the sim counts it dead only after it stays missing 200 checks (SimMobs
+            // MISSING_TICKS, ~10 s), and until then its room reads uncleared and Auto Clear rightly goes there (acquiz-real-
+            // fails-1127: Mines, Granite, Tomioka in Q1's countdown, then 14 rooms cleared at once 10 s in). Start only
+            // once the sim has every starred mob dead and its rooms marked (every 10 ticks).
+            int waited = 0;
+            while (waited < 600 && !ctx.computeOnClient(mc -> allStarredDead())) {
+                ctx.waitTicks(10);
+                waited += 10;
+            }
             ctx.waitTicks(20);
-            println(name, "removed " + gone + " mob(s) on the server: nothing else to clear");
+            if (waited >= 600) {
+                failures.add("the sim still counts a starred mob alive 30 s after every mob was removed (setup)");
+                return;
+            }
+            println(name, "removed " + gone + " mob(s) on the server, every starred mob counted dead: nothing else to clear");
             // With no mobs no Wither Key drops, so a Quiz behind a wither door is never reached: start inside it (walking in
             // starts Oruo, as on Hypixel) and let Auto Clear take it from there.
             int[] area = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimQuizPuzzle",
@@ -828,6 +841,21 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             return n;
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("no clearsDone in " + AS, e);
+        }
+    }
+
+    /** Every starred mob the sim placed is in its dead set (SimMobs.STARRED / STARRED_DEAD). */
+    @SuppressWarnings("unchecked")
+    private static boolean allStarredDead() {
+        try {
+            Class<?> c = Class.forName("com.killer560.hub.roomsim.SimMobs");
+            java.lang.reflect.Field s = c.getDeclaredField("STARRED");
+            java.lang.reflect.Field d = c.getDeclaredField("STARRED_DEAD");
+            s.setAccessible(true);
+            d.setAccessible(true);
+            return ((java.util.Set<java.util.UUID>) d.get(null)).containsAll((java.util.Collection<java.util.UUID>) s.get(null));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("no STARRED / STARRED_DEAD in SimMobs", e);
         }
     }
 
