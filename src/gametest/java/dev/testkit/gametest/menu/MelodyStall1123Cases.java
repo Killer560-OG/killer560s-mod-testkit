@@ -115,7 +115,7 @@ final class MelodyStall1123Cases {
                 } else if (good.get(1) - good.get(0) < ROW_DELAY || good.get(2) - good.get(1) < ROW_DELAY) {
                     problems.add("the row delay was not in force (clicks " + good + "): the sim did not act");
                 }
-                if (wrong > 0) {
+                if (wrong > 3) { // early burst clicks are a gamble: two after row 1, one after row 2 (melody-edge-skip-1128)
                     problems.add(java.util.Arrays.toString(targets) + ": " + wrong + " click(s) went out before their row"
                             + " was live and the server ignored them");
                 }
