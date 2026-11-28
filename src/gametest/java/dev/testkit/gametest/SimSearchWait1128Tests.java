@@ -43,7 +43,7 @@ public class SimSearchWait1128Tests implements FabricClientGameTest {
     private static final int MAX_WAIT = Integer.getInteger("testkit.searchWaitMax", 4);
     /** Ticks one trip may wait on its search. */
     private static final int MAX_ONE = Integer.getInteger("testkit.searchWaitOne", 1);
-    private static final int WARM_TICKS = Integer.getInteger("testkit.searchWaitWarmTicks", 3600);
+    private static final int WARM_TICKS = Integer.getInteger("testkit.searchWaitWarmTicks", 0);
     private static final Pattern RAN =Pattern.compile(
             "running (\\d+) warp\\(s\\) from .* - ([0-9.]+) ms from the press to the first warp's turn \\(queued ([0-9.]+) ms,"
                     + " searched (\\d+) ms\\)");
