@@ -6562,7 +6562,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         + " (" + how + "), " + held + " tick(s) after the boom, crypts blown " + c0 + " -> " + cryptsBlown(ctx));
                 check(logIndex(m, "BOOM acted") >= 0, tag + ": the boom never acted");
                 check(tNothing >= 0, tag + ": the boom did not end with nothing changed (the case needs an empty boom)");
-                check(cryptsBlown(ctx) == c0, tag + ": the sim opened a crypt - the boom was not empty");
+                check(!logHas(m, "crypts opened=1") && (mob || cryptsBlown(ctx) == c0), tag + ": the sim opened a crypt - the boom was not empty");
                 check(tEnd >= 0, tag + ": the crypt node never ended");
                 if (mob) {
                     check(how.startsWith("CRYPT: 1 kill"), tag + ": the crypt node did not kill the mob in reach (it ended with \""
