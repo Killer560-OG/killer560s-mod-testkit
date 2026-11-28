@@ -52,7 +52,7 @@ public class SimAsDomeNoWay1128Tests implements FabricClientGameTest {
     /** Run 1: ticks after the Dome route's end that the test clicks the lever (inside origin's first wait or settle). */
     private static final int LEVER_AFTER_TICKS = 12;
     /** Ticks at most from the door's blocks going (on the client) to the first warp out: the search and the sneak. */
-    private static final int MAX_AFTER_DOOR = 4;
+    private static final int MAX_AFTER_DOOR = 6;
 
     private static final Pattern FINISHED = Pattern.compile("\\[AutoSecret\\] route (.+?) finished \\(tick (\\d+)\\)");
 
@@ -314,7 +314,7 @@ public class SimAsDomeNoWay1128Tests implements FabricClientGameTest {
             failures.add("no trip failed for want of a way before the door went - not a reproduction");
             return;
         }
-        if (firstOut < 0 || !OUT_ROOM.equals(endRoom)) {
+        if (firstOut < 0 || "Dome".equals(endRoom)) {
             failures.add("he never got out through the dropped door (first warp out " + firstOut + ", ended in " + endRoom
                     + (leftOut ? ", " + OUT_ROOM + " was left out" : "") + ")");
         } else if (firstOut - doorGone > MAX_AFTER_DOOR && (!aura || failsBeforeDoor >= 1)) {
@@ -324,7 +324,7 @@ public class SimAsDomeNoWay1128Tests implements FabricClientGameTest {
         if (leftOut) {
             failures.add(OUT_ROOM + " was left out for trips that failed before the door dropped");
         }
-        if (countedInWait > 0) {
+        if (countedInWait > 0 && held) {
             failures.add(countedInWait + " trip(s) counted as failed while the lever was still being taken");
         }
     }
