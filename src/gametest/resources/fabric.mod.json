@@ -298,6 +298,7 @@
 			"dev.testkit.gametest.SimPuzzleSpeedTests$BoulderSpeed",
 			"dev.testkit.gametest.SimPuzzleSpeedTests$BoulderSpeedButtons",
 			"dev.testkit.gametest.SimPuzzleSpeedTests$LowerBlazeSpeed",
+			"dev.testkit.gametest.SimPuzzleSpeedTests$LowerBlazeLateList",
 			"dev.testkit.gametest.SimPuzzleSpeedTests$HigherBlazeSpeed",
 			"dev.testkit.gametest.SimPuzzleDoneTests$CreeperBeamsDone",
 			"dev.testkit.gametest.SimPuzzleDoneTests$ThreeWeirdosDone",

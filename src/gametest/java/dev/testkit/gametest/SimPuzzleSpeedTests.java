@@ -255,7 +255,7 @@ public final class SimPuzzleSpeedTests {
 
     // ------------------------------------------------------------------ Blaze
 
-    static final class BlazeTimed extends Timed {
+    static class BlazeTimed extends Timed {
         int firstShot = -1;
         int lastKill = -1;
         int kills = 0;
@@ -362,6 +362,101 @@ public final class SimPuzzleSpeedTests {
     public static final class LowerBlazeSpeed extends BlazeSpeedBase {
         public LowerBlazeSpeed() {
             super("lowerblaze-speed", "Lower Blaze");
+        }
+    }
+
+    /**
+     * 93-solve-lowerblaze-latelist (mod blazefail-1127pm; killer560's run of 2026-11-27 11:19 PM: "it failed blaze").
+     * After a teleport into Lower Blaze Hypixel sent the room's blazes over several ticks: the solver listed 6, Auto
+     * Blaze shot "target 1 of 6", the list grew to 10 a scan later and the blaze shot was really 5th - PUZZLE FAIL.
+     * Here every label is taken down before the auto goes on, and 30 ticks into the watch they are sent again as that
+     * run saw them: the six due last at once, the four due first 7 ticks later
+     * ({@code SimBlazePuzzle.stageLabelsForTest}). The case proves the staging showed (the solver logged a list of 6 and
+     * then of 10), then asks that the first shot was taken from the list of 10, every kill was the blaze due and the
+     * room was never failed. A mod before the fix shoots the first of the six and the sim fails the room.
+     */
+    static final class BlazeLate extends BlazeTimed {
+        private static final Pattern SHOT_OF = Pattern.compile("Blaze: shot at .*, 1 of (\\d{1,3})\\)");
+        boolean six;
+        boolean tenAfterSix;
+        int firstShotOf = -1;
+        boolean waited;
+
+        private static void stage(ClientGameTestContext ctx, int late, int ticks) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimBlazePuzzle",
+                    "stageLabelsForTest", new Class<?>[]{int.class, int.class}, new Object[]{late, ticks}));
+        }
+
+        @Override
+        void beforeAutoOn(ClientGameTestContext ctx) {
+            stage(ctx, 10, 1_000_000);
+            ctx.waitTicks(10);
+        }
+
+        @Override
+        void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+            if (t == 30) {
+                stage(ctx, 4, 7);
+            }
+            super.tick(ctx, t, solvedAt, container);
+        }
+
+        @Override
+        void line(int t, String l) {
+            if (l.contains("[BlazeSolver]") && l.contains(": blazes=")) {
+                if (l.contains(": blazes=6 ") && !tenAfterSix) {
+                    six = true;
+                } else if (l.contains(": blazes=10 ") && six) {
+                    tenAfterSix = true;
+                }
+            }
+            if (l.contains("the list may still be growing")) {
+                waited = true;
+            }
+            Matcher m = SHOT_OF.matcher(l);
+            if (firstShotOf < 0 && m.find()) {
+                firstShotOf = Integer.parseInt(m.group(1));
+            }
+            super.line(t, l);
+        }
+
+        @Override
+        String verdict(ClientGameTestContext ctx, int solvedAt) {
+            List<String> bad = new ArrayList<>();
+            if (!six || !tenAfterSix) {
+                bad.add("the staging never showed: the solver did not log a list of 6 and then of 10 (6 seen " + six
+                        + ", 10 after it " + tenAfterSix + ") - nothing was tested");
+            }
+            if (firstShotOf != 10) {
+                bad.add("the first shot was at the first of " + firstShotOf + " listed, not of the room's 10");
+            }
+            String rest = super.verdict(ctx, solvedAt);
+            if (rest != null) {
+                bad.add(rest);
+            }
+            return bad.isEmpty() ? null : String.join("; ", bad);
+        }
+
+        @Override
+        String summary() {
+            return "list of 6 then 10 seen " + (six && tenAfterSix) + ", auto said it waited " + waited
+                    + ", first shot at 1 of " + firstShotOf + "; " + super.summary();
+        }
+    }
+
+    public static final class LowerBlazeLateList extends BlazeSpeedBase {
+        public LowerBlazeLateList() {
+            super("lowerblaze-latelist", "Lower Blaze");
+        }
+
+        @Override
+        int rotation() {
+            return -1;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new BlazeLate();
         }
     }
 
