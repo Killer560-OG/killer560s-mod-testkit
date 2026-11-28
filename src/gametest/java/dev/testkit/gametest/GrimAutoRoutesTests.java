@@ -427,6 +427,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 s.test("62-argrim-1116-ar-handback", c -> caseAuraHandBack(c, true, null));
                 s.test("62-argrim-1116-ar-ordere", c -> caseAuraHandBack(c, false, null));
+                // tl1127-await-confirm: the sneak goes in the click tick, so the warp goes on the click-gap tick itself.
+                s.test("62-argrim-1127-ar-await-sneak", GrimAutoRoutesTests::caseAwaitSneak);
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.OPEN_CLICK,
                         dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.TP)) {
@@ -5385,6 +5387,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * land, the aura and his action must reach the wire (in one server tick but for ATTACK, which ActionGate keeps apart), and
      * GrimAC stays silent.
      */
+    /** tl1127-await-confirm: {@link #caseAuraHandBack} ordere, judged on the click-gap tick and on the wire order. */
+    private static void caseAwaitSneak(Session c) {
+        awaitSneakCase = true;
+        try {
+            caseAuraHandBack(c, false, null);
+        } finally {
+            awaitSneakCase = false;
+        }
+    }
+
+    private static boolean awaitSneakCase;
+
     private static void caseAuraHandBack(Session c, boolean stick, dev.testkit.gametest.SameTick.Act act) {
         caseAuraHandBack(c, stick, act, false);
     }
@@ -5610,7 +5624,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // The aura clicks with the AOTV the warp uses, so the mod's click-gap hold (mod 82b4f8cf6, 2026-11-19: Hypixel
                 // refused about one warp in five two ticks after such a click) puts the use the logged N ticks after it
                 // (3): the bound is that N, never more (ordere-1123; the case was written at 2 before the hold was raised).
-                int most = 2;
+                // At least RouteExecutor.CLICK_TO_WARP_TICKS (3): with no look landing from both eyes a warp also waits for its
+                // sneak to age (standeye-ar-1123), so 2 is no longer reachable here; 3 when the sneak goes with the click.
+                int most = 3;
                 for (String l : LogTap.since(m)) {
                     java.util.regex.Matcher g = java.util.regex.Pattern.compile("the use goes (\\d+) ticks after the click \\(click-gap hold\\)").matcher(l);
                     if (g.find()) {
@@ -5623,6 +5639,41 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // The old aura turned the body and then held the click for good (his run: 166 ticks); the click comes within
                 // the aura's 100 ms delay plus the turn tick, so 30 ticks of sampling is generous.
                 check(!chest || click <= 30, label + ": the aura's chest click came only at sample tick " + click);
+                if (awaitSneakCase) {
+                    // His 11-27 runs: the await met by the aura's click released the warp's sneak only the tick after, so it was
+                    // still fresh (standeye-ar-1123) on the click-gap tick and 42 of 124 such warps went a tick later. The sneak
+                    // goes in the click's own tick now, BEHIND the click on the wire (the server takes the click unsneaked,
+                    // the lever flips), and the use goes on the click-gap tick itself.
+                    List<dev.testkit.harness.WireCapture.Sent> wire = dev.testkit.harness.WireCapture.snapshot();
+                    int at = -1;
+                    for (int i = 0; i < wire.size() && at < 0; i++) {
+                        if (wire.get(i).type().equals("minecraft:use_item_on")) {
+                            at = i;
+                        }
+                    }
+                    Boolean before = null;
+                    Boolean behind = null;
+                    for (int i = 0; i < wire.size(); i++) {
+                        dev.testkit.harness.WireCapture.Sent x = wire.get(i);
+                        if (i < at && x.type().equals("minecraft:player_input")) {
+                            before = x.text().contains("shift=true");
+                        }
+                        if (at >= 0 && i > at) {
+                            if (x.type().equals("minecraft:client_tick_end")) {
+                                break;
+                            }
+                            if (x.type().equals("minecraft:player_input")) {
+                                behind = x.text().contains("shift=true");
+                            }
+                        }
+                    }
+                    c.note(label + ": awaitsneak: click-gap " + most + ", warp " + gap + " tick(s) after the click, shift before the "
+                            + "click " + before + ", shift behind it in its tick " + behind + ", hold line " + logHas(m, "the warp's sneak goes out in this tick"));
+                    check(at >= 0, label + ": no use_item_on captured on the wire");
+                    check(!Boolean.TRUE.equals(before), label + ": the sneak was at the server before the aura's click (a sneaking click uses the item)");
+                    check(Boolean.TRUE.equals(behind), label + ": the warp's sneak did not go out in the click's own tick, behind it (player_input shift " + behind + ")");
+                    check(gap == most, label + ": the warp went " + gap + " ticks after the click, not on the click-gap tick " + most);
+                }
             } else {
                 dev.testkit.gametest.SameTick.Expect want = act == dev.testkit.gametest.SameTick.Act.ATTACK
                         ? dev.testkit.gametest.SameTick.Expect.APART : dev.testkit.gametest.SameTick.Expect.SHARE;

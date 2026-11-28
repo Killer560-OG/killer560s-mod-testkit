@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T16:49:30",
- "modSource": "lane-autoclear-hype-hops-more-1127-fix3",
- "modGitSha": "dad1e4d88c90513e0eed9d60ac89ca47d1a1a772",
+ "generatedAt": "2026-11-28T17:19:40",
+ "modSource": "lane-tl1127-await-confirm",
+ "modGitSha": "0f7a2730e29948b45c37a55160279d64d5225783",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
