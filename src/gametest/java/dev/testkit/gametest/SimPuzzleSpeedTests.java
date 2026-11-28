@@ -478,6 +478,16 @@ public final class SimPuzzleSpeedTests {
         boolean doneWhileFailed;
         int resetTick = -1;
         boolean judged;
+        /** What he sees (the held view, else his own look) just before the case's fail, and at the verdict. */
+        float[] viewBefore;
+
+        private static float[] view(ClientGameTestContext ctx) {
+            return ctx.computeOnClient(mc -> {
+                float yaw = (Float) ModUnderTest.staticCall("com.killer560.hub.util.ViewFreeze", "viewYaw");
+                float pitch = (Float) ModUnderTest.staticCall("com.killer560.hub.util.ViewFreeze", "viewPitch");
+                return Float.isNaN(yaw) ? new float[]{mc.player.getYRot(), mc.player.getXRot()} : new float[]{yaw, pitch};
+            });
+        }
 
         @Override
         boolean failExpected() {
@@ -495,6 +505,7 @@ public final class SimPuzzleSpeedTests {
                 before = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(RESTART, "restartsForTest"));
             }
             if (t == 10) {
+                viewBefore = view(ctx);
                 ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimBlazePuzzle",
                         "killLastDueForTest"));
             }
@@ -537,6 +548,15 @@ public final class SimPuzzleSpeedTests {
                 return n;
             });
             judged = true;
+            // The restart must not leave his screen somewhere new: what he sees once the room is solved again is what he
+            // saw before the fail (the second solve takes its camera where he is looking, PuzzleRestart.takeKeepView).
+            float[] viewAfter = view(ctx);
+            if (viewBefore == null || Math.abs(net.minecraft.util.Mth.wrapDegrees(viewAfter[0] - viewBefore[0])) > 0.5f
+                    || Math.abs(viewAfter[1] - viewBefore[1]) > 0.5f) {
+                bad.add("his view after the re-solve is " + (viewBefore == null ? "unknown" : String.format(
+                        java.util.Locale.ROOT, "%.1f/%.1f against %.1f/%.1f before the fail", viewAfter[0], viewAfter[1],
+                        viewBefore[0], viewBefore[1])));
+            }
             if (!failSeen) {
                 bad.add("the sim never failed the room - the case's own out-of-order kill did not land, nothing was tested");
             }
