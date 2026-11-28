@@ -43,7 +43,8 @@ public class SimSearchWait1128Tests implements FabricClientGameTest {
     private static final int MAX_WAIT = Integer.getInteger("testkit.searchWaitMax", 4);
     /** Ticks one trip may wait on its search. */
     private static final int MAX_ONE = Integer.getInteger("testkit.searchWaitOne", 1);
-    private static final Pattern RAN = Pattern.compile(
+    private static final int WARM_TICKS = Integer.getInteger("testkit.searchWaitWarmTicks", 3600);
+    private static final Pattern RAN =Pattern.compile(
             "running (\\d+) warp\\(s\\) from .* - ([0-9.]+) ms from the press to the first warp's turn \\(queued ([0-9.]+) ms,"
                     + " searched (\\d+) ms\\)");
 
@@ -124,6 +125,20 @@ public class SimSearchWait1128Tests implements FabricClientGameTest {
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", true);
         });
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
+        // His state at GO: the full floor graph already warm (a fast PC warms it in ~2 s; a slow one never does inside
+        // a one-minute rush, and the run then only measures the first warm-up).
+        long warmMark = LogTap.mark();
+        int warmWaited = 0;
+        boolean fullWarm = false;
+        while (!fullWarm && warmWaited < WARM_TICKS) {
+            ctx.waitTicks(20);
+            warmWaited += 20;
+            for (String l : LogTap.between(warmMark, LogTap.mark())) {
+                fullWarm |= l.contains("[Path] floor graph warm:");
+            }
+        }
+        println("RESULT full floor graph " + (fullWarm ? "warm" : "NOT warm") + " before GO, waited " + warmWaited
+                + " tick(s)");
         ctx.runOnClient(mc -> {
             ModUnderTest.staticCall(SIM_RUN, "reset");
             ModUnderTest.staticCall(SIM_RUN, "begin", new Class<?>[]{Minecraft.class, BlockPos.class},
