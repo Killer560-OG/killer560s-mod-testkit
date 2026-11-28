@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T07:58:00",
- "modSource": "lane-routes-chain-always-1127pm",
- "modGitSha": "ef2cba494905e2fd9ce7cd86deda9425b962609c",
+ "generatedAt": "2026-11-28T14:18:49",
+ "modSource": "lane-pv-item-textures-1128",
+ "modGitSha": "b3968519861f480680f75d468cb5a6472be320a1",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
