@@ -142,6 +142,7 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
 
     private static void body(ClientGameTestContext ctx, List<String> failures) {
         long before = Scenario.simBuildCount(ctx);
+        long go = LogTap.mark();
         ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(BUILDER, "build",
                 new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, CODE})));
         ctx.waitFor(mc -> mc.level != null && mc.player != null, 2400);
@@ -149,21 +150,20 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> McCompat.screen(mc) == null, 1200);
         ctx.waitTicks(80);
         SimAutoClearTests.awaitFloorChunks(ctx);
-        // The build starts a run of its own; this begin starts it over, and the sim places its live mobs at that run's GO.
-        long go = LogTap.mark();
-        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
-                new Class<?>[]{Minecraft.class, BlockPos.class},
-                new Object[]{mc, ModUnderTest.staticCall(BUILDER, "entranceDoor")}));
-        boolean went = false;
-        for (int i = 0; i < 800 && !went; i++) {
-            ctx.waitTicks(1);
-            went = LogTap.since(go).stream().anyMatch(l -> l.contains("[Sim] live mobs placed"));
+        // The sim places its live mobs at a run's GO. The build starts a run of its own; a second begin on top of it
+        // would place every mob twice, so the run is only begun here when the build's never went.
+        boolean went = placedSince(ctx, go, 300);
+        if (!went) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
+                    new Class<?>[]{Minecraft.class, BlockPos.class},
+                    new Object[]{mc, ModUnderTest.staticCall(BUILDER, "entranceDoor")}));
+            went = placedSince(ctx, go, 800);
         }
         ctx.waitTicks(20);
         int placed = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SIM_LIVE, "placedIn",
                 new Class<?>[]{String.class}, new Object[]{ROOM}));
         if (!went) {
-            failures.add("setup: the sim placed no live mobs within 800 ticks of the run's begin");
+            failures.add("setup: the sim placed no live mobs");
             return;
         }
         AtomicReference<Boolean> given = new AtomicReference<>();
@@ -180,7 +180,7 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
                 for (int i = 0; i < 36; i++) {
                     inv.setItem(i, ItemStack.EMPTY);
                 }
-                String[] ids = {"ASPECT_OF_THE_VOID", "SPIRIT_SCEPTRE"};
+                String[] ids = {"ASPECT_OF_THE_VOID", "BAT_WAND"};   // BAT_WAND is the Spirit Sceptre
                 for (int i = 0; i < ids.length; i++) {
                     inv.setItem(i, (ItemStack) ModUnderTest.staticCall(SIM_ITEMS, "build", new Class<?>[]{String.class},
                             new Object[]{ids[i]}));
@@ -204,7 +204,7 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
         }
         println("setup: the sim says " + placed + " starred mob(s) placed in " + ROOM + "; found " + mobs.size() + ": " + where
                 + "; " + open.size() + " air cell(s) joined to the doorway " + DOORWAY.toShortString());
-        if (mobs.isEmpty() || open.isEmpty()) {
+        if (mobs.isEmpty() || mobs.size() != placed || open.isEmpty()) {
             failures.add("setup: " + mobs.size() + " starred mob(s) found in " + ROOM + " (the sim says " + placed + "), "
                     + open.size() + " air cell(s) at its doorway - the case proves nothing");
             return;
@@ -239,6 +239,17 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
         if (r.uses == 0 || trips == 0) {
             failures.add("Auto Clear did not act (no use packet or no trip): " + line);
         }
+    }
+
+    /** Waits up to {@code ticks} for the sim's "live mobs placed" line since {@code mark}. */
+    private static boolean placedSince(ClientGameTestContext ctx, long mark, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            if (LogTap.since(mark).stream().anyMatch(l -> l.contains("[Sim] live mobs placed"))) {
+                return true;
+            }
+            ctx.waitTicks(1);
+        }
+        return false;
     }
 
     /** Supertall's starred mobs on the server: id and the block its feet are in. */
