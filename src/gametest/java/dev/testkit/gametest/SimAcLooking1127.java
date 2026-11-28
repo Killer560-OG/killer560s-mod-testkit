@@ -178,16 +178,9 @@ public class SimAcLooking1127 {
     static void killFloorMobs(ClientGameTestContext ctx, String room) {
         AtomicInteger killed = new AtomicInteger(-1);
         ctx.runOnClient(mc -> {
-            var server = mc.getSingleplayerServer();
-            server.execute(() -> {
-                var level = server.overworld();
-                List<net.minecraft.world.entity.Mob> all = new ArrayList<>();
-                for (var e : level.getAllEntities()) {
-                    if (e instanceof net.minecraft.world.entity.Mob m && m.isAlive()) all.add(m);
-                }
-                for (var m : all) m.kill(level);
-                killed.set(all.size());
-            });
+            // through the sim's own clear: 11-28: with 70 mobs killed on the server the room still had its own 8 at the start
+            killed.set((Integer) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimMobs", "spawnedCount"));
+            ModUnderTest.staticCall("com.killer560.hub.roomsim.SimMobs", "clear", new Class<?>[]{Minecraft.class}, new Object[]{mc});
         });
         ctx.waitFor(mc -> killed.get() >= 0, 200);
         ctx.waitTicks(40);
