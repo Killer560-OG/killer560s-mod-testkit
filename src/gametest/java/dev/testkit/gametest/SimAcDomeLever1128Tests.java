@@ -101,7 +101,7 @@ public class SimAcDomeLever1128Tests implements FabricClientGameTest {
     }
 
     /** His floor around the Dome (tile 6,8, database rotation 270), with a room through its east door. */
-    private static String floorCode() {
+    static String floorCode() {
         // 1127-sim-imap-nook's floor (big enough for the floor graph to warm), plus the Dome west of Long Hall.
         String[] names = {"Entrance", "Pirate", "Beams", "Dueces", "Fairy", OUT_ROOM, "Dome"};
         int cells = GRID * GRID;
