@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T17:19:40",
- "modSource": "lane-tl1127-await-confirm",
- "modGitSha": "0f7a2730e29948b45c37a55160279d64d5225783",
+ "generatedAt": "2026-11-28T17:35:28",
+ "modSource": "lane-melody-edge-skip-1128",
+ "modGitSha": "0e699936f7b3eb48da06f47eab1b2f897375ea9c",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
