@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T07:58:00",
- "modSource": "lane-routes-chain-always-1127pm",
- "modGitSha": "ef2cba494905e2fd9ce7cd86deda9425b962609c",
+ "generatedAt": "2026-11-28T13:26:27",
+ "modSource": "lane-quiz-tracker-combined-1128",
+ "modGitSha": "924bd73b9c0a28b1b8896cc06ddaf8798e1db995",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
