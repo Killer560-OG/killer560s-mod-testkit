@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T13:26:27",
- "modSource": "lane-garden-plot-menu-1128",
- "modGitSha": "7e1a303159c62ddcdf7b937722dc639a6b561786",
+ "generatedAt": "2026-11-28T15:03:04",
+ "modSource": "lane-playtest-1127am-fallwait",
+ "modGitSha": "d10ca1b305c51409e8746079811a0c3d2054801e",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
