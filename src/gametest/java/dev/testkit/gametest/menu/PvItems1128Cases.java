@@ -71,9 +71,17 @@ final class PvItems1128Cases {
             + "VINYL_CRICKET_CHOIR=music_disc_chirp VINYL_DYNAMITES=music_disc_strad VINYL_EARTHWORM_ENSEMBLE=music_disc_mall VINYL_FIREFLY=music_disc_pigstep VINYL_IMAGINE_DRAGONFLIES=music_disc_relic VINYL_PRAY_FOR_ME=music_disc_creator "
             + "VINYL_PRETTY_FLY=music_disc_stal VINYL_RODENT_REVOLUTION=music_disc_13 VINYL_SLOW_AND_GROOVY=music_disc_far VINYL_WINGS_OF_HARMONY=music_disc_wait WITHER_SHIELD_SCROLL=writable_book";
 
-    /** 1.8 numeric ids that are a block state with no item form in this version (and none a player can hold on Hypixel);
-     *  the decoder shows the barrier stand-in for them. Everything else in the 1.8.9 table must resolve. */
-    static final Set<Integer> NO_ITEM = Set.of();
+    /** The 1.8 numeric ids that are only a placed block, never an item a player can hold, so the decoder's barrier
+     *  stand-in is right for them: water and lava (8-11), the bed block (26), piston head and moving piston (34, 36), double
+     *  slabs (43, 125, 181), fire (51), redstone wire (55), crops and stems (59, 104, 105, 115, 127, 141, 142), lit furnace
+     *  (62), sign blocks (63, 68), door blocks (64, 71, 193-197), lit redstone ore (74), unlit redstone torch (75), the
+     *  sugar cane block (83), portals (90, 119), the cake block (92), repeater and comparator blocks (93, 94, 149, 150),
+     *  brewing stand and cauldron blocks (117, 118), lit redstone lamp (124), tripwire (132), the flower pot and skull
+     *  blocks (140, 144), banner blocks (176, 177), the inverted daylight sensor (178); 426 is not an id in 1.8.9.
+     *  Everything else in the 1.8.9 table must resolve. */
+    static final Set<Integer> NO_ITEM = Set.of(8, 9, 10, 11, 26, 34, 36, 43, 51, 55, 59, 62, 63, 64, 68, 71, 74, 75, 83, 90, 92, 93,
+            94, 104, 105, 115, 117, 118, 119, 124, 125, 127, 132, 140, 141, 142, 144, 149, 150, 176, 177, 178, 181, 193, 194, 195,
+            196, 197, 426);
 
     static void register(Session s) {
         MenuSuite.test(s, "1128-logic-pv-item-looks", PvItems1128Cases::looks);
@@ -126,6 +134,7 @@ final class PvItems1128Cases {
     }
 
     static void looks(Session c) throws Exception {
+        List<String> bad = new ArrayList<>(); // every finding, so one run shows all of them
         // ---- 1. the viewer's own decode of a profile's inventory blob ------------------------------------------------
         // name -> {1.8 id, damage, item_model, expected look}
         Map<String, Object[]> want = new LinkedHashMap<>();
@@ -167,6 +176,19 @@ final class PvItems1128Cases {
         want.put("S_NETHER_BRICK", new Object[]{405, 0, "", "nether_brick"});
         want.put("S_RECORD_13", new Object[]{2256, 0, "", "music_disc_13"});
         want.put("S_DIAMOND_SWORD", new Object[]{276, 37, "", "diamond_sword"});
+        // ids 1.8 added, which vanilla's own numeric table (it ends with 1.7) does not hold
+        want.put("S_PRISMARINE", new Object[]{168, 0, "", "prismarine"});
+        want.put("S_SEA_LANTERN", new Object[]{169, 0, "", "sea_lantern"});
+        want.put("S_RED_SANDSTONE", new Object[]{179, 0, "", "red_sandstone"});
+        want.put("S_SPRUCE_FENCE", new Object[]{188, 0, "", "spruce_fence"});
+        want.put("S_PRISMARINE_SHARD", new Object[]{409, 0, "", "prismarine_shard"});
+        want.put("S_RABBIT_FOOT", new Object[]{414, 0, "", "rabbit_foot"});
+        want.put("S_ARMOR_STAND", new Object[]{416, 0, "", "armor_stand"});
+        want.put("S_HORSE_ARMOR", new Object[]{417, 0, "", "iron_horse_armor"});
+        want.put("S_NAME_TAG", new Object[]{421, 0, "", "name_tag"});
+        want.put("S_MUTTON", new Object[]{423, 0, "", "mutton"});
+        want.put("S_WHITE_BANNER", new Object[]{425, 15, "", "white_banner"});
+        want.put("S_SPRUCE_DOOR", new Object[]{427, 0, "", "spruce_door"});
         List<CompoundTag> entries = new ArrayList<>();
         for (Map.Entry<String, Object[]> e : want.entrySet()) {
             entries.add(entry((Integer) e.getValue()[0], (Integer) e.getValue()[1], (String) e.getValue()[2], e.getKey()));
@@ -185,7 +207,7 @@ final class PvItems1128Cases {
                 byId.put((String) Mod.staticCall(LEGACY, "skyblockId", st), st);
             }
         }
-        c.check(byId.size() == want.size(), "the viewer decoded " + byId.size() + " of the blob's " + want.size() + " items: " + byId.keySet());
+        chk(bad, byId.size() == want.size(), "the viewer decoded " + byId.size() + " of the blob's " + want.size() + " items: " + byId.keySet());
         List<String> wrong = new ArrayList<>();
         for (Map.Entry<String, Object[]> e : want.entrySet()) {
             ItemStack st = byId.get(e.getKey());
@@ -195,9 +217,9 @@ final class PvItems1128Cases {
             }
         }
         c.note("viewer slots: " + want.size() + " items, " + wrong.size() + " wrong");
-        c.check(wrong.isEmpty(), wrong.size() + " of " + want.size() + " inventory slots draw the wrong item: " + wrong);
+        chk(bad, wrong.isEmpty(), wrong.size() + " of " + want.size() + " inventory slots draw the wrong item: " + wrong);
         ItemStack infini = byId.get("INFINITE_SUPERBOOM_TNT");
-        c.check(infini != null && infini.is(Items.TNT) && infini.get(DataComponents.CUSTOM_NAME) != null
+        chk(bad, infini != null && infini.is(Items.TNT) && infini.get(DataComponents.CUSTOM_NAME) != null
                         && infini.get(DataComponents.CUSTOM_NAME).getString().contains("INFINITE_SUPERBOOM_TNT"),
                 "InfiniBoom TNT is not a TNT stack carrying its own name: " + infini);
 
@@ -229,10 +251,10 @@ final class PvItems1128Cases {
             catalog.add(item);
         }
         c.note("vanilla-model catalog items: " + models + ", decoded wrong " + modelWrong.size());
-        c.check(models >= 100, "only " + models + " vanilla-model catalog items were checked");
-        c.check(modelWrong.isEmpty(), modelWrong.size() + " of " + models + " items Hypixel draws with a vanilla model decode to something else: " + modelWrong);
+        chk(bad, models >= 100, "only " + models + " vanilla-model catalog items were checked");
+        chk(bad, modelWrong.isEmpty(), modelWrong.size() + " of " + models + " items Hypixel draws with a vanilla model decode to something else: " + modelWrong);
         List<?> parsedCatalog = c.onClient(mc -> (List<?>) Mod.staticCall("itembrowser.SkyblockItemRepository", "parseHypixelItems", catalog));
-        c.check(parsedCatalog.size() == models, "the catalog parsed " + parsedCatalog.size() + " of " + models + " rows");
+        chk(bad, parsedCatalog.size() == models, "the catalog parsed " + parsedCatalog.size() + " of " + models + " rows");
         for (Object entry : parsedCatalog) {
             ItemStack st = (ItemStack) Mod.staticCall("itembrowser.SkyblockItemStackFactory", "build", entry);
             String model = (String) Mod.call(entry, "itemModel");
@@ -240,17 +262,17 @@ final class PvItems1128Cases {
                 catalogWrong.add(Mod.call(entry, "id") + " draws " + look(st) + ", want " + model);
             }
         }
-        c.check(catalogWrong.isEmpty(), catalogWrong.size() + " of " + models + " catalog stacks (Item Browser, AH, the viewer's stand-in rescue) do not draw their vanilla model: " + catalogWrong);
+        chk(bad, catalogWrong.isEmpty(), catalogWrong.size() + " of " + models + " catalog stacks (Item Browser, AH, the viewer's stand-in rescue) do not draw their vanilla model: " + catalogWrong);
 
         // ---- 3. the whole 1.8.9 id table -----------------------------------------------------------------------------
         int[] counts = new int[3]; // ids in the table, id:damage pairs tried, pairs left as the stand-in
         Set<Integer> left = new TreeSet<>();
         List<String> leftNames = new ArrayList<>();
         for (int id = 1; id <= 2267; id++) {
-            String name = ItemIdFix.getItem(id);
-            if (name == null || name.equals("minecraft:air")) {
-                continue;
+            if (id > 197 && id < 256 || id > 431 && id < 2256) {
+                continue; // 1.8.9 has blocks 1-197, items 256-431 and the records 2256-2267
             }
+            String name = String.valueOf(ItemIdFix.getItem(id));
             counts[0]++;
             for (int damage = 0; damage < 16; damage++) {
                 counts[1]++;
@@ -266,13 +288,20 @@ final class PvItems1128Cases {
         }
         c.note("1.8.9 id table: " + counts[0] + " ids, " + counts[1] + " id:damage pairs, " + counts[2] + " pairs on " + left.size()
                 + " ids left as the stand-in: " + leftNames);
-        c.check(counts[0] > 400, "only " + counts[0] + " ids were in vanilla's 1.8 table: the audit did not run");
+        chk(bad, counts[0] == 385, counts[0] + " ids were tried, want all 385 of 1.8.9");
         Set<Integer> unexpected = new TreeSet<>(left);
         unexpected.removeAll(NO_ITEM);
-        c.check(unexpected.isEmpty(), unexpected.size() + " 1.8 item ids fall back to the stand-in though they are real items: " + unexpected
+        chk(bad, unexpected.isEmpty(), unexpected.size() + " 1.8 item ids fall back to the stand-in though they are real items: " + unexpected
                 + " (all left: " + leftNames + ")");
         Set<Integer> stale = new TreeSet<>(NO_ITEM);
         stale.removeAll(left);
-        c.check(stale.isEmpty(), "NO_ITEM names ids that do resolve now, take them out: " + stale);
+        chk(bad, stale.isEmpty(), "NO_ITEM names ids that do resolve now, take them out: " + stale);
+        c.check(bad.isEmpty(), bad.size() + " finding(s): " + String.join(" || ", bad));
+    }
+
+    private static void chk(List<String> bad, boolean ok, String message) {
+        if (!ok) {
+            bad.add(message);
+        }
     }
 }
