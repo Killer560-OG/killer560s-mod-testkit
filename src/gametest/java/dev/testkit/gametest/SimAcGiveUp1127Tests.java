@@ -149,6 +149,23 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> McCompat.screen(mc) == null, 1200);
         ctx.waitTicks(80);
         SimAutoClearTests.awaitFloorChunks(ctx);
+        // The build starts a run of its own; this begin starts it over, and the sim places its live mobs at that run's GO.
+        long go = LogTap.mark();
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
+                new Class<?>[]{Minecraft.class, BlockPos.class},
+                new Object[]{mc, ModUnderTest.staticCall(BUILDER, "entranceDoor")}));
+        boolean went = false;
+        for (int i = 0; i < 800 && !went; i++) {
+            ctx.waitTicks(1);
+            went = LogTap.since(go).stream().anyMatch(l -> l.contains("[Sim] live mobs placed"));
+        }
+        ctx.waitTicks(20);
+        int placed = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SIM_LIVE, "placedIn",
+                new Class<?>[]{String.class}, new Object[]{ROOM}));
+        if (!went) {
+            failures.add("setup: the sim placed no live mobs within 800 ticks of the run's begin");
+            return;
+        }
         AtomicReference<Boolean> given = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
@@ -174,17 +191,6 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> given.get() != null, 200);
         ctx.waitTicks(10);
         ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
-        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
-                new Class<?>[]{Minecraft.class, BlockPos.class},
-                new Object[]{mc, ModUnderTest.staticCall(BUILDER, "entranceDoor")}));
-        // The sim places its live mobs at GO.
-        int placed = -1;
-        for (int i = 0; i < 800 && placed < 0; i++) {
-            ctx.waitTicks(1);
-            placed = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SIM_LIVE, "placedIn",
-                    new Class<?>[]{String.class}, new Object[]{ROOM}));
-        }
-        ctx.waitTicks(20);
         Map<UUID, BlockPos> mobs = roomMobs(ctx);
         Set<BlockPos> open = openAir(ctx);
         List<String> sealed = new ArrayList<>();
