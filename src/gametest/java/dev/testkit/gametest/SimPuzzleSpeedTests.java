@@ -370,7 +370,7 @@ public final class SimPuzzleSpeedTests {
      * After a teleport into Lower Blaze Hypixel sent the room's blazes over several ticks: the solver listed 6, Auto
      * Blaze shot "target 1 of 6", the list grew to 10 a scan later and the blaze shot was really 5th - PUZZLE FAIL.
      * Here every label is taken down before the auto goes on, and 30 ticks into the watch they are sent again as that
-     * run saw them: the six due last at once, the four due first 7 ticks later
+     * run saw them: the six due last at once, the four due first 8 ticks later
      * ({@code SimBlazePuzzle.stageLabelsForTest}). The case proves the staging showed (the solver logged a list of 6 and
      * then of 10), then asks that the first shot was taken from the list of 10, every kill was the blaze due and the
      * room was never failed. A mod before the fix shoots the first of the six and the sim fails the room.
@@ -396,7 +396,7 @@ public final class SimPuzzleSpeedTests {
         @Override
         void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
             if (t == 30) {
-                stage(ctx, 4, 7);
+                stage(ctx, 4, 8);
             }
             super.tick(ctx, t, solvedAt, container);
         }
