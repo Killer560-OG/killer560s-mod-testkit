@@ -321,7 +321,6 @@ final class MenuLayoutCases {
             }
             // Tabs on the "Remove for 2.0" list are in no testing jar (killer560, 2026-11-26): expected everywhere else.
             if (merged.has("newNotTestingLeaves")) {
-                boolean testingJar = JarIndex.peek(JarIndex.ROOT + "testing.TestedFeatures") != null;
                 for (Map.Entry<String, com.google.gson.JsonElement> g : merged.getAsJsonObject("newNotTestingLeaves").entrySet()) {
                     if (testingJar) {
                         c.check(!leaves.containsKey(g.getKey()), g.getKey() + " is in a testing jar's menu at " + leaves.get(g.getKey()));
