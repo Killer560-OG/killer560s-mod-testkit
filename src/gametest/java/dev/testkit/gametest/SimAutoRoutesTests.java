@@ -103,6 +103,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     private static final String[] CASES = {"96-ar-add", "96-ar-play", "96-ar-interact", "96-ar-await",
             "96-ar-awaitskip", "96-ar-leverwp", "96-ar-complete", "96-ar-mimic",
             "96-ar-crypt", "96-ar-breaker", "96-ar-breakerwait", "96-ar-vanillabreak", "96-ar-pingpong", "96-ar-chain", "96-ar-stackorder", "96-ar-crypthold",
+            "96-ar-1128-cryptnokill",
             "96-ar-charges", "96-ar-museum",
             // boom-eye-1020: a stack's booms aim at the block they were recorded on, whatever eye the warp's sneak leaves
             "96-ar-1020-boomsneak",
@@ -429,6 +430,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1115-acslow2-await" -> ArMainServerCases.acslow2AwaitNothing(ctx);
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
+                        case "96-ar-1128-cryptnokill" -> caseCryptNoKill(ctx);
                         case "96-ar-1013-breakerfall" -> caseBreakerFall(ctx);
                         case "96-ar-786-obvious-only" -> caseObviousOnly(ctx);
                         case "96-ar-920-nostart-mapwarp" -> caseNoStartMapWarp(ctx);
@@ -6494,6 +6496,95 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             check(Math.abs(at.y - F) < 0.2, "he did not fall to the floor (y " + at.y + ")");
         } finally {
             stopRoute(ctx);
+        }
+    }
+
+    /**
+     * 96-ar-1128-cryptnokill (reledger-1127pm item 8): his Pipes crypt boom opens nothing in one room rotation (3 runs of
+     * 3), and the crypt node behind it then held use for the whole Crypt Attack Time, 32-35 ticks each, with nothing to
+     * kill. A boom at plain floor (it changes no block) and a crypt node on the same tile, Crypt Attack Time 30:
+     * with no crypt mob alive the crypt node must end within MAX_EMPTY ticks of the boom's "nothing changed" (an origin jar
+     * holds 30+); with a crypt mob standing beside him the same empty boom must NOT end it: it attacks and counts the kill.
+     */
+    private void caseCryptNoKill(ClientGameTestContext ctx) {
+        final int MAX_EMPTY = 3;
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        giveSlot(ctx, 4, "HYPERION");
+        setArEnum(ctx, "setCryptWeapon", "CryptWeapon", "HYPERION");
+        ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks",
+                new Class<?>[]{int.class}, new Object[]{30}));
+        try {
+            int[] xs = {19, 8};
+            for (int run = 0; run < 2; run++) {
+                boolean mob = run == 1;
+                String tag = mob ? "empty boom, crypt mob beside him" : "empty boom, no crypt mob";
+                int x = xs[run];
+                clearCryptMobs(ctx);
+                ctx.waitTicks(10);
+                float p = standPitch(x, 16, x, 18, 0.25);
+                JsonObject boom = node("BOOM", x, 16, 0f, p);
+                boom.addProperty("start", true);
+                writeRoute(ctx, List.of(boom, cryptNode(x, 16, 0f, p, false, 0)));
+                int c0 = cryptsBlown(ctx);
+                ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+                tpRel(ctx, x + 0.5, 14.5, 0f, p);
+                ctx.waitTicks(10);
+                if (mob) {
+                    spawnCryptMob(ctx, x + 1, 17);
+                    check(waitFor(ctx, 40, () -> !clientCryptMobs(ctx).isEmpty()), tag + ": the client never saw the crypt mob");
+                }
+                long m = LogTap.mark();
+                tpRel(ctx, x + 0.5, 16.5, 0f, p);
+                int tNothing = -1;
+                int tEnd = -1;
+                String how = "";
+                for (int t = 0; t < 140 && tEnd < 0; t++) {
+                    ctx.waitTicks(1);
+                    if (tNothing < 0 && logHas(m, "Boom: nothing changed within")) {
+                        tNothing = t;
+                    }
+                    for (String end : new String[]{"nothing to kill, moving on", "up, moving on", "CRYPT: 1 kill(s)"}) {
+                        if (tEnd < 0 && logHas(m, end)) {
+                            tEnd = t;
+                            how = end;
+                        }
+                    }
+                }
+                for (String l : LogTap.since(m)) {
+                    if (l.contains("Sim superboom at") || l.contains("Boom: ") || l.contains("CRYPT")) {
+                        println("cryptnokill log: " + l);
+                    }
+                }
+                int held = tEnd - tNothing;
+                println("RESULT cryptnokill [" + tag + "]: boom changed nothing @" + tNothing + ", crypt node ended @" + tEnd
+                        + " (" + how + "), " + held + " tick(s) after the boom, crypts blown " + c0 + " -> " + cryptsBlown(ctx));
+                check(logIndex(m, "BOOM acted") >= 0, tag + ": the boom never acted");
+                check(tNothing >= 0, tag + ": the boom did not end with nothing changed (the case needs an empty boom)");
+                check(cryptsBlown(ctx) == c0, tag + ": the sim opened a crypt - the boom was not empty");
+                check(tEnd >= 0, tag + ": the crypt node never ended");
+                if (mob) {
+                    check(how.startsWith("CRYPT: 1 kill"), tag + ": the crypt node did not kill the mob in reach (it ended with \""
+                            + how + "\")");
+                    check(logHas(m, "CRYPT PREP"), tag + ": the crypt node never attacked");
+                } else {
+                    check(held <= MAX_EMPTY, tag + ": the crypt node held " + held + " tick(s) after a boom that opened nothing"
+                            + " (limit " + MAX_EMPTY + ", ended with \"" + how + "\")");
+                    check(!logHas(m, "CRYPT PREP"), tag + ": the crypt node still swapped to its weapon");
+                }
+                waitFor(ctx, 40, () -> !running(ctx));
+                stopRoute(ctx);
+            }
+        } finally {
+            try {
+                stopRoute(ctx);
+            } catch (Throwable ignored) {
+                // the resets below matter more
+            }
+            clearCryptMobs(ctx);
+            ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks",
+                    new Class<?>[]{int.class}, new Object[]{100}));
         }
     }
 
