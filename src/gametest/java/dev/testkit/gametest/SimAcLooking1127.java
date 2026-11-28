@@ -171,6 +171,31 @@ public class SimAcLooking1127 {
                 new Object[]{room}));
     }
 
+    /**
+     * Kills the fixed floor's own mobs loaded around him and takes the room's check mark off again: the case's zombies are
+     * then the room's only mobs (the 11-27 runs cleared the room's own eight and never needed a roam).
+     */
+    static void killFloorMobs(ClientGameTestContext ctx, String room) {
+        AtomicInteger killed = new AtomicInteger(-1);
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                var level = server.overworld();
+                List<net.minecraft.world.entity.Mob> all = new ArrayList<>();
+                for (var e : level.getAllEntities()) {
+                    if (e instanceof net.minecraft.world.entity.Mob m && m.isAlive()) all.add(m);
+                }
+                for (var m : all) m.kill(level);
+                killed.set(all.size());
+            });
+        });
+        ctx.waitFor(mc -> killed.get() >= 0, 200);
+        ctx.waitTicks(40);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
+                new Object[]{room}));
+        System.out.println("[SimAcLooking1127] " + room + ": " + killed.get() + " floor mob(s) killed before the case's own");
+    }
+
     /** Floor blocks near each of {@code at} (server thread), null where none. */
     static BlockPos[] floors(ClientGameTestContext ctx, BlockPos... at) {
         AtomicReference<BlockPos[]> out = new AtomicReference<>();
@@ -248,6 +273,7 @@ public class SimAcLooking1127 {
         prepare(ctx, rooms, room);
         teleport(ctx, at[0]);
         ctx.waitTicks(40);
+        killFloorMobs(ctx, room);
         UUID[] a = spawnZombie(ctx, at[1]);
         UUID[] b = spawnZombie(ctx, at[2]);
         if (a == null || b == null) {
@@ -379,6 +405,7 @@ public class SimAcLooking1127 {
         prepare(ctx, rooms, room);
         teleport(ctx, at[0]);
         ctx.waitTicks(40);
+        killFloorMobs(ctx, room);
         UUID[] a = spawnZombie(ctx, at[1]);
         if (a == null) {
             failures.add("premise: could not spawn the zombie in " + room);
