@@ -173,6 +173,7 @@
 			"dev.testkit.gametest.SimAcHypeHops1127Tests",
 			"dev.testkit.gametest.SimAcPreSneakTests",
 			"dev.testkit.gametest.SimTripFirstUseTests",
+			"dev.testkit.gametest.SimSearchWait1128Tests",
 			"dev.testkit.gametest.SimSneakAfter1127Tests",
 			"dev.testkit.gametest.SimMobFloorTests",
 			"dev.testkit.gametest.SimAcQuiz1117Tests",
