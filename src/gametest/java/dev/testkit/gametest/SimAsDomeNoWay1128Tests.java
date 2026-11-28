@@ -233,6 +233,9 @@ public class SimAsDomeNoWay1128Tests implements FabricClientGameTest {
                 if (routeEnd < 0 && f.find() && f.group(1).equals("Dome")) {
                     routeEnd = Long.parseLong(f.group(2));
                 }
+                if (routeEnd < 0 && l.contains("Route \"Dome\" complete")) {
+                    routeEnd = now;   // Auto Routes armed it itself, the tick Auto Secret started
+                }
                 if (l.contains("[AutoSecret] Dome: ") && l.contains("last-node wait") && waitOver < 0) {
                     waitOver = now;
                 }
