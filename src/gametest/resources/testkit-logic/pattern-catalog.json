@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T17:19:40",
- "modSource": "lane-tl1127-await-confirm",
- "modGitSha": "0f7a2730e29948b45c37a55160279d64d5225783",
+ "generatedAt": "2026-11-28T17:27:10",
+ "modSource": "lane-craftcost-supercraft-1128",
+ "modGitSha": "80ace50a1bfbe8d10d9fc03e55817f6649b8fe1d",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
