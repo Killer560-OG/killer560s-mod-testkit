@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T15:37:35",
- "modSource": "lane-sarcophagus-boom-nochange-1128",
- "modGitSha": "8f02afb421bd01d2442ee7f71078f53c3f80c10f",
+ "generatedAt": "2026-11-28T15:50:41",
+ "modSource": "lane-rlf1127-hopblock",
+ "modGitSha": "448462ca1513d764c5f0ed4a22e28f79853f1e36",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
