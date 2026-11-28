@@ -3702,12 +3702,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ctx.waitTicks(6);
                 beamsRepo = null;
                 ctx.runOnClient(mc -> beamsCall(repo, "cancel", mc));
+                // His hotbar swap takes the AOTV out of his hand in the reposition's own ticks: the reposition gives way
+                // (cancels, its auto starts it again later) and no use may go out with the other item.
+                boolean yielded = act == dev.testkit.gametest.SameTick.Act.SWAP && LogTap.since(m).stream().anyMatch(l ->
+                        l.contains("reposition canceled"));
                 if (st != null) {
                     dev.testkit.gametest.SameTick s2 = st;
                     ctx.runOnClient(mc -> s2.close());
                     c.note("same-tick " + act + " run " + i + ": " + st.report());
                     check(st.done() > 0, act + ": his action never went in (nothing tested)");
-                    check(st.featureWindows() > 0, act + ": the feature's warp never reached the wire (nothing tested; " + st.report() + ")");
+                    check(st.featureWindows() > 0 || yielded, act + ": the feature's warp never reached the wire and it did not give way (nothing tested; " + st.report() + ")");
                     if (act != dev.testkit.gametest.SameTick.Act.ATTACK && act != dev.testkit.gametest.SameTick.Act.TP) {
                         check(st.both() > 0 || act == dev.testkit.gametest.SameTick.Act.SWAP,
                                 act + ": no server tick carried both the warp's use and his (" + st.report() + ")");
@@ -3721,8 +3725,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     sent += l.contains(": warp sent onto ") ? 1 : 0;
                     resent += l.contains("sending the use again") ? 1 : 0;
                 }
-                notes.append(String.format(Locale.ROOT, "run %d: landed %s, %d warp(s) sent, %d server warp(s), %d resent; ", i,
-                        landed == null ? "NOT on (14,6), at " + relPos(ctx) : "on (14,6)", sent, warps, resent));
+                notes.append(String.format(Locale.ROOT, "run %d: landed %s, %d warp(s) sent, %d server warp(s), %d resent%s; ", i,
+                        landed == null ? "NOT on (14,6), at " + relPos(ctx) : "on (14,6)", sent, warps, resent,
+                        yielded ? ", gave way to his swap" : ""));
+                if (yielded) {
+                    check(sent == 0 && warps == 0, "run " + i + ": a warp went out although the reposition gave way to his swap (" + notes + ")");
+                    continue;
+                }
                 check(sent >= 1 + backWarps && warps >= 1 + backWarps, "run " + i + ": the reposition warp never went out (" + notes + ")");
                 // His own right click (USE) is a second warp of its own: only where the landing is judged does it not count.
                 check(landed != null || act == dev.testkit.gametest.SameTick.Act.USE, "run " + i + ": the warp landed off (14,6): " + notes);
