@@ -460,6 +460,126 @@ public final class SimPuzzleSpeedTests {
         }
     }
 
+    /**
+     * 93-solve-lowerblaze-restart (mod blazefail-1127pm, Auto Restart Failed Puzzles; killer560 2026-11-27: "if it fails a
+     * puzzle on auto puzzle mode it should auto restart it" - "Yes, use the draft"). Lower Blaze with Auto Blaze and the
+     * restart switch on; ten ticks into the watch the case kills the blaze due last itself
+     * ({@code SimBlazePuzzle.killLastDueForTest}), so the sim fails the room and takes the chain away, as Hypixel does.
+     * The mod must then use an Architect's First Draft by itself (PuzzleRestart's counter moves, its "used up" line is
+     * logged, no draft is left), never say "Blaze: done" while the room is failed, and solve the new chain: ten kills,
+     * each the blaze due, the puzzle complete. Kills before the reset are the case's own fail and are not judged.
+     */
+    static final class BlazeRestart extends BlazeTimed {
+        private static final String RESTART = "com.killer560.hub.autopuzzles.PuzzleRestart";
+        private static final String ARCHITECT = "com.killer560.hub.architect.ArchitectDraftConfig";
+        int before = -1;
+        boolean failSeen;
+        boolean resetSeen;
+        boolean doneWhileFailed;
+        int resetTick = -1;
+        boolean judged;
+
+        @Override
+        boolean failExpected() {
+            return true;
+        }
+
+        @Override
+        void configure(Object auto, Object cheat) {
+            ModUnderTest.set(ModUnderTest.config(ARCHITECT), "setAutoRestart", !judged);
+        }
+
+        @Override
+        void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+            if (t == 1) {
+                before = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(RESTART, "restartsForTest"));
+            }
+            if (t == 10) {
+                ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimBlazePuzzle",
+                        "killLastDueForTest"));
+            }
+            super.tick(ctx, t, solvedAt, container);
+        }
+
+        @Override
+        void line(int t, String l) {
+            if (l.contains("Sim blaze puzzle: out-of-order kill in")) {
+                failSeen = true;
+            }
+            if (!resetSeen) {
+                if (l.contains("Restart: the draft was used up")) {
+                    resetSeen = true;
+                    resetTick = t;
+                } else if (failSeen && l.contains("Blaze: done")) {
+                    doneWhileFailed = true;
+                }
+                return; // before the reset: the case's own fail, not judged
+            }
+            super.line(t, l);
+        }
+
+        @Override
+        boolean satisfied() {
+            return resetSeen && super.satisfied();
+        }
+
+        @Override
+        String verdict(ClientGameTestContext ctx, int solvedAt) {
+            List<String> bad = new ArrayList<>();
+            int after = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(RESTART, "restartsForTest"));
+            int drafts = ctx.computeOnClient(mc -> {
+                int n = 0;
+                for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+                    if (mc.player.getInventory().getItem(i).getHoverName().getString().contains("First Draft")) {
+                        n += mc.player.getInventory().getItem(i).getCount();
+                    }
+                }
+                return n;
+            });
+            judged = true;
+            if (!failSeen) {
+                bad.add("the sim never failed the room - the case's own out-of-order kill did not land, nothing was tested");
+            }
+            if (!resetSeen || after - before != 1) {
+                bad.add("no restart: PuzzleRestart's counter went " + before + " -> " + after + ", its 'used up' line "
+                        + (resetSeen ? "seen" : "never logged"));
+            }
+            if (drafts != 0) {
+                bad.add(drafts + " Architect's First Draft(s) still in the inventory");
+            }
+            if (doneWhileFailed) {
+                bad.add("Auto Blaze said done while the room was failed");
+            }
+            String rest = super.verdict(ctx, solvedAt);
+            if (rest != null) {
+                bad.add(rest);
+            }
+            return bad.isEmpty() ? null : String.join("; ", bad);
+        }
+
+        @Override
+        String summary() {
+            return "fail seen " + failSeen + ", restarts " + before + " -> (see verdict), reset at t=" + resetTick
+                    + ", done while failed " + doneWhileFailed + "; " + super.summary();
+        }
+    }
+
+    public static final class LowerBlazeRestart extends BlazeSpeedBase {
+        public LowerBlazeRestart() {
+            super("lowerblaze-restart", "Lower Blaze");
+        }
+
+        @Override
+        int rotation() {
+            return -1;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new BlazeRestart();
+        }
+    }
+
     public static final class HigherBlazeSpeed extends BlazeSpeedBase {
         public HigherBlazeSpeed() {
             super("higherblaze-speed", "Higher Blaze");
