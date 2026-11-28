@@ -23,6 +23,9 @@ import java.util.Locale;
  *       (survival) / a server teleport every 5 ticks. At least 8 draft uses and 3 swaps must go out, his action and the
  *       step's packets must reach the wire (his use in one server tick with the step's), GrimAC silent (default and
  *       experimental checks).</li>
+ *   <li>1127-same-puzzlerestart-attack / -click: his left click on a zombie two blocks ahead every other tick / his
+ *       inventory opened, one click on an empty slot and closed inside every other tick's end, right behind the step's
+ *       packets. Same counts, both on the wire, GrimAC silent.</li>
  *   <li>1127-same-puzzlerestart-swap: his scroll between two sticks every third tick, so the step swaps back and uses
  *       between his scrolls; on the wire the swap to the draft and a draft use never leave in one client tick.</li>
  *   <li>1127-same-puzzlerestart-twice: as -swap with the step run TWICE in every client tick (a second run of the feature
@@ -52,6 +55,8 @@ final class HxPuzzleRestart1127Cases {
         s.test("1127-same-puzzlerestart-use", c -> same(c, SameTick.Act.USE, false));
         s.test("1127-same-puzzlerestart-dig", c -> same(c, SameTick.Act.DIG, false));
         s.test("1127-same-puzzlerestart-tp", c -> same(c, SameTick.Act.TP, false));
+        s.test("1127-same-puzzlerestart-attack", c -> same(c, SameTick.Act.ATTACK, false));
+        s.test("1127-same-puzzlerestart-click", c -> same(c, SameTick.Act.OPEN_CLICK, false));
         s.test("1127-same-puzzlerestart-swap", c -> same(c, SameTick.Act.SWAP, false));
         s.test("1127-same-puzzlerestart-twice", c -> same(c, SameTick.Act.SWAP, true));
     }
@@ -116,6 +121,9 @@ final class HxPuzzleRestart1127Cases {
                 setblock(c, x, y + 1, z, "minecraft:stone");
                 c.waitUntil("the stone on the client", mc -> !mc.level.getBlockState(
                         new net.minecraft.core.BlockPos(x, y + 1, z)).isAir(), 100);
+            }
+            if (act == SameTick.Act.ATTACK) {
+                HxSameTick1105Cases.zombie(c);
             }
             c.waitUntil("the draft in the hotbar", mc -> !mc.player.getInventory().getItem(DRAFT_SLOT).isEmpty(), 100);
             c.onClient(mc -> {
@@ -198,6 +206,9 @@ final class HxPuzzleRestart1127Cases {
                 }
                 return null;
             });
+            if (act == SameTick.Act.ATTACK) {
+                c.server().command("kill @e[tag=sametick]");
+            }
             if (act == SameTick.Act.DIG) {
                 setblock(c, x, y + 1, z, "minecraft:air");
                 c.server().command("gamemode creative @p");

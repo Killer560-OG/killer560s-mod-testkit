@@ -441,6 +441,88 @@ public final class SimPuzzleSolveTests {
         }
     }
 
+    /**
+     * 93-solve-tictactoe-restart (mod blazefail-restart-1127pm, Auto Restart Failed Puzzles): a second puzzle type through
+     * the restart. Once the auto has placed its first mark the case has the sim report the room FAILED (what a lost game
+     * reports); with the switch on the mod must use the draft the sim hands over (its counter +1, no draft left), the sim
+     * resets the board, and Auto Tic Tac Toe must solve the reset board: the sim's solve comes AFTER the restart.
+     */
+    public static final class TicTacToeRestart extends Base {
+        public TicTacToeRestart() {
+            super(new Spec("tictactoe-restart", "Tic Tac Toe", "setAutoTicTacToeEnabled", "isAutoTicTacToeEnabled",
+                    "TicTacToeSolverConfig", "SimTicTacToePuzzle", AOTV_SLOT, false, 90, Approach.NONE,
+                    "TicTacToeSolverFeature.getBestMove"));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolveExtra() {
+                private static final String RESTART = "com.killer560.hub.autopuzzles.PuzzleRestart";
+                int before = -1;
+                int failAt = -1;
+                int resetAt = -1;
+                boolean judged;
+
+                private int restarts(ClientGameTestContext ctx) {
+                    return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(RESTART, "restartsForTest"));
+                }
+
+                @Override
+                boolean failExpected() {
+                    return true;
+                }
+
+                @Override
+                void configure(Object auto, Object cheat) {
+                    ModUnderTest.set(ModUnderTest.config("com.killer560.hub.architect.ArchitectDraftConfig"),
+                            "setAutoRestart", !judged);
+                }
+
+                @Override
+                void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+                    if (before < 0) {
+                        before = restarts(ctx);
+                    }
+                    if (failAt < 0 && solvedAt < 0 && ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(
+                            "com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle", "playerMarksForTest")) >= 1) {
+                        failAt = t;
+                        ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> ModUnderTest.staticCall(
+                                "com.killer560.hub.roomsim.puzzles.SimPuzzles", "reportFail",
+                                new Class<?>[]{String.class, String.class}, new Object[]{"Tic Tac Toe", "Tic Tac Toe"})));
+                    } else if (failAt >= 0 && resetAt < 0 && restarts(ctx) > before) {
+                        resetAt = t;
+                    }
+                }
+
+                @Override
+                boolean satisfied() {
+                    return resetAt >= 0;
+                }
+
+                @Override
+                String verdict(ClientGameTestContext ctx, int solvedAt) {
+                    judged = true;
+                    int after = restarts(ctx);
+                    if (failAt < 0) {
+                        return "the auto never placed a mark, so the case never failed the room - nothing tested";
+                    }
+                    if (resetAt < 0 || after - before != 1) {
+                        return "no restart: failed at tick " + failAt + ", PuzzleRestart's counter went " + before + " -> " + after;
+                    }
+                    if (solvedAt < resetAt) {
+                        return "the room was solved at tick " + solvedAt + ", not after the restart at tick " + resetAt;
+                    }
+                    return null;
+                }
+
+                @Override
+                String summary() {
+                    return "failed at tick " + failAt + ", draft used up by tick " + resetAt + " (restart counter +1)";
+                }
+            };
+        }
+    }
+
     public static final class WaterBoard extends Base {
         public WaterBoard() {
             super(new Spec("waterboard", "Water Board", "setAutoWaterEnabled", "isAutoWaterEnabled",
