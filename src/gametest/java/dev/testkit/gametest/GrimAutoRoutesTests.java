@@ -249,6 +249,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.testExpectingFlags("62-argrim-correction", GrimAutoRoutesTests::caseCorrection);
             s.test("62-argrim-boom", GrimAutoRoutesTests::caseBoom);
             s.test("62-argrim-1020-boomsneak", GrimAutoRoutesTests::caseBoomSneak);
+            // sarcophagus-boom-nochange-1126: a boom the server dropped (too close behind another) while its cracked wall
+            // stands is sent again; his own use / attack / hotbar swap in the ticks around the resend.
+            s.test("62-argrim-1126-boomretry", c -> caseBoomRetry(c, null));
+            s.test("62-argrim-1126-boomretry-same-use", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.USE_CLICK));
+            s.test("62-argrim-1126-boomretry-same-attack", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.ATTACK));
+            s.test("62-argrim-1126-boomretry-same-swap", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.SWAP));
             s.test("62-argrim-breaker", GrimAutoRoutesTests::caseBreaker);
             s.test("62-argrim-1013-breakerfall", GrimAutoRoutesTests::caseBreakerFall); // ar breaker linger (2026-10-13)
             // newtrap-fall-1127: a breaker node digs the block under him and a column 9 blocks lower, with a real round trip.
@@ -1958,6 +1964,80 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.note("boomsneak: " + booms + " superboom(s) on the server, " + count(s, "player_action") + " player_action; both "
                 + "recorded bricks gone " + gone);
         noteFlags(c, s);
+    }
+
+    /**
+     * sarcophagus-boom-nochange-1126: an etherwarp onto a tile, then two booms at two cracked walls. The test server drops a
+     * Superboom within 12 ticks of the last one, so boom #2 changes nothing; the mod must send it again (16+ ticks later) and
+     * blow wall 2, GrimAC saying nothing, with his own action (act) in the same ticks as the boom's dig.
+     */
+    private static void caseBoomRetry(Session c, dev.testkit.gametest.SameTick.Act act) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        setBlocks(ctx, Map.of(new int[]{10, F, 17}, "minecraft:cracked_stone_bricks",
+                new int[]{10, F + 1, 17}, "minecraft:cracked_stone_bricks",
+                new int[]{10, F, 11}, "minecraft:cracked_stone_bricks",
+                new int[]{10, F + 1, 11}, "minecraft:cracked_stone_bricks"));
+        writeRoute(ctx, List.of(ew(6, 14, 10, 14, true), node("BOOM", 10, 14, relYawTo(10, 14, 10, 17), 0f),
+                node("BOOM", 10, 14, relYawTo(10, 14, 10, 11), 0f)));
+        c.hx().call("dungeon.reset");
+        JsonObject gap = new JsonObject();
+        gap.addProperty("ticks", 12);
+        c.hx().call("dungeon.boomGap", gap);
+        dev.testkit.gametest.SameTick st = null;
+        long m = LogTap.mark();
+        try {
+            if (act != null) {
+                // his action starts when the feature logs that it sends the dropped boom again (not during the start warp:
+                // his use with the AOTV in hand is his own warp, which left the route with no boom to send)
+                st = ctx.computeOnClient(mc -> {
+                    dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
+                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket ap
+                                    && ap.getAction() == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
+                                    .Action.START_DESTROY_BLOCK, 0, 1)
+                            .armedBy(() -> LogTap.since(m).stream().anyMatch(l -> l.contains("sending it again")));
+                    t.allow(6);
+                    return t;
+                });
+                ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            }
+            startSampling(ctx);
+            warpOnto(ctx, 6.5, 18.5, 6, 14);
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                // a mob in front of his view for his left click to land on (his view, not the body the route turns)
+                // all four sides at 1.2 blocks (~ is world-aligned): his view can point any way and the pitch falls on one
+                for (String d : new String[]{"~1.2 ~ ~", "~-1.2 ~ ~", "~ ~ ~1.2", "~ ~ ~-1.2"}) {
+                    c.server().command("execute as @p at @p run summon zombie " + d + " {NoAI:1b,Invulnerable:1b,Silent:1b}");
+                }
+            }
+            boolean gone = waitFor(ctx, 160, () -> blockAir(ctx, 10, F + 1, 17) && blockAir(ctx, 10, F + 1, 11)
+                    && blockAir(ctx, 10, F, 17) && blockAir(ctx, 10, F, 11));
+            ctx.waitTicks(10);
+            cmd(ctx, "/ar stop");
+            ctx.waitTicks(5);
+            List<Sample> s = stopSampling(ctx);
+            printTrace("boomretry", s);
+            JsonObject stats = stats();
+            long again = LogTap.since(m).stream().filter(l -> l.contains("sending it again")).count();
+            if (st != null) {
+                dev.testkit.gametest.SameTick.judge(c, st, "boomretry " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+                st = null;
+            }
+            c.note("boomretry: " + stats.get("superbooms").getAsInt() + " superboom(s) went off, " + stats.get("boomDrops")
+                    .getAsInt() + " dropped, resent " + again + ", both walls gone " + gone);
+            check(stats.get("boomDrops").getAsInt() >= 1, "the server dropped no boom, so the case proves nothing");
+            check(again >= 1, "boom #2 was dropped but never sent again");
+            check(gone, "the dropped boom's wall still stands (east " + blockAir(ctx, 10, F + 1, 17) + ", other "
+                    + blockAir(ctx, 10, F + 1, 11) + ")");
+            noteFlags(c, s);
+        } finally {
+            c.hx().call("dungeon.boomGap", new JsonObject());
+            if (st != null) {
+                final dev.testkit.gametest.SameTick open = st;
+                ctx.runOnClient(mc -> open.close());
+            }
+        }
     }
 
     /** A breaker node of six snow blocks: Multi Break ON (six STARTs on the firing tick, one swing), then OFF. */
