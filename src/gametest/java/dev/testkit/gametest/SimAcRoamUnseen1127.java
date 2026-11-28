@@ -194,6 +194,26 @@ public class SimAcRoamUnseen1127 implements FabricClientGameTest {
             });
         });
         ctx.waitTicks(40);
+        // The fixed floor's own mobs loaded around him die first (11-28: the room's own mobs in sight kept Auto Clear
+        // busy all the way to the far tile and no roam was ever needed).
+        java.util.concurrent.atomic.AtomicInteger killed = new java.util.concurrent.atomic.AtomicInteger(-1);
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                var level = server.overworld();
+                List<net.minecraft.world.entity.Mob> all = new java.util.ArrayList<>();
+                for (var e : level.getAllEntities()) {
+                    if (e instanceof net.minecraft.world.entity.Mob m && m.isAlive()) all.add(m);
+                }
+                for (var m : all) m.kill(level);
+                killed.set(all.size());
+            });
+        });
+        ctx.waitFor(mc -> killed.get() >= 0, 200);
+        ctx.waitTicks(40);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState", "clearRoom",
+                new Class<?>[]{String.class}, new Object[]{room}));
+        println(room + ": " + killed.get() + " floor mob(s) loaded around him killed first");
         int pairs = SimAutoClear1020Tests.starredPairCount(ctx);
         ctx.runOnClient(mc -> {
             Object k = ModUnderTest.enumValue(SIM_MOBS + "$Kind", "ZOMBIE");
