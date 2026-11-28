@@ -243,6 +243,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1126-boomretry-same-swap", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.SWAP));
             s.test("62-argrim-breaker", GrimAutoRoutesTests::caseBreaker);
             s.test("62-argrim-1013-breakerfall", GrimAutoRoutesTests::caseBreakerFall); // ar breaker linger (2026-10-13)
+            // newtrap-fall-1127: a breaker node digs the block under him and a column 9 blocks lower, with a real round trip.
+            s.test("62-argrim-1127-breakerfall-lag", c -> caseBreakerFallLag(c, 150, 0));
+            s.test("62-argrim-1127-breakerfall-stall", c -> caseBreakerFallLag(c, 100, 350));
+            s.test("62-argrim-1127-breakerfall-ping0", c -> caseBreakerFallLag(c, 0, 0));
+            s.test("62-argrim-1127-breakerfall-ping50", c -> caseBreakerFallLag(c, 50, 0));
+            s.test("62-argrim-1127-breakerfall-ping100", c -> caseBreakerFallLag(c, 100, 0));
+            // newtrap-fall-no-alert-1127: a correction in a breaker fall is logged with no chat line and no alarm; one on the
+            // floor after it alerts as always.
+            s.test("62-argrim-1127-fallquiet", GrimAutoRoutesTests::caseBreakerFallQuiet);
             // Multi Break at one a server tick (mod multibreak-1102): ten blocks round him, back to back; repeat with
             // -PmultiBreakRepeat=N (names "#k").
             for (int k = 1; k <= Integer.getInteger("testkit.multiBreakRepeat", 1); k++) {
@@ -269,6 +278,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1126-digwindow", c -> caseDigWindow(c, false));
             s.testExpectingFlags("62-argrim-1126-digwindow-burst", c -> caseDigWindow(c, true));
             s.test("62-argrim-1020-breakerstand", GrimAutoRoutesTests::caseBreakerStand); // stall-1020 (his Wizard #1)
+            // painting-breaker-nodig-1127: a dig stamp from an earlier dungeon's later clock must not hold a breaker node.
+            s.test("62-argrim-1127-staledig", c -> caseBreakerStaleDig(c, "LEGIT_MULTI", null, false));
+            s.test("62-argrim-1127-staledig-burst", c -> caseBreakerStaleDig(c, "BURST", null, false));
+            s.test("62-argrim-1127-staledig-again", c -> caseBreakerStaleDig(c, "BURST", null, true));
+            s.test("62-argrim-1127-staledig-same-use", c -> caseBreakerStaleDig(c, "BURST", dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+            s.test("62-argrim-1127-staledig-same-swap", c -> caseBreakerStaleDig(c, "BURST", dev.testkit.gametest.SameTick.Act.SWAP, false));
             s.test("62-argrim-use", GrimAutoRoutesTests::caseUse);
             s.test("62-argrim-play", GrimAutoRoutesTests::casePlay);
             s.test("62-argrim-awaitskip", GrimAutoRoutesTests::caseAwaitSkip);
@@ -288,6 +303,26 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1105-same-chain-swap", c -> caseChainSame(c, dev.testkit.gametest.SameTick.Act.SWAP));
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1105-same-chain-dig", c -> caseChainSame(c, dev.testkit.gametest.SameTick.Act.DIG));
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1025-zpchain", GrimAutoRoutesTests::caseZeroPingChain); // mod blink-1025
+            // mod routes-chain-always-1127pm: warps chain a tick apart with Zero Ping Etherwarp OFF; his actions in their ticks.
+            if (dev.testkit.gametest.mod.Mod.isCheat()) {
+                s.test("62-argrim-1127-chainalways-nodes", c -> caseChainAlways(c, false, 150, null, null));
+                s.test("62-argrim-1127-chainalways-path", c -> caseChainAlways(c, true, 150, null, null));
+                s.test("62-argrim-1127-chainalways-path-ping400", c -> caseChainAlways(c, true, 400, null, null));
+                s.test("62-argrim-1127-chainalways-path-spike", c -> caseChainAlways(c, true, 150, null, "spike"));
+                s.test("62-argrim-1127-chainalways-path-correction", c -> caseChainAlways(c, true, 150, null, "correction"));
+                // 62-argrim-1127-chainalways-path-same-use, 62-argrim-1127-chainalways-path-same-openclick,
+                // 62-argrim-1127-chainalways-path-same-attack, 62-argrim-1127-chainalways-path-same-swap,
+                // 62-argrim-1127-chainalways-path-same-tp
+                for (dev.testkit.gametest.SameTick.Act a : List.of(
+                        dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.OPEN_CLICK,
+                        dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP,
+                        dev.testkit.gametest.SameTick.Act.TP)) {
+                    s.test("62-argrim-1127-chainalways-path-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
+                            c -> caseChainAlways(c, true, 150, a, null));
+                }
+                s.test("62-argrim-1127-chainalways-nodes-same-swap", c -> caseChainAlways(c, false, 150,
+                        dev.testkit.gametest.SameTick.Act.SWAP, null));
+            }
             // mod blink-charge-1025. Expecting flags since mod blink-keep-1027 (owner, 2026-10-27): the 12 ticks the chain
             // does not spend stay banked through its 11 server teleports, and each kept teleport costs the GrimAC lines
             // docs/LESSONS-AUTOMATION.md lists. The case still fails on any other check, and waits for the leak.
@@ -415,6 +450,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-autoclear", GrimAutoRoutesTests::caseAutoClear);
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
             s.test("62-argrim-1020-acbat", GrimAutoRoutesTests::caseAutoClearBat); // ac-1020
+            // sceptre-onetap-seen-bat-1127: the Spirit Sceptre cast with his own action (or a second clearRoom) in the same ticks
+            s.test("62-argrim-1127-same-acbat-use", c -> caseAutoClearBat(c, dev.testkit.gametest.SameTick.Act.USE, false));
+            s.test("62-argrim-1127-same-acbat-openclick", c -> caseAutoClearBat(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+            s.test("62-argrim-1127-same-acbat-attack", c -> caseAutoClearBat(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+            s.test("62-argrim-1127-same-acbat-swap", c -> caseAutoClearBat(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+            s.test("62-argrim-1127-same-acbat-tp", c -> caseAutoClearBat(c, dev.testkit.gametest.SameTick.Act.TP, false));
+            s.test("62-argrim-1127-same-acbat-second", c -> caseAutoClearBat(c, null, true));
             // achype-1117: Wither Impact across (one cast for two mobs) and the cast chain, alone and with his own action
             // in the same server ticks; "second" starts clearRoom again mid-run. Cheat only (Auto Clear).
             if (dev.testkit.gametest.mod.Mod.isCheat()) {
@@ -472,6 +514,26 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // plan's: runs on a jar without the plan too (an origin jar shows whether a flag there is the plan's).
                 s.test("62-argrim-1122-trip-openclick", c -> caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK,
                         false, false, true, "[AutoClear] etherwarp toward"));
+                // tl1127-trip-firstuse: every search hands back late (ClearExecutor.testLateSearch), so each trip's sneak goes
+                // down while the planner works and its first warp goes from the next START with its swap; his action is armed
+                // by the trip's line so it lands in those ticks. Names written out whole for the train's preflight.
+                s.test("62-argrim-1127-same-latesearch-use", c -> caseLateSearch(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+                s.test("62-argrim-1127-same-latesearch-openclick", c -> caseLateSearch(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+                s.test("62-argrim-1127-same-latesearch-attack", c -> caseLateSearch(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+                s.test("62-argrim-1127-same-latesearch-swap", c -> caseLateSearch(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+                s.test("62-argrim-1127-same-latesearch-tp", c -> caseLateSearch(c, dev.testkit.gametest.SameTick.Act.TP, false));
+                s.test("62-argrim-1127-same-latesearch-second", c -> caseLateSearch(c, null, true));
+                // tl1127-sneak-after-impact: the room's last cast in place holds the sneak for the trip out (and the next
+                // decision is made in the END that ended Auto Secret's step); his action lands in those ticks.
+                s.test("62-argrim-1127-same-lastcast-openclick", c -> caseLastCast(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+                s.test("62-argrim-1127-same-lastcast-attack", c -> caseLastCast(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+                s.test("62-argrim-1127-same-lastcast-swap", c -> caseLastCast(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+                s.test("62-argrim-1127-same-lastcast-tp", c -> caseLastCast(c, dev.testkit.gametest.SameTick.Act.TP, false));
+                s.test("62-argrim-1127-same-lastcast-second", c -> caseLastCast(c, null, true));
+                s.test("62-argrim-1127-same-decide-use", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+                s.test("62-argrim-1127-same-decide-swap", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+                s.test("62-argrim-1127-same-decide-tp", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.TP, false));
+                s.test("62-argrim-1127-same-decide-second", c -> caseDecideTick(c, null, true));
                 // His container click while Auto Clear WALKS (every etherwarp trip priced out, as after failed trips): the
                 // server must not hear the walk's keys or sprint with the click (MultiActionsC; lane1125-0321 drew it on the
                 // trip row's walks after two failed trips, acoptimal-next2-1125b).
@@ -2493,6 +2555,257 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         noteFlags(c, s);
     }
 
+    /**
+     * killer560 (2026-11-27, New Trap): "look at the flag in new trap every time it falls." A breaker node digs the block
+     * he stands on and a 3-high column 9 blocks below him (out of reach when it fires, so the linger digs it as he falls);
+     * with a {@code ms} round trip (and {@code stallMs} more from the moment the route fires, a server stall) the column
+     * comes into reach about two ticks before he reaches it, under a round trip. A client that keeps a dug block solid
+     * until the server's update lands on it while the server has already broken it: every move it sends there claims
+     * ground over the server's air, which Hypixel corrects three times per fall (GrimAC judges against what the client
+     * acknowledged and stays silent). Asserted on the server: no tick with ground over server air, none inside a block the
+     * server still has; on the wire: the digs went, the column broke, he landed below it; GrimAC silent.
+     */
+    /**
+     * killer560, 2026-11-27 (the New Trap fall): "Just don't have it alert me of a flag." A breaker node digs the block under
+     * him and a column below, a far ROTATE node keeps the route running; the server moves him 0.4 up mid-fall (a correction
+     * in the fall: a log line, no chat line, no alarm), and again 0.3 sideways on the floor 3.5 s after he landed (outside
+     * the fall: chat line and alarm, the positive control).
+     */
+    private static void caseBreakerFallQuiet(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        int stand = F + 12;
+        int colTop = F + 2;
+        ctx.runOnClient(mc -> ModUnderTest.setIfPresent(ModUnderTest.config("com.killer560.hub.util.CorrectionAlarmConfig"),
+                "setEnabled", true));
+        Map<int[], String> put = new LinkedHashMap<>();
+        JsonArray blocks = new JsonArray();
+        for (int y = F; y <= stand; y++) {
+            boolean pillar = y <= colTop || y == stand;
+            put.put(new int[]{13, y, 12}, pillar ? "minecraft:stone_bricks" : "minecraft:air");
+            put.put(new int[]{13, y, 11}, "minecraft:stone");
+            if (pillar) {
+                blocks.add("13 " + y + " 12");
+            }
+        }
+        for (int y = stand + 1; y <= stand + 3; y++) {
+            put.put(new int[]{13, y, 12}, "minecraft:air");
+            put.put(new int[]{13, y, 11}, "minecraft:air");
+        }
+        setBlocks(ctx, put);
+        JsonObject br = node("DUNGEON_BREAKER", 13, 12, 0f, 0f);
+        br.addProperty("y", (double) (stand + 1));
+        br.add("blocks", blocks);
+        br.addProperty("start", true);
+        writeRoute(ctx, List.of(br, node("ROTATE", 2, 2, 90f, 0f)));
+        double[] p = ctx.computeOnClient(mc -> {
+            Object frame = ModUnderTest.staticCall(FRAME, "current");
+            Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                    double.class, double.class}, new Object[]{frame, 13.5, (double) (stand + 1), 11.3});
+            float yaw = (Float) ModUnderTest.staticCall(COORDS, "toRealYaw", new Class<?>[]{frame.getClass(), float.class},
+                    new Object[]{frame, 0f});
+            return new double[]{v.x, v.y, v.z, yaw};
+        });
+        lookYaw = (float) p[3];
+        lookPitch = 30f;
+        c.server().command("effect give @a minecraft:resistance 40 4 true");
+        session.hx().call("dungeon.tp", "x", p[0], "y", p[1], "z", p[2], "yaw", (float) p[3], "pitch", 30f);
+        Vec3 target = new Vec3(p[0], p[1], p[2]);
+        waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(target) < 0.05));
+        ctx.waitTicks(20);
+        String sounds = "com.killer560.hub.util.ModSounds";
+        int alarms0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(sounds, "correctionAlarmsPlayed"));
+        long m = LogTap.mark();
+        ctx.getInput().holdKey(o -> o.keyUp);
+        try {
+            check(waitFor(ctx, 60, () -> {
+                Vec3 r = relPos(ctx);
+                return r.z >= 12.2 || r.y < stand + 0.5;
+            }), "he never got over the pillar (at " + relPos(ctx) + ")");
+        } finally {
+            ctx.getInput().releaseKey(o -> o.keyUp);
+        }
+        // Mid-fall: well below the stand, above the column.
+        boolean inFall = waitFor(ctx, 60, () -> {
+            Vec3 r = relPos(ctx);
+            return r.y < stand - 3 && r.y > colTop + 2;
+        });
+        boolean runningInFall = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
+        c.server().command("execute as @p at @s run tp @s ~ ~0.4 ~");
+        check(waitFor(ctx, 160, () -> {
+            for (int y = F; y <= colTop; y++) {
+                if (!blockAir(ctx, 13, y, 12)) {
+                    return false;
+                }
+            }
+            return relPos(ctx).y < F + 0.5;
+        }), "the column was not all broken, or he never landed below it (at " + relPos(ctx) + ")");
+        ctx.waitTicks(70); // past the fall's round-trip tail, the 2 s chat gap and the 3 s alarm gap
+        List<String> fall = LogTap.since(m);
+        int alarmsFall = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(sounds, "correctionAlarmsPlayed")) - alarms0;
+        long m2 = LogTap.mark();
+        boolean runningAfter = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
+        c.server().command("execute as @p at @s run tp @s ~0.3 ~ ~");
+        ctx.waitTicks(15);
+        List<String> after = LogTap.since(m2);
+        int alarmsAfter = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(sounds, "correctionAlarmsPlayed"))
+                - alarms0 - alarmsFall;
+        Map<int[], String> clear = new LinkedHashMap<>();
+        for (int y = F + 9; y <= stand + 3; y++) {
+            clear.put(new int[]{13, y, 12}, "minecraft:air");
+            clear.put(new int[]{13, y, 11}, "minecraft:air");
+        }
+        setBlocks(ctx, clear);
+        resetRoutes(ctx);
+        long quietLines = fall.stream().filter(l -> l.contains("[Correction] Auto Routes:") && l.contains("in a breaker fall")
+                && l.contains("(no chat line, no alarm)")).count();
+        boolean chatInFall = fall.stream().anyMatch(l -> l.contains("[CHAT]") && l.contains("Server correction:"));
+        long loudLines = after.stream().filter(l -> l.contains("[Correction] Auto Routes:")
+                && !l.contains("no chat line")).count();
+        boolean chatAfter = after.stream().anyMatch(l -> l.contains("[CHAT]") && l.contains("Server correction:"));
+        c.note(String.format(Locale.ROOT, "in the fall (%s, route running %s): %d quiet log line(s), chat line %s, alarms %d;"
+                        + " on the floor (route running %s): %d alerting log line(s), chat line %s, alarms %d", inFall,
+                runningInFall, quietLines, chatInFall, alarmsFall, runningAfter, loudLines, chatAfter, alarmsAfter));
+        check(inFall && runningInFall, "the correction did not go in mid-fall with the route running (nothing tested)");
+        check(quietLines >= 1, "the fall's correction was not logged as a quiet one");
+        check(!chatInFall && alarmsFall == 0, "the fall's correction alerted: chat line " + chatInFall + ", alarms " + alarmsFall);
+        check(runningAfter && loudLines >= 1 && chatAfter && alarmsAfter >= 1, "a correction on the floor after the fall did not"
+                + " alert as before: log " + loudLines + ", chat line " + chatAfter + ", alarms " + alarmsAfter);
+    }
+
+    private static void caseBreakerFallLag(Session c, int ms, int stallMs) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        int stand = F + 12;
+        int colTop = F + 2;
+        ctx.runOnClient(mc -> ModUnderTest.setIfPresent(ModUnderTest.config(DX_CONFIG), "setBreakerAuraMultiBreak", true));
+        Map<int[], String> put = new LinkedHashMap<>();
+        JsonArray blocks = new JsonArray();
+        for (int y = F; y <= stand; y++) {
+            boolean pillar = y <= colTop || y == stand;
+            put.put(new int[]{13, y, 12}, pillar ? "minecraft:stone_bricks" : "minecraft:air");
+            put.put(new int[]{13, y, 11}, "minecraft:stone");
+            if (pillar) {
+                blocks.add("13 " + y + " 12");
+            }
+        }
+        for (int y = stand + 1; y <= stand + 3; y++) {
+            // Above the arena's cleared F..F+8: whatever the world had there blocked his walk at z 11.7 (first run).
+            put.put(new int[]{13, y, 12}, "minecraft:air");
+            put.put(new int[]{13, y, 11}, "minecraft:air");
+        }
+        setBlocks(ctx, put);
+        JsonObject br = node("DUNGEON_BREAKER", 13, 12, 0f, 0f);
+        br.addProperty("y", (double) (stand + 1));
+        br.add("blocks", blocks);
+        br.addProperty("start", true);
+        writeRoute(ctx, List.of(br));
+        double[] p = ctx.computeOnClient(mc -> {
+            Object frame = ModUnderTest.staticCall(FRAME, "current");
+            Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                    double.class, double.class}, new Object[]{frame, 13.5, (double) (stand + 1), 11.3});
+            float yaw = (Float) ModUnderTest.staticCall(COORDS, "toRealYaw", new Class<?>[]{frame.getClass(), float.class},
+                    new Object[]{frame, 0f});
+            return new double[]{v.x, v.y, v.z, yaw};
+        });
+        lookYaw = (float) p[3];
+        lookPitch = 30f;
+        c.server().command("effect give @a minecraft:resistance 40 4 true"); // a 13-block fall, no physics change
+        session.hx().call("dungeon.tp", "x", p[0], "y", p[1], "z", p[2], "yaw", (float) p[3], "pitch", 30f);
+        Vec3 target = new Vec3(p[0], p[1], p[2]);
+        waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(target) < 0.05));
+        ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(ms));
+        ctx.waitTicks(20);
+        long m = LogTap.mark();
+        startSampling(ctx);
+        session.hx().call("dungeon.groundWatch", "on", true);
+        boolean gone;
+        JsonObject watch;
+        Vec3 at;
+        List<Sample> s;
+        try {
+            ctx.getInput().holdKey(o -> o.keyUp);
+            boolean onPillar;
+            try {
+                onPillar = waitFor(ctx, 60, () -> {
+                    Vec3 r = relPos(ctx);
+                    return r.z >= 12.2 || r.y < stand + 0.5;
+                });
+            } finally {
+                ctx.getInput().releaseKey(o -> o.keyUp);
+            }
+            if (stallMs > 0) {
+                ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(ms + stallMs));
+            }
+            check(onPillar, "he never got over the pillar (at " + relPos(ctx) + ")");
+            gone = waitFor(ctx, 160, () -> {
+                for (int y = F; y <= colTop; y++) {
+                    if (!blockAir(ctx, 13, y, 12)) {
+                        return false;
+                    }
+                }
+                return blockAir(ctx, 13, stand, 12) && relPos(ctx).y < F + 0.5;
+            });
+            ctx.waitTicks(30);
+            watch = session.hx().call("dungeon.groundWatch").getAsJsonObject();
+            s = stopSampling(ctx);
+            at = relPos(ctx);
+        } finally {
+            session.hx().call("dungeon.groundWatch", "on", false);
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
+        }
+        printTrace("breaker fall lag", s);
+        int digs = count(s, "player_action");
+        long corrections = LogTap.since(m).stream().filter(l -> l.contains("[Correction] Auto Routes")).count();
+        int overAir = watch.get("overAir").getAsInt();
+        int inside = watch.get("inside").getAsInt();
+        int teleports = count(s, "accept_teleportation");
+        int grim = c.scenario().flags().size();
+        // The column's digs in the order they went out (the stand block, the node's own dig, is above it).
+        List<Integer> order = new ArrayList<>();
+        java.util.regex.Pattern dig = java.util.regex.Pattern.compile("Breaker dig sent: START_DESTROY_BLOCK -?\\d+, (-?\\d+), ");
+        for (String l : LogTap.since(m)) {
+            java.util.regex.Matcher mm = dig.matcher(l);
+            if (mm.find() && Integer.parseInt(mm.group(1)) <= colTop) {
+                order.add(Integer.parseInt(mm.group(1)));
+            }
+        }
+        boolean topDown = order.size() == colTop - F + 1;
+        for (int i = 1; i < order.size(); i++) {
+            topDown &= order.get(i) < order.get(i - 1);
+        }
+        // FALLTABLE: one machine-read line per case (newtrap-fall-1127 table: ping, standing-on-air ticks, GrimAC).
+        println(String.format(Locale.ROOT, "FALLTABLE %s ping=%d stall=%d overAir=%d inside=%d teleports=%d grim=%d order=%s"
+                + " predicted=%s", c.name(), ms, stallMs, overAir, inside, teleports, grim, order, logHas(m, "predicted gone")));
+        c.note(String.format(Locale.ROOT, "breaker fall lag %d ms (+%d stall): %d dig packet(s), column order %s, linger %s,"
+                        + " column gone %s, ended at y %.2f (floor %d), server: %d tick(s) ground over its air, %d inside its"
+                        + " blocks %s, %d correction(s), %d teleport(s), %d GrimAC line(s), predicted lines %s", ms, stallMs,
+                digs, order, logHas(m, "block(s) broken"), gone, at.y, F, overAir, inside, watch.get("first"), corrections,
+                teleports, grim, logHas(m, "predicted gone")));
+        // Restore the air the arena does not clear (it clears F..F+8).
+        Map<int[], String> clear = new LinkedHashMap<>();
+        for (int y = F + 9; y <= stand + 3; y++) {
+            clear.put(new int[]{13, y, 12}, "minecraft:air");
+            clear.put(new int[]{13, y, 11}, "minecraft:air");
+        }
+        setBlocks(ctx, clear);
+        check(logHas(m, "DUNGEON_BREAKER acted"), "the breaker node never fired");
+        check(logHas(m, "block(s) broken") && logHas(m, "Breaker linger"), "the column was not mined as he fell");
+        check(digs >= colTop - F + 2, "only " + digs + " dig packet(s) for " + (colTop - F + 2) + " blocks");
+        check(gone, "the column was not all broken, or he never landed below it (at " + at + ")");
+        check(topDown, "the column was not dug nearest first (top down): " + order);
+        // Ground over the server's air left with a dig lead under the round trip is measured (FALLTABLE), not failed:
+        // reach caps the lead, so no client order removes it at every ping (newtrap-fall-1127). -Dtestkit.fallStrict=true
+        // fails on it.
+        check(!Boolean.getBoolean("testkit.fallStrict") || overAir == 0, overAir + " server tick(s) of ground over the"
+                + " server's air " + watch.get("first"));
+        check(inside == 0, inside + " server tick(s) inside a block the server still has " + watch.get("first"));
+        check(corrections == 0 && teleports == 0, corrections + " correction(s), " + teleports + " teleport(s) during the fall");
+        noteFlags(c, s);
+    }
+
     /** A use node with the AOTV: Instant Transmission, shift up, from the packet's rotation. */
     private static void caseUse(Session c) {
         ClientGameTestContext ctx = c.ctx();
@@ -3232,17 +3545,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         + " route etherwarps, the log says " + acted + " acted and the trace has " + chain.warps());
                 check(serverWarps == pts.length + 1, rate + "/s: the server made " + serverWarps + " etherwarps, expected "
                         + (pts.length + 1));
-                check(chain.usesBeforeLanding() == 0, rate + "/s: " + chain.usesBeforeLanding() + " warp(s) went out "
-                        + "before the previous landing was accepted");
-                if (rate == 20) {
-                    check(chain.firesOnLanding(), "20/s: a warp waited after its landing arrived: ticks from each landing "
-                            + "to the next use " + chain.landingToUse());
-                }
-                // At 20/s the pace is the server's answer time, not the route's: every warp went on its landing's tick
-                // (firesOnLanding), so a warp only waits for the landing. Judged against the round trip measured on
-                // this run: the client must add nothing to it (the same jar read 1.00 and 1.27 an hour apart on a busy
-                // machine, the slow runs' gaps exactly their round trips - fullclear-1016).
-                double want = rate == 20 ? Math.max(1.0, chain.meanRoundTrip()) : 20.0 / rate;
+                // Since routes-chain-always-1127pm a warp never waits for the landing before it: the pace is the rate
+                // setting alone, one warp a tick at 20/s whatever the round trip.
+                double want = 20.0 / rate;
                 check(Math.abs(chain.ticksPerWarp() - want) <= 0.3, String.format(Locale.ROOT, "%d/s: %.2f ticks per "
                         + "warp (gaps %s), expected %.2f", rate, chain.ticksPerWarp(), chain.gaps(), want));
             }
@@ -3463,18 +3768,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(serverWarps == pts.length + 1, label + ": the server made " + serverWarps + " etherwarps, expected "
                         + (pts.length + 1));
                 check(corrections == 0, label + ": " + corrections + " correction line(s) - a landing read as a correction");
-                if (!zp) {
-                    controlTpw = chain.ticksPerWarp();
-                    check(chained == 0, "control: Zero Ping Chain chained " + chained + " warp(s) while switched off");
-                } else {
-                    check(chained >= pts.length - 2, "zero ping: only " + chained + " warp(s) were chained");
-                    check(confirmed == chained && broken == 0, "zero ping: " + confirmed + " of " + chained
-                            + " predicted landings confirmed, " + broken + " broken");
-                    check(chain.usesBeforeLanding() > 0, "zero ping: no warp went out before the previous landing - "
-                            + "nothing was chained on the wire");
-                    check(chain.ticksPerWarp() < controlTpw - 0.5, String.format(Locale.ROOT, "zero ping: %.2f ticks per "
-                            + "warp is not faster than the control's %.2f", chain.ticksPerWarp(), controlTpw));
-                }
+                // Since routes-chain-always-1127pm the chain no longer follows Zero Ping Etherwarp: both passes chain.
+                check(chained >= pts.length - 2, label + ": only " + chained + " warp(s) were chained");
+                check(confirmed == chained && broken == 0, label + ": " + confirmed + " of " + chained
+                        + " predicted landings confirmed, " + broken + " broken");
+                check(chain.usesBeforeLanding() > 0, label + ": no warp went out before the previous landing - "
+                        + "nothing was chained on the wire");
+                check(chain.ticksPerWarp() <= 1.3, String.format(Locale.ROOT, "%s: %.2f ticks per warp, expected one",
+                        label, chain.ticksPerWarp()));
             }
         } finally {
             ctx.runOnClient(mc -> {
@@ -3484,6 +3785,221 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         c.note("zero ping chain: " + notes);
         noteFlags(c, all);
+    }
+
+    /** One saved hop of a hand-written path, (fx,fz) -> (tx,tz) on the arena floor, in RouteStore's hop format. */
+    private static String hop(int fx, int fz, int tx, int tz, boolean first) {
+        return String.format(Locale.US, "%.6f %.6f %.6f %.6f %.6f %d %d %d %.6f %.6f %.6f", fx + 0.5, F + (first ? 0 : 0.05),
+                fz + 0.5, relYawTo(fx, fz, tx, tz), pitchTo(fx, fz, tx, tz), tx, F - 1, tz, tx + 0.5, F + 0.05, tz + 0.5);
+    }
+
+    /** A PATH node at {@code pts[from]} whose saved hops fly the chain's points up to {@code to} (a point, or END). */
+    private static JsonObject pathSource(int[][] pts, int from, int[] to, int count, boolean start) {
+        JsonObject o = node("PATH", pts[from][0], pts[from][1], 0f, 0f);
+        o.addProperty("planFrom", String.format(Locale.US, "%.6f %.6f %.6f", pts[from][0] + 0.5, (double) F, pts[from][1] + 0.5));
+        o.addProperty("planTo", String.format(Locale.US, "%.6f %.6f %.6f", to[0] + 0.5, (double) F, to[1] + 0.5));
+        o.addProperty("planBreakers", 0);
+        JsonArray hops = new JsonArray();
+        for (int i = 0; i < count; i++) {
+            int[] a = pts[from + i];
+            int[] b = i + 1 < count ? pts[from + i + 1] : to;
+            hops.add(hop(a[0], a[1], b[0], b[1], i == 0));
+        }
+        o.add("hops", hops);
+        if (start) {
+            o.addProperty("start", true);
+        }
+        return o;
+    }
+
+    /**
+     * 62-argrim-1127-chainalways-* (mod routes-chain-always-1127pm; killer560 2026-11-27: "the etherwarp shoudnt rely on
+     * zero ping it should always be 1 tick"). Zero Ping Etherwarp is OFF and so is its Auto Routes switch. The twelve warps
+     * round the arena under {@code ms} of added latency, as twelve etherwarp nodes or ({@code path}) as two PATH pairs of
+     * six saved hops each, the second pair starting on the first's arrival (a second flight on the first's landing tick).
+     * Every warp but a chain's last must go ONE tick after the one before it, before that one's landing came back
+     * (PacketTrace ticks and WireCapture times); every prediction is confirmed by the server, none broken, no correction
+     * line, the server made every etherwarp, and GrimAC says nothing. On a jar before the change every gap is a round trip.
+     * <p>{@code act}: his own action in the chain's ticks (SameTick; TP = one server teleport to where he stands mid-chain,
+     * with every landing's own accept counted). {@code twist}: "spike" freezes the connection both ways for 400 ms after the
+     * third warp; "correction" has the server teleport him back to the second point mid-chain: it must be reported (chat
+     * line, alarm), the route must not stop, and it must still reach the end.
+     */
+    private static void caseChainAlways(Session c, boolean path, int ms, dev.testkit.gametest.SameTick.Act act, String twist) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        int[][] pts = ArChainMeasure.CHAIN;
+        int[] end = ArChainMeasure.END;
+        List<JsonObject> n = new ArrayList<>();
+        if (path) {
+            n.add(pathSource(pts, 0, pts[6], 6, true));
+            n.add(node("PATH", pts[6][0], pts[6][1], 0f, 0f));
+            n.add(pathSource(pts, 6, end, 6, false));
+            n.add(node("PATH", end[0], end[1], 0f, 0f));
+        } else {
+            for (int i = 0; i < pts.length; i++) {
+                int[] to = i + 1 < pts.length ? pts[i + 1] : end;
+                n.add(ew(pts[i][0], pts[i][1], to[0], to[1], i == 0));
+            }
+        }
+        writeRoute(ctx, n);
+        String tag = (path ? "path" : "nodes") + " " + ms + " ms" + (act == null ? "" : " same-" + act)
+                + (twist == null ? "" : " " + twist);
+        boolean plain = act == null && twist == null;
+        boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
+        dev.testkit.gametest.SameTick st = null;
+        List<Sample> all = new ArrayList<>();
+        try {
+            ctx.runOnClient(mc -> {
+                arChain(false, false);   // the premise: Zero Ping Etherwarp off, not working for Auto Routes
+                dev.testkit.harness.Latency.install(ms);
+            });
+            ctx.waitTicks(40);
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"}));
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                // In his crosshair from the start node (he looks -z, 16 degrees down) until the first landing moves him.
+                Vec3 p = relFeet(ctx, pts[0][0] + 0.5, pts[0][1] - 2.0);
+                c.server().command(String.format(Locale.ROOT, "summon armor_stand %.2f %.2f %.2f {NoGravity:1b,"
+                        + "Invulnerable:1b,Tags:[\"chainalwaysst\"]}", p.x, p.y, p.z));
+            }
+            int chained0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingChained"));
+            int confirmed0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingConfirmed"));
+            int broken0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingBroken"));
+            int reports0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(CORRECTIONS, "reports"));
+            int alarms0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SOUNDS, "correctionAlarmsPlayed"));
+            JsonObject before = stats();
+            long m = LogTap.mark();
+            startSampling(ctx);
+            warpOnto(ctx, 6.5, 10.5, 6, 6);
+            // Armed once the route runs: his own hand warp onto the start node is not the route's.
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            if (act != null) {
+                st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act,
+                        act == dev.testkit.gametest.SameTick.Act.ATTACK ? 3
+                                : act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? 5 : 1,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4));
+                if (act == dev.testkit.gametest.SameTick.Act.USE) {
+                    st.allow(4);   // his use with the AOTV in hand is his own warp: a few among the chain's
+                }
+            }
+            String third = path ? "(path warp " : "ETHERWARP acted";
+            if (tp || twist != null) {
+                check(waitFor(ctx, 200, () -> LogTap.since(m).stream().filter(l -> l.contains(third)).count() >= 3),
+                        tag + ": premise: the route never sent its third warp");
+                if ("spike".equals(twist)) {
+                    ctx.runOnClient(mc -> dev.testkit.harness.LagSpike.start(400L));
+                } else {
+                    // TP: where the client has him (the server is warps ahead); correction: back on the second point.
+                    Vec3 to = tp ? ctx.computeOnClient(mc -> mc.player.position()) : relFeet(ctx, pts[1][0] + 0.5, pts[1][1] + 0.5);
+                    session.hx().call("dungeon.tp", "x", to.x, "y", to.y, "z", to.z, "yaw", lookYaw, "pitch", lookPitch);
+                }
+            }
+            boolean ownWarps = act == dev.testkit.gametest.SameTick.Act.USE;
+            Vec3 landed = waitLanded(ctx, end[0], end[1], 600);
+            ctx.waitTicks(20);
+            dev.testkit.gametest.SameTick s2 = st;
+            st = null;
+            if (s2 != null) {
+                ctx.runOnClient(mc -> s2.close());
+            }
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+            List<Sample> smp = stopSampling(ctx);
+            all.addAll(smp);
+            ArChainMeasure.Chain chain = ArChainMeasure.chain(1);
+            long[] useAt = dev.testkit.harness.WireCapture.snapshot().stream().filter(x -> x.type().equals("minecraft:use_item"))
+                    .mapToLong(dev.testkit.harness.WireCapture.Sent::nanos).toArray();
+            int wireFast = 0;
+            for (int i = 1; i < useAt.length; i++) {
+                wireFast += (useAt[i] - useAt[i - 1]) / 1_000_000L <= 75 ? 1 : 0;
+            }
+            int acted = 0;
+            int corrections = 0;
+            boolean stopLine = false;
+            for (String l : LogTap.since(m)) {
+                acted += l.contains(third) ? 1 : 0;
+                corrections += l.contains("[Correction] Auto Routes") ? 1 : 0;
+                stopLine |= l.contains("[AutoRoutes] Stopped: ") && !l.contains("[AutoRoutes] Stopped: null");
+            }
+            int oneTick = (int) chain.gaps().stream().filter(g -> g == 1).count();
+            int serverWarps = delta(before, "etherwarps");
+            int chained = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingChained")) - chained0;
+            int confirmed = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingConfirmed")) - confirmed0;
+            int broken = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingBroken")) - broken0;
+            int reports = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(CORRECTIONS, "reports")) - reports0;
+            int alarms = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SOUNDS, "correctionAlarmsPlayed")) - alarms0;
+            String line = String.format(Locale.ROOT, "chain always %s: %s; %d of %d gap(s) one tick; wire: %d use(s), %d within "
+                            + "75 ms of the one before; server made %d etherwarp(s); %d acted; chained %d, confirmed %d, broken %d; "
+                            + "%d correction line(s), %d report(s), %d alarm(s); stop line %s; landed %s%s", tag, chain.describe(),
+                    oneTick, chain.gaps().size(), useAt.length, wireFast, serverWarps, acted, chained, confirmed, broken,
+                    corrections, reports, alarms, stopLine, landed != null, s2 == null ? "" : "; same-tick " + s2.report());
+            println(line);
+            c.note(line);
+            // A pair's last hop and the chain's last node wait for their landing: 10 chainable gaps of 11 as a path, 11 as nodes.
+            int chainable = path ? pts.length - 2 : pts.length - 1;
+            check(chained > 0 && chain.usesBeforeLanding() > 0, tag + ": no warp went out before the previous landing - "
+                    + "nothing was chained (chained " + chained + ", gaps " + chain.gaps() + ")");
+            check(!stopLine, tag + ": the route logged a stop");
+            check(ownWarps || landed != null, tag + ": the chain did not reach its end at " + end[0] + "," + end[1] + " (at "
+                    + relPos(ctx) + ")");
+            if (plain) {
+                check(acted == pts.length && chain.warps() == pts.length, tag + ": expected " + pts.length
+                        + " route etherwarps, the log says " + acted + " acted and the trace has " + chain.warps());
+                check(serverWarps == pts.length + 1, tag + ": the server made " + serverWarps + " etherwarps, expected "
+                        + (pts.length + 1));
+                check(oneTick >= chainable - 1, tag + ": only " + oneTick + " of " + chainable + " chainable gaps were one "
+                        + "tick (gaps " + chain.gaps() + ")");
+                check(wireFast >= chainable - 1, tag + ": only " + wireFast + " use(s) left within 75 ms of the one before");
+                check(chained >= chainable - 1 && confirmed == chained && broken == 0, tag + ": chained " + chained
+                        + ", confirmed " + confirmed + ", broken " + broken);
+                check(corrections == 0 && reports == 0, tag + ": " + corrections + " correction line(s) - a landing read "
+                        + "as a correction");
+            }
+            if ("spike".equals(twist)) {
+                check(dev.testkit.harness.LagSpike.held() >= 0 && dev.testkit.harness.LagSpike.releasedAt() > 0,
+                        tag + ": the lag spike never ran");
+                check(serverWarps >= pts.length + 1, tag + ": the server made " + serverWarps + " etherwarps");
+            }
+            if ("correction".equals(twist)) {
+                check(broken >= 1 && reports >= 1 && corrections >= 1 && alarms >= 1, tag + ": the server's teleport mid-chain "
+                        + "was not reported (broken " + broken + ", reports " + reports + ", lines " + corrections + ", alarms "
+                        + alarms + ")");
+                check(logHasAll(m, "[CHAT]", "Server correction:"), tag + ": no chat line for the correction");
+            }
+            if (s2 != null) {
+                // His left click is the route's while it warps (held for the next await): an attack never reaches the wire.
+                check(s2.done() > 0 && s2.featureWindows() > 0 && (act == dev.testkit.gametest.SameTick.Act.ATTACK
+                        || s2.playerWindows() > 0), tag + ": his action or the route's warps never reached the wire - "
+                        + "nothing tested (" + s2.report() + ")");
+                if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                    check(s2.playerAfterFeature() == 0, tag + ": his slot went out after a route warp in one tick ("
+                            + s2.report() + ")");
+                } else if (act != dev.testkit.gametest.SameTick.Act.ATTACK
+                        && act != dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+                    // An opened inventory lets go of sneak, so no etherwarp can share that tick: the route sneaks again
+                    // and warps in the ticks between his clicks (its landing still chained), and must reach the end.
+                    check(s2.both() > 0, tag + ": no server tick carried both a chain warp and his " + act + " ("
+                            + s2.report() + ")");
+                }
+            }
+            noteFlags(c, all);
+            check(c.scenario().flags().isEmpty(), tag + ": GrimAC flagged: " + c.scenario().flags());
+        } finally {
+            if (st != null) {
+                dev.testkit.gametest.SameTick s3 = st;
+                ctx.runOnClient(mc -> s3.close());
+            }
+            ctx.runOnClient(mc -> {
+                ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+                McCompat.setScreen(mc, null);
+                dev.testkit.harness.WireCapture.stop();
+                dev.testkit.harness.Latency.remove();
+                mc.player.getInventory().setSelectedSlot(3);
+            });
+            c.server().command("kill @e[tag=chainalwaysst]");
+            ensureInRoom(ctx);
+            ctx.waitTicks(5);
+        }
     }
 
     /**
@@ -5878,6 +6394,74 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         caseAutoClearHype(c, act, second, chain, plan, null);
     }
 
+    /** 62-argrim-1127-same-latesearch-*: the trip row with every search handed back between ticks; the late start must act. */
+    private static void caseLateSearch(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        String ce = "com.killer560.hub.livemap.autoclear.ClearExecutor";
+        // Every trip of this arena is one straight warp, which skips the planner: without testSearchEveryTrip no search
+        // ran, and only USE / OPEN_CLICK (whose replans search) ever reached the late start (lane1127-1425: swap, tp and
+        // second counted 0; their earlier 1s were a hand-back left over from the case before, now cleared by the switch).
+        int l0 = c.ctx().computeOnClient(mc -> {
+            ModUnderTest.staticCall(ce, "testSearchEveryTrip", new Class<?>[]{boolean.class}, new Object[]{true});
+            ModUnderTest.staticCall(ce, "testLateSearch", new Class<?>[]{boolean.class}, new Object[]{true});
+            return (Integer) ModUnderTest.staticCall(ce, "lateSearchStarts");
+        });
+        try {
+            caseAutoClearHype(c, act, second, false, true, "[AutoClear] etherwarp toward");
+        } finally {
+            c.ctx().runOnClient(mc -> {
+                ModUnderTest.staticCall(ce, "testLateSearch", new Class<?>[]{boolean.class}, new Object[]{false});
+                ModUnderTest.staticCall(ce, "testSearchEveryTrip", new Class<?>[]{boolean.class}, new Object[]{false});
+            });
+        }
+        int late = c.ctx().computeOnClient(mc -> (Integer) ModUnderTest.staticCall(ce, "lateSearchStarts")) - l0;
+        c.note("trips searched late that went from the next START: " + late);
+        check(late > 0, "no searched trip went from the START after its late hand-back (the late start was not tested)");
+    }
+
+    /**
+     * 62-argrim-1127-same-lastcast-*: the trip row (hops off, so casts go in place; with hops on every cast is a room plan
+     * hop and nothing primes, 2026-11-27 run grimdef1); the room's last cast in place must hold the sneak. The way-out
+     * wait primes of the same trips are printed.
+     */
+    private static void caseLastCast(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        String auto = "com.killer560.hub.autoclear.AutoClearFeature";
+        int p0 = c.ctx().computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "primedLastCastTicks"));
+        int w0 = c.ctx().computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "primedWaitTicks"));
+        caseAutoClearHype(c, act, second, false, true, "[AutoClear] etherwarp toward");
+        int primed = c.ctx().computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "primedLastCastTicks")) - p0;
+        int waits = c.ctx().computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "primedWaitTicks")) - w0;
+        c.note("ticks the room's last cast held the sneak: " + primed + ", ticks a way-out wait or roam held it: " + waits);
+        if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+            // Under his open container the prime is refused (ClearExecutor.primeSneak, MultiActionsC): that is the test.
+            check(primed == 0 && waits == 0, "the sneak was primed under his open container");
+            return;
+        }
+        check(primed > 0, "the room's last cast in place never held the sneak (the prime was not tested)");
+    }
+
+    /** His action for 62-argrim-1127-same-decide-* in {@link #caseClearHere}, armed by the route's end; null = none. */
+    private static dev.testkit.gametest.SameTick.Act decideAct;
+    private static boolean decideSecond;
+
+    /** 62-argrim-1127-same-decide-*: the clear-here row; Auto Secret must decide in the END that ended a step. */
+    private static void caseDecideTick(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        String as = "com.killer560.hub.autosecret.AutoSecretFeature";
+        int d0 = c.ctx().computeOnClient(mc -> (Integer) ModUnderTest.staticCall(as, "sameTickDecides"));
+        decideAct = act;
+        decideSecond = second;
+        try {
+            caseClearHere(c);
+        } finally {
+            decideAct = null;
+            decideSecond = false;
+        }
+        int d = c.ctx().computeOnClient(mc -> (Integer) ModUnderTest.staticCall(as, "sameTickDecides")) - d0;
+        c.note("Auto Secret decisions made in the END that ended the step: " + d + ", Auto Clear sneak primes (last cast/wait) "
+                + c.ctx().computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "primedLastCastTicks")
+                + "/" + ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "primedWaitTicks")));
+        check(d > 0, "Auto Secret never decided in the END that ended its step (nothing tested)");
+    }
+
     /** Trip price every plan row starts from (0 = none learned); the walk row prices every etherwarp trip out. */
     private static double acTripPrice;
     /** 62-argrim-1125-plan-moved: the server puts him in the middle of the arena when the plan's first etherwarp lands. */
@@ -6031,7 +6615,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (hits && armed) {
                 c.server().command("execute as @e[tag=achypehit] at @a[limit=1] run tp @s ~ ~-1.5 ~");
             }
-            if (second && armed && !restarted[0] && logHas(m, chainLine)) {
+            if (second && armed && !restarted[0] && logHas(m, tripArm != null ? tripArm : chainLine)) {
                 restarted[0] = true;   // the second clearRoom starts in the chain's own tick
                 start.run();
             }
@@ -6243,6 +6827,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * the client's traffic under that - fast turns between mobs, a use per turn - and GrimAC for the whole stretch.
      */
     private static void caseAutoClearBat(Session c) {
+        caseAutoClearBat(c, null, false);
+    }
+
+    /** With {@code act} (or {@code second}: clearRoom called again) his action goes into the ticks from the first sceptre use on. */
+    private static void caseAutoClearBat(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
@@ -6283,9 +6872,23 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.waitTicks(20);
         long m = LogTap.mark();
         startSampling(ctx);
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(auto, "clearRoom", new Class<?>[]{String.class, Runnable.class,
-                java.util.function.Consumer.class}, new Object[]{room, (Runnable) () -> { }, (java.util.function.Consumer<String>)
-                why -> { }}));
+        String useLine = "[Bat] #";
+        dev.testkit.gametest.SameTick st = act == null ? null : ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(
+                act, act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.SWAP ? 3 : 1,
+                p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
+                        || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
+                .armedBy(() -> logHas(m, useLine)));
+        Runnable go = () -> ctx.runOnClient(mc -> ModUnderTest.staticCall(auto, "clearRoom", new Class<?>[]{String.class,
+                Runnable.class, java.util.function.Consumer.class}, new Object[]{room, (Runnable) () -> { },
+                (java.util.function.Consumer<String>) why -> { }}));
+        boolean hits = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+        if (hits) {
+            c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,"
+                    + "Tags:[\"acbathit\"]}");
+            ctx.waitTicks(2);
+        }
+        go.run();
+        boolean restarted = false;
         // The middle mob walks along the arena's z axis, 0.25 a tick, 4 blocks each way.
         Vec3 base = at.get(1);
         double off = 0;
@@ -6311,12 +6914,29 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             Vec3 to = base.add(step.scale(off));
             c.hx().call("dungeon.move", "id", mobs.get(1).get("mob").getAsString(), "stand",
                     mobs.get(1).get("stand").getAsString(), "x", to.x, "y", to.y, "z", to.z);
+            if (hits) {
+                c.server().command("execute as @e[tag=acbathit] at @a[limit=1] run tp @s ~ ~-1.5 ~");
+            }
+            boolean cast = logHas(m, useLine);
+            if (act == dev.testkit.gametest.SameTick.Act.TP && cast) {
+                c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+            }
+            if (second && !restarted && cast) {
+                restarted = true;
+                go.run();
+            }
             if (!ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(auto, "isBusy"))) {
                 break;
             }
         }
+        if (hits) {
+            c.server().command("kill @e[tag=acbathit]");
+        }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(auto, "cancel"));
         ctx.waitTicks(5);
+        if (st != null) {
+            dev.testkit.gametest.SameTick.judge(c, st, "acbat " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+        }
         List<Sample> s = stopSampling(ctx);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(autoCfg), "setEnabled", false));
         int trusted = 0;
@@ -6777,6 +7397,151 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         noteFlags(c, s);
     }
 
+    /**
+     * painting-breaker-nodig-1127 (his Painting, live Hypixel 11-27, "i etherwarped onto it but it wont start"): a breaker
+     * start node stacked with an etherwarp whose line the breaker opens. The same blocks had been dug in an EARLIER
+     * dungeon whose clock had run further (each dungeon's clock starts near 0), and that dig's stamp read as "just dug"
+     * until this world's clock passed it: the node logged its blocks standing in reach, sent no dig ("nothing in range to
+     * break"), and the etherwarp held on the closed line. The stale stamp goes into the mod's lastDugAt (1000 ticks ahead
+     * of the clock) before his hand etherwarp onto the node: the block must be dug, the warp go only after the dig and
+     * land past it, GrimAC silent; {@code style} is the route's Breaker Style, {@code act} his own action in those ticks
+     * (on the wire; USE_CLICK is a right click the node sees queued and yields its dig to, as Breaker Aura does: a dig before
+ * his use_item in one tick is experimental GrimAC PacketOrderI), {@code again} a second run of the same stack.
+     */
+    private static void caseBreakerStaleDig(Session c, String style, dev.testkit.gametest.SameTick.Act act, boolean again) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        Object ar = ModUnderTest.config(AR_CONFIG);
+        String styleClass = AR_CONFIG + "$BreakStyle";
+        Object styleBefore = ctx.computeOnClient(mc -> ModUnderTest.call(ar, "getBreakStyle", new Class<?>[]{}, new Object[]{}));
+        int wx = 9;
+        int wy = F + 2;
+        int wz = 20;
+        JsonObject br = node("DUNGEON_BREAKER", 6, 20, 0f, 0f);
+        JsonArray blocks = new JsonArray();
+        blocks.add(wx + " " + wy + " " + wz);
+        br.add("blocks", blocks);
+        br.addProperty("start", true);
+        float pitch = (float) -Math.toDegrees(Math.atan2(5.5 - 1.27, 16.0 - 6.5));
+        JsonObject w = node("ETHERWARP", 6, 20, relYawTo(6, 20, 16, 20), pitch);
+        w.addProperty("landing", String.format(Locale.US, "%.3f %.3f %.3f", 16.5, F + 6.05, 20.5));
+        StringBuilder notes = new StringBuilder();
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            ctx.runOnClient(mc -> ModUnderTest.call(ar, "setBreakStyle", new Class<?>[]{styleBefore.getClass()},
+                    new Object[]{ModUnderTest.enumValue(styleClass, style)}));
+            for (int run = 0; run < (again ? 2 : 1); run++) {
+                ctx.runOnClient(mc -> {
+                    ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+                    // An origin jar left the last run's block to the linger, which digs it once the stale stamp is gone.
+                    ModUnderTest.staticCall(EXECUTOR, "clearBreakerLinger", new Class<?>[]{String.class}, new Object[]{"test"});
+                });
+                ensureInRoom(ctx);
+                tpRel(ctx, 6.5, 10.5, 0f, 0f); // off the node: a route written under him fires at once
+                ctx.waitTicks(3);
+                Map<int[], String> put = new LinkedHashMap<>();
+                put.put(new int[]{wx, wy, wz}, "minecraft:snow_block"); // one hit with the breaker, as on Hypixel
+                put.put(new int[]{16, F + 5, 20}, "minecraft:stone");
+                setBlocks(ctx, put);
+                writeRoute(ctx, List.of(br, w));
+                BlockPos wall = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), wx, wy, wz));
+                check(!blockAir(ctx, wx, wy, wz), "run " + run + ": the wall block was not placed - the case proves nothing");
+                // The stale stamp: a dig of this block from a world whose clock is 1000 ticks ahead of this one's.
+                ctx.runOnClient(mc -> lastDugAt().put(wall, mc.level.getGameTime() + 1000));
+                Vec3 top = ctx.computeOnClient(mc -> {
+                    Object frame = ModUnderTest.staticCall(FRAME, "current");
+                    return (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                            double.class, double.class}, new Object[]{frame, 16.5, (double) (F + 6), 20.5});
+                });
+                JsonObject before = stats();
+                long m = LogTap.mark();
+                startSampling(ctx);
+                warpOnto(ctx, 6.5, 10.5, 6, 20);
+                if (act != null) {
+                    final dev.testkit.gametest.SameTick.Act a = act;
+                    st = ctx.computeOnClient(mc -> {
+                        dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(a, 1,
+                                p -> (p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket pa
+                                        && pa.getPos().equals(wall))
+                                        || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 3, 6);
+                        t.allow(a == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 2 : 4); // his click only in the dig's ticks
+                        return t;
+                    });
+                }
+                boolean landed = waitFor(ctx, 80, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(top) < 0.4));
+                ctx.waitTicks(10);
+                if (st != null) {
+                    dev.testkit.gametest.SameTick s2 = st;
+                    ctx.runOnClient(mc -> s2.close());
+                }
+                List<Sample> s = stopSampling(ctx);
+                printTrace(c.name() + " run " + run, s);
+                List<String> lines = LogTap.since(m);
+                int dig = -1;
+                int use = -1;
+                for (int i = 0; i < lines.size(); i++) {
+                    String l = lines.get(i);
+                    if (dig < 0 && l.contains("Breaker dig sent: START_DESTROY_BLOCK " + wall.toShortString())) {
+                        dig = i;
+                    }
+                    if (use < 0 && l.contains("Etherwarp use sent (#2")) {
+                        use = i;
+                    }
+                }
+                boolean nothing = logHas(m, "nothing in range to break");
+                boolean gone = blockAir(ctx, wx, wy, wz);
+                int warps = delta(before, "etherwarps");
+                notes.append(String.format(Locale.ROOT, "run %d: stack fired %s, dig line %d, warp use line %d, 'nothing in range' %s,"
+                                + " wall gone %s, landed %s, server warps %d%s; ", run, logHas(m, "Stack of 2"), dig, use, nothing,
+                        gone, landed, warps, st == null ? "" : ", same-tick " + st.report()));
+                check(logHas(m, "Stack of 2"), "run " + run + ": the breaker/etherwarp stack never fired (at " + relPos(ctx)
+                        + ") - the case proves nothing: " + notes);
+                check(!nothing && dig >= 0, "run " + run + ": the breaker node sent no dig for its standing block (the stale "
+                        + "dig stamp held it): " + notes);
+                check(gone, "run " + run + ": the wall block is still standing: " + notes);
+                check(use > dig, "run " + run + ": the stacked etherwarp went before the breaker's dig: " + notes);
+                // His own right click with the AOTV in the warp's tick is a warp of his own (caseStandEye): the landing is
+                // judged only without it; the route's warp must still have gone after the dig.
+                check((landed && warps >= 2) || act == dev.testkit.gametest.SameTick.Act.USE_CLICK,
+                        "run " + run + ": the stacked etherwarp did not land past the wall: " + notes);
+                if (st != null) {
+                    check(st.done() > 0, act + ": his action never went in (nothing tested): " + notes);
+                    st = null;
+                }
+                noteFlags(c, s);
+            }
+            c.note("stale dig: " + notes);
+            println(c.name() + ": " + notes);
+            List<String> flags = c.scenario().flags();
+            check(flags.isEmpty(), "GrimAC flagged: " + flags);
+        } finally {
+            if (st != null) {
+                dev.testkit.gametest.SameTick s3 = st;
+                ctx.runOnClient(mc -> s3.close());
+            }
+            ctx.runOnClient(mc -> {
+                ModUnderTest.call(ar, "setBreakStyle", new Class<?>[]{styleBefore.getClass()}, new Object[]{styleBefore});
+                ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+                ModUnderTest.staticCall(EXECUTOR, "clearBreakerLinger", new Class<?>[]{String.class}, new Object[]{"test"});
+                lastDugAt().clear();
+            });
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+        }
+    }
+
+    /** RouteExecutor's private dig-stamp map (block -> the game tick its last dig went out). Client thread. */
+    @SuppressWarnings("unchecked")
+    private static Map<BlockPos, Long> lastDugAt() {
+        try {
+            java.lang.reflect.Field f = Class.forName(EXECUTOR).getDeclaredField("lastDugAt");
+            f.setAccessible(true);
+            return (Map<BlockPos, Long>) f.get(null);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("no RouteExecutor.lastDugAt", e);
+        }
+    }
+
     // ============================================================================================ Interactive Map
 
     private static final String IM_FEATURE = "com.killer560.hub.livemap.InteractiveMapFeature";
@@ -7038,10 +7803,26 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             JsonObject before = stats();
             long m = LogTap.mark();
             startSampling(ctx);
+            dev.testkit.gametest.SameTick dst = decideAct == null ? null : ctx.computeOnClient(mc ->
+                    dev.testkit.gametest.SameTick.start(decideAct, 3,
+                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
+                                    || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
+                            .armedBy(() -> logHas(m, "[AutoSecret] clear ")));
+            // The arena has no Mort: before the run a start is only ARMED (ArmedStart) and start() answers false.
+            ctx.runOnClient(mc -> runStartedForTest(true));
             Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as, "start"));
             check(Boolean.TRUE.equals(started), "Auto Secret refused to start");
-            boolean stopped = waitFor(ctx, 1200, () -> !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as,
-                    "isRunning")));
+            boolean[] again = {false};
+            boolean stopped = waitFor(ctx, 1200, () -> {
+                if (decideSecond && !again[0] && logHas(m, "[AutoSecret] clear ")) {
+                    again[0] = true;   // a second start in the ticks the clear hands back and the next decision is made
+                    ctx.runOnClient(mc -> ModUnderTest.staticCall(as, "start"));
+                }
+                return !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as, "isRunning"));
+            });
+            if (dst != null) {
+                dev.testkit.gametest.SameTick.judge(c, dst, "asdecide " + decideAct, dev.testkit.gametest.SameTick.Expect.ACTED);
+            }
             ctx.waitTicks(10);
             s = stopSampling(ctx);
             printTrace("clearhere", s);
@@ -7081,6 +7862,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             noteFlags(c, s);
         } finally {
             ctx.runOnClient(mc -> {
+                runStartedForTest(false);
                 if ((Boolean) ModUnderTest.staticCall(as, "isRunning")) {
                     ModUnderTest.staticCall(as, "stop", new Class<?>[]{String.class, boolean.class},
                             new Object[]{"test over", true});
