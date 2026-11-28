@@ -1025,7 +1025,7 @@ public class SimAutoSecretTests implements FabricClientGameTest {
     }
 
     /** Sets one block on the integrated server and waits until the client has it. */
-    private static void setBlock(ClientGameTestContext ctx, BlockPos pos,
+    static void setBlock(ClientGameTestContext ctx, BlockPos pos,
                                  net.minecraft.world.level.block.state.BlockState state) {
         AtomicReference<Boolean> done = new AtomicReference<>();
         ctx.runOnClient(mc -> {
