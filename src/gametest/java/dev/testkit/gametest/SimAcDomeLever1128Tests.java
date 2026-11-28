@@ -1,9 +1,6 @@
 package dev.testkit.gametest;
 
 import dev.testkit.compat.McCompat;
-import dev.testkit.harness.LogTap;
-import dev.testkit.harness.ModUnderTest;
-import dev.testkit.harness.Scenario;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
