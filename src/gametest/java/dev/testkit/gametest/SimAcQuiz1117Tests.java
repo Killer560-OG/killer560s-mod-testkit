@@ -3,6 +3,8 @@ package dev.testkit.gametest;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
+import dev.testkit.harness.Report;
+import dev.testkit.harness.SuiteVerdict;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -49,6 +51,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
      *  left from (-70,-24,-181). The pocket's block -63,-23,-175 (barrier blocks and walls, a one-block slit) has no warp, walk
      *  or warp chain out: Auto Clear must weigh it and never land there. The origin jar lands him in it. */
     private static final String POCKET = "1123-sim-ac-pocket";
+    /** ptam-wayout-budget: the Dragon pocket clear at full speed; no trip waits more than 2 ticks for a way-out verdict. */
+    private static final String NOWAIT = "1127-sim-ac-wayout-nowait";
     /** autopilot-menu-1126 (killer560 2026-11-26: "it should always open quiz before icefill if both are on"): two F7s with
      *  Ice Fill pinned next to the Entrance and the Quiz in the far corner (Quiz First off with Fastest Time, then on with
      *  Edges In; Ice Fill First on in both): Oruo's first question opened before he first stood in Ice Fill, and both
@@ -91,8 +95,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         boolean pinParty = !Scenario.skip(PIN_PARTY);
         boolean pinRet = !Scenario.skip(PIN_RETURN);
         boolean pocket = !Scenario.skip(POCKET);
+        boolean noWait = !Scenario.skip(NOWAIT);
         boolean quizIce = !Scenario.skip(QUIZ_ICE);
-        if (!gap && !wait && !secret && !routes && !ret && !retParty && !pinParty && !pinRet && !pocket && !quizIce) {
+        if (!gap && !wait && !secret && !routes && !ret && !retParty && !pinParty && !pinRet && !pocket && !noWait && !quizIce) {
             return;
         }
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
@@ -105,6 +110,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (pinParty) Scenario.skipped(PIN_PARTY, "Auto Clear is cheat build only");
             if (pinRet) Scenario.skipped(PIN_RETURN, "Auto Clear is cheat build only");
             if (pocket) Scenario.skipped(POCKET, "Auto Clear is cheat build only");
+            if (noWait) Scenario.skipped(NOWAIT, "Auto Clear is cheat build only");
             if (quizIce) Scenario.skipped(QUIZ_ICE, "Auto Clear is cheat build only");
             return;
         }
@@ -122,6 +128,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (pinParty) Scenario.skipped(PIN_PARTY, "needs real room captures and room database");
             if (pinRet) Scenario.skipped(PIN_RETURN, "needs real room captures and room database");
             if (pocket) Scenario.skipped(POCKET, "needs real room captures and room database");
+            if (noWait) Scenario.skipped(NOWAIT, "needs real room captures and room database");
             if (quizIce) Scenario.skipped(QUIZ_ICE, "needs real room captures and room database");
             return;
         }
@@ -130,50 +137,49 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.RoomLibrary", "isReady"), 2400);
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
         ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
-        List<String> failures = new ArrayList<>();
         try {
             if (wait) {
-                one(ctx, WAIT, false, failures);
+                one(ctx, WAIT, false);
             }
             if (gap) {
-                one(ctx, GAP, true, failures);
+                one(ctx, GAP, true);
             }
             if (secret) {
-                one(ctx, SECRET, true, failures);
+                one(ctx, SECRET, true);
             }
             if (routes) {
-                one(ctx, ROUTES, true, failures);
+                one(ctx, ROUTES, true);
             }
             if (ret) {
-                one(ctx, RETURN, true, failures);
+                one(ctx, RETURN, true);
             }
             if (retParty) {
-                one(ctx, RETURN_PARTY, true, failures);
+                one(ctx, RETURN_PARTY, true);
             }
             if (pinParty) {
-                one(ctx, PIN_PARTY, true, failures);
+                one(ctx, PIN_PARTY, true);
             }
             if (pinRet) {
-                one(ctx, PIN_RETURN, true, failures);
+                one(ctx, PIN_RETURN, true);
             }
             if (pocket) {
-                one(ctx, POCKET, true, failures);
+                one(ctx, POCKET, true);
+            }
+            if (noWait) {
+                one(ctx, NOWAIT, true);
             }
             if (quizIce) {
-                quizIce(ctx, failures);
+                quizIce(ctx);
             }
         } finally {
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
         }
-        if (!failures.isEmpty()) {
-            throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
-        }
     }
 
-    private static void one(ClientGameTestContext ctx, String name, boolean withMobs, List<String> allFailures) {
+    private static void one(ClientGameTestContext ctx, String name, boolean withMobs) {
         List<String> failures = new ArrayList<>();
         String before = System.getProperty("testkit.mobfloorCode", "");
-        String pin = PINS.get(name.equals(POCKET) ? PIN_PARTY : name);
+        String pin = PINS.get(name.equals(POCKET) || name.equals(NOWAIT) ? PIN_PARTY : name);
         boolean pinned = pin != null && before.isBlank();
         if (pinned) {
             System.setProperty("testkit.mobfloorCode", pin);
@@ -226,9 +232,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 println(name, "FAIL: " + f);
             }
             println(name, failures.isEmpty() ? "PASS" : "FAIL (" + failures.size() + ")");
-            for (String f : failures) {
-                allFailures.add(name + ": " + f);
-            }
+            row(name, failures);
         }
     }
 
@@ -236,7 +240,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     private static final String[][] QUIZ_ICE_FLOORS = {{"0", "1", "35", "LEAST_ETHERWARPS", "false"},
             {"5", "4", "30", "EDGES_IN", "true"}};
 
-    private static void quizIce(ClientGameTestContext ctx, List<String> allFailures) {
+    private static void quizIce(ClientGameTestContext ctx) {
         List<String> failures = new ArrayList<>();
         String before = System.getProperty("testkit.mobfloorCode", "");
         int judged = 0;
@@ -267,6 +271,12 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                     ModUnderTest.set(auto, "setAutoQuizEnabled", true);
                     ModUnderTest.set(auto, "setAutoIceFillEnabled", true);
                     ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.QuizSolverConfig"), "setEnabled", true);
+                    ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.IceFillSolverConfig"), "setEnabled", true);
+                    // As he plays: with Auto Close Chest off the Ice Fill reward chest's window stays open and the
+                    // step waits on it (chain4 floor B sat 6 min); that stall is its own WORKQUEUE job.
+                    Object close = ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig");
+                    ModUnderTest.set(close, "setEnabled", true);
+                    ModUnderTest.set(close, "setAuto", true);
                     Object as = ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig");
                     ModUnderTest.set(as, "setQuizFirst", Boolean.parseBoolean(v[4]));
                     ModUnderTest.set(as, "setIceFillFirst", true);
@@ -308,7 +318,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                     }
                     quizDone |= ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "done"));
                     if (!iceDone) {
-                        iceDone = LogTap.since(mark).stream().anyMatch(l -> l.contains("Sim ice fill: fill crossed"));
+                        iceDone = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                                "com.killer560.hub.roomsim.puzzles.SimIceFillPuzzle", "isComplete"));
                     }
                 }
                 String held = LogTap.since(mark).stream().filter(l -> l.contains("Ice Fill waits: the Quiz is started first"))
@@ -330,6 +341,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                         ModUnderTest.set(auto, "setAutoQuizEnabled", false);
                         ModUnderTest.set(auto, "setAutoIceFillEnabled", false);
                         ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", false);
+                        ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig"),
+                                "setEnabled", false);
                     } catch (Throwable ignored) {
                         // cleanup must not replace the verdict
                     }
@@ -351,9 +364,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             println(QUIZ_ICE, "FAIL: " + f);
         }
         println(QUIZ_ICE, failures.isEmpty() ? "PASS" : "FAIL (" + failures.size() + ")");
-        for (String f : failures) {
-            allFailures.add(QUIZ_ICE + ": " + f);
-        }
+        row(QUIZ_ICE, failures);
     }
 
     /** An F7 with the Entrance, Ice Fill and the Quiz pinned at those cells; its code, or null unless all three were kept. */
@@ -410,8 +421,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             }
         });
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
-        if (name.equals(POCKET)) {
-            pocket(ctx, failures);
+        if (name.equals(POCKET) || name.equals(NOWAIT)) {
+            pocket(ctx, name, failures);
             return;
         }
         if (!withMobs) {
@@ -815,7 +826,8 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 && mc.player.getZ() > -176.99 && mc.player.getZ() < -171.0 && mc.player.getY() > -25.0 && mc.player.getY() < -18.0);
     }
 
-    private static void pocket(ClientGameTestContext ctx, List<String> failures) {
+    private static void pocket(ClientGameTestContext ctx, String name, List<String> failures) {
+        boolean noWait = name.equals(NOWAIT);
         SimMobFloorTests.teleport(ctx, -69.5, -23, -180.5);
         ctx.waitTicks(40);
         // The Hyperion alone (sim bats blast through walls, and whether one lands near enough is chance) with hops off: the
@@ -849,6 +861,12 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                     net.minecraft.core.BlockPos.class, k.getClass()}, new Object[]{mc, new net.minecraft.core.BlockPos(-62, -22, -173), k});
         });
         ctx.waitTicks(10);
+        // acquiz-two-fails-1127: 0.2 ms way-out slices, so every chain search takes several ticks, as one did under load on
+        // the main PC (11-27 lane: the first 2 ms slice did not answer and the trip went into the pocket before its verdict).
+        // ptam-wayout-budget: the search runs off the client thread; its hook holds each search back 200 ms instead.
+        String hook = noWait ? null : ctx.computeOnClient(mc -> slowExitHook(true));
+        boolean sliceHook = hook != null;
+        println(name, "slow way-out searches: " + (sliceHook ? "on (" + hook + ")" : noWait ? "off (full speed)" : "no hook in this jar"));
         long mark = LogTap.mark();
         java.util.concurrent.atomic.AtomicReference<String> end = new java.util.concurrent.atomic.AtomicReference<>();
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "clearRoom",
@@ -857,44 +875,130 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                         (java.util.function.Consumer<String>) why -> end.set("gave up: " + why)}));
         boolean in = false;
         int t = 0;
-        for (; t < 1200 && end.get() == null && !in; t += 2) {
-            ctx.waitTicks(2);
+        int step = noWait ? 1 : 2;
+        // NOWAIT: the tick each "trip onto X waits" line was first seen, and the longest a trip stood until X's verdict.
+        java.util.Map<String, Integer> waitingSince = new java.util.HashMap<>();
+        int longestWait = 0;
+        String longestAt = "none";
+        int seen = 0;
+        for (; t < 1200 && end.get() == null && !in; t += step) {
+            ctx.waitTicks(step);
             in = inPocket(ctx);
+            if (noWait) {
+                List<String> now = LogTap.since(mark);
+                for (; seen < now.size(); seen++) {
+                    String l = now.get(seen);
+                    java.util.regex.Matcher w = WAITS.matcher(l);
+                    if (w.find()) {
+                        waitingSince.putIfAbsent(w.group(1), t);
+                        continue;
+                    }
+                    java.util.regex.Matcher v = VERDICT.matcher(l);
+                    if (v.find() && waitingSince.containsKey(v.group(1))) {
+                        int waited = t - waitingSince.remove(v.group(1));
+                        if (waited > longestWait) {
+                            longestWait = waited;
+                            longestAt = v.group(1);
+                        }
+                    }
+                }
+            }
+        }
+        for (var e : waitingSince.entrySet()) {   // still waiting at the end
+            if (t - e.getValue() > longestWait) {
+                longestWait = t - e.getValue();
+                longestAt = e.getKey() + " (no verdict yet)";
+            }
         }
         net.minecraft.world.phys.Vec3 at = ctx.computeOnClient(mc -> mc.player.position());
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
+        if (sliceHook) {
+            ctx.runOnClient(mc -> slowExitHook(false));
+        }
         List<String> log = LogTap.since(mark);
         long acted = log.stream().filter(l -> l.contains("[Bat] decision for") || l.contains("[AutoClear] etherwarp toward")).count();
         boolean weighed = log.stream().anyMatch(l -> l.contains("[AutoClear] no way out of"));
         boolean landed = in;
         for (String l : log) {
-            if (l.contains("way out of") || l.contains("no way back out")) {
-                println(POCKET, "  " + l.substring(l.indexOf("[AutoClear]")));
+            if (l.contains("way out of") || l.contains("no way back out") || l.contains("waits for its way-out check")) {
+                println(name, "  " + l.substring(l.indexOf("[AutoClear]")));
             }
         }
-        println(POCKET, String.format(Locale.US, "RESULT after %.1f s: %s, at %.2f %.2f %.2f, %d Auto Clear decision(s), pocket"
+        println(name, String.format(Locale.US, "RESULT after %.1f s: %s, at %.2f %.2f %.2f, %d Auto Clear decision(s), pocket"
                 + " weighed %s, landed in it %s", t / 20.0, end.get() == null ? (in ? "in the pocket" : "still running") : end.get(),
                 at.x, at.y, at.z, acted, weighed, landed));
         if (acted == 0) {
             failures.add("Auto Clear never acted in Dragon (the case proves nothing)");
         }
         // acpocket-perf-1124: the way-out search runs a slice a tick; its log line carries the slice count and longest slice.
-        java.util.regex.Matcher sl = java.util.regex.Pattern.compile("(\\d+) slice\\(s\\), longest ([\\d.]+) ms").matcher(String.join("\n", log));
+        java.util.regex.Matcher sl = java.util.regex.Pattern.compile("slice\\(s\\), longest|on the way-out thread").matcher(String.join("\n", log));
         int judged = 0;
         while (sl.find()) {
             judged++;
         }
         double maxSlice = ctx.computeOnClient(mc -> (Double) ModUnderTest.staticCall(AUTO, "exitMaxSliceMs"));
-        println(POCKET, String.format(Locale.US, "way-out searches judged in slices: %d, longest slice %.1f ms", judged, maxSlice));
+        // ptam-wayout-budget: each verdict line carries its own client-thread share; the session's very first search also
+        // pays one-time class and lambda set-up (26 ms once in the 11-27 run), so one line over 8 ms is allowed.
+        java.util.regex.Matcher cm = java.util.regex.Pattern.compile("([\\d.]+) ms on the client thread").matcher(String.join("\n", log));
+        int perLine = 0;
+        List<String> slow = new ArrayList<>();
+        while (cm.find()) {
+            perLine++;
+            if (Double.parseDouble(cm.group(1)) > 8.0) {
+                slow.add(cm.group(1) + " ms");
+            }
+        }
+        println(name, String.format(Locale.US, "way-out searches judged: %d, longest client-thread share %.1f ms (session),"
+                + " lines over 8 ms: %s", judged, maxSlice, slow));
         if (judged == 0) {
-            failures.add("no way-out search ran in slices (the budget check proves nothing)");
-        } else if (maxSlice > 8.0) {
-            failures.add("a single way-out search slice took " + maxSlice + " ms (budget about 2 ms, allowed 8)");
+            failures.add("no way-out chain search ran (the budget check proves nothing)");
+        } else if (perLine > 0 ? slow.size() > 1 : maxSlice > 8.0) {
+            failures.add("way-out searches took " + (perLine > 0 ? slow : maxSlice + " ms") + " of the client thread (allowed 8)");
+        }
+        if (noWait) {
+            println(name, "longest trip wait for a way-out verdict: " + longestWait + " tick(s) at " + longestAt);
+            if (longestWait > 2) {
+                failures.add("a trip stood " + longestWait + " ticks waiting for the way-out verdict of " + longestAt
+                        + " (allowed 2): the search must not hold him idle");
+            }
+        }
+        if (sliceHook && log.stream().noneMatch(l -> l.contains("waits for its way-out check"))) {
+            failures.add("no trip waited for a way-out verdict with 0.2 ms slices (the race the 11-27 lane hit was not exercised)");
         }
         if (landed) {
             failures.add("Auto Clear landed him in the Dragon pocket (south of the barrier row, x -71..-54), which no warp or walk leaves");
         } else if (!weighed) {
             failures.add("no block was found with no way out (no 'no way out of' line): the case proves nothing");
+        }
+    }
+
+    private static final java.util.regex.Pattern WAITS = java.util.regex.Pattern.compile("trip onto (-?\\d+, -?\\d+, -?\\d+) waits for its way-out check");
+    private static final java.util.regex.Pattern VERDICT = java.util.regex.Pattern.compile("(?:no )?way out of (-?\\d+, -?\\d+, -?\\d+)[: ]");
+
+    /** Makes way-out searches slow (on) or puts them back (off); the hook's name, or null when the jar has none. */
+    private static String slowExitHook(boolean on) {
+        try {
+            ModUnderTest.staticCall(AUTO, "exitDelayMsForTest", new Class<?>[]{long.class}, new Object[]{on ? 200L : 0L});
+            return "searches held back 200 ms";
+        } catch (AssertionError e) {
+            try {
+                ModUnderTest.staticCall(AUTO, "exitSliceNsForTest", new Class<?>[]{long.class},
+                        new Object[]{on ? 200_000L : 2_000_000L});
+                return "0.2 ms slices";
+            } catch (AssertionError e2) {
+                return null;
+            }
+        }
+    }
+
+    /** One row and one verdict per case, so a failure is named by its own id and not by the last case that ran. */
+    private static void row(String name, List<String> failures) {
+        String detail = failures.isEmpty() ? "PASS" : failures.size() + " problem(s): " + String.join("; ", failures);
+        Report.caseStarted(name);
+        Report.caseFinished(name, failures.isEmpty() ? "PASS" : "FAIL", "n/a (singleplayer)", detail, List.of(), List.of());
+        SuiteVerdict.finished(name);
+        if (!failures.isEmpty()) {
+            SuiteVerdict.failCase(name, new AssertionError(detail));
         }
     }
 
