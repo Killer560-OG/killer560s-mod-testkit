@@ -29,7 +29,8 @@ import java.util.regex.Pattern;
  * most {@link #MAX_TAGLESS} ticks after nothing was in sight (the old jar looked 40+), and both die (B's tag comes back
  * once the roam to it has started).</li>
  * <li>1127-sim-ac-spotspent: one starred zombie by him in a small room whose Blood Rush spawn spots are all within his
- * loaded range and empty. Asserted: a spot is logged spent, no roam goes to a spawn spot, and the room is done at most
+ * loaded range and empty, and a second one of the room parked 90+ blocks off so the map does not clear the room at the
+ * death. Asserted: a spot is logged spent, no roam goes to a spawn spot, and the room is done at its last death at most
  * {@link #MAX_DONE_AFTER_DEATH} ticks after the zombie died (the old jar held "a mob of the room is still known" and flew
  * to the empty spots).</li>
  * </ul>
@@ -404,13 +405,36 @@ public class SimAcLooking1127 {
             failures.add("premise: could not spawn the zombie in " + room);
             return;
         }
+        // The map must not clear the room at A's death (11-28: the sim cleared it 2-5 ticks after the death, before the 8
+        // ticks a spot must stand empty, and ended the case on both jars): a second starred zombie is spawned in the room,
+        // so the sim counts it to this room, and moved on the server to a tile 90+ blocks off before Auto Clear starts. It
+        // is no mob of this room to Auto Clear (never seen here), and the room stays open as on Hypixel between the last
+        // death and the checkmark.
+        UUID[] b = spawnZombie(ctx, at[1].offset(0, 0, 2));
+        BlockPos far = farFloor(ctx, rooms, at[0]);
+        if (b == null || far == null) {
+            failures.add("premise: no second zombie (" + (b != null) + ") or no floor 90+ blocks off to park it on");
+            return;
+        }
+        SimAutoClear1020Tests.moveMob(ctx, b, Vec3.atBottomCenterOf(far));
         ctx.waitTicks(20);
+        String r0 = room;
+        Vec3 him = Vec3.atBottomCenterOf(at[0]);
+        if (ctx.computeOnClient(mc -> {
+            for (var e : mc.level.entitiesForRendering()) {
+                if ((b[0].equals(e.getUUID()) || b[1].equals(e.getUUID())) && e.position().distanceTo(him) < 80) return true;
+            }
+            return (Boolean) ModUnderTest.staticCall(SIM_ROOM_STATE, "isCleared", new Class<?>[]{String.class},
+                    new Object[]{r0});
+        })) {
+            failures.add("premise: the parked zombie is still near him on the client, or " + room + " is already cleared");
+            return;
+        }
         AtomicReference<String> done = new AtomicReference<>();
         AtomicReference<String> gaveUp = new AtomicReference<>();
         AtomicInteger diedAt = new AtomicInteger(-1);
         AtomicInteger doneAt = new AtomicInteger(-1);
         long mark = LogTap.mark();
-        String r0 = room;
         SimAutoClearTests.Result res = SimAutoClear1020Tests.runCaseWith(ctx, "spotspent", () -> startClear(r0, done, gaveUp),
                 t -> {
                     if (diedAt.get() < 0 && !(Boolean) ctx.computeOnClient(mc -> aliveOnClient(mc, a[0]))) diedAt.set(t);
@@ -418,20 +442,26 @@ public class SimAcLooking1127 {
                 });
         Map<UUID, String> alive = SimAutoClearTests.aliveReport(ctx, List.of(
                 new SimAutoClearTests.Placed(room, false, a[0], at[1])));
-        int spent = 0, spotRoams = 0;
+        int spent = 0, spotRoams = 0, mapCleared = 0, leftAtDeath = 0;
         for (String l : LogTap.since(mark)) {
             if (l.contains("[AutoClear]") && l.contains("spawn spot") && l.contains("- spent")) spent++;
             if (l.contains("roam to a known mob") && l.contains("spawn spot")) spotRoams++;
+            if (l.contains("[Sim] room cleared: " + room)) mapCleared++;
+            if (l.contains("[AutoClear] " + room + ": every starred mob seen here is dead")) leftAtDeath++;
         }
         System.out.println(String.format(Locale.US, "[%s] %s: %d spot(s), him at %s, zombie %s died t=%d, done t=%d"
-                        + " (onDone=%s onGiveUp=%s), %d spot(s) spent, %d roam(s) to a spawn spot, %d tick(s)", name, room,
+                        + " (onDone=%s onGiveUp=%s), %d spot(s) spent, %d roam(s) to a spawn spot, map cleared %d, done at"
+                        + " the last death %d, parked zombie at %s, %d tick(s)", name, room,
                 spots.size(), at[0].toShortString(), alive.get(a[0]), diedAt.get(), doneAt.get(), done.get(), gaveUp.get(),
-                spent, spotRoams, res.ticks));
+                spent, spotRoams, mapCleared, leftAtDeath, far.toShortString(), res.ticks));
         if (!"dead".equals(alive.get(a[0]))) {
             failures.add("the zombie is " + alive.get(a[0]));
         }
         if (spent == 0) {
             failures.add("no spawn spot was logged spent");
+        }
+        if (leftAtDeath == 0) {
+            failures.add("the room was not done at its last death (map cleared it " + mapCleared + " time(s) in the run)");
         }
         if (spotRoams > 0) {
             failures.add(spotRoams + " roam(s) to an empty spawn spot in loaded range");
@@ -440,6 +470,26 @@ public class SimAcLooking1127 {
             failures.add("the room was done " + (doneAt.get() - diedAt.get()) + " ticks after the death (died t="
                     + diedAt.get() + ", done t=" + doneAt.get() + "; want at most " + MAX_DONE_AFTER_DEATH + ")");
         }
+    }
+
+    /** A floor block in another room's tile 90+ blocks (horizontally) from {@code from}, or null. */
+    static BlockPos farFloor(ClientGameTestContext ctx, List<SimAutoClearTests.Room> rooms, BlockPos from) {
+        for (SimAutoClearTests.Room r : rooms) {
+            BlockPos c = ctx.computeOnClient(mc -> {
+                Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+                int i = SimAutoClear1020Tests.roomIndex(layout, r.name());
+                if (i < 0) return null;
+                for (int t : (int[]) ModUnderTest.call(layout, "tiles", new Class<?>[]{int.class}, new Object[]{i})) {
+                    BlockPos p = center(t);
+                    if (Math.hypot(p.getX() - from.getX(), p.getZ() - from.getZ()) >= 90) return p;
+                }
+                return null;
+            });
+            if (c == null) continue;
+            BlockPos f = floors(ctx, new BlockPos(c.getX(), from.getY(), c.getZ()))[0];
+            if (f != null) return f;
+        }
+        return null;
     }
 
     static boolean nearSpot(BlockPos p, List<Vec3> spots) {
