@@ -12,6 +12,9 @@
   "goneCheatLeaves": {
     "gui.tab.LeverAuraTab": "aura-themes-1015: Lever Aura became the In Boss part of the Secret Aura tab (cheat jar only)"
   },
+  "newNotTestingLeaves": {
+    "gui.tab.GardenPlotMenuTab": "Items > Garden Plot Menu"
+  },
   "newCheatLeaves": {
     "gui.tab.MiningPigeonDrillTab": "Mining > Swap To Drill On Pigeon",
     "gui.tab.PowderChestTriggerbotTab": "Mining > Powder Chest Triggerbot",
