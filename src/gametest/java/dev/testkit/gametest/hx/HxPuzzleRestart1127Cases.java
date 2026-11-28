@@ -2,6 +2,7 @@ package dev.testkit.gametest.hx;
 
 import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.WireCapture;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
@@ -23,9 +24,14 @@ import java.util.Locale;
  *       (survival) / a server teleport every 5 ticks. At least 8 draft uses and 3 swaps must go out, his action and the
  *       step's packets must reach the wire (his use in one server tick with the step's), GrimAC silent (default and
  *       experimental checks).</li>
- *   <li>1127-same-puzzlerestart-attack / -click: his left click on a zombie two blocks ahead every other tick / his
- *       inventory opened, one click on an empty slot and closed inside every other tick's end, right behind the step's
- *       packets. Same counts, both on the wire, GrimAC silent.</li>
+ *   <li>1127-same-puzzlerestart-attack: his left click on a zombie two blocks ahead every other tick. Same counts, both
+ *       on the wire, GrimAC silent.</li>
+ *   <li>1127-same-puzzlerestart-click (survival: a creative inventory is another menu, and leaving it by setScreen(null)
+ *       left that menu as his open container, which held every later use - run10): right behind every other draft use,
+ *       in that same tick, his inventory opens, he clicks an empty slot and closes it as Escape does. The encoder-level
+ *       capture must show the use_item and his container_click between the same two tick packets. Then his inventory
+ *       stays open 12 ticks with one click of his in the middle: no draft use may be counted or reach the wire while it
+ *       is open, his click must, and the use must come back within 10 ticks of his close. GrimAC silent.</li>
  *   <li>1127-same-puzzlerestart-swap: his scroll between two sticks every third tick, so the step swaps back and uses
  *       between his scrolls; on the wire the swap to the draft and a draft use never leave in one client tick.</li>
  *   <li>1127-same-puzzlerestart-twice: as -swap with the step run TWICE in every client tick (a second run of the feature
@@ -47,6 +53,13 @@ final class HxPuzzleRestart1127Cases {
     /** Client tick of every step packet on the wire (-swap, -twice: every use_item and every slot-7 change is the step's). */
     private static final List<Integer> STEP_TICKS = Collections.synchronizedList(new ArrayList<>());
     private static boolean hooked;
+    /** -click: his open, click and close go right behind every other draft use, in its tick. */
+    private static volatile boolean clickAfterUse;
+    private static volatile int clicksWithUse;
+    /** -click: his inventory was not his own menu when he clicked (the case is then judging nothing real). */
+    private static volatile boolean foreignMenu;
+    /** -click: the client tick of the newest draft use. */
+    private static volatile int lastUseTick;
 
     private HxPuzzleRestart1127Cases() {
     }
@@ -96,6 +109,15 @@ final class HxPuzzleRestart1127Cases {
                 }
                 int first = step();
                 count(first);
+                if (first == 2) {
+                    lastUseTick = t;
+                    if (clickAfterUse && uses % 2 == 1) {
+                        dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                        hisClick(mc);
+                        mc.player.closeContainer(); // his Escape: the close packet, his own menu back, no screen
+                        clicksWithUse++;
+                    }
+                }
                 if (twice) {
                     int second = step();
                     count(second);
@@ -111,8 +133,15 @@ final class HxPuzzleRestart1127Cases {
         int x = (int) Math.floor(at[0]), y = (int) Math.floor(at[1]), z = (int) Math.floor(at[2]) + 2;
         String tp = String.format(Locale.ROOT, "tp @p %.3f %.3f %.3f ~ ~", at[0], at[1], at[2]);
         boolean wire = act == SameTick.Act.SWAP;
+        boolean click = act == SameTick.Act.OPEN_CLICK;
         SameTick st = null;
         try {
+            // A row before this one must not decide it: no screen, and his own inventory as the open container.
+            String left = c.onClient(HxPuzzleRestart1127Cases::closeAnyMenu);
+            if (left != null) {
+                c.note("closed before the case: " + left);
+                c.ctx().waitTicks(5);
+            }
             c.hx().give(4, "minecraft:stick");
             c.hx().give(5, "minecraft:stick");
             c.hx().give(DRAFT_SLOT, "minecraft:paper[custom_data={id:\"ARCHITECT_FIRST_DRAFT\"}]");
@@ -124,6 +153,11 @@ final class HxPuzzleRestart1127Cases {
             }
             if (act == SameTick.Act.ATTACK) {
                 HxSameTick1105Cases.zombie(c);
+            }
+            if (click) {
+                c.server().command("gamemode survival @p"); // his real inventory: creative's is another menu
+                c.waitUntil("survival on the client", mc -> mc.gameMode.getPlayerMode()
+                        == net.minecraft.world.level.GameType.SURVIVAL, 100);
             }
             c.waitUntil("the draft in the hotbar", mc -> !mc.player.getInventory().getItem(DRAFT_SLOT).isEmpty(), 100);
             c.onClient(mc -> {
@@ -140,10 +174,16 @@ final class HxPuzzleRestart1127Cases {
             swaps = 0;
             uses = 0;
             secondActed = 0;
+            clicksWithUse = 0;
+            foreignMenu = false;
+            if (click) {
+                WireCapture.start();
+            }
             st = c.onClient(mc -> {
                 twice = two;
                 backEvery = wire ? 0 : 8;
-                SameTick s = SameTick.start(act, act == SameTick.Act.USE ? 1 : act == SameTick.Act.SWAP ? 3 : 2,
+                clickAfterUse = click;
+                SameTick s = click ? null : SameTick.start(act, act == SameTick.Act.USE ? 1 : act == SameTick.Act.SWAP ? 3 : 2,
                         HxPuzzleRestart1127Cases::stepPacket, 4, 5);
                 if (wire) {
                     java.util.function.Consumer<Packet<?>> prev = dev.testkit.harness.PacketTrace.tap;
@@ -161,6 +201,34 @@ final class HxPuzzleRestart1127Cases {
                 }
                 c.ctx().waitTicks(5);
             }
+            long openNanos = 0, closeNanos = 0;
+            int usesOpen = 0, closeTick = 0;
+            if (click) {
+                // His inventory stays open: the draft is held (no scroll back now), so every tick asks for the use.
+                clickAfterUse = false;
+                backEvery = 0;
+                c.waitUntil("the draft held again", mc -> mc.player.getInventory().getSelectedSlot() == DRAFT_SLOT, 40);
+                c.onClient(mc -> {
+                    dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                    return null;
+                });
+                c.ctx().waitTicks(2); // a use of the tick before the open has long left the encoder
+                openNanos = System.nanoTime();
+                int usesAtOpen = uses;
+                c.ctx().waitTicks(5);
+                c.onClient(mc -> {
+                    hisClick(mc);
+                    return null;
+                });
+                c.ctx().waitTicks(5);
+                usesOpen = uses - usesAtOpen;
+                closeTick = c.onClient(mc -> {
+                    mc.player.closeContainer();
+                    return tickNo;
+                });
+                closeNanos = System.nanoTime();
+                c.ctx().waitTicks(12);
+            }
             driving = false;
             c.ctx().waitTicks(3);
             int served = c.hx().events(since, "use_item").size();
@@ -171,7 +239,42 @@ final class HxPuzzleRestart1127Cases {
             // A teleport pending on the server discards a use; every other case's uses must all arrive.
             c.check(served >= (act == SameTick.Act.TP ? 1 : uses), "the server took " + served + " use_item of "
                     + uses + " draft uses");
-            if (wire) {
+            if (click) {
+                WireCapture.stop();
+                // Grim's tick: a move packet, or client_tick_end with no move before it. Both end his use's tick here.
+                int shared = 0, clicksOnWire = 0, usesWhileOpen = 0, clicksWhileOpen = 0, usesAfterClose = 0;
+                boolean useInTick = false;
+                for (WireCapture.Sent w : WireCapture.snapshot()) {
+                    String k = w.className();
+                    boolean open = w.nanos() >= openNanos && w.nanos() <= closeNanos;
+                    if (k.contains("ServerboundMovePlayerPacket") || k.endsWith("ServerboundClientTickEndPacket")) {
+                        useInTick = false;
+                    } else if (k.endsWith("ServerboundUseItemPacket")) {
+                        useInTick = true;
+                        usesWhileOpen += open ? 1 : 0;
+                        usesAfterClose += w.nanos() > closeNanos ? 1 : 0;
+                    } else if (k.endsWith("ServerboundContainerClickPacket")) {
+                        clicksOnWire++;
+                        shared += useInTick ? 1 : 0;
+                        clicksWhileOpen += open ? 1 : 0;
+                    }
+                }
+                int back = lastUseTick - closeTick;
+                c.note("his click right behind a draft use " + clicksWithUse + " time(s); on the wire " + clicksOnWire
+                        + " container_click, " + shared + " in a draft use's own tick; inventory open: " + usesOpen
+                        + " use(s) counted, " + usesWhileOpen + " use_item and " + clicksWhileOpen
+                        + " container_click on the wire; after his close " + usesAfterClose + " use_item, the newest use "
+                        + back + " tick(s) after it");
+                c.check(!foreignMenu, "his inventory was not his own menu when he clicked: nothing real judged");
+                c.check(clicksWithUse >= 8 && shared == clicksWithUse, "his container click shared a tick with the draft"
+                        + " use " + shared + " time(s) on the wire of " + clicksWithUse + " sent that way (want all, 8+)");
+                c.check(clicksWhileOpen == 1, "his click with the inventory open reached the wire " + clicksWhileOpen
+                        + " time(s) (want 1)");
+                c.check(usesOpen == 0 && usesWhileOpen == 0, "the draft was used with his inventory open: " + usesOpen
+                        + " counted, " + usesWhileOpen + " on the wire");
+                c.check(usesAfterClose >= 1 && back >= 1, "no draft use came after he closed his inventory ("
+                        + usesAfterClose + " on the wire, newest use " + back + " tick(s) after the close)");
+            } else if (wire) {
                 List<Integer> ticks;
                 synchronized (STEP_TICKS) {
                     ticks = new ArrayList<>(STEP_TICKS);
@@ -199,6 +302,12 @@ final class HxPuzzleRestart1127Cases {
         } finally {
             driving = false;
             twice = false;
+            clickAfterUse = false;
+            if (click) {
+                WireCapture.stop();
+                c.server().command("gamemode creative @p");
+            }
+            c.onClient(HxPuzzleRestart1127Cases::closeAnyMenu);
             SameTick s2 = st;
             c.onClient(mc -> {
                 if (s2 != null) {
@@ -217,6 +326,29 @@ final class HxPuzzleRestart1127Cases {
                 c.hx().give(s, "minecraft:air");
             }
         }
+    }
+
+    /** His left click on hotbar slot 9 (left empty) of his open inventory. */
+    private static void hisClick(net.minecraft.client.Minecraft mc) {
+        var menu = mc.player.containerMenu;
+        if (menu != mc.player.inventoryMenu) {
+            foreignMenu = true;
+            return;
+        }
+        mc.gameMode.handleContainerInput(menu.containerId, 44, 0, net.minecraft.world.inventory.ContainerInput.PICKUP,
+                mc.player);
+    }
+
+    /** Closes whatever is open as his Escape does. @return what was open, or null */
+    private static String closeAnyMenu(net.minecraft.client.Minecraft mc) {
+        Object screen = dev.testkit.compat.McCompat.screen(mc);
+        boolean foreign = mc.player.containerMenu != mc.player.inventoryMenu;
+        if (screen == null && !foreign) {
+            return null;
+        }
+        mc.player.closeContainer();
+        return (screen == null ? "no screen" : screen.getClass().getSimpleName())
+                + (foreign ? ", a container that was not his inventory" : "");
     }
 
     private static void setblock(Session c, int x, int y, int z, String block) {
