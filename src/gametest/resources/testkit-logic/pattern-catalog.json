@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T15:03:04",
- "modSource": "lane-playtest-1127am-fallwait",
- "modGitSha": "d10ca1b305c51409e8746079811a0c3d2054801e",
+ "generatedAt": "2026-11-28T16:38:10",
+ "modSource": "lane-playtest-1127am-roamearly",
+ "modGitSha": "0cf5560d506cd11b017997e6ee1a171be6a817a8",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
