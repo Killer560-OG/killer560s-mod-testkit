@@ -63,6 +63,10 @@ public final class HxAbilities {
     private static int etherwarpMisses;
     private static int transmissions;
     private static int superbooms;
+    private static int boomDrops;
+    /** Sarcophagus 2026-11-26: a Superboom within this many ticks of the last one that went off is dropped; 0 = off. */
+    private static int boomGap;
+    private static long lastBoomTick = Long.MIN_VALUE / 2;
     private static int boomBlocks;
     private static int dungeonBreaks;
     private static Vec3 lastLanding;
@@ -183,6 +187,7 @@ public final class HxAbilities {
         o.addProperty("sneakLagMisses", sneakLagMisses);
         o.addProperty("standingEyeCast", standingEyeCast);
         o.addProperty("superbooms", superbooms);
+        o.addProperty("boomDrops", boomDrops);
         o.addProperty("boomBlocks", boomBlocks);
         o.addProperty("dungeonBreaks", dungeonBreaks);
         o.addProperty("witherImpacts", witherImpacts);
@@ -206,6 +211,8 @@ public final class HxAbilities {
         standingEyeCast = 0;
         standingEyeWarps = 0;
         superbooms = 0;
+        boomDrops = 0;
+        lastBoomTick = Long.MIN_VALUE / 2;
         boomBlocks = 0;
         dungeonBreaks = 0;
         witherImpacts = 0;
@@ -477,8 +484,20 @@ public final class HxAbilities {
     private static int witherImpacts;
     private static int witherHits;
 
+    static void setBoomGap(int ticks) {
+        boomGap = ticks;
+    }
+
     private static void superboom(ServerPlayer sp, BlockPos target) {
         ServerLevel level = (ServerLevel) sp.level();
+        if (boomGap > 0) {
+            long now = level.getGameTime();
+            if (now - lastBoomTick < boomGap) {
+                boomDrops++;
+                return;
+            }
+            lastBoomTick = now;
+        }
         if (level.getBlockState(target).is(Blocks.SMOOTH_STONE_SLAB)) {
             // A crypt lid (the mod's sim and CryptScanner: a run of smooth stone slabs) - King Midas' altar is one, 35
             // slabs (2026-10-20, 62-argrim-1020-midas). The whole horizontal run goes, as the sim's Superboom takes it.
