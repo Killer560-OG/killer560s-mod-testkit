@@ -33,7 +33,7 @@ public class SimAcDomeLever1128Tests implements FabricClientGameTest {
     private static final String LEVERS = "com.killer560.hub.roomsim.SimRoomLevers";
     private static final int GRID = 11;
     private static final int OUT_TILE = 8 * GRID + 8;
-    private static final String OUT_ROOM = "Granite";
+    private static final String OUT_ROOM = "Long Hall";
     /** Ticks after the door's blocks are gone that the room click is pressed. */
     private static final int AFTER_DOOR_TICKS = 3;
 
@@ -102,20 +102,28 @@ public class SimAcDomeLever1128Tests implements FabricClientGameTest {
 
     /** His floor around the Dome (tile 6,8, database rotation 270), with a room through its east door. */
     private static String floorCode() {
-        String[] names = {"Entrance", "Dome", OUT_ROOM};
+        // 1127-sim-imap-nook's floor (big enough for the floor graph to warm), plus the Dome west of Long Hall.
+        String[] names = {"Entrance", "Pirate", "Beams", "Dueces", "Fairy", OUT_ROOM, "Dome"};
         int cells = GRID * GRID;
         int[] room = new int[cells];
         int[] door = new int[cells];
         int[] rot = new int[cells];
         java.util.Arrays.fill(room, -1);
-        Object dome = ModUnderTest.staticCall(ROOM_LIBRARY, "get", new Class<?>[]{String.class}, new Object[]{"Dome"});
-        int capture = (Integer) ModUnderTest.staticCall("com.killer560.hub.roomsim.RoomCaptureRotation", "of",
-                new Class<?>[]{dome.getClass()}, new Object[]{dome});
-        room[8 * GRID + 4] = 0;
-        room[8 * GRID + 6] = 1;
-        rot[8 * GRID + 6] = Math.floorMod(270 - capture, 360);
-        room[OUT_TILE] = 2;
-        door[8 * GRID + 5] = 4;
+        int[][] rooms = {{10, 8, 0}, {8, 4, 1}, {9, 4, 1}, {10, 4, 1}, {10, 5, 1}, {10, 6, 1}, {8, 6, 2}, {6, 6, 3},
+                {4, 6, 4}, {8, 8, 5}, {6, 8, 6}};
+        for (int[] r : rooms) {
+            room[r[1] * GRID + r[0]] = r[2];
+        }
+        int pirateRot = Math.floorMod(180 - captureRotation("Pirate"), 360);
+        for (int[] r : rooms) {
+            rot[r[1] * GRID + r[0]] = r[2] == 1 ? pirateRot : 0;
+        }
+        rot[8 * GRID + 6] = Math.floorMod(270 - captureRotation("Dome"), 360);
+        door[7 * GRID + 10] = 4;
+        door[6 * GRID + 9] = 1;
+        door[6 * GRID + 7] = 1;
+        door[6 * GRID + 5] = 1;
+        door[7 * GRID + 8] = 1;
         door[8 * GRID + 7] = 1;
         try {
             Class<?> dec = Class.forName("com.killer560.hub.roomsim.MapCode$Decoded");
@@ -227,6 +235,12 @@ public class SimAcDomeLever1128Tests implements FabricClientGameTest {
         if (flewAfter >= 0 && !OUT_ROOM.equals(endRoom)) {
             failures.add("the trip ended in " + endRoom + ", not " + OUT_ROOM);
         }
+    }
+
+    private static int captureRotation(String name) {
+        Object r = ModUnderTest.staticCall(ROOM_LIBRARY, "get", new Class<?>[]{String.class}, new Object[]{name});
+        return (Integer) ModUnderTest.staticCall("com.killer560.hub.roomsim.RoomCaptureRotation", "of",
+                new Class<?>[]{r.getClass()}, new Object[]{r});
     }
 
     private static BlockPos captured(int x, int y, int z) {
