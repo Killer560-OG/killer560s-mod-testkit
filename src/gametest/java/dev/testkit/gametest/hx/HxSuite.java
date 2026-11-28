@@ -164,6 +164,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxGapsSoundsHud1124Cases.register(s);
                     // Auto Dialogue answers a prompt whose option is nested (1122-autodialogue-*, mod autodialogue-1122).
                     HxAutoDialogue1122Cases.register(s);
+                    // Garden Plot Menu (1126-gardenplot-menu, mod garden-plot-menu-1126).
+                    HxGardenPlot1126Cases.register(s);
                     // Treasure chest hide / tracer / countdown and the Golden Goblin (1104-chestgoblin-*, mod chestgoblin-1104).
                     HxChestGoblin1104Cases.register(s);
                     // Beeheemoth Highlight and Tree Gift Messages (1123-foraging-*, mod beeheemoth-foragingtab-1123).
