@@ -7,34 +7,39 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /**
- * <b>1127-sim-ac-giveup-noland</b> (mod acgiveup-supertall-1127, killer560 2026-11-27: "look at how every single tick is
- * spent. there are lots of dead ticks waiting on thing"). His sim run (1126-sim-ap-quiz-mid-icefill floor 2, pc2-runs
- * qtc1127-acquiz-v3): Auto Clear stood in a nook of Supertall at -66,-40,-153 after its 7th kill; two trips to the last
- * Zombie (-33,-36,-144) failed there without moving him (the floor graph was re-warming), which marked its only stand
- * -39,-37,-144 as one "no trip lands on" for the whole room. Every roam spot after that freed the Zombie and skipped it
- * again on that stale verdict, and Supertall was given up with the Zombie alive and the Wither Key in it.
- * <p>Here: the same floor (his map code), only that Zombie in Supertall, him in the same nook, and the mod's
- * {@code noLandForTest} on until the first "no trip lands" skip (the two failed trips), off after it. Asserted: the
- * skip happened (the case acts), the Zombie dies, the clear ends done (never given up), use packets were sent and the
- * sim paints Supertall cleared. The origin jar gives Supertall up. Legit jar: its own PASS row (Auto Clear refuses).
+ * <b>1127-sim-ac-giveup-sealed</b> (mod acgiveup-supertall-1127). His sim run (1126-sim-ap-quiz-mid-icefill floor 2,
+ * pc2-runs qtc1127-acquiz-v3): Auto Clear killed 7 of Supertall's 8 starred mobs and gave the room up with a Zombie alive
+ * at -33,-36,-144, so no Wither Key and the run stood at the wither door. That Zombie stood in Supertall's shaft, which
+ * is walled in until the room's first lever drops its gate: no warp lands in there and no bat flies in. The sim's live
+ * mobs are only placed where a mob can walk to from the room's first tile, but Supertall's first tile center is inside
+ * a pillar, so the walk check had no start and was skipped.
+ * <p>Here: the same floor (his map code) with the sim's own live mobs, 2 a tile as in his run, placed by the sim at
+ * GO. Asserted: Supertall has starred mobs, none of them stands in air cut off from the room's doorway, and Auto Clear
+ * (Spirit Sceptre) started from the Entrance flies trips, kills every one of them and ends done (never given up) with
+ * the sim painting Supertall cleared. The origin jar places the Zombie in the shaft and gives the room up. Legit jar:
+ * its own PASS row (no Auto Clear).
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcGiveUp1127Tests implements FabricClientGameTest {
 
-    private static final String NAME = "1127-sim-ac-giveup-noland";
+    private static final String NAME = "1127-sim-ac-giveup-sealed";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String SIM_MOBS = "com.killer560.hub.roomsim.SimMobs";
+    private static final String SIM_LIVE = "com.killer560.hub.roomsim.SimLiveMobs";
     private static final String SIM_ITEMS = "com.killer560.hub.roomsim.SimItems";
     private static final String SIM_ROOM_STATE = "com.killer560.hub.roomsim.SimRoomState";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
@@ -46,8 +51,8 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
     private static final String ROOM = "Supertall";
     /** His floor 2 (MAP CODE line of the run). */
     private static final String CODE = "MC2:CxUISWNlIEZpbGwIRW50cmFuY2UEUXVpeglTdXBlcnRhbGwFRmFpcnkHQnV0dG9ucwZNdXNldW0ETG9ncwpBcnJvdyBUcmFwBlJpdHVhbAVCbG9vZANQaXQIT2xkIFRyYXAJT3Zlcmdyb3duCVF1YWQgTGF2YQtQcmlzb24gQ2VsbAtTYXJjb3BoYWd1cw9QcmVzc3VyZSBQbGF0ZXMHR3Jhbml0ZQZHcmF2ZWwESGFsbAAUAQAUAQAUAQAUAQAUAQEAAAAVAgEAAAABAgAAAAACAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAMAwAAAAAGAgAGAgAGAgEAAAAFAwEAAAAEAgAEAgAEAgAMAwAAAAAGAgAGAgAGAgAAAAAAAAAAAAAEAgAEAgAEAgAMAwEAAAAGAgAGAgAGAgAAAAARAQAAAAAEAgAEAgAEAgAMAwAAAAAAAAAAAAEAAAAAAAEAAAAAAAAAAAAAAAEAAAAMAwAAAAAPAwEAAAAHAwAHAwAHAwAAAAATAwAAAAANAwAMAwAAAAAAAAAAAAAHAwAHAwAHAwAAAAEAAAAAAAAAAAAMAwAAAAAOAgEAAAAHAwAHAwAHAwEAAAASAgASAgASAgAAAAAAAAEAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAADAgEAAAAQAgAAAAAIAQEAAAAJAAEAAAAKAwMAAAALAA";
-    private static final BlockPos ZOMBIE = new BlockPos(-33, -36, -144);
-    private static final Vec3 NOOK = new Vec3(-65.5, -40.0, -152.5);
+    /** Just inside Supertall's doorway from the Entrance, where he walked in (-24.5, -40.0, -167.8). */
+    private static final BlockPos DOORWAY = new BlockPos(-25, -40, -167);
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -89,8 +94,7 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class},
                 new Object[]{"gametest"}));
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
-                new Object[]{false}));
+        liveMobs(ctx, 2);   // as in his run: 2 a tile, 1 HP, standing
         List<String> failures = new ArrayList<>();
         try {
             body(ctx, failures);
@@ -98,12 +102,9 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
-            ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "noLandForTest", new Class<?>[]{boolean.class},
-                    new Object[]{false}));
-            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
-                    new Object[]{true}));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setEnabled", false));
+            liveMobs(ctx, 0);
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "leave"));
             ctx.runOnClient(mc -> mc.execute(() -> {
@@ -118,10 +119,15 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
                     McCompat.setScreen(mc, new net.minecraft.client.gui.screens.TitleScreen())));
             ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
         }
-        verdict(failures.isEmpty() ? null : String.join("; ", failures), "Supertall cleared from the nook");
+        verdict(failures.isEmpty() ? null : String.join("; ", failures), "Supertall's mobs all placed in the open and killed");
         if (!failures.isEmpty()) {
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
         }
+    }
+
+    private static void liveMobs(ClientGameTestContext ctx, int perTile) {
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_LIVE, "configure", new Class<?>[]{int.class, double.class,
+                boolean.class, boolean.class}, new Object[]{perTile, 1.0, false, true}));
     }
 
     /** The case's own row (PASS or FAIL) and its log line. */
@@ -171,133 +177,121 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
                 new Class<?>[]{Minecraft.class, BlockPos.class},
                 new Object[]{mc, ModUnderTest.staticCall(BUILDER, "entranceDoor")}));
-        for (int i = 0; i < 400 && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
-                "com.killer560.hub.roomsim.SimRun", "isRunning")); i++) {
+        // The sim places its live mobs at GO.
+        int placed = -1;
+        for (int i = 0; i < 800 && placed < 0; i++) {
             ctx.waitTicks(1);
+            placed = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SIM_LIVE, "placedIn",
+                    new Class<?>[]{String.class}, new Object[]{ROOM}));
         }
         ctx.waitTicks(20);
-        // Every other mob room painted cleared; Supertall emptied of the run's own mobs and not cleared.
-        for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
-            if (r.mob() && !r.name().equals(ROOM)) {
-                ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "markCleared", new Class<?>[]{String.class},
-                        new Object[]{r.name()}));
+        Map<UUID, BlockPos> mobs = roomMobs(ctx);
+        Set<BlockPos> open = openAir(ctx);
+        List<String> sealed = new ArrayList<>();
+        List<String> where = new ArrayList<>();
+        for (BlockPos p : mobs.values()) {
+            boolean in = open.contains(p) || open.contains(p.above());
+            where.add(p.toShortString() + (in ? "" : " SEALED"));
+            if (!in) {
+                sealed.add(p.toShortString());
             }
         }
-        ctx.waitTicks(60);   // the run's live mobs are placed a little after it starts
-        int emptied = emptyRoom(ctx);
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
-                new Object[]{ROOM}));
-        // Him in the nook, as in his run.
-        ctx.runOnClient(mc -> {
-            var server = mc.getSingleplayerServer();
-            UUID me = mc.player.getUUID();
-            server.execute(() -> {
-                var sp = server.getPlayerList().getPlayer(me);
-                if (sp != null) {
-                    sp.teleportTo(NOOK.x, NOOK.y, NOOK.z);
-                }
-            });
-        });
-        for (int i = 0; i < 100 && !ctx.computeOnClient(mc -> mc.player.onGround()
-                && mc.player.position().distanceTo(NOOK) < 0.6); i++) {
-            ctx.waitTicks(1);
-        }
-        int pairs = SimAutoClear1020Tests.starredPairCount(ctx);
-        ctx.runOnClient(mc -> {
-            Object k = ModUnderTest.enumValue(SIM_MOBS + "$Kind", "ZOMBIE");
-            ModUnderTest.staticCall(SIM_MOBS, "spawnStarred", new Class<?>[]{Minecraft.class, BlockPos.class,
-                    k.getClass()}, new Object[]{mc, ZOMBIE, k});
-        });
-        ctx.waitTicks(3);
-        UUID[] zombie = SimAutoClear1020Tests.newestPair(ctx, pairs);
-        String where = ctx.computeOnClient(mc -> mc.player.blockPosition().toShortString());
-        println("setup: " + emptied + " entit(ies) removed from " + ROOM + ", him at " + where + ", zombie "
-                + (zombie == null ? "NOT placed" : "at " + ZOMBIE.toShortString()));
-        if (zombie == null || zombie[0] == null) {
-            failures.add("setup: the zombie could not be placed at " + ZOMBIE.toShortString());
+        println("setup: the sim says " + placed + " starred mob(s) placed in " + ROOM + "; found " + mobs.size() + ": " + where
+                + "; " + open.size() + " air cell(s) joined to the doorway " + DOORWAY.toShortString());
+        if (mobs.isEmpty() || open.isEmpty()) {
+            failures.add("setup: " + mobs.size() + " starred mob(s) found in " + ROOM + " (the sim says " + placed + "), "
+                    + open.size() + " air cell(s) at its doorway - the case proves nothing");
             return;
         }
-        ctx.waitTicks(20);
+        if (!sealed.isEmpty()) {
+            failures.add(sealed.size() + " of " + ROOM + "'s " + mobs.size() + " starred mob(s) stand in air cut off from"
+                    + " its doorway (nothing gets in): " + sealed);
+        }
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setEnabled", true));
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "noLandForTest", new Class<?>[]{boolean.class},
-                new Object[]{true}));
         AtomicReference<String> done = new AtomicReference<>();
         AtomicReference<String> gaveUp = new AtomicReference<>();
-        AtomicBoolean skipped = new AtomicBoolean();
         long mark = LogTap.mark();
-        SimAutoClearTests.Result r = SimAutoClear1020Tests.runCaseWith(ctx, "giveup-noland", () -> ModUnderTest.staticCall(AUTO,
+        SimAutoClearTests.Result r = SimAutoClear1020Tests.runCaseWith(ctx, "giveup-sealed", () -> ModUnderTest.staticCall(AUTO,
                 "clearRoom", new Class<?>[]{String.class, Runnable.class, Consumer.class},
-                new Object[]{ROOM, (Runnable) () -> done.set("done"), (Consumer<String>) gaveUp::set}), t -> {
-                    if (!skipped.get() && LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoClear]")
-                            && l.contains("no trip lands on"))) {
-                        skipped.set(true);   // the forced no-landing verdict is in (skip or plan again): trips land again from here on
-                        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "noLandForTest",
-                                new Class<?>[]{boolean.class}, new Object[]{false}));
-                    }
-                });
-        String alive = SimAutoClearTests.aliveReport(ctx, List.of(new SimAutoClearTests.Placed(ROOM, false, zombie[0],
-                ZOMBIE))).get(zombie[0]);
+                new Object[]{ROOM, (Runnable) () -> done.set("done"), (Consumer<String>) gaveUp::set}), t -> { });
+        List<SimAutoClearTests.Placed> asked = new ArrayList<>();
+        mobs.forEach((id, at) -> asked.add(new SimAutoClearTests.Placed(ROOM, false, id, at)));
+        long dead = SimAutoClearTests.aliveReport(ctx, asked).values().stream().filter("dead"::equals).count();
         boolean cleared = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_ROOM_STATE, "isCleared",
                 new Class<?>[]{String.class}, new Object[]{ROOM}));
-        long second = LogTap.since(mark).stream().filter(l -> l.contains("a second round")).count();
-        String line = "zombie " + alive + ", done " + done.get() + ", gave up " + gaveUp.get() + ", sim cleared " + cleared
-                + ", " + r.ticks + " tick(s), " + r.uses + " use(s), second rounds " + second;
+        List<String> log = LogTap.since(mark);
+        long trips = log.stream().filter(l -> l.contains("[AutoClear] trip time:")).count();
+        long skips = log.stream().filter(l -> l.contains("[AutoClear] skipped ")).count();
+        String line = dead + " of " + mobs.size() + " mob(s) dead, done " + done.get() + ", gave up " + gaveUp.get()
+                + ", sim cleared " + cleared + ", " + r.ticks + " tick(s), " + r.uses + " use(s), " + trips + " trip(s), "
+                + skips + " skip(s)";
         println(line);
-        if (!skipped.get()) {
-            failures.add("no \"no trip lands on\" verdict was logged - the case proves nothing: " + line);
+        if (dead != mobs.size() || done.get() == null || gaveUp.get() != null || !cleared) {
+            failures.add(ROOM + " was not cleared with every starred mob killed: " + line);
         }
-        if (!"dead".equals(alive) || done.get() == null || gaveUp.get() != null || !cleared) {
-            failures.add(ROOM + " was not cleared with its last Zombie killed: " + line);
-        }
-        if (r.uses == 0) {
-            failures.add("Auto Clear sent no use packet: " + line);
+        if (r.uses == 0 || trips == 0) {
+            failures.add("Auto Clear did not act (no use packet or no trip): " + line);
         }
     }
 
-    /** Removes every non-player entity standing in Supertall on the server (the run's own mobs and their tags). */
-    private static int emptyRoom(ClientGameTestContext ctx) {
-        AtomicReference<Integer> n = new AtomicReference<>();
+    /** Supertall's starred mobs on the server: id and the block its feet are in. */
+    @SuppressWarnings("unchecked")
+    private static Map<UUID, BlockPos> roomMobs(ClientGameTestContext ctx) {
+        AtomicReference<Map<UUID, BlockPos>> out = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
-            int idx;
-            java.lang.reflect.Method at;
-            try {
-                at = layout.getClass().getMethod("roomAtWorld", double.class, double.class);
-                java.lang.reflect.Method name = layout.getClass().getMethod("name", int.class);
-                idx = (Integer) at.invoke(layout, (double) ZOMBIE.getX() + 0.5, (double) ZOMBIE.getZ() + 0.5);
-                if (idx < 0 || !ROOM.equals(name.invoke(layout, idx))) {
-                    n.set(-1);
-                    return;
-                }
-            } catch (ReflectiveOperationException e) {
-                throw new RuntimeException(e);
-            }
+            List<UUID[]> pairs = (List<UUID[]>) ModUnderTest.staticCall(SIM_MOBS, "starredPairs");
             var server = mc.getSingleplayerServer();
-            final int room = idx;
             server.execute(() -> {
-                int c = 0;
-                List<net.minecraft.world.entity.Entity> all = new ArrayList<>();
-                server.overworld().getAllEntities().forEach(all::add);
-                for (var e : all) {
-                    if (e instanceof net.minecraft.world.entity.player.Player) {
-                        continue;
-                    }
-                    try {
-                        if ((Integer) at.invoke(layout, e.getX(), e.getZ()) == room) {
-                            e.discard();
-                            c++;
+                Map<UUID, BlockPos> m = new java.util.LinkedHashMap<>();
+                try {
+                    java.lang.reflect.Method at = layout.getClass().getMethod("roomAtWorld", double.class, double.class);
+                    java.lang.reflect.Method name = layout.getClass().getMethod("name", int.class);
+                    for (UUID[] pair : pairs) {
+                        var e = server.overworld().getEntity(pair[0]);
+                        if (e == null || !e.isAlive()) {
+                            continue;
                         }
-                    } catch (ReflectiveOperationException ex) {
-                        throw new RuntimeException(ex);
+                        int idx = (Integer) at.invoke(layout, e.getX(), e.getZ());
+                        if (idx >= 0 && ROOM.equals(name.invoke(layout, idx))) {
+                            m.put(pair[0], e.blockPosition());
+                        }
                     }
+                } catch (ReflectiveOperationException ex) {
+                    throw new RuntimeException(ex);
                 }
-                n.set(c);
+                out.set(m);
             });
         });
-        ctx.waitFor(mc -> n.get() != null, 200);
-        ctx.waitTicks(5);
-        return n.get();
+        ctx.waitFor(mc -> out.get() != null, 200);
+        return out.get();
+    }
+
+    /** Every air cell of Supertall's box joined to its doorway from the Entrance (empty when the doorway is not air). */
+    private static Set<BlockPos> openAir(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            Set<BlockPos> seen = new HashSet<>();
+            if (!mc.level.getBlockState(DOORWAY).getCollisionShape(mc.level, DOORWAY).isEmpty()) {
+                return seen;
+            }
+            ArrayDeque<BlockPos> q = new ArrayDeque<>();
+            seen.add(DOORWAY);
+            q.add(DOORWAY);
+            while (!q.isEmpty()) {
+                BlockPos c = q.poll();
+                for (Direction d : Direction.values()) {
+                    BlockPos n = c.relative(d);
+                    if (n.getX() < -73 || n.getX() > -9 || n.getZ() < -169 || n.getZ() > -105 || n.getY() < -42 || n.getY() > 40
+                            || seen.contains(n) || !mc.level.getBlockState(n).getCollisionShape(mc.level, n).isEmpty()) {
+                        continue;
+                    }
+                    seen.add(n);
+                    q.add(n);
+                }
+            }
+            return seen;
+        });
     }
 
     static void println(String s) {
