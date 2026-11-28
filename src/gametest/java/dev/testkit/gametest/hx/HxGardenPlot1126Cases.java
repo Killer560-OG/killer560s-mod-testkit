@@ -101,6 +101,8 @@ final class HxGardenPlot1126Cases {
                     c.check(sent.size() == sizeBefore + 1 && cmd.equals(sent.get(sent.size() - 1)),
                             "click on " + row + "," + col + " sent " + sent.subList(sizeBefore, sent.size()) + ", want [" + cmd + "]");
                     want.add(cmd);
+                    // One command a second: the vanilla server kicks for spam at about 14 commands 5 ticks apart.
+                    c.ctx().waitTicks(16);
                 }
             }
             c.check(want.size() == 25 && sent.stream().filter(x -> x.startsWith("plottp")).count() == 25,
