@@ -12,20 +12,20 @@ import static dev.testkit.gametest.SimBossTests.until;
 
 /**
  * {@code 1128-boss-melody-row-at-step} (melody-edge-skip-1128, killer560 2026-11-28: "why did it not get every single
- * melody term they were all 1 and it should have insta done all 3 for the edge skip?"). His Hypixel logs 11-23..28 (58
- * "row N showed" lines): the next row shows at the pane's NEXT STEP after the click (307-572 ms; click age + show delay =
- * one step), with the pane already one column on, and a click sent before a row shows is not taken (0 of 16, and the
- * 11-25 12:14:44 board: two blind clicks on a repeated first column, both ignored). So a repeated target waits a whole
- * bounce for any hand. The boss sim started the next row AT the click and never repeated a target, so it could not show
- * his board at all. This case plays three boss sim Melody boards with Auto Terminals (Edges, Lookahead 2, his settings):
+ * melody term they were all 1 and it should have insta done all 3 for the edge skip?" and "if it is ever on edge then it
+ * should click all 3 such that it would get all 3"). Hypixel makes the next row active at the click that finished a row
+ * and shows it only at the pane's next step; a click on the next row's button in the same pane stay is taken when that
+ * row's target is the same column (his logs 11-10..19). The mod had stopped sending those early clicks (11-23/11-26).
+ * Boss sim Melody boards with Auto Terminals (Edges, Lookahead 2, his settings), targets from the harness property
+ * {@code killer560.bosssim.melodyTargets}:
  * <ul>
- *   <li>targets 1,1,1 and 5,5,5 (the harness property {@code killer560.bosssim.melodyTargets}): every row starts with a
- *       pane step, exactly three clicks go out and none is punished, each repeated row waits its bounce (7 steps), and the
- *       mod logs why no burst took the repeated row;</li>
- *   <li>targets 1,2,4 (his second board, 0/1/3 in the mod's columns): solved inside 3 steps after the first click's
- *       step, the lookahead click taking row 2 as it shows.</li>
+ *   <li>1,1,1 and 5,5,5: three clicks on the wire in three ticks, two of them EARLY, solved inside the pane's stay;</li>
+ *   <li>1,2,4 (his second board): the two early clicks are not taken, the rows are then clicked as they show: no slower
+ *       than one row a pass;</li>
+ *   <li>1,1,1 on the strict board ({@code killer560.bosssim.melodyModel=strict}: nothing taken before the step): the mod
+ *       sees each early click not taken and still solves it a bounce at a time.</li>
  * </ul>
- * On an origin jar the rows start at the click (no pane step) and the targets never repeat: the case fails.
+ * An origin jar sends no early click and its sim knows neither property: the case fails there.
  */
 final class SimBossMelodyRowStep1128 {
 
@@ -53,12 +53,15 @@ final class SimBossMelodyRowStep1128 {
         ctx.waitTicks(5);
         System.setProperty("killer560.bosssim.terminal", "MELODY");
         try {
-            board(ctx, f, "T1", "1,1,1", true);
-            board(ctx, f, "T2", "5,5,5", true);
-            board(ctx, f, "T3", "1,2,4", false);
+            board(ctx, f, "T1", "1,1,1", 0);
+            board(ctx, f, "T2", "5,5,5", 0);
+            board(ctx, f, "T3", "1,2,4", 1);
+            System.setProperty("killer560.bosssim.melodyModel", "strict");
+            board(ctx, f, "T4", "1,1,1", 2);
         } finally {
             System.clearProperty("killer560.bosssim.terminal");
             System.clearProperty("killer560.bosssim.melodyTargets");
+            System.clearProperty("killer560.bosssim.melodyModel");
         }
     }
 
@@ -67,7 +70,7 @@ final class SimBossMelodyRowStep1128 {
         return v instanceof Integer i ? i : -1;
     }
 
-    private static void board(ClientGameTestContext ctx, List<String> f, String label, String targets, boolean repeated) {
+    private static void board(ClientGameTestContext ctx, List<String> f, String label, String targets, int kind) {
         String tag = label + " targets " + targets;
         System.setProperty("killer560.bosssim.melodyTargets", targets);
         int solvedBefore = (Integer) call(TERMS, "solvedCount");
@@ -131,9 +134,13 @@ final class SimBossMelodyRowStep1128 {
         ctx.waitTicks(4);
         ctx.runOnClient(mc -> wire.remove());
         int took = lastTick - openTick;
-        long noBurst = LogTap.since(mark).stream().filter(l -> l.contains("[Melody] no burst for row")).count();
+        List<String> log = LogTap.since(mark);
+        long bursts = log.stream().filter(l -> l.contains("[Melody] burst after row")).count();
+        long early = log.stream().filter(l -> l.contains("[Melody] lookahead click row") && l.contains("EARLY")).count();
+        long notTaken = log.stream().filter(l -> l.contains("[Melody] burst result") && l.contains("NOT taken")).count();
         println(NAME, tag + ": solved=" + solved + " in " + took + " server ticks, " + wire.clicks + " click(s) on the wire,"
-                + trace + ", frozen samples " + frozenSeen + ", 'no burst' lines " + noBurst);
+                + trace + ", frozen samples " + frozenSeen + ", bursts " + bursts + ", early clicks " + early
+                + ", 'NOT taken' lines " + notTaken);
         if (!solved) {
             f.add(tag + ": Auto Terminals never solved it");
             ctx.runOnClient(mc -> {
@@ -143,20 +150,26 @@ final class SimBossMelodyRowStep1128 {
             });
             return;
         }
-        expect(f, tag + ": clicks on the wire (the feature acted, nothing wasted)", wire.clicks, 3);
-        expect(f, tag + ": samples with the pane frozen by a punished click", frozenSeen, 0);
-        expect(f, tag + ": rows 2 and 3 seen starting", rowStarts, 2);
-        expect(f, tag + ": rows that started without a pane step (Hypixel starts a row at the step)", rowStartsWithoutStep, 0);
-        if (repeated) {
-            // Each repeated row waits its bounce: 7 more steps of 10 ticks after the row's own start, twice.
-            expect(f, tag + ": two bounces waited (>= 140 ticks)", took >= 140, true);
-            expect(f, tag + ": the mod said why no burst took each repeated row", noBurst, 2L);
+        if (kind == 0) {
+            // The whole board inside one pane stay: the first row's click, then one early click a tick.
+            int cap = targets.startsWith("1") ? 12 : 48;
+            expect(f, tag + ": clicks on the wire (the feature acted, nothing wasted)", wire.clicks, 3);
+            expect(f, tag + ": early clicks sent (rows 2 and 3 before the board showed them)", early, 2L);
+            expect(f, tag + ": solved inside the pane's stay on the edge (<= " + cap + " server ticks, took " + took + ")",
+                    took <= cap, true);
+            expect(f, tag + ": no early click reported as not taken", notTaken, 0L);
+        } else if (kind == 1) {
+            // Row 1 on the edge bursts; rows 2 and 3 have other targets, so both early clicks are lost, at no cost: row 2 is
+            // clicked as it shows (pane 2), row 3 two steps later (pane 4).
+            expect(f, tag + ": clicks on the wire (3 rows + 2 early clicks not taken)", wire.clicks, 5);
+            expect(f, tag + ": the mod saw its early click not taken", notTaken >= 1, true);
+            expect(f, tag + ": no slower than a row a pass (<= 36 server ticks, took " + took + ")", took <= 36, true);
+            expect(f, tag + ": samples with the pane held by a punished click", frozenSeen, 0);
         } else {
-            // Row 2 is clicked as it shows (pane 2), row 3 one step later (pane 4 after 3): 2 steps after the first row start.
-            int afterFirst = lastTick - firstRowStartTick;
-            println(NAME, tag + ": " + afterFirst + " server ticks from the second row's start to solved");
-            expect(f, tag + ": solved within 3 steps of the second row's start", afterFirst <= 30, true);
-            expect(f, tag + ": no 'no burst' line on a board without a repeat", noBurst, 0L);
+            // The strict board takes nothing before the step: every early click is seen not taken and the row waits its bounce.
+            expect(f, tag + ": the strict board was in force (two bounces, >= 140 server ticks, took " + took + ")", took >= 140, true);
+            expect(f, tag + ": the mod saw its early clicks not taken", notTaken >= 2, true);
+            expect(f, tag + ": samples with the pane held by a punished click", frozenSeen, 0);
         }
     }
 }
