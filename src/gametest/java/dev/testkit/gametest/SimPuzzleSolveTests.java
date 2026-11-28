@@ -1222,7 +1222,7 @@ public final class SimPuzzleSolveTests {
                 return "FAIL - the auto did it but AutoPuzzleActivity never read working, so Auto Routes, Auto Secret "
                         + "and Auto Clear would not have held for it" + extra;
             }
-            if (failedAt > 0) {
+            if (failedAt > 0 && !(caseExtra != null && caseExtra.failExpected())) {
                 dumpEvidence(ctx, name, mark);
                 return String.format("FAIL - the sim marked the room FAILED at %.1fs%s", failedAt / 20.0, extra);
             }
