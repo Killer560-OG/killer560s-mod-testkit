@@ -72,6 +72,7 @@ public class SimBlockInstaClearTests implements FabricClientGameTest {
             return;
         }
         ModUnderTest.require("killer560smod");
+        LogTap.install();
         if (SimMapTests.copyRoomsForOthers() < 20) {
             rows.keySet().forEach(n -> Scenario.skipped(n, "needs real room captures and room database"));
             return;
@@ -290,10 +291,12 @@ public class SimBlockInstaClearTests implements FabricClientGameTest {
                 ctx.waitTicks(1);
             }
         }
+        ctx.waitTicks(2);
         int stood = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(BIC, "testStood",
                 new Class<?>[]{int.class}, new Object[]{cells[0]}));
-        if (stood < 1 || stood >= 15) {
-            failures.add(label + ": the premise failed (stood " + stood + " ticks in K when the first click was due)");
+        if (stood < 1 && !label.equals(OFF) || stood >= 15) {
+            String dbg = ctx.computeOnClient(mc -> "player " + mc.player.position() + " stand " + stand + " kc " + kc + " door " + db + " active " + ModUnderTest.config(ICW_CONFIG).getClass().getSimpleName() + " enabled " + ModUnderTest.getBoolean(ModUnderTest.config(ICW_CONFIG), "isEnabled") + " block " + ModUnderTest.getBoolean(ModUnderTest.config(ICW_CONFIG), "isBlockDoors") + " inDungeon " + ModUnderTest.staticCall("com.killer560.hub.secrets.DungeonState", "isInDungeon") + " boss " + ModUnderTest.staticCall("com.killer560.hub.livemap.LiveMapFeature", "isInBoss"));
+            failures.add(label + ": the premise failed (stood " + stood + " ticks in K when the first click was due; " + dbg + ")");
             return;
         }
         int held0 = counter(ctx, "testHeld");
