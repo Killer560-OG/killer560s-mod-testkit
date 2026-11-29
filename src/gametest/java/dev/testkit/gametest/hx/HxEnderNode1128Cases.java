@@ -32,6 +32,7 @@ final class HxEnderNode1128Cases {
     static void register(Session s) {
         s.test("1128-endernode-detect", HxEnderNode1128Cases::detect);
         s.test("1128-endernode-render", HxEnderNode1128Cases::render);
+        s.test("1128-endernode-path", HxEnderNode1128Cases::path); // endernode-path-1128
     }
 
     private static Object cfg(Session c) {
@@ -49,7 +50,7 @@ final class HxEnderNode1128Cases {
     private static Settings on(Session c) {
         Object cfg = cfg(c);
         Settings s = new Settings(c);
-        for (String key : new String[]{"enabled", "boxes", "debug", "throughWalls", "tracers"}) {
+        for (String key : new String[]{"enabled", "boxes", "debug", "throughWalls", "tracers", "path"}) {
             boolean was = c.onClient(mc -> (Boolean) Mod.call(cfg, "on", key));
             s.custom(() -> Mod.call(cfg, "set", key, key.equals("enabled")), () -> Mod.call(cfg, "set", key, was));
         }
@@ -296,6 +297,134 @@ final class HxEnderNode1128Cases {
             for (BlockPos q : mine) {
                 block(c, q, "air");
             }
+            island(c, "Hub", "HUB");
+        }
+    }
+
+    private static Vec3[] pathPoints(Session c) {
+        return c.onClient(mc -> (Vec3[]) Mod.staticCall(K, "pathPoints"));
+    }
+
+    /** Null when every quarter block of the line is a place to stand (feet and head free, a block under the feet). */
+    private static String walkable(Session c, Vec3[] pts) {
+        return c.onClient(mc -> {
+            for (int i = 0; i + 1 < pts.length; i++) {
+                double len = pts[i].distanceTo(pts[i + 1]);
+                for (double d = 0; d <= len; d += 0.25) {
+                    Vec3 v = pts[i].add(pts[i + 1].subtract(pts[i]).scale(len == 0 ? 0 : d / len));
+                    BlockPos feet = BlockPos.containing(v.x, v.y, v.z);
+                    if (!mc.level.getBlockState(feet).isAir() || !mc.level.getBlockState(feet.above()).isAir()
+                            || mc.level.getBlockState(feet.below()).isAir()) {
+                        return String.format(Locale.ROOT, "the line is not walkable at %.2f %.2f %.2f", v.x, v.y, v.z);
+                    }
+                }
+            }
+            return null;
+        });
+    }
+
+    private static boolean through(Vec3[] pts, int x, int z) {
+        for (int i = 0; i + 1 < pts.length; i++) {
+            double len = pts[i].distanceTo(pts[i + 1]);
+            for (double d = 0; d <= len; d += 0.25) {
+                Vec3 v = pts[i].add(pts[i + 1].subtract(pts[i]).scale(len == 0 ? 0 : d / len));
+                if ((int) Math.floor(v.x) == x && (int) Math.floor(v.z) == z) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void fill(Session c, int x0, int y0, int z0, int x1, int y1, int z1, String id) {
+        c.server().command("fill " + x0 + " " + y0 + " " + z0 + " " + x1 + " " + y1 + " " + z1 + " " + id);
+    }
+
+    /**
+     * 1128-endernode-path: on a platform built 20 blocks up (stone, 15 x 7, nothing around it) with a node 10 blocks along
+     * it. Path Line off: no search, no line. On (cheat jar): a line from the player to beside the node, every quarter block
+     * of it a place to stand, and it is drawn. A wall across the whole platform: no line (never through solid blocks). A
+     * door in the wall: the line comes back and goes through the door. Off again: nothing drawn. A legit jar never searches.
+     */
+    private static void path(Session c) {
+        boolean cheat = Mod.isCheat();
+        BlockPos p = c.onClient(mc -> mc.player.blockPosition());
+        Vec3 home = c.onClient(mc -> mc.player.position());
+        int x0 = p.getX(), y0 = p.getY() + 20, z0 = p.getZ();
+        BlockPos node = new BlockPos(x0 + 10, y0, z0);
+        boolean clear = c.onClient(mc -> {
+            for (BlockPos q : BlockPos.betweenClosed(x0 - 2, y0 - 1, z0 - 3, x0 + 12, y0 + 2, z0 + 3)) {
+                if (!mc.level.getBlockState(q).isAir()) {
+                    return false;
+                }
+            }
+            return true;
+        });
+        if (!clear) {
+            c.check(false, "the space 20 blocks over the player is not empty here");
+            return;
+        }
+        try (Settings set = on(c)) {
+            fill(c, x0 - 2, y0 - 1, z0 - 3, x0 + 12, y0 - 1, z0 + 3, "stone");
+            c.server().command(String.format(Locale.ROOT, "tp @a %.1f %d %.1f", x0 + 0.5, y0, z0 + 0.5));
+            c.waitUntil("the player stands on the platform", mc -> mc.player.blockPosition().equals(new BlockPos(x0, y0, z0))
+                    && mc.player.onGround() && !mc.level.getBlockState(new BlockPos(x0 + 12, y0 - 1, z0 + 3)).isAir(), 100);
+            block(c, node, "end_stone");
+            c.waitUntil("the node block is placed", mc -> !mc.level.getBlockState(node).isAir(), 60);
+            mark(c, node, UP, 5, 5);
+            c.check(has(nodes(c), node), "the node on the platform was not found");
+
+            int searches = num(c, "pathSearches"), frames = num(c, "pathFrames");
+            c.ctx().waitTicks(15);
+            c.check(num(c, "pathSearches") == searches && pathPoints(c).length == 0, "a path was searched with Path Line off");
+            set(c, "path", true);
+            if (!cheat) {
+                c.ctx().waitTicks(30);
+                c.check(num(c, "pathSearches") == searches && num(c, "pathFrames") == frames && pathPoints(c).length == 0,
+                        "a legit jar searched or drew a path");
+                return;
+            }
+            c.waitUntil("a line to the node", mc -> ((Vec3[]) Mod.staticCall(K, "pathPoints")).length >= 2, 60);
+            Vec3[] pts = pathPoints(c);
+            String bad = walkable(c, pts);
+            c.check(bad == null, bad);
+            Vec3 first = pts[0], last = pts[pts.length - 1];
+            c.check(Math.abs(first.x - (x0 + 0.5)) < 1.6 && Math.abs(first.z - (z0 + 0.5)) < 1.6,
+                    "the line does not start at the player: " + first);
+            c.check(Math.abs(last.x - (node.getX() + 0.5)) < 1.01 && Math.abs(last.z - (node.getZ() + 0.5)) < 1.01,
+                    "the line does not end beside the node: " + last);
+            c.ctx().waitTicks(10);
+            c.note("path frames in 10 ticks: " + (num(c, "pathFrames") - frames) + ", searches so far: "
+                    + (num(c, "pathSearches") - searches) + ", corner points: " + pts.length);
+            c.check(num(c, "pathFrames") > frames, "Path Line on drew no line");
+            int steady = num(c, "pathSearches");
+            c.ctx().waitTicks(60);
+            c.check(num(c, "pathSearches") == steady, "the path was searched again while nothing changed: "
+                    + (num(c, "pathSearches") - steady) + " searches in 60 ticks");
+
+            // a wall across the whole platform, 3 high: no way on foot
+            fill(c, x0 + 5, y0, z0 - 3, x0 + 5, y0 + 2, z0 + 3, "stone");
+            c.waitUntil("no line through the wall", mc -> ((Vec3[]) Mod.staticCall(K, "pathPoints")).length == 0, 80);
+            c.ctx().waitTicks(30);
+            c.check(pathPoints(c).length == 0, "a line was drawn although the wall closes the platform");
+            // a door at one end: the line comes back through it
+            fill(c, x0 + 5, y0, z0 + 3, x0 + 5, y0 + 1, z0 + 3, "air");
+            c.waitUntil("the line comes back through the door", mc -> ((Vec3[]) Mod.staticCall(K, "pathPoints")).length >= 2, 200);
+            pts = pathPoints(c);
+            bad = walkable(c, pts);
+            c.check(bad == null, bad);
+            c.check(through(pts, x0 + 5, z0 + 3), "the line does not go through the door");
+            c.check(pts.length >= 3, "a line around the wall has only " + pts.length + " corner points");
+
+            set(c, "path", false);
+            c.waitUntil("Path Line off drops the line", mc -> ((Vec3[]) Mod.staticCall(K, "pathPoints")).length == 0, 20);
+            frames = num(c, "pathFrames");
+            c.ctx().waitTicks(10);
+            c.check(num(c, "pathFrames") == frames, "the line was drawn with Path Line off");
+        } finally {
+            c.server().command(String.format(Locale.ROOT, "tp @a %.2f %.2f %.2f", home.x, home.y, home.z));
+            c.ctx().waitTicks(10);
+            fill(c, x0 - 2, y0 - 1, z0 - 3, x0 + 12, y0 + 2, z0 + 3, "air");
             island(c, "Hub", "HUB");
         }
     }

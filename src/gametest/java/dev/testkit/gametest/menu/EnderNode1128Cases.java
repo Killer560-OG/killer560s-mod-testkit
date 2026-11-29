@@ -12,15 +12,15 @@ import java.util.List;
  * 1128-menu-endernode-switches (endernode-1128, killer560 11-28: "make it all toggleable"): the Ender Nodes card's switch is
  * its first row; with no settings file the feature and every part are OFF; every part has its own ON/OFF row that the menu
  * search finds while the card is off, that turns its setting on when pressed, writes it to the file and keeps it after a
- * re-read of the file (a restart) and a profile reload. Through Walls, Tracer Lines and Tracer Count are in the cheat jar
+ * re-read of the file (a restart) and a profile reload. Through Walls, Tracer Lines, Tracer Count and Path Line are in the cheat jar
  * only: a legit jar has neither the rows nor the red Cheat header.
  */
 final class EnderNode1128Cases {
 
     private static final String TAB = "gui.tab.EnderNodesTab";
     private static final String[][] LEGIT = {{"Highlight Boxes", "boxes"}, {"Debug Messages", "debug"}};
-    private static final String[][] CHEAT = {{"Through Walls", "throughWalls"}, {"Tracer Lines", "tracers"}};
-    private static final String[] KEYS = {"enabled", "boxes", "debug", "throughWalls", "tracers"};
+    private static final String[][] CHEAT = {{"Through Walls", "throughWalls"}, {"Tracer Lines", "tracers"}, {"Path Line", "path"}};
+    private static final String[] KEYS = {"enabled", "boxes", "debug", "throughWalls", "tracers", "path"};
 
     private EnderNode1128Cases() {
     }
@@ -164,7 +164,7 @@ final class EnderNode1128Cases {
                         return "Tracer Count is not capped at 8: " + Mod.call(cfg, "num", "tracerCount");
                     }
                 } else {
-                    for (String label : new String[]{"Through Walls", "Tracer Lines", "Tracer Count"}) {
+                    for (String label : new String[]{"Through Walls", "Tracer Lines", "Tracer Count", "Path Line"}) {
                         if (row(widgets(false), label) != null || row(widgets(true), label) != null) {
                             return "a legit jar's card has the cheat row " + label;
                         }
@@ -173,7 +173,7 @@ final class EnderNode1128Cases {
                         return "a legit jar's card has a Cheat header";
                     }
                 }
-                return "ok " + (cheat ? "cheat: 4 part switches + Tracer Count" : "legit: 2 part switches, no cheat rows");
+                return "ok " + (cheat ? "cheat: 5 part switches + Tracer Count" : "legit: 2 part switches, no cheat rows");
             } catch (Exception e) {
                 return "threw " + e;
             } finally {
