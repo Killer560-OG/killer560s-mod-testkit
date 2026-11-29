@@ -495,7 +495,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // ac-weapon-both-1129: Clear Weapon Both's swap to the Spirit Sceptre (and back to the Hyperion) with his
                 // own action in the same ticks; "second" starts clearRoom again as the first Both swap goes.
                 s.test("62-argrim-1129-acboth", c -> caseAutoClearBoth(c, null, false));
-                s.test("62-argrim-1129-same-acboth-use", c -> caseAutoClearBoth(c, dev.testkit.gametest.SameTick.Act.USE, false));
+                s.test("62-argrim-1129-same-acboth-use", c -> caseAutoClearBoth(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
                 s.test("62-argrim-1129-same-acboth-openclick", c -> caseAutoClearBoth(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
                 s.test("62-argrim-1129-same-acboth-attack", c -> caseAutoClearBoth(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
                 s.test("62-argrim-1129-same-acboth-swap", c -> caseAutoClearBoth(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
@@ -7465,7 +7465,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         startSampling(ctx);
         String bothLine = "the Spirit Sceptre - bat";
         dev.testkit.gametest.SameTick st = act == null ? null : ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(
-                act, act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.SWAP ? 3 : 1,
+                act, act == dev.testkit.gametest.SameTick.Act.USE_CLICK || act == dev.testkit.gametest.SameTick.Act.SWAP ? 3 : 1,
                 p -> p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8));
         Runnable go = () -> ctx.runOnClient(mc -> ModUnderTest.staticCall(auto, "clearRoom", new Class<?>[]{String.class,
                 Runnable.class, java.util.function.Consumer.class}, new Object[]{room, (Runnable) () -> { },
