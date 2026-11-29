@@ -134,8 +134,13 @@ final class EnderNode1128Cases {
                     }
                 }
                 Mod.call(cfg, "set", "enabled", true);
-                if (row(widgets(false), "Box Color") == null) {
-                    return "the card has no Box Color row";
+                for (String label : new String[]{"Box Style", "Fill Opacity", "Box Color"}) {
+                    if (row(widgets(false), label) == null) {
+                        return "the card has no " + label + " row";
+                    }
+                }
+                if (!row(widgets(false), "Box Style").getMessage().getString().replaceAll("§.", "").equals("Box Style: Outline")) {
+                    return "Box Style does not start as Outline: " + row(widgets(false), "Box Style").getMessage().getString();
                 }
                 boolean header = false;
                 for (AbstractWidget w : widgets(false)) {
@@ -149,6 +154,11 @@ final class EnderNode1128Cases {
                         }
                     }
                     Mod.call(cfg, "set", "enabled", true);
+                    for (String label : new String[]{"Tracer Color", "Path Color"}) {
+                        if (row(widgets(false), label) == null) {
+                            return "the cheat jar's card has no " + label + " row";
+                        }
+                    }
                     if (row(widgets(false), "Tracer Count") == null || !header) {
                         return "the cheat jar's card has no Tracer Count row or no Cheat header (header " + header + ")";
                     }
@@ -164,7 +174,7 @@ final class EnderNode1128Cases {
                         return "Tracer Count is not capped at 8: " + Mod.call(cfg, "num", "tracerCount");
                     }
                 } else {
-                    for (String label : new String[]{"Through Walls", "Tracer Lines", "Tracer Count", "Path Line"}) {
+                    for (String label : new String[]{"Through Walls", "Tracer Lines", "Tracer Count", "Path Line", "Tracer Color", "Path Color"}) {
                         if (row(widgets(false), label) != null || row(widgets(true), label) != null) {
                             return "a legit jar's card has the cheat row " + label;
                         }
