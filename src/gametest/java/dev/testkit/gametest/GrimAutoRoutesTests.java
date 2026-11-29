@@ -577,6 +577,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1127-same-decide-swap", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
                 s.test("62-argrim-1127-same-decide-tp", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.TP, false));
                 s.test("62-argrim-1127-same-decide-second", c -> caseDecideTick(c, null, true));
+                // rlfc-noway-b: Auto Secret sealed in a cell (no way out), the server opens it, and the first warp out goes
+                // on that block change instead of after the settle - with his own action in those ticks.
+                s.test("62-argrim-1128-same-noway-use", c -> caseNoWay(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+                s.test("62-argrim-1128-same-noway-attack", c -> caseNoWay(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+                s.test("62-argrim-1128-same-noway-swap", c -> caseNoWay(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+                s.test("62-argrim-1128-same-noway-openclick", c -> caseNoWay(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+                s.test("62-argrim-1128-same-noway-tp", c -> caseNoWay(c, dev.testkit.gametest.SameTick.Act.TP, false));
+                s.test("62-argrim-1128-same-noway-second", c -> caseNoWay(c, null, true));
                 // His container click while Auto Clear WALKS (every etherwarp trip priced out, as after failed trips): the
                 // server must not hear the walk's keys or sprint with the click (MultiActionsC; lane1125-0321 drew it on the
                 // trip row's walks after two failed trips, acoptimal-next2-1125b).
@@ -6858,6 +6866,164 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         if (stall) {
             check(spiked[0] && dev.testkit.harness.LagSpike.held() >= 0 && dev.testkit.harness.LagSpike.releasedAt() > 0,
                     "the lag spike never ran");
+        }
+    }
+
+    /** Ticks from the cell's opening in which his action goes in (62-argrim-1128-same-noway-*). */
+    private static final int NOWAY_ACT_TICKS = 20;
+
+    /**
+     * 62-argrim-1128-same-noway-* (mod rlfc-noway): Auto Secret, sealed in a stone cell, finds no etherwarp path to the
+     * route's start node and settles. The server then takes the cell away - the block change LevelEtherGrid.watch counts -
+     * and Auto Secret must plan again on that change ("planning again now") instead of after its 10-tick settle. His own
+     * action goes into every client tick from the opening on, so the first warp out meets it: that warp's server tick must
+     * carry his packet too, or directly follow a tick of his (an etherwarp waits out a click of his, ActionGate).
+     * {@code second}: a second start of Auto Secret in the tick it plans again. Requires the trip and the route to land.
+     */
+    private static void caseNoWay(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        ClientGameTestContext ctx = c.ctx();
+        String as = "com.killer560.hub.autosecret.AutoSecretFeature";
+        boolean hits = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+        ctx.runOnClient(mc -> runStartedForTest(true));
+        resetRoutes(ctx);
+        arena(ctx, true);
+        writeRoute(ctx, List.of(ew(24, 10, 24, 22, true)));
+        c.server().command("item replace entity @a hotbar.7 with stick");
+        c.server().command("item replace entity @a hotbar.8 with stick");
+        // The cell: a 3x3 column of stone four high around his 1x2 of air, so no block he can see takes an etherwarp.
+        Map<int[], String> cell = new LinkedHashMap<>();
+        Map<int[], String> gone = new LinkedHashMap<>();
+        for (int x = 5; x <= 7; x++) {
+            for (int z = 19; z <= 21; z++) {
+                for (int y = F; y <= F + 3; y++) {
+                    if (x == 6 && z == 20 && y <= F + 1) {
+                        continue;
+                    }
+                    cell.put(new int[]{x, y, z}, "minecraft:stone");
+                    gone.put(new int[]{x, y, z}, "minecraft:air");
+                }
+            }
+        }
+        List<Sample> s = List.of();
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            tpRel(ctx, 6.5, 20.5, 0f, 0f);
+            ctx.waitTicks(5);
+            setBlocks(ctx, cell);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
+            ctx.waitTicks(5);
+            List<String> open = ctx.computeOnClient(mc -> {
+                Object frame = ModUnderTest.staticCall(FRAME, "current");
+                List<String> out = new ArrayList<>();
+                for (int[] p : gone.keySet()) {
+                    out.add(spec(real(frame, p[0], p[1], p[2]), "minecraft:air"));
+                }
+                return out;
+            });
+            if (hits) {
+                c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,"
+                        + "Tags:[\"nowayhit\"]}");
+                ctx.waitTicks(2);
+            }
+            long m = LogTap.mark();
+            startSampling(ctx);
+            Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as, "start"));
+            check(Boolean.TRUE.equals(started), "Auto Secret refused to start");
+            boolean noWay = waitFor(ctx, 200, () -> logHas(m, "failed (no etherwarp path)"));
+            check(noWay, "Auto Secret found a way out of the sealed cell, or never planned (no 'no etherwarp path' failure) - "
+                    + "nothing to test; at " + relPos(ctx));
+            check(waitLanded(ctx, 6, 20, 0) != null, "he left the cell before it was opened - at " + relPos(ctx));
+            java.util.concurrent.atomic.AtomicBoolean opened = new java.util.concurrent.atomic.AtomicBoolean();
+            st = act == null ? null : ctx.computeOnClient(mc -> {
+                dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
+                                || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
+                        .armedBy(opened::get);
+                t.allow(NOWAY_ACT_TICKS);
+                return t;
+            });
+            // The door drops: the server takes the cell away, and his action starts with it.
+            opened.set(true);
+            session.hx().call("dungeon.blocks", "blocks", open);
+            int[] tpSpam = {NOWAY_ACT_TICKS};
+            boolean[] again = {false};
+            Runnable perTick = () -> {
+                if (act == dev.testkit.gametest.SameTick.Act.TP && tpSpam[0]-- > 0) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+                if (hits) {
+                    c.server().command("execute as @e[tag=nowayhit] at @a[limit=1] run tp @s ~ ~-1.5 ~");
+                }
+                if (second && !again[0] && logHas(m, "planning again now")) {
+                    again[0] = true;
+                    ctx.runOnClient(mc -> ModUnderTest.staticCall(as, "start"));
+                }
+            };
+            boolean early = waitFor(ctx, 60, () -> {
+                perTick.run();
+                return logHas(m, "planning again now");
+            });
+            boolean atStart = waitFor(ctx, 300, () -> {
+                perTick.run();
+                return waitLanded(ctx, 24, 10, 1) != null || logHas(m, "[AutoSecret] route " + room + " finished");
+            });
+            if (hits) {
+                c.server().command("kill @e[tag=nowayhit]");
+            }
+            Vec3 atEnd = waitLanded(ctx, 24, 22, 200);
+            boolean stopped = waitFor(ctx, 200, () -> !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as,
+                    "isRunning")));
+            ctx.waitTicks(10);
+            if (st != null) {
+                // Before the sampling stops: closing it afterwards would put the sampler's dead tap back (it then chains
+                // to itself on the next start, a StackOverflowError in the client).
+                dev.testkit.gametest.SameTick his = st;
+                ctx.runOnClient(mc -> his.close());
+            }
+            s = stopSampling(ctx);
+            printTrace("noway", s);
+            for (String l : LogTap.since(m)) {
+                if (l.contains("[AutoSecret]") || l.contains("[Path] ")) {
+                    println("  " + l.replaceAll("^.*?\\[(AutoSecret|Path)\\]", "[$1]"));
+                }
+            }
+            check(early, "the cell was opened and Auto Secret did not plan again on the block change (no 'planning again now'"
+                    + " line): the early retry under test never ran");
+            check(logHasAll(m, "planning again now", "a block near him changed"), "the early retry was not the block change's");
+            check(atStart, "the trip out of the opened cell did not reach the start node (24,10) - at " + relPos(ctx));
+            check(atEnd != null, "the route's etherwarp did not land on (24,22) - at " + relPos(ctx));
+            check(logHas(m, "[AutoSecret] route " + room + " finished"), "Auto Secret never saw the route finish");
+            check(stopped, "Auto Secret was still running with nothing left to do");
+            check(useTicks(s).size() >= 2, "only " + useTicks(s).size() + " use(s) went out - the trip and the route need more");
+            if (st != null) {
+                dev.testkit.gametest.SameTick.judge(c, st, "noway " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+                c.note("first warp out: " + st.firstFeature());
+                check(st.firstFeatureMet(), "the first warp out neither shared a server tick with his action nor directly "
+                        + "followed one - his action did not meet it (" + st.firstFeature() + ")");
+            } else {
+                check(again[0], "the second start never went in");
+                c.note("second start in the tick Auto Secret planned again; " + useTicks(s).size() + " use tick(s)");
+            }
+            List<String> twoLooks = dev.testkit.harness.UseRotationWatch.violations();
+            check(twoLooks.isEmpty(), "a use's look was not the one its tick reported (GrimAC BadPacketsJ): " + twoLooks);
+            noteFlags(c, s);
+        } finally {
+            ctx.runOnClient(mc -> {
+                runStartedForTest(false);
+                if ((Boolean) ModUnderTest.staticCall(as, "isRunning")) {
+                    ModUnderTest.staticCall(as, "stop", new Class<?>[]{String.class, boolean.class},
+                            new Object[]{"test over", true});
+                }
+                mc.player.getInventory().setSelectedSlot(0);
+            });
+            if (st != null) {
+                dev.testkit.gametest.SameTick open = st;
+                ctx.runOnClient(mc -> open.close());
+            }
+            if (hits) {
+                c.server().command("kill @e[tag=nowayhit]");
+            }
+            writeRoute(ctx, null);
         }
     }
 

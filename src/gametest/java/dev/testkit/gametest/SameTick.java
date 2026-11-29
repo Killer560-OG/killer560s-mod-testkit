@@ -315,7 +315,33 @@ public final class SameTick implements AutoCloseable {
         }
     }
 
+    /** The server tick before this one carried his action. */
+    private boolean prevPlayer;
+    /** The first server tick with a feature packet: 0 none yet, 1 his action in it too, 2 right after a tick of his, 3 apart. */
+    private int firstFeature;
+    private String firstFeatureWindow = "";
+
+    /** The feature's first packet shared a server tick with his action, or went in the tick right after one of his. */
+    public boolean firstFeatureMet() {
+        synchronized (window) {
+            return firstFeature == 1 || firstFeature == 2;
+        }
+    }
+
+    /** The feature's first server tick and how his action met it, for a case's note. */
+    public String firstFeature() {
+        synchronized (window) {
+            return (firstFeature == 0 ? "none" : firstFeature == 1 ? "SHARED his tick" : firstFeature == 2
+                    ? "the tick right after his" : "apart from his") + " [" + firstFeatureWindow + "]";
+        }
+    }
+
     private void closeWindow() {
+        if (winFeature && firstFeature == 0) {
+            firstFeature = winPlayer ? 1 : prevPlayer ? 2 : 3;
+            firstFeatureWindow = String.join(" ", window);
+        }
+        prevPlayer = winPlayer;
         if (winFeature) featureWindows++;
         if (winPlayer) playerWindows++;
         if (winFeature && winPlayer && both.size() < 400) both.add(String.join(" ", window));
