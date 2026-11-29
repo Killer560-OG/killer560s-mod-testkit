@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T16:23:59",
- "modSource": "lane-ac-weapon-both-1129c",
- "modGitSha": "e8afdfbb3b11dc149f8596fbf77ad0e02653f3ce",
+ "generatedAt": "2026-11-29T17:00:55",
+ "modSource": "lane-portalhl-1129",
+ "modGitSha": "a612b301b42be6a9e238f5405c3bded9ed5347a5",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
