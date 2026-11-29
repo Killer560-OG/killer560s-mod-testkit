@@ -41,7 +41,12 @@ final class KeybindMouseCases {
 
     static final String WALK = "1103-ui-keybind-mouse-walk";
     static final String GAME = "1103-ui-keybind-mouse-game";
-    static final String[] CASES = {WALK, GAME};
+    static final String ESCAPE = "1129-ui-keybind-escape";
+    static final String[] CASES = {WALK, GAME, ESCAPE};
+
+    /** GLFW codes, mapped to the version's native keys by McKeys.nat. */
+    private static final int GLFW_ESCAPE = 256;
+    private static final int GLFW_G = 71;
 
     /** Stored (GLFW) mouse button 4 and its KeyUtil code. */
     private static final int MOUSE_4 = 3;
@@ -236,6 +241,82 @@ final class KeybindMouseCases {
                 return null;
             });
             restore(c, root, original);
+        }
+    }
+
+    // ---- 1129 escape ----------------------------------------------------------------------------------------------
+
+    /** killer560, 2026-11-29: Escape while a key row listens makes the bind "none", saves it and keeps the screen open.
+     *  Runs on a module keybind (Freelook's Toggle Keybind, ModuleKeybinds) and a per-setting row (Zoom Key, ZoomConfig). */
+    static void escape(UiCase c) throws Exception {
+        Path root = configRoot();
+        Map<Path, byte[]> original = snapshot(root);
+        String kb = "gui.ModuleKeybinds";
+        try {
+            Object freelook = c.onClient(mc -> MenuACases.leaf("FreelookTab"));
+            Object zoom = c.onClient(mc -> MenuACases.leaf("ZoomTab"));
+            Object zcfg = c.onClient(mc -> Mod.cfg("zoom.ZoomConfig"));
+            c.onClient(mc -> {
+                Mod.call(zcfg, "setEnabled", true);
+                Mod.staticCall(kb, "set", "FreelookTab", -1);
+                Mod.call(zcfg, "setKeyCode", -1);
+                return null;
+            });
+            escapeOne(c, freelook, new Row("Toggle Keybind", 0), "Freelook Toggle Keybind", GLFW_G,
+                    () -> (Integer) Mod.staticCall(kb, "get", "FreelookTab"),
+                    () -> Mod.staticCall(kb, "load"));
+            escapeOne(c, zoom, new Row("Zoom Key", 0), "Zoom Key", GLFW_G,
+                    () -> (Integer) Mod.call(Mod.cfg("zoom.ZoomConfig"), "getKeyCode"),
+                    () -> Mod.staticCall("zoom.ZoomConfig", "load"));
+        } finally {
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                return null;
+            });
+            restore(c, root, original);
+        }
+    }
+
+    private static void escapeOne(UiCase c, Object leaf, Row row, String what, int glfwKey,
+                                  java.util.function.Supplier<Integer> code, Runnable reloadFromDisk) throws Exception {
+        for (int round = 0; round < 2; round++) {
+            boolean esc = round == 1;
+            double[] at = c.onClient(mc -> {
+                Screen s = open(mc, leaf, false);
+                AbstractWidget w = reveal(s, row);
+                return w == null ? null : window(mc, s, w.getX() + w.getWidth() / 2.0, w.getY() + w.getHeight() / 2.0);
+            });
+            c.check(at != null, what + ": no row in its drawer");
+            if (at == null) {
+                return;
+            }
+            c.ctx().getInput().setCursorPos(at[0], at[1]);
+            c.ticks(1);
+            c.ctx().getInput().pressMouse(dev.testkit.compat.McKeys.mouse(0));
+            c.ticks(2);
+            boolean listening = c.onClient(mc -> (Boolean) Mod.call(McCompat.screen(mc), "isCapturingKey"));
+            c.check(listening, what + ": a click did not start listening (round " + round + ")");
+            c.ctx().getInput().pressKey(dev.testkit.compat.McKeys.nat(esc ? GLFW_ESCAPE : glfwKey));
+            c.ticks(2);
+            Object[] after = c.onClient(mc -> {
+                Screen s = McCompat.screen(mc);
+                boolean menu = s != null && s.getClass().getName().endsWith(".gui.ModScreen");
+                return new Object[]{menu, menu && (Boolean) Mod.call(s, "isCapturingKey"), code.get(), labelOf(s, row)};
+            });
+            c.onClient(mc -> {
+                reloadFromDisk.run();
+                return null;
+            });
+            int disk = c.onClient(mc -> code.get());
+            c.note(what + (esc ? " after Escape" : " after G") + ": menu open " + after[0] + ", listening " + after[1]
+                    + ", memory " + after[2] + ", disk " + disk + ", row '" + after[3] + "'");
+            c.check((Boolean) after[0], what + ": the screen closed");
+            c.check(!(Boolean) after[1], what + ": still listening");
+            int want = esc ? -1 : 71;
+            c.check((Integer) after[2] == want, what + ": memory holds " + after[2] + ", want " + want);
+            c.check(disk == want, what + ": disk holds " + disk + ", want " + want);
+            c.check(esc ? String.valueOf(after[3]).contains("Not Set") || String.valueOf(after[3]).contains("None")
+                    : String.valueOf(after[3]).contains("G"), what + ": label '" + after[3] + "'");
         }
     }
 
