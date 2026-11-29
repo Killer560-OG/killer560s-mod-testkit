@@ -20,44 +20,33 @@ import java.util.Locale;
  * tick packet, the last use's rotation must be the one the player now has (the movement packet's, or the last one told
  * when it carries none). A vanilla client always sends the use at the look its movement packet then reports.
  *
- * <p>Chains onto {@link PacketTrace#tap} (keeps whatever tap was there). Start, run, stop, read {@link #violations()}.
+ * <p>Two replays run side by side. {@link #violations()} reads the packets at {@code Connection.send} (chained onto
+ * {@link PacketTrace#tap}, keeps whatever tap was there). {@link #wireViolations()} reads them where they are written to
+ * the channel ({@code MixinConnection}'s {@code doSendPacket} hook): the order the server gets. They differ only while
+ * something withholds packets after {@code Connection.send} was called (Blink Charge), and then the wire one is the
+ * truth (mw-autocharge-noblink-1129). Start, run, stop, read.
  */
 public final class UseRotationWatch {
 
-    private static final List<String> violations = new ArrayList<>();
-    private static final List<float[]> held = new ArrayList<>();
+    private static final Replay SENT = new Replay();
+    private static final Replay WIRE = new Replay();
     private static volatile boolean recording;
     private static java.util.function.Consumer<Packet<?>> chained;
-    private static boolean known;
-    private static float yaw;
-    private static float pitch;
-    private static int ticks;
-    private static int uses;
-    /** An accept_teleportation went last: the next movement packet is the teleport's answer, which Grim does not take
-     *  as a tick packet (GrimProcessor.isTickPacket: lastPacketWasTeleport) - it moves the rotation and checks nothing. */
-    private static boolean teleportAnswer;
-    /** A tick packet (movement) went since the last client_tick_end; without one the tick end is the tick packet. */
-    private static boolean movedThisTick;
 
     private UseRotationWatch() {
     }
 
     /** Client thread. */
     public static void start() {
-        synchronized (violations) {
-            violations.clear();
-            held.clear();
-            known = false;
-            teleportAnswer = false;
-            movedThisTick = false;
-            ticks = 0;
-            uses = 0;
-        }
+        SENT.reset();
+        WIRE.reset();
         if (!recording) {
             java.util.function.Consumer<Packet<?>> before = PacketTrace.tap;
             chained = before;
             PacketTrace.tap = p -> {
-                onPacket(p);
+                if (recording) {
+                    SENT.onPacket(p);
+                }
                 java.util.function.Consumer<Packet<?>> c = chained;
                 if (c != null) {
                     c.accept(p);
@@ -76,25 +65,65 @@ public final class UseRotationWatch {
         }
     }
 
-    /** What would have flagged, one line each ("tick N: ..."). */
-    public static List<String> violations() {
-        synchronized (violations) {
-            return List.copyOf(violations);
+    /** From {@code MixinConnection} as a packet is written to the channel. Any thread, in wire order. */
+    public static void onWritten(Packet<?> packet) {
+        if (recording) {
+            WIRE.onPacket(packet);
         }
+    }
+
+    /** What would have flagged, one line each ("tick N: ..."), by the order of {@code Connection.send} calls. */
+    public static List<String> violations() {
+        return SENT.violations();
+    }
+
+    /** The same replay by the order the packets were written to the channel; {@link #wireUses()} says it saw any. */
+    public static List<String> wireViolations() {
+        return WIRE.violations();
     }
 
     /** Uses seen since {@link #start} - so a clean result can be told from one that saw nothing. */
     public static int uses() {
-        synchronized (violations) {
-            return uses;
-        }
+        return SENT.uses();
     }
 
-    private static void onPacket(Packet<?> packet) {
-        if (!recording) {
-            return;
+    public static int wireUses() {
+        return WIRE.uses();
+    }
+
+    private static final class Replay {
+        private final List<String> violations = new ArrayList<>();
+        private final List<float[]> held = new ArrayList<>();
+        private boolean known;
+        private float yaw;
+        private float pitch;
+        private int ticks;
+        private int uses;
+        /** An accept_teleportation went last: the next movement packet is the teleport's answer, which Grim does not take
+         *  as a tick packet (GrimProcessor.isTickPacket: lastPacketWasTeleport) - it moves the rotation and checks nothing. */
+        private boolean teleportAnswer;
+        /** A tick packet (movement) went since the last client_tick_end; without one the tick end is the tick packet. */
+        private boolean movedThisTick;
+
+        synchronized void reset() {
+            violations.clear();
+            held.clear();
+            known = false;
+            teleportAnswer = false;
+            movedThisTick = false;
+            ticks = 0;
+            uses = 0;
         }
-        synchronized (violations) {
+
+        synchronized List<String> violations() {
+            return List.copyOf(violations);
+        }
+
+        synchronized int uses() {
+            return uses;
+        }
+
+        synchronized void onPacket(Packet<?> packet) {
             if (packet instanceof ServerboundUseItemPacket u) {
                 uses++;
                 float y = dev.testkit.compat.McPackets.useItemYRot(u);
@@ -130,17 +159,17 @@ public final class UseRotationWatch {
                 ticks++;
             }
         }
-    }
 
-    private static void tickPacket(String what) {
-        if (held.isEmpty()) {
-            return;
+        private void tickPacket(String what) {
+            if (held.isEmpty()) {
+                return;
+            }
+            float[] last = held.get(held.size() - 1);
+            if (known && (last[0] != yaw || last[1] != pitch)) {
+                violations.add(String.format(Locale.ROOT, "tick %d: use at %.2f/%.2f, then the %s packet reports %.2f/%.2f "
+                        + "(%d use(s) held)", ticks, last[0], last[1], what, yaw, pitch, held.size()));
+            }
+            held.clear();
         }
-        float[] last = held.get(held.size() - 1);
-        if (known && (last[0] != yaw || last[1] != pitch)) {
-            violations.add(String.format(Locale.ROOT, "tick %d: use at %.2f/%.2f, then the %s packet reports %.2f/%.2f "
-                    + "(%d use(s) held)", ticks, last[0], last[1], what, yaw, pitch, held.size()));
-        }
-        held.clear();
     }
 }
