@@ -43,7 +43,10 @@ public class SimSearchWait1128Tests implements FabricClientGameTest {
     private static final int MAX_WAIT = Integer.getInteger("testkit.searchWaitMax", 4);
     /** Ticks one trip may wait on its search. */
     private static final int MAX_ONE = Integer.getInteger("testkit.searchWaitOne", 1);
-    private static final int WARM_TICKS = Integer.getInteger("testkit.searchWaitWarmTicks", 0);
+    /** Ticks in the floor before the run is begun: the time a player stands in the entrance before a run starts. */
+    private static final int LOBBY_TICKS = Integer.getInteger("testkit.searchWaitLobbyTicks", 100);
+    /** His setup: the Interactive Map on as well (its background warm-up then runs on an origin jar too). */
+    private static final boolean MAP_ON = Boolean.getBoolean("testkit.searchWaitMap");
     private static final Pattern RAN =Pattern.compile(
             "running (\\d+) warp\\(s\\) from .* - ([0-9.]+) ms from the press to the first warp's turn \\(queued ([0-9.]+) ms,"
                     + " searched (\\d+) ms\\)");
@@ -125,20 +128,30 @@ public class SimSearchWait1128Tests implements FabricClientGameTest {
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", true);
         });
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
-        // His state at GO: the full floor graph already warm (a fast PC warms it in ~2 s; a slow one never does inside
-        // a one-minute rush, and the run then only measures the first warm-up).
-        long warmMark = LogTap.mark();
-        int warmWaited = 0;
-        boolean fullWarm = false;
-        while (!fullWarm && warmWaited < WARM_TICKS) {
-            ctx.waitTicks(20);
-            warmWaited += 20;
-            for (String l : LogTap.between(warmMark, LogTap.mark())) {
-                fullWarm |= l.contains("[Path] floor graph warm:");
-            }
+        Object map = ctx.computeOnClient(mc -> ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig"));
+        boolean mapBefore = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.call(map, "isInteractiveMapEnabledRaw",
+                new Class<?>[0], new Object[0]));
+        if (MAP_ON) {
+            ctx.runOnClient(mc -> ModUnderTest.set(map, "setInteractiveMapEnabled", true));
         }
-        println("RESULT full floor graph " + (fullWarm ? "warm" : "NOT warm") + " before GO, waited " + warmWaited
-                + " tick(s)");
+        try {
+            run(ctx, problems);
+        } finally {
+            ctx.runOnClient(mc -> ModUnderTest.set(map, "setInteractiveMapEnabled", mapBefore));
+        }
+    }
+
+    private void run(ClientGameTestContext ctx, List<String> problems) {
+        long warmMark = LogTap.mark();
+        ctx.waitTicks(LOBBY_TICKS);
+        boolean ahead = false;
+        boolean fullWarm = false;
+        for (String l : LogTap.between(warmMark, LogTap.mark())) {
+            fullWarm |= l.contains("[Path] floor graph warm:");
+            ahead |= l.contains("[Path] floor graphs worked out ahead of the closed doors");
+        }
+        println("RESULT before GO, " + LOBBY_TICKS + " tick(s) in the floor: full floor graph " + (fullWarm ? "warm" : "NOT warm")
+                + ", worked out ahead of the doors " + ahead + ", Interactive Map " + (MAP_ON ? "on" : "as set"));
         ctx.runOnClient(mc -> {
             ModUnderTest.staticCall(SIM_RUN, "reset");
             ModUnderTest.staticCall(SIM_RUN, "begin", new Class<?>[]{Minecraft.class, BlockPos.class},
@@ -207,6 +220,9 @@ public class SimSearchWait1128Tests implements FabricClientGameTest {
                     }
                 }
             }
+            for (String l : LogTap.between(mark, upTo)) {
+                ahead |= l.contains("[Path] floor graphs worked out ahead of the closed doors");
+            }
             mark = upTo;
             if (ran && !running) {
                 break;
@@ -225,6 +241,9 @@ public class SimSearchWait1128Tests implements FabricClientGameTest {
         }
         if (!bloodOpen || doors < 2 || kills < 3) {
             problems.add("the run did not act: blood open " + bloodOpen + ", " + doors + " door(s), " + kills + " starred kill(s)");
+        }
+        if (!ahead) {
+            problems.add("the floor graphs were never worked out ahead of the closed doors");
         }
         if (searched < MIN_SEARCHED) {
             problems.add(searched + " searched trip(s), want at least " + MIN_SEARCHED);
