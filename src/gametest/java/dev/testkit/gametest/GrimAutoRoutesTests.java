@@ -1683,12 +1683,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act,
                             act == dev.testkit.gametest.SameTick.Act.ATTACK ? 3 : 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket
-                                    || (p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket mp
-                                    && mp.hasRotation()), 7, 8)
+                                    || p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket, 7, 8)
                             .armedBy(() -> dev.testkit.gametest.mod.Mod.field(EXECUTOR, "walkAlignNode") != null);
-                    if (act != dev.testkit.gametest.SameTick.Act.ATTACK) {
-                        t.allow(4);
-                    }
+                    // the walk's own packets are its key changes and its position packets, one per walking tick: his action
+                    // goes in every tick of the walk (the feature's first packet is not at a fixed tick after the arming)
                     return t;
                 });
             }
@@ -1741,7 +1739,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 if (x.nanos() < from || x.nanos() > to) {
                     continue;
                 }
-                boolean f = ty.contains("player_input") || ty.contains("move_player_pos_rot") || ty.contains("move_player_rot");
+                boolean f = ty.contains("player_input") || ty.contains("move_player");
                 walkPackets += f ? 1 : 0;
                 feat |= f;
                 mine |= ty.contains("use_item") || ty.contains("interact") || ty.contains("attack")
