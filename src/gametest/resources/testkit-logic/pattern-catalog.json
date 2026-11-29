@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T20:21:43",
- "modSource": "lane-tictactoe-timing-origin-1128",
- "modGitSha": "3db4a20e40f4b7405373a220fc7db20795376175",
+ "generatedAt": "2026-11-28T20:34:43",
+ "modSource": "lane-acgiveup-supertall-1127-r",
+ "modGitSha": "458c6d3701ab0b4615f57e6ceb7919fc63878fef",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
