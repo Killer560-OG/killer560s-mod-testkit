@@ -69,7 +69,7 @@ public class DbCharges1129Tests implements FabricClientGameTest {
                         b.command("setblock " + p.getX() + " " + p.getY() + " " + p.getZ()
                                 + " minecraft:lever[face=floor,facing=north,powered=false]");
                     }
-                    return b.spawn(CX + 0.5, CZ + 0.5, -90f).build();
+                    b.spawn(CX + 0.5, CZ + 0.5, -90f).build();
                 },
                 (server, scenario) -> {
                     scenario.assertDetectorWorks();
