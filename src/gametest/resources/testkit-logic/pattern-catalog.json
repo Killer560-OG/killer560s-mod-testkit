@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T05:04:42",
- "modSource": "lane-keybind-esc-clear-1129",
- "modGitSha": "40c909e84984faf19596a9383f6fd4d1243b9860",
+ "generatedAt": "2026-11-29T05:21:22",
+ "modSource": "lane-rlfe-searchtime-door-warm-r",
+ "modGitSha": "77886b135eab315999902579dff3b7664714867c",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
