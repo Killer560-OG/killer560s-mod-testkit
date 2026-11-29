@@ -459,12 +459,27 @@ final class HxBloodCampCases {
         c.hx().removeStands();
         c.ctx().waitTicks(3);
         String tex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "WATCHER_SKULL_TEXTURES")));
-        c.hx().stand(at[0], at[1], at[2], null, "marker", false, "invisible", false, "helmet", head(tex));
-        c.waitUntil("Blood Camp sees the Watcher", mc -> {
+        java.util.function.Predicate<Minecraft> seen = mc -> {
             Object id = Mod.field(Mod.ROOT + BC, "watcherEntityId");
             return id != null && mc.level.getEntity((Integer) id) != null
                     && mc.level.getEntity((Integer) id).position().distanceTo(new Vec3(at[0], at[1], at[2])) < 1.0;
-        }, 200);
+        };
+        // Placed once more when Blood Camp has not picked him up in 200 ticks (bloodcamp-boomer-1129: the 1129-same-bloodcorner
+        // rows timed out here now and then on the second PC, n1/n2, while the same rows passed in n3).
+        for (int attempt = 0; ; attempt++) {
+            c.hx().stand(at[0], at[1], at[2], null, "marker", false, "invisible", false, "helmet", head(tex));
+            try {
+                c.waitUntil("Blood Camp sees the Watcher", seen, 200);
+                return;
+            } catch (AssertionError e) {
+                if (attempt == 1) {
+                    throw e;
+                }
+                c.note("the Watcher was not seen in 200 ticks: placed again");
+                c.hx().removeStands();
+                c.ctx().waitTicks(5);
+            }
+        }
     }
 
     /** The yaw/pitch from his eye to {@code p}. */
