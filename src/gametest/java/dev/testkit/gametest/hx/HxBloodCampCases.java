@@ -5731,6 +5731,10 @@ final class HxBloodCampCases {
 
     /** The portal: an obsidian frame at x -400, z -403..-400 with nether portal blocks at z -402..-401; {@code sill}: its bottom, 150 = level with the floor. */
     private static void portalFrame(Session c, int sill, boolean on) {
+        if (!on) {
+            // out of the portal before anything else, and back from the nether if the server did send him
+            c.server().command("execute in minecraft:overworld run tp @a -414.5 151 -409.5");
+        }
         if (on) {
             c.server().command("fill -400 " + sill + " -403 -400 " + (sill + 4) + " -400 minecraft:obsidian");
             c.server().command("fill -400 " + (sill + 1) + " -402 -400 " + (sill + 3) + " -401 minecraft:nether_portal[axis=z]");
@@ -5764,10 +5768,10 @@ final class HxBloodCampCases {
         try (HxKit.Settings s = base(c)) {
             s.with(BC_CFG, "AuraEnabled", true).with(BC_CFG, "MoveAround", true).with(BC_CFG, "GoToPortal", true);
             c.server().command(WALK_PLATFORM + "minecraft:stone replace minecraft:air");
+            standAt(c, -414.5, -409.5, 90f, 0f); // off the portal's spot before its blocks are placed
             c.server().command("gamemode adventure @a");
             portalFrame(c, sill, true);
             watcher(c, WATCHER_IN);
-            standAt(c, -414.5, -409.5, 90f, 0f);
             walkReset(c);
             c.onClient(mc -> Mod.staticCall(WALK, "setScoreForTest", already300 ? 300 : 250));
             Vec3 start = c.onClient(mc -> mc.player.position());
@@ -5838,12 +5842,12 @@ final class HxBloodCampCases {
         try (HxKit.Settings s = base(c)) {
             s.with(BC_CFG, "AuraEnabled", true).with(BC_CFG, "MoveAround", true).with(BC_CFG, "GoToPortal", true);
             c.server().command(WALK_PLATFORM + "minecraft:stone replace minecraft:air");
+            standAt(c, -418.5, -409.5, -90f, 0f); // off the portal's spot before its blocks are placed
             c.server().command("gamemode adventure @a");
             portalFrame(c, 150, true);
             c.server().command("item replace entity @a hotbar.5 with stick");
             watcher(c, WATCHER_IN);
             holding(c, "minecraft:blaze_rod");
-            standAt(c, -418.5, -409.5, -90f, 0f);
             walkReset(c);
             c.onClient(mc -> Mod.staticCall(WALK, "setScoreForTest", 250));
             if (attack) {
