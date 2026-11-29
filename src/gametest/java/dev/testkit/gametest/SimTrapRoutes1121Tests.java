@@ -75,6 +75,8 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
     private static final int[][] SPOTS ={{0, 0}, {-9, -9}, {9, -9}, {-9, 9}, {9, 9}};
 
     private static final List<String> SUMMARY = new ArrayList<>();
+    /** newtrap-corner-1129: most ticks from breaker #4 to #6 firing in the chest corner. */
+    private static final int CORNER_TICKS = 60;
     private static final long LAG_MS = System.getenv("TESTKIT_TRAP_LAG_MS") == null ? 0
             : Long.parseLong(System.getenv("TESTKIT_TRAP_LAG_MS").trim());
     /** acflakes-1126: TESTKIT_TRAP_PUSH=1 (with TESTKIT_TRAP_ONLY="Old Trap:90") forces the block-held #2 -> #3 align. */
@@ -416,6 +418,8 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
         double minY = Double.MAX_VALUE;
         Vec3 holeRel = new Vec3(27.5, 89.0, 14.5);
         int n6At = -1;
+        int n4At = -1;
+        Vec3 n6Spot = null;   // newtrap-corner-1129: where he stands (room frame) as #6 begins
         int awaitNode = newTrap ? 6 : 4;   // oldtrap-default-1123: Old Trap's #4 (PATH, await 1 secret) holds the same way
         String waitVerdict = null;
         boolean lagged = false;
@@ -431,6 +435,9 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
                 }
                 if (beganAt < 0 && l.contains("Node #1 ") && l.contains(" begins: player (")) {
                     beganAt = t;
+                }
+                if (newTrap && n4At < 0 && l.contains("Node #4 ") && l.contains(" begins: player (")) {
+                    n4At = t;
                 }
                 if (!lagged && LAG_MS > 0 && l.contains("Node #2 ") && l.contains(" begins: player (")) {
                     // acflakes-1126: the server hears nothing for LAG_MS as the walk starts (a server seconds behind)
@@ -459,7 +466,14 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             // there (block under its spot unbroken, node #7 not begun) until the test counts one through AwaitEvents' own
             // click path (a lever clicked by us), and only then dig and go on.
             if (waitVerdict == null && lines.stream().anyMatch(l -> l.contains("Node #" + awaitNode + " ") && l.contains(" begins: player ("))) {
-                n6At = n6At < 0 ? t : n6At;
+                if (n6At < 0) {
+                    n6At = t;
+                    if (newTrap) {
+                        n6Spot = ctx.computeOnClient(mc -> (Vec3) ModUnderTest.staticCall(ROUTE_COORDS, "toRelative",
+                                new Class<?>[]{newFrame(trap, cr).getClass(), Vec3.class},
+                                new Object[]{newFrame(trap, cr), mc.player.position()}));
+                    }
+                }
                 if (t >= n6At + 80) {
                     boolean seven = lines.stream().anyMatch(l -> l.contains("Node #" + (awaitNode + 1) + " ") && l.contains(" begins: player ("));
                     Object[] st = ctx.computeOnClient(mc -> {
@@ -517,7 +531,9 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             int aligns = walkAligns(ctx) - alignsBefore;
             double dropTo = (Double) hole[2] - minY;
             String run = String.format("node #6 block %s broken %s, lowest %.1f (%.1f under #6), last node began %s,"
-                    + " walk aligns %d", hole[0], hole[1], minY, dropTo, lastBegan, aligns);
+                    + " walk aligns %d, ticks #1->#6 %d, #4->#6 %d, #6 fired at %s", hole[0], hole[1], minY, dropTo,
+                    lastBegan, aligns, n6At < 0 || beganAt < 0 ? -1 : n6At - beganAt, n6At < 0 || n4At < 0 ? -1 : n6At - n4At,
+                    n6Spot == null ? "-" : String.format(java.util.Locale.US, "%.3f %.3f %.3f", n6Spot.x, n6Spot.y, n6Spot.z));
             println(tag + " route run: " + run);
             SUMMARY.add(tag + " route: " + run);
             if (!(Boolean) hole[1]) {
@@ -534,6 +550,15 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             }
             if (aligns < 1) {
                 failures.add(tag + ": no trap-room walk aligned onto its next node (" + run + ")");
+            }
+            // newtrap-corner-1129 (killer560 2026-11-29: "instead of having it align up high can it just run fully into
+            // the corner by the chest? that way it isnt as slow"): #6 is the pocket's corner beside the chest, where the
+            // walls stop him (x 27.7, z 14.3: his whole box over the 1x1 hole). It must fire there, within the bound.
+            if (n6Spot == null || Math.abs(n6Spot.x - 27.7) > 0.03 || Math.abs(n6Spot.z - 14.3) > 0.03) {
+                failures.add(tag + ": #6 did not fire in the chest corner 27.7 / 14.3 (" + run + ")");
+            }
+            if (n4At < 0 || n6At - n4At > CORNER_TICKS) {
+                failures.add(tag + ": #4 -> #6 took over " + CORNER_TICKS + " ticks (" + run + ")");
             }
         }
         // All four rotations (oldtrap-r0-1123): at r0 the walk #2 -> #3 used to be refused ("couldn't align", 0.09 off after
