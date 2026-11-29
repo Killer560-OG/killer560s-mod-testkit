@@ -53,6 +53,10 @@ final class MelodyEdges1126Cases {
         }
     }
 
+    private static int earlyFired(Session c) {
+        return c.onClient(mc -> (Integer) Mod.field(FEATURE, "melodyEarlyFired"));
+    }
+
     private static int lateSkips(Session c) {
         return c.onClient(mc -> ((Number) Mod.field(FEATURE, "melodyLateSkips")).intValue());
     }
@@ -77,7 +81,7 @@ final class MelodyEdges1126Cases {
         args.addProperty("seed", seed);
         args.addProperty("interval", 10);
         args.addProperty("bandRows", 4);
-        args.addProperty("rowAtStep", model.equals("hypixel"));
+        args.addProperty("rowBlind", model.equals("hypixel"));
         args.add("targets", ts);
         return c.hx().call("menu.terminal", args).getAsJsonObject();
     }
@@ -114,6 +118,7 @@ final class MelodyEdges1126Cases {
         int clickHead = c.events("terminal.click").size();
         int solvedHead = c.events("terminal.solved").size();
         int late0 = lateSkips(c);
+        int early0 = earlyFired(c);
         JsonObject t = open(c, targets, model, seed);
         MenuKit.awaitScreen(c, t.get("title").getAsString(), 100);
         long[] gap = {0, 0}; // last client tick (ns), longest gap (ns)
@@ -147,7 +152,9 @@ final class MelodyEdges1126Cases {
                 + " click(s) not taken, " + missed + " pass(es) unclicked, " + late + " let go as too late; longest client tick gap "
                 + clientGap + " ms, server step gap " + serverGap + " ms");
         if (good != 4) problems.add(name + ": " + good + " rows taken of 4");
-        if (wrong > 0) problems.add(name + ": " + wrong + " click(s) the server did not take");
+        // An early burst click (melody-edge-skip-1128) is a gamble on the next row's target: only those may be lost.
+        int early = earlyFired(c) - early0;
+        if (wrong > early) problems.add(name + ": " + wrong + " click(s) the server did not take, " + early + " early burst click(s) sent");
         if (missed > late) problems.add(name + ": " + missed + " pass(es) over a target unclicked, " + late
                 + " of them let go as too late");
         if (lags.size() != 4 || lags.stream().anyMatch(l -> l > cap)) {
@@ -286,7 +293,10 @@ final class MelodyEdges1126Cases {
                     int good = 0, wrong = 0;
                     List<JsonObject> all = c.events("terminal.click");
                     for (JsonObject e : all.subList(clickHead, all.size())) {
-                        if (e.get("slot").getAsInt() >= rows * 9) continue;
+                        int slot = e.get("slot").getAsInt();
+                        if (slot >= rows * 9) continue;
+                        // a row button click the server did not take is a lost early burst click (a gamble), not a wrong click
+                        if (slot % 9 == 7 && !e.get("correct").getAsBoolean()) continue;
                         if (e.get("correct").getAsBoolean()) good++;
                         else wrong++;
                     }
