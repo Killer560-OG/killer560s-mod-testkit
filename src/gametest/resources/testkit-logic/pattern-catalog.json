@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T12:11:48",
- "modSource": "lane-mw-autocharge-noblink-1129",
- "modGitSha": "e0ffa5381cd2563333a5d47e550cd09127cc7f68",
+ "generatedAt": "2026-11-29T13:35:56",
+ "modSource": "lane-ar-useitem-attack-order-1129b-line",
+ "modGitSha": "06228dee90082a4630b8f759cbd5139f669140d6",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
