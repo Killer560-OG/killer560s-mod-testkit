@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T12:11:48",
- "modSource": "lane-mw-autocharge-noblink-1129",
- "modGitSha": "e0ffa5381cd2563333a5d47e550cd09127cc7f68",
+ "generatedAt": "2026-11-29T16:23:59",
+ "modSource": "lane-ac-weapon-both-1129c",
+ "modGitSha": "e8afdfbb3b11dc149f8596fbf77ad0e02653f3ce",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
@@ -56,10 +56,10 @@
    "index": null,
    "file": "src/main/java/com/killer560/hub/accadvisor/AccessoryAdvisor.java",
    "line": 64,
-   "regex": "^\\((\\d{1,2})/(\\d{1,2})\\) Accessory Bag$",
+   "regex": "^(?:\\((\\d{1,2})/(\\d{1,2})\\) Accessory Bag|Accessory Bag \\((\\d{1,2})/(\\d{1,2})\\))$",
    "flags": null,
    "kind": "field",
-   "expr": "\"^\\\\((\\\\d{1,2})/(\\\\d{1,2})\\\\) Accessory Bag$\""
+   "expr": "\"^(?:\\\\((\\\\d{1,2})/(\\\\d{1,2})\\\\) Accessory Bag|Accessory Bag \\\\((\\\\d{1,2})/(\\\\d{1,2})\\\\))$\""
   },
   {
    "id": "ahflip.AhFlipMacro#PURCHASED_LINE",
@@ -3571,7 +3571,7 @@
    "field": "BLANK",
    "index": null,
    "file": "src/main/java/com/killer560/hub/enchantcolors/EnchantColorsFeature.java",
-   "line": 297,
+   "line": 298,
    "regex": "^(?:§.| )*$",
    "flags": null,
    "kind": "field",
@@ -3583,7 +3583,7 @@
    "field": "GRAY_START",
    "index": null,
    "file": "src/main/java/com/killer560/hub/enchantcolors/EnchantColorsFeature.java",
-   "line": 299,
+   "line": 300,
    "regex": "^(?:§[^78])*§[78]",
    "flags": null,
    "kind": "field",
