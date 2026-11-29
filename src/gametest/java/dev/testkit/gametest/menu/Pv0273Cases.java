@@ -77,6 +77,7 @@ final class Pv0273Cases {
         MenuSuite.test(s, "1117-menu-pv0273-tuning", Pv0273Cases::tuning);
         MenuSuite.test(s, "1117-menu-pv0273-enrich", Pv0273Cases::enrich);
         MenuSuite.test(s, "1129-menu-hyp-enrich-one", Pv0273Cases::enrichOne);
+        MenuSuite.test(s, "1129-menu-hyp-looting", Pv0273Cases::looting);
         MenuSuite.test(s, "1117-menu-pv0273-page", Pv0273Cases::page);
     }
 
@@ -258,7 +259,7 @@ final class Pv0273Cases {
             cfg.set(PriceTooltipCases.CFG, "ValueMode", Mod.enumValue(PriceTooltipCases.CFG + "$ValueMode", "NETWORTH"));
             double one = c.onClient(mc -> ((Number) Mod.staticCall("pricetooltip.PriceData", "unitPrice", "ACCESSORY_ENRICHMENT")).doubleValue());
             c.check(one > 0, "the fake Bazaar's ACCESSORY_ENRICHMENT has no price");
-            ItemStack crafted = PriceTooltipCases.give(c, 1, stack("PV_ENRICH_A", ",talisman_enrichment:\"critical_damage\""));
+            ItemStack crafted = PriceTooltipCases.give(c, 1, stack("PV_ENRICH_A", ",talisman_enrichment:\"intelligence\""));
             Map<String, Double> k = parts(c, crafted);
             c.note("one-item enrichment parts " + k);
             Double craft = k.get("Enrichment (craft cost)");
@@ -267,6 +268,33 @@ final class Pv0273Cases {
         } finally {
             closeAll(close);
             ItemCases.clear(c, 1);
+        }
+    }
+
+    // ---- 1129-menu-hyp-looting ------------------------------------------------------------------------------------
+
+    /** 0.27.3 merged Looting into the enchant id looting_new (to VII): Luck Detector reads it, and still the old looting id. */
+    static void looting(Session c) throws Exception {
+        try {
+            ItemStack neu = PriceTooltipCases.give(c, 0, "minecraft:diamond_sword[custom_data={id:\"PV_LOOT_SWORD\",enchantments:{looting_new:7}}]");
+            ItemStack old = PriceTooltipCases.give(c, 1, "minecraft:diamond_sword[custom_data={id:\"PV_LOOT_SWORD\",enchantments:{looting:5}}]");
+            java.lang.reflect.Method m = Mod.cls("luck.LuckKills").getDeclaredMethod("looting", ItemStack.class);
+            m.setAccessible(true);
+            int a = c.onClient(mc -> invoke(m, neu));
+            int b = c.onClient(mc -> invoke(m, old));
+            c.note("looting_new 7 read as " + a + ", looting 5 read as " + b);
+            c.check(a == 7, "Luck Detector read looting_new 7 as " + a);
+            c.check(b == 5, "Luck Detector read the old looting 5 as " + b);
+        } finally {
+            ItemCases.clear(c, 0, 1);
+        }
+    }
+
+    private static int invoke(java.lang.reflect.Method m, ItemStack s) {
+        try {
+            return (Integer) m.invoke(null, s);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("LuckKills.looting threw " + e, e);
         }
     }
 

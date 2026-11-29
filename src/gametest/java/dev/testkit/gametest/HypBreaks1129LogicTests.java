@@ -3,11 +3,6 @@ package dev.testkit.gametest;
 import dev.testkit.gametest.mod.Mod;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.CustomData;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,7 +13,7 @@ import java.util.Map;
  * <ul>
  *   <li>1129-logic-hyp-bagtitle: the Accessory Bag titles "(1/6) Accessory Bag" and the old "Accessory Bag (1/2)" give their
  *       page and count, the Rift's plain "Accessory Bag" and other menus give null.</li>
- *   <li>1129-logic-hyp-enchants: looting_new reads as Looting in Luck Detector, Enchant Colors and Missing Enchants; the new
+ *   <li>1129-logic-hyp-enchants: looting_new reads as Looting in Enchant Colors and Missing Enchants; the new
  *       Butcher has a color range and a Slot Text abbreviation; the old looting id still counts.</li>
  *   <li>1129-logic-hyp-abilityline: every sim item's "Ability:" lore line has ONE space before its activation.</li>
  * </ul>
@@ -77,27 +72,9 @@ public class HypBreaks1129LogicTests implements FabricClientGameTest {
         return p;
     }
 
-    private static int looting(String key, int level) throws Exception {
-        CompoundTag ench = new CompoundTag();
-        ench.putInt(key, level);
-        CompoundTag tag = new CompoundTag();
-        tag.put("enchantments", ench);
-        ItemStack s = new ItemStack(Items.DIAMOND_SWORD);
-        s.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
-        java.lang.reflect.Method m = Mod.cls("luck.LuckKills").getDeclaredMethod("looting", ItemStack.class);
-        m.setAccessible(true);
-        return (Integer) m.invoke(null, s);
-    }
-
     @SuppressWarnings("unchecked")
     private static List<String> ench() {
         List<String> p = new ArrayList<>();
-        try {
-            if (looting("looting_new", 7) != 7) p.add("Luck Detector read looting_new 7 as " + looting("looting_new", 7));
-            if (looting("looting", 5) != 5) p.add("Luck Detector read the old looting 5 as " + looting("looting", 5));
-        } catch (Exception e) {
-            p.add("LuckKills.looting threw " + e);
-        }
         String lore = (String) Mod.staticCall("enchantcolors.EnchantColorsFeature", "loreName", "looting_new");
         if (!"looting".equals(lore)) p.add("loreName(looting_new) = " + lore + ", expected looting");
         Map<String, int[]> tiers = (Map<String, int[]>) Mod.field("enchantcolors.EnchantColorsDefaults", "TIERS");
