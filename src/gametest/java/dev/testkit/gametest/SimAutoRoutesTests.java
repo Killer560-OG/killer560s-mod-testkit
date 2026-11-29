@@ -104,6 +104,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-awaitskip", "96-ar-leverwp", "96-ar-complete", "96-ar-mimic",
             "96-ar-crypt", "96-ar-breaker", "96-ar-breakerwait", "96-ar-vanillabreak", "96-ar-pingpong", "96-ar-chain", "96-ar-stackorder", "96-ar-crypthold",
             "96-ar-1128-cryptnokill",
+            // sim-crypt-prince-1129: One Try / Skip Kills act only on a Master Mode floor, never the sim's F7 clear
+            "96-ar-1129-simskipkills",
             "96-ar-charges", "96-ar-museum",
             // boom-eye-1020: a stack's booms aim at the block they were recorded on, whatever eye the warp's sneak leaves
             "96-ar-1020-boomsneak",
@@ -431,6 +433,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
                         case "96-ar-1128-cryptnokill" -> caseCryptNoKill(ctx);
+                        case "96-ar-1129-simskipkills" -> caseSimSkipKills(ctx);
                         case "96-ar-1013-breakerfall" -> caseBreakerFall(ctx);
                         case "96-ar-786-obvious-only" -> caseObviousOnly(ctx);
                         case "96-ar-920-nostart-mapwarp" -> caseNoStartMapWarp(ctx);
@@ -6614,6 +6617,105 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             clearCryptMobs(ctx);
             ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks",
                     new Class<?>[]{int.class}, new Object[]{100}));
+        }
+    }
+
+    /**
+     * 96-ar-1129-simskipkills (sim-crypt-prince-1129, killer560 11-29: "the crypts and prince stuff is no longer working on
+     * our custom sim for our nodes"). With Master Mode One Try and Skip Kills on (his settings), every crypt node in his
+     * single-room sims said "Master Mode, Skip Kills on - no attack": the sim's clear read as M7 to Auto Routes while its
+     * sidebar says "The Catacombs (F7)". On Hypixel those settings act only on a Master Mode floor, so with the sim's floor
+     * F7: a boom + crypt node over a slab crypt kills its Crypt Undead, and a crypt node with a Prince beside him kills the
+     * Prince (an origin jar skips both). Control: with the sim's floor set to M7 the same crypt node is skipped.
+     */
+    private void caseSimSkipKills(ClientGameTestContext ctx) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        giveSlot(ctx, 4, "HYPERION");
+        setArEnum(ctx, "setCryptWeapon", "CryptWeapon", "HYPERION");
+        ctx.runOnClient(mc -> {
+            Object ar = ModUnderTest.config(AR_CONFIG);
+            ModUnderTest.set(ar, "setMasterOneTry", true);
+            ModUnderTest.set(ar, "setMasterSkipKills", true);
+            ModUnderTest.call(ar, "setCryptAttackTicks", new Class<?>[]{int.class}, new Object[]{30});
+            ModUnderTest.staticCall(SIM_STATE, "setFloorLabel", new Class<?>[]{String.class}, new Object[]{"F7"});
+        });
+        try {
+            // label, x, lid (a slab crypt the boom opens) or a Prince standing beside him, floor label, kill expected
+            Object[][] runs = {{"F7, crypt lid", 19, true, "F7", true}, {"F7, Prince beside him", 8, false, "F7", true},
+                    {"M7 control, crypt lid", 13, true, "M7", false}};
+            for (Object[] r : runs) {
+                String tag = (String) r[0];
+                int x = (Integer) r[1];
+                boolean lid = (Boolean) r[2];
+                String floor = (String) r[3];
+                boolean kill = (Boolean) r[4];
+                clearCryptMobs(ctx);
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "setFloorLabel", new Class<?>[]{String.class},
+                        new Object[]{floor}));
+                long mf = LogTap.mark();
+                ctx.waitTicks(10);
+                if (lid) {
+                    slabCrypt(ctx, x, 18);
+                }
+                float p = standPitch(x, 16, x, 18, 0.25);
+                JsonObject boom = node("BOOM", x, 16, 0f, p);
+                boom.addProperty("start", true);
+                writeRoute(ctx, List.of(boom, cryptNode(x, 16, 0f, p, false, 0)));
+                int c0 = cryptsBlown(ctx);
+                ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+                tpRel(ctx, x + 0.5, 14.5, 0f, p);
+                ctx.waitTicks(10);
+                if (!lid) {
+                    spawnCryptMob(ctx, x + 1, 17, true);
+                    check(waitFor(ctx, 40, () -> !clientCryptMobs(ctx).isEmpty()), tag + ": the client never saw the Prince");
+                }
+                long m = LogTap.mark();
+                tpRel(ctx, x + 0.5, 16.5, 0f, p);
+                boolean ended = waitFor(ctx, 160, () -> logHas(m, "CRYPT: 1 kill(s)") || logHas(m, "(1 seen, 1 dead,")
+                        || logHas(m, "Skip Kills on - no attack") || logHas(m, "up, moving on"));
+                for (String l : LogTap.since(m)) {
+                    if (l.contains("Sim superboom at") || l.contains("CRYPT") || l.contains("Crypt Undead") || l.contains("Prince")) {
+                        println("simskipkills log: " + l);
+                    }
+                }
+                boolean killed = logHas(m, "CRYPT: 1 kill(s)") || logHas(m, "(1 seen, 1 dead,");
+                boolean skipped = logHas(m, "Skip Kills on - no attack");
+                int alive = clientCryptMobs(ctx).size();
+                println("RESULT simskipkills [" + tag + "]: floor change seen " + logHas(mf, "-> '" + floor + "'")
+                        + ", ended " + ended + ", killed " + killed + ", skipped " + skipped + ", crypt mobs alive " + alive
+                        + ", crypts blown " + c0 + " -> " + cryptsBlown(ctx));
+                check(logHas(m, "BOOM acted"), tag + ": the boom never acted");
+                if (lid) {
+                    check(cryptsBlown(ctx) == c0 + 1, tag + ": the sim opened " + (cryptsBlown(ctx) - c0) + " crypt(s), not 1");
+                }
+                if (kill) {
+                    check(!skipped, tag + ": the crypt node skipped its kill (Skip Kills read the sim's F7 clear as Master Mode)");
+                    check(logHas(m, "CRYPT PREP"), tag + ": the crypt node never attacked");
+                    check(killed, tag + ": the crypt node never counted its kill");
+                    check(alive == 0, tag + ": " + alive + " crypt mob(s) still alive");
+                } else {
+                    check(skipped, tag + ": with the sim's floor M7 the crypt node did not skip (Skip Kills on)");
+                    check(!logHas(m, "CRYPT PREP"), tag + ": the M7 crypt node still swapped to its weapon");
+                }
+                waitFor(ctx, 40, () -> !running(ctx));
+                stopRoute(ctx);
+            }
+        } finally {
+            try {
+                stopRoute(ctx);
+            } catch (Throwable ignored) {
+                // the resets below matter more
+            }
+            clearCryptMobs(ctx);
+            ctx.runOnClient(mc -> {
+                Object ar = ModUnderTest.config(AR_CONFIG);
+                ModUnderTest.set(ar, "setMasterOneTry", false);
+                ModUnderTest.set(ar, "setMasterSkipKills", false);
+                ModUnderTest.call(ar, "setCryptAttackTicks", new Class<?>[]{int.class}, new Object[]{100});
+                ModUnderTest.staticCall(SIM_STATE, "setFloorLabel", new Class<?>[]{String.class}, new Object[]{"F7"});
+            });
         }
     }
 
