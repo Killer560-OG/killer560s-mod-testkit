@@ -136,6 +136,7 @@ public class DbCharges1129Tests implements FabricClientGameTest {
     }
 
     private static void expect(ClientGameTestContext ctx, Scenario scenario, String when, int want) {
+        stamp(ctx); // the server's inventory sync wipes the client-side stamp within a tick or two
         int got = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(CHARGES, "charges",
                 new Class<?>[]{ItemStack.class}, new Object[]{mc.player.getMainHandItem()}));
         scenario.log("tracked charges " + when + ": " + got);
