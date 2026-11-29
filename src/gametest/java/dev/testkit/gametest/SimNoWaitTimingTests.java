@@ -222,7 +222,7 @@ public final class SimNoWaitTimingTests {
                         ModUnderTest.set(cheat, "setSecretAuraEnabled", true);
                         ModUnderTest.set(cheat, "setAuraChests", true);
                         ModUnderTest.call(cheat, "setAuraRange", new Class<?>[]{double.class}, new Object[]{4.5});
-                    });
+                    }).sneakAgeWait();
         }
     }
 

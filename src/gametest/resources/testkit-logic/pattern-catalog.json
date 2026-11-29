@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T20:17:07",
- "modSource": "lane-tl1127-roam-looking-r",
- "modGitSha": "b8679c0d888c407b06f7f0cf0cdc8f0a7de7b633",
+ "generatedAt": "2026-11-28T20:21:43",
+ "modSource": "lane-tictactoe-timing-origin-1128",
+ "modGitSha": "3db4a20e40f4b7405373a220fc7db20795376175",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
