@@ -233,7 +233,8 @@ final class CraftCost1126Cases {
         pointer(c, -1);
         List<String> plain = lines(c);
         c.note("unhovered: " + plain);
-        c.check(plain.size() == 4 && plain.stream().noneMatch(CraftCost1126Cases::amountParens), "parentheses with nothing hovered: " + plain);
+        c.check(plain.size() == 4 && plain.get(1).equals("4x (300x) Tessellated Ender Pearl  " + fmt(c, 16000) + " (" + fmt(c, 1200000) + ")"),
+                "no parentheses with nothing hovered although the Supercraft amount is set: " + plain);
         pointer(c, 32);
         List<String> got = lines(c);
         c.note("hovered: " + got);
@@ -259,7 +260,7 @@ final class CraftCost1126Cases {
                 && got.get(4).equals("Reset to This Recipe"), "live custom amount: " + got);
         pointer(c, -1);
         got = lines(c);
-        c.check(got.get(0).startsWith("Craft Cost (2 crafts)") && got.get(1).equals("8x Tessellated Ender Pearl  " + fmt(c, 32000)),
+        c.check(got.get(0).startsWith("Craft Cost (2 crafts)") && got.get(1).equals("8x (1024x) Tessellated Ender Pearl  " + fmt(c, 32000) + " (" + fmt(c, 4096000) + ")"),
                 "the custom amount did not hold when not hovered: " + got);
         // The Reset line: taken by the panel, no packet of any kind.
         List<String> sent = new CopyOnWriteArrayList<>();
@@ -278,7 +279,7 @@ final class CraftCost1126Cases {
             dev.testkit.harness.PacketTrace.tap = before;
         }
         got = lines(c);
-        c.check(got.size() == 4 && got.get(0).equals("Craft Cost  " + fmt(c, 17000)) && got.get(1).equals("4x Tessellated Ender Pearl  " + fmt(c, 16000)),
+        c.check(got.size() == 4 && got.get(0).startsWith("Craft Cost  " + fmt(c, 17000)) && got.get(1).startsWith("4x (1024x) Tessellated Ender Pearl  " + fmt(c, 16000)),
                 "after Reset: " + got);
         // Malformed: no amount, then no ingredient lines.
         setSuper(c, supercraft("Supercraft", "0/32 Tessellated Ender Pearl"));
@@ -292,8 +293,7 @@ final class CraftCost1126Cases {
         c.check(lines(c).get(1).contains("(32x)"), "a good lore after a bad one did not show: " + lines(c));
         pointer(c, -1);
         got = lines(c);
-        c.check(got.stream().noneMatch(CraftCost1126Cases::amountParens) && got.get(0).startsWith("Craft Cost (8 crafts)"),
-                "unhovered after a changed N: " + got);
+        c.check(got.get(1).contains("(32x)") && got.get(0).startsWith("Craft Cost (8 crafts)"), "unhovered after a changed N: " + got);
         close(c);
     }
 
@@ -335,6 +335,8 @@ final class CraftCost1126Cases {
         c.ticks(8);
         pointer(c, 10);
         c.onClient(mc -> Mod.staticCall(CC, "noteClickForTest"));
+        Object copied1 = c.onClient(mc -> Mod.staticCall(CC, "copiedForTest"));
+        c.check("8".equals(copied1), "with no Supercraft amount the click copied " + copied1 + ", not the 1x amount 8");
         openChild(c, 1);
         List<String> got = lines(c);
         c.note("child after a click (8 needed): " + got);
@@ -410,8 +412,8 @@ final class CraftCost1126Cases {
         try {
             Mod.staticCall("pricetooltip.PriceData", "markStartedForTest");
             Mod.staticCall("pricetooltip.PriceData", "clearForTest");
-            R.setStatic(price, "bazaarSell", Map.of("ELB", 95999.9, "AEP", 11999.9));
-            R.setStatic(price, "bazaarBuy", Map.of("ELB", 100000.0, "AEP", 12500.0));
+            R.setStatic(price, "bazaarSell", Map.of("ELB", 95999.9, "AEP", 11999.9, "TEP", 3999.9));
+            R.setStatic(price, "bazaarBuy", Map.of("ELB", 100000.0, "AEP", 12500.0, "TEP", 4100.0));
             R.setStatic(price, "lowestBin", Map.of());
             Mod.set(CFG, "setEnabled", true);
             c.onClient(mc -> {
@@ -453,7 +455,16 @@ final class CraftCost1126Cases {
             pointer(c, -1);
             List<String> plain = lines(c);
             c.note("real menu, not hovered: " + plain);
-            c.check(plain.size() == 4 && plain.stream().noneMatch(CraftCost1126Cases::amountParens), "real menu unhovered: " + plain);
+            List<String> want = List.of("Craft Cost  " + fmt(c, 4032000) + " (" + fmt(c, 32256000) + ")",
+                    "32x (256x) Enchanted Lapis Lazuli Block  " + fmt(c, 3072000) + " (" + fmt(c, 24576000) + ")",
+                    "80x (640x) Absolute Ender Pearl  " + fmt(c, 960000) + " (" + fmt(c, 7680000) + ")",
+                    "Instant Buy  " + fmt(c, 4200000) + " (" + fmt(c, 33600000) + ")");
+            c.check(plain.equals(want), "real menu with the mouse away from the Supercraft item shows no N-craft amounts: " + plain);
+            // A click on an ingredient copies its N-craft amount (the Supercraft amount is set here) as a plain number.
+            pointer(c, 10);
+            c.onClient(mc -> Mod.staticCall(CC, "noteClickForTest"));
+            Object copied = c.onClient(mc -> Mod.staticCall(CC, "copiedForTest"));
+            c.check("256".equals(copied), "the ingredient click copied " + copied + ", not 256");
             pointer(c, 32);
             List<String> got = lines(c);
             c.note("real menu, Supercraft hovered: " + got);
@@ -462,6 +473,34 @@ final class CraftCost1126Cases {
                     && got.get(1).equals("32x (256x) Enchanted Lapis Lazuli Block  " + fmt(c, 3072000) + " (" + fmt(c, 24576000) + ")")
                     && got.get(2).equals("80x (640x) Absolute Ender Pearl  " + fmt(c, 960000) + " (" + fmt(c, 7680000) + ")")
                     && got.get(3).equals("Instant Buy  " + fmt(c, 4200000) + " (" + fmt(c, 33600000) + ")"), "real menu hovered: " + got);
+            // Instant Buy opens the Bazaar for the recipe's output (one command, his click) and copies N x yield = 8 as a plain number.
+            List<String> cmds = new CopyOnWriteArrayList<>();
+            java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> before = dev.testkit.harness.PacketTrace.tap;
+            dev.testkit.harness.PacketTrace.tap = p -> {
+                if (p instanceof ServerboundChatCommandPacket cp) {
+                    cmds.add(cp.command());
+                }
+            };
+            try {
+                List<int[]> rs = rows(c);
+                c.check(rs.get(3)[3] == 1, "the Instant Buy row is not clickable although its output is on the Bazaar");
+                c.check(click(c, rs.get(3)[2] + 2, rs.get(3)[1]), "a click on the Instant Buy row was not taken");
+                c.ticks(4);
+            } finally {
+                dev.testkit.harness.PacketTrace.tap = before;
+            }
+            Object ibCopied = c.onClient(mc -> Mod.staticCall(CC, "copiedForTest"));
+            c.check(cmds.equals(List.of("bz Tessellated Ender Pearl")), "the Instant Buy click sent " + cmds);
+            c.check("8".equals(ibCopied), "the Instant Buy click copied " + ibCopied + ", not 8");
+            close(c);
+            // The crafting table ("Craft Item") right after a recipe menu: its empty grid shows nothing, never the last recipe's rows.
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, new ContainerScreen(ChestMenu.sixRows(0, mc.player.getInventory(), new SimpleContainer(54)),
+                        mc.player.getInventory(), Component.literal("Craft Item")));
+                return null;
+            });
+            c.ticks(6);
+            c.check(lines(c).isEmpty(), "an empty Craft Item table shows leftover recipe rows: " + lines(c));
             close(c);
         } finally {
             Mod.set(CFG, "setEnabled", wasOn);
@@ -508,6 +547,7 @@ final class CraftCost1126Cases {
             c.note("lines: " + got);
             c.check(got.equals(List.of("Craft Cost  730+", "5x Alpha  500", "4x Beta  200", "1x Delta  30 BIN",
                     "1x Gamma  not on Bazaar", "Instant Buy  870+")), "panel text (no Makes line): " + got);
+            c.check(rows(c).get(5)[3] == 0, "the Instant Buy row is clickable although its output (Omega) is not on the Bazaar");
 
             int n0 = (Integer) c.onClient(mc -> Mod.staticCall(CC, "computesForTest"));
             c.ticks(20);
