@@ -4747,10 +4747,21 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     bats.add(b);
                 }
             }
-            bats.forEach(b -> b.kill(server.overworld()));
+            bats.forEach(b -> b.hurtServer(server.overworld(), server.overworld().damageSources().playerAttack(sp), 1000f));
         });
         boolean remembered = waitFor(ctx, 40, () -> logHas(killMark, "before the route"));
         ctx.waitTicks(30); // the body is gone
+        boolean gone = ctx.computeOnClient(mc -> {
+            for (var e : mc.level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.ambient.Bat) {
+                    return false;
+                }
+            }
+            return true;
+        });
+        if (!gone) {
+            wrong.add("the bat was not killed before the route (still in the world) - its rows prove nothing");
+        }
         keepRunMemory = true;
         try {
             note.accept(awaitRun(ctx, "a secret bat killed before the route (ar-confirm-1129)", true, () -> { }));
@@ -4761,6 +4772,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             wrong.add("the bat killed with no route running was never remembered (no 'before the route' line)");
         }
         note.accept(awaitRun(ctx, "a new run after that kill (control: nothing remembered)", false, () -> { }));
+        clearSecretBats(ctx);
         check(wrong.isEmpty(), String.join("; ", wrong));
     }
 
