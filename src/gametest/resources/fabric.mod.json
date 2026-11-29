@@ -208,6 +208,7 @@
 			"dev.testkit.gametest.SimChestClearTests",
 			"dev.testkit.gametest.SimKeyRoomTests",
 			"dev.testkit.gametest.SimWitherKeyUnseenTests",
+			"dev.testkit.gametest.SimBlockInstaClearTests",
 			"dev.testkit.gametest.SimPlannerGapsTests",
 			"dev.testkit.gametest.SimStrandCagesTests",
 			"dev.testkit.gametest.SimImapGapTests",
