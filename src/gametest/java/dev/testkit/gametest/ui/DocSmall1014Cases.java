@@ -87,7 +87,10 @@ final class DocSmall1014Cases {
             c.note("Architect's First Draft rows: " + a);
             int auto = indexOf(a, "Auto Get From Sack:");
             if (cheat) {
-                c.check(auto == a.size() - 1, "Auto Get From Sack is not the last row: " + a);
+                // Auto Restart Failed Puzzles (mod blazefail-restart-1127pm) is the one cheat row after it.
+                c.check(auto == a.size() - 1 || auto == a.size() - 2
+                        && a.get(a.size() - 1).startsWith("Auto Restart Failed Puzzles:"),
+                        "Auto Get From Sack is not the last row (or the last before Auto Restart Failed Puzzles): " + a);
                 c.check(auto > 0 && a.get(auto - 1).toLowerCase(Locale.ROOT).contains("cheat"),
                         "Auto Get From Sack is not directly under a cheat header: " + a);
             } else {
