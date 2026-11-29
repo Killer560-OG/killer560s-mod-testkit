@@ -36,6 +36,7 @@ public class MixinConnection {
             at = @At("HEAD"), require = 0)
     private void testkit$written(Packet<?> packet, ChannelFutureListener listener, boolean flush, CallbackInfo ci) {
         dev.testkit.harness.DigFlushProbe.onWritten(packet, flush);
+        dev.testkit.harness.UseRotationWatch.onWritten(packet);
     }
 
     @Inject(method = "channelRead0(Lio/netty/channel/ChannelHandlerContext;Lnet/minecraft/network/protocol/Packet;)V",

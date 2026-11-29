@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T05:30:40",
- "modSource": "lane-ac-estimate-1129",
- "modGitSha": "5cf0fcba912b42ffd31cf8df3d1315145c10fd22",
+ "generatedAt": "2026-11-29T12:11:48",
+ "modSource": "lane-mw-autocharge-noblink-1129",
+ "modGitSha": "e0ffa5381cd2563333a5d47e550cd09127cc7f68",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
