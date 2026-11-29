@@ -230,6 +230,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1123-walkgap-same-open_click", c -> caseWalkGapWarp(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
             s.test("62-argrim-1123-walkgap-same-tp", c -> caseWalkGapWarp(c, dev.testkit.gametest.SameTick.Act.TP, false));
             s.test("62-argrim-1123-walkgap-same-again", c -> caseWalkGapWarp(c, null, true));
+            // ar-useitem-attack-order-1129: a plain USE_ITEM node (an item's use, an empty-hand block click) and his own
+            // attack queued for the node's firing tick; the plain row is the timing control (no tick lost without it).
+            if (dev.testkit.gametest.mod.Mod.isCheat()) {
+                s.test("62-argrim-1129-usenode", c -> caseUseNodeAttack(c, false, false));
+                s.test("62-argrim-1129-usenode-same-attack", c -> caseUseNodeAttack(c, false, true));
+                s.test("62-argrim-1129-handnode-same-attack", c -> caseUseNodeAttack(c, true, true));
+            }
             // iw-campaign-1027: Inventory Walk on while a route sprints him and he clicks in his inventory, then closes it.
             s.test("62-argrim-1027-invwalk", GrimAutoRoutesTests::caseInvWalk);
             // ... and 62-argrim-play's whole route (its chest window keeps the route running) with Inventory Walk on.
@@ -5324,6 +5331,153 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             noteFlags(c, s);
         } finally {
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setLegitMode", false));
+        }
+    }
+
+    /**
+     * 62-argrim-1129-usenode* / handnode* (mod ar-useorder-1129): a route USE_ITEM node walked onto, an ender pearl's use
+     * ({@code hand} false) or an empty-hand lever click, with a mob in his crosshair. {@code attack}: his left click is
+     * queued for every tick from a step before the node until the route's use is on the wire or the route says it waited
+     * for his attack, so one lands in the node's firing tick. A use (or block click) followed by his attack in one server
+     * tick is experimental GrimAC PacketOrderI, so the node must let his attack go and send its use the very next tick:
+     * the wire must show both, never in one tick, the use one tick after his last attack. Without {@code attack} the
+     * node must act in its firing tick (no tick added when he does not click).
+     */
+    private static void caseUseNodeAttack(Session c, boolean hand, boolean attack) {
+        ClientGameTestContext ctx = c.ctx();
+        String label = (hand ? "handnode" : "usenode") + (attack ? " ATTACK" : "");
+        trapRoom(ctx, false);
+        resetRoutes(ctx);
+        arena(ctx, false);
+        int nx = hand ? 10 : 6;
+        int nz = hand ? 14 : 6;
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            JsonObject use;
+            if (hand) {
+                setBlocks(ctx, Map.of(new int[]{14, F + 1, 14}, "minecraft:stone",
+                        new int[]{13, F + 1, 14}, "minecraft:lever[face=wall,facing=west,powered=false]"));
+                use = node("USE_ITEM", nx, nz, -90f, 0f);
+            } else {
+                c.server().command("effect give @a minecraft:resistance 60 4 true");   // a pearl's landing costs health
+                session.hx().call("give", "slot", 5, "count", 16, "stack", "minecraft:ender_pearl[custom_data={id:\"ENDER_PEARL\"}]");
+                use = node("USE_ITEM", nx, nz, 0f, 20f);
+                use.addProperty("item", "ENDER_PEARL");
+            }
+            use.addProperty("start", true);
+            writeRoute(ctx, List.of(use));
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
+            // he walks in along the node's own look, so one mob 1.6 past the node is under his crosshair before and after
+            double fx = hand ? 7.5 : 6.5;
+            double fz = hand ? 14.5 : 4.2;
+            tpRel(ctx, fx, fz, hand ? -90f : 0f, 0f);
+            ctx.waitTicks(6);
+            if (attack) {
+                double[] z = ctx.computeOnClient(mc -> {
+                    Object frame = ModUnderTest.staticCall(FRAME, "current");
+                    Vec3 a = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), Vec3.class},
+                            new Object[]{frame, hand ? new Vec3(12.1, F, 14.5) : new Vec3(6.5, F, 8.1)});
+                    return new double[]{a.x, a.y, a.z};
+                });
+                c.server().command(String.format(Locale.ROOT, "summon zombie %.3f %.3f %.3f"
+                        + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}", z[0], z[1], z[2]));
+                ctx.waitTicks(5);
+            }
+            long mark = LogTap.mark();
+            if (attack) {
+                Vec3 nodeAt = ctx.computeOnClient(mc -> {
+                    Object frame = ModUnderTest.staticCall(FRAME, "current");
+                    return (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), Vec3.class},
+                            new Object[]{frame, new Vec3(nx + 0.5, F, nz + 0.5)});
+                });
+                java.util.concurrent.atomic.AtomicBoolean used = new java.util.concurrent.atomic.AtomicBoolean();
+                // His first click when he is a step from the node, then one every tick until the node's use is out or the
+                // route has said it let his attack go first (a real click, not a held autoclicker).
+                st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(dev.testkit.gametest.SameTick.Act.ATTACK,
+                                Integer.MAX_VALUE, p -> {
+                                    boolean u = p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
+                                            || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+                                    if (u) used.set(true);
+                                    return u;
+                                }, 7, 8)
+                        .armedBy(() -> Math.hypot(mc.player.getX() - nodeAt.x, mc.player.getZ() - nodeAt.z) < 1.0)
+                        .forceWhen(() -> !used.get() && !logHas(mark, "your attack goes out this tick - the use goes after")));
+            }
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            startSampling(ctx);
+            walkOnto(ctx, fx, fz, nx, nz);
+            boolean acted = waitFor(ctx, 80, () -> logHas(mark, "USE_ITEM acted "));
+            ctx.waitTicks(hand ? 10 : 30);   // the pearl's flight
+            dev.testkit.gametest.SameTick his = st;
+            if (his != null) {
+                ctx.runOnClient(mc -> his.close());
+            }
+            List<Sample> s = stopSampling(ctx);
+            List<dev.testkit.harness.WireCapture.Sent> wire = ctx.computeOnClient(mc -> {
+                List<dev.testkit.harness.WireCapture.Sent> l = dev.testkit.harness.WireCapture.snapshot();
+                dev.testkit.harness.WireCapture.stop();
+                return l;
+            });
+            // GrimAC's ticks on the wire: which carried the route's use, which his attack
+            int tick = 0;
+            int useTick = -1;
+            int lastAttackBeforeUse = -1;
+            int attacks = 0;
+            int shared = 0;
+            boolean useNow = false;
+            boolean attackNow = false;
+            for (dev.testkit.harness.WireCapture.Sent x : wire) {
+                String ty = x.type();
+                if (ty.contains("client_tick_end")) {
+                    shared += useNow && attackNow ? 1 : 0;
+                    useNow = false;
+                    attackNow = false;
+                    tick++;
+                } else if (ty.equals("minecraft:use_item") || ty.equals("minecraft:use_item_on")) {
+                    useTick = useTick < 0 ? tick : useTick;
+                    useNow = true;
+                } else if (ty.contains("attack") || ty.equals("minecraft:interact")) {
+                    attacks++;
+                    attackNow = true;
+                    lastAttackBeforeUse = useTick < 0 ? tick : lastAttackBeforeUse;
+                }
+            }
+            String actedLine = LogTap.since(mark).stream().filter(l -> l.contains("USE_ITEM acted ")).findFirst().orElse("-");
+            String what = label + ": use on wire tick " + useTick + ", his attacks " + attacks + " (last before the use on tick "
+                    + lastAttackBeforeUse + "), ticks carrying both " + shared + ", " + actedLine.substring(Math.max(0,
+                    actedLine.indexOf("Node #")));
+            c.note(what);
+            println(what);
+            noteFlags(c, s);   // GrimAC's lines first, so a flagged origin run shows them beside the wire
+            check(acted && useTick >= 0, label + ": the node's use never went out on the wire");
+            if (hand) {
+                check(String.valueOf(blockState(ctx, 13, F + 1, 14)).contains("powered=true"), label + ": the lever was not flipped");
+            }
+            if (!attack) {
+                check(actedLine.contains("acted 0 tick(s) after firing"), label + ": the node did not act in its firing tick ("
+                        + actedLine + ")");
+                return;
+            }
+            check(attacks > 0 && lastAttackBeforeUse >= 0, label + ": no attack of his on the wire before the use (nothing tested)");
+            check(shared == 0, label + ": his attack and the route's use went out in one server tick x" + shared);
+            check(useTick == lastAttackBeforeUse + 1, label + ": the use went on tick " + useTick + ", want the tick after his "
+                    + "attack (" + lastAttackBeforeUse + ")");
+            check(logHas(mark, "your attack goes out this tick - the use goes after"), label + ": the node never waited for his attack");
+            dev.testkit.gametest.SameTick.judge(c, st, label, dev.testkit.gametest.SameTick.Expect.APART);
+            st = null;
+        } finally {
+            dev.testkit.gametest.SameTick open = st;
+            if (open != null) {
+                ctx.runOnClient(mc -> open.close());
+            }
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+            if (attack) {
+                c.server().command("kill @e[tag=sametick]");
+            }
+            if (hand) {
+                setBlocks(ctx, Map.of(new int[]{14, F + 1, 14}, "minecraft:air", new int[]{13, F + 1, 14}, "minecraft:air"));
+            }
+            resetRoutes(ctx);
         }
     }
 
