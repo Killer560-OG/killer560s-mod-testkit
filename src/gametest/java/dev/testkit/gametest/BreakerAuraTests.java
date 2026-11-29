@@ -2210,6 +2210,10 @@ public class BreakerAuraTests implements FabricClientGameTest {
         if (Scenario.skip(name)) {
             return;
         }
+        if (menu && !dev.testkit.gametest.mod.Mod.isCheat()) {
+            Scenario.skipped(name, "legit jar (Breaker Aura is cheat-only)");
+            return;
+        }
         ModUnderTest.require(MOD_ID);
         boolean has = ctx.computeOnClient(mc -> ModUnderTest.hasMultiBreak());
         if (!has) {
