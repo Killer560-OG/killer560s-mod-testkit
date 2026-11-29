@@ -76,6 +76,7 @@ final class Pv0273Cases {
         MenuSuite.test(s, "1117-menu-pv0273-bag", Pv0273Cases::bag);
         MenuSuite.test(s, "1117-menu-pv0273-tuning", Pv0273Cases::tuning);
         MenuSuite.test(s, "1117-menu-pv0273-enrich", Pv0273Cases::enrich);
+        MenuSuite.test(s, "1129-menu-hyp-enrich-one", Pv0273Cases::enrichOne);
         MenuSuite.test(s, "1117-menu-pv0273-page", Pv0273Cases::page);
     }
 
@@ -240,6 +241,32 @@ final class Pv0273Cases {
         } finally {
             closeAll(close);
             ItemCases.clear(c, 0, 1, 2);
+        }
+    }
+
+    // ---- 1129-menu-hyp-enrich-one ---------------------------------------------------------------------------------
+
+    /** After 0.27.3 (11-17) one item, ACCESSORY_ENRICHMENT, is every enrichment: it prices the craft cost whatever the tag's stat. */
+    static void enrichOne(Session c) throws Exception {
+        List<AutoCloseable> close = new ArrayList<>();
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            PriceTooltipCases.Fake.bazaarOverride = PriceTooltipCases.BAZAAR.replace("\"PET_SKIN_ENDERMAN_X\"", "\"ACCESSORY_ENRICHMENT\"");
+            c.check(PriceTooltipCases.Fake.bazaarOverride.contains("ACCESSORY_ENRICHMENT"), "the enrichment row was not added");
+            PriceTooltipCases.Fake.lbinOverride = "{\"PV_ENRICH_A\":" + (long) BASE_A + "}";
+            PriceTooltipCases.Fake.itemsOverride = ITEMS;
+            close.add(PriceTooltipCases.loadPrices(c, cfg));
+            cfg.set(PriceTooltipCases.CFG, "ValueMode", Mod.enumValue(PriceTooltipCases.CFG + "$ValueMode", "NETWORTH"));
+            double one = c.onClient(mc -> ((Number) Mod.staticCall("pricetooltip.PriceData", "unitPrice", "ACCESSORY_ENRICHMENT")).doubleValue());
+            c.check(one > 0, "the fake Bazaar's ACCESSORY_ENRICHMENT has no price");
+            ItemStack crafted = PriceTooltipCases.give(c, 1, stack("PV_ENRICH_A", ",talisman_enrichment:\"critical_damage\""));
+            Map<String, Double> k = parts(c, crafted);
+            c.note("one-item enrichment parts " + k);
+            Double craft = k.get("Enrichment (craft cost)");
+            c.check(craft != null && Math.abs(craft - one) < 1, "craft cost part " + craft + ", expected the ACCESSORY_ENRICHMENT price " + one);
+            c.check(Math.abs(k.get("total") - (BASE_A + one)) < 1, "total " + k.get("total") + ", expected " + (BASE_A + one));
+        } finally {
+            closeAll(close);
+            ItemCases.clear(c, 1);
         }
     }
 
