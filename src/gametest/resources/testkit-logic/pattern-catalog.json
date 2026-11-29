@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T00:56:20",
- "modSource": "lane-reledger-fixes-d-1128-icefill",
- "modGitSha": "5526e7f13cab84aebcf4aa581ca1b84cf62752e5",
+ "generatedAt": "2026-11-29T01:12:09",
+ "modSource": "lane-map-names-1128",
+ "modGitSha": "9774730e0d8155cefe595ecfd1bc92c62367f1c6",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
