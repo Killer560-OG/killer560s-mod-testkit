@@ -150,11 +150,11 @@ public class DbCharges1129Tests implements FabricClientGameTest {
     private static void setRunStarted(ClientGameTestContext ctx, boolean v) {
         ctx.runOnClient(mc -> {
             try {
-                var f = Class.forName(WITHER_DOORS).getDeclaredField("mortSeen");
+                var f = Class.forName(WITHER_DOORS).getDeclaredField("mortLevel");
                 f.setAccessible(true);
-                f.setBoolean(null, v);
+                f.set(null, v ? mc.level : null);
             } catch (ReflectiveOperationException e) {
-                throw new AssertionError("cannot set the run-started flag", e);
+                throw new AssertionError("cannot set the run-started flag: " + e, e);
             }
         });
         need(runStarted(ctx) == v, "run-started flag did not take");
