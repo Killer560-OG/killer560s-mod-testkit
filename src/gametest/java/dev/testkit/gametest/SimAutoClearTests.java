@@ -1167,7 +1167,7 @@ public class SimAutoClearTests implements FabricClientGameTest {
      * full block of the room (within 20 blocks) that has one, where he is then put by a server teleport, waiting until
      * the client stands there on the ground. ZERO if none.
      */
-    private static BlockPos placeForHop(ClientGameTestContext ctx, String room) {
+    static BlockPos placeForHop(ClientGameTestContext ctx, String room) {
         Vec3 feet = ctx.computeOnClient(mc -> mc.player.position());
         boolean onFull = ctx.computeOnClient(mc -> {
             BlockPos under = BlockPos.containing(mc.player.getX(), mc.player.getY() - 0.01, mc.player.getZ());

@@ -199,12 +199,14 @@ public class MenuSuite implements FabricClientGameTest {
                     Networth1104Cases.register(s); // 1104-networth-*, 1104-menu-storage-pricetip (networth-1104)
                     Pv0273Cases.register(s); // 1117-menu-pv0273-* (pv0273-1117)
                     PvFit1118Cases.register(s); // 1118-*-pvfit-* (pvfit-1118)
+                    PvItems1128Cases.register(s); // 1128-logic-pv-item-looks (pv-item-textures-1128)
                     PvStyle1104Cases.register(s); // 1104-menu-pvstyle: the Profile Viewer's Styles (pvstyle-1104)
                     PvExact1124Cases.register(s); // 1124-menu-pvexact-*: each PV Style against its original (pv-styles-exact-1124)
                     PvPanorama1124Cases.register(s); // 1124-menu-pvexact-neupano: NEU Classic's panorama (pv-styles-exact-1124k)
                     HotmTree1118Cases.register(s); // 1118-menu-hotmtree: the HOTM perk tree (hotmtree-1118)
                     AnvilCases.register(s);
                     InvisibugTracer1125Cases.register(s); // 1125-menu-invisibug-tracer (invibug-tracer-1125)
+                    EnderNode1128Cases.register(s); // 1128-menu-endernode-switches (endernode-1128)
                     BazaarReskinCases.register(s);
                     PolishMenuCases.register(s); // 472, polish
                     // 491-499: the unified Auction House (API browser + reskinned real AH menus).
