@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T08:45:34",
- "modSource": "lane-automation-in-mod-screens-1126e",
- "modGitSha": "865473148e7e86efbdf0a618b0e7a375822bb68a",
+ "generatedAt": "2026-11-29T10:38:59",
+ "modSource": "lane-mw-autocharge-noblink-1129",
+ "modGitSha": "3010b9e153961fcf92c03547d28d475c3f021e6c",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
