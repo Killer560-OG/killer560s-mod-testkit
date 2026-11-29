@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T05:21:22",
- "modSource": "lane-rlfe-searchtime-door-warm-r",
- "modGitSha": "77886b135eab315999902579dff3b7664714867c",
+ "generatedAt": "2026-11-29T05:30:40",
+ "modSource": "lane-ac-estimate-1129",
+ "modGitSha": "5cf0fcba912b42ffd31cf8df3d1315145c10fd22",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
