@@ -78,7 +78,27 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private static final String COST_ICE = "1126-sim-instacost-icefill";
     private static final String COST_BLOOD = "1126-sim-instacost-bloodfirst";
     private static final String ICE_SOLVER = "1127-sim-ap-icefill-solver";
-    private static final List<String> COST_TRIPS = List.of(COST_QUIZ, COST_ICE, COST_BLOOD);
+    /**
+     * 1129-sim-instacost-quiz-mapwait (instaquiz-1129, killer560 2026-11-29: "it never goes and insta cleared a room from
+     * green ... it should have insta cleared pit"): COST_QUIZ with the dungeon map read only after the start. His 17:05 run
+     * made its first decision before the map was calibrated, so no room read as unshown and the Quiz trip went through Pit
+     * without insta clearing it. Here the sim holds its map ({@code SimKeyRoom.holdMapForTest}, absent on origin) and the
+     * rooms are armed 10 ticks after the start: the first decision must wait for the map and take the insta clear on the way.
+     */
+    private static final String MAPWAIT = "1129-sim-instacost-quiz-mapwait";
+    /**
+     * 1129-sim-autopilot-300-midstep (killer560 2026-11-29: "it keeps finishing rooms when it has 300 score instead of
+     * stopping mid auto route to clear rooms to finish the run"): Solo 300; at the start of the first Auto Clear after 2 s
+     * the sim's score is pushed past 300 (every room counted cleared, every secret found, five crypts, Paul). The finish
+     * decision must come within 60 ticks (the Score Calculator reads the tab once a second) and before that room's clear
+     * ends; origin finished the clear first.
+     */
+    private static final String MID300 = "1129-sim-autopilot-300-midstep";
+    private static final List<String> COST_TRIPS = List.of(COST_QUIZ, COST_ICE, COST_BLOOD, MAPWAIT);
+
+    private static boolean quizCase(String n) {
+        return n.equals(COST_QUIZ) || n.equals(MAPWAIT);
+    }
     /** Priority cases: the tick the trip's goal was reached (-1 none) and when each room was cleared (sim line). */
     private int goalTick = -1;
     private final Map<String, Integer> clearedAt = new HashMap<>();
@@ -146,7 +166,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     + " clear-everything-first order (1121-sim-acplan-clearthensecret)");
         }
         for (String n : new String[]{SOLO, PARTY_ON, PARTY_OFF, CLEAR_THEN, SKIP_BLOOD, INSTA, INSTA_AP, COST_ALL, COST_BIG,
-                COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER}) {
+                COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, MID300}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(n)) {
                 sims.add(n);
             }
@@ -391,7 +411,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             ModUnderTest.set(as, "setBloodFirst", name.equals(COST_BLOOD));
             if (allArm(name) || COST_TRIPS.contains(name) || name.equals(ICE_SOLVER)) {
                 Object auto = ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig");
-                boolean quiz = name.equals(COST_QUIZ);
+                boolean quiz = quizCase(name);
                 boolean ice = name.equals(COST_ICE) || name.equals(ICE_SOLVER);
                 ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", quiz || ice);
                 ModUnderTest.set(auto, "setAutoQuizEnabled", quiz);
@@ -425,7 +445,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         instaAt.clear();
         instaSeq.clear();
         onTheWay.clear();
-        if (name.equals(INSTA_AP) || allArm(name) || COST_TRIPS.contains(name)) {
+        boolean held = name.equals(MAPWAIT) && Boolean.TRUE.equals(ctx.computeOnClient(mc -> holdMap(true)));
+        if (!name.equals(MAPWAIT) && (name.equals(INSTA_AP) || allArm(name) || COST_TRIPS.contains(name))) {
             String why = ctx.computeOnClient(mc -> name.equals(INSTA_AP) ? armInsta() : armCost(name));
             if (why != null) {
                 row(name, false, why + " (the case could not act)");
@@ -437,6 +458,22 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         Set<String> routesDone = new HashSet<>();
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "startAutopilot"));
+        if (name.equals(MAPWAIT)) {
+            // The map comes in late, as on Hypixel: the rooms are armed (shown as unshown) only now.
+            ctx.waitTicks(10);
+            String why = ctx.computeOnClient(mc -> armCost(name));
+            ctx.runOnClient(mc -> holdMap(false));
+            System.out.println("[" + name + "] map held by the sim: " + held + " (false = a jar without the hold)");
+            if (why != null) {
+                row(name, false, why + " (the case could not act)");
+                lastPicks = null;
+                return;
+            }
+        }
+        int pushTick = -1;
+        int finishTick = -1;
+        String pushRoom = null;
+        boolean pushRoomDone = false;
         List<String[]> picks = new ArrayList<>();   // {kind, room, tick}
         Set<String> skipped = new HashSet<>();
         Set<String> keyRooms = new HashSet<>();
@@ -469,8 +506,14 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 if (l.contains("insta clear") || l.contains("Sim insta room")) {
                     instaLines.add(l);
                 }
+                if (name.equals(MID300) && pushTick >= 0 && finishTick < 0 && l.contains("| 300 reached - finishing")) {
+                    finishTick = tick;
+                }
                 Matcher rc = SIM_CLEARED.matcher(l);
                 if (rc.find()) {
+                    if (finishTick < 0 && rc.group(1).equals(pushRoom)) {
+                        pushRoomDone = true;
+                    }
                     simCleared.add(rc.group(1));
                     clearedAt.putIfAbsent(rc.group(1), tick);
                 }
@@ -480,7 +523,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                             instaSeq.add(r);
                         }
                     }
-                    if (l.contains("insta clear " + r + " first: the way to") && (name.equals(COST_QUIZ)
+                    if (l.contains("insta clear " + r + " first: the way to") && (quizCase(name)
                             ? l.contains("decide (Quiz first)") : name.equals(COST_ICE) ? l.contains("decide (Ice Fill first)")
                             : l.contains("BLOOD_FIRST"))) {
                         onTheWay.add(r);
@@ -515,9 +558,21 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 }
             }
             mark = upTo;
-            if (name.equals(COST_QUIZ) && goalTick < 0 && Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(
+            if (quizCase(name) && goalTick < 0 && Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(
                     "com.killer560.hub.puzzlesolvers.QuizState", "started")))) {
                 goalTick = tick;
+            }
+            if (name.equals(MID300) && pushTick < 0 && tick >= 40 && !picks.isEmpty()
+                    && picks.get(picks.size() - 1)[0].equals("CLEAR")
+                    && "AUTO_CLEAR".equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS, "phaseName")))
+                    && !simCleared.contains(picks.get(picks.size() - 1)[1])) {
+                pushTick = tick;
+                pushRoom = picks.get(picks.size() - 1)[1];
+                ctx.runOnClient(mc -> push300());
+                System.out.println("[" + name + "] score pushed past 300 at tick " + tick + " in " + pushRoom + "'s clear");
+            }
+            if (name.equals(MID300) && finishTick >= 0 && tick >= finishTick + 20) {
+                break;
             }
             if (name.equals(ICE_SOLVER) && !iceSolverOn && tick >= Integer.getInteger("testkit.iceSolverOffTicks", 2400)) {
                 break;   // solver off: two minutes of the run is plenty to show no trip to Ice Fill went out
@@ -560,9 +615,14 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         lastPicks = picks;
         lastTick = tick;
         switch (name) {
-            case INSTA_AP, COST_ALL, COST_BIG, COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER -> {
+            case INSTA_AP, COST_ALL, COST_BIG, COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT -> {
                 // judged by instaAp / instaCost
             }
+            case MID300 -> row(name, pushTick >= 0 && finishTick >= 0 && finishTick - pushTick <= 60 && !pushRoomDone,
+                    pushTick < 0 ? "no Auto Clear step to push the score in (the case could not act); " + did
+                            : "score pushed at " + pushTick + " in " + pushRoom + "'s clear; finish decided at " + finishTick
+                            + " (" + (finishTick < 0 ? "never" : (finishTick - pushTick) + " ticks after, 60 allowed") + "); the"
+                            + " clear " + (pushRoomDone ? "ran to its end first" : "was stopped") + "; last score read " + score);
             case SOLO -> {
                 // Per room (killer560 2026-11-26): a room's clear, then its secrets, then the next room's clear.
                 List<String> broken = new ArrayList<>();
@@ -903,7 +963,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     from.add((Integer) r);
                 }
             } else {
-                String goal = name.equals(COST_QUIZ) ? "Quiz" : "Ice Fill";
+                String goal = quizCase(name) ? "Quiz" : "Ice Fill";
                 int target = rooms.stream().filter(r -> goal.equals(r.name())).mapToInt(SimAutopilotTests.Status::id)
                         .findFirst().orElse(-1);
                 if (target < 0) {
@@ -1172,6 +1232,32 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         } catch (Exception ignored) {
             // the sandbox is emptied next start anyway
         }
+    }
+
+    /** Client thread: the sim's map hold (instaquiz-1129). @return false on a jar without it. */
+    private static boolean holdMap(boolean on) {
+        try {
+            ModUnderTest.staticCall("com.killer560.hub.roomsim.SimKeyRoom", "holdMapForTest", new Class<?>[]{boolean.class},
+                    new Object[]{on});
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Client thread: every room counted cleared, every secret found, five crypts and Paul - a 300 score. */
+    private static void push300() {
+        int rooms = (Integer) ModUnderTest.staticCall(SIM_SCORE, "roomsTotal");
+        int secrets = (Integer) ModUnderTest.staticCall(SIM_SCORE, "secretsTotal");
+        for (int i = (Integer) ModUnderTest.staticCall(SIM_SCORE, "roomsCleared"); i < rooms; i++) {
+            ModUnderTest.staticCall(SIM_SCORE, "roomCleared");
+        }
+        ModUnderTest.staticCall(SIM_SCORE, "creditRoomSecrets", new Class<?>[]{String.class, int.class},
+                new Object[]{"test-300", secrets});
+        for (int i = 0; i < 5; i++) {
+            ModUnderTest.staticCall(SIM_SCORE, "cryptBlown");
+        }
+        ModUnderTest.staticCall(SIM_SCORE, "setPaulEzpz", new Class<?>[]{boolean.class}, new Object[]{true});
     }
 
     private void row(String name, boolean pass, String detail) {
