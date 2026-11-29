@@ -1082,6 +1082,7 @@ public class UiSuite implements FabricClientGameTest {
                     // ---- every key row takes a mouse button (mod keybindmouse-1102, KeybindMouseCases) ----
                     UiCase.run(ctx, KeybindMouseCases.WALK, c -> KeybindMouseCases.walk(c, deny));
                     UiCase.run(ctx, KeybindMouseCases.GAME, KeybindMouseCases::game);
+                    UiCase.run(ctx, KeybindMouseCases.ESCAPE, KeybindMouseCases::escape);
                     // ---- Hide Potion Effects card and the menu search (mod effects-search-1102, EffectsSearchCases) ----
                     UiCase.run(ctx, "1102-ui-hide-effects", EffectsSearchCases::panel);
                     UiCase.run(ctx, "1102-ui-hide-effects-hud", EffectsSearchCases::hud);
