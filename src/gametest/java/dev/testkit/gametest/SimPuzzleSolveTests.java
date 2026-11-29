@@ -293,6 +293,62 @@ public final class SimPuzzleSolveTests {
     }
 
     /**
+     * "93-solve-creeperbeams-standeye" (mod playtest-1127am, his 11-27 Hypixel run: Creeper Beams stalled 6-11 ticks five
+     * times, each a warp sent the tick after AutoReposition's sneak, resent with the same look). With the sim casting a
+     * fresh-sneak use from the standing eye ({@link dev.testkit.harness.FreshSneakEye}), every reposition warp must land on
+     * its spot with no resend; the puzzle must be solved and at least two warps sent (the feature acted).
+     */
+    public static final class CreeperBeamsStandEye extends Base {
+        public CreeperBeamsStandEye() {
+            super(new Spec("creeperbeams-standeye", "Creeper Beams", "setAutoBeamsEnabled", "isAutoBeamsEnabled",
+                    "BeamsSolverConfig", "SimCreeperPuzzle", TERM_SLOT, false, 60, Approach.NONE,
+                    "BeamsSolverFeature.getActivePairs", "sim:SimCreeperPuzzle.connected"));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolveExtra() {
+                private int sent;
+                private int arrived;
+                private int resent;
+                private int lifted;
+                private int fresh;
+
+                @Override
+                void beforeAutoOn(ClientGameTestContext ctx) {
+                    dev.testkit.harness.FreshSneakEye.reset();
+                    dev.testkit.harness.FreshSneakEye.ticks = 2; // his run's misses: the use the tick after the sneak
+                    dev.testkit.harness.FreshSneakEye.enabled = true;
+                }
+
+                @Override
+                String verdict(ClientGameTestContext ctx, int solvedAt) {
+                    lifted = dev.testkit.harness.FreshSneakEye.lifted;
+                    dev.testkit.harness.FreshSneakEye.reset();
+                    for (String l : LogTap.since(mark)) {
+                        if (!l.contains("[AutoPuzzles]")) continue;
+                        if (l.contains(": warp sent onto ")) sent++;
+                        if (l.contains(": arrived on ")) arrived++;
+                        if (l.contains("sending the use again")) resent++;
+                        if (l.contains("now, the use next tick)")) fresh++;
+                    }
+                    if (sent < 2) return "only " + sent + " reposition warp(s) sent - the feature did not act";
+                    if (fresh < 1) return "no reposition started from an unsneaked stand - no fresh-sneak warp was tested";
+                    if (resent > 0) return resent + " reposition warp(s) got no landing and were sent again";
+                    if (arrived < sent) return (sent - arrived) + " of " + sent + " reposition warp(s) never landed on their spot";
+                    return null;
+                }
+
+                @Override
+                String summary() {
+                    return "warps " + sent + ", fresh-sneak starts " + fresh + ", arrived " + arrived + ", resent " + resent
+                            + ", standing-eye casts " + lifted;
+                }
+            };
+        }
+    }
+
+    /**
      * Boulder with Secret Aura OFF (killer560, 2026-10-06): the auto must walk down the stairs, press exactly the
      * solver's buttons, open the chest looking at it, then walk back out to the doorway. See {@link BoulderWatch}.
      */
@@ -438,6 +494,88 @@ public final class SimPuzzleSolveTests {
             super(new Spec("tictactoe", "Tic Tac Toe", "setAutoTicTacToeEnabled", "isAutoTicTacToeEnabled",
                     "TicTacToeSolverConfig", "SimTicTacToePuzzle", AOTV_SLOT, false, 60, Approach.NONE,
                     "TicTacToeSolverFeature.getBestMove"));
+        }
+    }
+
+    /**
+     * 93-solve-tictactoe-restart (mod blazefail-restart-1127pm, Auto Restart Failed Puzzles): a second puzzle type through
+     * the restart. Once the auto has placed its first mark the case has the sim report the room FAILED (what a lost game
+     * reports); with the switch on the mod must use the draft the sim hands over (its counter +1, no draft left), the sim
+     * resets the board, and Auto Tic Tac Toe must solve the reset board: the sim's solve comes AFTER the restart.
+     */
+    public static final class TicTacToeRestart extends Base {
+        public TicTacToeRestart() {
+            super(new Spec("tictactoe-restart", "Tic Tac Toe", "setAutoTicTacToeEnabled", "isAutoTicTacToeEnabled",
+                    "TicTacToeSolverConfig", "SimTicTacToePuzzle", AOTV_SLOT, false, 90, Approach.NONE,
+                    "TicTacToeSolverFeature.getBestMove"));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolveExtra() {
+                private static final String RESTART = "com.killer560.hub.autopuzzles.PuzzleRestart";
+                int before = -1;
+                int failAt = -1;
+                int resetAt = -1;
+                boolean judged;
+
+                private int restarts(ClientGameTestContext ctx) {
+                    return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(RESTART, "restartsForTest"));
+                }
+
+                @Override
+                boolean failExpected() {
+                    return true;
+                }
+
+                @Override
+                void configure(Object auto, Object cheat) {
+                    ModUnderTest.set(ModUnderTest.config("com.killer560.hub.architect.ArchitectDraftConfig"),
+                            "setAutoRestart", !judged);
+                }
+
+                @Override
+                void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+                    if (before < 0) {
+                        before = restarts(ctx);
+                    }
+                    if (failAt < 0 && solvedAt < 0 && ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(
+                            "com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle", "playerMarksForTest")) >= 1) {
+                        failAt = t;
+                        ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> ModUnderTest.staticCall(
+                                "com.killer560.hub.roomsim.puzzles.SimPuzzles", "reportFail",
+                                new Class<?>[]{String.class, String.class}, new Object[]{"Tic Tac Toe", "Tic Tac Toe"})));
+                    } else if (failAt >= 0 && resetAt < 0 && restarts(ctx) > before) {
+                        resetAt = t;
+                    }
+                }
+
+                @Override
+                boolean satisfied() {
+                    return resetAt >= 0;
+                }
+
+                @Override
+                String verdict(ClientGameTestContext ctx, int solvedAt) {
+                    judged = true;
+                    int after = restarts(ctx);
+                    if (failAt < 0) {
+                        return "the auto never placed a mark, so the case never failed the room - nothing tested";
+                    }
+                    if (resetAt < 0 || after - before != 1) {
+                        return "no restart: failed at tick " + failAt + ", PuzzleRestart's counter went " + before + " -> " + after;
+                    }
+                    if (solvedAt < resetAt) {
+                        return "the room was solved at tick " + solvedAt + ", not after the restart at tick " + resetAt;
+                    }
+                    return null;
+                }
+
+                @Override
+                String summary() {
+                    return "failed at tick " + failAt + ", draft used up by tick " + resetAt + " (restart counter +1)";
+                }
+            };
         }
     }
 
@@ -1222,7 +1360,7 @@ public final class SimPuzzleSolveTests {
                 return "FAIL - the auto did it but AutoPuzzleActivity never read working, so Auto Routes, Auto Secret "
                         + "and Auto Clear would not have held for it" + extra;
             }
-            if (failedAt > 0) {
+            if (failedAt > 0 && !(caseExtra != null && caseExtra.failExpected())) {
                 dumpEvidence(ctx, name, mark);
                 return String.format("FAIL - the sim marked the room FAILED at %.1fs%s", failedAt / 20.0, extra);
             }
