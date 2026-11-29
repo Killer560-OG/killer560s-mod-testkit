@@ -288,7 +288,7 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
         }
     }
 
-    private static void body(ClientGameTestContext ctx, List<String> failures, String trap, int rot, String tag,
+    static void body(ClientGameTestContext ctx, List<String> failures, String trap, int rot, String tag,
                              String north) {
         // ---- where the bundled route starts in this pasted trap ----------------------------------------------------------
         String placed = standOnTile(ctx, NX, NZ, 0, 0);
