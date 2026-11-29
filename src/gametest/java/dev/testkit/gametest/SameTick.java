@@ -457,6 +457,13 @@ public final class SameTick implements AutoCloseable {
         HELD
     }
 
+    private static volatile int lastBoth;
+
+    /** Server ticks that carried both, in the last case {@link #judge} closed. */
+    public static int lastBoth() {
+        return lastBoth;
+    }
+
     /** Stops his action, notes the counts, and fails a case that tested nothing or broke {@code want}. */
     public static void judge(dev.testkit.gametest.hx.Session c, SameTick st, String what, Expect want) {
         c.onClient(mc -> {
@@ -464,6 +471,7 @@ public final class SameTick implements AutoCloseable {
             return null;
         });
         String r = st.report();
+        lastBoth = st.both();
         c.note(what + " " + r);
         c.check(st.done() > 0, what + ": his action never went in (nothing tested)");
         c.check(st.featureWindows() > 0, what + ": the feature sent nothing (nothing tested; " + r + ")");
