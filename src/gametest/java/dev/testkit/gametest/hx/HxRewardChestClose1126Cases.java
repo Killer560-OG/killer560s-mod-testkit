@@ -1,5 +1,6 @@
 package dev.testkit.gametest.hx;
 
+import dev.testkit.gametest.ModScreenOpen;
 import dev.testkit.gametest.ModUnderTest;
 import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.mod.Mod;
@@ -39,6 +40,11 @@ final class HxRewardChestClose1126Cases {
         s.test("1126-same-rewardchest-close-click", c -> same(c, SameTick.Act.CLICK));
         s.test("1126-same-rewardchest-close-dig", c -> same(c, SameTick.Act.DIG));
         s.test("1126-rewardchest-player-screen", c -> same(c, null));
+        // menuclose-1129 (killer560: "something keeps closing my menus while auto clear is working"): the chest window the step
+        // opens takes his mod screen's place; when the step closes it, the SAME screen is back. Escape on it himself: not.
+        s.test("1129-rewardchest-keeps-menu", c -> keepsScreen(c, ModScreenOpen.Which.MENU, false));
+        s.test("1129-rewardchest-keeps-map", c -> keepsScreen(c, ModScreenOpen.Which.MAP, false));
+        s.test("1129-rewardchest-his-escape", c -> keepsScreen(c, ModScreenOpen.Which.MAP, true));
     }
 
     private static void hook() {
@@ -145,6 +151,79 @@ final class HxRewardChestClose1126Cases {
             for (int s : new int[]{4, 5}) {
                 c.hx().give(s, "minecraft:air");
             }
+        }
+    }
+
+    /** A mod screen open when the step opens its chest: back, as the same object, once the step closes the window; with his own
+     *  inventory key on the window, not back. Proves the chest opened and the step ran (it ends, a use_block reached the server). */
+    private static void keepsScreen(Session c, ModScreenOpen.Which which, boolean hisEscape) {
+        if (!Mod.isCheat()) {
+            c.note("legit jar: the auto puzzles are cheat-only");
+            return;
+        }
+        hook();
+        c.waitUntil("standing still", mc -> mc.player.onGround()
+                && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-4, 200);
+        double[] at = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
+        int x = (int) Math.floor(at[0]), y = (int) Math.floor(at[1]), z = (int) Math.floor(at[2]) + 2;
+        try {
+            c.onClient(mc -> {
+                ModUnderTest.set(ModUnderTest.config(CLOSE_CONFIG), "setEnabled", false);
+                return null;
+            });
+            setblock(c, x, y, z, "minecraft:chest[facing=north]");
+            c.waitUntil("the chest on the client", mc -> mc.level.getBlockState(new BlockPos(x, y, z))
+                    .getBlock() instanceof net.minecraft.world.level.block.ChestBlock, 100);
+            c.onClient(mc -> {
+                double dx = x + 0.5 - mc.player.getX(), dy = y + 0.5 - mc.player.getEyeY(), dz = z + 0.5 - mc.player.getZ();
+                float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+                mc.player.setYRot(mc.player.getYRot() + net.minecraft.util.Mth.wrapDegrees(yaw - mc.player.getYRot()));
+                mc.player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
+                return null;
+            });
+            c.ctx().waitTicks(3);
+            long since = c.hx().head();
+            net.minecraft.client.gui.screens.Screen mine = c.onClient(mc -> ModScreenOpen.open(mc, which));
+            c.ctx().waitTicks(3);
+            c.check(c.onClient(mc -> dev.testkit.compat.McCompat.screen(mc) == mine), "premise: the " + which + " did not open");
+            c.onClient(mc -> {
+                Mod.staticCall(WATER, "chestStartAtForTest", new BlockPos(x, y, z));
+                driving = true;
+                return null;
+            });
+            boolean seen = false;
+            boolean pressed = false;
+            for (int t = 0; t < 80 && active(c); t++) {
+                boolean win = c.onClient(mc -> dev.testkit.compat.McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>);
+                seen |= win;
+                if (win && hisEscape && !pressed) {
+                    pressed = true;
+                    c.ctx().getInput().pressKey(o -> o.keyInventory);
+                }
+                c.ctx().waitTick();
+            }
+            driving = false;
+            c.check(!active(c), "the reward chest step is still waiting after 80 ticks");
+            c.check(seen && !c.hx().events(since, "use_block").isEmpty(), "the chest window never opened over the " + which + " (nothing tested)");
+            c.ctx().waitTicks(5);
+            boolean back = c.onClient(mc -> dev.testkit.compat.McCompat.screen(mc) == mine);
+            String shown = c.onClient(ModScreenOpen::shown);
+            if (hisEscape) {
+                c.check(pressed && !back, "his own close brought the " + which + " back (screen " + shown + ")");
+            } else {
+                c.check(back, "the " + which + " was not put back after the chest window closed (screen " + shown + ")");
+            }
+            c.check(!windowOpen(c), "the chest window is still open");
+        } finally {
+            driving = false;
+            c.onClient(mc -> {
+                if (mc.player != null && mc.player.containerMenu != mc.player.inventoryMenu) {
+                    mc.player.closeContainer();
+                }
+                dev.testkit.compat.McCompat.setScreen(mc, null);
+                return null;
+            });
+            setblock(c, x, y, z, "minecraft:air");
         }
     }
 
