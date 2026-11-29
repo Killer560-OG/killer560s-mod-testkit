@@ -117,7 +117,7 @@ public class ZpewExtras1129Tests implements FabricClientGameTest {
                 }
             } finally {
                 bar(ctx, mana(500));
-                ctx.runOnClient(mc -> Mod.set(ZP_CFG, "setManaGate", true));
+                ctx.runOnClient(mc -> Mod.set(ZP_CFG, "setManaGate", false));
                 tearDown(ctx, hx);
             }
             check(problems.isEmpty(), "mana gate: " + problems);
