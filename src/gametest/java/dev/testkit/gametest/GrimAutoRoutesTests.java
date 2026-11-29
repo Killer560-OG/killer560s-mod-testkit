@@ -546,6 +546,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1127-same-lastcast-swap", c -> caseLastCast(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
                 s.test("62-argrim-1127-same-lastcast-tp", c -> caseLastCast(c, dev.testkit.gametest.SameTick.Act.TP, false));
                 s.test("62-argrim-1127-same-lastcast-second", c -> caseLastCast(c, null, true));
+                // ac-cast-ahead-1128: the trip row at 150 ms, where the Wither Impact in place goes out on the trip's predicted
+                // last landing a tick after the last warp, ahead of the landing's answer; his action lands in those ticks. The
+                // stall row freezes the connection 900 ms as the first trip starts.
+                s.test("62-argrim-1128-castahead", c -> caseCastAhead(c, null, false, false));
+                s.test("62-argrim-1128-same-castahead-use", c -> caseCastAhead(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, false));
+                s.test("62-argrim-1128-same-castahead-openclick", c -> caseCastAhead(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, false));
+                s.test("62-argrim-1128-same-castahead-attack", c -> caseCastAhead(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, false));
+                s.test("62-argrim-1128-same-castahead-swap", c -> caseCastAhead(c, dev.testkit.gametest.SameTick.Act.SWAP, false, false));
+                s.test("62-argrim-1128-same-castahead-tp", c -> caseCastAhead(c, dev.testkit.gametest.SameTick.Act.TP, false, false));
+                s.test("62-argrim-1128-same-castahead-second", c -> caseCastAhead(c, null, true, false));
+                s.test("62-argrim-1128-castahead-stall", c -> caseCastAhead(c, null, false, true));
                 s.test("62-argrim-1127-same-decide-use", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
                 s.test("62-argrim-1127-same-decide-swap", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
                 s.test("62-argrim-1127-same-decide-tp", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.TP, false));
@@ -6691,6 +6702,56 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(primed > 0, "the room's last cast in place never held the sneak (the prime was not tested)");
     }
 
+    /** Run every tick {@link #caseAutoClearHype} waits (62-argrim-1128-castahead-stall's lag spike); null = nothing. */
+    private static Runnable acEachTick;
+
+    /**
+     * 62-argrim-1128-*castahead* (mod ac-cast-ahead-1128): the trip row (hops off, a cast in place after each trip) at
+     * 150 ms each way, so every landing's answer is ticks away when the trip's last warp has gone. The cast must go out
+     * ahead of that answer ({@code AutoClearFeature.castsAhead}), each as one use on the wire
+     * ({@code ClearExecutor.usesAhead}, a Hyperion use line of util/RightClick each). {@code stall}: the connection is
+     * frozen both ways for 900 ms as the first trip starts, so warp, cast and answers all arrive late together.
+     */
+    private static void caseCastAhead(Session c, dev.testkit.gametest.SameTick.Act act, boolean second, boolean stall) {
+        String auto = "com.killer560.hub.autoclear.AutoClearFeature";
+        String ce = "com.killer560.hub.livemap.autoclear.ClearExecutor";
+        ClientGameTestContext ctx = c.ctx();
+        int a0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "castsAhead"));
+        int u0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(ce, "usesAhead"));
+        long m = LogTap.mark();
+        boolean[] spiked = {false};
+        ZpewCampaignTests.latency(ctx, 150);
+        if (stall) {
+            acEachTick = () -> {
+                if (!spiked[0] && logHas(m, "[AutoClear] etherwarp toward")) {
+                    spiked[0] = true;
+                    ctx.runOnClient(mc -> dev.testkit.harness.LagSpike.start(900L));
+                }
+            };
+        }
+        try {
+            caseAutoClearHype(c, act, second, false, true, "[AutoClear] etherwarp toward");
+        } finally {
+            acEachTick = null;
+            ZpewCampaignTests.latency(ctx, 0);
+        }
+        int casts = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "castsAhead")) - a0;
+        int uses = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(ce, "usesAhead")) - u0;
+        List<String> since = LogTap.since(m);
+        long lines = since.stream().filter(l -> l.contains("[AutoClear] Wither Impact in place sent ahead of the landing")).count();
+        long hypeUses = since.stream().filter(l -> l.contains("[RightClick] use seq") && l.contains("with HYPERION")).count();
+        long corrections = since.stream().filter(l -> l.contains("[Path] off the plan:")).count();
+        c.note("casts ahead of the landing " + casts + " (lines " + lines + "), uses ahead on the wire " + uses
+                + ", Hyperion uses " + hypeUses + ", trips off the plan " + corrections);
+        check(casts > 0, "no Wither Impact went ahead of a landing (the cast ahead was not tested)");
+        check(uses == casts && lines == casts && hypeUses >= casts, "casts ahead " + casts + " but uses ahead " + uses
+                + ", lines " + lines + ", Hyperion uses on the wire " + hypeUses);
+        if (stall) {
+            check(spiked[0] && dev.testkit.harness.LagSpike.held() >= 0 && dev.testkit.harness.LagSpike.releasedAt() > 0,
+                    "the lag spike never ran");
+        }
+    }
+
     /** His action for 62-argrim-1127-same-decide-* in {@link #caseClearHere}, armed by the route's end; null = none. */
     private static dev.testkit.gametest.SameTick.Act decideAct;
     private static boolean decideSecond;
@@ -6833,6 +6894,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         int[] resync = {-1};   // ticks the AOTV has been in the slot, -2 once the Hyperion is back
         int[] restoreAt = {-1};
         Runnable resyncTick = () -> {
+            if (acEachTick != null) {
+                acEachTick.run();
+            }
             if (resync[0] < 0) {
                 return;
             }
