@@ -35,6 +35,7 @@
 			"dev.testkit.gametest.ZpewCampaignTests",
 			"dev.testkit.gametest.ZpewMultiTickTests",
 			"dev.testkit.gametest.ZpewLooksTests",
+			"dev.testkit.gametest.ZpewExtras1129Tests",
 			"dev.testkit.gametest.CheatExtrasTests",
 			"dev.testkit.gametest.GrimLaunchItemsTests",
 			"dev.testkit.gametest.SimLaunchItemsTests",
