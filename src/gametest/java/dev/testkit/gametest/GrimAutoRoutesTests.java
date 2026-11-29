@@ -565,6 +565,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1127-same-lastcast-swap", c -> caseLastCast(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
                 s.test("62-argrim-1127-same-lastcast-tp", c -> caseLastCast(c, dev.testkit.gametest.SameTick.Act.TP, false));
                 s.test("62-argrim-1127-same-lastcast-second", c -> caseLastCast(c, null, true));
+                // ac-cast-ahead-1128: the trip row at 150 ms, where the Wither Impact in place goes out on the trip's predicted
+                // last landing a tick after the last warp, ahead of the landing's answer; his action lands in those ticks. The
+                // stall row freezes the connection 900 ms as the first trip starts.
+                s.test("62-argrim-1128-castahead", c -> caseCastAhead(c, null, false, false));
+                s.test("62-argrim-1128-same-castahead-use", c -> caseCastAhead(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, false));
+                s.test("62-argrim-1128-same-castahead-openclick", c -> caseCastAhead(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, false));
+                s.test("62-argrim-1128-same-castahead-attack", c -> caseCastAhead(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, false));
+                s.test("62-argrim-1128-same-castahead-swap", c -> caseCastAhead(c, dev.testkit.gametest.SameTick.Act.SWAP, false, false));
+                s.test("62-argrim-1128-same-castahead-tp", c -> caseCastAhead(c, dev.testkit.gametest.SameTick.Act.TP, false, false));
+                s.test("62-argrim-1128-same-castahead-second", c -> caseCastAhead(c, null, true, false));
+                s.test("62-argrim-1128-castahead-stall", c -> caseCastAhead(c, null, false, true));
                 s.test("62-argrim-1127-same-decide-use", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
                 s.test("62-argrim-1127-same-decide-swap", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
                 s.test("62-argrim-1127-same-decide-tp", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.TP, false));
@@ -6774,6 +6785,102 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(primed > 0, "the room's last cast in place never held the sneak (the prime was not tested)");
     }
 
+    private static int acCount(ClientGameTestContext ctx, String cls, String method) {
+        return ctx.computeOnClient(mc -> {
+            try {
+                return (Integer) ModUnderTest.staticCall(cls, method);
+            } catch (RuntimeException | Error e) {
+                return -1;
+            }
+        });
+    }
+
+    /** {@link #caseAutoClearHype}'s SameTick also puts his action in on every tick this holds; null = never. */
+    private static java.util.function.BooleanSupplier acForce;
+
+    /** Run every tick {@link #caseAutoClearHype} waits (62-argrim-1128-castahead-stall's lag spike); null = nothing. */
+    private static Runnable acEachTick;
+
+    /**
+     * 62-argrim-1128-*castahead* (mod ac-cast-ahead-1128): the trip row (hops off, a cast in place after each trip) at
+     * 150 ms each way, so every landing's answer is ticks away when the trip's last warp has gone. The cast must go out
+     * ahead of that answer ({@code AutoClearFeature.castsAhead}), each as one use on the wire
+     * ({@code ClearExecutor.usesAhead}, a Hyperion use line of util/RightClick each). {@code stall}: the connection is
+     * frozen both ways for 900 ms as the first trip starts, so warp, cast and answers all arrive late together.
+     */
+    private static void caseCastAhead(Session c, dev.testkit.gametest.SameTick.Act act, boolean second, boolean stall) {
+        String auto = "com.killer560.hub.autoclear.AutoClearFeature";
+        String ce = "com.killer560.hub.livemap.autoclear.ClearExecutor";
+        ClientGameTestContext ctx = c.ctx();
+        // Read tolerantly: a jar from before the cast ahead (an origin check of GrimAC's verdict) has none of these.
+        int a0 = acCount(ctx, auto, "castsAhead");
+        int u0 = acCount(ctx, ce, "usesAhead");
+        int h0 = acCount(ctx, auto, "turnsHandedBack");
+        long m = LogTap.mark();
+        boolean[] spiked = {false};
+        ZpewCampaignTests.latency(ctx, 150);
+        if (stall) {
+            acEachTick = () -> {
+                if (!spiked[0] && logHas(m, "[AutoClear] etherwarp toward")) {
+                    spiked[0] = true;
+                    ctx.runOnClient(mc -> dev.testkit.harness.LagSpike.start(900L));
+                }
+            };
+        }
+        if (act == dev.testkit.gametest.SameTick.Act.USE_CLICK && a0 >= 0) {
+            // His right click also in the END of every tick a cast went ahead: it is sent the tick after, while the look
+            // is still held down for that landing (a click every third tick met it in under half the runs).
+            int[] seen = {a0};
+            acForce = () -> {
+                int n;
+                try {
+                    n = (Integer) ModUnderTest.staticCall(auto, "castsAhead");
+                } catch (RuntimeException | Error e) {
+                    return false;
+                }
+                boolean went = n > seen[0];
+                seen[0] = n;
+                return went;
+            };
+        }
+        try {
+            caseAutoClearHype(c, act, second, false, true, "[AutoClear] etherwarp toward");
+        } finally {
+            acEachTick = null;
+            acForce = null;
+            ZpewCampaignTests.latency(ctx, 0);
+        }
+        int casts = acCount(ctx, auto, "castsAhead") - a0;
+        int uses = acCount(ctx, ce, "usesAhead") - u0;
+        int handed = acCount(ctx, auto, "turnsHandedBack") - h0;
+        int shared = dev.testkit.gametest.SameTick.lastBoth();
+        if (a0 < 0) {
+            c.note("a jar without the cast ahead: only GrimAC's verdict on this row counts (ticks shared " + shared + ")");
+            return;
+        }
+        List<String> since = LogTap.since(m);
+        long lines = since.stream().filter(l -> l.contains("[AutoClear] Wither Impact in place sent ahead of the landing")).count();
+        long hypeUses = since.stream().filter(l -> l.contains("[RightClick] use seq") && l.contains("with HYPERION")).count();
+        long corrections = since.stream().filter(l -> l.contains("[Path] off the plan:")).count();
+        c.note("casts ahead of the landing " + casts + " (lines " + lines + "), uses ahead on the wire " + uses
+                + ", Hyperion uses " + hypeUses + ", trips off the plan " + corrections);
+        check(casts > 0, "no Wither Impact went ahead of a landing (the cast ahead was not tested)");
+        if (act == dev.testkit.gametest.SameTick.Act.USE_CLICK && h0 >= 0) {
+            // His block click while the look is held down for the landing: the look must have been handed back for it.
+            c.note("ticks the held-down look was handed back for his click: " + handed);
+            check(handed > 0, "his click never met the look held down for a landing (the hand-back was not tested)");
+        } else if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || act == dev.testkit.gametest.SameTick.Act.TP) {
+            // Not SWAP: the trip yields its tick to his hotbar key, so the two never share one (as in the 1127 rows).
+            check(shared > 0, "no server tick carried both his " + act + " and a packet of the trip's (nothing tested)");
+        }
+        check(uses == casts && lines == casts && hypeUses >= casts, "casts ahead " + casts + " but uses ahead " + uses
+                + ", lines " + lines + ", Hyperion uses on the wire " + hypeUses);
+        if (stall) {
+            check(spiked[0] && dev.testkit.harness.LagSpike.held() >= 0 && dev.testkit.harness.LagSpike.releasedAt() > 0,
+                    "the lag spike never ran");
+        }
+    }
+
     /** His action for 62-argrim-1127-same-decide-* in {@link #caseClearHere}, armed by the route's end; null = none. */
     private static dev.testkit.gametest.SameTick.Act decideAct;
     private static boolean decideSecond;
@@ -6907,7 +7014,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, every,
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                             || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
-                    .armedBy(() -> logHas(m, armLine)));
+                    .armedBy(() -> logHas(m, armLine)).forceWhen(acForce));
         }
         // 62-argrim-1125-hype-resync: as Auto Clear starts (its first hop needs the Hyperion) the server rewrites the
         // Hyperion's slot with another item (GrimAC's resync of a refused block click wrote the AOTV the server thread still
@@ -6916,6 +7023,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         int[] resync = {-1};   // ticks the AOTV has been in the slot, -2 once the Hyperion is back
         int[] restoreAt = {-1};
         Runnable resyncTick = () -> {
+            if (acEachTick != null) {
+                acEachTick.run();
+            }
             if (resync[0] < 0) {
                 return;
             }
