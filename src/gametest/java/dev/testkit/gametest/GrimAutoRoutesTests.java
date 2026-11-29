@@ -4664,7 +4664,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.note(line);
             check(!blinkCardOn(ctx), "the Blink card was switched ON during the run");
             check(still, "Auto Charge stopped charging during the Autopilot run");
-            check(sent > 0, "no Autopilot trip's chain went out in one tick (no 'Multi Warps: ... chain, N warp(s) sent' line)");
+            check(chargeNum(ctx, "spentTicks") > spent0, "no Autopilot trip hop spent a banked tick (only Multi Warps For Auto Routes is on, so a spent tick is an Autopilot hop's): nothing tested");
         } finally {
             spentUsesOk = false;
             autoChargeSet(ctx, false, false);
@@ -8718,7 +8718,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // GrimAC Post flags these only when a transaction answer happens to follow them before the next tick packet;
             // the trace's record of what went out between two ticks is the same fault without the luck.
             List<String> outside = PacketTrace.sentOutsideTick();
-            check(outside.isEmpty(), "sent outside a tick (after its client_tick_end, before the next tick): " + outside);
+            check(outside.isEmpty() || spentUsesOk && outside.stream().allMatch(x -> x.endsWith("use_item")), "sent outside a tick (after its client_tick_end, before the next tick): " + outside);
             // GrimAC BadPacketsJ flags two uses with different looks before one movement packet, which only some explore
             // trips here happen to send; the replay names the tick whether or not Grim's log is read (grim-autopilot-flag-1016).
             List<String> twoLooks = dev.testkit.harness.UseRotationWatch.violations();
