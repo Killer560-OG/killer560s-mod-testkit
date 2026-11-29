@@ -49,6 +49,10 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
     /** ap-quizfill-1122 (his 11-22 F7: Ice Fill found at 20:09:01, done 83 s later): the same floor as Dungeons Autopilot with
      *  Quiz First off and Ice Fill First on - the first trip must be Ice Fill, and Auto Ice Fill must finish it. */
     private static final String ICE_PILOT = "1122-sim-icefill-first-pilot";
+    /** reledger-fixes-d-1128 (his 11-27 11:18 PM run): the same run as {@link #ICE_PILOT}, judged on the waits around Auto Ice
+     *  Fill: hop 0 goes within a tick of the path (the map trip's landing held it 6), the chest step begins in the tick the
+     *  fill reads done, and the Autopilot does not pick the puzzle again to wait for the map's check. */
+    private static final String ICE_HANDOFF = "1128-sim-icefill-handoff";
     private static final String SIM_QUIZ = "com.killer560.hub.roomsim.puzzles.SimQuizPuzzle";
     private static final String QUIZ_STATE = "com.killer560.hub.puzzlesolvers.QuizState";
     private static final String SOLVER = "com.killer560.hub.puzzlesolvers.QuizSolverFeature";
@@ -95,7 +99,8 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         boolean timing = !Scenario.skip(TIMING);
         boolean plan = !Scenario.skip(PLAN);
         boolean icePilot = !Scenario.skip(ICE_PILOT);
-        if (!timing && !plan && !icePilot) {
+        boolean iceHandoff = !Scenario.skip(ICE_HANDOFF);
+        if (!timing && !plan && !icePilot && !iceHandoff) {
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -115,6 +120,11 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             List<String> f3 = new ArrayList<>();
             run(ctx, ICE_PILOT, f3, () -> plan(ctx, f3, ICE_PILOT));
             failures.addAll(f3);
+        }
+        if (iceHandoff) {
+            List<String> f4 = new ArrayList<>();
+            run(ctx, ICE_HANDOFF, f4, () -> plan(ctx, f4, ICE_HANDOFF));
+            failures.addAll(f4);
         }
         if (!failures.isEmpty()) {
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
@@ -412,8 +422,9 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             ModUnderTest.set(ar, "setStartFromStartNodeOnly", true);
             ModUnderTest.call(ar, "setHeight", new Class<?>[]{float.class}, new Object[]{1.0f});
             Object as = ModUnderTest.config(AS_CONFIG);
-            ModUnderTest.set(as, "setQuizFirst", !name.equals(ICE_PILOT));
-            if (name.equals(ICE_PILOT)) {
+            boolean iceRun = name.equals(ICE_PILOT) || name.equals(ICE_HANDOFF);
+            ModUnderTest.set(as, "setQuizFirst", !iceRun);
+            if (iceRun) {
                 ModUnderTest.set(as, "setBloodFirst", false);
                 ModUnderTest.set(as, "setDoPuzzles", true);
             }
@@ -493,6 +504,10 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         SimAutoSecretTests.writeRoutes(ctx, routes);
         if (name.equals(ICE_PILOT)) {
             icePilot(ctx, failures);
+            return;
+        }
+        if (name.equals(ICE_HANDOFF)) {
+            iceHandoff(ctx, failures);
             return;
         }
 
@@ -622,6 +637,96 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
      * {@link #ICE_PILOT}: Dungeons Autopilot on the planned floor (Quiz First off): its first trip is Ice Fill ("[AutoSecret] Ice
      * Fill first" before any other target, puzzle or route) and Auto Ice Fill finishes it ("[AutoSecret] Ice Fill done").
      */
+    private static final java.util.regex.Pattern TICK_OF = java.util.regex.Pattern.compile("\\(tick (\\d+)\\)|tick=(\\d+)");
+
+    private static long tickOf(String line) {
+        java.util.regex.Matcher m = line == null ? null : TICK_OF.matcher(line);
+        long t = -1;
+        while (m != null && m.find()) {
+            t = Long.parseLong(m.group(1) != null ? m.group(1) : m.group(2));
+        }
+        return t;
+    }
+
+    private static String firstWith(List<String> log, int from, String text) {
+        for (int i = Math.max(0, from); i < log.size(); i++) {
+            if (log.get(i).contains(text)) {
+                return log.get(i);
+            }
+        }
+        return null;
+    }
+
+    /** {@link #ICE_HANDOFF}: see the constant. Every tick is read off the mod's own log lines. */
+    private static void iceHandoff(ClientGameTestContext ctx, List<String> failures) {
+        long mark = LogTap.mark();
+        if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
+            failures.add("Dungeons Autopilot refused to start");
+            return;
+        }
+        boolean done = false;
+        for (int t = 0; t < 20 * 120 && !done; t += 10) {
+            ctx.waitTicks(10);
+            done = LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoSecret] Ice Fill done"))
+                    || !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"));
+        }
+        ctx.waitTicks(60);
+        List<String> log = LogTap.since(mark);
+        String built = null;
+        String hop0 = null;
+        int doneAt = -1;
+        for (int i = 0; i < log.size(); i++) {
+            String l = log.get(i);
+            if (hop0 == null && l.contains("[AutoIceFill] path built:")) {
+                built = l;
+            }
+            if (hop0 == null && l.contains("[AutoIceFill] hop 0 -> 1:")) {
+                hop0 = l;
+            }
+            if (doneAt < 0 && l.contains("[AutoSecret] Ice Fill done")) {
+                doneAt = i;
+            }
+        }
+        String held = firstWith(log, 0, "[AutoIceFill] hop 0 held back by the action gate");
+        String fillDone = firstWith(log, 0, "[AutoIceFill] done: the finish tile");
+        String chest = firstWith(log, 0, "Ice Fill: solved - claiming the reward chest");
+        String again = doneAt < 0 ? null : firstWith(log, doneAt, "[AutoSecret] autopilot: puzzle Ice Fill");
+        String next = null;
+        for (int i = Math.max(0, doneAt + 1); doneAt >= 0 && i < log.size() && next == null; i++) {
+            String l = log.get(i);
+            if (l.contains("[AutoSecret] autopilot: ") || l.contains("[AutoSecret] handing ")
+                    || l.contains("[AutoSecret] target ")) {
+                next = l.replaceAll("^.*\\[AutoSecret\\] ", "");
+            }
+        }
+        long wait0 = tickOf(hop0) - tickOf(built);
+        long chestGap = tickOf(chest) - tickOf(fillDone);
+        println(ICE_HANDOFF, "path built tick " + tickOf(built) + ", hop 0 tick " + tickOf(hop0) + " (" + wait0
+                + " tick(s) later, held by the gate: " + (held != null) + "); fill done tick " + tickOf(fillDone)
+                + ", chest step tick " + tickOf(chest) + "; next step after Ice Fill: " + next);
+        if (hop0 == null || built == null || doneAt < 0 || fillDone == null) {
+            failures.add("Auto Ice Fill did not run to its end under the Autopilot (hop 0 " + (hop0 != null) + ", done "
+                    + (doneAt >= 0) + ") - nothing judged");
+            return;
+        }
+        if (wait0 > 1) {
+            failures.add("hop 0 went " + wait0 + " tick(s) after the path was built (1 allowed)"
+                    + (held != null ? " - held back by the action gate" : ""));
+        }
+        if (chest == null) {
+            failures.add("the reward chest step never began");
+        } else if (chestGap != 0) {
+            failures.add("the chest step began " + chestGap + " tick(s) after the fill read done (same tick wanted)");
+        }
+        if (again != null) {
+            failures.add("the Autopilot picked the puzzle Ice Fill again after Auto Ice Fill was done (it then waits for"
+                    + " the map's check)");
+        }
+        if (next == null) {
+            failures.add("no next step was decided within 60 ticks of Ice Fill done");
+        }
+    }
+
     private static void icePilot(ClientGameTestContext ctx, List<String> failures) {
         long mark = LogTap.mark();
         if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
