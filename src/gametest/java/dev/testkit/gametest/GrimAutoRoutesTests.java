@@ -6702,6 +6702,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(primed > 0, "the room's last cast in place never held the sneak (the prime was not tested)");
     }
 
+    private static int acCount(ClientGameTestContext ctx, String cls, String method) {
+        return ctx.computeOnClient(mc -> {
+            try {
+                return (Integer) ModUnderTest.staticCall(cls, method);
+            } catch (RuntimeException | Error e) {
+                return -1;
+            }
+        });
+    }
+
     /** Run every tick {@link #caseAutoClearHype} waits (62-argrim-1128-castahead-stall's lag spike); null = nothing. */
     private static Runnable acEachTick;
 
@@ -6716,8 +6726,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         String auto = "com.killer560.hub.autoclear.AutoClearFeature";
         String ce = "com.killer560.hub.livemap.autoclear.ClearExecutor";
         ClientGameTestContext ctx = c.ctx();
-        int a0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "castsAhead"));
-        int u0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(ce, "usesAhead"));
+        // Read tolerantly: a jar from before the cast ahead (an origin check of GrimAC's verdict) has none of these.
+        int a0 = acCount(ctx, auto, "castsAhead");
+        int u0 = acCount(ctx, ce, "usesAhead");
+        int h0 = acCount(ctx, auto, "turnsHandedBack");
         long m = LogTap.mark();
         boolean[] spiked = {false};
         ZpewCampaignTests.latency(ctx, 150);
@@ -6735,8 +6747,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             acEachTick = null;
             ZpewCampaignTests.latency(ctx, 0);
         }
-        int casts = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "castsAhead")) - a0;
-        int uses = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(ce, "usesAhead")) - u0;
+        int casts = acCount(ctx, auto, "castsAhead") - a0;
+        int uses = acCount(ctx, ce, "usesAhead") - u0;
+        int handed = acCount(ctx, auto, "turnsHandedBack") - h0;
+        int shared = dev.testkit.gametest.SameTick.lastBoth();
+        if (a0 < 0) {
+            c.note("a jar without the cast ahead: only GrimAC's verdict on this row counts (ticks shared " + shared + ")");
+            return;
+        }
         List<String> since = LogTap.since(m);
         long lines = since.stream().filter(l -> l.contains("[AutoClear] Wither Impact in place sent ahead of the landing")).count();
         long hypeUses = since.stream().filter(l -> l.contains("[RightClick] use seq") && l.contains("with HYPERION")).count();
@@ -6744,6 +6762,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.note("casts ahead of the landing " + casts + " (lines " + lines + "), uses ahead on the wire " + uses
                 + ", Hyperion uses " + hypeUses + ", trips off the plan " + corrections);
         check(casts > 0, "no Wither Impact went ahead of a landing (the cast ahead was not tested)");
+        if (act == dev.testkit.gametest.SameTick.Act.USE_CLICK && h0 >= 0) {
+            // His block click while the look is held down for the landing: the look must have been handed back for it.
+            c.note("ticks the held-down look was handed back for his click: " + handed);
+            check(handed > 0, "his click never met the look held down for a landing (the hand-back was not tested)");
+        } else if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || act == dev.testkit.gametest.SameTick.Act.SWAP
+                || act == dev.testkit.gametest.SameTick.Act.TP) {
+            check(shared > 0, "no server tick carried both his " + act + " and a packet of the trip's (nothing tested)");
+        }
         check(uses == casts && lines == casts && hypeUses >= casts, "casts ahead " + casts + " but uses ahead " + uses
                 + ", lines " + lines + ", Hyperion uses on the wire " + hypeUses);
         if (stall) {
