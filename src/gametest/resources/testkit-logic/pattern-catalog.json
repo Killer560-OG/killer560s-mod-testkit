@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T22:33:55",
- "modSource": "lane-rlf1127-hopblock",
- "modGitSha": "1beffff9a25934b7e0aa286055f5017d642b1ca4",
+ "generatedAt": "2026-11-28T22:58:42",
+ "modSource": "lane-pv-item-textures-1128",
+ "modGitSha": "13ef9a135a61d36c1ff848924f3b3bee8b1c6e77",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
