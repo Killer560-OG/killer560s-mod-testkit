@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T23:27:34",
- "modSource": "lane-rlfc-cryptnokill-r",
- "modGitSha": "7736f166da3767f790c5baf1a6e809d099dcb977",
+ "generatedAt": "2026-11-28T23:59:29",
+ "modSource": "lane-ac-cast-ahead-1128",
+ "modGitSha": "321f59442dec23d45057d51e3a22e0ba7e31ffca",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
