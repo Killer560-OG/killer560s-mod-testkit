@@ -333,6 +333,7 @@
 			"dev.testkit.gametest.SimPuzzleSpeedTests$LowerBlazeLateList",
 			"dev.testkit.gametest.SimPuzzleSpeedTests$LowerBlazeRestart",
 			"dev.testkit.gametest.SimPuzzleSolveTests$TicTacToeRestart",
+			"dev.testkit.gametest.SimPuzzleSolveTests$TicTacToeRestart$AutoOff",
 			"dev.testkit.gametest.SimPuzzleSpeedTests$HigherBlazeSpeed",
 			"dev.testkit.gametest.SimPuzzleDoneTests$CreeperBeamsDone",
 			"dev.testkit.gametest.SimPuzzleDoneTests$ThreeWeirdosDone",
