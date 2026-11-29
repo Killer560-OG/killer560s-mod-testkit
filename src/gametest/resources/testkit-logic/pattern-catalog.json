@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T20:03:24",
- "modSource": "lane-rlf1127-swallow",
- "modGitSha": "fe34c8aace7408f7147a3b3d96177c4d0184706e",
+ "generatedAt": "2026-11-28T20:21:43",
+ "modSource": "lane-tictactoe-timing-origin-1128",
+ "modGitSha": "3db4a20e40f4b7405373a220fc7db20795376175",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
