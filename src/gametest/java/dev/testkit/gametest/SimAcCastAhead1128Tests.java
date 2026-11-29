@@ -30,7 +30,7 @@ import java.util.List;
  *   <li><b>1128-sim-ac-castahead</b>: every trip whose first use after its last warp came within 10 ticks is a gap. Asserts
  *       the floor cleared, at least {@link #MIN_AHEAD} casts went ahead of their landing ({@code castsAhead}, a use on the
  *       wire per cast: {@code ClearExecutor.usesAhead}) and at least {@link #MIN_ONE_TICK_PCT}% of the gaps are one tick.
- *       Prints the gap histogram and the room ticks for comparing with an origin jar (no counter there, gaps 2+: FAIL).</li>
+ *       Prints the gap histogram and the room ticks for comparing with an origin jar (no counter there, gaps of 2 or more ticks: FAIL).</li>
  *   <li><b>1128-sim-ac-castahead-blocked</b>: the predicted landing is made wrong. On the server thread, as the LAST warp
  *       of a mob trip arrives (before the sim resolves it), a stone block is put in the warp's line 3 blocks short of
  *       where it would land - after the client cast. The warp lands on the stone (or nowhere), the cast sent ahead goes
