@@ -5236,7 +5236,7 @@ final class HxBloodCampCases {
             double arc = 0;
             StringBuilder sb = new StringBuilder();
             for (int run = 0; run < 4; run++) {
-                stand(c, 26.6f + 175f, 4f);
+                stand(c, 26.6f - 175f, 4f); // inside -180..180: the server teleport wraps the yaw, and a client 360 off it is a Grim AimModulo360 flag of the case itself
                 Trip t = trip(c, Mob.FRAGILE, false, 12, null);
                 List<float[]> st = steps(t.looks);
                 int a = -1;
