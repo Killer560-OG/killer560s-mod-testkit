@@ -207,6 +207,17 @@ final class HxBloodCampCases {
                 });
             }
         }
+        // bloodcamp-move-1129-b: Move Around's Wall Corner (wait in a wall corner, out for the kill, back) and Go To Portal When
+        // Done (2-3 blocks from the portal under 300 score, inside it at 300), and both with his own action in the walk's tick.
+        s.test("1129-bloodcorner-rotations", HxBloodCampCases::cornerRotations);
+        s.test("1129-bloodcorner-killtimer", HxBloodCampCases::cornerKillTimer);
+        s.test("1129-bloodportal-wait", c -> portalWalk(c, false));
+        s.test("1129-bloodportal-300", c -> portalWalk(c, true));
+        for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK}) {
+            // No TP rows: every Blood Camp TP row fails on the origin jar too (WORKQUEUE bloodcamp-tp-rows-1129).
+            s.test("1129-same-bloodcorner-" + a.name().toLowerCase(Locale.ROOT), c -> sameTickOutside(c, a, 1, 3));
+            s.test("1129-same-bloodportal-" + a.name().toLowerCase(Locale.ROOT), c -> samePortal(c, a));
+        }
     }
 
     // ---- 1022 -------------------------------------------------------------------------------------------------------
@@ -4504,7 +4515,8 @@ final class HxBloodCampCases {
     private static final double WALK_X = -405.5;
     private static final String WALK_PLATFORM = "fill -432 150 -425 -394 150 -395 ";
 
-    /** {@code mode}: 0 = the Aura / Trigger Bot just outside the room, 1 = the Aura with Move Around inside it, 2 = 1 plus his own keys and a jump. */
+    /** {@code mode}: 0 = the Aura / Trigger Bot just outside the room, 1 = the Aura with Move Around inside it, 2 = 1 plus his own keys and a jump,
+     *  3 = 1 with Wall Corner: he waits in the corner, walks out for each mob and the Aura clicks it. */
     private static void sameTickOutside(Session c, dev.testkit.gametest.SameTick.Act act, int who, int mode) {
         if (!Mod.isCheat()) {
             return;
@@ -4520,7 +4532,7 @@ final class HxBloodCampCases {
                 }
             } else {
                 s.with(BC_CFG, "TriggerBotEnabled", true).with(BC_CFG, "AuraEnabled", true).with(BC_CFG, "AuraRotate", who == 1).with(BC_CFG, "AuraLookSpeed", 10)
-                        .with(BC_CFG, "NeverMiss", true).with(BC_CFG, "WorkOutside", mode == 0).with(BC_CFG, "MoveAround", mode != 0)
+                        .with(BC_CFG, "NeverMiss", true).with(BC_CFG, "WorkOutside", mode == 0).with(BC_CFG, "MoveAround", mode != 0).with(BC_CFG, "WallCorner", mode == 3)
                         .custom(() -> Mod.staticCall(BC, "setHumanClicks", true), () -> Mod.staticCall(BC, "setHumanClicks", false));
                 rememberAs(100);
             }
@@ -4530,14 +4542,20 @@ final class HxBloodCampCases {
             }
             if (mode != 0) {
                 c.server().command(WALK_PLATFORM + "minecraft:stone replace minecraft:air");
-                c.onClient(mc -> Mod.staticCall(WALK, "resetStats"));
+                if (mode == 3) {
+                    cornerWalls(c, CORNER_X, CORNER_Z, 1, 1, "minecraft:stone");
+                }
+                walkReset(c);
             } else {
                 outsidePlatform(c, "minecraft:stone");
             }
             c.server().command("item replace entity @a hotbar.5 with stick");
             watcher(c, WATCHER_IN);
             holding(c, SHORTBOW); // slot 0 selected; the swap goes between it and the stick in slot 5
-            standAt(c, mode != 0 ? WALK_X : NEAR_OUT_X, mode != 0 ? -417.5 : PZ, who == 0 ? 0f : 90f, 0f); // the aura turns him; the Trigger Bot is aimed by the case
+            standAt(c, mode == 3 ? -413.5 : mode != 0 ? WALK_X : NEAR_OUT_X, mode == 3 ? -411.5 : mode != 0 ? -417.5 : PZ, who == 0 ? 0f : 90f, 0f); // the aura turns him; the Trigger Bot is aimed by the case
+            if (mode == 3) {
+                c.check(waitWalk(c, W_IN_CORNER, 200), "Wall Corner: he never stood in the corner before the first mob (state " + walkState(c) + ") - nothing tested");
+            }
             int aura0 = who == 0 ? 0 : intStat(c, "auraAttacks");
             int[] keyAt = {-1, -1};
             if (act == dev.testkit.gametest.SameTick.Act.TP) {
@@ -4560,6 +4578,9 @@ final class HxBloodCampCases {
                         Vec3 at = eye.add(dir.scale(1.6));
                         c.server().command(String.format(Locale.ROOT, "summon zombie %.3f %.3f %.3f {Tags:[\"bc1015\"],NoAI:1b,"
                                 + "NoGravity:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,active_effects:[{id:\"minecraft:invisibility\",duration:99999,show_particles:0b}]}", at.x, at.y - 1.0, at.z));
+                    } else if (mode == 3) {
+                        // he walks out of the corner and back: the mob stays in his crosshair
+                        c.server().command("execute as @p at @s anchored eyes positioned ^ ^ ^1.6 run tp @e[type=zombie,tag=bc1015,limit=1] ~ ~-1 ~");
                     }
                 };
             }
@@ -4571,7 +4592,7 @@ final class HxBloodCampCases {
             int clicks = 0;
             for (int run = 0; run < 2; run++) { // the second run of the feature right after the first
                 final int runNo = run;
-                if (sameMiss && who == 0) {
+                if (sameMiss && who == 0 || mode == 3) {
                     nextSummonDelay = 3; // the mob at its due tick: the Trigger Bot's early click is at a crosshair with no mob in it yet
                 }
                 Trip t = trip(c, Mob.HURTABLE, who == 0, mode != 0 ? 40 : 20,act != dev.testkit.gametest.SameTick.Act.CLICK && mode != 2 ? null : (tick, mc) -> {
@@ -4612,6 +4633,11 @@ final class HxBloodCampCases {
                 double tr = (Double) c.onClient(mc -> Mod.staticCall(WALK, "travelled"));
                 c.note("Move Around: " + kt + " key ticks, " + String.format(Locale.ROOT, "%.1f", tr) + " blocks");
                 c.check(kt > 0 && tr > 1.0, "Move Around never moved him (key ticks " + kt + ", blocks " + tr + ") - nothing tested");
+                if (mode == 3) {
+                    int ct = (Integer) c.onClient(mc -> Mod.staticCall(WALK, "cornerTicks"));
+                    c.note("Wall Corner: " + ct + " ticks stood in the corner");
+                    c.check(ct > 0 && tr > 4.0, "Wall Corner: he never waited in the corner and walked out (" + ct + " corner ticks, " + tr + " blocks) - nothing tested");
+                }
             }
             c.check(done.done() > 0, act + ": his action never went in (nothing tested)");
             if (sameMiss) {
@@ -4645,8 +4671,12 @@ final class HxBloodCampCases {
             nextServerStep = null;
             c.server().command("kill @e[tag=bc1015]");
             if (mode != 0) {
+                if (mode == 3) {
+                    cornerWalls(c, CORNER_X, CORNER_Z, 1, 1, "minecraft:air");
+                }
                 c.server().command(WALK_PLATFORM + "minecraft:air replace minecraft:stone");
                 c.onClient(mc -> {
+                    Mod.staticCall(WALK, "reset");
                     Mod.setField(WALK, "heldForTest", null);
                     mc.options.keyUp.setDown(false);
                     mc.options.keyJump.setDown(false);
@@ -5491,6 +5521,414 @@ final class HxBloodCampCases {
             c.check(g[3] == 3 && hit == 3, "a Trigger Bot early click was not followed by its kill (" + g[3] + " of 3, mobs hit " + hit + ")");
         } finally {
             nextSummonDelay = null;
+            c.server().command("clear @a");
+            c.hx().removeStands();
+        }
+    }
+
+    // ---- bloodcamp-move-1129-b: Wall Corner and Go To Portal When Done ------------------------------------------------
+    // killer560, 2026-11-29: "During the part before the kill timer it doesnt need to exactly follow them. it should hide in
+    // teh wall corner and run out if it is in there." and "have it get close to the portal like 2-3 blocks away once it
+    // finishes and if it is 300 it goes it/stands inside if it isnt there yet."
+
+    private static final String MOVE_TIMER = "bloodcamp.BloodCampMoveTimer";
+    /** BloodCampWalk.state() values. */
+    private static final int W_IN_CORNER = 2;
+    private static final int W_OUT = 3;
+    private static final int W_AT_PORTAL = 5;
+    private static final int W_IN_PORTAL = 7;
+    /** The near corner: 9.4 blocks from the landing spot, a 12 tick walk into the ring. */
+    private static final int CORNER_X = -416;
+    private static final int CORNER_Z = -410;
+
+    /** Two walls, two high, that make block (x, z) a wall corner with its walls on the (sx, sz) sides. */
+    private static void cornerWalls(Session c, int x, int z, int sx, int sz, String block) {
+        c.server().command(String.format(Locale.ROOT, "fill %d 151 %d %d 152 %d %s", x + sx, z - 1, x + sx, z + 1, block));
+        c.server().command(String.format(Locale.ROOT, "fill %d 151 %d %d 152 %d %s", x - 1, z + sz, x + 1, z + sz, block));
+    }
+
+    private static int walkState(Session c) {
+        return (Integer) c.onClient(mc -> Mod.staticCall(WALK, "state"));
+    }
+
+    /** Waits until the walk is in {@code state}; false after {@code ticks}. */
+    private static boolean waitWalk(Session c, int state, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            if (walkState(c) == state) {
+                return true;
+            }
+            c.ctx().waitTicks(1);
+        }
+        return false;
+    }
+
+    private static void walkReset(Session c) {
+        c.onClient(mc -> {
+            Mod.staticCall(WALK, "reset");
+            Mod.staticCall(WALK, "resetStats");
+            return null;
+        });
+    }
+
+    private static boolean anyMoveKey(Minecraft mc) {
+        return mc.options.keyUp.isDown() || mc.options.keyDown.isDown() || mc.options.keyLeft.isDown() || mc.options.keyRight.isDown()
+                || mc.options.keyJump.isDown();
+    }
+
+    /**
+     * Wall Corner after the kill timer (no greeting in this world: the timer counts as open), the walls on each of the four
+     * sides in turn: he walks into the corner picked from the blocks and stands there, leaves it in time for the mob (the Aura
+     * clicks it from the ring), and goes back. With the walls between him and the mobs he has to walk round them.
+     */
+    private static void cornerRotations(Session c) {
+        if (!Mod.isCheat()) {
+            return;
+        }
+        int[][] sides = {{1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+        try (HxKit.Settings s = base(c)) {
+            s.with(BC_CFG, "AuraEnabled", true).with(BC_CFG, "MoveAround", true).with(BC_CFG, "WallCorner", true).with(BC_CFG, "AuraLookSpeed", 10);
+            c.server().command(WALK_PLATFORM + "minecraft:stone replace minecraft:air");
+            watcher(c, WATCHER_IN);
+            holding(c, SHORTBOW);
+            for (int[] side : sides) {
+                String name = "walls " + side[0] + "," + side[1];
+                cornerWalls(c, CORNER_X, CORNER_Z, side[0], side[1], "minecraft:stone");
+                standAt(c, -411.5, -413.5, 90f, 0f);
+                walkReset(c);
+                boolean in = waitWalk(c, W_IN_CORNER, 200);
+                Vec3 at = c.onClient(mc -> mc.player.position());
+                double walkedIn = (Double) c.onClient(mc -> Mod.staticCall(WALK, "travelled"));
+                c.check(in, name + ": he never stood in the corner (state " + walkState(c) + ", at " + at + ")");
+                c.check(Math.abs(at.x - (CORNER_X + 0.5)) < 0.65 && Math.abs(at.z - (CORNER_Z + 0.5)) < 0.65,
+                        name + ": he stands at " + at + ", not in the corner block " + CORNER_X + "," + CORNER_Z);
+                c.check(walkedIn > 3.0, name + ": Move Around did not walk him there (" + walkedIn + " blocks pressed)");
+                int[] outAt = {-1, 0, -1};
+                double[] nearest = {1e9, 1e9};
+                int aura0 = intStat(c, "auraAttacks");
+                nextSummonDelay = 3; // the mob at its due tick
+                Trip t = trip(c, Mob.HURTABLE, false, 30, (tick, mc) -> {
+                    int st = (Integer) Mod.staticCall(WALK, "state");
+                    if (st == W_OUT && outAt[0] < 0) {
+                        outAt[0] = tick;
+                        outAt[1] = (Integer) Mod.staticCall(WALK, "cornerTicks");
+                    }
+                    Vec3 e = endVector();
+                    double d = e == null ? 1e9 : Math.hypot(mc.player.getX() - e.x, mc.player.getZ() - e.z);
+                    nearest[0] = Math.min(nearest[0], d);
+                    if (outAt[2] < 0 && (Integer) Mod.staticCall(BC, "auraAttacks") > aura0) {
+                        outAt[2] = tick;
+                        nearest[1] = d;
+                    }
+                });
+                int aura = intStat(c, "auraAttacks") - aura0;
+                boolean back = waitWalk(c, W_IN_CORNER, 300);
+                Vec3 end = c.onClient(mc -> mc.player.position());
+                double walked = (Double) c.onClient(mc -> Mod.staticCall(WALK, "travelled"));
+                c.note(String.format(Locale.ROOT, "%s: %.1f blocks into the corner; mob due at tick %.1f, left the corner at tick %d after %d ticks in it, "
+                                + "first Aura click at tick %d from %.1f blocks (closest %.1f), %d clicks; back in the corner %s at %.2f,%.2f; %.1f blocks pressed in all; %s",
+                        name, walkedIn, t.due, outAt[0], outAt[1], outAt[2], nearest[1], nearest[0], aura, back, end.x, end.z, walked, fmt(t)));
+                c.check(t.tracked, name + ": the trip was never tracked - nothing tested");
+                c.check(outAt[0] >= 0 && outAt[1] > 0, name + ": he never left the corner for the kill (out at " + outAt[0] + ", corner ticks " + outAt[1] + ")");
+                c.check(outAt[0] <= t.due - 15, name + ": he left the corner at tick " + outAt[0] + ", under 15 ticks before the mob was due at " + t.due);
+                c.check(aura >= 1 && outAt[2] >= 0, name + ": the Aura never clicked the mob - he was not out in time");
+                c.check(outAt[2] <= t.due + 8, name + ": the first click came at tick " + outAt[2] + ", over 8 ticks after the mob was due at " + t.due);
+                c.check(nearest[1] <= 8.6, name + ": he clicked from " + nearest[1] + " blocks, outside the ring (8.5)");
+                c.check(back && Math.abs(end.x - (CORNER_X + 0.5)) < 0.65 && Math.abs(end.z - (CORNER_Z + 0.5)) < 0.65,
+                        name + ": he did not go back into the corner after the kill (state " + walkState(c) + ", at " + end + ")");
+                c.check(walked - walkedIn > 4.0, name + ": only " + (walked - walkedIn) + " blocks walked for the way out and back");
+                cornerWalls(c, CORNER_X, CORNER_Z, side[0], side[1], "minecraft:air");
+            }
+        } finally {
+            for (int[] side : sides) {
+                cornerWalls(c, CORNER_X, CORNER_Z, side[0], side[1], "minecraft:air");
+            }
+            walkReset(c);
+            c.server().command(WALK_PLATFORM + "minecraft:air replace minecraft:stone");
+            c.server().command("clear @a");
+            c.hx().removeStands();
+        }
+    }
+
+    /**
+     * Wall Corner before the kill timer, the part he asked for: after the Watcher's greeting he hides in a corner 16 blocks
+     * from the landing spot (too far to be used once the timer is open) and stays there while a mob is already on its way;
+     * he walks out so that he is inside the ring when the kill timer opens, and the Aura clicks then, not before.
+     */
+    private static void cornerKillTimer(Session c) {
+        if (!Mod.isCheat()) {
+            return;
+        }
+        int cx = -414;
+        int cz = -403;
+        try (HxKit.Settings s = base(c)) {
+            s.with(BC_CFG, "AuraEnabled", true).with(BC_CFG, "MoveAround", true).with(BC_CFG, "WallCorner", true).with(BC_CFG, "AuraLookSpeed", 10);
+            c.server().command(WALK_PLATFORM + "minecraft:stone replace minecraft:air");
+            cornerWalls(c, cx, cz, 1, 1, "minecraft:stone");
+            watcher(c, WATCHER_IN);
+            holding(c, SHORTBOW);
+            standAt(c, -413.5, -413.5, 90f, 0f);
+            walkReset(c);
+            c.ctx().waitTicks(30);
+            // The timer open (no greeting) and nothing on its way: a corner this far is not used.
+            int idle = walkState(c);
+            double far0 = (Double) c.onClient(mc -> Mod.staticCall(WALK, "travelled"));
+            c.hx().chat("[BOSS] The Watcher: Ah, you've finally arrived.");
+            boolean in = waitWalk(c, W_IN_CORNER, 200);
+            Vec3 at = c.onClient(mc -> mc.player.position());
+            c.check(idle != W_IN_CORNER && idle != 1 && far0 < 0.5, "with the kill timer open he walked to a corner too far to leave in time (state " + idle + ", " + far0 + " blocks)");
+            c.check(in && Math.abs(at.x - (cx + 0.5)) < 0.65 && Math.abs(at.z - (cz + 0.5)) < 0.65,
+                    "before the kill timer he did not hide in the corner block " + cx + "," + cz + " (state " + walkState(c) + ", at " + at + ")");
+            // The kill timer opens 100 ticks from now; the mob lands before that.
+            int opensIn = 120;
+            c.onClient(mc -> {
+                long elapsed = (Long) Mod.staticCall(MOVE_TIMER, "elapsedSinceGreeting");
+                Mod.setField(MOVE_TIMER, "moveAtElapsed", elapsed + opensIn);
+                long k = (Long) Mod.staticCall(MOVE_TIMER, "ticksUntilKillOpen", 0);
+                Mod.setField(MOVE_TIMER, "moveAtElapsed", elapsed + opensIn + (opensIn - k));
+                return null;
+            });
+            int[] outAt = {-1, -1, -1, -1};
+            double[] dist = {1e9, 1e9};
+            int aura0 = intStat(c, "auraAttacks");
+            nextSummonDelay = 3;
+            Trip t = trip(c, Mob.HURTABLE, false, 100, (tick, mc) -> {
+                int st = (Integer) Mod.staticCall(WALK, "state");
+                long k = (Long) Mod.staticCall(MOVE_TIMER, "ticksUntilKillOpen", 0);
+                if (st == W_OUT && outAt[0] < 0) {
+                    outAt[0] = tick;
+                    outAt[1] = (int) k;
+                }
+                Vec3 e = endVector();
+                double d = e == null ? 1e9 : Math.hypot(mc.player.getX() - e.x, mc.player.getZ() - e.z);
+                if (k <= 0 && outAt[3] < 0) {
+                    outAt[3] = tick;
+                    dist[0] = d;
+                }
+                if (outAt[2] < 0 && (Integer) Mod.staticCall(BC, "auraAttacks") > aura0) {
+                    outAt[2] = tick;
+                    dist[1] = d;
+                }
+            });
+            int aura = intStat(c, "auraAttacks") - aura0;
+            c.note(String.format(Locale.ROOT, "before the kill timer: hid at %.2f,%.2f; mob due at tick %.1f, kill timer open at tick %d; left the corner at tick %d with %d ticks "
+                            + "to the timer; %.1f blocks from the landing when it opened; first Aura click at tick %d from %.1f blocks, %d clicks; %s",
+                    at.x, at.z, t.due, outAt[3], outAt[0], outAt[1], dist[0], outAt[2], dist[1], aura, fmt(t)));
+            c.check(t.tracked && outAt[3] >= 0, "the trip was never tracked or the kill timer never opened - nothing tested");
+            c.check(outAt[0] >= 0, "he never left the corner for the kill timer");
+            c.check(outAt[1] <= 75 && outAt[1] >= 15, "he left the corner with " + outAt[1] + " ticks to the kill timer (want the walk plus a margin: 15 to 75)");
+            c.check(dist[0] <= 8.6, "he was " + dist[0] + " blocks from the landing when the kill timer opened (ring 8.5)");
+            c.check(aura >= 1 && outAt[2] >= outAt[3] - 1, "the Aura clicked at tick " + outAt[2] + ", before the kill timer opened at " + outAt[3] + " (" + aura + " clicks)");
+            c.check(outAt[2] <= outAt[3] + 10, "the first click came " + (outAt[2] - outAt[3]) + " ticks after the kill timer opened");
+        } finally {
+            cornerWalls(c, cx, cz, 1, 1, "minecraft:air");
+            c.onClient(mc -> Mod.staticCall(MOVE_TIMER, "reset"));
+            walkReset(c);
+            c.server().command(WALK_PLATFORM + "minecraft:air replace minecraft:stone");
+            c.server().command("clear @a");
+            c.hx().removeStands();
+        }
+    }
+
+    /** The portal: an obsidian frame at x -400, z -403..-400 with nether portal blocks at z -402..-401; {@code sill}: its bottom, 150 = level with the floor. */
+    private static void portalFrame(Session c, int sill, boolean on) {
+        if (on) {
+            c.server().command("fill -400 " + sill + " -403 -400 " + (sill + 4) + " -400 minecraft:obsidian");
+            c.server().command("fill -400 " + (sill + 1) + " -402 -400 " + (sill + 3) + " -401 minecraft:nether_portal[axis=z]");
+        } else {
+            c.server().command("fill -400 " + (sill + 1) + " -402 -400 " + (sill + 3) + " -401 minecraft:air");
+            c.server().command("fill -400 151 -403 -400 " + (sill + 4) + " -400 minecraft:air");
+            c.server().command("fill -400 150 -403 -400 150 -400 minecraft:stone");
+        }
+    }
+
+    /** Blocks from his feet to the edge of the portal's blocks (x -400..-399, z -402..-400). */
+    private static double portalDist(Vec3 p) {
+        return Math.hypot(Math.max(Math.max(-400 - p.x, p.x + 399), 0), Math.max(Math.max(-402 - p.z, p.z + 400), 0));
+    }
+
+    private static boolean inPortal(Vec3 p) {
+        return p.x >= -400 && p.x <= -399 && p.z >= -402 && p.z <= -400;
+    }
+
+    /**
+     * Go To Portal When Done. Nothing moves before the Watcher's "You may pass". {@code already300} false: at 250 score he
+     * walks to 2-3 blocks from the portal and waits (no key held), then the score reads 300 and he walks in and stands
+     * inside. True: the score reads 300 when the camp ends and he walks straight in (this portal is a block up: a jump).
+     * Adventure mode, so the server's own portal wait (80 ticks) leaves time to take the portal away.
+     */
+    private static void portalWalk(Session c, boolean already300) {
+        if (!Mod.isCheat()) {
+            return;
+        }
+        int sill = already300 ? 151 : 150;
+        try (HxKit.Settings s = base(c)) {
+            s.with(BC_CFG, "AuraEnabled", true).with(BC_CFG, "MoveAround", true).with(BC_CFG, "GoToPortal", true);
+            c.server().command(WALK_PLATFORM + "minecraft:stone replace minecraft:air");
+            c.server().command("gamemode adventure @a");
+            portalFrame(c, sill, true);
+            watcher(c, WATCHER_IN);
+            standAt(c, -414.5, -409.5, 90f, 0f);
+            walkReset(c);
+            c.onClient(mc -> Mod.staticCall(WALK, "setScoreForTest", already300 ? 300 : 250));
+            Vec3 start = c.onClient(mc -> mc.player.position());
+            c.ctx().waitTicks(30);
+            int before = (Integer) c.onClient(mc -> Mod.staticCall(WALK, "keyTicks"));
+            c.check(before == 0, "it walked before the Watcher said the camp was done (" + before + " key ticks)");
+            c.check(portalDist(start) > 8.0, "he starts " + portalDist(start) + " blocks from the portal - nothing to walk");
+            c.hx().chat("[BOSS] The Watcher: You have proven yourself. You may pass.");
+            double waitedAt = -1;
+            if (!already300) {
+                boolean at = waitWalk(c, W_AT_PORTAL, 300);
+                c.ctx().waitTicks(10);
+                int k0 = (Integer) c.onClient(mc -> Mod.staticCall(WALK, "keyTicks"));
+                Vec3 p0 = c.onClient(mc -> mc.player.position());
+                c.ctx().waitTicks(40);
+                Vec3 p1 = c.onClient(mc -> mc.player.position());
+                int k1 = (Integer) c.onClient(mc -> Mod.staticCall(WALK, "keyTicks"));
+                boolean held = c.onClient(HxBloodCampCases::anyMoveKey);
+                waitedAt = portalDist(p1);
+                c.check(at, "under 300 score he never came to wait by the portal (state " + walkState(c) + ", " + portalDist(p1) + " blocks from it)");
+                c.check(waitedAt >= 1.8 && waitedAt <= 3.1, "under 300 score he waits " + waitedAt + " blocks from the portal (want 2 to 3)");
+                c.check(k1 == k0 && !held && p0.distanceTo(p1) < 0.1 && walkState(c) == W_AT_PORTAL,
+                        "he did not stand still by the portal (" + (k1 - k0) + " key ticks, key held " + held + ", moved " + p0.distanceTo(p1) + ")");
+                c.check(!inPortal(p1), "under 300 score he stands in the portal");
+                c.onClient(mc -> Mod.staticCall(WALK, "setScoreForTest", 300));
+            }
+            boolean in = waitWalk(c, W_IN_PORTAL, 300);
+            Vec3 p2 = c.onClient(mc -> mc.player.position());
+            c.ctx().waitTicks(10);
+            Vec3 p3 = c.onClient(mc -> mc.player.position());
+            boolean held = c.onClient(HxBloodCampCases::anyMoveKey);
+            portalFrame(c, sill, false);
+            double walked = (Double) c.onClient(mc -> Mod.staticCall(WALK, "travelled"));
+            int kt = (Integer) c.onClient(mc -> Mod.staticCall(WALK, "keyTicks"));
+            c.note(String.format(Locale.ROOT, "portal, score %s: started %.1f blocks out%s, inside at %.2f,%.2f,%.2f (10 ticks on %.2f,%.2f); %.1f blocks pressed over %d key ticks",
+                    already300 ? "300 from the start" : "250 then 300", portalDist(start), already300 ? "" : String.format(Locale.ROOT, ", waited %.2f blocks from it", waitedAt),
+                    p2.x, p2.y, p2.z, p3.x, p3.z, walked, kt));
+            c.check(in && inPortal(p2), "at 300 score he did not walk into the portal (state " + walkState(c) + ", at " + p2 + ")");
+            c.check(inPortal(p3) && !held, "he did not stay standing inside the portal (at " + p3 + ", key held " + held + ")");
+            c.check(!already300 || p2.y > 151.5, "the raised portal: he is at y " + p2.y + ", not up on its sill");
+            c.check(walked > 8.0 && kt > 20, "it did not walk him (" + walked + " blocks, " + kt + " key ticks)");
+        } finally {
+            portalFrame(c, sill, false);
+            c.server().command("gamemode creative @a");
+            c.onClient(mc -> {
+                Mod.staticCall(WALK, "setScoreForTest", -1);
+                Mod.staticCall(MOVE_TIMER, "reset");
+                return null;
+            });
+            walkReset(c);
+            c.server().command(WALK_PLATFORM + "minecraft:air replace minecraft:stone");
+            c.hx().removeStands();
+        }
+    }
+
+    /**
+     * The walk to the portal with his own action in every tick: a right click, an attack on a mob kept in his crosshair, a
+     * hotbar swap, and container clicks (a screen open holds the walk; it goes on when the screen closes). Two steps of the
+     * walk: to the waiting spot at 250 score, then in at 300. The walk's packet is his position packet while a key of its is down.
+     */
+    private static void samePortal(Session c, dev.testkit.gametest.SameTick.Act act) {
+        if (!Mod.isCheat()) {
+            return;
+        }
+        dev.testkit.gametest.SameTick st = null;
+        boolean attack = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+        boolean click = act == dev.testkit.gametest.SameTick.Act.CLICK;
+        try (HxKit.Settings s = base(c)) {
+            s.with(BC_CFG, "AuraEnabled", true).with(BC_CFG, "MoveAround", true).with(BC_CFG, "GoToPortal", true);
+            c.server().command(WALK_PLATFORM + "minecraft:stone replace minecraft:air");
+            c.server().command("gamemode adventure @a");
+            portalFrame(c, 150, true);
+            c.server().command("item replace entity @a hotbar.5 with stick");
+            watcher(c, WATCHER_IN);
+            holding(c, "minecraft:blaze_rod");
+            standAt(c, -418.5, -409.5, -90f, 0f);
+            walkReset(c);
+            c.onClient(mc -> Mod.staticCall(WALK, "setScoreForTest", 250));
+            if (attack) {
+                c.server().command("summon zombie -416.9 151 -409.5 {Tags:[\"bc1015\",\"bcz\"],NoAI:1b,NoGravity:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,"
+                        + "active_effects:[{id:\"minecraft:invisibility\",duration:99999,show_particles:0b}]}");
+            }
+            c.ctx().waitTicks(5);
+            st = c.onClient(mc -> dev.testkit.gametest.SameTick.start(act, attack ? 2 : 1,
+                    p -> p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket m && m.hasPosition() && anyMoveKey(mc), 0, 5));
+            c.hx().chat("[BOSS] The Watcher: You have proven yourself. You may pass.");
+            int atFor = 0;
+            int waitedAt = -1;
+            int inAt = -1;
+            double waitDist = -1;
+            for (int i = 0; i < 500 && (inAt < 0 || i < inAt + 6); i++) {
+                final int tick = i;
+                if (attack) {
+                    c.server().command("execute as @p at @s anchored eyes positioned ^ ^ ^1.6 run tp @e[tag=bcz,limit=1] ~ ~-1 ~");
+                }
+                if (click) {
+                    c.onClient(mc -> {
+                        if (tick == 0) {
+                            dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                        } else if (tick == 30) {
+                            mc.player.closeContainer();
+                        }
+                        return null;
+                    });
+                }
+                int state = walkState(c);
+                if (state == W_AT_PORTAL && waitedAt < 0 && ++atFor >= 10) {
+                    waitedAt = i;
+                    waitDist = portalDist(c.onClient(mc -> mc.player.position()));
+                    c.onClient(mc -> Mod.staticCall(WALK, "setScoreForTest", 300)); // the second step
+                }
+                if (state == W_IN_PORTAL && inAt < 0) {
+                    inAt = i;
+                }
+                c.ctx().waitTicks(1);
+            }
+            Vec3 end = c.onClient(mc -> mc.player.position());
+            portalFrame(c, 150, false);
+            dev.testkit.gametest.SameTick done = st;
+            st = null;
+            c.onClient(mc -> {
+                done.close();
+                return null;
+            });
+            double walked = (Double) c.onClient(mc -> Mod.staticCall(WALK, "travelled"));
+            int kt = (Integer) c.onClient(mc -> Mod.staticCall(WALK, "keyTicks"));
+            c.note(String.format(Locale.ROOT, "portal walk %s: waited from tick %d at %.2f blocks, inside at tick %d (%.2f,%.2f); %.1f blocks over %d key ticks; %s",
+                    act, waitedAt, waitDist, inAt, end.x, end.z, walked, kt, done.report()));
+            c.check(waitedAt >= 0 && waitDist >= 1.8 && waitDist <= 3.1, act + ": he never waited 2 to 3 blocks from the portal (" + waitDist + ") - nothing tested");
+            c.check(inAt >= 0 && inPortal(end), act + ": he never walked into the portal at 300 (at " + end + ") - nothing tested");
+            c.check(walked > 8.0 && kt > 20, act + ": it did not walk him (" + walked + " blocks, " + kt + " key ticks) - nothing tested");
+            c.check(done.done() > 0, act + ": his action never went in (nothing tested)");
+            c.check(done.featureWindows() >= 20, act + ": only " + done.featureWindows() + " server ticks carried the walk's position packet");
+            if (click) {
+                c.check(done.playerWindows() > 0, "CLICK: his container clicks never reached the wire");
+            } else {
+                String why = done.verdict("Blood Camp portal walk " + act, false);
+                c.check(why == null, why);
+            }
+        } finally {
+            if (st != null) {
+                dev.testkit.gametest.SameTick left = st;
+                c.onClient(mc -> {
+                    left.close();
+                    return null;
+                });
+            }
+            portalFrame(c, 150, false);
+            c.server().command("gamemode creative @a");
+            c.server().command("kill @e[tag=bc1015]");
+            c.onClient(mc -> {
+                if (mc.player != null && mc.player.containerMenu != mc.player.inventoryMenu) {
+                    mc.player.closeContainer();
+                }
+                dev.testkit.compat.McCompat.setScreen(mc, null);
+                Mod.staticCall(WALK, "setScoreForTest", -1);
+                Mod.staticCall(MOVE_TIMER, "reset");
+                return null;
+            });
+            walkReset(c);
+            c.server().command(WALK_PLATFORM + "minecraft:air replace minecraft:stone");
             c.server().command("clear @a");
             c.hx().removeStands();
         }
