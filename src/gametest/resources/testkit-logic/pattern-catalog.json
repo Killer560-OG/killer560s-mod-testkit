@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T21:01:38",
- "modSource": "lane-endernode-1128-r",
- "modGitSha": "b3ca5e7d46b633bdfa07b4fa66e2f9ad3f53d8bc",
+ "generatedAt": "2026-11-28T22:33:55",
+ "modSource": "lane-rlf1127-hopblock",
+ "modGitSha": "1beffff9a25934b7e0aa286055f5017d642b1ca4",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
