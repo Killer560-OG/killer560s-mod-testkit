@@ -139,7 +139,7 @@ final class EnderNode1128Cases {
                 }
                 boolean header = false;
                 for (AbstractWidget w : widgets(false)) {
-                    header |= w.getMessage().getString().equals("Cheat");
+                    header |= w.getMessage().getString().replaceAll("§.", "").trim().equals("Cheat");
                 }
                 if (cheat) {
                     for (String[] r : CHEAT) {
