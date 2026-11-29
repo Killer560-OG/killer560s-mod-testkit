@@ -178,6 +178,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1122-logic-bloodrush-minirot", BloodRushMiniRot1122Cases::noRotation);
         LogicCase.run(ctx, "1117-logic-maplabel-shape", MapLabel1117Cases::shape);
         LogicCase.run(ctx, "1117-logic-maplabel-museum", MapLabel1117Cases::museum);
+        LogicCase.run(ctx, "1128-logic-map-names-inferred", MapLabel1128Cases::inferred);
         LogicCase.run(ctx, "1118-logic-mapcycler-bounds", MapCycler1118Cases::bounds);
         LogicCase.run(ctx, "1121-logic-mapcycler-proof", MapCycler1118Cases::proof);
         LogicCase.run(ctx, "1121-logic-mapcycler-unproven", MapCycler1118Cases::unproven);
