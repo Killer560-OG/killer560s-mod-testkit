@@ -35,7 +35,8 @@ final class MasterSweepCases {
     private static final Map<String, String[]> PINNED = new LinkedHashMap<>();
 
     static {
-        PINNED.put("ArchitectDraftTab", new String[]{"Click Message On Puzzle Fail", "!Auto Get From Sack"});
+        PINNED.put("ArchitectDraftTab", new String[]{"Click Message On Puzzle Fail", "!Auto Get From Sack",
+                "!Auto Restart Failed Puzzles"});
         PINNED.put("AuctionHouseTab", new String[]{"Auction House Browser", "Listing Helper"});
         PINNED.put("AutoCorrectTab", new String[]{"Auto Correct Enabled", "Correct Commands"});
         PINNED.put("ArrowAlignTab", new String[]{"Solver", "Prevent Misclicks", "Solve Time", "!Trigger Bot", "!Aura"});

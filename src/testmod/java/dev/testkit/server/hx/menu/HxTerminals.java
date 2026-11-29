@@ -165,6 +165,12 @@ final class HxTerminals {
          *  next step, ~500 ms after the click, with the pane already one column on (a row clicked on column 5 shows the next
          *  row with the pane on 4). {@code melodyAdvanceAt} is {@link #AT_STEP} while that advance is pending. */
         boolean melodyRowAtStep;
+        /** "rowBlind" (melody-edge-skip-1128, his Hypixel logs 11-10..19 and his own play): the next row is the active one
+         *  AT the click that finished a row, with its target, and the board only draws it at the pane's next step. A click
+         *  on its button before that is taken when the pane is on its target (the edge burst), else just a wrong click.
+         *  {@code melodyUndrawn} is true from such a click until that step. */
+        boolean melodyRowBlind;
+        boolean melodyUndrawn;
         static final long AT_STEP = Long.MAX_VALUE;
         /** Server tick the active row's pane last arrived on its target (-1 = not on it), and per correct click how many
          *  ticks after that arrival it came: the wire-side "how fast was each row taken". */
@@ -220,7 +226,7 @@ final class HxTerminals {
                 return;
             }
             melodyLastMove = now;
-            if (melodyLime == melodyTarget && melodyAdvanceAt < 0) {
+            if (melodyLime == melodyTarget && melodyAdvanceAt < 0 && !melodyUndrawn) {
                 melodyMissedPasses++;
             }
             long wall = System.nanoTime();
@@ -231,6 +237,7 @@ final class HxTerminals {
             if (melodyLime == 1 || melodyLime == 5) {
                 melodyDir *= -1;
             }
+            melodyUndrawn = false;
             if (melodyAdvanceAt == AT_STEP) {
                 melodyAdvanceAt = -1;
                 melodyRow++;
@@ -507,6 +514,7 @@ final class HxTerminals {
                 t.melodyTarget = a.has("target") ? a.get("target").getAsInt() : 1 + rng.nextInt(5);
                 t.melodyRowDelay = a.has("rowDelay") ? a.get("rowDelay").getAsInt() : 0;
                 t.melodyRowAtStep = a.has("rowAtStep") && a.get("rowAtStep").getAsBoolean();
+                t.melodyRowBlind = a.has("rowBlind") && a.get("rowBlind").getAsBoolean();
                 t.melodyKeepDone = a.has("keepDone") && a.get("keepDone").getAsBoolean();
                 t.melodyFrozen = a.has("freeze") && a.get("freeze").getAsBoolean();
                 t.melodyKeepTarget = a.has("keepTarget") && a.get("keepTarget").getAsBoolean();
@@ -716,6 +724,7 @@ final class HxTerminals {
         t.lastTick = tick;
         t.perTick.merge(tick, 1, Integer::sum);
         boolean correct = false;
+        boolean melodyEarly = false;
         String before = slot >= 0 && slot < menu.items().getContainerSize() ? id(menu.items().getItem(slot)) : "";
         ItemStack beforeStack = slot >= 0 && slot < menu.items().getContainerSize() ? menu.items().getItem(slot).copy() : ItemStack.EMPTY;
         if (slot >= 0 && slot < t.rows * 9 && (t.type == Type.MELODY || inGrid(t, slot))) {
@@ -771,6 +780,7 @@ final class HxTerminals {
                 case MELODY -> {
                     int col = slot % 9;
                     int row = slot / 9;
+                    melodyEarly = t.melodyUndrawn;
                     if (col == 7 && row == t.melodyRow && t.melodyLime == t.melodyTarget && t.melodyAdvanceAt < 0) {
                         t.melodyDoneCol.put(t.melodyRow, t.melodyLime);
                         if (t.melodyTargets != null && t.melodyRow < t.melodyTargets.length) {
@@ -783,7 +793,11 @@ final class HxTerminals {
                             t.melodyOnTargetLags.add(tick - t.melodyOnTargetSince);
                         }
                         t.melodyOnTargetSince = -1;
-                        if (t.melodyRowAtStep && t.melodyRow < t.melodyBandRows) {
+                        if (t.melodyRowBlind && t.melodyRow < t.melodyBandRows) {
+                            t.melodyRow++; // active now, drawn at the pane's next step
+                            t.melodyUndrawn = true;
+                            t.noteMelodyOnTarget(tick);
+                        } else if (t.melodyRowAtStep && t.melodyRow < t.melodyBandRows) {
                             t.melodyAdvanceAt = Terminal.AT_STEP;
                         } else if (t.melodyRowDelay > 0 && t.melodyRow < t.melodyBandRows) {
                             t.melodyAdvanceAt = tick + t.melodyRowDelay;
@@ -814,6 +828,7 @@ final class HxTerminals {
         if (t.type == Type.MELODY) {
             // The server's own view at the click, so a wrong Melody click can be told from a server stall.
             e.addProperty("lime", t.melodyLime);
+            e.addProperty("early", melodyEarly); // the click came before the board drew the row it went to
             e.addProperty("target", t.melodyTarget);
             e.addProperty("melodyRow", t.melodyRow);
             e.addProperty("msSinceStep", t.melodyLastMoveNanos == 0 ? -1 : (System.nanoTime() - t.melodyLastMoveNanos) / 1_000_000L);
