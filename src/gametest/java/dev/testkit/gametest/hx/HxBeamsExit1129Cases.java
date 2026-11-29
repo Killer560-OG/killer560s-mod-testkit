@@ -90,6 +90,8 @@ final class HxBeamsExit1129Cases {
             }
             pending = null;
             hitTick = t;
+            // Dungeon Autopilot owns the executor while it travels (the Interactive Map itself is off here).
+            ModUnderTest.staticCall(CE, "setExternalOwner", new Class<?>[]{boolean.class}, new Object[]{true});
             ModUnderTest.staticCall(CE, "clearPath", new Class<?>[]{List.class, Runnable.class}, new Object[]{path, null});
             if (twice) {
                 ModUnderTest.staticCall(CE, "clearPath", new Class<?>[]{List.class, Runnable.class},
@@ -162,6 +164,8 @@ final class HxBeamsExit1129Cases {
             c.hx().give(4, "minecraft:stick");
             c.hx().give(5, "minecraft:stick");
             c.hx().call("dungeon.abilities", "enabled", true);
+            c.ctx().waitTicks(5);
+            c.hx().call("dungeon.tp", "x", start.x, "y", start.y, "z", start.z, "yaw", 90f, "pitch", 0f);
             c.waitUntil("the lantern on the client", mc -> !mc.level.getBlockState(lamp).isAir(), 200);
             int warps0 = warps(c);
             int legs = 0;
@@ -273,6 +277,7 @@ final class HxBeamsExit1129Cases {
             }
             c.onClient(mc -> {
                 Mod.staticCall("livemap.autoclear.ClearExecutor", "cancel");
+                ModUnderTest.staticCall(CE, "setExternalOwner", new Class<?>[]{boolean.class}, new Object[]{false});
                 return null;
             });
             c.server().command(String.format("setblock %d %d %d air", lamp.getX(), lamp.getY(), lamp.getZ()));

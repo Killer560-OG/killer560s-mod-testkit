@@ -1,7 +1,7 @@
 package dev.testkit.gametest;
 
 import dev.testkit.compat.McCompat;
-import dev.testkit.harness.WireCapture;
+import dev.testkit.harness.PacketTrace;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
@@ -46,10 +46,18 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        List<String> failed = new ArrayList<>();
         for (String name : new String[]{NAME, NAME_MISS}) {
             if (!Scenario.skip(name)) {
-                one(ctx, name, NAME_MISS.equals(name));
+                try {
+                    one(ctx, name, NAME_MISS.equals(name));
+                } catch (AssertionError e) {
+                    failed.add(name + ": " + e.getMessage());
+                }
             }
+        }
+        if (!failed.isEmpty()) {
+            throw new AssertionError(String.join(" | ", failed));
         }
     }
 
@@ -76,7 +84,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             Object map = ModUnderTest.config(LIVE_MAP_CONFIG);
             ModUnderTest.set(map, "setEnabled", true);
             ModUnderTest.set(map, "setInteractiveMapEnabled", false);
-            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", false);
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", true); // the exit trip: a room clear (no routes here)
             Object as = ModUnderTest.config(AS_CONFIG);
             ModUnderTest.set(as, "setChatFeedback", true);
             ModUnderTest.set(as, "setInstaClear", false);
@@ -96,8 +104,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
-            WireCapture.stop();
-            WireCapture.describe = null;
+            tapOff();
             ctx.runOnClient(mc -> {
                 if ((Boolean) ModUnderTest.staticCall(AS, "isRunning")) {
                     ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
@@ -105,6 +112,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
                 }
                 setDropLast(0);
                 puzzles(false);
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", false);
                 mc.options.renderDistance().set(renderBefore);
                 ModUnderTest.staticCall(SIM_STATE, "leave");
             });
@@ -196,8 +204,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         });
         ctx.waitTicks(10);
         long mark = LogTap.mark();
-        WireCapture.describe = SimBeamsExit1129Tests::describe;
-        WireCapture.start();
+        tapOn();
         Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot"));
         if (!Boolean.TRUE.equals(started)) {
             failures.add("Dungeon Autopilot refused to start");
@@ -217,8 +224,11 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
                 break;
             }
         }
-        WireCapture.stop();
-        List<WireCapture.Sent> sent = WireCapture.snapshot();
+        tapOff();
+        List<String> sent;
+        synchronized (WIRE) {
+            sent = new ArrayList<>(WIRE);
+        }
         List<String> log = LogTap.since(mark);
         for (String l : log) {
             if (l.contains("[AutoSecret]") || l.contains("Beams: last hit") || l.contains("[AutoPuzzles] Activity")) {
@@ -228,14 +238,14 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         }
         int lastDig = -1;
         for (int i = 0; i < sent.size(); i++) {
-            if (sent.get(i).text().startsWith("dig START_DESTROY_BLOCK")) {
+            if (sent.get(i).startsWith("dig START_DESTROY_BLOCK")) {
                 lastDig = i;
             }
         }
         int use = -1;
         int ends = 0;
         for (int i = lastDig + 1; lastDig >= 0 && i < sent.size(); i++) {
-            String s = sent.get(i).text();
+            String s = sent.get(i);
             if (s.equals("end")) {
                 ends++;
             } else if (s.startsWith("use")) {
@@ -243,13 +253,13 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
                 break;
             }
         }
-        long digs = sent.stream().filter(s -> s.text().startsWith("dig START_DESTROY_BLOCK")).count();
+        long digs = sent.stream().filter(s -> s.startsWith("dig START_DESTROY_BLOCK")).count();
         String endRoom = ctx.computeOnClient(mc -> liveRoom());
         boolean back = log.stream().anyMatch(l -> l.contains("got no answer - going back to it"));
         println(name, String.format(Locale.ROOT, "RESULT solved %s (t=%d), %d lantern dig(s), last dig to first use: %s"
                         + " tick(s) (bound %d)%s; went back after a missed hit %s; ended in %s", solvedAt >= 0, solvedAt,
                 digs, use < 0 ? "no use" : String.valueOf(ends), BOUND,
-                use < 0 ? "" : " [" + sent.get(lastDig).text() + " -> " + sent.get(use).text() + "]", back, endRoom));
+                use < 0 ? "" : " [" + sent.get(lastDig) + " -> " + sent.get(use) + "]", back, endRoom));
         if (solvedAt < 0) {
             failures.add("the sim never called " + ROOM + " solved (" + digs + " dig(s))");
             return;
@@ -313,6 +323,33 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             throw new IllegalStateException(e);
         }
         ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.BeamsSolverConfig"), "setEnabled", on);
+    }
+
+    /** Every serverbound packet as the connection is handed it (singleplayer encodes nothing, so not WireCapture). */
+    private static final List<String> WIRE = new ArrayList<>();
+    private static java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prevTap;
+    private static boolean tapped;
+
+    private static void tapOn() {
+        synchronized (WIRE) {
+            WIRE.clear();
+        }
+        prevTap = PacketTrace.tap;
+        java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> chain = prevTap;
+        PacketTrace.tap = p -> {
+            if (chain != null) chain.accept(p);
+            synchronized (WIRE) {
+                if (WIRE.size() < 200_000) WIRE.add(describe(p));
+            }
+        };
+        tapped = true;
+    }
+
+    private static void tapOff() {
+        if (tapped) {
+            PacketTrace.tap = prevTap;
+            tapped = false;
+        }
     }
 
     static String describe(Object p) {
