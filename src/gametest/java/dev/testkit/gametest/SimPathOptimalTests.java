@@ -88,13 +88,15 @@ public class SimPathOptimalTests implements FabricClientGameTest {
     static final String UNREACHABLE = "947-sim-pathopt-unreachable";
     // fullclear-1016: a trip from a stand more than 45 over the floor (Higher Blaze's reward chest)
     static final String HIGH = "1016-sim-pathopt-high";
+    // rlf1127-swallow: a trip's first warp, planned 0.05 up, clips the chest in his own block from where he stands
+    static final String FIRSTHOP = "1127-sim-pathopt-firsthop-clip";
     // The map trip (636) goes after every path-pair flight: after a map warp only a START node may arm until he has
     // been through one (the map-arrival interlock), and these pairs have none.
     private static final String[] CASES = {LIP, SLAB, SLAB_NODE, CHEST, BREAKER, RW, REFIRE,
             ALTAR,
             UNREACHABLE,
             HIGH,
-            MAP_SLAB, REPLAN, SWEEP};
+            MAP_SLAB, REPLAN, FIRSTHOP, SWEEP};
 
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
@@ -189,6 +191,7 @@ public class SimPathOptimalTests implements FabricClientGameTest {
                         case UNREACHABLE -> caseUnreachable(ctx, f);
                         case HIGH -> caseHighStart(ctx, f);
                         case REPLAN -> caseReplan(ctx, f);
+                        case FIRSTHOP -> caseFirstHopClip(ctx, f);
                         case SWEEP -> caseSweep(ctx, f);
                         default -> { }
                     }
@@ -465,6 +468,117 @@ public class SimPathOptimalTests implements FabricClientGameTest {
         if (onSlab) {
             f.add("the map trip stood on the bottom slab");
         }
+    }
+
+    // ============================================================================================ 1127 first hop clip
+
+    /**
+     * rlf1127-swallow (his 26.3 log 11-27 23:20:22, the trip from Slime to Pipes, 30 dead ticks): the trip was planned on
+     * the landing tick from 0.05 above the block, and when its first warp went he had settled: cast from there the planned
+     * look clipped a block beside him (a chest), the warp put him ON it, the flyer counted that as its landing and then sat
+     * "not on any spot of the path" for its 20-tick stall.
+     * <p>Arena (the same fault with a margin the sim's physics cannot blur): he stands on a 6-high pillar at its z edge
+     * (z 15.12), the goal is a floor block 15 ahead and 7 under his eye, and one stone (11, F+6, 14) sits a block ahead
+     * beside the line: every look onto the goal passes it by a tenth of a block. The search hands its result back late
+     * ({@code testLateSearch}) and he is 0.25 to the side by then (still on the plan's first spot): cast from there the
+     * planned look, and every other look onto the goal, strikes the stone. The trip must reach the goal without ever
+     * standing on the stone, within {@code testkit.firstHopClipTicks} ticks, and the case needs proof the clip happened
+     * (the flyer's held-first-warp count, or him on the stone).
+     */
+    private static void caseFirstHopClip(ClientGameTestContext ctx, List<String> f) {
+        clearArena(ctx, 12);
+        Map<int[], BlockState> b = new LinkedHashMap<>();
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        for (int y = F; y <= F + 5; y++) {
+            b.put(new int[]{10, y, 15}, stone);
+        }
+        b.put(new int[]{11, F + 6, 14}, stone);
+        setBlocks(ctx, b);
+        settle(ctx);
+        Vec3 s = rel(ctx, 10.5, F + 6, 15.12);
+        Vec3 side = rel(ctx, 10.5, F + 6, 14.87);
+        Vec3 onStone = rel(ctx, 11.5, F + 7, 14.5);
+        BlockPos goal = relBlock(ctx, 25, F - 1, 15);
+        Vec3 g = rel(ctx, 25.5, F, 15.5);
+        if (!place(ctx, s)) {
+            f.add("he could not be put on the pillar (" + fmt(ctx.computeOnClient(mc -> mc.player.position())) + ")");
+            return;
+        }
+        int replansBefore = firstHopReplans(ctx);
+        long mark = LogTap.mark();
+        ctx.runOnClient(mc -> {
+            try {
+                ModUnderTest.staticCall(CLEAR, "testLateSearch", new Class<?>[]{boolean.class}, new Object[]{true});
+            } catch (RuntimeException | Error e) {
+                // a jar before the hook: the search answers in the tick and the arena check below says so
+            }
+            ModUnderTest.staticCall(CLEAR, "etherPathExact", new Class<?>[]{BlockPos.class, Runnable.class},
+                    new Object[]{goal, (Runnable) () -> { }});
+            // planned from s; by the time the plan is handed back he is a quarter block to the side (the harness, as a
+            // settle or a push would do it)
+            mc.player.setPos(side.x, side.y, side.z);
+        });
+        int arrivedTick = -1;
+        int onStoneTick = -1;
+        boolean busySeen = false;
+        for (int i = 1; i <= 200; i++) {
+            ctx.waitTicks(1);
+            Vec3 now = ctx.computeOnClient(mc -> mc.player.position());
+            if (onStoneTick < 0 && now.distanceTo(onStone) < 0.7) {
+                onStoneTick = i;
+            }
+            if (arrivedTick < 0 && now.distanceTo(g) < 0.7) {
+                arrivedTick = i;
+            }
+            boolean busy = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(CLEAR, "isBusy"));
+            busySeen |= busy;
+            if (busySeen && !busy) {
+                break;
+            }
+        }
+        ctx.runOnClient(mc -> {
+            try {
+                ModUnderTest.staticCall(CLEAR, "testLateSearch", new Class<?>[]{boolean.class}, new Object[]{false});
+            } catch (RuntimeException | Error e) {
+                // no hook
+            }
+        });
+        ctx.waitTicks(10);
+        Vec3 end = ctx.computeOnClient(mc -> mc.player.position());
+        for (String l : LogTap.since(mark)) {
+            if (l.contains("[Path]")) {
+                println(FIRSTHOP, "  " + l.replaceAll("^.*?\\[Path\\]", "[Path]"));
+            }
+        }
+        int held = firstHopReplans(ctx) - replansBefore;
+        int max = Integer.getInteger("testkit.firstHopClipTicks", 18);
+        println(FIRSTHOP, "RESULT: reached the goal on tick " + arrivedTick + " after the trip was asked for (max " + max
+                + "), stood on the stone on tick " + onStoneTick + ", first warps held back and planned again " + held
+                + ", ended " + fmt(end) + " (goal " + fmt(g) + ")");
+        if (held < 1 && onStoneTick < 0) {
+            f.add("the first warp never clipped the stone (no held first warp, never on the stone): the arena is not what"
+                    + " this case needs");
+        }
+        if (!busySeen || end.distanceTo(g) > 0.7) {
+            f.add("the trip did not arrive on the goal (ended " + fmt(end) + ")");
+        }
+        if (onStoneTick >= 0) {
+            f.add("the first warp put him on the stone beside its line (tick " + onStoneTick + ")");
+        }
+        if (arrivedTick < 0 || arrivedTick > max) {
+            f.add("the goal was reached on tick " + arrivedTick + " (max " + max + ")");
+        }
+    }
+
+    /** {@code ClearExecutor.firstHopReplans()}, 0 on a jar without it. */
+    private static int firstHopReplans(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            try {
+                return (Integer) Class.forName(CLEAR).getMethod("firstHopReplans").invoke(null);
+            } catch (ReflectiveOperationException e) {
+                return 0;
+            }
+        });
     }
 
     // ============================================================================================ 638 chest
