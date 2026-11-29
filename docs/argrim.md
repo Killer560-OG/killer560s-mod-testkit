@@ -19,7 +19,7 @@ abilities are `hx/dungeon/HxAbilities` (etherwarp, Instant Transmission, Superbo
   facing elsewhere is GrimAC RotationPlace, and it is the harness's flag, not the mod's.
 - The Interactive Map's executor (`ClearExecutor`) has its own cases at the end: `62-argrim-imwarp` (the Go + Secret
   press on the room's cell with the map screen OPEN, a START-node warp across the 4-high wall), `-imwarp-run` (the same
-  with Run While Map Open, so the route's START etherwarp fires under the open map) and `-goto` (the node editor's Go
+  under the open map - routes always run under the mod's screens since 1126 - so the route's START etherwarp fires there) and `-goto` (the node editor's Go
   To). They run last: a map warp leaves the map-arrival interlock set and Go To leaves edit mode on. Select them with
   `-Pscenario=62-argrim-session:,62-argrim-imwarp,62-argrim-goto`. On main d667bf3a they drew BadPacketsJ on every
   warp and BadPacketsA (a swap's slot sent twice); clean from mod 09e2c304.
