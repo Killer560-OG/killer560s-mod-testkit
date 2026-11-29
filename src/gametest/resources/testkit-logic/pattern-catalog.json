@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T10:55:42",
- "modSource": "lane-ar-confirm-kinds-1129",
- "modGitSha": "56cfdfe856501f65044258e692a90f79a606deeb",
+ "generatedAt": "2026-11-29T11:47:07",
+ "modSource": "lane-rlfc-noway-b-r",
+ "modGitSha": "ab6b6c583f0ae3b48f191cd76b7f6afc58b1d9ab",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
