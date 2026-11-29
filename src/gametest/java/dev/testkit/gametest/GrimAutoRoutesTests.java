@@ -445,7 +445,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     s.test("62-argrim-1129-noblink-start-same-" + an, c -> cardOffOnly(() -> caseAutoEdge(c, a, true)));
                     s.test("62-argrim-1129-noblink-end-same-" + an, c -> cardOffOnly(() -> caseAutoEdge(c, a, false)));
                 }
-                s.test("62-argrim-1129-noblink-off", GrimAutoRoutesTests::caseNoBlinkOff);
+                s.test("62-argrim-1129-noblink-off", c -> caseNoBlinkOff(c, false));
+                // burst-noblink-1129 (killer560 2026-11-29: "burst isnt working to multiwarp me if i have blink off"): his
+                // config (Burst, Warps Per Tick 10, Blink and Auto Charge off): the chain still goes one warp a tick (a chain
+                // turns per warp, GrimAC BadPacketsJ/Timer without the bank) and the log line says Burst does not change it.
+                s.test("62-argrim-1129-burst-noblink-why", c -> caseNoBlinkOff(c, true));
                 s.test("62-argrim-1129-noblink-refuse", GrimAutoRoutesTests::caseNoBlinkRefuse);
             }
             // mod acwaits3-1122 (his 11-21 log: a charged map burst's first use became an Instant Transmission and every landing
@@ -4728,9 +4732,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * charges (no tick banked, no ping answer held, nothing spent), the map path goes one warp a tick as on origin, and the
      * log says once why (the card is off and Auto Charge is off).
      */
-    private static void caseNoBlinkOff(Session c) {
+    private static void caseNoBlinkOff(Session c, boolean burst) {
         ClientGameTestContext ctx = c.ctx();
         long m = LogTap.mark();
+        if (burst) {
+            ctx.runOnClient(mc -> {
+                tickSplit(false);
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig"), "setWarpsPerTick", 10);
+            });
+        }
         long banked0 = chargeNum(ctx, "bankedTotal");
         long held0 = chargeNum(ctx, "answersHeldTotal");
         cardOff = true;
@@ -4753,7 +4763,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + "off: " + line);
             check(single >= 1 && single <= 3, "expected one 'went one warp a tick' line with the reason for the chain, the log "
                     + "has " + single);
+            if (burst) {
+                long said = LogTap.since(m).stream().filter(l -> l.contains("chain went one warp a tick")
+                        && l.contains("Burst mode does not change this") && l.contains("switch Auto Charge on")).count();
+                println("burst noblink: " + said + " one-warp-a-tick line(s) saying Burst does not carry a chain");
+                check(said >= 1, "the one-warp-a-tick line does not say Burst mode does not multi-warp a chain");
+            }
         } finally {
+            if (burst) {
+                ctx.runOnClient(mc -> tickSplit(false));
+            }
             cardOff = false;
             noCharge = false;
             autoChargeSet(ctx, false, false);
