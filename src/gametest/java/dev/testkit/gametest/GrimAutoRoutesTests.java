@@ -7415,6 +7415,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
+        // a row before this one may have left its mobs: stacked on the same spots no mob stands alone and no bat is chosen
+        c.server().command("kill @e[type=minecraft:zombie]");
         c.hx().give(5, "minecraft:iron_sword[custom_data={id:\"BAT_WAND\"},unbreakable={}]");
         String auto = "com.killer560.hub.autoclear.AutoClearFeature";
         String autoCfg = "com.killer560.hub.autoclear.AutoClearConfig";
@@ -7430,6 +7432,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             Object at = ModUnderTest.enumValue(autoCfg + "$OneTap", "AT_ONCE");
             ModUnderTest.call(cfg, "setOneTap", new Class<?>[]{at.getClass()}, new Object[]{at});
             return was;
+        });
+        // Trip prices are learned and outlive a run: after one row's trips a warp costs 1-2 ticks here and the Hyperion
+        // (trip and cast ~4) rightly keeps the lone mob too. Each row starts from the unlearned prices so the bat side runs.
+        ctx.runOnClient(mc -> {
+            try {
+                for (String f : new String[]{"tripSeen", "tripSeenAt"}) {
+                    java.lang.reflect.Field fd = Class.forName(auto).getDeclaredField(f);
+                    fd.setAccessible(true);
+                    java.util.Arrays.fill((int[]) fd.get(null), 0);
+                }
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("Auto Clear's learned trip prices could not be reset", e);
+            }
         });
         c.hx().call("actionbar.packet", "text", "\u00a7c1000/1000\u2764     \u00a7b1000/1000\u270e Mana");
         tpRel(ctx, 5.5, 15.5, -90f, 0f);
@@ -7484,6 +7499,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.server().command("kill @e[tag=acbothhit]");
         }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(auto, "cancel"));
+        c.server().command("kill @e[type=minecraft:zombie]");
         ctx.waitTicks(5);
         if (st != null) {
             dev.testkit.gametest.SameTick.judge(c, st, "acboth " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
@@ -7517,7 +7533,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(bats > 0 && chosen > 0, "Both never chose a bat (counter " + bats + ", log " + chosen + ") - nothing was measured");
         check(carried > 0, "no set_carried_item on the wire - Both never swapped");
         check(sceptreUses > 0, "no Spirit Sceptre use went out after Both chose it");
-        check(hypeUses > 0, "no Hyperion use went out - Both never went back to the Hyperion");
+        // an open container or a held attack on the player's own box refuses the trip the Hyperion needs, so those two
+        // rows judge the choice (kept for the group) and the other rows the Hyperion's use on the wire
+        if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || hits) {
+            check(kept > 0, "Both never kept the Hyperion for the group");
+        } else {
+            check(hypeUses > 0, "no Hyperion use went out - Both never went back to the Hyperion");
+        }
         if (second) {
             check(restarted, "clearRoom was never called a second time (no Both swap seen)");
         }
