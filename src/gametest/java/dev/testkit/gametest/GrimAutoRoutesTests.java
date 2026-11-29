@@ -8722,6 +8722,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // GrimAC BadPacketsJ flags two uses with different looks before one movement packet, which only some explore
             // trips here happen to send; the replay names the tick whether or not Grim's log is read (grim-autopilot-flag-1016).
             List<String> twoLooks = dev.testkit.harness.UseRotationWatch.violations();
+            if (spentUsesOk) {
+                // Blink Charge withholds his still ticks after Connection.send was called and lets them go later, so the
+                // send-order replay is not the order the server gets; the replay of what was written to the channel is.
+                List<String> sendOrder = twoLooks;
+                twoLooks = dev.testkit.harness.UseRotationWatch.wireViolations();
+                check(dev.testkit.harness.UseRotationWatch.wireUses() >= uses.size(), "the wire replay saw "
+                        + dev.testkit.harness.UseRotationWatch.wireUses() + " use(s) of " + uses.size() + " - nothing judged");
+                c.note("BadPacketsJ replay: wire order " + twoLooks.size() + " fault(s) over "
+                        + dev.testkit.harness.UseRotationWatch.wireUses() + " use(s); send order " + sendOrder.size()
+                        + (sendOrder.isEmpty() ? "" : " (not the wire's order under Blink Charge: " + sendOrder + ")"));
+            }
             check(twoLooks.isEmpty(), "a use's look was not the one its tick reported (GrimAC BadPacketsJ): " + twoLooks);
             if (byKey) {
                 // The code under test must have run: the first trip precomputed, and a swap to the AOTV sent for it.
