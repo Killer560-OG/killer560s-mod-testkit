@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T13:35:56",
- "modSource": "lane-ar-useitem-attack-order-1129b-line",
- "modGitSha": "06228dee90082a4630b8f759cbd5139f669140d6",
+ "generatedAt": "2026-11-29T14:35:17",
+ "modSource": "lane-blockinsta-1129",
+ "modGitSha": "1349a0db38b049a90dc398cedb15e191e3a8c28b",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
