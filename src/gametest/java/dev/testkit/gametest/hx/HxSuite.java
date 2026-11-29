@@ -164,6 +164,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxGapsSoundsHud1124Cases.register(s);
                     // Auto Dialogue answers a prompt whose option is nested (1122-autodialogue-*, mod autodialogue-1122).
                     HxAutoDialogue1122Cases.register(s);
+                    // Garden Plot Menu (1126-gardenplot-menu, mod garden-plot-menu-1126).
+                    HxGardenPlot1126Cases.register(s);
                     // Treasure chest hide / tracer / countdown and the Golden Goblin (1104-chestgoblin-*, mod chestgoblin-1104).
                     HxChestGoblin1104Cases.register(s);
                     // Beeheemoth Highlight and Tree Gift Messages (1123-foraging-*, mod beeheemoth-foragingtab-1123).
@@ -187,6 +189,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxChestBot1104Cases.register(s);
                     // Water Board reward chest click with his use / scroll / dig / teleport in its ticks (1115-same-waterchest-*, mod acslow3-1115).
                     HxWaterChest1115Cases.register(s);
+                    // Auto Restart Failed Puzzles: the draft swap and use with his use / dig / teleport / scroll in their ticks (1127-same-puzzlerestart-*, mod blazefail-restart-1127pm).
+                    HxPuzzleRestart1127Cases.register(s);
                     // Reward chest step closes the window it opened itself, waits on his own screen (1126-same-rewardchest-close-*, 1126-rewardchest-player-screen).
                     HxRewardChestClose1126Cases.register(s);
                     // Powder chests he dug with no line, beside another player's, far, island lapse, section update (1113-chestmiss-*, mod chestmiss-1113).
