@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T10:38:59",
- "modSource": "lane-mw-autocharge-noblink-1129",
- "modGitSha": "3010b9e153961fcf92c03547d28d475c3f021e6c",
+ "generatedAt": "2026-11-29T11:47:07",
+ "modSource": "lane-rlfc-noway-b-r",
+ "modGitSha": "ab6b6c583f0ae3b48f191cd76b7f6afc58b1d9ab",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
