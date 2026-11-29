@@ -6712,6 +6712,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         });
     }
 
+    /** {@link #caseAutoClearHype}'s SameTick also puts his action in on every tick this holds; null = never. */
+    private static java.util.function.BooleanSupplier acForce;
+
     /** Run every tick {@link #caseAutoClearHype} waits (62-argrim-1128-castahead-stall's lag spike); null = nothing. */
     private static Runnable acEachTick;
 
@@ -6741,10 +6744,27 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
             };
         }
+        if (act == dev.testkit.gametest.SameTick.Act.USE_CLICK && a0 >= 0) {
+            // His right click also in the END of every tick a cast went ahead: it is sent the tick after, while the look
+            // is still held down for that landing (a click every third tick met it in under half the runs).
+            int[] seen = {a0};
+            acForce = () -> {
+                int n;
+                try {
+                    n = (Integer) ModUnderTest.staticCall(auto, "castsAhead");
+                } catch (RuntimeException | Error e) {
+                    return false;
+                }
+                boolean went = n > seen[0];
+                seen[0] = n;
+                return went;
+            };
+        }
         try {
             caseAutoClearHype(c, act, second, false, true, "[AutoClear] etherwarp toward");
         } finally {
             acEachTick = null;
+            acForce = null;
             ZpewCampaignTests.latency(ctx, 0);
         }
         int casts = acCount(ctx, auto, "castsAhead") - a0;
@@ -6766,8 +6786,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // His block click while the look is held down for the landing: the look must have been handed back for it.
             c.note("ticks the held-down look was handed back for his click: " + handed);
             check(handed > 0, "his click never met the look held down for a landing (the hand-back was not tested)");
-        } else if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || act == dev.testkit.gametest.SameTick.Act.SWAP
-                || act == dev.testkit.gametest.SameTick.Act.TP) {
+        } else if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || act == dev.testkit.gametest.SameTick.Act.TP) {
+            // Not SWAP: the trip yields its tick to his hotbar key, so the two never share one (as in the 1127 rows).
             check(shared > 0, "no server tick carried both his " + act + " and a packet of the trip's (nothing tested)");
         }
         check(uses == casts && lines == casts && hypeUses >= casts, "casts ahead " + casts + " but uses ahead " + uses
@@ -6911,7 +6931,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, every,
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                             || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
-                    .armedBy(() -> logHas(m, armLine)));
+                    .armedBy(() -> logHas(m, armLine)).forceWhen(acForce));
         }
         // 62-argrim-1125-hype-resync: as Auto Clear starts (its first hop needs the Hyperion) the server rewrites the
         // Hyperion's slot with another item (GrimAC's resync of a refused block click wrote the AOTV the server thread still

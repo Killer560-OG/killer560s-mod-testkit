@@ -126,7 +126,9 @@ public final class SameTick implements AutoCloseable {
             armed = true;
         }
         int k = tick++;
-        if (k % every != 0 || freeEvery > 0 && (k / every) % freeEvery == freeEvery - 1 && !(keepWhen != null && keepWhen.getAsBoolean())) return;
+        java.util.function.BooleanSupplier fw = forceWhen;
+        boolean byForce = fw != null && fw.getAsBoolean();   // read every tick: the supplier may count
+        if (!byForce && (k % every != 0 || freeEvery > 0 && (k / every) % freeEvery == freeEvery - 1 && !(keepWhen != null && keepWhen.getAsBoolean()))) return;
         if (left == 0 || (heldOnly && heldSlot() != slotA && heldSlot() != slotB)) return;
         if (left > 0) left--;
         injecting = true;
@@ -393,6 +395,14 @@ public final class SameTick implements AutoCloseable {
     /** With {@link #freeEvery}: no free tick while {@code c} holds (client thread), so his action still lands in the feature's tick. */
     public SameTick keepWhen(java.util.function.BooleanSupplier c) {
         keepWhen = c;
+        return this;
+    }
+
+    private volatile java.util.function.BooleanSupplier forceWhen;
+
+    /** His action also goes in on every tick {@code c} holds (client thread, asked once a tick), whatever {@code every} says; null = never. */
+    public SameTick forceWhen(java.util.function.BooleanSupplier c) {
+        forceWhen = c;
         return this;
     }
 
