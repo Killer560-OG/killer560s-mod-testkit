@@ -4733,6 +4733,34 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         spawnBatAt(ctx, 15, F - 1, 12);
         ctx.waitTicks(30);
         note.accept(awaitRun(ctx, "a bat already there (batnode-1121)", true, () -> { }));
+        // ar-confirm-1129 (his Water, 2026-11-29): the secret bat killed with no route running (Auto Clear's Implosion) is a
+        // secret the await can no longer get; the old jar stood on it until the nothing-in-reach let-go, 51 ticks.
+        clearSecretBats(ctx);
+        forgetRunMemory(ctx);
+        spawnBatAt(ctx, 15, F - 1, 12);
+        ctx.waitTicks(30);
+        long killMark = LogTap.mark();
+        serverRun(ctx, (server, sp) -> {
+            List<net.minecraft.world.entity.ambient.Bat> bats = new ArrayList<>();
+            for (var e : server.overworld().getAllEntities()) {
+                if (e instanceof net.minecraft.world.entity.ambient.Bat b) {
+                    bats.add(b);
+                }
+            }
+            bats.forEach(b -> b.kill(server.overworld()));
+        });
+        boolean remembered = waitFor(ctx, 40, () -> logHas(killMark, "before the route"));
+        ctx.waitTicks(30); // the body is gone
+        keepRunMemory = true;
+        try {
+            note.accept(awaitRun(ctx, "a secret bat killed before the route (ar-confirm-1129)", true, () -> { }));
+        } finally {
+            keepRunMemory = false;
+        }
+        if (!remembered) {
+            wrong.add("the bat killed with no route running was never remembered (no 'before the route' line)");
+        }
+        note.accept(awaitRun(ctx, "a new run after that kill (control: nothing remembered)", false, () -> { }));
         check(wrong.isEmpty(), String.join("; ", wrong));
     }
 
