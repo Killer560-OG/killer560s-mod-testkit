@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T23:59:29",
- "modSource": "lane-ac-cast-ahead-1128",
- "modGitSha": "321f59442dec23d45057d51e3a22e0ba7e31ffca",
+ "generatedAt": "2026-11-29T01:07:53",
+ "modSource": "lane-acgiveup-supertall-1127-r",
+ "modGitSha": "d496c4b8b7b84a3dce224e7296fce135c94d52d9",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
