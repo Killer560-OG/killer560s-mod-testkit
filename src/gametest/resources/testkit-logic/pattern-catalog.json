@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T20:05:38",
- "modSource": "lane-rlfc-cryptnokill-r",
- "modGitSha": "3949cf4e0434795a3989ffbc4d90aedf6327ce5c",
+ "generatedAt": "2026-11-28T23:07:45",
+ "modSource": "lane-autoroutes-breaker-digstate-1127",
+ "modGitSha": "349da80f3a8e9497587934f57d48a01d767b1721",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
