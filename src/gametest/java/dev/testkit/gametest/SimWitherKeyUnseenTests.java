@@ -682,7 +682,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static Setup pick(ClientGameTestContext ctx, List<SimAutoClearTests.Room> rooms) {
+    static Setup pick(ClientGameTestContext ctx, List<SimAutoClearTests.Room> rooms) {
         List<String> pairs = ctx.computeOnClient(mc -> (List<String>) ModUnderTest.staticCall(KEY_ROOMS, "testLeafPairs"));
         String start = ctx.computeOnClient(mc -> roomNameAt(mc.player.getX(), mc.player.getZ()));
         for (String p : pairs) {
