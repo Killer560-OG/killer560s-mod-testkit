@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T03:34:21",
- "modSource": "lane-map-names-1129",
- "modGitSha": "565fd59671be5ca0e00517ac418d036344715e14",
+ "generatedAt": "2026-11-29T04:09:17",
+ "modSource": "lane-rlfe-searchtime-door-warm-r",
+ "modGitSha": "da3d09797f1a3e0ecbcda85c48f3168dfcd78362",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
