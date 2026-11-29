@@ -4570,7 +4570,10 @@ final class HxBloodCampCases {
             int clicks = 0;
             for (int run = 0; run < 2; run++) { // the second run of the feature right after the first
                 final int runNo = run;
-                Trip t = trip(c, Mob.HURTABLE, who == 0, mode != 0 ? 40 : 20, act != dev.testkit.gametest.SameTick.Act.CLICK && mode != 2 ? null : (tick, mc) -> {
+                if (sameMiss && who == 0) {
+                    nextSummonDelay = 3; // the mob at its due tick: the Trigger Bot's early click is at a crosshair with no mob in it yet
+                }
+                Trip t = trip(c, Mob.HURTABLE, who == 0, mode != 0 ? 40 : 20,act != dev.testkit.gametest.SameTick.Act.CLICK && mode != 2 ? null : (tick, mc) -> {
                     if (act == dev.testkit.gametest.SameTick.Act.CLICK) {
                         // A container open holds the Trigger Bot and the Aura (ActionGate): his clicks go, then it closes and they act.
                         if (tick == 0) {
@@ -5039,11 +5042,17 @@ final class HxBloodCampCases {
             int a0 = intStat(c, "auraAttacks");
             List<Double> err = new ArrayList<>();
             int[] firstAttack = {-1};
+            int[] openAt = {-1};
             Trip t = trip(c, Mob.HURTABLE, false, 150, (tick, mc) -> {
                 Vec3 p = (Vec3) Mod.staticCall(BC, "lastAuraPoint");
                 err.add(p == null ? -1.0 : errDeg(mc, p));
                 if (tick == openSet) {
                     killTimerIn(mc, 20);
+                }
+                // The gate as the mod sees it, read in the same client tick as the click count (the case's own tick count drifts under load).
+                if (openAt[0] < 0 && tick > openSet
+                        && (Boolean) Mod.staticCall(BC_MT, "killTimerAllows", Mod.staticCall(BC, "effectiveTriggerOffsetTicks", Mod.cfg(BC_CFG)))) {
+                    openAt[0] = tick;
                 }
                 if (firstAttack[0] < 0 && (Integer) Mod.staticCall(BC, "auraAttacks") > a0) {
                     firstAttack[0] = tick;
@@ -5066,15 +5075,16 @@ final class HxBloodCampCases {
                 }
             }
             double mean = n == 0 ? 0 : sum / n;
-            int late = firstAttack[0] - (openSet + 20);
+            int late = firstAttack[0] - openAt[0];
             c.note(String.format(Locale.ROOT, "kill timer closed, mob on its spot: %d ticks, mean aim error %.2f deg, max %.1f, under 0.5 deg on %d ticks;"
-                    + " timer set to open at tick %d, first Aura click at tick %d (%d ticks after it); %s", n, mean, max, pinned, openSet + 20, firstAttack[0], late, fmt(t)));
+                    + " timer opened at tick %d (set at %d to open 20 later), first Aura click at tick %d (%d ticks after it); %s", n, mean, max, pinned, openAt[0], openSet, firstAttack[0], late, fmt(t)));
+            c.check(openAt[0] > openSet + 10, "nothing tested: the kill timer opened at tick " + openAt[0] + ", set at " + openSet);
             c.check(t.tracked && n >= 60, "nothing tested: the Aura had a target on only " + n + " ticks before the kill timer");
             c.check(mean >= 1.5, "before the kill timer the look was pinned on the mob (mean error " + mean + " deg, want 1.5 or more)");
             c.check(pinned <= n / 5, "before the kill timer the look sat dead on the mob " + pinned + " of " + n + " ticks");
             c.check(max <= 60.0, "before the kill timer the look left the mob's direction (" + max + " deg off)");
             c.check(firstAttack[0] >= 0, "the Aura never clicked after the kill timer opened");
-            c.check(late >= -1 && late <= 3, "the first click came " + late + " ticks after the kill timer opened (want 0..3)");
+            c.check(late >= 0 && late <= 3,"the first click came " + late + " ticks after the kill timer opened (want 0..3)");
             c.check(!t.serverAttacks.isEmpty(), "no attack reached the server");
         } finally {
             c.onClient(mc -> {
@@ -5237,6 +5247,7 @@ final class HxBloodCampCases {
             StringBuilder sb = new StringBuilder();
             for (int run = 0; run < 4; run++) {
                 stand(c, 26.6f - 175f, 4f); // inside -180..180: the server teleport wraps the yaw, and a client 360 off it is a Grim AimModulo360 flag of the case itself
+                nextSummonDelay = 0; // the mob three ticks before due: one summoned at once is taken for the last run's (its spot is kept a while)
                 Trip t = trip(c, Mob.FRAGILE, false, 12, null);
                 List<float[]> st = steps(t.looks);
                 int a = -1;
