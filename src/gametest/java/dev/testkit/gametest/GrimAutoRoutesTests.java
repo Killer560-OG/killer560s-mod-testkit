@@ -4744,7 +4744,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", false));
             ctx.waitTicks(60);
             boolean stuckOff = !Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive")));
-            String why = String.valueOf(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "noBankReason")));
+            String why = ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(CHARGE, "noBankReason")));
             // Leaving the dungeon clears the refusal; this arena's scoreboard is always a dungeon, so the flag is cleared here.
             ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "autoRefused", Boolean.FALSE));
             ctx.waitTicks(60);
