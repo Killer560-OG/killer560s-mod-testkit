@@ -33,6 +33,7 @@ final class HxEnderNode1128Cases {
         s.test("1128-endernode-detect", HxEnderNode1128Cases::detect);
         s.test("1128-endernode-render", HxEnderNode1128Cases::render);
         s.test("1128-endernode-path", HxEnderNode1128Cases::path); // endernode-path-1128
+        s.test("1128-endernode-style", HxEnderNode1128Cases::style); // endernode-style-1128
     }
 
     private static Object cfg(Session c) {
@@ -397,6 +398,13 @@ final class HxEnderNode1128Cases {
             c.note("path frames in 10 ticks: " + (num(c, "pathFrames") - frames) + ", searches so far: "
                     + (num(c, "pathSearches") - searches) + ", corner points: " + pts.length);
             c.check(num(c, "pathFrames") > frames, "Path Line on drew no line");
+            int pathWas = c.onClient(mc -> ((Number) Mod.call(Mod.field(K, "CFG"), "num", "pathColor")).intValue());
+            set(c, "pathColor", 0xFFCC33AA);
+            c.ctx().waitTicks(6);
+            float[] drawn = c.onClient(mc -> (float[]) Mod.staticCall(K, "lastPathRgb"));
+            c.check(drawn.length == 3 && Math.abs(drawn[0] - 0.8f) < 0.01f && Math.abs(drawn[1] - 0.2f) < 0.01f && Math.abs(drawn[2] - 0xAA / 255f) < 0.01f,
+                    "the picked Path Color is not what the path line is drawn with");
+            set(c, "pathColor", pathWas);
             int steady = num(c, "pathSearches");
             c.ctx().waitTicks(60);
             c.check(num(c, "pathSearches") == steady, "the path was searched again while nothing changed: "
@@ -425,6 +433,129 @@ final class HxEnderNode1128Cases {
             c.server().command(String.format(Locale.ROOT, "tp @a %.2f %.2f %.2f", home.x, home.y, home.z));
             c.ctx().waitTicks(10);
             fill(c, x0 - 2, y0 - 1, z0 - 3, x0 + 12, y0 + 2, z0 + 3, "air");
+            island(c, "Hub", "HUB");
+        }
+    }
+
+    private static boolean is(float[] c, int rgb) {
+        return c.length == 3 && Math.abs(c[0] - ((rgb >> 16) & 255) / 255f) < 0.01f
+                && Math.abs(c[1] - ((rgb >> 8) & 255) / 255f) < 0.01f && Math.abs(c[2] - (rgb & 255) / 255f) < 0.01f;
+    }
+
+    private static float[] rgb(Session c, String method) {
+        return c.onClient(mc -> (float[]) Mod.staticCall(K, method));
+    }
+
+    private static int cfgNum(Session c, String key) {
+        Object cfg = cfg(c);
+        return c.onClient(mc -> ((Number) Mod.call(cfg, "num", key)).intValue());
+    }
+
+    private static float alpha(Session c) {
+        return c.onClient(mc -> ((Number) Mod.staticCall(K, "lastFillAlpha")).floatValue());
+    }
+
+    /**
+     * 1128-endernode-style: one node, Highlight Boxes on. Outline (the default) draws only the outline pass in the theme
+     * color; Fill only the filled pass at Fill Opacity; Fill + Outline both. A picked Box Color is what the next frames
+     * draw with, and Auto (0) goes back to the theme color. Cheat jar: tracer lines use the Box Color until Tracer Color
+     * is picked, then their own. Style, opacity and colors survive a re-read of the file.
+     */
+    private static void style(Session c) {
+        boolean cheat = Mod.isCheat();
+        Object cfg = cfg(c);
+        String[] keys = {"style", "fillOpacity", "color", "tracerColor", "pathColor"};
+        int[] was = new int[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            was[i] = cfgNum(c, keys[i]);
+        }
+        BlockPos n1 = c.onClient(mc -> mc.player.blockPosition()).offset(9, 2, 0);
+        if (!air(c, n1)) {
+            c.check(false, "the test spot " + n1 + " is not air here");
+            return;
+        }
+        final int green = 0xFF33CC66, blue = 0xFF2266FF;
+        try (Settings set = on(c)) {
+            set(c, "style", 0);
+            set(c, "fillOpacity", 35);
+            set(c, "color", 0);
+            set(c, "tracerColor", 0);
+            set(c, "pathColor", 0);
+            block(c, n1, "end_stone");
+            c.waitUntil("the test block is placed", mc -> !mc.level.getBlockState(n1).isAir(), 60);
+            mark(c, n1, UP, 5, 5);
+            c.check(nodes(c).length == 1, "nodes found: " + nodes(c).length + " (want 1)");
+            set(c, "boxes", true);
+            c.ctx().waitTicks(4);
+
+            int theme = c.onClient(mc -> ((Number) Mod.staticCall(K, "color", "color")).intValue());
+            int fill = num(c, "fillFrames"), line = num(c, "outlineFrames");
+            c.ctx().waitTicks(10);
+            c.check(num(c, "outlineFrames") > line && num(c, "fillFrames") == fill && num(c, "lastStyle") == 0,
+                    "Outline: outline frames +" + (num(c, "outlineFrames") - line) + ", fill frames +" + (num(c, "fillFrames") - fill));
+            c.check(is(rgb(c, "lastBoxRgb"), theme), "with no Box Color set the boxes are not in the menu theme color");
+
+            set(c, "style", 1);
+            c.ctx().waitTicks(4);
+            fill = num(c, "fillFrames");
+            line = num(c, "outlineFrames");
+            c.ctx().waitTicks(10);
+            c.check(num(c, "fillFrames") > fill && num(c, "outlineFrames") == line && num(c, "lastStyle") == 1,
+                    "Fill: fill frames +" + (num(c, "fillFrames") - fill) + ", outline frames +" + (num(c, "outlineFrames") - line));
+            c.check(Math.abs(alpha(c) - 0.35f) < 0.001f, "Fill Opacity 35% drew at " + alpha(c));
+            set(c, "fillOpacity", 80);
+            c.ctx().waitTicks(6);
+            c.check(Math.abs(alpha(c) - 0.8f) < 0.001f, "Fill Opacity 80% drew at " + alpha(c));
+
+            set(c, "style", 2);
+            c.ctx().waitTicks(4);
+            fill = num(c, "fillFrames");
+            line = num(c, "outlineFrames");
+            c.ctx().waitTicks(10);
+            c.note("Fill + Outline in 10 ticks: fill frames +" + (num(c, "fillFrames") - fill) + ", outline frames +"
+                    + (num(c, "outlineFrames") - line));
+            c.check(num(c, "fillFrames") > fill && num(c, "outlineFrames") > line && num(c, "lastStyle") == 2,
+                    "Fill + Outline did not draw both passes");
+
+            set(c, "color", green);
+            c.ctx().waitTicks(6);
+            c.check(is(rgb(c, "lastBoxRgb"), green), "the picked Box Color is not what the boxes are drawn with");
+            c.check(num(c, "lastBoxes") == 1, "boxes drawn after the color change: " + num(c, "lastBoxes"));
+
+            if (cheat) {
+                int frames = num(c, "tracerFrames");
+                set(c, "tracers", true);
+                c.ctx().waitTicks(12);
+                c.check(num(c, "tracerFrames") > frames, "Tracer Lines on drew no line");
+                c.check(is(rgb(c, "lastTracerRgb"), green), "with no Tracer Color set the lines are not in the Box Color");
+                set(c, "tracerColor", blue);
+                c.ctx().waitTicks(6);
+                c.check(is(rgb(c, "lastTracerRgb"), blue), "the picked Tracer Color is not what the lines are drawn with");
+                c.check(is(rgb(c, "lastBoxRgb"), green), "the Tracer Color changed the boxes");
+            }
+
+            c.onClient(mc -> Mod.call(cfg, "save"));
+            set(c, "style", 0);
+            set(c, "fillOpacity", 35);
+            set(c, "color", 0);
+            set(c, "tracerColor", 0);
+            c.onClient(mc -> Mod.call(cfg, "load"));
+            c.check(cfgNum(c, "style") == 2 && cfgNum(c, "fillOpacity") == 80 && cfgNum(c, "color") == green,
+                    "after a re-read of the file: style " + cfgNum(c, "style") + ", opacity " + cfgNum(c, "fillOpacity")
+                            + ", color " + Integer.toHexString(cfgNum(c, "color")));
+            c.check(!cheat || cfgNum(c, "tracerColor") == blue, "Tracer Color was not kept by the file");
+            set(c, "enabled", true);
+            set(c, "boxes", true);
+
+            set(c, "color", 0);
+            c.ctx().waitTicks(6);
+            c.check(is(rgb(c, "lastBoxRgb"), theme), "Auto did not bring the menu theme color back");
+        } finally {
+            for (int i = 0; i < keys.length; i++) {
+                set(c, keys[i], was[i]);
+            }
+            c.onClient(mc -> Mod.call(cfg, "save"));
+            block(c, n1, "air");
             island(c, "Hub", "HUB");
         }
     }
