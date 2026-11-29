@@ -133,6 +133,7 @@
 			"dev.testkit.gametest.SimAutoClear1020Tests",
 			"dev.testkit.gametest.SimAcRoamUnseen1127",
 			"dev.testkit.gametest.SimAcChaser1123Tests",
+			"dev.testkit.gametest.SimAcHopRefused1127Tests",
 			"dev.testkit.gametest.SimAcWandered1126Tests",
 			"dev.testkit.gametest.SimAcTagLag1123Tests",
 			"dev.testkit.gametest.SimPathLandTests",

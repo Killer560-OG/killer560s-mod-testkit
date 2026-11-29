@@ -183,7 +183,9 @@ final class PackDisablerOwnerCases {
                     "a head with the server's skin drew " + servedGot);
 
             // Fruit Digging reads the shovel's mode off the model component, which the look must leave alone.
-            for (String[] m : new String[][]{{"iron", "Mines"}, {"gold", "Treasure"}, {"diamond", "Anchor"}}) {
+            // Carnival is out of the mod until after 2.0 (mod 63395c650): no shovel reader to ask until it is back.
+            for (String[] m : !Mod.has("carnival.AutoShovelSwap") ? new String[0][]
+                    : new String[][]{{"iron", "Mines"}, {"gold", "Treasure"}, {"diamond", "Anchor"}}) {
                 ItemStack s = PackDisablerCases.skyblockStack(Items.IRON_SHOVEL, "CARNIVAL_SHOVEL", SHOVEL_MODEL + m[0]);
                 String mode = c.onClient(mc -> (String) Mod.staticCall("carnival.AutoShovelSwap", "modeOf", s));
                 c.note("shovel " + m[0] + " mode " + mode);
