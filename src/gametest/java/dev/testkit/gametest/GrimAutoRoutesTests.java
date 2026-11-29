@@ -404,6 +404,40 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1126-autocharge-start-same-" + an, c -> cheatOr(c, () -> caseAutoEdge(c, a, true)));
                 s.test("62-argrim-1126-autocharge-end-same-" + an, c -> cheatOr(c, () -> caseAutoEdge(c, a, false)));
             }
+            // mod mw-autocharge-noblink-1129 (killer560 2026-11-29: "I thought one of the multiwarp styles was supposed to work
+            // without blink"; his eight Autopilot runs with the Blink card OFF never charged): Auto Charge with the Blink card
+            // off banks by itself and the map path, route and Autopilot chains spend it in one tick; his own action in the
+            // chain's tick and in the tick Auto Charge starts and ends; card off + Auto Charge off charges nothing; his Charge
+            // key's refusal sticks and the key is not read with the card off.
+            if (dev.testkit.gametest.mod.Mod.isCheat()) {
+                s.test("62-argrim-1129-noblink-map", c -> noBlink(c, 100, true, () -> caseMapChain(c, true, null)));
+                s.test("62-argrim-1129-noblink-map-split", c -> noBlink(c, 100, true, () -> caseMapChain(c, true, null, true)));
+                s.test("62-argrim-1129-noblink-route", c -> noBlink(c, 100, true, () -> caseChargedChain(c, false)));
+                s.test("62-argrim-1129-noblink-autopilot", GrimAutoRoutesTests::caseNoBlinkAutopilot);
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
+                        dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK,
+                        dev.testkit.gametest.SameTick.Act.TP)) {
+                    s.test("62-argrim-1129-noblink-map-same-" + a.name().toLowerCase(Locale.ROOT),
+                            c -> noBlink(c, 100, false, () -> caseMapChain(c, true, a)));
+                }
+                s.test("62-argrim-1129-noblink-map-same-second", c -> noBlink(c, 100, true, () -> {
+                    secondChain = true;
+                    try {
+                        caseMapChain(c, true, null);
+                    } finally {
+                        secondChain = false;
+                    }
+                }));
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
+                        dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP,
+                        dev.testkit.gametest.SameTick.Act.CLICK, dev.testkit.gametest.SameTick.Act.TP)) {
+                    String an = a.name().toLowerCase(Locale.ROOT);
+                    s.test("62-argrim-1129-noblink-start-same-" + an, c -> cardOffOnly(() -> caseAutoEdge(c, a, true)));
+                    s.test("62-argrim-1129-noblink-end-same-" + an, c -> cardOffOnly(() -> caseAutoEdge(c, a, false)));
+                }
+                s.test("62-argrim-1129-noblink-off", GrimAutoRoutesTests::caseNoBlinkOff);
+                s.test("62-argrim-1129-noblink-refuse", GrimAutoRoutesTests::caseNoBlinkRefuse);
+            }
             // mod acwaits3-1122 (his 11-21 log: a charged map burst's first use became an Instant Transmission and every landing
             // after it slid one hop): with Hypixel's sneak lag on the server (a sneak counts only once a whole server tick saw
             // it), the burst must wait for a tick that already carried the sneak. Fails on a9d22cbef.
@@ -4302,7 +4336,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> {
                 arChain(true, true);
                 tickSplit(split);
-                dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", true);
+                dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", !cardOff);
                 dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setChargeMode",
                         dev.testkit.gametest.mod.Mod.enumValue("blink.BlinkConfig$Mode", "TOGGLE"));
                 dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setChargeTicks", 20);
@@ -4445,7 +4479,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "keyHeldForTest", null);
                 dev.testkit.gametest.mod.Mod.staticCall("blink.BlinkCharge", "reset", "test teardown");
             }
-            dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", on);
+            dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", on && !cardOff);
         });
     }
 
@@ -4485,6 +4519,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         println(line);
         session.note(line);
         check(on, "Auto Charge did not start Blink Charge with the switch on in a dungeon");
+        check(!cardOff || !blinkCardOn(ctx), "the Blink card is ON in a card-off case (nothing tested)");
         check(bank > 0, "Auto Charge banked nothing in " + autoStand + " still tick(s)");
     }
 
@@ -4531,6 +4566,214 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     private static ClientGameTestContext ctxOf(Session c) {
         return c.ctx();
+    }
+
+    /** mod mw-autocharge-noblink-1129: the chain cases leave the Blink card OFF while set (Auto Charge is the only consent). */
+    private static boolean cardOff;
+    /** {@link #caseMapChain} charges nothing and expects one warp a tick (card off, Auto Charge off). */
+    private static boolean noCharge;
+    /** {@link #caseMapChain} presses the path twice in one tick. */
+    private static boolean secondChain;
+
+    private static boolean blinkCardOn(ClientGameTestContext ctx) {
+        return Boolean.TRUE.equals(ctx.computeOnClient(mc -> dev.testkit.gametest.mod.Mod.call(
+                ModUnderTest.config("com.killer560.hub.blink.BlinkConfig"), "isEnabled")));
+    }
+
+    private static void cardOffOnly(Runnable body) {
+        cardOff = true;
+        try {
+            body.run();
+        } finally {
+            cardOff = false;
+        }
+    }
+
+    /**
+     * 62-argrim-1129-noblink-*: {@code body} with the Blink card OFF and Auto Charge standing him still {@code stand} ticks.
+     * The log must say Auto Charge started with the card off, and ({@code chainLine}) a chain sent in one tick with the
+     * bank before and after; never a "went one warp a tick" line beside a sent chain's.
+     */
+    private static void noBlink(Session c, int stand, boolean chainLine, Runnable body) {
+        long m = LogTap.mark();
+        cardOffOnly(() -> withAutoCharge(c.ctx(), stand, body));
+        int sent = 0;
+        int single = 0;
+        boolean started = false;
+        java.util.regex.Pattern sp = java.util.regex.Pattern.compile(
+                "Multi Warps: .* chain, (\\d+) warp\\(s\\) sent in one tick \\(Blink Charge bank (\\d+) -> (\\d+)\\)");
+        String best = "";
+        for (String l : LogTap.since(m)) {
+            started |= l.contains("Multi Warps: Auto Charge started Blink Charge") && l.contains("Blink card off)");
+            single += l.contains("chain went one warp a tick") ? 1 : 0;
+            java.util.regex.Matcher sm = sp.matcher(l);
+            if (sm.find()) {
+                sent++;
+                check(Integer.parseInt(sm.group(2)) - Integer.parseInt(sm.group(3)) >= Integer.parseInt(sm.group(1)) - 1,
+                        "the chain line's bank does not fall by its warps: " + l);
+                best = l.substring(l.indexOf("Multi Warps"));
+            }
+        }
+        String line = "noblink: card off, Auto Charge start line " + started + ", chain-sent line(s) " + sent
+                + ", one-warp-a-tick line(s) " + single + (best.isEmpty() ? "" : "; last: " + best);
+        println(line);
+        c.note(line);
+        check(started, "the log has no 'Auto Charge started Blink Charge (... Blink card off)' line");
+        check(!chainLine || sent > 0, "no 'Multi Warps: ... chain, N warp(s) sent in one tick' line in the log");
+    }
+
+    /**
+     * 62-argrim-1129-noblink-autopilot: {@code 62-argrim-autopilot} (Dungeon Autopilot's trip and route on GrimAC) with the
+     * Blink card OFF, Multi Warps for Auto Routes on and Auto Charge on in a dungeon. Auto Charge must be charging by itself
+     * during it with a bank; the trip's chain lines (source "auto secret") are noted and GrimAC judges the rest.
+     */
+    private static void caseNoBlinkAutopilot(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        long m = LogTap.mark();
+        long spent0 = chargeNum(ctx, "spentTicks");
+        long banked0 = chargeNum(ctx, "bankedTotal");
+        try {
+            ctx.runOnClient(mc -> {
+                Object z = ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig");
+                ModUnderTest.set(z, "setMultiWarps", true);
+                ModUnderTest.call(z, "setMultiWarpsForByName", new Class<?>[]{String.class, boolean.class},
+                        new Object[]{"AUTO_ROUTES", true});
+                dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setChatMessages", false);
+                dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setChargeTicks", 20);
+                dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", false);
+            });
+            autoChargeSet(ctx, true, true);
+            ctx.waitTicks(60);
+            boolean on = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "autoCharging")));
+            long bank = chargeNum(ctx, "banked");
+            check(!blinkCardOn(ctx), "the Blink card is ON (nothing tested)");
+            check(on && bank > 0, "Auto Charge did not charge with the card off before Autopilot (charging " + on + ", bank "
+                    + bank + ")");
+            caseAutoSecret(c, true);
+            boolean still = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "autoCharging")));
+            long sent = LogTap.since(m).stream().filter(l -> l.contains("Multi Warps: ") && l.contains(" chain, ")).count();
+            long single = LogTap.since(m).stream().filter(l -> l.contains("chain went one warp a tick")).count();
+            String line = String.format(Locale.ROOT, "noblink autopilot: card off, Auto Charge charging before %s (bank %d) and "
+                    + "after %s; %d tick(s) banked, %d spent on chains; chain-sent line(s) %d, one-warp-a-tick line(s) %d",
+                    on, bank, still, chargeNum(ctx, "bankedTotal") - banked0, chargeNum(ctx, "spentTicks") - spent0, sent, single);
+            println(line);
+            c.note(line);
+            check(!blinkCardOn(ctx), "the Blink card was switched ON during the run");
+            check(still, "Auto Charge stopped charging during the Autopilot run");
+            check(sent + single > 0, "Autopilot's trips wrote no chain line at all (no chain was wanted: nothing tested)");
+        } finally {
+            autoChargeSet(ctx, false, false);
+            ctx.runOnClient(mc -> {
+                Object z = ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig");
+                ModUnderTest.call(z, "setMultiWarpsForByName", new Class<?>[]{String.class, boolean.class},
+                        new Object[]{"AUTO_ROUTES", false});
+                ModUnderTest.set(z, "setMultiWarps", false);
+                ModUnderTest.staticCall(CHARGE, "reset", new Class<?>[]{String.class}, new Object[]{"test teardown"});
+            });
+        }
+    }
+
+    /**
+     * 62-argrim-1129-noblink-off: the Blink card OFF and Auto Charge OFF, Multi Warps on for the chains, in a dungeon: nothing
+     * charges (no tick banked, no ping answer held, nothing spent), the map path goes one warp a tick as on origin, and the
+     * log says once why (the card is off and Auto Charge is off).
+     */
+    private static void caseNoBlinkOff(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        long m = LogTap.mark();
+        long banked0 = chargeNum(ctx, "bankedTotal");
+        long held0 = chargeNum(ctx, "answersHeldTotal");
+        cardOff = true;
+        noCharge = true;
+        try {
+            autoChargeSet(ctx, false, true);
+            caseMapChain(c, true, null);
+            boolean active = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive")));
+            long banked = chargeNum(ctx, "bankedTotal") - banked0;
+            long held = chargeNum(ctx, "answersHeldTotal") - held0;
+            long single = LogTap.since(m).stream().filter(l -> l.contains("chain went one warp a tick: the Blink card is off "
+                    + "and Auto Charge is off")).count();
+            long started = LogTap.since(m).stream().filter(l -> l.contains("Auto Charge started Blink Charge")
+                    || l.contains("[Blink] charge on")).count();
+            String line = String.format(Locale.ROOT, "noblink off: charging %s, %d tick(s) banked, %d ping answer(s) held, %d "
+                    + "charge start line(s), %d one-warp-a-tick line(s) with the reason", active, banked, held, started, single);
+            println(line);
+            c.note(line);
+            check(!active && banked == 0 && held == 0 && started == 0, "something charged with the card off and Auto Charge "
+                    + "off: " + line);
+            check(single >= 1 && single <= 3, "expected one 'went one warp a tick' line with the reason for the chain, the log "
+                    + "has " + single);
+        } finally {
+            cardOff = false;
+            noCharge = false;
+            autoChargeSet(ctx, false, false);
+        }
+    }
+
+    private static void chargeKeyPress(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "keyHeldForTest", Boolean.TRUE));
+        ctx.waitTicks(2);
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "keyHeldForTest", Boolean.FALSE));
+        ctx.waitTicks(3);
+    }
+
+    /**
+     * 62-argrim-1129-noblink-refuse: with Blink ON his Charge key takes Auto Charge's charge over, fires it and switches it
+     * off: Auto Charge then stays off (he is still in the dungeon), also after the card goes OFF, and the log reason says so.
+     * Then (the refusal cleared as leaving the dungeon does) with the card OFF Auto Charge charges again and his Charge key
+     * is not read: three presses neither take it over, fire nor end it.
+     */
+    private static void caseNoBlinkRefuse(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        try {
+            chainSettings(ctx, true);
+            autoChargeSet(ctx, true, true);
+            ctx.waitTicks(60);
+            boolean auto0 = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "autoCharging")));
+            check(auto0 && chargeNum(ctx, "banked") > 0, "Auto Charge did not charge with Blink on (nothing tested)");
+            chargeKeyPress(ctx); // takes it over
+            boolean taken = !Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "autoCharging")))
+                    && Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive")));
+            chargeKeyPress(ctx); // fires: armed, he stands still
+            chargeKeyPress(ctx); // charge off: the refusal
+            boolean offNow = !Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive")));
+            ctx.waitTicks(60);
+            boolean stuckOn = !Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive")));
+            ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", false));
+            ctx.waitTicks(60);
+            boolean stuckOff = !Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive")));
+            String why = String.valueOf(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "noBankReason")));
+            // Leaving the dungeon clears the refusal; this arena's scoreboard is always a dungeon, so the flag is cleared here.
+            ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "autoRefused", Boolean.FALSE));
+            ctx.waitTicks(60);
+            boolean again = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "autoCharging")));
+            long bank1 = chargeNum(ctx, "banked");
+            long shots1 = chargeNum(ctx, "shots");
+            chargeKeyPress(ctx);
+            chargeKeyPress(ctx);
+            chargeKeyPress(ctx);
+            boolean kept = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "autoCharging")));
+            long bank2 = chargeNum(ctx, "banked");
+            long shots2 = chargeNum(ctx, "shots");
+            String line = String.format(Locale.ROOT, "noblink refuse: key took it over %s, switched it off %s; still off 3 s "
+                    + "later with Blink on %s, and 3 s after the card went off %s (reason: %s); refusal cleared, card off: "
+                    + "charging again %s (bank %d); three key presses with the card off: still Auto Charge's %s, bank %d, "
+                    + "shots %d -> %d", taken, offNow, stuckOn, stuckOff, why, again, bank1, kept, bank2, shots1, shots2);
+            println(line);
+            c.note(line);
+            check(taken && offNow, "his Charge key did not take Auto Charge's charge over and switch it off");
+            check(stuckOn, "Auto Charge started again after his key refused it (Blink on)");
+            check(stuckOff, "Auto Charge started again after his key refused it, once the card went off");
+            check(why.contains("switched off by your Charge key"), "the log reason does not name the refusal: " + why);
+            check(!blinkCardOn(ctx) && again && bank1 > 0, "Auto Charge did not charge with the card off after the refusal "
+                    + "was cleared");
+            check(kept && bank2 >= bank1 && shots2 == shots1, "the Charge key acted on Auto Charge's charge with the card off");
+        } finally {
+            autoChargeSet(ctx, false, false);
+            chainSettings(ctx, null);
+        }
     }
 
     /**
@@ -4817,14 +5060,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
             }
             ctx.waitTicks(10);
-            long bank = chargeFull(ctx);
-            check(bank >= 20, tag + ": the bank did not fill: " + bank);
+            long bank = noCharge ? 0 : chargeFull(ctx);
+            check(noCharge || bank >= 20, tag + ": the bank did not fill: " + bank);
             // The start teleport's kept bank is backed again over 22 still ticks; a path pressed before then waits for it.
-            for (int i = 0; i < 60 && !Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE,
+            for (int i = 0; !noCharge && i < 60 && !Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE,
                     "shotCovered"))); i++) {
                 ctx.waitTicks(1);
             }
-            check(Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "shotCovered"))),
+            check(noCharge || Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "shotCovered"))),
                     tag + ": the bank was never covered before the path");
             JsonObject before = stats();
             long spent0 = chargeNum(ctx, "spentTicks");
@@ -4847,8 +5090,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     st.allow(4);
                 }
             }
-            ctx.runOnClient(mc -> ModUnderTest.staticCall(CLEAR, "clearPath", new Class<?>[]{List.class, Runnable.class},
-                    new Object[]{nodes, null}));
+            if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                c.server().command("execute as " + mcName(ctx) + " at @s run tp @s ~ ~ ~"); // its accept lands in the chain's ticks
+            }
+            boolean twice = secondChain;
+            ctx.runOnClient(mc -> {
+                ModUnderTest.staticCall(CLEAR, "clearPath", new Class<?>[]{List.class, Runnable.class},
+                        new Object[]{nodes, null});
+                if (twice) { // the same path pressed again in the same tick: the second run replaces the first
+                    try {
+                        ModUnderTest.staticCall(CLEAR, "clearPath", new Class<?>[]{List.class, Runnable.class},
+                                new Object[]{mapChainNodes(mc, pts, end), null});
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+            });
             if (act == dev.testkit.gametest.SameTick.Act.CLICK) {
                 // His inventory is open and he clicks in it every tick: a hop on such a tick is GrimAC MultiActionsC (the mod's
                 // sneak, his click), so the path waits and then stops (no use goes out).
@@ -4904,9 +5161,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(letGo == 0, tag + ": a teleport hold was let go (" + letGo + "); no confirm is held since blinktp-1111");
             // While his inventory is open the path waits and then stops (the MultiActionsC gate), so CLICK has no chain to count.
             boolean clickAct = act == dev.testkit.gametest.SameTick.Act.CLICK;
-            check(clickAct || chainTp > 0, tag + ": no confirm went at once for the chain (nothing tested)");
+            check(clickAct || noCharge || chainTp > 0, tag + ": no confirm went at once for the chain (nothing tested)");
             if (clickAct) {
                 check(uses[1] == 0, tag + ": " + uses[1] + " use(s) went out while his inventory was open");
+            } else if (noCharge) {
+                check(burst == 0 && spent == 0, tag + ": nothing charges but a bank was spent (burst " + burst + ")");
+                check(uses[0] <= 2, tag + ": " + uses[0] + " uses in 50 ms with nothing charging");
+            } else if (charged && act == dev.testkit.gametest.SameTick.Act.TP) {
+                // His teleport's confirm uncovers the bank for about a second: the chain may wait or go one warp a tick.
             } else if (charged && act != dev.testkit.gametest.SameTick.Act.USE) {
                 check(uses[0] >= pts.length - 1, tag + ": only " + uses[0] + " of the chain's uses went in one 50 ms window");
                 check(burst >= pts.length - 1 && bankFrom - bankTo >= pts.length - 1 && spent >= pts.length - 1,
