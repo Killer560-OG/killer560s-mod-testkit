@@ -65,10 +65,9 @@ public class DbCharges1129Tests implements FabricClientGameTest {
                     for (BlockPos p : List.of(s1, s2, s3)) {
                         b.fill(p.getX(), p.getY(), p.getZ(), p.getX(), p.getY(), p.getZ(), "snow_block");
                     }
-                    for (BlockPos p : List.of(lever1, lever2)) {
-                        b.command("setblock " + p.getX() + " " + p.getY() + " " + p.getZ()
-                                + " minecraft:lever[face=floor,facing=north,powered=false]");
-                    }
+                    b.command("setblock " + lever1.getX() + " " + lever1.getY() + " " + lever1.getZ()
+                            + " minecraft:lever[face=floor,facing=north,powered=false]");
+                    b.command("setblock " + lever2.getX() + " " + lever2.getY() + " " + lever2.getZ() + " minecraft:chest");
                     b.spawn(CX + 0.5, CZ + 0.5, -90f).build();
                 },
                 (server, scenario) -> {
