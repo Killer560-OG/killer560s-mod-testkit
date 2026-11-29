@@ -16,10 +16,17 @@ public final class FreshSneakEye {
     public static final double LIFT = 0.35;
 
     public static volatile boolean enabled;
+    /**
+     * Client tick ends the sneak must be older than to be heard: 1 (the default) lifts only a use in the sneak's own tick;
+     * 2 also the use one tick after the sneak, as Hypixel does when the two packets reach it inside one server tick (the
+     * mod's {@code ZeroPingEtherwarp.sneakFresh()}; dungeon.standingEye ticks 2).
+     */
+    public static volatile int ticks = 1;
     /** Uses and clicks cast from the standing eye since the last {@link #reset}. */
     public static volatile int lifted;
 
     private static boolean shiftAtTickEnd;
+    private static boolean shiftAtPrevTickEnd;
     private static ServerPlayer liftedPlayer;
     private static double liftedX;
     private static double liftedY;
@@ -31,16 +38,19 @@ public final class FreshSneakEye {
     public static void reset() {
         enabled = false;
         lifted = 0;
+        ticks = 1;
         shiftAtTickEnd = false;
+        shiftAtPrevTickEnd = false;
         liftedPlayer = null;
     }
 
     public static void onTickEnd(ServerPlayer p) {
+        shiftAtPrevTickEnd = shiftAtTickEnd;
         shiftAtTickEnd = p.isShiftKeyDown();
     }
 
     public static void before(ServerPlayer p) {
-        if (!enabled || liftedPlayer != null || !p.isShiftKeyDown() || shiftAtTickEnd) {
+        if (!enabled || liftedPlayer != null || !p.isShiftKeyDown() || (ticks >= 2 ? shiftAtPrevTickEnd : shiftAtTickEnd)) {
             return;
         }
         liftedPlayer = p;
