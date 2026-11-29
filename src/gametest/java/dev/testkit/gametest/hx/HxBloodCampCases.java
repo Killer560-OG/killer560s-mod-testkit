@@ -4961,8 +4961,14 @@ final class HxBloodCampCases {
             };
             List<Boolean> alive = new ArrayList<>();
             List<Boolean> onMob = new ArrayList<>();
+            // Mob one's landing, pinned at the first tick: endVector() returns any tracked trip's, so once the second spot is
+            // tracked it could hand back that one's empty spot and read mob one as dead (bloodMobs is a hash map).
+            Vec3[] firstEnd = {null};
             Trip k = trip(c, Mob.WEAK, false, 80, (i, mc) -> {
-                Vec3 e = endVector();
+                if (firstEnd[0] == null) {
+                    firstEnd[0] = endVector();
+                }
+                Vec3 e = firstEnd[0];
                 if (e == null) {
                     alive.add(false);
                     onMob.add(false);
