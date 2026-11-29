@@ -192,9 +192,10 @@ final class HxBloodCampCases {
         s.test("1129-bloodmove-flick", HxBloodCampCases::moveFlick);
         s.test("1129-bloodmove-idle", HxBloodCampCases::moveIdle);
         s.test("1129-bloodmove-miss", HxBloodCampCases::moveMiss);
-        // Miss Percent 100: the early click with his own action (or a teleport accept) in its tick; who 0 = Trigger Bot, 1 = Aura / Rotate.
+        // Miss Percent 100: the early click with his own action in its tick; who 0 = Trigger Bot, 1 = Aura / Rotate. No TP rows: the
+        // 1118 TP rows never share a tick on the base jar either (bloodcamp-move-1129, origin 741c4e5a8, both PCs), so one here proves nothing.
         for (int who = 0; who <= 1; who++) {
-            for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK, dev.testkit.gametest.SameTick.Act.TP}) {
+            for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK}) {
                 final int w = who;
                 s.test("1129-same-bloodmiss-" + (who == 1 ? "rotate-" : "trigger-") + a.name().toLowerCase(Locale.ROOT), c -> {
                     sameMiss = true;
@@ -4430,13 +4431,13 @@ final class HxBloodCampCases {
             List<String> back = c.onClient(HxBloodCampCases::autoBloodCampLabels);
             c.note("Never Miss OFF rows " + off + "; ON rows " + on + "; search hits with it ON " + hits + "; saved offset "
                     + eff[0] + ", in force " + eff[1] + "; OFF again " + back);
-            c.check(off.stream().anyMatch(l -> l.startsWith("Trigger Offset: +5t")), "Never Miss OFF: no Trigger Offset row");
+            c.check(off.stream().anyMatch(l -> l.startsWith("Trigger Offset: +5 ticks")), "Never Miss OFF: no Trigger Offset row");
             c.check(on.stream().noneMatch(l -> l.startsWith("Trigger Offset")), "Never Miss ON: Trigger Offset still shown");
             c.check(on.stream().anyMatch(l -> l.startsWith("Never Miss")), "Never Miss ON: the Never Miss row is gone");
             c.check(!hits.isEmpty(), "Never Miss ON: the menu search no longer finds Trigger Offset");
             c.check(eff[0] == 5 && eff[1] == 0, "Never Miss ON: saved offset " + eff[0] + " (want 5 kept), in force " + eff[1]
                     + " (want 0)");
-            c.check(back.stream().anyMatch(l -> l.startsWith("Trigger Offset: +5t")), "Never Miss OFF again: the row did not"
+            c.check(back.stream().anyMatch(l -> l.startsWith("Trigger Offset: +5 ticks")), "Never Miss OFF again: the row did not"
                     + " come back with its value");
         }
     }
