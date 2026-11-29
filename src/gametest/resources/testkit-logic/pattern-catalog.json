@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T08:45:34",
- "modSource": "lane-automation-in-mod-screens-1126e",
- "modGitSha": "865473148e7e86efbdf0a618b0e7a375822bb68a",
+ "generatedAt": "2026-11-29T10:34:31",
+ "modSource": "lane-rlfc-noway-b-r",
+ "modGitSha": "ce9146834ec21c251a4d7b7f1bba53837884b93e",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
