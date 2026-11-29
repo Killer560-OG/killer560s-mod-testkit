@@ -30,6 +30,10 @@ final class Melody1111Cases {
     static void register(Session s) {
         MenuSuite.test(s, "1111-menu-term-melody-gamble", Melody1111Cases::gamble);
         MenuSuite.test(s, "1111-same-melody-click", c -> sameTick(c, true, false));
+        // The edge burst (melody-edge-skip-1128): three clicks in three ticks with his own action in those ticks.
+        MenuSuite.test(s, "1128-same-melody-burst-click", c -> sameTick(c, false, false, dev.testkit.gametest.SameTick.Act.SCREEN_CLICK));
+        MenuSuite.test(s, "1128-same-melody-burst-use", c -> sameTick(c, false, false, dev.testkit.gametest.SameTick.Act.USE));
+        MenuSuite.test(s, "1128-same-melody-burst-swap", c -> sameTick(c, false, false, dev.testkit.gametest.SameTick.Act.SWAP));
         MenuSuite.test(s, "1111-same-melody-click-unblocked", c -> sameTick(c, false, false));
         MenuSuite.test(s, "1118-same-melody-nodelay", c -> sameTick(c, true, true)); // No First Click Delay In Melody ON, 300 ms delay
     }
@@ -41,6 +45,13 @@ final class Melody1111Cases {
      * auto clicks, which must still all be right. GrimAC (default and experimental) must stay silent.
      */
     static void sameTick(Session c, boolean block, boolean noDelay) throws Exception {
+        sameTick(c, block, noDelay, null);
+    }
+
+    /** {@code burst} non-null: boards whose edge target repeats on the board that takes early clicks ("rowBlind"), so the
+     *  mod sends a click a tick for three ticks (a burst a board, three boards back to back), with his {@code burst}
+     *  action in every one of those ticks; at least four early clicks must be taken. */
+    static void sameTick(Session c, boolean block, boolean noDelay, dev.testkit.gametest.SameTick.Act burst) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
             c.note("legit jar: Auto Melody is cheat-only");
@@ -59,7 +70,8 @@ final class Melody1111Cases {
                 return null;
             });
             c.ctx().waitTicks(80);
-            int[][] boards = {{5, 3, 3}, {5, 5, 5}, {1, 4, 4}};
+            int[][] boards = burst != null ? new int[][] {{1, 1, 1}, {5, 5, 5}, {5, 1, 1}} : new int[][] {{5, 3, 3}, {5, 5, 5}, {1, 4, 4}};
+            int earlyTaken = 0;
             int autoWrong = 0;
             int his = 0;
             int autoRight = 0;
@@ -76,11 +88,12 @@ final class Melody1111Cases {
                 args.addProperty("interval", INTERVAL);
                 args.addProperty("bandRows", 3);
                 args.add("targets", ts);
+                args.addProperty("rowBlind", burst != null);
                 JsonObject t = c.hx().call("menu.terminal", args).getAsJsonObject();
                 MenuKit.awaitScreen(c, t.get("title").getAsString(), 100);
                 c.ctx().waitTicks(1);
                 if (st == null) {
-                    st = c.onClient(mc -> dev.testkit.gametest.SameTick.start(dev.testkit.gametest.SameTick.Act.SCREEN_CLICK, 1,
+                    st = c.onClient(mc -> dev.testkit.gametest.SameTick.start(burst != null ? burst : dev.testkit.gametest.SameTick.Act.SCREEN_CLICK, 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket, 4, 5));
                 }
                 int last = c.onClient(mc -> ((net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>)
@@ -96,6 +109,9 @@ final class Melody1111Cases {
                     } else if (slot == 16 || slot == 25 || slot == 34) {
                         if (e.get("correct").getAsBoolean()) {
                             autoRight++;
+                            if (e.has("early") && e.get("early").getAsBoolean()) {
+                                earlyTaken++;
+                            }
                         }
                     } else {
                         autoWrong++;
@@ -106,7 +122,11 @@ final class Melody1111Cases {
                     + autoWrong + ", his clicks the server saw " + his);
             c.check(autoRight == 9, "expected 9 right auto clicks over 3 boards, got " + autoRight);
             c.check(autoWrong == 0, autoWrong + " auto click(s) off the row buttons");
-            dev.testkit.gametest.SameTick.judge(c, st, "auto melody (block input " + block + ")",
+            if (burst != null) {
+                c.note("early burst clicks the server took: " + earlyTaken);
+                c.check(earlyTaken >= 4, "the edge burst never acted: " + earlyTaken + " early click(s) taken over 3 boards, expected at least 4");
+            }
+            dev.testkit.gametest.SameTick.judge(c, st, "auto melody (block input " + block + (burst != null ? ", burst with his " + burst : "") + ")",
                     block ? dev.testkit.gametest.SameTick.Expect.HELD : dev.testkit.gametest.SameTick.Expect.SHARE);
             st = null;
         } finally {

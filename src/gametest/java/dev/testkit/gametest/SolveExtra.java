@@ -33,6 +33,11 @@ abstract class SolveExtra {
         return false;
     }
 
+    /** True when the case fails the room itself on purpose, so the sim marking it FAILED is not the verdict. */
+    boolean failExpected() {
+        return false;
+    }
+
     /** False while the case still waits for something after the solve (up to 20 s). */
     boolean satisfied() {
         return true;

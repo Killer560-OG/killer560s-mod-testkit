@@ -102,6 +102,19 @@ final class PuzzleTimingExtra extends SolveExtra {
         return this;
     }
 
+    /**
+     * One extra tick between a sneak and the warp use (and so click -> use when the sneak rides the click's tick) is
+     * allowed: AutoReposition waits one tick for the sneak to age when no look lands on the spot from both the standing
+     * and the crouched eye (mod fd183aef1, Hypixel casts a use the tick after the sneak from the standing eye). Tic Tac
+     * Toe's board spots have no such look (the mod's own DIAG both=false at every warp), so its warps go 2 ticks after.
+     */
+    PuzzleTimingExtra sneakAgeWait() {
+        this.sneakBound = 2;
+        return this;
+    }
+
+    private int sneakBound = 1;
+
     /** Judge the landing and ready gaps only for actions {@code p} accepts (Water Board: the reward chest's click). */
     PuzzleTimingExtra judgeOnly(java.util.function.Predicate<Ev> p) {
         this.judged = p;
@@ -610,8 +623,8 @@ final class PuzzleTimingExtra extends SolveExtra {
         if (waits > 0) {
             bad.add(waits + " tick(s) of TurnFirst waiting on the auto's own free camera");
         }
-        judge(bad, Pair.CLICK_USE, clickUse);
-        judge(bad, Pair.SNEAK_USE, sneakUse);
+        judge(bad, Pair.CLICK_USE, clickUse, sneakBound);
+        judge(bad, Pair.SNEAK_USE, sneakUse, sneakBound);
         if (landAct.n == 0 && landsUnderCooldown > 0) {
             // Every landing came while the volley before it was still in the air or his Shoot cooldown ran (Auto Blaze's
             // move while the volley flies, mod puzzles-speed-1016): the shot after it waited on those, not on the landing.
@@ -682,12 +695,16 @@ final class PuzzleTimingExtra extends SolveExtra {
 
     /** Every measured gap is judged; {@link #need} only says which must have been measured at all. */
     private void judge(List<String> bad, Pair pair, Stats s) {
+        judge(bad, pair, s, 1);
+    }
+
+    private void judge(List<String> bad, Pair pair, Stats s, int bound) {
         if (s.n == 0 && !need.contains(pair)) {
             return;
         }
         if (s.n == 0) {
             bad.add("no " + s.label + " pair measured - nothing to judge");
-        } else if (s.max > 1) {
+        } else if (s.max > bound) {
             bad.add(s.label + " worst " + s.max + " tick(s) (" + s.worst + ")");
         }
     }
