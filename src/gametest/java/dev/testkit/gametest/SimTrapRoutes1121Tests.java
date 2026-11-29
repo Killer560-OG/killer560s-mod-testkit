@@ -548,14 +548,14 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             if (!lastBegan) {
                 failures.add(tag + ": the route never reached its last node #" + nodeCount + " (" + run + ")");
             }
-            if (aligns < 1) {
-                failures.add(tag + ": no trap-room walk aligned onto its next node (" + run + ")");
-            }
             // newtrap-corner-1129 (killer560 2026-11-29: "instead of having it align up high can it just run fully into
-            // the corner by the chest? that way it isnt as slow"): #6 is the pocket's corner beside the chest, where the
-            // walls stop him (x 27.7, z 14.3: his whole box over the 1x1 hole). It must fire there, within the bound.
-            if (n6Spot == null || Math.abs(n6Spot.x - 27.7) > 0.03 || Math.abs(n6Spot.z - 14.3) > 0.03) {
-                failures.add(tag + ": #6 did not fire in the chest corner 27.7 / 14.3 (" + run + ")");
+            // the corner by the chest? that way it isnt as slow"): #6 lies against the north wall of the pocket by the
+            // chest, so the walk runs into that wall and #6 fires where it stops him (z 14.3, his whole box over the 1x1
+            // hole: x 27.3 to 27.7), with no align onto it, within the bound. (Until then the walk aligned onto #6.)
+            long n6Aligns = lines.stream().filter(l -> l.contains("Walk onto #6 in New Trap: align starts")).count();
+            if (n6Spot == null || Math.abs(n6Spot.z - 14.3) > 0.03 || n6Spot.x < 27.29 || n6Spot.x > 27.71 || n6Aligns > 0) {
+                failures.add(tag + ": #6 did not fire where the pocket's wall stopped the walk, over the hole, with no"
+                        + " align (aligns onto #6 " + n6Aligns + ", " + run + ")");
             }
             if (n4At < 0 || n6At - n4At > CORNER_TICKS) {
                 failures.add(tag + ": #4 -> #6 took over " + CORNER_TICKS + " ticks (" + run + ")");
