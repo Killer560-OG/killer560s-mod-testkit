@@ -4572,6 +4572,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     private static boolean cardOff;
     /** {@link #caseMapChain} charges nothing and expects one warp a tick (card off, Auto Charge off). */
     private static boolean noCharge;
+    /** {@link #caseAutoSecret}: a charged chain sends each warp in a banked tick of its own (use, move, tick end), which
+     *  the packet trace reads as uses after a tick end; only those are let through, GrimAC judges them. */
+    private static boolean spentUsesOk;
     /** {@link #caseMapChain} presses the path twice in one tick. */
     private static boolean secondChain;
 
@@ -4649,6 +4652,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(!blinkCardOn(ctx), "the Blink card is ON (nothing tested)");
             check(on && bank > 0, "Auto Charge did not charge with the card off before Autopilot (charging " + on + ", bank "
                     + bank + ")");
+            spentUsesOk = true;
             caseAutoSecret(c, true);
             boolean still = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "autoCharging")));
             long sent = LogTap.since(m).stream().filter(l -> l.contains("Multi Warps: ") && l.contains(" chain, ")).count();
@@ -4660,8 +4664,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.note(line);
             check(!blinkCardOn(ctx), "the Blink card was switched ON during the run");
             check(still, "Auto Charge stopped charging during the Autopilot run");
-            check(sent + single > 0, "Autopilot's trips wrote no chain line at all (no chain was wanted: nothing tested)");
+            check(sent > 0, "no Autopilot trip's chain went out in one tick (no 'Multi Warps: ... chain, N warp(s) sent' line)");
         } finally {
+            spentUsesOk = false;
             autoChargeSet(ctx, false, false);
             ctx.runOnClient(mc -> {
                 Object z = ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig");
@@ -8543,7 +8548,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             List<String> twoLooks = dev.testkit.harness.UseRotationWatch.violations();
             check(twoLooks.isEmpty(), "a use's look was not the one its tick reported (GrimAC BadPacketsJ): " + twoLooks);
             List<String> outside = PacketTrace.sentOutsideTick();
-            check(outside.isEmpty(), "sent outside a tick (after its client_tick_end, before the next tick): " + outside);
+            check(outside.isEmpty() || spentUsesOk && outside.stream().allMatch(x -> x.endsWith("use_item")), "sent outside a tick (after its client_tick_end, before the next tick): " + outside);
             c.note("route then " + (here ? "clear here" : "clear first") + ": " + delta(before, "witherImpacts")
                     + " Wither Impact(s), " + delta(before, "etherwarps") + " etherwarp(s), mobs " + states);
             noteFlags(c, s);
