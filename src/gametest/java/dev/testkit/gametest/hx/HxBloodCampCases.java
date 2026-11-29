@@ -426,7 +426,7 @@ final class HxBloodCampCases {
 
     /** {@link #stand} at (x, 151, z). */
     private static void standAt(Session c, double x, double z, float yaw, float pitch) {
-        c.server().command(String.format(Locale.ROOT, "tp @a %.2f 151 %.2f %.1f %.1f", x, z, yaw, pitch));
+        c.server().command(String.format(Locale.ROOT, "execute in minecraft:overworld run tp @a %.2f 151 %.2f %.1f %.1f", x, z, yaw, pitch));
         c.ctx().waitTicks(5);
         c.onClient(mc -> {
             if (mc.player.containerMenu != mc.player.inventoryMenu) {
@@ -5815,6 +5815,7 @@ final class HxBloodCampCases {
             c.check(walked > 8.0 && kt > 20, "it did not walk him (" + walked + " blocks, " + kt + " key ticks)");
         } finally {
             portalFrame(c, sill, false);
+            c.ctx().waitTicks(5); // still adventure: in creative a portal he has just left takes him at once
             c.server().command("gamemode creative @a");
             c.onClient(mc -> {
                 Mod.staticCall(WALK, "setScoreForTest", -1);
@@ -5920,6 +5921,7 @@ final class HxBloodCampCases {
                 });
             }
             portalFrame(c, 150, false);
+            c.ctx().waitTicks(5); // still adventure: in creative a portal he has just left takes him at once
             c.server().command("gamemode creative @a");
             c.server().command("kill @e[tag=bc1015]");
             c.onClient(mc -> {
