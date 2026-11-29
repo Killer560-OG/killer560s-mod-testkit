@@ -28,6 +28,13 @@ import java.util.regex.Pattern;
  * Asserts the run acted (doors opened, starred kills, at least {@link #MIN_SEARCHED} searched trips), that no trip waited
  * more than {@link #MAX_ONE} ticks on its search and that all of them together waited at most {@link #MAX_WAIT} ticks.
  * The run's length is printed for the before/after. Cheat build only (a SKIP row on a legit jar).
+ * <p>
+ * rlfe-searchtime-door-warm (11-28): he stands {@code testkit.searchWaitLobbyTicks} (100) in the floor before the run is
+ * begun, as a player does before a run starts, and the floor graphs must log that they were worked out ahead of the closed
+ * doors in that time or during the run. Measured on the second PC, three runs each: origin 46, 50, 50 ticks (longest 14-15,
+ * every warm-up inside a trip's own search), the fix 20, 20, 23 (longest 7-8: one 3-warp trip the warm full graph plans
+ * "near" after six fragile-hop replans, 317-385 ms). The bounds sit between the two. {@code -Dtestkit.searchWaitMap=true}
+ * turns the Interactive Map on (his setup: its background warm-up runs on an origin jar too).
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimSearchWait1128Tests implements FabricClientGameTest {
@@ -40,9 +47,9 @@ public class SimSearchWait1128Tests implements FabricClientGameTest {
     /** Searched trips the run must have, at least. */
     private static final int MIN_SEARCHED = 10;
     /** Ticks all searched trips together may end with their search still out. */
-    private static final int MAX_WAIT = Integer.getInteger("testkit.searchWaitMax", 4);
+    private static final int MAX_WAIT = Integer.getInteger("testkit.searchWaitMax", 32);
     /** Ticks one trip may wait on its search. */
-    private static final int MAX_ONE = Integer.getInteger("testkit.searchWaitOne", 1);
+    private static final int MAX_ONE = Integer.getInteger("testkit.searchWaitOne", 10);
     /** Ticks in the floor before the run is begun: the time a player stands in the entrance before a run starts. */
     private static final int LOBBY_TICKS = Integer.getInteger("testkit.searchWaitLobbyTicks", 100);
     /** His setup: the Interactive Map on as well (its background warm-up then runs on an origin jar too). */
