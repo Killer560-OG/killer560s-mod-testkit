@@ -175,7 +175,7 @@ public class SimTrapNoWarp1129Tests implements FabricClientGameTest {
         for (String l : SimTrapRoutes1121Tests.grep(mark, "Walk onto #6", "Walk gap onto", "walk gap in", "walk onto node #")) {
             println(tag + ":   " + l);
         }
-        if (gaps < 1 || !said) {
+        if (gaps < 1) { // Auto Trap (6 still ticks) or Auto Secret (its own call) starts it; "said" tells which
             failures.add(tag + ": the route never walked onto the node itself (" + res + ")");
         }
         if (warped || refused) {

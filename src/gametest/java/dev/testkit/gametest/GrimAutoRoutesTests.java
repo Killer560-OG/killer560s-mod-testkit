@@ -1657,7 +1657,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             JsonObject s0 = node("ROTATE", 6, 6, 90f, 0f);
             s0.addProperty("start", true);
             JsonObject n2 = node("ROTATE", 7, 6, 90f, 0f);
-            n2.addProperty("x", 7.9);
+            n2.addProperty("x", tp ? 10.3 : 7.9); // the teleport row walks far enough (AP3 planner) for the accept to land in it
             JsonObject n3 = node("ROTATE", 9, 6, 90f, 0f);
             n3.addProperty("x", 9.3);
             writeRoute(ctx, again ? List.of(s0, n2, n3) : List.of(s0, n2));
