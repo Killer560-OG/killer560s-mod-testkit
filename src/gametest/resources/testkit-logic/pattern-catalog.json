@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T20:03:24",
- "modSource": "lane-rlf1127-swallow",
- "modGitSha": "fe34c8aace7408f7147a3b3d96177c4d0184706e",
+ "generatedAt": "2026-11-29T02:00:36",
+ "modSource": "lane-map-names-1128",
+ "modGitSha": "e32005141434c75b228d5a9e6096c25a20e8aabe",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
