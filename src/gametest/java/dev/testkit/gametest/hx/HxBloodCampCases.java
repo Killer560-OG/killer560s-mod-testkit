@@ -218,6 +218,21 @@ final class HxBloodCampCases {
             s.test("1129-same-bloodcorner-" + a.name().toLowerCase(Locale.ROOT), c -> sameTickOutside(c, a, 1, 3));
             s.test("1129-same-bloodportal-" + a.name().toLowerCase(Locale.ROOT), c -> samePortal(c, a));
         }
+        // bloodcamp-boomer-1129: Best Weapon (the hardest-hitting hotbar weapon, swapped to before the kill) and Kill
+        // Silverfish (the Aura kills silverfish only with no blood mob to aim at), and Best Weapon's swap with his own
+        // action in its tick.
+        s.test("1129-bloodbest-pick", HxBloodCampCases::bestPick);
+        s.test("1129-bloodaura-silverfish", HxBloodCampCases::auraSilverfish);
+        for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK}) {
+            s.test("1129-same-bloodbest-" + a.name().toLowerCase(Locale.ROOT), c -> {
+                sameBest = true;
+                try {
+                    sameTickOutside(c, a, 1);
+                } finally {
+                    sameBest = false;
+                }
+            });
+        }
     }
 
     // ---- 1022 -------------------------------------------------------------------------------------------------------
@@ -4507,6 +4522,8 @@ final class HxBloodCampCases {
     private static boolean sameNeverMiss;
     /** The 1129-same-bloodmiss cases: Miss Percent 100, and the early click must have gone out. */
     private static boolean sameMiss;
+    /** The 1129-same-bloodbest cases: Best Weapon on, a harder shortbow in hotbar 3, and its swap must have gone out. */
+    private static boolean sameBest;
 
     private static void sameTickOutside(Session c, dev.testkit.gametest.SameTick.Act act, int who) {
         sameTickOutside(c, act, who, 0);
@@ -4540,6 +4557,9 @@ final class HxBloodCampCases {
                 s.with(BC_CFG, "MissPercent", 100);
                 c.onClient(mc -> Mod.staticCall(BC, "resetMissStats"));
             }
+            if (sameBest) {
+                s.with(BC_CFG, "BestWeapon", true);
+            }
             if (mode != 0) {
                 c.server().command(WALK_PLATFORM + "minecraft:stone replace minecraft:air");
                 if (mode == 3) {
@@ -4552,6 +4572,11 @@ final class HxBloodCampCases {
             c.server().command("item replace entity @a hotbar.5 with stick");
             watcher(c, WATCHER_IN);
             holding(c, SHORTBOW); // slot 0 selected; the swap goes between it and the stick in slot 5
+            if (sameBest) {
+                c.server().command("item replace entity @a hotbar.3 with " + BEST_BOW);
+                c.ctx().waitTicks(3);
+            }
+            int swaps0 = intStat(c, "weaponSwaps");
             standAt(c, mode == 3 ? -413.5 : mode != 0 ? WALK_X : NEAR_OUT_X, mode == 3 ? -411.5 : mode != 0 ? -417.5 : PZ, who == 0 ? 0f : 90f, 0f); // the aura turns him; the Trigger Bot is aimed by the case
             if (mode == 3) {
                 c.check(waitWalk(c, W_IN_CORNER, 200), "Wall Corner: he never stood in the corner before the first mob (state " + walkState(c) + ") - nothing tested");
@@ -4640,6 +4665,11 @@ final class HxBloodCampCases {
                 }
             }
             c.check(done.done() > 0, act + ": his action never went in (nothing tested)");
+            if (sameBest) {
+                int sw = intStat(c, "weaponSwaps") - swaps0;
+                c.note("Best Weapon: " + sw + " swap(s) to hotbar 3");
+                c.check(sw >= 1, act + ": Best Weapon never swapped to the harder bow (nothing tested)");
+            }
             if (sameMiss) {
                 int[] m = c.onClient(mc -> (int[]) Mod.staticCall(BC, "missStats"));
                 c.note("Miss Percent 100: " + java.util.Arrays.toString(m) + " (rolls, planned, early clicks, kills after one)");
@@ -4691,6 +4721,106 @@ final class HxBloodCampCases {
     }
 
     private static final String WALK = "bloodcamp.BloodCampWalk";
+
+    // ---- bloodcamp-boomer-1129 --------------------------------------------------------------------------------------
+
+    /** A shortbow with Damage on its lore: Best Weapon's pick over the plain SHORTBOW (no stats, score 0). */
+    private static final String BEST_BOW = "minecraft:bow[lore=[\"Damage: +310\",\"Strength: +50\",\"Crit Damage: +25%\","
+            + "\"Shortbow: Instantly shoots!\"]]";
+
+    /**
+     * 1129-bloodbest-pick: the scores ((5 + Damage) x (1 + Strength/100) x (1 + Crit Damage/100); a plain bow 0, a sword by
+     * its lore), then the Aura with Best Weapon OFF never swaps, and ON swaps to the best slot before its click.
+     */
+    private static void bestPick(Session c) {
+        if (!Mod.isCheat()) {
+            return;
+        }
+        try (HxKit.Settings s = base(c)) {
+            s.with(BC_CFG, "AuraEnabled", true).with(BC_CFG, "AuraRotate", true).with(BC_CFG, "NeverMiss", true).with(BC_CFG, "WorkOutside", true);
+            outsidePlatform(c, "minecraft:stone");
+            watcher(c, WATCHER_IN);
+            holding(c, SHORTBOW);
+            c.server().command("item replace entity @a hotbar.1 with minecraft:bow[lore=[\"Damage: +900\"]]");
+            c.server().command("item replace entity @a hotbar.2 with minecraft:diamond_sword[lore=[\"Damage: +100\",\"Strength: +100\"]]");
+            c.server().command("item replace entity @a hotbar.3 with " + BEST_BOW);
+            c.ctx().waitTicks(3);
+            double[] sc = c.onClient(mc -> (double[]) Mod.staticCall(BC, "weaponScores"));
+            c.note("scores " + java.util.Arrays.toString(sc));
+            double want3 = (5 + 310) * 1.5 * 1.25;
+            c.check(sc.length == 9 && sc[0] == 0 && sc[1] == 0 && Math.abs(sc[2] - 210) < 0.01 && Math.abs(sc[3] - want3) < 0.01,
+                    "scores " + java.util.Arrays.toString(sc) + " (want plain shortbow 0, plain bow 0, sword 210, best bow " + want3 + ")");
+            int sw0 = intStat(c, "weaponSwaps");
+            standAt(c, NEAR_OUT_X, PZ, 90f, 0f);
+            Trip off = trip(c, Mob.HURTABLE, false, 20, null);
+            int heldOff = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
+            c.note("Best Weapon OFF: " + fmt(off) + ", held " + heldOff);
+            c.check(intStat(c, "weaponSwaps") == sw0 && heldOff == 0, "Best Weapon OFF still swapped (held " + heldOff + ")");
+            s.with(BC_CFG, "BestWeapon", true);
+            standAt(c, NEAR_OUT_X, PZ, 90f, 0f);
+            Trip on = trip(c, Mob.HURTABLE, false, 20, null);
+            int heldOn = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
+            int sw = intStat(c, "weaponSwaps") - sw0;
+            c.note("Best Weapon ON: " + fmt(on) + ", held " + heldOn + ", swaps " + sw);
+            c.check(on.inRoom() && on.clicks() + intStat(c, "auraAttacks") > 0, "Best Weapon ON: the Aura did not act - nothing tested");
+            c.check(sw == 1 && heldOn == 3, "Best Weapon ON: " + sw + " swap(s), held " + heldOn + " (want one swap to hotbar 3)");
+        } finally {
+            outsidePlatform(c, "minecraft:air");
+            c.server().command("clear @a");
+            c.server().command("kill @e[tag=bc1015]");
+            c.hx().removeStands();
+        }
+    }
+
+    /**
+     * 1129-bloodaura-silverfish: in the room with no blood mob, the Aura with Kill Silverfish ON turns to a silverfish and
+     * hits it; OFF it leaves one alone; ON with a blood mob trip running it still clicks the blood mob.
+     */
+    private static void auraSilverfish(Session c) {
+        if (!Mod.isCheat()) {
+            return;
+        }
+        try (HxKit.Settings s = base(c)) {
+            s.with(BC_CFG, "AuraEnabled", true).with(BC_CFG, "AuraRotate", true).with(BC_CFG, "AuraLookSpeed", 10).with(BC_CFG, "NeverMiss", true);
+            c.server().command(WALK_PLATFORM + "minecraft:stone replace minecraft:air");
+            watcher(c, WATCHER_IN);
+            holding(c, "minecraft:diamond_sword");
+            standAt(c, WALK_X, -417.5, 0f, 0f);
+            int[] off = silverfishRound(c);
+            c.note("Kill Silverfish OFF: targets +" + off[0] + ", attacks +" + off[1] + ", alive " + off[2]);
+            c.check(off[0] == 0 && off[2] == 1, "Kill Silverfish OFF still went for the silverfish (" + java.util.Arrays.toString(off) + ")");
+            s.with(BC_CFG, "AuraSilverfish", true);
+            standAt(c, WALK_X, -417.5, 0f, 0f);
+            int[] on = silverfishRound(c);
+            c.note("Kill Silverfish ON: targets +" + on[0] + ", attacks +" + on[1] + ", alive " + on[2]);
+            c.check(on[0] > 0 && on[1] > 0, "Kill Silverfish ON never hit the silverfish (" + java.util.Arrays.toString(on) + ")");
+            // A blood mob trip with a fresh silverfish beside him: the blood mob is still clicked.
+            c.server().command("execute at @p run summon silverfish ~-2 ~ ~ {NoAI:1b,Silent:1b,PersistenceRequired:1b,Invulnerable:1b,Tags:[\"bc1015\"]}");
+            int a0 = intStat(c, "auraAttacks");
+            holding(c, SHORTBOW);
+            Trip t = trip(c, Mob.HURTABLE, false, 20, null);
+            c.note("trip with a silverfish by him: " + fmt(t));
+            c.check(t.inRoom() && intStat(c, "auraAttacks") > a0, "with a silverfish by him the Aura never clicked the blood mob");
+        } finally {
+            c.server().command("kill @e[tag=bc1015]");
+            c.server().command(WALK_PLATFORM + "minecraft:air replace minecraft:stone");
+            c.server().command("clear @a");
+            c.hx().removeStands();
+        }
+    }
+
+    /** One silverfish 2 blocks in front of him for 60 ticks: {targets picked, aura attacks, still alive 0/1}. */
+    private static int[] silverfishRound(Session c) {
+        c.server().command("kill @e[type=silverfish]");
+        int t0 = intStat(c, "silverfishTargets");
+        int a0 = intStat(c, "auraAttacks");
+        c.server().command("execute at @p run summon silverfish ~ ~ ~2 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Health:1f,Tags:[\"bc1015\"]}");
+        c.ctx().waitTicks(60);
+        int alive = c.onClient(mc -> mc.level.getEntitiesOfClass(net.minecraft.world.entity.monster.Silverfish.class,
+                mc.player.getBoundingBox().inflate(8), net.minecraft.world.entity.LivingEntity::isAlive).size());
+        c.server().command("kill @e[type=silverfish]");
+        return new int[]{intStat(c, "silverfishTargets") - t0, intStat(c, "auraAttacks") - a0, alive};
+    }
 
     /**
      * His own keys in the Aura's walk: a jump at tick 15 and forward held on ticks 20-30 (reported to Move Around as his
