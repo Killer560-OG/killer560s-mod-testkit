@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T17:35:28",
- "modSource": "lane-melody-edge-skip-1128",
- "modGitSha": "0e699936f7b3eb48da06f47eab1b2f897375ea9c",
+ "generatedAt": "2026-11-28T17:27:04",
+ "modSource": "lane-autoclear-hype-hops-more-1127-fix3",
+ "modGitSha": "44b4c976f3f64fe57c926fa9fff12b2fd3ed7dae",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
