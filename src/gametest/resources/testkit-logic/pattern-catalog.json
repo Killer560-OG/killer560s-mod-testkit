@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T16:39:16",
- "modSource": "lane-autoroutes-breaker-digstate-1127",
- "modGitSha": "5fc6eff2240db18c40d8e29fb444d4cc71242047",
+ "generatedAt": "2026-11-28T22:58:42",
+ "modSource": "lane-pv-item-textures-1128",
+ "modGitSha": "13ef9a135a61d36c1ff848924f3b3bee8b1c6e77",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
@@ -751,7 +751,7 @@
    "field": "SOLVED",
    "index": null,
    "file": "src/main/java/com/killer560/hub/autopuzzles/AutoPuzzleActivity.java",
-   "line": 52,
+   "line": 53,
    "regex": "^PUZZLE SOLVED! (?:\\[[^\\]]{1,20}\\] )?([A-Za-z0-9_]{1,16}) [^!]{1,80}! Good job!$",
    "flags": null,
    "kind": "field",
