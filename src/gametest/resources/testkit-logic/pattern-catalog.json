@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-28T22:58:42",
- "modSource": "lane-pv-item-textures-1128",
- "modGitSha": "13ef9a135a61d36c1ff848924f3b3bee8b1c6e77",
+ "generatedAt": "2026-11-28T23:07:45",
+ "modSource": "lane-autoroutes-breaker-digstate-1127",
+ "modGitSha": "349da80f3a8e9497587934f57d48a01d767b1721",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
