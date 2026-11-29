@@ -126,7 +126,9 @@ public final class SameTick implements AutoCloseable {
             armed = true;
         }
         int k = tick++;
-        if (k % every != 0 || freeEvery > 0 && (k / every) % freeEvery == freeEvery - 1 && !(keepWhen != null && keepWhen.getAsBoolean())) return;
+        java.util.function.BooleanSupplier fw = forceWhen;
+        boolean byForce = fw != null && fw.getAsBoolean();   // read every tick: the supplier may count
+        if (!byForce && (k % every != 0 || freeEvery > 0 && (k / every) % freeEvery == freeEvery - 1 && !(keepWhen != null && keepWhen.getAsBoolean()))) return;
         if (left == 0 || (heldOnly && heldSlot() != slotA && heldSlot() != slotB)) return;
         if (left > 0) left--;
         injecting = true;
@@ -396,6 +398,14 @@ public final class SameTick implements AutoCloseable {
         return this;
     }
 
+    private volatile java.util.function.BooleanSupplier forceWhen;
+
+    /** His action also goes in on every tick {@code c} holds (client thread, asked once a tick), whatever {@code every} says; null = never. */
+    public SameTick forceWhen(java.util.function.BooleanSupplier c) {
+        forceWhen = c;
+        return this;
+    }
+
     private volatile java.util.function.BooleanSupplier digAnywhere;
     private volatile int forced;
 
@@ -457,6 +467,13 @@ public final class SameTick implements AutoCloseable {
         HELD
     }
 
+    private static volatile int lastBoth;
+
+    /** Server ticks that carried both, in the last case {@link #judge} closed. */
+    public static int lastBoth() {
+        return lastBoth;
+    }
+
     /** Stops his action, notes the counts, and fails a case that tested nothing or broke {@code want}. */
     public static void judge(dev.testkit.gametest.hx.Session c, SameTick st, String what, Expect want) {
         c.onClient(mc -> {
@@ -464,6 +481,7 @@ public final class SameTick implements AutoCloseable {
             return null;
         });
         String r = st.report();
+        lastBoth = st.both();
         c.note(what + " " + r);
         c.check(st.done() > 0, what + ": his action never went in (nothing tested)");
         c.check(st.featureWindows() > 0, what + ": the feature sent nothing (nothing tested; " + r + ")");

@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T01:12:09",
- "modSource": "lane-map-names-1128",
- "modGitSha": "9774730e0d8155cefe595ecfd1bc92c62367f1c6",
+ "generatedAt": "2026-11-29T01:36:28",
+ "modSource": "lane-ac-cast-ahead-1128",
+ "modGitSha": "0ba3c2f000d4c48c14565448728587a6bfb01881",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
