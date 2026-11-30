@@ -68,7 +68,7 @@ final class HideLow1129MenuCases {
             c.ctx().runOnClient(mc -> Mod.staticCall(AS, "load"));
             List<String> off = labels(c, false);
             c.note("tab off: " + off);
-            int sw = at(off, "Hide When Low");
+            int sw = at(off, "Hide When Low:");
             c.check(sw >= 0 && off.get(sw).contains("OFF"), "a Hide When Low switch reading OFF on a fresh config: " + off);
             c.check(at(off, "Hide Below") < 0 && at(off, "Wait Until") < 0,
                     "Hide Below and Wait Until should be hidden while the switch is OFF: " + off);
@@ -77,7 +77,7 @@ final class HideLow1129MenuCases {
                     "the menu search scan should still find Hide Below and Wait Until: " + scan);
             c.ctx().runOnClient(mc -> Mod.set(AS, "setHideWhenLow", true));
             List<String> on = labels(c, false);
-            int s = at(on, "Hide When Low");
+            int s = at(on, "Hide When Low:");
             int below = at(on, "Hide Below");
             int until = at(on, "Wait Until");
             c.check(s >= 0 && on.get(s).contains("ON"), "the switch should read ON: " + on);
