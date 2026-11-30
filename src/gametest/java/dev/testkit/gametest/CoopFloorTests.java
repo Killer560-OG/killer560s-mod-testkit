@@ -39,6 +39,9 @@ import java.util.UUID;
  * (the real {@code dg.v1.loop} payload, carried by CoopSync in place of the relay) and the other reads it into its loop
  * table. The guest is put in a puzzle room first; the host's own map sees it there, and when the host walks in after
  * it, the host's puzzle dispatcher holds that puzzle as the guest's ("was in it first") while the guest's does not.</li>
+ * <li>{@code 1129-coopfloor-twopilots}: the feature's point. Both clients run their Dungeons Autopilot on the co-op
+ * floor with Party Inner Loop on and swap their live loop state; the second pilot starts after the first has picked
+ * and published its task, and the two must pick different rooms.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -48,6 +51,7 @@ public class CoopFloorTests implements FabricClientGameTest {
     static final String TWO = "1109-coopfloor-two";
     static final String ICE = "1109-coopfloor-ice";
     static final String LOOP = "1129-coopfloor-partyloop";
+    static final String PILOTS = "1129-coopfloor-twopilots";
     private static final String R = "com.killer560.hub.roomsim.";
     private static final String GUEST_NAME = "TkFloorGuest";
     private static final int MAP_ID = 1_234_560;
@@ -58,13 +62,13 @@ public class CoopFloorTests implements FabricClientGameTest {
             return;
         }
         List<String> failed = new ArrayList<>();
-        for (String name : new String[]{FAKE, ICE, TWO, LOOP}) {
+        for (String name : new String[]{FAKE, ICE, TWO, LOOP, PILOTS}) {
             CoopSync.scope(name);
             if (Scenario.skip(name)) {
                 continue;
             }
             boolean guestSide = CoopSync.role().equals("guest");
-            boolean two = name.equals(TWO) || name.equals(LOOP);
+            boolean two = name.equals(TWO) || name.equals(LOOP) || name.equals(PILOTS);
             if (!two && guestSide) {
                 Scenario.skipped(name, "the guest side of a two-client run (the host runs it)");
                 continue;
@@ -92,6 +96,12 @@ public class CoopFloorTests implements FabricClientGameTest {
                     fake(ctx, problems, facts);
                 } else if (name.equals(ICE)) {
                     ice(ctx, problems, facts);
+                } else if (name.equals(PILOTS)) {
+                    if (guestSide) {
+                        pilotsGuest(ctx, problems, facts);
+                    } else {
+                        pilotsHost(ctx, problems, facts);
+                    }
                 } else if (name.equals(LOOP)) {
                     if (guestSide) {
                         loopGuest(ctx, problems, facts);
@@ -596,6 +606,25 @@ public class CoopFloorTests implements FabricClientGameTest {
                 new Object[]{room}));
     }
 
+    /**
+     * The guest joins an offline-mode host, so its UUID is a version 3 one. The map's teammate filter
+     * (InteractiveMapFeature.isTeammate) throws out every player entity that is not version 4 (disguised mobs; every
+     * real account is v4), so the host's map listed no teammate and never opened the guest's room (coop3 log: "host's
+     * map teammates: [] party [TkGuest]"). Gives the guest's entity on this client a v4 UUID; true once it is there.
+     */
+    private static boolean v4(Minecraft mc, String name) {
+        for (net.minecraft.world.entity.player.Player p : mc.level.players()) {
+            if (p != mc.player && p.getGameProfile().name().equalsIgnoreCase(name)) {
+                if (p.getUUID().version() != 4) {
+                    long hi = (p.getUUID().getMostSignificantBits() & ~0xF000L) | 0x4000L;
+                    p.setUUID(new java.util.UUID(hi, p.getUUID().getLeastSignificantBits()));
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void teleport(ClientGameTestContext ctx, MinecraftServer s, String who, double x, double y, double z) {
         GuestPlayer.onServer(ctx, s, () -> {
             ServerPlayer sp = s.getPlayerList().getPlayerByName(who);
@@ -660,7 +689,7 @@ public class CoopFloorTests implements FabricClientGameTest {
         teleport(ctx, s, guestName, c.getX() + 0.5, c.getY() + 4, c.getZ() + 0.5);
         CoopSync.put("host-room", room);
         String gl = guestName.toLowerCase(Locale.ROOT);
-        boolean seen = until(ctx, mc -> gl.equals(
+        boolean seen = until(ctx, mc -> v4(mc, guestName) && gl.equals(
                 ModUnderTest.staticCall(OCC, "firstIn", new Class<?>[]{String.class}, new Object[]{room})), 300);
         facts.add("host's map teammates: " + ctx.computeOnClient(mc -> {
             List<String> out = new ArrayList<>();
@@ -706,6 +735,104 @@ public class CoopFloorTests implements FabricClientGameTest {
         }
         CoopSync.put("guest-done", f.isEmpty() ? "PASS" : "FAIL: " + String.join("; ", f));
         CoopSync.pace(ctx, 1000);
+    }
+
+    // ================================================================================ 1129-coopfloor-twopilots
+
+    private static final java.util.regex.Pattern PICK = java.util.regex.Pattern.compile("\\| pick (\\w+) (.+?) -?\\d+\\.\\d+/");
+
+    /** The kind and room of this client's newest Autopilot pick since {@code mark}, or null. */
+    private static String lastPick(long mark) {
+        String got = null;
+        for (String l : LogTap.since(mark)) {
+            java.util.regex.Matcher m = PICK.matcher(l);
+            if (m.find()) {
+                got = m.group(1) + " " + m.group(2);
+            }
+        }
+        return got;
+    }
+
+    /** This client's Autopilot goes (Blood First off, so the first pick is a plain task). */
+    private static boolean pilotStart(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AS + "AutoSecretConfig"), "setBloodFirst", false));
+        return ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS + "AutoSecretFeature", "startAutopilot"));
+    }
+
+    private static String waitPick(ClientGameTestContext ctx, long mark) {
+        String got = null;
+        for (int i = 0; i < 200 && got == null; i++) {
+            ctx.waitTicks(5);
+            got = lastPick(mark);
+        }
+        return got;
+    }
+
+    private static boolean pilotRunning(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS + "AutoSecretFeature", "isRunning"));
+    }
+
+    private static void pilotsHost(ClientGameTestContext ctx, List<String> f, List<String> facts) {
+        String[] met = hostMeet(ctx, f, facts);
+        if (met == null) {
+            return;
+        }
+        rebuild(ctx, met[0]);
+        expect(f, facts, "run started after the rebuild", until(ctx, mc -> (Boolean) call("SimRun", "hasStarted"), 400), true);
+        loopOn(ctx);
+        ctx.waitTicks(20);
+        CoopSync.put("host-loop", loopWire(ctx));
+        expect(f, facts, "host read the guest's dg.v1.loop", loopHear(ctx, CoopSync.await(ctx, "guest-loop", 300)) != null, true);
+        long mark = LogTap.mark();
+        expect(f, facts, "host's Autopilot started", pilotStart(ctx), true);
+        String mine = waitPick(ctx, mark);
+        facts.add("host's pick: " + mine);
+        if (mine == null) {
+            f.add("the host's Autopilot never picked a task");
+            CoopSync.put("host-pick", "none");
+            return;
+        }
+        ctx.waitTicks(10);   // its loop state carries the task now
+        CoopSync.put("host-loop", loopWire(ctx));
+        CoopSync.put("host-pick", mine);
+        String theirs = CoopSync.await(ctx, "guest-pick", 300).trim();
+        facts.add("guest's pick: " + theirs);
+        expect(f, facts, "the two Autopilots picked different rooms", !theirs.equals(mine) && !theirs.equals("none"), true);
+        expect(f, facts, "host's Autopilot still running", pilotRunning(ctx), true);
+        String guestVerdict = CoopSync.await(ctx, "guest-done", 240).trim();
+        facts.add("guest verdict: " + guestVerdict);
+        expect(f, facts, "guest's own checks", guestVerdict, "PASS");
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS + "DungeonsAutopilot", "setOn", new Class<?>[]{boolean.class},
+                new Object[]{false}));
+    }
+
+    private static void pilotsGuest(ClientGameTestContext ctx, List<String> f, List<String> facts) {
+        String hostName = guestMeet(ctx, f, facts);
+        if (hostName == null) {
+            return;
+        }
+        loopOn(ctx);
+        expect(f, facts, "guest read the host's dg.v1.loop", loopHear(ctx, CoopSync.await(ctx, "host-loop", 900)) != null, true);
+        CoopSync.put("guest-loop", loopWire(ctx));
+        String theirs = CoopSync.await(ctx, "host-pick", 600).trim();
+        facts.add("host's pick: " + theirs);
+        // the host's loop state again, now with its task in it
+        expect(f, facts, "guest read the host's task", loopHear(ctx, CoopSync.get("host-loop")) != null, true);
+        long mark = LogTap.mark();
+        expect(f, facts, "guest's Autopilot started", pilotStart(ctx), true);
+        String mine = waitPick(ctx, mark);
+        facts.add("guest's pick: " + mine);
+        CoopSync.put("guest-pick", mine == null ? "none" : mine);
+        if (mine == null) {
+            f.add("the guest's Autopilot never picked a task");
+        } else {
+            expect(f, facts, "guest's pick is not the host's", mine.equals(theirs), false);
+        }
+        expect(f, facts, "guest's Autopilot running", pilotRunning(ctx), true);
+        CoopSync.put("guest-done", f.isEmpty() ? "PASS" : "FAIL: " + String.join("; ", f));
+        CoopSync.pace(ctx, 1000);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS + "DungeonsAutopilot", "setOn", new Class<?>[]{boolean.class},
+                new Object[]{false}));
     }
 
     // ================================================================================================ helpers
