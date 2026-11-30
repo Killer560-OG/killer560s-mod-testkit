@@ -25,6 +25,7 @@ final class HxQuizPress1129Cases {
     private static final String AUTO = "autopuzzles.AutoPuzzlesFeature";
     private static volatile boolean driving;
     private static volatile boolean twice;
+    private static volatile int pressEvery = 4;
     private static volatile int tickNo;
     private static volatile int pressed;
     private static volatile BlockPos button;
@@ -53,11 +54,14 @@ final class HxQuizPress1129Cases {
             c.note("legit jar: the auto puzzles are cheat-only");
             return;
         }
+        // His queued dig click makes the mod hold its press for that tick (ActionGate), and he digs every 2nd tick: asking every
+        // 4th tick lands on his dig ticks forever, so a dig case asks every tick, as the feature itself does.
+        pressEvery = act == SameTick.Act.DIG ? 1 : 4;
         if (!hooked) {
             hooked = true;
             ClientTickEvents.START_CLIENT_TICK.register(mc -> {
                 tickNo++;
-                if (driving && mc.player != null && tickNo % 4 == 0) {
+                if (driving && mc.player != null && tickNo % pressEvery == 0) {
                     for (int i = 0; i < (twice ? 2 : 1); i++) {
                         if ((Boolean) Mod.staticCall(AUTO, "quizPressForTest", button)) {
                             pressed++;
