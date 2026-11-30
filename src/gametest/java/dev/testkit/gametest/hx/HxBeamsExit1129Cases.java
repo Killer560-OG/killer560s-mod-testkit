@@ -265,8 +265,8 @@ final class HxBeamsExit1129Cases {
             for (String m : mism) {
                 c.note("  mismatch " + m);
             }
-            if (lookBad > 0) {
-                for (String w : c.onClient(mc -> HxWireDump.lines(40, 120))) {
+            if (lookBad >= 0) { // DIAG: always
+                for (String w : c.onClient(mc -> HxWireDump.lines(60, 200))) {
                     c.note("  wire " + w);
                 }
             }
