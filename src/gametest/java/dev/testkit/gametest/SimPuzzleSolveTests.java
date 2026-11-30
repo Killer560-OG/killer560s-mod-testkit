@@ -1173,7 +1173,7 @@ public final class SimPuzzleSolveTests {
                     ModUnderTest.config(LIVE_MAP_CONFIG), "isInteractiveMapEnabled", new Class<?>[]{},
                     new Object[]{}));
             println(name, "auto on: " + spec.autoGetter() + "=" + effective + ", interactive map=" + map);
-            if (!effective) {
+            if (!effective && !(caseExtra != null && caseExtra.autoOff())) {
                 throw new AssertionError(spec.autoGetter() + "() reads false after being switched on - the cheat "
                         + "build or the Skyblock gate is refusing it, so the auto never ran");
             }
