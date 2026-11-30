@@ -54,7 +54,8 @@ public class SimDummyLeverTests implements FabricClientGameTest {
 
     private static final String NAME = "1017-sim-dummy-lever";
     private static final String ROOM = "Red Blue";
-    private static final String[] CASES = {"1017-sim-dummy-lever-r0", "1017-sim-dummy-lever-r90"};
+    private static final String[] CASES = {"1017-sim-dummy-lever-r0", "1017-sim-dummy-lever-r90",
+            "1130-sim-fullblock-dummy-r0", "1130-sim-fullblock-dummy-r90"};
 
     private static final String BUILDER = "com.killer560.hub.roomsim.SimBuilder";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
@@ -236,6 +237,10 @@ public class SimDummyLeverTests implements FabricClientGameTest {
             }
         });
         say(c + ": the live map puts him in " + room);
+        if (c.startsWith("1130")) {
+            fullBlockDummies(ctx, c, d1, d2, real);
+            return;
+        }
 
         // Secret Waypoints: the real lever is listed, the dummies are not.
         ctx.runOnClient(mc -> {
@@ -364,6 +369,39 @@ public class SimDummyLeverTests implements FabricClientGameTest {
      * Red Blue (1x3) and Dueces on an 11x11 grid: at rotation 0 Red Blue spans cells x 2..6 of row 4, at 90 cells z 2..6
      * of column 4; Dueces two cells past its end with a normal door between.
      */
+    /** fullblock-ignore-1130: with Ignore Useless Blocks on, Red Blue's caged dummy levers keep the vanilla shape and the
+     *  real lever gets the full box (and with the switch off all three do). */
+    private static void fullBlockDummies(ClientGameTestContext ctx, String c, BlockPos d1, BlockPos d2, BlockPos real) {
+        String sec = "com.killer560.hub.secrets.SecretsConfig";
+        Object cfg = ctx.computeOnClient(mc -> ModUnderTest.config(sec));
+        try {
+            ctx.runOnClient(mc -> {
+                ModUnderTest.set(cfg, "setMasterEnabled", true);
+                ModUnderTest.set(cfg, "setLeversEnabled", true);
+                ModUnderTest.set(cfg, "setIgnoreUseless", false);
+            });
+            ctx.waitTicks(3);
+            boolean offOk = ctx.computeOnClient(mc -> fbFull(mc, d1) && fbFull(mc, d2) && fbFull(mc, real));
+            check(offOk, c + ": with Ignore Useless Blocks off the three levers do not all have the full box");
+            ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setIgnoreUseless", true));
+            ctx.waitTicks(3);
+            String got = ctx.computeOnClient(mc -> "dummy1 " + fbFull(mc, d1) + " dummy2 " + fbFull(mc, d2) + " real " + fbFull(mc, real));
+            say(c + ": with the switch on: " + got);
+            check(got.equals("dummy1 false dummy2 false real true"),
+                    c + ": the dummies must keep the vanilla shape and the real lever the full box: " + got);
+        } finally {
+            ctx.runOnClient(mc -> {
+                ModUnderTest.set(cfg, "setIgnoreUseless", false);
+                ModUnderTest.set(cfg, "setMasterEnabled", false);
+            });
+        }
+    }
+
+    private static boolean fbFull(Minecraft mc, BlockPos p) {
+        var b = mc.level.getBlockState(p).getShape(mc.level, p).bounds();
+        return b.getXsize() > 0.99 && b.getYsize() > 0.99 && b.getZsize() > 0.99;
+    }
+
     private static void buildFloor(ClientGameTestContext ctx, int rotation) {
         int grid = 11;
         int[] cellRoom = new int[grid * grid];
