@@ -469,9 +469,10 @@ loom {
 			// authlib fetches the Minecraft Services public keys at login even with online-mode=false, and a hung fetch kept the client
 			// from joining (2026-11-30, four checkouts at 01:07). Point its discovery host at the local HTTP fake port (server port + 6), where
 			// nothing listens outside a case: the fetch is refused at once and never waits on the internet.
-			vmArg "-Dminecraft.api.discovery.host=http://127.0.0.1:${serverPort + 6}/mcs-discovery"
-			// -PtestServerJvmArgs="-Dx=y -Dz=w" adds server JVM flags (space separated); used to prove the fix with the host mapped away.
-			String.valueOf(project.findProperty("testServerJvmArgs") ?: "").trim().split(/\s+/).findAll { it }.each { vmArg it }
+			String extraJvm = String.valueOf(project.findProperty("testServerJvmArgs") ?: "").trim()
+			if (!extraJvm.contains("minecraft.api.discovery.host")) vmArg "-Dminecraft.api.discovery.host=http://127.0.0.1:${serverPort + 6}/mcs-discovery"
+			// -PtestServerJvmArgs="-Dx=y@@-Dz=w" adds server JVM flags (separated by @@, like -PclientJvmArgs: run-scenario.ps1 passes -Extra through Start-Process, which splits a value at a space); a -Dminecraft.api.discovery.host here replaces the default (the proof of the fix points it at the real host behind a black-hole proxy).
+			extraJvm.split(/\s+|@@/).findAll { it }.each { vmArg it }
 		}
 	}
 }
