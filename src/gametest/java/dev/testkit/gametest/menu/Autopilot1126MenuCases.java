@@ -168,6 +168,15 @@ final class Autopilot1126MenuCases {
             c.check(at(ls, "One-Tap Warp") >= 0, "One-Tap Warp should show with the Spirit Sceptre: " + ls);
             c.check(ls.get(Math.max(0, at(ls, "One-Tap Warp"))).contains("After Impact"),
                     "One-Tap Warp should keep its value while hidden: " + ls);
+            // ---- Clear Weapon Both (ac-weapon-both-1129): its own value, One-Tap Warp shown (its bats fly) ----------------
+            c.ctx().runOnClient(mc -> Mod.set(AC, "setWeapon", Mod.enumValue(AC + "$Weapon", "BOTH")));
+            List<String> lb = labels(c, false);
+            c.check(at(lb, "Clear Weapon") >= 0 && lb.get(Math.max(0, at(lb, "Clear Weapon"))).contains("Both"),
+                    "Clear Weapon should read Both: " + lb);
+            c.check(at(lb, "One-Tap Warp") >= 0, "One-Tap Warp should show with Both: " + lb);
+            int weapons = c.onClient(mc -> Mod.cls(AC + "$Weapon").getEnumConstants().length);
+            c.check(weapons == 3, "Clear Weapon should have exactly three options, has " + weapons);
+            c.ctx().runOnClient(mc -> Mod.set(AC, "setWeapon", Mod.enumValue(AC + "$Weapon", "SPIRIT_SCEPTRE")));
 
             // ---- old file migration / fresh defaults ------------------------------------------------------------------
             Files.createDirectories(file.getParent());

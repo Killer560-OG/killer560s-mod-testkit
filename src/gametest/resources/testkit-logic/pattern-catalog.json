@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T16:35:19",
- "modSource": "lane-burst-noblink-1129",
- "modGitSha": "b26c46dbfb155b1974e24e850dede94c05fe8d8d",
+ "generatedAt": "2026-11-29T18:06:14",
+ "modSource": "lane-mappeek-remove-1129",
+ "modGitSha": "342ae6eaaac753cf0e4d5b6d0f0f53f9ce2d6fef",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
