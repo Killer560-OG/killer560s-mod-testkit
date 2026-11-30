@@ -73,8 +73,8 @@ final class HxWaterLever1129Cases {
                     .getBlock() instanceof net.minecraft.world.level.block.LeverBlock, 100);
             boolean attack = act == SameTick.Act.ATTACK;
             if (attack) {
-                // His left click needs an entity under the crosshair: an armor stand on the lever's block, looked at above
-                // the lever (survival, so his hits never break it). x + 0.5, not "%d.5": "-116.5" sits in block -117.
+                // His left click needs an entity under the crosshair: an armor stand on the lever's block, whose box covers the lever, so his look stays on the lever
+                // and the step needs no body turn (survival, so his hits never break it). x + 0.5, not "%d.5": "-116.5" sits in block -117.
                 c.server().command("gamemode survival @p");
                 c.server().command(String.format(Locale.ROOT, "summon armor_stand %.1f %d %.1f {Invulnerable:1b,NoGravity:1b}", x + 0.5, y, z + 0.5));
                 c.waitUntil("the armor stand on the client", mc -> !mc.level.getEntitiesOfClass(
@@ -82,7 +82,7 @@ final class HxWaterLever1129Cases {
             }
             c.onClient(mc -> {
                 mc.player.getInventory().setSelectedSlot(4);
-                double dx = x + 0.5 - mc.player.getX(), dy = y + (attack ? 1.3 : 0.2) - mc.player.getEyeY(), dz = z + 0.5 - mc.player.getZ();
+                double dx = x + 0.5 - mc.player.getX(), dy = y + 0.2 - mc.player.getEyeY(), dz = z + 0.5 - mc.player.getZ();
                 float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
                 mc.player.setYRot(mc.player.getYRot() + net.minecraft.util.Mth.wrapDegrees(yaw - mc.player.getYRot()));
                 mc.player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
