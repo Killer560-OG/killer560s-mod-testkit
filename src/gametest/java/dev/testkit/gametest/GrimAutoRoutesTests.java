@@ -480,7 +480,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1130-nobk-nocharge", GrimAutoRoutesTests::caseNoBlinkNoCharge);
                 // Auto Charge never makes automation wait on the world (his 11-30 runs: BOOM nodes 25.2 ticks after their
                 // await with Auto Charge on, 3.6 off): a block change (a Superboom's wall, a crypt), a mob's move and a mob's
-                // death near him must show within 2 ticks while Auto Charge holds a bank (about 20 on origin), GrimAC clean,
+                // death near him must show within 6 ticks at 150 ms (4-5 is the latency itself) while Auto Charge holds a bank (about 20 on origin), GrimAC clean,
                 // also with his action in the tick its held answers go.
                 for (String kind : List.of("block", "mobmove", "mobdeath")) { // 62-argrim-1130-autocatch-block
                     s.test("62-argrim-1130-autocatch-" + kind, c -> caseAutoCatch(c, kind, null));
@@ -5134,7 +5134,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /**
      * 62-argrim-1130-autocatch-*: Auto Charge (Blink card off) banks while he stands; then the server changes the world near
      * him ({@code block}: a wall block 2 blocks away turns to air, as a Superboom's; {@code mobmove}: a husk 4 blocks away is
-     * teleported 2 blocks; {@code mobdeath}: that husk is killed). The client must show it within 2 ticks (Auto Charge sends
+     * teleported 2 blocks; {@code mobdeath}: that husk is killed). The client must show it within 6 ticks at 150 ms (Auto Charge sends
      * its held answers at once), with Auto Charge still on and a catch-up counted; with {@code act} his action goes every
      * tick around it. GrimAC judges (a plain {@code test}: any line fails).
      */
@@ -5229,7 +5229,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             println(line);
             c.note(line);
             check(charging && bank > 0 && held > 0, tag + ": Auto Charge held nothing before the change (nothing tested)");
-            check(seen >= 0 && seen <= 2, tag + ": the change showed " + seen + " tick(s) late (-1 = not in 3 s)");
+            // 150 ms of latency alone puts a change 4-5 ticks after the server command (measured 11-30); a held one waited
+            // for its ping's answer, about 20 more.
+            check(seen >= 0 && seen <= 6, tag + ": the change showed " + seen + " tick(s) late (-1 = not in 3 s)");
             check(cu[0] > cu0[0], tag + ": no Auto Charge catch-up was counted");
         } finally {
             if (st != null) {
@@ -5253,7 +5255,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return ctx.computeOnClient(mc -> {
             try {
                 return (long[]) ModUnderTest.staticCall(CHARGE, "autoCatchUpStats");
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | AssertionError e) {
                 return new long[]{0, 0};
             }
         });
@@ -5345,6 +5347,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /** 62-argrim-1130-autocatch-chain: a husk walking beside him while Auto Charge stands 5 s, then the map path. */
     private static void caseAutoCatchChain(Session c) {
         ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
         Vec3 feet = ctx.computeOnClient(mc -> mc.player.position());
         c.server().command(String.format(Locale.ROOT, "summon husk %.2f %.2f %.2f {PersistenceRequired:1b,Tags:[\"autocatch\"]}",
                 feet.x - 3, feet.y, feet.z));
