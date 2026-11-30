@@ -40,7 +40,11 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     private static final String ABOVE = "1127-sim-ap-start-gap-above";
     /** goback-partial-1127: a go-back runs only the node whose secret wait was never met, not the whole route. */
     private static final String PARTIAL = "1127-sim-ap-goback-partial";
-    private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL);
+    /** ap-startnode-arm-1129: a start-node warp chain that stops short in the room is tried again at once. */
+    private static final String SHORT = "1130-sim-ap-startnode-short";
+    /** ap-startnode-arm-1129: a start-node warp that lands off the node is left at once, not after 40 ticks. */
+    private static final String OFF = "1130-sim-ap-startnode-off";
+    private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF);
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String AP = "com.killer560.hub.autosecret.Autopilot";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
@@ -166,6 +170,155 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         if (Scenario.named(PARTIAL)) {
             partialCase(ctx, used);
         }
+        if (Scenario.named(SHORT)) {
+            startNodeCase(ctx, SHORT, used);
+        }
+        if (Scenario.named(OFF)) {
+            startNodeCase(ctx, OFF, used);
+        }
+    }
+
+    /**
+     * ap-startnode-arm-1129 (his 11-29 Autopilot run, Well 21:53:01-03: the start-node warp chain stopped after "Failed
+     * from ..." with him still in the room, off the node; Auto Secret took that as an arrival, waited 40 ticks, "The start
+     * node of Well did not arm - skipped", then a go-back: 5.4 s). A two-node ROTATE route; he stands in its room on the
+     * second node's block. SHORT: his Aspect of the Void is taken away, so the start-node warp's hop cannot go and the
+     * chain ends bare in the room; it is given back the moment that is seen. The trip must count as failed and be tried
+     * again at once: the route starts and its start node fires within 30 ticks of the bare end, and nothing says "did not
+     * arm". OFF: the start node floats 3 blocks over its block, so the warp lands under it, outside its ring: the room
+     * must be left within 5 ticks of the landing (origin waited 40). Ticks are this test's client ticks.
+     */
+    private static void startNodeCase(ClientGameTestContext ctx, String name, Set<String> used) {
+        boolean off = OFF.equals(name);
+        String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
+        int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
+                "currentRoom", new Class<?>[]{}, new Object[]{}));
+        String room = null;
+        JsonObject route = null;
+        Vec3 stand = null;
+        List<SimAutoSecretTests.Room> rooms = ctx.computeOnClient(SimAutoSecretTests::readRooms);
+        rooms.sort((a, b) -> Integer.compare(b.unfound(), a.unfound()));
+        for (SimAutoSecretTests.Room r : rooms) {
+            if (!r.reachable() || r.id() == here || r.unfound() <= 0 || r.name().equals("Unknown") || r.name().equals(preBlood)
+                    || used.contains(r.name()) || !SimAutoSecretTests.pathsOut(r)
+                    || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(r.type())) {
+                continue;
+            }
+            JsonObject rt = ctx.computeOnClient(mc -> spreadRoute(r, name, 2, 0, -1));
+            Vec3 second = rt == null ? null : ctx.computeOnClient(mc -> realOf(r, rt.getAsJsonArray("nodes").get(1)
+                    .getAsJsonObject()));
+            if (second != null) {
+                room = r.name();
+                route = rt;
+                stand = second;
+                break;
+            }
+        }
+        if (room == null) {
+            row(name, "FAIL|no reachable room on this floor has 2 standable blocks 6+ apart in its main tile");
+            return;
+        }
+        used.add(room);
+        if (off) {
+            JsonObject start = route.getAsJsonArray("nodes").get(0).getAsJsonObject();
+            start.addProperty("y", start.get("y").getAsDouble() + 3);
+        }
+        SimAutoSecretTests.writeRoutes(ctx, Map.of(room, route));
+        Vec3 at = stand;
+        String tp = String.format(Locale.US, "tp @a %.3f %.3f %.3f 0 0", at.x, at.y, at.z);
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> server.getCommands().performPrefixedCommand(
+                    server.createCommandSourceStack().withSuppressedOutput(), tp));
+        });
+        ctx.waitFor(mc -> mc.player.position().distanceTo(at) < 0.5, 200);
+        for (int i = 0; i < 100 && !ctx.computeOnClient(mc -> mc.player.onGround()); i++) {
+            ctx.waitTicks(1);
+        }
+        ctx.waitTicks(20);
+        if (!off) {
+            setAotv(ctx, false);
+        }
+        freshRun(ctx);
+        long mark = LogTap.mark();
+        Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "start"));
+        String target = room;
+        int tick = 0;
+        int endTick = -1;
+        int fireTick = -1;
+        int leftTick = -1;
+        boolean notArmed = false;
+        boolean retried = false;
+        boolean given = off;
+        for (; tick < 20 * 60 && Boolean.TRUE.equals(started) && (off ? leftTick < 0 && !notArmed : fireTick < 0 && !notArmed);
+             tick++) {
+            ctx.waitTicks(1);
+            for (String l : LogTap.since(mark)) {
+                if (endTick < 0 && (off ? l.contains("[AutoRoutes] Start-node warp landed")
+                        : l.contains("[AutoRoutes] Start-node / Go To warp ended without its arrival callback"))) {
+                    endTick = tick;
+                }
+                notArmed |= l.contains("[AutoSecret] " + target + ": landed, but its start node did not arm");
+                retried |= l.contains("[AutoSecret] trip to " + target + " failed (the warp ended short of the start node)");
+                if (leftTick < 0 && l.contains("[AutoSecret] " + target + ": landed off its start node - skipped")) {
+                    leftTick = tick;
+                }
+                if (fireTick < 0 && l.contains("[AutoRoutes] Node #1 ROTATE finished")) {
+                    fireTick = tick;
+                }
+            }
+            if (!given && endTick >= 0) {
+                given = true;
+                ctx.runOnClient(mc -> serverAotv(mc, true));
+            }
+        }
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
+                new Object[]{"test over", true}));
+        if (!off) {
+            SimAutoSecretTests.giveAotv(ctx);
+        }
+        int took = (off ? leftTick : fireTick) - endTick;
+        boolean pass = Boolean.TRUE.equals(started) && endTick >= 0 && !notArmed
+                && (off ? leftTick >= 0 && took <= 5 : retried && fireTick >= 0 && took <= 30);
+        row(name, (pass ? "PASS" : "FAIL") + "|route in " + room + (off ? " (start node 3 blocks over its block)"
+                : " (Aspect of the Void away until the chain ended)") + ": started " + started + ", chain "
+                + (off ? "landed" : "ended bare") + " at tick " + endTick + ", " + (off ? "room left at tick " + leftTick
+                : "tried again " + retried + ", start node fired at tick " + fireTick) + " (" + took + " tick(s) after; "
+                + (off ? "5" : "30") + " allowed), \"did not arm\" after the 40-tick wait " + notArmed);
+    }
+
+    /** Where a route node of {@code r} stands in the world, or null. */
+    private static Vec3 realOf(SimAutoSecretTests.Room r, JsonObject node) {
+        Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+        int[] cr = (int[]) ModUnderTest.call(layout, "clayRotation", new Class<?>[]{int.class}, new Object[]{r.id()});
+        try {
+            Object frame = Class.forName(FRAME).getConstructor(String.class, int.class, int.class, int.class)
+                    .newInstance(r.name(), cr[0], cr[1], cr[2]);
+            return (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), Vec3.class},
+                    new Object[]{frame, new Vec3(node.get("x").getAsDouble(), node.get("y").getAsDouble(),
+                            node.get("z").getAsDouble())});
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
+    }
+
+    private static void setAotv(ClientGameTestContext ctx, boolean give) {
+        ctx.runOnClient(mc -> serverAotv(mc, give));
+        ctx.waitTicks(5);
+    }
+
+    /** Puts his Aspect of the Void in hotbar slot 0 or takes it away, on the sim server. */
+    private static void serverAotv(Minecraft mc, boolean give) {
+        var server = mc.getSingleplayerServer();
+        var uuid = mc.player.getUUID();
+        server.execute(() -> {
+            var sp = server.getPlayerList().getPlayer(uuid);
+            if (sp != null) {
+                sp.getInventory().setItem(0, give ? (net.minecraft.world.item.ItemStack) ModUnderTest.staticCall(
+                        "com.killer560.hub.roomsim.SimItems", "build", new Class<?>[]{String.class},
+                        new Object[]{"ASPECT_OF_THE_VOID"}) : net.minecraft.world.item.ItemStack.EMPTY);
+            }
+        });
     }
 
     /** A new dungeon run for the route memory: an earlier case on this floor may have run the same room (Mines). */
