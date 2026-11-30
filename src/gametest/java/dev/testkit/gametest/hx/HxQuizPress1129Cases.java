@@ -39,6 +39,10 @@ final class HxQuizPress1129Cases {
         s.test("1129-same-quizpress-use", c -> same(c, SameTick.Act.USE));
         s.test("1129-same-quizpress-swap", c -> same(c, SameTick.Act.SWAP));
         s.test("1129-same-quizpress-dig", c -> same(c, SameTick.Act.DIG));
+        // quiz-1tick-1130: Auto Quiz's press no longer waits out ActionGate's teleport settle (its own actor, QUIZ_PRESS); the quiet tick
+        // after a server position packet stays. Every tick asked; his attack and his teleport accept land in the same ticks.
+        s.test("1130-same-quizpress-attack", c -> same(c, SameTick.Act.ATTACK));
+        s.test("1130-same-quizpress-tp", c -> same(c, SameTick.Act.TP));
         s.test("1129-same-quizpress-twice", c -> {
             twice = true;
             try {
@@ -56,7 +60,7 @@ final class HxQuizPress1129Cases {
         }
         // His queued dig click makes the mod hold its press for that tick (ActionGate), and he digs every 2nd tick: asking every
         // 4th tick lands on his dig ticks forever, so a dig case asks every tick, as the feature itself does.
-        pressEvery = act == SameTick.Act.DIG ? 1 : 4;
+        pressEvery = act == SameTick.Act.DIG || act == SameTick.Act.ATTACK || act == SameTick.Act.TP ? 1 : 4;
         if (!hooked) {
             hooked = true;
             ClientTickEvents.START_CLIENT_TICK.register(mc -> {
@@ -103,10 +107,15 @@ final class HxQuizPress1129Cases {
             button = btn;
             st = c.onClient(mc -> {
                 driving = true;
-                return SameTick.start(act, act == SameTick.Act.USE || act == SameTick.Act.SWAP ? 1 : 3,
+                return SameTick.start(act, act == SameTick.Act.USE || act == SameTick.Act.SWAP || act == SameTick.Act.TP ? 1 : 3,
                         p -> p instanceof ServerboundUseItemOnPacket, 4, 5);
             });
-            c.ctx().waitTicks(80);
+            for (int i = 0; i < 80; i++) {
+                if (act == SameTick.Act.TP && i % 3 == 0) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+                c.ctx().waitTick();
+            }
             driving = false;
             c.ctx().waitTicks(3);
             int served = c.hx().events(since, "use_block").size();
@@ -119,7 +128,8 @@ final class HxQuizPress1129Cases {
                     c.check(PRESS_TICKS.size() == dup, "two presses left in one client tick: " + PRESS_TICKS);
                 }
             }
-            SameTick.judge(c, st, "auto quiz press", act == SameTick.Act.DIG ? SameTick.Expect.APART : SameTick.Expect.SHARE);
+            SameTick.judge(c, st, "auto quiz press", act == SameTick.Act.DIG ? SameTick.Expect.APART
+                    : act == SameTick.Act.ATTACK || act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
             st = null;
         } finally {
             driving = false;

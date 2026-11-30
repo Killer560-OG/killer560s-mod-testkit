@@ -234,8 +234,8 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setQuizDelayMs", 0);
         });
         ctx.runOnClient(SimQuizCooldownTests::dropHolograms);
-        // He comes back in by teleport (the entry is logged at once; ActionGate's 6-tick settle follows, so the fix presses at
-        // about +7, origin's hologram wait at +10 or later because the holograms are held off for the first 10 ticks).
+        // He comes back in by teleport: the entry is logged at once. The fix presses at about +2 (its press waives ActionGate's
+        // 6-tick teleport settle, the quiet tick stays); origin's hologram wait presses at +10 or later (the holograms are held off 10 ticks).
         hover(ctx, false);
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
@@ -281,8 +281,8 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         }
         if (entry < 0 || press < 0) {
             failures.add("no [QuizLog] entry (" + entry + ") or Auto Quiz press (" + press + ") in 120 ticks of entering (origin waits for answer holograms that never come)");
-        } else if (press - entry > 8) {
-            failures.add("Auto Quiz pressed " + (press - entry) + " tick(s) after he entered (want 8 or fewer: the settle is 7)");
+        } else if (press - entry > 3) {
+            failures.add("Auto Quiz pressed " + (press - entry) + " tick(s) after he entered (want 3 or fewer: no teleport settle, one quiet tick)");
         }
     }
 
