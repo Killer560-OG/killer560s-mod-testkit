@@ -230,6 +230,9 @@ final class HxBeamsExit1129Cases {
                     Mod.staticCall("livemap.autoclear.ClearExecutor", "cancel");
                     return null;
                 });
+                // His own use every other tick takes the tick the warp wanted (one use a tick, ActionGate), and the
+                // warp then waits out his use's cooldown: up to 4 ticks there, 1-2 otherwise.
+                int maxGap = act == SameTick.Act.USE_CLICK ? 4 : 2;
                 int gap = digTick < 0 || useTick < 0 ? -1 : useTick - digTick;
                 gaps.add(String.format(Locale.ROOT, "leg %d: hit t%d dig t%d use t%d (+%d) uses %d landed %s", leg + 1,
                         hitTick, digTick, useTick, gap, usesAfterDig, landed));
@@ -237,8 +240,8 @@ final class HxBeamsExit1129Cases {
                     bad.add("leg " + (leg + 1) + ": the hit's dig never went out");
                 } else if (useTick < 0) {
                     bad.add("leg " + (leg + 1) + ": no warp use after the hit");
-                } else if (gap < 1 || gap > 2) {
-                    bad.add("leg " + (leg + 1) + ": the warp went " + gap + " tick(s) after the hit (want 1-2)");
+                } else if (gap < 1 || gap > maxGap) {
+                    bad.add("leg " + (leg + 1) + ": the warp went " + gap + " tick(s) after the hit (want 1-" + maxGap + ")");
                 } else if (usesAfterDig != 1) {
                     bad.add("leg " + (leg + 1) + ": " + usesAfterDig + " warp uses for one path");
                 } else {
