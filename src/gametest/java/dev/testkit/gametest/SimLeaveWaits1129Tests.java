@@ -286,7 +286,7 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             return;
         }
         int left = 0;
-        int done = 0;
+        int finished = 0;
         boolean pausedAny = false;
         Map<String, Integer> gaps = new HashMap<>();
         for (int i = 0; i < log.size(); i++) {
@@ -324,7 +324,7 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             } else if (!clearedIt && !cut) {
                 failures.add("the gap for " + room + " came back without its clear done and without being cut short");
             }
-            done += clearedIt ? 1 : 0;
+            finished += clearedIt ? 1 : 0;
             if (!kept) {
                 failures.add("no solver line says the board was kept on leaving for " + room);
             }
@@ -333,7 +333,7 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
         println(name, left + " gap(s) left for a room " + gaps);
         if (left == 0) {
             failures.add("no gap left " + puzzle + " for a room (the feature never acted)");
-        } else if (done == 0) {
+        } else if (finished == 0) {
             failures.add("no gap finished its room's clear (every one was cut short)");
         } else if (!pausedAny) {
             failures.add("the Autopilot never noted " + puzzle + " as left mid-way");
