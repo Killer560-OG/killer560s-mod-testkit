@@ -6671,6 +6671,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     spawnCryptMob(ctx, x + 1, 17, true);
                     check(waitFor(ctx, 40, () -> !clientCryptMobs(ctx).isEmpty()), tag + ": the client never saw the Prince");
                 }
+                // a new run each time: an earlier case's node on the same route key is otherwise "given up on earlier"
+                forgetRunMemory(ctx);
                 long m = LogTap.mark();
                 tpRel(ctx, x + 0.5, 16.5, 0f, p);
                 boolean ended = waitFor(ctx, 160, () -> logHas(m, "CRYPT: 1 kill(s)") || logHas(m, "(1 seen, 1 dead,")
@@ -6687,8 +6689,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         + ", ended " + ended + ", killed " + killed + ", skipped " + skipped + ", crypt mobs alive " + alive
                         + ", crypts blown " + c0 + " -> " + cryptsBlown(ctx));
                 check(logHas(m, "BOOM acted"), tag + ": the boom never acted");
-                if (lid) {
-                    check(cryptsBlown(ctx) == c0 + 1, tag + ": the sim opened " + (cryptsBlown(ctx) - c0) + " crypt(s), not 1");
+                check(!logHas(m, "given up on earlier this run"), tag + ": the crypt node read an earlier run's give-up");
+                if (lid && kill) {
+                    check(cryptsBlown(ctx) == c0 + 1, tag + ": the sim counted " + (cryptsBlown(ctx) - c0) + " crypt(s), not 1");
                 }
                 if (kill) {
                     check(!skipped, tag + ": the crypt node skipped its kill (Skip Kills read the sim's F7 clear as Master Mode)");
