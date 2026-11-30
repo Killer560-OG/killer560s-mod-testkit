@@ -147,6 +147,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1015-reaim",
             // small-dungeon (2026-10-15): a secret bat already alive when the bat node arms is killed and counted
             "96-ar-1015-batpresent", "96-ar-1015-batseek",
+            // batnode-nobat-1129: a secret bat Hypixel removes alive after our hit is the kill; a counted, gone bat is no wait
+            "96-ar-1129-batvanish", "96-ar-1129-batgone",
             // crypt-aim (2026-10-15): a Spirit Sceptre crypt node aims at each crypt mob, two uses each
             "96-ar-1015-cryptaim",
             "96-ar-edit", "96-ar-dbedit", "96-ar-mapopen", "96-ar-mapopen-aim", "96-ar-398-startawait",
@@ -417,6 +419,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1115-arnoback-control" -> caseArNoBack(ctx, true);
                         case "96-ar-1015-batpresent" -> caseBatPresent(ctx);
                         case "96-ar-1015-batseek" -> caseBatSeek(ctx);
+                        case "96-ar-1129-batvanish" -> caseBatVanish(ctx, true);
+                        case "96-ar-1129-batgone" -> caseBatVanish(ctx, false);
                         case "96-ar-1017-bridges" -> caseBridges(ctx);
                         case "1018-ar-keyspot-empty" -> caseKeySpotEmpty(ctx);
                         case "1122-ar-steporder" -> caseStepOrder(ctx);
@@ -6469,6 +6473,84 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
         } finally {
             stopRoute(ctx);
+        }
+        check(failures.isEmpty(), String.join("; ", failures));
+    }
+
+    /**
+     * batnode-nobat-1129 (his run 5, 22:29: Diagonal #3 and Pipes #23 held 1.5 s each and were given up although the
+     * server had counted both secrets). vanish: the standing secret bat is REMOVED alive (no death state, as Hypixel
+     * did) right after the node's first use; the node must count that as the kill. gone: a bat counted when it appeared
+     * (the route walked past) is no longer in the world when the bat node arrives; the node must not hold or give up.
+     */
+    private void caseBatVanish(ClientGameTestContext ctx, boolean vanish) {
+        resetRoutes(ctx);
+        clearSecretBats(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        giveSlot(ctx, 4, "HYPERION");
+        List<String> failures = new ArrayList<>();
+        try {
+            int x = 19;
+            setArEnum(ctx, "setBatWeapon", "CryptWeapon", "HYPERION");
+            forgetRunMemory(ctx);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            tpRel(ctx, x + 0.5, 8.5, 0f, 30f);
+            if (vanish) {
+                spawnBatAt(ctx, x, F + 2, 13);
+                if (!waitFor(ctx, 80, () -> ctx.computeOnClient(mc -> {
+                    for (var e : mc.level.entitiesForRendering()) {
+                        if (e instanceof net.minecraft.world.entity.ambient.Bat b && b.getMaxHealth() == 100f) {
+                            return true;
+                        }
+                    }
+                    return false;
+                }))) {
+                    failures.add("the secret bat never stood in the world - nothing measured");
+                }
+            } else {
+                BlockPos at = realNow(ctx, x, F + 2, 13);
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(ArRouteMemoryCases.MEMORY, "gotSecret",
+                        new Class<?>[]{String.class, net.minecraft.world.phys.Vec3.class, String.class},
+                        new Object[]{"bat 424242", new net.minecraft.world.phys.Vec3(at.getX() + 0.5, at.getY() + 0.5,
+                                at.getZ() + 0.5), "bat spawned at " + at.toShortString()}));
+            }
+            ctx.waitTicks(10);
+            JsonObject bat = node("BAT", x, 10, 0f, 30f);
+            bat.addProperty("start", true);
+            long w = LogTap.mark();
+            writeRoute(ctx, List.of(bat));
+            check(waitFor(ctx, 100, () -> logHas(w, "Loaded 1 route")), "the bat route never loaded");
+            long m = LogTap.mark();
+            tpRel(ctx, x + 0.5, 10.5, 0f, 30f);
+            if (vanish) {
+                // The first use is out; Hypixel then takes the bat away alive.
+                if (waitFor(ctx, 60, () -> logHas(m, "BAT acted"))) {
+                    clearSecretBats(ctx);
+                }
+            }
+            boolean counted = waitFor(ctx, 160, () -> logHas(m, vanish ? "BAT: 1 kill(s)" : "already died within"));
+            boolean gaveUp = logHas(m, "no kill in") || logHas(m, "gave up on");
+            boolean acted = logHas(m, "BAT acted");
+            boolean sawVanish = logHas(m, "vanished alive");
+            println("batvanish " + vanish + ": counted " + counted + ", gave up " + gaveUp + ", acted " + acted
+                    + ", vanished-line " + sawVanish);
+            if (!counted) {
+                failures.add("the node never counted the bat as done");
+            }
+            if (gaveUp) {
+                failures.add("the node gave up on a bat that was already taken");
+            }
+            if (vanish && !sawVanish) {
+                failures.add("the mod never saw the bat vanish alive (the sim killed it first - nothing measured)");
+            }
+            if (!vanish && acted) {
+                failures.add("the node held its weapon on a bat that was already counted and gone");
+            }
+            waitFor(ctx, 40, () -> !running(ctx));
+        } finally {
+            stopRoute(ctx);
+            clearSecretBats(ctx);
         }
         check(failures.isEmpty(), String.join("; ", failures));
     }
