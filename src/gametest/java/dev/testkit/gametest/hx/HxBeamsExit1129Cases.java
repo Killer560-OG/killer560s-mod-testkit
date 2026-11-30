@@ -188,7 +188,8 @@ final class HxBeamsExit1129Cases {
                 });
                 c.ctx().waitTicks(3);
                 if (leg == 0) {
-                    st = act == null ? null : c.onClient(mc -> SameTick.start(act, 1, HxBeamsExit1129Cases::feature,
+                    st = act == null ? null : c.onClient(mc -> SameTick.start(act,
+                            act == SameTick.Act.USE_CLICK || act == SameTick.Act.DIG ? 2 : 1, HxBeamsExit1129Cases::feature,
                             4, 5));
                     prevTap = dev.testkit.harness.PacketTrace.tap;
                     java.util.function.Consumer<Packet<?>> chain = prevTap;
