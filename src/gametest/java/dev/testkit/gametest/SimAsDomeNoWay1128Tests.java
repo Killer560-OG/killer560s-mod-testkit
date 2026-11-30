@@ -329,7 +329,7 @@ public class SimAsDomeNoWay1128Tests implements FabricClientGameTest {
         }
     }
 
-    private static String click(net.minecraft.client.Minecraft mc, BlockPos lever) {
+    static String click(net.minecraft.client.Minecraft mc, BlockPos lever) {
         Vec3 eye = mc.player.getEyePosition();
         var shape = mc.level.getBlockState(lever).getShape(mc.level, lever);
         if (shape.isEmpty()) {
@@ -345,7 +345,7 @@ public class SimAsDomeNoWay1128Tests implements FabricClientGameTest {
         return "ok, sneaking " + mc.player.isShiftKeyDown();
     }
 
-    private static String roomAt(net.minecraft.client.Minecraft mc) {
+    static String roomAt(net.minecraft.client.Minecraft mc) {
         Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
         int r = (Integer) ModUnderTest.call(layout, "roomAtWorld", new Class<?>[]{double.class, double.class},
                 new Object[]{mc.player.getX(), mc.player.getZ()});
@@ -353,7 +353,7 @@ public class SimAsDomeNoWay1128Tests implements FabricClientGameTest {
     }
 
     /** A one-node route (a ROTATE start node) with his feet at {@code feet}. Client thread. */
-    private static JsonObject nodeAt(String room, int id, Vec3 feet) {
+    static JsonObject nodeAt(String room, int id, Vec3 feet) {
         Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
         int[] cr = (int[]) ModUnderTest.call(layout, "clayRotation", new Class<?>[]{int.class}, new Object[]{id});
         Object frame;
@@ -380,7 +380,7 @@ public class SimAsDomeNoWay1128Tests implements FabricClientGameTest {
         return route;
     }
 
-    private static BlockPos captured(int x, int y, int z) {
+    static BlockPos captured(int x, int y, int z) {
         return (BlockPos) ModUnderTest.staticCall(LEVERS, "capturedWorld",
                 new Class<?>[]{String.class, int.class, int.class, int.class}, new Object[]{"Dome", x, y, z});
     }

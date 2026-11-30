@@ -487,7 +487,7 @@ public class SimLeverGateTests implements FabricClientGameTest {
             double reach = standInReach(ctx, lever);
             ctx.runOnClient(mc -> mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
                     new BlockHitResult(Vec3.atCenterOf(lever), Direction.UP, lever, false)));
-            ctx.waitTicks(15);
+            ctx.waitTicks(35);   // the gate is barrier for 25 ticks first, as on Hypixel (1129)
             boolean flipped = powered(ctx, lever);
             Map<BlockPos, String> after = states(ctx, boxes.get(i));
             int gateAfter = gateCount(after, onlys.get(i));

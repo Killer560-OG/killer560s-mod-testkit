@@ -651,8 +651,7 @@ final class Doc1018MenuHudCases {
             {"TicTacToeSolverTab", "puzzlesolvers.TicTacToeSolverConfig", "TIC_TAC_TOE", "n"},
             {"TeleportMazeSolverTab", "puzzlesolvers.TeleportMazeSolverConfig", "TELEPORT_MAZE", "y"},
             {"LividSolverTab", "boss.LividSolverConfig", "LIVID", "y"}, // style row since mod 20908fcf
-            // "-": no shared section at all since mod 212d2763 (its 3x3 box is the tab's only highlight).
-            {"P4PlatformHighlightTab", "p4platform.P4PlatformHighlightConfig", "P4_PLATFORM", "-"},
+            {"P4PlatformHighlightTab", "p4platform.P4PlatformHighlightConfig", "P4_PLATFORM", "y"}, // the shared rows again since p4style-1129
     };
 
     static void solverHighlights(UiCase c) throws Exception {
