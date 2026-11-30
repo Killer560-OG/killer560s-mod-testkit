@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * 1129-sim-hidelow (mod ac-hide-low-1129, killer560 2026-11-29: "if it gets to low health then it will go to green room and
  * hype and wait tilll it gets more health ... wait till it is to a slider percent of their health"). Dungeons Autopilot on
  * SimEntranceExit1126Tests' seeded floor with Hide When Low ON (Hide Below 30%, Wait Until 80%) and natural regeneration
- * OFF, so only the feature's own Wither Impacts heal him. Once Auto Secret runs, the sim server drops his health to 20%.
+ * OFF, so only the feature's own Wither Impacts heal him. Two seconds after Auto Secret starts, the sim server drops his health to 20%.
  * Pass: the Autopilot hid ({@code HideWhenLow.hides} rose) in the Entrance or a cleared room, cast Wither Impact straight
  * down while waiting (the log line and {@code casts} rose), went on at 80% or more ({@code resumes} rose, its health read
  * back from {@code lastResume}) and Auto Secret moved on again afterwards (he travelled 5+ blocks or the floor ended). An
@@ -119,7 +119,7 @@ public class SimHideLow1129Tests implements FabricClientGameTest {
                 problems.add("Auto Secret never started within " + START_TICKS / 20 + " s of GO");
                 return;
             }
-            ctx.waitTicks(20 * 15);
+            ctx.waitTicks(40);   // early: on this seed Auto Secret reaches the blood door and stops about 15 s in
             mark = LogTap.mark();
             String hurt = server(ctx, "hurt");
             println("dropped his health on the sim server: " + hurt);
