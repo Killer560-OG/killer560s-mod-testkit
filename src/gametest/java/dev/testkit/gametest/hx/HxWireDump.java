@@ -39,9 +39,16 @@ final class HxWireDump {
         java.util.function.Consumer<Packet<?>> chain = prevIn;
         dev.testkit.harness.PacketTrace.inTap = p -> {
             if (chain != null) chain.accept(p);
+            String s = null;
             if (p instanceof ClientboundSystemChatPacket ch && ch.content().getString().contains("Grim")) {
+                s = ch.content().getString();
+            } else if (p instanceof net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket pp) {
+                s = pp.toString();
+                s = s.substring(0, Math.min(160, s.length()));
+            }
+            if (s != null) {
                 synchronized (IN) {
-                    if (IN.size() < 200) IN.add(System.nanoTime() + " t" + tick() + " <" + ch.content().getString());
+                    if (IN.size() < 400) IN.add(System.nanoTime() + " t" + tick() + " <" + s);
                 }
             }
         };
