@@ -255,6 +255,10 @@ final class BossAuraTurnCases {
             undo.add(c.onClient(mc -> Mod.with(LEVER_CONFIG, "CooldownMs", 50)));
             if (noRotate != null) {
                 undo.add(c.onClient(mc -> Mod.with("cheatutils.CheatUtilsConfig", "AuraNoRotate", noRotate)));
+                if (noRotate) {
+                    // the label says it flags: only the look checks of a click with no look are accepted, any other still fails
+                    dev.testkit.gametest.Scenario.acceptedFlag = l -> l.contains("RotationPlace") || l.contains("Hitboxes");
+                }
                 c.onClient(mc -> {
                     dev.testkit.harness.WireCapture.describe = p -> p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket m
                             ? (Float.isNaN(m.getYRot(Float.NaN)) ? "pos" : "rot")
