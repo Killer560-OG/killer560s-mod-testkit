@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T22:36:07",
- "modSource": "lane-p4style-puzhud-1129b",
- "modGitSha": "3ec0b17d11ae7a690ada7493bfdc932e3d693ab0",
+ "generatedAt": "2026-11-29T23:23:23",
+ "modSource": "lane-croesus-unseen-1129",
+ "modGitSha": "c5e8c2e9a98b57fd5753aa4ef3e01602c2d0335a",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
