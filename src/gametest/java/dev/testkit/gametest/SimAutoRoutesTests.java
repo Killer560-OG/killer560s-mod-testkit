@@ -104,6 +104,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-awaitskip", "96-ar-leverwp", "96-ar-complete", "96-ar-mimic",
             "96-ar-crypt", "96-ar-breaker", "96-ar-breakerwait", "96-ar-vanillabreak", "96-ar-pingpong", "96-ar-chain", "96-ar-stackorder", "96-ar-crypthold",
             "96-ar-1128-cryptnokill",
+            // sim-crypt-prince-1129: One Try / Skip Kills act only on a Master Mode floor, never the sim's F7 clear
+            "96-ar-1129-simskipkills",
             "96-ar-charges", "96-ar-museum",
             // boom-eye-1020: a stack's booms aim at the block they were recorded on, whatever eye the warp's sneak leaves
             "96-ar-1020-boomsneak",
@@ -145,6 +147,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1015-reaim",
             // small-dungeon (2026-10-15): a secret bat already alive when the bat node arms is killed and counted
             "96-ar-1015-batpresent", "96-ar-1015-batseek",
+            // batnode-nobat-1129: a secret bat Hypixel removes alive after our hit is the kill; a counted, gone bat is no wait
+            "96-ar-1129-batvanish", "96-ar-1129-batgone",
             // crypt-aim (2026-10-15): a Spirit Sceptre crypt node aims at each crypt mob, two uses each
             "96-ar-1015-cryptaim",
             "96-ar-edit", "96-ar-dbedit", "96-ar-mapopen", "96-ar-mapopen-aim", "96-ar-398-startawait",
@@ -415,6 +419,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1115-arnoback-control" -> caseArNoBack(ctx, true);
                         case "96-ar-1015-batpresent" -> caseBatPresent(ctx);
                         case "96-ar-1015-batseek" -> caseBatSeek(ctx);
+                        case "96-ar-1129-batvanish" -> caseBatVanish(ctx, true);
+                        case "96-ar-1129-batgone" -> caseBatVanish(ctx, false);
                         case "96-ar-1017-bridges" -> caseBridges(ctx);
                         case "1018-ar-keyspot-empty" -> caseKeySpotEmpty(ctx);
                         case "1122-ar-steporder" -> caseStepOrder(ctx);
@@ -431,6 +437,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
                         case "96-ar-1128-cryptnokill" -> caseCryptNoKill(ctx);
+                        case "96-ar-1129-simskipkills" -> caseSimSkipKills(ctx);
                         case "96-ar-1013-breakerfall" -> caseBreakerFall(ctx);
                         case "96-ar-786-obvious-only" -> caseObviousOnly(ctx);
                         case "96-ar-920-nostart-mapwarp" -> caseNoStartMapWarp(ctx);
@@ -6471,6 +6478,84 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
+     * batnode-nobat-1129 (his run 5, 22:29: Diagonal #3 and Pipes #23 held 1.5 s each and were given up although the
+     * server had counted both secrets). vanish: the standing secret bat is REMOVED alive (no death state, as Hypixel
+     * did) right after the node's first use; the node must count that as the kill. gone: a bat counted when it appeared
+     * (the route walked past) is no longer in the world when the bat node arrives; the node must not hold or give up.
+     */
+    private void caseBatVanish(ClientGameTestContext ctx, boolean vanish) {
+        resetRoutes(ctx);
+        clearSecretBats(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        giveSlot(ctx, 4, "HYPERION");
+        List<String> failures = new ArrayList<>();
+        try {
+            int x = 19;
+            setArEnum(ctx, "setBatWeapon", "CryptWeapon", "HYPERION");
+            forgetRunMemory(ctx);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            tpRel(ctx, x + 0.5, 8.5, 0f, 30f);
+            if (vanish) {
+                spawnBatAt(ctx, x, F + 2, 13);
+                if (!waitFor(ctx, 80, () -> ctx.computeOnClient(mc -> {
+                    for (var e : mc.level.entitiesForRendering()) {
+                        if (e instanceof net.minecraft.world.entity.ambient.Bat b && b.getMaxHealth() == 100f) {
+                            return true;
+                        }
+                    }
+                    return false;
+                }))) {
+                    failures.add("the secret bat never stood in the world - nothing measured");
+                }
+            } else {
+                BlockPos at = realNow(ctx, x, F + 2, 13);
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(ArRouteMemoryCases.MEMORY, "gotSecret",
+                        new Class<?>[]{String.class, net.minecraft.world.phys.Vec3.class, String.class},
+                        new Object[]{"bat 424242", new net.minecraft.world.phys.Vec3(at.getX() + 0.5, at.getY() + 0.5,
+                                at.getZ() + 0.5), "bat spawned at " + at.toShortString()}));
+            }
+            ctx.waitTicks(10);
+            JsonObject bat = node("BAT", x, 10, 0f, 30f);
+            bat.addProperty("start", true);
+            long w = LogTap.mark();
+            writeRoute(ctx, List.of(bat));
+            check(waitFor(ctx, 100, () -> logHas(w, "Loaded 1 route")), "the bat route never loaded");
+            long m = LogTap.mark();
+            tpRel(ctx, x + 0.5, 10.5, 0f, 30f);
+            if (vanish) {
+                // The first use is out; Hypixel then takes the bat away alive.
+                if (waitFor(ctx, 60, () -> logHas(m, "BAT acted"))) {
+                    clearSecretBats(ctx);
+                }
+            }
+            boolean counted = waitFor(ctx, 160, () -> logHas(m, vanish ? "BAT: 1 kill(s)" : "already died within"));
+            boolean gaveUp = logHas(m, "no kill in") || logHas(m, "gave up on");
+            boolean acted = logHas(m, "BAT acted");
+            boolean sawVanish = logHas(m, "vanished alive");
+            println("batvanish " + vanish + ": counted " + counted + ", gave up " + gaveUp + ", acted " + acted
+                    + ", vanished-line " + sawVanish);
+            if (!counted) {
+                failures.add("the node never counted the bat as done");
+            }
+            if (gaveUp) {
+                failures.add("the node gave up on a bat that was already taken");
+            }
+            if (vanish && !sawVanish) {
+                failures.add("the mod never saw the bat vanish alive (the sim killed it first - nothing measured)");
+            }
+            if (!vanish && acted) {
+                failures.add("the node held its weapon on a bat that was already counted and gone");
+            }
+            waitFor(ctx, 40, () -> !running(ctx));
+        } finally {
+            stopRoute(ctx);
+            clearSecretBats(ctx);
+        }
+        check(failures.isEmpty(), String.join("; ", failures));
+    }
+
+    /**
      * killer560 (2026-10-13): "if i step on a dungeon breaker node until another node fires it should still be able to
      * mine so for instance if it mines the blocks out from under its feet and starts falling then it should keep mining
      * as it falls." A seven-high stone pillar; he stands on top on the node, whose blocks are the whole pillar. From the top
@@ -6614,6 +6699,108 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             clearCryptMobs(ctx);
             ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks",
                     new Class<?>[]{int.class}, new Object[]{100}));
+        }
+    }
+
+    /**
+     * 96-ar-1129-simskipkills (sim-crypt-prince-1129, killer560 11-29: "the crypts and prince stuff is no longer working on
+     * our custom sim for our nodes"). With Master Mode One Try and Skip Kills on (his settings), every crypt node in his
+     * single-room sims said "Master Mode, Skip Kills on - no attack": the sim's clear read as M7 to Auto Routes while its
+     * sidebar says "The Catacombs (F7)". On Hypixel those settings act only on a Master Mode floor, so with the sim's floor
+     * F7: a boom + crypt node over a slab crypt kills its Crypt Undead, and a crypt node with a Prince beside him kills the
+     * Prince (an origin jar skips both). Control: with the sim's floor set to M7 the same crypt node is skipped.
+     */
+    private void caseSimSkipKills(ClientGameTestContext ctx) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        giveSlot(ctx, 4, "HYPERION");
+        setArEnum(ctx, "setCryptWeapon", "CryptWeapon", "HYPERION");
+        ctx.runOnClient(mc -> {
+            Object ar = ModUnderTest.config(AR_CONFIG);
+            ModUnderTest.set(ar, "setMasterOneTry", true);
+            ModUnderTest.set(ar, "setMasterSkipKills", true);
+            ModUnderTest.call(ar, "setCryptAttackTicks", new Class<?>[]{int.class}, new Object[]{30});
+            ModUnderTest.staticCall(SIM_STATE, "setFloorLabel", new Class<?>[]{String.class}, new Object[]{"F7"});
+        });
+        try {
+            // label, x, lid (a slab crypt the boom opens) or a Prince standing beside him, floor label, kill expected
+            Object[][] runs = {{"F7, crypt lid", 19, true, "F7", true}, {"F7, Prince beside him", 8, false, "F7", true},
+                    {"M7 control, crypt lid", 13, true, "M7", false}};
+            for (Object[] r : runs) {
+                String tag = (String) r[0];
+                int x = (Integer) r[1];
+                boolean lid = (Boolean) r[2];
+                String floor = (String) r[3];
+                boolean kill = (Boolean) r[4];
+                clearCryptMobs(ctx);
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "setFloorLabel", new Class<?>[]{String.class},
+                        new Object[]{floor}));
+                long mf = LogTap.mark();
+                ctx.waitTicks(10);
+                if (lid) {
+                    slabCrypt(ctx, x, 18);
+                }
+                float p = standPitch(x, 16, x, 18, 0.25);
+                JsonObject boom = node("BOOM", x, 16, 0f, p);
+                boom.addProperty("start", true);
+                writeRoute(ctx, List.of(boom, cryptNode(x, 16, 0f, p, false, 0)));
+                int c0 = cryptsBlown(ctx);
+                ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+                tpRel(ctx, x + 0.5, 14.5, 0f, p);
+                ctx.waitTicks(10);
+                if (!lid) {
+                    spawnCryptMob(ctx, x + 1, 17, true);
+                    check(waitFor(ctx, 40, () -> !clientCryptMobs(ctx).isEmpty()), tag + ": the client never saw the Prince");
+                }
+                // a new run each time: an earlier case's node on the same route key is otherwise "given up on earlier"
+                forgetRunMemory(ctx);
+                long m = LogTap.mark();
+                tpRel(ctx, x + 0.5, 16.5, 0f, p);
+                boolean ended = waitFor(ctx, 160, () -> logHas(m, "CRYPT: 1 kill(s)") || logHas(m, "(1 seen, 1 dead,")
+                        || logHas(m, "Skip Kills on - no attack") || logHas(m, "up, moving on"));
+                for (String l : LogTap.since(m)) {
+                    if (l.contains("Sim superboom at") || l.contains("CRYPT") || l.contains("Crypt Undead") || l.contains("Prince")) {
+                        println("simskipkills log: " + l);
+                    }
+                }
+                boolean killed = logHas(m, "CRYPT: 1 kill(s)") || logHas(m, "(1 seen, 1 dead,");
+                boolean skipped = logHas(m, "Skip Kills on - no attack");
+                int alive = clientCryptMobs(ctx).size();
+                println("RESULT simskipkills [" + tag + "]: floor change seen " + logHas(mf, "-> '" + floor + "'")
+                        + ", ended " + ended + ", killed " + killed + ", skipped " + skipped + ", crypt mobs alive " + alive
+                        + ", crypts blown " + c0 + " -> " + cryptsBlown(ctx));
+                check(logHas(m, "BOOM acted"), tag + ": the boom never acted");
+                check(!logHas(m, "given up on earlier this run"), tag + ": the crypt node read an earlier run's give-up");
+                if (lid && kill) {
+                    check(cryptsBlown(ctx) == c0 + 1, tag + ": the sim counted " + (cryptsBlown(ctx) - c0) + " crypt(s), not 1");
+                }
+                if (kill) {
+                    check(!skipped, tag + ": the crypt node skipped its kill (Skip Kills read the sim's F7 clear as Master Mode)");
+                    check(logHas(m, "CRYPT PREP"), tag + ": the crypt node never attacked");
+                    check(killed, tag + ": the crypt node never counted its kill");
+                    check(alive == 0, tag + ": " + alive + " crypt mob(s) still alive");
+                } else {
+                    check(skipped, tag + ": with the sim's floor M7 the crypt node did not skip (Skip Kills on)");
+                    check(!logHas(m, "CRYPT PREP"), tag + ": the M7 crypt node still swapped to its weapon");
+                }
+                waitFor(ctx, 40, () -> !running(ctx));
+                stopRoute(ctx);
+            }
+        } finally {
+            try {
+                stopRoute(ctx);
+            } catch (Throwable ignored) {
+                // the resets below matter more
+            }
+            clearCryptMobs(ctx);
+            ctx.runOnClient(mc -> {
+                Object ar = ModUnderTest.config(AR_CONFIG);
+                ModUnderTest.set(ar, "setMasterOneTry", false);
+                ModUnderTest.set(ar, "setMasterSkipKills", false);
+                ModUnderTest.call(ar, "setCryptAttackTicks", new Class<?>[]{int.class}, new Object[]{100});
+                ModUnderTest.staticCall(SIM_STATE, "setFloorLabel", new Class<?>[]{String.class}, new Object[]{"F7"});
+            });
         }
     }
 
