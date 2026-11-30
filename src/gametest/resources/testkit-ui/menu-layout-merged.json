@@ -88,6 +88,7 @@
     "gui.tab.MiningTitaniumTab": "Mining > Commissions and Mithril > Titanium Highlight",
     "gui.tab.MiningWrongArmorTab": "Mining > General > Wrong Armor Alert",
     "gui.tab.ArmorHudTab": "Items > Armor HUD",
+    "gui.tab.InventoryEquipmentTab": "Items > Inventory Equipment",
     "gui.tab.SecretTab": "Dungeons > Secrets > Secret",
     "gui.tab.MaskKeybindsTab": "Dungeons > Mask Keybinds",
     "gui.tab.LuckTab": "Misc > How Lucky Are You",
