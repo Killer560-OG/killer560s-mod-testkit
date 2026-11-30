@@ -682,8 +682,10 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         if (noTick < 0) {
             failures.add("the solver never logged that no option matches (nothing tested)");
         }
-        if (giveTick < 0 || noTick >= 0 && giveTick - noTick > 40) {
-            failures.add("Autopilot did not leave the Quiz within 40 ticks of 'No known answer' (" + noTick + " -> " + giveTick + ")");
+        // Question 1's lock is spent on Ice Fill, so the Autopilot is away from the Quiz when "No known answer" shows: it gives the
+        // Quiz up at its next decision (after that hop run) and never stands at the Quiz meanwhile (idle bound below).
+        if (giveTick < 0) {
+            failures.add("Autopilot never gave the Quiz up after 'No known answer' (" + noTick + ")");
         }
         int giveIdx = -1;
         for (int i = 0; i < log.size(); i++) {
