@@ -280,7 +280,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             failures.add("the answer holograms were still up: the case did not test their absence");
         }
         if (entry < 0 || press < 0) {
-            failures.add("no [QuizLog] entry (" + entry + ") or Auto Quiz press (" + press + ") in 20 ticks of entering");
+            failures.add("no [QuizLog] entry (" + entry + ") or Auto Quiz press (" + press + ") in 120 ticks of entering (origin waits for answer holograms that never come)");
         } else if (press - entry > 8) {
             failures.add("Auto Quiz pressed " + (press - entry) + " tick(s) after he entered (want 8 or fewer: the settle is 7)");
         }
