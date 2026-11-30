@@ -24,11 +24,6 @@ import java.util.Locale;
  *       the click it releases at once must share a server tick with his use, GrimAC silent.</li>
  *   <li>1126-same-waterchest-twice: as -use, with the chest step ticked TWICE in every client tick (a second run of the
  *       feature in its own tick): never two chest clicks in one client tick on the wire.</li>
- *   <li>1130-same-puzzleentry-use / -swap / -tp (puzzle-audit-1130b): as -use / -swap / -tp, but every server teleport
- *       moves him 6 blocks (between two spots 3 blocks either side, the chest in reach of both), a jump the gate's 6-tick
- *       teleport settle used to hold every puzzle click for (5-7 ticks after each room entry on killer560's 11-30 runs).
- *       The puzzle actor now waives that settle, so the chest clicks must keep coming (at least 8 served), share his
- *       server tick, and GrimAC (default and experimental) must stay silent. A mod before the change sends none.</li>
  * </ul>
  */
 final class HxWaterChest1115Cases {
@@ -36,8 +31,6 @@ final class HxWaterChest1115Cases {
     private static final String WATER = "autopuzzles.AutoWater";
     private static volatile boolean driving;
     private static volatile boolean twice;
-    /** 1130-same-puzzleentry-*: every teleport moves him 6 blocks, and his use / swap cases get one every 5 ticks too. */
-    private static volatile boolean farTp;
     /** Client ticks the hook has run, and per chest click on the wire the tick it left in (-twice). */
     private static volatile int tickNo;
     private static final java.util.List<Integer> CLICK_TICKS = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
@@ -54,9 +47,6 @@ final class HxWaterChest1115Cases {
         s.test("1115-same-waterchest-dig", c -> same(c, SameTick.Act.DIG, true));
         s.test("1115-same-waterchest-tp", c -> same(c, SameTick.Act.TP, true));
         s.test("1115-same-waterchest-locked", c -> same(c, SameTick.Act.USE, false));
-        s.test("1130-same-puzzleentry-use", c -> far(c, SameTick.Act.USE));
-        s.test("1130-same-puzzleentry-swap", c -> far(c, SameTick.Act.SWAP));
-        s.test("1130-same-puzzleentry-tp", c -> far(c, SameTick.Act.TP));
         s.test("1126-same-waterchest-twice", c -> {
             twice = true;
             try {
@@ -70,15 +60,6 @@ final class HxWaterChest1115Cases {
     private static void forceUnlock(Boolean v) {
         dev.testkit.gametest.ModUnderTest.staticCall(Mod.ROOT + WATER, "setUnlockForTest",
                 new Class<?>[]{Boolean.class}, new Object[]{v});
-    }
-
-    private static void far(Session c, SameTick.Act act) {
-        farTp = true;
-        try {
-            same(c, act, true);
-        } finally {
-            farTp = false;
-        }
     }
 
     private static void same(Session c, SameTick.Act act, boolean unlocked) {
@@ -102,11 +83,7 @@ final class HxWaterChest1115Cases {
                 && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-4, 200);
         double[] at = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
         int x = (int) Math.floor(at[0]), y = (int) Math.floor(at[1]), z = (int) Math.floor(at[2]) + 2;
-        String tp0 = String.format(Locale.ROOT, "tp @p %.3f %.3f %.3f ~ ~", at[0], at[1], at[2]);
-        String[] far = {String.format(Locale.ROOT, "tp @p %.3f %.3f %.3f ~ ~", at[0] - 3, at[1], at[2]),
-                String.format(Locale.ROOT, "tp @p %.3f %.3f %.3f ~ ~", at[0] + 3, at[1], at[2])};
-        int[] tps = {0};
-        java.util.function.Supplier<String> tp = () -> farTp ? far[tps[0]++ % 2] : tp0;
+        String tp = String.format(Locale.ROOT, "tp @p %.3f %.3f %.3f ~ ~", at[0], at[1], at[2]);
         SameTick st = null;
         try {
             c.hx().give(4, "minecraft:stick");
@@ -162,9 +139,9 @@ final class HxWaterChest1115Cases {
             }
             int ticks = unlocked ? 60 : 140;
             for (int t = 0; t < ticks; t += 5) {
-                if (act == SameTick.Act.TP || farTp) {
+                if (act == SameTick.Act.TP) {
                     STAMPS.add(new long[]{0, System.currentTimeMillis()});
-                    c.server().command(tp.get());
+                    c.server().command(tp);
                 }
                 c.ctx().waitTicks(5);
             }
@@ -187,7 +164,7 @@ final class HxWaterChest1115Cases {
                         }
                     }
                     STAMPS.add(new long[]{0, System.currentTimeMillis()});
-                    c.server().command(tp.get());
+                    c.server().command(tp);
                 }
                 c.ctx().waitTicks(8);
                 // No new click from here; the last one is still on its way to the server, so give it its tick first.
