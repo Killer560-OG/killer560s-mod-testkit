@@ -113,7 +113,6 @@ final class P4Style1129Cases {
             c.ctx().runOnClient(mc -> {
                 Mod.staticCall(ESP, "load");
                 Mod.staticCall(P4, "load");
-                return null;
             });
         }
     }
