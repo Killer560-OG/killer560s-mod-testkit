@@ -200,10 +200,15 @@ public class SimMinibossIgnored1129Tests implements FabricClientGameTest {
                 return -1;
             }
             Object name = ModUnderTest.enumValue("com.killer560.hub.roomsim.SimMiniboss$Name", "SHADOW_ASSASSIN");
+            Object name2 = ModUnderTest.enumValue("com.killer560.hub.roomsim.SimMiniboss$Name", "LOST_ADVENTURER");
             boolean ok = SimBloodRushTests.onServer(ctx, (level, sp) -> {
-                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimMobs", "placeBoss", new Class<?>[]{
-                        net.minecraft.server.level.ServerLevel.class, net.minecraft.core.BlockPos.class, name.getClass(), double.class,
-                        float.class}, new Object[]{level, net.minecraft.core.BlockPos.containing(at[0], at[1], at[2]), name, 20.0, 0f});
+                // two minibosses of different names: the room decides, never the name
+                for (Object nm : new Object[]{name, name2}) {
+                    double dx = nm == name ? 0 : 1;
+                    ModUnderTest.staticCall("com.killer560.hub.roomsim.SimMobs", "placeBoss", new Class<?>[]{
+                            net.minecraft.server.level.ServerLevel.class, net.minecraft.core.BlockPos.class, name.getClass(), double.class,
+                            float.class}, new Object[]{level, net.minecraft.core.BlockPos.containing(at[0] + dx, at[1], at[2]), nm, 20.0, 0f});
+                }
                 sp.teleportTo(at[0] + 2, at[1], at[2]);
                 return true;
             });
