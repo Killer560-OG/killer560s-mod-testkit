@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-30T00:28:24",
- "modSource": "lane-croesus-unseen-1129",
- "modGitSha": "21d03de911d4ac07319ed46977444c9972732fa5",
+ "generatedAt": "2026-11-30T01:12:00",
+ "modSource": "lane-ap-adaptive-estimates-1129",
+ "modGitSha": "063741906ebb70d1fefb441125b3cf4e2e8da4f9",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
