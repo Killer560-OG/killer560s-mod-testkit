@@ -550,6 +550,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // achype-1117: Wither Impact across (one cast for two mobs) and the cast chain, alone and with his own action
             // in the same server ticks; "second" starts clearRoom again mid-run. Cheat only (Auto Clear).
             if (dev.testkit.gametest.mod.Mod.isCheat()) {
+                // ac-weapon-both-1129: Clear Weapon Both's swap to the Spirit Sceptre (and back to the Hyperion) with his
+                // own action in the same ticks; "second" starts clearRoom again as the first Both swap goes.
+                s.test("62-argrim-1129-acboth", c -> caseAutoClearBoth(c, null, false));
+                s.test("62-argrim-1129-same-acboth-use", c -> caseAutoClearBoth(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+                s.test("62-argrim-1129-same-acboth-openclick", c -> caseAutoClearBoth(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+                s.test("62-argrim-1129-same-acboth-attack", c -> caseAutoClearBoth(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+                s.test("62-argrim-1129-same-acboth-swap", c -> caseAutoClearBoth(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+                s.test("62-argrim-1129-same-acboth-tp", c -> caseAutoClearBoth(c, dev.testkit.gametest.SameTick.Act.TP, false));
+                s.test("62-argrim-1129-same-acboth-second", c -> caseAutoClearBoth(c, null, true));
                 // achype4-1117: his action in the ticks of the landing pre-aim (swap + straight-down turn in flight).
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.OPEN_CLICK, dev.testkit.gametest.SameTick.Act.ATTACK,
@@ -8201,6 +8210,155 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         c.note("acbat: " + count(s, "use_item") + " sceptre uses at 3 mobs (one walking), one-tap trusted " + trusted
                 + ", led " + led);
+        noteFlags(c, s);
+    }
+
+    /**
+     * 62-argrim-1129-*acboth* (mod ac-weapon-both-1129): Auto Clear with Clear Weapon Both in the open arena, the session's
+     * Hyperion (slot 4) and a Spirit Sceptre (slot 5) in the hotbar, hops off, One-Tap Warp At Once with a mana figure so a
+     * bat is trusted. A lone starred mob 9 blocks ahead (the bat is cheaper than the trip and cast: Both swaps to the
+     * Sceptre), a pair 13 blocks past it that one landing reaches (the Hyperion: a trip, the swap back, a cast) and a
+     * second lone mob in the far corner. The server has no bat, so the lone mob is shot, left, and later taken with the
+     * Hyperion. With {@code act} his action goes into the ticks from the start on (every tick, every third for a use or
+     * a scroll, which also moves the hand so Both selects its weapon again and again); {@code second} calls clearRoom
+     * again as the first Both swap goes. Read: Both chose a bat (the mod's counter), a carried-item packet and a
+     * Sceptre use and a Hyperion use went out on the wire, and GrimAC for the whole stretch.
+     */
+    private static void caseAutoClearBoth(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        // a row before this one may have left its mobs: stacked on the same spots no mob stands alone and no bat is chosen
+        c.server().command("kill @e[type=minecraft:zombie]");
+        c.hx().give(5, "minecraft:iron_sword[custom_data={id:\"BAT_WAND\"},unbreakable={}]");
+        String auto = "com.killer560.hub.autoclear.AutoClearFeature";
+        String autoCfg = "com.killer560.hub.autoclear.AutoClearConfig";
+        Object[] before = ctx.computeOnClient(mc -> {
+            Object cfg = ModUnderTest.config(autoCfg);
+            Object[] was = {ModUnderTest.call(cfg, "getWeapon", new Class<?>[]{}, new Object[]{}),
+                    ModUnderTest.call(cfg, "isHyperionHops", new Class<?>[]{}, new Object[]{})};
+            ModUnderTest.set(cfg, "setEnabled", true);
+            ModUnderTest.set(cfg, "setHyperionHops", false);
+            ModUnderTest.call(cfg, "setMobTimeoutTicks", new Class<?>[]{int.class}, new Object[]{80});
+            Object both = ModUnderTest.enumValue(autoCfg + "$Weapon", "BOTH");
+            ModUnderTest.call(cfg, "setWeapon", new Class<?>[]{both.getClass()}, new Object[]{both});
+            Object at = ModUnderTest.enumValue(autoCfg + "$OneTap", "AT_ONCE");
+            ModUnderTest.call(cfg, "setOneTap", new Class<?>[]{at.getClass()}, new Object[]{at});
+            return was;
+        });
+        // Trip prices are learned and outlive a run: after one row's trips a warp costs 1-2 ticks here and the Hyperion
+        // (trip and cast ~4) rightly keeps the lone mob too. Each row starts from the unlearned prices so the bat side runs.
+        ctx.runOnClient(mc -> {
+            try {
+                for (String f : new String[]{"tripSeen", "tripSeenAt"}) {
+                    java.lang.reflect.Field fd = Class.forName(auto).getDeclaredField(f);
+                    fd.setAccessible(true);
+                    java.util.Arrays.fill((int[]) fd.get(null), 0);
+                }
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("Auto Clear's learned trip prices could not be reset", e);
+            }
+        });
+        c.hx().call("actionbar.packet", "text", "\u00a7c1000/1000\u2764     \u00a7b1000/1000\u270e Mana");
+        tpRel(ctx, 5.5, 15.5, -90f, 0f);
+        ctx.waitTicks(10);
+        double[][] spots = {{14.5, 15.5}, {24.5, 6.5}, {25.5, 7.5}, {24.5, 24.5}};
+        for (double[] sp : spots) {
+            Vec3 v = ctx.computeOnClient(mc -> {
+                Object frame = ModUnderTest.staticCall(FRAME, "current");
+                return (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                        double.class, double.class}, new Object[]{frame, sp[0], (double) F, sp[1]});
+            });
+            c.hx().call("dungeon.starred", "x", v.x, "y", v.y, "z", v.z);
+        }
+        ctx.waitTicks(20);
+        int bats0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "bothBats"));
+        int kept0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "bothHyperion"));
+        long m = LogTap.mark();
+        startSampling(ctx);
+        String bothLine = "the Spirit Sceptre - bat";
+        dev.testkit.gametest.SameTick st = act == null ? null : ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(
+                act, act == dev.testkit.gametest.SameTick.Act.USE_CLICK || act == dev.testkit.gametest.SameTick.Act.SWAP ? 3 : 1,
+                p -> p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8));
+        Runnable go = () -> ctx.runOnClient(mc -> ModUnderTest.staticCall(auto, "clearRoom", new Class<?>[]{String.class,
+                Runnable.class, java.util.function.Consumer.class}, new Object[]{room, (Runnable) () -> { },
+                (java.util.function.Consumer<String>) why -> { }}));
+        boolean hits = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+        if (hits) {
+            c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,"
+                    + "Tags:[\"acbothhit\"]}");
+            ctx.waitTicks(2);
+        }
+        go.run();
+        boolean restarted = false;
+        int ticks = 0;
+        for (; ticks < 600; ticks += 2) {
+            ctx.waitTicks(2);
+            if (hits) {
+                c.server().command("execute as @e[tag=acbothhit] at @a[limit=1] run tp @s ~ ~-1.5 ~");
+            }
+            if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+            }
+            if (second && !restarted && logHas(m, bothLine)) {
+                restarted = true;
+                go.run();
+            }
+            if (ticks > 20 && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(auto, "isBusy"))) {
+                break;
+            }
+        }
+        if (hits) {
+            c.server().command("kill @e[tag=acbothhit]");
+        }
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(auto, "cancel"));
+        c.server().command("kill @e[type=minecraft:zombie]");
+        ctx.waitTicks(5);
+        if (st != null) {
+            dev.testkit.gametest.SameTick.judge(c, st, "acboth " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+        }
+        List<Sample> s = stopSampling(ctx);
+        int bats = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "bothBats")) - bats0;
+        int kept = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "bothHyperion")) - kept0;
+        ctx.runOnClient(mc -> {
+            Object cfg = ModUnderTest.config(autoCfg);
+            ModUnderTest.set(cfg, "setEnabled", false);
+            ModUnderTest.set(cfg, "setHyperionHops", (Boolean) before[1]);
+            ModUnderTest.call(cfg, "setWeapon", new Class<?>[]{before[0].getClass()}, new Object[]{before[0]});
+        });
+        int sceptreUses = 0;
+        int hypeUses = 0;
+        int chosen = 0;
+        for (String l : LogTap.since(m)) {
+            if (l.contains("[AutoClear]")) {
+                println("  " + l.replaceAll("^.*?\\[AutoClear\\]", "[AutoClear]"));
+            }
+            sceptreUses += l.contains("[RightClick] use seq") && l.contains("with BAT_WAND") ? 1 : 0;
+            hypeUses += l.contains("[RightClick] use seq") && l.contains("with HYPERION") ? 1 : 0;
+            chosen += l.contains("[AutoClear] Both for") && l.contains(bothLine) ? 1 : 0;
+        }
+        printTrace("acboth", s);
+        int carried = count(s, "set_carried_item");
+        println("acboth: " + ticks + " ticks, Both chose the bat " + bats + " time(s) (log " + chosen + "), kept the Hyperion "
+                + kept + ", set_carried_item " + carried + ", use_item " + count(s, "use_item") + ", sceptre uses "
+                + sceptreUses + ", Hyperion uses " + hypeUses + (st == null ? "" : ", shared ticks "
+                + dev.testkit.gametest.SameTick.lastBoth()));
+        check(bats > 0 && chosen > 0, "Both never chose a bat (counter " + bats + ", log " + chosen + ") - nothing was measured");
+        check(carried > 0, "no set_carried_item on the wire - Both never swapped");
+        check(sceptreUses > 0, "no Spirit Sceptre use went out after Both chose it");
+        // an open container or a held attack on the player's own box refuses the trip the Hyperion needs, so those two
+        // rows judge the choice (kept for the group) and the other rows the Hyperion's use on the wire
+        if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || hits) {
+            check(kept > 0, "Both never kept the Hyperion for the group");
+        } else {
+            check(hypeUses > 0, "no Hyperion use went out - Both never went back to the Hyperion");
+        }
+        if (second) {
+            check(restarted, "clearRoom was never called a second time (no Both swap seen)");
+        }
+        c.note("acboth: Both chose the bat " + bats + ", kept the Hyperion " + kept + ", set_carried_item " + carried
+                + ", sceptre uses " + sceptreUses + ", Hyperion uses " + hypeUses + (st == null ? "" : ", shared ticks "
+                + dev.testkit.gametest.SameTick.lastBoth()));
         noteFlags(c, s);
     }
 
