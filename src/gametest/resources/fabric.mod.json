@@ -141,6 +141,7 @@
 			"dev.testkit.gametest.SimAcHopFall1128Tests",
 			"dev.testkit.gametest.SimAcDomeLever1128Tests",
 			"dev.testkit.gametest.SimAsDomeNoWay1128Tests",
+			"dev.testkit.gametest.SimApDomeGate1129Tests",
 			"dev.testkit.gametest.SimAcWandered1126Tests",
 			"dev.testkit.gametest.SimAcGiveUp1127Tests",
 			"dev.testkit.gametest.SimAcTagLag1123Tests",
