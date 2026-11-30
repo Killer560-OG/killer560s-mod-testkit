@@ -21,7 +21,7 @@ import java.util.UUID;
 public class SimMinibossIgnored1129Tests implements FabricClientGameTest {
 
     static final String CASE = "1129-sim-miniboss-ignored";
-    private static final Set<String> LISTED = Set.of("Layers", "Waterfall", "Wizard");
+    private static final Set<String> LISTED = Set.of("Layers", "Waterfall", "Wizard", "Balcony");
     private static final Set<String> NAMES = Set.of("Lost Adventurer", "Shadow Assassin", "Angry Archaeologist",
             "Frozen Adventurer", "King Midas");
     private static final String LIB = "com.killer560.hub.roomsim.RoomLibrary";
