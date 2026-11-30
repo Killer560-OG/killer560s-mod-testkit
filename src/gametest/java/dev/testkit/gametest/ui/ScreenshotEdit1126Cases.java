@@ -547,7 +547,7 @@ final class ScreenshotEdit1126Cases {
             c.onClient(mc -> {
                 Mod.call(e3, "setFocused", box);
                 Mod.call(box, "setFocused", true);
-                MenuACases.key((Screen) e3, InputConstants.KEY_ENTER, 0); // Enter in the box commits, like Set
+                MenuACases.key((Screen) e3, InputConstants.KEY_RETURN, 0); // Enter in the box commits, like Set
                 return null;
             });
             waitUntil(c, () -> Files.isRegularFile(dir.resolve(renamed + ".png")), 200, "the renamed file");
