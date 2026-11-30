@@ -83,13 +83,15 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
      * green ... it should have insta cleared pit"): COST_QUIZ with the dungeon map read only after the start. His 17:05 run
      * made its first decision before the map was calibrated, so no room read as unshown and the Quiz trip went through Pit
      * without insta clearing it. Here the sim holds its map ({@code SimKeyRoom.holdMapForTest}, absent on origin) and the
-     * rooms are armed 10 ticks after the start: the first decision must wait for the map and take the insta clear on the way.
+     * rooms are armed 10 ticks after the start: the first decision must wait for the map, so the first clear pick is an
+     * armed room that is insta cleared (origin's first pick, made before the map, was a kill clear of another room).
      */
     private static final String MAPWAIT = "1129-sim-instacost-quiz-mapwait";
     /**
      * 1129-sim-autopilot-300-midstep (killer560 2026-11-29: "it keeps finishing rooms when it has 300 score instead of
      * stopping mid auto route to clear rooms to finish the run"): Solo 300; at the start of the first Auto Clear after 2 s
-     * the sim's score is pushed past 300 (every room counted cleared, every secret found, five crypts, Paul). The finish
+     * the sim's score is pushed (every room cleared, every secret, five crypts) and the calculator held at 305 (the sim's
+     * puzzle penalty keeps its own tab under 300). The finish
      * decision must come within 60 ticks (the Score Calculator reads the tab once a second) and before that room's clear
      * ends; origin finished the clear first.
      */
@@ -569,7 +571,15 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 pushTick = tick;
                 pushRoom = picks.get(picks.size() - 1)[1];
                 ctx.runOnClient(mc -> push300());
+                score300Forced = 0;
                 System.out.println("[" + name + "] score pushed past 300 at tick " + tick + " in " + pushRoom + "'s clear");
+            }
+            if (name.equals(MID300) && pushTick >= 0) {
+                // The sim's floor keeps its puzzles' 10-a-piece skill penalty, so its tab never adds up to 300: hold the
+                // calculator's result at 305 every tick from the push on (it recalculates about once a second).
+                if (Boolean.TRUE.equals(ctx.computeOnClient(mc -> force300()))) {
+                    score300Forced++;
+                }
             }
             if (name.equals(MID300) && finishTick >= 0 && tick >= finishTick + 20) {
                 break;
@@ -622,7 +632,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     pushTick < 0 ? "no Auto Clear step to push the score in (the case could not act); " + did
                             : "score pushed at " + pushTick + " in " + pushRoom + "'s clear; finish decided at " + finishTick
                             + " (" + (finishTick < 0 ? "never" : (finishTick - pushTick) + " ticks after, 60 allowed") + "); the"
-                            + " clear " + (pushRoomDone ? "ran to its end first" : "was stopped") + "; last score read " + score);
+                            + " clear " + (pushRoomDone ? "ran to its end first" : "was stopped") + "; last score read " + score
+                            + "; calculator held at 305 on " + score300Forced + " tick(s)");
             case SOLO -> {
                 // Per room (killer560 2026-11-26): a room's clear, then its secrets, then the next room's clear.
                 List<String> broken = new ArrayList<>();
@@ -881,6 +892,17 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 && onTheWay.contains(e.getKey())).map(Map.Entry::getKey).toList();
         System.out.println("[" + name + "] armed " + armList + "; goal OFF " + offGoal[0] + " ON " + goalTick + " ticks; one kill"
                 + " clear " + oneClear + " ticks " + k + "; insta cleared ON " + instaAt + "; ON picks " + seq);
+        if (name.equals(MAPWAIT)) {
+            // The first decision is the one a late map spoils (origin, 11-29 run 1: "C:Mines" decided before the rooms read
+            // as unshown, Gold next door killed later): with the map waited for, the first clear is an armed room's insta.
+            String first = lastPicks.stream().filter(p -> p[0].equals("CLEAR")).map(p -> p[1]).findFirst().orElse(null);
+            boolean ok = first != null && armList.contains(first) && instaAt.containsKey(first);
+            row(name, ok && goalTick >= 0, "first clear pick " + first + (ok ? " insta cleared at tick " + instaAt.get(first)
+                    : first != null && armList.contains(first) ? " (armed, not insta cleared)" : " (not an armed room: decided"
+                    + " before the map read the armed rooms as unshown)") + "; insta cleared " + instaAt + "; goal ON " + goalTick
+                    + "; picks " + seq);
+            return;
+        }
         row(name, goalTick >= 0 && offGoal[0] >= 0 && !before.isEmpty() && goalTick <= offGoal[0] + oneClear,
                 "armed " + armList + ", insta cleared on the trip before the goal " + before + " (trip picks " + onTheWay
                         + ", all insta " + instaAt.keySet() + "), goal OFF " + offGoal[0] + " ON " + goalTick
@@ -1242,6 +1264,38 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             return true;
         } catch (Throwable t) {
             return false;
+        }
+    }
+
+    private int score300Forced;
+
+    /** Client thread: the Score Calculator's result with its total raised to 305 (a record copy). @return true if set. */
+    private static boolean force300() {
+        try {
+            Class<?> f = Class.forName("com.killer560.hub.scorecalc.ScoreCalculatorFeature");
+            java.lang.reflect.Field last = f.getDeclaredField("lastResult");
+            last.setAccessible(true);
+            Object r = last.get(null);
+            if (r == null) {
+                return false;
+            }
+            java.lang.reflect.RecordComponent[] comps = r.getClass().getRecordComponents();
+            Object[] vals = new Object[comps.length];
+            Class<?>[] types = new Class<?>[comps.length];
+            for (int i = 0; i < comps.length; i++) {
+                types[i] = comps[i].getType();
+                vals[i] = comps[i].getAccessor().invoke(r);
+            }
+            if ((Integer) vals[0] >= 300) {
+                return true;
+            }
+            vals[0] = 305;
+            java.lang.reflect.Constructor<?> c = r.getClass().getDeclaredConstructor(types);
+            c.setAccessible(true);
+            last.set(null, c.newInstance(vals));
+            return true;
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
         }
     }
 
