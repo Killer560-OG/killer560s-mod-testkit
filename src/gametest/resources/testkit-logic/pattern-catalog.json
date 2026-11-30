@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-30T00:11:31",
- "modSource": "lane-bloodcamp-boomer-1129b",
- "modGitSha": "f18f2637bd69a654259f71d9eca0a28b4d39695a",
+ "generatedAt": "2026-11-30T00:28:24",
+ "modSource": "lane-croesus-unseen-1129",
+ "modGitSha": "21d03de911d4ac07319ed46977444c9972732fa5",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
