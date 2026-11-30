@@ -215,8 +215,10 @@ public class SimAutoClearSpeedTests implements FabricClientGameTest {
             ModUnderTest.set(cfg, "setEnabled", true);
             ModUnderTest.set(cfg, "setHyperionHops", hype);
         });
-        SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", hype && Boolean.getBoolean("testkit.acsHypeWeapon")
-                ? "HYPERION" : "SPIRIT_SCEPTRE");
+        // -PacsWeapon=HYPERION|SPIRIT_SCEPTRE|BOTH names the Clear Weapon outright (ac-weapon-both-1129's A/B).
+        String named = System.getProperty("testkit.acsWeapon", "");
+        SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", !named.isBlank() ? named
+                : hype && Boolean.getBoolean("testkit.acsHypeWeapon") ? "HYPERION" : "SPIRIT_SCEPTRE");
         long runMark = LogTap.mark();
         ctx.runOnClient(mc -> AcTickProbe.drain());
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "start"));
