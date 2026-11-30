@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T20:52:11",
- "modSource": "lane-dbcharges-1129",
- "modGitSha": "bbe85e2320bd415438efdd59312c0301fdb34b83",
+ "generatedAt": "2026-11-29T21:29:03",
+ "modSource": "lane-ac-instaclear-quiz-1129",
+ "modGitSha": "3620cacd615df268e1f8b137205cca4113844822",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
