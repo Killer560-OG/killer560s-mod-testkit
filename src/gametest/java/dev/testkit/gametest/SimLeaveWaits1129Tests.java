@@ -300,8 +300,8 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             int window = Integer.parseInt(m.group(2));
             int visit = Integer.parseInt(m.group(4));
             int back = Integer.parseInt(m.group(5));
-            if (visit + back + 20 > window) {
-                failures.add("a gap that does not fit its wait (visit " + visit + " + back " + back + " + 20 > " + window
+            if (visit * 1.3 + back + 20 > window) {
+                failures.add("a gap that does not fit its wait (visit " + visit + " x1.3 + back " + back + " + 20 > " + window
                         + "): " + strip(l));
             }
             boolean clearedIt = false;
@@ -331,7 +331,16 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             gaps.merge(room, 1, Integer::sum);
         }
         println(name, left + " gap(s) left for a room " + gaps);
-        if (left == 0) {
+        // Tic Tac Toe's reply is ~58 ticks: an honestly priced clear (trip in, the room's own clear cost x1.3, back, 20)
+        // almost never fits, and then the gap stays put. The case then proves it weighed every reply and left none late.
+        long weighed = log.stream().filter(l -> l.contains(puzzle + " gap: ") && l.contains(" tick(s) to ")).count();
+        long stayed = log.stream().filter(l -> l.contains(puzzle + " gap: ") && l.contains("no room near enough")).count();
+        if (left == 0 && !water) {
+            println(name, "replies weighed " + weighed + ", stayed put " + stayed);
+            if (weighed == 0 || stayed != weighed) {
+                failures.add("Tic Tac Toe's replies were not weighed (" + weighed + " weighed, " + stayed + " stayed put)");
+            }
+        } else if (left == 0) {
             failures.add("no gap left " + puzzle + " for a room (the feature never acted)");
         } else if (finished == 0) {
             failures.add("no gap finished its room's clear (every one was cut short)");
