@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-30T08:14:12",
- "modSource": "lane-ap-blood-melon-1129",
- "modGitSha": "c5c1ba73351be5332ed3939f63266aebda3270dd",
+ "generatedAt": "2026-11-30T08:18:19",
+ "modSource": "lane-runstats-drop-secrets-1130",
+ "modGitSha": "f8f6f80b969777defb83d3d027d83c631f3d3300",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
