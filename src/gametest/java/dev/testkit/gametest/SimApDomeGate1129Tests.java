@@ -88,7 +88,9 @@ public class SimApDomeGate1129Tests implements FabricClientGameTest {
             ModUnderTest.set(as, "setInstaClear", false);
             ModUnderTest.set(as, "setIceFillFirst", false);
             ModUnderTest.set(as, "setBloodFirst", false);
-            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", true);
+            // Auto Clear goes on only once the floor is built: on while it builds, the floor graph warmed on the half-built
+            // floor (1802 nodes) and buildFloor never saw it warm (first run, 11-30 1:00 AM).
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", false);
             ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setSecretAuraEnabled", false);
             ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class}, new Object[]{"gametest"});
         });
@@ -206,6 +208,8 @@ public class SimApDomeGate1129Tests implements FabricClientGameTest {
             failures.add(label + ": the Dome's door is not shut (" + door.size() + " block(s)) - not a reproduction");
             return;
         }
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"),
+                "setEnabled", true));
         long mark = LogTap.mark();
         if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
             failures.add(label + ": the Autopilot refused to start");
@@ -316,6 +320,8 @@ public class SimApDomeGate1129Tests implements FabricClientGameTest {
 
     private static void simLever(ClientGameTestContext ctx, List<String> failures) {
         String label = "the sim's lever";
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"),
+                "setEnabled", false));
         BlockPos lever = ctx.computeOnClient(mc -> SimAsDomeNoWay1128Tests.captured(22, 75, 7));
         BlockPos probe = ctx.computeOnClient(mc -> SimAsDomeNoWay1128Tests.captured(21, 79, 5));
         if (lever == null || probe == null || !placeOnTop(ctx, failures, label)) {
