@@ -4683,7 +4683,12 @@ final class HxBloodCampCases {
             if (sameBest) {
                 int sw = intStat(c, "weaponSwaps") - swaps0;
                 c.note("Best Weapon: " + sw + " swap(s) to hotbar 3");
-                c.check(sw >= 1, act + ": Best Weapon never swapped to the harder bow (nothing tested)");
+                if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                    // his own swaps every few ticks win: it must not swap back after each (it did 203 times before the yield)
+                    c.check(sw <= 3, "SWAP: Best Weapon swapped back " + sw + " times while he swapped himself (want it to yield)");
+                } else {
+                    c.check(sw >= 1, act + ": Best Weapon never swapped to the harder bow (nothing tested)");
+                }
             }
             if (sameMiss) {
                 int[] m = c.onClient(mc -> (int[]) Mod.staticCall(BC, "missStats"));
