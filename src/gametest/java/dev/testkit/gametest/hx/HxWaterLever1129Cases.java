@@ -74,9 +74,9 @@ final class HxWaterLever1129Cases {
             boolean attack = act == SameTick.Act.ATTACK;
             if (attack) {
                 // His left click needs an entity under the crosshair: an armor stand on the lever's block, looked at above
-                // the lever (survival, so his hits never break it).
+                // the lever (survival, so his hits never break it). x + 0.5, not "%d.5": "-116.5" sits in block -117.
                 c.server().command("gamemode survival @p");
-                c.server().command(String.format(Locale.ROOT, "summon armor_stand %d.5 %d %d.5 {Invulnerable:1b,NoGravity:1b}", x, y, z));
+                c.server().command(String.format(Locale.ROOT, "summon armor_stand %.1f %d %.1f {Invulnerable:1b,NoGravity:1b}", x + 0.5, y, z + 0.5));
                 c.waitUntil("the armor stand on the client", mc -> !mc.level.getEntitiesOfClass(
                         net.minecraft.world.entity.decoration.ArmorStand.class, new net.minecraft.world.phys.AABB(x, y, z, x + 1, y + 2, z + 1)).isEmpty(), 100);
             }
