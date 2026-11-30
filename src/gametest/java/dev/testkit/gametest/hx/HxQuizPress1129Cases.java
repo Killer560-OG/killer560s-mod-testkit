@@ -12,9 +12,9 @@ import java.util.Locale;
  * SAME-TICK GRIM CASES for Auto Quiz's press (quiz-fast-click-1129: the press no longer waits for the answer holograms, so it
  * can now go on the tick after he walks in, next to whatever he does). GrimAC's server has no Quiz room, so the mod's own press
  * ({@code AutoPuzzlesFeature.quizPressForTest}: the same gate, turn-first and block use) is driven at a stone button two blocks
- * ahead every 4th client tick from START, where the autos run. Cheat jar only.
+ * ahead every 4th client tick (every tick for the dig case) from START, where the autos run. Cheat jar only.
  * <ul>
- *   <li>1129-same-quizpress-use / -swap / -dig: his right click every tick / scroll 4-5 every tick / left click every other
+ *   <li>1129-same-quizpress-use / -swap / -dig: his right click every tick / scroll 4-5 every tick / left click every third
  *       tick; at least 8 presses reach the server as use_block, his action and a press share a server tick (use, swap) or are
  *       held apart by ActionGate (dig), and GrimAC (default and experimental checks) says nothing.</li>
  *   <li>1129-same-quizpress-twice: the press run twice in every driven tick: never two presses in one client tick on the wire.</li>
@@ -103,7 +103,7 @@ final class HxQuizPress1129Cases {
             button = btn;
             st = c.onClient(mc -> {
                 driving = true;
-                return SameTick.start(act, act == SameTick.Act.USE || act == SameTick.Act.SWAP ? 1 : 2,
+                return SameTick.start(act, act == SameTick.Act.USE || act == SameTick.Act.SWAP ? 1 : 3,
                         p -> p instanceof ServerboundUseItemOnPacket, 4, 5);
             });
             c.ctx().waitTicks(80);

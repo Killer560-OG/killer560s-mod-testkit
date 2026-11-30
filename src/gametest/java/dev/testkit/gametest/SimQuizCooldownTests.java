@@ -233,25 +233,20 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setQuizDelayMs", 0);
         });
         ctx.runOnClient(SimQuizCooldownTests::dropHolograms);
-        AtomicReference<Boolean> moved = new AtomicReference<>();
+        // He WALKS in (a teleport would start ActionGate's 6-tick settle and hide the press time): east, three blocks.
         ctx.runOnClient(mc -> {
-            var server = mc.getSingleplayerServer();
-            var uuid = mc.player.getUUID();
-            server.execute(() -> {
-                var sp = server.getPlayerList().getPlayer(uuid);
-                if (sp != null) {
-                    sp.teleportTo(in[0], in[1], in[2]);
-                }
-                moved.set(true);
-            });
+            mc.player.setYRot(-90f);
+            mc.player.setXRot(0f);
+            mc.options.keyUp.setDown(true);
         });
         // Hypixel's answer holograms come up some ticks after he is in the room (the 11-29 run: 15 ticks): they are held off
-        // for the first 10 ticks here. Origin's hologram wait then presses 10+ ticks after the entry; the fix presses at once.
+        // for the first 10 ticks in it. Origin's hologram wait then presses 10+ ticks after the entry; the fix presses at once.
         long entry = -1;
         long press = -1;
         boolean holograms = false;
-        for (int t = 0; t < 40 && press < 0; t++) {
-            if (t < 10) {
+        int inAt = -1;
+        for (int t = 0; t < 120 && press < 0; t++) {
+            if (inAt < 0 || t < inAt + 10) {
                 ctx.runOnClient(SimQuizCooldownTests::dropHolograms);
             }
             ctx.waitTicks(1);
@@ -259,18 +254,21 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
                 Matcher m = QL_ENTER.matcher(l);
                 if (entry < 0 && m.find()) {
                     entry = Long.parseLong(m.group(1));
+                    inAt = t;
+                    ctx.runOnClient(mc -> mc.options.keyUp.setDown(false));
                 }
                 m = QL_PRESS.matcher(l);
                 if (press < 0 && m.find()) {
                     press = Long.parseLong(m.group(3));
                 }
             }
-            if (t == 2) {
+            if (inAt >= 0 && t == inAt + 2) {
                 holograms = ctx.computeOnClient(mc -> java.util.stream.StreamSupport.stream(
                         mc.level.entitiesForRendering().spliterator(), false)
                         .anyMatch(e -> e instanceof ArmorStand && e.getName().getString().contains("ⓒ")));
             }
         }
+        ctx.runOnClient(mc -> mc.options.keyUp.setDown(false));
         println(FAST, "entry at server tick " + entry + ", press at " + press + ", holograms up " + holograms);
         if (holograms) {
             failures.add("the answer holograms were still up: the case did not test their absence");
