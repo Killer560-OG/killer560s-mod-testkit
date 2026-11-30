@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-30T10:00:25",
- "modSource": "lane-greenwarp-order-1130",
- "modGitSha": "ff73521d043aa77c7801ecc791b33f5a9c68e6c2",
+ "generatedAt": "2026-11-30T09:41:42",
+ "modSource": "lane-ac-ignore-miniboss-1129",
+ "modGitSha": "67191531b94c4c0ef3b2dc285d9fb72d7f6e31f8",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
