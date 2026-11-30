@@ -187,6 +187,7 @@
 			"dev.testkit.gametest.AcBoth1129LogicTests",
 			"dev.testkit.gametest.SimSearchWait1128Tests",
 			"dev.testkit.gametest.SimSneakAfter1127Tests",
+			"dev.testkit.gametest.SimHideLow1129Tests",
 			"dev.testkit.gametest.SimMobFloorTests",
 			"dev.testkit.gametest.SimAcQuiz1117Tests",
 			"dev.testkit.gametest.SimAp1126Tests",
