@@ -125,6 +125,13 @@ public class FullBlockIgnore1130Tests implements FabricClientGameTest {
         refresh(ctx);
     }
 
+    /** Spectator next to a far device so the client holds its chunks (the room-relative blocks are far from the platform). */
+    private static void away(ClientGameTestContext ctx, Scenario sc, int x, int y, int z) {
+        sc.command("gamemode spectator @p");
+        sc.command("tp @p " + x + " " + y + " " + z);
+        ctx.waitTicks(60);
+    }
+
     private static String wall(String state, BlockPos p) {
         return "setblock " + p.getX() + " " + p.getY() + " " + p.getZ() + " " + state;
     }
@@ -190,6 +197,7 @@ public class FullBlockIgnore1130Tests implements FabricClientGameTest {
         refresh(ctx);
         check(!full(ctx, B1), "an F7 boss button that is not Simon Says has the full box");
         check(full(ctx, L1), "an F7 boss lever lost its box");
+        away(ctx, sc, 112, 124, 93);
         // Simon Says dynamic rule, driven through the solver's own state in one client-thread step.
         ss(ctx, false, new int[0], 0, 0, "untracked: Simon Says buttons keep the box", List.of(SS_START, SS_SEQ[0], SS_WRONG), List.of());
         ss(ctx, true, new int[0], 0, 0, "start: only the start button", List.of(SS_START), List.of(SS_SEQ[0], SS_SEQ[1], SS_SEQ[2], SS_WRONG));
@@ -199,6 +207,7 @@ public class FullBlockIgnore1130Tests implements FabricClientGameTest {
         bossPhase(ctx, false);
 
         // 7. Lights Device: Solve Levers Only (own switch, works with Ignore Useless off).
+        away(ctx, sc, 62, 138, 138);
         set(ctx, cfg, "setIgnoreUseless", false);
         frame(ctx, null, null, 0, false);
         check(full(ctx, LIGHT_SOLVE) && full(ctx, LIGHT_EXTRA) && full(ctx, LIGHT_OUTSIDE), "baseline: a Lights Device lever has no full box with the switch off");
