@@ -154,7 +154,7 @@ public class SimMiniSpawn1121Tests implements FabricClientGameTest {
     }
 
     /** Plans an F7 with {@code room} pinned at {@code cell}; its code, or null when the pin was dropped. Client thread. */
-    private static String plan(String room, int cell) {
+    static String plan(String room, int cell) {
         Object floor = ModUnderTest.enumValue(FLOOR_GEN + "$Floor", "F7");
         Map<Integer, String> pins = new HashMap<>();
         pins.put(cell, room);
@@ -173,7 +173,7 @@ public class SimMiniSpawn1121Tests implements FabricClientGameTest {
      * @return {clayX, clayZ, rotation} of the room, or null when the floor did not come up (a problem recorded)
      */
     @SuppressWarnings("unchecked")
-    private static int[] run(ClientGameTestContext ctx, String room, String code, boolean real, List<String> problems,
+    static int[] run(ClientGameTestContext ctx, String room, String code, boolean real, List<String> problems,
             List<String> facts) {
         ctx.runOnClient(mc -> {
             ModUnderTest.staticCall(LOOKS, "resetForTest", new Class<?>[]{boolean.class}, new Object[]{false});
