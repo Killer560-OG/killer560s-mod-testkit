@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T18:41:02",
- "modSource": "lane-bloodcamp-move-1129c-line",
- "modGitSha": "d385200220b1df0e43cd1c69c2d9565491382540",
+ "generatedAt": "2026-11-29T20:38:01",
+ "modSource": "lane-p4style-puzhud-1129b",
+ "modGitSha": "43710bdf07f4e295580f45240b1023557c6dfedd",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
