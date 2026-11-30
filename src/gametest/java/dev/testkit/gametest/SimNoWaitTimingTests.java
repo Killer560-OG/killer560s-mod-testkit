@@ -243,7 +243,8 @@ public final class SimNoWaitTimingTests {
                     SimPuzzleRoundTests.claim("SimWaterPuzzle"), null)
                     .judgeOnly(e -> e.info().endsWith(" chest")) // the levers' own timing is 93-solve-waterboard-timing's
                     .gate(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimWaterPuzzle",
-                            "isComplete", new Class<?>[]{}, new Object[]{})); // the server unlocks the chest then
+                            "isComplete", new Class<?>[]{}, new Object[]{})) // the server unlocks the chest then
+                    .sneakAgeWait(); // the warp after a lever click may wait 1 tick for the sneak to age (mod fd183aef1)
         }
     }
 }
