@@ -125,7 +125,10 @@ final class HxWireDump {
             while (i < in.size() && Long.parseLong(in.get(i).substring(0, in.get(i).indexOf(' '))) < s.nanos()) {
                 all.add(in.get(i++).substring(in.get(i - 1).indexOf(' ') + 1));
             }
-            if (!s.text().contains("KeepAlive")) all.add(">" + s.text());
+            if (!s.text().contains("KeepAlive") && !s.text().contains("Pong") && !s.text().contains("ChunkBatch")) {
+                long ms = System.currentTimeMillis() - (System.nanoTime() - s.nanos()) / 1_000_000L;
+                all.add(new java.text.SimpleDateFormat("HH:mm:ss.SSS").format(new java.util.Date(ms)) + " >" + s.text());
+            }
         }
         while (i < in.size()) {
             all.add(in.get(i++).substring(in.get(i - 1).indexOf(' ') + 1));
