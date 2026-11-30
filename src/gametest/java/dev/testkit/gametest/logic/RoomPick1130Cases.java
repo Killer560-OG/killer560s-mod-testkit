@@ -32,7 +32,12 @@ final class RoomPick1130Cases {
     }
 
     private static Object choice(Object pick, List<Object> ranked, List<Object> tour) throws Exception {
-        return Mod.cls(P + "$Choice").getConstructors()[0].newInstance(pick, "test", ranked, tour);
+        for (java.lang.reflect.Constructor<?> k : Mod.cls(P + "$Choice").getConstructors()) {
+            if (k.getParameterCount() == 4) {
+                return k.newInstance(pick, "test", ranked, tour);
+            }
+        }
+        throw new AssertionError("no 4-argument Choice constructor");
     }
 
     private static Object travel(Map<String, Double> here, Map<String, Double> pair) {
