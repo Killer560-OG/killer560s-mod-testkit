@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-30T01:52:47",
- "modSource": "lane-ap-adaptive-estimates-1129",
- "modGitSha": "785d7af93f9bbb04cff773a92573ac7fece15af1",
+ "generatedAt": "2026-11-30T02:52:58",
+ "modSource": "lane-ac-defend-1129",
+ "modGitSha": "867d8883c8c076e6ba08e5d5e6833ca9e38c2b56",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
