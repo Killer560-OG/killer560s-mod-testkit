@@ -347,9 +347,9 @@ final class LeverReach1130Cases {
 
     private static void dist(Session c, SameTick.Act act) throws Exception {
         List<AutoCloseable> undo = new ArrayList<>();
+        List<Row> rows = new ArrayList<>();
         try {
             setup(c, undo);
-            List<Row> rows = new ArrayList<>();
             Row ctl = run(c, act, LEVEL, 3.0, Double.NaN, false, "control level d=3.00", rows);
             c.check(ctl.clean() && ctl.flipped(), "the control click at 3.0 (" + actName(act) + ") flagged or did not flip: " + ctl);
             for (Elev e : new Elev[]{LEVEL, ABOVE, BELOW}) {
@@ -363,6 +363,9 @@ final class LeverReach1130Cases {
                 c.check(shared * 5 >= rows.size() * 4L, "his " + act + " shared the click's server tick in only " + shared + " of "
                         + rows.size() + " rows");
             }
+        } catch (Throwable t) {
+            partial(c, act, rows, "distance", t);
+            throw t;
         } finally {
             cleanup(c);
         }
@@ -370,9 +373,9 @@ final class LeverReach1130Cases {
 
     private static void angle(Session c, SameTick.Act act) throws Exception {
         List<AutoCloseable> undo = new ArrayList<>();
+        List<Row> rows = new ArrayList<>();
         try {
             setup(c, undo);
-            List<Row> rows = new ArrayList<>();
             Row ctl = run(c, act, LEVEL, 3.0, 0, false, "control level d=3.00 off 0", rows);
             c.check(ctl.clean() && ctl.flipped(), "the control click at 3.0 (" + actName(act) + ") flagged or did not flip: " + ctl);
             for (Elev e : new Elev[]{LEVEL, ABOVE}) {
@@ -389,6 +392,9 @@ final class LeverReach1130Cases {
                 }
             }
             summarize(c, act, rows, "angle");
+        } catch (Throwable t) {
+            partial(c, act, rows, "angle", t);
+            throw t;
         } finally {
             cleanup(c);
         }
@@ -479,6 +485,7 @@ final class LeverReach1130Cases {
 
     private static void quoi(Session c) throws Exception {
         List<AutoCloseable> undo = new ArrayList<>();
+        List<Row> rows = new ArrayList<>();
         try {
             setup(c, undo);
             // W held three ticks from rest: how far the eye has moved when the click goes out.
@@ -492,7 +499,6 @@ final class LeverReach1130Cases {
             double step = Math.sqrt((p1.x - p0.x) * (p1.x - p0.x) + (p1.z - p0.z) * (p1.z - p0.z));
             c.note("W held 3 ticks from rest moves the player " + step);
             c.check(step > 0.1, "W moved the player only " + step);
-            List<Row> rows = new ArrayList<>();
             Row ctl = quoiTrial(c, LEVEL, 3.5, 0, false, step, "control c=3.50 off 0 stand");
             rows.add(ctl);
             c.check(ctl.clean() && ctl.flipped() && ctl.clicks() >= 1, "the control click did not go clean: " + ctl);
@@ -511,9 +517,19 @@ final class LeverReach1130Cases {
                 }
             }
             summarize(c, null, rows, "quoi (entry column = eye to the lever's middle)");
+        } catch (Throwable t) {
+            partial(c, null, rows, "quoi", t);
+            throw t;
         } finally {
             keys(c, false);
             cleanup(c);
+        }
+    }
+
+    /** Rows so far, printed even when a later arrival or check throws (the table is the result). */
+    private static void partial(Session c, SameTick.Act act, List<Row> rows, String what, Throwable t) {
+        if (t != null) {
+            summarize(c, act, rows, what + " PARTIAL, stopped by " + t);
         }
     }
 
