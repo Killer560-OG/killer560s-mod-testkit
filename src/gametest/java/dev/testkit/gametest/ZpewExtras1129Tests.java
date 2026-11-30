@@ -108,10 +108,10 @@ public class ZpewExtras1129Tests implements FabricClientGameTest {
                     ctx.runOnClient(mc -> Mod.set(ZP_CFG, "setManaGate", gateOn));
                     Shot sh = shot(ctx, hx, (String) row[0], fire(ctx), 0);
                     scenario.log("mana-gate " + sh.line());
-                    if (expect ? sh.preds != 1 || sh.camFrames == 0 : sh.preds != 0 || sh.camFrames != 0 || sh.skipped != 1) {
+                    if (expect ? sh.preds() != 1 || sh.camFrames() == 0 : sh.preds() != 0 || sh.camFrames() != 0 || sh.skipped() != 1) {
                         problems.add(row[0] + ": " + sh.line());
                     }
-                    if (sh.warps != 1) {
+                    if (sh.warps() != 1) {
                         problems.add(row[0] + ": the server did not warp (nothing was tested): " + sh.line());
                     }
                 }
@@ -286,7 +286,7 @@ public class ZpewExtras1129Tests implements FabricClientGameTest {
                     home(ctx, server, who);
                     Shot sh = shot(ctx, hx, "no sneak", pressAt(ctx, at), 0);
                     scenario.log("it-skip " + sh.line());
-                    if (sh.preds != 0 || sh.camFrames != 0 || at.x > X0 + 5 && sh.transmissions != 1) {
+                    if (sh.preds() != 0 || sh.camFrames() != 0 || at.x > X0 + 5 && sh.transmissions() != 1) {
                         problems.add("predicted a no-sneak (Instant Transmission) use, or the server never transmitted: " + sh.line());
                     }
                 }
