@@ -32,7 +32,6 @@ final class LeverAllP3Cases {
     private static final BlockPos[] LEVERS = {
             new BlockPos(106, 124, 113), new BlockPos(94, 124, 113), new BlockPos(27, 124, 127), new BlockPos(23, 132, 138),
             new BlockPos(2, 122, 55), new BlockPos(14, 122, 55), new BlockPos(84, 121, 34), new BlockPos(86, 128, 46)};
-    private static final SameTick.Act[] ACTS = {SameTick.Act.USE, SameTick.Act.OPEN_CLICK, SameTick.Act.ATTACK, SameTick.Act.SWAP};
 
     private LeverAllP3Cases() {
     }
@@ -42,9 +41,10 @@ final class LeverAllP3Cases {
             return;
         }
         s.test("1130-leverall-grim", LeverAllP3Cases::all);
-        for (SameTick.Act a : ACTS) {
-            s.test("1130-leverall-same-" + a.name().toLowerCase(Locale.ROOT), c -> same(c, a));
-        }
+        s.test("1130-leverall-same-use", c -> same(c, SameTick.Act.USE));
+        s.test("1130-leverall-same-open_click", c -> same(c, SameTick.Act.OPEN_CLICK));
+        s.test("1130-leverall-same-attack", c -> same(c, SameTick.Act.ATTACK));
+        s.test("1130-leverall-same-swap", c -> same(c, SameTick.Act.SWAP));
     }
 
     /** A stone pad, air above, the floor lever and its stand: the lever as the P3 arena has it. */
