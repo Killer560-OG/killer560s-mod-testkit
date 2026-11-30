@@ -13,7 +13,7 @@ import java.util.Locale;
 
 /**
  * {@code 1129-grim-acdefend} (mod ac-defend-1129): Auto Clear's melee on a mob hitting him while an auto puzzle waits,
- * against a real GrimAC (the same-tick rule, killer560 2026-11-05). A no-AI zombie stands 2 blocks behind him, the server
+ * against a real GrimAC (the same-tick rule, killer560 2026-11-05). A no-AI husk (no sunburn) stands 2 blocks behind him, the server
  * hurts him "by" it, and the case stands in for a waiting puzzle under Dungeon Autopilot ({@code AutoPuzzleActivity.note}
  * every tick, {@code DefendMelee.setStandInForTest}). Each round arms the melee at the end of a tick, so its turn + hit
  * comes at the START of the next one, and puts one of his own inputs in that same tick: none, his right click (use_item),
@@ -115,7 +115,8 @@ public class GrimDefend1129Tests implements FabricClientGameTest {
     }
 
     private static int hitsOf(List<String> ps) {
-        return (int) ps.stream().filter(s -> s.contains("interact")).count();
+        // 26.3: ServerboundAttackPacket (its swing is ServerboundPunchPacket); 26.2: the interact and the swing
+        return (int) ps.stream().filter(s -> s.contains("attackpacket") || s.contains("interactpacket")).count();
     }
 
     @Override
@@ -141,7 +142,7 @@ public class GrimDefend1129Tests implements FabricClientGameTest {
                         .command("effect give @p minecraft:regeneration infinite 4 true")
                         .command("effect give @p minecraft:resistance infinite 2 true")
                         // behind him: he faces +z (yaw 0), the zombie stands at -z
-                        .command(String.format(Locale.ROOT, "summon minecraft:zombie %.1f %d %.1f {NoAI:1b,Silent:1b,"
+                        .command(String.format(Locale.ROOT, "summon minecraft:husk %.1f %d %.1f {NoAI:1b,Silent:1b,"
                                 + "PersistenceRequired:1b,Health:1000f,attributes:[{id:\"minecraft:max_health\","
                                 + "base:1000}],Tags:[\"acdef\"]}", BX + 0.5, Y, BZ - 1.5))
                         .spawn(BX + 0.5, BZ + 0.5, 0f)
@@ -168,6 +169,18 @@ public class GrimDefend1129Tests implements FabricClientGameTest {
                         mc.player.getInventory().setSelectedSlot(0);
                         standIn(false);
                     });
+                    boolean mob = ctx.computeOnClient(mc -> {
+                        for (var e : mc.level.entitiesForRendering()) {
+                            if (e.getType().getDescriptionId().equals("entity.minecraft.husk") && e.isAlive()
+                                    && e.distanceTo(mc.player) < 4.0) {
+                                return true;
+                            }
+                        }
+                        return false;
+                    });
+                    if (!mob) {
+                        throw new AssertionError("setup: no husk within 4 blocks of him on the client");
+                    }
                     noting = true;
                     ctx.waitTicks(5);
                     dev.testkit.harness.PacketWatch.start();
@@ -186,10 +199,10 @@ public class GrimDefend1129Tests implements FabricClientGameTest {
                             server.command("execute as @p at @s run tp @s ~ ~ ~ 0 0");
                         }
                         if (!"again".equals(r.his())) {
-                            ctx.waitTicks(12);
+                            ctx.waitTicks(20); // past the melee cooldown (20 ticks at Hypixel attack speed 0)
                         }
                         if (!"again".equals(r.his())) {
-                            server.command("damage @p 1 minecraft:mob_attack by @e[type=minecraft:zombie,tag=acdef,limit=1]");
+                            server.command("damage @p 1 minecraft:mob_attack by @e[type=minecraft:husk,tag=acdef,limit=1]");
                             ctx.waitFor(mc -> mc.player.hurtTime > 0, 60);
                             ctx.waitTicks(1);
                         }
@@ -203,11 +216,11 @@ public class GrimDefend1129Tests implements FabricClientGameTest {
                         ctx.waitFor(mc -> armedTick > 0, 40);
                         // before the second run of the melee only 2 ticks: it is armed inside its own cooldown
                         boolean nextAgain = i + 1 < ROUNDS.size() && "again".equals(ROUNDS.get(i + 1).his());
-                        ctx.waitTicks(nextAgain ? 2 : 8);
+                        ctx.waitTicks(nextAgain ? 2 : "again".equals(r.his()) ? 26 : 8);
                         int armed = armedTick;
                         int hits = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(DEFEND, "puzzleHits")) - hits0;
                         int hitTick = -1;
-                        for (int k = armed; k <= armed + 6; k++) {
+                        for (int k = armed; k <= armed + 26; k++) {
                             if (hitsOf(packetsOf(k)) > 0) {
                                 hitTick = k;
                                 break;
@@ -238,9 +251,9 @@ public class GrimDefend1129Tests implements FabricClientGameTest {
                             String want = switch (his) {
                                 case "use" -> "useitem";
                                 case "swap" -> "setcarrieditem";
-                                default -> "swing";
+                                default -> "punch";
                             };
-                            if (!has(inArmed, want)) {
+                            if (!has(inArmed, want) && !("punch".equals(want) && has(inArmed, "swing"))) {
                                 bad.add(line + ": his " + want + " was not in the armed tick (the round did not test)");
                             }
                             if (hitsOf(inArmed) > 0) {
@@ -252,7 +265,7 @@ public class GrimDefend1129Tests implements FabricClientGameTest {
                         }
                         if (hitTick > 0) {
                             List<String> ps = packetsOf(hitTick);
-                            if (!has(ps, "swing")) {
+                            if (!has(ps, "swing") && !has(ps, "punch")) {
                                 bad.add(line + ": no swing in the hit tick");
                             }
                             lastHitTick = hitTick;

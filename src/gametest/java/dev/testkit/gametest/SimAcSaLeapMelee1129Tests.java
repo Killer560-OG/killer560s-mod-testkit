@@ -21,7 +21,7 @@ import java.util.function.Consumer;
  * <b>1129-sim-ac-saleap-melee</b> (mod ac-defend-1129; his 11-29 F7 runs, Flags 17:13:05: a Shadow Assassin's leap
  * refused every Hyperion cast for about 2 s, "[AwaitEvents] block click ... refused client-side (FAIL)"; killer560: "if it
  * ever has a shadow assassin leaping to it such that it cant right click have it try to mele the mob as well"). Auto Clear
- * is sent into a mob room (a trip and a kill, not judged), then a starred zombie is put 4-10 blocks off and the sim's
+ * is sent into a mob room (a trip and a kill, not judged), then a starred zombie is put 3-12 blocks off and the sim's
  * Shadow Assassin leaps on him ({@code SimShadowAssassinLeap.leap}, {@value #LEAP_TICKS} ticks, his border moved off him).
  * Asserted: at least 2 melee hits went on the Shadow Assassin during the leap ({@code DefendMelee.leapHits}, each on a
  * Shadow Assassin's id, each an entity interact on the wire), Auto Clear used its weapon again after it, and the zombie
@@ -245,22 +245,23 @@ public class SimAcSaLeapMelee1129Tests implements FabricClientGameTest {
         return SimAutoClear1020Tests.newestPair(ctx, pairs);
     }
 
-    /** The case: a starred zombie 4-10 blocks off, the leap, Auto Clear started on the room under it. */
+    /** The case: a starred zombie 3-12 blocks off (nearest 7), the leap, Auto Clear started on the room under it. */
     private static void leapCase(ClientGameTestContext ctx, SimAutoClearTests.Room room, List<String> failures) {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
                 new Object[]{room.name()}));
         List<BlockPos> spots = SimAutoClear1020Tests.spreadSpots(ctx, room, 40, 1.0);
         Vec3 me = ctx.computeOnClient(mc -> mc.player.position());
         BlockPos at = null;
+        double best = Double.MAX_VALUE;
         for (BlockPos s : spots) {
             double d = Math.sqrt(s.distToCenterSqr(me));
-            if (d >= 4.0 && d <= 10.0) {
+            if (d >= 3.0 && d <= 12.0 && Math.abs(d - 7.0) < best) {
+                best = Math.abs(d - 7.0);
                 at = s;
-                break;
             }
         }
         if (at == null) {
-            failures.add("setup: no floor spot 4-10 blocks from him in " + room.name());
+            failures.add("setup: no floor spot 3-12 blocks from him in " + room.name());
             return;
         }
         UUID[] pair = spawnZombie(ctx, at);
@@ -269,6 +270,15 @@ public class SimAcSaLeapMelee1129Tests implements FabricClientGameTest {
             return;
         }
         ctx.waitTicks(20);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
+                new Object[]{room.name()}));
+        ctx.waitTicks(20);
+        boolean roomOpen = !(Boolean) ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_ROOM_STATE,
+                "isCleared", new Class<?>[]{String.class}, new Object[]{room.name()}));
+        if (!roomOpen) {
+            failures.add("setup: " + room.name() + " is still marked cleared with the zombie in it");
+            return;
+        }
         boolean hasDefend = ctx.computeOnClient(mc -> {
             try {
                 ModUnderTest.staticCall(DEFEND, "leapHits");
@@ -288,6 +298,7 @@ public class SimAcSaLeapMelee1129Tests implements FabricClientGameTest {
         long mark = LogTap.mark();
         AtomicReference<String> done = new AtomicReference<>();
         AtomicReference<String> gaveUp = new AtomicReference<>();
+        dev.testkit.harness.WireCapture.start();
         SimAutoClearTests.Result r = SimAutoClear1020Tests.runCaseWith(ctx, REFUSED, () -> ModUnderTest.staticCall(
                 AUTO, "clearRoom", new Class<?>[]{String.class, Runnable.class, Consumer.class},
                 new Object[]{room.name(), (Runnable) () -> done.set("done"), (Consumer<String>) gaveUp::set}), t -> {
@@ -296,6 +307,15 @@ public class SimAcSaLeapMelee1129Tests implements FabricClientGameTest {
                         leapEndedAt[0] = t;
                     }
                 });
+        dev.testkit.harness.WireCapture.stop();
+        // An entity attack is ServerboundAttackPacket on 26.3 (PacketWatch's interact count misses it), the interact on 26.2.
+        int attacks = 0;
+        for (var x : dev.testkit.harness.WireCapture.snapshot()) {
+            String n = (x.type() + " " + x.className()).toLowerCase(Locale.ROOT).replace("_", "");
+            if (n.contains("attackpacket") || n.contains("interactpacket")) {
+                attacks++;
+            }
+        }
         Map<UUID, String> alive = SimAutoClearTests.aliveReport(ctx, List.of(new SimAutoClearTests.Placed(room.name(),
                 false, pair[0], at)));
         int hits = hasDefend ? leapHits(ctx) - hits0 : 0;
@@ -338,9 +358,9 @@ public class SimAcSaLeapMelee1129Tests implements FabricClientGameTest {
         }
         String line = String.format(Locale.US, "RESULT %s in %s: leap sent %s, border refusing %s, leap over at t=%d, melee "
                         + "hits %d on ids %s (assassins %s), zombie %s, onDone=%s onGiveUp=%s, %d tick(s), item uses %d, "
-                        + "entity interacts %d, Hyperion uses after the first hit %d", REFUSED, room.name(), leapt, refusing,
+                        + "entity attacks on the wire %d, uses after the first hit %d", REFUSED, room.name(), leapt, refusing,
                 leapEndedAt[0], hits, ids, assassins, alive.get(pair[0]), done.get(), gaveUp.get(), r.ticks, r.uses,
-                r.interacts, usesAfterLeap);
+                attacks, usesAfterLeap);
         System.out.println("[" + REFUSED + "] " + line);
         if (!leapt || !refusing) {
             failures.add("setup: the leap did not refuse his block: " + line);
@@ -358,8 +378,8 @@ public class SimAcSaLeapMelee1129Tests implements FabricClientGameTest {
                 failures.add("a leap hit went on entity " + id + ", not a Shadow Assassin: " + line);
             }
         }
-        if (r.interacts < hits) {
-            failures.add("fewer entity interacts on the wire than melee hits: " + line);
+        if (attacks < hits) {
+            failures.add("fewer entity attacks on the wire than melee hits: " + line);
         }
         if (!"dead".equals(alive.get(pair[0]))) {
             failures.add("the zombie was not killed once the leap was over: " + line);
