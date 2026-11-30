@@ -109,6 +109,10 @@ public class SimApRoomPick1130Tests implements FabricClientGameTest {
                 new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, witherDoor}));
         ctx.waitFor(mc -> SimAp1126Tests.locked(witherDoor), 200);
         SimAp1126Tests.configure(ctx, false, false, "LEAST_ETHERWARPS");
+        // Ice Fill First off: with it on, Auto Secret goes to Ice Fill on its own once the door opens and the Autopilot's
+        // own next pick (what this case judges) never comes (first run 11-30: "Ice Fill first: 1 room(s) away").
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"),
+                "setIceFillFirst", false));
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
             java.util.UUID me = mc.player.getUUID();
