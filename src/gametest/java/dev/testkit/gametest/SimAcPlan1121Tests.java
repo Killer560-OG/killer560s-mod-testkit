@@ -96,6 +96,14 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
      * ends; origin finished the clear first.
      */
     private static final String MID300 = "1129-sim-autopilot-300-midstep";
+    /**
+     * 1129-sim-autopilot-secret-need (ap-score-overshoot-1129, killer560 11-30: "why does it keep finishing so far above 300
+     * score?"): Solo 300; every route holds its start node 8 s (a DELAY await, so it is still running). On the first route
+     * the sim credits every secret of the floor and five crypts, rooms untouched: the S+ needs no more secrets while the
+     * calculator still reads under 300. The route must be stopped ("the S+ needs no more secrets") within 60 ticks and before
+     * it finishes; origin ran it to its end (his runs took 3-6 spare secrets that way and ended at 303-306).
+     */
+    private static final String NEED = "1129-sim-autopilot-secret-need";
     private static final List<String> COST_TRIPS = List.of(COST_QUIZ, COST_ICE, COST_BLOOD, MAPWAIT);
 
     private static boolean quizCase(String n) {
@@ -168,7 +176,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     + " clear-everything-first order (1121-sim-acplan-clearthensecret)");
         }
         for (String n : new String[]{SOLO, PARTY_ON, PARTY_OFF, CLEAR_THEN, SKIP_BLOOD, INSTA, INSTA_AP, COST_ALL, COST_BIG,
-                COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, MID300}) {
+                COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, MID300, NEED}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(n)) {
                 sims.add(n);
             }
@@ -386,6 +394,12 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 continue;
             }
             JsonObject route = SimAutopilotTests.routeFor(ctx, s);
+            if (route != null && name.equals(NEED)) {
+                JsonObject node = route.getAsJsonArray("nodes").get(0).getAsJsonObject();
+                node.addProperty("awaitEnabled", true);
+                node.addProperty("await", "DELAY");
+                node.addProperty("amount", 8000);
+            }
             if (route != null) {
                 routes.put(s.name(), route);
                 unfound.put(s.name(), s.unfound());
@@ -476,6 +490,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         int finishTick = -1;
         String pushRoom = null;
         boolean pushRoomDone = false;
+        int needStop = -1;
+        String needLine = null;
         List<String[]> picks = new ArrayList<>();   // {kind, room, tick}
         Set<String> skipped = new HashSet<>();
         Set<String> keyRooms = new HashSet<>();
@@ -510,6 +526,15 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 }
                 if (name.equals(MID300) && pushTick >= 0 && finishTick < 0 && l.contains("| 300 reached - finishing")) {
                     finishTick = tick;
+                }
+                if (name.equals(NEED) && pushTick >= 0 && needStop < 0
+                        && l.contains("[AutoSecret] the S+ needs no more secrets") && l.contains(" in " + pushRoom)) {
+                    needStop = tick;
+                    needLine = l.substring(l.indexOf("[AutoSecret]"));
+                }
+                if (name.equals(NEED) && pushTick >= 0 && needStop < 0 && pushRoom != null
+                        && l.contains("[AutoSecret] route " + pushRoom + " ") && (l.contains(" finished") || l.contains("stalled"))) {
+                    pushRoomDone = true;
                 }
                 Matcher rc = SIM_CLEARED.matcher(l);
                 if (rc.find()) {
@@ -574,6 +599,24 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 score300Forced = 0;
                 System.out.println("[" + name + "] score pushed past 300 at tick " + tick + " in " + pushRoom + "'s clear");
             }
+            if (name.equals(NEED) && pushTick < 0 && !picks.isEmpty() && picks.get(picks.size() - 1)[0].equals("SECRET")
+                    && "ROUTE".equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS, "phaseName")))) {
+                pushTick = tick;
+                pushRoom = picks.get(picks.size() - 1)[1];
+                ctx.runOnClient(mc -> {
+                    ModUnderTest.staticCall(SIM_SCORE, "creditRoomSecrets", new Class<?>[]{String.class, int.class},
+                            new Object[]{"test-need", (Integer) ModUnderTest.staticCall(SIM_SCORE, "secretsTotal")});
+                    for (int i = 0; i < 5; i++) {
+                        ModUnderTest.staticCall(SIM_SCORE, "cryptBlown");
+                    }
+                });
+                System.out.println("[" + name + "] every secret and 5 crypts credited at tick " + tick + " in " + pushRoom
+                        + "'s route");
+            }
+            if (name.equals(NEED) && (needStop >= 0 && tick >= needStop + 20 || pushRoomDone || pushTick >= 0
+                    && tick > pushTick + 400)) {
+                break;
+            }
             if (name.equals(MID300) && pushTick >= 0) {
                 // The sim's floor keeps its puzzles' 10-a-piece skill penalty, so its tab never adds up to 300: hold the
                 // calculator's result at 305 every tick from the push on (it recalculates about once a second).
@@ -634,6 +677,13 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                             + " (" + (finishTick < 0 ? "never" : (finishTick - pushTick) + " ticks after, 60 allowed") + "); the"
                             + " clear " + (pushRoomDone ? "ran to its end first" : "was stopped") + "; last score read " + score
                             + "; calculator held at 305 on " + score300Forced + " tick(s)");
+            case NEED -> row(name, pushTick >= 0 && needStop >= 0 && needStop - pushTick <= 60 && !pushRoomDone
+                            && score >= 0 && score < 300,
+                    pushTick < 0 ? "no route running to credit the secrets in (the case could not act); " + did
+                            : "secrets credited at " + pushTick + " in " + pushRoom + "'s route; route stopped at "
+                            + (needStop < 0 ? "never" : needStop + " (" + (needStop - pushTick) + " ticks after, 60 allowed)")
+                            + "; the route " + (pushRoomDone ? "ran to its end first" : "did not finish") + "; last score read "
+                            + score + " (must be under 300: the 300 finish is not what stopped it); " + needLine);
             case SOLO -> {
                 // Per room (killer560 2026-11-26): a room's clear, then its secrets, then the next room's clear.
                 List<String> broken = new ArrayList<>();
