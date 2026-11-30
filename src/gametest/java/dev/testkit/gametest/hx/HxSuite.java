@@ -146,6 +146,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxEspDepth1103Cases.register(s);
                     HxPortalPixels1103Cases.register(s);
                     HxPortalFar1129Cases.register(s);
+                    HxPortalLate1130Cases.register(s);
                     HxKeySphere1121Cases.register(s);
                     HxZFight1104Cases.register(s);
                     // My Lyrics In F5 on screen, real Spotify, as the player and as Play As Mob (1103-f5-lyric-pixels, mod f5lyrics2-1103).
