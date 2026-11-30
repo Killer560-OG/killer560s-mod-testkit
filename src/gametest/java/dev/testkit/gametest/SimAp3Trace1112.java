@@ -80,10 +80,12 @@ final class SimAp3Trace1112 {
         } finally {
             video = false;
         }
+        Files.writeString(frameDir.resolve("ticks.txt"), frameTicks.toString());
         say("video: " + frames + " frames in " + frameDir + ", client ticks per frame 0/1/2/3+: " + java.util.Arrays.toString(ticksPerFrame));
     }
 
     private static final int[] ticksPerFrame = new int[4];
+    private static final StringBuilder frameTicks = new StringBuilder();
 
     /**
      * One game tick. As footage one screenshot is the tick (a screenshot advances the client by a tick, measured 11-30: three
@@ -100,6 +102,8 @@ final class SimAp3Trace1112 {
                 .of(String.format(Locale.ROOT, "frame_%05d", frames++)).disableCounterPrefix().withDestinationDir(frameDir));
         int d = ctx.computeOnClient(mc -> mc.player == null ? 0 : mc.player.tickCount) - before;
         ticksPerFrame[Math.max(0, Math.min(3, d))]++;
+        frameTicks.append(d).append('
+'); // ticks.txt: the client ticks that passed before each frame, for the video's frame durations
     }
 
     static void run(ClientGameTestContext ctx, List<String> f) throws Exception {
@@ -490,6 +494,13 @@ final class SimAp3Trace1112 {
                 ModUnderTest.staticCall(Ap3RuntimeTests.STORE, "reload");
                 ModUnderTest.staticCall("com.killer560.hub.roomsim.SimItems", "give",
                         new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, "SUPERBOOM_TNT"});
+                if (video) { // the LEAP node needs a Spirit Leap in the hotbar
+                    net.minecraft.world.item.ItemStack leap = (net.minecraft.world.item.ItemStack) ModUnderTest.staticCall(
+                            "com.killer560.hub.roomsim.SimItems", "build", new Class<?>[]{String.class}, new Object[]{"INFINITE_SPIRIT_LEAP"});
+                    var srv = mc.getSingleplayerServer();
+                    java.util.UUID me = mc.player.getUUID();
+                    srv.execute(() -> srv.getPlayerList().getPlayer(me).getInventory().setItem(8, leap));
+                }
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
