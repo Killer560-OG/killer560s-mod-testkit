@@ -89,6 +89,7 @@ final class LeverReach1130Cases {
         s.testExpectingFlags("1130-leverreach-angle-swap", c -> angle(c, SameTick.Act.SWAP));
         s.testExpectingFlags("1130-leverreach-angle-attack", c -> angle(c, SameTick.Act.ATTACK));
         s.testExpectingFlags("1130-leverreach-quoi", LeverReach1130Cases::quoi);
+        s.testExpectingFlags("1130-leverreach-fine", LeverReach1130Cases::fine);
     }
 
     private static String trim(String s) {
@@ -365,6 +366,28 @@ final class LeverReach1130Cases {
             }
         } catch (Throwable t) {
             partial(c, act, rows, "distance", t);
+            throw t;
+        } finally {
+            cleanup(c);
+        }
+    }
+
+    /** 4.30 to 4.52 in hundredths, aimed at the cube's nearest point, no act: where the first flag is. */
+    private static void fine(Session c) throws Exception {
+        List<AutoCloseable> undo = new ArrayList<>();
+        List<Row> rows = new ArrayList<>();
+        try {
+            setup(c, undo);
+            Row ctl = run(c, null, LEVEL, 3.0, Double.NaN, false, "control level d=3.00", rows);
+            c.check(ctl.clean() && ctl.flipped(), "the control click at 3.0 flagged or did not flip: " + ctl);
+            for (Elev e : new Elev[]{LEVEL, ABOVE, BELOW}) {
+                for (double d : new double[]{4.30, 4.35, 4.40, 4.42, 4.44, 4.46, 4.48, 4.50, 4.52}) {
+                    run(c, null, e, d, Double.NaN, false, e.name() + " d=" + f2(d), rows);
+                }
+            }
+            summarize(c, null, rows, "fine");
+        } catch (Throwable t) {
+            partial(c, null, rows, "fine", t);
             throw t;
         } finally {
             cleanup(c);
