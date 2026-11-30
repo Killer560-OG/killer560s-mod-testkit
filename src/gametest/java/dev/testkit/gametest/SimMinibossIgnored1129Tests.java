@@ -21,7 +21,8 @@ import java.util.UUID;
 public class SimMinibossIgnored1129Tests implements FabricClientGameTest {
 
     static final String CASE = "1129-sim-miniboss-ignored";
-    private static final Set<String> LISTED = Set.of("Layers", "Waterfall", "Wizard", "Balcony");
+    private static final Set<String> LISTED = Set.of("Layers", "Waterfall", "Wizard", "Balcony", "Pit", "Chambers", "Atlas", "Duncan", "Perch",
+            "Golden Oasis", "Small Waterfall", "Long Hall", "Mirror");
     private static final Set<String> NAMES = Set.of("Lost Adventurer", "Shadow Assassin", "Angry Archaeologist",
             "Frozen Adventurer", "King Midas");
     private static final String LIB = "com.killer560.hub.roomsim.RoomLibrary";
@@ -154,5 +155,134 @@ public class SimMinibossIgnored1129Tests implements FabricClientGameTest {
         if (tried == 0) {
             problems.add("none of the listed rooms could be pinned");
         }
+        wander(ctx, other, problems, facts);
+    }
+
+    /** A miniboss first seen in a room that keeps it, then walked (server teleport) into a listed room: still listed there. */
+    @SuppressWarnings("unchecked")
+    private static void wander(ClientGameTestContext ctx, String home, List<String> problems, List<String> facts) {
+        String away = null;
+        String code = null;
+        for (String room : LISTED) {
+            for (int[] cells : new int[][]{{14, 15}, {20, 21}, {9, 8}}) {
+                if (code == null) {
+                    String c = ctx.computeOnClient(mc -> twoPins(home, cells[0], room, cells[1]));
+                    if (c != null) {
+                        code = c;
+                        away = room;
+                    }
+                }
+            }
+        }
+        if (code == null) {
+            problems.add("wander: no listed one-cell room could be pinned with " + home);
+            return;
+        }
+        final String fcode = code;
+        final String fa = away;
+        ctx.runOnClient(mc -> {
+            ModUnderTest.staticCall(SimBloodRushTests.LOOKS, "resetForTest", new Class<?>[]{boolean.class}, new Object[]{false});
+            SimBloodCampTests.prefs(true, false, false);
+            ModUnderTest.staticCall("com.killer560.hub.roomsim.SimState", "enter", new Class<?>[]{String.class}, new Object[]{"gametest"});
+        });
+        long before = Scenario.simBuildCount(ctx);
+        ctx.runOnClient(mc -> mc.execute(() -> {
+            ModUnderTest.staticCall("com.killer560.hub.roomsim.SimState", "setFloorLabel", new Class<?>[]{String.class}, new Object[]{"F7"});
+            java.util.function.Consumer<net.minecraft.client.Minecraft> build = c -> ModUnderTest.staticCall(
+                    "com.killer560.hub.roomsim.SimBuilder", "build", new Class<?>[]{net.minecraft.client.Minecraft.class, String.class},
+                    new Object[]{c, fcode});
+            ModUnderTest.staticCall("com.killer560.hub.roomsim.SimWorld", "open", new Class<?>[]{net.minecraft.client.Minecraft.class,
+                    String.class, java.util.function.Consumer.class, String.class}, new Object[]{mc, fcode, build, "Generating Floor 7"});
+        }));
+        ctx.waitFor(mc -> mc.level != null, 2400);
+        Scenario.awaitSimBuild(ctx, before);
+        for (int i = 0; i < 400 && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "isRunning")); i++) {
+            ctx.waitTicks(1);
+        }
+        ctx.waitTicks(60);
+        List<UUID[]> pairs = ctx.computeOnClient(mc -> (List<UUID[]>) ModUnderTest.staticCall(
+                "com.killer560.hub.roomsim.SimMobs", "starredPairs"));
+        List<Object[]> bosses = SimBloodRushTests.onServer(ctx, (level, sp) -> {
+            List<Object[]> out = new ArrayList<>();
+            for (UUID[] p : pairs) {
+                Entity e = level.getEntity(p[0]);
+                if (e instanceof ServerPlayer b && b.isAlive() && NAMES.contains(b.getName().getString())) {
+                    out.add(new Object[]{p[0], b.getX(), b.getY(), b.getZ()});
+                }
+            }
+            return out;
+        });
+        UUID homeId = null;
+        double[] homeAt = null;
+        double[] awayAt = null;
+        for (Object[] b : bosses) {
+            String room = ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall("com.killer560.hub.livemap.LiveMapFeature",
+                    "roomNameAt", new Class<?>[]{double.class, double.class}, new Object[]{b[1], b[3]}));
+            if (home.equals(room)) {
+                homeId = (UUID) b[0];
+                homeAt = new double[]{(Double) b[1], (Double) b[2], (Double) b[3]};
+            } else if (fa.equals(room)) {
+                awayAt = new double[]{(Double) b[1], (Double) b[2], (Double) b[3]};
+            }
+        }
+        facts.add("wander: " + bosses.size() + " miniboss(es); " + home + " has one " + (homeAt != null) + ", " + fa + " has one " + (awayAt != null));
+        if (homeAt == null || awayAt == null) {
+            problems.add("wander: no miniboss in " + (homeAt == null ? home : fa));
+            return;
+        }
+        final double[] h = homeAt;
+        final double[] a = awayAt;
+        final UUID id = homeId;
+        // beside the home miniboss: listed (its home keeps it)
+        SimBloodRushTests.onServer(ctx, (level, sp) -> {
+            sp.teleportTo(h[0] + 2, h[1], h[2]);
+            return true;
+        });
+        ctx.waitTicks(30);
+        int atHome = ctx.computeOnClient(mc -> minis(mc));
+        // it walks into the listed room: still listed there, that room's own one is not
+        SimBloodRushTests.onServer(ctx, (level, sp) -> {
+            level.getEntity(id).teleportTo(a[0] + 4, a[1], a[2]);
+            sp.teleportTo(a[0] + 2, a[1], a[2]);
+            return true;
+        });
+        ctx.waitTicks(30);
+        int inAway = ctx.computeOnClient(mc -> minis(mc));
+        facts.add("wander: at home " + atHome + ", after walking into " + fa + " " + inAway);
+        if (atHome < 1) {
+            problems.add("wander: the home miniboss was not listed beside it in " + home);
+        }
+        if (inAway != 1) {
+            problems.add("wander: in " + fa + " expected only the wanderer from " + home + " listed, saw " + inAway);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static int minis(net.minecraft.client.Minecraft mc) {
+        int n = 0;
+        for (Object e : (List<Object>) ModUnderTest.staticCall("com.killer560.hub.mobesp.MobEspFeature", "starredMobs",
+                new Class<?>[]{net.minecraft.client.Minecraft.class}, new Object[]{mc})) {
+            if (e instanceof net.minecraft.world.entity.player.Player p && NAMES.contains(p.getName().getString())) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** An F7 plan with two rooms pinned, its code, or null when a pin was dropped. Client thread. */
+    @SuppressWarnings("unchecked")
+    private static String twoPins(String a, int cellA, String b, int cellB) {
+        String fg = "com.killer560.hub.roomsim.SimFloorGen";
+        Object floor = ModUnderTest.enumValue(fg + "$Floor", "F7");
+        java.util.Map<Integer, String> pins = new java.util.HashMap<>();
+        pins.put(cellA, a);
+        pins.put(cellB, b);
+        Object planned = ModUnderTest.staticCall(fg, "plan", new Class<?>[]{floor.getClass(), int.class, int.class,
+                java.util.Map.class}, new Object[]{floor, 3, 6, pins});
+        if (planned == null) {
+            return null;
+        }
+        List<String> kept = (List<String>) ModUnderTest.call(planned, "keptPins", new Class<?>[0], new Object[0]);
+        return kept == null || kept.size() < 2 ? null : (String) ModUnderTest.call(planned, "code", new Class<?>[0], new Object[0]);
     }
 }
