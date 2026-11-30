@@ -181,7 +181,8 @@ public class SimTrapNoWarp1129Tests implements FabricClientGameTest {
         if (warped || refused) {
             failures.add(tag + ": a warp was started in the trap room (" + res + ")");
         }
-        if (drop < 10 || !seven || !lastBegan) {
+        boolean left = lines.stream().anyMatch(l -> l.contains("[AutoTrap] left " + trap)); // trap-preplan-1130: #8 lies past the door
+        if (drop < 10 || !seven || !(lastBegan || left)) {
             failures.add(tag + ": he did not drop onto #7 and play the route out (" + res + ")");
         }
     }
