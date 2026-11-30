@@ -270,7 +270,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         }
         int lastDig = -1;
         for (int i = 0; i < sent.size(); i++) {
-            if (sent.get(i).startsWith("dig START_DESTROY_BLOCK")) {
+            if (isHit(sent.get(i))) {
                 lastDig = i;
             }
         }
@@ -290,7 +290,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             kinds.merge(s.split(" ")[0], 1L, Long::sum);
         }
         println(name, "wire: " + sent.size() + " packet(s) " + kinds);
-        long digs = sent.stream().filter(s -> s.startsWith("dig START_DESTROY_BLOCK")).count();
+        long digs = sent.stream().filter(SimBeamsExit1129Tests::isHit).count();
         String endRoom = ctx.computeOnClient(mc -> liveRoom());
         boolean back = log.stream().anyMatch(l -> l.contains("got no answer - going back to it"));
         println(name, String.format(Locale.ROOT, "RESULT solved %s (t=%d), %d lantern dig(s), last dig to first use: %s"
@@ -389,6 +389,11 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         }
     }
 
+    /** A lantern hit: a dig START on the hx server; in the sim (adventure mode) 26.3 sends a punch instead. */
+    static boolean isHit(String s) {
+        return s.startsWith("dig START_DESTROY_BLOCK") || s.equals("punch");
+    }
+
     static String describe(Object p) {
         if (p instanceof ServerboundPlayerActionPacket a) {
             return "dig " + a.getAction() + " " + a.getPos().toShortString();
@@ -398,6 +403,9 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         }
         if (p instanceof ServerboundUseItemOnPacket) {
             return "useon";
+        }
+        if (p instanceof net.minecraft.network.protocol.game.ServerboundPunchPacket) {
+            return "punch";
         }
         if (p instanceof ServerboundClientTickEndPacket) {
             return "end";
