@@ -142,6 +142,7 @@
 			"dev.testkit.gametest.SimTttDefend1129Tests$Defend",
 			"dev.testkit.gametest.SimAcHopFall1128Tests",
 			"dev.testkit.gametest.SimAcDomeLever1128Tests",
+			"dev.testkit.gametest.SimBeamsExit1129Tests",
 			"dev.testkit.gametest.SimAsDomeNoWay1128Tests",
 			"dev.testkit.gametest.SimApDomeGate1129Tests",
 			"dev.testkit.gametest.SimAcWandered1126Tests",
