@@ -580,7 +580,7 @@ public class CoopFloorTests implements FabricClientGameTest {
     }
 
     private static Object loopCount(ClientGameTestContext ctx) {
-        return ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS + "PartyLoop", "memberCount"));
+        return ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS + "PartyLoop", "memberCount", new Class<?>[0], new Object[0]));
     }
 
     private static Object firstIn(ClientGameTestContext ctx, String room) {
