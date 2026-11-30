@@ -67,6 +67,15 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
      *  Edges In; Ice Fill First on in both): Oruo's first question opened before he first stood in Ice Fill, and both
      *  puzzles ended solved (the Quiz done, the sim's "fill crossed"). */
     private static final String QUIZ_ICE = "1126-sim-acquiz-before-icefill";
+    /**
+     * 1129-sim-acquiz-offspot (instaquiz-1129, killer560 2026-11-29: "it got stuck in quiz somehow"): his 17:05 Autopilot
+     * reached the Quiz before Auto Quiz knew its answer spot, so the trip ended 2.5 blocks inside the room's edge; Oruo
+     * did not begin there, and the retry 5 s later ("0 room(s) away") only waited again in the same place until he moved.
+     * Here the sim's walk-in area is shrunk to the answer spot (3x3) and the Autopilot (Quiz First) starts 8 blocks off it
+     * inside the room: Oruo must begin within 160 ticks (the fix warps onto the spot after 20 ticks there). Origin waits.
+     */
+    private static final String OFFSPOT = "1129-sim-acquiz-offspot";
+    private static final int OFFSPOT_BOUND = 160;
     private static final java.util.Map<String, String> PINS = java.util.Map.of(
             PIN_PARTY, "MC2:CxcEUXVpeghFbnRyYW5jZQlTdXBlcnRhbGwFRmxhZ3MJTG9uZyBIYWxsDlJlZHN0b25lIENyeXB0BUZhaXJ5C0JsdWUgU2t1bGxzBUNyeXB0BUJsb29kBldpemFyZA1DcmVlcGVyIEJlYW1zBk11c2V1bQlPdmVyZ3Jvd24ITmV3IFRyYXAMR29sZGVuIE9hc2lzB1RvbWlva2EMUHVycGxlIEZsYWdzA0RpcA9TbWFsbCBXYXRlcmZhbGwGS25pZ2h0BkRyYWdvbg5SYXJlIE92ZXJncm93bgASAgAAAAACAAQAAAADAgADAgADAgAAAAAWAAEAAAAUAQASAgAAAAAAAAAAAAADAgADAgADAgAAAAAAAAAAAAEAAAASAgAAAAARAQAAAAADAgADAgADAgEAAAAEAQAEAQAEAQEAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAEAQAEAQAEAQAQAgEAAAAOAAAAAAABAwAAAAALAwEAAAAEAQAEAQAEAQAAAAAAAAEAAAAAAAEAAAAAAAALAwAAAAEAAAAAAAAAAAAPAQEAAAANAAANAAANAAEAAAALAwAAAAAFAAEAAAAGAgAAAAAAAAANAAANAAANAAAAAAALAwAAAAAAAAAAAAEAAAAXAQAAAAANAAANAAANAAAAAAALAwEAAAAMAwAAAAAHAAEAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAVAAEAAAATAwAAAAAKAgMAAAAJAAAJAAAJAAEAAAAIAQ",
             PIN_RETURN, "MC2:CxcEUXVpeghFbnRyYW5jZQlXYXRlcmZhbGwHQnV0dG9ucwVGYWlyeQVDYWdlcwVXYXRlcgVNb3NzeQVTbG90aAVCbG9vZAhPbGQgVHJhcANQaXQLV2F0ZXIgQm9hcmQLUHJpc29uIENlbGwETWFnZQNFbmQFQWRtaW4GS25pZ2h0DFNtYWxsIFN0YWlycwZUZW1wbGUKQmxhY2sgRmxhZwRDZWxsBENhZ2UAFgEAAAAADQIAAAAADgABAAAAEAIBAAAAEQABAAAAEgIBAAAAAAABAAAAAAABAAAAAAAAAAAAAAAAAAAAAAABAAAACAMBAAAADAIADAIADAIADAIADAIADAIADAIAAAAAEwEACAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAACAMBAAAACwIAAAAAAQIBAAAADwIAAAAAFQIBAAAAFAEACAMAAAAAAAAAAAAAAAAAAAAADwIAAAAAAAAAAAAAAAAACAMBAAAACQADAAAACgAAAAAADwIBAAAABAIABAIABAIACAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAIABAIABAIACAMBAAAABwABAAAABgABAAAABQEBAAAABAIABAIABAIBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAFwAAAAAAAgAEAAAAAwIAAwIAAwIAAwIAAwIAAwIAAwI");
@@ -113,7 +122,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         boolean early = !Scenario.skip(EARLY);
         boolean noWait = !Scenario.skip(NOWAIT);
         boolean quizIce = !Scenario.skip(QUIZ_ICE);
-        if (!gap && !wait && !secret && !routes && !ret && !retParty && !pinParty && !pinRet && !pocket && !early && !noWait && !quizIce) {
+        boolean offSpot = !Scenario.skip(OFFSPOT);
+        if (!gap && !wait && !secret && !routes && !ret && !retParty && !pinParty && !pinRet && !pocket && !early && !noWait && !quizIce
+                && !offSpot) {
             return;
         }
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
@@ -130,6 +141,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
 
             if (noWait) Scenario.skipped(NOWAIT, "Auto Clear is cheat build only");
             if (quizIce) Scenario.skipped(QUIZ_ICE, "Auto Clear is cheat build only");
+            if (offSpot) Scenario.skipped(OFFSPOT, "Auto Clear is cheat build only");
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -150,6 +162,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
 
             if (noWait) Scenario.skipped(NOWAIT, "needs real room captures and room database");
             if (quizIce) Scenario.skipped(QUIZ_ICE, "needs real room captures and room database");
+            if (offSpot) Scenario.skipped(OFFSPOT, "needs real room captures and room database");
             return;
         }
         Scenario.ensureRoomDatabase(ctx);
@@ -193,6 +206,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             }
             if (quizIce) {
                 quizIce(ctx);
+            }
+            if (offSpot) {
+                one(ctx, OFFSPOT, true);
             }
         } finally {
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
@@ -444,6 +460,18 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             }
         });
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
+        if (name.equals(OFFSPOT)) {
+            int[] area = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimQuizPuzzle",
+                    "oruoArea"));
+            try {
+                offSpot(ctx, area, failures);
+            } finally {
+                ctx.runOnClient(mc -> oruoArea(area));
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
+                        new Object[]{"test over", true}));
+            }
+            return;
+        }
         if (name.equals(POCKET) || name.equals(NOWAIT)) {
             pocket(ctx, name, failures);
             return;
@@ -899,6 +927,97 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     }
 
     /** Server: the lowest standable block (solid, two air above) from y -60 up in the column nearest (x, z), within 3. */
+    /** Server area where walking in starts Oruo (the sim's private field; its getter hands back a copy). */
+    private static void oruoArea(int[] area) {
+        try {
+            java.lang.reflect.Field f = Class.forName("com.killer560.hub.roomsim.puzzles.SimQuizPuzzle").getDeclaredField("oruoArea");
+            f.setAccessible(true);
+            f.set(null, area);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static double[] standNear(ClientGameTestContext ctx, int x, int z) {
+        java.util.concurrent.atomic.AtomicReference<double[]> found = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean searched = new java.util.concurrent.atomic.AtomicBoolean();
+        ctx.runOnClient(mc -> standIn(mc, x, z, found, searched));
+        ctx.waitFor(mc -> searched.get(), 400);
+        return found.get();
+    }
+
+    /** 1129-sim-acquiz-offspot: see {@link #OFFSPOT}. */
+    private static void offSpot(ClientGameTestContext ctx, int[] area, List<String> failures) {
+        if (area == null) {
+            failures.add("the sim has no Quiz area on this floor");
+            return;
+        }
+        // No walk-in anywhere while the case finds its spots.
+        ctx.runOnClient(mc -> oruoArea(new int[]{1 << 24, 1 << 24, (1 << 24) + 1, (1 << 24) + 1}));
+        int cx = (area[0] + area[2]) / 2;
+        int cz = (area[1] + area[3]) / 2;
+        SimMobFloorTests.teleport(ctx, cx + 0.5, -37, cz + 0.5);
+        ctx.waitTicks(30);
+        double[] mid = standNear(ctx, cx, cz);
+        if (mid == null) {
+            failures.add("no standable block in the Quiz around " + cx + "," + cz + " (setup)");
+            return;
+        }
+        SimMobFloorTests.teleport(ctx, mid[0], mid[1], mid[2]);
+        int waited = 0;
+        while (waited < 400 && ctx.computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autopuzzles.AutoPuzzlesFeature",
+                "quizAnswerSpot")) == null) {
+            ctx.waitTicks(10);
+            waited += 10;
+        }
+        net.minecraft.core.BlockPos spot = ctx.computeOnClient(mc -> (net.minecraft.core.BlockPos) ModUnderTest.staticCall(
+                "com.killer560.hub.autopuzzles.AutoPuzzlesFeature", "quizAnswerSpot"));
+        if (spot == null) {
+            failures.add("Auto Quiz never found its answer spot in 20 s (the case could not act)");
+            return;
+        }
+        double[] off = null;
+        for (int[] d : new int[][]{{8, 0}, {-8, 0}, {0, 8}, {0, -8}}) {
+            int x = spot.getX() + d[0];
+            int z = spot.getZ() + d[1];
+            if (x > area[0] + 2 && x < area[2] - 2 && z > area[1] + 2 && z < area[3] - 2) {
+                off = standNear(ctx, x, z);
+                if (off != null && Math.hypot(off[0] - spot.getX() - 0.5, off[2] - spot.getZ() - 0.5) > 3) {
+                    break;
+                }
+                off = null;
+            }
+        }
+        if (off == null) {
+            failures.add("no standable block 8 off the answer spot " + spot.toShortString() + " (setup)");
+            return;
+        }
+        SimMobFloorTests.teleport(ctx, off[0], off[1], off[2]);
+        ctx.waitTicks(20);
+        ctx.runOnClient(mc -> oruoArea(new int[]{spot.getX() - 1, spot.getZ() - 1, spot.getX() + 1, spot.getZ() + 1}));
+        println(OFFSPOT, String.format(Locale.US, "answer spot %s; walk-in shrunk to it; starting at %.1f %.1f %.1f",
+                spot.toShortString(), off[0], off[1], off[2]));
+        long mark = LogTap.mark();
+        if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
+            failures.add("Auto Secret refused to start");
+            return;
+        }
+        int began = -1;
+        for (int t = 0; t < 400 && began < 0; t += 5) {
+            ctx.waitTicks(5);
+            if (ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "started"))) {
+                began = t + 5;
+            }
+        }
+        boolean hopped = LogTap.since(mark).stream().anyMatch(l -> l.contains("off the answer spot - warping onto it"));
+        println(OFFSPOT, "Oruo began " + (began < 0 ? "never in 20 s" : began + " ticks after the start") + "; warped onto the"
+                + " spot: " + hopped);
+        if (began < 0 || began > OFFSPOT_BOUND) {
+            failures.add("Oruo began " + (began < 0 ? "never in 400 ticks" : "after " + began + " ticks") + " (bound "
+                    + OFFSPOT_BOUND + "): the Autopilot stood off the answer spot" + (hopped ? "" : " and never warped onto it"));
+        }
+    }
+
     private static void standIn(Minecraft mc, int x, int z, java.util.concurrent.atomic.AtomicReference<double[]> out,
                                 java.util.concurrent.atomic.AtomicBoolean done) {
         var server = mc.getSingleplayerServer();
