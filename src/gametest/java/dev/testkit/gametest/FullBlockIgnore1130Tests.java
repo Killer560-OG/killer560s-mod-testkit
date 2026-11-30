@@ -127,8 +127,8 @@ public class FullBlockIgnore1130Tests implements FabricClientGameTest {
 
     /** Spectator next to a far device so the client holds its chunks (the room-relative blocks are far from the platform). */
     private static void away(ClientGameTestContext ctx, Scenario sc, int x, int y, int z) {
-        sc.command("gamemode spectator @p");
-        sc.command("tp @p " + x + " " + y + " " + z);
+        sc.server().command("gamemode spectator @p");
+        sc.server().command("tp @p " + x + " " + y + " " + z);
         ctx.waitTicks(60);
     }
 
