@@ -39,6 +39,8 @@ public class SimTrapSavedWall1130Tests implements FabricClientGameTest {
         }
         List<String> failures = new ArrayList<>();
         dev.testkit.harness.PearlSpread.set(true);
+        // trap-preplan-1130: the bundled per-speed walks would win over his turned saved walk; this case is about that one
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("com.killer560.hub.autotrap.TrapPrePlans", "testOff", true));
         try {
             String own = ctx.computeOnClient(mc -> installOwnRoute());
             System.out.println("[" + NAME + "] his own route: " + own);
@@ -58,6 +60,7 @@ public class SimTrapSavedWall1130Tests implements FabricClientGameTest {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
+            ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("com.killer560.hub.autotrap.TrapPrePlans", "testOff", false));
             dev.testkit.harness.PearlSpread.set(false);
             ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.staticCall(STORE, "getInstance"), "remove",
                     new Class<?>[]{String.class}, new Object[]{"Old Trap"}));
