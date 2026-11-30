@@ -132,7 +132,7 @@ final class HxWireDump {
         }
         int first = 0;
         for (int k = 0; k < all.size(); k++) {
-            if (all.get(k).contains("<")) {
+            if (all.get(k).contains("Grim")) {
                 first = Math.max(0, k - before);
                 break;
             }
