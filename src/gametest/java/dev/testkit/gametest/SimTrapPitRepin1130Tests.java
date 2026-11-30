@@ -48,10 +48,17 @@ public class SimTrapPitRepin1130Tests implements FabricClientGameTest {
                         f.add(tag + ": " + wall);
                         return;
                     }
-                    long mark = LogTap.mark();
-                    List<String> bodyFails = new ArrayList<>();
-                    SimTrapRoutes1121Tests.body(c, bodyFails, trap, rr, tag, north);
-                    check(f, bodyFails, mark, tag);
+                    // speed 400: a speed the bundled table holds (the test player's own 100 is in it too, but a
+                    // short table made for this case may hold only 400)
+                    SimTrapPrePlan1130Tests.setSpeed(c, 400);
+                    try {
+                        long mark = LogTap.mark();
+                        List<String> bodyFails = new ArrayList<>();
+                        SimTrapRoutes1121Tests.body(c, bodyFails, trap, rr, tag, north);
+                        check(f, bodyFails, mark, tag);
+                    } finally {
+                        SimTrapPrePlan1130Tests.setSpeed(c, 100);
+                    }
                 });
             }
         } catch (Throwable t) {

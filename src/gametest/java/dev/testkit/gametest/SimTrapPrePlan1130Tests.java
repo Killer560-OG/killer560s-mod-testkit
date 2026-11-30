@@ -67,7 +67,7 @@ public class SimTrapPrePlan1130Tests implements FabricClientGameTest {
         System.out.println("[" + NAME + "] PASS");
     }
 
-    private static void setSpeed(ClientGameTestContext ctx, int speed) {
+    static void setSpeed(ClientGameTestContext ctx, int speed) {
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
             var uuid = mc.player.getUUID();
