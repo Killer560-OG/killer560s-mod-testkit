@@ -60,7 +60,7 @@ final class HxBeamsExit1129Cases {
     }
 
     static void register(Session s) {
-        for (String a : new String[]{"idle", "use", "dig", "swap", "tp", "twice"}) {
+        for (String a : new String[]{"idle", "use", "dig", "swap", "tp", "twice", "usebare"}) {
             s.test("1129-hx-beamsexit-same-" + a, c -> same(c, a));
         }
     }
@@ -136,7 +136,7 @@ final class HxBeamsExit1129Cases {
             return;
         }
         SameTick.Act act = switch (a) {
-            case "use" -> SameTick.Act.USE_CLICK;
+            case "use", "usebare" -> SameTick.Act.USE_CLICK;
             case "dig" -> SameTick.Act.DIG;
             case "swap" -> SameTick.Act.SWAP;
             case "tp" -> SameTick.Act.TP;
@@ -221,7 +221,7 @@ final class HxBeamsExit1129Cases {
                 hitTick = -1;
                 usesAfterDig = 0;
                 lantern = lamp;
-                pending = nodes;
+                pending = a.equals("usebare") ? null : nodes; // DIAG usebare: no hit, no warp
                 legs++;
                 boolean landed = false;
                 for (int t = 0; t < 60 && !landed; t++) {
@@ -254,6 +254,10 @@ final class HxBeamsExit1129Cases {
                 c.ctx().waitTicks(4);
             }
             int landedWarps = warps(c) - warps0;
+            if (a.equals("usebare")) {
+                c.note("DIAG usebare: his clicks, the legs' teleports and aims, no hit and no warp");
+                return;
+            }
             for (String g : gaps) {
                 c.note(g);
             }
