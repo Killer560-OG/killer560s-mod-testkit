@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-29T20:38:01",
- "modSource": "lane-p4style-puzhud-1129b",
- "modGitSha": "43710bdf07f4e295580f45240b1023557c6dfedd",
+ "generatedAt": "2026-11-29T21:29:03",
+ "modSource": "lane-ac-instaclear-quiz-1129",
+ "modGitSha": "3620cacd615df268e1f8b137205cca4113844822",
  "modSourceDirty": false,
- "count": 1001,
+ "count": 998,
  "byKind": {
   "dynamic": 11,
   "element": 63,
-  "field": 881,
+  "field": 878,
   "local": 46
  },
  "unresolved": 161,
@@ -792,18 +792,6 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^(?:[^\\\\sA-Za-z0-9]{1,3} )?(Crypt Undead|Prince) \\\\d{1,4}(?:\\\\.\\\\d{1,3})?[kMB]?❤$\""
-  },
-  {
-   "id": "autoroutes.RouteExecutor#CHARGES",
-   "cls": "autoroutes.RouteExecutor",
-   "field": "CHARGES",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/autoroutes/RouteExecutor.java",
-   "line": 121,
-   "regex": "Charges: (\\d+)/(\\d+)",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"Charges: (\\\\d+)/(\\\\d+)\""
   },
   {
    "id": "autoroutes.RouteNode#SIZE",
@@ -3206,18 +3194,6 @@
    "expr": "\"^The BLOOD DOOR has been opened!?$\""
   },
   {
-   "id": "dungeonalerts.BreakerChargesHud#CHARGES",
-   "cls": "dungeonalerts.BreakerChargesHud",
-   "field": "CHARGES",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/dungeonalerts/BreakerChargesHud.java",
-   "line": 27,
-   "regex": "Charges: (\\d{1,4})/(\\d{1,4})",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"Charges: (\\\\d{1,4})/(\\\\d{1,4})\""
-  },
-  {
    "id": "dungeonalerts.ClassColors#TAB_REGEX",
    "cls": "dungeonalerts.ClassColors",
    "field": "TAB_REGEX",
@@ -3230,12 +3206,12 @@
    "expr": "\"^\\\\[\\\\d+] (?:\\\\[[^]]+] )*([A-Za-z0-9_]{1,16}) .*\\\\((\\\\w+)(?: (\\\\w+))?\\\\)$\""
   },
   {
-   "id": "dungeonbreaker.DungeonBreakerFeature#CHARGES_PATTERN",
-   "cls": "dungeonbreaker.DungeonBreakerFeature",
-   "field": "CHARGES_PATTERN",
+   "id": "dungeonbreaker.BreakerCharges#CHARGES",
+   "cls": "dungeonbreaker.BreakerCharges",
+   "field": "CHARGES",
    "index": null,
-   "file": "src/main/java/com/killer560/hub/dungeonbreaker/DungeonBreakerFeature.java",
-   "line": 21,
+   "file": "src/main/java/com/killer560/hub/dungeonbreaker/BreakerCharges.java",
+   "line": 26,
    "regex": "Charges: (\\d+)/(\\d+)",
    "flags": null,
    "kind": "field",
@@ -3300,18 +3276,6 @@
    "flags": null,
    "kind": "field",
    "expr": "\"\\\\b\\\\d+(?:\\\\.\\\\d+)?[kmb]\\\\b|\\\\b\\\\d{1,3}(?:,\\\\d{3})+\\\\b|\\\\bx\\\\d+\\\\b|\\\\b\\\\d+x\\\\b\""
-  },
-  {
-   "id": "dungeonextras.BreakerAuraFeature#CHARGES_PATTERN",
-   "cls": "dungeonextras.BreakerAuraFeature",
-   "field": "CHARGES_PATTERN",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/dungeonextras/BreakerAuraFeature.java",
-   "line": 58,
-   "regex": "Charges: (\\d+)/(\\d+)",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"Charges: (\\\\d+)/(\\\\d+)\""
   },
   {
    "id": "dungeonextras.BreakerAuraStore#SAFE_NAME",
@@ -5287,7 +5251,7 @@
    "field": "ACTION_BAR_SECRETS",
    "index": null,
    "file": "src/main/java/com/killer560/hub/livemap/LiveMapFeature.java",
-   "line": 123,
+   "line": 126,
    "regex": "(\\d{1,4})/(\\d{1,4}) Secrets",
    "flags": null,
    "kind": "field",
@@ -5299,7 +5263,7 @@
    "field": "COLOUR_CODE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/livemap/LiveMapFeature.java",
-   "line": 124,
+   "line": 127,
    "regex": "§.",
    "flags": null,
    "kind": "field",
