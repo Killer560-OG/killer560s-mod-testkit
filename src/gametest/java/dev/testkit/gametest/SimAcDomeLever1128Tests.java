@@ -237,7 +237,7 @@ public class SimAcDomeLever1128Tests implements FabricClientGameTest {
         }
     }
 
-    private static int captureRotation(String name) {
+    static int captureRotation(String name) {
         Object r = ModUnderTest.staticCall(ROOM_LIBRARY, "get", new Class<?>[]{String.class}, new Object[]{name});
         return (Integer) ModUnderTest.staticCall("com.killer560.hub.roomsim.RoomCaptureRotation", "of",
                 new Class<?>[]{r.getClass()}, new Object[]{r});
@@ -248,7 +248,7 @@ public class SimAcDomeLever1128Tests implements FabricClientGameTest {
                 new Class<?>[]{String.class, int.class, int.class, int.class}, new Object[]{"Dome", x, y, z});
     }
 
-    private static int roomNamed(Object layout, String name) {
+    static int roomNamed(Object layout, String name) {
         int n = (Integer) ModUnderTest.call(layout, "roomCount", new Class<?>[]{}, new Object[]{});
         for (int r = 0; r < n; r++) {
             if (name.equals(ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{r}))) {
