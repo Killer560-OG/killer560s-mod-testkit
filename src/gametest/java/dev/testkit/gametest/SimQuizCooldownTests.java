@@ -218,6 +218,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             return;
         }
         teleport(ctx, outside, "outside the room, answer known");
+        hover(ctx, true);   // outside the room there is void: without this he falls 150 blocks while question 1 comes due
         // The answer holograms are gone for good (Hypixel's are not up when he arrives): removed from the client every tick.
         for (int t = 0; t < 400 && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "answerable")); t++) {
             ctx.runOnClient(SimQuizCooldownTests::dropHolograms);
@@ -233,11 +234,18 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setQuizDelayMs", 0);
         });
         ctx.runOnClient(SimQuizCooldownTests::dropHolograms);
-        // He WALKS in (a teleport would start ActionGate's 6-tick settle and hide the press time): east, three blocks.
+        // He comes back in by teleport (the entry is logged at once; ActionGate's 6-tick settle follows, so the fix presses at
+        // about +7, origin's hologram wait at +10 or later because the holograms are held off for the first 10 ticks).
+        hover(ctx, false);
         ctx.runOnClient(mc -> {
-            mc.player.setYRot(-90f);
-            mc.player.setXRot(0f);
-            mc.options.keyUp.setDown(true);
+            var server = mc.getSingleplayerServer();
+            var uuid = mc.player.getUUID();
+            server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(uuid);
+                if (sp != null) {
+                    sp.teleportTo(in[0], in[1], in[2]);
+                }
+            });
         });
         // Hypixel's answer holograms come up some ticks after he is in the room (the 11-29 run: 15 ticks): they are held off
         // for the first 10 ticks in it. Origin's hologram wait then presses 10+ ticks after the entry; the fix presses at once.
@@ -255,7 +263,6 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
                 if (entry < 0 && m.find()) {
                     entry = Long.parseLong(m.group(1));
                     inAt = t;
-                    ctx.runOnClient(mc -> mc.options.keyUp.setDown(false));
                 }
                 m = QL_PRESS.matcher(l);
                 if (press < 0 && m.find()) {
@@ -268,16 +275,30 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
                         .anyMatch(e -> e instanceof ArmorStand && e.getName().getString().contains("ⓒ")));
             }
         }
-        ctx.runOnClient(mc -> mc.options.keyUp.setDown(false));
         println(FAST, "entry at server tick " + entry + ", press at " + press + ", holograms up " + holograms);
         if (holograms) {
             failures.add("the answer holograms were still up: the case did not test their absence");
         }
         if (entry < 0 || press < 0) {
             failures.add("no [QuizLog] entry (" + entry + ") or Auto Quiz press (" + press + ") in 20 ticks of entering");
-        } else if (press - entry > 2) {
-            failures.add("Auto Quiz pressed " + (press - entry) + " tick(s) after he entered (want 2 or fewer)");
+        } else if (press - entry > 8) {
+            failures.add("Auto Quiz pressed " + (press - entry) + " tick(s) after he entered (want 8 or fewer: the settle is 7)");
         }
+    }
+
+    /** No gravity for the player on both sides, so a spot over void holds him. */
+    private static void hover(ClientGameTestContext ctx, boolean on) {
+        ctx.runOnClient(mc -> {
+            mc.player.setNoGravity(on);
+            var server = mc.getSingleplayerServer();
+            var uuid = mc.player.getUUID();
+            server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(uuid);
+                if (sp != null) {
+                    sp.setNoGravity(on);
+                }
+            });
+        });
     }
 
     private static void dropHolograms(Minecraft mc) {
