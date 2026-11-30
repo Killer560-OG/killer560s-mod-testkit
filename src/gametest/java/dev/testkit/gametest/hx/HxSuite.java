@@ -45,6 +45,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxGreenStart1122Cases.register(s);
                     HxGreenWarp1126Cases.register(s);
                     HxQuizWarp1129Cases.register(s);
+                    HxQuizMinions1129Cases.register(s);
                     HxSocialCases.register(s);
                     HxHudCases.register(s);
                     HxBatCases.register(s); // 521-523, the Murkbat bat bonus (own block)
