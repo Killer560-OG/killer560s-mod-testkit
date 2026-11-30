@@ -52,6 +52,8 @@ final class HxGreenWarp1126Cases {
 
     /** The floor; returns the two stands (feet blocks) 10 apart. */
     private static BlockPos[] stage(Session c, boolean target) {
+        // An earlier case in this session may have started a run (Mort); a real new run is a new world with none.
+        Mod.setField("witherdoors.WitherDoorsFeature", "mortLevel", null);
         dungeon(c);
         BlockPos door = (BlockPos) Mod.staticCall("livemap.DungeonLayout", "doorBlock", 1);
         int x = door.getX();
