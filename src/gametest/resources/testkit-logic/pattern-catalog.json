@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-30T07:26:00",
- "modSource": "lane-tk-pubkey-offline-1130",
- "modGitSha": "0328f817174d14548a1126a05124b1e87eb00927",
+ "generatedAt": "2026-11-30T07:50:31",
+ "modSource": "lane-wb-sneakage-tick-1130",
+ "modGitSha": "a9f5c960d3314c3f67e39e732e6ff2839ebbf9ea",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
