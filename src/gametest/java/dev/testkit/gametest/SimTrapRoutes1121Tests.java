@@ -429,6 +429,7 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
         double y6 = Double.NaN;   // trap-preplan-1130: his height as #6 begins; the pit exit is timed from 10 under it
         int fallAt = -1;
         int leftAt = -1;
+        int completeAt = -1;
         for (int t = 0; t < 1400 && !done; t++) {
             ctx.waitTicks(1);
             double y = ctx.computeOnClient(mc -> mc.player.getY());
@@ -514,6 +515,9 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             // the route started: New Trap is judged on its whole run (newtrap-route7), Old Trap's 10 s are logged only
             done |= beganAt >= 0 && t > beganAt + 600;
             int c = ctx.computeOnClient(mc -> ((Number) ModUnderTest.staticCall(ROUTE_EXEC, "completions")).intValue());
+            if (completeAt < 0 && c > completionsBefore) {
+                completeAt = t;
+            }
             boolean left = lines.stream().anyMatch(l -> l.contains("[AutoTrap] left " + trap));
             // trap-preplan-1130: New Trap's last node lies past its door, so leaving the room after #7 ends its route
             done |= c > completionsBefore || (left && lines.stream().anyMatch(l -> l.contains("Node " + lastNodeTag)
@@ -554,6 +558,15 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             SUMMARY.add(tag + " route: " + run);
             // trap-preplan-1130: ticks from 10 blocks into the drop through #6's hole until he has left the room
             int exitTicks = fallAt < 0 || leftAt < 0 ? -1 : leftAt - fallAt;
+            if (exitTicks < 0 && fallAt >= 0 && completeAt >= 0) {
+                // a route that ends inside the room (the old New Trap #8): how long it took and where it left him
+                Vec3 rel = ctx.computeOnClient(mc -> (Vec3) ModUnderTest.staticCall(ROUTE_COORDS, "toRelative",
+                        new Class<?>[]{newFrame(trap, cr).getClass(), Vec3.class},
+                        new Object[]{newFrame(trap, cr), mc.player.position()}));
+                println(String.format(java.util.Locale.US, "%s pit route ended in the room after %d ticks at %.2f %.2f %.2f",
+                        tag, completeAt - fallAt, rel.x, rel.y, rel.z));
+                SUMMARY.add(tag + " pit route ended in the room after " + (completeAt - fallAt) + " ticks");
+            }
             println(tag + " pit exit ticks " + exitTicks);
             SUMMARY.add(tag + " pit exit ticks " + exitTicks);
             if (exitTicks < 0 || exitTicks > PIT_EXIT_TICKS) {
