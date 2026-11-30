@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-30T04:01:48",
- "modSource": "lane-shotedit2-1129",
- "modGitSha": "aac92a14496326b4bc8e7387ade9ca55a2ef3379",
+ "generatedAt": "2026-11-30T04:16:35",
+ "modSource": "lane-dome-ledge-nochain-1129",
+ "modGitSha": "2659cb5f63bcfef1e3af59e7233e1e176764c64c",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
