@@ -120,13 +120,20 @@ public class SimTrapPrePlanGen1130Tests implements FabricClientGameTest {
             return;
         }
         ctx.waitTicks(20);
-        String started = ctx.computeOnClient(mc -> rot == 0
+        String probe = System.getenv("TESTKIT_PREPLAN_PROBE");
+        String started = probe != null ? (rot != 0 ? "skipped" : ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall(GEN,
+                "probe", new Class<?>[]{net.minecraft.client.Minecraft.class, net.minecraft.client.player.LocalPlayer.class,
+                        String.class, double.class}, new Object[]{mc, mc.player, probe, budget})))
+                : ctx.computeOnClient(mc -> rot == 0
                 ? (String) ModUnderTest.staticCall(GEN, "plan", new Class<?>[]{net.minecraft.client.Minecraft.class,
                         net.minecraft.client.player.LocalPlayer.class, int.class, int.class, int.class, double.class},
                 new Object[]{mc, mc.player, lo, hi, threads, budget})
                 : (String) ModUnderTest.staticCall(GEN, "verify", new Class<?>[]{net.minecraft.client.Minecraft.class,
                         net.minecraft.client.player.LocalPlayer.class, int.class}, new Object[]{mc, mc.player, threads}));
         System.out.println("[" + NAME + "] " + tag + ": " + started);
+        if (started.equals("skipped")) {
+            return;
+        }
         if (!started.startsWith("started")) {
             failures.add(tag + ": " + started);
             return;
