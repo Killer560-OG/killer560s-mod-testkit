@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-30T12:39:25",
- "modSource": "lane-witherdragons-512",
- "modGitSha": "a7fd0154c8aa3cbda8bb3caab2cdce5356c19fad",
+ "generatedAt": "2026-11-30T15:30:03",
+ "modSource": "lane-menuclose-1129a",
+ "modGitSha": "2faacdd56701b5414f647f067d9ca4be871a6038",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
