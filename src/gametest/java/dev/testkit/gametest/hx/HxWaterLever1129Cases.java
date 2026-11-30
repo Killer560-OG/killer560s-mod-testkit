@@ -11,7 +11,7 @@ import java.util.Locale;
 /**
  * SAME-TICK GRIM CASES for Auto Water Board's lever clicks, which the board recovery (mod waterboard-fail-1129: a failed
  * board's levers clicked back, then its solution again) sends many more of. {@code AutoWater.leverClickForTest} sends one
- * click the way the lever step does (ActionGate's gate, then the use) on a floor lever two blocks in front of him, every
+ * click the way the lever step does (ActionGate's gate, then the use; a held click retried next tick) on a floor lever two blocks in front of him, every
  * 4 ticks (ticked at START where the autos run). Cheat jar only.
  * <ul>
  *   <li>1129-same-waterlever-use / -swap: his right click / scroll 4-5 every tick: both reach the wire in one server tick.</li>
@@ -27,6 +27,7 @@ final class HxWaterLever1129Cases {
     private static volatile boolean twice;
     private static volatile BlockPos lever;
     private static volatile int tickNo;
+    private static volatile int nextLever;
     private static final java.util.List<Integer> CLICK_TICKS = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
     private static boolean hooked;
     private static java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prevTap;
@@ -51,8 +52,11 @@ final class HxWaterLever1129Cases {
             ClientTickEvents.START_CLIENT_TICK.register(mc -> {
                 tickNo++;
                 BlockPos at = lever;
-                if (driving && at != null && mc.player != null && tickNo % 4 == 0) {
-                    Mod.staticCall(WATER, "leverClickForTest", at);
+                // A click ActionGate holds (his attack took the tick) is tried again next tick, as the lever step does.
+                if (driving && at != null && mc.player != null && tickNo >= nextLever) {
+                    if (Boolean.TRUE.equals(Mod.staticCall(WATER, "leverClickForTest", at))) {
+                        nextLever = tickNo + 4;
+                    }
                     if (twice) {
                         Mod.staticCall(WATER, "leverClickForTest", at);
                     }
