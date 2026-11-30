@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-30T04:39:49",
- "modSource": "lane-ap-startnode-arm-1129",
- "modGitSha": "6795da9bb57b3eb9cbde70e8092853607481eeac",
+ "generatedAt": "2026-11-30T04:53:45",
+ "modSource": "lane-ar-batnode-nobat-1129",
+ "modGitSha": "d0bc7e4a2acc95082075b7a74a32cceb45c2734b",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
