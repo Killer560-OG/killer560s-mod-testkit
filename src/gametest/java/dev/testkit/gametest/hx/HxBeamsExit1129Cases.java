@@ -187,6 +187,12 @@ final class HxBeamsExit1129Cases {
                     return null;
                 });
                 c.ctx().waitTicks(3);
+                if (a.equals("usebare")) { // DIAG: is the mod holding the view, and did the aim stay?
+                    int legNo = leg;
+                    c.note(c.onClient(mc -> "DIAG leg " + (legNo + 1) + " t" + mc.level.getGameTime() + ": ViewFreeze held "
+                            + Mod.staticCall("util.ViewFreeze", "isHeld") + ", look " + mc.player.getYRot() + "/"
+                            + mc.player.getXRot()));
+                }
                 if (leg == 0) {
                     st = act == null ? null : c.onClient(mc -> SameTick.start(act,
                             act == SameTick.Act.USE_CLICK || act == SameTick.Act.DIG ? 2 : 1, HxBeamsExit1129Cases::feature,
