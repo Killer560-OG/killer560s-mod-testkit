@@ -9,7 +9,7 @@ import java.util.List;
  * levers, the solver timed them on client ticks, so the last two went ~37 water ticks early and the board never finished.
  * Mod waterboard-fail-1129 times the levers on server ticks and puts a failed board back (levers clicked back, water
  * drained, solved again), up to two resets a visit for the auto. Played by {@link SimPuzzleSolveTests.Base} on the sim's
- * Water Board, forced to board 1 / wool 014 ({@code SimWaterPuzzle.forceBoardForTest}):
+ * Water Board with wool 014 forced ({@code SimWaterPuzzle.forceBoardForTest}; the stall case also on board 1):
  * <ul>
  *   <li>93-solve-waterboard-stall1129: a 37-tick server stall ({@code PerTickServerClock.holdForTest}, the sim's water
  *       holds with it) right after the third counted click. Must solve with no reset, and the stall must have happened
@@ -44,7 +44,7 @@ public final class SimWaterRecover1129Tests {
 
         @Override
         SolveExtra extra() {
-            return new Extra(0) {
+            return new Extra(1, 0) {
                 long heldAt = -1;
                 long clockAt;
                 long lag = -1;
@@ -85,7 +85,7 @@ public final class SimWaterRecover1129Tests {
 
         @Override
         SolveExtra extra() {
-            return new Extra(1) {
+            return new Extra(-1, 1) {
                 @Override
                 String check(ClientGameTestContext ctx, int solvedAt, int resets) {
                     if (resets < 1) return "the solver never called the spoiled board failed";
@@ -112,7 +112,7 @@ public final class SimWaterRecover1129Tests {
 
         @Override
         SolveExtra extra() {
-            return new Extra(3) {
+            return new Extra(-1, 3) {
                 int gaveUpAt = -1;
                 int countedThen;
                 boolean clickedAfter;
@@ -142,18 +142,21 @@ public final class SimWaterRecover1129Tests {
 
     /** Forces board 1 / 014 and spoils the first {@code spoil} runs; {@link #check} judges with the resets seen. */
     private abstract static class Extra extends SolveExtra {
+        private final int board;
         private final int spoil;
         private int resetsBefore;
         private String summary = "not evaluated";
 
-        Extra(int spoil) {
+        /** {@code board} -1 keeps the room's own markers (board 0): forcing the markers can race the client's first read. */
+        Extra(int board, int spoil) {
+            this.board = board;
             this.spoil = spoil;
         }
 
         @Override
         void begin(String name, long mark) {
             super.begin(name, mark);
-            ModUnderTest.staticCall(SIM, "forceBoardForTest", new Class<?>[]{int.class, String.class}, new Object[]{1, "014"});
+            ModUnderTest.staticCall(SIM, "forceBoardForTest", new Class<?>[]{int.class, String.class}, new Object[]{board, "014"});
             ModUnderTest.staticCall(SIM, "spoilRunsForTest", new Class<?>[]{int.class}, new Object[]{spoil});
             resetsBefore = (Integer) ModUnderTest.staticCall(SOLVER, "recoverySerial");
         }
@@ -174,13 +177,13 @@ public final class SimWaterRecover1129Tests {
         @Override
         String verdict(ClientGameTestContext ctx, int solvedAt) {
             int resets = (Integer) ModUnderTest.staticCall(SOLVER, "recoverySerial") - resetsBefore;
-            ModUnderTest.staticCall(SIM, "forceBoardForTest", new Class<?>[]{int.class, String.class}, new Object[]{-1, null});
-            ModUnderTest.staticCall(SIM, "spoilRunsForTest", new Class<?>[]{int.class}, new Object[]{0});
+            ModUnderTest.staticCall(SIM, "clearForTest");
             List<String> lines = LogTap.since(mark);
-            boolean board = lines.stream().anyMatch(l -> l.contains("solution computed: board 1 wool slots 014"));
-            summary = "board 1/014 " + (board ? "read" : "NOT read") + ", " + resets + " failed board(s) seen, solved "
+            String want = "solution computed: board " + (board < 0 ? 0 : board) + " wool slots 014";
+            boolean read = lines.stream().anyMatch(l -> l.contains(want));
+            summary = want.substring(20) + (read ? " read" : " NOT read") + ", " + resets + " failed board(s) seen, solved "
                     + (solvedAt >= 0);
-            if (!board) return "the solver never read board 1 / 014";
+            if (!read) return "the solver never logged '" + want + "'";
             return check(ctx, solvedAt, resets);
         }
 

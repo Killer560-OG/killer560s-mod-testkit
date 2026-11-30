@@ -71,9 +71,18 @@ final class HxWaterLever1129Cases {
             setblock(c, x, y, z, "minecraft:lever[face=floor,facing=north]");
             c.waitUntil("the lever on the client", mc -> mc.level.getBlockState(new BlockPos(x, y, z))
                     .getBlock() instanceof net.minecraft.world.level.block.LeverBlock, 100);
+            boolean attack = act == SameTick.Act.ATTACK;
+            if (attack) {
+                // His left click needs an entity under the crosshair: an armor stand on the lever's block, looked at above
+                // the lever (survival, so his hits never break it).
+                c.server().command("gamemode survival @p");
+                c.server().command(String.format(Locale.ROOT, "summon armor_stand %d.5 %d %d.5 {Invulnerable:1b,NoGravity:1b}", x, y, z));
+                c.waitUntil("the armor stand on the client", mc -> !mc.level.getEntitiesOfClass(
+                        net.minecraft.world.entity.decoration.ArmorStand.class, new net.minecraft.world.phys.AABB(x, y, z, x + 1, y + 2, z + 1)).isEmpty(), 100);
+            }
             c.onClient(mc -> {
                 mc.player.getInventory().setSelectedSlot(4);
-                double dx = x + 0.5 - mc.player.getX(), dy = y + 0.2 - mc.player.getEyeY(), dz = z + 0.5 - mc.player.getZ();
+                double dx = x + 0.5 - mc.player.getX(), dy = y + (attack ? 1.3 : 0.2) - mc.player.getEyeY(), dz = z + 0.5 - mc.player.getZ();
                 float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
                 mc.player.setYRot(mc.player.getYRot() + net.minecraft.util.Mth.wrapDegrees(yaw - mc.player.getYRot()));
                 mc.player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
@@ -129,6 +138,10 @@ final class HxWaterLever1129Cases {
                 return null;
             });
             setblock(c, x, y, z, "minecraft:air");
+            if (act == SameTick.Act.ATTACK) {
+                c.server().command("kill @e[type=armor_stand]");
+                c.server().command("gamemode creative @p");
+            }
             for (int s : new int[]{4, 5}) {
                 c.hx().give(s, "minecraft:air");
             }
