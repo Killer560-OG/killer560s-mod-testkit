@@ -580,7 +580,15 @@ public class CoopFloorTests implements FabricClientGameTest {
     }
 
     private static Object loopCount(ClientGameTestContext ctx) {
-        return ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS + "PartyLoop", "memberCount", new Class<?>[0], new Object[0]));
+        return ctx.computeOnClient(mc -> {
+            try {
+                var fl = Class.forName(AS + "PartyLoop").getDeclaredField("PEERS");
+                fl.setAccessible(true);
+                return ((java.util.Map<?, ?>) fl.get(null)).size();   // peers heard (him not included)
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("no PartyLoop.PEERS: " + e, e);
+            }
+        });
     }
 
     private static Object firstIn(ClientGameTestContext ctx, String room) {
@@ -615,7 +623,7 @@ public class CoopFloorTests implements FabricClientGameTest {
         CoopSync.put("host-loop", loopWire(ctx));
         Object heard = loopHear(ctx, CoopSync.await(ctx, "guest-loop", 300));
         expect(f, facts, "host read the guest's dg.v1.loop", heard != null, true);
-        expect(f, facts, "host's loop has both players", loopCount(ctx), 2);
+        expect(f, facts, "host's loop table holds the guest", loopCount(ctx), 1);
 
         // A puzzle room of this floor, and a spot outside it the host waits at (another cell, 30 blocks off).
         Object[] pick = ctx.computeOnClient(mc -> {
@@ -652,8 +660,16 @@ public class CoopFloorTests implements FabricClientGameTest {
         teleport(ctx, s, guestName, c.getX() + 0.5, c.getY() + 4, c.getZ() + 0.5);
         CoopSync.put("host-room", room);
         String gl = guestName.toLowerCase(Locale.ROOT);
-        expect(f, facts, "host's map sees the guest in " + room + " first", until(ctx, mc -> gl.equals(
-                ModUnderTest.staticCall(OCC, "firstIn", new Class<?>[]{String.class}, new Object[]{room})), 300), true);
+        boolean seen = until(ctx, mc -> gl.equals(
+                ModUnderTest.staticCall(OCC, "firstIn", new Class<?>[]{String.class}, new Object[]{room})), 300);
+        facts.add("host's map teammates: " + ctx.computeOnClient(mc -> {
+            List<String> out = new ArrayList<>();
+            ModUnderTest.staticCall("com.killer560.hub.livemap.RoomStatus", "forEachTeammate",
+                    new Class<?>[]{java.util.function.ObjIntConsumer.class},
+                    new Object[]{(java.util.function.ObjIntConsumer<String>) (n, cell) -> out.add(n + "@" + cell)});
+            return out + " party " + ModUnderTest.staticCall("com.killer560.hub.leapmenu.PartyTracker", "teammates");
+        }));
+        expect(f, facts, "host's map sees the guest in " + room + " first", seen, true);
         ctx.waitTicks(20);
         long mark = LogTap.mark();
         teleport(ctx, s, hostName, c.getX() + 2.5, c.getY() + 4, c.getZ() + 0.5);
@@ -677,7 +693,7 @@ public class CoopFloorTests implements FabricClientGameTest {
         Object heard = loopHear(ctx, CoopSync.await(ctx, "host-loop", 900));
         expect(f, facts, "guest read the host's dg.v1.loop", heard != null, true);
         CoopSync.put("guest-loop", loopWire(ctx));
-        expect(f, facts, "guest's loop has both players", loopCount(ctx), 2);
+        expect(f, facts, "guest's loop table holds the host", loopCount(ctx), 1);
         String room = CoopSync.await(ctx, "host-room", 300).trim();
         if (!room.equals("none")) {
             long mark = LogTap.mark();
