@@ -283,6 +283,10 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
                 new Class<?>[]{String.class, classOf(AUTO_TRAP + "$Mode")},
                 new Object[]{trapName, ModUnderTest.enumValue(AUTO_TRAP + "$Mode", "FULL")}));
         writeRoutes(ctx, Map.of(otherName, route(ctx, other, standIn(ctx, other))));
+        // The mode defaults to Just Cleared since 11-22 (bundled routes; Old Trap's starts with a BOOM this player has no
+        // Superboom for): Party plays the selected mode, so select the Full Trap slot the capture just filled.
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO_TRAP, "setSelectedMode", new Class<?>[]{String.class,
+                classOf(AUTO_TRAP + "$Mode")}, new Object[]{trapName, ModUnderTest.enumValue(AUTO_TRAP + "$Mode", "FULL")}));
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO_TRAP, "setEnabled", new Class<?>[]{boolean.class},
                 new Object[]{true}));
         boolean usable = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AUTO_TRAP, "usable",
@@ -552,7 +556,7 @@ public class SimAutopilot2Tests implements FabricClientGameTest {
         boolean picked = r.log.stream().anyMatch(l -> l.contains("[Autopilot] ") && l.contains("pick KEY"));
         boolean pickedUp = r.log.stream().anyMatch(l -> l.contains("[AutoSecret] key: picked up"));
         boolean chat = r.log.stream().anyMatch(l -> l.contains("has obtained Wither Key!"));
-        boolean clicked = r.log.stream().anyMatch(l -> l.contains("right-clicked the wither door"));
+        boolean clicked = r.log.stream().anyMatch(l -> l.contains("clicked the wither door at")); // left or right: a left-click tap since 11-22
         boolean open = ctx.computeOnClient(mc -> mc.level.getBlockState(doorLock).isAir());
         boolean ran = r.log.stream().anyMatch(l -> l.contains("[AutoSecret] route " + target.name() + " finished"));
         String pickup = ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(SIM_KEYS, "lastPickup")));
