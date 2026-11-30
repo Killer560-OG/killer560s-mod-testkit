@@ -210,6 +210,10 @@ final class HxBeamsExit1129Cases {
                         }
                     };
                     tapped = true;
+                    c.onClient(mc -> {
+                        HxWireDump.start();
+                        return null;
+                    });
                 }
                 List<Object> nodes = c.onClient(mc -> path(mc, start, goal));
                 digTick = -1;
@@ -255,6 +259,17 @@ final class HxBeamsExit1129Cases {
             }
             c.note("beams exit " + a + ": " + good + " of " + legs + " legs good, " + landedWarps
                     + " warp(s) landed on the server");
+            List<String> mism = new ArrayList<>();
+            int lookBad = c.onClient(mc -> HxWireDump.lookMismatches(mism));
+            c.note("wire: " + lookBad + " tick(s) whose movement look was not the look of its use_item");
+            for (String m : mism) {
+                c.note("  mismatch " + m);
+            }
+            if (lookBad > 0) {
+                for (String w : c.onClient(mc -> HxWireDump.lines(40, 120))) {
+                    c.note("  wire " + w);
+                }
+            }
             if (tapped) {
                 dev.testkit.harness.PacketTrace.tap = prevTap;
                 tapped = false;
@@ -272,6 +287,10 @@ final class HxBeamsExit1129Cases {
             if (tapped) {
                 dev.testkit.harness.PacketTrace.tap = prevTap;
             }
+            c.onClient(mc -> {
+                HxWireDump.stop();
+                return null;
+            });
             if (st != null) {
                 SameTick st2 = st;
                 c.onClient(mc -> {
