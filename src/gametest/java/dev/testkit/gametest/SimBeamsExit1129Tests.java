@@ -40,6 +40,11 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
      * the air (a jump, inside the tick the last hit is logged) before the autopilot decides. Same bound.
      */
     static final String NAME_FAR = "1129-sim-beams-exit-far";
+    /**
+     * {@code -air}: his floor (Long Hall, a mob room, next door), the same jump at the last hit: the clear next door goes to
+     * Auto Clear, whose trip to the room waited "to land" until trap-beams-again-1129. Same bound.
+     */
+    static final String NAME_AIR = "1129-sim-beams-exit-air";
     private static volatile int airLifts;
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
@@ -56,7 +61,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         List<String> failed = new ArrayList<>();
-        for (String name : new String[]{NAME, NAME_MISS, NAME_FAR}) {
+        for (String name : new String[]{NAME, NAME_MISS, NAME_FAR, NAME_AIR}) {
             if (!Scenario.skip(name)) {
                 try {
                     one(ctx, name, NAME_MISS.equals(name));
@@ -252,8 +257,9 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         });
         ctx.waitTicks(10);
         boolean far = NAME_FAR.equals(name);
+        boolean air = far || NAME_AIR.equals(name);
         airLifts = 0;
-        if (far) {
+        if (air) {
             LogTap.onModLine = msg -> {
                 net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                 if (msg.contains("Beams: last hit sent") && mc.player != null && mc.isSameThread()) {
@@ -342,7 +348,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         if (miss && !back) {
             failures.add("the last hit was dropped but the autopilot never came back for it");
         }
-        if (far) {
+        if (air) {
             String clear = log.stream().filter(l -> l.contains("[AutoSecret] autopilot: clear ")).findFirst().orElse("none");
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\((\\d+) room\\(s\\) away\\)").matcher(clear);
             int away = m.find() ? Integer.parseInt(m.group(1)) : -1;
@@ -352,8 +358,9 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             if (airLifts != 1) {
                 failures.add("he was put in the air " + airLifts + " time(s) at the last hit, not once - nothing measured");
             }
-            if (away < 2) {
-                failures.add("the first clear after the puzzle was not two or more rooms away (" + clear + ")");
+            if (far ? away < 2 : away != 1) {
+                failures.add("the first clear after the puzzle was not " + (far ? "two or more rooms" : "one room")
+                        + " away (" + clear + ")");
             }
             if (refused) {
                 failures.add("the map refused the trip from the air (\"would not path\")");
