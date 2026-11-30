@@ -28,7 +28,7 @@ import java.util.Locale;
  *   "CLICK ME!" reads 1 - which is also exactly {@code time*20} ticks after the water lever's own click. Must be
  *   &lt;= 1.</li>
  *   <li>a lever click followed by a warp (an item use before the next lever click): the use must go on the very next
- *   tick (gap 1).</li>
+ *   tick (gap 1, or 2 when AutoReposition waits one tick for the sneak to age: mod fd183aef1).</li>
  * </ul>
  * Not vacuous: needs the room solved (the base verdict), 2+ timed clicks and 2+ click-then-warp pairs measured.
  */
@@ -342,7 +342,7 @@ public final class SimWaterTimingTests {
                     long gap = use - c.tick();
                     worstGap = Math.max(worstGap, gap);
                     line += "; next warp's use " + gap + " tick(s) after the click";
-                    if (gap != 1) {
+                    if (gap < 1 || gap > 2) { // 2: AutoReposition waits a tick for the sneak to age when no look lands from both eyes (mod fd183aef1)
                         bad.add("click " + c.index() + "'s warp went " + gap + " tick(s) after it");
                     }
                 }
