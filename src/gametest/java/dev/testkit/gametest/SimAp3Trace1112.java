@@ -80,19 +80,26 @@ final class SimAp3Trace1112 {
         } finally {
             video = false;
         }
-        say("video: " + frames + " frames in " + frameDir);
+        say("video: " + frames + " frames in " + frameDir + ", client ticks per frame 0/1/2/3+: " + java.util.Arrays.toString(ticksPerFrame));
     }
 
-    /** One game tick; as footage, three frames at partial ticks 1/3, 2/3 and 1 (60 fps of game time). */
+    private static final int[] ticksPerFrame = new int[4];
+
+    /**
+     * One game tick. As footage one screenshot is the tick (a screenshot advances the client by a tick, measured 11-30: three
+     * of them per waitTick ran the route 4-5 ticks per trace row), so the clip is 20 frames of game time per second; the
+     * video build interpolates it to 60.
+     */
     private static void tick(ClientGameTestContext ctx) {
-        ctx.waitTick();
-        if (video) {
-            for (int k = 1; k <= 3; k++) {
-                ctx.takeScreenshot(net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions
-                        .of(String.format(Locale.ROOT, "frame_%05d", frames++)).disableCounterPrefix().withDeltaTicks(k / 3f)
-                        .withDestinationDir(frameDir));
-            }
+        if (!video) {
+            ctx.waitTick();
+            return;
         }
+        int before = ctx.computeOnClient(mc -> mc.player == null ? 0 : mc.player.tickCount);
+        ctx.takeScreenshot(net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions
+                .of(String.format(Locale.ROOT, "frame_%05d", frames++)).disableCounterPrefix().withDestinationDir(frameDir));
+        int d = ctx.computeOnClient(mc -> mc.player == null ? 0 : mc.player.tickCount) - before;
+        ticksPerFrame[Math.max(0, Math.min(3, d))]++;
     }
 
     static void run(ClientGameTestContext ctx, List<String> f) throws Exception {
