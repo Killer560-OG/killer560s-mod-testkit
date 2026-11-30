@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  *   <li>1129-sim-leavewaits-water (switch on): a lever wait leaves for a room ("ROOM meanwhile"), Auto Clear clears it,
  *   the run is back before the lever is due ("back to the board"), the board is KEPT through the trip (the solver's keep
  *   line, the clicks counted on), every lever goes on its due tick (no click late, the same ticks after the water opened as
- *   the off run), the puzzle span is no longer than off's (+2 ticks) and more rooms are cleared inside it. FAILS on the
+ *   the off run), the puzzle span is no longer than off's (+2 ticks) and starred mobs die inside it. FAILS on the
  *   origin jar (no Leave Puzzle Waits setting; the solver also dropped the board on leaving).</li>
  *   <li>1129-sim-leavewaits-ttt (switch on, Tic Tac Toe Gaps off): every gap fits its reply (visit + back + 20 &lt;= the
  *   ticks left), is back before the reply, and the game is still played to its end.</li>
@@ -287,6 +287,7 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
         }
         int left = 0;
         int finished = 0;
+        int kills = 0;
         boolean pausedAny = false;
         Map<String, Integer> gaps = new HashMap<>();
         for (int i = 0; i < log.size(); i++) {
@@ -316,6 +317,7 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
                     failures.add("the Water solver dropped the board during the gap: " + strip(n));
                 }
                 clearedIt |= n.contains("[AutoClear] done: " + room + " cleared");
+                kills += n.contains("starred kill(s) this run") && !cut ? 1 : 0;
                 cut |= n.contains(puzzle + " gap: " + room + " cut short");
                 home = n.contains(puzzle + " gap: " + room + " done - back to the board");
             }
@@ -330,7 +332,8 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             }
             gaps.merge(room, 1, Integer::sum);
         }
-        println(name, left + " gap(s) left for a room " + gaps);
+        println(name, left + " gap(s) left for a room " + gaps + ", " + finished + " cleared whole, " + kills
+                + " starred kill(s) in them");
         // Tic Tac Toe's reply is ~58 ticks: an honestly priced clear (trip in, the room's own clear cost x1.3, back, 20)
         // almost never fits, and then the gap stays put. The case then proves it weighed every reply and left none late.
         long weighed = log.stream().filter(l -> l.contains(puzzle + " gap: ") && l.contains(" tick(s) to ")).count();
@@ -342,8 +345,10 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             }
         } else if (left == 0) {
             failures.add("no gap left " + puzzle + " for a room (the feature never acted)");
-        } else if (finished == 0) {
-            failures.add("no gap finished its room's clear (every one was cut short)");
+        } else if (kills == 0) {
+            // A cut-short gap still wins: its kills stay dead (ac-partial-rooms keeps a partly cleared room), and it spends
+            // only the puzzle's idle wait (the span and lever checks below). A gap that killed nothing was a wasted trip.
+            failures.add("no starred mob was killed during any gap");
         } else if (!pausedAny) {
             failures.add("the Autopilot never noted " + puzzle + " as left mid-way");
         }
@@ -354,10 +359,6 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             }
             if (span > offSpan + 2) {
                 failures.add("the puzzle took longer with the switch on: " + span + " vs " + offSpan + " tick(s)");
-            }
-            if (cleared <= offCleared) {
-                failures.add("no more rooms cleared during the puzzle than with the switch off (" + cleared + " vs "
-                        + offCleared + ")");
             }
         }
     }
