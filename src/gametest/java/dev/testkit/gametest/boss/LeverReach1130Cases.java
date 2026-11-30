@@ -69,7 +69,7 @@ final class LeverReach1130Cases {
         public String toString() {
             return String.format(Locale.ROOT, "%-34s box %.3f entry %.3f off %5.1f deg  clicks %d  lever %-3s  flags %d%s%s",
                     label, box, entry, angle, clicks, flipped ? "ON" : "off", flags.size(),
-                    flags.isEmpty() ? "" : " " + trim(flags.get(0)), shared.isEmpty() ? "" : "  [" + shared + "]");
+                    flags.isEmpty() ? "" : " " + String.join(" | ", flags.stream().limit(3).map(f -> trim(f)).toList()), shared.isEmpty() ? "" : "  [" + shared + "]");
         }
     }
 
@@ -88,6 +88,7 @@ final class LeverReach1130Cases {
         s.testExpectingFlags("1130-leverreach-angle-use", c -> angle(c, SameTick.Act.USE));
         s.testExpectingFlags("1130-leverreach-angle-swap", c -> angle(c, SameTick.Act.SWAP));
         s.testExpectingFlags("1130-leverreach-angle-attack", c -> angle(c, SameTick.Act.ATTACK));
+        s.testExpectingFlags("1130-leverreach-quoi", LeverReach1130Cases::quoi);
     }
 
     private static String trim(String s) {
@@ -389,6 +390,129 @@ final class LeverReach1130Cases {
             }
             summarize(c, act, rows, "angle");
         } finally {
+            cleanup(c);
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------ QUOI style
+
+    private static final double[] CENTERS = {4.5, 5.0, 5.3, 5.5, 5.7, 6.0};
+    private static final double[] OFFS = {0, 45, 90, 135, 180};
+
+    /** The eye (feet y 124, z in line with the lever) whose distance to the cell's MIDDLE is {@code d}. */
+    private static Vec3 eyeForCenter(Elev e, double d) {
+        Vec3 mid = center(e.cell());
+        double lo = LX - 14, hi = LX + 0.5;
+        double ez = e.z + 0.5;
+        for (int i = 0; i < 60; i++) {
+            double m = (lo + hi) / 2;
+            if (new Vec3(m, FEET_Y + EYE, ez).distanceTo(mid) > d) {
+                lo = m;
+            } else {
+                hi = m;
+            }
+        }
+        return new Vec3(hi, FEET_Y + EYE, ez);
+    }
+
+    /**
+     * Reference-mod style click (quoi-ref): no turn, the look stays on the walk yaw with the lever {@code off} degrees off
+     * it, one use_item_on whose hit is where the eye-to-middle ray enters the cube. Standing, or with W held three ticks
+     * before the click (the start is placed so the eye is at {@code cd} from the middle when the click goes out). The row's
+     * "entry" is the eye-to-middle distance at the click.
+     */
+    private static Row quoiTrial(Session c, Elev e, double cd, double off, boolean run, double step, String label) {
+        BlockPos cell = e.cell();
+        Vec3 want = eyeForCenter(e, cd);
+        float yaw = Mth.wrapDegrees((float) (lookAt(want, center(cell))[0] + off));
+        double dx = -Math.sin(Math.toRadians(yaw)), dz = Math.cos(Math.toRadians(yaw));
+        Vec3 start = run ? new Vec3(want.x - dx * step, want.y, want.z - dz * step) : want;
+        c.server().command("setblock " + LX + " " + e.cellY + " " + e.z + " " + LEVER);
+        c.waitUntil("the lever reset", mc -> mc.level.getBlockState(cell).getBlock() instanceof LeverBlock
+                && !mc.level.getBlockState(cell).getValue(LeverBlock.POWERED), 60);
+        LeverBest1112Cases.standAt(c, start.x, FEET_Y, start.z, yaw, 0f);
+        c.onClient(mc -> {
+            mc.player.setYRot(yaw);
+            mc.player.setXRot(0f);
+            return null;
+        });
+        c.ctx().waitTicks(4);
+        int f0 = c.scenario().flags().size();
+        WireCapture.describe = LeverBest1112Cases::describe;
+        WireCapture.start();
+        double[] geo = new double[3];
+        try {
+            if (run) {
+                keys(c, true);
+                c.ctx().waitTicks(3);
+            }
+            c.onClient(mc -> {
+                Vec3 eye = mc.player.getEyePosition();
+                BlockHitResult h = cubeHit(cell, eye, center(cell));
+                geo[0] = Math.sqrt(new AABB(cell).distanceToSqr(eye));
+                geo[1] = eye.distanceTo(center(cell));
+                geo[2] = Math.toDegrees(Math.acos(Mth.clamp(mc.player.getViewVector(1f).dot(center(cell).subtract(eye).normalize()), -1, 1)));
+                c.check(h != null, label + ": no cube hit to click");
+                mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, h);
+                return null;
+            });
+            c.ctx().waitTicks(2);
+        } finally {
+            keys(c, false);
+        }
+        c.ctx().waitTicks(8);
+        WireCapture.stop();
+        long clicks = WireCapture.snapshot().stream().map(WireCapture.Sent::text)
+                .filter(w -> w.startsWith("use_item_on") && w.contains(cell.toShortString())).count();
+        boolean flipped = c.onClient(mc -> mc.level.getBlockState(cell).getValue(LeverBlock.POWERED));
+        List<String> all = c.scenario().flags();
+        return new Row(label, geo[0], geo[1], geo[2], (int) clicks, flipped,
+                new ArrayList<>(all.subList(Math.min(f0, all.size()), all.size())), "");
+    }
+
+    private static void keys(Session c, boolean forward) {
+        c.onClient(mc -> {
+            mc.options.keyUp.setDown(forward);
+            return null;
+        });
+    }
+
+    private static void quoi(Session c) throws Exception {
+        List<AutoCloseable> undo = new ArrayList<>();
+        try {
+            setup(c, undo);
+            // W held three ticks from rest: how far the eye has moved when the click goes out.
+            LeverBest1112Cases.standAt(c, 24.5, FEET_Y, 127.5, 90f, 0f);
+            Vec3 p0 = c.onClient(mc -> mc.player.position());
+            keys(c, true);
+            c.ctx().waitTicks(3);
+            Vec3 p1 = c.onClient(mc -> mc.player.position());
+            keys(c, false);
+            c.ctx().waitTicks(10);
+            double step = Math.sqrt((p1.x - p0.x) * (p1.x - p0.x) + (p1.z - p0.z) * (p1.z - p0.z));
+            c.note("W held 3 ticks from rest moves the player " + step);
+            c.check(step > 0.1, "W moved the player only " + step);
+            List<Row> rows = new ArrayList<>();
+            Row ctl = quoiTrial(c, LEVEL, 3.5, 0, false, step, "control c=3.50 off 0 stand");
+            rows.add(ctl);
+            c.check(ctl.clean() && ctl.flipped() && ctl.clicks() >= 1, "the control click did not go clean: " + ctl);
+            for (Elev e : new Elev[]{LEVEL, ABOVE}) {
+                for (boolean run : new boolean[]{false, true}) {
+                    for (double cd : CENTERS) {
+                        for (double n : OFFS) {
+                            Row r = quoiTrial(c, e, cd, n, run, step, e.name() + (run ? " run" : " stand") + " c=" + f2(cd) + " off " + (int) n);
+                            rows.add(r);
+                            c.check(r.clicks() >= 1, r.label() + ": no use_item_on on the wire");
+                            if (!r.clean()) {
+                                drain(c, e);
+                            }
+                        }
+                    }
+                }
+            }
+            summarize(c, null, rows, "quoi (entry column = eye to the lever's middle)");
+        } finally {
+            keys(c, false);
             cleanup(c);
         }
     }
