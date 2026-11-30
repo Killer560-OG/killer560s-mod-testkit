@@ -111,7 +111,11 @@ final class HxHideLow1129Cases {
             int casts0 = count(c, "casts");
             int circles0 = count(c, "circles");
             if (act != null) {
-                st = c.onClient(mc -> SameTick.start(act, 2, HxHideLow1129Cases::feature, 4, 5));
+                // His click every 3rd tick for a use or an attack: the wait gives his click its tick (the body goes back to
+                // his look, our use waits), and its turn-then-use needs two ticks free of his click, which a click every
+                // 2nd tick never leaves; the other acts stay every 2nd tick.
+                int every = act == SameTick.Act.USE_CLICK || act == SameTick.Act.ATTACK ? 3 : 2;
+                st = c.onClient(mc -> SameTick.start(act, every, HxHideLow1129Cases::feature, 4, 5));
             }
             c.onClient(mc -> {
                 Mod.staticCall(HIDE, "testHealHere", Boolean.TRUE);
