@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-30T09:07:13",
- "modSource": "lane-ap-blood-melon-1129",
- "modGitSha": "af1ffb6ba4160a536306b390cbd4ceb6856cb66f",
+ "generatedAt": "2026-11-30T10:00:25",
+ "modSource": "lane-greenwarp-order-1130",
+ "modGitSha": "ff73521d043aa77c7801ecc791b33f5a9c68e6c2",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
