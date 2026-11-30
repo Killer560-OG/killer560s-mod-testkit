@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-30T07:04:25",
- "modSource": "lane-quizminions-1129",
- "modGitSha": "5007a55273df503286c238236fec90751bf4b869",
+ "generatedAt": "2026-11-30T07:26:00",
+ "modSource": "lane-tk-pubkey-offline-1130",
+ "modGitSha": "0328f817174d14548a1126a05124b1e87eb00927",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
