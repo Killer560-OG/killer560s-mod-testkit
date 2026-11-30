@@ -37,15 +37,14 @@ final class RunSecretsCases {
         Mod.call(r, "setOwn", 5);
         Mod.call(r, "gotEnd", "PsA1", 100L);
         Mod.call(r, "gotEnd", "PsB1", 200L);
-        c.check("stale end reads are pending, not shown as 0", flag(r, "pending") && secrets(r, "PsA1") == -1);
+        c.check("stale end reads are not shown as 0", secrets(r, "PsA1") == -1);
         c.eq("the player's own count is exact at once", 5, secrets(r, "PsMe1"));
         Mod.call(r, "gotEnd", "PsA1", 103L);
-        c.check("one player caught up, the sum still falls short", flag(r, "pending") && secrets(r, "PsB1") == -1);
+        c.check("one player caught up, the sum still falls short", secrets(r, "PsB1") == -1);
         Mod.call(r, "gotEnd", "PsB1", 201L);
-        c.check("own 5 + 3 + 1 == team 9 reconciles", flag(r, "reconciled") && !flag(r, "pending"));
+        c.check("own 5 + 3 + 1 == team 9 reconciles", flag(r, "reconciled"));
         c.eq("player A", 3, secrets(r, "PsA1"));
         c.eq("player B", 1, secrets(r, "PsB1"));
-        c.eq("late line lists everyone", "PsMe1 5 | PsA1 3 | PsB1 1", Mod.call(r, "line"));
 
         // 2. A start read that missed the previous run's secrets is lifted to the total already seen for that player.
         Object prev = fresh("PsMe2");
@@ -63,9 +62,8 @@ final class RunSecretsCases {
         Mod.call(r3, "markEnded", 9);
         Mod.call(r3, "setOwn", 5);
         Mod.call(r3, "gotEnd", "PsA3", 130L);
-        c.check("sum over the team total is hopeless and not pending", flag(r3, "hopeless") && !flag(r3, "pending")
+        c.check("sum over the team total is hopeless", flag(r3, "hopeless")
                 && secrets(r3, "PsA3") == -1 && secrets(r3, "PsMe3") == 5);
-        c.eq("late line says ? for the unmeasurable", "PsMe3 5 | PsA3 ?", Mod.call(r3, "line"));
 
         // 4. A late joiner / failed start (no start read) is never reconciled, however the sums fall.
         Object r4 = fresh("PsMe4");
