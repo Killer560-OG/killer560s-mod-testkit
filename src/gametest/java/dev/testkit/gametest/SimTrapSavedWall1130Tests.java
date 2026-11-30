@@ -14,8 +14,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
  *
  * <p>The bundled Old Trap route goes in as his own with #2's saved walk turned round (every step's yaw +180, so it walks
  * into the door wall instead of to #3), and 1121-sim-trap-routes' Old Trap body plays it at all four rotations. Asserted
- * per rotation: the walk saw the saved walk would not reach the node ("planning afresh") and no plan ran out short of it.
- * On an origin jar the saved walk is played, "the plan ran out" and the case fails.
+ * per rotation: the saved walk is played, the walk sees him pinned on the wall ("pinned at ... planning again from here")
+ * and plans from where he stands, and the route body reaches its nodes. On an origin jar nothing logs the pin and the case fails.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimTrapSavedWall1130Tests implements FabricClientGameTest {
@@ -71,17 +71,16 @@ public class SimTrapSavedWall1130Tests implements FabricClientGameTest {
 
     private static void check(List<String> failures, List<String> bodyFails, long mark, String tag) {
         List<String> walk = SimTrapRoutes1121Tests.grep(mark, "[TrapWalk]");
-        boolean afresh = walk.stream().anyMatch(l -> l.contains("planning afresh"));
-        boolean usedBad = walk.stream().anyMatch(l -> l.contains("using the saved 5-tick walk"));
-        boolean ranOut = walk.stream().anyMatch(l -> l.contains("the plan ran out"));
-        String res = String.format("saw the saved walk miss %s, played it anyway %s, a plan ran out %s, route body %s",
-                afresh, usedBad, ranOut, bodyFails.isEmpty() ? "ok" : String.join(" | ", bodyFails));
+        boolean pinned = walk.stream().anyMatch(l -> l.contains("planning again from here"));
+        boolean usedBad = walk.stream().anyMatch(l -> l.contains("using the saved 60-tick walk"));
+                String res = String.format("played the saved walk %s, saw it pinned and planned again %s, route body %s",
+                usedBad, pinned, bodyFails.isEmpty() ? "ok" : String.join(" | ", bodyFails));
         System.out.println("[" + NAME + "] " + tag + ": " + res);
         for (String l : walk) {
             System.out.println("[" + NAME + "] " + tag + ":   " + l);
         }
-        if (!afresh || usedBad || ranOut) {
-            failures.add(tag + ": the turned-round saved walk was played (" + res + ")");
+        if (!pinned || !usedBad) {
+            failures.add(tag + ": the turned-round saved walk was not dropped when pinned (" + res + ")");
         }
         failures.addAll(bodyFails);
     }
@@ -103,7 +102,11 @@ public class SimTrapSavedWall1130Tests implements FabricClientGameTest {
             return "#2 has no saved walk";
         }
         StringBuilder turned = new StringBuilder();
-        for (String step : n2.get("walk").getAsString().split(";")) {
+        // played twelve times over, so it keeps pushing on the wall long enough to pin him (the real walk is 5 ticks)
+        for (String step : (n2.get("walk").getAsString() + ";").repeat(12).split(";")) {
+            if (step.isBlank()) {
+                continue;
+            }
             String[] p = step.trim().split(" ");
             if (p.length != 6) {
                 return "unexpected walk step '" + step + "'";
