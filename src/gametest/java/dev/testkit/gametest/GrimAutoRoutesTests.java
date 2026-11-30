@@ -1416,18 +1416,29 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 tpRel(ctx, 15.5, 12.5, 180f, 0f);
                 boolean started = waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
                         EXECUTOR, "isRunning")));
-                boolean crossed = waitFor(ctx, 300, () -> logHas(m, "crossed the way out") || logHas(m, "refused after"));
-                Vec3 end = relPos(ctx);
-                double vz = ctx.computeOnClient(mc -> mc.player.getDeltaMovement().horizontalDistance());
+                // he leaves the room before the way out's box (Auto Routes stops at "room unknown"): where he was, and how fast,
+                // on the last tick the room was still known
+                Vec3[] last = {new Vec3(Double.NaN, 0, Double.NaN)};
+                double[] lastV = {0};
+                boolean crossed = waitFor(ctx, 300, () -> {
+                    Vec3 r = relPos(ctx);
+                    if (!Double.isNaN(r.x)) {
+                        last[0] = r;
+                        lastV[0] = ctx.computeOnClient(mc -> mc.player.getDeltaMovement().horizontalDistance());
+                    }
+                    return outOfRoom(m) || logHas(m, "refused after");
+                });
+                Vec3 end = last[0];
+                double vz = lastV[0];
                 List<Sample> s = stopSampling(ctx);
                 c.note(String.format(Locale.ROOT, "run %d: started %s, crossed %s at rel (%.2f, %.2f) speed %.3f - %s", run,
                         started, crossed, end.x, end.z, vz, logLine(m, "walk ends at")));
                 check(started, "run " + run + ": the route never started from #1");
-                check(crossed && logHas(m, "crossed the way out"), "run " + run + ": the walk did not cross the way out ("
+                check(crossed && outOfRoom(m), "run " + run + ": the walk did not cross the way out ("
                         + logLine(m, "[TrapWalk]") + ")");
                 check(!logHas(m, "align starts") && !logHas(m, "aligning onto"), "run " + run
                         + ": an align ran on the way out");
-                check(end.z < -3.4 && vz > 0.1, String.format(Locale.ROOT, "run %d: he was not crossing past the door at "
+                check(end.z < -0.5 && vz > 0.1, String.format(Locale.ROOT, "run %d: he was not crossing past the door at "
                         + "speed as the walk ended (rel z %.2f, speed %.3f)", run, end.z, vz));
                 noteFlags(c, s);
                 if (run == 1 && st != null) {
@@ -11304,6 +11315,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.waitTicks(1);
         }
         return cond.get();
+    }
+
+    /** The trap walk crossed its way out, or the route stopped because he left the room on it. */
+    private static boolean outOfRoom(long m) {
+        return logHas(m, "crossed the way out") || logHas(m, "the route stopped (room unknown)")
+                || logHas(m, "the route stopped (left the trap room)");
     }
 
     private static boolean logHas(long mark, String text) {
