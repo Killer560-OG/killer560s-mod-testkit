@@ -167,6 +167,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1129-logic-apestimate-routeedit", AdaptiveEst1129Cases::routeEdit);
         LogicCase.runOffClient(ctx, "1129-logic-apestimate-untimed", AdaptiveEst1129Cases::untimed);
         LogicCase.runOffClient(ctx, "1129-logic-trap-room-needed", TrapRoom1129Cases::needed);
+        LogicCase.runOffClient(ctx, "1130-logic-ap-frontier", RoomPick1130Cases::frontier);
+        LogicCase.runOffClient(ctx, "1130-logic-ap-puzzle-factor", RoomPick1130Cases::puzzleFactor);
         LogicCase.runOffClient(ctx, "1129-logic-autopilot-score-overshoot", ScoreOvershoot1129Cases::overshoot);
         LogicCase.run(ctx, "1104-logic-leapcore", LeapCore1104Cases::leapCore);
         LogicCase.run(ctx, "1104-logic-leapcore-suppress", LeapCore1104Cases::suppress);
