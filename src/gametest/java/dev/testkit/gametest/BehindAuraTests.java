@@ -37,8 +37,11 @@ public class BehindAuraTests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        secretAuraLever(ctx, "419-behind-secret-aura-lever", -520, true);
-        secretAuraLever(ctx, "420-front-secret-aura-lever", -560, false);
+        secretAuraLever(ctx, "419-behind-secret-aura-lever", -520, true, null);
+        secretAuraLever(ctx, "420-front-secret-aura-lever", -560, false, null);
+        // aura-rotate-modes-1130: Rotate sends a look and draws nothing; No Rotate sends no rotation (flags are listed, not judged).
+        secretAuraLever(ctx, "1130-aura-rotate-secret-behind", -600, true, Boolean.FALSE);
+        secretAuraLever(ctx, "1130-aura-norotate-secret-behind", -640, true, Boolean.TRUE);
     }
 
     private static boolean cheat() {
@@ -49,7 +52,7 @@ public class BehindAuraTests implements FabricClientGameTest {
         }
     }
 
-    private void secretAuraLever(ClientGameTestContext ctx, String name, int baseX, boolean behind) {
+    private void secretAuraLever(ClientGameTestContext ctx, String name, int baseX, boolean behind, Boolean noRotate) {
         if (Scenario.skip(name)) {
             return;
         }
@@ -79,8 +82,17 @@ public class BehindAuraTests implements FabricClientGameTest {
                             start[0], start[1], start[2], start[3]));
                     float[] worstCamera = {0f};
                     PacketWatch.start();
+                    if (noRotate != null) {
+                        dev.testkit.harness.WireCapture.describe = p -> p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket m
+                                ? (Float.isNaN(m.getYRot(Float.NaN)) ? "pos" : "rot")
+                                : p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket ? "useon" : "other";
+                        dev.testkit.harness.WireCapture.start();
+                    }
                     ctx.runOnClient(mc -> {
                         Object cfg = ModUnderTest.config(CHEAT_CFG);
+                        if (noRotate != null) {
+                            ModUnderTest.set(cfg, "setAuraNoRotate", noRotate);
+                        }
                         ModUnderTest.set(cfg, "setAuraLevers", true);
                         ModUnderTest.set(cfg, "setAuraRange", 4.5);
                         ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
@@ -101,6 +113,17 @@ public class BehindAuraTests implements FabricClientGameTest {
                     }
                     PacketWatch.stop();
                     ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+                    int rots = 0;
+                    int clicks = 0;
+                    if (noRotate != null) {
+                        for (dev.testkit.harness.WireCapture.Sent w : dev.testkit.harness.WireCapture.snapshot()) {
+                            rots += "rot".equals(w.text()) ? 1 : 0;
+                            clicks += "useon".equals(w.text()) ? 1 : 0;
+                        }
+                        dev.testkit.harness.WireCapture.stop();
+                        dev.testkit.harness.WireCapture.describe = null;
+                        ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setAuraNoRotate"));
+                    }
                     boolean flipped = ctx.computeOnClient(mc -> mc.level.getBlockState(lever).getValue(LeverBlock.POWERED));
                     float[] end = ctx.computeOnClient(mc -> new float[]{mc.player.getYRot(), mc.player.getXRot()});
                     List<String> flags = scenario.flags();
@@ -121,6 +144,21 @@ public class BehindAuraTests implements FabricClientGameTest {
                     }
                     if (PacketWatch.totalUses() == 0) {
                         throw new AssertionError("Secret Aura sent nothing - the result would mean nothing");
+                    }
+                    if (noRotate != null) {
+                        scenario.log("wire: " + clicks + " use_item_on, " + rots + " rotation moves, GrimAC " + flags.size() + " line(s)");
+                        if (clicks < 1) {
+                            throw new AssertionError("no use_item_on on the wire");
+                        }
+                        if (noRotate) {
+                            if (rots != 0) {
+                                throw new AssertionError("No Rotate sent " + rots + " rotation move(s)");
+                            }
+                            return;
+                        }
+                        if (rots < 1 || !flipped || !flags.isEmpty()) {
+                            throw new AssertionError("Rotate: rotation moves " + rots + ", flipped " + flipped + ", flags " + flags.size());
+                        }
                     }
                     if (worstCamera[0] > 0.01f) {
                         throw new AssertionError("the camera moved " + worstCamera[0] + " degrees");
