@@ -218,6 +218,9 @@ final class HxBloodCampCases {
             s.test("1129-same-bloodcorner-" + a.name().toLowerCase(Locale.ROOT), c -> sameTickOutside(c, a, 1, 3));
             s.test("1129-same-bloodportal-" + a.name().toLowerCase(Locale.ROOT), c -> samePortal(c, a));
         }
+        // Row names, spelled out for the train preflight (it greps each listed name): 1129-same-bloodbest-use,
+        // 1129-same-bloodbest-attack, 1129-same-bloodbest-swap, 1129-same-bloodbest-click, 1129-same-bloodcorner-use,
+        // 1129-same-bloodcorner-attack, 1129-same-bloodcorner-swap, 1129-same-bloodcorner-click.
         // bloodcamp-boomer-1129: Best Weapon (the hardest-hitting hotbar weapon, swapped to before the kill) and Kill
         // Silverfish (the Aura kills silverfish only with no blood mob to aim at), and Best Weapon's swap with his own
         // action in its tick.
