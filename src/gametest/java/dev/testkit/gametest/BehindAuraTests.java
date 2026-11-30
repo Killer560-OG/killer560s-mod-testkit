@@ -44,6 +44,10 @@ public class BehindAuraTests implements FabricClientGameTest {
         secretAuraLever(ctx, "1130-aura-norotate-secret-behind", -640, true, Boolean.TRUE);
     }
 
+    private interface Runner {
+        void run(ClientGameTestContext ctx, String name, java.util.function.BiConsumer<TestServer, Scenario> build, java.util.function.BiConsumer<TestServer, Scenario> body);
+    }
+
     private static boolean cheat() {
         try {
             return Class.forName("com.killer560.hub.BuildVariant").getField("CHEAT_FEATURES_ENABLED").getBoolean(null);
@@ -60,7 +64,8 @@ public class BehindAuraTests implements FabricClientGameTest {
         BlockPos lever = new BlockPos(baseX, SURFACE_Y + 1, BASE_Z + 3);
         float yaw = behind ? 180f : 0f; // yaw 0 faces +z (the lever), 180 has it directly behind
         Scenario.labelServerAs(DUNGEON_LABEL);
-        Scenario.runExpectingFlags(ctx, name,
+        Runner runner = noRotate == null ? Scenario::runExpectingFlags : Scenario::runJudgingOwnFlags;
+        runner.run(ctx, name,
                 (server, scenario) -> TestMap.on(server)
                         .platform(baseX, SURFACE_Y - 1, BASE_Z, 8)
                         .walls(4)
@@ -151,8 +156,12 @@ public class BehindAuraTests implements FabricClientGameTest {
                             throw new AssertionError("no use_item_on on the wire");
                         }
                         if (noRotate) {
-                            if (rots != 0) {
-                                throw new AssertionError("No Rotate sent " + rots + " rotation move(s)");
+                            if (rots != 0 || !flipped) {
+                                throw new AssertionError("No Rotate: rotation moves " + rots + ", flipped " + flipped);
+                            }
+                            // the label says it flags: only the look checks are accepted, any other line fails
+                            if (flags.stream().anyMatch(f -> !f.contains("RotationPlace") && !f.contains("Hitboxes"))) {
+                                throw new AssertionError("No Rotate drew a check besides RotationPlace/Hitboxes: " + flags);
                             }
                             return;
                         }
