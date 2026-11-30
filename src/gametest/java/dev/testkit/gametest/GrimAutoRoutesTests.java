@@ -455,6 +455,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // Warp Mode No Blink (flags Grim) sends the map path's and the route's warps in one real tick with no bank.
                 // It flags by design (GrimAC Timer), so these rows MEASURE: GrimAC's lines by check are printed and noted
                 // ("nobk ... GrimAC lines by check"), on default and experimental Grim, with his actions in the chain's tick.
+                // Rows (literal names for the ready line): 62-argrim-1130-nobk-map-same-use, 62-argrim-1130-nobk-map-same-swap,
+                // 62-argrim-1130-nobk-map-same-click, 62-argrim-1130-nobk-map-same-tp, 62-argrim-1130-autocatch-block-same-use,
+                // 62-argrim-1130-autocatch-block-same-attack, 62-argrim-1130-autocatch-block-same-swap,
+                // 62-argrim-1130-autocatch-block-same-click, 62-argrim-1130-autocatch-block-same-tp, 62-argrim-1130-autocatch-mobmove,
+                // 62-argrim-1130-autocatch-mobdeath (and 62-argrim-1130-autocatch-block below).
                 s.testExpectingFlags("62-argrim-1130-nobk-map", c -> noBlinkMw(c, () -> caseMapChain(c, true, null)));
                 s.testExpectingFlags("62-argrim-1130-nobk-route", c -> noBlinkMw(c, () -> caseChargedChain(c, false)));
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
@@ -477,7 +482,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // await with Auto Charge on, 3.6 off): a block change (a Superboom's wall, a crypt), a mob's move and a mob's
                 // death near him must show within 2 ticks while Auto Charge holds a bank (about 20 on origin), GrimAC clean,
                 // also with his action in the tick its held answers go.
-                for (String kind : List.of("block", "mobmove", "mobdeath")) {
+                for (String kind : List.of("block", "mobmove", "mobdeath")) { // 62-argrim-1130-autocatch-block
                     s.test("62-argrim-1130-autocatch-" + kind, c -> caseAutoCatch(c, kind, null));
                 }
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
