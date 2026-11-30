@@ -184,6 +184,29 @@ final class HxBloodCampCases {
             s.test("1118-same-bloodwalk-" + (who == 1 ? "rotate" : "norotate") + "-hiskeys",
                     c -> sameTickOutside(c, dev.testkit.gametest.SameTick.Act.USE, w2, 2));
         }
+        // bloodcamp-move-1129 (killer560's walking camp of 11-29): a looser look before the kill timer, the giant's aim height,
+        // human error while walking, shaped 180 turns, the look back to the middle and idle looks, Miss Percent.
+        s.test("1129-bloodmove-loose", HxBloodCampCases::moveLoose);
+        s.test("1129-bloodmove-giant", HxBloodCampCases::moveGiant);
+        s.test("1129-bloodmove-walk-aim", HxBloodCampCases::moveWalkAim);
+        s.test("1129-bloodmove-flick", HxBloodCampCases::moveFlick);
+        s.test("1129-bloodmove-idle", HxBloodCampCases::moveIdle);
+        s.test("1129-bloodmove-miss", HxBloodCampCases::moveMiss);
+        // Miss Percent 100: the early click with his own action in its tick; who 0 = Trigger Bot, 1 = Aura / Rotate. No TP rows: the
+        // 1118 TP rows never share a tick on the base jar either (bloodcamp-move-1129, origin 741c4e5a8, both PCs), so one here proves nothing.
+        for (int who = 0; who <= 1; who++) {
+            for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK}) {
+                final int w = who;
+                s.test("1129-same-bloodmiss-" + (who == 1 ? "rotate-" : "trigger-") + a.name().toLowerCase(Locale.ROOT), c -> {
+                    sameMiss = true;
+                    try {
+                        sameTickOutside(c, a, w);
+                    } finally {
+                        sameMiss = false;
+                    }
+                });
+            }
+        }
     }
 
     // ---- 1022 -------------------------------------------------------------------------------------------------------
@@ -4408,13 +4431,13 @@ final class HxBloodCampCases {
             List<String> back = c.onClient(HxBloodCampCases::autoBloodCampLabels);
             c.note("Never Miss OFF rows " + off + "; ON rows " + on + "; search hits with it ON " + hits + "; saved offset "
                     + eff[0] + ", in force " + eff[1] + "; OFF again " + back);
-            c.check(off.stream().anyMatch(l -> l.startsWith("Trigger Offset: +5t")), "Never Miss OFF: no Trigger Offset row");
+            c.check(off.stream().anyMatch(l -> l.startsWith("Trigger Offset: +5 ticks")), "Never Miss OFF: no Trigger Offset row");
             c.check(on.stream().noneMatch(l -> l.startsWith("Trigger Offset")), "Never Miss ON: Trigger Offset still shown");
             c.check(on.stream().anyMatch(l -> l.startsWith("Never Miss")), "Never Miss ON: the Never Miss row is gone");
             c.check(!hits.isEmpty(), "Never Miss ON: the menu search no longer finds Trigger Offset");
             c.check(eff[0] == 5 && eff[1] == 0, "Never Miss ON: saved offset " + eff[0] + " (want 5 kept), in force " + eff[1]
                     + " (want 0)");
-            c.check(back.stream().anyMatch(l -> l.startsWith("Trigger Offset: +5t")), "Never Miss OFF again: the row did not"
+            c.check(back.stream().anyMatch(l -> l.startsWith("Trigger Offset: +5 ticks")), "Never Miss OFF again: the row did not"
                     + " come back with its value");
         }
     }
@@ -4471,6 +4494,8 @@ final class HxBloodCampCases {
 
     /** The 1125-same-bloodcamp-nevermiss cases: the Trigger Bot run of {@link #sameTickOutside} with Never Miss on. */
     private static boolean sameNeverMiss;
+    /** The 1129-same-bloodmiss cases: Miss Percent 100, and the early click must have gone out. */
+    private static boolean sameMiss;
 
     private static void sameTickOutside(Session c, dev.testkit.gametest.SameTick.Act act, int who) {
         sameTickOutside(c, act, who, 0);
@@ -4498,6 +4523,10 @@ final class HxBloodCampCases {
                         .with(BC_CFG, "NeverMiss", true).with(BC_CFG, "WorkOutside", mode == 0).with(BC_CFG, "MoveAround", mode != 0)
                         .custom(() -> Mod.staticCall(BC, "setHumanClicks", true), () -> Mod.staticCall(BC, "setHumanClicks", false));
                 rememberAs(100);
+            }
+            if (sameMiss) {
+                s.with(BC_CFG, "MissPercent", 100);
+                c.onClient(mc -> Mod.staticCall(BC, "resetMissStats"));
             }
             if (mode != 0) {
                 c.server().command(WALK_PLATFORM + "minecraft:stone replace minecraft:air");
@@ -4542,7 +4571,10 @@ final class HxBloodCampCases {
             int clicks = 0;
             for (int run = 0; run < 2; run++) { // the second run of the feature right after the first
                 final int runNo = run;
-                Trip t = trip(c, Mob.HURTABLE, who == 0, mode != 0 ? 40 : 20, act != dev.testkit.gametest.SameTick.Act.CLICK && mode != 2 ? null : (tick, mc) -> {
+                if (sameMiss && who == 0) {
+                    nextSummonDelay = 3; // the mob at its due tick: the Trigger Bot's early click is at a crosshair with no mob in it yet
+                }
+                Trip t = trip(c, Mob.HURTABLE, who == 0, mode != 0 ? 40 : 20,act != dev.testkit.gametest.SameTick.Act.CLICK && mode != 2 ? null : (tick, mc) -> {
                     if (act == dev.testkit.gametest.SameTick.Act.CLICK) {
                         // A container open holds the Trigger Bot and the Aura (ActionGate): his clicks go, then it closes and they act.
                         if (tick == 0) {
@@ -4582,6 +4614,11 @@ final class HxBloodCampCases {
                 c.check(kt > 0 && tr > 1.0, "Move Around never moved him (key ticks " + kt + ", blocks " + tr + ") - nothing tested");
             }
             c.check(done.done() > 0, act + ": his action never went in (nothing tested)");
+            if (sameMiss) {
+                int[] m = c.onClient(mc -> (int[]) Mod.staticCall(BC, "missStats"));
+                c.note("Miss Percent 100: " + java.util.Arrays.toString(m) + " (rolls, planned, early clicks, kills after one)");
+                c.check(m[2] >= 1, act + ": Miss Percent 100 sent no early click (nothing tested): " + java.util.Arrays.toString(m));
+            }
             c.check(done.featureWindows() >= 2, act + ": only " + done.featureWindows() + " server ticks carried the feature's"
                     + " attack on the wire for " + clicks + " clicks (want one per run)");
             if (act == dev.testkit.gametest.SameTick.Act.CLICK) {
@@ -4924,8 +4961,14 @@ final class HxBloodCampCases {
             };
             List<Boolean> alive = new ArrayList<>();
             List<Boolean> onMob = new ArrayList<>();
+            // Mob one's landing, pinned at the first tick: endVector() returns any tracked trip's, so once the second spot is
+            // tracked it could hand back that one's empty spot and read mob one as dead (bloodMobs is a hash map).
+            Vec3[] firstEnd = {null};
             Trip k = trip(c, Mob.WEAK, false, 80, (i, mc) -> {
-                Vec3 e = endVector();
+                if (firstEnd[0] == null) {
+                    firstEnd[0] = endVector();
+                }
+                Vec3 e = firstEnd[0];
                 if (e == null) {
                     alive.add(false);
                     onMob.add(false);
@@ -4955,6 +4998,506 @@ final class HxBloodCampCases {
             c.check(second[0] != null && aliveTicks >= 5, "nothing tested: the first mob was dead " + aliveTicks + " ticks after the second spot");
             c.check(aliveOn >= aliveTicks * 0.9, "the Aura turned away from the mob it was killing (on it " + aliveOn + " of " + aliveTicks + ")");
         } finally {
+            c.hx().removeStands();
+        }
+    }
+
+    // ---- 1129: bloodcamp-move-1129 (killer560's walking camp of 11-29) ------------------------------------------------
+    // "before the kill timer it doesnt need to exactly follow them", "dont aim at his head", "sometimes it locks dead on
+    // it while rotating looking like kill aura", "the 180 flicks look kind of off", "preimptivley go back to the middle",
+    // "look around a hair and follow where watcher is doing sometimes or just sit still", "add in a miss percent".
+
+    private static final String GAZE = "bloodcamp.BloodCampGaze";
+
+    /** Degrees between his body look and the line from his eye to {@code p}. */
+    private static double errDeg(Minecraft mc, Vec3 p) {
+        float[] l = look(mc, p);
+        return Math.hypot(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - l[0]), mc.player.getXRot() - l[1]);
+    }
+
+    /** Opens the Kill Popup's kill timer {@code inTicks} from now (0 or less = open already); needs a greeting. */
+    private static void killTimerIn(Minecraft mc, int inTicks) {
+        long elapsed = (Long) Mod.staticCall(BC_MT, "elapsedSinceGreeting");
+        int lead = (Integer) Mod.call(Mod.cfg(BC_CFG), "getKillPopupLeadTicks");
+        Mod.setField(BC_MT, "moveAtElapsed", elapsed + lead + inTicks);
+    }
+
+    /**
+     * Item 1. A mob stands on its spot with the kill timer closed for 90 ticks: the look stays near it but is not pinned
+     * (mean error at least 1.5 degrees, under half a degree at most a fifth of the time, never over 60 away). Then the
+     * timer opens 20 ticks later and the first Aura click still goes within 3 ticks of it, never before.
+     */
+    private static void moveLoose(Session c) {
+        if (!Mod.isCheat()) {
+            c.note("legit jar: no Aura");
+            return;
+        }
+        try (HxKit.Settings s = base(c)) {
+            s.with(BC_CFG, "AuraEnabled", true).with(BC_CFG, "AuraRotate", true);
+            clearDecoys(c);
+            watcher(c, WATCHER_IN);
+            stand(c, AWAY_YAW, 10f);
+            greet(c);
+            c.onClient(mc -> {
+                killTimerIn(mc, 3000);
+                return null;
+            });
+            c.ctx().waitTicks(2);
+            boolean firstWave = c.onClient(mc -> (Boolean) Mod.staticCall("bloodcamp.BloodCampMoveTimer", "isFirstSpawns"));
+            int due = (int) Math.ceil((firstWave ? 40 : 0) + 38 + 0.8);
+            int openSet = due + 105;
+            int a0 = intStat(c, "auraAttacks");
+            List<Double> err = new ArrayList<>();
+            int[] firstAttack = {-1};
+            int[] openAt = {-1};
+            Trip t = trip(c, Mob.HURTABLE, false, 150, (tick, mc) -> {
+                Vec3 p = (Vec3) Mod.staticCall(BC, "lastAuraPoint");
+                err.add(p == null ? -1.0 : errDeg(mc, p));
+                if (tick == openSet) {
+                    killTimerIn(mc, 20);
+                }
+                // The gate as the mod sees it, read in the same client tick as the click count (the case's own tick count drifts under load).
+                if (openAt[0] < 0 && tick > openSet
+                        && (Boolean) Mod.staticCall(BC_MT, "killTimerAllows", Mod.staticCall(BC, "effectiveTriggerOffsetTicks", Mod.cfg(BC_CFG)))) {
+                    openAt[0] = tick;
+                }
+                if (firstAttack[0] < 0 && (Integer) Mod.staticCall(BC, "auraAttacks") > a0) {
+                    firstAttack[0] = tick;
+                }
+            });
+            double sum = 0;
+            double max = 0;
+            int n = 0;
+            int pinned = 0;
+            for (int i = due + 15; i < openSet - 2 && i < err.size(); i++) {
+                double e = err.get(i);
+                if (e < 0) {
+                    continue;
+                }
+                n++;
+                sum += e;
+                max = Math.max(max, e);
+                if (e < 0.5) {
+                    pinned++;
+                }
+            }
+            double mean = n == 0 ? 0 : sum / n;
+            int late = firstAttack[0] - openAt[0];
+            c.note(String.format(Locale.ROOT, "kill timer closed, mob on its spot: %d ticks, mean aim error %.2f deg, max %.1f, under 0.5 deg on %d ticks;"
+                    + " timer opened at tick %d (set at %d to open 20 later), first Aura click at tick %d (%d ticks after it); %s", n, mean, max, pinned, openAt[0], openSet, firstAttack[0], late, fmt(t)));
+            c.check(openAt[0] > openSet + 10, "nothing tested: the kill timer opened at tick " + openAt[0] + ", set at " + openSet);
+            c.check(t.tracked && n >= 60, "nothing tested: the Aura had a target on only " + n + " ticks before the kill timer");
+            c.check(mean >= 1.5, "before the kill timer the look was pinned on the mob (mean error " + mean + " deg, want 1.5 or more)");
+            c.check(pinned <= n / 5, "before the kill timer the look sat dead on the mob " + pinned + " of " + n + " ticks");
+            c.check(max <= 60.0, "before the kill timer the look left the mob's direction (" + max + " deg off)");
+            c.check(firstAttack[0] >= 0, "the Aura never clicked after the kill timer opened");
+            c.check(late >= 0 && late <= 3,"the first click came " + late + " ticks after the kill timer opened (want 0..3)");
+            c.check(!t.serverAttacks.isEmpty(), "no attack reached the server");
+        } finally {
+            c.onClient(mc -> {
+                Mod.staticCall(BC_MT, "worldChanged");
+                return null;
+            });
+            c.hx().removeStands();
+        }
+    }
+
+    /** Item 3. A giant is aimed at about a normal mob's eye height above its feet, a normal mob at its upper chest as before. */
+    private static void moveGiant(Session c) {
+        if (!Mod.isCheat()) {
+            return;
+        }
+        try {
+            c.server().command(String.format(Locale.ROOT, "summon giant %.1f 151 %.1f {Tags:[\"bc1015\"],NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b}", PX - 8, PZ));
+            c.server().command(String.format(Locale.ROOT, "summon husk %.1f 151 %.1f {Tags:[\"bc1015\"],NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b}", PX - 4, PZ + 3));
+            c.waitUntil("the giant is there", mc -> {
+                for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+                    if (e.getClass().getSimpleName().equals("Giant")) {
+                        return true;
+                    }
+                }
+                return false;
+            }, 100);
+            double[] r = c.onClient(mc -> {
+                double[] out = {-1, -1, -1, -1, -1};
+                for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+                    boolean giant = e.getClass().getSimpleName().equals("Giant");
+                    if (!giant && !(e.getClass().getSimpleName().equals("Husk"))) {
+                        continue;
+                    }
+                    Vec3 p = (Vec3) Mod.staticCall(BC, "aimPoint", e, e.getId());
+                    if (giant) {
+                        out[0] = p.y - e.getY();
+                        out[1] = e.getBoundingBox().getYsize();
+                        out[2] = Math.hypot(p.x - e.getX(), p.z - e.getZ());
+                    } else {
+                        out[3] = p.y - e.getY();
+                        out[4] = e.getBoundingBox().getYsize();
+                    }
+                }
+                return out;
+            });
+            c.note(String.format(Locale.ROOT, "giant %.1f blocks tall: aimed %.2f above its feet, %.2f from its middle; husk %.2f tall: aimed %.2f above its feet",
+                    r[1], r[0], r[2], r[4], r[3]));
+            c.check(r[1] > 6.0 && r[4] > 1.5, "nothing tested: no giant / husk on the client");
+            c.check(r[0] >= 1.3 && r[0] <= 1.95, "the giant is aimed at " + r[0] + " blocks above its feet (want about 1.6, not its head)");
+            c.check(r[2] <= 0.12, "the aim on the giant is " + r[2] + " blocks off its middle");
+            c.check(r[3] >= r[4] * 0.6 && r[3] <= r[4] * 0.85, "a normal mob is no longer aimed at its upper chest (" + r[3] + " of " + r[4] + ")");
+        } finally {
+            c.server().command("kill @e[tag=bc1015]");
+        }
+    }
+
+    /**
+     * Item 4. He strafes left and right (his own keys) for 120 ticks while the Aura holds an unkillable mob: the look is
+     * never dead on it for long (at most 8 ticks in a row under 0.2 degrees, mean error 0.3 or more while moving), no tick
+     * turns over 40 degrees or speeds up by more than 15.5, and the hits keep landing (the body's look on the mob at
+     * least 80% of the moving ticks, the Aura still attacking).
+     */
+    private static void moveWalkAim(Session c) {
+        if (!Mod.isCheat()) {
+            return;
+        }
+        try (HxKit.Settings s = base(c)) {
+            s.with(BC_CFG, "AuraEnabled", true).with(BC_CFG, "AuraRotate", true).with(BC_CFG, "MoveAround", false);
+            c.server().command(WALK_PLATFORM + "minecraft:stone replace minecraft:air");
+            clearDecoys(c);
+            watcher(c, WATCHER_IN);
+            holding(c, "minecraft:iron_sword");
+            standAt(c, -412.5, -417.5, 90f, 0f);
+            boolean firstWave = c.onClient(mc -> (Boolean) Mod.staticCall("bloodcamp.BloodCampMoveTimer", "isFirstSpawns"));
+            int from = (int) Math.ceil((firstWave ? 40 : 0) + 38 + 0.8) + 20;
+            int a0 = intStat(c, "auraAttacks");
+            List<double[]> rows = new ArrayList<>(); // {error, moved, onMob, attacks}
+            Vec3[] last = {null};
+            Trip t = trip(c, Mob.INVULNERABLE, false, 150, (tick, mc) -> {
+                if (tick >= from) {
+                    boolean left = (tick - from) / 12 % 2 == 0;
+                    mc.options.keyLeft.setDown(left);
+                    mc.options.keyRight.setDown(!left);
+                }
+                Vec3 p = (Vec3) Mod.staticCall(BC, "lastAuraPoint");
+                Vec3 pos = mc.player.position();
+                Vec3 e = endVector();
+                boolean on = e != null && bodyHits(mc, new AABB(e.x - 0.3, e.y, e.z - 0.3, e.x + 0.3, e.y + 1.95, e.z + 0.3).inflate(0.1));
+                rows.add(new double[]{p == null ? -1 : errDeg(mc, p), last[0] == null ? 0 : pos.distanceTo(last[0]), on ? 1 : 0,
+                        (Integer) Mod.staticCall(BC, "auraAttacks") - a0});
+                last[0] = pos;
+            });
+            c.onClient(mc -> {
+                mc.options.keyLeft.setDown(false);
+                mc.options.keyRight.setDown(false);
+                return null;
+            });
+            List<float[]> st = steps(t.looks);
+            int moving = 0;
+            int on = 0;
+            int run = 0;
+            int longest = 0;
+            double sum = 0;
+            double maxStep = 0;
+            double maxAccel = 0;
+            for (int i = from + 8; i < rows.size(); i++) {
+                double[] r = rows.get(i);
+                if (r[0] < 0 || r[1] < 0.03) {
+                    run = 0;
+                    continue;
+                }
+                moving++;
+                sum += r[0];
+                on += (int) r[2];
+                run = r[0] < 0.2 ? run + 1 : 0;
+                longest = Math.max(longest, run);
+                if (i - 1 < st.size() && i >= 2) {
+                    double step = Math.abs(st.get(i - 1)[0]);
+                    maxStep = Math.max(maxStep, step);
+                    maxAccel = Math.max(maxAccel, step - Math.abs(st.get(i - 2)[0]));
+                }
+            }
+            double mean = moving == 0 ? 0 : sum / moving;
+            int attacksMoving = rows.isEmpty() ? 0 : (int) (rows.get(rows.size() - 1)[3] - rows.get(Math.min(rows.size() - 1, from + 8))[3]);
+            c.note(String.format(Locale.ROOT, "strafing with the Aura on a mob: %d moving ticks, mean aim error %.2f deg, longest run under 0.2 deg %d ticks,"
+                    + " biggest yaw step %.1f deg, biggest speed-up %.1f deg, look on the mob %d of %d, Aura attacks while strafing %d", moving, mean, longest,
+                    maxStep, maxAccel, on, moving, attacksMoving));
+            c.check(t.tracked && moving >= 60, "nothing tested: he moved on only " + moving + " ticks with an Aura target");
+            c.check(mean >= 0.3, "the aim while walking has no human error (mean " + mean + " deg, want 0.3 or more)");
+            c.check(longest <= 8, "the look sat dead on the mob " + longest + " ticks in a row while he walked (8 allowed)");
+            c.check(maxStep <= 40.6 && maxAccel <= 16.0, "the turn while walking was too sharp (step " + maxStep + ", speed-up " + maxAccel + ")");
+            c.check(on >= moving * 0.8, "the look left the mob while he walked (on it " + on + " of " + moving + " ticks): hits would miss");
+            c.check(attacksMoving >= 5, "the Aura stopped hitting while he walked (" + attacksMoving + " attacks)");
+        } finally {
+            c.onClient(mc -> {
+                mc.options.keyLeft.setDown(false);
+                mc.options.keyRight.setDown(false);
+                return null;
+            });
+            c.server().command(WALK_PLATFORM + "minecraft:air replace minecraft:stone");
+            c.hx().removeStands();
+        }
+    }
+
+    /**
+     * Item 5. Four turns of about 175 degrees to a mob's spot: each takes 7 to 22 ticks, its fastest tick is 12 to 40
+     * degrees, it starts and ends slower than half its fastest tick, the fastest tick is in its first 60%, no two take
+     * the same time, the pitch leaves the straight line (an arc) at least once, and every mob still dies.
+     */
+    private static void moveFlick(Session c) {
+        if (!Mod.isCheat()) {
+            return;
+        }
+        try (HxKit.Settings s = base(c)) {
+            s.with(BC_CFG, "AuraEnabled", true).with(BC_CFG, "AuraRotate", true);
+            clearDecoys(c);
+            watcher(c, WATCHER_IN);
+            java.util.Set<Integer> lengths = new java.util.HashSet<>();
+            double arc = 0;
+            StringBuilder sb = new StringBuilder();
+            for (int run = 0; run < 4; run++) {
+                stand(c, 26.6f - 175f, 4f); // inside -180..180: the server teleport wraps the yaw, and a client 360 off it is a Grim AimModulo360 flag of the case itself
+                nextSummonDelay = 0; // the mob three ticks before due: one summoned at once is taken for the last run's (its spot is kept a while)
+                Trip t = trip(c, Mob.FRAGILE, false, 12, null);
+                List<float[]> st = steps(t.looks);
+                int a = -1;
+                for (int i = 0; i < st.size() && a < 0; i++) {
+                    if (Math.abs(st.get(i)[0]) > 0.7) {
+                        a = i;
+                    }
+                }
+                c.check(a >= 0, "run " + run + ": the Aura never turned");
+                if (a < 0) {
+                    return;
+                }
+                int b = a;
+                double total = 0;
+                double peak = 0;
+                int peakAt = a;
+                while (b < st.size() && Math.abs(st.get(b)[0]) > 0.7) {
+                    double d = Math.abs(st.get(b)[0]);
+                    total += d;
+                    if (d > peak) {
+                        peak = d;
+                        peakAt = b;
+                    }
+                    b++;
+                }
+                int n = b - a;
+                double first = Math.abs(st.get(a)[0]);
+                double lastStep = Math.abs(st.get(b - 1)[0]);
+                float p0 = t.looks.get(a)[1];
+                float p1 = t.looks.get(b)[1];
+                for (int i = a; i <= b; i++) {
+                    double line = p0 + (p1 - p0) * (i - a) / (double) Math.max(1, n);
+                    arc = Math.max(arc, Math.abs(t.looks.get(i)[1] - line));
+                }
+                lengths.add(n);
+                sb.append(String.format(Locale.ROOT, " [%d: %.0f deg in %d ticks, peak %.1f at tick %d, first %.1f, last %.1f]", run, total, n, peak, peakAt - a + 1, first, lastStep));
+                c.check(total >= 120, "run " + run + ": nothing tested, the turn was only " + total + " degrees");
+                c.check(n >= 7 && n <= 22, "run " + run + ": a " + (int) total + " degree turn took " + n + " ticks (want 7..22)");
+                c.check(peak >= 12 && peak <= 40.6, "run " + run + ": fastest tick " + peak + " degrees (want 12..40)");
+                c.check(first <= peak * 0.6 && lastStep <= peak * 0.5, "run " + run + ": not eased (first " + first + ", last " + lastStep + ", peak " + peak + ")");
+                c.check(peakAt - a <= n * 0.6, "run " + run + ": the fastest tick came late (" + (peakAt - a + 1) + " of " + n + ")");
+                c.check(!t.serverAttacks.isEmpty(), "run " + run + ": the mob was never hit after the turn");
+                for (float[] l : t.looks) {
+                    c.check(l[1] >= -90f && l[1] <= 90f, "pitch out of range: " + l[1]);
+                }
+            }
+            c.note("180-degree turns:" + sb + "; biggest pitch arc " + String.format(Locale.ROOT, "%.2f", arc) + " deg");
+            c.check(lengths.size() >= 2, "every turn took the same number of ticks: " + lengths);
+            c.check(arc >= 0.5, "no turn left the straight line in pitch (arc " + arc + " deg)");
+        } finally {
+            c.hx().removeStands();
+        }
+    }
+
+    /**
+     * Items 6 and 7. After a kill with no mob out the look goes to the middle of the landing spots within 45 ticks (the
+     * middle is set 60 or more degrees from the kill). Then 2400 idle ticks: each of still / middle / Watcher / look
+     * around happens, there is a fully still stretch of 25 ticks or more, he is neither frozen nor always moving, no tick
+     * turns over 26.5 degrees and 95% of them under 8. A new mob after that is still killed.
+     */
+    private static void moveIdle(Session c) {
+        if (!Mod.isCheat()) {
+            return;
+        }
+        try (HxKit.Settings s = base(c)) {
+            s.with(BC_CFG, "AuraEnabled", true).with(BC_CFG, "AuraRotate", true);
+            clearDecoys(c);
+            watcher(c, WATCHER_IN);
+            stand(c, 26.6f, 0f);
+            greet(c);
+            Vec3 mid = new Vec3(PX + 1.0, 153.0, PZ + 9.0);
+            c.onClient(mc -> {
+                killTimerIn(mc, -5);
+                Mod.setField(BC, "midX", mid.x * 200);
+                Mod.setField(BC, "midY", (mid.y - 1.5) * 200);
+                Mod.setField(BC, "midZ", mid.z * 200);
+                Mod.setField(BC, "midN", 200);
+                Mod.setField(BC, "middle", null);
+                Mod.staticCall(GAZE, "resetStats");
+                return null;
+            });
+            c.ctx().waitTicks(2);
+            int a0 = intStat(c, "auraAttacks");
+            int[] killAt = {-1};
+            double[] atKill = {-1};
+            List<Double> toMid = new ArrayList<>();
+            Trip t = trip(c, Mob.FRAGILE, false, 70, (tick, mc) -> {
+                Vec3 m = (Vec3) Mod.staticCall(BC, "landingMiddle");
+                double e = errDeg(mc, m);
+                toMid.add(e);
+                if (killAt[0] < 0 && (Integer) Mod.staticCall(BC, "auraAttacks") > a0) {
+                    killAt[0] = tick;
+                    atKill[0] = e;
+                }
+            });
+            int back = -1;
+            for (int i = Math.max(0, killAt[0]); killAt[0] >= 0 && i < toMid.size() && back < 0; i++) {
+                if (toMid.get(i) <= 14.0) {
+                    back = i - killAt[0];
+                }
+            }
+            c.note(String.format(Locale.ROOT, "after the kill (tick %d, look %.0f deg from the landing middle): back within 14 deg of the middle after %d ticks; %s",
+                    killAt[0], atKill[0], back, fmt(t)));
+            c.check(killAt[0] >= 0 && !t.serverAttacks.isEmpty(), "nothing tested: the mob was never hit");
+            c.check(atKill[0] >= 30.0, "nothing tested: the kill was only " + atKill[0] + " degrees from the middle");
+            c.check(back >= 0 && back <= 45, "after the kill the look did not go back to the middle of the landing spots (" + back + " ticks, 45 allowed)");
+            // The long idle stretch.
+            List<float[]> looks = new ArrayList<>();
+            for (int i = 0; i < 2400; i++) {
+                looks.add(c.onClient(mc -> new float[]{mc.player.getYRot(), mc.player.getXRot()}));
+                c.ctx().waitTicks(1);
+            }
+            List<float[]> st = steps(looks);
+            int still = 0;
+            int run = 0;
+            int longestStill = 0;
+            double maxStep = 0;
+            List<Double> mags = new ArrayList<>();
+            for (float[] d : st) {
+                double m = Math.hypot(d[0], d[1]);
+                mags.add(m);
+                maxStep = Math.max(maxStep, Math.abs(d[0]));
+                if (m < 1e-4) {
+                    still++;
+                    run++;
+                    longestStill = Math.max(longestStill, run);
+                } else {
+                    run = 0;
+                }
+            }
+            java.util.Collections.sort(mags);
+            double p95 = mags.get((int) (mags.size() * 0.95));
+            int[] starts = c.onClient(mc -> new int[]{(Integer) Mod.staticCall(GAZE, "starts", 0), (Integer) Mod.staticCall(GAZE, "starts", 1),
+                    (Integer) Mod.staticCall(GAZE, "starts", 2), (Integer) Mod.staticCall(GAZE, "starts", 3)});
+            long[] in = c.onClient(mc -> new long[]{(Long) Mod.staticCall(GAZE, "ticksIn", 0), (Long) Mod.staticCall(GAZE, "ticksIn", 1),
+                    (Long) Mod.staticCall(GAZE, "ticksIn", 2), (Long) Mod.staticCall(GAZE, "ticksIn", 3)});
+            c.note(String.format(Locale.ROOT, "2400 idle ticks: still/middle/Watcher/around started %s times, ticks in each %s; look still on %d ticks (longest stretch %d),"
+                    + " biggest yaw step %.1f deg, 95%% of steps under %.2f deg", java.util.Arrays.toString(starts), java.util.Arrays.toString(in), still, longestStill, maxStep, p95));
+            for (int k = 0; k < 4; k++) {
+                c.check(starts[k] >= 1, "idle action " + k + " (0 still, 1 middle, 2 Watcher, 3 look around) never happened in 2400 ticks: " + java.util.Arrays.toString(starts));
+            }
+            c.check(longestStill >= 25, "the look never sat fully still (longest " + longestStill + " ticks)");
+            c.check(still >= st.size() / 5 && still <= st.size() * 9 / 10, "idle look is " + (still < st.size() / 5 ? "always moving" : "frozen") + " (still on " + still + " of " + st.size() + ")");
+            c.check(maxStep <= 26.6 && p95 <= 8.0, "idle looks were too fast (biggest step " + maxStep + ", 95% under " + p95 + ")");
+            // It breaks off for a mob.
+            Trip k = trip(c, Mob.FRAGILE, false, 15, null);
+            c.note("a mob after the idle stretch: " + fmt(k));
+            c.check(k.tracked && !k.serverAttacks.isEmpty(), "a mob that came during an idle look was not killed");
+        } finally {
+            c.onClient(mc -> {
+                Mod.staticCall(BC_MT, "worldChanged");
+                Mod.setField(BC, "midN", 0);
+                Mod.setField(BC, "midX", 0.0);
+                Mod.setField(BC, "midY", 0.0);
+                Mod.setField(BC, "midZ", 0.0);
+                Mod.setField(BC, "middle", null);
+                Mod.staticCall(GAZE, "reset");
+                return null;
+            });
+            c.hx().removeStands();
+        }
+    }
+
+    /**
+     * Miss Percent. The roll: 20,000 kills at 10 / 30 / 50 / 80 come out within 5 points of the percent, never three
+     * misses in a row under 50 or four under 75. At 0 a kill sends no early click and rolls nothing. At 100 with the
+     * Aura every kill gets exactly one early click 2-4 ticks before its own, and every early click is followed by the
+     * kill; with the Trigger Bot alone (his look on the spot, the mob landing at its due tick) the same.
+     */
+    private static void moveMiss(Session c) {
+        if (!Mod.isCheat()) {
+            return;
+        }
+        try (HxKit.Settings s = base(c)) {
+            StringBuilder sb = new StringBuilder();
+            for (int pct : new int[]{10, 30, 50, 80}) {
+                int[] r = c.onClient(mc -> {
+                    Object h = Mod.field(Mod.ROOT + BC, "HUMAN");
+                    Mod.call(h, "resetMisses");
+                    int miss = 0;
+                    int streak = 0;
+                    int worst = 0;
+                    for (int i = 0; i < 20000; i++) {
+                        if ((Boolean) Mod.call(h, "rollMiss", pct)) {
+                            miss++;
+                            worst = Math.max(worst, ++streak);
+                        } else {
+                            streak = 0;
+                        }
+                    }
+                    Mod.call(h, "resetMisses");
+                    return new int[]{miss, worst};
+                });
+                double rate = r[0] / 200.0;
+                sb.append(String.format(Locale.ROOT, " %d%% -> %.1f%% (longest streak %d)", pct, rate, r[1]));
+                c.check(Math.abs(rate - pct) <= 5.0, "Miss Percent " + pct + " rolled " + rate + "% of 20000 kills");
+                c.check(pct >= 75 || r[1] <= (pct >= 50 ? 3 : 2), "Miss Percent " + pct + ": " + r[1] + " misses in a row");
+            }
+            c.note("Miss Percent rolls:" + sb);
+            s.with(BC_CFG, "AuraEnabled", true).with(BC_CFG, "AuraRotate", true).with(BC_CFG, "MissPercent", 0);
+            clearDecoys(c);
+            watcher(c, WATCHER_IN);
+            holding(c, "minecraft:iron_sword");
+            c.onClient(mc -> Mod.staticCall(BC, "resetMissStats"));
+            stand(c, AWAY_YAW, 10f);
+            Trip zero = trip(c, Mob.FRAGILE, false, 12, null);
+            int[] z = c.onClient(mc -> (int[]) Mod.staticCall(BC, "missStats"));
+            c.note("at 0: " + java.util.Arrays.toString(z) + " (rolls, planned, early clicks, kills after one); " + fmt(zero));
+            c.check(!zero.serverAttacks.isEmpty(), "at 0: the mob was never hit - nothing tested");
+            c.check(z[0] == 0 && z[1] == 0 && z[2] == 0, "Miss Percent 0 rolled or clicked: " + java.util.Arrays.toString(z));
+            s.with(BC_CFG, "MissPercent", 100);
+            int kills = 0;
+            for (int run = 0; run < 4; run++) {
+                stand(c, AWAY_YAW, 10f);
+                int all0 = clientTicks(c, "allClickTicks").size();
+                Trip t = trip(c, Mob.FRAGILE, false, 12, null);
+                kills += t.serverAttacks.isEmpty() ? 0 : 1;
+                c.note("at 100, Aura, run " + run + ": " + fmt(t) + ", clicks " + clientTicks(c, "allClickTicks"));
+                c.check(!t.serverAttacks.isEmpty(), "at 100: run " + run + " never hit its mob after the early click");
+            }
+            int[] m = c.onClient(mc -> (int[]) Mod.staticCall(BC, "missStats"));
+            c.note("at 100, Aura: " + java.util.Arrays.toString(m) + " over 4 kills");
+            c.check(m[0] == 4 && m[1] == 4, "at 100 the Aura rolled " + m[0] + " kills and planned " + m[1] + " misses for 4 mobs");
+            c.check(m[2] == 4, "at 100 the Aura sent " + m[2] + " early clicks for 4 kills");
+            c.check(m[3] == m[2] && kills == 4, "an early click was not followed by its kill (" + m[3] + " of " + m[2] + ", mobs hit " + kills + ")");
+            // The Trigger Bot alone.
+            s.with(BC_CFG, "AuraEnabled", false).with(BC_CFG, "TriggerBotEnabled", true);
+            c.onClient(mc -> Mod.staticCall(BC, "resetMissStats"));
+            int hit = 0;
+            for (int run = 0; run < 3; run++) {
+                stand(c, 0f, 0f);
+                nextSummonDelay = 3;
+                Trip t = trip(c, Mob.FRAGILE, true, 15, null);
+                hit += t.serverAttacks.isEmpty() ? 0 : 1;
+                c.note("at 100, Trigger Bot, run " + run + ": " + fmt(t));
+            }
+            int[] g = c.onClient(mc -> (int[]) Mod.staticCall(BC, "missStats"));
+            c.note("at 100, Trigger Bot: " + java.util.Arrays.toString(g) + " over 3 kills, mobs hit " + hit);
+            c.check(g[0] == 3 && g[2] == 3, "at 100 the Trigger Bot rolled " + g[0] + " and sent " + g[2] + " early clicks for 3 mobs");
+            c.check(g[3] == 3 && hit == 3, "a Trigger Bot early click was not followed by its kill (" + g[3] + " of 3, mobs hit " + hit + ")");
+        } finally {
+            nextSummonDelay = null;
+            c.server().command("clear @a");
             c.hx().removeStands();
         }
     }
