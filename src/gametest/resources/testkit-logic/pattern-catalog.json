@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-30T09:07:13",
- "modSource": "lane-ap-blood-melon-1129",
- "modGitSha": "af1ffb6ba4160a536306b390cbd4ceb6856cb66f",
+ "generatedAt": "2026-11-30T09:41:42",
+ "modSource": "lane-ac-ignore-miniboss-1129",
+ "modGitSha": "67191531b94c4c0ef3b2dc285d9fb72d7f6e31f8",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
