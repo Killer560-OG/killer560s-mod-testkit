@@ -491,6 +491,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     s.test("62-argrim-1130-autocatch-block-same-" + a.name().toLowerCase(Locale.ROOT),
                             c -> caseAutoCatch(c, "block", a));
                 }
+                // The use-only shape (coordinator 11-30): a chain as N use_item packets in ONE tick, each carrying its own warp's
+                // look, with no rotation, movement or tick-end packet between them. Measures what GrimAC draws (lines by check,
+                // an experimental check carries '*') and whether the server warps along each packet's look (every warp lands).
+                s.testExpectingFlags("62-argrim-1130-useonly-chain", c -> caseUseOnly(c, ArChainMeasure.CHAIN.length));
+                s.testExpectingFlags("62-argrim-1130-useonly-two", c -> caseUseOnly(c, 2));
                 // The chain after catch-ups: Auto Charge standing 5 s beside a walking mob, then the map path; GrimAC clean.
                 s.test("62-argrim-1130-autocatch-chain", c -> caseAutoCatchChain(c));
             }
@@ -5088,11 +5093,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         for (String l : LogTap.since(m)) {
             lines += l.contains("warp(s) sent in one tick (No Blink)") || l.contains("fired in one tick with No Blink") ? 1 : 0;
         }
-        java.util.Map<String, Integer> byCheck = new java.util.TreeMap<>();
-        for (String f : c.scenario().flags()) {
-            java.util.regex.Matcher fm = java.util.regex.Pattern.compile("failed ([A-Za-z]+)").matcher(f);
-            byCheck.merge(fm.find() ? fm.group(1) : "other", 1, Integer::sum);
-        }
+        java.util.Map<String, Integer> byCheck = grimByCheck(c);
         String line = "nobk: No Blink ticks " + nb + ", '(No Blink)' chain line(s) " + lines + ", banked now "
                 + chargeNum(ctx, "banked") + "; GrimAC lines by check " + byCheck;
         println(line);
@@ -5256,6 +5257,89 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 return new long[]{0, 0};
             }
         });
+    }
+
+    /** GrimAC's lines in this case so far, by check; an experimental check keeps its '*' ({@code MultiBreak*}). */
+    private static java.util.Map<String, Integer> grimByCheck(Session c) {
+        java.util.Map<String, Integer> byCheck = new java.util.TreeMap<>();
+        java.util.regex.Pattern pat = java.util.regex.Pattern.compile("failed ([A-Za-z]+\\*?)");
+        for (String f : c.scenario().flags()) {
+            java.util.regex.Matcher fm = pat.matcher(f);
+            byCheck.merge(fm.find() ? fm.group(1) : "other", 1, Integer::sum);
+        }
+        return byCheck;
+    }
+
+    /**
+     * 62-argrim-1130-useonly-*: the first {@code n} warps of the map chain sent by the test itself (not the mod) as {@code n}
+     * use_item packets in one client tick, each with its own warp's yaw and pitch (the look the map path would turn to),
+     * sneaking with the AOTV held, no other packet between them; the client's look is then set to the last warp's. Notes
+     * the server's etherwarps and misses (its raycast reads the player's look after the use's own rotation is applied), where
+     * he ended, how many uses left inside 50 ms, and GrimAC's lines by check.
+     */
+    private static void caseUseOnly(Session c, int n) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        int[][] all = ArChainMeasure.CHAIN;
+        int[][] pts = java.util.Arrays.copyOf(all, n);
+        int[] end = n < all.length ? all[n] : ArChainMeasure.END;
+        String tag = "useonly " + n;
+        try {
+            autoChargeSet(ctx, false, false);
+            ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", false));
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
+            ctx.waitTicks(20);
+            tpRel(ctx, pts[0][0] + 0.5, pts[0][1] + 0.5, relYawTo(pts[0][0], pts[0][1], pts[1][0], pts[1][1]), 0f);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+            ctx.getInput().holdKey(o -> o.keyShift);
+            ctx.waitTicks(10); // the sneak counts once a whole server tick has seen it
+            List<float[]> looks = ctx.computeOnClient(mc -> {
+                try {
+                    List<float[]> out = new ArrayList<>();
+                    for (Object node : mapChainNodes(mc, pts, end)) {
+                        out.add(new float[]{node.getClass().getField("yaw").getFloat(node), node.getClass().getField("pitch").getFloat(node)});
+                    }
+                    return out;
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
+            c.scenario().flags(); // nothing before the chain counts
+            JsonObject before = stats();
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            ctx.runOnClient(mc -> {
+                for (float[] l : looks) { // relative to his running yaw (never a jump across the seam: AimModulo360)
+                    ZpewLooksTests.use(mc, ZpewLooksTests.rel(mc, l[0]), l[1]);
+                }
+                float[] last = looks.get(looks.size() - 1);
+                mc.player.setYRot(ZpewLooksTests.rel(mc, last[0]));
+                mc.player.setXRot(last[1]);
+            });
+            Vec3 landed = waitLanded(ctx, end[0], end[1], 200);
+            ctx.waitTicks(20);
+            List<dev.testkit.harness.WireCapture.Sent> wire = dev.testkit.harness.WireCapture.snapshot();
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+            int[] uses = wireBurst(wire, "minecraft:use_item");
+            int warps = delta(before, "etherwarps");
+            int misses = delta(before, "etherwarpMisses");
+            java.util.Map<String, Integer> byCheck = grimByCheck(c);
+            String line = String.format(Locale.ROOT, "%s: %d use(s) on the wire, at most %d in 50 ms; server etherwarps %d, misses %d; "
+                    + "landed on the last warp's block %s; GrimAC lines by check %s", tag, uses[1], uses[0], warps, misses,
+                    landed != null, byCheck);
+            println(line);
+            c.note(line);
+            check(uses[0] >= n, tag + ": only " + uses[0] + " of " + n + " uses in one 50 ms window (nothing tested)");
+            check(warps == n && misses == 0, tag + ": the server warped " + warps + " of " + n + " (" + misses + " missed): "
+                    + "it did not follow each use's own look");
+            check(landed != null, tag + ": he did not end on the last warp's block");
+        } finally {
+            ctx.getInput().releaseKey(o -> o.keyShift);
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.WireCapture.stop();
+                dev.testkit.harness.Latency.remove();
+            });
+        }
     }
 
     /** 62-argrim-1130-autocatch-chain: a husk walking beside him while Auto Charge stands 5 s, then the map path. */
