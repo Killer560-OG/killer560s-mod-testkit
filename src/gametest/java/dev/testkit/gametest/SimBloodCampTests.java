@@ -48,6 +48,11 @@ import java.util.UUID;
  *       Watcher greets from the room's center 4-5 up, is within 3 blocks of each case (1.5-3 above the skull) when its skull
  *       leaves, waits at the center 5-6 up after the move line, never moves more than a block a tick and flies at least 60
  *       blocks in all.</li>
+ *   <li><b>1129-sim-boomer</b> - bloodcamp-boomer-1129 (killer560, 2026-11-29: "those tnt that they drop on death will 1
+ *       tap me"). Every trip a Boomer: a mob killed next to him with Move Around OFF drops a TNT that goes off ~60 ticks
+ *       later and says "Boomer <name> 'sploded on you for N!" (his death, reproduced); then with the Aura and Move Around
+ *       ON, three more killed next to him and the rest anywhere: Move Around walks out of every one (flee ticks counted)
+ *       and no TNT hits him. Cheat jar only (Move Around is cheat).</li>
  * Only when named. GrimAC does not apply (the sim's integrated server).
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -58,6 +63,7 @@ public class SimBloodCampTests implements FabricClientGameTest {
     static final String OFF = "1110-sim-bloodcamp-off";
     static final String SWITCHES = "1110-sim-switches";
     static final String WATCHER = "1121-sim-watcher-real";
+    static final String BOOMER = "1129-sim-boomer";
     private static final String PREFS = "com.killer560.hub.roomsim.SimMenuPrefs";
     private static final String CAMP_CLS = "com.killer560.hub.roomsim.SimBloodCamp";
     private static final String LOOKS = SimBloodRushTests.LOOKS;
@@ -76,7 +82,7 @@ public class SimBloodCampTests implements FabricClientGameTest {
             return;
         }
         List<String> failed = new ArrayList<>();
-        for (String name : List.of(SWITCHES, LOOKS_CASE, CAMP, OFF, WATCHER)) {
+        for (String name : List.of(SWITCHES, LOOKS_CASE, CAMP, OFF, WATCHER, BOOMER)) {
             if (Scenario.skip(name)) {
                 continue;
             }
@@ -107,6 +113,7 @@ public class SimBloodCampTests implements FabricClientGameTest {
                     case LOOKS_CASE -> realLooks(ctx, problems, facts);
                     case CAMP -> camp(ctx, problems, facts);
                     case WATCHER -> watcher(ctx, problems, facts);
+                    case BOOMER -> boomer(ctx, problems, facts);
                     default -> campOff(ctx, problems, facts);
                 }
             } catch (Throwable t) {
@@ -118,6 +125,11 @@ public class SimBloodCampTests implements FabricClientGameTest {
                     ModUnderTest.staticCall(LOOKS, "resetForTest", new Class<?>[]{boolean.class}, new Object[]{true});
                     ModUnderTest.staticCall(BR_DATA, "resetForTest");
                     ModUnderTest.set(ModUnderTest.config(BC_CFG), "setEnabled", false);
+                    if (name.equals(BOOMER)) {
+                        ModUnderTest.set(ModUnderTest.config(BC_CFG), "setAuraEnabled", false);
+                        ModUnderTest.set(ModUnderTest.config(BC_CFG), "setMoveAround", false);
+                        ModUnderTest.staticCall(CAMP_CLS, "setBoomerEvery", new Class<?>[]{int.class}, new Object[]{4});
+                    }
                 });
                 if (!name.equals(SWITCHES)) {
                     SimMobFloorTests.leave(ctx);
@@ -557,6 +569,115 @@ public class SimBloodCampTests implements FabricClientGameTest {
         if (tagged.size() < seenMobs.size() - 1 || tagged.isEmpty()) problems.add("Blood Mobs ESP tagged only " + tagged.size() + " of " + seenMobs.size());
         if (!census.contains(total + " skull trips (4 first wave)")) problems.add("no matching camp census line: " + census);
         if (portal == null || !portalByLine) problems.add("the portal did not open on the Watcher's line");
+    }
+
+    // ---- 1129-sim-boomer ---------------------------------------------------------------------------------------------
+
+    private static final String WALK = "com.killer560.hub.bloodcamp.BloodCampWalk";
+
+    /** 1129-sim-boomer: see the class doc. */
+    @SuppressWarnings("unchecked")
+    private static void boomer(ClientGameTestContext ctx, List<String> problems, List<String> facts) {
+        if (!ctx.computeOnClient(mc -> dev.testkit.gametest.mod.Mod.isCheat())) {
+            facts.add("legit jar: no Move Around");
+            return;
+        }
+        ctx.runOnClient(mc -> {
+            ModUnderTest.staticCall(CAMP_CLS, "setBoomerEvery", new Class<?>[]{int.class}, new Object[]{1});
+            ModUnderTest.set(ModUnderTest.config(BC_CFG), "setEnabled", true);
+            ModUnderTest.set(ModUnderTest.config(BC_CFG), "setAuraEnabled", false);
+            ModUnderTest.set(ModUnderTest.config(BC_CFG), "setMoveAround", false);
+        });
+        long mark = LogTap.mark();
+        double[] c = intoBlood(ctx, true, problems);
+        if (c == null) {
+            return;
+        }
+        int killableAt = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(
+                "com.killer560.hub.bloodcamp.BloodCampMoveTimer", "fastWatcherMoveTicksForTest",
+                new Class<?>[]{String.class}, new Object[]{"F7"}));
+        int[] st = state(ctx);
+        for (int i = 0; i < 1200 && (st[0] < killableAt + 2 || ctx.computeOnClient(mc -> ((List<?>) ModUnderTest.staticCall(CAMP_CLS, "liveMobIds")).isEmpty())); i++) {
+            ctx.waitTicks(1);
+            st = state(ctx);
+        }
+        int[] b0 = boomers(ctx);
+        if (b0[0] != st[4] || st[4] == 0) {
+            problems.add("setBoomerEvery(1) did not make every trip a Boomer: " + java.util.Arrays.toString(b0) + " of " + st[4]);
+            return;
+        }
+        // Move Around OFF: one mob killed right next to him. Its TNT must go off ~60 ticks later and hit him.
+        int fuse = killNextTo(ctx, c);
+        int[] a = boomers(ctx);
+        boolean line = LogTap.since(mark).stream().anyMatch(l -> l.contains("[CHAT]") && l.contains("'sploded on you for "));
+        // Aura + Move Around ON: three more killed next to him, then the rest wherever they stand.
+        ctx.runOnClient(mc -> {
+            ModUnderTest.staticCall(WALK, "resetStats");
+            ModUnderTest.set(ModUnderTest.config(BC_CFG), "setAuraEnabled", true);
+            ModUnderTest.set(ModUnderTest.config(BC_CFG), "setMoveAround", true);
+        });
+        int near = 0;
+        for (int i = 0; i < 3; i++) {
+            if (killNextTo(ctx, c) >= 0) near++;
+        }
+        for (int t = 0; t < 1600 && state(ctx)[5] == 0; t += 5) {
+            ctx.waitTicks(5);
+            List<Integer> live = ctx.computeOnClient(mc -> (List<Integer>) ModUnderTest.staticCall(CAMP_CLS, "liveMobIds"));
+            if (t % 100 == 0 && !live.isEmpty()) {
+                SimBloodRushTests.onServer(ctx, (level, sp) -> {
+                    for (int id : live) {
+                        if (level.getEntity(id) instanceof LivingEntity l) l.hurtServer(level, level.damageSources().playerAttack(sp), 5f);
+                    }
+                    return null;
+                });
+            }
+        }
+        ctx.waitTicks(80);
+        int[] b = boomers(ctx);
+        int flees = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(WALK, "tntFlees"));
+        facts.add(String.format(Locale.ROOT, "boomers %d; Move Around OFF: TNT went off %d ticks after the kill, hits %d, chat line %s;"
+                + " Move Around ON: %d killed next to him, TNTs %d, hits %d, flee ticks %d; camp done %s",
+                b0[0], fuse, a[2], line, near, b[1] - a[1], b[2] - a[2], flees, state(ctx)[5] == 1));
+        if (a[1] < 1 || a[2] < 1 || !line) problems.add("Move Around OFF: the Boomer's TNT did not hit him (booms " + a[1] + ", hits " + a[2] + ", chat " + line + ")");
+        if (fuse < 55 || fuse > 66) problems.add("the TNT went off " + fuse + " ticks after the kill, want ~60");
+        if (near < 3 || b[1] - a[1] < 3) problems.add("Move Around ON: only " + near + " kills next to him, " + (b[1] - a[1]) + " TNTs - nothing tested");
+        if (flees == 0) problems.add("Move Around never walked out of a TNT");
+        if (b[2] != a[2]) problems.add("Move Around ON: " + (b[2] - a[2]) + " Boomer TNT(s) still hit him");
+    }
+
+    private static int[] boomers(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall(CAMP_CLS, "boomerState"));
+    }
+
+    /** Puts him 1.5 blocks from a live mob, kills it on the server and waits for its TNT: the ticks from the kill to the
+     *  boom, or -1 when no mob was alive. */
+    @SuppressWarnings("unchecked")
+    private static int killNextTo(ClientGameTestContext ctx, double[] c) {
+        List<Integer> live = List.of();
+        for (int i = 0; i < 600 && live.isEmpty(); i++) {
+            ctx.waitTicks(1);
+            live = ctx.computeOnClient(mc -> (List<Integer>) ModUnderTest.staticCall(CAMP_CLS, "liveMobIds"));
+        }
+        if (live.isEmpty()) return -1;
+        int id = live.get(0);
+        double[] at = SimBloodRushTests.onServer(ctx, (level, sp) -> {
+            Entity e = level.getEntity(id);
+            return e == null ? null : new double[]{e.getX(), e.getY(), e.getZ()};
+        });
+        if (at == null) return -1;
+        double dx = Math.signum(c[0] - at[0]), dz = Math.signum(c[2] - at[2]);
+        SimMobFloorTests.teleport(ctx, at[0] + (dx == 0 ? 1.5 : dx * 1.06), c[1], at[2] + (dz == 0 ? 0 : dz * 1.06));
+        ctx.waitTicks(3);
+        int before = boomers(ctx)[1];
+        SimBloodRushTests.onServer(ctx, (level, sp) -> {
+            if (level.getEntity(id) instanceof LivingEntity l) l.hurtServer(level, level.damageSources().playerAttack(sp), 5f);
+            return null;
+        });
+        for (int t = 1; t <= 90; t++) {
+            ctx.waitTicks(1);
+            if (boomers(ctx)[1] > before) return t;
+        }
+        return 90;
     }
 
     private static final List<String> KILL_LINES = List.of("I'm impressed.", "That one was weak anyway.",
