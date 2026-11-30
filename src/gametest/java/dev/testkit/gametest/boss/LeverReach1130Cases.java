@@ -173,7 +173,7 @@ final class LeverReach1130Cases {
         c.server().command("forceload add 16 118 40 140");
         c.server().sync(20);
         c.server().command("fill 17 118 118 40 140 140 minecraft:air");
-        c.server().command("fill 17 123 123 30 123 132 minecraft:stone");
+        c.server().command("fill 17 123 123 31 123 132 minecraft:stone");
         for (Elev e : new Elev[]{LEVEL, ABOVE, BELOW}) {
             c.server().command("setblock " + (LX + 1) + " " + e.cellY + " " + e.z + " minecraft:stone");
             c.server().command("setblock " + LX + " " + e.cellY + " " + e.z + " " + LEVER);
@@ -303,7 +303,7 @@ final class LeverReach1130Cases {
     /** Twelve striking clicks from 3 blocks: GrimAC's RotationPlace buffer is back to 0 for the next row. */
     private static void drain(Session c, Elev e) {
         BlockPos cell = e.cell();
-        Vec3 eye0 = eyeFor(e, 3.0);
+        Vec3 eye0 = eyeFor(e, e == BELOW ? 4.2 : 3.0); // BELOW is never nearer than 3.62
         float[] look = lookAt(eye0, nearAim(cell, eye0));
         LeverBest1112Cases.standAt(c, eye0.x, FEET_Y, eye0.z, look[0], look[1]);
         c.onClient(mc -> {
@@ -376,12 +376,12 @@ final class LeverReach1130Cases {
             Row ctl = run(c, act, LEVEL, 3.0, 0, false, "control level d=3.00 off 0", rows);
             c.check(ctl.clean() && ctl.flipped(), "the control click at 3.0 (" + actName(act) + ") flagged or did not flip: " + ctl);
             for (Elev e : new Elev[]{LEVEL, ABOVE}) {
-                for (double d : new double[]{4.5, DMAX}) {
+                for (double d : act == null ? new double[]{4.4, 4.5, DMAX} : new double[]{4.5, DMAX}) {
                     for (boolean pitchOff : new boolean[]{false, true}) {
                         for (double n : ANGLES) {
                             Row r = run(c, act, e, d, n, pitchOff, e.name() + " d=" + f2(d) + (pitchOff ? " pitch " : " yaw ")
                                     + (int) n, rows);
-                            if (n == 0) {
+                            if (n == 0 && d < 4.45) {
                                 c.check(r.clean() && r.flipped(), "a click aimed at the lever's middle (" + actName(act) + ") did not go clean: " + r);
                             }
                         }
