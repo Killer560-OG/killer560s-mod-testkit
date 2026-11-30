@@ -461,6 +461,98 @@ public final class SimPuzzleSpeedTests {
     }
 
     /**
+     * 93-solve-lowerblaze-linger (mod puzzle-audit-1130; killer560 2026-11-30: "Why are some shots not hitting blazers?").
+     * In 5 of 42 kills on 11-30 Hypixel left a dead blaze's name label up 23-26 ticks; Auto Blaze took the label for a
+     * live blaze, fired 2-3 more shots at it, then said "trying another spot" and warped. Here every dead blaze's label
+     * stays 25 server ticks ({@code SimBlazePuzzle.lingerLabelsForTest}). The case proves a label outlived its blaze
+     * (seen on the client: a Blaze label over a dying Blaze mob), then asks for no "trying another spot", at most two
+     * shots more than kills, and every kill in order. A mod before the fix shoots the dead blazes.
+     */
+    static final class BlazeLinger extends BlazeTimed {
+        boolean lingerSeen;
+        int anotherSpot;
+
+        private static void linger(ClientGameTestContext ctx, int ticks) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimBlazePuzzle",
+                    "lingerLabelsForTest", new Class<?>[]{int.class}, new Object[]{ticks}));
+        }
+
+        @Override
+        void beforeAutoOn(ClientGameTestContext ctx) {
+            linger(ctx, 25);
+        }
+
+        @Override
+        void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+            super.tick(ctx, t, solvedAt, container);
+            if (!lingerSeen) {
+                lingerSeen = ctx.computeOnClient(mc -> {
+                    if (mc.level == null) return false;
+                    for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+                        if (e instanceof net.minecraft.world.entity.decoration.ArmorStand
+                                && e.getName().getString().contains("Blaze")
+                                && !mc.level.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class,
+                                e.getBoundingBox().inflate(0.8, 3.5, 0.8),
+                                net.minecraft.world.entity.LivingEntity::isDeadOrDying).isEmpty()) {
+                            return true;
+                        }
+                    }
+                    return false;
+                });
+            }
+        }
+
+        @Override
+        void line(int t, String l) {
+            if (l.contains("trying another spot")) {
+                anotherSpot++;
+            }
+            super.line(t, l);
+        }
+
+        @Override
+        String verdict(ClientGameTestContext ctx, int solvedAt) {
+            linger(ctx, 0);
+            List<String> bad = new ArrayList<>();
+            if (!lingerSeen) {
+                bad.add("no label outlived its blaze - nothing was tested");
+            }
+            if (anotherSpot > 0) {
+                bad.add(anotherSpot + " \"trying another spot\" line(s): shots went at a dead blaze");
+            }
+            if (shots > kills + 2) {
+                bad.add(shots + " shot(s) for " + kills + " kill(s)");
+            }
+            String rest = super.verdict(ctx, solvedAt);
+            if (rest != null) {
+                bad.add(rest);
+            }
+            return bad.isEmpty() ? null : String.join("; ", bad);
+        }
+
+        @Override
+        String summary() {
+            return "linger seen " + lingerSeen + ", another-spot " + anotherSpot + "; " + super.summary();
+        }
+    }
+
+    public static final class LowerBlazeLinger extends BlazeSpeedBase {
+        public LowerBlazeLinger() {
+            super("lowerblaze-linger", "Lower Blaze");
+        }
+
+        @Override
+        int rotation() {
+            return -1;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new BlazeLinger();
+        }
+    }
+
+    /**
      * 93-solve-lowerblaze-restart (mod blazefail-1127pm, Auto Restart Failed Puzzles; killer560 2026-11-27: "if it fails a
      * puzzle on auto puzzle mode it should auto restart it" - "Yes, use the draft"). Lower Blaze with Auto Blaze and the
      * restart switch on; ten ticks into the watch the case kills the blaze due last itself
