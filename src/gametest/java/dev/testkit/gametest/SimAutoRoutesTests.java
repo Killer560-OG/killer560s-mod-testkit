@@ -9536,6 +9536,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             setBlocks(ctx, Map.of(new int[]{15, F - 1, 7}, Blocks.AIR.defaultBlockState(),
                     new int[]{15, F - 2, 7}, Blocks.AIR.defaultBlockState(),
                     new int[]{15, F - 3, 7}, Blocks.STONE.defaultBlockState()));
+            clearItems(ctx);
             writeChain(ctx);
             try {
                 tpRel(ctx, 6.5, 4.5, 0f, 30f);
@@ -9567,6 +9568,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 driven(ctx, false);
                 stopRoute(ctx);
                 resetRoutes(ctx);
+                clearItems(ctx);
                 setBlocks(ctx, Map.of(new int[]{15, F - 1, 7}, Blocks.STONE.defaultBlockState()));
             }
         }
@@ -9584,6 +9586,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             arena(ctx, false);
             giveHotbar(ctx);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            clearItems(ctx);
             writeChain(ctx);
             try {
                 itemSpot(ctx, 15, F, 6);
@@ -9628,6 +9631,20 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 stopRoute(ctx);
                 resetRoutes(ctx);
             }
+        }
+
+        /** Removes every loose item entity, so an item left by an earlier case (the shaft item) is not on the next one's stand. */
+        private static void clearItems(ClientGameTestContext ctx) {
+            serverRun(ctx, (server, sp) -> {
+                List<net.minecraft.world.entity.Entity> gone = new ArrayList<>();
+                for (var e : server.overworld().getAllEntities()) {
+                    if (e instanceof net.minecraft.world.entity.item.ItemEntity) {
+                        gone.add(e);
+                    }
+                }
+                gone.forEach(net.minecraft.world.entity.Entity::discard);
+            });
+            ctx.waitTicks(2);
         }
 
         /** A plain secret item lying still at relative block (x, y, z), pickable at once. */
