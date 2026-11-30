@@ -141,13 +141,12 @@ public class SimMinibossIgnored1129Tests implements FabricClientGameTest {
         }
         int tried = 0;
         for (String room : LISTED) {
-            int n = listed(ctx, room, problems, facts);
+            int n = placed(ctx, room, problems, facts);
             if (n == -2) {
                 facts.add(room + ": the sim would not pin it");
                 continue;
             }
             tried++;
-            facts.add(room + " (listed): " + n + " miniboss(es) in the starred list");
             if (n != 0) {
                 problems.add(room + ": its miniboss is in the starred list (" + n + ")");
             }
@@ -156,6 +155,89 @@ public class SimMinibossIgnored1129Tests implements FabricClientGameTest {
             problems.add("none of the listed rooms could be pinned");
         }
         wander(ctx, other, problems, facts);
+    }
+
+    /** Builds the F7 {@code code} with starred mobs (no Real Mob Looks) and waits for GO plus a second's settle. */
+    private static void buildFloor(ClientGameTestContext ctx, String fcode) {
+        ctx.runOnClient(mc -> {
+            ModUnderTest.staticCall(SimBloodRushTests.LOOKS, "resetForTest", new Class<?>[]{boolean.class}, new Object[]{false});
+            SimBloodCampTests.prefs(true, false, false);
+            ModUnderTest.staticCall("com.killer560.hub.roomsim.SimState", "enter", new Class<?>[]{String.class}, new Object[]{"gametest"});
+        });
+        long before = Scenario.simBuildCount(ctx);
+        ctx.runOnClient(mc -> mc.execute(() -> {
+            ModUnderTest.staticCall("com.killer560.hub.roomsim.SimState", "setFloorLabel", new Class<?>[]{String.class}, new Object[]{"F7"});
+            java.util.function.Consumer<net.minecraft.client.Minecraft> build = c -> ModUnderTest.staticCall(
+                    "com.killer560.hub.roomsim.SimBuilder", "build", new Class<?>[]{net.minecraft.client.Minecraft.class, String.class},
+                    new Object[]{c, fcode});
+            ModUnderTest.staticCall("com.killer560.hub.roomsim.SimWorld", "open", new Class<?>[]{net.minecraft.client.Minecraft.class,
+                    String.class, java.util.function.Consumer.class, String.class}, new Object[]{mc, fcode, build, "Generating Floor 7"});
+        }));
+        ctx.waitFor(mc -> mc.level != null, 2400);
+        Scenario.awaitSimBuild(ctx, before);
+        for (int i = 0; i < 400 && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "isRunning")); i++) {
+            ctx.waitTicks(1);
+        }
+        ctx.waitTicks(60);
+    }
+
+    /**
+     * The sim gives a miniboss only to CHAMPION rooms, and Layers, Waterfall, Wizard and the rest of the list are NORMAL rooms
+     * on Hypixel that carry one anyway: pins {@code room}, places a Shadow Assassin on a starred mob's spot inside it
+     * (server side, as the sim's own miniboss) with the player beside it; how many minibosses Mob ESP lists (-2: not pinnable).
+     */
+    @SuppressWarnings("unchecked")
+    private static int placed(ClientGameTestContext ctx, String room, List<String> problems, List<String> facts) {
+        for (int cell : new int[]{14, 15, 20, 9, 21, 8}) {
+            String code = ctx.computeOnClient(mc -> SimMiniSpawn1121Tests.plan(room, cell));
+            if (code == null) {
+                continue;
+            }
+            buildFloor(ctx, code);
+            double[] at = spotIn(ctx, room);
+            if (at == null) {
+                problems.add(room + ": no starred mob stands in it to borrow a spot from");
+                return -1;
+            }
+            Object name = ModUnderTest.enumValue("com.killer560.hub.roomsim.SimMiniboss$Name", "SHADOW_ASSASSIN");
+            boolean ok = SimBloodRushTests.onServer(ctx, (level, sp) -> {
+                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimMobs", "placeBoss", new Class<?>[]{
+                        net.minecraft.server.level.ServerLevel.class, net.minecraft.core.BlockPos.class, name.getClass(), double.class,
+                        float.class}, new Object[]{level, net.minecraft.core.BlockPos.containing(at[0], at[1], at[2]), name, 20.0, 0f});
+                sp.teleportTo(at[0] + 2, at[1], at[2]);
+                return true;
+            });
+            ctx.waitTicks(30);
+            int n = ctx.computeOnClient(mc -> minis(mc));
+            facts.add(room + " (listed, miniboss placed " + ok + "): " + n + " miniboss(es) in the starred list");
+            return n;
+        }
+        return -2;
+    }
+
+    /** A standing spot of a starred mob inside {@code room} on the built floor, or null. */
+    @SuppressWarnings("unchecked")
+    private static double[] spotIn(ClientGameTestContext ctx, String room) {
+        List<UUID[]> pairs = ctx.computeOnClient(mc -> (List<UUID[]>) ModUnderTest.staticCall(
+                "com.killer560.hub.roomsim.SimMobs", "starredPairs"));
+        List<double[]> all = SimBloodRushTests.onServer(ctx, (level, sp) -> {
+            List<double[]> out = new ArrayList<>();
+            for (UUID[] p : pairs) {
+                Entity e = level.getEntity(p[0]);
+                if (e != null && e.isAlive()) {
+                    out.add(new double[]{e.getX(), e.getY(), e.getZ()});
+                }
+            }
+            return out;
+        });
+        for (double[] d : all) {
+            String r = ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall("com.killer560.hub.livemap.LiveMapFeature",
+                    "roomNameAt", new Class<?>[]{double.class, double.class}, new Object[]{d[0], d[2]}));
+            if (room.equals(r)) {
+                return d;
+            }
+        }
+        return null;
     }
 
     /** A miniboss first seen in a room that keeps it, then walked (server teleport) into a listed room: still listed there. */
@@ -180,26 +262,7 @@ public class SimMinibossIgnored1129Tests implements FabricClientGameTest {
         }
         final String fcode = code;
         final String fa = away;
-        ctx.runOnClient(mc -> {
-            ModUnderTest.staticCall(SimBloodRushTests.LOOKS, "resetForTest", new Class<?>[]{boolean.class}, new Object[]{false});
-            SimBloodCampTests.prefs(true, false, false);
-            ModUnderTest.staticCall("com.killer560.hub.roomsim.SimState", "enter", new Class<?>[]{String.class}, new Object[]{"gametest"});
-        });
-        long before = Scenario.simBuildCount(ctx);
-        ctx.runOnClient(mc -> mc.execute(() -> {
-            ModUnderTest.staticCall("com.killer560.hub.roomsim.SimState", "setFloorLabel", new Class<?>[]{String.class}, new Object[]{"F7"});
-            java.util.function.Consumer<net.minecraft.client.Minecraft> build = c -> ModUnderTest.staticCall(
-                    "com.killer560.hub.roomsim.SimBuilder", "build", new Class<?>[]{net.minecraft.client.Minecraft.class, String.class},
-                    new Object[]{c, fcode});
-            ModUnderTest.staticCall("com.killer560.hub.roomsim.SimWorld", "open", new Class<?>[]{net.minecraft.client.Minecraft.class,
-                    String.class, java.util.function.Consumer.class, String.class}, new Object[]{mc, fcode, build, "Generating Floor 7"});
-        }));
-        ctx.waitFor(mc -> mc.level != null, 2400);
-        Scenario.awaitSimBuild(ctx, before);
-        for (int i = 0; i < 400 && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "isRunning")); i++) {
-            ctx.waitTicks(1);
-        }
-        ctx.waitTicks(60);
+        buildFloor(ctx, fcode);
         List<UUID[]> pairs = ctx.computeOnClient(mc -> (List<UUID[]>) ModUnderTest.staticCall(
                 "com.killer560.hub.roomsim.SimMobs", "starredPairs"));
         List<Object[]> bosses = SimBloodRushTests.onServer(ctx, (level, sp) -> {
@@ -221,13 +284,12 @@ public class SimMinibossIgnored1129Tests implements FabricClientGameTest {
             if (home.equals(room)) {
                 homeId = (UUID) b[0];
                 homeAt = new double[]{(Double) b[1], (Double) b[2], (Double) b[3]};
-            } else if (fa.equals(room)) {
-                awayAt = new double[]{(Double) b[1], (Double) b[2], (Double) b[3]};
             }
         }
-        facts.add("wander: " + bosses.size() + " miniboss(es); " + home + " has one " + (homeAt != null) + ", " + fa + " has one " + (awayAt != null));
+        awayAt = spotIn(ctx, fa);
+        facts.add("wander: " + bosses.size() + " miniboss(es); " + home + " has one " + (homeAt != null) + ", " + fa + " has a mob spot " + (awayAt != null));
         if (homeAt == null || awayAt == null) {
-            problems.add("wander: no miniboss in " + (homeAt == null ? home : fa));
+            problems.add("wander: no " + (homeAt == null ? "miniboss in " + home : "starred mob spot in " + fa));
             return;
         }
         final double[] h = homeAt;
