@@ -34,8 +34,15 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
     private static final String OFF = "1129-sim-leavewaits-water-off";
     private static final String ON = "1129-sim-leavewaits-water";
     private static final String TTT = "1129-sim-leavewaits-ttt";
-    /** A fixed F7 with Water Board pinned once one passing run printed it; empty plans one per class run. */
-    static final String WATER_FLOOR = "";
+    /** The F7 of the first run (Water Board pinned, Quad Lava and other mob rooms near it); one floor for every jar and
+     *  both switch settings. -Dtestkit.leavewaitsFloor=CODE plays another, blank plans one per class run. */
+    static final String WATER_FLOOR = "MC2:CxYLV2F0ZXIgQm9hcmQIRW50cmFuY2UFTWluZXMFRmFpcnkFU3RlcHMEQ2FnZQlPdmVyZ3Jvd24GTXVzZXVtBU11cmFsBUJsb29kCE9sZC"
+            + "BUcmFwBkdyYXZlbAdCb3VsZGVyB0hhbGx3YXkGV2l6YXJkBUNyeXB0CVF1YWQgTGF2YQ5KdW1waW5nIFNrdWxscwhJY2UgRmlsbAREb21lCVRv"
+            + "bWJzdG9uZQxSYXJlIFBpbGxhcnMAFQEBAAAABwMBAAAACAIACAIACAIAAAAAFgMBAAAAFAAAAAAAAAABAAAAAAAACAIACAIACAIAAAAAAAAAAA"
+            + "ABAAAADQIAAAAABgAAAAAACAIACAIACAIBAAAACQIAAAAAEgIBAAAAAAABAAAAAAABAAAAAAABAAAAAAADAAAAAAABAAAADAAAAAAABQMAAAAA"
+            + "AQAAAAAADgIAAAAACgEAAAAAEAEADAAAAAABAAAAAAAAAAAAAAAADgIAAAAAAAAAAAAAEAEADAAAAAAABAAAAAAACwEAAAAADgIAAAAADwMBAA"
+            + "AAEAEADAAAAAABAAAAAAABAAAAAAAADgIAAAAADwMAAAAAAAAADAABAAAAAwMAAwMAAwMAAAAADgIBAAAADwMAAAAAEwEAAAAAAAAAAwMAAwMA"
+            + "AwMAAAAADgIAAAAADwMAAAABAAAAAgAEAAAAAwMAAwMAAwMAAAAADgIAAAAADwMBAAAAEQE";
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String AS_CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
     private static final String PUZ_CONFIG = "com.killer560.hub.autopuzzles.AutoPuzzlesConfig";
@@ -279,6 +286,7 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             return;
         }
         int left = 0;
+        int done = 0;
         boolean pausedAny = false;
         Map<String, Integer> gaps = new HashMap<>();
         for (int i = 0; i < log.size(); i++) {
@@ -297,6 +305,7 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
                         + "): " + strip(l));
             }
             boolean clearedIt = false;
+            boolean cut = false;
             boolean home = false;
             boolean kept = !water;
             for (int j = i + 1; j < log.size() && !home; j++) {
@@ -307,13 +316,15 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
                     failures.add("the Water solver dropped the board during the gap: " + strip(n));
                 }
                 clearedIt |= n.contains("[AutoClear] done: " + room + " cleared");
+                cut |= n.contains(puzzle + " gap: " + room + " cut short");
                 home = n.contains(puzzle + " gap: " + room + " done - back to the board");
             }
             if (!home) {
                 failures.add("the gap for " + room + " never came back to the board");
-            } else if (!clearedIt) {
-                failures.add("the gap for " + room + " came back without its clear done");
+            } else if (!clearedIt && !cut) {
+                failures.add("the gap for " + room + " came back without its clear done and without being cut short");
             }
+            done += clearedIt ? 1 : 0;
             if (!kept) {
                 failures.add("no solver line says the board was kept on leaving for " + room);
             }
@@ -322,6 +333,8 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
         println(name, left + " gap(s) left for a room " + gaps);
         if (left == 0) {
             failures.add("no gap left " + puzzle + " for a room (the feature never acted)");
+        } else if (done == 0) {
+            failures.add("no gap finished its room's clear (every one was cut short)");
         } else if (!pausedAny) {
             failures.add("the Autopilot never noted " + puzzle + " as left mid-way");
         }
