@@ -160,6 +160,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         for (int[] r : rooms) {
             rot[r[1] * GRID + r[0]] = r[2] == 1 ? pirateRot : 0;
         }
+        rot[8 * GRID + 6] = eastDoorRotation(ROOM); // its one doorway onto Long Hall, or the room has no way out
         door[7 * GRID + 10] = 4;
         door[6 * GRID + 9] = 1;
         door[6 * GRID + 7] = 1;
@@ -174,6 +175,30 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** The rotation that puts {@code room}'s measured doorway on its east side (0 when none does). */
+    static int eastDoorRotation(String room) {
+        String rd = "com.killer560.hub.roomsim.RoomDoors";
+        try {
+            Class<?> doors = Class.forName(rd);
+            Object mask = doors.getMethod("of", String.class).invoke(null, room);
+            if (mask == null) {
+                return 0;
+            }
+            for (int deg = 0; deg < 360; deg += 90) {
+                Object m = doors.getMethod("rotate", mask.getClass(), int.class).invoke(null, mask, deg);
+                for (Object packed : (java.util.Set<?>) m.getClass().getMethod("edges").invoke(m)) {
+                    if ((Integer) doors.getMethod("sideOf", int.class).invoke(null, packed) == 1) {
+                        System.out.println("[" + NAME + "] " + room + " rotation " + deg + " puts its doorway east");
+                        return deg;
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            System.out.println("[" + NAME + "] no RoomDoors: " + e);
+        }
+        return 0;
     }
 
     private static void body(ClientGameTestContext ctx, String name, boolean miss, List<String> failures) {
