@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-30T06:12:13",
- "modSource": "lane-waterboard-timing-1130",
- "modGitSha": "804ca5c8454cf05f5316ffba4b15454e39d7b365",
+ "generatedAt": "2026-11-30T06:03:18",
+ "modSource": "lane-ap-item-await-1130",
+ "modGitSha": "d7378455d0beaef880a8bad80bbdc2ad531a8fec",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {

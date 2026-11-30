@@ -205,7 +205,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // la-warpmiss-1126: a path pair on one block finishes in place, or flies from where he stands - never stops
             "1126-ar-sameblock-pair", "1126-im-failreason",
             // acslow2-1115: an await Auto Secret drives with nothing in reach lets go after 40 ticks (his log: 243)
-            "1115-acslow2-await"};
+            "1115-acslow2-await",
+            // ap-item-await-1130: an await by an item secret out of pickup reach goes at once, by one that never appears after 15 ticks
+            "1130-ar-item-below", "1130-ar-item-absent"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
     private static int F;
@@ -434,6 +436,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1123-arholds-graphfirst" -> ArRangeCases.graphFirst(ctx);
                         case "1125-arstuck-hold" -> ArNodesCases.stuckHold(ctx);
                         case "1115-acslow2-await" -> ArMainServerCases.acslow2AwaitNothing(ctx);
+                        case "1130-ar-item-below" -> ArMainServerCases.itemBelow(ctx);
+                        case "1130-ar-item-absent" -> ArMainServerCases.itemAbsent(ctx);
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
                         case "96-ar-1128-cryptnokill" -> caseCryptNoKill(ctx);
@@ -9596,6 +9600,161 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 stopRoute(ctx);
                 resetRoutes(ctx);
             }
+        }
+
+        /**
+         * ap-item-await-1130 (his 11-29 Archway #9, twice): the await's item secret lay 2 blocks below the stand, out of
+         * pickup reach, and the "item within 6.0" rule kept the await waiting 52 and 133 ticks until his left click. Here
+         * #2's item lies in a shaft 2 blocks below and beside the stand (the room database's item spot through the test
+         * hook). Under Auto Secret #2 must let go at once and warp on. Origin: waits for good.
+         */
+        static void itemBelow(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            setBlocks(ctx, Map.of(new int[]{15, F - 1, 7}, Blocks.AIR.defaultBlockState(),
+                    new int[]{15, F - 2, 7}, Blocks.AIR.defaultBlockState(),
+                    new int[]{15, F - 3, 7}, Blocks.STONE.defaultBlockState()));
+            clearItems(ctx);
+            writeChain(ctx);
+            try {
+                tpRel(ctx, 6.5, 4.5, 0f, 30f);
+                ctx.waitTicks(3);
+                spawnItem(ctx, 15, F - 2, 7);
+                itemSpot(ctx, 15, F - 2, 7);
+                driven(ctx, true);
+                check(armChain(ctx), "the route did not start");
+                check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
+                long t0 = ctx.computeOnClient(mc -> mc.level.getGameTime());
+                long m = LogTap.mark();
+                boolean present = ctx.computeOnClient(mc -> !mc.level.getEntitiesOfClass(
+                        net.minecraft.world.entity.item.ItemEntity.class, mc.player.getBoundingBox().inflate(4)).isEmpty());
+                boolean warped = waitLanded(ctx, 14, 14, 120) != null;
+                long waited = ctx.computeOnClient(mc -> mc.level.getGameTime()) - t0;
+                for (String l : LogTap.since(m)) {
+                    if (l.contains("await") || l.contains("Landed") || l.contains("picked up")) {
+                        println("  " + l);
+                    }
+                }
+                println("item-below: item lying below the stand " + present + ", #2 warped on " + warped + " after "
+                        + waited + " tick(s) (his log: 52 and 133)");
+                check(present, "no item lay below the stand - the case proves nothing");
+                check(!logHas(m, "item picked up by you"), "the item 2 blocks below was picked up - the case proves nothing");
+                check(logHas(m, "lies out of your pickup reach"), "#2's await never let go for the item out of reach");
+                check(warped && waited <= 10, "#2 did not warp on within 10 ticks of landing (" + waited + ")");
+            } finally {
+                itemSpot(ctx, null);
+                driven(ctx, false);
+                stopRoute(ctx);
+                resetRoutes(ctx);
+                clearItems(ctx);
+                setBlocks(ctx, Map.of(new int[]{15, F - 1, 7}, Blocks.STONE.defaultBlockState()));
+            }
+        }
+
+        /**
+         * ap-item-await-1130 (his 11-29 Quartz Knight #14): the item secret 1.5 blocks from the stand never appeared and the
+         * await let go only after 40 ticks. Here the room database's item spot is beside #2 (test hook) with no item: under
+         * Auto Secret #2 lets go once an item would have appeared (15 ticks) and warps on. Then the same with the item
+         * appearing 6 ticks after he lands: it is picked up and meets the await (no let-go). Origin: 40 ticks.
+         */
+        static void itemAbsent(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            clearItems(ctx);
+            writeChain(ctx);
+            try {
+                itemSpot(ctx, 15, F, 6);
+                driven(ctx, true);
+                check(armChain(ctx), "the route did not start");
+                check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
+                long t0 = ctx.computeOnClient(mc -> mc.level.getGameTime());
+                long m = LogTap.mark();
+                boolean warped = waitLanded(ctx, 14, 14, 120) != null;
+                long waited = ctx.computeOnClient(mc -> mc.level.getGameTime()) - t0;
+                for (String l : LogTap.since(m)) {
+                    if (l.contains("await") || l.contains("Landed")) {
+                        println("  " + l);
+                    }
+                }
+                println("item-absent: #2 warped on " + warped + " after " + waited + " tick(s) (his log: 40)");
+                check(logHas(m, "never appeared"), "#2's await never let go for the item that never appeared");
+                check(warped && waited <= 22, "#2 did not warp on within 22 ticks of landing (" + waited + ")");
+                stopRoute(ctx);
+                forgetRunMemory(ctx);
+                ctx.waitTicks(5);
+                check(armChain(ctx), "the route did not start (late item)");
+                check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2 (late item)");
+                long m2 = LogTap.mark();
+                ctx.waitTicks(6);
+                spawnItem(ctx, 15, F, 6);
+                boolean warped2 = waitLanded(ctx, 14, 14, 120) != null;
+                for (String l : LogTap.since(m2)) {
+                    if (l.contains("await") || l.contains("picked up")) {
+                        println("  " + l);
+                    }
+                }
+                println("item-late: picked up " + logHas(m2, "item picked up by you") + ", met " + logHas(m2, "secrets met")
+                        + ", let go " + logHas(m2, "await let go"));
+                check(logHas(m2, "item picked up by you"), "the late item was never picked up - the case proves nothing");
+                check(logHas(m2, "secrets met") && !logHas(m2, "await let go"),
+                        "the item that appeared 6 ticks after landing did not meet #2's await");
+                check(warped2, "#2 never warped on after its late item");
+            } finally {
+                itemSpot(ctx, null);
+                driven(ctx, false);
+                stopRoute(ctx);
+                resetRoutes(ctx);
+            }
+        }
+
+        /** Removes every loose item entity, so an item left by an earlier case (the shaft item) is not on the next one's stand. */
+        private static void clearItems(ClientGameTestContext ctx) {
+            serverRun(ctx, (server, sp) -> {
+                List<net.minecraft.world.entity.Entity> gone = new ArrayList<>();
+                for (var e : server.overworld().getAllEntities()) {
+                    if (e instanceof net.minecraft.world.entity.item.ItemEntity) {
+                        gone.add(e);
+                    }
+                }
+                gone.forEach(net.minecraft.world.entity.Entity::discard);
+            });
+            ctx.waitTicks(2);
+        }
+
+        /** A plain secret item lying still at relative block (x, y, z), pickable at once. */
+        private static void spawnItem(ClientGameTestContext ctx, int x, int y, int z) {
+            BlockPos at = realNow(ctx, x, y, z);
+            serverRun(ctx, (server, sp) -> {
+                var item = new net.minecraft.world.entity.item.ItemEntity(server.overworld(), at.getX() + 0.5, at.getY(),
+                        at.getZ() + 0.5, secretDrop(net.minecraft.world.item.Items.PAPER));
+                item.setNoPickUpDelay();
+                item.setDeltaMovement(Vec3.ZERO);
+                server.overworld().addFreshEntity(item);
+            });
+            ctx.waitTicks(3);
+        }
+
+        /** The room database's item secret spot for the executor's await (an arena has none); origin has no hook. */
+        private static void itemSpot(ClientGameTestContext ctx, int x, int y, int z) {
+            itemSpot(ctx, List.of(realNow(ctx, x, y, z)));
+        }
+
+        private static void itemSpot(ClientGameTestContext ctx, List<BlockPos> spots) {
+            ctx.runOnClient(mc -> {
+                try {
+                    ModUnderTest.staticCall(EXECUTOR, "itemSecretsForTest", new Class<?>[]{List.class}, new Object[]{spots});
+                } catch (Throwable e) {
+                    println("  (no itemSecretsForTest hook: origin)");
+                }
+            });
         }
 
         private static void driven(ClientGameTestContext ctx, boolean on) {
