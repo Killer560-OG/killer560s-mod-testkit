@@ -5099,6 +5099,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         println(line);
         c.note(line);
         check(nb > 0, "No Blink ran no unbanked tick (nothing tested)");
+        // The owner accepts BadPacketsJ while No Blink is on (one per extra warp, the fewest flags measured), nothing else.
+        check(byCheck.keySet().stream().allMatch("BadPacketsJ"::equals), "No Blink drew a GrimAC check other than BadPacketsJ: " + byCheck);
         check(lines > 0, "no '... (No Blink)' chain line in the log");
         check(!Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive"))),
                 "Blink Charge is charging under No Blink");
