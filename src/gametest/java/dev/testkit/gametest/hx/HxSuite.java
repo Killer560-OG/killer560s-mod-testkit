@@ -44,6 +44,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxAcDoorLeft1121Cases.register(s);
                     HxGreenStart1122Cases.register(s);
                     HxGreenWarp1126Cases.register(s);
+                    HxQuizWarp1129Cases.register(s);
                     HxSocialCases.register(s);
                     HxHudCases.register(s);
                     HxBatCases.register(s); // 521-523, the Murkbat bat bonus (own block)
@@ -266,6 +267,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxGlaciteCommA1114Cases.register(s);
                     HxNoLocraw1115Cases.register(s);
                     HxMapCycler1118Cases.register(s);
+                    HxMapScan1129Cases.register(s); // 1129-hx-mapscan-* (mod mapscan-trap-1129)
                 });
     }
 }
