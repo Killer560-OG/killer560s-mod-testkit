@@ -39,6 +39,11 @@ import java.util.Set;
  */
 final class SimAp3Trace1112 {
     static final String NAME = "1112-boss-ap3trace";
+    /** s3-video-1130: the same trace run as footage, only when named; needs -PvideoOut=dir (frames go to dir/s3-run). */
+    static final String VIDEO = "1130-video-s3";
+    private static boolean video;
+    private static int frames;
+    private static java.nio.file.Path frameDir;
     private static final Path DIR = Path.of(System.getProperty("user.home"), "killer560s-mod-logs", "ap3finder-1112",
             System.getenv().getOrDefault("KM_TRACE_DIR", "tr"));
     private static BlockPos LOW = new BlockPos(27, 124, 127);
@@ -46,6 +51,48 @@ final class SimAp3Trace1112 {
     private static final double REACH = 4.5;
 
     private SimAp3Trace1112() {
+    }
+
+    static void runVideo(ClientGameTestContext ctx, List<String> f) throws Exception {
+        String out = System.getProperty("testkit.videoOut", "");
+        if (out.isBlank()) {
+            f.add("1130-video-s3 needs -PvideoOut=<dir>");
+            return;
+        }
+        video = true;
+        frameDir = Path.of(out, "s3-run");
+        Files.createDirectories(frameDir);
+        try (var old = Files.list(frameDir)) {
+            for (Path q : old.toList()) {
+                Files.deleteIfExists(q);
+            }
+        }
+        String[] wh = System.getenv().getOrDefault("KM_VIDEO_SIZE", "1920x1080").split("x");
+        ctx.runOnClient(mc -> {
+            mc.options.gamma().set(1.0);
+            mc.options.guiScale().set(Integer.parseInt(System.getenv().getOrDefault("KM_VIDEO_GUI", "3")));
+        });
+        ctx.getInput().resizeWindow(Integer.parseInt(wh[0]), Integer.parseInt(wh[1]));
+        ctx.waitTicks(3);
+        ctx.runOnClient(mc -> mc.resizeGui());
+        try {
+            run(ctx, f);
+        } finally {
+            video = false;
+        }
+        say("video: " + frames + " frames in " + frameDir);
+    }
+
+    /** One game tick; as footage, three frames at partial ticks 1/3, 2/3 and 1 (60 fps of game time). */
+    private static void tick(ClientGameTestContext ctx) {
+        ctx.waitTick();
+        if (video) {
+            for (int k = 1; k <= 3; k++) {
+                ctx.takeScreenshot(net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions
+                        .of(String.format(Locale.ROOT, "frame_%05d", frames++)).disableCounterPrefix().withDeltaTicks(k / 3f)
+                        .withDestinationDir(frameDir));
+            }
+        }
     }
 
     static void run(ClientGameTestContext ctx, List<String> f) throws Exception {
@@ -79,7 +126,9 @@ final class SimAp3Trace1112 {
                                 int hold = Integer.parseInt(opt(p, "hold", "0"));
                                 if (hold > 0) {
                                     say("holding at the route end for " + hold + " s");
-                                    ctx.waitTicks(hold * 20);
+                                    for (int h = 0; h < hold * 20; h++) {
+                                        tick(ctx);
+                                    }
                                 }
                             }
                             case "inputs" -> {
@@ -441,7 +490,9 @@ final class SimAp3Trace1112 {
         out.add("# route " + name + " strafe " + strafe + " picks " + pickList.size() + " solid " + live.size());
         long mark = LogTap.mark();
         SimBossTests.command(ctx, String.format(Locale.ROOT, "tp @p %s %s %s %s %s", at[0], at[1], at[2], at[3], at[4]));
-        ctx.waitTicks(3);
+        for (int k = 0; k < 3; k++) {
+            tick(ctx);
+        }
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", true));
         out.add(ctx.computeOnClient(mc -> row(mc, "S -1")));
         ctx.runOnClient(mc -> events(mc, -1, out));
@@ -450,7 +501,7 @@ final class SimAp3Trace1112 {
         boolean boomed = false;
         int still = 0;
         for (int t = 0; t < Integer.parseInt(opt(p, "maxt", "300")); t++) {
-            ctx.waitTick();
+            tick(ctx);
             final int tt = t;
             Object[] s = ctx.computeOnClient(mc -> new Object[]{row(mc, "T " + tt), mc.player.position(),
                     (Boolean) ModUnderTest.staticCall(Ap3RuntimeTests.EXEC, "isRunning")});
