@@ -191,6 +191,9 @@ final class SimAp3Trace1112 {
     private static void begin(ClientGameTestContext ctx, String[] p) throws Exception {
         String dig = opt(p, "dig", null);
         List<BlockPos> air = blocks(dig == null ? null : DIR.resolve(dig));
+        if (video) {
+            SimLeapSpots1117.pick(ctx, "TANK"); // the LEAP node's default class is Mage: as a Mage himself there is none to leap to
+        }
         SimBossTests.start(ctx, opt(p, "sec", "S2"), true);
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> {
@@ -471,6 +474,14 @@ final class SimAp3Trace1112 {
                 ModUnderTest.call(la, "setSectionLevers", new Class<?>[]{boolean.class}, new Object[]{true});
                 ModUnderTest.call(la, "setSectionLeversEarly", new Class<?>[]{boolean.class}, new Object[]{true});
                 ModUnderTest.call(la, "setRange", new Class<?>[]{double.class}, new Object[]{REACH});
+                if (video) {
+                    // the S3 levers (2,122,55 / 14,122,55) are Secret Aura's boss levers, not Lever Aura's
+                    ModUnderTest.call(cu, "setSecretAuraEnabled", new Class<?>[]{boolean.class}, new Object[]{true});
+                    ModUnderTest.call(cu, "setAuraLevers", new Class<?>[]{boolean.class}, new Object[]{true});
+                    ModUnderTest.call(cu, "setAuraChests", new Class<?>[]{boolean.class}, new Object[]{false});
+                    ModUnderTest.call(cu, "setAuraRange", new Class<?>[]{double.class}, new Object[]{REACH});
+                    ModUnderTest.call(cu, "setAuraCooldownMs", new Class<?>[]{int.class}, new Object[]{50});
+                }
                 ModUnderTest.call(la, "setCooldownMs", new Class<?>[]{int.class}, new Object[]{Integer.parseInt(System.getenv().getOrDefault("KM_LEVER_CD", "50"))}); // owner 11-17: 50 ms, the lowest
                 Path dir = (Path) ModUnderTest.staticCall(Ap3RuntimeTests.STORE, "directory");
                 Files.createDirectories(dir);
