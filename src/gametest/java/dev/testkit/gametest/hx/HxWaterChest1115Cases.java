@@ -54,16 +54,9 @@ final class HxWaterChest1115Cases {
         s.test("1115-same-waterchest-dig", c -> same(c, SameTick.Act.DIG, true));
         s.test("1115-same-waterchest-tp", c -> same(c, SameTick.Act.TP, true));
         s.test("1115-same-waterchest-locked", c -> same(c, SameTick.Act.USE, false));
-        for (SameTick.Act a : new SameTick.Act[]{SameTick.Act.USE, SameTick.Act.SWAP, SameTick.Act.TP}) {
-            s.test("1130-same-puzzleentry-" + a.name().toLowerCase(Locale.ROOT), c -> {
-                farTp = true;
-                try {
-                    same(c, a, true);
-                } finally {
-                    farTp = false;
-                }
-            });
-        }
+        s.test("1130-same-puzzleentry-use", c -> far(c, SameTick.Act.USE));
+        s.test("1130-same-puzzleentry-swap", c -> far(c, SameTick.Act.SWAP));
+        s.test("1130-same-puzzleentry-tp", c -> far(c, SameTick.Act.TP));
         s.test("1126-same-waterchest-twice", c -> {
             twice = true;
             try {
@@ -77,6 +70,15 @@ final class HxWaterChest1115Cases {
     private static void forceUnlock(Boolean v) {
         dev.testkit.gametest.ModUnderTest.staticCall(Mod.ROOT + WATER, "setUnlockForTest",
                 new Class<?>[]{Boolean.class}, new Object[]{v});
+    }
+
+    private static void far(Session c, SameTick.Act act) {
+        farTp = true;
+        try {
+            same(c, act, true);
+        } finally {
+            farTp = false;
+        }
     }
 
     private static void same(Session c, SameTick.Act act, boolean unlocked) {
