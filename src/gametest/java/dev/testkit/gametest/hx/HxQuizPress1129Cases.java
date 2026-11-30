@@ -40,8 +40,7 @@ final class HxQuizPress1129Cases {
         s.test("1129-same-quizpress-swap", c -> same(c, SameTick.Act.SWAP));
         s.test("1129-same-quizpress-dig", c -> same(c, SameTick.Act.DIG));
         // quiz-1tick-1130: Auto Quiz's press no longer waits out ActionGate's teleport settle (its own actor, QUIZ_PRESS); the quiet tick
-        // after a server position packet stays. Every tick asked; his attack and his teleport accept land in the same ticks.
-        s.test("1130-same-quizpress-attack", c -> same(c, SameTick.Act.ATTACK));
+        // after a server position packet stays. Every tick asked; his teleport accept lands in the same ticks (his left click is the dig case; an attack needs a mob).
         s.test("1130-same-quizpress-tp", c -> same(c, SameTick.Act.TP));
         s.test("1129-same-quizpress-twice", c -> {
             twice = true;
