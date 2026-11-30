@@ -14,7 +14,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
  * every PATH pair for every speed, in every rotation it replays the kept plans in that rotation's world. At the end it
  * packs the table into env {@code TESTKIT_PREPLAN_OUT} (a file path). Env: {@code TESTKIT_PREPLAN_LO}/{@code _HI}
  * (speeds, default 100/700), {@code _THREADS} (default 10), {@code _BUDGET} (search budget scale, default 1.0),
- * {@code TESTKIT_PREPLAN_TRAPS} (default "New Trap,Old Trap").
+ * {@code TESTKIT_PREPLAN_TRAPS} (default "New Trap,Old Trap"); {@code TESTKIT_PREPLAN_MERGE} (any value) keeps the jar's
+ * bundled walks for every pair and speed this run did not search or found longer.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimTrapPrePlanGen1130Tests implements FabricClientGameTest {
@@ -62,7 +63,8 @@ public class SimTrapPrePlanGen1130Tests implements FabricClientGameTest {
             }
             String line = ctx.computeOnClient(mc -> {
                 try {
-                    return (String) ModUnderTest.staticCall(GEN, "pack", new Class<?>[]{Path.class}, new Object[]{Path.of(out)});
+                    return (String) ModUnderTest.staticCall(GEN, "pack", new Class<?>[]{Path.class, boolean.class},
+                            new Object[]{Path.of(out), System.getenv("TESTKIT_PREPLAN_MERGE") != null});
                 } catch (Exception e) {
                     return "pack failed: " + e;
                 }
