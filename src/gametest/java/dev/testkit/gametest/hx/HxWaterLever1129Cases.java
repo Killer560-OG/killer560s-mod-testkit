@@ -89,7 +89,7 @@ final class HxWaterLever1129Cases {
                 prevTap = prev;
                 dev.testkit.harness.PacketTrace.tap = p -> {
                     if (prev != null) prev.accept(p);
-                    if (p instanceof ServerboundUseItemOnPacket u && u.getHitResult().getBlockPos().equals(lever)) {
+                    if (p instanceof ServerboundUseItemOnPacket u && dev.testkit.compat.McPackets.useItemOnHitResult(u).getBlockPos().equals(lever)) {
                         CLICK_TICKS.add(tickNo);
                     }
                 };
