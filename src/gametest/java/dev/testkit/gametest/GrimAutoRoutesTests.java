@@ -652,6 +652,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1128-same-noway-openclick", c -> caseNoWay(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
                 s.test("62-argrim-1128-same-noway-tp", c -> caseNoWay(c, dev.testkit.gametest.SameTick.Act.TP, false));
                 s.test("62-argrim-1128-same-noway-second", c -> caseNoWay(c, null, true));
+                // ap-blood-melon-1129: he stands in a fence post's block (no warp leaves it); Auto Secret walks out and the
+                // trip goes the tick he stands open - with his own action in those ticks.
+                s.test("62-argrim-1129-walkout", c -> caseWalkOut(c, null, false));
+                s.test("62-argrim-1129-same-walkout-use", c -> caseWalkOut(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+                s.test("62-argrim-1129-same-walkout-attack", c -> caseWalkOut(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+                s.test("62-argrim-1129-same-walkout-swap", c -> caseWalkOut(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+                s.test("62-argrim-1129-same-walkout-second", c -> caseWalkOut(c, null, true));
                 // His container click while Auto Clear WALKS (every etherwarp trip priced out, as after failed trips): the
                 // server must not hear the walk's keys or sprint with the click (MultiActionsC; lane1125-0321 drew it on the
                 // trip row's walks after two failed trips, acoptimal-next2-1125b).
@@ -7522,6 +7529,138 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         if (stall) {
             check(spiked[0] && dev.testkit.harness.LagSpike.held() >= 0 && dev.testkit.harness.LagSpike.releasedAt() > 0,
                     "the lag spike never ran");
+        }
+    }
+
+    /**
+     * 62-argrim-1129-walkout / -same-walkout-* (mod ap-blood-melon-1129, his Melon run 11-29): he stands at (6.7, 20.93) in
+     * the block of a three-high oak fence post at (6, 20), off the post's box but with his feet and eye in its block. The
+     * planner reads that block as a wall, so the trip to the route's start node finds no etherwarp path; Auto Secret must
+     * walk him out of the post's block (ShortWalk keys) and send the trip the tick he stands open. Origin retried from the
+     * post's block until it left the room out. His action goes into every tick from the walk's start, so the first warp
+     * meets it; {@code second}: a second start of Auto Secret on the walk's first tick. Requires the walk, the trip and
+     * the route to land, and GrimAC silent.
+     */
+    private static void caseWalkOut(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        ClientGameTestContext ctx = c.ctx();
+        String as = "com.killer560.hub.autosecret.AutoSecretFeature";
+        boolean hits = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+        ctx.runOnClient(mc -> runStartedForTest(true));
+        resetRoutes(ctx);
+        arena(ctx, true);
+        writeRoute(ctx, List.of(ew(24, 10, 24, 22, true)));
+        c.server().command("item replace entity @a hotbar.7 with stick");
+        c.server().command("item replace entity @a hotbar.8 with stick");
+        Map<int[], String> post = new LinkedHashMap<>();
+        Map<int[], String> gone = new LinkedHashMap<>();
+        for (int y = F; y <= F + 2; y++) {
+            post.put(new int[]{6, y, 20}, "minecraft:oak_fence");
+            gone.put(new int[]{6, y, 20}, "minecraft:air");
+        }
+        List<Sample> s = List.of();
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            setBlocks(ctx, post);
+            tpRel(ctx, 6.7, 20.93, 0f, 0f);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
+            ctx.waitTicks(5);
+            boolean inPost = ctx.computeOnClient(mc -> !mc.level.getBlockState(mc.player.blockPosition())
+                    .getCollisionShape(mc.level, mc.player.blockPosition()).isEmpty());
+            check(inPost, "his feet block holds no post - not a reproduction; at " + relPos(ctx));
+            if (hits) {
+                c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,"
+                        + "Tags:[\"nowayhit\"]}");
+                ctx.waitTicks(2);
+            }
+            long m = LogTap.mark();
+            startSampling(ctx);
+            java.util.concurrent.atomic.AtomicBoolean walking = new java.util.concurrent.atomic.AtomicBoolean();
+            st = act == null ? null : ctx.computeOnClient(mc -> {
+                dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
+                                || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
+                        .armedBy(walking::get);
+                t.allow(NOWAY_ACT_TICKS);
+                return t;
+            });
+            Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as, "start"));
+            check(Boolean.TRUE.equals(started), "Auto Secret refused to start");
+            boolean[] again = {false};
+            Runnable perTick = () -> {
+                if (!walking.get() && logHas(m, "walking out to")) {
+                    walking.set(true);
+                }
+                if (hits) {
+                    c.server().command("execute as @e[tag=nowayhit] at @a[limit=1] run tp @s ~ ~-1.5 ~");
+                }
+                if (second && !again[0] && walking.get()) {
+                    again[0] = true;
+                    ctx.runOnClient(mc -> ModUnderTest.staticCall(as, "start"));
+                }
+            };
+            boolean walked = waitFor(ctx, 200, () -> {
+                perTick.run();
+                return logHas(m, "walk out ended - open at");
+            });
+            boolean atStart = waitFor(ctx, 300, () -> {
+                perTick.run();
+                return waitLanded(ctx, 24, 10, 1) != null || logHas(m, "[AutoSecret] route " + room + " finished");
+            });
+            if (hits) {
+                c.server().command("kill @e[tag=nowayhit]");
+            }
+            Vec3 atEnd = waitLanded(ctx, 24, 22, 200);
+            boolean stopped = waitFor(ctx, 200, () -> !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as,
+                    "isRunning")));
+            ctx.waitTicks(10);
+            if (st != null) {
+                dev.testkit.gametest.SameTick his = st;
+                ctx.runOnClient(mc -> his.close());
+            }
+            s = stopSampling(ctx);
+            printTrace("walkout", s);
+            for (String l : LogTap.since(m)) {
+                if (l.contains("[AutoSecret]") || l.contains("[Path] ") || l.contains("[ShortWalk]")) {
+                    println("  " + l.replaceAll("^.*?\\[(AutoSecret|Path|ShortWalk)\\]", "[$1]"));
+                }
+            }
+            check(logHas(m, "failed (no etherwarp path)"), "no trip failed from the post's block - nothing to test");
+            check(walked, "Auto Secret never walked out of the post's block (no 'walk out ended - open at' line)");
+            check(atStart, "the trip after the walk did not reach the start node (24,10) - at " + relPos(ctx));
+            check(atEnd != null, "the route's etherwarp did not land on (24,22) - at " + relPos(ctx));
+            check(stopped, "Auto Secret was still running with nothing left to do");
+            check(useTicks(s).size() >= 2, "only " + useTicks(s).size() + " use(s) went out - the trip and the route need more");
+            if (st != null) {
+                dev.testkit.gametest.SameTick.judge(c, st, "walkout " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+                c.note("first warp after the walk: " + st.firstFeature());
+                if (act != dev.testkit.gametest.SameTick.Act.SWAP) {
+                    check(st.firstFeatureMet(), "the first warp after the walk neither shared a server tick with his action "
+                            + "nor directly followed one (" + st.firstFeature() + ")");
+                }
+            } else if (second) {
+                check(again[0], "the second start never went in");
+            }
+            List<String> twoLooks = dev.testkit.harness.UseRotationWatch.violations();
+            check(twoLooks.isEmpty(), "a use's look was not the one its tick reported (GrimAC BadPacketsJ): " + twoLooks);
+            noteFlags(c, s);
+        } finally {
+            ctx.runOnClient(mc -> {
+                runStartedForTest(false);
+                if ((Boolean) ModUnderTest.staticCall(as, "isRunning")) {
+                    ModUnderTest.staticCall(as, "stop", new Class<?>[]{String.class, boolean.class},
+                            new Object[]{"test over", true});
+                }
+                mc.player.getInventory().setSelectedSlot(0);
+            });
+            if (st != null) {
+                dev.testkit.gametest.SameTick open = st;
+                ctx.runOnClient(mc -> open.close());
+            }
+            if (hits) {
+                c.server().command("kill @e[tag=nowayhit]");
+            }
+            setBlocks(ctx, gone);
+            writeRoute(ctx, null);
         }
     }
 
