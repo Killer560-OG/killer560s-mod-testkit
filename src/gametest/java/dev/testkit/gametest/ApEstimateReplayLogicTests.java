@@ -44,7 +44,6 @@ public class ApEstimateReplayLogicTests implements FabricClientGameTest {
     /** One pass over the night, as Autopilot.candidates / closeCurrent do it; returns {mae all, clear, secret, puzzle, sum est / sum real}. */
     private static double[] replay(List<Action> actions) throws ReflectiveOperationException {
         double floor = field("WORK_FLOOR");
-        double base = field("ROUTE_BASE_SECONDS");
         double clear = field("CLEAR_SECONDS_START");
         double perNode = field("ROUTE_SECONDS_PER_NODE_START");
         int clears = 0;
@@ -56,7 +55,8 @@ public class ApEstimateReplayLogicTests implements FabricClientGameTest {
             int k = a.kind.equals("CLEAR") ? 0 : a.kind.equals("SECRET") ? 1 : 2;
             double work = k == 0 ? call("com.killer560.hub.autoclear.RoomClearTable", "scaled",
                     new Class<?>[]{String.class, double.class}, a.room, clear)
-                    : k == 1 ? base + perNode * Math.max(0, a.nodes)
+                    : k == 1 ? call(EST, "trapRouteSeconds", new Class<?>[]{String.class, int.class, double.class}, a.room,
+                    Math.max(0, a.nodes), perNode)   // New Trap's measured route (newtrap-corner-1129), else base + perNode * nodes
                     : call(EST, "puzzleSeconds", new Class<?>[]{String.class}, a.room);
             String key = "Zz" + a.kind + ":" + a.room;   // never a real room's key: the client's other cases keep theirs
             double est = call(EST, "corrected", new Class<?>[]{String.class, double.class, double.class}, key,
