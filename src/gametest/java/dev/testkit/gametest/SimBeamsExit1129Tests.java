@@ -457,7 +457,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         if (p instanceof ServerboundUseItemOnPacket) {
             return "useon";
         }
-        if (p instanceof net.minecraft.network.protocol.game.ServerboundPunchPacket) {
+        if (dev.testkit.compat.McPackets.isSwing(p)) {
             return "punch";
         }
         if (p instanceof ServerboundClientTickEndPacket) {
