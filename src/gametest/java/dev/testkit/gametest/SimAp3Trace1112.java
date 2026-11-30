@@ -102,8 +102,7 @@ final class SimAp3Trace1112 {
                 .of(String.format(Locale.ROOT, "frame_%05d", frames++)).disableCounterPrefix().withDestinationDir(frameDir));
         int d = ctx.computeOnClient(mc -> mc.player == null ? 0 : mc.player.tickCount) - before;
         ticksPerFrame[Math.max(0, Math.min(3, d))]++;
-        frameTicks.append(d).append('
-'); // ticks.txt: the client ticks that passed before each frame, for the video's frame durations
+        frameTicks.append(d).append("\n"); // ticks.txt: the client ticks that passed before each frame, for the video's frame durations
     }
 
     static void run(ClientGameTestContext ctx, List<String> f) throws Exception {
