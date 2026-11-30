@@ -659,6 +659,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1129-same-walkout-attack", c -> caseWalkOut(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
                 s.test("62-argrim-1129-same-walkout-swap", c -> caseWalkOut(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
                 s.test("62-argrim-1129-same-walkout-second", c -> caseWalkOut(c, null, true));
+                s.test("62-argrim-1130-fence-attack", c -> caseWalkOut(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, true));
                 // His container click while Auto Clear WALKS (every etherwarp trip priced out, as after failed trips): the
                 // server must not hear the walk's keys or sprint with the click (MultiActionsC; lane1125-0321 drew it on the
                 // trip row's walks after two failed trips, acoptimal-next2-1125b).
@@ -7542,6 +7543,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * the route to land, and GrimAC silent.
      */
     private static void caseWalkOut(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        caseWalkOut(c, act, second, false);
+    }
+
+    /**
+     * {@code plain} (62-argrim-1130-fence-attack, ap-blood-melon-1129 fix2): the same post, attacks and route, but he starts
+     * at rest in the open block beside it (6.5, 19.5), where the walk out ends, so no walk out runs: tells a Grim flag of
+     * the walk out from one of a plain etherwarp beside a fence while he attacks every tick.
+     */
+    private static void caseWalkOut(Session c, dev.testkit.gametest.SameTick.Act act, boolean second, boolean plain) {
         ClientGameTestContext ctx = c.ctx();
         String as = "com.killer560.hub.autosecret.AutoSecretFeature";
         boolean hits = act == dev.testkit.gametest.SameTick.Act.ATTACK;
@@ -7561,12 +7571,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         dev.testkit.gametest.SameTick st = null;
         try {
             setBlocks(ctx, post);
-            tpRel(ctx, 6.7, 20.93, 0f, 0f);
+            if (plain) {
+                tpRel(ctx, 6.5, 19.5, 0f, 0f);
+            } else {
+                tpRel(ctx, 6.7, 20.93, 0f, 0f);
+            }
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
             ctx.waitTicks(5);
             boolean inPost = ctx.computeOnClient(mc -> !mc.level.getBlockState(mc.player.blockPosition())
                     .getCollisionShape(mc.level, mc.player.blockPosition()).isEmpty());
-            check(inPost, "his feet block holds no post - not a reproduction; at " + relPos(ctx));
+            check(inPost != plain, (plain ? "his feet block holds the post" : "his feet block holds no post")
+                    + " - not the setup; at " + relPos(ctx));
             if (hits) {
                 c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,"
                         + "Tags:[\"nowayhit\"]}");
@@ -7574,7 +7589,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             long m = LogTap.mark();
             startSampling(ctx);
-            java.util.concurrent.atomic.AtomicBoolean walking = new java.util.concurrent.atomic.AtomicBoolean();
+            java.util.concurrent.atomic.AtomicBoolean walking = new java.util.concurrent.atomic.AtomicBoolean(plain);
             st = act == null ? null : ctx.computeOnClient(mc -> {
                 dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
@@ -7598,7 +7613,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     ctx.runOnClient(mc -> ModUnderTest.staticCall(as, "start"));
                 }
             };
-            boolean walked = waitFor(ctx, 200, () -> {
+            boolean walked = plain || waitFor(ctx, 200, () -> {
                 perTick.run();
                 return logHas(m, "walk out ended - open at");
             });
@@ -7624,7 +7639,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     println("  " + l.replaceAll("^.*?\\[(AutoSecret|Path|ShortWalk)\\]", "[$1]"));
                 }
             }
-            check(logHas(m, "failed (no etherwarp path)"), "no trip failed from the post's block - nothing to test");
+            check(plain || logHas(m, "failed (no etherwarp path)"), "no trip failed from the post's block - nothing to test");
+            check(!plain || !logHas(m, "walking out to"), "a walk out ran from the open block");
             check(walked, "Auto Secret never walked out of the post's block (no 'walk out ended - open at' line)");
             check(atStart, "the trip after the walk did not reach the start node (24,10) - at " + relPos(ctx));
             check(atEnd != null, "the route's etherwarp did not land on (24,22) - at " + relPos(ctx));
