@@ -256,6 +256,9 @@ final class HxBeamsExit1129Cases {
             int landedWarps = warps(c) - warps0;
             if (a.equals("usebare")) {
                 c.note("DIAG usebare: his clicks, the legs' teleports and aims, no hit and no warp");
+                for (String w : c.onClient(mc -> HxWireDump.lines(0, 400))) {
+                    c.note("  wire " + w);
+                }
                 return;
             }
             for (String g : gaps) {
