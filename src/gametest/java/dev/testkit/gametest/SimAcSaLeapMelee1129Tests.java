@@ -201,7 +201,7 @@ public class SimAcSaLeapMelee1129Tests implements FabricClientGameTest {
             if (!refused.isEmpty()) {
                 return;
             }
-            leapCase(ctx, room, refused);
+            leapCase(ctx, room, in, refused);
             return;
         }
         refused.add("setup: no mob room to stand in");
@@ -246,7 +246,8 @@ public class SimAcSaLeapMelee1129Tests implements FabricClientGameTest {
     }
 
     /** The case: a starred zombie 3-12 blocks off (nearest 7), the leap, Auto Clear started on the room under it. */
-    private static void leapCase(ClientGameTestContext ctx, SimAutoClearTests.Room room, List<String> failures) {
+    private static void leapCase(ClientGameTestContext ctx, SimAutoClearTests.Room room, BlockPos in,
+                                 List<String> failures) {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
                 new Object[]{room.name()}));
         List<BlockPos> spots = SimAutoClear1020Tests.spreadSpots(ctx, room, 40, 1.0);
@@ -261,8 +262,7 @@ public class SimAcSaLeapMelee1129Tests implements FabricClientGameTest {
             }
         }
         if (at == null) {
-            failures.add("setup: no floor spot 3-12 blocks from him in " + room.name());
-            return;
+            at = in; // the trip-in zombie's own floor spot (Quad Lava had no spread spot 3-12 blocks off)
         }
         UUID[] pair = spawnZombie(ctx, at);
         if (pair == null) {
@@ -295,6 +295,7 @@ public class SimAcSaLeapMelee1129Tests implements FabricClientGameTest {
         ctx.waitTicks(2);
         boolean refusing = ctx.computeOnClient(mc -> !mc.level.getWorldBorder().isWithinBounds(mc.player.blockPosition()));
         int[] leapEndedAt = {-1};
+        Set<Integer> assassinIds = new java.util.TreeSet<>();
         long mark = LogTap.mark();
         AtomicReference<String> done = new AtomicReference<>();
         AtomicReference<String> gaveUp = new AtomicReference<>();
@@ -302,6 +303,13 @@ public class SimAcSaLeapMelee1129Tests implements FabricClientGameTest {
         SimAutoClearTests.Result r = SimAutoClear1020Tests.runCaseWith(ctx, REFUSED, () -> ModUnderTest.staticCall(
                 AUTO, "clearRoom", new Class<?>[]{String.class, Runnable.class, Consumer.class},
                 new Object[]{room.name(), (Runnable) () -> done.set("done"), (Consumer<String>) gaveUp::set}), t -> {
+                    ctx.runOnClient(mc -> {
+                        for (var p : mc.level.players()) {
+                            if ("Shadow Assassin".equals(p.getName().getString())) {
+                                assassinIds.add(p.getId());
+                            }
+                        }
+                    });
                     if (leapEndedAt[0] < 0 && !(Boolean) ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(LEAP,
                             "leaping"))) {
                         leapEndedAt[0] = t;
@@ -337,15 +345,11 @@ public class SimAcSaLeapMelee1129Tests implements FabricClientGameTest {
         for (long[] x : list) {
             ids.add(x[1]);
         }
-        String assassins = ctx.computeOnClient(mc -> {
-            StringBuilder sb = new StringBuilder();
-            for (var p : mc.level.players()) {
-                if ("Shadow Assassin".equals(p.getName().getString())) {
-                    sb.append(p.getId()).append(' ');
-                }
-            }
-            return sb.toString().trim();
-        });
+        StringBuilder sb = new StringBuilder();
+        for (int id : assassinIds) {
+            sb.append(id).append(' ');
+        }
+        String assassins = sb.toString().trim();
         int meleeLines = 0;
         int usesAfterLeap = 0;
         for (String l : LogTap.since(mark)) {

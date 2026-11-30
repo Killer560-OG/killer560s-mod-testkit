@@ -190,8 +190,8 @@ public class GrimDefend1129Tests implements FabricClientGameTest {
                     int lastHitTick = -1000;
                     for (int i = 0; i < ROUNDS.size(); i++) {
                         Round r = ROUNDS.get(i);
-                        // turn him back off the zombie, let the cooldown pass, then have it hurt him
-                        if (!"again".equals(r.his())) {
+                        // turn him back off the husk, let the cooldown pass (not before the second run), then have it hurt him
+                        {
                             ctx.runOnClient(mc -> {
                                 standIn(false);
                                 mc.player.getInventory().setSelectedSlot(0);
@@ -201,11 +201,13 @@ public class GrimDefend1129Tests implements FabricClientGameTest {
                         if (!"again".equals(r.his())) {
                             ctx.waitTicks(20); // past the melee cooldown (20 ticks at Hypixel attack speed 0)
                         }
-                        if (!"again".equals(r.his())) {
-                            server.command("damage @p 1 minecraft:mob_attack by @e[type=minecraft:husk,tag=acdef,limit=1]");
-                            ctx.waitFor(mc -> mc.player.hurtTime > 0, 60);
-                            ctx.waitTicks(1);
-                        }
+                        server.command("damage @p 1 minecraft:mob_attack by @e[type=minecraft:husk,tag=acdef,limit=1]");
+                        ctx.waitFor(mc -> mc.player.hurtTime > 0, 60);
+                        // its knockback moves him (the melee waits while he moves): back on the spot, standing still
+                        server.command(String.format(Locale.ROOT, "tp @p %.1f %d %.1f 0 0", BX + 0.5, Y, BZ + 0.5));
+                        ctx.waitTicks(3);
+                        ctx.waitFor(mc -> mc.player.onGround() && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-4,
+                                40);
                         int hits0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(DEFEND, "puzzleHits"));
                         armHis = "again".equals(r.his()) ? null : r.his();
                         armedTick = -1;
