@@ -51,7 +51,7 @@ final class HxQuizWarp1129Cases {
 
     private static void same(Session c, String a) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: the Dungeons Autopilot is cheat-only");
+            c.skipLegit("legit jar: the Dungeons Autopilot is cheat-only");
             return;
         }
         SameTick.Act act = switch (a) {

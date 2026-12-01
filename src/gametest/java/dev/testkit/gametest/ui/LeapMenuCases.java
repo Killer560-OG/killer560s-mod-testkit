@@ -321,7 +321,7 @@ final class LeapMenuCases {
             });
             boolean listed = c.onClient(mc -> d.leaf(TAB) != null);
             c.check(!listed, "legit jar: the Fast/Auto Leap tab is in the menu");
-            c.note("legit jar: no Fast/Auto Leap tab in the menu (" + (listed ? "listed!" : "absent") + ")");
+            c.skipLegit("legit jar: no Fast/Auto Leap tab in the menu (" + (listed ? "listed!" : "absent") + ")");
             return;
         }
         if (!hasPages()) {

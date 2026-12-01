@@ -49,7 +49,7 @@ final class MelodyStall1123Cases {
             return null;
         });
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Melody is cheat-only");
+            c.skipLegit("legit jar: Auto Melody is cheat-only");
             return;
         }
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {

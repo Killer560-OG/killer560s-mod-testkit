@@ -211,7 +211,7 @@ final class CroesusPriceCases {
 
     static void decides(Session c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Auto Croesus (773/774 cover the values)");
+            c.skipLegit("legit jar: no Auto Croesus (773/774 cover the values)");
             return;
         }
         try (AutoCloseable w = priced(c); MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {

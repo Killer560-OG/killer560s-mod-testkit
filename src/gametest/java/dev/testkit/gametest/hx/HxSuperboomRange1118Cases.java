@@ -110,7 +110,7 @@ final class HxSuperboomRange1118Cases {
 
     private static void geometry(Session c, boolean crypt) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Superboom is cheat-only");
+            c.skipLegit("legit jar: Auto Superboom is cheat-only");
             return;
         }
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
@@ -150,7 +150,7 @@ final class HxSuperboomRange1118Cases {
 
     private static void off(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Superboom is cheat-only");
+            c.skipLegit("legit jar: Auto Superboom is cheat-only");
             return;
         }
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
@@ -172,7 +172,7 @@ final class HxSuperboomRange1118Cases {
     /** His own action in the swap's tick, the click on B alone (an in-range target 2 behind). */
     private static void same(Session c, SameTick.Act act, int every) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Superboom is cheat-only");
+            c.skipLegit("legit jar: Auto Superboom is cheat-only");
             return;
         }
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));

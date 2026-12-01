@@ -2365,6 +2365,9 @@ public class BlinkStressTests implements FabricClientGameTest {
                         ctx.getInput().holdKey(o -> o.keySprint);
                         ctx.waitTicks(15);
                     }
+                    // The disturbance only means something if the client really sprinted (or really stood) first.
+                    double ran = flat(start, here(ctx));
+                    boolean acted = moving ? ran > 1.0 : ran < 0.5;
                     if (kk == 0) {
                         server.command(String.format(Locale.ROOT, "tp %s %.4f %.4f %.4f", name, start[0], start[1], start[2]));
                         ctx.waitTicks(1);
@@ -2390,12 +2393,15 @@ public class BlinkStressTests implements FabricClientGameTest {
                     double g = gap(server, ctx);
                     String label = kk == 0 ? "tp back after a sprint" : kk == 1 ? "lag spike sprinting" : kk == 2
                             ? "lag spike standing" : kk == 3 ? "frozen client sprinting" : "frozen client standing";
-                    rows.add(server, scenario, label, true, String.format(Locale.ROOT, "gap %.2f", g));
+                    // tp back: the client ends at its start; every row: client and server agree again after the disturbance.
+                    boolean back = kk != 0 || flat(start, here(ctx)) < 1.5;
+                    rows.add(server, scenario, label, acted && back && g < 1.5, String.format(Locale.ROOT, "moved %.2f before, gap %.2f, back %s", ran, g, back),
+                            "Blink is off: these flags are GrimAC's own, the baseline the Blink cases are compared with");
                 }
             } finally {
                 releaseKeys(ctx);
             }
-            scenario.log("SUMMARY 1026-blink-controls (Blink off; flags here are GrimAC's own, not Blink's): " + rows.rows);
+            rows.finish(scenario, "1026-blink-controls");
             server.mark();
         });
     }
@@ -2420,6 +2426,7 @@ public class BlinkStressTests implements FabricClientGameTest {
                     ctx.waitTicks(30);
                     server.mark();
                     double[] start = serverPos(server, ctx, name);
+                    long shots0 = cnum(ctx, "shots");
                     if (kk == 0) {
                         ctx.getInput().holdKey(o -> o.keyUp);
                         ctx.getInput().holdKey(o -> o.keySprint);
@@ -2434,6 +2441,7 @@ public class BlinkStressTests implements FabricClientGameTest {
                         }
                     }
                     long mark = LogTap.mark();
+                    boolean acted = kk == 0 ? flat(start, here(ctx)) > 1.0 : cnum(ctx, "shots") > shots0;
                     server.command(String.format(Locale.ROOT, "tp %s %.4f %.4f %.4f", name, start[0], start[1], start[2]));
                     ctx.waitTicks(1);
                     releaseKeys(ctx);
@@ -2446,6 +2454,7 @@ public class BlinkStressTests implements FabricClientGameTest {
                             ctx.waitTicks(60);
                         }
                         shootByPress(ctx, true);
+                        acted &= cnum(ctx, "shots") > shots0 + 1;
                     }
                     ctx.waitTicks(40);
                     chargeOff(ctx);
@@ -2459,14 +2468,15 @@ public class BlinkStressTests implements FabricClientGameTest {
                                     l.indexOf("[Blink]") + 140)));
                         }
                     }
-                    rows.add(server, scenario, label, true, String.format(Locale.ROOT, "gap %.2f%s", g, bl));
+                    rows.add(server, scenario, label, acted && g < 1.5, String.format(Locale.ROOT, "gap %.2f%s", g, bl),
+                            "tp-back drift after a kept teleport is measured here (owner exception: kept-teleport Blink flags)");
                 }
             } finally {
                 releaseKeys(ctx);
                 chargeOff(ctx);
                 tearDown(ctx, gate);
             }
-            scenario.log("SUMMARY 1026-blink-setback-variants: " + rows.bad);
+            rows.finish(scenario, "1026-blink-setback-variants");
         });
     }
 

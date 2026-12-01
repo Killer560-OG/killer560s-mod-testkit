@@ -86,7 +86,7 @@ final class HxChScan1104Cases {
 
     private static void scan(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: the Structure Scanner is cheat-only and never registered");
+            c.skipLegit("legit jar: the Structure Scanner is cheat-only and never registered");
             return;
         }
         double[] home = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});

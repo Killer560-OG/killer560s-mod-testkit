@@ -448,7 +448,7 @@ final class ScreenshotEdit1126Cases {
             c.check(symbols >= 14, "expected at least 14 symbol buttons on the bar, found " + symbols);
             c.ticks(10);
             Path barShot = c.ctx().takeScreenshot("shotedit2-editor-bar");
-            Path shotDir = Path.of("C:/Users/Hunter/killer560s-mod-logs/shotedit2-1129");
+            Path shotDir = dev.testkit.gametest.Machine.logs("shotedit2-1129");
             Files.createDirectories(shotDir);
             Files.copy(barShot, shotDir.resolve("editor-bar.png"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 

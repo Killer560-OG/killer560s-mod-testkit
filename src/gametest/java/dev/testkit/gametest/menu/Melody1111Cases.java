@@ -54,7 +54,7 @@ final class Melody1111Cases {
     static void sameTick(Session c, boolean block, boolean noDelay, dev.testkit.gametest.SameTick.Act burst) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Melody is cheat-only");
+            c.skipLegit("legit jar: Auto Melody is cheat-only");
             return;
         }
         dev.testkit.gametest.SameTick st = null;
@@ -157,7 +157,7 @@ final class Melody1111Cases {
     static void gamble(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Melody is cheat-only");
+            c.skipLegit("legit jar: Auto Melody is cheat-only");
             return;
         }
         boolean fixed = hasField("melodyLookaheadStale");
