@@ -134,6 +134,8 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
             Ap3Fix1026Cases.register(s);
             // mod ap3setback-1116: a WALK/RUN queued during an align that he has left yields to the one he stands in.
             Ap3QueuedMover1116Cases.register(s);
+            // mod ap3-eeend-jitter-1201: a RUN crossed on the way into an align that comes before it never drives after it.
+            Ap3AlignEnd1201Cases.register(s);
             // mod ap3-stairs-1026: stairs, half-step spirals, lava beside and under the align.
             Ap3Stairs1026Cases.register(s);
             // mod ap3-shotsteer-1027: AP3 steers every shot tick; a momentum-keeping charge.
