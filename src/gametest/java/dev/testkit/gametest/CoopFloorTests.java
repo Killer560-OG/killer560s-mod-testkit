@@ -723,6 +723,9 @@ public class CoopFloorTests implements FabricClientGameTest {
         expect(f, facts, "guest read the host's dg.v1.loop", heard != null, true);
         CoopSync.put("guest-loop", loopWire(ctx));
         expect(f, facts, "guest's loop table holds the host", loopCount(ctx), 1);
+        // Its own map reads the map item the host sends; without it the guest's map has no room for where it stands.
+        expect(f, facts, "guest's dungeon map calibrated from the host's map item", paceUntil(ctx, () -> ctx.computeOnClient(mc ->
+                (Boolean) ModUnderTest.staticCall("com.killer560.hub.livemap.LiveMapReads", "mapItemCalibrated")), 30_000), true);
         String room = CoopSync.await(ctx, "host-room", 300).trim();
         if (!room.equals("none")) {
             long mark = LogTap.mark();
@@ -814,6 +817,8 @@ public class CoopFloorTests implements FabricClientGameTest {
         loopOn(ctx);
         expect(f, facts, "guest read the host's dg.v1.loop", loopHear(ctx, CoopSync.await(ctx, "host-loop", 900)) != null, true);
         CoopSync.put("guest-loop", loopWire(ctx));
+        expect(f, facts, "guest's dungeon map calibrated from the host's map item", paceUntil(ctx, () -> ctx.computeOnClient(mc ->
+                (Boolean) ModUnderTest.staticCall("com.killer560.hub.livemap.LiveMapReads", "mapItemCalibrated")), 30_000), true);
         String theirs = CoopSync.await(ctx, "host-pick", 600).trim();
         facts.add("host's pick: " + theirs);
         // the host's loop state again, now with its task in it
