@@ -1104,7 +1104,7 @@
       "owner": "Auto Clear",
       "key": "run mode",
       "renamed": "mode",
-      "text": "Solo 300: the fastest way for one player to reach score 300 (blood door last). Clear Then Secret: every mob room cleared first, then the secrets. Secret Then Clear: the secrets first, then the rooms left uncleared. Party Secrets: your routes for the party, never opening the blood door.",
+      "text": "Solo 300: the fastest way for one player to reach score 300 (the blood door whenever that saves the most time). Clear Then Secret: every mob room cleared first, then the secrets. Secret Then Clear: the secrets first, then the rooms left uncleared. Party Secrets: your routes for the party, never opening the blood door.",
       "why": "apmenu-1121 (killer560 2026-11-21): Dungeon Autopilot, Auto Secret, Auto Clear and Auto Blood Rush are one cheat card, Dungeons Autopilot"
     },
     {
