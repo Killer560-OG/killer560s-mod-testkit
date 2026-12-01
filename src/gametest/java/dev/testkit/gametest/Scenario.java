@@ -93,7 +93,7 @@ public final class Scenario {
             "joined the game", "left the game", "made the advancement", "[testkit]", "packetevents", "[hx] ",
             "failed to check latest version",
             // the server's own Minecraft services lookup (no network on the test server), never an anticheat line
-            "minecraft services discovery"};
+            "minecraft services discovery", "mcs-discovery"};
 
     /** A flag line the owner accepted for the running case (set inside that case's body, reset by Session.runCase). */
     public static volatile java.util.function.Predicate<String> acceptedFlag;
