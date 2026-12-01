@@ -101,7 +101,7 @@ final class ShotCdGrim1130Cases {
                     return null;
                 });
                 for (int k = 0; k < 40; k++) {
-                    if (a == SameTick.Act.TP && k % 3 == 0) {
+                    if (a == SameTick.Act.TP) {
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                     }
                     c.ctx().waitTick();
