@@ -660,6 +660,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1129-same-walkout-swap", c -> caseWalkOut(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
                 s.test("62-argrim-1129-same-walkout-second", c -> caseWalkOut(c, null, true));
                 s.test("62-argrim-1130-fence-attack", c -> caseWalkOut(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, true));
+                // landcast-1201: Start On Predicted Landing - the route starts on the start-node trip's last warp, ahead of its answer.
+                s.test("62-argrim-1201-landstart", c -> caseLandStart(c, null, false));
+                s.test("62-argrim-1201-same-landstart-use", c -> caseLandStart(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+                s.test("62-argrim-1201-same-landstart-attack", c -> caseLandStart(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+                s.test("62-argrim-1201-same-landstart-swap", c -> caseLandStart(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+                s.test("62-argrim-1201-same-landstart-second", c -> caseLandStart(c, null, true));
                 // His container click while Auto Clear WALKS (every etherwarp trip priced out, as after failed trips): the
                 // server must not hear the walk's keys or sprint with the click (MultiActionsC; lane1125-0321 drew it on the
                 // trip row's walks after two failed trips, acoptimal-next2-1125b).
@@ -7682,6 +7688,36 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             setBlocks(ctx, gone);
             writeRoute(ctx, null);
         }
+    }
+
+    /**
+     * 62-argrim-1201-*landstart* (mod landcast-1201): 62-argrim-1130-fence-attack's start (in the open, one warp to the start
+     * node (24,10), then the route's warp to (24,22)) at 150 ms each way with Start On Predicted Landing on: the route
+     * must start on the trip's last warp ({@code ClearExecutor.arrivalsAhead}, a log line) with his action in every tick
+     * (the walk-out row's SameTick) and GrimAC silent. A jar without the switch is judged by GrimAC alone.
+     */
+    private static void caseLandStart(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        String ce = "com.killer560.hub.livemap.autoclear.ClearExecutor";
+        String cfgName = "com.killer560.hub.autoroutes.AutoRoutesConfig";
+        ClientGameTestContext ctx = c.ctx();
+        int a0 = acCount(ctx, ce, "arrivalsAhead");
+        long m = LogTap.mark();
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(cfgName), "setStartOnLanding", true));
+        ZpewCampaignTests.latency(ctx, 150);
+        try {
+            caseWalkOut(c, act, second, true);
+        } finally {
+            ZpewCampaignTests.latency(ctx, 0);
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(cfgName), "setStartOnLanding", false));
+        }
+        if (a0 < 0) {
+            c.note("a jar without Start On Predicted Landing: only GrimAC's verdict on this row counts");
+            return;
+        }
+        int ahead = acCount(ctx, ce, "arrivalsAhead") - a0;
+        long lines = LogTap.since(m).stream().filter(l -> l.contains("[AutoRoutes] Start on the landing in flight")).count();
+        c.note("routes started on a landing in flight " + ahead + " (lines " + lines + ")");
+        check(ahead > 0 && lines == ahead, "the route never started ahead of its start-node landing (" + ahead + ", lines " + lines + ")");
     }
 
     /** Ticks from the cell's opening in which his action goes in (62-argrim-1128-same-noway-*). */
