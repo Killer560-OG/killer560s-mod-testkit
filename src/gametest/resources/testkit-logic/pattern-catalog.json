@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T04:53:32",
- "modSource": "lane-multiwarp-1130",
- "modGitSha": "2b4a1c1efc148b91cca0829c3e058efa146b54df",
+ "generatedAt": "2026-12-01T07:03:01",
+ "modSource": "lane-guestscan-1201",
+ "modGitSha": "d27ae7ff6efa3935cd8fe5fcc2f74e3a8b23c7cf",
  "modSourceDirty": false,
- "count": 999,
+ "count": 1000,
  "byKind": {
   "dynamic": 11,
   "element": 63,
-  "field": 879,
+  "field": 880,
   "local": 46
  },
  "unresolved": 161,
@@ -6355,7 +6355,7 @@
    "field": "WHISPER_TARGET",
    "index": null,
    "file": "src/main/java/com/killer560/hub/modchat/ModChatFeature.java",
-   "line": 156,
+   "line": 157,
    "regex": "[A-Za-z0-9_]{1,16}",
    "flags": null,
    "kind": "field",
@@ -6367,7 +6367,7 @@
    "field": "SENDER",
    "index": null,
    "file": "src/main/java/com/killer560/hub/modchat/ModChatFeature.java",
-   "line": 168,
+   "line": 169,
    "regex": "[A-Za-z0-9_]{1,16}",
    "flags": null,
    "kind": "field",
@@ -7080,6 +7080,18 @@
    "flags": "Pattern.MULTILINE",
    "kind": "field",
    "expr": "\"^(?:\\\\[[^]]{1,20}] )?([A-Za-z0-9_]{1,16}) has invited you to join (?:their|(?:\\\\[[^]]{1,20}] )?[A-Za-z0-9_]{1,16}'s) party!\""
+  },
+  {
+   "id": "partydata.PartyDataProtocol#LOOP_TASK",
+   "cls": "partydata.PartyDataProtocol",
+   "field": "LOOP_TASK",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/partydata/PartyDataProtocol.java",
+   "line": 308,
+   "regex": "(SECRET|CLEAR|PUZZLE|EXPLORE|KEY|DOOR):[A-Za-z0-9 '#@&.-]{1,64}",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"(SECRET|CLEAR|PUZZLE|EXPLORE|KEY|DOOR):[A-Za-z0-9 '#@&.-]{1,64}\""
   },
   {
    "id": "partyfinder.PartyFinderOverlay#PLACEHOLDER",
