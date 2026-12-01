@@ -516,6 +516,9 @@ final class SimAp3Trace1112 {
                     // the S3 levers (2,122,55 / 14,122,55) are Secret Aura's boss levers, not Lever Aura's
                     ModUnderTest.call(cu, "setSecretAuraEnabled", new Class<?>[]{boolean.class}, new Object[]{!"0".equals(System.getenv("KM_SECRET_AURA"))}); // s4-use-vs-sim-1201: KM_SECRET_AURA=0 leaves the levers to Lever Aura
                     ModUnderTest.call(cu, "setAuraLevers", new Class<?>[]{boolean.class}, new Object[]{true});
+                    if ("1".equals(System.getenv("KM_NO_ROTATE"))) { // s4-use-vs-sim-1201: Secret Aura No Rotate (aura-rotate-modes-1130 jar only)
+                        ModUnderTest.call(cu, "setAuraNoRotate", new Class<?>[]{boolean.class}, new Object[]{true});
+                    }
                     ModUnderTest.call(cu, "setAuraChests", new Class<?>[]{boolean.class}, new Object[]{false});
                     ModUnderTest.call(cu, "setAuraRange", new Class<?>[]{double.class}, new Object[]{REACH});
                     ModUnderTest.call(cu, "setAuraCooldownMs", new Class<?>[]{int.class}, new Object[]{50});
