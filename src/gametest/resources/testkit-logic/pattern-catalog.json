@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T17:19:22",
- "modSource": "lane-ragstr-1201",
- "modGitSha": "214677fdaad894a60bb606bfc9d0f33215319529",
+ "generatedAt": "2026-12-01T17:14:41",
+ "modSource": "lane-simrestart-1201",
+ "modGitSha": "f7495f78ebeea755b212614924c5264bd9cb0e28",
  "modSourceDirty": false,
  "count": 1000,
  "byKind": {
