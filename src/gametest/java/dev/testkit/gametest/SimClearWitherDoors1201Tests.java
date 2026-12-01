@@ -184,7 +184,17 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         List<BlockPos> g = slab(gIdx, gBase);
         boolean thinX = (gIdx % 11) % 2 == 1;
         SimKeyDoorTests.place(ctx, new double[]{gBase.getX() + 0.5 + (thinX ? 3 : 0), gBase.getY() + 1, gBase.getZ() + 0.5 + (thinX ? 0 : 3)});
+        // The sim drops its gate at GO, before this case can look: stand a fresh one up in the same cell, the way the build makes it.
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            BlockPos centre = (BlockPos) ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "cellCenter",
+                    new Class<?>[]{int.class}, new Object[]{gIdx});
+            server.execute(() -> ModUnderTest.staticCall(SIM_DOORS, "carveDoorway",
+                    new Class<?>[]{net.minecraft.server.level.ServerLevel.class, BlockPos.class, boolean.class, int.class},
+                    new Object[]{server.overworld(), centre, thinX, 4}));
+        });
         ctx.waitFor(mc -> all(mc, g, Blocks.INFESTED_CHISELED_STONE_BRICKS), 600);
+        ctx.waitTicks(20);
         setSwitch(ctx, true);
         boolean gGlass = true;
         try {
