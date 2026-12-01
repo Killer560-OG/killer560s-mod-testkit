@@ -4534,7 +4534,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.server().command("execute as @p at @s run tp @s ~ ~ ~");
         c.ctx().waitTicks(60);
         noteFlags(c, all);
-        check(c.scenario().flags().isEmpty(), c.scenario().flags().size() + " GrimAC line(s) after the charged chain: "
+        // No Blink: its wrapper (noBlinkMw) accepts BadPacketsJ only and fails any other check.
+        check(noBlinkMw || c.scenario().flags().isEmpty(), c.scenario().flags().size() + " GrimAC line(s) after the charged chain: "
                 + c.scenario().flags());
     }
 
