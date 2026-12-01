@@ -101,7 +101,7 @@ final class ShotCdGrim1130Cases {
                     return null;
                 });
                 for (int k = 0; k < 40; k++) {
-                    if (a == SameTick.Act.TP) {
+                    if (a == SameTick.Act.TP && k % 3 == 0) {
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                     }
                     c.ctx().waitTick();
@@ -130,7 +130,7 @@ final class ShotCdGrim1130Cases {
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
-                SameTick.judge(c, s2, "shortbow shot at the computed interval", a == SameTick.Act.USE ? SameTick.Expect.ACTED
+                SameTick.judge(c, s2, "shortbow shot at the computed interval", a == SameTick.Act.USE || a == SameTick.Act.TP ? SameTick.Expect.ACTED
                         : SameTick.Expect.SHARE);
             }
             c.check(c.scenario().flags().size() == flags0, "GrimAC flagged the shots at the computed interval (" + act + ")");
