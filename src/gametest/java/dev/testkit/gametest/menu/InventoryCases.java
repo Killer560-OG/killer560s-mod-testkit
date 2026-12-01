@@ -60,6 +60,7 @@ final class InventoryCases {
         InvLoadout1104Cases.register(s);
         InvSortLook1117Cases.register(s);
         SameTickMenu1105Cases.register(s); // 1105-same-autosell/autoterm/invsort-click (grimgapC-1105)
+        QuickDrop1130Cases.register(s); // 1130-menu-quickdrop-*, 1130-same-quickdrop-click (quickdrop-1130)
         Flaghunt1110MenuCases.register(s); // 1110-c-*-moving-* (flaghunt-1110 group C)
         ItemUiMenuCases.register(s);
         // ---- 1361-1364 Loadout Keybinds per-key mode (loadout-modes, 2026-10-13) ----
