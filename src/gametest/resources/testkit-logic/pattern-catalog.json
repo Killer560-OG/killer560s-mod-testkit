@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T08:42:14",
- "modSource": "lane-rngbest-allpages-1130-rb",
- "modGitSha": "d094e9b06bc1150088cb1cf72042c6996c3203a7",
+ "generatedAt": "2026-12-01T09:16:12",
+ "modSource": "lane-ap-roompick-1130-rb",
+ "modGitSha": "1f74bd7b809b54fb41cce074293aad12caa049f6",
  "modSourceDirty": false,
  "count": 1000,
  "byKind": {
