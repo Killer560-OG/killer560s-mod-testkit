@@ -419,6 +419,10 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
                 if (!l.contains("[TrapWalk]")) {
                     continue;
                 }
+                arrived |= l.contains(label) && l.contains("walk ends at");
+                java.util.regex.Matcher m = EXIT_STOP.matcher(l);
+                arrived |= l.contains(label) && l.contains("left the trap room") && m.find()
+                        && Integer.parseInt(m.group(2)) - Integer.parseInt(m.group(1)) <= 2;
                 if (arrived) {
                     break;
                 }
@@ -427,10 +431,6 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
                     why = "live planning or a stall (\"" + bad + "\"): " + l.substring(Math.max(0, l.indexOf("[TrapWalk]")));
                     break;
                 }
-                arrived |= l.contains(label) && l.contains("walk ends at");
-                java.util.regex.Matcher m = EXIT_STOP.matcher(l);
-                arrived |= l.contains(label) && l.contains("left the trap room") && m.find()
-                        && Integer.parseInt(m.group(2)) - Integer.parseInt(m.group(1)) <= 2;
             }
         }
         stop(ctx);
