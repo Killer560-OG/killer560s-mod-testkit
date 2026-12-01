@@ -539,7 +539,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 }
                 if (name.equals(CHESTBLOOD)) {
                     chestGrabbed |= chestRoom != null && l.contains("chest rule:") && l.contains("grabbed in " + chestRoom);
-                    if (bloodTick < 0 && l.contains("the blood door is the last thing")) {
+                    if (bloodTick < 0 && l.contains("] decide (SOLO)") && l.contains("pick DOOR cell") && l.contains("(blood)")) {
                         bloodTick = tick;
                     }
                 }
