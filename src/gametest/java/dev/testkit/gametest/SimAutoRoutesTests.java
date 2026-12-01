@@ -160,7 +160,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // path-wait (2026-10-11): legit warps land exactly where obvious ones do
             "96-ar-639-legit-warp-exact",
             // hype-down (2026-10-11)
-            "96-ar-653-crypt-straight-down", "96-ar-1013-bat", "96-ar-1013-breakerfall",
+            "96-ar-653-crypt-straight-down", "96-ar-1013-bat", "96-ar-1013-breakerfall", "96-ar-1201-spider-burst",
             // arnoback-1115: a bat node the route gave up on is never fired again; a bat killed in time is not given up
             "96-ar-1115-arnoback-giveup", "96-ar-1115-arnoback-control",
             // ar-obvious-only (2026-10-11): legit mode exists only in -PtestingBuild jars
@@ -443,6 +443,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1128-cryptnokill" -> caseCryptNoKill(ctx);
                         case "96-ar-1129-simskipkills" -> caseSimSkipKills(ctx);
                         case "96-ar-1013-breakerfall" -> caseBreakerFall(ctx);
+                        case "96-ar-1201-spider-burst" -> caseBreakerSpiderBurst(ctx);
                         case "96-ar-786-obvious-only" -> caseObviousOnly(ctx);
                         case "96-ar-920-nostart-mapwarp" -> caseNoStartMapWarp(ctx);
                         case "96-ar-960-redo-restore" -> caseRedoRestore(ctx);
@@ -6612,6 +6613,60 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             check(broken >= 2, "only " + broken + " block(s) were broken after the node finished - nothing mined while falling");
             check(gone, standing + " block(s) of the pillar are still standing");
             check(Math.abs(at.y - F) < 0.2, "he did not fall to the floor (y " + at.y + ")");
+        } finally {
+            stopRoute(ctx);
+        }
+    }
+
+    /**
+     * ar-breaker-linger-stall-1129: his Spider node #14 (17 blocks, Burst Multi Break) broke two blocks and gave up the
+     * rest with "burst block(s) never on the look the server had" after three turns; node #15's warp then waited 148
+     * ticks on a standing block. The same 17 blocks in stone round the node (relative to it, as the room file has them):
+     * every one within the breaker's reach must be gone a second after the node fires, and none may be given up.
+     */
+    private void caseBreakerSpiderBurst(ClientGameTestContext ctx) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        // Spider's node #14 blocks as "x y z" with the node at (24, 92, 34), moved to (10, F, 10).
+        String[] spider = {"24 92 35", "24 93 36", "24 92 36", "25 93 36", "25 92 36", "25 93 37", "25 92 37", "25 93 35",
+                "25 92 35", "25 91 37", "26 91 37", "26 90 37", "26 89 36", "26 90 38", "26 89 37", "26 90 36", "26 89 35"};
+        try {
+            setArEnum(ctx, "setBreakStyle", "BreakStyle", "BURST");
+            Map<int[], BlockState> put = new HashMap<>();
+            JsonArray blocks = new JsonArray();
+            List<int[]> cells = new ArrayList<>();
+            for (String s : spider) {
+                String[] p = s.split(" ");
+                int[] c = {Integer.parseInt(p[0]) - 14, F + Integer.parseInt(p[1]) - 92, Integer.parseInt(p[2]) - 24};
+                cells.add(c);
+                put.put(c, Blocks.STONE.defaultBlockState());
+                blocks.add(c[0] + " " + c[1] + " " + c[2]);
+            }
+            setBlocks(ctx, put);
+            JsonObject br = node("DUNGEON_BREAKER", 10, 10, 19.27f, 13.57f);
+            br.add("blocks", blocks);
+            br.addProperty("start", true);
+            writeRoute(ctx, List.of(br));
+            tpRel(ctx, 10.5, 8.5, 19.27f, 13.57f);
+            ctx.waitTicks(60);   // charges back up
+            long m = LogTap.mark();
+            tpRel(ctx, 10.5, 10.5, 19.27f, 13.57f);
+            waitFor(ctx, 80, () -> logHas(m, "DUNGEON_BREAKER finished"));
+            ctx.waitTicks(10);
+            int standing = 0;
+            StringBuilder left = new StringBuilder();
+            for (int[] c : cells) {
+                if (!blockAir(ctx, c[0], c[1], c[2])) {
+                    standing++;
+                    left.append(" (").append(c[0]).append(',').append(c[1] - F).append(',').append(c[2]).append(')');
+                }
+            }
+            println("spider burst: node acted " + logHas(m, "DUNGEON_BREAKER acted") + ", gave up " + logHas(m, "never on the look")
+                    + ", " + standing + " of " + cells.size() + " still standing" + left);
+            check(logHas(m, "DUNGEON_BREAKER acted"), "the breaker node never fired");
+            check(!logHas(m, "never on the look"), "a burst block was given up on the look the server had");
+            check(standing == 0, standing + " of the node's blocks are still standing:" + left);
         } finally {
             stopRoute(ctx);
         }
