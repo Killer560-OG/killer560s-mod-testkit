@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T03:29:16",
- "modSource": "lane-scorecalc-boss-1130",
- "modGitSha": "16dee8e2d50d7224f4b7bb023f909ee7cac51f43",
+ "generatedAt": "2026-12-01T03:47:50",
+ "modSource": "lane-hideplayers-s3-1130",
+ "modGitSha": "f6a5f254f4f7e087526107ca1d3b91ce248ce818",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
