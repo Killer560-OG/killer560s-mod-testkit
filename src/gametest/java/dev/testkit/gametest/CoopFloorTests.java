@@ -480,6 +480,7 @@ public class CoopFloorTests implements FabricClientGameTest {
         }
         CoopSync.put("guest-in", ctx.computeOnClient(mc -> mc.player.getGameProfile().name()));
         CoopSync.pace(ctx, 2000);
+        Scenario.ensureRoomDatabase(ctx);   // the guest's own game folder has no room database; its map cannot name a room without it
         CoopSync.put("guest-settled", "1");
         return ready[1].trim();
     }
@@ -758,7 +759,18 @@ public class CoopFloorTests implements FabricClientGameTest {
 
     /** This client's Autopilot goes (Blood First off, so the first pick is a plain task). */
     private static boolean pilotStart(ClientGameTestContext ctx) {
-        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AS + "AutoSecretConfig"), "setBloodFirst", false));
+        ctx.runOnClient(mc -> {
+            Object puz = ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig");
+            ModUnderTest.set(puz, "setAutoPuzzlesMasterEnabled", true);
+            ModUnderTest.set(puz, "setEtherwarpReposition", true);
+            ModUnderTest.set(puz, "setAutoPuzzlePathingEnabled", true);
+            Object as = ModUnderTest.config(AS + "AutoSecretConfig");
+            Object solo = ModUnderTest.enumValue(AS + "AutoSecretConfig$RunMode", "SOLO");
+            ModUnderTest.call(as, "setRunMode", new Class<?>[]{solo.getClass()}, new Object[]{solo});
+            ModUnderTest.set(as, "setBloodFirst", false);
+            ModUnderTest.set(as, "setDoPuzzles", true);
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", true);
+        });
         return ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS + "AutoSecretFeature", "startAutopilot"));
     }
 
