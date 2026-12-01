@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T02:05:46",
- "modSource": "lane-quickdrop-1130",
- "modGitSha": "555e012cf620d6bae78ce11b1b026215dcd5e2b3",
+ "generatedAt": "2026-12-01T03:11:30",
+ "modSource": "lane-bloodhl-1130",
+ "modGitSha": "ac7e98d51fa6676e38f5921de5e012eaa1000323",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
