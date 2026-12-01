@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T15:30:28",
- "modSource": "lane-tkfix-1201c",
- "modGitSha": "3b72b81a5398ef4feaf8045a97c359363803af4c",
+ "generatedAt": "2026-12-01T15:24:23",
+ "modSource": "lane-puzzlehud-1201",
+ "modGitSha": "8113c099cce8ac8fd3ed080d1967e16897705da4",
  "modSourceDirty": false,
  "count": 1000,
  "byKind": {
