@@ -160,7 +160,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // path-wait (2026-10-11): legit warps land exactly where obvious ones do
             "96-ar-639-legit-warp-exact",
             // hype-down (2026-10-11)
-            "96-ar-653-crypt-straight-down", "96-ar-1013-bat", "96-ar-1013-breakerfall", "96-ar-1201-spider-burst",
+            "96-ar-653-crypt-straight-down", "96-ar-1013-bat", "96-ar-1013-breakerfall", "96-ar-1201-spider-burst", "96-ar-1201-breaker-regrow",
             // arnoback-1115: a bat node the route gave up on is never fired again; a bat killed in time is not given up
             "96-ar-1115-arnoback-giveup", "96-ar-1115-arnoback-control",
             // ar-obvious-only (2026-10-11): legit mode exists only in -PtestingBuild jars
@@ -444,6 +444,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1129-simskipkills" -> caseSimSkipKills(ctx);
                         case "96-ar-1013-breakerfall" -> caseBreakerFall(ctx);
                         case "96-ar-1201-spider-burst" -> caseBreakerSpiderBurst(ctx);
+                        case "96-ar-1201-breaker-regrow" -> caseBreakerRegrow(ctx);
                         case "96-ar-786-obvious-only" -> caseObviousOnly(ctx);
                         case "96-ar-920-nostart-mapwarp" -> caseNoStartMapWarp(ctx);
                         case "96-ar-960-redo-restore" -> caseRedoRestore(ctx);
@@ -6649,6 +6650,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             br.addProperty("start", true);
             writeRoute(ctx, List.of(br));
             tpRel(ctx, 10.5, 8.5, 19.27f, 13.57f);
+            // Sneaking, as he was (the warp before it): from the crouched eye all 17 lie within 4.5 by their box, two of
+            // them (12,-2,14) (12,-3,13) only by a corner - the ray to their centers enters past 4.5, so a turn to the
+            // center never struck them and the burst gave them up with the rest of its queue.
+            ctx.getInput().holdKey(o -> o.keyShift);
             ctx.waitTicks(60);   // charges back up
             long m = LogTap.mark();
             tpRel(ctx, 10.5, 10.5, 19.27f, 13.57f);
@@ -6668,6 +6673,59 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             check(!logHas(m, "never on the look"), "a burst block was given up on the look the server had");
             check(standing == 0, standing + " of the node's blocks are still standing:" + left);
         } finally {
+            ctx.getInput().releaseKey(o -> o.keyShift);
+            stopRoute(ctx);
+        }
+    }
+
+    /**
+     * ar-breaker-linger-stall-1129, the stall itself: Hypixel puts breaker blocks back ~10 s after they broke, one a tick.
+     * On his Spider run 9 node #14 found a slab air, and the slab grew back in the warp line of #15, stacked on the same
+     * tile; #15 then waited 148 ticks ("was not there when the node was placed", no limit) until he pressed Escape. Here:
+     * breaker node (8,10) with blocks [X (12,F,10), four stones over his head], an ew node (8,10) -> (16,10) placed on a
+     * clear line. X is air when the breaker starts and is put back on the server on its first dig. The warp must run the
+     * breaker again for X and land within 60 ticks, never waiting on its own route's block.
+     */
+    private void caseBreakerRegrow(ClientGameTestContext ctx) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        int[][] over = {{7, 2, 9}, {9, 2, 9}, {7, 2, 11}, {9, 2, 11}};
+        int[] x = {12, 0, 10};
+        try {
+            Map<int[], BlockState> put = new HashMap<>();
+            JsonArray blocks = new JsonArray();
+            blocks.add(x[0] + " " + (F + x[1]) + " " + x[2]);
+            for (int[] b : over) {
+                put.put(new int[]{b[0], F + b[1], b[2]}, Blocks.STONE.defaultBlockState());
+                blocks.add(b[0] + " " + (F + b[1]) + " " + b[2]);
+            }
+            put.put(new int[]{x[0], F + x[1], x[2]}, Blocks.AIR.defaultBlockState());
+            setBlocks(ctx, put);
+            float yaw = relYawTo(8, 10, 16, 10);
+            float pitch = pitchTo(8, 10, 16, 10);
+            JsonObject br = node("DUNGEON_BREAKER", 8, 10, yaw, pitch);
+            br.add("blocks", blocks);
+            br.addProperty("start", true);
+            JsonObject warp = ew(8, 10, 16, 10, false);
+            warp.addProperty("placeEye", String.format(Locale.US, "%.3f %.3f %.3f", 8.5, F + 1.27, 10.5));
+            writeRoute(ctx, List.of(br, warp));
+            tpRel(ctx, 8.5, 6.5, yaw, pitch);
+            ctx.waitTicks(60);   // charges back up
+            long m = LogTap.mark();
+            tpRel(ctx, 8.5, 10.5, yaw, pitch);
+            boolean dug = waitFor(ctx, 60, () -> logHas(m, "Breaker dig sent"));
+            setBlocks(ctx, Map.of(new int[]{x[0], F + x[1], x[2]}, Blocks.STONE.defaultBlockState()));
+            Vec3 landed = waitLanded(ctx, 16, 10, 80);
+            boolean xGone = blockAir(ctx, x[0], F + x[1], x[2]);
+            println("breaker regrow: first dig " + dug + ", warp held on X " + logHas(m, "was not there when the node was placed")
+                    + ", breaker ran again " + logHas(m, "runs again first") + ", X gone " + xGone + ", landed " + landed);
+            check(dug, "the breaker node never dug");
+            check(logHas(m, "runs again first"), "the warp did not run the breaker node again for its grown-back block");
+            check(xGone, "the grown-back block in the warp's line is still standing");
+            check(landed != null, "the warp never landed on (16,10): it waited on its own route's breaker block");
+        } finally {
+            setBlocks(ctx, Map.of(new int[]{x[0], F + x[1], x[2]}, Blocks.AIR.defaultBlockState()));
             stopRoute(ctx);
         }
     }
