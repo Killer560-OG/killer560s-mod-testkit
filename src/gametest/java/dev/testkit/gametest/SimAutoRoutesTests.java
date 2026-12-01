@@ -194,6 +194,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1026-range-off", "96-ar-1026-range-on", "96-ar-1026-range-noitem",
             // simbreakrules-1112: the sim breaker leaves smooth granite, pistons and blocks with a torch, button or fire
             "96-ar-1112-breakrules",
+            // simfire-1201: fire protects only the two blocks under it, not its sides, the block above it or the third below
+            "1201-simfire-column",
             // acslow-1115: a saved path hop that cannot go from here (a block in its line, its landing gone) plans the rest
             "1115-acslow-blocked", "1115-acslow-gone",
             // arholds-1123: a held hop's replan flies the floor graph's plan with no exact proof first
@@ -358,6 +360,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-crypthold" -> caseCryptHold(ctx);
                         case "96-ar-charges" -> caseCharges(ctx);
                         case "96-ar-1112-breakrules" -> caseBreakRules(ctx);
+                        case "1201-simfire-column" -> caseFireColumn(ctx);
                         case "96-ar-museum" -> caseMuseum(ctx);
                         case "96-ar-1020-boomsneak" -> caseBoomSneak(ctx);
                         case "96-ar-1126-boomdrop" -> caseBoomDrop(ctx, false);
@@ -1922,6 +1925,39 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         check(stayed == 6, "only " + stayed + " of 6 protected blocks stayed");
         check(plain, "the plain block did not break, so the breaker never acted");
         check(c >= 17, "refused breaks must spend nothing (only the plain one costs a charge), charges are " + c);
+    }
+
+    /** simfire-1201: fire at Y refuses the blocks at Y-1 and Y-2 only; its sides, the block above and Y-3 break. */
+    private void caseFireColumn(ClientGameTestContext ctx) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        Map<int[], BlockState> set = new LinkedHashMap<>();
+        int[][] stones = {{3, F + 2, 9}, {3, F + 1, 9}, {3, F, 9}, {3, F + 3, 8}, {3, F + 3, 10}, {3, F + 4, 9}};
+        for (int[] b : stones) {
+            set.put(b, stone);
+        }
+        set.put(new int[]{3, F + 3, 9}, Blocks.FIRE.defaultBlockState());
+        setBlocks(ctx, set);
+        tpRel(ctx, 4.5, 8.5, 90f, 0f);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(2));
+        ctx.waitTicks(3);
+        check(waitFor(ctx, 400, () -> simCharges(ctx) == 20), "the sim breaker never filled to 20");
+        for (int[] b : stones) {
+            ctx.runOnClient(mc -> {
+                BlockPos pos = real(ModUnderTest.staticCall(FRAME, "current"), b[0], b[1], b[2]);
+                mc.gameMode.startDestroyBlock(pos, Direction.EAST);
+                mc.gameMode.stopDestroyBlock();
+            });
+            ctx.waitTicks(4);
+        }
+        ctx.waitTicks(4);
+        check(!blockAir(ctx, 3, F + 2, 9), "the block right under the fire was broken");
+        check(!blockAir(ctx, 3, F + 1, 9), "the second block under the fire was broken");
+        check(blockAir(ctx, 3, F, 9), "the third block under the fire stayed (the breaker never acted?)");
+        check(blockAir(ctx, 3, F + 3, 8) && blockAir(ctx, 3, F + 3, 10), "a block beside the fire stayed");
+        check(blockAir(ctx, 3, F + 4, 9), "the block above the fire stayed");
     }
 
     private void caseChargesBody(ClientGameTestContext ctx) {
