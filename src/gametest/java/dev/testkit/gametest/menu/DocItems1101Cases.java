@@ -423,7 +423,7 @@ final class DocItems1101Cases {
                 c.note("search '" + q + "' first row: " + first);
                 boolean ok = switch (q) {
                     case "golden axe", "gold axe" -> first.equals("Golden Axe");
-                    case "axe" -> first.toLowerCase().matches(".*\baxe\b.*") && !first.contains("Copper");
+                    case "axe" -> first.toLowerCase().matches(".*\\baxe\\b.*") && !first.contains("Copper");
                     default -> first.equals("Diamond Sword");
                 };
                 c.check(ok, "search '" + q + "' put '" + first + "' first");
