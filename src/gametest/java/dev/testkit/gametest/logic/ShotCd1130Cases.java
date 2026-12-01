@@ -38,6 +38,12 @@ final class ShotCd1130Cases {
         c.eq("interval at Attack Speed 67", 6, Mod.staticCall(AC, "shotTicks", 67, false));
         c.eq("Spirit Shortbow at 100", 8, Mod.staticCall(AC, "shotTicks", 100, true));
         c.eq("Spirit Shortbow at 0", 15, Mod.staticCall(AC, "shotTicks", 0, true));
+        // Earlier cases in this client (a smoke run before this one) may have left a tab reading or a learned back-off: clear both.
+        for (String fld : new String[]{"backoff", "remembered"}) {
+            java.lang.reflect.Field ff = Class.forName("com.killer560.hub." + AC).getDeclaredField(fld);
+            ff.setAccessible(true);
+            ff.setInt(null, "backoff".equals(fld) ? 0 : -1);
+        }
         // The live gate, with no stat widget in this world: taken as the cap, 5 ticks = 250 ms.
         Minecraft mc = Minecraft.getInstance();
         c.eq("gate shut 200 ms after a shot", false, Mod.staticCall(AC, "shotReady", mc, 200L));
