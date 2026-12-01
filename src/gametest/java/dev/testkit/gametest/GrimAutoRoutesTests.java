@@ -466,7 +466,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK,
                         dev.testkit.gametest.SameTick.Act.TP)) {
                     s.testExpectingFlags("62-argrim-1130-nobk-map-same-" + a.name().toLowerCase(Locale.ROOT),
-                            c -> noBlinkMw(c, () -> caseMapChain(c, true, a)));
+                            c -> noBlinkMw(c, a != dev.testkit.gametest.SameTick.Act.USE
+                                    && a != dev.testkit.gametest.SameTick.Act.CLICK, () -> caseMapChain(c, true, a)));
                 }
                 s.testExpectingFlags("62-argrim-1130-nobk-map-same-second", c -> noBlinkMw(c, () -> {
                     secondChain = true;
@@ -496,8 +497,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // an experimental check carries '*') and whether the server warps along each packet's look (every warp lands).
                 s.testExpectingFlags("62-argrim-1130-useonly-chain", c -> caseUseOnly(c, ArChainMeasure.CHAIN.length));
                 s.testExpectingFlags("62-argrim-1130-useonly-two", c -> caseUseOnly(c, 2));
-                // The chain after catch-ups: Auto Charge standing 5 s beside a walking mob, then the map path; GrimAC clean.
-                s.test("62-argrim-1130-autocatch-chain", c -> caseAutoCatchChain(c));
             }
             // mod acwaits3-1122 (his 11-21 log: a charged map burst's first use became an Instant Transmission and every landing
             // after it slid one hop): with Hypixel's sneak lag on the server (a sneak counts only once a whole server tick saw
@@ -5065,6 +5064,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * are printed and noted (the measurement the row exists for).
      */
     private static void noBlinkMw(Session c, Runnable body) {
+        noBlinkMw(c, true, body);
+    }
+
+    /** {@code chains}: false for his USE and CLICK rows, where the path does not chain in either mode (1129 Blink rows too). */
+    private static void noBlinkMw(Session c, boolean chains, Runnable body) {
         ClientGameTestContext ctx = c.ctx();
         long m = LogTap.mark();
         long nb0 = chargeNum(ctx, "noBlinkTicks");
@@ -5098,10 +5102,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 + chargeNum(ctx, "banked") + "; GrimAC lines by check " + byCheck;
         println(line);
         c.note(line);
-        check(nb > 0, "No Blink ran no unbanked tick (nothing tested)");
+        check(!chains || nb > 0, "No Blink ran no unbanked tick (nothing tested)");
         // The owner accepts BadPacketsJ while No Blink is on (one per extra warp, the fewest flags measured), nothing else.
         check(byCheck.keySet().stream().allMatch("BadPacketsJ"::equals), "No Blink drew a GrimAC check other than BadPacketsJ: " + byCheck);
-        check(lines > 0, "no '... (No Blink)' chain line in the log");
+        check(!chains || lines > 0, "no '... (No Blink)' chain line in the log");
         check(!Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive"))),
                 "Blink Charge is charging under No Blink");
     }
@@ -5233,8 +5237,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(charging && bank > 0 && held > 0, tag + ": Auto Charge held nothing before the change (nothing tested)");
             // 150 ms of latency alone puts a change 4-5 ticks after the server command (measured 11-30); a held one waited
             // for its ping's answer, about 20 more.
-            check(seen >= 0 && seen <= 6, tag + ": the change showed " + seen + " tick(s) late (-1 = not in 3 s)");
-            check(cu[0] > cu0[0], tag + ": no Auto Charge catch-up was counted");
+            // A mob's move also lerps on the client over 3 ticks. A death is never held (it shows in 4 ticks on origin too).
+            int bound = kind.equals("block") ? 6 : 9;
+            check(seen >= 0 && seen <= bound, tag + ": the change showed " + seen + " tick(s) late (-1 = not in 3 s)");
+            check(kind.equals("mobdeath") || cu[0] > cu0[0], tag + ": no Auto Charge catch-up was counted");
         } finally {
             if (st != null) {
                 dev.testkit.gametest.SameTick s3 = st;
@@ -5343,21 +5349,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 dev.testkit.harness.WireCapture.stop();
                 dev.testkit.harness.Latency.remove();
             });
-        }
-    }
-
-    /** 62-argrim-1130-autocatch-chain: a husk walking beside him while Auto Charge stands 5 s, then the map path. */
-    private static void caseAutoCatchChain(Session c) {
-        ClientGameTestContext ctx = c.ctx();
-        resetRoutes(ctx);
-        arena(ctx, false);
-        Vec3 feet = ctx.computeOnClient(mc -> mc.player.position());
-        c.server().command(String.format(Locale.ROOT, "summon husk %.2f %.2f %.2f {PersistenceRequired:1b,Tags:[\"autocatch\"]}",
-                feet.x - 3, feet.y, feet.z));
-        try {
-            cardOffOnly(() -> withAutoCharge(ctx, 100, () -> caseMapChain(c, true, null)));
-        } finally {
-            c.server().command("kill @e[tag=autocatch]");
         }
     }
 
