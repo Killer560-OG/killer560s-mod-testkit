@@ -76,6 +76,7 @@ public class ArPathEdit1129LogicTests implements FabricClientGameTest {
         Object[] n = {node("ETHERWARP", 0), path(1, 101), path(2, 102), node("ETHERWARP", 3), path(4, 104), path(5, 105),
                 node("ETHERWARP", 6)};
         l.addAll(java.util.Arrays.asList(n));
+        missing(route, n[1]);   // the pairs are assigned (and saved with each node) on the first question
         return n;
     }
 
