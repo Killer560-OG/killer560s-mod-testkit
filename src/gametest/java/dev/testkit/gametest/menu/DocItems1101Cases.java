@@ -60,6 +60,7 @@ final class DocItems1101Cases {
         MenuSuite.test(s, "1101-menu-name-color-shadow", loud(DocItems1101Cases::nameColour));
         MenuSuite.test(s, "1101-menu-objecthider-witherborn", loud(DocItems1101Cases::witherborn));
         MenuSuite.test(s, "1101-menu-modtag-styles", loud(DocItems1101Cases::modTag));
+        MenuSuite.test(s, "1130-menu-itemsearch", loud(DocItems1101Cases::itemSearch));
     }
 
     /** Prints a failure (and where it came from) BEFORE Session's failure screenshot, so a hang there still leaves it. */
@@ -395,6 +396,42 @@ final class DocItems1101Cases {
             out.add((String) Mod.call(s, "name"));
         }
         return out;
+    }
+
+    // ---- 1130-menu-itemsearch: typed words must ALL match, best match first ----------------------------------------
+
+    static void itemSearch(Session c) throws Exception {
+        try (AutoCloseable on = Mod.with(ADC, "Enabled", true); AutoCloseable gate = gateOff()) {
+            Mod.call(Mod.cfg(ADC), "clear");
+            c.onClient(mc -> {
+                mc.player.getInventory().setItem(9, sbItem(Items.LEATHER_CHESTPLATE, "TK_PLATE3", "1130-search", null));
+                return null;
+            });
+            Screen main = openOn(c, 9);
+            press(c, c.onClient(mc -> button(main, "Customize Custom Item")));
+            Screen picker = screen(c);
+            c.check(picker != null && picker.getClass().getSimpleName().equals("CustomItemPickerScreen"), "picker did not open");
+            String[] queries = {"golden axe", "gold axe", "axe", "diamond sword"};
+            for (String q : queries) {
+                String first = c.onClient(mc -> {
+                    ((net.minecraft.client.gui.components.EditBox) picker.children().stream()
+                            .filter(w -> w instanceof net.minecraft.client.gui.components.EditBox).findFirst().orElseThrow())
+                            .setValue(q);
+                    List<?> shown = (List<?>) Mod.field(picker, "shown");
+                    return shown.isEmpty() ? "(none)" : (String) Mod.call(shown.get(0), "name");
+                });
+                c.note("search '" + q + "' first row: " + first);
+                boolean ok = switch (q) {
+                    case "golden axe", "gold axe" -> first.equals("Golden Axe");
+                    case "axe" -> first.toLowerCase().matches(".*\\baxe\\b.*") && !first.contains("Copper");
+                    default -> first.equals("Diamond Sword");
+                };
+                c.check(ok, "search '" + q + "' put '" + first + "' first");
+            }
+        } finally {
+            close(c);
+            Mod.call(Mod.cfg(ADC), "clear");
+        }
     }
 
     // ---- 1101-menu-customitems-picker ------------------------------------------------------------------------------
