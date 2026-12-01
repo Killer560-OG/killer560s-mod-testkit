@@ -25,7 +25,6 @@ import java.util.Locale;
  */
 final class ShotCdGrim1130Cases {
 
-    static final String PREFIX = "1130-same-shotcd-";
     private static boolean hooked;
     private static volatile boolean driving;
     private static final List<Long> SHOTS = new ArrayList<>();
@@ -39,7 +38,7 @@ final class ShotCdGrim1130Cases {
             return; // the puzzle autos are cheat build only
         }
         for (String act : new String[]{"use", "swap", "tp", "move", "again"}) {
-            s.test(PREFIX + act, c -> run(c, act));
+            s.test("1130-same-shotcd-" + act, c -> run(c, act)); // 1130-same-shotcd-use / -swap / -tp / -move / -again
         }
     }
 
