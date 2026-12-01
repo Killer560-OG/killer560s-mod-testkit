@@ -29,6 +29,8 @@ import java.util.regex.Pattern;
 public class SimTttGaps1129Tests implements FabricClientGameTest {
     private static final String ON = "1129-sim-tttgaps";
     private static final String OFF = "1129-sim-tttgaps-off";
+    /** sim-tttchest-1130: the same run with the secret chest trip on; the spot Auto Tic Tac Toe goes to must hold a chest block. */
+    private static final String CHEST = "1130-sim-tttchest-click";
     /** The F7 of the first passing run (Tic Tac Toe picked early, Crypt, Bridges and Andesite near it); one floor for
      * every jar, and the same for the switch on and off. -Dtestkit.tttgapsRandom=true plans a random one. */
     static final String FIXED_FLOOR = "MC2:CxYLVGljIFRhYyBUb2UIRW50cmFuY2UFTW9zc3kGTXVzZXVtBUZsYWdzB0J1dHRvbnMGUml0dWFsBUZhaXJ5BlRlbXBsZQVCbG9vZA1UZW"
@@ -48,7 +50,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        for (String name : new String[]{ON, OFF}) {
+        for (String name : new String[]{ON, OFF, CHEST}) {
             if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
                 continue;
             }
@@ -153,7 +155,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             ModUnderTest.set(auto, "setEtherwarpReposition", true);
             ModUnderTest.set(auto, "setAutoPuzzlePathingEnabled", true);
             ModUnderTest.set(auto, "setAutoTicTacToeEnabled", true);
-            ModUnderTest.set(auto, "setTicTacToeAuraChestEnabled", false);
+            ModUnderTest.set(auto, "setTicTacToeAuraChestEnabled", name.equals(CHEST));
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.TicTacToeSolverConfig"), "setEnabled", true);
             Object as = ModUnderTest.config(AS_CONFIG);
             Object solo = ModUnderTest.enumValue(AS_CONFIG + "$RunMode", "SOLO");
@@ -194,8 +196,11 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             if (tttStart < 0 && log.stream().anyMatch(l -> l.contains("pick PUZZLE Tic Tac Toe"))) {
                 tttStart = ticks;
             }
-            if (log.stream().anyMatch(l -> l.contains("TicTacToe: game over"))) {
+            if (tttDone < 0 && log.stream().anyMatch(l -> l.contains("TicTacToe: game over"))) {
                 tttDone = ticks;
+            }
+            if (tttDone >= 0 && (!name.equals(CHEST) || ticks - tttDone > 1200
+                    || log.stream().anyMatch(l -> l.contains("clicked the secret chest") || l.contains("no clickable shape")))) {
                 break;
             }
             if (!(Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS, "isRunning"))) {
@@ -217,6 +222,10 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             if (l.contains("Tic Tac Toe gap:") && l.contains("computer's reply")) {
                 weighs.add(l);
             }
+        }
+        if (name.equals(CHEST)) {
+            chestCheck(ctx, name, log, failures);
+            return;
         }
         if (!gaps) {
             log.stream().filter(l -> l.contains("Tic Tac Toe gap:")).findFirst()
@@ -268,6 +277,41 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
         }
         if (left == 0) {
             failures.add("no gap left the board for a room in " + weighs.size() + " reply wait(s)");
+        }
+    }
+
+    /** The "secret chest at x, y, z" Auto Tic Tac Toe went for is a chest block on the server, and it clicked it. */
+    private static void chestCheck(ClientGameTestContext ctx, String name, List<String> log, List<String> failures) {
+        Matcher m = Pattern.compile("TicTacToe: secret chest at (-?\\d+), (-?\\d+), (-?\\d+)").matcher("");
+        int[] at = null;
+        for (String l : log) {
+            if (m.reset(l).find()) {
+                at = new int[]{Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3))};
+            }
+        }
+        if (at == null) {
+            failures.add("Auto Tic Tac Toe never named its secret chest (no \"secret chest at\" line)");
+            return;
+        }
+        var server = ctx.computeOnClient(mc -> mc.getSingleplayerServer());
+        var pos = new net.minecraft.core.BlockPos(at[0], at[1], at[2]);
+        String[] id = new String[1];
+        var done = server.submit(() -> id[0] = net.minecraft.core.registries.BuiltInRegistries.BLOCK
+                .getKey(server.overworld().getBlockState(pos).getBlock()).getPath());
+        ctx.waitFor(mc -> done.isDone(), 1200);
+        // What his client holds there too: Auto Tic Tac Toe aims by the client's block (a stale cached chunk once held the previous floor's stone bricks).
+        String seen = ctx.computeOnClient(mc -> net.minecraft.core.registries.BuiltInRegistries.BLOCK
+                .getKey(mc.level.getBlockState(pos).getBlock()).getPath());
+        boolean clicked = log.stream().anyMatch(l -> l.contains("clicked the secret chest"));
+        println(name, "secret chest spot " + pos.toShortString() + " is " + id[0] + " (client: " + seen + "), clicked " + clicked);
+        if (!"chest".equals(id[0])) {
+            failures.add("the secret chest spot " + pos.toShortString() + " holds " + id[0] + ", not a chest");
+        }
+        if (!"chest".equals(seen)) {
+            failures.add("the client sees " + seen + " at the secret chest spot " + pos.toShortString() + ", not a chest");
+        }
+        if (!clicked) {
+            failures.add("Auto Tic Tac Toe never clicked its secret chest");
         }
     }
 
