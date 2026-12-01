@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-30T23:51:05",
- "modSource": "lane-autopilot-pauses-1130",
- "modGitSha": "a76a0c9c6a16dd55e9c4be7049947962d1e80fa0",
+ "generatedAt": "2026-12-01T01:36:10",
+ "modSource": "lane-joindefer-1130",
+ "modGitSha": "63a129eb6e6795d1c448a14f278c9e990211cc96",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
