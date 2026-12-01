@@ -305,6 +305,7 @@
 			"dev.testkit.gametest.SimNoWaitTimingTests$IcePathTiming",
 			"dev.testkit.gametest.SimNoWaitTimingTests$IceFillTiming",
 			"dev.testkit.gametest.SimNoWaitTimingTests$HigherBlazeTiming",
+			"dev.testkit.gametest.SimNoWaitTimingTests$HigherBlazeShotCd",
 			"dev.testkit.gametest.SimNoWaitTimingTests$LowerBlazeTiming",
 			"dev.testkit.gametest.SimNoWaitTimingTests$BlazeMissHigherTiming",
 			"dev.testkit.gametest.SimNoWaitTimingTests$BlazeMissLowerTiming",
