@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T09:40:51",
- "modSource": "lane-reinv-member-1130-fix",
- "modGitSha": "ecb9eefd3ae446adec96ddd75f9bd660dc0fb5b5",
+ "generatedAt": "2026-12-01T10:15:38",
+ "modSource": "lane-puzzle-audit-1130b-rb2",
+ "modGitSha": "39ce4b3897f61358cc88f80c9b357fa74902b341",
  "modSourceDirty": false,
  "count": 1000,
  "byKind": {
@@ -7891,7 +7891,7 @@
    "field": "BLAZE_NAME",
    "index": null,
    "file": "src/main/java/com/killer560/hub/puzzlesolvers/BlazeSolverFeature.java",
-   "line": 42,
+   "line": 45,
    "regex": "^\\[Lv\\d+].*Blaze [\\d,]+/([\\d,]+)❤$",
    "flags": null,
    "kind": "field",
