@@ -59,6 +59,9 @@ final class Ap3SameTick1105Cases {
             }
         }
         s.test("1105-ap3-same-boom-dig", c -> node1(c, "BOOM", SameTick.Act.DIG));
+        // s4-ap3-use-look-1201: a USE now waits a tick for its look to be heard; his left click and an inventory click land in it.
+        s.test("1201-ap3-same-use-attack", c -> node1(c, "USE", SameTick.Act.ATTACK));
+        s.test("1201-ap3-same-use-click", c -> node1(c, "USE", SameTick.Act.OPEN_CLICK));
         s.test("1105-ap3-same-align-camera-use", c -> align(c, "CAMERA"));
         s.test("1105-ap3-same-align-sentyaw-use", c -> align(c, "SENT_YAW"));
     }
@@ -152,6 +155,11 @@ final class Ap3SameTick1105Cases {
         SameTick st = null;
         try {
             rods(c);
+            if (act == SameTick.Act.ATTACK) {
+                // a big interaction entity over the whole lane, so his left click has a target wherever AP3 turns him
+                c.server().command(String.format(Locale.ROOT, "summon minecraft:interaction %d %d %.2f {width:40f,height:6f,"
+                        + "response:true,Tags:[\"ap3same\"]}", LANE_X0 + 12, Ap3RuntimeTests.FLOOR - 1, z));
+            }
             long since = c.hx().head();
             Ap3RuntimeTests.walkIntoRun(c, z, run, n, stop);
             if (act == SameTick.Act.DIG) {
@@ -187,7 +195,8 @@ final class Ap3SameTick1105Cases {
             // His right click comes first in a tick, so the node's hotbar change waits for the next one (PacketOrderE); ActionGate
             // keeps one quiet tick after any server position packet, so a node click never rides beside the teleport accept
             // (flaghunt-1110 B: RotationPlace) and a TP case's two go out apart.
-            String why = done.verdict(type, act == SameTick.Act.USE_KEY || act == SameTick.Act.DIG || act == SameTick.Act.TP);
+            String why = done.verdict(type, act == SameTick.Act.USE_KEY || act == SameTick.Act.DIG || act == SameTick.Act.TP
+                    || act == SameTick.Act.ATTACK);
             c.check(why == null, why);
             return true;
         } finally {
@@ -197,6 +206,9 @@ final class Ap3SameTick1105Cases {
                 return null;
             });
             c.server().command("clear @p minecraft:blaze_rod");
+            if (act == SameTick.Act.ATTACK) {
+                c.server().command("kill @e[type=minecraft:interaction,tag=ap3same]");
+            }
         }
     }
 
