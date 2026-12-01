@@ -625,6 +625,30 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 		logger.lifecycle("Test client volume set to ${volume}")
 	}
 
+	// Video runs (-PvideoOut) use his video settings (killer560 11-30): FOV 100, view bobbing off and his Faithful 32x pack
+	// (copied read-only from his 26.3 instance, which is never written). Normal runs are untouched.
+	doFirst {
+		if (project.hasProperty("videoOut")) {
+			def runDir = file("build/run/clientGameTest")
+			def pack = "Faithful 32x - 26.3.zip"
+			def src = new File(System.getProperty("user.home"), "AppData/Roaming/PrismLauncher/instances/26.3/minecraft/resourcepacks/" + pack)
+			def options = new File(runDir, "options.txt")
+			def keep = (options.exists() ? options.readLines() : []).findAll { !it.startsWith("fov:") && !it.startsWith("bobView:") && !it.startsWith("resourcePacks:") && !it.startsWith("gamma:") }
+			def packs = '["vanilla"]'
+			if (src.exists()) {
+				new File(runDir, "resourcepacks").mkdirs()
+				java.nio.file.Files.copy(src.toPath(), new File(runDir, "resourcepacks/" + pack).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+				packs = '["vanilla","file/' + pack + '"]'
+			}
+			options.text = (keep + ["fov:0.75", "bobView:false", "gamma:1.0", "resourcePacks:" + packs]).join(System.lineSeparator()) + System.lineSeparator()
+			logger.lifecycle("Video options: fov 100, bobView off, resourcePacks " + packs)
+			// full bright for the footage (killer560 11-30): the mod's own Fullbright switch plus the brightness slider at max
+			def fb = new File(runDir, "config/killer560/interface/fullbright/killer560smod-fullbright.json")
+			fb.parentFile.mkdirs()
+			fb.text = '{"enabled":true}'
+		}
+	}
+
 	doFirst {
 		// Default: windowScreen from the machine configuration ("auto" lets the placer pick the monitor itself).
 		def where = (project.findProperty("testWindow") ?: machineWindowScreen).toString().trim()
