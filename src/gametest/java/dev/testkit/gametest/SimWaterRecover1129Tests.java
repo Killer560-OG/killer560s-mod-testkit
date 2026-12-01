@@ -169,7 +169,10 @@ public final class SimWaterRecover1129Tests {
         @Override
         void beforeAutoOn(ClientGameTestContext ctx) {
             Object cfg = ModUnderTest.config("com.killer560.hub.puzzlesolvers.WaterSolverConfig");
-            ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setEnabled", false));
+            ctx.runOnClient(mc -> {
+                ModUnderTest.set(cfg, "setEnabled", false);
+                ModUnderTest.staticCall(SOLVER, "forgetBoard"); // else the read board is "left unfinished" and put back
+            });
             ctx.waitTicks(3);
             ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setEnabled", true));
             ctx.waitTicks(5);
