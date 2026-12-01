@@ -152,7 +152,21 @@ final class SimS3Verify1201 {
     static void runReal(ClientGameTestContext ctx, List<String> f, boolean charge) throws Exception {
         SimAp3Trace1112.realBreaker = true;
         SimAp3Trace1112.autoCharge = charge;
+        SimAp3Trace1112.realBurst = !charge; // his live settings: Burst Multi Break, swap delay 1 (the Auto Charge case: aimed)
         run(ctx, f, false, "s3-lever-jump.route.txt", "s3-merged-1201.picks.txt");
+        // The fault (12-01): the merged picks' -2,111,93 is the wall post the route's walk stops on at x -0.95; broken, he slid
+        // to x -1.70, missed the lava bounce's hole and bounced under the ceiling. The Breaker must break -2,111,91 (the route
+        // goes into it) and leave -2,111,93 standing.
+        List<String> log = LogTap.since(mark);
+        boolean dug91 = log.stream().anyMatch(l -> l.contains("START_DESTROY_BLOCK sent: pos=-2, 111, 91 "));
+        boolean dug93 = log.stream().anyMatch(l -> l.contains("START_DESTROY_BLOCK sent: pos=-2, 111, 93 "));
+        double westmost = SNAPS.stream().filter(s -> s.z() > 90.5 && s.z() < 94 && s.y() < 112).mapToDouble(Snap::x).min().orElse(0);
+        System.out.println("[" + NAME + "] shaft walls: dug -2,111,91 " + dug91 + ", dug -2,111,93 " + dug93
+                + String.format(Locale.ROOT, ", westmost x in the shaft %.2f", westmost));
+        SimBossTests.expect(f, "Breaker Aura broke -2,111,91 (the route goes into it)", dug91, true);
+        SimBossTests.expect(f, "Breaker Aura left -2,111,93 standing (the route's walk stops on its post)", dug93, false);
+        SimBossTests.expect(f, "he stayed east of x -1.45 in the shaft (westmost " + String.format(Locale.ROOT, "%.2f", westmost) + ")",
+                westmost > -1.45, true);
         String c = "Blink Charge charging when AP3 went on: " + SimAp3Trace1112.chargingAtStart;
         System.out.println("[" + NAME + "] " + c);
         if (charge && !SimAp3Trace1112.chargingAtStart) {
