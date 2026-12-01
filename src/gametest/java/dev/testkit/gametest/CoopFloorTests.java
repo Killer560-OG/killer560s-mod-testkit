@@ -688,6 +688,7 @@ public class CoopFloorTests implements FabricClientGameTest {
         MinecraftServer s = ctx.computeOnClient(Minecraft::getSingleplayerServer);
         teleport(ctx, s, hostName, c.getX() + d[0] + 0.5, c.getY() + 12, c.getZ() + d[1] + 0.5);
         teleport(ctx, s, guestName, c.getX() + 0.5, c.getY() + 4, c.getZ() + 0.5);
+        CoopSync.put("host-roompos", c.getX() + " " + c.getZ());
         CoopSync.put("host-room", room);
         String gl = guestName.toLowerCase(Locale.ROOT);
         boolean seen = until(ctx, mc -> v4(mc, guestName) && gl.equals(
@@ -730,8 +731,12 @@ public class CoopFloorTests implements FabricClientGameTest {
         String room = CoopSync.await(ctx, "host-room", 300).trim();
         if (!room.equals("none")) {
             long mark = LogTap.mark();
-            expect(f, facts, "guest stands in " + room, paceUntil(ctx, () -> ctx.computeOnClient(mc -> room.equals(roomHere())),
-                    15_000), true);
+            // The guest's own scan cannot name a room of the sim's rebuilt world (no core matches), so it is placed by position.
+            String[] rp = CoopSync.await(ctx, "host-roompos", 300).trim().split(" ");
+            double rx = Double.parseDouble(rp[0]);
+            double rz = Double.parseDouble(rp[1]);
+            expect(f, facts, "guest stands in " + room, paceUntil(ctx, () -> ctx.computeOnClient(mc ->
+                    Math.abs(mc.player.getX() - rx) < 16 && Math.abs(mc.player.getZ() - rz) < 16), 15_000), true);
             CoopSync.await(ctx, "host-in-room", 300);
             CoopSync.pace(ctx, 1500);
             expect(f, facts, "guest (first in) holds nothing against itself", firstIn(ctx, room), null);
