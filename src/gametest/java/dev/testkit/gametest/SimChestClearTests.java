@@ -58,8 +58,8 @@ public class SimChestClearTests implements FabricClientGameTest {
             if (Scenario.skip(blood ? BLOOD : CLEAR)) {
                 continue;
             }
-            if (blood && !dev.testkit.gametest.mod.Mod.isCheat()) {   // Auto Clear's own switch is cheat-only: the rule's blood hand-back cannot run on legit
-                Scenario.skipped(BLOOD, "cheat-build only");
+            if (!dev.testkit.gametest.mod.Mod.isCheat()) {   // Auto Clear is cheat-only: the chest rule never runs on legit
+                Scenario.skipped(blood ? BLOOD : CLEAR, "cheat-build only");
                 continue;
             }
             try {
