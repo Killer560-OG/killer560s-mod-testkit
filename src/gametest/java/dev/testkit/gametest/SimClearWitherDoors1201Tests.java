@@ -123,7 +123,7 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         boolean glassNow = glassed;
         int dGlass = ctx.computeOnClient(mc -> count(mc, d, Blocks.GLASS));
         int xGlass = ctx.computeOnClient(mc -> count(mc, x, Blocks.GLASS));
-        boolean serverCoal = ctx.computeOnClient(mc -> serverAll(mc, d, Blocks.COAL_BLOCK) && serverAll(mc, x, Blocks.COAL_BLOCK));
+        boolean serverCoal = serverAll(ctx, d, Blocks.COAL_BLOCK) && serverAll(ctx, x, Blocks.COAL_BLOCK);
         int swapped = swapped(ctx);
         row(R_WITHER, glassNow && dGlass == 12 && xGlass == 12 && serverCoal && swappedBefore == 0 && swapped >= 24,
                 "D glass " + dGlass + "/12, X glass " + xGlass + "/12, server still coal " + serverCoal + ", swapped before " + swappedBefore + " after " + swapped);
@@ -193,7 +193,7 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
             gGlass = false;
         }
         int gGlassN = ctx.computeOnClient(mc -> count(mc, g, Blocks.GLASS));
-        boolean gServer = ctx.computeOnClient(mc -> serverAll(mc, g, Blocks.INFESTED_CHISELED_STONE_BRICKS));
+        boolean gServer = serverAll(ctx, g, Blocks.INFESTED_CHISELED_STONE_BRICKS);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_DOORS, "openEntranceGate", new Class<?>[]{Minecraft.class, BlockPos.class},
                 new Object[]{mc, null}));
         boolean gAir = true;
@@ -236,14 +236,22 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         return n;
     }
 
-    private static boolean serverAll(Minecraft mc, List<BlockPos> list, net.minecraft.world.level.block.Block b) {
-        var level = mc.getSingleplayerServer().overworld();
-        for (BlockPos pos : list) {
-            if (!level.getBlockState(pos).is(b)) {
-                return false;
-            }
-        }
-        return true;
+    /** Whether the SERVER holds {@code b} at every position, read on the server's own thread (never from the client thread: it blocks). */
+    private static boolean serverAll(ClientGameTestContext ctx, List<BlockPos> list, net.minecraft.world.level.block.Block b) {
+        java.util.concurrent.atomic.AtomicReference<Boolean> result = new java.util.concurrent.atomic.AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                var level = server.overworld();
+                boolean ok = true;
+                for (BlockPos pos : list) {
+                    ok &= level.getBlockState(pos).is(b);
+                }
+                result.set(ok);
+            });
+        });
+        ctx.waitFor(mc -> result.get() != null, 200);
+        return result.get();
     }
 
     private static int swapped(ClientGameTestContext ctx) {
