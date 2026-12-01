@@ -144,6 +144,24 @@ final class SimS3Verify1201 {
     /** ap3-s2s3-1201: his merged Brute Combined route's S3 part (from its S3 stopwatch, Blink nodes kept) with the merged picks. */
     static final String HIS = "1201-sim-s3-hisroute";
 
+    /** ap3-s2s3-1201: his S3 with the REAL Breaker Aura on the merged picks, without and with Multi Warps' Auto Charge live
+     *  (his 12-01 setup): he must come up out of the lava shaft onto the terminal ledge (y 118+) with AP3 still running. */
+    static final String REAL = "1201-sim-s3-realbreaker";
+    static final String REAL_CHARGE = "1201-sim-s3-realbreaker-autocharge";
+
+    static void runReal(ClientGameTestContext ctx, List<String> f, boolean charge) throws Exception {
+        SimAp3Trace1112.realBreaker = true;
+        SimAp3Trace1112.autoCharge = charge;
+        run(ctx, f, false, "s3-lever-jump.route.txt", "s3-merged-1201.picks.txt");
+        String c = "Blink Charge charging when AP3 went on: " + SimAp3Trace1112.chargingAtStart;
+        System.out.println("[" + NAME + "] " + c);
+        if (charge && !SimAp3Trace1112.chargingAtStart) {
+            System.out.println("[" + NAME + "] NOTE Auto Charge did not charge in the boss (accharge-noboss behavior)");
+        }
+        double top = SNAPS.stream().filter(s -> s.x() < 0.5 && s.z() > 86 && s.z() < 93).mapToDouble(Snap::y).max().orElse(0);
+        SimBossTests.expect(f, "highest point in the lava shaft >= 118 (he came up onto the terminal ledge)", top >= 118, true);
+    }
+
     static void run(ClientGameTestContext ctx, List<String> f, boolean strict) throws Exception {
         run(ctx, f, strict, "s3-lever-jump.route.txt", "s3-lever-jump.picks.txt");
     }
