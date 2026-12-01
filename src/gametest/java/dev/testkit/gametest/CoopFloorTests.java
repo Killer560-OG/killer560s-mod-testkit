@@ -884,6 +884,22 @@ public class CoopFloorTests implements FabricClientGameTest {
                         sb.append(y).append(':').append(cap).append("!=").append(w).append(' ');
                     }
                 }
+                String DB = "com.killer560.hub.roomdatabase.RoomDatabase";
+                int capCore = (Integer) ModUnderTest.staticCall(DB, "coreOfColumn", new Class<?>[]{java.util.function.IntFunction.class},
+                        new Object[]{(java.util.function.IntFunction<String>) y -> {
+                            try {
+                                short id = (Short) at.invoke(lib, cx, y, cx);
+                                return id >= 0 && id < pal.size() ? (String) pal.get(id) : null;
+                            } catch (ReflectiveOperationException x) {
+                                return null;
+                            }
+                        }});
+                int worldCore = (Integer) ModUnderTest.staticCall(DB, "getCore", new Class<?>[]{net.minecraft.world.level.Level.class, int.class, int.class},
+                        new Object[]{mc.level, wx, wz});
+                Object capHit = ModUnderTest.staticCall(DB, "lookup", new Class<?>[]{int.class}, new Object[]{capCore});
+                Object worldHit = ModUnderTest.staticCall(DB, "lookup", new Class<?>[]{int.class}, new Object[]{worldCore});
+                sb.append("capCore ").append(capCore).append("->").append(capHit == null ? null : capHit.getClass().getField("name").get(capHit))
+                        .append(" worldCore ").append(worldCore).append("->").append(worldHit == null ? null : worldHit.getClass().getField("name").get(worldHit)).append(' ');
                 return sb.append("diffs ").append(diffs).append(" at ").append(wx).append(',').append(wz).toString();
             } catch (ReflectiveOperationException x) {
                 return "diag failed " + x;
