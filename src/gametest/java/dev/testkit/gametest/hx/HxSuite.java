@@ -147,6 +147,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPortalPixels1103Cases.register(s);
                     HxPortalFar1129Cases.register(s);
                     HxPortalLate1130Cases.register(s);
+                    HxPortalHeld1130Cases.register(s);
                     HxScoreBoss1130Cases.register(s);
                     HxKeySphere1121Cases.register(s);
                     HxZFight1104Cases.register(s);
