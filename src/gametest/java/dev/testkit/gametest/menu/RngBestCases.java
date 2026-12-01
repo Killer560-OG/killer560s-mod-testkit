@@ -268,6 +268,20 @@ final class RngBestCases {
             c.ctx().waitTicks(40);
             boolean[] back = marked(c, BazaarReskinCases.shot(c, "page2-again"));
             c.check(back[11] && count(back) == 1, "page 2 again: exactly one marked, " + which(back));
+            // A tie across pages (Cleave VI and Lethality VI, both 500/pt) still marks ONE item in total: the first name, on its own page.
+            String t1 = "(1/2) Tie RNG Meter";
+            String t2 = "(2/2) Tie RNG Meter";
+            MenuKit.reset(c);
+            MenuKit.show(c, menu(t1, "Cleave VI"));
+            MenuKit.awaitScreen(c, t1, 100);
+            c.ctx().waitTicks(40);
+            boolean[] ta = marked(c, BazaarReskinCases.shot(c, "tie-page1"));
+            MenuKit.reset(c);
+            MenuKit.show(c, menu(t2, "Lethality VI"));
+            MenuKit.awaitScreen(c, t2, 100);
+            c.ctx().waitTicks(40);
+            boolean[] tb = marked(c, BazaarReskinCases.shot(c, "tie-page2"));
+            c.check(ta[10] && count(ta) == 1 && count(tb) == 0, "tie across pages: only the first name is marked, page 1 " + which(ta) + ", page 2 " + which(tb));
         } finally {
             clock(c, -1L);
             prices(c, 0L, false);
