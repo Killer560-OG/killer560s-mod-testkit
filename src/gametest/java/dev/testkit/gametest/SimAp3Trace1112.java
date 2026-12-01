@@ -114,6 +114,51 @@ final class SimAp3Trace1112 {
         frameTicks.append(d).append("\n"); // ticks.txt: the client ticks that passed before each frame, for the video's frame durations
     }
 
+    private static int wireSeen, firedSeen;
+
+    /** s4-use-vs-sim-1201: logs each use_item the client sent (yaw/pitch as encoded) and each Bonzo/Jerry shot the sim fired with the server player's rotation then. */
+    private static void wireLog(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            if (!dev.testkit.harness.WireCapture.armed()) {
+                dev.testkit.harness.WireCapture.describe = pk -> {
+                    String c = pk.getClass().getSimpleName();
+                    if (!c.contains("UseItem")) {
+                        return c;
+                    }
+                    try {
+                        return c + " yaw " + pk.getClass().getMethod("getYRot").invoke(pk) + " pitch " + pk.getClass().getMethod("getXRot").invoke(pk);
+                    } catch (Exception e) {
+                        return c + " " + pk;
+                    }
+                };
+                dev.testkit.harness.WireCapture.start();
+            }
+            var sent = dev.testkit.harness.WireCapture.snapshot();
+            for (; wireSeen < sent.size(); wireSeen++) {
+                if (sent.get(wireSeen).className().contains("UseItem")) {
+                    say("WIRE tick " + mc.player.tickCount + " " + sent.get(wireSeen).text());
+                }
+            }
+            var srv = mc.getSingleplayerServer();
+            if (srv != null) {
+                java.util.UUID me = mc.player.getUUID();
+                srv.execute(() -> {
+                    try {
+                        Class<?> li = Class.forName("com.killer560.hub.roomsim.SimLaunchItems");
+                        int fired = (int) li.getMethod("bonzoFired").invoke(null) + (int) li.getMethod("jerryFired").invoke(null);
+                        if (fired != firedSeen) {
+                            firedSeen = fired;
+                            var sp = srv.getPlayerList().getPlayer(me);
+                            say("FIRED " + fired + " server tick " + srv.getTickCount() + " sp yaw " + sp.getYRot() + " pitch " + sp.getXRot() + " pos " + sp.position());
+                        }
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+            }
+        });
+    }
+
     private static int termOpenTick = -1;
 
     /** s4-use-vs-sim-1201: KM_TERM_TICKS=N completes the open boss terminal N client ticks after it opened (the finder's owner terminal rest), testkit only. */
@@ -123,6 +168,9 @@ final class SimAp3Trace1112 {
             return;
         }
         int want = Integer.parseInt(n);
+        if (System.getenv("KM_WIRE") != null) {
+            wireLog(ctx);
+        }
         ctx.runOnClient(mc -> {
             var srv = mc.getSingleplayerServer();
             if (srv == null || mc.player == null) {
