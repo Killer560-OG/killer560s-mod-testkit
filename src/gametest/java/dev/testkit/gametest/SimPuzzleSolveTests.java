@@ -503,16 +503,42 @@ public final class SimPuzzleSolveTests {
      * reports); with the switch on the mod must use the draft the sim hands over (its counter +1, no draft left), the sim
      * resets the board, and Auto Tic Tac Toe must solve the reset board: the sim's solve comes AFTER the restart.
      */
-    public static final class TicTacToeRestart extends Base {
+    public static class TicTacToeRestart extends Base {
+        /** 93-solve-tictactoe-restart-autooff (mod archrestart-1129, killer560 11-29: "it should work with autos off as
+         *  well"): Auto Tic Tac Toe stays OFF, the room is failed at tick 40 with no mark placed; the draft must still
+         *  be used (counter +1) and nothing solves the reset room (isComplete stays false). */
+        public static final class AutoOff extends TicTacToeRestart {
+            public AutoOff() {
+                super("tictactoe-restart-autooff", true);
+            }
+        }
+
+        private final boolean autoOff;
+
         public TicTacToeRestart() {
-            super(new Spec("tictactoe-restart", "Tic Tac Toe", "setAutoTicTacToeEnabled", "isAutoTicTacToeEnabled",
+            this("tictactoe-restart", false);
+        }
+
+        private TicTacToeRestart(String name, boolean autoOff) {
+            super(new Spec(name, "Tic Tac Toe", "setAutoTicTacToeEnabled", "isAutoTicTacToeEnabled",
                     "TicTacToeSolverConfig", "SimTicTacToePuzzle", AOTV_SLOT, false, 90, Approach.NONE,
                     "TicTacToeSolverFeature.getBestMove"));
+            this.autoOff = autoOff;
         }
 
         @Override
         SolveExtra extra() {
             return new SolveExtra() {
+                @Override
+                boolean autoOff() {
+                    return autoOff;
+                }
+
+                @Override
+                boolean endsWhenSatisfied() {
+                    return autoOff;
+                }
+
                 private static final String RESTART = "com.killer560.hub.autopuzzles.PuzzleRestart";
                 int before = -1;
                 int failAt = -1;
@@ -539,8 +565,9 @@ public final class SimPuzzleSolveTests {
                     if (before < 0) {
                         before = restarts(ctx);
                     }
-                    if (failAt < 0 && solvedAt < 0 && ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(
-                            "com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle", "playerMarksForTest")) >= 1) {
+                    if (failAt < 0 && solvedAt < 0 && (autoOff ? t >= 40 : ctx.computeOnClient(
+                            mc -> (Integer) ModUnderTest.staticCall(
+                            "com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle", "playerMarksForTest")) >= 1)) {
                         failAt = t;
                         ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> ModUnderTest.staticCall(
                                 "com.killer560.hub.roomsim.puzzles.SimPuzzles", "reportFail",
@@ -562,10 +589,14 @@ public final class SimPuzzleSolveTests {
                     if (failAt < 0) {
                         return "the auto never placed a mark, so the case never failed the room - nothing tested";
                     }
+                    if (autoOff && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                            "com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle", "isComplete"))) {
+                        return "the auto was off yet the reset room reads solved - the case is not judging an auto-off restart";
+                    }
                     if (resetAt < 0 || after - before != 1) {
                         return "no restart: failed at tick " + failAt + ", PuzzleRestart's counter went " + before + " -> " + after;
                     }
-                    if (solvedAt < resetAt) {
+                    if (!autoOff && solvedAt < resetAt) {
                         return "the room was solved at tick " + solvedAt + ", not after the restart at tick " + resetAt;
                     }
                     return null;
@@ -1142,7 +1173,7 @@ public final class SimPuzzleSolveTests {
                     ModUnderTest.config(LIVE_MAP_CONFIG), "isInteractiveMapEnabled", new Class<?>[]{},
                     new Object[]{}));
             println(name, "auto on: " + spec.autoGetter() + "=" + effective + ", interactive map=" + map);
-            if (!effective) {
+            if (!effective && !(caseExtra != null && caseExtra.autoOff())) {
                 throw new AssertionError(spec.autoGetter() + "() reads false after being switched on - the cheat "
                         + "build or the Skyblock gate is refusing it, so the auto never ran");
             }
@@ -1291,8 +1322,10 @@ public final class SimPuzzleSolveTests {
                 if (caseExtra != null) {
                     caseExtra.tick(ctx, t, solvedAt, s[0] != null);
                 }
-                boolean done = spec.chestIsVerdict() ? chestAt > 0 : solvedAt > 0;
-                if (done && caseExtra != null && !caseExtra.satisfied() && t < solvedAt + 20 * 20) {
+                boolean done = caseExtra != null && caseExtra.endsWhenSatisfied() ? caseExtra.satisfied()
+                        : spec.chestIsVerdict() ? chestAt > 0 : solvedAt > 0;
+                if (done && caseExtra != null && !caseExtra.endsWhenSatisfied() && !caseExtra.satisfied()
+                        && t < solvedAt + 20 * 20) {
                     done = false; // the case's own after-solve part (a reward chest, a secret) still to come
                 }
                 if (done && trip != null && !trip.secretTaken() && t < solvedAt + 25 * 20) {
@@ -1371,6 +1404,9 @@ public final class SimPuzzleSolveTests {
             }
             if (expectsHold()) {
                 return "PASS - held: " + caseExtra.summary() + extra;
+            }
+            if (caseExtra != null && caseExtra.endsWhenSatisfied()) {
+                return "PASS - " + caseExtra.summary() + extra;
             }
             if (spec.chestIsVerdict()) {
                 if (chestAt > 0 && bw != null) {
@@ -1632,7 +1668,7 @@ public final class SimPuzzleSolveTests {
             if (caseExtra != null) {
                 caseExtra.configure(auto, ModUnderTest.config(CHEAT_CONFIG));
             }
-            if (on) {
+            if (on && !(caseExtra != null && caseExtra.autoOff())) {
                 ModUnderTest.set(auto, spec.autoSetter(), true);
             }
         }
