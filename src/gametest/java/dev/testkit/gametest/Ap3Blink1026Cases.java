@@ -52,6 +52,8 @@ final class Ap3Blink1026Cases {
         // killer560, 2026-10-27: "the blink should always be saved through leaps and teleports and stuff like that"; the
         // next shot must draw no flag (killer560 2026-11-11: a kept-teleport flag is a bug to fix).
         s.test("1026-ap3-blink-leap", Ap3Blink1026Cases::chargeLeapRelease);
+        s.test("1201-ap3-blink-leap-end", c -> chargeStopNothingHeld(c, "you leapt"));
+        s.test("1201-ap3-blink-chain-end", c -> chargeStopNothingHeld(c, "the chain is done"));
         // killer560, 2026-10-27 (field report): "if I teleport to someone up there (a leap) that's when it tends to fail".
         // Charge 20, leap, and the release right away (his S2: the release node is where the leap lands) or a little later:
         // the shot must fire all 20, the server must follow the whole shot, and GrimAC must say nothing.
@@ -93,7 +95,8 @@ final class Ap3Blink1026Cases {
             Object charge = node("BLINK_CHARGE", cx, z, 0f, 0f, 2.0, 2.0);
             set(charge, "blinkTicks", 20);
             Object hold = node("BLINK_CHARGE", cx + 30, z, 0f, 0f, 2.0, 2.0);
-            Ap3RuntimeTests.walkIntoRun(c, z, run, charge, node("RUN", cx, z, -90f, 0f, 2.0, 2.0), hold);
+            Ap3RuntimeTests.walkIntoRun(c, z, run, charge, node("RUN", cx, z, -90f, 0f, 2.0, 2.0), hold,
+                    node("BLINK_RELEASE", cx, z + 40, 0f, 0f, 2.0, 2.0)); // a release follows: the leap keeps the charge
             Sample s = null;
             for (int t = 0; t < 200; t++) {
                 ctx.waitTick();
@@ -179,7 +182,8 @@ final class Ap3Blink1026Cases {
             Object charge = node("BLINK_CHARGE", cx, z, 0f, 0f, 2.0, 2.0);
             set(charge, "blinkTicks", 20);
             Object hold = node("BLINK_CHARGE", cx + 30, z, 0f, 0f, 2.0, 2.0);
-            Ap3RuntimeTests.walkIntoRun(c, z, run, charge, node("RUN", cx, z, -90f, 0f, 2.0, 2.0), hold);
+            Ap3RuntimeTests.walkIntoRun(c, z, run, charge, node("RUN", cx, z, -90f, 0f, 2.0, 2.0), hold,
+                    node("BLINK_RELEASE", cx, z + 40, 0f, 0f, 2.0, 2.0)); // a release follows: the leap keeps the charge
             Sample s = null;
             for (int t = 0; t < 200; t++) {
                 ctx.waitTick();
@@ -506,6 +510,95 @@ final class Ap3Blink1026Cases {
      * "you leapt"). The charge survives with its bank (handed back to his key, cap 10); a later chain's Blink Release 10
      * fires 10 after the leap and the server moves him. GrimAC's flags on that shot are recorded (his decision).
      */
+    /**
+     * 1201-ap3-blink-leap-end / -chain-end (blink-release-path-1201, his 26.3 2026-12-01 14:55): Blink Charge 10 banks, then
+     * AP3 stops (a leap, or the chain ending) with NO later Blink Release in the chain. The charge must end and every held
+     * answer go out: nothing held afterwards, not handed to his Toggle Charge key. Then a second chain's Run and Align
+     * run with nothing held on any tick (a kept hold made his Boom time out and Fast Align fail).
+     */
+    private static void chargeStopNothingHeld(Session c, String reason) {
+        ClientGameTestContext ctx = c.ctx();
+        double z = Ap3RuntimeTests.lane();
+        c.server().command("attribute @p minecraft:movement_speed base set 0.10");
+        c.server().sync(20);
+        boolean gate = onClient(ctx, mc -> {
+            Mod.staticCall("blink.BlinkFeature", "end", "test setup");
+            Mod.staticCall(CHARGE, "reset", "test setup");
+            boolean g = (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled");
+            Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+            Mod.setField("blink.BlinkFeature", "keyHeldForTest", null);
+            Mod.setField(CHARGE, "keyHeldForTest", null);
+            Mod.set(CFG, "setEnabled", true);
+            Mod.set(CFG, "setChargeMode", Mod.enumValue(CFG + "$Mode", "TOGGLE"));
+            Mod.set(CFG, "setChargeTicks", 20);
+            Mod.set(CFG, "setChargeKeyCode", -1);
+            Mod.set(CFG, "setChatMessages", false);
+            return g;
+        });
+        long mark = LogTap.mark();
+        try {
+            double cx = LANE_X0 + 10.5;
+            Object charge = node("BLINK_CHARGE", cx, z, 0f, 0f, 2.0, 2.0);
+            set(charge, "blinkTicks", 10);
+            Object hold = node("BLINK_CHARGE", cx + 30, z, 0f, 0f, 2.0, 2.0);
+            Ap3RuntimeTests.walkIntoRun(c, z, Ap3RuntimeTests.runNode(z), charge, node("RUN", cx, z, -90f, 0f, 2.0, 2.0), hold);
+            Sample s = null;
+            for (int t = 0; t < 120; t++) {
+                ctx.waitTick();
+                s = sample(ctx, t);
+                if (s.banked() >= 10 && !"BLINK_CHARGE".equals(s.active())) {
+                    break;
+                }
+            }
+            c.check(s != null && s.banked() == 10, "the charge node never banked 10: " + (s == null ? "-" : s.banked()));
+            c.check(s != null && s.oldestAnswerMs() > 100, "nothing was held while charging (the case would prove nothing): "
+                    + (s == null ? "-" : s.oldestAnswerMs()));
+            if ("you leapt".equals(reason)) {
+                c.server().command(String.format(Locale.ROOT, "tp @p %.2f %d %.2f -90 0", LANE_X0 + 0.5,
+                        Ap3RuntimeTests.FLOOR + 1, z + 12));
+                ctx.waitTicks(3);
+            }
+            onClient(ctx, mc -> {
+                ModUnderTest.staticCall(Ap3RuntimeTests.EXEC, "stop", new Class<?>[]{String.class}, new Object[]{reason});
+                return null;
+            });
+            ctx.waitTicks(2);
+            Sample after = sample(ctx, -1);
+            c.note("after the stop (" + reason + "): charging " + after.charging() + ", bank " + after.banked() + ", owner "
+                    + after.owner() + ", oldest held answer " + after.oldestAnswerMs() + " ms");
+            c.check(!after.charging(), "the charge outlived AP3 with no Blink Release ahead: bank " + after.banked()
+                    + ", owner " + after.owner());
+            c.check(logSince(mark, "handed back to the Charge key by AP3").isEmpty(), "handed back to his Toggle key");
+            // A second chain: Run, then Align on its spot; nothing may be held on any tick.
+            double z2 = "you leapt".equals(reason) ? z + 12 : z;
+            onClient(ctx, mc -> {
+                Mod.staticCall("blink.BlinkFeature", "end", "test: back to the lane start");
+                return null;
+            });
+            Ap3RuntimeTests.walkIntoRun(c, z2, Ap3RuntimeTests.runNode(z2), node("RUN", cx, z2, -90f, 0f, 2.0, 2.0),
+                    node("ALIGN", cx + 6, z2, -90f, 0f, 1.0, 1.0));
+            long worst = 0;
+            boolean charged = false;
+            for (int t = 0; t < 60; t++) {
+                ctx.waitTick();
+                Sample x = sample(ctx, t);
+                worst = Math.max(worst, x.oldestAnswerMs());
+                charged |= x.charging();
+            }
+            c.note("second chain: worst held answer " + worst + " ms, charging on any tick " + charged);
+            c.check(!charged && worst < 200, "answers held after AP3's charge ended: worst " + worst + " ms, charging "
+                    + charged);
+        } finally {
+            onClient(ctx, mc -> {
+                Ap3RuntimeTests.staticCallStop();
+                Mod.staticCall(CHARGE, "reset", "test teardown");
+                Mod.set(CFG, "setEnabled", false);
+                Mod.staticCall("util.SkyblockGate", "setEnabled", gate);
+                return null;
+            });
+        }
+    }
+
     private static void chargeLeapRelease(Session c) {
         ClientGameTestContext ctx = c.ctx();
         double z = Ap3RuntimeTests.lane();
@@ -532,7 +625,8 @@ final class Ap3Blink1026Cases {
             Object charge = node("BLINK_CHARGE", cx, z, 0f, 0f, 2.0, 2.0);
             set(charge, "blinkTicks", 10);
             Object hold = node("BLINK_CHARGE", cx + 30, z, 0f, 0f, 2.0, 2.0);
-            Ap3RuntimeTests.walkIntoRun(c, z, run, charge, node("RUN", cx, z, -90f, 0f, 2.0, 2.0), hold);
+            Ap3RuntimeTests.walkIntoRun(c, z, run, charge, node("RUN", cx, z, -90f, 0f, 2.0, 2.0), hold,
+                    node("BLINK_RELEASE", cx, z + 40, 0f, 0f, 2.0, 2.0)); // a release follows: the leap keeps the charge
             Sample s = null;
             for (int t = 0; t < 200; t++) {
                 ctx.waitTick();
