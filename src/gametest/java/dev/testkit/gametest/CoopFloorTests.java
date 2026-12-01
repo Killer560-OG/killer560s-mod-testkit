@@ -693,6 +693,7 @@ public class CoopFloorTests implements FabricClientGameTest {
         String gl = guestName.toLowerCase(Locale.ROOT);
         boolean seen = until(ctx, mc -> v4(mc, guestName) && gl.equals(
                 ModUnderTest.staticCall(OCC, "firstIn", new Class<?>[]{String.class}, new Object[]{room})), 300);
+        facts.add("DIAG host " + ctx.computeOnClient(mc -> diag(mc, room, c.getX(), c.getZ())));
         facts.add("host's map teammates: " + ctx.computeOnClient(mc -> {
             List<String> out = new ArrayList<>();
             ModUnderTest.staticCall("com.killer560.hub.livemap.RoomStatus", "forEachTeammate",
@@ -736,6 +737,8 @@ public class CoopFloorTests implements FabricClientGameTest {
             int alt = Integer.parseInt(CoopSync.await(ctx, "host-alt", 300).trim());
             dev.testkit.gametest.mod.Mod.setField("com.killer560.hub.roomsim.SimAltitude", "offset", alt);
             facts.add("guest room scan shifted " + alt);
+            CoopSync.pace(ctx, 6000);
+            facts.add("DIAG guest " + ctx.computeOnClient(mc -> diag(mc, room, (int) Math.floor(mc.player.getX()), (int) Math.floor(mc.player.getZ()))));
             expect(f, facts, "guest stands in " + room, paceUntil(ctx, () -> ctx.computeOnClient(mc -> room.equals(roomHere())),
                     15_000), true);
             CoopSync.await(ctx, "host-in-room", 300);
@@ -857,6 +860,35 @@ public class CoopFloorTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AS + "DungeonsAutopilot", "setOn", new Class<?>[]{boolean.class},
                 new Object[]{false}));
     }
+
+    private static String diag(Minecraft mc, String room, int px, int pz) {
+
+            try {
+                String R = "com.killer560.hub.roomsim.";
+                Object lib = ModUnderTest.staticCall(R + "RoomLibrary", "get", new Class<?>[]{String.class}, new Object[]{room});
+                int off = (Integer) ModUnderTest.staticCall(R + "SimAltitude", "offset");
+                int margin = lib.getClass().getField("margin").getInt(lib);
+                java.lang.reflect.Method at = lib.getClass().getMethod("at", int.class, int.class, int.class);
+                java.util.List<?> pal = (java.util.List<?>) lib.getClass().getField("palette").get(lib);
+                int cx = margin + 15;
+                StringBuilder sb = new StringBuilder("room " + room + " off " + off + " margin " + margin + " h " + mc.level.getMinY() + ".." + mc.level.getMaxY() + " core " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.size() + " | ");
+                int wx = Math.floorDiv(px + 200, 32) * 32 - 185;
+                int wz = Math.floorDiv(pz + 200, 32) * 32 - 185;
+                int diffs = 0;
+                for (int y = 140; y >= 12; y--) {
+                    short id = (Short) at.invoke(lib, cx, y, cx);
+                    String cap = id >= 0 && id < pal.size() ? (String) pal.get(id) : "minecraft:air";
+                    String w = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(
+                            mc.level.getBlockState(new BlockPos(wx, y + off, wz)).getBlock()).toString();
+                    if (!w.equals(cap) && !(cap.endsWith("air") && w.endsWith("air")) && diffs++ < 6) {
+                        sb.append(y).append(':').append(cap).append("!=").append(w).append(' ');
+                    }
+                }
+                return sb.append("diffs ").append(diffs).append(" at ").append(wx).append(',').append(wz).toString();
+            } catch (ReflectiveOperationException x) {
+                return "diag failed " + x;
+            }
+            }
 
     // ================================================================================================ helpers
 
