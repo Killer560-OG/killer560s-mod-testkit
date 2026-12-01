@@ -24,6 +24,7 @@ final class HidePlayers1119Cases {
     static void register(Session s) {
         s.test("1119-boss-hideplayers-sa", HidePlayers1119Cases::shadowAssassin);
         s.test("1119-boss-hideplayers-phases", HidePlayers1119Cases::phases);
+        s.test("1130-boss-hideplayers-sections", HidePlayers1119Cases::sections);
     }
 
     private static RemotePlayer[] spawn(Session c) {
@@ -130,6 +131,74 @@ final class HidePlayers1119Cases {
             c.check(!noneP3, "hidden in P3 with no phase chosen");
         } finally {
             cleanup(c);
+            Mod.call(cfg, "setHidePlayersPhases", false);
+            Mod.call(cfg, "setHidePlayers", was);
+            Mod.call(cfg, "setObjectHiderEnabled", wasMaster);
+            Mod.staticCall("util.SkyblockGate", "setEnabled", gate);
+        }
+    }
+
+    /** P3 chosen with S rows: only the section the player stands in matters; off there = shown, on there = hidden. */
+    static void sections(Session c) throws Exception {
+        Object cfg = Mod.cfg(OHC);
+        boolean wasMaster = (Boolean) Mod.call(cfg, "isObjectHiderEnabled");
+        boolean was = (Boolean) Mod.call(cfg, "getHidePlayersRaw");
+        boolean gate = (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled");
+        try {
+            c.server().command("forceload add 21 123 30 131");
+            c.server().sync(20);
+            c.server().command("fill 21 123 123 30 123 131 minecraft:stone");
+            c.server().command("fill 21 124 123 30 129 131 minecraft:air");
+            c.ctx().waitTicks(10);
+            TerminalAuraCases.tp(c, 25.5, 124, 127.5, 90f);
+            Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+            Mod.call(cfg, "setObjectHiderEnabled", true);
+            Mod.call(cfg, "setHidePlayers", true);
+            Mod.call(cfg, "setHidePlayersPhases", true);
+            for (int i = 1; i <= 5; i++) {
+                Mod.call(cfg, "setHidePlayersPhase", i, i == 3);
+            }
+            c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
+            c.waitUntil("DungeonState F7", mc -> Boolean.TRUE.equals(Mod.staticCall("secrets.DungeonState", "isF7OrM7")), 100);
+            RemotePlayer[] p = spawn(c);
+            c.hx().chat(TerminalAuraCases.GOLDOR);
+            c.waitUntil("Floor7Tracker phase P3",
+                    mc -> "P3".equals(String.valueOf(Mod.staticCall(TerminalAuraCases.TRACKER, "getPhase"))), 100);
+            c.ctx().waitTicks(2);
+            int here = (Integer) Mod.staticCall("ap3.Ap3Feature", "currentSectionNumber");
+            c.check(here >= 1 && here <= 4, "premise: not standing in a P3 section S1..S4 (" + here + ")");
+            for (int i = 1; i <= 4; i++) {
+                Mod.call(cfg, "setHidePlayersSection", i, true);
+            }
+            c.ctx().waitTicks(2);
+            boolean allOn = hides(c, p[0]);
+            Mod.call(cfg, "setHidePlayersSection", here, false);
+            c.ctx().waitTicks(2);
+            boolean hereOff = hides(c, p[0]);
+            for (int i = 1; i <= 4; i++) {
+                Mod.call(cfg, "setHidePlayersSection", i, i == here);
+            }
+            c.ctx().waitTicks(2);
+            boolean onlyHere = hides(c, p[0]);
+            boolean otherOff = true;
+            for (int i = 1; i <= 4; i++) {
+                if (i != here) {
+                    Mod.call(cfg, "setHidePlayersSection", i, false);
+                }
+            }
+            Mod.call(cfg, "setHidePlayersSection", here, true);
+            c.ctx().waitTicks(2);
+            otherOff = hides(c, p[0]);
+            c.note("section " + here + ": all on " + allOn + ", this one off " + hereOff + ", only this one on " + onlyHere
+                    + ", others off " + otherOff);
+            c.check(allOn, "not hidden in P3 with every section on");
+            c.check(!hereOff, "hidden in section " + here + " with that section off");
+            c.check(onlyHere && otherOff, "not hidden in section " + here + " with it on");
+        } finally {
+            cleanup(c);
+            for (int i = 1; i <= 4; i++) {
+                Mod.call(cfg, "setHidePlayersSection", i, true);
+            }
             Mod.call(cfg, "setHidePlayersPhases", false);
             Mod.call(cfg, "setHidePlayers", was);
             Mod.call(cfg, "setObjectHiderEnabled", wasMaster);
