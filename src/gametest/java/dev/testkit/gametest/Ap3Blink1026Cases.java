@@ -517,6 +517,10 @@ final class Ap3Blink1026Cases {
      * run with nothing held on any tick (a kept hold made his Boom time out and Fast Align fail).
      */
     private static void chargeStopNothingHeld(Session c, String reason) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: AP3 Blink is cheat-only");
+            return;
+        }
         ClientGameTestContext ctx = c.ctx();
         double z = Ap3RuntimeTests.lane();
         c.server().command("attribute @p minecraft:movement_speed base set 0.10");
