@@ -161,6 +161,23 @@ public final class SimWaterRecover1129Tests {
             resetsBefore = (Integer) ModUnderTest.staticCall(SOLVER, "recoverySerial");
         }
 
+        /**
+         * The sim arms the forced board after the build, and the client solver can read the room in the tick between the
+         * build and the arm's block updates (board 0 / 012, never read again): order-dependent, wbstall-1130. Cycle the
+         * solver once the client has the arm, so it reads the board the room really shows.
+         */
+        @Override
+        void beforeAutoOn(ClientGameTestContext ctx) {
+            Object cfg = ModUnderTest.config("com.killer560.hub.puzzlesolvers.WaterSolverConfig");
+            ctx.runOnClient(mc -> {
+                ModUnderTest.set(cfg, "setEnabled", false);
+                ModUnderTest.staticCall(SOLVER, "forgetBoard"); // else the read board is "left unfinished" and put back
+            });
+            ctx.waitTicks(3);
+            ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setEnabled", true));
+            ctx.waitTicks(5);
+        }
+
         int counted(ClientGameTestContext ctx) {
             return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SOLVER, "getCountedClicks"));
         }
