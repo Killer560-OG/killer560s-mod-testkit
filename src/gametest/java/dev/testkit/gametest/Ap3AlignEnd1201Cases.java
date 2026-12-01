@@ -125,7 +125,10 @@ final class Ap3AlignEnd1201Cases {
         ClientGameTestContext ctx = c.ctx();
         double[] at = onClient(ctx, mc -> new double[]{mc.player.getX(), mc.player.getZ(), mc.player.getYRot()});
         double worst = 0;
-        double worstYaw = 0;
+        // The camera planner hands his own view back after an align (a bounded glide, 30 degrees a tick in the 12-01 run of
+        // this case: -161.6, -131.6, -101.6, -90): allowed, but only one way and settled by tick 5. A flip (the 12-01 bug
+        // went 106.88 / 16.88 every tick) or any turn after that fails.
+        double[] yaws = new double[20];
         int keyTicks = 0;
         boolean staleHeld = false;
         StringBuilder trace = new StringBuilder();
@@ -139,7 +142,7 @@ final class Ap3AlignEnd1201Cases {
             });
             double d = Math.hypot((Double) r[0] - at[0], (Double) r[1] - at[1]);
             worst = Math.max(worst, d);
-            worstYaw = Math.max(worstYaw, Math.abs((Double) r[2] - at[2]));
+            yaws[t] = (Double) r[2];
             if ((Boolean) r[3]) {
                 keyTicks++;
             }
@@ -148,14 +151,30 @@ final class Ap3AlignEnd1201Cases {
                 trace.append(String.format(Locale.ROOT, " t%d (%.3f,%.3f yaw %.2f %s)", t, r[0], r[1], r[2], r[5]));
             }
         }
-        c.note(String.format(Locale.ROOT, "after the align: moved up to %.4f, yaw up to %.2f, key ticks %d, stale RUN held %b;%s",
-                worst, worstYaw, keyTicks, staleHeld, trace));
+        double worstYaw = 0;
+        for (int t = 6; t < 20; t++) {
+            worstYaw = Math.max(worstYaw, Math.abs(yaws[t] - yaws[5]));
+        }
+        int reversals = 0;
+        double lastStep = yaws[0] - at[2];
+        for (int t = 1; t < 6; t++) {
+            double step = yaws[t] - yaws[t - 1];
+            if (Math.abs(step) > 0.01 && Math.abs(lastStep) > 0.01 && Math.signum(step) != Math.signum(lastStep)) {
+                reversals++;
+            }
+            if (Math.abs(step) > 0.01) {
+                lastStep = step;
+            }
+        }
+        c.note(String.format(Locale.ROOT, "after the align: moved up to %.4f, yaw turned %.2f after tick 5, %d reversal(s) before, key ticks %d, stale RUN held %b;%s",
+                worst, worstYaw, reversals, keyTicks, staleHeld, trace));
         if (staleHeld) {
             throw new AssertionError("the RUN crossed on the way into the align drove after it (the 12-01 back and forth)");
         }
-        if (keyTicks > 0 || worst > 0.01 || worstYaw > 0.5) {
+        if (keyTicks > 0 || worst > 0.01 || worstYaw > 0.5 || reversals > 0) {
             throw new AssertionError(String.format(Locale.ROOT, "he did not stay still after the chain's last align:"
-                    + " moved %.4f, yaw %.2f, %d tick(s) with keys", worst, worstYaw, keyTicks));
+                    + " moved %.4f, yaw turned %.2f after tick 5, %d yaw reversal(s), %d tick(s) with keys", worst, worstYaw,
+                    reversals, keyTicks));
         }
     }
 
