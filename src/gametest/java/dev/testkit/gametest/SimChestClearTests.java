@@ -34,7 +34,10 @@ import java.util.function.Consumer;
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimChestClearTests implements FabricClientGameTest {
 
-    private static final String NAME = "1020-sim-chestclear";
+    private static final String CLEAR = "1020-sim-chestclear";
+    /** The blood case (mod chestrule-blood-1129): after the chest, nothing else left, the room is due its come-back at once. */
+    private static final String BLOOD = "1129-sim-chestblood";
+    private static String name = CLEAR;
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String SIM_MOBS = "com.killer560.hub.roomsim.SimMobs";
     private static final String SIM_ITEMS = "com.killer560.hub.roomsim.SimItems";
@@ -47,15 +50,37 @@ public class SimChestClearTests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
+        if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
+        AssertionError first = null;
+        for (boolean blood : new boolean[]{false, true}) {   // each named mode runs, one world each
+            if (Scenario.skip(blood ? BLOOD : CLEAR)) {
+                continue;
+            }
+            if (!dev.testkit.gametest.mod.Mod.isCheat()) {   // Auto Clear is cheat-only: the chest rule never runs on legit
+                Scenario.skipped(blood ? BLOOD : CLEAR, "cheat-build only");
+                continue;
+            }
+            try {
+                runMode(ctx, blood);
+            } catch (AssertionError e) {
+                first = first == null ? e : first;
+            }
+        }
+        if (first != null) {
+            throw first;
+        }
+    }
+
+    private void runMode(ClientGameTestContext ctx, boolean blood) {
+        name = blood ? BLOOD : CLEAR;
         ModUnderTest.require("killer560smod");
         LogTap.install();
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
         if (SimMapTests.copyRoomsForOthers() < 20) {
-            Scenario.skipped(NAME, "needs real room captures and room database");
+            Scenario.skipped(name, "needs real room captures and room database");
             return;
         }
         Scenario.ensureRoomDatabase(ctx);
@@ -77,7 +102,7 @@ public class SimChestClearTests implements FabricClientGameTest {
                 new Object[]{false}));
         List<String> failures = new ArrayList<>();
         try {
-            body(ctx, failures);
+            body(ctx, failures, blood);
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
@@ -101,13 +126,13 @@ public class SimChestClearTests implements FabricClientGameTest {
             ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
         }
         if (!failures.isEmpty()) {
-            System.out.println("[" + NAME + "] FAIL - " + String.join("; ", failures));
+            System.out.println("[" + name + "] FAIL - " + String.join("; ", failures));
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
         }
-        System.out.println("[" + NAME + "] PASS");
+        System.out.println("[" + name + "] PASS");
     }
 
-    private static void body(ClientGameTestContext ctx, List<String> failures) {
+    private static void body(ClientGameTestContext ctx, List<String> failures, boolean blood) {
         long before = Scenario.simBuildCount(ctx);
         ctx.runOnClient(mc -> mc.execute(() -> {
             Object floor = ModUnderTest.enumValue(FLOOR_GEN + "$Floor", "F3");
@@ -272,6 +297,42 @@ public class SimChestClearTests implements FabricClientGameTest {
         }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
 
+        if (blood) {
+            // Red Green, 11-29: chest taken, mobs alive, nothing else left within 30 s. The room counts as cleared for its
+            // chest (~4 s on) and the map does not show it; with nothing left the rule hands it back NOW, once, so the
+            // Autopilot / Auto Clear plans a clear instead of finishing (and opening blood). Origin has no releaseHeld.
+            boolean eyes = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(RULE, "clearedInItsEyes",
+                    new Class<?>[]{String.class}, new Object[]{target}));
+            @SuppressWarnings("unchecked")
+            List<String> freed = ctx.computeOnClient(mc -> {
+                try {
+                    return (List<String>) ModUnderTest.staticCall(RULE, "releaseHeld",
+                            new Class<?>[]{Class.forName(LAYOUT)}, new Object[]{ModUnderTest.staticCall(LAYOUT, "capture")});
+                } catch (ClassNotFoundException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            boolean eyesAfter = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(RULE, "clearedInItsEyes",
+                    new Class<?>[]{String.class}, new Object[]{target}));
+            @SuppressWarnings("unchecked")
+            List<String> drained = ctx.computeOnClient(mc -> (List<String>) ModUnderTest.staticCall(RULE, "drainReturns"));
+            println(String.format(Locale.ROOT, "%s %d ticks after its chest: counted cleared %s, released %s, still counted %s, "
+                    + "returns %s", target, clock[0] - clickAt, eyes, freed, eyesAfter, drained));
+            if (!eyes) {
+                failures.add("the premise failed: " + target + " did not count as cleared for its chest");
+            }
+            if (!freed.equals(List.of(target))) {
+                failures.add("nothing left: the room was not handed back at once (" + freed + ")");
+            }
+            if (eyesAfter) {
+                failures.add(target + " still counted as cleared after its come-back fell due");
+            }
+            if (!drained.equals(List.of(target))) {
+                failures.add("the come-back was not handed to Auto Secret (" + drained + ")");
+            }
+            return;
+        }
+
         // ---- 30 s after the chest: it may be come back to, once ----
         long m2 = LogTap.mark();
         while (clock[0] - clickAt < 30 * 20 + 20) {
@@ -313,6 +374,6 @@ public class SimChestClearTests implements FabricClientGameTest {
     }
 
     static void println(String s) {
-        System.out.println("[" + NAME + "] " + s);
+        System.out.println("[" + name + "] " + s);
     }
 }

@@ -88,12 +88,12 @@ public final class Scenario {
      * minute or so after the start; its ERROR twin names GrimAC and is already exempt, this INFO line does not). It
      * failed 1025-blink-shot-lever on 2026-10-25 as "anticheat flagged 1 time(s)" with no check named.
      */
+    /** The server JVM's authlib "Minecraft Services Discovery" thread logs a WARN plus a stack line ("Failed to connect", mcs-discovery) when it cannot reach the offline test hub; it races the measurement window (airborne-flag-1130: 1125-hx-airborne-start-same-tp "flagged 2"). Not an anticheat line. */
     private static final String[] FLAG_EXEMPT = {"verbose enabled", "verbose is now", "alerts enabled",
             "alerts is now", "now receiving", "no longer receiving", "grimac", "logged in",
             "joined the game", "left the game", "made the advancement", "[testkit]", "packetevents", "[hx] ",
             "failed to check latest version",
-            // the server's own Minecraft services lookup (no network on the test server), never an anticheat line
-            "minecraft services discovery", "mcs-discovery"};
+            "services discovery", "mcs-discovery"};
 
     /** A flag line the owner accepted for the running case (set inside that case's body, reset by Session.runCase). */
     public static volatile java.util.function.Predicate<String> acceptedFlag;

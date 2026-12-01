@@ -79,8 +79,9 @@ final class I3Leap1124Cases {
         for (String act : new String[] {"use-key", "attack", "swap", "click"}) {
             s.test("1124-same-i3leap-" + act, c -> sameTick(c, act));
         }
-        // automation-in-mod-screens-1126 (killer560 2026-11-26: "no they should close the menus"): the auto leap fires under
-        // the mod's settings menu / Interactive Map as with no screen; the leap menu it opens takes the mod screen's place.
+        // automation-in-mod-screens-1126: the auto leap fires under the mod's settings menu / Interactive Map as with no screen.
+        // menuclose-1129 (killer560 11-29: "something keeps closing my menus while auto clear is working"): the leap menu stays
+        // headless over his screen, so the very same screen is still open afterwards.
         s.test("1126-modscreen-leap-menu", c -> underModScreen(c, dev.testkit.gametest.ModScreenOpen.Which.MENU));
         s.test("1126-modscreen-leap-map", c -> underModScreen(c, dev.testkit.gametest.ModScreenOpen.Which.MAP));
         s.test("1126-modscreen-same-leap-swap", c -> sameTickUnderMenu(c, "swap")); // literal names: the train greps them
@@ -104,6 +105,7 @@ final class I3Leap1124Cases {
         try {
             String me = self(c);
             openModScreen(c, which);
+            net.minecraft.client.gui.screens.Screen mine = c.onClient(dev.testkit.compat.McCompat::screen);
             WireCapture.start();
             c.ctx().runOnClient(mc -> Mod.staticCall(TRACKER, "onChat", device(me)));
             c.waitUntil("the leap finished (cooldown starts)", mc -> cooldown(c) > 0, 80);
@@ -113,8 +115,8 @@ final class I3Leap1124Cases {
             c.note(which + " open: wire " + ticks() + ", screen after " + after);
             c.check(count("UseItem") == 1 && count("ContainerClick") == 1, "under the " + which + ": " + count("UseItem")
                     + " uses, " + count("ContainerClick") + " clicks, want 1 and 1: " + ticks());
-            c.check(!c.onClient(mc -> dev.testkit.gametest.ModScreenOpen.stillOpen(mc, which)),
-                    "the leap menu did not take the " + which + "'s place (screen " + after + ")");
+            c.check(c.onClient(mc -> dev.testkit.compat.McCompat.screen(mc) == mine),
+                    "the leap closed or replaced the " + which + " (screen " + after + ")");
         } finally {
             WireCapture.stop();
             c.ctx().runOnClient(mc -> dev.testkit.compat.McCompat.setScreen(mc, null));

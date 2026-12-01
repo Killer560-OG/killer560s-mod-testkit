@@ -291,6 +291,8 @@ public final class HxKit {
         sidebar(c, "template", "hub");
         tab(c, "template", "area", "area", "Hub");
         c.waitUntil("out of the dungeon", mc -> Mod.staticCall("secrets.DungeonState", "getFloor") == null, 100);
+        // A real exit is a new world, which the mod reads as "no run started yet"; the fake hub keeps the world, so forget Mort's line.
+        Mod.setField("witherdoors.WitherDoorsFeature", "mortLevel", null);
     }
 
     /** Wait {@code ticks}, then fail if the client sent any command starting with one of {@code prefixes}. */
