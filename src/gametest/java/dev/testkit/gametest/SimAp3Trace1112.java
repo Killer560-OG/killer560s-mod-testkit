@@ -100,6 +100,7 @@ final class SimAp3Trace1112 {
     private static void tick(ClientGameTestContext ctx) {
         if (!video || "1".equals(System.getenv("KM_NOSHOT"))) { // s4-use-vs-sim-1201: KM_NOSHOT=1 keeps the video setup, one trace row per game tick
             ctx.waitTick();
+            termTicks(ctx);
             if (verify) {
                 SimS3Verify1201.sample(ctx);
             }
@@ -111,6 +112,66 @@ final class SimAp3Trace1112 {
         int d = ctx.computeOnClient(mc -> mc.player == null ? 0 : mc.player.tickCount) - before;
         ticksPerFrame[Math.max(0, Math.min(3, d))]++;
         frameTicks.append(d).append("\n"); // ticks.txt: the client ticks that passed before each frame, for the video's frame durations
+    }
+
+    private static int termOpenTick = -1;
+
+    /** s4-use-vs-sim-1201: KM_TERM_TICKS=N completes the open boss terminal N client ticks after it opened (the finder's owner terminal rest), testkit only. */
+    private static void termTicks(ClientGameTestContext ctx) {
+        String n = System.getenv("KM_TERM_TICKS");
+        if (n == null) {
+            return;
+        }
+        int want = Integer.parseInt(n);
+        ctx.runOnClient(mc -> {
+            var srv = mc.getSingleplayerServer();
+            if (srv == null || mc.player == null) {
+                return;
+            }
+            if (!(mc.player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu)) {
+                termOpenTick = -1;
+                return;
+            }
+            if (termOpenTick < 0) {
+                termOpenTick = mc.player.tickCount;
+            }
+            if (mc.player.tickCount - termOpenTick < want) {
+                return;
+            }
+            termOpenTick = -1;
+            java.util.UUID me = mc.player.getUUID();
+            srv.execute(() -> {
+                try {
+                    var sp = srv.getPlayerList().getPlayer(me);
+                    Object menu = sp.containerMenu;
+                    if (!menu.getClass().getName().endsWith("BossTerminals$Menu")) {
+                        return;
+                    }
+                    java.lang.reflect.Field tf = menu.getClass().getDeclaredField("term");
+                    tf.setAccessible(true);
+                    Object term = tf.get(menu);
+                    java.lang.reflect.Field sf = term.getClass().getDeclaredField("station");
+                    sf.setAccessible(true);
+                    Object station = sf.get(term);
+                    sp.closeContainer();
+                    Class<?> st = Class.forName("com.killer560.hub.bosssim.BossStations");
+                    java.lang.reflect.Method m = null;
+                    for (java.lang.reflect.Method c : st.getDeclaredMethods()) {
+                        if (c.getName().equals("complete") && c.getParameterCount() == 3) {
+                            m = c;
+                        }
+                    }
+                    m.setAccessible(true);
+                    m.invoke(null, sp.level(), station, sp);
+                    say("terminal completed by KM_TERM_TICKS at client tick " + sp.tickCount);
+                    for (var e : sp.level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(70, 100, 30, 100, 140, 62))) {
+                        say("S4 entity " + e.getType() + " " + e.getName().getString() + " at " + e.position() + (e instanceof net.minecraft.world.entity.decoration.ArmorStand ? " (stand)" : ""));
+                    }
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
+        });
     }
 
     static void run(ClientGameTestContext ctx, List<String> f) throws Exception {
