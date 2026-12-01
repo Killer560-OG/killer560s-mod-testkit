@@ -44,6 +44,7 @@ final class SimAp3Trace1112 {
     private static boolean video;
     /** 1201-sim-s3-verify (s3-verify-1201): the route and picks come from these files, the player is a Healer with a Mage teammate, and {@link SimS3Verify1201} samples every tick. */
     static boolean verify;
+    static int lastArch = -1;
     static Path routeOverride;
     static Path picksOverride;
     private static int frames;
@@ -606,6 +607,7 @@ final class SimAp3Trace1112 {
                 new Object[]{"test over"}));
         ctx.waitTicks(5);
         int arch = hasBoom ? SimBossTests.gateCells(ctx, Integer.parseInt(opt(p, "gate", "2")))[0] : -1;
+        lastArch = arch;
         out.add("END arch " + arch + " " + ctx.computeOnClient(mc -> row(mc, "F")));
         if (!verify) {
             Files.write(DIR.resolve(name + ".trace"), out);
