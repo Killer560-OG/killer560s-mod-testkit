@@ -203,6 +203,7 @@
 			"dev.testkit.gametest.SimApAutoEnable1126Tests",
 			"dev.testkit.gametest.SimAcBloodFirst1118Tests",
 			"dev.testkit.gametest.SimTttGaps1129Tests",
+			"dev.testkit.gametest.SimTttChest1130Tests",
 			"dev.testkit.gametest.SimAcSlow1121Tests",
 			"dev.testkit.gametest.SimAcLooking1127$Tagless",
 			"dev.testkit.gametest.SimAcLooking1127$SpotSpent",
