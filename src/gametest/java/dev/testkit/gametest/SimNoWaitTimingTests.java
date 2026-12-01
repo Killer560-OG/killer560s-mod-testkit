@@ -15,6 +15,7 @@ import java.util.List;
  * click -> use, sneak -> warp use, landing -> next action, and ready -> click must each be 1 tick, and the puzzle autos'
  * {@code TurnFirst} must never wait on the auto's own camera. Which of those a room must have measured is listed per
  * case: a room that never clicks a block has no click pairs to judge.
+ * Ice rooms (93-solve-icepath-timing, 93-solve-icefill-timing): the reward chest warp is the one that waits 1 tick for the sneak.
  */
 public final class SimNoWaitTimingTests {
 
@@ -99,7 +100,8 @@ public final class SimNoWaitTimingTests {
         SolveExtra extra() {
             // Secret Aura off: the auto claims the reward chest itself (RewardChest's warp and click are measured too).
             return new PuzzleTimingExtra(List.of(Pair.SNEAK_USE, Pair.LAND_ACT), SimNoWaitTimingTests::icePathProbe,
-                    SimPuzzleRoundTests.claim("SimIcePathPuzzle"), SimNoWaitTimingTests::minCooldown);
+                    SimPuzzleRoundTests.claim("SimIcePathPuzzle"), SimNoWaitTimingTests::minCooldown)
+                    .sneakAgeWait(); // the reward chest warp: no look lands from both eyes, so it waits 1 tick (mod fd183aef1)
         }
     }
 
@@ -117,7 +119,7 @@ public final class SimNoWaitTimingTests {
                     SimPuzzleRoundTests.claim(null), (auto, cheat) -> {
                         ModUnderTest.set(auto, "setIceFillDelayTicks", 1);
                         ModUnderTest.set(auto, "setIceFillAdaptive", false);
-                    });
+                    }).sneakAgeWait(); // the reward chest warp: no look lands from both eyes, so it waits 1 tick (mod fd183aef1)
         }
     }
 
