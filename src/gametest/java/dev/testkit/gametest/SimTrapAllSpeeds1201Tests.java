@@ -237,6 +237,17 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
         Object route = info[2];
         Object frame = info[3];
         List<Object> ns = nodes(route);
+        ctx.runOnClient(mc -> {   // no pearl: New Trap's #3 would fire on the tick #1 -> #2 arrives and teleport him
+            var server = mc.getSingleplayerServer();
+            var uuid = mc.player.getUUID();
+            server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(uuid);
+                if (sp != null) {
+                    sp.getInventory().setItem(3, net.minecraft.world.item.ItemStack.EMPTY);
+                }
+            });
+        });
+        ctx.waitTicks(4);
         if (trap.equals("Old Trap") && !boom(ctx, failures, tag, trapRoom)) {
             return;
         }
@@ -282,6 +293,25 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
         return began;
     }
 
+    /** AR arming and Auto Secret must not start the route between plays; a warp play needs both on. */
+    private static void enable(ClientGameTestContext ctx, boolean on) {
+        ctx.runOnClient(mc -> {
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoroutes.AutoRoutesConfig"), "setEnabled", on);
+            ModUnderTest.staticCall(AUTO_TRAP, "setEnabled", new Class<?>[]{boolean.class}, new Object[]{on});
+        });
+    }
+
+    /** Counts one secret through AwaitEvents' own click path (a lever clicked by us), as 1121 does for the awaiting node. */
+    private static void countSecret(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            net.minecraft.core.BlockPos lever = mc.player.blockPosition().above(4);
+            mc.level.setBlock(lever, net.minecraft.world.level.block.Blocks.LEVER.defaultBlockState(), 3);
+            ModUnderTest.staticCall("com.killer560.hub.autoroutes.AwaitEvents", "onLocalBlockClick",
+                    new Class<?>[]{net.minecraft.core.BlockPos.class}, new Object[]{lever});
+            mc.level.setBlock(lever, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+        });
+    }
+
     private static void stop(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(ROUTE_EXEC, "stop", new Class<?>[]{String.class},
                 new Object[]{"test: allspeeds"}));
@@ -302,6 +332,8 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
                     new Class<?>[]{SimTrapRoutes1121Tests.layoutClass(), int.class},
                     new Object[]{ModUnderTest.staticCall(LAYOUT, "capture"), trapRoom}));
         } else {
+            enable(ctx, false);
+            stop(ctx);
             Object node = ns.get(p.src - 1);
             Vec3 real = ctx.computeOnClient(mc -> {
                 Vec3 rel = (Vec3) ModUnderTest.call(node, "relativePos", new Class<?>[]{}, new Object[]{});
@@ -327,14 +359,22 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
             started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(ROUTE_EXEC, "start",
                     new Class<?>[]{route.getClass(), frame.getClass(), node.getClass()}, new Object[]{route, frame, node}));
         }
+        enable(ctx, true);
         String label = p.label();
+        boolean secret = p.trap.equals("Old Trap") && p.src == 4;
         String why = started ? null : "the route did not start";
         boolean arrived = false;
         List<String> lines = List.of();
         for (int t = 0; t < MAX_TICKS && why == null && !arrived; t += 2) {
             ctx.waitTicks(2);
             lines = LogTap.since(mark);
+            if (secret && t == 4) {
+                countSecret(ctx);
+            }
             for (String l : lines) {
+                if (outside && l.contains("left the trap room")) {
+                    arrived = true;
+                }
                 if (!l.contains("[TrapWalk]")) {
                     continue;
                 }
