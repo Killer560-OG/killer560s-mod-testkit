@@ -1056,6 +1056,44 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 	}
 }
 
+// -PclientLaunchSpec=<file> (tknodaemon-1201): runClientGameTest does all its usual work (compile, server staging, run dir
+// wipe, every doFirst above) and then, in place of starting the client, writes the exact command line, working directory
+// and the environment it would have added to <file> as JSON and stops. run-scenario.ps1 (KM_NODAEMON=1) starts that java
+// itself, so the Gradle daemon is idle (and reusable by the next run) for the whole client run instead of busy holding
+// ~1.7 GB. The spec action is put right before the task's own exec action, so it sees every doFirst's result.
+if (project.hasProperty("clientLaunchSpec")) {
+	def specFile = file(project.property("clientLaunchSpec").toString())
+	gradle.taskGraph.whenReady {
+		tasks.matching { it.name == "runClientGameTest" }.each { t ->
+			def acts = t.actions
+			int at = acts.findIndexOf { it.respondsTo("getDisplayName") && it.displayName.startsWith("Execute exec") }
+			if (at < 0) {
+				throw new GradleException("-PclientLaunchSpec: no exec action on runClientGameTest (" + acts.collect { it.class.name }.join(", ") + ")")
+			}
+			acts.add(at, { task ->
+				// What Loom's AbstractRunTask.exec() sets just before it starts the client: the run dir as working dir, its
+				// environment, and the classpath (none when it goes in Loom's @argfile, which allJvmArgs already names).
+				def env = [:]
+				(task.environment + task.internalEnvironmentVars.get()).each { k, v ->
+					if (System.getenv(k.toString()) != v?.toString()) env[k.toString()] = v?.toString()
+				}
+				def exe = task.javaLauncher.present ? task.javaLauncher.get().executablePath.asFile.absolutePath
+						: (task.executable ?: org.gradle.internal.jvm.Jvm.current().javaExecutable.absolutePath)
+				def cl = [exe] + task.allJvmArgs
+				if (!task.useArgFile.get()) cl += ["-cp", task.internalClasspath.asPath]
+				cl += [task.mainClass.get()] + task.args + task.argumentProviders.collectMany { it.asArguments() as List }
+				def runDir = task.internalRunDir.get().asFile
+				runDir.mkdirs()
+				def spec = [commandLine: cl, workingDir: runDir.absolutePath, env: env]
+				specFile.parentFile.mkdirs()
+				specFile.setText(groovy.json.JsonOutput.toJson(spec), "UTF-8")
+				logger.lifecycle("Client launch spec written to ${specFile}; not starting the client here")
+				throw new StopExecutionException()
+			} as Action)
+		}
+	}
+}
+
 processResources {
 	inputs.property "version", project.version
 	filesMatching("fabric.mod.json") {
