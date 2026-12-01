@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-30T20:59:51",
- "modSource": "lane-vitality-max-1130",
- "modGitSha": "380cb37c31ffce3652253ae0df485309c7aacfa4",
+ "generatedAt": "2026-11-30T21:13:14",
+ "modSource": "lane-ac-keyroom-instaclear-1129",
+ "modGitSha": "33e9ec417fcab7d8982da2d256ff838ada8c9ba2",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
