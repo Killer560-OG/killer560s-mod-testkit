@@ -98,7 +98,7 @@ final class SimAp3Trace1112 {
      * video build interpolates it to 60.
      */
     private static void tick(ClientGameTestContext ctx) {
-        if (!video) {
+        if (!video || "1".equals(System.getenv("KM_NOSHOT"))) { // s4-use-vs-sim-1201: KM_NOSHOT=1 keeps the video setup, one trace row per game tick
             ctx.waitTick();
             if (verify) {
                 SimS3Verify1201.sample(ctx);
@@ -261,6 +261,11 @@ final class SimAp3Trace1112 {
                 for (String s : new String[]{"Panes", "Rubix", "Numbers", "StartsWith", "Select", "Melody"}) {
                     ModUnderTest.set(cfg, "setAuto" + s + "Enabled", true);
                     ModUnderTest.set(cfg, "set" + s + "Enabled", true);
+                }
+                if (System.getenv("KM_TERM_FAST") != null) { // s4-use-vs-sim-1201: the fastest Auto Terminals pacing, to match the finder's instant-term rest
+                    ModUnderTest.call(cfg, "setFirstClickDelayMs", new Class<?>[]{int.class}, new Object[]{0});
+                    ModUnderTest.call(cfg, "setAutoClickMinDelayMs", new Class<?>[]{int.class}, new Object[]{80});
+                    ModUnderTest.call(cfg, "setAutoClickMaxDelayMs", new Class<?>[]{int.class}, new Object[]{80});
                 }
                 Object ta = ModUnderTest.staticCall("com.killer560.hub.terminalaura.TerminalAuraConfig", "getInstance");
                 ModUnderTest.call(ta, "setRange", new Class<?>[]{double.class}, new Object[]{Double.parseDouble(opt(p, "termRange", "3.0"))});
@@ -509,7 +514,7 @@ final class SimAp3Trace1112 {
                 ModUnderTest.call(la, "setRange", new Class<?>[]{double.class}, new Object[]{REACH});
                 if (video || verify) {
                     // the S3 levers (2,122,55 / 14,122,55) are Secret Aura's boss levers, not Lever Aura's
-                    ModUnderTest.call(cu, "setSecretAuraEnabled", new Class<?>[]{boolean.class}, new Object[]{true});
+                    ModUnderTest.call(cu, "setSecretAuraEnabled", new Class<?>[]{boolean.class}, new Object[]{!"0".equals(System.getenv("KM_SECRET_AURA"))}); // s4-use-vs-sim-1201: KM_SECRET_AURA=0 leaves the levers to Lever Aura
                     ModUnderTest.call(cu, "setAuraLevers", new Class<?>[]{boolean.class}, new Object[]{true});
                     ModUnderTest.call(cu, "setAuraChests", new Class<?>[]{boolean.class}, new Object[]{false});
                     ModUnderTest.call(cu, "setAuraRange", new Class<?>[]{double.class}, new Object[]{REACH});
