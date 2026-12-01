@@ -131,6 +131,13 @@ final class HxPartyFloor1104Cases {
 
     // ---- reinv-member-1130: Party Commands' own "Leave And Rejoin When Not Leader" (Reparty's Leave On !reinv stays OFF) ----
 
+    /** The party list lines of {@link #reinvParty}, then out of the dungeon: the option never acts in a run, and ptPrepare puts the fake F7 up. */
+    private static void selfParty(Session c, String leader) {
+        reinvParty(c, leader);
+        hub(c);
+        c.waitUntil("PartyTracker still names " + leader, mc -> leader.equals(Mod.staticCall("leapmenu.PartyTracker", "leader")), 40);
+    }
+
     private static Settings selfSettings(Session c, boolean on) {
         return reinvSettings(c, false, false).with(PCC, "LeaveWhenNotLeader", on);
     }
@@ -138,7 +145,7 @@ final class HxPartyFloor1104Cases {
     /** My own !reinv, another leads: after the wait one /p leave; only that leader's next invite is accepted, once. */
     private static void selfLeave(Session c) {
         try (Settings set = selfSettings(c, true)) {
-            reinvParty(c, "HxMateA");
+            selfParty(c, "HxMateA");
             c.hx().chat(PARTY_LINE + self(c) + "§f: !reinv");
             assertNoCommand(c, 15, "p leave");
             awaitCommand(c, "p leave", 80);
@@ -158,7 +165,7 @@ final class HxPartyFloor1104Cases {
     /** The leader's kick arrives inside the wait: no /p leave. */
     private static void selfKicked(Session c) {
         try (Settings set = selfSettings(c, true)) {
-            reinvParty(c, "HxMateA");
+            selfParty(c, "HxMateA");
             c.hx().chat(PARTY_LINE + self(c) + "§f: !reinv");
             c.hx().chat("You have been kicked from the party by [MVP+] HxMateA");
             assertNoCommand(c, 70, "p leave", "party leave");
@@ -169,10 +176,10 @@ final class HxPartyFloor1104Cases {
     /** Another member's !reinv, and my own as the leader: nothing from this option. */
     private static void selfOther(Session c) {
         try (Settings set = selfSettings(c, true)) {
-            reinvParty(c, "HxMateA");
+            selfParty(c, "HxMateA");
             c.hx().chat(PARTY_LINE + "HxMateA§f: !reinv");
             assertNoCommand(c, 70, "p leave", "party leave", "p kick");
-            reinvParty(c, self(c));
+            selfParty(c, self(c));
             c.hx().chat(PARTY_LINE + self(c) + "§f: !reinv");
             assertNoCommand(c, 70, "p leave", "party leave", "p kick");
             c.note("another member's !reinv and my own as the leader sent no /p leave");
@@ -182,7 +189,7 @@ final class HxPartyFloor1104Cases {
     /** The sub-option OFF (default): my own !reinv sends nothing. */
     private static void selfOff(Session c) {
         try (Settings set = selfSettings(c, false)) {
-            reinvParty(c, "HxMateA");
+            selfParty(c, "HxMateA");
             c.hx().chat(PARTY_LINE + self(c) + "§f: !reinv");
             assertNoCommand(c, 70, "p leave", "party leave");
             c.note("Leave And Rejoin When Not Leader OFF: nothing sent");
@@ -192,7 +199,7 @@ final class HxPartyFloor1104Cases {
     /** Each switch OFF sends and accepts nothing. */
     private static void reinvOff(Session c) {
         try (Settings set = reinvSettings(c, false, false)) {
-            reinvParty(c, "HxMateA");
+            selfParty(c, "HxMateA");
             c.hx().chat(PARTY_LINE + self(c) + "§f: !reinv");
             c.hx().chat("You have been kicked from the party by HxMateA");
             c.hx().chat("HxMateA has invited you to join their party!");
@@ -200,7 +207,7 @@ final class HxPartyFloor1104Cases {
             c.note("Leave On !reinv and Rejoin After Kick OFF: nothing sent");
         }
         try (Settings set = reinvSettings(c, true, true)) {
-            reinvParty(c, self(c));
+            selfParty(c, self(c));
             c.hx().chat(PARTY_LINE + self(c) + "§f: !reinv");
             assertNoCommand(c, 60, "party leave", "p kick");
             c.note("own !reinv as the leader sends nothing");
