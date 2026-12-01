@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T01:36:10",
- "modSource": "lane-joindefer-1130",
- "modGitSha": "63a129eb6e6795d1c448a14f278c9e990211cc96",
+ "generatedAt": "2026-12-01T03:10:04",
+ "modSource": "lane-archrestart-1129",
+ "modGitSha": "6689717c13b804c654b5c5eb9000dac190f6c4eb",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
