@@ -38,7 +38,7 @@ final class ShotCdGrim1130Cases {
             return; // the puzzle autos are cheat build only
         }
         for (String act : new String[]{"use", "swap", "tp", "move", "again"}) {
-            s.test("1130-same-shotcd-" + act, c -> run(c, act)); // 1130-same-shotcd-use / -swap / -tp / -move / -again
+            s.test("1130-same-shotcd-" + act, c -> run(c, act)); // 1130-same-shotcd-use, 1130-same-shotcd-swap, 1130-same-shotcd-tp, 1130-same-shotcd-move, 1130-same-shotcd-again
         }
     }
 
