@@ -34,6 +34,11 @@ import java.util.function.Function;
  * <li>{@code 1105-sim-noknockback}: a zombie's hit, a flying arrow and an explosion each REALLY hit him (the server records
  * the damage, and the knockback the server sent is counted as kept from him), and his position does not move; a Bonzo
  * balloon in the same run still launches him.</li>
+ * <li>{@code 1201-sim-ap3-bonzo-look} (s4-ap3-use-look-1201): an AP3 RUN carries him east into a USE node holding the
+ * Bonzo's Staff, aimed south and 40 down at the floor 2 blocks away - a block click, whose packet carries no look, so the
+ * sim (as Hypixel) fires along the look the server last HEARD. The balloon must burst on the floor SOUTH of him and push
+ * him north; fired along the run's own look (east, level) it flies off the platform and never pushes him (the S4 route's
+ * Bonzo shot, 12-01).</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -43,6 +48,7 @@ public class SimLaunchItemsTests implements FabricClientGameTest {
     private static final String JERRY = "1105-sim-jerry";
     private static final String SPRING = "1105-sim-springboots";
     private static final String NOKB = "1105-sim-noknockback";
+    private static final String AP3BONZO = "1201-sim-ap3-bonzo-look";
     private static final String ITEMS = "com.killer560.hub.roomsim.SimItems";
     private static final String LAUNCH = "com.killer560.hub.roomsim.SimLaunchItems";
     private static final String FILTER = "com.killer560.hub.roomsim.SimLaunch";
@@ -51,7 +57,7 @@ public class SimLaunchItemsTests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         List<String> chosen = new ArrayList<>();
-        for (String n : new String[]{BONZO, JERRY, SPRING, NOKB}) {
+        for (String n : new String[]{BONZO, JERRY, SPRING, NOKB, AP3BONZO}) {
             if (!Scenario.skip(n)) {
                 chosen.add(n);
             }
@@ -83,6 +89,7 @@ public class SimLaunchItemsTests implements FabricClientGameTest {
                         case BONZO -> bonzo(ctx, f);
                         case JERRY -> jerry(ctx, f);
                         case SPRING -> spring(ctx, f);
+                        case AP3BONZO -> ap3Bonzo(ctx, f, home);
                         default -> noKnockback(ctx, f, home);
                     }
                 } catch (Throwable t) {
@@ -262,6 +269,70 @@ public class SimLaunchItemsTests implements FabricClientGameTest {
         expect(f, "a Bonzo launch after the hits", num(LAUNCH, "launches") - launched, 1);
         if (fl[1] < 3.0) {
             f.add("the Bonzo launch moved him only " + fl[1]);
+        }
+    }
+
+    private static void ap3Bonzo(ClientGameTestContext ctx, List<String> f, Vec3 home) {
+        hold(ctx, "BONZO_STAFF");
+        tp(ctx, home.x - 8, home.z, -90f, 0f);
+        double y = PLATFORM_Y + 1;
+        Object run = ap3Node("RUN", home.x - 5, y, home.z, -90f, 0f, 2.0, 2.0);
+        Object use = ap3Node("USE", home.x, y, home.z, 0f, 40f, 1.0, 3.0);
+        Ap3RuntimeTests.set(use, "useItemId", "BONZO_STAFF");
+        Object stop = ap3Node("STOP", home.x + 6, y, home.z, -90f, 0f, 2.0, 3.0);
+        int fired = num(LAUNCH, "bonzoFired"), launched = num(LAUNCH, "launches");
+        long mark = LogTap.mark();
+        ctx.runOnClient(mc -> {
+            ModUnderTest.staticCall(Ap3RuntimeTests.EXEC, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+            ModUnderTest.staticCall(Ap3RuntimeTests.FEATURE, "setForceDungeon", new Class<?>[]{boolean.class}, new Object[]{true});
+            Ap3RuntimeTests.setChain(run, use, stop);
+        });
+        ctx.waitTicks(2);
+        ctx.getInput().holdKey(o -> o.keyUp);
+        boolean inside = false;
+        for (int i = 0; i < 60 && !inside; i++) {
+            ctx.waitTick();
+            inside = ctx.computeOnClient(mc -> Ap3RuntimeTests.contains(run, mc.player.position()));
+        }
+        ctx.getInput().releaseKey(o -> o.keyUp);
+        if (!inside) {
+            f.add("never walked into the RUN node");
+            return;
+        }
+        for (int i = 0; i < 60 && num(LAUNCH, "bonzoFired") == fired; i++) {
+            ctx.waitTick();
+        }
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(Ap3RuntimeTests.EXEC, "stop", new Class<?>[]{String.class}, new Object[]{"test"}));
+        expect(f, "balloons from the USE node", num(LAUNCH, "bonzoFired") - fired, 1);
+        String burst = null;
+        for (String l : LogTap.since(mark)) {
+            if (l.contains("Bonzo balloon burst")) {
+                burst = l;
+            }
+        }
+        println(AP3BONZO, "burst line: " + burst);
+        java.util.regex.Matcher m = burst == null ? null
+                : java.util.regex.Pattern.compile("push (-?[0-9.]+) (-?[0-9.]+) (-?[0-9.]+)").matcher(burst);
+        if (m == null || !m.find() || num(LAUNCH, "launches") == launched) {
+            f.add("the balloon never burst beside him (fired along the run's look, not the node's south/40)");
+        } else if (!(Double.parseDouble(m.group(3)) < -1.0 && Math.abs(Double.parseDouble(m.group(1))) < 0.6)) {
+            f.add("the burst pushed him (" + m.group(1) + ", " + m.group(3) + "), not north: the balloon did not fly along the node's look");
+        }
+        ctx.waitTicks(40);
+    }
+
+    private static Object ap3Node(String type, double x, double y, double z, float yaw, float pitch, double length, double width) {
+        try {
+            Class<?> cls = Class.forName("com.killer560.hub.ap3.Ap3Node");
+            Class<?> typeCls = Class.forName("com.killer560.hub.ap3.Ap3Node$Type");
+            Object n = cls.getConstructor(typeCls, double.class, double.class, double.class, float.class, float.class)
+                    .newInstance(ModUnderTest.enumValue("com.killer560.hub.ap3.Ap3Node$Type", type), x, y, z, yaw, pitch);
+            Ap3RuntimeTests.set(n, "length", length);
+            Ap3RuntimeTests.set(n, "width", width);
+            return n;
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("cannot make an AP3 " + type + " node", e);
         }
     }
 
