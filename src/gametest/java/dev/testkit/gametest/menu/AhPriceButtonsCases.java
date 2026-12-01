@@ -27,6 +27,10 @@ import java.util.Map;
  *   <li>2803 the reskinned Auction House: the same buttons in its toolbar, Average and Value copy the same numbers, the
  *       grayed Copy LBIN does nothing, and the reskin sent no click.</li>
  *   <li>2804 the switch: off, neither screen draws a button; the setting survives a reload.</li>
+ *   <li>2805 (ahautocopy-1130) auto copy: a toggle left of each button (real presses); LBIN, Average and Value
+ *       exclusive, My Last Price on top of any; the price is copied when the menu opens with the item and when the
+ *       item changes (a resend of the same item copies nothing again); My Last Price overrides the other three for
+ *       the exact same item only (not the same id with other stars, nor another item).</li>
  * </ul>
  */
 final class AhPriceButtonsCases {
@@ -44,6 +48,7 @@ final class AhPriceButtonsCases {
         MenuSuite.test(s, "2802-menu-ah-price-buttons-vanilla", AhPriceButtonsCases::vanilla);
         MenuSuite.test(s, "2803-menu-ah-price-buttons-reskin", AhPriceButtonsCases::reskin);
         MenuSuite.test(s, "2804-menu-ah-price-buttons-off", AhPriceButtonsCases::off);
+        MenuSuite.test(s, "2805-menu-ah-price-auto-copy", AhPriceButtonsCases::autoCopy);
     }
 
     static boolean present(Session c) {
@@ -314,6 +319,121 @@ final class AhPriceButtonsCases {
             c.check(AuctionHouseCases.clicks(c) == 0, "the reskin sent container clicks: " + clicks);
             c.check(vanillaRects(c).isEmpty(), "the vanilla panel is drawn under the reskin: " + vanillaRects(c));
             c.note("reskin toolbar: " + layout.stream().filter(l -> l.contains("price-")).toList());
+            nothingSent(c);
+        } finally {
+            restore(c, gate, oldClip, buttons);
+        }
+    }
+
+    // ---- 2805 -------------------------------------------------------------------------------------------------------
+
+    static String auto(Session c) {
+        return c.onClient(mc -> (String) Mod.staticCall(BUTTONS, "autoStateForTest"));
+    }
+
+    static int copies(Session c) {
+        return c.onClient(mc -> (Integer) Mod.staticCall(BUTTONS, "copiesForTest"));
+    }
+
+    /** What Hypixel does all the time: the item slot is set again (a new stack object), here with {@code count} (0: unchanged). */
+    static void resendItem(Session c, int count) {
+        c.ctx().runOnClient(mc -> {
+            var slot = ((net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) McCompat.screen(mc)).getMenu().slots.get(13);
+            var stack = slot.getItem().copy();
+            if (count > 0) {
+                stack.setCount(count);
+            }
+            slot.set(stack);
+        });
+        c.ctx().waitTicks(8);
+    }
+
+    static void toggle(Session c, String kind, String wantState) {
+        pressVanilla(c, "T_" + kind);
+        String st = auto(c);
+        c.check(wantState.equals(st), "after pressing the " + kind + " toggle the toggles on are \"" + st + "\", want \"" + wantState + "\"");
+    }
+
+    static void autoCopy(Session c) throws Exception {
+        if (!present(c)) {
+            return;
+        }
+        MenuKit.reset(c);
+        boolean gate = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
+        String oldClip = clip(c);
+        boolean buttons = buttonsRaw(c);
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c); PriceTooltipCases.Fake fake = PriceTooltipCases.loadPrices(c, cfg)) {
+            setup(c, cfg, false);
+            Object[] m = Flip1101MenuCases.seedMarket(c, 1, true);
+            c.check(m != null, "no plain item with a BIN in the fixture");
+            if (m == null) {
+                return;
+            }
+            String key = (String) m[0];
+            long lowest = (Long) m[1];
+            String stackA = "minecraft:paper[minecraft:custom_data={id:\"" + key + "\"}]";
+            String stackStar = "minecraft:paper[minecraft:custom_data={id:\"" + key + "\",upgrade_level:5}]";
+            long lbin3 = lowest * 3 - 1;
+            long lbin2 = lowest * 2 - 1;
+            long last3 = (1_234_567L / 3) * 3;
+            long last2 = (1_234_567L / 3) * 2;
+
+            // He lists the item once: My Last Price now knows it (toggles are all off, so nothing is copied by this).
+            show(c, createMenu(stackA, "§aTest Item", 3, "§7Buy it now: §61,234,567 coins"));
+            c.server().command("tellraw @a {\"text\":\"BIN Auction started for Test Item!\"}");
+            c.ctx().waitTicks(10);
+            MenuKit.reset(c);
+            c.ctx().runOnClient(mc -> mc.keyboardHandler.setClipboard("before"));
+            show(c, createMenu(stackA, "§aTest Item", 3));
+            c.ctx().waitTicks(15);
+            c.check("before".equals(clip(c)) && copies(c) == 0 && auto(c).isEmpty(),
+                    "default is not all OFF with nothing copied: toggles \"" + auto(c) + "\", clipboard \"" + clip(c) + "\"");
+
+            // Exclusive toggles 1-3; LBIN's toggle copies at once.
+            toggle(c, "LBIN", "LBIN");
+            c.check(Long.toString(lbin3).equals(clip(c)), "LBIN toggle: clipboard \"" + clip(c) + "\", want " + lbin3);
+            toggle(c, "AVERAGE", "AVERAGE");
+            toggle(c, "VALUE", "VALUE");
+            toggle(c, "VALUE", "");
+
+            // Auto copy again when the item changes, and not when it is merely resent.
+            toggle(c, "LBIN", "LBIN");
+            c.ctx().runOnClient(mc -> mc.keyboardHandler.setClipboard("x"));
+            int n = copies(c);
+            resendItem(c, 0);
+            c.ctx().waitTicks(20);
+            c.check("x".equals(clip(c)) && copies(c) == n, "the same item resent was copied again: \"" + clip(c) + "\", copies " + n + " -> " + copies(c));
+            resendItem(c, 2);
+            c.check(Long.toString(lbin2).equals(clip(c)), "item changed (3 -> 2): clipboard \"" + clip(c) + "\", want " + lbin2);
+            c.check(copies(c) == n + 1, "one copy for the change, got " + (copies(c) - n));
+
+            // My Last Price on top of LBIN overrides it for the same exact item.
+            toggle(c, "LAST", "LBIN,LAST");
+            c.check(Long.toString(last2).equals(clip(c)), "Last Price override: clipboard \"" + clip(c) + "\", want " + last2 + " (LBIN would be " + lbin2 + ")");
+            c.check(last2 != lbin2 && last3 != lbin3, "fixture prices coincide, the override is not told apart");
+
+            // Reopened, with Average + Last: Last wins for the same item on open.
+            toggle(c, "AVERAGE", "AVERAGE,LAST");
+            MenuKit.reset(c);
+            c.ctx().runOnClient(mc -> mc.keyboardHandler.setClipboard("x"));
+            show(c, createMenu(stackA, "§aTest Item", 3));
+            c.ctx().waitTicks(10);
+            c.check(Long.toString(last3).equals(clip(c)), "on open with Last on: clipboard \"" + clip(c) + "\", want " + last3);
+
+            // No override for another item: the toggled one of the three (Average, the built Hyperion) is used.
+            MenuKit.reset(c);
+            show(c, createMenu(PriceTooltipCases.HYPERION_BUILT, "§dHyperion", 1));
+            c.ctx().waitTicks(10);
+            c.check("4790000".equals(clip(c)), "another item with Average + Last: clipboard \"" + clip(c) + "\", want 4790000");
+
+            // The same id with other stars is not the same exact item: the remembered price is not used.
+            MenuKit.reset(c);
+            c.ctx().runOnClient(mc -> mc.keyboardHandler.setClipboard("x"));
+            show(c, createMenu(stackStar, "§aTest Item", 3));
+            c.ctx().waitTicks(15);
+            c.check(quoteLine(c, "LAST").contains("(no price)"), "a 5-star copy has a Last Price: " + quoteLine(c, "LAST"));
+            c.check("x".equals(clip(c)), "a different-stars item copied \"" + clip(c) + "\" (the other item's last price " + last3 + "?)");
+            c.note("lbin3 " + lbin3 + " lbin2 " + lbin2 + " last3 " + last3 + " last2 " + last2 + "; state " + auto(c));
             nothingSent(c);
         } finally {
             restore(c, gate, oldClip, buttons);
