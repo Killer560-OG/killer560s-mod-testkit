@@ -6693,6 +6693,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         int[][] over = {{7, 2, 9}, {9, 2, 9}, {7, 2, 11}, {9, 2, 11}};
         int[] x = {12, 0, 10};
         try {
+            // One aimed dig a tick: the four stones take four ticks or more, so X is back on the client while the node runs.
+            setArEnum(ctx, "setBreakStyle", "BreakStyle", "LEGIT_MULTI");
             Map<int[], BlockState> put = new HashMap<>();
             JsonArray blocks = new JsonArray();
             blocks.add(x[0] + " " + (F + x[1]) + " " + x[2]);
