@@ -50,6 +50,15 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
     /** simkeyroom-judge-1122: an unshown key room is judged at the door CLICK, not when the blocks go. */
     private static final String JUDGE = "1122-sim-keyroom-judge-click";
     /**
+     * ac-keyroom-1129 (his 11-29 runs 7 and 11: the key room was insta cleared as its wither door opened and the Autopilot
+     * then stood at the next wither door "No wither key" until he stopped it). STOP: the same floor with NO Wither Key
+     * anywhere and every mob room on his side cleared - the Autopilot must say once that no key is left to get and stop,
+     * never go and wait at the door. ATDOOR: with a key, the sim insta clears the SHOWN room X at the door's click (as
+     * Hypixel did there); the mod must record X as lost at the door within the watch window.
+     */
+    private static final String STOP = "1129-sim-ap-keylost-stop";
+    private static final String ATDOOR = "1129-sim-ap-keylost-atdoor";
+    /**
      * Client ticks at most from the door's blocks going to the next trip's first use: only proof that a trip went. The
      * time is the planner's, not the door's (acrev-door-1122, random floors: 2, 3 and 6 on the branch, 4 on origin; the 6
      * was Auto Clear's first warp queued behind a 291 ms room-order search), so the door part is judged on the decision
@@ -92,6 +101,8 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             if (Scenario.named(BK)) rows.put(BK, true);
             if (Scenario.named(GO)) rows.put(GO, true);
             if (Scenario.named(JUDGE)) rows.put(JUDGE, false);
+            if (Scenario.named(STOP)) rows.put(STOP, true);
+            if (Scenario.named(ATDOOR)) rows.put(ATDOOR, true);
         }
         if (rows.isEmpty()) {
             return;
@@ -280,9 +291,12 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
 
         // ---- a Wither Key for the team ----
         long keyMark = LogTap.mark();
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEYS, "drop", new Class<?>[]{Minecraft.class, Vec3.class,
-                boolean.class}, new Object[]{mc, mc.player.position(), false}));
-        boolean haveKey = false;
+        // The STOP row has no Wither Key anywhere.
+        boolean haveKey = label.equals(STOP);
+        if (!haveKey) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEYS, "drop", new Class<?>[]{Minecraft.class, Vec3.class,
+                    boolean.class}, new Object[]{mc, mc.player.position(), false}));
+        }
         for (int i = 0; i < 100 && !haveKey; i++) {
             ctx.waitTicks(1);
             haveKey = LogTap.since(keyMark).stream().anyMatch(l -> l.contains("has obtained Wither Key!"));
@@ -335,6 +349,10 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "dropFarForTest", new Class<?>[]{double.class},
                     new Object[]{9.0}));
         }
+        if (label.equals(ATDOOR)) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "flipAtClickForTest", new Class<?>[]{boolean.class},
+                    new Object[]{true}));
+        }
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> {
             if (pilot) {
@@ -343,6 +361,14 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                 ModUnderTest.staticCall(AUTO, "start");
             }
         });
+        if (label.equals(STOP)) {
+            keyLostStop(ctx, failures, label, setup, mark);
+            return;
+        }
+        if (label.equals(ATDOOR)) {
+            keyLostAtDoor(ctx, failures, label, setup, mark);
+            return;
+        }
         boolean timed = GO.equals(label);
         int doorCell = -1;
         int clickTick = -1;
@@ -678,6 +704,94 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         } else if (lostTick < 0 || lostTick > 3 || airTick - lostTick < 8) {
             failures.add(label + ": the room was not judged at the click (lost at tick " + lostTick + ", blocks gone at "
                     + airTick + ")");
+        }
+    }
+
+    /**
+     * No Wither Key anywhere, every mob room on his side cleared, the only way on a shut wither door: the Autopilot ran,
+     * said once that no key is left to get, never went to wait at the door and stopped.
+     */
+    private static void keyLostStop(ClientGameTestContext ctx, List<String> failures, String label, Setup setup, long mark) {
+        boolean ran = false;
+        int stopTick = -1;
+        int waitTick = -1;
+        for (int t = 0; t < 1200 && waitTick < 0 && (stopTick < 0 || t < stopTick + 160); t++) {
+            ctx.waitTicks(1);
+            boolean running = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"));
+            ran |= running;
+            if (stopTick < 0 && ran && !running) {
+                stopTick = t;
+            }
+            if (LogTap.since(mark).stream().anyMatch(l -> l.contains("] waiting at the wither door at cell")
+                    || l.contains("- waiting at the wither door"))) {
+                waitTick = t;
+            }
+        }
+        List<String> lines = LogTap.since(mark);
+        long decided = lines.stream().filter(l -> l.contains("cannot be opened: no Wither Key and none left to get")).count();
+        long said = lines.stream().filter(l -> l.contains("No wither key and none left to get")).count();
+        long trips = lines.stream().filter(l -> l.contains("going to the wither door at cell")).count();
+        String reason = ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall(AS, "lastStopReason"));
+        boolean runningEnd = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"));
+        String here = ctx.computeOnClient(mc -> roomNameAt(mc.player.getX(), mc.player.getZ()));
+        println(label + ": ran " + ran + ", stopped at t=" + stopTick + " (\"" + reason + "\"), running at the end "
+                + runningEnd + ", door wait at t=" + waitTick + ", decision line(s) " + decided + ", chat line(s) " + said
+                + ", door trip(s) " + trips + ", he is in " + here);
+        if (!ran) {
+            failures.add(label + ": the premise failed (the Autopilot never ran)");
+            return;
+        }
+        if (waitTick >= 0) {
+            failures.add(label + ": with no Wither Key and none left to get it went to wait at the wither door (t=" + waitTick
+                    + ") instead of saying so and stopping");
+        }
+        if (decided != 1 || said < 1) {
+            failures.add(label + ": \"No wither key and none left to get\" was not said once (decision line(s) " + decided
+                    + ", chat line(s) " + said + ")");
+        }
+        if (stopTick < 0 || runningEnd || reason == null || !reason.contains("no wither key left to get")) {
+            failures.add(label + ": it did not stop for the missing key (stopped at t=" + stopTick + ", running at the end "
+                    + runningEnd + ", reason \"" + reason + "\")");
+        }
+        if (trips != 0) {
+            failures.add(label + ": it went to the wither door " + trips + " time(s) with no key to get");
+        }
+    }
+
+    /**
+     * With a key, the sim insta clears the shown room X at the door's click: the mod's door watch must name X as lost at
+     * the door (log line and {@code KeyRooms.lostAtDoor()}), which is what the "none left to get" line then quotes.
+     */
+    private static void keyLostAtDoor(ClientGameTestContext ctx, List<String> failures, String label, Setup setup, long mark) {
+        int clickTick = -1;
+        int lostTick = -1;
+        for (int t = 0; t < CASE_TICKS && lostTick < 0 && (clickTick < 0 || t < clickTick + 100); t++) {
+            ctx.waitTicks(1);
+            List<String> lines = LogTap.since(mark);
+            if (clickTick < 0 && lines.stream().anyMatch(l -> DOOR_CLICK.matcher(l).find())) {
+                clickTick = t;
+            }
+            if (lines.stream().anyMatch(l -> l.contains("[AutoClear] key room: " + setup.leaf()
+                    + " went straight to cleared on the map"))) {
+                lostTick = t;
+            }
+        }
+        String state = ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall(SIM_KEY_ROOM, "testState"));
+        String named = ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall(KEY_ROOMS, "lostAtDoor"));
+        println(label + ": door clicked at t=" + clickTick + ", recorded lost at t=" + lostTick + ", KeyRooms.lostAtDoor "
+                + named + ", sim state " + state);
+        if (clickTick < 0) {
+            failures.add(label + ": the premise failed (the wither door into " + setup.leaf() + " was never clicked)");
+            return;
+        }
+        if (state == null || !state.split("\\|")[3].equals("true")) {
+            failures.add(label + ": the premise failed (the sim did not insta clear " + setup.leaf() + " at the click: " + state
+                    + ")");
+            return;
+        }
+        if (lostTick < 0 || !setup.leaf().equals(named)) {
+            failures.add(label + ": " + setup.leaf() + " was insta cleared at its door's click and the mod did not record it"
+                    + " (log line at t=" + lostTick + ", KeyRooms.lostAtDoor " + named + ")");
         }
     }
 

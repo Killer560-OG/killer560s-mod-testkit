@@ -38,11 +38,18 @@ final class RngBestCases {
 
     static void register(Session s) {
         MenuSuite.test(s, "1118-menu-rng-highlight-best", RngBestCases::best);
+        MenuSuite.test(s, "1130-menu-rng-best-allpages", RngBestCases::allPages);
     }
 
     private static JsonObject menu(String title) {
+        return menu(title, "");
+    }
+
+    /** The menu with only the items whose name is in {@code only} (all when empty). */
+    private static JsonObject menu(String title, String only) {
         Map<Integer, JsonObject> slots = new LinkedHashMap<>();
         for (Object[] it : ITEMS) {
+            if (!only.isEmpty() && !only.contains((String) it[0])) continue;
             slots.put((Integer) it[1], FlipCroesusCases.item("minecraft:enchanted_book", "§9" + it[0],
                     "§7Dungeon Score: §a0§7/§a" + String.format("%,d", it[3])));
         }
@@ -176,7 +183,7 @@ final class RngBestCases {
 
             // 10 is 500/pt, 11 is 300/pt, 12 has no price, 13 ties 10 (500/pt) and loses to the first slot.
             set(c, "setHighlightBest", true);
-            clock(c, 300L); // pulse at full strength, so the opaque-border check below holds
+            clock(c, 750L); // pulse trough: the border is exactly the accent, so the border check below holds
             c.ctx().waitTicks(30);
             boolean[] on = marked(c, BazaarReskinCases.shot(c, "best-10"));
             c.check(on[10] && count(on) == 1, "default prices: only slot 10 should change, " + which(on));
@@ -189,10 +196,11 @@ final class RngBestCases {
                 c.ctx().waitTicks(3);
                 px[i] = sum(edge(c, 10, "pulse-" + t[i]));
             }
-            c.check(px[0] > px[1] && px[1] > px[3] && px[2] > px[3] && px[4] == px[0],
-                    "pulse samples at 300/0/600/900/1500 ms should be peak > mid > trough and wrap: " + java.util.Arrays.toString(px));
-            c.check(px[3] > 0 && px[3] < px[0] * 0.9, "trough must be dimmer than the peak but still drawn: " + java.util.Arrays.toString(px));
-            clock(c, 300L);
+            // The border eases between the accent (strong, ~750 ms) and white (weak, ~250 ms): less blue = more accent.
+            c.check(px[0] < px[1] && px[1] < px[3] && px[1] < px[2] && px[4] == px[1],
+                    "pulse samples at 300/0/600/900/1500 ms should go white < mid < accent and wrap: " + java.util.Arrays.toString(px));
+            c.check(px[3] > 150 && px[0] < px[3] * 0.5, "the border is the accent at its strongest and near white at its weakest: " + java.util.Arrays.toString(px));
+            clock(c, 750L);
             c.ctx().waitTicks(3);
             prices(c, 9_000_000L, true); // Critical VII is now 900/pt
             c.ctx().waitTicks(30);
@@ -230,6 +238,40 @@ final class RngBestCases {
                 Files.write(file, was);
             }
             c.ctx().runOnClient(mc -> Mod.staticCall(CFG, "load"));
+        }
+    }
+
+    /** rngbest-allpages-1130: ONE best over every page read; page 1 (Cleave 500/pt) shows none, page 2 (Critical 900/pt) shows one. */
+    private static void allPages(Session c) throws Exception {
+        String p1 = "(1/2) Allpages RNG Meter";
+        String p2 = "(2/2) Allpages RNG Meter";
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "Enabled", true).set(CFG, "HighlightBest", true);
+            c.hx().sidebar("§e§lSKYBLOCK", "§710/31/26 §8m12AB", "", " §7⏣ §bHub", "", "§ewww.hypixel.net");
+            prices(c, 9_000_000L, true);
+            clock(c, 750L);
+            MenuKit.reset(c);
+            MenuKit.show(c, menu(p2, "Critical VII"));
+            MenuKit.awaitScreen(c, p2, 100);
+            c.ctx().waitTicks(40);
+            boolean[] two = marked(c, BazaarReskinCases.shot(c, "page2-first"));
+            c.check(two[11] && count(two) == 1, "page 2 alone: its best is marked, " + which(two));
+            MenuKit.reset(c);
+            MenuKit.show(c, menu(p1, "Cleave VI"));
+            MenuKit.awaitScreen(c, p1, 100);
+            c.ctx().waitTicks(40);
+            boolean[] one = marked(c, BazaarReskinCases.shot(c, "page1"));
+            c.check(count(one) == 0, "page 1 holds a worse item than page 2: nothing marked, " + which(one));
+            MenuKit.reset(c);
+            MenuKit.show(c, menu(p2, "Critical VII"));
+            MenuKit.awaitScreen(c, p2, 100);
+            c.ctx().waitTicks(40);
+            boolean[] back = marked(c, BazaarReskinCases.shot(c, "page2-again"));
+            c.check(back[11] && count(back) == 1, "page 2 again: exactly one marked, " + which(back));
+        } finally {
+            clock(c, -1L);
+            prices(c, 0L, false);
+            MenuKit.reset(c);
         }
     }
 }
