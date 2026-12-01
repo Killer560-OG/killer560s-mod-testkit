@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-30T17:02:45",
- "modSource": "lane-ahautocopy-1130",
- "modGitSha": "5137bce2442fbdf3d983022fcf71a12e4807579c",
+ "generatedAt": "2026-11-30T18:01:08",
+ "modSource": "lane-portaltint-1130",
+ "modGitSha": "af77c4df8a8104d60ce8cd9fa77ffad3ad9568ea",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
