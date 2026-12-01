@@ -1438,7 +1438,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         + logLine(m, "[TrapWalk]") + ")");
                 check(!logHas(m, "align starts") && !logHas(m, "aligning onto"), "run " + run
                         + ": an align ran on the way out");
-                check(end.z < -0.5 && vz > 0.1, String.format(Locale.ROOT, "run %d: he was not crossing past the door at "
+                // the room is no longer known once he reaches its edge (rel z ~0): at most a block inside it, still moving
+                check(end.z < 1.0 && vz > 0.1, String.format(Locale.ROOT, "run %d: he was not crossing past the door at "
                         + "speed as the walk ended (rel z %.2f, speed %.3f)", run, end.z, vz));
                 noteFlags(c, s);
                 if (run == 1 && st != null) {
