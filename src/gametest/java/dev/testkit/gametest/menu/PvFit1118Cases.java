@@ -74,7 +74,12 @@ final class PvFit1118Cases {
     }
 
     @SuppressWarnings("unchecked")
-    private static Screen open(Session c, List<AutoCloseable> close, String json) {
+    static Screen open(Session c, List<AutoCloseable> close, String json) {
+        return open(c, close, json, 1);
+    }
+
+    @SuppressWarnings("unchecked")
+    static Screen open(Session c, List<AutoCloseable> close, String json, int backpacks) {
         Screen s = c.onClient(mc -> {
             try {
                 List<Object> parsed = (List<Object>) Mod.staticCall("profileviewer.data.SbProfile", "parseAll",
@@ -84,7 +89,7 @@ final class PvFit1118Cases {
                         grid(54, new ItemStack(Items.DIAMOND)));
                 Class<?> invCls = Mod.cls("profileviewer.data.SbProfile$Inventories");
                 Object inv = invCls.getDeclaredConstructors()[0].newInstance(grid(36, new ItemStack(Items.APPLE)),
-                        List.of(), List.of(), List.of(grid(45, new ItemStack(Items.EMERALD))), List.of(bp),
+                        List.of(), List.of(), List.of(grid(45, new ItemStack(Items.EMERALD))), java.util.Collections.nCopies(backpacks, bp),
                         List.of(grid(36, new ItemStack(Items.IRON_SWORD))), 0, List.of(grid(45, new ItemStack(Items.GOLD_INGOT))),
                         grid(54, new ItemStack(Items.BONE)), grid(36, new ItemStack(Items.ARROW)),
                         grid(27, new ItemStack(Items.COD)), grid(27, new ItemStack(Items.POTION)));
