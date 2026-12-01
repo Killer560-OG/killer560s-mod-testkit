@@ -234,8 +234,10 @@ final class SimS3Verify1201 {
             }
         }
         try {
+            SimAp3Trace1112.verifyTrace = "s3v-" + fixture; // every tick (and Blink shot tick) to killer560s-mod-logs/ap3finder-1112/<KM_TRACE_DIR>/
             SimAp3Trace1112.verifyRoute(ctx, f, route, picks);
         } finally {
+            SimAp3Trace1112.verifyTrace = null;
             armed = false;
             WireCapture.stop();
             WireCapture.describe = null;
