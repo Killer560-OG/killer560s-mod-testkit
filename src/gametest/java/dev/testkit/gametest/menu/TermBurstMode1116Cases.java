@@ -93,7 +93,7 @@ final class TermBurstMode1116Cases {
         if (MenuKit.cheat()) return false;
         boolean on = c.onClient(mc -> (Boolean) Mod.get(CONFIG, "isBurstMode"));
         c.check(!on, "legit jar: isBurstMode() is true");
-        c.note("legit jar: Auto Terminals and Burst mode are cheat-only");
+        c.skipLegit("legit jar: Auto Terminals and Burst mode are cheat-only");
         return true;
     }
 

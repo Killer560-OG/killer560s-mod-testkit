@@ -153,7 +153,7 @@ final class AutoHarpCases {
         int allowMissed = "[]".equals(pingSteps) ? 0 : OWN_LOST;
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Melody's Harp does not exist");
+            c.skipLegit("legit jar: Auto Melody's Harp does not exist");
             return;
         }
         Object cfg = c.onClient(mc -> Mod.field(FEATURE, "CFG"));
@@ -280,7 +280,7 @@ final class AutoHarpCases {
     private static void off(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Melody's Harp does not exist");
+            c.skipLegit("legit jar: Auto Melody's Harp does not exist");
             return;
         }
         Object cfg = c.onClient(mc -> Mod.field(FEATURE, "CFG"));

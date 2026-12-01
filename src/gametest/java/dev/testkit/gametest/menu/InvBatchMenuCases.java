@@ -464,7 +464,7 @@ final class InvBatchMenuCases {
             boolean started = c.onClient(mc -> (Boolean) Mod.staticCall("invsort.InventorySorterExecutor", "start", l));
             c.ctx().waitTicks(40);
             int sentLegit = clicks(c);
-            c.note("legit jar: /invsort registered " + root + ", start " + started + ", clicks " + sentLegit);
+            c.skipLegit("legit jar: /invsort registered " + root + ", start " + started + ", clicks " + sentLegit);
             c.check(!root && !started && sentLegit == 0, "the legit jar has the sorter");
             return;
         }

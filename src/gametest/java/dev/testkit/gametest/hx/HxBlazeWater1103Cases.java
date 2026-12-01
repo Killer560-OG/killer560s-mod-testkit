@@ -92,7 +92,7 @@ final class HxBlazeWater1103Cases {
 
     private static void run(Session c, boolean walls) throws Exception {
         if (walls && !Mod.isCheat()) {
-            c.note("through walls is cheat-only; nothing to do on this jar");
+            c.skipLegit("through walls is cheat-only; nothing to do on this jar");
             return;
         }
         BlockPos f = c.onClient(mc -> mc.player.blockPosition());

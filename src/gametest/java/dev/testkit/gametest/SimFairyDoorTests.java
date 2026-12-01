@@ -69,7 +69,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * Doors, through the FairyDoor path state. 533 and 538 therefore assert the same on both; 531 and 534-537 read the
  * path state ({@code FairyDoor.door()}), which only the cheat jar's Show All Doors fills, so on legit they assert it
  * stays empty (2026-11-03: 533/538 had asserted "nothing drawn" on legit and failed on a correct jar). Between 535, 536 and 537 the run latch is reset by setting {@code FairyDoor.generation} back, which is the
- * mod's own "new run" path. Screenshots: report screens/ and C:/Users/Hunter/killer560s-mod-logs/fairy-door-shots/.
+ * mod's own "new run" path. Screenshots: report screens/ and ~/killer560s-mod-logs/fairy-door-shots/.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimFairyDoorTests implements FabricClientGameTest {
@@ -88,7 +88,7 @@ public class SimFairyDoorTests implements FabricClientGameTest {
     /** fairydoor-1104: a new layout snapshot numbers the rooms afresh (killer560: "sometimes fairy door doesnt work"). */
     private static final String R_RENUMBER = "1104-sim-fairy-door-rooms-renumbered";
     private static final String LIVE_MAP = "com.killer560.hub.livemap.LiveMapFeature";
-    private static final Path B2_SHOTS = Path.of("C:/Users/Hunter/killer560s-mod-logs/dungeon-b2-shots");
+    private static final Path B2_SHOTS = dev.testkit.gametest.Machine.logs("dungeon-b2-shots");
     private static final String MAP_SCANNER = "com.killer560.hub.livemap.DungeonMapScanner";
 
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
@@ -102,7 +102,7 @@ public class SimFairyDoorTests implements FabricClientGameTest {
     private static final String CFG = "com.killer560.hub.witherdoors.WitherDoorsConfig";
     private static final String VARIANT = "com.killer560.hub.BuildVariant";
     private static final int MAGENTA = 0xFFFF00FF;
-    private static final Path SHOTS = Path.of("C:/Users/Hunter/killer560s-mod-logs/fairy-door-shots");
+    private static final Path SHOTS = dev.testkit.gametest.Machine.logs("fairy-door-shots");
     private static final UUID MATE_ID = UUID.fromString("5b0a3c1e-4f2d-4a8b-9c3d-2e1f0a9b8c7d");
     private static final String MATE_NAME = "FairyMate";
     private static final int MATE_ENTITY = 931531;

@@ -61,7 +61,7 @@ final class FastLeapFix1103Cases {
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
             cfg.set(FLC, "Enabled", true);
             if (!MenuKit.cheat()) {
-                c.note("legit jar: Fast Leap is cheat-only, nothing to check");
+                c.skipLegit("legit jar: Fast Leap is cheat-only, nothing to check");
                 return;
             }
             cfg.set(FLC, "BlockInputs", true);
@@ -92,7 +92,7 @@ final class FastLeapFix1103Cases {
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
             cfg.set(FLC, "Enabled", true);
             if (!MenuKit.cheat()) {
-                c.note("legit jar: Fast Leap is cheat-only, nothing to check");
+                c.skipLegit("legit jar: Fast Leap is cheat-only, nothing to check");
                 return;
             }
             cfg.set(FLC, "BlockInputs", true);
@@ -131,7 +131,7 @@ final class FastLeapFix1103Cases {
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
             cfg.set(FLC, "Enabled", true);
             if (!MenuKit.cheat()) {
-                c.note("legit jar: Fast Leap is cheat-only, nothing to check");
+                c.skipLegit("legit jar: Fast Leap is cheat-only, nothing to check");
                 return;
             }
             cfg.set(FLC, "BlockInputs", true);

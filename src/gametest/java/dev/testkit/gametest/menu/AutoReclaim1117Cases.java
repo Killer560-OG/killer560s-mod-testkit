@@ -93,7 +93,7 @@ final class AutoReclaim1117Cases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Pull And Reclaim does not exist");
+            c.skipLegit("legit jar: Pull And Reclaim does not exist");
             return;
         }
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
@@ -193,7 +193,7 @@ final class AutoReclaim1117Cases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Pull And Reclaim does not exist");
+            c.skipLegit("legit jar: Pull And Reclaim does not exist");
             return;
         }
         String key = c.onClient(mc -> (String) Mod.staticCall("storageoverlay.StorageOverlayFeature", "storageKeyForTitle",

@@ -44,7 +44,7 @@ final class HxWaterLever1129Cases {
 
     private static void same(Session c, SameTick.Act act, boolean runTwice) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: the auto puzzles are cheat-only");
+            c.skipLegit("legit jar: the auto puzzles are cheat-only");
             return;
         }
         if (!hooked) {

@@ -64,7 +64,7 @@ final class HxWaterChest1115Cases {
 
     private static void same(Session c, SameTick.Act act, boolean unlocked) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: the auto puzzles are cheat-only");
+            c.skipLegit("legit jar: the auto puzzles are cheat-only");
             return;
         }
         if (!hooked) {

@@ -34,7 +34,7 @@ final class HxAcCut1122Cases {
 
     private static void cut(Session c, String a) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Clear is cheat-only");
+            c.skipLegit("legit jar: Auto Clear is cheat-only");
             return;
         }
         SameTick.Act act = switch (a) {

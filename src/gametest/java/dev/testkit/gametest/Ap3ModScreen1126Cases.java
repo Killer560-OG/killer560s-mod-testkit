@@ -26,7 +26,7 @@ final class Ap3ModScreen1126Cases {
 
     static void register(Session s) {
         if (!Ap3Crystal1109Cases.cheatBuild()) {
-            s.test(NAME, c -> c.note("AP3 is cheat-only: nothing runs on a legit jar (checked by its absence)"));
+            s.test(NAME, c -> c.skipLegit("AP3 is cheat-only: nothing runs on a legit jar (checked by its absence)"));
             return;
         }
         s.test(NAME, Ap3ModScreen1126Cases::menu);
