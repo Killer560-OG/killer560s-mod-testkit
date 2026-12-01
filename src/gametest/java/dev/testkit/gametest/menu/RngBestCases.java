@@ -196,9 +196,10 @@ final class RngBestCases {
                 c.ctx().waitTicks(3);
                 px[i] = sum(edge(c, 10, "pulse-" + t[i]));
             }
-            c.check(px[0] > px[1] && px[1] > px[3] && px[2] > px[3] && px[4] == px[0],
-                    "pulse samples at 300/0/600/900/1500 ms should be peak > mid > trough and wrap: " + java.util.Arrays.toString(px));
-            c.check(px[3] > 0 && px[3] < px[0] * 0.9, "trough must be dimmer than the peak but still drawn: " + java.util.Arrays.toString(px));
+            // The border eases between the accent (strong, ~750 ms) and white (weak, ~250 ms): less blue = more accent.
+            c.check(px[0] < px[1] && px[1] < px[3] && px[1] < px[2] && px[4] == px[1],
+                    "pulse samples at 300/0/600/900/1500 ms should go white < mid < accent and wrap: " + java.util.Arrays.toString(px));
+            c.check(px[3] > 150 && px[0] < px[3] * 0.5, "the border is the accent at its strongest and near white at its weakest: " + java.util.Arrays.toString(px));
             clock(c, 750L);
             c.ctx().waitTicks(3);
             prices(c, 9_000_000L, true); // Critical VII is now 900/pt
