@@ -141,7 +141,7 @@ final class HxBeamsExit1129Cases {
 
     private static void same(Session c, String a) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Creeper Beams and Dungeon Autopilot are cheat-only");
+            c.skipLegit("legit jar: Auto Creeper Beams and Dungeon Autopilot are cheat-only");
             return;
         }
         SameTick.Act act = switch (a) {

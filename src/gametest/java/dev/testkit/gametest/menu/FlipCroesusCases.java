@@ -257,7 +257,7 @@ final class FlipCroesusCases {
                 c.check(c.commands().stream().noneMatch(x -> x.startsWith("bz") || x.startsWith("trades")),
                         "the legit jar sent " + c.commands());
                 c.check(c.events("menu.click").isEmpty(), "the legit jar clicked: " + allClicks(c));
-                c.note("legit jar: start refused (\"" + refusal + "\"), no /bz, no /trades, no clicks");
+                c.skipLegit("legit jar: start refused (\"" + refusal + "\"), no /bz, no /trades, no clicks");
                 return;
             }
             c.check(refusal == null, "start refused: " + refusal);
@@ -325,7 +325,7 @@ final class FlipCroesusCases {
 
     static void flipNoCookie(Session c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: covered by 761");
+            c.skipLegit("legit jar: covered by 761");
             return;
         }
         try (AutoCloseable w = flipWorld(c, false, false, 50.0)) {
@@ -345,7 +345,7 @@ final class FlipCroesusCases {
      */
     static void flipPriceGuard(Session c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: covered by 761");
+            c.skipLegit("legit jar: covered by 761");
             return;
         }
         try (AutoCloseable w = flipWorld(c, true, false, 50.0)) {
@@ -461,7 +461,7 @@ final class FlipCroesusCases {
             if (!Mod.isCheat()) {
                 c.ctx().waitTicks(60);
                 c.check(c.events("menu.click").isEmpty(), "the legit jar clicked: " + allClicks(c));
-                c.note("legit jar: armed by hand, Auto Croesus clicked nothing");
+                c.skipLegit("legit jar: armed by hand, Auto Croesus clicked nothing");
                 return;
             }
             c.waitUntil("Auto Croesus to finish", mc -> !(Boolean) Mod.staticCall("croesus.AutoCroesusFeature", "isRunning")
@@ -551,7 +551,7 @@ final class FlipCroesusCases {
             if (!Mod.isCheat()) {
                 c.ctx().waitTicks(60);
                 c.check(c.events("menu.click").isEmpty(), "the legit jar clicked: " + allClicks(c));
-                c.note("legit jar: Auto Croesus clicked nothing");
+                c.skipLegit("legit jar: Auto Croesus clicked nothing");
                 return;
             }
             c.waitUntil("Auto Croesus to finish", mc -> !(Boolean) Mod.staticCall("croesus.AutoCroesusFeature", "isRunning")

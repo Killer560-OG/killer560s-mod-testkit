@@ -51,7 +51,7 @@ final class LeapV2MenuCases {
     static void sequence(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Fast/Auto Leap is cheat-only");
+            c.skipLegit("legit jar: Fast/Auto Leap is cheat-only");
             return;
         }
         Path file = configFile(c);
@@ -183,7 +183,7 @@ final class LeapV2MenuCases {
     static void failures(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Fast/Auto Leap is cheat-only");
+            c.skipLegit("legit jar: Fast/Auto Leap is cheat-only");
             return;
         }
         LogTap.install();
@@ -269,7 +269,7 @@ final class LeapV2MenuCases {
     static void leapTimeout(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Fast/Auto Leap is cheat-only");
+            c.skipLegit("legit jar: Fast/Auto Leap is cheat-only");
             return;
         }
         Path file = configFile(c);

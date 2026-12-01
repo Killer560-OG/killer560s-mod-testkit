@@ -191,7 +191,7 @@ final class AmberSceneCases {
 
     static void video(UiCase c) throws Exception {
         if (!System.getProperty("testkit.scenario", "").contains("1569")) {
-            c.note("skipped: the video only runs when 1569 is named");
+            c.skipCase("the video only runs when 1569 is named");
             return;
         }
         FontsMainMenuSuite.MmState saved = FontsMainMenuSuite.saveMm(c);

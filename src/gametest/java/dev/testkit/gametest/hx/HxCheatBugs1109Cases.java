@@ -75,7 +75,7 @@ final class HxCheatBugs1109Cases {
 
     private static void ss(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Simon Says is cheat-only");
+            c.skipLegit("legit jar: Auto Simon Says is cheat-only");
             return;
         }
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
@@ -97,7 +97,7 @@ final class HxCheatBugs1109Cases {
 
     private static void bloodSetting(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Work Just Outside Blood Room is cheat-only");
+            c.skipLegit("legit jar: Work Just Outside Blood Room is cheat-only");
             return;
         }
         Object cfg = Mod.cfg(BLOOD);
@@ -113,7 +113,7 @@ final class HxCheatBugs1109Cases {
      *  "prince" (a sea lantern ringed by polished andesite). The server must see held=2 with his dig in the swap's tick. */
     private static void boom(Session c, String kind, SameTick.Act act) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Superboom is cheat-only");
+            c.skipLegit("legit jar: Auto Superboom is cheat-only");
             return;
         }
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
