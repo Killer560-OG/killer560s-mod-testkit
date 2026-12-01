@@ -706,6 +706,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1129-same-walkout-attack", c -> caseWalkOut(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
                 s.test("62-argrim-1129-same-walkout-swap", c -> caseWalkOut(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
                 s.test("62-argrim-1129-same-walkout-second", c -> caseWalkOut(c, null, true));
+                s.test("62-argrim-1201-pocket-breaker", c -> casePocket(c, true, null));
+                s.test("62-argrim-1201-pocket-boom", c -> casePocket(c, false, null));
+                s.test("62-argrim-1201-same-pocket-use", c -> casePocket(c, true, dev.testkit.gametest.SameTick.Act.USE_CLICK));
+                s.test("62-argrim-1201-same-pocket-attack", c -> casePocket(c, true, dev.testkit.gametest.SameTick.Act.ATTACK));
+                s.test("62-argrim-1201-same-pocket-swap", c -> casePocket(c, true, dev.testkit.gametest.SameTick.Act.SWAP));
                 s.test("62-argrim-1130-fence-attack", c -> caseWalkOut(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, true));
                 // His container click while Auto Clear WALKS (every etherwarp trip priced out, as after failed trips): the
                 // server must not hear the walk's keys or sprint with the click (MultiActionsC; lane1125-0321 drew it on the
@@ -8066,6 +8071,129 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             List<String> twoLooks = dev.testkit.harness.UseRotationWatch.violations();
             check(twoLooks.isEmpty(), "a use's look was not the one its tick reported (GrimAC BadPacketsJ): " + twoLooks);
+            noteFlags(c, s);
+        } finally {
+            ctx.runOnClient(mc -> {
+                runStartedForTest(false);
+                if ((Boolean) ModUnderTest.staticCall(as, "isRunning")) {
+                    ModUnderTest.staticCall(as, "stop", new Class<?>[]{String.class, boolean.class},
+                            new Object[]{"test over", true});
+                }
+                mc.player.getInventory().setSelectedSlot(0);
+            });
+            if (st != null) {
+                dev.testkit.gametest.SameTick open = st;
+                ctx.runOnClient(mc -> open.close());
+            }
+            if (hits) {
+                c.server().command("kill @e[tag=nowayhit]");
+            }
+            setBlocks(ctx, gone);
+            writeRoute(ctx, null);
+        }
+    }
+
+    /**
+     * 62-argrim-1201-pocket-* (mod melonmush-1201, his yes 12-01: Melon's blood spot in a closed pocket). He stands in a
+     * 1x1x2 cavity of a block with snow walls one block thick and stone over it (so no look lands on the ceiling or on a
+     * wall's top): no warp leaves and the warp back finds nothing. Auto Secret must open ONE wall block with the Dungeon
+     * Breaker ({@code breaker}) or, with none in the hotbar, a Superboom, then warp on to the route's start node and fly
+     * the route. {@code act}: his action goes into every tick from the first trip, so the dig / tap meets it.
+     */
+    private static void casePocket(Session c, boolean breaker, dev.testkit.gametest.SameTick.Act act) {
+        ClientGameTestContext ctx = c.ctx();
+        String as = "com.killer560.hub.autosecret.AutoSecretFeature";
+        boolean hits = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+        ctx.runOnClient(mc -> runStartedForTest(true));
+        resetRoutes(ctx);
+        arena(ctx, true);
+        writeRoute(ctx, List.of(ew(24, 10, 24, 22, true)));
+        giveHotbar(ctx, c.hx(), c);
+        if (!breaker) {
+            c.server().command("item replace entity @a hotbar.2 with stick");
+        }
+        c.server().command("item replace entity @a hotbar.7 with stick");
+        c.server().command("item replace entity @a hotbar.8 with stick");
+        Map<int[], String> box = new LinkedHashMap<>();
+        Map<int[], String> gone = new LinkedHashMap<>();
+        for (int x = 5; x <= 7; x++) {
+            for (int z = 19; z <= 21; z++) {
+                for (int y = F; y <= F + 3; y++) {
+                    boolean cavity = x == 6 && z == 20 && y <= F + 1;
+                    box.put(new int[]{x, y, z}, cavity ? "minecraft:air" : y >= F + 2 ? "minecraft:stone" : "minecraft:snow_block");
+                    gone.put(new int[]{x, y, z}, "minecraft:air");
+                }
+            }
+        }
+        List<Sample> s = List.of();
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            setBlocks(ctx, box);
+            tpRel(ctx, 6.5, 20.5, 0f, 0f);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
+            ctx.waitTicks(5);
+            if (hits) {
+                c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,"
+                        + "Tags:[\"nowayhit\"]}");
+                ctx.waitTicks(2);
+            }
+            long m = LogTap.mark();
+            startSampling(ctx);
+            java.util.concurrent.atomic.AtomicBoolean armed = new java.util.concurrent.atomic.AtomicBoolean(false);
+            st = act == null ? null : ctx.computeOnClient(mc -> {
+                dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
+                                || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
+                        .armedBy(armed::get);
+                t.allow(NOWAY_ACT_TICKS);
+                return t;
+            });
+            Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as, "start"));
+            check(Boolean.TRUE.equals(started), "Auto Secret refused to start");
+            Runnable perTick = () -> {
+                if (!armed.get() && logHas(m, "a closed pocket of")) {
+                    armed.set(true);
+                }
+                if (hits) {
+                    c.server().command("execute as @e[tag=nowayhit] at @a[limit=1] run tp @s ~ ~-1.5 ~");
+                }
+            };
+            boolean opened = waitFor(ctx, 300, () -> {
+                perTick.run();
+                return logHas(m, "pocket break-out ended - the block at");
+            });
+            boolean atStart = waitFor(ctx, 400, () -> {
+                perTick.run();
+                return waitLanded(ctx, 24, 10, 1) != null || logHas(m, "[AutoSecret] route " + room + " finished");
+            });
+            if (hits) {
+                c.server().command("kill @e[tag=nowayhit]");
+            }
+            Vec3 atEnd = waitLanded(ctx, 24, 22, 200);
+            boolean stopped = waitFor(ctx, 200, () -> !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as,
+                    "isRunning")));
+            ctx.waitTicks(10);
+            if (st != null) {
+                dev.testkit.gametest.SameTick his = st;
+                ctx.runOnClient(mc -> his.close());
+            }
+            s = stopSampling(ctx);
+            printTrace("pocket", s);
+            for (String l : LogTap.since(m)) {
+                if (l.contains("[AutoSecret]") || l.contains("[Path] ") || l.contains("Breaker dig")) {
+                    println("  " + l.replaceAll("^.*?\\[(AutoSecret|Path|AutoRoutes)\\]", "[$1]"));
+                }
+            }
+            check(logHas(m, "a closed pocket of"), "Auto Secret never found a closed pocket (no 'a closed pocket of' line)");
+            check(logHas(m, breaker ? "pocket: dig 1" : "pocket: Superboom 1"), "no " + (breaker ? "Dungeon Breaker dig" : "Superboom")
+                    + " went out of the pocket");
+            check(opened, "the pocket's wall block never broke (no 'pocket break-out ended - the block at' line)");
+            check(atStart, "the trip after the break-out did not reach the start node (24,10) - at " + relPos(ctx));
+            check(atEnd != null, "the route's etherwarp did not land on (24,22) - at " + relPos(ctx));
+            check(stopped, "Auto Secret was still running with nothing left to do");
+            if (st != null) {
+                dev.testkit.gametest.SameTick.judge(c, st, "pocket " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+            }
             noteFlags(c, s);
         } finally {
             ctx.runOnClient(mc -> {
