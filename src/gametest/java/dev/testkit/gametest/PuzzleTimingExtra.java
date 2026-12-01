@@ -77,6 +77,8 @@ final class PuzzleTimingExtra extends SolveExtra {
     private String summary = "not evaluated";
     /** The shortbow shot cooldown at the cap, no stat widget in the test world (shotcd-auto-1130): 5 ticks. */
     private int cooldownTicks = 5;
+    /** The longest the auto may wait between shots: the cooldown plus the 4 ticks AttackCooldown learns from shots that made no arrow (the sim's arrows are not entities there). */
+    private static final int BACKOFF_MAX = 4;
 
     /**
      * @param need      the gaps that must have been measured (every measured gap is judged)
@@ -472,7 +474,7 @@ final class PuzzleTimingExtra extends SolveExtra {
                     break;
                 }
                 if (n.kind() == Kind.SHOT || n.kind() == Kind.CLICK) {
-                    long ready = Math.max(end, shot + cooldownTicks + 1);
+                    long ready = Math.max(end, shot + cooldownTicks + BACKOFF_MAX + 1);
                     volleyNext.add(n.tick() - ready, "volley " + start.info() + " shot at " + shot + ", ended at " + end
                             + " -> " + n.kind().name().toLowerCase(Locale.ROOT) + " at " + n.tick());
                     break;
@@ -578,7 +580,7 @@ final class PuzzleTimingExtra extends SolveExtra {
                             continue;
                         }
                         if (act(n.kind())) {
-                            if (n.kind() == Kind.SHOT && lastShotBefore(ev, j) + cooldownTicks + 1 >= ready) {
+                            if (n.kind() == Kind.SHOT && lastShotBefore(ev, j) + cooldownTicks + BACKOFF_MAX + 1 >= ready) {
                                 landsUnderCooldown++;
                                 break; // his Shoot cooldown was still running: not the auto's wait
                             }
