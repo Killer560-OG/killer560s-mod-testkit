@@ -206,7 +206,7 @@ public class MenuSuite implements FabricClientGameTest {
                     PvPanorama1124Cases.register(s); // 1124-menu-pvexact-neupano: NEU Classic's panorama (pv-styles-exact-1124k)
                     HotmTree1118Cases.register(s); // 1118-menu-hotmtree: the HOTM perk tree (hotmtree-1118)
                     AnvilCases.register(s);
-                    InvisibugTracer1125Cases.register(s); // 1125-menu-invisibug-tracer (invibug-tracer-1125)
+                    if (!dev.testkit.gametest.mod.Mod.removedFor20()) InvisibugTracer1125Cases.register(s); // 1125-menu-invisibug-tracer (invibug-tracer-1125)
                     EnderNode1128Cases.register(s); // 1128-menu-endernode-switches (endernode-1128)
                     BazaarReskinCases.register(s);
                     PolishMenuCases.register(s); // 472, polish
@@ -291,9 +291,9 @@ public class MenuSuite implements FabricClientGameTest {
                     // ---- 1092-1094 clickguards-1025: Reroll Protection, Kismet Count, Croesus Chests HUD ----
                     CroesusRerollCases.register(s);
                     // ---- 1103-menu-* commissions-1103: Completed Commissions and Highlight Selected Loadout slots ----
-                    Commissions1103MenuCases.register(s);
+                    if (!dev.testkit.gametest.mod.Mod.removedFor20()) Commissions1103MenuCases.register(s);
                     CompactorHl1117MenuCases.register(s);
-                    GlaciteCommMenuA1114Cases.register(s);
+                    if (!dev.testkit.gametest.mod.Mod.removedFor20()) GlaciteCommMenuA1114Cases.register(s);
                     // ---- 1103-menu-armorhud-*, 1103-menu-wrongarmor armorhud-1103: Armor HUD, Wrong Armor Alert ----
                     ArmorHud1103Cases.register(s);
                     // ---- 1121-menu-autotrap-cleared newtrap-1121: Auto Trap is Just Cleared only out of the box ----

@@ -606,12 +606,12 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "395-ui-map-heads", MapHeadCases::run);
                     UiCase.run(ctx, "401-ui-scoreboard-editor", ScoreboardEditorCases::run);
                     // 411-ui-mining-shelved retired: mining was pulled onto main (mod chport-1104, 2026-11-04).
-                    UiCase.run(ctx, "1104-ui-mining-pulled-jar", MiningPulledCases::jar);
-                    UiCase.run(ctx, "1104-ui-mining-pulled-menu", MiningPulledCases::menu);
-                    UiCase.run(ctx, "1104-ui-mining-pulled-tabs", MiningPulledCases::tabs);
-                    UiCase.run(ctx, "1104-ui-mining-pulled-profit", MiningPulledCases::profit);
-                    UiCase.run(ctx, "1104-ui-mining-chmap", MiningPulledCases::chMap);
-                    UiCase.run(ctx, "1105-ui-chmap-tab", MiningPulledCases::chMapTab);
+                    if (!dev.testkit.gametest.mod.Mod.removedFor20()) UiCase.run(ctx, "1104-ui-mining-pulled-jar", MiningPulledCases::jar);
+                    if (!dev.testkit.gametest.mod.Mod.removedFor20()) UiCase.run(ctx, "1104-ui-mining-pulled-menu", MiningPulledCases::menu);
+                    if (!dev.testkit.gametest.mod.Mod.removedFor20()) UiCase.run(ctx, "1104-ui-mining-pulled-tabs", MiningPulledCases::tabs);
+                    if (!dev.testkit.gametest.mod.Mod.removedFor20()) UiCase.run(ctx, "1104-ui-mining-pulled-profit", MiningPulledCases::profit);
+                    if (!dev.testkit.gametest.mod.Mod.removedFor20()) UiCase.run(ctx, "1104-ui-mining-chmap", MiningPulledCases::chMap);
+                    if (!dev.testkit.gametest.mod.Mod.removedFor20()) UiCase.run(ctx, "1105-ui-chmap-tab", MiningPulledCases::chMapTab);
                     UiCase.run(ctx, "1118-ui-sounddisabler-tab", SoundDisabler1118Cases::tabCase);
                     UiCase.run(ctx, "1118-ui-sounddisabler-screen", SoundDisabler1118Cases::screenCase);
                     UiCase.run(ctx, "1124-ui-gaps-rows", GapsSoundsHud1124Cases::rows);
