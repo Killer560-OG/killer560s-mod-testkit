@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T17:17:18",
- "modSource": "lane-acplay-1201",
- "modGitSha": "c9f8503b2ecbc5283ce187d2418f5ed61fbcba57",
+ "generatedAt": "2026-12-01T17:29:42",
+ "modSource": "lane-ragstr-1201",
+ "modGitSha": "64c4b8d6fa38654b792b3c5baedcace7309b899e",
  "modSourceDirty": false,
- "count": 1001,
+ "count": 1000,
  "byKind": {
   "dynamic": 11,
   "element": 63,
-  "field": 881,
+  "field": 880,
   "local": 46
  },
  "unresolved": 161,
@@ -7908,18 +7908,6 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^Question #([123])$\""
-  },
-  {
-   "id": "puzzlesolvers.QuizSolverFeature#HEADER",
-   "cls": "puzzlesolvers.QuizSolverFeature",
-   "field": "HEADER",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/puzzlesolvers/QuizSolverFeature.java",
-   "line": 100,
-   "regex": "(?i)(final )?question( #\\d+)?\\W*",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"(?i)(final )?question( #\\\\d+)?\\\\W*\""
   },
   {
    "id": "puzzlesolvers.QuizState#ANSWERED",
