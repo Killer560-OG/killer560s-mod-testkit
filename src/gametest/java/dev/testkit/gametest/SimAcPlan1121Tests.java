@@ -104,6 +104,16 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
      * it finishes; origin ran it to its end (his runs took 3-6 spare secrets that way and ended at 303-306).
      */
     private static final String NEED = "1129-sim-autopilot-secret-need";
+    /**
+     * 1129-sim-autopilot-chestblood (chestrule-blood-1129, killer560 2026-11-29: Autopilot opened blood with Red Green
+     * uncleared): Solo run; 2 s in, the chest rule is told a chest was grabbed in an uncleared mob room (noteChest) and its
+     * clock is held at "3.5 s after the chest" every tick, so the 30 s come-back never falls due (as in his run, which went
+     * from the chest to "nothing left" in 25 s). The room counts as cleared in the Autopilot's eyes while the map shows it
+     * uncleared: with nothing else left it must clear it and only then go for the blood door ("the blood door is the last
+     * thing"); origin finishes, and opens blood, with the room uncleared.
+     */
+    private static final String CHESTBLOOD = "1129-sim-autopilot-chestblood";
+    private static final String CHEST_RULE = "com.killer560.hub.autoclear.ChestClearRule";
     private static final List<String> COST_TRIPS = List.of(COST_QUIZ, COST_ICE, COST_BLOOD, MAPWAIT);
 
     private static boolean quizCase(String n) {
@@ -176,7 +186,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     + " clear-everything-first order (1121-sim-acplan-clearthensecret)");
         }
         for (String n : new String[]{SOLO, PARTY_ON, PARTY_OFF, CLEAR_THEN, SKIP_BLOOD, INSTA, INSTA_AP, COST_ALL, COST_BIG,
-                COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, MID300, NEED}) {
+                COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, MID300, NEED, CHESTBLOOD}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(n)) {
                 sims.add(n);
             }
@@ -489,6 +499,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         int pushTick = -1;
         int finishTick = -1;
         String pushRoom = null;
+        String chestRoom = null;
+        boolean chestGrabbed = false;
+        int bloodTick = -1;
         boolean pushRoomDone = false;
         int needStop = -1;
         String needLine = null;
@@ -523,6 +536,12 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 }
                 if (l.contains("insta clear") || l.contains("Sim insta room")) {
                     instaLines.add(l);
+                }
+                if (name.equals(CHESTBLOOD)) {
+                    chestGrabbed |= chestRoom != null && l.contains("chest rule:") && l.contains("grabbed in " + chestRoom);
+                    if (bloodTick < 0 && l.contains("] decide (SOLO)") && l.contains("pick DOOR cell") && l.contains("(blood)")) {
+                        bloodTick = tick;
+                    }
                 }
                 if (name.equals(MID300) && pushTick >= 0 && finishTick < 0 && l.contains("| 300 reached - finishing")) {
                     finishTick = tick;
@@ -624,6 +643,20 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     score300Forced++;
                 }
             }
+            if (name.equals(CHESTBLOOD)) {
+                if (chestRoom == null && tick >= 40) {
+                    chestRoom = noteTestChest(ctx);
+                    if (chestRoom == null) {
+                        break;
+                    }
+                    System.out.println("[" + name + "] chest rule told of a chest in " + chestRoom + " at tick " + tick);
+                } else if (chestRoom != null) {
+                    ctx.runOnClient(mc -> holdChestClock());
+                }
+                if (bloodTick >= 0 && tick >= bloodTick + 20) {
+                    break;
+                }
+            }
             if (name.equals(MID300) && finishTick >= 0 && tick >= finishTick + 20) {
                 break;
             }
@@ -670,6 +703,15 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         switch (name) {
             case INSTA_AP, COST_ALL, COST_BIG, COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT -> {
                 // judged by instaAp / instaCost
+            }
+            case CHESTBLOOD -> {
+                Integer room = chestRoom == null ? null : clearedAt.get(chestRoom);
+                row(name, chestGrabbed && room != null && bloodTick >= 0 && room < bloodTick,
+                        chestRoom == null ? "no uncleared mob room to put the chest in (the case could not act); " + did
+                                : "chest in " + chestRoom + (chestGrabbed ? "" : " (the rule never logged it: the case could not act)")
+                                + "; the room was cleared on the map at " + (room == null ? "never" : room) + ", the blood door"
+                                + " step began at " + (bloodTick < 0 ? "never" : bloodTick) + " (the room must be cleared first); "
+                                + did);
             }
             case MID300 -> row(name, pushTick >= 0 && finishTick >= 0 && finishTick - pushTick <= 60 && !pushRoomDone,
                     pushTick < 0 ? "no Auto Clear step to push the score in (the case could not act); " + did
@@ -1350,6 +1392,41 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     }
 
     /** Client thread: every room counted cleared, every secret found, five crypts and Paul - a 300 score. */
+    /** Tells the chest rule of a chest in the floor's last uncleared mob room (not the blood rush's); its name or null. */
+    private static String noteTestChest(ClientGameTestContext ctx) {
+        String found = null;
+        net.minecraft.world.phys.Vec3 at = null;
+        for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
+            if (r.mob() && !r.cleared() && !r.rush()) {
+                found = r.name();
+                at = new net.minecraft.world.phys.Vec3(r.x(), 70, r.z());
+            }
+        }
+        if (found == null) {
+            return null;
+        }
+        net.minecraft.world.phys.Vec3 pos = at;
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(CHEST_RULE, "noteChest",
+                new Class<?>[]{net.minecraft.world.phys.Vec3.class, String.class}, new Object[]{pos, "test chest"}));
+        return found;
+    }
+
+    /** Keeps every chest-rule room at "3.5 s after its chest": counted as cleared, the 30 s come-back never due. */
+    private static void holdChestClock() {
+        try {
+            java.lang.reflect.Field rooms = Class.forName(CHEST_RULE).getDeclaredField("rooms");
+            rooms.setAccessible(true);
+            long now = (Long) ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.ClearExecutor", "clientTick");
+            for (Object e : ((java.util.Map<?, ?>) rooms.get(null)).values()) {
+                java.lang.reflect.Field tick = e.getClass().getDeclaredField("tick");
+                tick.setAccessible(true);
+                tick.setLong(e, now - 70);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     private static void push300() {
         int rooms = (Integer) ModUnderTest.staticCall(SIM_SCORE, "roomsTotal");
         int secrets = (Integer) ModUnderTest.staticCall(SIM_SCORE, "secretsTotal");
