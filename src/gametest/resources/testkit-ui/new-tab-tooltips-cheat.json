@@ -290,7 +290,8 @@
       "auto routes": "Cheat build: records what you do in a dungeon room and replays it when you land on its start node."
     },
     "Auto Sell": {
-      "auto sell": "Sells items on your sell list automatically while a sell screen is open; start it with /autosell start."
+      "auto sell": "Sells items on your sell list automatically while a sell screen is open; start it with /autosell start.",
+      "quick drop": "Cheat build. While your own inventory is open and you have not clicked, pressed a key or scrolled for the Quick Drop Delay, throws every stack on the Quick Drop list out of it, one per tick. Never armor, the crafting grid or the off hand. Off by default."
     },
     "Auto Trap": {
       "auto trap": "Cheat build: plays your trap-room routes (New Trap, Old Trap) through Auto Routes - one etherwarp onto the route's start node to enter, no etherwarp inside, your route walks you out, and everything trap-related stops the moment you leave the room. Dungeon Autopilot does trap rooms only with this on.",
