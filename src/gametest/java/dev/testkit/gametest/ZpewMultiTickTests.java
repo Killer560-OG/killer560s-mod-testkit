@@ -130,7 +130,7 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
                 ctx.getInput().holdKey(o -> o.keyShift);
                 setWpt(ctx, n);
                 ctx.runOnClient(mc -> {
-                    Mod.set(ZP_CFG, "setTickSplit", true);
+                    ModUnderTest.setIfPresent(Mod.cfg(ZP_CFG), "setTickSplit", true); // an origin jar has the mode; mwnoblink-remove-1201 made Blink the only one
                     if (hasFallbackLine()) { // an origin jar has no line: the case then fails on the count, not here
                         Mod.staticCall("zpew.ZeroPingEtherwarp", "splitRan"); // the "fell back" chat line is news again
                     }
@@ -235,7 +235,7 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
                 }
                 ctx.runOnClient(mc -> {
                     dev.testkit.harness.WireCapture.stop();
-                    Mod.set(ZP_CFG, "setTickSplit", false);
+                    ModUnderTest.setIfPresent(Mod.cfg(ZP_CFG), "setTickSplit", false);
                     if (bank) {
                         Mod.setField("blink.BlinkCharge", "keyHeldForTest", null);
                         Mod.staticCall("blink.BlinkCharge", "reset", "test teardown");
