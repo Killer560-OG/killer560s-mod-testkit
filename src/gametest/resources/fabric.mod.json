@@ -28,6 +28,7 @@
 			"dev.testkit.gametest.InvWalkCampaignTests",
 			"dev.testkit.gametest.InvWalkLegitTests",
 			"dev.testkit.gametest.InvWalkCarryTests",
+			"dev.testkit.gametest.InvWalkArrowTurnTests",
 			"dev.testkit.gametest.InvWalkChestCarryTests",
 			"dev.testkit.gametest.InvWalkChestCarrySameTickTests",
 			"dev.testkit.gametest.InvWalkTermTests",
