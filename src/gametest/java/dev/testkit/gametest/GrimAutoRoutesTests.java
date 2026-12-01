@@ -8172,7 +8172,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 for (int i = 0; i < since.size(); i++) {
                     last = since.get(i).contains("starred kill(s) this run") ? i : last;
                 }
-                for (String l : since.subList(0, Math.min(last, since.size()))) {
+                for (int li = 0; li < Math.min(last, since.size()); li++) {
+                    String l = since.get(li);
+                    // Auto Clear's own cast in place ahead of a landing logs its line next to its use: not his click (same-plan-use-1130).
+                    if (li + 1 < since.size() && since.get(li + 1).contains("Wither Impact in place sent ahead of the landing")
+                            || li > 0 && since.get(li - 1).contains("Wither Impact in place sent ahead of the landing")) {
+                        continue;
+                    }
                     java.util.regex.Matcher rm = rp.matcher(l);
                     // A use on HIS own look (the one he started with, handed back after a path warp's turn: fin3-def-2 seq 18,
                     // rot 90/0 | server look -14.93/4.79) is his click, not a ride on Auto Clear's turn.
