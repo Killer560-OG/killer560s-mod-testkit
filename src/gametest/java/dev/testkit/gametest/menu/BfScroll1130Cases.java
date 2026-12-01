@@ -65,7 +65,7 @@ final class BfScroll1130Cases {
             c.check(listX + listW - trackX == 8, "the bar is " + (listX + listW - trackX) + " px wide, not 8");
             c.check(max > 0, "40 records did not make the list scroll (max " + max + ")");
             double barX = trackX + 4.0;
-            int thumbH = c.onClient(mc -> (Integer) Mod.call(s, "thumbHeight"));
+            int thumbH = Math.min(listH, Math.max(8, listH * listH / (listH + max))); // the shared DragScrollbar's thumb
 
             // wheel with the cursor on the bar
             cursor(c, barX, listY + listH / 2.0);
@@ -75,12 +75,12 @@ final class BfScroll1130Cases {
             c.check(scroll(c, s) > before, "wheel over the bar did not scroll (" + before + " -> " + scroll(c, s) + ")");
 
             // press the thumb and drag to the bottom of the track
-            int ty = c.onClient(mc -> (Integer) Mod.call(s, "thumbY"));
+            int ty = listY + (listH - thumbH) * scroll(c, s) / max;
             cursor(c, barX, ty + thumbH / 2.0);
             button(c, 1);
             c.ctx().waitTicks(2);
             c.check(c.onClient(mc -> Mod.field(s, "selected")) == null, "a press on the bar selected a row");
-            c.check((Boolean) c.onClient(mc -> Mod.field(s, "draggingScroll")), "a press on the thumb did not start a drag: bar x " + barX + " thumb y " + ty
+            c.check((Boolean) c.onClient(mc -> Mod.call(Mod.field(s, "bar"), "dragging")), "a press on the thumb did not start a drag: bar x " + barX + " thumb y " + ty
                     + " h " + thumbH + " cursor " + c.onClient(mc -> mc.mouseHandler.xpos() / mc.getWindow().getGuiScale() + ","
                     + mc.mouseHandler.ypos() / mc.getWindow().getGuiScale())
                     + " screen " + SocialCases.current(c) + " scroll " + scroll(c, s) + "/" + max);
