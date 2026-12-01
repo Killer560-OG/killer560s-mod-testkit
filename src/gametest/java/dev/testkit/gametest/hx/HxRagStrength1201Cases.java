@@ -10,7 +10,7 @@ import static dev.testkit.gametest.hx.HxKit.*;
 final class HxRagStrength1201Cases {
 
     private static final String CFG = "ragaxe.RagAxeConfig";
-    private static final String RAG = "minecraft:iron_axe[custom_data={id:\"RAGNAROCK_AXE\"},lore=['\"Strength: +100\"']]";
+    private static final String RAG = "minecraft:iron_axe[custom_data={id:\"RAGNAROCK_AXE\"},lore=[{text:\"Strength: +100\",italic:false}]]";
 
     private HxRagStrength1201Cases() {
     }
