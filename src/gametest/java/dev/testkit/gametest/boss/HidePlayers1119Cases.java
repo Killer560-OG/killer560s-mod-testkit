@@ -165,7 +165,7 @@ final class HidePlayers1119Cases {
             c.waitUntil("Floor7Tracker phase P3",
                     mc -> "P3".equals(String.valueOf(Mod.staticCall(TerminalAuraCases.TRACKER, "getPhase"))), 100);
             c.ctx().waitTicks(2);
-            int here = (Integer) Mod.staticCall("ap3.Ap3Feature", "currentSectionNumber");
+            int here = c.onClient(mc -> (Integer) Mod.staticCall("ap3.Ap3Feature", "currentSectionNumber"));
             c.check(here >= 1 && here <= 4, "premise: not standing in a P3 section S1..S4 (" + here + ")");
             for (int i = 1; i <= 4; i++) {
                 Mod.call(cfg, "setHidePlayersSection", i, true);
