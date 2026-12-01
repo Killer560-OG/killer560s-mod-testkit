@@ -139,10 +139,19 @@ final class SimS3Verify1201 {
         return -1;
     }
 
+    /** ap3-s2s3-1201: the core checks on his merged Breaker Aura picks (49, Brute Combined) with the S3 LEVER JUMP route. */
+    static final String MERGED = "1201-sim-s3-mergedpicks";
+    /** ap3-s2s3-1201: his merged Brute Combined route's S3 part (from its S3 stopwatch, Blink nodes kept) with the merged picks. */
+    static final String HIS = "1201-sim-s3-hisroute";
+
     static void run(ClientGameTestContext ctx, List<String> f, boolean strict) throws Exception {
+        run(ctx, f, strict, "s3-lever-jump.route.txt", "s3-lever-jump.picks.txt");
+    }
+
+    static void run(ClientGameTestContext ctx, List<String> f, boolean strict, String routeRes, String picksRes) throws Exception {
         Path tmp = Files.createTempDirectory("s3verify1201");
         Path route = tmp.resolve("route.json"), picks = tmp.resolve("picks.txt");
-        for (String[] r : new String[][]{{"s3-lever-jump.route.txt", "route.json"}, {"s3-lever-jump.picks.txt", "picks.txt"}}) {
+        for (String[] r : new String[][]{{routeRes, "route.json"}, {picksRes, "picks.txt"}}) {
             try (InputStream in = SimS3Verify1201.class.getResourceAsStream("/testkit-fixtures/sim-s3/" + r[0])) {
                 if (in == null) {
                     f.add("fixture " + r[0] + " is missing from the testkit jar");
@@ -190,6 +199,13 @@ final class SimS3Verify1201 {
         System.out.println("[" + NAME + "] EVENT TICKS: low lever click " + lowClick + " (block flipped " + lowState + "), high lever click "
                 + highClick + " (block flipped " + highState + "), boom use " + boom + " (gate chat " + gateChat + "), leap use " + leap
                 + " (menu click " + menuClick + ", on the Mage's spot " + landed + "), section 4 from " + section4 + ", use_item ticks " + useItems);
+        StringBuilder shaft = new StringBuilder();
+        for (Snap s : SNAPS) {
+            if (s.x() < 1.5 && s.z() < 96 && s.z() > 86) {
+                shaft.append(String.format(Locale.ROOT, " t%d:%.2f,%.2f,%.2f", s.tick(), s.x(), s.y(), s.z()));
+            }
+        }
+        System.out.println("[" + NAME + "] SHAFT" + shaft);
         for (Snap s : SNAPS) {
             if (!s.wire().isEmpty()) {
                 System.out.println("[" + NAME + "] t" + s.tick() + " " + String.format(Locale.ROOT, "%.2f,%.2f,%.2f", s.x(), s.y(), s.z()) + " sec" + s.section() + " " + s.wire());
