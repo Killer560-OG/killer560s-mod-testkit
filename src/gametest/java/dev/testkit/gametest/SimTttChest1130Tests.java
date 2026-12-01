@@ -7,8 +7,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
 
 /**
  * sim-tttchest-1130: in the sim the Tic Tac Toe room's secret chest was missing (the chest spot read stone bricks), so
@@ -82,29 +80,41 @@ public class SimTttChest1130Tests implements FabricClientGameTest {
 
     @SuppressWarnings("unchecked")
     private static void check(ClientGameTestContext ctx, List<String> failures) {
-        Map<String, Integer> kinds = new TreeMap<>();
-        List<String> odd = new ArrayList<>();
+        net.minecraft.core.BlockPos cell = ctx.computeOnClient(mc -> (net.minecraft.core.BlockPos) ModUnderTest.staticCall(
+                "com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle", "emptyCellForTest"));
+        if (cell == null) {
+            failures.add("the floor has no Tic Tac Toe board bound");
+            return;
+        }
+        var server = ctx.computeOnClient(mc -> mc.getSingleplayerServer());
+        List<String> nearest = new ArrayList<>();
         int[] total = new int[1];
-        ctx.runOnClient(mc -> {
-            var server = mc.getSingleplayerServer();
-            List<net.minecraft.core.BlockPos> placed = new ArrayList<>(
-                    (List<net.minecraft.core.BlockPos>) placedField());
-            total[0] = placed.size();
-            {   // read on this (client) thread: waiting on the server thread from here deadlocks
+        try {   // on the server thread, loading each chunk; this thread is neither client nor server
+            var done = server.submit(() -> {
                 var level = server.overworld();
-                for (net.minecraft.core.BlockPos p : placed) {
-                    var chunk = level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4);
-                    String id = chunk == null ? "unloaded" : net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(chunk.getBlockState(p).getBlock()).getPath();
-                    kinds.merge(id, 1, Integer::sum);
-                    if (!id.equals("chest") && !id.equals("unloaded")) {
-                        odd.add(p.toShortString() + "=" + id);
-                    }
+                List<net.minecraft.core.BlockPos> placed = new ArrayList<>(
+                        (List<net.minecraft.core.BlockPos>) placedField());
+                total[0] = placed.size();
+                placed.sort(java.util.Comparator.comparingDouble(p -> p.distSqr(cell)));
+                for (net.minecraft.core.BlockPos p : placed.subList(0, Math.min(3, placed.size()))) {
+                    var chunk = level.getChunk(p.getX() >> 4, p.getZ() >> 4);
+                    nearest.add(p.toShortString() + "="
+                            + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(chunk.getBlockState(p).getBlock()).getPath()
+                            + "@" + (int) Math.sqrt(p.distSqr(cell)));
                 }
-            }
-        });
-        System.out.println("[" + NAME + "] placed chests " + total[0] + ", blocks there " + kinds + ", not a chest " + odd);
+            });
+            ctx.waitFor(mc -> done.isDone(), 1200);   // the client keeps ticking while the server loads the chunks
+            done.get();
+        } catch (Exception e) {
+            failures.add("reading the chests threw " + e);
+            return;
+        }
+        System.out.println("[" + NAME + "] placed chests " + total[0] + ", Tic Tac Toe cell " + cell.toShortString()
+                + ", nearest chest spots " + nearest);
         if (total[0] == 0) {
             failures.add("the sim placed no chests");
+        } else if (!nearest.get(0).contains("=chest@")) {
+            failures.add("Tic Tac Toe's secret chest is not a chest block (nearest placed chest spots: " + nearest + ")");
         }
     }
 }

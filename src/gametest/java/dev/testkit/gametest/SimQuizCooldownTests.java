@@ -824,15 +824,17 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         int iceFirst = -1;
         int iceDone = -1;
         String before = null;
+        boolean quizSeen = false;   // Ice Fill waits for the Quiz (11-26): the tour may clear rooms before it, nothing may sit between the Quiz and Ice Fill
         for (int i = 0; i < log.size(); i++) {
             String l = log.get(i);
+            quizSeen |= l.contains("[AutoSecret] autopilot: puzzle Quiz");
             if (iceFirst < 0 && l.contains("[AutoSecret] Ice Fill first:")) {
                 iceFirst = i;
             }
             if (iceDone < 0 && l.contains("[AutoSecret] Ice Fill done")) {
                 iceDone = i;
             }
-            if (iceFirst < 0 && before == null && !l.contains("Quiz") && (l.contains("[AutoSecret] target ") || l.contains("[AutoSecret] autopilot: puzzle")
+            if (iceFirst < 0 && before == null && quizSeen && !l.contains("Quiz") && (l.contains("[AutoSecret] target ") || l.contains("[AutoSecret] autopilot: puzzle")
                     || l.contains("[AutoSecret] route ") && l.contains(" started") || l.contains("[AutoSecret] handing "))) {
                 before = l.replaceAll("^.*\\[AutoSecret\\] ", "");
             }
