@@ -900,7 +900,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
             s.test("62-argrim-1020-acbat", GrimAutoRoutesTests::caseAutoClearBat); // ac-1020
             // sceptre-onetap-seen-bat-1127: the Spirit Sceptre cast with his own action (or a second clearRoom) in the same ticks
-            s.test("62-argrim-1127-same-acbat-use", c -> caseAutoClearBat(c, dev.testkit.gametest.SameTick.Act.USE, false));
+            // His right click is USE_CLICK (pressed between ticks, sent on the tick's own pick): the bare USE before the pick followed by
+            // the cast's block click is a PacketOrderN no vanilla client sends (acbat-use-exp-flaky-1129, as argrim-planuse-exp-1125).
+            s.test("62-argrim-1127-same-acbat-use", c -> caseAutoClearBat(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
             s.test("62-argrim-1127-same-acbat-openclick", c -> caseAutoClearBat(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
             s.test("62-argrim-1127-same-acbat-attack", c -> caseAutoClearBat(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
             s.test("62-argrim-1127-same-acbat-swap", c -> caseAutoClearBat(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
@@ -12789,7 +12791,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         startSampling(ctx);
         String useLine = "[Bat] #";
         dev.testkit.gametest.SameTick st = act == null ? null : ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(
-                act, act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.SWAP ? 3 : 1,
+                act, act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.USE_CLICK || act == dev.testkit.gametest.SameTick.Act.SWAP ? 3 : 1,
                 p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                         || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
                 .armedBy(() -> logHas(m, useLine)));
