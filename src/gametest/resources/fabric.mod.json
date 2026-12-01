@@ -256,6 +256,7 @@
 			"dev.testkit.gametest.SimTrapSavedWall1130Tests",
 			"dev.testkit.gametest.SimTrapPitRepin1130Tests",
 			"dev.testkit.gametest.SimTrapPrePlan1130Tests",
+			"dev.testkit.gametest.SimTrapAllSpeeds1201Tests",
 			"dev.testkit.gametest.SimTrapPrePlanGen1130Tests",
 			"dev.testkit.gametest.SimTrapEditNodes1123Tests",
 			"dev.testkit.gametest.SimLeaveLoopTests",
