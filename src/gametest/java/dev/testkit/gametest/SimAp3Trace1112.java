@@ -42,6 +42,10 @@ final class SimAp3Trace1112 {
     /** s3-video-1130: the same trace run as footage, only when named; needs -PvideoOut=dir (frames go to dir/s3-run). */
     static final String VIDEO = "1130-video-s3";
     private static boolean video;
+    /** 1201-sim-s3-verify (s3-verify-1201): the route and picks come from these files, the player is a Healer with a Mage teammate, and {@link SimS3Verify1201} samples every tick. */
+    static boolean verify;
+    static Path routeOverride;
+    static Path picksOverride;
     private static int frames;
     private static java.nio.file.Path frameDir;
     private static final Path DIR = Path.of(System.getProperty("user.home"), "killer560s-mod-logs", "ap3finder-1112",
@@ -95,6 +99,9 @@ final class SimAp3Trace1112 {
     private static void tick(ClientGameTestContext ctx) {
         if (!video) {
             ctx.waitTick();
+            if (verify) {
+                SimS3Verify1201.sample(ctx);
+            }
             return;
         }
         int before = ctx.computeOnClient(mc -> mc.player == null ? 0 : mc.player.tickCount);
@@ -166,6 +173,23 @@ final class SimAp3Trace1112 {
         }
     }
 
+    /** 1201-sim-s3-verify: the given route and picks from S3's start, as a Healer, sampled every tick by {@link SimS3Verify1201}. */
+    static void verifyRoute(ClientGameTestContext ctx, List<String> f, Path route, Path picks) throws Exception {
+        boolean strafeWas = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.call(ModUnderTest.config(Ap3RuntimeTests.CONFIG),
+                "isStrafe45", new Class<?>[]{}, new Object[]{}));
+        verify = true;
+        routeOverride = route;
+        picksOverride = picks;
+        try {
+            route(ctx, f, "route s3v sec S3 start 2.5,109,105.5,-180,0 levers 2,122,55/14,122,55 gate 3 term PANES arrow 20 miny 100 maxt 330".split(" "));
+        } finally {
+            verify = false;
+            routeOverride = picksOverride = null;
+            SimBossTests.cleanup(ctx);
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setStrafe45", strafeWas));
+        }
+    }
+
     private static String opt(String[] p, String key, String def) {
         for (int i = 2; i + 1 < p.length; i++) {
             if (p[i].equals(key)) {
@@ -196,6 +220,10 @@ final class SimAp3Trace1112 {
         List<BlockPos> air = blocks(dig == null ? null : DIR.resolve(dig));
         if (video) {
             SimLeapSpots1117.pick(ctx, "TANK"); // the LEAP node's default class is Mage: as a Mage himself there is none to leap to
+        }
+        if (verify) {
+            SimLeapSpots1117.pick(ctx, "HEALER");
+            SimLeap1116.setTeammates(ctx, 4); // the other four classes, so the Mage the leap goes to is there
         }
         SimBossTests.start(ctx, opt(p, "sec", "S2"), true);
         ctx.waitTicks(40);
@@ -451,7 +479,7 @@ final class SimAp3Trace1112 {
 
     private static void route(ClientGameTestContext ctx, List<String> f, String[] p) throws Exception {
         String name = p[1];
-        Path route = DIR.resolve(name + ".json");
+        Path route = routeOverride != null ? routeOverride : DIR.resolve(name + ".json");
         boolean strafe = !"0".equals(opt(p, "strafe", "1"));
         double[] at = {60.5, 132, 139, 117, 46.3};
         String st = opt(p, "start", null);
@@ -462,7 +490,7 @@ final class SimAp3Trace1112 {
             }
         }
         boolean hasBoom = Files.readString(route).contains("\"BOOM\"");
-        List<BlockPos> pickList = blocks(DIR.resolve(name + ".picks"));
+        List<BlockPos> pickList = blocks(picksOverride != null ? picksOverride : DIR.resolve(name + ".picks"));
         begin(ctx, p);
         String file = "trace-" + name + ".json";
         ctx.runOnClient(mc -> {
@@ -477,7 +505,7 @@ final class SimAp3Trace1112 {
                 ModUnderTest.call(la, "setSectionLevers", new Class<?>[]{boolean.class}, new Object[]{true});
                 ModUnderTest.call(la, "setSectionLeversEarly", new Class<?>[]{boolean.class}, new Object[]{true});
                 ModUnderTest.call(la, "setRange", new Class<?>[]{double.class}, new Object[]{REACH});
-                if (video) {
+                if (video || verify) {
                     // the S3 levers (2,122,55 / 14,122,55) are Secret Aura's boss levers, not Lever Aura's
                     ModUnderTest.call(cu, "setSecretAuraEnabled", new Class<?>[]{boolean.class}, new Object[]{true});
                     ModUnderTest.call(cu, "setAuraLevers", new Class<?>[]{boolean.class}, new Object[]{true});
@@ -493,7 +521,7 @@ final class SimAp3Trace1112 {
                 ModUnderTest.staticCall(Ap3RuntimeTests.STORE, "reload");
                 ModUnderTest.staticCall("com.killer560.hub.roomsim.SimItems", "give",
                         new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, "SUPERBOOM_TNT"});
-                if (video) { // the LEAP node needs a Spirit Leap in the hotbar
+                if (video || verify) { // the LEAP node needs a Spirit Leap in the hotbar
                     net.minecraft.world.item.ItemStack leap = (net.minecraft.world.item.ItemStack) ModUnderTest.staticCall(
                             "com.killer560.hub.roomsim.SimItems", "build", new Class<?>[]{String.class}, new Object[]{"INFINITE_SPIRIT_LEAP"});
                     var srv = mc.getSingleplayerServer();
@@ -522,6 +550,9 @@ final class SimAp3Trace1112 {
             tick(ctx);
         }
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", true));
+        if (verify) {
+            SimS3Verify1201.arm(ctx, mark);
+        }
         out.add(ctx.computeOnClient(mc -> row(mc, "S -1")));
         ctx.runOnClient(mc -> events(mc, -1, out));
         int charges = 20, rc = 0;
@@ -576,7 +607,9 @@ final class SimAp3Trace1112 {
         ctx.waitTicks(5);
         int arch = hasBoom ? SimBossTests.gateCells(ctx, Integer.parseInt(opt(p, "gate", "2")))[0] : -1;
         out.add("END arch " + arch + " " + ctx.computeOnClient(mc -> row(mc, "F")));
-        Files.write(DIR.resolve(name + ".trace"), out);
+        if (!verify) {
+            Files.write(DIR.resolve(name + ".trace"), out);
+        }
         say("route " + name + ": " + out.size() + " lines");
     }
 
