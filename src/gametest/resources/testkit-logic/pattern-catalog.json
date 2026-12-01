@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T03:15:16",
- "modSource": "lane-scorecalc-boss-1130",
- "modGitSha": "e20b8cd43f2d3ffe618abc06ef507da79127a23b",
+ "generatedAt": "2026-12-01T03:11:30",
+ "modSource": "lane-bloodhl-1130",
+ "modGitSha": "ac7e98d51fa6676e38f5921de5e012eaa1000323",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
@@ -10808,10 +10808,10 @@
    "index": null,
    "file": "src/main/java/com/killer560/hub/scorecalc/ScoreCalculatorFeature.java",
    "line": 96,
-   "regex": "Cleared: (\\d+)%(?: \\((\\d+)\\))?",
+   "regex": "Cleared: (\\d+)%",
    "flags": null,
    "kind": "field",
-   "expr": "\"Cleared: (\\\\d+)%(?: \\\\((\\\\d+)\\\\))?\""
+   "expr": "\"Cleared: (\\\\d+)%\""
   },
   {
    "id": "scorecalc.ScoreCalculatorFeature#SIDEBAR_ELAPSED",
@@ -10903,7 +10903,7 @@
    "field": "PUZZLE_SOLVED",
    "index": null,
    "file": "src/main/java/com/killer560/hub/scorecalc/ScoreCalculatorFeature.java",
-   "line": 160,
+   "line": 158,
    "regex": "^PUZZLE SOLVED! (?:\\[[^\\]]{1,20}\\] )?[A-Za-z0-9_]{1,16} ([^!]{1,80})! Good job!$",
    "flags": null,
    "kind": "field",
@@ -10915,7 +10915,7 @@
    "field": "TTT_WORD",
    "index": null,
    "file": "src/main/java/com/killer560/hub/scorecalc/ScoreCalculatorFeature.java",
-   "line": 166,
+   "line": 164,
    "regex": "\\bttt\\b",
    "flags": null,
    "kind": "field",
@@ -10927,7 +10927,7 @@
    "field": "DONE_WORD",
    "index": null,
    "file": "src/main/java/com/killer560/hub/scorecalc/ScoreCalculatorFeature.java",
-   "line": 167,
+   "line": 165,
    "regex": "solved|done|complete|finished",
    "flags": null,
    "kind": "field",
