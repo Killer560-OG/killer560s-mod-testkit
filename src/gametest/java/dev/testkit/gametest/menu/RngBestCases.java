@@ -183,7 +183,7 @@ final class RngBestCases {
 
             // 10 is 500/pt, 11 is 300/pt, 12 has no price, 13 ties 10 (500/pt) and loses to the first slot.
             set(c, "setHighlightBest", true);
-            clock(c, 300L); // pulse at full strength, so the opaque-border check below holds
+            clock(c, 750L); // pulse trough: the border is exactly the accent, so the border check below holds
             c.ctx().waitTicks(30);
             boolean[] on = marked(c, BazaarReskinCases.shot(c, "best-10"));
             c.check(on[10] && count(on) == 1, "default prices: only slot 10 should change, " + which(on));
@@ -199,7 +199,7 @@ final class RngBestCases {
             c.check(px[0] > px[1] && px[1] > px[3] && px[2] > px[3] && px[4] == px[0],
                     "pulse samples at 300/0/600/900/1500 ms should be peak > mid > trough and wrap: " + java.util.Arrays.toString(px));
             c.check(px[3] > 0 && px[3] < px[0] * 0.9, "trough must be dimmer than the peak but still drawn: " + java.util.Arrays.toString(px));
-            clock(c, 300L);
+            clock(c, 750L);
             c.ctx().waitTicks(3);
             prices(c, 9_000_000L, true); // Critical VII is now 900/pt
             c.ctx().waitTicks(30);
@@ -248,7 +248,7 @@ final class RngBestCases {
             cfg.set(CFG, "Enabled", true).set(CFG, "HighlightBest", true);
             c.hx().sidebar("§e§lSKYBLOCK", "§710/31/26 §8m12AB", "", " §7⏣ §bHub", "", "§ewww.hypixel.net");
             prices(c, 9_000_000L, true);
-            clock(c, 300L);
+            clock(c, 750L);
             MenuKit.reset(c);
             MenuKit.show(c, menu(p2, "Critical VII"));
             MenuKit.awaitScreen(c, p2, 100);
