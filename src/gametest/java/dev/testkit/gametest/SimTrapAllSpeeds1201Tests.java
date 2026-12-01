@@ -394,6 +394,12 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
             for (int i = 0; i < 40 && !ctx.computeOnClient(mc -> mc.player.onGround()); i++) {
                 ctx.waitTicks(1);
             }
+            for (int i = 0; i < 60 && ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
+                    "roomAtWorld", new Class<?>[]{double.class, double.class}, new Object[]{mc.player.getX(), mc.player.getZ()}))
+                    != trapRoom; i++) {   // the live map must have him back in the trap, or the route stops "left the room"
+                ctx.waitTicks(1);
+            }
+            ctx.waitTicks(10);
             mark = LogTap.mark();
             started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(ROUTE_EXEC, "start",
                     new Class<?>[]{route.getClass(), frame.getClass(), node.getClass()}, new Object[]{route, frame, node}));
