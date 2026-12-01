@@ -80,17 +80,74 @@ final class SimDevPractice1118 {
         ctx.waitTicks(10);
     }
 
-    /** The Restart button: block, label and reach (checked on the client) and a press of it. */
+    private static int[][] buttonsAt() {
+        return (int[][]) call(PRACTICE, "buttonsAt");
+    }
+
+    /** Every Restart button (simrestart-1201): a wall stone button on the client, facing as the owner asked, a label near, in reach. */
     private static void checkButton(ClientGameTestContext ctx, List<String> f, String what) {
-        int[] b = buttonAt();
-        BlockPos pos = new BlockPos(b[0], b[1], b[2]);
-        expect(f, what + ": Restart button is a stone button on the client",
-                ctx.computeOnClient(mc -> mc.level.getBlockState(pos).is(Blocks.STONE_BUTTON)), true);
-        boolean label = ctx.computeOnClient(mc -> mc.level.getEntitiesOfClass(ArmorStand.class, new AABB(pos).inflate(1.5)).stream()
+        int[][] all = buttonsAt();
+        boolean ss = what.equals("SS");
+        expect(f, what + ": " + (ss ? "two" : "one") + " Restart button(s)", all.length, ss ? 2 : 1);
+        for (int[] b : all) {
+            BlockPos pos = new BlockPos(b[0], b[1], b[2]);
+            Direction want = ss ? Direction.SOUTH : Direction.NORTH;
+            expect(f, what + ": button " + pos.toShortString() + " is a stone button on a wall facing " + want,
+                    ctx.computeOnClient(mc -> {
+                        var st = mc.level.getBlockState(pos);
+                        return st.is(Blocks.STONE_BUTTON)
+                                && st.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.ATTACH_FACE)
+                                == net.minecraft.world.level.block.state.properties.AttachFace.WALL
+                                && st.getValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING) == want
+                                && mc.level.getBlockState(pos.relative(want.getOpposite())).isSolid();
+                    }), true);
+            double d = ctx.computeOnClient(mc -> mc.player.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(pos)));
+            expect(f, what + ": the button is within reach (" + String.format(Locale.ROOT, "%.1f", d) + ")", d < (ss ? 6.0 : 3.5), true);
+        }
+        if (ss) {
+            // both sit on the +z face of an emerald block (the two stacked emerald blocks at x 111, z 96)
+            for (int[] b : all) {
+                expect(f, what + ": the block behind " + b[1] + " is emerald",
+                        ctx.computeOnClient(mc -> mc.level.getBlockState(new BlockPos(b[0], b[1], b[2] - 1)).is(Blocks.EMERALD_BLOCK)), true);
+            }
+        }
+        BlockPos near = new BlockPos(all[0][0], all[0][1], all[0][2]);
+        boolean label = ctx.computeOnClient(mc -> mc.level.getEntitiesOfClass(ArmorStand.class, new AABB(near).inflate(3.0)).stream()
                 .anyMatch(s -> s.getCustomName() != null && s.getCustomName().getString().contains("Restart")));
         expect(f, what + ": a 'Restart' label floats over it", label, true);
-        double d = ctx.computeOnClient(mc -> mc.player.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(pos)));
-        expect(f, what + ": the button is within reach (" + String.format(Locale.ROOT, "%.1f", d) + ")", d < 3.5, true);
+        if (!ss) {
+            // lowered: the label stand's feet are at or below the button's block (was 0.45 above it)
+            double y = ctx.computeOnClient(mc -> mc.level.getEntitiesOfClass(ArmorStand.class, new AABB(near).inflate(3.0)).stream()
+                    .filter(s -> s.getCustomName() != null && s.getCustomName().getString().contains("Restart")).findFirst().get().getY());
+            expect(f, what + ": the label sits lower (" + y + " vs button " + near.getY() + ")", y - near.getY() < 0.2, true);
+        }
+    }
+
+    /** Puts a fake attempt into the client solvers, so a restart that really clears them is visible. */
+    private static void fakeSolverState(ClientGameTestContext ctx, boolean ss) {
+        ctx.runOnClient(mc -> {
+            try {
+                String cls = ss ? "com.killer560.hub.simonsays.SimonSaysFeature" : "com.killer560.hub.i4sensors.I4SolverFeature";
+                var fld = Class.forName(cls).getDeclaredField(ss ? "clickInOrder" : "hits");
+                fld.setAccessible(true);
+                ((java.util.Collection<Object>) fld.get(null)).add(new BlockPos(1, 2, 3));
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
+    private static int solverSize(ClientGameTestContext ctx, boolean ss) {
+        return ctx.computeOnClient(mc -> {
+            try {
+                String cls = ss ? "com.killer560.hub.simonsays.SimonSaysFeature" : "com.killer560.hub.i4sensors.I4SolverFeature";
+                var fld = Class.forName(cls).getDeclaredField(ss ? "clickInOrder" : "hits");
+                fld.setAccessible(true);
+                return ((java.util.Collection<?>) fld.get(null)).size();
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
     }
 
     /** A picture for the owner (kept in the report's screenshots folder). */
@@ -100,8 +157,13 @@ final class SimDevPractice1118 {
     }
 
     private static void pressRestart(ClientGameTestContext ctx) {
-        int[] b = buttonAt();
-        useBlock(ctx, new BlockPos(b[0], b[1], b[2]), Direction.UP);
+        pressRestart(ctx, 0);
+    }
+
+    private static void pressRestart(ClientGameTestContext ctx, int which) {
+        int[] b = buttonsAt()[which];
+        boolean ss = num("dev") == 1;
+        useBlock(ctx, new BlockPos(b[0], b[1], b[2]), ss ? Direction.SOUTH : Direction.NORTH);
         // Wait for the server to take the press (under load it came after a fixed 6 ticks, and the next step read the old run):
         // a restart clears the counts and the finish, and Simon Says' timer (i4 starts its next attempt at once).
         until(ctx, "the restart taken", mc -> {
@@ -228,7 +290,10 @@ final class SimDevPractice1118 {
         useBlock(ctx, SS_START, Direction.EAST);
         until(ctx, "SS input", mc -> (Boolean) call(DEVICES, "ssInput"), 200);
         expect(f, "SS mid-attempt: the timer is running", flag("started"), true);
-        pressRestart(ctx);
+        fakeSolverState(ctx, true);
+        expect(f, "SS: the solver holds progress before the restart", solverSize(ctx, true) > 0, true);
+        pressRestart(ctx, 1);
+        expect(f, "SS second button: the solver progress is wiped", solverSize(ctx, true) == 0, true);
         expect(f, "SS mid-attempt restart: device IDLE", call(DEVICES, "ssState"), "IDLE");
         expect(f, "SS mid-attempt restart: timer cleared (started=" + flag("started") + ")", flag("started"), false);
         expect(f, "SS mid-attempt restart: no input window left", call(DEVICES, "ssInput"), false);
@@ -308,7 +373,10 @@ final class SimDevPractice1118 {
         expect(f, "i4 mid-attempt: target 1", hitLit(ctx, 0), true);
         expect(f, "i4 mid-attempt: target 2", hitLit(ctx, 1), true);
         expect(f, "i4 mid-attempt: two hits counted", String.valueOf(call(DEVICES, "describe")).contains("target=2/9"), true);
+        fakeSolverState(ctx, false);
+        expect(f, "i4: the solver holds a hit before the restart", solverSize(ctx, false) > 0, true);
         pressRestart(ctx);
+        expect(f, "i4 restart: the solver hits are wiped", solverSize(ctx, false), 0);
         expect(f, "i4 mid-attempt restart: back to 0/9", String.valueOf(call(DEVICES, "describe")).contains("target=0/9"), true);
         expect(f, "i4 mid-attempt restart: counts cleared", num("arrowHits") + "/" + num("targets"), "0/0");
         expect(f, "i4 mid-attempt restart: the attempt starts over", until(ctx, "first target", mc -> call(DEVICES, "litTarget") != null, 200), true);
