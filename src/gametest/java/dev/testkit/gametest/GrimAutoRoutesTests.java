@@ -396,6 +396,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // 30 s, his actions in the split tick, and his actions in the tick Auto Charge starts and the tick it ends.
             // A legit jar gives every one of them a PASS row of its own: Auto Charge there charges nothing (cheatOr).
             s.test("62-argrim-1126-autocharge-off-legit-absent", GrimAutoRoutesTests::caseAutoChargeOff); // runs on legit too (Scenario.legitSkip)
+            s.test("62-argrim-1201-autocharge-noboss", c -> cheatOr(c, () -> caseAutoChargeBoss(c)));
             for (int sec : new int[]{1, 5, 30}) {
                 s.test("62-argrim-1126-autocharge-map-" + sec + "s", c -> cheatOr(c, () -> withAutoCharge(ctxOf(c), sec * 20,
                         () -> caseMapChain(c, true, null, true))));
@@ -4908,6 +4909,51 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         } finally {
             autoChargeSet(ctx, false, false);
             chainSettings(ctx, null);
+        }
+    }
+
+    /** 62-argrim-1201-autocharge-noboss (accharge-noboss-1201): Auto Charge charges in the clear, ends when the boss starts and never starts in it. */
+    private static void caseAutoChargeBoss(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        boolean bossOn = false;
+        try {
+            ctx.runOnClient(mc -> {
+                ModUnderTest.call(ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig"), "setMultiWarps",
+                        new Class<?>[]{boolean.class}, new Object[]{true});
+                tickSplit(true);
+                dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setChatMessages", false);
+                dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", true);
+            });
+            autoChargeSet(ctx, true, true);
+            ctx.waitTicks(40);
+            boolean clearRan = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive")));
+            long bank = chargeNum(ctx, "banked");
+            bossOn = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.secrets.DungeonState", "toggleSimOverride")));
+            ctx.waitTicks(40);
+            boolean bossRan = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive")));
+            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.secrets.DungeonState", "toggleSimOverride"));
+            bossOn = false;
+            ctx.waitTicks(40);
+            boolean backRan = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive")));
+            String line = "autocharge-noboss: clear -> charging " + clearRan + " (bank " + bank + "); boss -> charging " + bossRan
+                    + "; clear again -> charging " + backRan;
+            println(line);
+            c.note(line);
+            check(clearRan && bank > 0, "Auto Charge did not charge in the clear (bank " + bank + ")");
+            check(!bossRan, "Auto Charge kept charging in the boss");
+            check(backRan, "Auto Charge did not charge again after the boss ended");
+        } finally {
+            if (bossOn) {
+                ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.secrets.DungeonState", "toggleSimOverride"));
+            }
+            autoChargeSet(ctx, false, false);
+            ctx.runOnClient(mc -> {
+                tickSplit(false);
+                ModUnderTest.call(ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig"), "setMultiWarps",
+                        new Class<?>[]{boolean.class}, new Object[]{false});
+                ModUnderTest.staticCall(CHARGE, "reset", new Class<?>[]{String.class}, new Object[]{"test teardown"});
+                dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", false);
+            });
         }
     }
 
