@@ -6271,7 +6271,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     both = l.substring(l.indexOf("node, Both: "));
                 }
                 if (l.contains("CRYPT") || l.contains("Both")) {
-                    println("both-" + label + " log: " + l.replaceAll("^.*?\[AutoRoutes\]", "[AutoRoutes]"));
+                    println("both-" + label + " log: " + l.replaceAll("^.*?\\[AutoRoutes\\]", "[AutoRoutes]"));
                 }
             }
             int alive = clientCryptMobs(ctx).size();
