@@ -37,7 +37,7 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
             "re-plan:", "planned ahead", "server correction", "refused after", "walk stopped after"};
     private static final int MAX_TICKS = 700;
     /** New Trap's exit pair ends past the door: the route stops as he leaves the room at its last steps ("at step 145/146"). */
-    private static final java.util.regex.Pattern EXIT_STOP = java.util.regex.Pattern.compile("at step (\d+)/(\d+)");
+    private static final java.util.regex.Pattern EXIT_STOP = java.util.regex.Pattern.compile("at step (\\d+)/(\\d+)");
     /** The dig column under New Trap's node #6 (room-relative top 27.5, 89, 14.5 down 18) as the floor first has it, put back before each #7 -> #8 play. */
     private static net.minecraft.core.BlockPos columnTop;
     private static net.minecraft.world.level.block.state.BlockState[] column;
