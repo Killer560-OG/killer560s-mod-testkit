@@ -152,11 +152,18 @@ public class SimApRoomPick1130Tests implements FabricClientGameTest {
             }
             if (openAt < 0 && !ctx.computeOnClient(mc -> SimAp1126Tests.locked(witherDoor))) {
                 openAt = t;
-                mark = LogTap.mark();   // the picks after the door opened
-                continue;
             }
             if (openAt >= 0 && nextPick == null) {
-                for (String l : log) {
+                // The first pick after the last wither door opened (the pick can land in the very tick the door reads
+                // open, so the whole log is read, never a mark taken after it: first rerun 11-30).
+                int from = -1;
+                for (int i = 0; i < log.size(); i++) {
+                    if (log.get(i).contains("[AutoSecret] the wither door at cell") && log.get(i).contains(" is open (")) {
+                        from = i;
+                    }
+                }
+                for (int i = from + 1; from >= 0 && i < log.size(); i++) {
+                    String l = log.get(i);
                     if (l.contains("[Autopilot] decide") && l.contains("| pick ") && !l.contains("pick DOOR")) {
                         nextPick = l.substring(l.indexOf("| pick ") + 7);
                         break;
