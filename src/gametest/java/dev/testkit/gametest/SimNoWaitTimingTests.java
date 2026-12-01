@@ -15,6 +15,7 @@ import java.util.List;
  * click -> use, sneak -> warp use, landing -> next action, and ready -> click must each be 1 tick, and the puzzle autos'
  * {@code TurnFirst} must never wait on the auto's own camera. Which of those a room must have measured is listed per
  * case: a room that never clicks a block has no click pairs to judge.
+ * Ice rooms (93-solve-icepath-timing, 93-solve-icefill-timing): the reward chest warp is the one that waits 1 tick for the sneak.
  */
 public final class SimNoWaitTimingTests {
 
