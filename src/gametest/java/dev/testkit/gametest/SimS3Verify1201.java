@@ -33,8 +33,8 @@ final class SimS3Verify1201 {
     static final String CORE = "1201-sim-s3-core";
     private static final BlockPos LOW = new BlockPos(2, 122, 55);
     private static final BlockPos HIGH = new BlockPos(14, 122, 55);
-    /** The Mage's S3 leap spot (SimLeapSpots1117). */
-    private static final double[] MAGE_SPOT = {54.5, 115.0625, 50.5};
+    /** The Mage's S4 leap spot (BossLeapSpots, Goldor row 4): the leap goes out on the tick S3 ends, so it is the S3-to-S4 leap. */
+    private static final double[] MAGE_SPOT = {54.367, 115.0, 58.454};
     private static final String SECTIONS = "com.killer560.hub.leveraura.P3SectionTracker";
     private static final String PARTY = "com.killer560.hub.leapmenu.PartyTracker";
     private static final java.lang.reflect.Method HIT = hitMethod();
@@ -81,6 +81,12 @@ final class SimS3Verify1201 {
             }
             return p.getClass().getSimpleName();
         };
+        // The four Sim Teammates stand in for the party: they finish the S3 terminals the route does not (T1, T3, T4), so the section
+        // can end the way a real S3 does - on the player's last objective - and P3 reaches section 4.
+        for (String label : new String[]{"T1", "T3", "T4"}) {
+            SimBossTests.serverRun(ctx, sv -> ModUnderTest.staticCall("com.killer560.hub.bosssim.BossStations", "testComplete",
+                    new Class<?>[]{net.minecraft.server.MinecraftServer.class, int.class, String.class}, new Object[]{sv, 3, label}));
+        }
         ctx.runOnClient(mc -> WireCapture.start());
         armed = true;
     }
@@ -205,7 +211,7 @@ final class SimS3Verify1201 {
         SimBossTests.expect(f, "the boom (a dig of the gate) went out", boom >= 0, true);
         SimBossTests.expect(f, "the leap's use_item went out", leap >= 0, true);
         SimBossTests.expect(f, "gate chat line within 2 ticks of the boom", gateChat >= boom && gateChat <= boom + 2, true);
-        SimBossTests.expect(f, "the leap landed on the Mage's S3 spot", landed >= 0, true);
+        SimBossTests.expect(f, "the leap landed on the Mage's S4 spot (the leap goes out once S3 is done)", landed >= 0, true);
         if (strict) {
             SimBossTests.expect(f, "P3 reached section 4 (S3 done)", section4 >= 0, true);
             SimBossTests.expect(f, "boom, low lever, high lever and leap on four different ticks",
