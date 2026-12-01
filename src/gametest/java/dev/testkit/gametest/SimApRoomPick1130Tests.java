@@ -155,10 +155,11 @@ public class SimApRoomPick1130Tests implements FabricClientGameTest {
             }
             if (openAt >= 0 && nextPick == null) {
                 // The first pick after the last wither door opened (the pick can land in the very tick the door reads
-                // open, so the whole log is read, never a mark taken after it: first rerun 11-30).
+                // open, so the whole log is read, never a mark taken after it: first rerun 11-30). Only THIS door's line counts:
+                // an earlier wither door on the way opens first, and the door reads open a tick before its line (rerun 2).
                 int from = -1;
                 for (int i = 0; i < log.size(); i++) {
-                    if (log.get(i).contains("[AutoSecret] the wither door at cell") && log.get(i).contains(" is open (")) {
+                    if (log.get(i).contains("[AutoSecret] the wither door at cell " + witherDoor + " is open (")) {
                         from = i;
                     }
                 }
