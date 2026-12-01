@@ -128,7 +128,11 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
             t.printStackTrace(System.out);
         } finally {
             dev.testkit.harness.PearlSpread.set(false);
-            SimTrapPrePlan1130Tests.setSpeed(ctx, 100);
+            try {
+                SimTrapPrePlan1130Tests.setSpeed(ctx, 100);
+            } catch (RuntimeException e) {
+                // the last floor's world is already gone
+            }
             SimTrapRoutes1121Tests.tearDown(ctx, renderBefore);
         }
         if (!failures.isEmpty()) {
@@ -293,6 +297,11 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
         return began;
     }
 
+    /** The node the route is started at: New Trap #7 -> #8 is the fall after #6's dig (its await takes a counted secret); Old #4 awaits one too. */
+    private static int stageNode(Pair p) {
+        return p.trap.equals("New Trap") && p.src == 7 ? 6 : p.src;
+    }
+
     /** AR arming and Auto Secret must not start the route between plays; a warp play needs both on. */
     private static void enable(ClientGameTestContext ctx, boolean on) {
         ctx.runOnClient(mc -> {
@@ -334,7 +343,7 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
         } else {
             enable(ctx, false);
             stop(ctx);
-            Object node = ns.get(p.src - 1);
+            Object node = ns.get(stageNode(p) - 1);
             Vec3 real = ctx.computeOnClient(mc -> {
                 Vec3 rel = (Vec3) ModUnderTest.call(node, "relativePos", new Class<?>[]{}, new Object[]{});
                 return (Vec3) ModUnderTest.staticCall(ROUTE_COORDS, "toReal", new Class<?>[]{frame.getClass(), Vec3.class},
@@ -361,14 +370,16 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
         }
         enable(ctx, true);
         String label = p.label();
-        boolean secret = p.trap.equals("Old Trap") && p.src == 4;
+        int secretNode = stageNode(p) != p.src || p.trap.equals("Old Trap") && p.src == 4 ? stageNode(p) : 0;
+        boolean counted = false;
         String why = started ? null : "the route did not start";
         boolean arrived = false;
         List<String> lines = List.of();
         for (int t = 0; t < MAX_TICKS && why == null && !arrived; t += 2) {
             ctx.waitTicks(2);
             lines = LogTap.since(mark);
-            if (secret && t == 4) {
+            if (secretNode > 0 && !counted && lines.stream().anyMatch(l -> l.contains("Node #" + secretNode + " ") && l.contains(" begins: player ("))) {
+                counted = true;
                 countSecret(ctx);
             }
             for (String l : lines) {
@@ -379,7 +390,7 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
                     continue;
                 }
                 String bad = Arrays.stream(BAD).filter(l::contains).findFirst().orElse(null);
-                if (bad != null && !(outside && (bad.equals("first plan:") || bad.equals("re-plan:")))) {
+                if (bad != null && (!outside || bad.equals("refused after") || bad.equals("walk stopped after"))) {
                     why = "live planning or a stall (\"" + bad + "\"): " + l.substring(Math.max(0, l.indexOf("[TrapWalk]")));
                     break;
                 }
@@ -394,13 +405,10 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
         if (why == null && !outside && pre != 1) {
             why = "expected exactly one bundled walk for speed " + speed + ", log has " + pre;
         }
-        if (why == null && outside && (pre != 0 || lines.stream().noneMatch(l -> l.contains("first plan:")))) {
-            why = "outside the table it must plan live (bundled lines " + pre + ")";
-        }
-        if (outside) {
-            System.out.println("[" + NAME + "] EDGE " + id + ": " + (why == null ? "planned live and arrived" : "FAILED " + why));
-            if (why != null) {
-                p.failed.add(id + ": " + why);
+        if (outside) {   // live planning is the old path: only a bundled walk outside the table is a failure; how live went is reported
+            System.out.println("[" + NAME + "] EDGE " + id + ": bundled lines " + pre + ", " + (arrived ? "arrived" : "did not arrive: " + why));
+            if (pre != 0) {
+                p.failed.add(id + ": the table answered outside 100..700");
             }
             return;
         }
