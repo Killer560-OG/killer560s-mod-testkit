@@ -151,6 +151,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1129-batvanish", "96-ar-1129-batgone",
             // crypt-aim (2026-10-15): a Spirit Sceptre crypt node aims at each crypt mob, two uses each
             "96-ar-1015-cryptaim",
+            // arweapon-both-1201: Crypt Weapon Both picks the Hyperion in its blast, the sceptre outside it or at low mana
+            "96-ar-1201-both-hype", "96-ar-1201-both-sceptre-out", "96-ar-1201-both-lowmana",
             "96-ar-edit", "96-ar-dbedit", "96-ar-mapopen", "96-ar-mapopen-aim", "96-ar-398-startawait",
             "96-ar-405-crypt-mapopen", "96-ar-405-startwarp", "96-ar-path", "96-ar-screen", "96-ar-rotate",
             // sim-world (2026-10-11)
@@ -444,6 +446,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1130-ar-item-absent" -> ArMainServerCases.itemAbsent(ctx);
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
+                        case "96-ar-1201-both-hype" -> caseWeaponBoth(ctx, "hype", 18, "Hyperion", "Wither Impact", false);
+                        case "96-ar-1201-both-sceptre-out" -> caseWeaponBoth(ctx, "sceptre-out", 23, "Spirit Sceptre", "Spirit Sceptre", false);
+                        case "96-ar-1201-both-lowmana" -> caseWeaponBoth(ctx, "lowmana", 18, "Spirit Sceptre", "Spirit Sceptre", true);
                         case "96-ar-1128-cryptnokill" -> caseCryptNoKill(ctx);
                         case "96-ar-1129-simskipkills" -> caseSimSkipKills(ctx);
                         case "96-ar-1013-breakerfall" -> caseBreakerFall(ctx);
@@ -6217,6 +6222,74 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             setArEnum(ctx, "setKillMimic", "KillMimic", "OFF");
             killMimicOnServer(ctx);
             ctx.waitTicks(10);
+        }
+    }
+
+    /**
+     * 96-ar-1201-both-* (killer560, 2026-12-01: Crypt Weapon "Both"). A lone crypt node at (15, 15) with the Hyperion and the
+     * Spirit Sceptre in the hotbar and one sim crypt mob already standing at x {@code mobX} (3 blocks out = inside the
+     * Hyperion's blast, 8 = outside it). The server's own use lines say which item went out ("[Sim] Wither Impact at" /
+     * "[Sim] Spirit Sceptre at"): all of them must be {@code serverTag}'s, at least one, the node's Both line must name
+     * {@code expect}, and the crypt mob must be dead with the node finished. {@code lowMana}: the action bar reads 100/2000
+     * mana first, so the mob in the blast still gets the sceptre.
+     */
+    private void caseWeaponBoth(ClientGameTestContext ctx, String label, int mobX, String expect, String serverTag,
+                                boolean lowMana) {
+        resetRoutes(ctx);
+        clearSecretBats(ctx);
+        clearCryptMobs(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        giveSlot(ctx, 4, "HYPERION");
+        giveSlot(ctx, 5, "BAT_WAND");
+        int attack0 = ctx.computeOnClient(mc -> ModUnderTest.getInt(ModUnderTest.config(AR_CONFIG), "getCryptAttackTicks"));
+        try {
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks", 200));
+            setArEnum(ctx, "setCryptWeapon", "CryptWeapon", "BOTH");
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
+            writeRoute(ctx, List.of(cryptNode(15, 15, 0f, 30f, true, 0)));
+            waitFor(ctx, 40, () -> !running(ctx));
+            spawnCryptMob(ctx, mobX, 15);
+            check(waitFor(ctx, 60, () -> clientCryptMobs(ctx).size() == 1), "the crypt mob never stood in the client's world");
+            if (lowMana) {
+                ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.playerstats.PlayerStatsFeature",
+                        "noteManaShort", new Class<?>[]{String.class}, new Object[]{"§b100/2000✎ Mana"}));
+            }
+            long m = LogTap.mark();
+            check(arm(ctx, 15, 15, 0f, 30f), "the crypt node did not start");
+            boolean done = waitFor(ctx, 260, () -> logHas(m, "\" complete") || logHas(m, "up, moving on"));
+            int hype = 0;
+            int sceptre = 0;
+            String both = null;
+            for (String l : LogTap.since(m)) {
+                if (l.contains("[STDOUT]")) {
+                    continue;
+                }
+                hype += l.contains("[Sim] Wither Impact at") ? 1 : 0;
+                sceptre += l.contains("[Sim] Spirit Sceptre at") ? 1 : 0;
+                if (l.contains("node, Both: ")) {
+                    both = l.substring(l.indexOf("node, Both: "));
+                }
+                if (l.contains("CRYPT") || l.contains("Both")) {
+                    println("both-" + label + " log: " + l.replaceAll("^.*?\[AutoRoutes\]", "[AutoRoutes]"));
+                }
+            }
+            int alive = clientCryptMobs(ctx).size();
+            println("both-" + label + ": server Wither Impact " + hype + ", Spirit Sceptre " + sceptre + ", mob alive " + alive
+                    + ", done " + done + ", choice " + both);
+            check(both != null && both.startsWith("node, Both: " + expect), "Both chose " + both + ", expected " + expect);
+            int own = "Wither Impact".equals(serverTag) ? hype : sceptre;
+            int other = "Wither Impact".equals(serverTag) ? sceptre : hype;
+            check(own >= 1, "the server took no " + serverTag + " use (the feature did not act)");
+            check(other == 0, "the server also took " + other + " use(s) of the other item");
+            check(alive == 0, "the crypt mob is still alive");
+            check(done, "the crypt node did not finish");
+        } finally {
+            stopRoute(ctx);
+            clearCryptMobs(ctx);
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks", attack0));
+            setArEnum(ctx, "setCryptWeapon", "CryptWeapon", "HYPERION");
+            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.playerstats.PlayerStatsFeature", "resetManaReading"));
         }
     }
 

@@ -591,6 +591,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1121-batpresent", c -> caseBatPresent(c, null)); // batnode-spawned-1121
             s.test("62-argrim-1121-batpresent-same-use", c -> caseBatPresent(c, dev.testkit.gametest.SameTick.Act.USE));
             s.test("62-argrim-1121-batpresent-same-swap", c -> caseBatPresent(c, dev.testkit.gametest.SameTick.Act.SWAP));
+            // arweapon-both-1201: Bat Weapon Both on a 100-health bat inside / outside the Hyperion blast; his own actions in the node tick
+            s.test("62-argrim-1201-both-hype", c -> caseBatBoth(c, null, true));
+            s.test("62-argrim-1201-both-hype-same-use", c -> caseBatBoth(c, dev.testkit.gametest.SameTick.Act.USE, true));
+            s.test("62-argrim-1201-both-hype-same-attack", c -> caseBatBoth(c, dev.testkit.gametest.SameTick.Act.ATTACK, true));
+            s.test("62-argrim-1201-both-hype-same-swap", c -> caseBatBoth(c, dev.testkit.gametest.SameTick.Act.SWAP, true));
+            s.test("62-argrim-1201-both-hype-same-tp", c -> caseBatBoth(c, dev.testkit.gametest.SameTick.Act.TP, true));
+            s.test("62-argrim-1201-both-sceptre", c -> caseBatBoth(c, null, false));
+            s.test("62-argrim-1201-both-sceptre-same-use", c -> caseBatBoth(c, dev.testkit.gametest.SameTick.Act.USE, false));
+            s.test("62-argrim-1201-both-sceptre-same-attack", c -> caseBatBoth(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+            s.test("62-argrim-1201-both-sceptre-same-swap", c -> caseBatBoth(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+            s.test("62-argrim-1201-both-sceptre-same-tp", c -> caseBatBoth(c, dev.testkit.gametest.SameTick.Act.TP, false));
             s.test("62-argrim-mimic", GrimAutoRoutesTests::caseMimic);
             s.test("62-argrim-1115-armaster-onetry", GrimAutoRoutesTests::caseArmasterOneTry); // armaster-1115
             s.test("62-argrim-1115-armaster-skip", GrimAutoRoutesTests::caseArmasterSkip); // armaster-1115
@@ -7555,6 +7566,131 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.server().command("clear @a stick");
             ctx.runOnClient(mc -> {
                 ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setBatAttackTicks", 100);
+                mc.player.getInventory().setSelectedSlot(3);
+            });
+        }
+    }
+
+    /**
+     * 62-argrim-1201-both-* (killer560, 2026-12-01: Bat Weapon "Both"). The Hyperion and the Spirit Sceptre in the hotbar, a
+     * secret bat (100 max health, NoAI) 3 blocks from the node ({@code inBlast}: inside the Hyperion's blast, so Both takes the
+     * Hyperion) or 8 blocks out (outside it, so the sceptre). The node's choice line, the item its first use went out with (the
+     * last set_carried_item on the wire before it, WireCapture) and its uses are checked; with an act, his own use / attack /
+     * hotbar swap / teleport accept goes into every client tick and the wire must show a server tick carrying both his action
+     * and the node's use (never for a swap: PacketOrderE). The server emulates no kill: the node ends on its attack ticks,
+     * GrimAC (default and experimental) must stay silent.
+     */
+    private static void caseBatBoth(Session c, dev.testkit.gametest.SameTick.Act act, boolean inBlast) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        c.hx().give(4, "minecraft:iron_sword[custom_data={id:\"HYPERION\"},unbreakable={}]");
+        c.hx().give(5, "minecraft:iron_sword[custom_data={id:\"BAT_WAND\"},unbreakable={}]");
+        c.server().command("item replace entity @a hotbar.7 with stick");
+        c.server().command("item replace entity @a hotbar.8 with stick");
+        ctx.runOnClient(mc -> {
+            Object ar = ModUnderTest.config(AR_CONFIG);
+            ModUnderTest.call(ar, "setBatWeapon", new Class<?>[]{enumClass("CryptWeapon")},
+                    new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$CryptWeapon", "BOTH")});
+            ModUnderTest.set(ar, "setBatAttackTicks", 60);
+        });
+        int[] slots = ctx.computeOnClient(mc -> new int[]{
+                (Integer) ModUnderTest.staticCall("com.killer560.hub.autoroutes.ItemIdentity", "findHotbarSlot",
+                        new Class<?>[]{net.minecraft.client.player.LocalPlayer.class, String.class}, new Object[]{mc.player, "HYPERION"}),
+                (Integer) ModUnderTest.staticCall("com.killer560.hub.autoroutes.ItemIdentity", "findHotbarSlot",
+                        new Class<?>[]{net.minecraft.client.player.LocalPlayer.class, String.class}, new Object[]{mc.player, "BAT_WAND"})});
+        check(slots[0] >= 0 && slots[1] >= 0 && slots[0] != slots[1], "the Hyperion and the sceptre are not both in the hotbar " + java.util.Arrays.toString(slots));
+        int want = inBlast ? slots[0] : slots[1];
+        String expect = inBlast ? "Hyperion" : "Spirit Sceptre";
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            Vec3 at = ctx.computeOnClient(mc -> {
+                Object frame = ModUnderTest.staticCall(FRAME, "current");
+                return (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                        double.class, double.class}, new Object[]{frame, 14.5, F + 2.0, inBlast ? 17.5 : 22.5});
+            });
+            c.server().command("summon minecraft:bat " + at.x + " " + at.y + " " + at.z
+                    + " {NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"batnode1121\"]}");
+            c.server().command("attribute @e[tag=batnode1121,limit=1] minecraft:max_health base set 100");
+            c.server().command("data merge entity @e[tag=batnode1121,limit=1] {Health:100f}");
+            check(waitFor(ctx, 100, () -> ctx.computeOnClient(mc -> {
+                for (var e : mc.level.entitiesForRendering()) {
+                    if (e instanceof net.minecraft.world.entity.ambient.Bat b && b.getMaxHealth() == 100f) {
+                        return true;
+                    }
+                }
+                return false;
+            })), "the 100-health bat never reached the client - nothing measured");
+            ctx.waitTicks(20);
+            JsonObject bat = node("BAT", 14, 14, 0f, 10f);
+            bat.addProperty("start", true);
+            writeRoute(ctx, List.of(bat));
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
+            if (act != null) {
+                dev.testkit.gametest.SameTick s1 = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8));
+                st = s1;
+            }
+            long m = LogTap.mark();
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            startSampling(ctx);
+            walkOnto(ctx, 14.5, 11.5, 14, 14);
+            boolean acted = waitFor(ctx, 120, () -> logHas(m, "BAT acted"));
+            ctx.waitTicks(30);
+            List<Sample> sm = stopSampling(ctx);
+            List<dev.testkit.harness.WireCapture.Sent> wire = ctx.computeOnClient(mc -> {
+                List<dev.testkit.harness.WireCapture.Sent> l = dev.testkit.harness.WireCapture.snapshot();
+                dev.testkit.harness.WireCapture.stop();
+                return l;
+            });
+            // The item the first use went out with: the slot of the last set_carried_item before the first use_item.
+            int lastSlot = -1;
+            boolean used = false;
+            for (dev.testkit.harness.WireCapture.Sent x : wire) {
+                if (x.type().contains("use_item")) {
+                    used = true;
+                    break;
+                }
+                if (x.type().contains("set_carried_item") && x.bytes().length > 0) {
+                    lastSlot = x.bytes()[x.bytes().length - 1];
+                }
+            }
+            String rep = "";
+            if (st != null) {
+                dev.testkit.gametest.SameTick s2 = st;
+                ctx.runOnClient(mc -> s2.close());
+                st = null;
+                rep = s2.report();
+                check(s2.done() > 0 && s2.playerWindows() > 0 && s2.featureWindows() > 0, act
+                        + ": his action or the node's use never reached the wire - nothing tested (" + rep + ")");
+                check(act == dev.testkit.gametest.SameTick.Act.SWAP ? s2.both() == 0 : s2.both() > 0, act + (act == dev.testkit.gametest.SameTick.Act.SWAP
+                        ? ": his swap shared a server tick with the node's use (PacketOrderE) (" : ": no server tick carried both his action and the node's use (") + rep + ")");
+            }
+            println("batboth-grim " + act + " " + expect + ": acted " + acted + ", last swap slot before the first use " + lastSlot
+                    + " (want " + want + "), use_item " + count(sm, "use_item") + " " + rep);
+            check(acted, "the bat node never acted");
+            check(logHas(m, "node, Both: " + expect), "Both did not choose the " + expect + ": "
+                    + LogTap.since(m).stream().filter(l -> l.contains("Both")).limit(3).toList());
+            check(used && count(sm, "use_item") > 0, "no use went out");
+            if (act != dev.testkit.gametest.SameTick.Act.SWAP) {
+                check(lastSlot == want, "the first use went out with slot " + lastSlot + " in hand, not the " + expect + "'s slot " + want);
+            }
+            c.note("batboth " + act + ": " + expect + " (slot " + want + "), use_item " + count(sm, "use_item") + " " + rep);
+            noteFlags(c, sm);
+        } finally {
+            if (st != null) {
+                dev.testkit.gametest.SameTick s3 = st;
+                ctx.runOnClient(mc -> s3.close());
+            }
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class},
+                    new Object[]{"test"}));
+            c.server().command("kill @e[tag=batnode1121]");
+            c.server().command("clear @a stick");
+            ctx.runOnClient(mc -> {
+                Object ar = ModUnderTest.config(AR_CONFIG);
+                ModUnderTest.call(ar, "setBatWeapon", new Class<?>[]{enumClass("CryptWeapon")},
+                        new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$CryptWeapon", "HYPERION")});
+                ModUnderTest.set(ar, "setBatAttackTicks", 100);
                 mc.player.getInventory().setSelectedSlot(3);
             });
         }
