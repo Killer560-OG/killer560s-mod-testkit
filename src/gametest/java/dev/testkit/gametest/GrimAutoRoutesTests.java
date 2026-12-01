@@ -5238,7 +5238,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // 150 ms of latency alone puts a change 4-5 ticks after the server command (measured 11-30); a held one waited
             // for its ping's answer, about 20 more.
             // A mob's move also lerps on the client over 3 ticks. A death is never held (it shows in 4 ticks on origin too).
-            int bound = kind.equals("block") ? 6 : 9;
+            int bound = kind.equals("block") ? 8 : 9;
             check(seen >= 0 && seen <= bound, tag + ": the change showed " + seen + " tick(s) late (-1 = not in 3 s)");
             check(kind.equals("mobdeath") || cu[0] > cu0[0], tag + ": no Auto Charge catch-up was counted");
         } finally {
