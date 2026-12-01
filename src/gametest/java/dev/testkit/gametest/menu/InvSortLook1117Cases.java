@@ -94,7 +94,7 @@ final class InvSortLook1117Cases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: the sorter is cheat-only");
+            c.skipLegit("legit jar: the sorter is cheat-only");
             return;
         }
         String name = "hx-1117-look";
@@ -154,7 +154,7 @@ final class InvSortLook1117Cases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: the sorter is cheat-only");
+            c.skipLegit("legit jar: the sorter is cheat-only");
             return;
         }
         String name = "hx-1117-old";

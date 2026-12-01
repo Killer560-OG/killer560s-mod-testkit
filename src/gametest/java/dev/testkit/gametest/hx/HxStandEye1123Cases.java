@@ -121,7 +121,7 @@ final class HxStandEye1123Cases {
     /** @param after ticks between the sneak going out and the hop being queued; also the server's standing window */
     private static void run(Session c, String act, int after) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Clear hops are cheat-only");
+            c.skipLegit("legit jar: Auto Clear hops are cheat-only");
             return;
         }
         SameTick.Act a = act == null ? null : switch (act) {

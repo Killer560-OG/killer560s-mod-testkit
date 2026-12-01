@@ -259,7 +259,7 @@ final class HxKeySphere1121Cases {
 
     private static void keep(java.nio.file.Path p, String tag) {
         try {
-            java.nio.file.Path dir = java.nio.file.Path.of("C:/Users/Hunter/killer560s-mod-logs/keysphere-1121/shots");
+            java.nio.file.Path dir = dev.testkit.gametest.Machine.logs("keysphere-1121/shots");
             java.nio.file.Files.createDirectories(dir);
             java.nio.file.Files.copy(p, dir.resolve(RUN + "-" + tag + ".png"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } catch (java.io.IOException e) {

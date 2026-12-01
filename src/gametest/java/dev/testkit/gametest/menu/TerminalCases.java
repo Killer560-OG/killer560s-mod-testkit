@@ -427,7 +427,7 @@ final class TerminalCases {
                 c.ctx().waitTicks(100);
                 int clicks = c.events("container.click").size();
                 c.check(clicks == 0, "legit jar sent " + clicks + " terminal click(s) with Auto Terminals switched on");
-                c.note("legit jar: Auto Terminals set ON, getter reads " + on + ", 0 clicks in 100 ticks on an open "
+                c.skipLegit("legit jar: Auto Terminals set ON, getter reads " + on + ", 0 clicks in 100 ticks on an open "
                         + spec.type() + " terminal");
                 return;
             }
@@ -473,7 +473,7 @@ final class TerminalCases {
     static void melodySkipAll(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Melody is cheat-only; nothing to burst");
+            c.skipLegit("legit jar: Auto Melody is cheat-only; nothing to burst");
             return;
         }
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
@@ -512,7 +512,7 @@ final class TerminalCases {
     static void melodySkipEdges(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Melody is cheat-only; nothing to burst");
+            c.skipLegit("legit jar: Auto Melody is cheat-only; nothing to burst");
             return;
         }
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {

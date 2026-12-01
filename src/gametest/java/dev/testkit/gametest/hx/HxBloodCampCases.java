@@ -856,7 +856,7 @@ final class HxBloodCampCases {
 
     private static void mouse(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Aura");
+            c.skipLegit("legit jar: no Aura");
             return;
         }
         try (HxKit.Settings s = base(c)) {
@@ -952,7 +952,7 @@ final class HxBloodCampCases {
 
     private static void freecam(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Aura");
+            c.skipLegit("legit jar: no Aura");
             return;
         }
         try (HxKit.Settings s = base(c)) {
@@ -1346,7 +1346,7 @@ final class HxBloodCampCases {
      */
     private static void outsideFire(Session c, dev.testkit.gametest.SameTick.Act act) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Work Just Outside Blood Room is cheat-only");
+            c.skipLegit("legit jar: Work Just Outside Blood Room is cheat-only");
             return;
         }
         double edge = -409.0 - 16.0;
@@ -1457,7 +1457,7 @@ final class HxBloodCampCases {
 
     private static void humanClicks(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Aura");
+            c.skipLegit("legit jar: no Aura");
             return;
         }
         try (HxKit.Settings s = base(c)) {
@@ -1521,7 +1521,7 @@ final class HxBloodCampCases {
      */
     private static void overlapTrips(Session c) {
         if (!Mod.isCheat()) {
-            c.note("cheat only: the Trigger Bot is not in the legit jar");
+            c.skipLegit("cheat only: the Trigger Bot is not in the legit jar");
             return;
         }
         try (HxKit.Settings s = base(c)) {
@@ -1651,7 +1651,7 @@ final class HxBloodCampCases {
      */
     private static void watcherLine(Session c) {
         if (!Mod.isCheat()) {
-            c.note("cheat only: the line-of-fire check is not in the legit jar");
+            c.skipLegit("cheat only: the line-of-fire check is not in the legit jar");
             return;
         }
         Object realWatcher = c.onClient(mc -> Mod.field(Mod.ROOT + BC, "watcherEntityId"));
@@ -3758,7 +3758,7 @@ final class HxBloodCampCases {
             clearDecoys(c);
             watcher(c, WATCHER_IN);
             if (!cheat) {
-                c.note("legit jar: no Trigger Bot; the stat itself is 1103-bloodcamp-atkspeed-parse");
+                c.skipLegit("legit jar: no Trigger Bot; the stat itself is 1103-bloodcamp-atkspeed-parse");
                 return;
             }
             s.with(BC_CFG, "TriggerBotEnabled", true);
@@ -4393,7 +4393,7 @@ final class HxBloodCampCases {
      */
     private static void neverMissPing(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Trigger Bot");
+            c.skipLegit("legit jar: no Trigger Bot");
             return;
         }
         try (HxKit.Settings s = base(c)) {
@@ -5041,7 +5041,7 @@ final class HxBloodCampCases {
      *  acts while the Trigger Bot does not. */
     private static void auraExclusive(Session c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Aura");
+            c.skipLegit("legit jar: no Aura");
             return;
         }
         java.nio.file.Path file = c.onClient(mc -> (java.nio.file.Path) Mod.field(BC_CFG, "CONFIG_PATH"));
@@ -5116,7 +5116,7 @@ final class HxBloodCampCases {
      *  back, and the click lands on the mob. */
     private static void auraNoRotate(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Aura");
+            c.skipLegit("legit jar: no Aura");
             return;
         }
         try (HxKit.Settings s = base(c)) {
@@ -5162,7 +5162,7 @@ final class HxBloodCampCases {
      *  is finished before it turns to a spot posted meanwhile. */
     private static void auraPreAim(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Aura");
+            c.skipLegit("legit jar: no Aura");
             return;
         }
         try (HxKit.Settings s = base(c)) {
@@ -5265,7 +5265,7 @@ final class HxBloodCampCases {
      */
     private static void moveLoose(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Aura");
+            c.skipLegit("legit jar: no Aura");
             return;
         }
         try (HxKit.Settings s = base(c)) {

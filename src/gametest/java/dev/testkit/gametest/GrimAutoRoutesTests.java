@@ -1990,12 +1990,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         long held0 = ctx.computeOnClient(mc -> ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "clicksHeld")).longValue()
                 + ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "closesHeld")).longValue());
         long act0 = ctx.computeOnClient(mc -> ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "activations")).longValue());
+        long act1 = -1;
         try {
             casePlay(c);
         } finally {
             long held1 = ctx.computeOnClient(mc -> ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "clicksHeld")).longValue()
                     + ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "closesHeld")).longValue());
-            long act1 = ctx.computeOnClient(mc -> ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "activations")).longValue());
+            act1 = ctx.computeOnClient(mc -> ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "activations")).longValue());
             c.note("invwalk + play: Inventory Walk activated " + (act1 - act0) + " time(s), held " + (held1 - held0)
                     + " click/close packet(s) for a still tick");
             ctx.runOnClient(mc -> {
@@ -2003,6 +2004,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 dev.testkit.gametest.mod.Mod.set(iwCfg, "setEnabled", false);
             });
         }
+        c.check(act1 - act0 > 0, "Inventory Walk never activated during the play (" + (act1 - act0) + "): the case judged a walk it did not affect");
     }
 
     private static boolean serverHadHimMoving(JsonObject e) {
@@ -7673,6 +7675,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         String auto = "com.killer560.hub.autoclear.AutoClearFeature";
         String autoCfg = "com.killer560.hub.autoclear.AutoClearConfig";
         int took = 0;
+        int unfinished = 0;
         for (int li = 0; li < PLAN_LAYOUTS.length; li++) {
             resetRoutes(ctx);
             arena(ctx, false);
@@ -7704,6 +7707,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     (java.util.function.Consumer<String>) x -> { }}));
             boolean finished = waitFor(ctx, 400, () -> !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(auto, "isBusy")));
             if (!finished) {
+                unfinished++;
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(auto, "cancel"));
             }
             int moves = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "killPlanMoves")) - moves0;
@@ -7721,7 +7725,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(autoCfg), "setEnabled", false));
             ctx.waitTicks(5);
         }
-        c.note("layouts where the plan acted: " + took + " of " + PLAN_LAYOUTS.length);
+        c.note("layouts where the plan acted: " + took + " of " + PLAN_LAYOUTS.length + ", not finished " + unfinished);
+        c.check(unfinished == 0, unfinished + " of " + PLAN_LAYOUTS.length + " layouts never finished the room (Auto Clear stayed busy)");
+        c.check(took >= 2, "the kill plan moved on only " + took + " of " + PLAN_LAYOUTS.length + " layouts (2 on 12-01: layouts 2 and 4; 0 means the plan never acts)");
         try {   // acnohype-1125: walks whose first keys waited out a teleport's own tick (absent on an older jar)
             c.note("walk starts held off a teleport tick: " + ctx.computeOnClient(mc -> ModUnderTest.staticCall(
                     "com.killer560.hub.pathfinding.ShortWalk", "teleportHolds")));

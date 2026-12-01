@@ -86,7 +86,7 @@ final class RoutesProgressHudCases {
             return;
         }
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Routes is cheat-only, its HUD is not registered (1046 checks that)");
+            c.skipLegit("legit jar: Auto Routes is cheat-only, its HUD is not registered (1046 checks that)");
             return;
         }
         int roomsBefore = c.onClient(mc -> ((Number) Mod.call(Mod.cfg(CFG), "getProgressHudRooms")).intValue());

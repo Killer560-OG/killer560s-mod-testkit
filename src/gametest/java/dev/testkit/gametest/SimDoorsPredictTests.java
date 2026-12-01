@@ -103,7 +103,7 @@ public class SimDoorsPredictTests implements FabricClientGameTest {
     private static final String GUESS = "com.killer560.hub.livemap.SpecialRoomGuess";
     private static final String PAINTER = "com.killer560.hub.livemap.PredictedRoomsPainter";
     private static final String VARIANT = "com.killer560.hub.BuildVariant";
-    private static final Path SHOTS = Path.of("C:/Users/Hunter/killer560s-mod-logs/doors-predict-shots");
+    private static final Path SHOTS = dev.testkit.gametest.Machine.logs("doors-predict-shots");
     private static final UUID MATE_ID = UUID.fromString("6c1b4d2f-5a3e-4b9c-8d4e-3f2a1b0c9d8e");
     private static final String MATE_NAME = "FairyMate2";
     private static final int MATE_ENTITY = 931720;

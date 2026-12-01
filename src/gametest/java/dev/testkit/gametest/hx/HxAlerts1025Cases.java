@@ -294,7 +294,7 @@ final class HxAlerts1025Cases {
      */
     private static void wishOnClear(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Ult does not exist");
+            c.skipLegit("legit jar: Auto Ult does not exist");
             return;
         }
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
