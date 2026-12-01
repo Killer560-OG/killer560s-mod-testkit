@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T08:51:11",
- "modSource": "lane-chestrule-blood-1129-fx",
- "modGitSha": "f5cbcd3763973fcb29a3c7cc469120f5d3135d95",
+ "generatedAt": "2026-12-01T09:16:12",
+ "modSource": "lane-ap-roompick-1130-rb",
+ "modGitSha": "1f74bd7b809b54fb41cce074293aad12caa049f6",
  "modSourceDirty": false,
  "count": 1000,
  "byKind": {
