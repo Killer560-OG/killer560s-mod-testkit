@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T16:15:11",
- "modSource": "lane-tkfix-1201c",
- "modGitSha": "00610c2371ab71558152c4504763de0a0dd60046",
+ "generatedAt": "2026-12-01T16:29:26",
+ "modSource": "lane-simrestart-1201",
+ "modGitSha": "1dda9c11c2cc469dde7278612d4b7e2515af2640",
  "modSourceDirty": false,
  "count": 1000,
  "byKind": {
