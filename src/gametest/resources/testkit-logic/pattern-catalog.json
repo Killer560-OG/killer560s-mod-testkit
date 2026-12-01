@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T03:50:32",
- "modSource": "lane-archrestart-1129",
- "modGitSha": "f7038e4d07443e69fab249acf51b9b0490a75faf",
+ "generatedAt": "2026-12-01T04:02:11",
+ "modSource": "lane-pvscroll-1201",
+ "modGitSha": "e9618090ec36897f7ed2c809482328c0e977d36d",
  "modSourceDirty": false,
  "count": 999,
  "byKind": {
