@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T16:38:41",
- "modSource": "lane-split300-1201",
- "modGitSha": "b8f74ea966a3c2da3034d815ab7f21b782fdd2e5",
+ "generatedAt": "2026-12-01T16:45:38",
+ "modSource": "lane-tkstale-doorkeys",
+ "modGitSha": "007bbb811a31c71cec64048cb908f249d534f0a2",
  "modSourceDirty": false,
  "count": 1000,
  "byKind": {
