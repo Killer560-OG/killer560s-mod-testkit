@@ -1399,9 +1399,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (act != null) {
                 st = ctx.computeOnClient(mc -> {
                     dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
+                            // the walk's own movement: its position packet goes out every tick of the walk
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket
-                                    || (p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket mp
-                                    && mp.hasRotation()), 7, 8)
+                                    || p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket, 7, 8)
                             .armedBy(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
                     if (act != dev.testkit.gametest.SameTick.Act.ATTACK) {
                         t.allow(4);
@@ -1420,7 +1420,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // on the last tick the room was still known
                 Vec3[] last = {new Vec3(Double.NaN, 0, Double.NaN)};
                 double[] lastV = {0};
+                int[] summoned = {0};
                 boolean crossed = waitFor(ctx, 300, () -> {
+                    if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                        // His target stands 1.6 along his view yaw, put there every tick (as the align row places its zombie)
+                        double[] z = ctx.computeOnClient(mc -> {
+                            float vy = (Float) ModUnderTest.staticCall("com.killer560.hub.util.ViewFreeze", "viewYaw");
+                            double yr = Math.toRadians(Float.isNaN(vy) ? mc.player.getYRot() : vy);
+                            return new double[]{mc.player.getX() - Math.sin(yr) * 1.6, mc.player.getY(),
+                                    mc.player.getZ() + Math.cos(yr) * 1.6};
+                        });
+                        c.server().command(String.format(Locale.ROOT, summoned[0]++ == 0
+                                ? "summon zombie %.3f %.3f %.3f {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}"
+                                : "tp @e[tag=sametick] %.3f %.3f %.3f", z[0], z[1], z[2]));
+                    }
                     Vec3 r = relPos(ctx);
                     if (!Double.isNaN(r.x)) {
                         last[0] = r;
@@ -1443,7 +1456,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         + "speed as the walk ended (rel z %.2f, speed %.3f)", run, end.z, vz));
                 noteFlags(c, s);
                 if (run == 1 && st != null) {
-                    dev.testkit.gametest.SameTick.judge(c, st, "trapexit " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+                    dev.testkit.gametest.SameTick.judge(c, st, "trapexit " + act, dev.testkit.gametest.SameTick.Expect.SHARE);
                     st = null;
                 }
                 ctx.waitTicks(again ? 2 : 10);
@@ -11013,10 +11026,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     private static float lookYaw;
     private static float lookPitch;
 
+    private static Object lastFrame;
+
     /** Server teleport to relative feet (x, F, z), looking along a RELATIVE yaw. */
     private static void tpRel(ClientGameTestContext ctx, double x, double z, float relYaw, float pitch) {
         double[] p = ctx.computeOnClient(mc -> {
-            Object frame = ModUnderTest.staticCall(FRAME, "current");
+            Object cur = ModUnderTest.staticCall(FRAME, "current");
+            // out of the room (a way-out walk ended there) there is none: the last one placed him
+            Object frame = cur != null ? cur : lastFrame;
+            lastFrame = frame;
             Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
                     double.class, double.class}, new Object[]{frame, x, (double) F, z});
             float yaw = (Float) ModUnderTest.staticCall(COORDS, "toRealYaw", new Class<?>[]{frame.getClass(), float.class},
