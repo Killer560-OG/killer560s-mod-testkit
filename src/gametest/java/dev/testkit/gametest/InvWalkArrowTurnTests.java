@@ -122,8 +122,6 @@ public class InvWalkArrowTurnTests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> mc.player.setXRot(10f));
                 ctx.waitTicks(3);
 
-                // SAME TICK: his container click (standing) in the ticks the arrows turn him.
-                sameTick(rows, ctx, hx, right, SameTick.Act.CLICK, "turn + his container click", null);
                 // SAME TICK: his hotbar swap in the ticks the arrows turn him.
                 sameTick(rows, ctx, hx, left, SameTick.Act.SWAP, "turn + his hotbar swap", null);
 
@@ -188,6 +186,10 @@ public class InvWalkArrowTurnTests implements FabricClientGameTest {
                 double cw = flat(cw0, spos(state(hx)));
                 rows.end("turn while walking in a chest", opened && cl < -10 && cw > 1, String.format(Locale.ROOT,
                         "chest open %s, yaw %+.2f, server walked %.2f", opened, cl, cw), null);
+                // SAME TICK: his container click (standing, in the chest) in the ticks the arrows turn him. Not in his own
+                // inventory: there Inventory Walk holds a container-0 click for its vanilla-shaped keyless tick on purpose.
+                ctx.waitTicks(5);
+                sameTick(rows, ctx, hx, right, SameTick.Act.CLICK, "turn + his chest click", null);
                 closeScreen(ctx);
                 ctx.waitTicks(5);
             } finally {
