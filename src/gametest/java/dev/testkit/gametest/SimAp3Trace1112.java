@@ -219,10 +219,11 @@ final class SimAp3Trace1112 {
     private static void begin(ClientGameTestContext ctx, String[] p) throws Exception {
         String dig = opt(p, "dig", null);
         List<BlockPos> air = blocks(dig == null ? null : DIR.resolve(dig));
-        if (video) {
+        boolean healer = video && "HEALER".equals(System.getenv("KM_VIDEO_CLASS")); // s4-video-1201: a Healer with the four other classes as teammates
+        if (video && !healer) {
             SimLeapSpots1117.pick(ctx, "TANK"); // the LEAP node's default class is Mage: as a Mage himself there is none to leap to
         }
-        if (verify) {
+        if (verify || healer) {
             SimLeapSpots1117.pick(ctx, "HEALER");
             SimLeap1116.setTeammates(ctx, 4); // the other four classes, so the Mage the leap goes to is there
         }
@@ -528,6 +529,13 @@ final class SimAp3Trace1112 {
                     var srv = mc.getSingleplayerServer();
                     java.util.UUID me = mc.player.getUUID();
                     srv.execute(() -> srv.getPlayerList().getPlayer(me).getInventory().setItem(8, leap));
+                    String[] staffs = {"BONZO_STAFF", "JERRY_STAFF"}; // s4-video-1201: the S4 routes USE both, in hotbar slots 6 and 7
+                    for (int k = 0; k < staffs.length; k++) {
+                        int slot = 6 + k;
+                        net.minecraft.world.item.ItemStack it = (net.minecraft.world.item.ItemStack) ModUnderTest.staticCall(
+                                "com.killer560.hub.roomsim.SimItems", "build", new Class<?>[]{String.class}, new Object[]{staffs[k]});
+                        srv.execute(() -> srv.getPlayerList().getPlayer(me).getInventory().setItem(slot, it));
+                    }
                 }
             } catch (Exception e) {
                 throw new RuntimeException(e);
