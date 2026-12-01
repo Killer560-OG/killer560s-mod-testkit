@@ -44,11 +44,11 @@ final class SameTickMenu1105Cases {
         MenuSuite.test(s, "1105-same-invsort-click", SameTickMenu1105Cases::invSort);
     }
 
-    private static SameTick start(Session c) {
+    static SameTick start(Session c) {
         return c.onClient(mc -> SameTick.start(SameTick.Act.SCREEN_CLICK, 1, p -> p instanceof ServerboundContainerClickPacket, 4, 5));
     }
 
-    private static void stop(Session c, SameTick st) {
+    static void stop(Session c, SameTick st) {
         if (st != null) {
             c.onClient(mc -> {
                 st.close();
