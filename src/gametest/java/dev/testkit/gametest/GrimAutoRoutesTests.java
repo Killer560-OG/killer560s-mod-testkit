@@ -7701,23 +7701,46 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         String cfgName = "com.killer560.hub.autoroutes.AutoRoutesConfig";
         ClientGameTestContext ctx = c.ctx();
         int a0 = acCount(ctx, ce, "arrivalsAhead");
-        long m = LogTap.mark();
-        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(cfgName), "setStartOnLanding", true));
+        int offGap = -1;
         ZpewCampaignTests.latency(ctx, 150);
         try {
+            if (act == null && !second && a0 >= 0) {
+                // The same start with the switch off: the route waits for the landing's answer (ticks the baseline).
+                long m0 = LogTap.mark();
+                caseWalkOut(c, null, false, true);
+                offGap = startGap(LogTap.since(m0));
+            }
+            long m = LogTap.mark();
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(cfgName), "setStartOnLanding", true));
             caseWalkOut(c, act, second, true);
+            if (a0 < 0) {
+                c.note("a jar without Start On Predicted Landing: only GrimAC's verdict on this row counts");
+                return;
+            }
+            int ahead = acCount(ctx, ce, "arrivalsAhead") - a0;
+            long lines = LogTap.since(m).stream().filter(l -> l.contains("[AutoRoutes] Start on the landing in flight")).count();
+            int onGap = startGap(LogTap.since(m));
+            c.note("routes started on a landing in flight " + ahead + " (lines " + lines + "); ticks from the trip's last warp to the "
+                    + "route's start: switch off " + offGap + ", on " + onGap);
+            check(ahead > 0 && lines == ahead, "the route never started ahead of its start-node landing (" + ahead + ", lines " + lines + ")");
+            if (offGap >= 0) {
+                check(onGap >= 0 && offGap - onGap >= 1, "the route did not start sooner with the switch on (off " + offGap + ", on " + onGap + ")");
+            }
         } finally {
             ZpewCampaignTests.latency(ctx, 0);
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(cfgName), "setStartOnLanding", false));
         }
-        if (a0 < 0) {
-            c.note("a jar without Start On Predicted Landing: only GrimAC's verdict on this row counts");
-            return;
+    }
+
+    /** Ticks after the trip's last warp that the first "[AutoRoutes] Started" line of these log lines says, or -1. */
+    private static int startGap(List<String> lines) {
+        for (String l : lines) {
+            java.util.regex.Matcher mt = java.util.regex.Pattern.compile("\[AutoRoutes\] Started .*, (\d+) tick\(s\) after the last warp sent").matcher(l);
+            if (mt.find()) {
+                return Integer.parseInt(mt.group(1));
+            }
         }
-        int ahead = acCount(ctx, ce, "arrivalsAhead") - a0;
-        long lines = LogTap.since(m).stream().filter(l -> l.contains("[AutoRoutes] Start on the landing in flight")).count();
-        c.note("routes started on a landing in flight " + ahead + " (lines " + lines + ")");
-        check(ahead > 0 && lines == ahead, "the route never started ahead of its start-node landing (" + ahead + ", lines " + lines + ")");
+        return -1;
     }
 
     /** Ticks from the cell's opening in which his action goes in (62-argrim-1128-same-noway-*). */
