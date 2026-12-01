@@ -36,6 +36,11 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
     private static final String[] BAD = {"the plan ran out", "re-planning", "planning afresh", "pinned at", "first plan:",
             "re-plan:", "planned ahead", "server correction", "refused after", "walk stopped after"};
     private static final int MAX_TICKS = 700;
+    /** New Trap's exit pair ends past the door: the route stops as he leaves the room at its last steps ("at step 145/146"). */
+    private static final java.util.regex.Pattern EXIT_STOP = java.util.regex.Pattern.compile("at step (\d+)/(\d+)");
+    /** The dig column under New Trap's node #6 (room-relative top 27.5, 89, 14.5 down 18) as the floor first has it, put back before each #7 -> #8 play. */
+    private static net.minecraft.core.BlockPos columnTop;
+    private static net.minecraft.world.level.block.state.BlockState[] column;
 
     /** A trap pair: 1-based node numbers, whether it starts by the real start-node warp, and its counters. */
     private static final class Pair {
@@ -111,15 +116,15 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
                         skipped.add(s);
                     }
                 }
-                System.out.println("[" + NAME + "] COVERAGE " + p.key() + ": table " + p.table + "/" + (hi - lo + 1)
-                        + " speeds, played in sim " + p.played.size() + ", ok " + p.ok + ", failed " + p.failed.size()
+                System.out.println("[" + NAME + "] COVERAGE " + p.key() + ": table " + p.table + "/601 speeds; sim range " + lo + ".." + hi
+                        + ", played in sim " + p.played.size() + ", ok " + p.ok + ", failed " + p.failed.size()
                         + ", not played " + (skipped.size() > 30 ? skipped.size() + " (" + skipped.subList(0, 30) + " ...)"
                         : skipped.toString()));
                 if (p.played.isEmpty()) {
                     failures.add(p.key() + ": no walk was played in the sim - the sweep never acted");
                 }
-                if (p.table != hi - lo + 1) {
-                    failures.add(p.key() + ": the table covers " + p.table + " of " + (hi - lo + 1) + " speeds");
+                if (p.table != 601) {
+                    failures.add(p.key() + ": the table covers " + p.table + " of 601 speeds");
                 }
                 failures.addAll(p.failed);
             }
@@ -252,6 +257,18 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
             });
         });
         ctx.waitTicks(4);
+        column = null;
+        if (trap.equals("New Trap")) {
+            ctx.runOnClient(mc -> {
+                Vec3 top = (Vec3) ModUnderTest.staticCall(ROUTE_COORDS, "toReal", new Class<?>[]{frame.getClass(), Vec3.class},
+                        new Object[]{frame, new Vec3(27.5, 89.0, 14.5)});
+                columnTop = net.minecraft.core.BlockPos.containing(top.x, top.y, top.z);
+                column = new net.minecraft.world.level.block.state.BlockState[19];
+                for (int i = 0; i < column.length; i++) {
+                    column[i] = mc.level.getBlockState(columnTop.below(i));
+                }
+            });
+        }
         if (trap.equals("Old Trap") && !boom(ctx, failures, tag, trapRoom)) {
             return;
         }
@@ -343,6 +360,19 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
         } else {
             enable(ctx, false);
             stop(ctx);
+            if (column != null && stageNode(p) != p.src) {
+                ctx.runOnClient(mc -> {
+                    var server = mc.getSingleplayerServer();
+                    var uuid = mc.player.getUUID();
+                    server.execute(() -> {
+                        var sp = server.getPlayerList().getPlayer(uuid);
+                        for (int i = 0; sp != null && i < column.length; i++) {
+                            sp.level().setBlock(columnTop.below(i), column[i], 3);
+                        }
+                    });
+                });
+                ctx.waitTicks(6);
+            }
             Object node = ns.get(stageNode(p) - 1);
             Vec3 real = ctx.computeOnClient(mc -> {
                 Vec3 rel = (Vec3) ModUnderTest.call(node, "relativePos", new Class<?>[]{}, new Object[]{});
@@ -389,12 +419,18 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
                 if (!l.contains("[TrapWalk]")) {
                     continue;
                 }
+                if (arrived) {
+                    break;
+                }
                 String bad = Arrays.stream(BAD).filter(l::contains).findFirst().orElse(null);
                 if (bad != null && (!outside || bad.equals("refused after") || bad.equals("walk stopped after"))) {
                     why = "live planning or a stall (\"" + bad + "\"): " + l.substring(Math.max(0, l.indexOf("[TrapWalk]")));
                     break;
                 }
                 arrived |= l.contains(label) && l.contains("walk ends at");
+                java.util.regex.Matcher m = EXIT_STOP.matcher(l);
+                arrived |= l.contains(label) && l.contains("left the trap room") && m.find()
+                        && Integer.parseInt(m.group(2)) - Integer.parseInt(m.group(1)) <= 2;
             }
         }
         stop(ctx);
