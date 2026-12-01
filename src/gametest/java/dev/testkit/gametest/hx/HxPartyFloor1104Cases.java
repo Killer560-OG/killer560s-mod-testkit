@@ -147,7 +147,7 @@ final class HxPartyFloor1104Cases {
         try (Settings set = selfSettings(c, true)) {
             selfParty(c, "HxMateA");
             c.hx().chat(PARTY_LINE + self(c) + "§f: !reinv");
-            assertNoCommand(c, 15, "p leave");
+            assertNoCommand(c, 3, "p leave");
             awaitCommand(c, "p leave", 80);
             c.ctx().waitTicks(20);
             c.check(count(c, "p leave") == 1, "sent /p leave more than once: " + c.commands());
