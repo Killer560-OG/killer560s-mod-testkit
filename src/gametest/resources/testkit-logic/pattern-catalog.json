@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T13:40:32",
- "modSource": "lane-maxor-aggro-1201",
- "modGitSha": "a79fbc96c76ec3581d3f9ad022657e658ff36d6f",
+ "generatedAt": "2026-12-01T15:24:23",
+ "modSource": "lane-puzzlehud-1201",
+ "modGitSha": "8113c099cce8ac8fd3ed080d1967e16897705da4",
  "modSourceDirty": false,
  "count": 1000,
  "byKind": {
