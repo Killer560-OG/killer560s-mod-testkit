@@ -428,6 +428,7 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
         boolean pushed = false;
         double y6 = Double.NaN;   // trap-preplan-1130: his height as #6 begins; the pit exit is timed from 10 under it
         int fallAt = -1;
+        boolean holeAtFall = false;
         int leftAt = -1;
         int completeAt = -1;
         for (int t = 0; t < 1400 && !done; t++) {
@@ -439,6 +440,13 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             }
             if (fallAt < 0 && !Double.isNaN(y6) && y < y6 - 10) {
                 fallAt = t;
+                // allspeeds-1201: the hole grows back while a slow exit runs, so "broken" is read as he drops through it
+                holeAtFall = ctx.computeOnClient(mc -> {
+                    Object frame = newFrame(trap, cr);
+                    Vec3 real = (Vec3) ModUnderTest.staticCall(ROUTE_COORDS, "toReal",
+                            new Class<?>[]{frame.getClass(), Vec3.class}, new Object[]{frame, holeRel});
+                    return mc.level.getBlockState(BlockPos.containing(real.x, real.y, real.z)).isAir();
+                });
             }
             List<String> lines = LogTap.since(mark);
             for (String l : lines) {
@@ -573,7 +581,7 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
                 failures.add(tag + ": the pit exit took " + exitTicks + " ticks from the fall to leaving the room (at most "
                         + PIT_EXIT_TICKS + ")");
             }
-            if (!(Boolean) hole[1]) {
+            if (!(Boolean) hole[1] && !holeAtFall) {
                 failures.add(tag + ": breaker #6 did not break the block under its spot (" + run + ")");
             }
             if (dropTo < 10) {
