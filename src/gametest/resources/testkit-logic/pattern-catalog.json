@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-11-30T23:12:09",
- "modSource": "lane-ac-keyroom-instaclear-1129",
- "modGitSha": "7f9173d1c5b49dc696c3def355803e60123a4405",
+ "generatedAt": "2026-11-30T23:51:05",
+ "modSource": "lane-autopilot-pauses-1130",
+ "modGitSha": "a76a0c9c6a16dd55e9c4be7049947962d1e80fa0",
  "modSourceDirty": false,
  "count": 998,
  "byKind": {
