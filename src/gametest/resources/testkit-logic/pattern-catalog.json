@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T04:16:34",
- "modSource": "lane-arpathedit-1129",
- "modGitSha": "2f017e6999141771dd657151314b8dc80fac078b",
+ "generatedAt": "2026-12-01T04:25:37",
+ "modSource": "lane-hideplayers-s3-1130",
+ "modGitSha": "baed51a256622eb05ca56972909ee4501e36e1a2",
  "modSourceDirty": false,
  "count": 999,
  "byKind": {
