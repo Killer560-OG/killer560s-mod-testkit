@@ -306,7 +306,7 @@ public class SimAp1126Tests implements FabricClientGameTest {
 
     // ---- helpers -------------------------------------------------------------------------------------------------------
 
-    private static boolean build(ClientGameTestContext ctx, String name, Map<Integer, String> pins, String tag,
+    static boolean build(ClientGameTestContext ctx, String name, Map<Integer, String> pins, String tag,
                                  List<String> failures) {
         String code = null;
         for (int i = 0; i < 8 && code == null; i++) {
@@ -344,7 +344,7 @@ public class SimAp1126Tests implements FabricClientGameTest {
         return (String) ModUnderTest.call(planned, "code", new Class<?>[0], new Object[0]);
     }
 
-    private static void configure(ClientGameTestContext ctx, boolean quizFirst, boolean autoQuiz, String order) {
+    static void configure(ClientGameTestContext ctx, boolean quizFirst, boolean autoQuiz, String order) {
         ctx.runOnClient(mc -> {
             Object auto = ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig");
             ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", true);
@@ -373,11 +373,11 @@ public class SimAp1126Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "hasStarted"), 400);
     }
 
-    private static boolean start(ClientGameTestContext ctx) {
+    static boolean start(ClientGameTestContext ctx) {
         return Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")));
     }
 
-    private static void cleanup(ClientGameTestContext ctx) {
+    static void cleanup(ClientGameTestContext ctx) {
         hide(null);
         ctx.runOnClient(mc -> {
             try {
@@ -417,7 +417,7 @@ public class SimAp1126Tests implements FabricClientGameTest {
      * and the door is the one taken out of the step BEFORE Ice Fill: a RoomStep's door is the way out of its room, -1 in
      * the goal room (the first version read the goal's -1 and every run stopped "no door into Ice Fill").
      */
-    private static int doorIntoIceFill(Minecraft mc) {
+    static int doorIntoIceFill(Minecraft mc) {
         Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
         int entrance = roomNamed(layout, "Entrance");
         int ice = roomNamed(layout, "Ice Fill");
@@ -449,12 +449,12 @@ public class SimAp1126Tests implements FabricClientGameTest {
         return -1;
     }
 
-    private static boolean locked(int door) {
+    static boolean locked(int door) {
         Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
         return (Boolean) ModUnderTest.call(layout, "isLocked", new Class<?>[]{int.class}, new Object[]{door});
     }
 
-    private static void verdict(String name, List<String> failures, List<String> allFailures) {
+    static void verdict(String name, List<String> failures, List<String> allFailures) {
         for (String f : failures) {
             println(name, "FAIL: " + f);
         }
@@ -464,7 +464,7 @@ public class SimAp1126Tests implements FabricClientGameTest {
         }
     }
 
-    private static void println(String name, String line) {
+    static void println(String name, String line) {
         System.out.println("[" + name + "] " + line);
     }
 }

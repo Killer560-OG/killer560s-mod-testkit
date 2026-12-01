@@ -38,6 +38,16 @@ abstract class SolveExtra {
         return false;
     }
 
+    /** True when the room's auto stays OFF for the whole run (the case plays the player's part itself). */
+    boolean autoOff() {
+        return false;
+    }
+
+    /** True when the run ends once {@link #satisfied} says so, solved or not (a reset with no auto to solve it). */
+    boolean endsWhenSatisfied() {
+        return false;
+    }
+
     /** False while the case still waits for something after the solve (up to 20 s). */
     boolean satisfied() {
         return true;

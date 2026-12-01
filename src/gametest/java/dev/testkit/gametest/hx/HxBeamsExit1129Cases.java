@@ -126,6 +126,15 @@ final class HxBeamsExit1129Cases {
         }
     }
 
+    /** The look from his standing eye at {@code start} onto the lantern's center. */
+    private static float[] aimFromStart(Session c, Vec3 start, BlockPos lamp) {
+        return c.onClient(mc -> {
+            Vec3 d = Vec3.atCenterOf(lamp).subtract(start.add(0, mc.player.getEyeHeight(), 0));
+            return new float[]{(float) Math.toDegrees(Math.atan2(-d.x, d.z)),
+                    (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)))};
+        });
+    }
+
     private static int warps(Session c) {
         return c.hx().call("dungeon.stats").getAsJsonObject().get("etherwarps").getAsInt();
     }
@@ -174,16 +183,20 @@ final class HxBeamsExit1129Cases {
             List<String> bad = new ArrayList<>();
             for (int leg = 0; leg < 5; leg++) {
                 twice = "twice".equals(a);
-                c.hx().call("dungeon.tp", "x", start.x, "y", start.y, "z", start.z, "yaw", 90f, "pitch", 0f);
+                // The look onto the lantern goes in the teleport itself (etherpath-click-1129). Set on the client after an
+                // absolute-look teleport, the same float every leg, it was never sent: 26.3's teleport accept reports the
+                // look without moving the client's last-sent look (yRotLast/xRotLast), so turning back to exactly that
+                // float sends no rotation, GrimAC keeps the teleport's look, and every right click of his carried a look
+                // it never heard: BadPacketsJ x28-32 with no hit and no warp at all (wire, 1129-hx-beamsexit-same-use on
+                // fe2b96797, and a no-feature control).
+                float[] aim = aimFromStart(c, start, lamp);
+                c.hx().call("dungeon.tp", "x", start.x, "y", start.y, "z", start.z, "yaw", aim[0], "pitch", aim[1]);
                 c.waitUntil("standing at the start", mc -> mc.player.onGround()
                         && mc.player.position().distanceTo(start) < 0.05
+                        && Math.abs(mc.player.getXRot() - aim[1]) < 0.001f
                         && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-6, 200);
                 c.onClient(mc -> {
                     mc.player.getInventory().setSelectedSlot(4);
-                    Vec3 eye = mc.player.getEyePosition();
-                    Vec3 d = Vec3.atCenterOf(lamp).subtract(eye);
-                    mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
-                    mc.player.setXRot((float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z))));
                     return null;
                 });
                 c.ctx().waitTicks(3);
