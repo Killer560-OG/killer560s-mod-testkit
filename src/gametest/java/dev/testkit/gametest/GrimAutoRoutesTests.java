@@ -7735,7 +7735,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /** Ticks after the trip's last warp that the first "[AutoRoutes] Started" line of these log lines says, or -1. */
     private static int startGap(List<String> lines) {
         for (String l : lines) {
-            java.util.regex.Matcher mt = java.util.regex.Pattern.compile("\[AutoRoutes\] Started .*, (\d+) tick\(s\) after the last warp sent").matcher(l);
+            java.util.regex.Matcher mt = java.util.regex.Pattern.compile("\\[AutoRoutes\\] Started .*, (\\d+) tick\\(s\\) after the last warp sent").matcher(l);
             if (mt.find()) {
                 return Integer.parseInt(mt.group(1));
             }
