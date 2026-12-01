@@ -11,8 +11,9 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 1130-sim-trap-pitrepin (trap-preplan-1130, coordinator 11-30: a pinned walk in New Trap's pit re-plans live, and one
  * search from the pit floor cannot plan the way out). The bundled New Trap route is played (1121-sim-trap-routes' body) at
- * rotations 0 and 180 with a two-high stone post in the middle of the pit stairs (rel x 26, y 66..67, z 12), so the
- * bundled walk out of the pit runs into it. Asserted per rotation: the pit exit started from its bundled walk, a live plan
+ * rotations 0 and 180 with a one-high stone row across the pit stairs (rel x 25..27, y 66, z 12), so the bundled walk out
+ * of the pit runs into it whichever side of the stairs it takes (a one-block post in the middle missed the walks of the
+ * full table) and only a jump gets over it. Asserted per rotation: the pit exit started from its bundled walk, a live plan
  * was made from below the stairs top ("below the crossing ... planning through it"), and he left the room. On a jar
  * without the crossing the re-plan in the pit never finds the way out and he never leaves.
  */
@@ -22,7 +23,7 @@ public class SimTrapPitRepin1130Tests implements FabricClientGameTest {
     private static final String NAME = "1130-sim-trap-pitrepin";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
     private static final String ROUTE_COORDS = "com.killer560.hub.autoroutes.RouteCoords";
-    private static final int[][] WALL = {{26, 66, 12}, {26, 67, 12}};
+    private static final int[][] WALL = {{25, 66, 12}, {26, 66, 12}, {27, 66, 12}};
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
