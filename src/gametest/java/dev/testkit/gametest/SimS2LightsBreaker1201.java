@@ -21,8 +21,10 @@ import java.util.Locale;
  * into the wall at x 52.8 until he pressed a key.
  * <p>
  * Here: the boss started at S2, his Brute Combined EE3 start (nodes 38-62, fixture sim-s3/s2-ee3start-1201.route.txt) from
- * the S2 start, the real Breaker Aura (Zero Ping, Auto Swap) on those two picks, Lights Aura on, and the place buffer held up
- * every tick (as an earlier no-look click leaves it), so the Lights click is held. Judged: the Lights Aura did hold a
+ * the S2 start, the real Breaker Aura on those two picks with his settings (Zero Ping, Auto Swap, Burst Multi Break, swap
+ * delay 1), Lights Aura turned on in the tick AP3 goes on (on earlier it lights the last lever before the route) and the
+ * place buffer held up every tick (as an earlier no-look click leaves it), so the Lights click is held. Standing on the
+ * picks he is held at z 139.70, walks off the z 140 floor and stops on the quartz stair at x 52.80, his live spot. Judged: the Lights Aura did hold a
  * no-look click (else nothing was tested), both picks were air on the client while he was still at x >= 55 (a block and a
  * half before the wall), and he passed x 50 with AP3 still running.
  */
@@ -51,7 +53,10 @@ final class SimS2LightsBreaker1201 {
             ctx.runOnClient(mc -> {
                 ModUnderTest.staticCall(Ap3RuntimeTests.EXEC, "stop", new Class<?>[]{String.class}, new Object[]{"test over"});
                 ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", false);
-                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.dungeonextras.DungeonExtrasConfig"), "setBreakerAuraEnabled", false);
+                Object dx = ModUnderTest.config("com.killer560.hub.dungeonextras.DungeonExtrasConfig");
+                ModUnderTest.set(dx, "setBreakerAuraEnabled", false);
+                ModUnderTest.set(dx, "setBreakerAuraBurstMultiBreak", false);
+                ModUnderTest.call(dx, "setBreakerAuraSwapDelayTicks", new Class<?>[]{int.class}, new Object[]{4});
                 ModUnderTest.set(ModUnderTest.config("com.killer560.hub.lightsdevice.LightsDeviceConfig"), "setAuraEnabled", false);
                 dev.testkit.gametest.mod.Mod.setField("util.GrimHitBuffer", "place", 0.0);
             });
@@ -77,7 +82,9 @@ final class SimS2LightsBreaker1201 {
                 Object dx = ModUnderTest.config("com.killer560.hub.dungeonextras.DungeonExtrasConfig");
                 ModUnderTest.set(dx, "setBreakerAuraEnabled", true);
                 ModUnderTest.set(dx, "setBreakerAuraMultiBreak", false);
-                ModUnderTest.set(dx, "setBreakerAuraBurstMultiBreak", false);
+                // His live settings (26.3, 12-01): Burst Multi Break on, swap delay 1.
+                ModUnderTest.set(dx, "setBreakerAuraBurstMultiBreak", true);
+                ModUnderTest.call(dx, "setBreakerAuraSwapDelayTicks", new Class<?>[]{int.class}, new Object[]{1});
                 ModUnderTest.set(dx, "setBreakerAuraZeroPing", true);
                 ModUnderTest.set(dx, "setBreakerAuraAutoSwap", true);
                 ModUnderTest.call(dx, "setBreakerAuraReach", new Class<?>[]{double.class}, new Object[]{4.5});
@@ -86,7 +93,8 @@ final class SimS2LightsBreaker1201 {
                 for (BlockPos q : PICKS) {
                     ModUnderTest.call(store, "addPick", new Class<?>[]{String.class}, new Object[]{q.getX() + "," + q.getY() + "," + q.getZ()});
                 }
-                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.lightsdevice.LightsDeviceConfig"), "setAuraEnabled", true);
+                // Lights Aura stays off until AP3 goes on: on before, it lights the last lever during the wait and no click is held.
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.lightsdevice.LightsDeviceConfig"), "setAuraEnabled", false);
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
@@ -114,7 +122,12 @@ final class SimS2LightsBreaker1201 {
         SimBossTests.expect(f, "both wall picks solid before the route", solid, "ss");
         SimBossTests.expect(f, "an unlit Lights lever for the aura (nothing tested without one)", unlit > 0, true);
         long mark = LogTap.mark();
-        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", true));
+        ctx.runOnClient(mc -> {
+            // An earlier no-look click leaves RotationPlace's buffer up (his log: "place buffer 0.9"): the Lights click is held.
+            dev.testkit.gametest.mod.Mod.setField("util.GrimHitBuffer", "place", 0.9);
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.lightsdevice.LightsDeviceConfig"), "setAuraEnabled", true);
+            ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", true);
+        });
         double airAtX = Double.NaN;
         double minX = 99;
         boolean stoppedEarly = false;

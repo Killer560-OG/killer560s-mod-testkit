@@ -177,6 +177,8 @@ final class SimAp3Trace1112 {
     /** ap3-s2s3-1201: the REAL Breaker Aura digs the picks (Zero Ping, Auto Swap, one a tick, as his 26.3) instead of the
      *  test's own setAir breaker; with {@link #autoCharge} Multi Warps' Auto Charge is on and he stands still first. */
     static boolean realBreaker, autoCharge;
+    /** With {@link #realBreaker}: his live Breaker Aura settings (Burst Multi Break, swap delay 1) instead of the aimed one. */
+    static boolean realBurst;
     /** Whether Blink Charge was charging when AP3 went on (the Auto Charge cases read it). */
     static boolean chargingAtStart;
 
@@ -192,10 +194,14 @@ final class SimAp3Trace1112 {
                 });
             }
             if (realBreaker) {
-                ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.dungeonextras.DungeonExtrasConfig"),
-                        "setBreakerAuraEnabled", false));
+                ctx.runOnClient(mc -> {
+                    Object dx = ModUnderTest.config("com.killer560.hub.dungeonextras.DungeonExtrasConfig");
+                    ModUnderTest.set(dx, "setBreakerAuraEnabled", false);
+                    ModUnderTest.set(dx, "setBreakerAuraBurstMultiBreak", false);
+                    ModUnderTest.call(dx, "setBreakerAuraSwapDelayTicks", new Class<?>[]{int.class}, new Object[]{4});
+                });
             }
-            realBreaker = autoCharge = false;
+            realBreaker = autoCharge = realBurst = false;
         }
     }
 
@@ -552,7 +558,8 @@ final class SimAp3Trace1112 {
                     Object dx = ModUnderTest.config("com.killer560.hub.dungeonextras.DungeonExtrasConfig");
                     ModUnderTest.set(dx, "setBreakerAuraEnabled", true);
                     ModUnderTest.set(dx, "setBreakerAuraMultiBreak", false);
-                    ModUnderTest.set(dx, "setBreakerAuraBurstMultiBreak", false);
+                    ModUnderTest.set(dx, "setBreakerAuraBurstMultiBreak", realBurst);
+                    ModUnderTest.call(dx, "setBreakerAuraSwapDelayTicks", new Class<?>[]{int.class}, new Object[]{realBurst ? 1 : 4});
                     ModUnderTest.set(dx, "setBreakerAuraZeroPing", true);
                     ModUnderTest.set(dx, "setBreakerAuraAutoSwap", true);
                     ModUnderTest.call(dx, "setBreakerAuraReach", new Class<?>[]{double.class}, new Object[]{REACH});
