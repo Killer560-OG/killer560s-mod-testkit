@@ -35,6 +35,13 @@ final class BfScroll1130Cases {
         c.ctx().waitTicks(2);
     }
 
+    /** Left button down (1) or up (0) through vanilla's MouseHandler, so the press stays held while the cursor moves. */
+    private static void button(Session c, int action) {
+        c.ctx().runOnClient(mc -> Mod.call(mc.mouseHandler, "onButton", mc.getWindow().handle(),
+                new net.minecraft.client.input.MouseButtonInfo(dev.testkit.compat.McKeys.mouse(0), 0), action));
+        c.ctx().waitTicks(2);
+    }
+
     static void scrollbar(Session c) throws Exception {
         try (SocialCases.Env env = new SocialCases.Env(c)) {
             BazaarV3Cases.setWindow(c, 1920, 1080, 2);
@@ -70,21 +77,24 @@ final class BfScroll1130Cases {
             // press the thumb and drag to the bottom of the track
             int ty = c.onClient(mc -> (Integer) Mod.call(s, "thumbY"));
             cursor(c, barX, ty + thumbH / 2.0);
-            c.ctx().getInput().pressMouse(dev.testkit.compat.McKeys.mouse(0));
+            button(c, 1);
             c.ctx().waitTicks(2);
             c.check(c.onClient(mc -> Mod.field(s, "selected")) == null, "a press on the bar selected a row");
-            c.check((Boolean) c.onClient(mc -> Mod.field(s, "draggingScroll")), "a press on the thumb did not start a drag");
+            c.check((Boolean) c.onClient(mc -> Mod.field(s, "draggingScroll")), "a press on the thumb did not start a drag: bar x " + barX + " thumb y " + ty
+                    + " h " + thumbH + " cursor " + c.onClient(mc -> mc.mouseHandler.xpos() / mc.getWindow().getGuiScale() + ","
+                    + mc.mouseHandler.ypos() / mc.getWindow().getGuiScale())
+                    + " screen " + SocialCases.current(c) + " scroll " + scroll(c, s) + "/" + max);
             cursor(c, barX, listY + listH + 30);
-            c.ctx().getInput().releaseMouse(dev.testkit.compat.McKeys.mouse(0));
+            button(c, 0);
             c.ctx().waitTicks(2);
             c.check(scroll(c, s) == max, "dragging the thumb to the bottom gave scroll " + scroll(c, s) + ", want " + max);
             c.check(c.onClient(mc -> Mod.field(s, "selected")) == null, "the drag selected a row");
 
             // click the track near the top: the thumb jumps there
             cursor(c, barX, listY + 6);
-            c.ctx().getInput().pressMouse(dev.testkit.compat.McKeys.mouse(0));
+            button(c, 1);
             c.ctx().waitTicks(2);
-            c.ctx().getInput().releaseMouse(dev.testkit.compat.McKeys.mouse(0));
+            button(c, 0);
             c.ctx().waitTicks(2);
             c.check(scroll(c, s) < max / 4, "a click near the top of the track left scroll at " + scroll(c, s) + " of " + max);
             c.check(c.onClient(mc -> Mod.field(s, "selected")) == null, "a track click selected a row");
