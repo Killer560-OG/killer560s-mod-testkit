@@ -1950,7 +1950,7 @@ final class HxBloodCampCases {
                 return new Object[]{id >= 0 && bloodIds(mc).contains(id), drawn(mc).get(id)};
             });
             // Out of the client's range, then back, one room tile over.
-            c.server().command("tp @e[type=husk,name=bhlivid,limit=1] -421.0 151 3000.5");
+            c.server().command("tp @e[type=husk,name=bhlivid,limit=1] -421.0 151 -317.5");
             c.ctx().waitTicks(40);
             c.server().command("tp @e[type=husk,name=bhlivid,limit=1] -440.5 151 -417.5");
             c.ctx().waitTicks(40);
