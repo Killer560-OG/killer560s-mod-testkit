@@ -327,6 +327,7 @@ final class SimAp3Trace1112 {
             route(ctx, f, "route s3v sec S3 start 2.5,109,105.5,-180,0 levers 2,122,55/14,122,55 gate 3 term PANES arrow 20 miny 100 maxt 330".split(" "));
         } finally {
             verify = false;
+            model = null;
             routeOverride = picksOverride = null;
             SimBossTests.cleanup(ctx);
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setStrafe45", strafeWas));
@@ -503,18 +504,131 @@ final class SimAp3Trace1112 {
     }
 
     private static void setAir(ClientGameTestContext ctx, List<BlockPos> now) {
-        ctx.runOnClient(mc -> {
+        ctx.runOnClient(mc -> setAir(mc, now));
+    }
+
+    private static void setAir(Minecraft mc, List<BlockPos> now) {
+        for (BlockPos q : now) {
+            mc.level.setBlock(q, Blocks.AIR.defaultBlockState(), 11);
+        }
+        var srv = mc.getSingleplayerServer();
+        Runnable apply = () -> {
+            var lvl = srv.getPlayerList().getPlayers().get(0).level();
             for (BlockPos q : now) {
-                mc.level.setBlock(q, Blocks.AIR.defaultBlockState(), 11);
+                lvl.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
             }
-            var srv = mc.getSingleplayerServer();
-            srv.execute(() -> {
-                var lvl = srv.getPlayerList().getPlayers().get(0).level();
-                for (BlockPos q : now) {
-                    lvl.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
+        };
+        // blink-release-path-1201: 26.3 runs his move packets from the server's PacketProcessor queue at the head of its tick,
+        // before its task queue, so a break sent with srv.execute inside a Blink shot (20 moves in 4 ms) landed after the
+        // moves that needed it and the server set him back for walking into a block the client had already broken. The break
+        // goes into that same queue instead, in order with his moves (a client gametest server waits for the client, so a
+        // blocking submit never runs). A server without the queue (26.2) keeps srv.execute.
+        if (!inPacketOrder(srv, apply)) {
+            srv.execute(apply);
+        }
+    }
+
+    private static boolean inPacketOrder(net.minecraft.server.MinecraftServer srv, Runnable apply) {
+        try {
+            Object proc = srv.getClass().getMethod("packetProcessor").invoke(srv);
+            Object listener = srv.getPlayerList().getPlayers().get(0).connection;
+            Class<?> packet = Class.forName("net.minecraft.network.protocol.Packet");
+            Object fake = java.lang.reflect.Proxy.newProxyInstance(packet.getClassLoader(), new Class<?>[]{packet}, (o, m, a) -> switch (m.getName()) {
+                case "handle" -> {
+                    apply.run();
+                    yield null;
                 }
+                case "isSkippable", "isTerminal", "equals" -> m.getName().equals("equals") ? o == a[0] : false;
+                case "hashCode" -> System.identityHashCode(o);
+                case "toString" -> "testkit break";
+                default -> null;
             });
-        });
+            for (java.lang.reflect.Method m : proc.getClass().getMethods()) {
+                if (m.getName().equals("scheduleIfPossible") && m.getParameterCount() == 2) {
+                    m.invoke(proc, listener, fake);
+                    return true;
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            say("no packet queue for the break (" + e + "): srv.execute");
+        }
+        return false;
+    }
+
+    /**
+     * The Breaker model of a route run: 20 charges, one back every 10 ticks, nearest pick in 4.5 first. It steps once after every
+     * client tick AND (blink-release-path-1201) after every banked tick a Blink shot runs, as the mod's Breaker Aura does (a shot
+     * tick hook): a model that stepped only between client ticks left the walls of a release standing, so the release met blocks
+     * the same route without Blink had broken. Each shot tick is also recorded as a "B t.i" row.
+     */
+    private static final class Model {
+        final List<BlockPos> live;
+        final Set<BlockPos> broken = new LinkedHashSet<>();
+        final List<String> shotRows = new ArrayList<>();
+        int charges = 20, rc, shotTick;
+
+        Model(List<BlockPos> live) {
+            this.live = live;
+        }
+
+        String step(Minecraft mc, String t) {
+            if (charges < 20 && ++rc >= 10) {
+                rc = 0;
+                charges++;
+            }
+            Vec3 eye = mc.player.position().add(0, 1.62, 0);
+            List<BlockPos> now = new ArrayList<>();
+            if (realBreaker) {
+                live.clear(); // the mod's Breaker Aura digs them
+            }
+            live.sort(java.util.Comparator.comparingDouble(q -> boxDistSq(eye, q)));
+            for (BlockPos q : live) {
+                if (!broken.contains(q) && boxDistSq(eye, q) <= REACH * REACH && charges > 0) {
+                    charges--;
+                    broken.add(q);
+                    now.add(q);
+                }
+            }
+            if (now.isEmpty()) {
+                return null;
+            }
+            setAir(mc, now);
+            StringBuilder b = new StringBuilder("BREAK " + t);
+            for (BlockPos q : now) {
+                b.append(' ').append(q.getX()).append(',').append(q.getY()).append(',').append(q.getZ());
+            }
+            return b.toString();
+        }
+
+        /** After one banked tick of a Blink shot (BlinkCharge.addShotTickEndHook, render thread). */
+        void shotTick(Minecraft mc) {
+            String id = "s" + (shotTick++);
+            shotRows.add(row(mc, "B " + id));
+            String br = step(mc, id);
+            if (br != null) {
+                shotRows.add(br);
+            }
+        }
+    }
+
+    private static volatile Model model;
+    private static boolean shotHook;
+    /** verify mode: the trace file name (without .trace) under DIR, or null for none. */
+    static String verifyTrace;
+
+    private static void hookShots() {
+        if (shotHook) {
+            return;
+        }
+        shotHook = true;
+        java.util.function.Consumer<Minecraft> hook = mc -> {
+            Model m = model;
+            if (m != null && mc.player != null && mc.level != null) {
+                m.shotTick(mc);
+            }
+        };
+        ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "addShotTickEndHook",
+                new Class<?>[]{java.util.function.Consumer.class}, new Object[]{hook});
     }
 
     private static void dump(ClientGameTestContext ctx, String[] p) throws Exception {
@@ -645,6 +759,9 @@ final class SimAp3Trace1112 {
         List<BlockPos> pickList = blocks(picksOverride != null ? picksOverride : DIR.resolve(name + ".picks"));
         begin(ctx, p);
         boolean blinkGate = blink && Ap3ShotSteer1027Cases.blinkOn(ctx);
+        if (blink) {
+            ctx.runOnClient(mc -> hookShots());
+        }
         String file = "trace-" + name + ".json";
         ctx.runOnClient(mc -> {
             try {
@@ -743,8 +860,7 @@ final class SimAp3Trace1112 {
         }
         out.add(ctx.computeOnClient(mc -> row(mc, "S -1")));
         ctx.runOnClient(mc -> events(mc, -1, out));
-        int charges = 20, rc = 0;
-        Set<BlockPos> broken = new LinkedHashSet<>();
+        model = new Model(live);
         boolean boomed = false;
         int still = 0;
         for (int t = 0; t < Integer.parseInt(opt(p, "maxt", "300")); t++) {
@@ -776,34 +892,17 @@ final class SimAp3Trace1112 {
                     }
                 }
             }
-            if (charges < 20 && ++rc >= 10) {
-                rc = 0;
-                charges++;
-            }
-            List<BlockPos> now = new ArrayList<>();
-            if (realBreaker) {
-                live.clear(); // the mod's Breaker Aura digs them
-            }
-            live.sort(java.util.Comparator.comparingDouble(q -> boxDistSq(eye, q)));
-            for (BlockPos q : live) {
-                if (!broken.contains(q) && boxDistSq(eye, q) <= REACH * REACH && charges > 0) {
-                    charges--;
-                    broken.add(q);
-                    now.add(q);
-                }
-            }
-            if (!now.isEmpty()) {
-                setAir(ctx, now);
-                StringBuilder b = new StringBuilder("BREAK " + t);
-                for (BlockPos q : now) {
-                    b.append(' ').append(q.getX()).append(',').append(q.getY()).append(',').append(q.getZ());
-                }
-                out.add(b.toString());
+            model.shotRows.forEach(out::add);
+            model.shotRows.clear();
+            String br = ctx.computeOnClient(mc -> model.step(mc, String.valueOf(tt)));
+            if (br != null) {
+                out.add(br);
             }
             if (pos.y < Double.parseDouble(opt(p, "miny", "107")) || !(Boolean) s[2] && ++still > 30) {
                 break;
             }
         }
+        model = null;
         ctx.runOnClient(mc -> ModUnderTest.staticCall(Ap3RuntimeTests.EXEC, "stop", new Class<?>[]{String.class},
                 new Object[]{"test over"}));
         ctx.waitTicks(5);
@@ -820,6 +919,9 @@ final class SimAp3Trace1112 {
         out.add("END arch " + arch + " " + ctx.computeOnClient(mc -> row(mc, "F")));
         if (!verify) {
             Files.write(DIR.resolve(name + ".trace"), out);
+        } else if (verifyTrace != null) {
+            Files.createDirectories(DIR);
+            Files.write(DIR.resolve(verifyTrace + ".trace"), out);
         }
         say("route " + name + ": " + out.size() + " lines");
     }
