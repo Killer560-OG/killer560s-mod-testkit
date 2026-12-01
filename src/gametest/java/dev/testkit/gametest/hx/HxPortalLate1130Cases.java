@@ -29,7 +29,7 @@ final class HxPortalLate1130Cases {
     }
 
     /** An obsidian frame 4 wide, 5 high along x at (x, y, z) with its 2 x 3 portal; returns the portal blocks. */
-    private static List<BlockPos> portal(Session c, int x, int y, int z) {
+    static List<BlockPos> portal(Session c, int x, int y, int z) {
         c.server().command("fill " + x + " " + y + " " + z + " " + (x + 3) + " " + (y + 4) + " " + z + " minecraft:obsidian");
         c.server().command("fill " + (x + 1) + " " + (y + 1) + " " + z + " " + (x + 2) + " " + (y + 3) + " " + z + " minecraft:nether_portal[axis=x]");
         List<BlockPos> out = new ArrayList<>();
@@ -41,7 +41,7 @@ final class HxPortalLate1130Cases {
         return out;
     }
 
-    private static void clear(Session c, int x, int y, int z) {
+    static void clear(Session c, int x, int y, int z) {
         c.server().command("fill " + x + " " + y + " " + z + " " + (x + 3) + " " + (y + 4) + " " + z + " minecraft:air");
     }
 
