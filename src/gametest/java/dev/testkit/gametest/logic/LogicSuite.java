@@ -171,6 +171,10 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1130-logic-ap-puzzle-factor", RoomPick1130Cases::puzzleFactor);
         LogicCase.runOffClient(ctx, "1129-logic-autopilot-score-overshoot", ScoreOvershoot1129Cases::overshoot);
         LogicCase.runOffClient(ctx, "1130-logic-ap-bloodany", BloodAny1130Cases::bloodAny);
+        LogicCase.runOffClient(ctx, "1201-logic-acplay-insta", AcPlay1201Cases::insta);
+        LogicCase.runOffClient(ctx, "1201-logic-acplay-bloodkey", AcPlay1201Cases::bloodKey);
+        LogicCase.runOffClient(ctx, "1201-logic-acplay-keyhold", AcPlay1201Cases::keyHold);
+        LogicCase.runOffClient(ctx, "1201-logic-acplay-quiz", AcPlay1201Cases::quiz);
         LogicCase.runOffClient(ctx, "1129-logic-partyloop-plan", PartyLoop1129Cases::plan);
         LogicCase.runOffClient(ctx, "1129-logic-partyloop-wire", PartyLoop1129Cases::wire);
         LogicCase.runOffClient(ctx, "1129-logic-partyloop-smallroom", PartyLoop1129Cases::smallRoom);
