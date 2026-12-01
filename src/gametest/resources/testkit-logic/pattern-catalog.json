@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T04:35:46",
- "modSource": "lane-rngbest-allpages-1130",
- "modGitSha": "5b02e965275638f7212474281556f816b0337c7e",
+ "generatedAt": "2026-12-01T04:53:32",
+ "modSource": "lane-multiwarp-1130",
+ "modGitSha": "2b4a1c1efc148b91cca0829c3e058efa146b54df",
  "modSourceDirty": false,
  "count": 999,
  "byKind": {
