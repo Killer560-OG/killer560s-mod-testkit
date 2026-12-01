@@ -1,0 +1,218 @@
+package dev.testkit.gametest;
+
+import dev.testkit.harness.WireCapture;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * 1201-sim-s3-verify (s3-verify-1201, killer560 12-01: "make sure that the S3 portion is actually working properly ... flicks the
+ * levers and blows the gate and leaps properly"): his installed AP3 route S3 LEVER JUMP (fixture sim-s3/, copied from his 26.3
+ * AP3 and Breaker Aura files) run end to end in the F7 boss sim from S3's start as a HEALER with the four other classes placed
+ * as Sim Teammates. Every tick is sampled ({@link #sample}): the lever blocks, the gate chat line, P3SectionTracker's section,
+ * the class the mod sees for the player, and the serverbound packets (WireCapture). Asserts that the gate was blown, both S3
+ * levers flicked (the block state changed AND a use-on-block for each went out), the leap went out and landed on the Mage's
+ * S3 spot, the section advanced, the mod saw Healer on every tick, and the boom, each lever and the leap each fall on their
+ * own tick. The tick of every event is printed.
+ */
+final class SimS3Verify1201 {
+
+    /** Everything the route must do, both levers included (red until the route can flick the second lever: see {@link #run}). */
+    static final String NAME = "1201-sim-s3-verify";
+    /** The same run judged on what works with his route today: the section tracker, Healer, the Mage, the boom, the first lever and the leap. */
+    static final String CORE = "1201-sim-s3-core";
+    private static final BlockPos LOW = new BlockPos(2, 122, 55);
+    private static final BlockPos HIGH = new BlockPos(14, 122, 55);
+    /** The Mage's S3 leap spot (SimLeapSpots1117). */
+    private static final double[] MAGE_SPOT = {54.5, 115.0625, 50.5};
+    private static final String SECTIONS = "com.killer560.hub.leveraura.P3SectionTracker";
+    private static final String PARTY = "com.killer560.hub.leapmenu.PartyTracker";
+    private static final java.lang.reflect.Method HIT = hitMethod();
+
+    private record Snap(int tick, double x, double y, double z, boolean low, boolean high, int section, boolean done3, int gates,
+                        String cls, List<String> wire) {
+    }
+
+    private static final List<Snap> SNAPS = new ArrayList<>();
+    private static boolean armed;
+    private static int wireSeen;
+    private static long mark;
+    private static List<String> mates = List.of();
+
+    private SimS3Verify1201() {
+    }
+
+    private static java.lang.reflect.Method hitMethod() {
+        for (String n : new String[]{"hitResult", "getHitResult"}) {
+            try {
+                return ServerboundUseItemOnPacket.class.getMethod(n);
+            } catch (NoSuchMethodException e) {
+                // the other name
+            }
+        }
+        throw new AssertionError("no hit result accessor on ServerboundUseItemOnPacket");
+    }
+
+    /** Called by the route right after AP3 goes on: starts the wire capture and the per-tick samples. */
+    @SuppressWarnings("unchecked")
+    static void arm(ClientGameTestContext ctx, long logMark) {
+        mark = logMark;
+        SNAPS.clear();
+        wireSeen = 0;
+        mates = ctx.computeOnClient(mc -> new ArrayList<>((List<String>) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimTeammates", "names")));
+        WireCapture.describe = p -> {
+            if (p instanceof ServerboundUseItemOnPacket u) {
+                try {
+                    BlockPos b = ((net.minecraft.world.phys.BlockHitResult) HIT.invoke(u)).getBlockPos();
+                    return "UseItemOn@" + b.getX() + "," + b.getY() + "," + b.getZ();
+                } catch (ReflectiveOperationException e) {
+                    return "UseItemOn@?";
+                }
+            }
+            return p.getClass().getSimpleName();
+        };
+        ctx.runOnClient(mc -> WireCapture.start());
+        armed = true;
+    }
+
+    /** One sample after every route tick (SimAp3Trace1112.tick). */
+    static void sample(ClientGameTestContext ctx) {
+        if (!armed) {
+            return;
+        }
+        Object[] s = ctx.computeOnClient(mc -> {
+            BlockState lo = mc.level.getBlockState(LOW), hi = mc.level.getBlockState(HIGH);
+            int sec = (Integer) ModUnderTest.staticCall(SECTIONS, "section");
+            boolean d3 = (Boolean) ModUnderTest.staticCall(SECTIONS, "sectionDone", new Class<?>[]{int.class}, new Object[]{3});
+            return new Object[]{mc.player.tickCount, mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+                    lo.getBlock() instanceof LeverBlock && lo.getValue(LeverBlock.POWERED),
+                    hi.getBlock() instanceof LeverBlock && hi.getValue(LeverBlock.POWERED), sec, d3,
+                    String.valueOf(ModUnderTest.staticCall(PARTY, "selfClass"))};
+        });
+        int gates = 0;
+        for (String l : LogTap.since(mark)) {
+            if (l.contains("[CHAT]") && l.contains("The gate has been destroyed!")) {
+                gates++;
+            }
+        }
+        List<String> wire = new ArrayList<>();
+        List<WireCapture.Sent> all = WireCapture.snapshot();
+        for (int i = wireSeen; i < all.size(); i++) {
+            String t = all.get(i).text();
+            String c = all.get(i).className();
+            if (t != null && t.startsWith("UseItemOn@")) {
+                wire.add(t);
+            } else if (c.endsWith("ServerboundUseItemPacket")) {
+                wire.add("UseItem");
+            } else if (c.endsWith("ServerboundContainerClickPacket") || c.endsWith("ServerboundSetCarriedItemPacket")
+                    || c.endsWith("ServerboundPlayerActionPacket")) {
+                wire.add(c.substring(c.lastIndexOf('.') + 1).replace("Serverbound", "").replace("Packet", ""));
+            }
+        }
+        wireSeen = all.size();
+        SNAPS.add(new Snap(SNAPS.size(), (Double) s[1], (Double) s[2], (Double) s[3], (Boolean) s[4], (Boolean) s[5],
+                (Integer) s[6], (Boolean) s[7], gates, (String) s[8], wire));
+    }
+
+    private static int first(java.util.function.Predicate<Snap> p) {
+        for (Snap s : SNAPS) {
+            if (p.test(s)) {
+                return s.tick();
+            }
+        }
+        return -1;
+    }
+
+    static void run(ClientGameTestContext ctx, List<String> f, boolean strict) throws Exception {
+        Path tmp = Files.createTempDirectory("s3verify1201");
+        Path route = tmp.resolve("route.json"), picks = tmp.resolve("picks.txt");
+        for (String[] r : new String[][]{{"s3-lever-jump.route.txt", "route.json"}, {"s3-lever-jump.picks.txt", "picks.txt"}}) {
+            try (InputStream in = SimS3Verify1201.class.getResourceAsStream("/testkit-fixtures/sim-s3/" + r[0])) {
+                if (in == null) {
+                    f.add("fixture " + r[0] + " is missing from the testkit jar");
+                    return;
+                }
+                Files.copy(in, tmp.resolve(r[1]), StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        try {
+            SimAp3Trace1112.verifyRoute(ctx, f, route, picks);
+        } finally {
+            armed = false;
+            WireCapture.stop();
+            WireCapture.describe = null;
+        }
+        if (SNAPS.isEmpty()) {
+            f.add("no tick was sampled: the route never ran");
+            return;
+        }
+        // ---- the class the mod sees, and the Mage to leap to
+        long notHealer = SNAPS.stream().filter(s -> !s.cls().toUpperCase(Locale.ROOT).contains("HEALER")).count();
+        SimBossTests.expect(f, "ticks where the mod's own class (PartyTracker.selfClass) was not Healer, of " + SNAPS.size(), notHealer, 0L);
+        SimBossTests.expect(f, "a Mage among the Sim Teammates " + mates, mates.stream().anyMatch(m -> m.equalsIgnoreCase("Mage")), true);
+
+        // ---- events (a tick is the Nth sample after AP3 went on)
+        int lowClick = first(s -> s.wire().contains("UseItemOn@2,122,55"));
+        int highClick = first(s -> s.wire().contains("UseItemOn@14,122,55"));
+        int lowState = first(Snap::low), highState = first(Snap::high);
+        int gateChat = first(s -> s.gates() > 0);
+        int section4 = first(s -> s.section() >= 4);
+        List<Integer> useItems = new ArrayList<>();
+        for (Snap s : SNAPS) {
+            for (String w : s.wire()) {
+                if (w.equals("UseItem")) {
+                    useItems.add(s.tick());
+                }
+            }
+        }
+        int menuClick = first(s -> s.wire().contains("ContainerClick"));
+        int landed = first(s -> Math.abs(s.x() - MAGE_SPOT[0]) < 2.5 && Math.abs(s.y() - MAGE_SPOT[1]) < 2.5 && Math.abs(s.z() - MAGE_SPOT[2]) < 2.5);
+        // The boom is a Superboom TNT dig of the gate (START and ABORT_DESTROY_BLOCK in one tick), the leap's use_item is the last use
+        final int afterLow = Math.max(lowClick, 0);
+        int boom = first(s -> s.tick() >= afterLow && s.wire().contains("PlayerAction"));
+        int leap = useItems.isEmpty() ? -1 : useItems.get(useItems.size() - 1);
+        System.out.println("[" + NAME + "] EVENT TICKS: low lever click " + lowClick + " (block flipped " + lowState + "), high lever click "
+                + highClick + " (block flipped " + highState + "), boom use " + boom + " (gate chat " + gateChat + "), leap use " + leap
+                + " (menu click " + menuClick + ", on the Mage's spot " + landed + "), section 4 from " + section4 + ", use_item ticks " + useItems);
+        for (Snap s : SNAPS) {
+            if (!s.wire().isEmpty()) {
+                System.out.println("[" + NAME + "] t" + s.tick() + " " + String.format(Locale.ROOT, "%.2f,%.2f,%.2f", s.x(), s.y(), s.z()) + " sec" + s.section() + " " + s.wire());
+            }
+        }
+        // The section tracker follows the sim to S3 (it sat on section 1 until s3-verify-1201, so no S3 lever was ever clicked).
+        SimBossTests.expect(f, "P3SectionTracker section on the first sampled tick", SNAPS.get(0).section(), 3);
+        SimBossTests.expect(f, "low S3 lever flicked on the wire", lowClick >= 0, true);
+        SimBossTests.expect(f, "low S3 lever block changed state", lowState >= 0, true);
+        if (strict) {
+            // Secret Aura's first lever click goes with no look (the route faces away from both), which arms GrimAC RotationPlace's
+            // buffer (util/GrimHitBuffer, javap'd from 2.3.74): the second one is held until ten aimed block clicks, so the route
+            // as installed flicks one lever only. The route needs a yaw at the second lever's click that a pitch-only look reaches, or a tick with no keys.
+            SimBossTests.expect(f, "high S3 lever flicked on the wire", highClick >= 0, true);
+            SimBossTests.expect(f, "high S3 lever block changed state", highState >= 0, true);
+        }
+        SimBossTests.expect(f, "the gate-destroyed line came", gateChat >= 0, true);
+        SimBossTests.expect(f, "gate 3's arch cells left on the server", SimAp3Trace1112.lastArch, 0);
+        SimBossTests.expect(f, "the boom (a dig of the gate) went out", boom >= 0, true);
+        SimBossTests.expect(f, "the leap's use_item went out", leap >= 0, true);
+        SimBossTests.expect(f, "gate chat line within 2 ticks of the boom", gateChat >= boom && gateChat <= boom + 2, true);
+        SimBossTests.expect(f, "the leap landed on the Mage's S3 spot", landed >= 0, true);
+        if (strict) {
+            SimBossTests.expect(f, "P3 reached section 4 (S3 done)", section4 >= 0, true);
+            SimBossTests.expect(f, "boom, low lever, high lever and leap on four different ticks",
+                    new java.util.HashSet<>(List.of(boom, lowClick, highClick, leap)).size(), 4);
+        } else if (lowClick >= 0 && boom >= 0 && leap >= 0) {
+            SimBossTests.expect(f, "boom, low lever and leap on three different ticks",
+                    new java.util.HashSet<>(List.of(boom, lowClick, leap)).size(), 3);
+        }
+    }
+}

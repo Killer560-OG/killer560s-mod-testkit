@@ -39,13 +39,78 @@ import java.util.Set;
  */
 final class SimAp3Trace1112 {
     static final String NAME = "1112-boss-ap3trace";
+    /** s3-video-1130: the same trace run as footage, only when named; needs -PvideoOut=dir (frames go to dir/s3-run). */
+    static final String VIDEO = "1130-video-s3";
+    private static boolean video;
+    /** 1201-sim-s3-verify (s3-verify-1201): the route and picks come from these files, the player is a Healer with a Mage teammate, and {@link SimS3Verify1201} samples every tick. */
+    static boolean verify;
+    static int lastArch = -1;
+    static Path routeOverride;
+    static Path picksOverride;
+    private static int frames;
+    private static java.nio.file.Path frameDir;
     private static final Path DIR = Path.of(System.getProperty("user.home"), "killer560s-mod-logs", "ap3finder-1112",
             System.getenv().getOrDefault("KM_TRACE_DIR", "tr"));
-    private static final BlockPos LOW = new BlockPos(27, 124, 127);
-    private static final BlockPos HIGH = new BlockPos(23, 132, 138);
+    private static BlockPos LOW = new BlockPos(27, 124, 127);
+    private static BlockPos HIGH = new BlockPos(23, 132, 138);
     private static final double REACH = 4.5;
 
     private SimAp3Trace1112() {
+    }
+
+    static void runVideo(ClientGameTestContext ctx, List<String> f) throws Exception {
+        String out = System.getProperty("testkit.videoOut", "");
+        if (out.isBlank()) {
+            f.add("1130-video-s3 needs -PvideoOut=<dir>");
+            return;
+        }
+        video = true;
+        frameDir = Path.of(out, "s3-run");
+        Files.createDirectories(frameDir);
+        try (var old = Files.list(frameDir)) {
+            for (Path q : old.toList()) {
+                Files.deleteIfExists(q);
+            }
+        }
+        String[] wh = System.getenv().getOrDefault("KM_VIDEO_SIZE", "1920x1080").split("x");
+        ctx.runOnClient(mc -> {
+            mc.options.gamma().set(1.0);
+            mc.options.guiScale().set(Integer.parseInt(System.getenv().getOrDefault("KM_VIDEO_GUI", "3")));
+        });
+        ctx.getInput().resizeWindow(Integer.parseInt(wh[0]), Integer.parseInt(wh[1]));
+        ctx.waitTicks(3);
+        ctx.runOnClient(mc -> mc.resizeGui());
+        try {
+            run(ctx, f);
+        } finally {
+            video = false;
+        }
+        Files.writeString(frameDir.resolve("ticks.txt"), frameTicks.toString());
+        say("video: " + frames + " frames in " + frameDir + ", client ticks per frame 0/1/2/3+: " + java.util.Arrays.toString(ticksPerFrame));
+    }
+
+    private static final int[] ticksPerFrame = new int[4];
+    private static final StringBuilder frameTicks = new StringBuilder();
+
+    /**
+     * One game tick. As footage one screenshot is the tick (a screenshot advances the client by a tick, measured 11-30: three
+     * of them per waitTick ran the route 4-5 ticks per trace row), so the clip is 20 frames of game time per second; the
+     * video build interpolates it to 60.
+     */
+    private static void tick(ClientGameTestContext ctx) {
+        if (!video) {
+            ctx.waitTick();
+            if (verify) {
+                SimS3Verify1201.sample(ctx);
+            }
+            return;
+        }
+        int before = ctx.computeOnClient(mc -> mc.player == null ? 0 : mc.player.tickCount);
+        ctx.takeScreenshot(net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions
+                .of(String.format(Locale.ROOT, "frame_%05d", frames++)).disableCounterPrefix().withDestinationDir(frameDir));
+        int d = ctx.computeOnClient(mc -> mc.player == null ? 0 : mc.player.tickCount) - before;
+        ticksPerFrame[Math.max(0, Math.min(3, d))]++;
+        frameTicks.append(d).append("\n"); // ticks.txt: the client ticks that passed before each frame, for the video's frame durations
     }
 
     static void run(ClientGameTestContext ctx, List<String> f) throws Exception {
@@ -79,7 +144,9 @@ final class SimAp3Trace1112 {
                                 int hold = Integer.parseInt(opt(p, "hold", "0"));
                                 if (hold > 0) {
                                     say("holding at the route end for " + hold + " s");
-                                    ctx.waitTicks(hold * 20);
+                                    for (int h = 0; h < hold * 20; h++) {
+                                        tick(ctx);
+                                    }
                                 }
                             }
                             case "inputs" -> {
@@ -103,6 +170,23 @@ final class SimAp3Trace1112 {
                 }
             });
         } finally {
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setStrafe45", strafeWas));
+        }
+    }
+
+    /** 1201-sim-s3-verify: the given route and picks from S3's start, as a Healer, sampled every tick by {@link SimS3Verify1201}. */
+    static void verifyRoute(ClientGameTestContext ctx, List<String> f, Path route, Path picks) throws Exception {
+        boolean strafeWas = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.call(ModUnderTest.config(Ap3RuntimeTests.CONFIG),
+                "isStrafe45", new Class<?>[]{}, new Object[]{}));
+        verify = true;
+        routeOverride = route;
+        picksOverride = picks;
+        try {
+            route(ctx, f, "route s3v sec S3 start 2.5,109,105.5,-180,0 levers 2,122,55/14,122,55 gate 3 term PANES arrow 20 miny 100 maxt 330".split(" "));
+        } finally {
+            verify = false;
+            routeOverride = picksOverride = null;
+            SimBossTests.cleanup(ctx);
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setStrafe45", strafeWas));
         }
     }
@@ -135,6 +219,13 @@ final class SimAp3Trace1112 {
     private static void begin(ClientGameTestContext ctx, String[] p) throws Exception {
         String dig = opt(p, "dig", null);
         List<BlockPos> air = blocks(dig == null ? null : DIR.resolve(dig));
+        if (video) {
+            SimLeapSpots1117.pick(ctx, "TANK"); // the LEAP node's default class is Mage: as a Mage himself there is none to leap to
+        }
+        if (verify) {
+            SimLeapSpots1117.pick(ctx, "HEALER");
+            SimLeap1116.setTeammates(ctx, 4); // the other four classes, so the Mage the leap goes to is there
+        }
         SimBossTests.start(ctx, opt(p, "sec", "S2"), true);
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> {
@@ -150,7 +241,117 @@ final class SimAp3Trace1112 {
         if (!air.isEmpty()) {
             setAir(ctx, air);
         }
+        // s3-route-1114: levers x,y,z/x,y,z (LOW then HIGH columns of a trace row), term TYPE (Auto Terminals solve the
+        // terminal a Term Aura node opens, of that forced type), arrow N (the Arrows device one click off on frame N)
+        String lv = opt(p, "levers", null);
+        if (lv != null) {
+            String[] a = lv.split("/");
+            String[] l0 = a[0].split(","), l1 = a[1].split(",");
+            LOW = new BlockPos(Integer.parseInt(l0[0]), Integer.parseInt(l0[1]), Integer.parseInt(l0[2]));
+            HIGH = new BlockPos(Integer.parseInt(l1[0]), Integer.parseInt(l1[1]), Integer.parseInt(l1[2]));
+        }
+        String term = opt(p, "term", null);
+        if (term != null) {
+            System.setProperty("killer560.bosssim.terminal", term);
+            ctx.runOnClient(mc -> {
+                Object cfg = ModUnderTest.config("com.killer560.hub.terminals.TerminalSolverConfig");
+                ModUnderTest.set(cfg, "setEnabled", true);
+                ModUnderTest.set(cfg, "setAutoTerminalsEnabled", true);
+                for (String s : new String[]{"Panes", "Rubix", "Numbers", "StartsWith", "Select", "Melody"}) {
+                    ModUnderTest.set(cfg, "setAuto" + s + "Enabled", true);
+                    ModUnderTest.set(cfg, "set" + s + "Enabled", true);
+                }
+                Object ta = ModUnderTest.staticCall("com.killer560.hub.terminalaura.TerminalAuraConfig", "getInstance");
+                ModUnderTest.call(ta, "setRange", new Class<?>[]{double.class}, new Object[]{Double.parseDouble(opt(p, "termRange", "3.0"))});
+                ModUnderTest.call(ta, "setTurnToTerminal", new Class<?>[]{boolean.class}, new Object[]{true});
+            });
+        }
+        String arrow = opt(p, "arrow", null);
+        if (arrow != null) {
+            int idx = Integer.parseInt(arrow);
+            ctx.runOnClient(mc -> {
+                Object aa = ModUnderTest.staticCall("com.killer560.hub.arrowalign.ArrowAlignConfig", "getInstance");
+                ModUnderTest.call(aa, "setSolverEnabled", new Class<?>[]{boolean.class}, new Object[]{true});
+                ModUnderTest.call(aa, "setAuraEnabled", new Class<?>[]{boolean.class}, new Object[]{true});
+                ModUnderTest.call(aa, "setAuraRange", new Class<?>[]{double.class}, new Object[]{3.0});
+                var srv = mc.getSingleplayerServer();
+                srv.execute(() -> {
+                    try {
+                        var lvl = srv.getPlayerList().getPlayers().get(0).level();
+                        Class<?> dev = Class.forName("com.killer560.hub.bosssim.BossDevices");
+                        java.lang.reflect.Method hangAll = dev.getDeclaredMethod("arrows", net.minecraft.server.level.ServerLevel.class, boolean.class);
+                        hangAll.setAccessible(true);
+                        java.lang.reflect.Field sol = dev.getDeclaredField("solution"), fr = dev.getDeclaredField("frames"),
+                                done = dev.getDeclaredField("arrowsDone");
+                        sol.setAccessible(true);
+                        fr.setAccessible(true);
+                        done.setAccessible(true);
+                        for (int k = 0; k < 500; k++) {
+                            hangAll.invoke(null, lvl, true);
+                            if (((int[]) sol.get(null))[idx] >= 0) {
+                                break;
+                            }
+                        }
+                        int[] so = (int[]) sol.get(null);
+                        var f = ((net.minecraft.world.entity.decoration.ItemFrame[]) fr.get(null))[idx];
+                        f.setRotation((so[idx] + 7) & 7);
+                        done.set(null, false);
+                        say("arrows: frame " + idx + " one click off (solution " + so[idx] + ")");
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+            });
+        }
         ctx.waitTicks(5);
+    }
+
+    /** s3-route-1114: the sim's lava bounce count (server side) and whether the Arrows device is done. */
+    private static int lavaBounces() {
+        try {
+            java.lang.reflect.Method m = Class.forName("com.killer560.hub.bosssim.BossLava").getDeclaredMethod("bounces");
+            m.setAccessible(true);
+            return (Integer) m.invoke(null);
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    private static boolean arrowsDone() {
+        try {
+            java.lang.reflect.Field d = Class.forName("com.killer560.hub.bosssim.BossDevices").getDeclaredField("arrowsDone");
+            d.setAccessible(true);
+            return d.getBoolean(null);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Events since the last call: LAVA (a bounce), TERM (a screen opened / closed), DEV (Arrows done). */
+    private static final int[] evState = {0, 0, 0};
+
+    private static void events(Minecraft mc, int t, List<String> out) {
+        int b = lavaBounces();
+        if (t < 0) {
+            evState[0] = b;
+            evState[1] = 0;
+            evState[2] = arrowsDone() ? 1 : 0;
+            return;
+        }
+        if (b > evState[0]) {
+            out.add("LAVA " + t + " " + (b - evState[0]));
+            evState[0] = b;
+        }
+        int scr = dev.testkit.compat.McCompat.screen(mc) != null ? 1 : 0;
+        if (scr != evState[1]) {
+            out.add((scr == 1 ? "TERMOPEN " : "TERMCLOSE ") + t);
+            evState[1] = scr;
+        }
+        int d = arrowsDone() ? 1 : 0;
+        if (d != evState[2]) {
+            out.add("DEV " + t);
+            evState[2] = d;
+        }
     }
 
     private static void setAir(ClientGameTestContext ctx, List<BlockPos> now) {
@@ -211,6 +412,18 @@ final class SimAp3Trace1112 {
                     }
                 }
             }
+            // s3-route-1114: armor stands and item frames in the box, "E kind x y z box name"
+            for (var e : mc.level.entitiesForRendering()) {
+                if (!(e instanceof net.minecraft.world.entity.decoration.ArmorStand) && !(e instanceof net.minecraft.world.entity.decoration.ItemFrame)) {
+                    continue;
+                }
+                AABB a = e.getBoundingBox();
+                if (a.maxX < x1 || a.minX > x2 + 1 || a.maxY < y1 || a.minY > y2 + 1 || a.maxZ < z1 || a.minZ > z2 + 1) {
+                    continue;
+                }
+                l.add(String.format(Locale.ROOT, "E %s %s %s %s %s,%s,%s,%s,%s,%s %s", e.getClass().getSimpleName(), e.getX(), e.getY(), e.getZ(),
+                        a.minX, a.minY, a.minZ, a.maxX, a.maxY, a.maxZ, e.getName().getString().replace(' ', '_')));
+            }
             return l;
         });
         Path o = DIR.resolve(p[1] + ".world");
@@ -267,7 +480,7 @@ final class SimAp3Trace1112 {
 
     private static void route(ClientGameTestContext ctx, List<String> f, String[] p) throws Exception {
         String name = p[1];
-        Path route = DIR.resolve(name + ".json");
+        Path route = routeOverride != null ? routeOverride : DIR.resolve(name + ".json");
         boolean strafe = !"0".equals(opt(p, "strafe", "1"));
         double[] at = {60.5, 132, 139, 117, 46.3};
         String st = opt(p, "start", null);
@@ -278,7 +491,7 @@ final class SimAp3Trace1112 {
             }
         }
         boolean hasBoom = Files.readString(route).contains("\"BOOM\"");
-        List<BlockPos> pickList = blocks(DIR.resolve(name + ".picks"));
+        List<BlockPos> pickList = blocks(picksOverride != null ? picksOverride : DIR.resolve(name + ".picks"));
         begin(ctx, p);
         String file = "trace-" + name + ".json";
         ctx.runOnClient(mc -> {
@@ -293,6 +506,14 @@ final class SimAp3Trace1112 {
                 ModUnderTest.call(la, "setSectionLevers", new Class<?>[]{boolean.class}, new Object[]{true});
                 ModUnderTest.call(la, "setSectionLeversEarly", new Class<?>[]{boolean.class}, new Object[]{true});
                 ModUnderTest.call(la, "setRange", new Class<?>[]{double.class}, new Object[]{REACH});
+                if (video || verify) {
+                    // the S3 levers (2,122,55 / 14,122,55) are Secret Aura's boss levers, not Lever Aura's
+                    ModUnderTest.call(cu, "setSecretAuraEnabled", new Class<?>[]{boolean.class}, new Object[]{true});
+                    ModUnderTest.call(cu, "setAuraLevers", new Class<?>[]{boolean.class}, new Object[]{true});
+                    ModUnderTest.call(cu, "setAuraChests", new Class<?>[]{boolean.class}, new Object[]{false});
+                    ModUnderTest.call(cu, "setAuraRange", new Class<?>[]{double.class}, new Object[]{REACH});
+                    ModUnderTest.call(cu, "setAuraCooldownMs", new Class<?>[]{int.class}, new Object[]{50});
+                }
                 ModUnderTest.call(la, "setCooldownMs", new Class<?>[]{int.class}, new Object[]{Integer.parseInt(System.getenv().getOrDefault("KM_LEVER_CD", "50"))}); // owner 11-17: 50 ms, the lowest
                 Path dir = (Path) ModUnderTest.staticCall(Ap3RuntimeTests.STORE, "directory");
                 Files.createDirectories(dir);
@@ -301,6 +522,13 @@ final class SimAp3Trace1112 {
                 ModUnderTest.staticCall(Ap3RuntimeTests.STORE, "reload");
                 ModUnderTest.staticCall("com.killer560.hub.roomsim.SimItems", "give",
                         new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, "SUPERBOOM_TNT"});
+                if (video || verify) { // the LEAP node needs a Spirit Leap in the hotbar
+                    net.minecraft.world.item.ItemStack leap = (net.minecraft.world.item.ItemStack) ModUnderTest.staticCall(
+                            "com.killer560.hub.roomsim.SimItems", "build", new Class<?>[]{String.class}, new Object[]{"INFINITE_SPIRIT_LEAP"});
+                    var srv = mc.getSingleplayerServer();
+                    java.util.UUID me = mc.player.getUUID();
+                    srv.execute(() -> srv.getPlayerList().getPlayer(me).getInventory().setItem(8, leap));
+                }
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
@@ -319,19 +547,26 @@ final class SimAp3Trace1112 {
         out.add("# route " + name + " strafe " + strafe + " picks " + pickList.size() + " solid " + live.size());
         long mark = LogTap.mark();
         SimBossTests.command(ctx, String.format(Locale.ROOT, "tp @p %s %s %s %s %s", at[0], at[1], at[2], at[3], at[4]));
-        ctx.waitTicks(3);
+        for (int k = 0; k < 3; k++) {
+            tick(ctx);
+        }
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", true));
+        if (verify) {
+            SimS3Verify1201.arm(ctx, mark);
+        }
         out.add(ctx.computeOnClient(mc -> row(mc, "S -1")));
+        ctx.runOnClient(mc -> events(mc, -1, out));
         int charges = 20, rc = 0;
         Set<BlockPos> broken = new LinkedHashSet<>();
         boolean boomed = false;
         int still = 0;
-        for (int t = 0; t < 300; t++) {
-            ctx.waitTick();
+        for (int t = 0; t < Integer.parseInt(opt(p, "maxt", "300")); t++) {
+            tick(ctx);
             final int tt = t;
             Object[] s = ctx.computeOnClient(mc -> new Object[]{row(mc, "T " + tt), mc.player.position(),
                     (Boolean) ModUnderTest.staticCall(Ap3RuntimeTests.EXEC, "isRunning")});
             out.add((String) s[0]);
+            ctx.runOnClient(mc -> events(mc, tt, out));
             Vec3 pos = (Vec3) s[1];
             Vec3 eye = pos.add(0, 1.62, 0);
             if (!boomed && hasBoom) {
@@ -364,16 +599,19 @@ final class SimAp3Trace1112 {
                 }
                 out.add(b.toString());
             }
-            if (pos.y < 107 || !(Boolean) s[2] && ++still > 30) {
+            if (pos.y < Double.parseDouble(opt(p, "miny", "107")) || !(Boolean) s[2] && ++still > 30) {
                 break;
             }
         }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(Ap3RuntimeTests.EXEC, "stop", new Class<?>[]{String.class},
                 new Object[]{"test over"}));
         ctx.waitTicks(5);
-        int arch = hasBoom ? SimBossTests.gateCells(ctx, 2)[0] : -1;
+        int arch = hasBoom ? SimBossTests.gateCells(ctx, Integer.parseInt(opt(p, "gate", "2")))[0] : -1;
+        lastArch = arch;
         out.add("END arch " + arch + " " + ctx.computeOnClient(mc -> row(mc, "F")));
-        Files.write(DIR.resolve(name + ".trace"), out);
+        if (!verify) {
+            Files.write(DIR.resolve(name + ".trace"), out);
+        }
         say("route " + name + ": " + out.size() + " lines");
     }
 
@@ -394,6 +632,7 @@ final class SimAp3Trace1112 {
         List<String> out = new ArrayList<>();
         out.add("# inputs " + name);
         out.add(ctx.computeOnClient(mc -> row(mc, "S -1")));
+        ctx.runOnClient(mc -> events(mc, -1, out));
         try {
             for (int t = 0; t + 1 < in.size(); t++) {
                 String[] w = in.get(t + 1).strip().split("\\s+");
@@ -416,7 +655,8 @@ final class SimAp3Trace1112 {
                 final int tt = t;
                 String r = ctx.computeOnClient(mc -> row(mc, "T " + tt));
                 out.add(r);
-                if (ctx.computeOnClient(mc -> mc.player.getY() < 107.5)) {
+                ctx.runOnClient(mc -> events(mc, tt, out));
+                if (ctx.computeOnClient(mc -> mc.player.getY() < Double.parseDouble(opt(p, "miny", "107.5")))) {
                     break;
                 }
             }
