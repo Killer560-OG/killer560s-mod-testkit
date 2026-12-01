@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T08:20:25",
- "modSource": "lane-acD-1130-fix-rb",
- "modGitSha": "7b0468bd149877999cc8c2c55ae6f7796b161c2a",
+ "generatedAt": "2026-12-01T09:40:51",
+ "modSource": "lane-reinv-member-1130-fix",
+ "modGitSha": "ecb9eefd3ae446adec96ddd75f9bd660dc0fb5b5",
  "modSourceDirty": false,
  "count": 1000,
  "byKind": {
@@ -7075,7 +7075,7 @@
    "field": "INVITED_YOU",
    "index": null,
    "file": "src/main/java/com/killer560/hub/partycommands/PartyCommandsFeature.java",
-   "line": 615,
+   "line": 649,
    "regex": "^(?:\\[[^]]{1,20}] )?([A-Za-z0-9_]{1,16}) has invited you to join (?:their|(?:\\[[^]]{1,20}] )?[A-Za-z0-9_]{1,16}'s) party!",
    "flags": "Pattern.MULTILINE",
    "kind": "field",
