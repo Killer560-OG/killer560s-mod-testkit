@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicReference;
  *   <li><b>1102-sim-instaclear</b> - Insta Clear Warning's real map path. He teleports from the Entrance straight into a key
  *       room nobody has discovered, so the sim insta clears it and its key is lost ("Sim key room: X insta cleared"). The
  *       warning must then come from the map alone (KeyRooms.guards, the map's cleared check, the locked door): the
- *       warning itself, the party message as a real {@code /pc} packet, the HUD popup drawn, and the requeue
+ *       warning itself, the party message (a real {@code /pc} packet, or on the sim the mod's own "[OutgoingChat] sent /pc" line: the sim answers /pc itself and sends no packet), the HUD popup drawn, and the requeue
  *       ({@code /joininstance catacombs_floor_seven}) only once the creation cooldown (5 s left at the teleport) and the
  *       Requeue Delay (1 s) are over. Control: nothing warns while he stands in the Entrance before it.</li>
  *   <li><b>1102-sim-felskulls</b> - Dungeon ESP on the sim's real Fels and starred mobs: every sleeping STARRED Fel's skull
@@ -215,6 +215,7 @@ public class SimMobP4Tests implements FabricClientGameTest {
                 warnAt = System.currentTimeMillis();
             }
         }
+        boolean pendingAtWarn = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(ICW, "requeuePending"));
         for (String l : LogTap.since(markTp)) {
             if (l.contains("[InstaClearWarning]")) {
                 println("  " + l.replaceAll("^.*\\[InstaClearWarning\\]", "[InstaClearWarning]"));
@@ -237,6 +238,11 @@ public class SimMobP4Tests implements FabricClientGameTest {
         for (int i = 0; i < 40 && pc == null; i++) {
             pc = firstSent(sent, "pc ");
             if (pc == null) {
+                pc = LogTap.since(markTp).stream().filter(l -> l.contains("[OutgoingChat] sent /pc "))
+                        .map(l -> l.substring(l.indexOf("[OutgoingChat] sent /") + "[OutgoingChat] sent /".length()))
+                        .findFirst().orElse(null);
+            }
+            if (pc == null) {
                 ctx.waitTicks(1);
             }
         }
@@ -253,7 +259,6 @@ public class SimMobP4Tests implements FabricClientGameTest {
         if (!room.equals(drawn)) {
             problems.add("the HUD popup was not drawn for " + room + " (" + drawn + ")");
         }
-        boolean pendingAtWarn = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(ICW, "requeuePending"));
         boolean earlyRequeue = firstSent(sent, "joininstance") != null && System.currentTimeMillis() < ccEnd;
         Object[] requeue = null;
         for (int i = 0; i < 400 && requeue == null; i += 2) {
