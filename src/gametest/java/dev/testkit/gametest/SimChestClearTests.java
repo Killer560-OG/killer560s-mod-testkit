@@ -53,10 +53,23 @@ public class SimChestClearTests implements FabricClientGameTest {
         if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
-        boolean blood = Scenario.skip(CLEAR);
-        if (blood && Scenario.skip(BLOOD)) {
-            return;
+        AssertionError first = null;
+        for (boolean blood : new boolean[]{false, true}) {   // each named mode runs, one world each
+            if (Scenario.skip(blood ? BLOOD : CLEAR)) {
+                continue;
+            }
+            try {
+                runMode(ctx, blood);
+            } catch (AssertionError e) {
+                first = first == null ? e : first;
+            }
         }
+        if (first != null) {
+            throw first;
+        }
+    }
+
+    private void runMode(ClientGameTestContext ctx, boolean blood) {
         name = blood ? BLOOD : CLEAR;
         ModUnderTest.require("killer560smod");
         LogTap.install();
