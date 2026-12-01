@@ -35,6 +35,7 @@ final class HxSplitChat1102Cases {
     static final String SPLIT_CFG = "splittimers.SplitTimersConfig";
     static final String SPLITS = "splittimers.SplitTimersFeature";
     static final String CORE = "splittimers.CoreEntryTimes";
+    static final String LAG = "splittimers.SplitLagClock";
     static final int MATE_ID_BASE = 911_020;
 
     private HxSplitChat1102Cases() {
@@ -45,6 +46,7 @@ final class HxSplitChat1102Cases {
         s.test("1102-splitchat-core0", c -> coreZero(c, false));
         s.test("1102-splitchat-core0ticks", c -> coreZero(c, true));
         s.test("1104-logic-core-dead", HxSplitChat1102Cases::coreDead);
+        s.test("1201-split300-line", HxSplitChat1102Cases::score300);
     }
 
     // ---- segment colors -------------------------------------------------------------------------------------------
@@ -195,6 +197,62 @@ final class HxSplitChat1102Cases {
     @SuppressWarnings("unchecked")
     static List<GuiMessage> allMessages(Minecraft mc) {
         return (List<GuiMessage>) Mod.field(dev.testkit.compat.McCompat.chat(mc), "allMessages");
+    }
+
+    // ---- 300 Score Split (split300-1201) ---------------------------------------------------------------------------
+
+    /** The line when the score first reaches 300: exact times with an injected 4 s lag gap, once per run, off with its switch. */
+    private static void score300(Session c) {
+        boolean seen = c.onClient(mc -> (Boolean) Mod.field(LAG, "pingClockSeen"));
+        try (Settings set = new Settings(c).with(SPLIT_CFG, "Enabled", true).with(SPLIT_CFG, "Score300Split", true)) {
+            dungeon(c);
+            c.onClient(mc -> {
+                Mod.setField(LAG, "pingClockSeen", true);
+                return null;
+            });
+            long t = System.currentTimeMillis() - 400_000L;
+            long lag0 = c.onClient(mc -> {
+                Mod.staticCall(SPLITS, "onLine", "Starting in 1 second.", t);
+                Mod.staticCall(SPLITS, "onLine", RUN[0][0], t + 1000L);
+                return (Long) Mod.staticCall(LAG, "accumulatedLagMs");
+            });
+            int before = c.onClient(mc -> allMessages(mc).size());
+            c.onClient(mc -> Mod.staticCall(SPLITS, "onScore", 299));
+            int none = c.onClient(mc -> allMessages(mc).size()) - before;
+            c.check(none == 0, "299 score printed " + none + " lines");
+            c.onClient(mc -> Mod.staticCall(SPLITS, "score300", t + 1000L + 252_300L, lag0 + 4000L));
+            c.onClient(mc -> Mod.staticCall(SPLITS, "onScore", 300));
+            c.onClient(mc -> Mod.staticCall(SPLITS, "onScore", 305));
+            List<String> lines = c.onClient(mc -> {
+                List<GuiMessage> all = allMessages(mc);
+                List<String> out = new ArrayList<>();
+                for (int i = 0; i < all.size() - before; i++) {
+                    out.add(all.get(i).content().getString());
+                }
+                return out;
+            });
+            c.note("new chat " + lines);
+            c.check(lines.size() == 1, "expected exactly one line after 300 and 305 again, got " + lines);
+            c.check(!lines.isEmpty() && lines.get(0).equals("300 Score reached in 4m 12.30s with lag, 4m 8.30s without lag."),
+                    "line text: " + lines);
+
+            // A new run, switch off: nothing.
+            c.onClient(mc -> {
+                Mod.staticCall(SPLITS, "onLine", "Starting in 1 second.", t);
+                Mod.staticCall(SPLITS, "onLine", RUN[0][0], t + 1000L);
+                Mod.set(SPLIT_CFG, "setScore300Split", false);
+                return null;
+            });
+            int b2 = c.onClient(mc -> allMessages(mc).size());
+            c.onClient(mc -> Mod.staticCall(SPLITS, "onScore", 300));
+            int off = c.onClient(mc -> allMessages(mc).size()) - b2;
+            c.check(off == 0, "switch off still printed " + off + " lines");
+        } finally {
+            c.onClient(mc -> {
+                Mod.setField(LAG, "pingClockSeen", seen);
+                return null;
+            });
+        }
     }
 
     // ---- Core Entry: already inside reads 0 -----------------------------------------------------------------------
