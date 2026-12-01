@@ -27,7 +27,10 @@ import java.util.Locale;
  */
 final class SimS3Verify1201 {
 
+    /** Everything the route must do, both levers included (red until the route can flick the second lever: see {@link #run}). */
     static final String NAME = "1201-sim-s3-verify";
+    /** The same run judged on what works with his route today: the section tracker, Healer, the Mage, the boom, the first lever and the leap. */
+    static final String CORE = "1201-sim-s3-core";
     private static final BlockPos LOW = new BlockPos(2, 122, 55);
     private static final BlockPos HIGH = new BlockPos(14, 122, 55);
     /** The Mage's S3 leap spot (SimLeapSpots1117). */
@@ -130,7 +133,7 @@ final class SimS3Verify1201 {
         return -1;
     }
 
-    static void run(ClientGameTestContext ctx, List<String> f) throws Exception {
+    static void run(ClientGameTestContext ctx, List<String> f, boolean strict) throws Exception {
         Path tmp = Files.createTempDirectory("s3verify1201");
         Path route = tmp.resolve("route.json"), picks = tmp.resolve("picks.txt");
         for (String[] r : new String[][]{{"s3-lever-jump.route.txt", "route.json"}, {"s3-lever-jump.picks.txt", "picks.txt"}}) {
@@ -174,8 +177,9 @@ final class SimS3Verify1201 {
         }
         int menuClick = first(s -> s.wire().contains("ContainerClick"));
         int landed = first(s -> Math.abs(s.x() - MAGE_SPOT[0]) < 2.5 && Math.abs(s.y() - MAGE_SPOT[1]) < 2.5 && Math.abs(s.z() - MAGE_SPOT[2]) < 2.5);
-        // the boom is the use before the leap's, the leap is the last use
-        int boom = useItems.size() >= 2 ? useItems.get(useItems.size() - 2) : -1;
+        // The boom is a Superboom TNT dig of the gate (START and ABORT_DESTROY_BLOCK in one tick), the leap's use_item is the last use
+        final int afterLow = Math.max(lowClick, 0);
+        int boom = first(s -> s.tick() >= afterLow && s.wire().contains("PlayerAction"));
         int leap = useItems.isEmpty() ? -1 : useItems.get(useItems.size() - 1);
         System.out.println("[" + NAME + "] EVENT TICKS: low lever click " + lowClick + " (block flipped " + lowState + "), high lever click "
                 + highClick + " (block flipped " + highState + "), boom use " + boom + " (gate chat " + gateChat + "), leap use " + leap
@@ -185,18 +189,30 @@ final class SimS3Verify1201 {
                 System.out.println("[" + NAME + "] t" + s.tick() + " " + String.format(Locale.ROOT, "%.2f,%.2f,%.2f", s.x(), s.y(), s.z()) + " sec" + s.section() + " " + s.wire());
             }
         }
+        // The section tracker follows the sim to S3 (it sat on section 1 until s3-verify-1201, so no S3 lever was ever clicked).
+        SimBossTests.expect(f, "P3SectionTracker section on the first sampled tick", SNAPS.get(0).section(), 3);
         SimBossTests.expect(f, "low S3 lever flicked on the wire", lowClick >= 0, true);
-        SimBossTests.expect(f, "high S3 lever flicked on the wire", highClick >= 0, true);
         SimBossTests.expect(f, "low S3 lever block changed state", lowState >= 0, true);
-        SimBossTests.expect(f, "high S3 lever block changed state", highState >= 0, true);
+        if (strict) {
+            // Secret Aura's first lever click goes with no look (the route faces away from both), which arms GrimAC RotationPlace's
+            // buffer (util/GrimHitBuffer, javap'd from 2.3.74): the second one is held until ten aimed block clicks, so the route
+            // as installed flicks one lever only. The route needs a yaw at the second lever's click that a pitch-only look reaches, or a tick with no keys.
+            SimBossTests.expect(f, "high S3 lever flicked on the wire", highClick >= 0, true);
+            SimBossTests.expect(f, "high S3 lever block changed state", highState >= 0, true);
+        }
         SimBossTests.expect(f, "the gate-destroyed line came", gateChat >= 0, true);
-        SimBossTests.expect(f, "gate 3's arch cells left on the server", SimBossTests.gateCells(ctx, 3)[0], 0);
-        SimBossTests.expect(f, "two use_item packets (boom, leap)", useItems.size() >= 2, true);
+        SimBossTests.expect(f, "gate 3's arch cells left on the server", SimAp3Trace1112.lastArch, 0);
+        SimBossTests.expect(f, "the boom (a dig of the gate) went out", boom >= 0, true);
+        SimBossTests.expect(f, "the leap's use_item went out", leap >= 0, true);
+        SimBossTests.expect(f, "gate chat line within 2 ticks of the boom", gateChat >= boom && gateChat <= boom + 2, true);
         SimBossTests.expect(f, "the leap landed on the Mage's S3 spot", landed >= 0, true);
-        SimBossTests.expect(f, "P3 reached section 4 (S3 done)", section4 >= 0, true);
-        if (lowClick >= 0 && highClick >= 0 && boom >= 0 && leap >= 0) {
+        if (strict) {
+            SimBossTests.expect(f, "P3 reached section 4 (S3 done)", section4 >= 0, true);
             SimBossTests.expect(f, "boom, low lever, high lever and leap on four different ticks",
                     new java.util.HashSet<>(List.of(boom, lowClick, highClick, leap)).size(), 4);
+        } else if (lowClick >= 0 && boom >= 0 && leap >= 0) {
+            SimBossTests.expect(f, "boom, low lever and leap on three different ticks",
+                    new java.util.HashSet<>(List.of(boom, lowClick, leap)).size(), 3);
         }
     }
 }
