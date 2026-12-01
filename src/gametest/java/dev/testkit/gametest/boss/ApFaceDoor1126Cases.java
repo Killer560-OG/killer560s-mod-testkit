@@ -57,7 +57,7 @@ final class ApFaceDoor1126Cases {
 
     private static void run(Session c, SameTick.Act act, boolean on) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Dungeons Autopilot is cheat-only, Face Door on Arrival does nothing");
+            c.skipLegit("legit jar: Dungeons Autopilot is cheat-only, Face Door on Arrival does nothing");
             return;
         }
         SameTick st = null;

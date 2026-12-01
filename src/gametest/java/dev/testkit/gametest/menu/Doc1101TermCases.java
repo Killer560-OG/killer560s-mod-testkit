@@ -290,7 +290,7 @@ final class Doc1101TermCases {
     static void firstDelay(Session c, boolean fake) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Terminals is cheat-only");
+            c.skipLegit("legit jar: Auto Terminals is cheat-only");
             return;
         }
         TerminalCases.Spec spec = TerminalCases.SPECS.get(0);
@@ -358,7 +358,7 @@ final class Doc1101TermCases {
     static void human300(Session c, TerminalCases.Spec spec) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Terminals is cheat-only");
+            c.skipLegit("legit jar: Auto Terminals is cheat-only");
             return;
         }
         List<String> problems = new ArrayList<>();
@@ -430,7 +430,7 @@ final class Doc1101TermCases {
     static void melodyPreAim(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Terminals is cheat-only");
+            c.skipLegit("legit jar: Auto Terminals is cheat-only");
             return;
         }
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
@@ -482,7 +482,7 @@ final class Doc1101TermCases {
     static void hoverGap(Session c, int delay) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Hover Terminals is cheat-only");
+            c.skipLegit("legit jar: Hover Terminals is cheat-only");
             return;
         }
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {

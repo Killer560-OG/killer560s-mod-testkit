@@ -74,7 +74,7 @@ final class AnvilStart1118Cases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Anvil does not exist");
+            c.skipLegit("legit jar: Auto Anvil does not exist");
             return;
         }
         try (MenuKit.Cfg cfg = cfg(c, "START_BUTTON", true, 300, 400)) {
@@ -122,7 +122,7 @@ final class AnvilStart1118Cases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Anvil does not exist");
+            c.skipLegit("legit jar: Auto Anvil does not exist");
             return;
         }
         try (MenuKit.Cfg cfg = cfg(c, "AUTO_START", true, 60, 100)) {
@@ -155,7 +155,7 @@ final class AnvilStart1118Cases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Anvil does not exist");
+            c.skipLegit("legit jar: Auto Anvil does not exist");
             return;
         }
         // Auto Start mode with the button's own spot pressed: nothing to press, nothing happens beyond the auto run
@@ -198,7 +198,7 @@ final class AnvilStart1118Cases {
     static void persist(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Anvil does not exist");
+            c.skipLegit("legit jar: Auto Anvil does not exist");
             return;
         }
         Path file = (Path) c.onClient(mc -> Mod.field(CFG, "CONFIG_PATH"));
@@ -239,7 +239,7 @@ final class AnvilStart1118Cases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Anvil does not exist");
+            c.skipLegit("legit jar: Auto Anvil does not exist");
             return;
         }
         SameTick st = null;

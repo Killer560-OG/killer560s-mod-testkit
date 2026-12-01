@@ -148,7 +148,7 @@ final class DocDungeonsCases {
         if (!Mod.isCheat()) {
             List<AbstractWidget> ws = buildLeapList(c);
             c.check(ws.isEmpty(), "legit jar: the leap list built " + ws.size() + " widget(s)");
-            c.note("legit jar: Fast/Auto Leap is cheat-only, its leap list builds nothing");
+            c.skipLegit("legit jar: Fast/Auto Leap is cheat-only, its leap list builds nothing");
             return;
         }
         Path file = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-fastleap.json"));
@@ -466,7 +466,7 @@ final class DocDungeonsCases {
 
     static void croesusKeys(UiCase c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Croesus is cheat-only (its tab is not in the legit menu)");
+            c.skipLegit("legit jar: Auto Croesus is cheat-only (its tab is not in the legit menu)");
             return;
         }
         Path file = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-croesus.json"));

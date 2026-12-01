@@ -64,7 +64,7 @@ final class CmdClean1101Cases {
         runLog(c);
         if (!Mod.isCheat()) {
             c.check(!Mod.has("autoclear.BatTest") || !children(c, null).contains("test"), "legit jar has /test");
-            c.note("legit jar: Auto Clear, Insta Clear, Freeze State and Blink are cheat-only; nothing more to reach");
+            c.skipLegit("legit jar: Auto Clear, Insta Clear, Freeze State and Blink are cheat-only; nothing more to reach");
             return;
         }
         autoClearTab(c);

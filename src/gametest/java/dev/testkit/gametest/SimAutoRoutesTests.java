@@ -12308,8 +12308,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     // ============================================================================================ arfinder-1115
 
     /** Where the route finder (killer560s-mod-logs/arfinder-1115) lists the finder outputs to check, one path a line. */
-    private static final Path ARFINDER_INPUT = Path.of(System.getenv().getOrDefault("ARFINDER_INPUT",
-            "C:/Users/Hunter/killer560s-mod-logs/arfinder-1115/simcheck/input.txt"));
+    private static final Path ARFINDER_INPUT = Path.of(System.getenv().getOrDefault("ARFINDER_INPUT", dev.testkit.gametest.Machine.logs("arfinder-1115/simcheck/input.txt").toString()));
 
     /**
      * arfinder-1115: each finder route is played in its room as Auto Routes plays it (obvious mode, Secret Aura on at
@@ -12319,7 +12318,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      */
     private static void caseArFinder(ClientGameTestContext ctx) throws Exception {
         if (!Files.exists(ARFINDER_INPUT)) {
-            println("arfinder: no input file " + ARFINDER_INPUT + " - nothing to check");
+            caseSkip = "no finder input file " + ARFINDER_INPUT;
             return;
         }
         String saved = room;

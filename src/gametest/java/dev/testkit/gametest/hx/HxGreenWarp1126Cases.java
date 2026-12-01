@@ -123,7 +123,7 @@ final class HxGreenWarp1126Cases {
 
     private static void same(Session c, String a, boolean gate) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Dungeons Autopilot is cheat-only");
+            c.skipLegit("legit jar: Dungeons Autopilot is cheat-only");
             return;
         }
         SameTick.Act act = switch (a) {

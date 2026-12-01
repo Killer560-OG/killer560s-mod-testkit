@@ -74,7 +74,7 @@ final class DungeonB2Cases {
     private static final String AK_CFG = "autokick.AutoKickConfig";
     private static final String ESP_CFG = "mobesp.MobEspConfig";
     private static final String MAP_CFG = "livemap.LiveMapConfig";
-    private static final Path SHOTS = Path.of("C:/Users/Hunter/killer560s-mod-logs/dungeon-b2-shots");
+    private static final Path SHOTS = dev.testkit.gametest.Machine.logs("dungeon-b2-shots");
 
     private DungeonB2Cases() {
     }
@@ -681,7 +681,7 @@ final class DungeonB2Cases {
 
     static void interactiveMapBinds(UiCase c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Interactive Map tab - nothing to bind");
+            c.skipLegit("legit jar: no Interactive Map tab - nothing to bind");
             return;
         }
         Object cfg = c.onClient(mc -> Mod.cfg(MAP_CFG));

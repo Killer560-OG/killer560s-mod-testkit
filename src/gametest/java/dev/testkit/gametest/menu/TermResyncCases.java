@@ -134,7 +134,7 @@ final class TermResyncCases {
         MenuKit.reset(c);
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
             if (!MenuKit.cheat()) {
-                c.note("legit jar: Auto Terminals clicks nothing (checked by 211-216)");
+                c.skipLegit("legit jar: Auto Terminals clicks nothing (checked by 211-216)");
                 return;
             }
             cfg.set(TerminalCases.CONFIG, "Enabled", true).set(TerminalCases.CONFIG, "AutoTerminalsEnabled", true)
@@ -168,7 +168,7 @@ final class TermResyncCases {
         MenuKit.reset(c);
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
             if (!MenuKit.cheat()) {
-                c.note("legit jar: Auto Terminals clicks nothing (checked by 211-216)");
+                c.skipLegit("legit jar: Auto Terminals clicks nothing (checked by 211-216)");
                 return;
             }
             cfg.set(TerminalCases.CONFIG, "Enabled", true).set(TerminalCases.CONFIG, "AutoTerminalsEnabled", true)

@@ -54,7 +54,7 @@ final class UntestBugs1109Cases {
         c.check(gone("gui.tab.GhostBlockTab"), "the Ghost Block tab still in the jar");
         c.check(gone("gui.tab.SecretTriggerbotTab"), "the Secret Triggerbot tab still in the jar");
         if (!Mod.isCheat()) {
-            c.note("legit jar: the merged cheat card is not built");
+            c.skipLegit("legit jar: the merged cheat card is not built");
             return;
         }
         Object cfg = Mod.cfg("secrettrigger.SecretTriggerbotConfig");

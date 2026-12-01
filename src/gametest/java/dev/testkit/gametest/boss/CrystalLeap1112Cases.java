@@ -189,7 +189,7 @@ final class CrystalLeap1112Cases {
 
     private static void own(Session c) throws Exception {
         if (!cheat()) {
-            c.note("legit jar: Fast Leap is cheat-only");
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
             return;
         }
         AutoCloseable on = setUp(c, "AUTO", false);
@@ -211,7 +211,7 @@ final class CrystalLeap1112Cases {
 
     private static void other(Session c) throws Exception {
         if (!cheat()) {
-            c.note("legit jar: Fast Leap is cheat-only");
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
             return;
         }
         AutoCloseable on = setUp(c, "AUTO", false);
@@ -232,7 +232,7 @@ final class CrystalLeap1112Cases {
 
     private static void oncePerLine(Session c) throws Exception {
         if (!cheat()) {
-            c.note("legit jar: Fast Leap is cheat-only");
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
             return;
         }
         AutoCloseable on = setUp(c, "AUTO", false);
@@ -256,7 +256,7 @@ final class CrystalLeap1112Cases {
 
     private static void onePress(Session c) throws Exception {
         if (!cheat()) {
-            c.note("legit jar: Fast Leap is cheat-only");
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
             return;
         }
         AutoCloseable on = setUp(c, "FAST", false);
@@ -288,7 +288,7 @@ final class CrystalLeap1112Cases {
 
     private static void persists(Session c) throws Exception {
         if (!cheat()) {
-            c.note("legit jar: Fast Leap is cheat-only");
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
             return;
         }
         Object cfg = c.onClient(mc -> Mod.cfg(FLC));
@@ -330,7 +330,7 @@ final class CrystalLeap1112Cases {
     /** His own action lands in the very tick the pickup line starts the leap; both must be on the wire in one tick. */
     private static void sameTick(Session c, String act) throws Exception {
         if (!cheat()) {
-            c.note("legit jar: Fast Leap is cheat-only");
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
             return;
         }
         AutoCloseable on = setUp(c, "AUTO", act.equals("attack"));

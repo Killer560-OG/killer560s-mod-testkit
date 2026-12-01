@@ -94,7 +94,7 @@ final class InventoryCases {
                 boolean ran = c.onClient(mc -> (Boolean) Mod.staticCall("autosell.AutoSellFeature", "isRunning"));
                 c.check(!ran, "legit jar: Auto Sell started a session");
                 c.check(c.events("container.click").isEmpty(), "legit jar clicked in the Sell menu");
-                c.note("legit jar: the Sell menu opened, no session, 0 clicks");
+                c.skipLegit("legit jar: the Sell menu opened, no session, 0 clicks");
                 return;
             }
             JsonObject sold = MenuKit.awaitEvent(c, "sell.sold", 200);
@@ -122,7 +122,7 @@ final class InventoryCases {
         MenuKit.reset(c);
         clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Sell does not exist - nothing to check");
+            c.skipLegit("legit jar: Auto Sell does not exist - nothing to check");
             return;
         }
         Object cfgObj = c.onClient(mc -> Mod.cfg("autosell.AutoSellConfig"));
@@ -166,7 +166,7 @@ final class InventoryCases {
         MenuKit.reset(c);
         clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Sell does not exist - nothing to check");
+            c.skipLegit("legit jar: Auto Sell does not exist - nothing to check");
             return;
         }
         Object cfgObj = c.onClient(mc -> Mod.cfg("autosell.AutoSellConfig"));
@@ -233,7 +233,7 @@ final class InventoryCases {
         MenuKit.reset(c);
         clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Sell does not exist - nothing to check");
+            c.skipLegit("legit jar: Auto Sell does not exist - nothing to check");
             return;
         }
         Object cfgObj = c.onClient(mc -> Mod.cfg("autosell.AutoSellConfig"));
@@ -272,7 +272,7 @@ final class InventoryCases {
         MenuKit.reset(c);
         clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Sell does not exist - nothing to check");
+            c.skipLegit("legit jar: Auto Sell does not exist - nothing to check");
             return;
         }
         Object cfgObj = c.onClient(mc -> Mod.cfg("autosell.AutoSellConfig"));
@@ -317,7 +317,7 @@ final class InventoryCases {
         MenuKit.reset(c);
         clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Sell does not exist - nothing to check");
+            c.skipLegit("legit jar: Auto Sell does not exist - nothing to check");
             return;
         }
         Object cfgObj = c.onClient(mc -> Mod.cfg("autosell.AutoSellConfig"));
@@ -454,7 +454,7 @@ final class InventoryCases {
         clearInv(c);
         try {
             if (!MenuKit.cheat()) {
-                c.note("legit jar: the sorter is reachable only from /invsort load, which needs the cheat build");
+                c.skipLegit("legit jar: the sorter is reachable only from /invsort load, which needs the cheat build");
                 return;
             }
             c.hx().give(0, "minecraft:diamond");
@@ -747,7 +747,7 @@ final class InventoryCases {
             List<JsonObject> clicks = c.events("container.click");
             if (!MenuKit.cheat()) {
                 c.check(!on && clicks.isEmpty(), "legit jar: enabled=" + on + ", " + clicks.size() + " click(s)");
-                c.note("legit jar: Chocolate Factory getter false, 0 clicks in 80 ticks");
+                c.skipLegit("legit jar: Chocolate Factory getter false, 0 clicks in 80 ticks");
                 return;
             }
             c.check(clicks.size() >= 3, "only " + clicks.size() + " cookie click(s) in 80 ticks");

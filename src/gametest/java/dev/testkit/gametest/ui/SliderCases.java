@@ -55,7 +55,7 @@ final class SliderCases {
         // The sim's shared room Filters panel (mod sim-filters): chips wrap, never overlap, all reachable.
         FilterPanelCases.run(c);
         if (!Mod.isCheat()) {
-            c.note("legit jar: Breaker Aura is cheat-only, real-input half skipped");
+            c.skipLegit("legit jar: Breaker Aura is cheat-only, real-input half skipped");
             return;
         }
         breakerSliders(c);

@@ -325,7 +325,7 @@ final class EtableDefaultsCases {
     static void spacing(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
+            c.skipLegit("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
             return;
         }
         byte[] saved = backup(c);

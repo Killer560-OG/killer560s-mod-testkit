@@ -19,7 +19,7 @@ final class TestJarNoMiningForaging1126Cases {
     }
 
     static void check(UiCase c) throws Exception {
-        boolean testing = JarIndex.peek(JarIndex.ROOT + "testing.TestedFeatures") != null;
+        boolean testing = dev.testkit.gametest.mod.Mod.removedFor20();
         try (AutoCloseable all = MenuLayoutCases.allTested(c)) {
             ModScreenDriver d = MenuLayoutCases.driver(c);
             List<ModScreenDriver.Node> flat = new ArrayList<>();
