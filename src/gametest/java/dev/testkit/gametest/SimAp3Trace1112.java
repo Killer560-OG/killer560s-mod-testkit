@@ -639,8 +639,12 @@ final class SimAp3Trace1112 {
             }
         }
         boolean hasBoom = Files.readString(route).contains("\"BOOM\"");
+        boolean blink = Files.readString(route).contains("\"BLINK_CHARGE\""); // ap3-blink-ee-1201: Blink on for a route carrying Blink nodes
+        String tpCharged = opt(p, "tpcharged", null); // x,y,z,yaw,pitch: the tick the first charge reports "charged" the player is teleported there (a leap from SS to EE2)
+        boolean tpDone = false;
         List<BlockPos> pickList = blocks(picksOverride != null ? picksOverride : DIR.resolve(name + ".picks"));
         begin(ctx, p);
+        boolean blinkGate = blink && Ap3ShotSteer1027Cases.blinkOn(ctx);
         String file = "trace-" + name + ".json";
         ctx.runOnClient(mc -> {
             try {
@@ -752,6 +756,17 @@ final class SimAp3Trace1112 {
             ctx.runOnClient(mc -> events(mc, tt, out));
             Vec3 pos = (Vec3) s[1];
             Vec3 eye = pos.add(0, 1.62, 0);
+            if (tpCharged != null && !tpDone) {
+                for (String l : LogTap.since(mark)) {
+                    if (l.contains("blinkcharge #") && l.contains("charged -")) {
+                        tpDone = true;
+                        String[] c = tpCharged.split(",");
+                        SimBossTests.command(ctx, String.format(Locale.ROOT, "tp @p %s %s %s %s %s", c[0], c[1], c[2], c[3], c[4]));
+                        out.add("TP " + t);
+                        break;
+                    }
+                }
+            }
             if (!boomed && hasBoom) {
                 for (String l : LogTap.since(mark)) {
                     if (l.contains("[CHAT]") && l.contains("The gate has been destroyed!")) {
@@ -792,6 +807,14 @@ final class SimAp3Trace1112 {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(Ap3RuntimeTests.EXEC, "stop", new Class<?>[]{String.class},
                 new Object[]{"test over"}));
         ctx.waitTicks(5);
+        if (blink) {
+            for (String l : LogTap.since(mark)) {
+                if (l.contains("[AP3] blinkrelease #") || l.contains("[AP3] blinkcharge #") && l.contains("charged -")) {
+                    out.add("LOG " + l.substring(l.indexOf("[AP3]")));
+                }
+            }
+            Ap3ShotSteer1027Cases.blinkOff(ctx, blinkGate);
+        }
         int arch = hasBoom ? SimBossTests.gateCells(ctx, Integer.parseInt(opt(p, "gate", "2")))[0] : -1;
         lastArch = arch;
         out.add("END arch " + arch + " " + ctx.computeOnClient(mc -> row(mc, "F")));

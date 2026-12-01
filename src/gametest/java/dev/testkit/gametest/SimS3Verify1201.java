@@ -38,6 +38,10 @@ final class SimS3Verify1201 {
      */
     static final String LOW_CASE = "1202-sim-s3-lowlever";
     private static boolean lowOnly;
+    /** ap3-blink-ee-1201: the same run with Blink on and his S3 route carrying Blink Charge / Release pairs (fixture s3-blink); the event ticks are compared with {@link #CORE}. */
+    static final String BLINK = "1201-sim-s3-blink";
+    /** The same with only the EE3-spot pair (blink3) or only the terminal pair (blink4). */
+    static final String BLINK3 = "1201-sim-s3-blink3", BLINK4 = "1201-sim-s3-blink4", BLINK5 = "1201-sim-s3-blink5", BLINK6 = "1201-sim-s3-blink6";
     private static final BlockPos LOW = new BlockPos(2, 122, 55);
     private static final BlockPos HIGH = new BlockPos(14, 122, 55);
     /** The Mage's S4 leap spot (BossLeapSpots, Goldor row 4): the leap goes out on the tick S3 ends, so it is the S3-to-S4 leap. */
@@ -201,10 +205,23 @@ final class SimS3Verify1201 {
     }
 
     static void run(ClientGameTestContext ctx, List<String> f, boolean strict) throws Exception {
-        run(ctx, f, strict, "s3-lever-jump.route.txt", "s3-lever-jump.picks.txt");
+        run(ctx, f, strict, "s3-lever-jump");
+    }
+
+    static void run(ClientGameTestContext ctx, List<String> f, boolean strict, String fixture) throws Exception {
+        boolean blink = !fixture.equals("s3-lever-jump");
+        boolean gate = blink && Ap3ShotSteer1027Cases.blinkOn(ctx);
+        try {
+            run(ctx, f, strict, fixture + ".route.txt", "s3-lever-jump.picks.txt");
+        } finally {
+            if (blink) {
+                Ap3ShotSteer1027Cases.blinkOff(ctx, gate);
+            }
+        }
     }
 
     static void run(ClientGameTestContext ctx, List<String> f, boolean strict, String routeRes, String picksRes) throws Exception {
+        String fixture = routeRes;
         Path tmp = Files.createTempDirectory("s3verify1201");
         Path route = tmp.resolve("route.json"), picks = tmp.resolve("picks.txt");
         for (String[] r : new String[][]{{routeRes, "route.json"}, {picksRes, "picks.txt"}}) {
@@ -252,7 +269,7 @@ final class SimS3Verify1201 {
         final int afterLow = Math.max(lowClick, 0);
         int boom = first(s -> s.tick() >= afterLow && s.wire().contains("PlayerAction"));
         int leap = useItems.isEmpty() ? -1 : useItems.get(useItems.size() - 1);
-        System.out.println("[" + NAME + "] EVENT TICKS: low lever click " + lowClick + " (block flipped " + lowState + "), high lever click "
+        System.out.println("[" + NAME + "] " + fixture + " ticks sampled " + SNAPS.size() + ", EVENT TICKS: low lever click " + lowClick + " (block flipped " + lowState + "), high lever click "
                 + highClick + " (block flipped " + highState + "), boom use " + boom + " (gate chat " + gateChat + "), leap use " + leap
                 + " (menu click " + menuClick + ", on the Mage's spot " + landed + "), section 4 from " + section4 + ", use_item ticks " + useItems);
         StringBuilder shaft = new StringBuilder();
@@ -262,6 +279,11 @@ final class SimS3Verify1201 {
             }
         }
         System.out.println("[" + NAME + "] SHAFT" + shaft);
+        for (Snap s : SNAPS) {
+            if (s.tick() % 10 == 0 || s.tick() == SNAPS.size() - 1 || s.tick() >= 80 && s.tick() <= 125) {
+                System.out.println("[" + NAME + "] pos t" + s.tick() + " " + String.format(Locale.ROOT, "%.2f,%.2f,%.2f", s.x(), s.y(), s.z()));
+            }
+        }
         for (Snap s : SNAPS) {
             if (!s.wire().isEmpty()) {
                 System.out.println("[" + NAME + "] t" + s.tick() + " " + String.format(Locale.ROOT, "%.2f,%.2f,%.2f", s.x(), s.y(), s.z()) + " sec" + s.section() + " " + s.wire());
