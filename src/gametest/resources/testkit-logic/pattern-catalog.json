@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T03:41:26",
- "modSource": "lane-rejoin-1130",
- "modGitSha": "845a634e0c75d5b44dfef1766ae94dbb3085c53f",
+ "generatedAt": "2026-12-01T03:50:32",
+ "modSource": "lane-archrestart-1129",
+ "modGitSha": "f7038e4d07443e69fab249acf51b9b0490a75faf",
  "modSourceDirty": false,
  "count": 999,
  "byKind": {
