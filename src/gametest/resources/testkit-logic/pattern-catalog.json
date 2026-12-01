@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T16:55:58",
- "modSource": "lane-mmswap-1201",
- "modGitSha": "de280dc5bd88a4e527dd99a02bfbfe597e5b8006",
+ "generatedAt": "2026-12-01T17:14:41",
+ "modSource": "lane-simrestart-1201",
+ "modGitSha": "f7495f78ebeea755b212614924c5264bd9cb0e28",
  "modSourceDirty": false,
  "count": 1000,
  "byKind": {
