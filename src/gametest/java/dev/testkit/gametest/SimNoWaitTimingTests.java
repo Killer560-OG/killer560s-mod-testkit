@@ -84,7 +84,7 @@ public final class SimNoWaitTimingTests {
     }
 
     private static void minCooldown(Object auto, Object cheat) {
-        ModUnderTest.set(auto, "setShootCooldownMs", 250);
+        // no Shoot cooldown setting any more (shotcd-auto-1130): shots follow Attack Speed
     }
 
     // ------------------------------------------------------------------ the rooms
@@ -132,6 +132,21 @@ public final class SimNoWaitTimingTests {
         @Override
         SolveExtra extra() {
             return new PuzzleTimingExtra(List.of(Pair.LAND_ACT, Pair.VOLLEY_NEXT), SimNoWaitTimingTests::blazeProbe, null,
+                    SimNoWaitTimingTests::minCooldown);
+        }
+    }
+
+    /** 93-solve-higherblaze-shotcd (shotcd-auto-1130): the shots follow the automatic shortbow interval, not a fixed 10 ticks. */
+    public static final class HigherBlazeShotCd extends SimPuzzleSolveTests.Base {
+        public HigherBlazeShotCd() {
+            super(new SimPuzzleSolveTests.Spec("higherblaze-shotcd", "Higher Blaze", "setAutoBlazeEnabled", "isAutoBlazeEnabled",
+                    "BlazeSolverConfig", "SimBlazePuzzle", 1, false, 60, SimPuzzleSolveTests.Approach.NONE,
+                    "BlazeSolverFeature.getOrderedBlazes"));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new PuzzleTimingExtra(List.of(Pair.SHOT_GAP), SimNoWaitTimingTests::blazeProbe, null,
                     SimNoWaitTimingTests::minCooldown);
         }
     }

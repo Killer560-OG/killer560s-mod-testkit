@@ -70,6 +70,7 @@ public class BossSuite implements FabricClientGameTest {
                     // (1101-pz-*, 1101-ss-*, mod doc-puzzles-1101), own block.
                     DocPuzzleCases.register(s);
                     IceFillGrim1118Cases.register(s); // Auto Ice Fill hops with his own action in the same tick (icefillbugs-1118)
+                    ShotCdGrim1130Cases.register(s); // shortbow shots at the automatic interval with his own action in the same tick (shotcd-auto-1130)
                     // Team Melody over a fake relay room: the round trip and the HUD boards (1102-boss-melody-*, tkdebt-1101).
                     TeamMelodyRelayCases.register(s);
                     MelodyLost1118Cases.register(s); // melodylost-1118

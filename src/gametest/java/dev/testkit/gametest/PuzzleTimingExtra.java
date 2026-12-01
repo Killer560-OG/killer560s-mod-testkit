@@ -46,7 +46,7 @@ final class PuzzleTimingExtra extends SolveExtra {
     }
 
     /** Which gaps a case must have measured at least once (and which it judges). */
-    enum Pair { CLICK_USE, SNEAK_USE, LAND_ACT, READY_CLICK, VOLLEY_NEXT }
+    enum Pair { CLICK_USE, SNEAK_USE, LAND_ACT, READY_CLICK, VOLLEY_NEXT, SHOT_GAP }
 
     private static final String UTIL = "com.killer560.hub.autopuzzles.AutoPuzzleUtil";
 
@@ -75,7 +75,8 @@ final class PuzzleTimingExtra extends SolveExtra {
     private boolean installed;
     private int configures;
     private String summary = "not evaluated";
-    private int cooldownTicks = 10;
+    /** The shortbow shot cooldown at the cap, no stat widget in the test world (shotcd-auto-1130): 5 ticks. */
+    private int cooldownTicks = 5;
 
     /**
      * @param need      the gaps that must have been measured (every measured gap is judged)
@@ -339,12 +340,6 @@ final class PuzzleTimingExtra extends SolveExtra {
         }
         if (settings != null) {
             settings.accept(auto, cheat);
-        }
-        try {
-            cooldownTicks = (int) Math.ceil(((Integer) ModUnderTest.call(auto, "getShootCooldownMs", new Class<?>[0],
-                    new Object[0])) / 50.0);
-        } catch (Throwable ignored) {
-            // keeps 10
         }
         // The base calls configure for the solver alone, again with the auto on, and once more after the verdict. What
         // happened before the auto was on (the room's own spawn landing) is not the auto's: start over on the second.
@@ -635,6 +630,29 @@ final class PuzzleTimingExtra extends SolveExtra {
         }
         judge(bad, Pair.READY_CLICK, readyClick);
         judge(bad, Pair.VOLLEY_NEXT, volleyNext);
+        if (need.contains(Pair.SHOT_GAP)) {
+            // The shot interval is automatic (shotcd-auto-1130): no two shots closer than the shortbow cooldown at his Attack
+            // Speed (5 ticks here), and at least one pair of shots nearer than the old fixed 500 ms (10 ticks).
+            List<Long> gaps = new ArrayList<>();
+            long prev = Long.MIN_VALUE;
+            for (Ev e : ev) {
+                if (e.kind() == Kind.SHOT) {
+                    if (prev != Long.MIN_VALUE) {
+                        gaps.add(e.tick() - prev);
+                    }
+                    prev = e.tick();
+                }
+            }
+            long min = gaps.stream().mapToLong(Long::longValue).min().orElse(-1);
+            SimPuzzleRoundTests.say(name, "shot gaps (ticks) " + gaps + ", interval " + cooldownTicks);
+            if (gaps.isEmpty()) {
+                bad.add("fewer than two shots - nothing to judge");
+            } else if (min < cooldownTicks) {
+                bad.add("two shots " + min + " tick(s) apart, closer than the shot interval " + cooldownTicks);
+            } else if (min >= 10) {
+                bad.add("no two shots closer than the old fixed 10 ticks (closest " + min + "): the auto may still wait 500 ms");
+            }
+        }
         summary = String.format(Locale.US, "TIMING %s | %s | %s | %s | %s | camera-wait %d", clickUse.brief(), sneakUse.brief(),
                 landAct.brief(), readyClick.brief(), volleyNext.brief(), waits);
         SimPuzzleRoundTests.say(name, summary);
