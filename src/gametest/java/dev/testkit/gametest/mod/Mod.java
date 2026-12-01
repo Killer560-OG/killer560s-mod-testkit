@@ -71,6 +71,11 @@ public final class Mod {
         }
     }
 
+    /** True when this jar carries none of the "Remove for 2.0" features (mod {@code RemoveFor20.ACTIVE} false: every build since 2026-12-01). */
+    public static boolean removedFor20() {
+        return has("util.RemoveFor20") && !(Boolean) field("util.RemoveFor20", "ACTIVE");
+    }
+
     /** True for the cheat variant ({@code BuildVariant.CHEAT_FEATURES_ENABLED}). */
     public static boolean isCheat() {
         return (Boolean) staticField(BUILD_VARIANT, "CHEAT_FEATURES_ENABLED");
