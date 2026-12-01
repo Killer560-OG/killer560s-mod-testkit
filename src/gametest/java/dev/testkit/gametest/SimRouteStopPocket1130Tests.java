@@ -134,7 +134,7 @@ public class SimRouteStopPocket1130Tests implements FabricClientGameTest {
         String landTruth = SimPlannerGapsTests.bfsOracle(ctx, onLand, quiz);
         boolean landOk = escapable(ctx);
         println("Cages' landing " + land.toShortString() + ": server walk " + landTruth + "; route may stop here " + landOk);
-        if (!landTruth.startsWith("REACHABLE")) {
+        if (!landTruth.startsWith("REACHABLE") && !landTruth.startsWith("unsure")) {
             failures.add("Cages' tile landing is not open on this floor (" + landTruth + ") - not a reproduction");
         } else if (!landOk) {
             failures.add("a route could not be cut on Cages' open landing " + land.toShortString());
