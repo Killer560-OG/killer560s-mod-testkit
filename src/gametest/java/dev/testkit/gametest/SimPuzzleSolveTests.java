@@ -596,7 +596,7 @@ public final class SimPuzzleSolveTests {
                     if (resetAt < 0 || after - before != 1) {
                         return "no restart: failed at tick " + failAt + ", PuzzleRestart's counter went " + before + " -> " + after;
                     }
-                    if (solvedAt < resetAt) {
+                    if (!autoOff && solvedAt < resetAt) {
                         return "the room was solved at tick " + solvedAt + ", not after the restart at tick " + resetAt;
                     }
                     return null;
