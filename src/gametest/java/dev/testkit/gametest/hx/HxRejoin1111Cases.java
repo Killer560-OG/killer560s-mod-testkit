@@ -40,6 +40,7 @@ final class HxRejoin1111Cases {
 
     static void register(Session s) {
         s.test("1111-hx-rejoin-same", HxRejoin1111Cases::same);
+        s.test("1130-hx-rejoin-idline", HxRejoin1111Cases::idLine);
         s.test("1111-hx-rejoin-other", HxRejoin1111Cases::other);
         s.test("1111-hx-rejoin-noserver", HxRejoin1111Cases::noServer);
         s.test("1111-hx-rejoin-camp", HxRejoin1111Cases::camp);
@@ -288,6 +289,37 @@ final class HxRejoin1111Cases {
             c.check(runGen == before[1], "DungeonRun dropped the run: " + before[1] + " -> " + runGen);
             c.check(boss, "boss phase did not arm after rejoining inside the boss arena: " + describe(c));
             c.note("held away, resumed; splits armed " + armed + " kept, mimic kept, map gen " + gen + ", boss phase on; " + describe(c));
+        } finally {
+            cleanup(c);
+        }
+    }
+
+    /**
+     * rejoin-1130 (his 26.3 log 10:08 PM 11-30): after a disconnect Hypixel's dungeon sidebar had Time Elapsed but a blank
+     * date/server-id line, so DungeonRun waited 100 ticks for an id, called it another run and every feature reset (timer,
+     * score, map, waypoints). The "Sending to server mini12AB..." line before the world change names the server: the run
+     * must still resume. Origin dropped the held run (generation up, nothing resumed).
+     */
+    private static void idLine(Session c) {
+        c.server().command("forceload add 40 40 70 70");
+        c.ctx().waitTicks(10);
+        c.server().command("fill 50 114 54 58 114 62 minecraft:stone");
+        try (Settings set = settings(c)) {
+            int[] before = armRun(c);
+            long armed = armedAt(c);
+            c.hx().chat("Sending to server mini12AB...");
+            c.ctx().waitTicks(2);
+            awayAndBack(c, 54.5, 115, 58.5);
+            board(c, null, "01m 35s");
+            c.waitUntil("DungeonRun resumed the run", mc -> (Boolean) Mod.staticCall(RUN, "resumed"), 100);
+            c.ctx().waitTicks(20);
+            int gen = c.onClient(mc -> (Integer) Mod.staticCall(MAP, "resetGeneration"));
+            int runGen = c.onClient(mc -> (Integer) Mod.staticCall(RUN, "generation"));
+            long armedAfter = armedAt(c);
+            c.check(armedAfter == armed, "Split Timers lost the run: armed " + armed + " -> " + armedAfter);
+            c.check(gen == before[0], "map reset across the rejoin: generation " + before[0] + " -> " + gen);
+            c.check(runGen == before[1], "DungeonRun dropped the run: " + before[1] + " -> " + runGen);
+            c.note("sidebar without a server id line, join line named it: resumed, splits and map kept; " + describe(c));
         } finally {
             cleanup(c);
         }
