@@ -99,7 +99,8 @@ public final class SimNoWaitTimingTests {
         SolveExtra extra() {
             // Secret Aura off: the auto claims the reward chest itself (RewardChest's warp and click are measured too).
             return new PuzzleTimingExtra(List.of(Pair.SNEAK_USE, Pair.LAND_ACT), SimNoWaitTimingTests::icePathProbe,
-                    SimPuzzleRoundTests.claim("SimIcePathPuzzle"), SimNoWaitTimingTests::minCooldown);
+                    SimPuzzleRoundTests.claim("SimIcePathPuzzle"), SimNoWaitTimingTests::minCooldown)
+                    .sneakAgeWait(); // the reward chest warp: no look lands from both eyes, so it waits 1 tick (mod fd183aef1)
         }
     }
 
@@ -117,7 +118,7 @@ public final class SimNoWaitTimingTests {
                     SimPuzzleRoundTests.claim(null), (auto, cheat) -> {
                         ModUnderTest.set(auto, "setIceFillDelayTicks", 1);
                         ModUnderTest.set(auto, "setIceFillAdaptive", false);
-                    });
+                    }).sneakAgeWait(); // the reward chest warp: no look lands from both eyes, so it waits 1 tick (mod fd183aef1)
         }
     }
 
