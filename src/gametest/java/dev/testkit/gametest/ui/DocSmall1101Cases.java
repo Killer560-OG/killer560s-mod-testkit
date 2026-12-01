@@ -478,7 +478,7 @@ final class DocSmall1101Cases {
     static void streamer(UiCase c) {
         if (!Mod.isCheat()) {
             c.check(!Mod.has("streamer.StreamerCommands") || !commandRoots(c).contains("streamer"), "legit jar registers /streamer");
-            c.note("legit jar: Streamer Mode is cheat-only");
+            c.skipLegit("legit jar: Streamer Mode is cheat-only");
             return;
         }
         boolean was = c.onClient(mc -> (Boolean) Mod.staticCall("streamer.StreamerMode", "active"));

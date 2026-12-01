@@ -56,7 +56,7 @@ final class HxGardenPlot1126Cases {
 
     private static void run(Session c) {
         if (!Mod.has(FEAT) || !(Boolean) Mod.field(FEAT, "AVAILABLE")) {
-            c.note("testing jar: the Garden Plot Menu is not in it (killer560, 2026-11-26)");
+            c.skipCase("testing jar: the Garden Plot Menu is not in it (killer560, 2026-11-26)");
             return;
         }
         Object cfg = c.onClient(mc -> Mod.cfg(CFG));

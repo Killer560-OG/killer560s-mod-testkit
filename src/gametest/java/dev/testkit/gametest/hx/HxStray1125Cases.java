@@ -213,7 +213,7 @@ final class HxStray1125Cases {
 
     private static void stray(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: the map's warps are cheat-only");
+            c.skipLegit("legit jar: the map's warps are cheat-only");
             return;
         }
         try (AutoCloseable gap = Mod.with("livemap.LiveMapConfig", "EtherwarpTickGap", 3)) {
@@ -279,7 +279,7 @@ final class HxStray1125Cases {
 
     private static void airborne(Session c, String act) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: the map's warps are cheat-only");
+            c.skipLegit("legit jar: the map's warps are cheat-only");
             return;
         }
         SameTick.Act a = act == null ? null : switch (act) {

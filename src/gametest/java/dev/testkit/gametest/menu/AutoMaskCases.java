@@ -114,7 +114,7 @@ final class AutoMaskCases {
      *  equip prove it), and the equipment menu took the mod screen's place, then his mod screen is back (menuclose-1129). */
     static void underModScreens(Session c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Mask is cheat-only");
+            c.skipLegit("legit jar: Auto Mask is cheat-only");
             return;
         }
         with(c, "FULL_AUTO", "MASK_FIRST", true, s -> {
@@ -136,7 +136,7 @@ final class AutoMaskCases {
      *  happens and his swap reaches the wire (the session's GrimAC judges the ticks; run on default and experimental). */
     static void sameSwapUnderMenu(Session c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Mask is cheat-only");
+            c.skipLegit("legit jar: Auto Mask is cheat-only");
             return;
         }
         with(c, "FULL_AUTO", "MASK_FIRST", true, s -> {
@@ -163,7 +163,7 @@ final class AutoMaskCases {
     /** His own inventory key on the equipment menu the swap opened over the settings menu: the mod screen stays closed. */
     static void escapeUnderMenu(Session c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Mask is cheat-only");
+            c.skipLegit("legit jar: Auto Mask is cheat-only");
             return;
         }
         with(c, "FULL_AUTO", "MASK_FIRST", true, s -> {
@@ -186,7 +186,7 @@ final class AutoMaskCases {
     /** A second proc line right behind the first (the server sends both back to back), the settings menu open: one swap, one /stats. */
     static void secondUnderMenu(Session c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Mask is cheat-only");
+            c.skipLegit("legit jar: Auto Mask is cheat-only");
             return;
         }
         with(c, "FULL_AUTO", "MASK_FIRST", true, s -> {

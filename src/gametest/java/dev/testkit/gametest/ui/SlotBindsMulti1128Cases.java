@@ -319,7 +319,7 @@ final class SlotBindsMulti1128Cases {
                 var d = net.fabricmc.fabric.impl.command.client.ClientCommandInternals.getActiveDispatcher();
                 return d != null && d.getRoot().getChild("invsort") != null;
             });
-            c.note("legit jar: /invsort registered " + root + " (the editor is reached through it)");
+            c.skipLegit("legit jar: /invsort registered " + root + " (the editor is reached through it)");
             c.check(!root, "the legit jar registers /invsort");
             return;
         }

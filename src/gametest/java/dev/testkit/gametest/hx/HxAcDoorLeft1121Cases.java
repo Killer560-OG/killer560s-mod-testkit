@@ -86,7 +86,7 @@ final class HxAcDoorLeft1121Cases {
 
     private static void same(Session c, String a) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Secret is cheat-only");
+            c.skipLegit("legit jar: Auto Secret is cheat-only");
             return;
         }
         SameTick.Act act = switch (a) {
@@ -137,7 +137,7 @@ final class HxAcDoorLeft1121Cases {
 
     private static void rerun(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Secret is cheat-only");
+            c.skipLegit("legit jar: Auto Secret is cheat-only");
             return;
         }
         try {

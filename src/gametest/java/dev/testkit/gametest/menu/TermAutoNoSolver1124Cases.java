@@ -44,7 +44,7 @@ final class TermAutoNoSolver1124Cases {
     static void auto(Session c, TerminalCases.Spec spec, boolean masterOff) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Terminals is cheat-only");
+            c.skipLegit("legit jar: Auto Terminals is cheat-only");
             return;
         }
         WireCapture.describe = p -> p.getClass().getSimpleName();

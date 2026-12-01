@@ -66,7 +66,7 @@ final class InvSortFitCases {
                     return false;
                 }
             });
-            c.note("legit jar: /invsort registered " + root + ", gui.ItemCell present " + helper);
+            c.skipLegit("legit jar: /invsort registered " + root + ", gui.ItemCell present " + helper);
             c.check(!root, "the legit jar registers /invsort");
             c.check(helper, "gui.ItemCell is missing from the legit jar");
             return;

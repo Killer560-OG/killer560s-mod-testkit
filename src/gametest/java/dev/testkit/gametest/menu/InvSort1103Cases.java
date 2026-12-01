@@ -163,7 +163,7 @@ final class InvSort1103Cases {
     private static boolean legit(Session c) {
         if (!MenuKit.cheat()) {
             boolean has = Mod.has("invsort.InvSortMatch");
-            c.note("legit jar: the sorter is cheat-only (InvSortMatch class present " + has + ", start compiled out)");
+            c.skipLegit("legit jar: the sorter is cheat-only (InvSortMatch class present " + has + ", start compiled out)");
             return true;
         }
         return false;

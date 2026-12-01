@@ -103,7 +103,7 @@ final class QuickDrop1130Cases {
     static void idle(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Quick Drop does not exist");
+            c.skipLegit("legit jar: Quick Drop does not exist");
             return;
         }
         Object cfgObj = c.onClient(mc -> Mod.cfg(CFG));
@@ -143,7 +143,7 @@ final class QuickDrop1130Cases {
     static void zero(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Quick Drop does not exist");
+            c.skipLegit("legit jar: Quick Drop does not exist");
             return;
         }
         Object cfgObj = c.onClient(mc -> Mod.cfg(CFG));
@@ -172,7 +172,7 @@ final class QuickDrop1130Cases {
     static void close(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Quick Drop does not exist");
+            c.skipLegit("legit jar: Quick Drop does not exist");
             return;
         }
         Object cfgObj = c.onClient(mc -> Mod.cfg(CFG));
@@ -202,7 +202,7 @@ final class QuickDrop1130Cases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Quick Drop does not exist");
+            c.skipLegit("legit jar: Quick Drop does not exist");
             return;
         }
         Object cfgObj = c.onClient(mc -> Mod.cfg(CFG));

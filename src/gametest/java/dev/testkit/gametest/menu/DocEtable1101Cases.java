@@ -62,7 +62,7 @@ final class DocEtable1101Cases {
     static void resume(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto E-Table is cheat-only (221 covers the solver following his clicks)");
+            c.skipLegit("legit jar: Auto E-Table is cheat-only (221 covers the solver following his clicks)");
             return;
         }
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
@@ -175,7 +175,7 @@ final class DocEtable1101Cases {
     static void terminalCancel(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Terminals is cheat-only");
+            c.skipLegit("legit jar: Auto Terminals is cheat-only");
             return;
         }
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {

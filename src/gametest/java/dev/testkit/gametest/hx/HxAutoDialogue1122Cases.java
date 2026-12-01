@@ -89,7 +89,7 @@ final class HxAutoDialogue1122Cases {
         try {
             c.waitUntil("Skyblock gate", mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "allows"), 100);
             if (!c.onClient(mc -> (Boolean) Mod.call(cfg, "isAutoDialogueEnabled"))) {
-                c.note("legit build: Auto Dialogue does not exist there, nothing to test");
+                c.skipLegit("legit build: Auto Dialogue does not exist there, nothing to test");
                 return;
             }
             JsonElement msg;
@@ -149,7 +149,7 @@ final class HxAutoDialogue1122Cases {
         try {
             c.waitUntil("Skyblock gate", mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "allows"), 100);
             if (!c.onClient(mc -> (Boolean) Mod.call(cfg, "isAutoDialogueEnabled"))) {
-                c.note("legit build: Auto Dialogue does not exist there, nothing to test");
+                c.skipLegit("legit build: Auto Dialogue does not exist there, nothing to test");
                 return;
             }
             c.hx().chat("[NPC] Michael: §fWassup! We're out here on a camping trip!");

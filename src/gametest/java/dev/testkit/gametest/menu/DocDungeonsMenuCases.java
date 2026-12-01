@@ -56,7 +56,7 @@ final class DocDungeonsMenuCases {
     static void etableStop(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto E-Table is cheat-only");
+            c.skipLegit("legit jar: Auto E-Table is cheat-only");
             return;
         }
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
@@ -189,7 +189,7 @@ final class DocDungeonsMenuCases {
     static void leapModes(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Fast/Auto Leap is cheat-only (233 checks its getter reads false)");
+            c.skipLegit("legit jar: Fast/Auto Leap is cheat-only (233 checks its getter reads false)");
             return;
         }
         Path file = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-fastleap.json"));
