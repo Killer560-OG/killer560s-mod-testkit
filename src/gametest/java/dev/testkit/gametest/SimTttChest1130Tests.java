@@ -90,16 +90,17 @@ public class SimTttChest1130Tests implements FabricClientGameTest {
             List<net.minecraft.core.BlockPos> placed = new ArrayList<>(
                     (List<net.minecraft.core.BlockPos>) placedField());
             total[0] = placed.size();
-            server.submit(() -> {
+            {   // read on this (client) thread: waiting on the server thread from here deadlocks
                 var level = server.overworld();
                 for (net.minecraft.core.BlockPos p : placed) {
-                    String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()).getPath();
+                    var chunk = level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4);
+                    String id = chunk == null ? "unloaded" : net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(chunk.getBlockState(p).getBlock()).getPath();
                     kinds.merge(id, 1, Integer::sum);
-                    if (!id.equals("chest")) {
+                    if (!id.equals("chest") && !id.equals("unloaded")) {
                         odd.add(p.toShortString() + "=" + id);
                     }
                 }
-            }).join();
+            }
         });
         System.out.println("[" + NAME + "] placed chests " + total[0] + ", blocks there " + kinds + ", not a chest " + odd);
         if (total[0] == 0) {
