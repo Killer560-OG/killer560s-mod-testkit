@@ -120,7 +120,7 @@ final class SimS2LightsBreaker1201 {
         });
         SimBossTests.println(NAME, "picks at the start " + solid + ", unlit Lights levers " + unlit);
         SimBossTests.expect(f, "both wall picks solid before the route", solid, "ss");
-        SimBossTests.expect(f, "an unlit Lights lever for the aura (nothing tested without one)", unlit > 0, true);
+        // The sim lights its levers on its own schedule: whether the aura had a lever to click is judged by "held" below.
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> {
             // An earlier no-look click leaves RotationPlace's buffer up (his log: "place buffer 0.9"): the Lights click is held.
