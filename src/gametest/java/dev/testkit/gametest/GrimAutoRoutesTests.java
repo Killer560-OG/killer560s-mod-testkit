@@ -6615,7 +6615,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /** {@link #caseAwaitClick} with its click due the tick after the landing's; {@code warped}: he comes by a route warp. */
     private static void awaitLook(boolean warped, Runnable body) {
-        awaitClickMax = 1;
+        // By a warp the route sees the landing in the first client tick after the teleport accept, turns the body in that tick
+        // and clicks the next (a look moved in the click's own tick is BadPacketsJ): 2 after the accept is the floor, and the
+        // turn must be in the very first client tick (checked below). Without a warp the node was already waiting: 1.
+        awaitClickMax = warped ? 2 : 1;
         awaitWarped = warped;
         try {
             body.run();
@@ -6677,6 +6680,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
         }
         final float yaw = lookYaw;
+        final int[] seenBegin = {0};
         dev.testkit.gametest.SameTick st = null;
         try {
             ctx.runOnClient(mc -> {
@@ -6705,7 +6709,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                                     || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                                     || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket,
                                     stick ? 7 : 0, 8)
+                            // By a warp the node begins (and the aura turns) in the tick after the accept; his action goes at the
+                            // END of the click's tick, the one after, so it is in that tick with the click
                             .armedBy(() -> awaitWarped ? logHas(m, "Node #2 ETHERWARP begins")
+                                    && (act != dev.testkit.gametest.SameTick.Act.SWAP || seenBegin[0]++ >= 1)
                                     : Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - yaw)) > 1f
                                     || Math.abs(mc.player.getXRot() - 55f) > 1f);
                     if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
@@ -6780,6 +6787,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(land >= 0 && click > land && use > click, label + ": landing, aura click and warp use not on the wire in "
                     + "that order (accept t" + land + ", click t" + click + ", use t" + use + ")");
             if (act == null) {
+                if (awaitWarped) {
+                    int turn = -1;
+                    for (Sample x : s) {
+                        if (turn < 0 && x.tick() > land && (x.out().contains("move_player_pos_rot") || x.out().contains("move_player_rot"))) {
+                            turn = x.tick();
+                        }
+                    }
+                    check(turn == land + 1, label + ": the body turn for the aura's click went in t" + turn + ", not the first "
+                            + "client tick after the landing's accept (t" + (land + 1) + ")");
+                }
                 check(click - land <= awaitClickMax, label + ": the aura's click went " + (click - land) + " ticks after the "
                         + "landing while the node stood on its await (at most " + awaitClickMax + ")");
             } else {
