@@ -7584,6 +7584,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
+        // out of the last case's node ring: a route written while he stands in one arms by itself and runs before the case's marks
+        tpRel(ctx, 14.5, 6.5, 0f, 0f);
         c.hx().give(4, "minecraft:iron_sword[custom_data={id:\"HYPERION\"},unbreakable={}]");
         c.hx().give(5, "minecraft:iron_sword[custom_data={id:\"BAT_WAND\"},unbreakable={}]");
         c.server().command("item replace entity @a hotbar.7 with stick");
@@ -7698,7 +7700,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 rep = s2.report();
                 check(s2.done() > 0 && s2.playerWindows() > 0 && s2.featureWindows() > 0, act
                         + ": his action or the node's use never reached the wire - nothing tested (" + rep + ")");
-                check(s2.both() > 0, act + ": no server tick carried both his action and the node's use (" + rep + ")");
+                if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                    // his queued click holds the world actor for its tick (ActionGate): both go out, never in one tick
+                    check(s2.both() == 0, act + ": his click and the node's use shared a server tick (" + rep + ")");
+                } else {
+                    check(s2.both() > 0, act + ": no server tick carried both his action and the node's use (" + rep + ")");
+                }
             }
             println("batboth-grim " + act + " " + expect + ": acted " + acted + ", last swap slot before the first use " + lastSlot
                     + " (want " + want + "), use_item " + count(sm, "use_item") + " " + rep);
