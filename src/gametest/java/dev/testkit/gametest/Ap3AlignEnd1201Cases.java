@@ -1,6 +1,7 @@
 package dev.testkit.gametest;
 
 import dev.testkit.gametest.hx.Session;
+import dev.testkit.gametest.mod.Mod;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 import java.util.List;
