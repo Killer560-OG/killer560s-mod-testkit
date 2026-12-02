@@ -4900,6 +4900,7 @@ final class HxBloodCampCases {
                 return null;
             });
             c.note("Blood Camp " + act + ": " + done.report());
+            c.note("Blood Camp " + act + ": the feature's first server tick was " + done.firstFeature());
             if (mode != 0) {
                 int kt = (Integer) c.onClient(mc -> Mod.staticCall(WALK, "keyTicks"));
                 double tr = (Double) c.onClient(mc -> Mod.staticCall(WALK, "travelled"));
