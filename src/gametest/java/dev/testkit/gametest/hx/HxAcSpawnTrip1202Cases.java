@@ -156,7 +156,45 @@ final class HxAcSpawnTrip1202Cases {
         return c.onClient(mc -> (Integer) Mod.staticCall(AC, "spawnTrips"));
     }
 
+    /** use_item packets that were not his own (SameTick asks the predicate only about those). */
+    private static final java.util.concurrent.atomic.AtomicInteger FEATURE_USES = new java.util.concurrent.atomic.AtomicInteger();
+
+    private static int dashes(Session c) {
+        return c.hx().call("dungeon.stats").getAsJsonObject().get("transmissions").getAsInt();
+    }
+
+    /** Off both rooms' floor: his own right click with the Void still in hand is an Instant Transmission along his look. */
+    private static boolean offRooms(net.minecraft.client.Minecraft mc) {
+        BlockPos a = center(0);
+        BlockPos b = center(1);
+        return mc.player.getX() < a.getX() - 14 || mc.player.getX() > b.getX() + 15 || mc.player.getY() < 68
+                || Math.abs(mc.player.getZ() - a.getZ() - 0.5) > 7.5;
+    }
+
+    /** His clicks paused and the clear stopped, he is put back in room A with the stick in hand; then his clicks go on. */
+    private static void wayBack(Session c, SameTick st) {
+        c.onClient(mc -> {
+            st.allow(0);
+            Mod.staticCall(AC, "cancel");
+            Mod.staticCall("livemap.autoclear.ClearExecutor", "cancel");
+            mc.player.getInventory().setSelectedSlot(4);
+            return null;
+        });
+        c.ctx().waitTicks(6);   // a use already on its way is answered before he is moved
+        BlockPos a = center(0);
+        c.hx().call("dungeon.tp", "x", a.getX() + 0.5, "y", 69.0, "z", a.getZ() + 0.5, "yaw", -90f, "pitch", 0f);
+        c.waitUntil("back in room A", mc -> mc.player.onGround() && !offRooms(mc) && ROOMS[0].equals(here()), 100);
+        c.ctx().waitTicks(4);
+        c.onClient(mc -> {
+            st.allow(-1);
+            return null;
+        });
+    }
+
     private static boolean feature(Packet<?> p) {
+        if (p instanceof ServerboundUseItemPacket) {
+            FEATURE_USES.incrementAndGet();
+        }
         return p instanceof ServerboundUseItemPacket || p instanceof ServerboundPlayerInputPacket in && in.input().shift();
     }
 
@@ -181,8 +219,14 @@ final class HxAcSpawnTrip1202Cases {
             int warps0 = warps(c);
             int trips0 = trips(c);
             if (act != null) {
-                st = c.onClient(mc -> SameTick.start(act, 2, HxAcSpawnTrip1202Cases::feature, 4, 5));
+                // His inventory click goes every tick the menu is up: only the last one before it closes can meet the trip.
+                st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.SCREEN_CLICK ? 1 : 2,
+                        HxAcSpawnTrip1202Cases::feature, 4, 5));
             }
+            FEATURE_USES.set(0);
+            int dashes0 = dashes(c);
+            int backs = 0;
+            int off = 0;
             int legs = 0;
             int arrived = 0;
             int restarts = 0;
@@ -190,6 +234,15 @@ final class HxAcSpawnTrip1202Cases {
             int pause = 0;
             String want = null;
             for (int i = 0; i < 320; i++) {
+                if (act == SameTick.Act.USE_CLICK) {
+                    off = c.onClient(mc -> offRooms(mc)) ? off + 1 : 0;
+                    if (off >= 3) {
+                        wayBack(c, st);
+                        backs++;
+                        off = 0;
+                        want = null;
+                    }
+                }
                 String now = c.onClient(mc -> here());
                 boolean there = want != null && want.equals(now);
                 if (want != null && (there && ++pause > 4 || ++legTicks > 60)) {
@@ -198,6 +251,15 @@ final class HxAcSpawnTrip1202Cases {
                 }
                 if (want == null && now != null) {
                     String next = now.equals(ROOMS[0]) ? ROOMS[1] : ROOMS[0];
+                    if (act == SameTick.Act.SCREEN_CLICK) {
+                        // The mod holds its sneak and warp while his menu is up, so his click can only meet them in the tick
+                        // the menu closes: it is up from the leg's start and closes 2 to 6 ticks in, a different one each leg.
+                        c.onClient(mc -> {
+                            dev.testkit.compat.McCompat.setScreen(mc,
+                                    new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                            return null;
+                        });
+                    }
                     boolean busy = c.onClient(mc -> {
                         boolean b = (Boolean) Mod.staticCall(AC, "isBusy");
                         Mod.staticCall(AC, "cancel");
@@ -224,13 +286,7 @@ final class HxAcSpawnTrip1202Cases {
                     });
                     restarts++;
                 }
-                if (act == SameTick.Act.SCREEN_CLICK && i % 30 == 1) {
-                    c.onClient(mc -> {
-                        dev.testkit.compat.McCompat.setScreen(mc,
-                                new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
-                        return null;
-                    });
-                } else if (act == SameTick.Act.SCREEN_CLICK && i % 30 == 7) {
+                if (act == SameTick.Act.SCREEN_CLICK && want != null && legTicks == 2 + legs % 5) {
                     c.onClient(mc -> {
                         dev.testkit.compat.McCompat.setScreen(mc, null);
                         return null;
@@ -245,6 +301,10 @@ final class HxAcSpawnTrip1202Cases {
             int went = trips(c) - trips0;
             c.note("spawn trip " + a + ": " + legs + " leg(s), " + arrived + " arrived, " + went + " spawn spot trip(s), "
                     + landed + " warp(s) landed on the server, " + restarts + " restart(s) of a running clear");
+            if (act != null) {
+                c.note("uses: " + FEATURE_USES.get() + " the feature's, " + st.done() + " action(s) of his; server: " + landed
+                        + " etherwarp(s), " + (dashes(c) - dashes0) + " Instant Transmission(s); put back in room A " + backs + " time(s)");
+            }
             c.check(went >= 3, "only " + went + " spawn spot trip(s) (nothing tested)");
             c.check(landed >= 3, "only " + landed + " warp(s) landed (nothing tested)");
             if (rerun) {
@@ -253,6 +313,9 @@ final class HxAcSpawnTrip1202Cases {
             if (st != null) {
                 SameTick.judge(c, st, "spawn spot trip", SameTick.Expect.SHARE);
                 st = null;
+                if (act == SameTick.Act.SCREEN_CLICK) {
+                    c.check(SameTick.lastBoth() >= 5, "only " + SameTick.lastBoth() + " server tick(s) carried his click and the trip (want 5)");
+                }
             }
         } finally {
             if (st != null) {
