@@ -505,8 +505,10 @@
       "secrets hud": "Shows the secrets found in your current dungeon room over its total, as a small movable HUD."
     },
     "Sharp Shooter (i4)": {
-      "aim marker color": "Color of the i4 Solver's aim dots.",
-      "solver": "Highlights the i4 targets you still need to hit and draws dots showing where to aim."
+      "hit color": "Color of the i4 blocks you have already hit.",
+      "prediction color": "Color of the i4 Solver's aim dots.",
+      "show predictions": "Also shows the aim dots between blocks; a spot disappears once a block beside it is hit.",
+      "solver": "Highlights the i4 blocks you have hit, in Hit Color."
     },
     "Sim Keybinds": {
       "dungeon sim only. pick a set in dungeon sim > all rooms (route practice).": "",
