@@ -168,6 +168,22 @@ public class SimMushroomNoWayOut1202Tests implements FabricClientGameTest {
             failures.add("the start node block " + goal.toShortString() + " has a way out in this sim room - not a reproduction");
             return;
         }
+        // Ground truth (the server's own etherwarp walk): can any chain land on the start block, from inside the room and
+        // from the Entrance? (mushroom-nowayout-1202 item 1)
+        String landing = null;
+        for (SimAutopilotTests.Status src : new SimAutopilotTests.Status[]{mush, from}) {
+            BlockPos at = SimAutopilotTests.standOf(ctx, src);
+            if (at != null && SimPlannerGapsTests.place(ctx, new Vec3(at.getX() + 0.5, at.getY() + 1.0, at.getZ() + 0.5))) {
+                String truth = SimPlannerGapsTests.bfsOracle(ctx, new Vec3(at.getX() + 0.5, at.getY() + 1.0, at.getZ() + 0.5), goal);
+                println("from " + src.name() + " " + at.toShortString() + " to the start block: " + truth);
+                if (truth.startsWith("REACHABLE")) {
+                    landing = truth;
+                }
+            }
+        }
+        if (landing == null) {
+            println("NO etherwarp chain from the room or the Entrance lands on the start block");
+        }
         BlockPos land = SimAutopilotTests.standOf(ctx, from);
         Vec3 inEntrance = new Vec3(land.getX() + 0.5, land.getY() + 1.0, land.getZ() + 0.5);
         if (!SimPlannerGapsTests.place(ctx, inEntrance)) {
