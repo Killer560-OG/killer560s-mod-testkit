@@ -7652,6 +7652,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // the server teleport is what puts him in the node's ring: his accept goes in the tick the node fires
                 tpRel(ctx, 14.5, 11.5, 0f, 0f);
                 ctx.waitTicks(10);
+                // his accept in every tick from before the teleport into the ring on, so one meets the tick the node fires
+                for (int i = 0; i < 6; i++) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                    ctx.waitTicks(1);
+                }
                 double[] in = ctx.computeOnClient(mc -> {
                     Object frame = ModUnderTest.staticCall(FRAME, "current");
                     Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
@@ -7663,16 +7668,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 walkOnto(ctx, 14.5, 11.5, 14, 14);
             }
             boolean acted = false;
-            for (int t = 0; t < 300; t += 3) {
+            int step = tp ? 1 : 3;
+            for (int t = 0; t < 300; t += step) {
                 acted = logHas(m, "BAT acted");
                 if (acted && t > 30) {
                     break;
                 }
-                if (tp && acted) {
-                    // more accepts once the node is going (its sceptre uses go every few ticks)
+                if (tp) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
-                ctx.waitTicks(3);
+                ctx.waitTicks(step);
             }
             ctx.waitTicks(10);
             List<Sample> sm = stopSampling(ctx);
