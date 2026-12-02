@@ -268,6 +268,7 @@
 			"dev.testkit.gametest.SimChunkLoadedTests",
 			"dev.testkit.gametest.SimPartyChatTests",
 			"dev.testkit.gametest.AuraQuoiTests",
+			"dev.testkit.gametest.LeverReachAuraTests",
 			"dev.testkit.gametest.SimAuraSkipTests",
 			"dev.testkit.gametest.SimDummyLeverTests",
 			"dev.testkit.gametest.SimWaypointRoomsTests",
