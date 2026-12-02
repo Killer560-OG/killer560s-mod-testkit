@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-02T01:22:01",
- "modSource": "lane-brkstall-1201",
- "modGitSha": "362f0e590fadfa421c2e3a6b97f81559fd94f740",
+ "generatedAt": "2026-12-02T03:44:06",
+ "modSource": "lane-pipesnoland-1202",
+ "modGitSha": "1f4b67a058c7e2a4e64265712a9f50620a753dc1",
  "modSourceDirty": false,
  "count": 1004,
  "byKind": {
