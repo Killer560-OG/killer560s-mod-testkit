@@ -134,6 +134,8 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
             Ap3Fix1026Cases.register(s);
             // mod ap3setback-1116: a WALK/RUN queued during an align that he has left yields to the one he stands in.
             Ap3QueuedMover1116Cases.register(s);
+            // mod ap3-eeend-jitter-1201: a RUN crossed on the way into an align that comes before it never drives after it.
+            Ap3AlignEnd1201Cases.register(s);
             // mod ap3-stairs-1026: stairs, half-step spirals, lava beside and under the align.
             Ap3Stairs1026Cases.register(s);
             // mod ap3-shotsteer-1027: AP3 steers every shot tick; a momentum-keeping charge.
@@ -780,8 +782,33 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
         }
         List<String> problems = new ArrayList<>();
         c.note("movement packets between the one that entered the box and the use: " + movesBetween);
-        if (movesBetween != 0) {
-            problems.add(movesBetween + " movement packet(s) went out between entering the box and the use");
+        // s4-ap3-use-look-1201: the server (Hypixel's, and the sim's) fires a use along the look it last HEARD in a movement
+        // packet - a use_item_on carries none - so the node's look goes out in the movement packet right before the use.
+        // The run's own look is not the node's here, so that costs exactly one movement packet after the entry one.
+        if (movesBetween > 1) {
+            problems.add(movesBetween + " movement packets went out between entering the box and the use (at most 1: the one"
+                    + " that reports the node's look)");
+        }
+        Ev heard = null;
+        for (int i = ui - 1; i >= 0 && heard == null; i--) {
+            if (evs.get(i).kind().equals("move") && !Float.isNaN(evs.get(i).yRot())) {
+                heard = evs.get(i);
+            }
+        }
+        // A block click may aim anywhere on the node's block (chooseAim), so there the heard look must be the aim the use
+        // tick reports: the movement packet after the use carries no new look, or the same one.
+        float wantYaw = yaw, wantPitch = pitch;
+        if (onBlock) {
+            Ev aim = nextMove != null && !Float.isNaN(nextMove.yRot()) ? nextMove : heard;
+            if (aim != null) {
+                wantYaw = aim.yRot();
+                wantPitch = aim.xRot();
+            }
+        }
+        if (heard == null || !angleEq(heard.yRot(), wantYaw, 0.01f) || Math.abs(heard.xRot() - wantPitch) > 0.01f) {
+            problems.add(heard == null ? "no movement packet with a look before the use"
+                    : String.format(Locale.ROOT, "the last look the server heard before the use was (%.2f, %.2f), not the"
+                    + " use's (%.2f, %.2f): the server fires the use along it", heard.yRot(), heard.xRot(), wantYaw, wantPitch));
         }
         if (!onBlock) {
             if (!angleEq(u.yRot(), yaw, 0.01f) || Math.abs(u.xRot() - pitch) > 0.01f) {
