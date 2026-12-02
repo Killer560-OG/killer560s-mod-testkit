@@ -146,7 +146,7 @@ public final class SimNoWaitTimingTests {
 
         @Override
         SolveExtra extra() {
-            return new PuzzleTimingExtra(List.of(Pair.SHOT_GAP), SimNoWaitTimingTests::blazeProbe, null,
+            return new PuzzleTimingExtra(List.of(Pair.SHOT_GAP, Pair.VOLLEY_NEXT), SimNoWaitTimingTests::blazeProbe, null,
                     SimNoWaitTimingTests::minCooldown);
         }
     }
