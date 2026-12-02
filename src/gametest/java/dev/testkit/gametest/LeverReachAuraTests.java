@@ -31,7 +31,7 @@ public class LeverReachAuraTests implements FabricClientGameTest {
     private static final int X0 = -800;
     private static final int Z0 = -500;
     private static final String ESSENCE_ID = "[I;677717835,815216974,-2125861790,-1670195120]";
-    private static final double[] DISTS = {4.30, 4.40, 4.45, 4.48, 4.49, 4.495, 4.50, 4.52, 4.55, 4.60};
+    private static final double[] DISTS = {4.30, 4.40, 4.45, 4.48, 4.49, 4.495, 4.499, 4.50, 4.52, 4.55, 4.60};
     private static final String[] KINDS = {"lever", "chest", "skull"};
 
     @Override
