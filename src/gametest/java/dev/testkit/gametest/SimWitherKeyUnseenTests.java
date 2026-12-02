@@ -549,7 +549,11 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                 }
             }
             int pick = indexOf(lines, "pick KEY Wither Key");
-            int bloodTrip = indexOf(lines, "going to the blood door");
+            // Only a blood trip after the drop leaves the key behind: on a floor whose blood door is already reachable the
+            // Autopilot may open it before X ("blood any time"), and the key must still be picked afterward (keyroom-insta-1202).
+            int drop = indexOf(lines, "last starred mob died");
+            int after = drop < 0 ? -1 : indexOf(lines.subList(drop, lines.size()), "going to the blood door");
+            int bloodTrip = after < 0 ? -1 : drop + after;
             if (race) {
                 println(label + ": pick KEY wither line " + pick + ", going to the blood door line " + bloodTrip);
                 if (pick < 0 && indexOf(lines, "has obtained Wither Key!") >= 0
