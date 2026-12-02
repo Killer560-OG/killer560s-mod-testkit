@@ -82,6 +82,9 @@ final class Ap3Gates1027Cases {
 
     /** Goldor's line (a new run), then sections 1..upTo complete: every objective line and the gate line. */
     private static void completeThrough(Session c, int upTo) {
+        // A 7 line while the tracker sits in S1/S2 belongs to the S3/S4 box the player stands in (P3SectionTracker.lineSection),
+        // and lanes 7..17 lie inside the S3 box: the previous case's lane left the player there and section 1 never completed.
+        Ap3RuntimeTests.jumpTo(c, LANE_X0 + 0.5, Ap3RuntimeTests.FLOOR + 1, 0.5, "-90 0", LANE_X0 - 8, LANE_X0 + 16);
         line(c, "[BOSS] Goldor: Who dares trespass into my domain?");
         c.server().sync(20);
         c.ctx().waitTicks(3);
