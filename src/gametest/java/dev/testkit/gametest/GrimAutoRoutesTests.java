@@ -516,6 +516,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1123-holdreplan-same-swap", c -> caseHoldReplan(c, dev.testkit.gametest.SameTick.Act.SWAP));
                 // mod arstuck-1125: his left click on a held warp sends it in its own tick, never as an attack.
                 s.test("62-argrim-1125-heldclick", GrimAutoRoutesTests::caseHeldClick);
+                // mod arstall-1202: a warp over a chunk the client was never sent goes at once; the floor missing under him
+                // makes him dip, which GrimAC may flag, so that row is measured only.
+                s.test("62-argrim-1202-unseen", c -> caseUnseenChunk(c, null, false, false));
+                s.testExpectingFlags("62-argrim-1202-unseen-stand", c -> caseUnseenChunk(c, null, false, true));
+                s.test("62-argrim-1202-unseen-same-use", c -> caseUnseenChunk(c, dev.testkit.gametest.SameTick.Act.USE, false, false));
+                s.test("62-argrim-1202-unseen-same-swap", c -> caseUnseenChunk(c, dev.testkit.gametest.SameTick.Act.SWAP, false, false));
+                s.test("62-argrim-1202-unseen-same-attack", c -> caseUnseenChunk(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, false));
+                s.test("62-argrim-1202-unseen-same-open_click", c -> caseUnseenChunk(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, false));
+                s.test("62-argrim-1202-unseen-same-tp", c -> caseUnseenChunk(c, dev.testkit.gametest.SameTick.Act.TP, true, false));
+                s.test("62-argrim-1202-unseen-same-again", c -> caseUnseenChunk(c, null, true, false));
             }
             // mod ar-obvious-only (2026-10-11): legit mode exists only in -PtestingBuild jars.
             if (SimAutoRoutesTests.legitSelectable()) {
@@ -5983,6 +5993,120 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
+     * 62-argrim-1202-unseen* (arstall-1202, his Supertall #16 on 2026-12-01: 41 ticks stepping back and 44 held, because the
+     * server never sent one chunk): a start ew node (5,6) -> (25,6) whose line crosses a chunk the client is made to forget
+     * ({@code stand}: the chunk he stands in). The saved look must go from its spot: at most 6 ticks from standing there to the
+     * use, the server's etherwarp onto (25,6), never "no look from here lands on". {@code again}: a second warp back over the
+     * chunk, sent on the landing. GrimAC: nothing (the {@code stand} row only measures).
+     */
+    private static void caseUnseenChunk(Session c, dev.testkit.gametest.SameTick.Act act, boolean again, boolean stand) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        dev.testkit.gametest.SameTick st = null;
+        List<net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket> saved = new ArrayList<>();
+        try {
+            ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.chunkcache.ChunkCacheConfig", "setEnabled"));
+            writeRoute(ctx, again ? List.of(ew(5, 6, 25, 6, true), ew(25, 6, 5, 12, false)) : List.of(ew(5, 6, 25, 6, true)));
+            tpRel(ctx, 15.5, 20.5, 0f, 0f);
+            ctx.waitTicks(10);
+            String premise = ctx.computeOnClient(mc -> {
+                Object frame = ModUnderTest.staticCall(FRAME, "current");
+                BlockPos from = real(frame, 5, F, 6);
+                BlockPos mid = real(frame, stand ? 5 : 15, F, 6);
+                BlockPos to = real(frame, 25, F, 6);
+                int cx = mid.getX() >> 4;
+                int cz = mid.getZ() >> 4;
+                if (to.getX() >> 4 == cx && to.getZ() >> 4 == cz || !stand && from.getX() >> 4 == cx && from.getZ() >> 4 == cz) {
+                    return "the line " + from + " -> " + to + " has no chunk of its own between";
+                }
+                saved.add(new net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket(mc.level.getChunk(cx, cz),
+                        mc.level.getLightEngine(), null, null));
+                mc.getConnection().handleForgetLevelChunk(new net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket(
+                        new net.minecraft.world.level.ChunkPos(cx, cz)));
+                return (Boolean) ModUnderTest.staticCall("com.killer560.hub.util.ClientChunks", "isLoaded",
+                        new Class<?>[]{net.minecraft.world.level.Level.class, int.class, int.class}, new Object[]{mc.level, cx, cz})
+                        ? "the client still has chunk " + cx + "," + cz : null;
+            });
+            check(premise == null, "premise: " + premise);
+            Vec3 spot = ctx.computeOnClient(mc -> Vec3.atBottomCenterOf(real(ModUnderTest.staticCall(FRAME, "current"), 5, F, 6)));
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                double[] z = ctx.computeOnClient(mc -> {
+                    Object frame = ModUnderTest.staticCall(FRAME, "current");
+                    Vec3 t = Vec3.atBottomCenterOf(real(frame, 5, F, 12)).subtract(spot).normalize().scale(1.8).add(spot);
+                    return new double[]{t.x, t.y, t.z};
+                });
+                c.server().command(String.format(Locale.ROOT, "summon zombie %.3f %.3f %.3f"
+                        + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}", z[0], z[1], z[2]));
+                ctx.waitTicks(5);
+            }
+            JsonObject before = stats();
+            if (act != null) {
+                st = ctx.computeOnClient(mc -> {
+                    dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
+                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8)
+                            .armedBy(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
+                    t.allow(act == dev.testkit.gametest.SameTick.Act.SWAP ? 2 : 4);
+                    return t;
+                });
+            }
+            startSampling(ctx);
+            long mark = LogTap.mark();
+            tpRelNow(ctx, 5.5, 6.5, 0f, 0f);
+            Vec3 landed = waitLanded(ctx, 25, 6, 120);
+            Vec3 back = again ? waitLanded(ctx, 5, 12, 60) : null;
+            ctx.waitTicks(10);
+            List<Sample> s = stopSampling(ctx);
+            printTrace(c.name(), s);
+            int at = -1;
+            int use = -1;
+            for (Sample x : s) {
+                if (at < 0 && x.pos().distanceTo(spot) < 0.5) {
+                    at = x.tick();
+                }
+                if (at >= 0 && use < 0 && x.out().contains("use_item")) {
+                    use = x.tick();
+                }
+            }
+            int warps = delta(before, "etherwarps");
+            boolean held = logHas(mark, "no look from");
+            c.note("unseen chunk" + (stand ? " under him" : "") + ": use " + (use < 0 ? "never" : (use - at) + " tick(s)")
+                    + " after he stood on the spot, server etherwarps " + warps + ", landed " + landed
+                    + (again ? ", second warp landed " + back : "") + ", held " + held);
+            check(at >= 0, "premise: he never stood on the node");
+            check(use >= 0 && !held, "the warp over the missing chunk was held (use "
+                    + (use < 0 ? "never sent" : (use - at) + " ticks after") + ")");
+            if (act == null || act == dev.testkit.gametest.SameTick.Act.TP) {
+                check(use - at <= 6, "the use took " + (use - at) + " ticks");
+                check(landed != null, "the warp never landed on (25,6)");
+                check(warps >= (again ? 2 : 1), "server etherwarps " + warps);
+                check(!again || back != null, "the second warp never landed on (5,12)");
+            }
+            if (act != null) {
+                dev.testkit.gametest.SameTick j = st;
+                st = null;
+                // His attack holds the warp for its own tick and an open container for its ticks (both by design).
+                boolean shares = act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.TP;
+                dev.testkit.gametest.SameTick.judge(c, j, c.name(), shares ? dev.testkit.gametest.SameTick.Expect.SHARE
+                        : dev.testkit.gametest.SameTick.Expect.ACTED);
+            }
+            noteFlags(c, s);
+        } finally {
+            dev.testkit.gametest.SameTick open = st;
+            ctx.runOnClient(mc -> {
+                if (open != null) {
+                    open.close();
+                }
+                ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+                saved.forEach(k -> mc.getConnection().handleLevelChunkWithLight(k));
+            });
+            c.server().command("kill @e[tag=sametick]");
+            ctx.waitTicks(5);
+            resetRoutes(ctx);
+        }
+    }
+
+    /**
      * 62-argrim-1125-heldclick (arstuck-1125): a start ew node (6,6) -> (14,6) with a stone at (10,F,6) set in its line
      * after it was written, so the aim check holds the warp ("no look from here lands on", sneak down) and the chat line
      * says a left click sends it. His real left click is taken from vanilla in its own tick and the warp's use goes in
@@ -11287,6 +11411,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /** Server teleport to relative feet (x, F, z), looking along a RELATIVE yaw. */
     private static void tpRel(ClientGameTestContext ctx, double x, double z, float relYaw, float pitch) {
+        Vec3 target = tpRelNow(ctx, x, z, relYaw, pitch);
+        waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(target) < 0.05));
+        ctx.waitTicks(2);
+    }
+
+    /** {@link #tpRel} without waiting for the arrival. */
+    private static Vec3 tpRelNow(ClientGameTestContext ctx, double x, double z, float relYaw, float pitch) {
         double[] p = ctx.computeOnClient(mc -> {
             Object frame = ModUnderTest.staticCall(FRAME, "current");
             Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
@@ -11298,9 +11429,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         lookYaw = (float) p[3];
         lookPitch = pitch;
         session.hx().call("dungeon.tp", "x", p[0], "y", p[1], "z", p[2], "yaw", (float) p[3], "pitch", pitch);
-        Vec3 target = new Vec3(p[0], p[1], p[2]);
-        waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(target) < 0.05));
-        ctx.waitTicks(2);
+        return new Vec3(p[0], p[1], p[2]);
     }
 
     /**
