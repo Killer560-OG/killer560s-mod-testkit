@@ -143,6 +143,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1015-serverlag",
             // sim-corrections-1015: a path's warps land on their planned blocks after a chest click with the AOTV held
             "96-ar-1015-pathland",
+            // arwarp20-1202: a path's hops chain a tick apart with a chest click unpaired; a heard look that meets a block holds one
+            "96-ar-1202-unpaired",
             // rightclick-reaim-1015: a warp whose server ray meets a block the client cannot click is re-aimed, one tick
             "96-ar-1015-reaim",
             // small-dungeon (2026-10-15): a secret bat already alive when the bat node arms is killed and counted
@@ -403,6 +405,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1015-puzzleclick" -> ArMainServerCases.puzzleWarpAfterClick(ctx);
                         case "96-ar-1015-serverlag" -> ArServerLagCases.serverLag(ctx);
                         case "96-ar-1015-pathland" -> ArPathLandCases.pathLand(ctx);
+                        case "96-ar-1202-unpaired" -> ArPathLandCases.unpairedChain(ctx);
                         case "96-ar-1015-reaim" -> ArReaimCases.reaim(ctx);
                         case "96-ar-1016-activeframe" -> ArRenderCases.activeFrame(ctx);
                         case "96-ar-1016-keyawait" -> ArRedstoneKeyCases.keyAwait(ctx);
@@ -10844,6 +10847,68 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             check(bad.isEmpty(), String.join(" | ", bad));
         }
 
+        /**
+         * {@code 96-ar-1202-unpaired} (arwarp20-1202). killer560, 2026-12-02: "the ether warps still don't feel like they're
+         * coming out as 20 warps a second". Six hops after a chest clicked with the AOTV held (the click stays unpaired: no
+         * ray meets a block within 4.5), 150 ms of round trip. Open floor: every gap one tick. Then a block stands two past
+         * landing 2 on hop 2's line, so from there the heard look meets it: hop 3 must be held, never sent to be eaten.
+         * Both: every landing in order and no use taken as the click's second half.
+         */
+        static void unpairedChain(ClientGameTestContext ctx) {
+            List<String> bad = new ArrayList<>();
+            int[][] targets = {{14, F - 1, 20}, {22, F - 1, 20}, {22, F - 1, 10}, {14, F - 1, 10}, {14, F - 1, 18}, {8, F - 1, 12}};
+            for (boolean blocked : new boolean[]{false, true}) {
+                resetRoutes(ctx);
+                arena(ctx, false);
+                giveHotbar(ctx);
+                setBlocks(ctx, blocked
+                        ? Map.of(new int[]{8, F, 23}, Blocks.CHEST.defaultBlockState(),
+                                new int[]{24, F, 20}, Blocks.STONE.defaultBlockState(),
+                                new int[]{24, F + 1, 20}, Blocks.STONE.defaultBlockState())
+                        : Map.of(new int[]{8, F, 23}, Blocks.CHEST.defaultBlockState()));
+                String label = blocked ? "unpaired, a block in the heard look" : "unpaired, open floor";
+                ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
+                String why;
+                try {
+                    ctx.waitTicks(10);
+                    why = flyPair(ctx, label, 6, 20, targets, new int[]{8, F, 23});
+                } finally {
+                    ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
+                    ctx.waitTicks(20);
+                }
+                if (why != null) {
+                    bad.add(why);
+                }
+                List<Integer> gaps = new ArrayList<>();
+                for (int i = 1; i < lastUseTicks.size(); i++) {
+                    gaps.add(lastUseTicks.get(i) - lastUseTicks.get(i - 1));
+                }
+                println(label + ": gaps between uses " + gaps + ", held before the use " + lastHeld + ", sim dropped " + lastDropped);
+                if (lastUseTicks.size() != targets.length) {
+                    bad.add(label + ": " + lastUseTicks.size() + " use(s) for " + targets.length + " hops");
+                }
+                if (lastDropped != 0) {
+                    bad.add(label + ": the sim took " + lastDropped + " use(s) as the click's second half");
+                }
+                long over = gaps.stream().filter(g -> g != 1).count();
+                if (!blocked && over > 0) {
+                    bad.add(label + ": " + over + " gap(s) of " + gaps.size() + " were not one tick: " + gaps);
+                }
+                // The premise of the second pass: hop 3 really was held there, and only there.
+                if (blocked && (gaps.size() < 2 || gaps.get(1) < 2 || over > 1)) {
+                    bad.add(label + ": expected one hold, before hop 3: " + gaps);
+                }
+            }
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            check(bad.isEmpty(), String.join(" | ", bad));
+        }
+
+        /** The last {@link #flyPair}: the ticks its uses went out on, uses the sim dropped, and its hold lines. */
+        private static List<Integer> lastUseTicks = List.of();
+        private static int lastDropped;
+        private static long lastHeld;
+
         private static volatile boolean syncArmed;
         private static volatile Vec3 syncLastEnd;
         private static volatile double[] syncSeen;
@@ -11004,6 +11069,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 }
             }
             int uses = useTicks(s).size();
+            lastUseTicks = useTicks(s).stream().map(Sample::tick).toList();
+            lastDropped = dropped;
+            lastHeld = LogTap.since(m).stream().filter(l -> l.contains("hear the look first") || l.contains("look early")).count();
             boolean noLanding = logHas(m, "no landing after");
             println(String.format(Locale.US, "pathland %s: await met %s, %d warp(s) planned, %d use(s) sent, landings reached "
                             + "%d of %d, off-plan spots %s, sim dropped %d use(s) as a click's second half, 'no landing' %s",
