@@ -23,6 +23,8 @@ import java.util.Locale;
 final class HxPuzzleClose1202Cases {
 
     /** The puzzle class under test (set by each case): AutoTeleportMaze or AutoBoulder, both with ownClickForTest / closeTickForTest. */
+    private static final String MAZE = "autopuzzles.AutoTeleportMaze";
+    private static final String BOULDER = "autopuzzles.AutoBoulder";
     private static volatile String puzzle = "autopuzzles.AutoTeleportMaze";
     private static final String CLOSE_CONFIG = "com.killer560.hub.autoclosechest.AutoCloseChestConfig";
     private static volatile boolean driving;
@@ -43,22 +45,30 @@ final class HxPuzzleClose1202Cases {
     }
 
     static void register(Session s) {
-        for (String[] p : new String[][]{{"maze", "autopuzzles.AutoTeleportMaze"}, {"boulder", "autopuzzles.AutoBoulder"}}) {
-            String t = p[0];
-            String cls = p[1];
-            s.test("1202-same-" + t + "close-use", c -> same(c, cls, SameTick.Act.USE, false));
-            s.test("1202-same-" + t + "close-swap", c -> same(c, cls, SameTick.Act.SWAP, false));
-            s.test("1202-same-" + t + "close-click", c -> same(c, cls, SameTick.Act.CLICK, false));
-            s.test("1202-same-" + t + "close-attack", c -> same(c, cls, SameTick.Act.ATTACK, false));
-            s.test("1202-same-" + t + "close-tp", c -> same(c, cls, SameTick.Act.TP, false));
-            s.test("1202-same-" + t + "close-twice", c -> same(c, cls, null, true));
-            s.test("1202-" + t + "close-his-window", c -> hisWindow(c, cls));
-            s.test("1202-" + t + "close-his-same", c -> hisChest(c, cls, 0, false));
-            s.test("1202-" + t + "close-his-after1", c -> hisChest(c, cls, 1, false));
-            s.test("1202-" + t + "close-his-after3", c -> hisChest(c, cls, 3, false));
-            s.test("1202-" + t + "close-his-after5", c -> hisChest(c, cls, 5, false));
-            s.test("1202-" + t + "close-his-locked", c -> hisChest(c, cls, 2, true));
-        }
+        s.test("1202-same-mazeclose-use", c -> same(c, MAZE, SameTick.Act.USE, false));
+        s.test("1202-same-mazeclose-swap", c -> same(c, MAZE, SameTick.Act.SWAP, false));
+        s.test("1202-same-mazeclose-click", c -> same(c, MAZE, SameTick.Act.CLICK, false));
+        s.test("1202-same-mazeclose-attack", c -> same(c, MAZE, SameTick.Act.ATTACK, false));
+        s.test("1202-same-mazeclose-tp", c -> same(c, MAZE, SameTick.Act.TP, false));
+        s.test("1202-same-mazeclose-twice", c -> same(c, MAZE, null, true));
+        s.test("1202-mazeclose-his-window", c -> hisWindow(c, MAZE));
+        s.test("1202-mazeclose-his-same", c -> hisChest(c, MAZE, 0, false));
+        s.test("1202-mazeclose-his-after1", c -> hisChest(c, MAZE, 1, false));
+        s.test("1202-mazeclose-his-after3", c -> hisChest(c, MAZE, 3, false));
+        s.test("1202-mazeclose-his-after5", c -> hisChest(c, MAZE, 5, false));
+        s.test("1202-mazeclose-his-locked", c -> hisChest(c, MAZE, 2, true));
+        s.test("1202-same-boulderclose-use", c -> same(c, BOULDER, SameTick.Act.USE, false));
+        s.test("1202-same-boulderclose-swap", c -> same(c, BOULDER, SameTick.Act.SWAP, false));
+        s.test("1202-same-boulderclose-click", c -> same(c, BOULDER, SameTick.Act.CLICK, false));
+        s.test("1202-same-boulderclose-attack", c -> same(c, BOULDER, SameTick.Act.ATTACK, false));
+        s.test("1202-same-boulderclose-tp", c -> same(c, BOULDER, SameTick.Act.TP, false));
+        s.test("1202-same-boulderclose-twice", c -> same(c, BOULDER, null, true));
+        s.test("1202-boulderclose-his-window", c -> hisWindow(c, BOULDER));
+        s.test("1202-boulderclose-his-same", c -> hisChest(c, BOULDER, 0, false));
+        s.test("1202-boulderclose-his-after1", c -> hisChest(c, BOULDER, 1, false));
+        s.test("1202-boulderclose-his-after3", c -> hisChest(c, BOULDER, 3, false));
+        s.test("1202-boulderclose-his-after5", c -> hisChest(c, BOULDER, 5, false));
+        s.test("1202-boulderclose-his-locked", c -> hisChest(c, BOULDER, 2, true));
     }
 
     private static void hook() {
