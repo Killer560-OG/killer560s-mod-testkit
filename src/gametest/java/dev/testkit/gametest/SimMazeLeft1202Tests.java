@@ -414,7 +414,7 @@ public final class SimMazeLeft1202Tests {
     // ------------------------------------------------------------------ his key ends the other autos' walks
 
     /** After {@code walkLine} shows in the log and he has moved, forward is held (his key): nothing may carry him on. */
-    abstract static class TakeOverExtra extends SolveExtra {
+    static class TakeOverExtra extends SolveExtra {
         private final String walkLine;
         private final String gaveWay;
         double[] atHold;
