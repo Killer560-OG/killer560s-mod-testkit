@@ -7529,12 +7529,18 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         setArEnum(ctx, "setCryptWeapon", "CryptWeapon", "HYPERION");
         ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks",
                 new Class<?>[]{int.class}, new Object[]{30}));
-        BlockState[] under = {Blocks.LEVER.defaultBlockState(), Blocks.CHEST.defaultBlockState(),
-                Blocks.STONE_BUTTON.defaultBlockState()};
-        String[] names = {"lever", "chest", "button"};
+        // Mines' lever in all four facings and on a wall, a skull and a chest underfoot, and a button (mineslever-1202).
+        var lever = Blocks.LEVER.defaultBlockState();
+        BlockState[] under = {lever, lever.setValue(net.minecraft.world.level.block.LeverBlock.FACING,
+                net.minecraft.core.Direction.EAST), lever.setValue(net.minecraft.world.level.block.LeverBlock.FACING,
+                net.minecraft.core.Direction.SOUTH), lever.setValue(net.minecraft.world.level.block.LeverBlock.FACING,
+                net.minecraft.core.Direction.WEST), lever.setValue(net.minecraft.world.level.block.LeverBlock.FACE,
+                net.minecraft.world.level.block.state.properties.AttachFace.WALL), Blocks.CHEST.defaultBlockState(),
+                Blocks.PLAYER_HEAD.defaultBlockState(), Blocks.STONE_BUTTON.defaultBlockState()};
+        String[] names = {"lever-n", "lever-e", "lever-s", "lever-w", "lever-wall", "chest", "skull", "button"};
         try {
             for (int i = 0; i < under.length; i++) {
-                int x = 8 + i * 6;
+                int x = 5 + i * 3;
                 clearCryptMobs(ctx);
                 setBlocks(ctx, Map.of(new int[]{x, F, 16}, under[i]));
                 ctx.waitTicks(5);

@@ -829,6 +829,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             s.test("62-argrim-crypt", GrimAutoRoutesTests::caseCrypt);
             s.test("62-argrim-1015-cryptaim", GrimAutoRoutesTests::caseCryptAim); // crypt-aim-1015
+            // mineslever-1202 (written out for a ready line's preflight): 62-argrim-1202-cryptlever,
+            // 62-argrim-1202-cryptlever-same-useclick, 62-argrim-1202-cryptlever-same-attack, 62-argrim-1202-cryptlever-same-swap,
+            // 62-argrim-1202-cryptlever-same-openclick, 62-argrim-1202-cryptlever-same-tp, 62-argrim-1202-cryptlever-second,
+            // 62-argrim-1202-cryptlever-chest, 62-argrim-1202-cryptlever-skull
+            if (dev.testkit.gametest.mod.Mod.isCheat()) {
+                for (Object[] lc : new Object[][]{{"", "lever", null}, {"-same-useclick", "lever", dev.testkit.gametest.SameTick.Act.USE_CLICK},
+                        {"-same-attack", "lever", dev.testkit.gametest.SameTick.Act.ATTACK}, {"-same-swap", "lever", dev.testkit.gametest.SameTick.Act.SWAP},
+                        {"-same-openclick", "lever", dev.testkit.gametest.SameTick.Act.OPEN_CLICK}, {"-same-tp", "lever", dev.testkit.gametest.SameTick.Act.TP},
+                        {"-second", "lever", null}, {"-chest", "chest", null}, {"-skull", "player_head", null}}) {
+                    s.test("62-argrim-1202-cryptlever" + lc[0], c -> caseCryptLeverGrim(c, (String) lc[1],
+                            (dev.testkit.gametest.SameTick.Act) lc[2], "-second".equals(lc[0])));
+                }
+            }
             s.test("62-argrim-1122-steporder", c -> caseStepOrder(c, null)); // arorder-check-1122
             s.test("62-argrim-1122-steporder-same-use", c -> caseStepOrder(c, dev.testkit.gametest.SameTick.Act.USE));
             s.test("62-argrim-1122-steporder-same-swap", c -> caseStepOrder(c, dev.testkit.gametest.SameTick.Act.SWAP));
@@ -9684,6 +9697,85 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.note("crypt: held use, " + node.describe() + " - vanilla control " + control.describe()
                 + " (the server emulates no Wither Impact - only the client's packets are under test)");
         noteFlags(c, s);
+    }
+
+    /**
+     * 62-argrim-1202-cryptlever (mineslever-1202, killer560: the Mines crypt node "keeps flicking the lever instead of
+     * killing"). A lever (or chest, or skull) stands in the node's feet cell, so the held Hyperion's straight-down ray meets
+     * a block that answers a right click; the fix sends the held use in the air. The node must send use_item (base: only
+     * block clicks), draw nothing from GrimAC, and with his own right click (USE_CLICK), attack, hotbar swap, container click
+     * or a teleport accept landing in the same tick as a cast, both must be on the wire (SameTick both() > 0). "-second"
+     * runs the node twice back to back.
+     */
+    private static void caseCryptLeverGrim(Session c, String block, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        ctx.runOnClient(mc -> {
+            ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setCryptWeapon", new Class<?>[]{enumClass("CryptWeapon")},
+                    new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$CryptWeapon", "HYPERION")});
+            ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks", 60);
+        });
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            for (int run = 0; run < (second ? 2 : 1); run++) {
+                setBlocks(ctx, Map.of(new int[]{14, F, 14}, "minecraft:" + block));
+                JsonObject crypt = node("CRYPT", 14, 14, 0f, 10f);
+                crypt.addProperty("start", true);
+                writeRoute(ctx, List.of(crypt));
+                ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+                if (act != null) {
+                    st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8));
+                }
+                long m = LogTap.mark();
+                startSampling(ctx);
+                walkOnto(ctx, 14.5, 11.5, 14, 14);
+                boolean acted = waitFor(ctx, 40, () -> logHas(m, "CRYPT acted"));
+                if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                    for (int k = 0; k < 3; k++) {
+                        ctx.waitTicks(6);
+                        c.server().command("tp @a ~ ~ ~");
+                    }
+                }
+                ctx.waitTicks(24);
+                c.hx().chat("A Prince falls. +1 Bonus Score");
+                boolean done = waitFor(ctx, 40, () -> logHas(m, "CRYPT: 1 kill(s)"));
+                ctx.waitTicks(10);
+                List<Sample> sm = stopSampling(ctx);
+                String rep = "";
+                if (st != null) {
+                    dev.testkit.gametest.SameTick s2 = st;
+                    ctx.runOnClient(mc -> s2.close());
+                    st = null;
+                    rep = s2.report();
+                    check(s2.done() > 0 && s2.playerWindows() > 0 && s2.featureWindows() > 0, act
+                            + ": his action or the node's use never reached the wire - nothing tested (" + rep + ")");
+                    check(s2.both() > 0, act + ": no server tick carried both his " + act + " and the node's use (" + rep + ")");
+                }
+                int uses = count(sm, "use_item");
+                println("cryptlever-grim " + block + " " + act + " run " + run + ": acted " + acted + ", use_item " + uses
+                        + " " + rep);
+                check(acted, block + ": the crypt node never used its weapon");
+                check(uses >= 3, block + " under the node: only " + uses + " use_item packet(s) went out - the cast was eaten by the block");
+                check(done, block + ": the crypt node did not finish on the prince kill");
+                noteFlags(c, sm);
+                c.note("cryptlever " + block + " " + act + ": use_item " + uses + " " + rep);
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class},
+                        new Object[]{"test"}));
+                ctx.waitTicks(5);
+            }
+        } finally {
+            if (st != null) {
+                dev.testkit.gametest.SameTick s3 = st;
+                ctx.runOnClient(mc -> s3.close());
+            }
+            ctx.runOnClient(mc -> {
+                ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+                ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks", 100);
+            });
+            setBlocks(ctx, Map.of(new int[]{14, F, 14}, "minecraft:air"));
+        }
     }
 
     /**
