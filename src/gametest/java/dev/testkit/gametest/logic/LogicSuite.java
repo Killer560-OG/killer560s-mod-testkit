@@ -141,6 +141,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1126-logic-pathfind-tour", PathfindBenchCases::tour);
         ManaResetCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "2776-logic-mana-world-reset", ManaResetCases::worldReset);
+        LogicCase.run(ctx, "1202-logic-mana-lore-cost", ManaResetCases::loreCost);
         // ---- static scan fixes (mod scanbugs-1104): \s escapes, Revert Master Stars null name
         ScanBugsCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1104-logic-scanbugs", ScanBugsCases::scan);
