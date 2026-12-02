@@ -7588,6 +7588,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.hx().give(5, "minecraft:iron_sword[custom_data={id:\"BAT_WAND\"},unbreakable={}]");
         c.server().command("item replace entity @a hotbar.7 with stick");
         c.server().command("item replace entity @a hotbar.8 with stick");
+        ctx.waitTicks(10); // the gives and item replaces are server commands: let them land before the hotbar is read
         ctx.runOnClient(mc -> {
             Object ar = ModUnderTest.config(AR_CONFIG);
             ModUnderTest.call(ar, "setBatWeapon", new Class<?>[]{enumClass("CryptWeapon")},
