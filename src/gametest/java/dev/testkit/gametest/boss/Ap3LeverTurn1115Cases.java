@@ -45,19 +45,41 @@ final class Ap3LeverTurn1115Cases {
         if (!Mod.isCheat()) {
             return;
         }
-        s.testExpectingFlags("1115-ap3-leverturn-states", c -> run(c, null, false));
-        s.testExpectingFlags("1115-ap3-leverturn-same-use", c -> run(c, SameTick.Act.USE, false));
-        s.testExpectingFlags("1116-leverfreeze-ap3-states", c -> run(c, null, false));
-        s.testExpectingFlags("1116-leverfreeze-ap3-same-use", c -> run(c, SameTick.Act.USE, false));
+        // auradefault-flags-1202 (killer560 11-30: "make the default rotate with zero flags"): the default Rotate mode draws NO
+        // flag on default and experimental Grim, with keys held or not; a click that no pitch-only look can carry waits.
+        s.test("1115-ap3-leverturn-states", c -> run(c, null, false));
+        s.test("1115-ap3-leverturn-same-use", c -> run(c, SameTick.Act.USE, false));
+        s.test("1116-leverfreeze-ap3-states", c -> run(c, null, false));
+        s.test("1116-leverfreeze-ap3-same-use", c -> run(c, SameTick.Act.USE, false));
         // ap3leveralways-1115: the lever already on is the one AP3 flicked itself earlier in the same run (a retry).
-        s.testExpectingFlags("1115-ap3-leveralways-retry", c -> run(c, null, true));
-        s.testExpectingFlags("1115-ap3-leveralways-retry-same-use", c -> run(c, SameTick.Act.USE, true));
-        s.testExpectingFlags("1115-ap3-leveralways-same-swap", c -> run(c, SameTick.Act.SWAP, true));
+        s.test("1115-ap3-leveralways-retry", c -> run(c, null, true));
+        s.test("1115-ap3-leveralways-retry-same-use", c -> run(c, SameTick.Act.USE, true));
+        s.test("1115-ap3-leveralways-same-swap", c -> run(c, SameTick.Act.SWAP, true));
         // ap3auralook-1116: the same boss lever clicked by Secret Aura (its In Boss half) instead of Lever Aura.
-        s.testExpectingFlags("1116-ap3aura-secret-bosslever", c -> runSecret(c, null));
-        s.testExpectingFlags("1116-ap3aura-secret-bosslever-same-use", c -> runSecret(c, SameTick.Act.USE));
-        s.testExpectingFlags("1202-ap3aura-secret-bosslever-same-swap", c -> runSecret(c, SameTick.Act.SWAP));
-        s.testExpectingFlags("1202-ap3aura-secret-bosslever-same-useclick", c -> runSecret(c, SameTick.Act.USE_CLICK));
+        s.test("1116-ap3aura-secret-bosslever", c -> runSecret(c, null));
+        s.test("1116-ap3aura-secret-bosslever-same-use", c -> runSecret(c, SameTick.Act.USE));
+        s.test("1202-ap3aura-secret-bosslever-same-swap", c -> runSecret(c, SameTick.Act.SWAP));
+        s.test("1202-ap3aura-secret-bosslever-same-useclick", c -> runSecret(c, SameTick.Act.USE_CLICK));
+        // No Rotate ON (the owner's flagging exception: only RotationPlace / Hitboxes are accepted): no turn and no aimed move
+        // packet at all, the lever click still goes, the walk is unchanged.
+        s.testExpectingFlags("1202-ap3aura-norotate-leverturn-states", c -> runNoRotate(c, null, false));
+        s.testExpectingFlags("1202-ap3aura-norotate-leverturn-same-use", c -> runNoRotate(c, SameTick.Act.USE, false));
+        s.testExpectingFlags("1202-ap3aura-norotate-secret-bosslever", c -> runNoRotate(c, null, true));
+        s.testExpectingFlags("1202-ap3aura-norotate-secret-bosslever-same-use", c -> runNoRotate(c, SameTick.Act.USE, true));
+    }
+
+    /** True while a case runs with the aura's No Rotate switch ON (auradefault-flags-1202). */
+    private static boolean noRotate;
+
+    private static void runNoRotate(Session c, SameTick.Act sameAct, boolean viaSecret) throws Exception {
+        noRotate = true;
+        secret = viaSecret;
+        try {
+            run(c, sameAct, false);
+        } finally {
+            noRotate = false;
+            secret = false;
+        }
     }
 
     /** True while a case runs the lever through Secret Aura (Lever Aura's Section Levers off, so it does not own it). */
@@ -294,6 +316,10 @@ final class Ap3LeverTurn1115Cases {
             c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
             c.waitUntil("DungeonState F7", mc -> Boolean.TRUE.equals(Mod.staticCall("secrets.DungeonState", "isF7OrM7")), 100);
             undo.add(c.onClient(mc -> Mod.with(CU, "AuraBossLevers", true)));
+            undo.add(c.onClient(mc -> Mod.with(CU, "AuraNoRotate", noRotate)));
+            if (noRotate) {
+                dev.testkit.gametest.Scenario.acceptedFlag = l -> l.contains("RotationPlace") || l.contains("Hitboxes");
+            }
             undo.add(c.onClient(mc -> Mod.with(LA, "SectionLevers", !secret)));
             undo.add(c.onClient(mc -> Mod.with(LA, "SectionLeversEarly", !secret)));
             if (secret) {
@@ -363,7 +389,10 @@ final class Ap3LeverTurn1115Cases {
             long how = off.lines().stream().filter(l -> l.contains("one-packet look") || l.contains("body untouched")).count();
             c.note("lever click lines: " + off.lines().stream().filter(l -> l.contains("[TurnFirst] click on")
                     || l.contains("[LeverAura] click")).toList());
-            c.check(aimBefore || how > 0, "the lever click came with no aim and no keys-held click line (nothing tested)");
+            c.check(noRotate || aimBefore || how > 0, "the lever click came with no aim and no keys-held click line (nothing tested)");
+            if (noRotate) {
+                c.check(aimOff == 0 && aimOn == 0, "No Rotate sent aimed move packets off the walk (off/on " + aimOff + "/" + aimOn + ")");
+            }
             c.check(aimOn == 0, "lever on: " + aimOn + " move packet(s) aimed off the walk for an activated lever");
             c.check(camOff[0] < 0.5 && camOn[0] < 0.5, "the camera left the walk's yaw: " + camOff[0] + " / " + camOn[0] + " degrees");
             c.check(camOff[1] < 0.5 && camOn[1] < 0.5, "the body left the walk's yaw at a tick end: " + camOff[1] + " / " + camOn[1] + " degrees");
@@ -373,9 +402,19 @@ final class Ap3LeverTurn1115Cases {
             c.ctx().waitTicks(20);
             List<String> all = new ArrayList<>(off.lines());
             all.addAll(on.lines());
-            Ap3AuraLook1116Cases.stepFour(c, flags0, all, secret ? "Secret Aura on the boss lever" : "Lever Aura on the walk");
-            Ap3AuraLook1116Cases.noLookTaken(c, since, all, secret ? "Secret Aura on the boss lever" : "Lever Aura on the walk");
-            if (secret) {
+            List<String> flagged = c.scenario().flags();
+            if (noRotate) {
+                c.note("No Rotate: " + (flagged.size() - flags0) + " flag line(s), accepted only RotationPlace / Hitboxes: "
+                        + flagged.subList(Math.min(flags0, flagged.size()), flagged.size()).stream().distinct().limit(4).toList());
+            } else {
+                // Default Rotate: zero flags and no click with no look at all, however the keys were held.
+                long noLook = all.stream().filter(l -> l.contains("with no look")).count();
+                c.check(noLook == 0, "the default mode sent " + noLook + " click(s) with no look: " + all.stream()
+                        .filter(l -> l.contains("with no look")).limit(3).toList());
+                c.check(flagged.size() == flags0, "the default mode drew " + (flagged.size() - flags0) + " GrimAC flag line(s): "
+                        + flagged.subList(Math.min(flags0, flagged.size()), flagged.size()).stream().distinct().limit(4).toList());
+            }
+            if (secret && !noRotate) {
                 c.note("Secret Aura one-packet-look clicks (lever off): " + secretPacketClicks + "; in boss "
                         + c.onClient(mc -> Mod.staticCall("livemap.LiveMapFeature", "isInBoss")));
                 c.check(secretPacketClicks == 1, "Secret Aura did not click the boss lever by its one-packet look ("
