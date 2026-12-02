@@ -179,7 +179,6 @@ final class SimS3Verify1201 {
     /** ap3-s2s3-1201: his S3 with the REAL Breaker Aura on the merged picks, without and with Blink Charge on (his Charge key; Auto Charge is forbidden in the boss)
      *  (his 12-01 setup): he must come up out of the lava shaft onto the terminal ledge (y 118+) with AP3 still running. */
     static final String REAL = "1201-sim-s3-realbreaker";
-    static final String REAL_CHARGE = "1201-sim-s3-realbreaker-autocharge";
 
     static void runReal(ClientGameTestContext ctx, List<String> f, boolean charge) throws Exception {
         SimAp3Trace1112.realBreaker = true;
