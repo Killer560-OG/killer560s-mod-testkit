@@ -7710,12 +7710,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> s2.close());
                 st = null;
                 rep = s2.report();
-                check(s2.done() > 0 && s2.playerWindows() > 0 && s2.featureWindows() > 0, act
+                // The Hyperion's use rides the held use key, and his queued right click consumes that same press, so the two
+                // are ONE vanilla use_item: there is no second action to share a tick with (the node still acts, below).
+                boolean merged = act == dev.testkit.gametest.SameTick.Act.USE_CLICK && expect.contains("Hyperion");
+                check(s2.done() > 0 && s2.playerWindows() > 0 && (merged || s2.featureWindows() > 0), act
                         + ": his action or the node's use never reached the wire - nothing tested (" + rep + ")");
                 if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
                     // his queued click holds the world actor for its tick (ActionGate): both go out, never in one tick
                     check(s2.both() == 0, act + ": his click and the node's use shared a server tick (" + rep + ")");
-                } else {
+                } else if (!merged) {
                     check(s2.both() > 0, act + ": no server tick carried both his action and the node's use (" + rep + ")");
                 }
             }
