@@ -6005,8 +6005,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         arena(ctx, false);
         dev.testkit.gametest.SameTick st = null;
         List<net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket> saved = new ArrayList<>();
+        boolean kept = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.call(ModUnderTest.config(
+                "com.killer560.hub.livemap.LiveMapConfig"), "isKeepChunksLoaded", new Class<?>[]{}, new Object[]{}));
         try {
-            ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.chunkcache.ChunkCacheConfig", "setEnabled"));
+            ctx.runOnClient(mc -> {
+                ModUnderTest.turnOff("com.killer560.hub.chunkcache.ChunkCacheConfig", "setEnabled");
+                ModUnderTest.turnOff("com.killer560.hub.livemap.LiveMapConfig", "setKeepChunksLoaded");
+            });
             writeRoute(ctx, again ? List.of(ew(5, 6, 25, 6, true), ew(25, 6, 5, 12, false)) : List.of(ew(5, 6, 25, 6, true)));
             tpRel(ctx, 15.5, 20.5, 0f, 0f);
             ctx.waitTicks(10);
@@ -6099,6 +6104,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
                 saved.forEach(k -> mc.getConnection().handleLevelChunkWithLight(k));
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig"), "setKeepChunksLoaded", kept);
             });
             c.server().command("kill @e[tag=sametick]");
             ctx.waitTicks(5);
