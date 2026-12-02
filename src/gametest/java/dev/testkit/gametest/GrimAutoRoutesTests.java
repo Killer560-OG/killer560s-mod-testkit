@@ -2874,8 +2874,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         caseBreakerFallLag(c, ms, stallMs, act, false);
     }
 
-    /** {@code instant}: the breaker is a diamond pickaxe with Efficiency V and Haste III, which vanilla (and GrimAC) break
-     *  stone bricks with in one hit, as Hypixel's Dungeonbreaker does in a dungeon; the fall is then timed (digspeed-1201). */
+    /** {@code instant}: the breaker is a diamond pickaxe with Efficiency V and break speed 50, which vanilla (and GrimAC) break
+     *  stone bricks with in one hit even in the air, as Hypixel's Dungeonbreaker does in a dungeon; the fall is then timed (digspeed-1201). */
     private static void caseBreakerFallLag(Session c, int ms, int stallMs, dev.testkit.gametest.SameTick.Act act,
                                            boolean instant) {
         ClientGameTestContext ctx = c.ctx();
@@ -2919,19 +2919,23 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         if (instant) {
             c.hx().give(2, "minecraft:diamond_pickaxe[custom_data={id:\"DUNGEONBREAKER\"},unbreakable={},"
                     + "enchantments={\"minecraft:efficiency\":5},lore=[{text:\"Charges: 20/20\",italic:false}]]");
-            c.server().command("effect give @a minecraft:haste 60 2 true");
+            // Off the ground vanilla mines at a fifth of the speed, and his falls dig in the air: Hypixel's Dungeonbreaker
+            // still breaks there in one hit (his 12-01 hand mine-down was predicted mid-fall), so the break speed is raised.
+            c.server().command("attribute @a minecraft:block_break_speed base set 50");
             ctx.waitTicks(5);
+            float[] prog = {0f};
             boolean one = ctx.computeOnClient(mc -> {
                 net.minecraft.world.item.ItemStack was = mc.player.getMainHandItem();
                 int sel = mc.player.getInventory().getSelectedSlot();
                 mc.player.getInventory().setSelectedSlot(2);
                 net.minecraft.core.BlockPos bp = mc.player.blockPosition();
-                float prog = net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState()
+                prog[0] = net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState()
                         .getDestroyProgress(mc.player, mc.level, bp);
                 mc.player.getInventory().setSelectedSlot(sel);
-                return prog >= 1.0f && was != null;
+                return prog[0] >= 5.0f && was != null;
             });
-            check(one, "the instant breaker does not break stone bricks in one hit by vanilla rules");
+            check(one, "the instant breaker does not break stone bricks in one hit by vanilla rules in the air (progress "
+                    + prog[0] + " on the ground)");
         }
         session.hx().call("dungeon.tp", "x", p[0], "y", p[1], "z", p[2], "yaw", (float) p[3], "pitch", 30f);
         Vec3 target = new Vec3(p[0], p[1], p[2]);
@@ -3032,7 +3036,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     ms, stallMs, fall, stops, fall / 13.0));
             c.note(String.format(Locale.ROOT, "mine-down: %d tick(s) from the stand dig to the floor (13 blocks, free fall 19),"
                     + " %d tick(s) stopped on a column block", fall, stops));
-            c.server().command("effect clear @a minecraft:haste");
+            c.server().command("attribute @a minecraft:block_break_speed base set 1");
             giveHotbar(ctx, c.hx(), c);
             check(fall > 0, "no stand dig or no landing in the samples (dig tick " + digTick + ", land tick " + landTick + ")");
             check(stops == 0, "the fall stopped " + stops + " tick(s) on column blocks still in his world (" + fall
