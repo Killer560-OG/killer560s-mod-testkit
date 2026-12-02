@@ -2874,15 +2874,28 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         caseBreakerFallLag(c, ms, stallMs, act, false);
     }
 
-    /** {@code instant}: the breaker is a diamond pickaxe with Efficiency V and break speed 50, which vanilla (and GrimAC) break
-     *  stone bricks with in one hit even in the air, as Hypixel's Dungeonbreaker does in a dungeon; the fall is then timed (digspeed-1201). */
+    /** {@code instant}: the breaker is a pickaxe with a tool speed of 500, which vanilla (and GrimAC) break stone bricks with
+     *  in one hit even in the air, as Hypixel's Dungeonbreaker does in a dungeon; the column is New Trap's 7 blocks and the
+     *  fall is timed (digspeed-1201). */
     private static void caseBreakerFallLag(Session c, int ms, int stallMs, dev.testkit.gametest.SameTick.Act act,
                                            boolean instant) {
+        try {
+            breakerFall(c, ms, stallMs, act, instant);
+        } finally {
+            if (instant) {
+                giveHotbar(c.ctx(), c.hx(), c); // the slow breaker back for the next case, whatever this one did
+            }
+        }
+    }
+
+    private static void breakerFall(Session c, int ms, int stallMs, dev.testkit.gametest.SameTick.Act act, boolean instant) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
         int stand = F + 12;
-        int colTop = F + 2;
+        int colTop = F + (instant ? 6 : 2);
+        String timing = null;
+        int early0 = instant ? ((Number) ctx.computeOnClient(mc -> sentBeforeTravel())).intValue() : 0;
         ctx.runOnClient(mc -> ModUnderTest.setIfPresent(ModUnderTest.config(DX_CONFIG), "setBreakerAuraMultiBreak", true));
         Map<int[], String> put = new LinkedHashMap<>();
         JsonArray blocks = new JsonArray();
@@ -2917,13 +2930,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         lookPitch = 30f;
         c.server().command("effect give @a minecraft:resistance 40 4 true"); // a 13-block fall, no physics change
         if (instant) {
-            // The tool's own speed and the break-speed attribute: off the ground vanilla mines at a fifth of the speed, and his
-            // falls dig in the air, where Hypixel's Dungeonbreaker still breaks in one hit (his 12-01 hand mine-down was
-            // predicted mid-fall). Try 2 read 0.36 with Efficiency + Haste alone (the enchantment never reached the item).
+            // Off the ground vanilla mines at a fifth of the speed, and his falls dig in the air, where Hypixel's Dungeonbreaker
+            // still breaks in one hit (his 12-01 hand mine-down was predicted mid-fall): 500 / 1.5 / 30 / 5 = 2.2.
             c.server().command("item replace entity @a hotbar.2 with minecraft:diamond_pickaxe[custom_data={id:\"DUNGEONBREAKER\"},"
                     + "unbreakable={},tool={rules:[{blocks:\"#minecraft:mineable/pickaxe\",speed:500.0,correct_for_drops:true}]},"
                     + "lore=[{text:\"Charges: 20/20\",italic:false}]]");
-            c.server().command("attribute @a minecraft:block_break_speed base set 50");
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(2));
             float[] prog = {0f};
             String[] why = {""};
@@ -3019,6 +3030,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             double off = p[1] - (stand + 1);
             int digTick = -1;
             int landTick = -1;
+            int fallStart = -1; // the last tick at the stand's height: walking off the stone beside it is not the mine-down
             int stops = 0;
             Vec3 prev = null;
             for (Sample x : s) {
@@ -3031,19 +3043,30 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 if (digTick >= 0 && landTick < 0 && prev != null && prev.y < p[1] - 0.05 && x.pos().y > prev.y - 0.01) {
                     stops++;
                 }
+                if (landTick < 0 && x.pos().y > p[1] - 0.01) {
+                    fallStart = x.tick();
+                }
                 prev = x.pos();
             }
+            for (Sample x : s) {
+                if (x.tick() >= fallStart && (landTick < 0 || x.tick() <= landTick)) {
+                    println(String.format(Locale.ROOT, "FALLPOS t%d y %.4f %s", x.tick(), x.pos().y - off, x.out()));
+                }
+            }
             int fall = digTick < 0 || landTick < 0 ? -1 : landTick - digTick;
-            println(String.format(Locale.ROOT, "DIGSPEED %s ping=%d stall=%d fallTicks=%d stops=%d ticksPerBlock=%.2f", c.name(),
-                    ms, stallMs, fall, stops, fall / 13.0));
-            c.note(String.format(Locale.ROOT, "mine-down: %d tick(s) from the stand dig to the floor (13 blocks, free fall 19),"
-                    + " %d tick(s) stopped on a column block", fall, stops));
-            c.server().command("attribute @a minecraft:block_break_speed base set 1");
-            giveHotbar(ctx, c.hx(), c);
-            check(fall > 0, "no stand dig or no landing in the samples (dig tick " + digTick + ", land tick " + landTick + ")");
-            check(stops == 0, "the fall stopped " + stops + " tick(s) on column blocks still in his world (" + fall
-                    + " ticks for 13 blocks)");
-            check(fall <= 21 + (stallMs > 0 ? 2 : 0), "the mine-down took " + fall + " ticks for 13 blocks (free fall 19)");
+            println(String.format(Locale.ROOT, "DIGSPEED %s ping=%d stall=%d fromDig=%d fromFall=%d stops=%d", c.name(), ms,
+                    stallMs, fall, landTick - fallStart, stops));
+            c.note(String.format(Locale.ROOT, "mine-down: %d tick(s) from the stand dig, %d from the last tick at its height, to"
+                    + " the floor (13 blocks), %d tick(s) stopped on a column block", fall, landTick - fallStart, stops));
+            // Judged at the end, so a flag or a correction is never hidden behind it.
+            if (fallStart < 0 || landTick < 0) {
+                timing = "no fall or no landing in the samples (start " + fallStart + ", land tick " + landTick + ")";
+            } else if (act != A && act != dev.testkit.gametest.SameTick.Act.TP && (stops > 0 || landTick - fallStart > 19)) {
+                // Not his left click every third tick (the breaker gives up that tick's dig, two digs in three ticks cannot
+                // keep up with the fall) nor a server teleport mid-fall (it moves him back): both are timed and printed only.
+                timing = "the fall stopped " + stops + " tick(s) on column blocks still in his world and took "
+                        + (landTick - fallStart) + " ticks for 13 blocks (free fall 18-19)";
+            }
         }
         if (st != null) {
             // On the wire: his use / right click / container click shares a server tick with a breaker dig and never
@@ -3105,6 +3128,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(inside == 0, inside + " server tick(s) inside a block the server still has " + watch.get("first"));
         check(corrections == 0 && (teleports == 0 || act == dev.testkit.gametest.SameTick.Act.TP), corrections + " correction(s), " + teleports + " teleport(s) during the fall");
         noteFlags(c, s);
+        check(timing == null, timing);
+        if (instant) {
+            int early = ((Number) ctx.computeOnClient(mc -> sentBeforeTravel())).intValue() - early0;
+            check(early >= colTop - F + 2, "only " + early + " send(s) went ahead of a tick's travel");
+        }
+    }
+
+    /** {@code BeforeMove.sentBeforeTravel}; 0 on a jar without it (origin fails on the timing, not on a missing method). */
+    private static int sentBeforeTravel() {
+        try {
+            return (Integer) Class.forName("com.killer560.hub.util.BeforeMove").getMethod("sentBeforeTravel").invoke(null);
+        } catch (ReflectiveOperationException none) {
+            return 0;
+        }
     }
 
     /** A use node with the AOTV: Instant Transmission, shift up, from the packet's rotation. */
