@@ -8120,7 +8120,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             for (int z = 19; z <= 21; z++) {
                 for (int y = F; y <= F + 3; y++) {
                     boolean cavity = x == 6 && z == 20 && y <= F + 1;
-                    box.put(new int[]{x, y, z}, cavity ? "minecraft:air" : y >= F + 2 ? "minecraft:stone" : "minecraft:snow_block");
+                    box.put(new int[]{x, y, z}, cavity ? "minecraft:air" : y >= F + 2 ? "minecraft:stone"
+                            : breaker ? "minecraft:snow_block" : "minecraft:cracked_stone_bricks");
                     gone.put(new int[]{x, y, z}, "minecraft:air");
                 }
             }
@@ -8151,7 +8152,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as, "start"));
             check(Boolean.TRUE.equals(started), "Auto Secret refused to start");
             Runnable perTick = () -> {
-                if (!armed.get() && logHas(m, "a closed pocket of")) {
+                if (!armed.get() && logHas(m, "pocket break-out ended - the block at")) {
                     armed.set(true);
                 }
                 if (hits) {
