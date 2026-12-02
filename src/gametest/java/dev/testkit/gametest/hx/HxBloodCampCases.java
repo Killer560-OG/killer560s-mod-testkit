@@ -4863,9 +4863,10 @@ final class HxBloodCampCases {
                         }
                         return null;
                     });
-                    nextServerStep = i -> { // per run: trip() clears it. Every tick until three clicks were held (No Rotate met
-                        // only one with gaps from the start), then two in three, so a free tick is left to act in.
-                        if (i >= 30 && (h.held() < 3 || i % 3 != 0)) {
+                    // per run: trip() clears it. Held runs: every tick until three clicks were held, then two in five. No Rotate
+                    // turns in one tick and clicks in the next, so it needs two free ticks in a row (two in three left it none).
+                    nextServerStep = i -> {
+                        if (i >= 30 && (runNo == 2 ? i % 3 != 0 : h.held() < 3 || i % 5 < 2)) {
                             c.server().command("execute at @p run tp @p ~ ~ ~");
                         }
                     };
