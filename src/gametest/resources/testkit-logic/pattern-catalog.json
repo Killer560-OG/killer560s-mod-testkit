@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T19:56:02",
- "modSource": "lane-invwalk-main-1201",
- "modGitSha": "f3838ecebe8b8561f1d5e54c6c4124d0cb6a6e43",
+ "generatedAt": "2026-12-01T20:07:08",
+ "modSource": "lane-tknodaemon-1201",
+ "modGitSha": "a6261c6b82768c583023a0f67bfe93fc5fd5c8f5",
  "modSourceDirty": false,
  "count": 1004,
  "byKind": {
