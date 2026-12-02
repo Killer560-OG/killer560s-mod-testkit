@@ -298,8 +298,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE,
                     dev.testkit.gametest.SameTick.Act.USE_CLICK, dev.testkit.gametest.SameTick.Act.ATTACK,
                     dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.TP}) {
-                s.test("62-argrim-1201-digspeed-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
-                        c -> caseBreakerFallLag(c, 50, 0, a, true));
+                // USE_CLICK under its own name: OPEN, red with 7 RotationPlace on origin too (heldclick-1202), and a filter part
+                // matches by substring, so "-digspeed" or "-same-use" would pull it into a lane.
+                s.test(a == dev.testkit.gametest.SameTick.Act.USE_CLICK ? "62-argrim-1201-heldclick-fall-useclick"
+                        : "62-argrim-1201-digspeed-same-" + a.name().toLowerCase(Locale.ROOT), c -> caseBreakerFallLag(c, 50, 0, a, true));
             }
             // Multi Break at one a server tick (mod multibreak-1102): ten blocks round him, back to back; repeat with
             // -PmultiBreakRepeat=N (names "#k").
