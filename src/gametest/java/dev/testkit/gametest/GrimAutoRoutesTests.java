@@ -2917,25 +2917,27 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         lookPitch = 30f;
         c.server().command("effect give @a minecraft:resistance 40 4 true"); // a 13-block fall, no physics change
         if (instant) {
-            c.hx().give(2, "minecraft:diamond_pickaxe[custom_data={id:\"DUNGEONBREAKER\"},unbreakable={},"
-                    + "enchantments={\"minecraft:efficiency\":5},lore=[{text:\"Charges: 20/20\",italic:false}]]");
-            // Off the ground vanilla mines at a fifth of the speed, and his falls dig in the air: Hypixel's Dungeonbreaker
-            // still breaks there in one hit (his 12-01 hand mine-down was predicted mid-fall), so the break speed is raised.
+            // The tool's own speed and the break-speed attribute: off the ground vanilla mines at a fifth of the speed, and his
+            // falls dig in the air, where Hypixel's Dungeonbreaker still breaks in one hit (his 12-01 hand mine-down was
+            // predicted mid-fall). Try 2 read 0.36 with Efficiency + Haste alone (the enchantment never reached the item).
+            c.server().command("item replace entity @a hotbar.2 with minecraft:diamond_pickaxe[custom_data={id:\"DUNGEONBREAKER\"},"
+                    + "unbreakable={},tool={rules:[{blocks:\"#minecraft:mineable/pickaxe\",speed:500.0,correct_for_drops:true}]},"
+                    + "lore=[{text:\"Charges: 20/20\",italic:false}]]");
             c.server().command("attribute @a minecraft:block_break_speed base set 50");
-            ctx.waitTicks(5);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(2));
             float[] prog = {0f};
-            boolean one = ctx.computeOnClient(mc -> {
-                net.minecraft.world.item.ItemStack was = mc.player.getMainHandItem();
-                int sel = mc.player.getInventory().getSelectedSlot();
-                mc.player.getInventory().setSelectedSlot(2);
-                net.minecraft.core.BlockPos bp = mc.player.blockPosition();
+            String[] why = {""};
+            boolean one = waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> {
                 prog[0] = net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState()
-                        .getDestroyProgress(mc.player, mc.level, bp);
-                mc.player.getInventory().setSelectedSlot(sel);
-                return prog[0] >= 5.0f && was != null;
-            });
+                        .getDestroyProgress(mc.player, mc.level, mc.player.blockPosition());
+                why[0] = mc.player.getMainHandItem().getComponents() + " break speed "
+                        + mc.player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_BREAK_SPEED);
+                return prog[0] >= 5.0f;
+            }));
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            ctx.waitTicks(3);
             check(one, "the instant breaker does not break stone bricks in one hit by vanilla rules in the air (progress "
-                    + prog[0] + ", where he stands)");
+                    + prog[0] + " where he stands; " + why[0] + ")");
         }
         session.hx().call("dungeon.tp", "x", p[0], "y", p[1], "z", p[2], "yaw", (float) p[3], "pitch", 30f);
         Vec3 target = new Vec3(p[0], p[1], p[2]);
