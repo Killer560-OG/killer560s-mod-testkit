@@ -6058,7 +6058,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             // His use with the AOTV before the route's own is his own warp: from the sneak's tick on.
                             .armedBy(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")
                                     && (act != dev.testkit.gametest.SameTick.Act.USE || mc.player.getLastSentInput().shift()));
-                    t.allow(act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.SWAP ? 2
+                    // His use: the two ticks of the sneak's way to the server and the route's own use tick.
+                    t.allow(act == dev.testkit.gametest.SameTick.Act.USE ? 3 : act == dev.testkit.gametest.SameTick.Act.SWAP ? 2
                             : act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? 8 : 4);
                     return t;
                 });
@@ -6109,11 +6110,24 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     check(j.playerAfterFeature() == 0, "SWAP: his slot went out after the use in its tick (" + j.report() + ")");
                 }
                 // His attack and his inventory hold the warp for their own ticks: apart from it by design.
-                dev.testkit.gametest.SameTick.judge(c, j, c.name(), switch (act) {
-                    case USE, TP -> dev.testkit.gametest.SameTick.Expect.SHARE;
-                    case SWAP -> dev.testkit.gametest.SameTick.Expect.HELD;
-                    default -> dev.testkit.gametest.SameTick.Expect.ACTED;
-                });
+                if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+                    // Inventory Walk sends his held clicks a tick later itself, so they are read off the wire, not by injection.
+                    ctx.runOnClient(mc -> j.close());
+                    int useAt = use;
+                    int from = at;
+                    long clicks = s.stream().filter(x -> x.tick() >= from && x.tick() < useAt && x.out().contains("container_click")).count();
+                    long shared = s.stream().filter(x -> x.out().contains("container_click") && x.out().contains("use_item")).count();
+                    c.note(c.name() + " ticks with his menu clicks before the use " + clicks + ", shared with it " + shared + " (" + j.report() + ")");
+                    check(j.done() > 0 && clicks > 0 && j.featureWindows() > 0, "OPEN_CLICK: nothing tested (" + j.report() + ")");
+                    check(shared == 0, "OPEN_CLICK: the warp went out in the tick of his menu click");
+                    check(landed, "OPEN_CLICK: the warp never landed on (25,6)");
+                } else {
+                    dev.testkit.gametest.SameTick.judge(c, j, c.name(), switch (act) {
+                        case USE, TP -> dev.testkit.gametest.SameTick.Expect.SHARE;
+                        case SWAP -> dev.testkit.gametest.SameTick.Expect.HELD;
+                        default -> dev.testkit.gametest.SameTick.Expect.ACTED;
+                    });
+                }
             }
             noteFlags(c, s);
         } finally {
