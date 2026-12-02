@@ -158,11 +158,20 @@ final class SimS3Verify1201 {
     static final String HISNOW = "1202-sim-s3-hisnow", HISPAIR = "1202-sim-s3-hispair", HISOFF = "1202-sim-s3-hisnow-off"; // -off: the same route with Blink off (control)
 
     static void runPair(ClientGameTestContext ctx, List<String> f, String route) throws Exception {
-        boolean gate = Ap3ShotSteer1027Cases.blinkOn(ctx);
+        runPair(ctx, f, route, true);
+    }
+
+    /** His S3 route with the REAL Breaker Aura on his live settings (the test breaker removes -2,111,93 and he slides into the lava), Blink on or off. */
+    static void runPair(ClientGameTestContext ctx, List<String> f, String route, boolean blink) throws Exception {
+        SimAp3Trace1112.realBreaker = true;
+        SimAp3Trace1112.realBurst = true;
+        boolean gate = blink && Ap3ShotSteer1027Cases.blinkOn(ctx);
         try {
             run(ctx, f, false, route, "s3-merged-1201.picks.txt");
         } finally {
-            Ap3ShotSteer1027Cases.blinkOff(ctx, gate);
+            if (blink) {
+                Ap3ShotSteer1027Cases.blinkOff(ctx, gate);
+            }
         }
     }
 
@@ -227,7 +236,9 @@ final class SimS3Verify1201 {
             run(ctx, f, strict, fixture + ".route.txt", "s3-lever-jump.picks.txt");
         } finally {
             if (blink) {
+                if (blink) {
                 Ap3ShotSteer1027Cases.blinkOff(ctx, gate);
+            }
             }
         }
     }
