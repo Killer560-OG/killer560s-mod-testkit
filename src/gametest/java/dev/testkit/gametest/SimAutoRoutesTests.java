@@ -10774,8 +10774,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      *   <li>{@code 96-ar-1118-nodechain}: two bare etherwarp nodes after a chest clicked with the AOTV held (Secret Aura's
      *   click). 11 of 32 such chains in his routes (Altar #2-#5, Layers #10-#14) sat a tick on the second node "waiting for
      *   the server to hear the look first": the look the server heard (the first warp's, carrying on into the arena wall
-     *   2.5 blocks past the landing) meets a block, so the use would pair with the stored click. The second node's look
-     *   must go in the landing's teleport answer, and its warp on the landing tick (acted 0 ticks after firing).</li>
+     *   2.5 blocks past the landing) meets a block, so the use would pair with the stored click. The second node
+     *   fires on the first warp's prediction since arwarp20-1202, so its use must go at most 2 ticks after the first's.</li>
      *   <li>{@code 96-ar-1118-freshsneak}: the start node is fired standing, so its sneak goes out in the use's own tick, and
      *   Hypixel casts that use from the standing eye ({@link dev.testkit.harness.FreshSneakEye}). All 7 wrong landings in
      *   his routes were such uses. A stone floats at (9, F+1, 20): the crouched ray passes under it onto (12, 20), the
@@ -10832,14 +10832,29 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             check(landed, "nodechain: node #2's warp did not land on (12, 12), at " + relPos(ctx));
             check(logHas(m, "hear the look first") || logHas(m, "server hears that look"),
                     "nodechain: no block click was unpaired at node #2 - the case tests nothing");
-            check(acted != null && acted.contains("acted 0 tick(s)"), "nodechain: node #2's warp did not go on its landing "
-                    + "tick: " + acted);
-            check(turns >= 1 && logHas(m, "body turned to node #2"), "nodechain: node #1's landing did not turn the body "
-                    + "to node #2's look in the teleport answer (answer turns " + turns + ")");
+            // arwarp20-1202: the chain no longer waits for the landing, so node #2 fires (and turns) on the prediction and
+            // "acted 0" / the turn in the teleport answer are the old wait's marks. What counts is the uses' distance.
+            int gap = useTick(m, 2) - useTick(m, 1);
+            println("nodechain: " + gap + " tick(s) between the two uses, on the prediction "
+                    + logHas(m, "taken as landed on its prediction"));
+            check(useTick(m, 1) >= 0 && useTick(m, 2) >= 0 && gap >= 1 && gap <= 2,
+                    "nodechain: node #2's use went " + gap + " tick(s) after node #1's, expected 1 or 2: " + acted);
         }
 
         private static int answerTurns(ClientGameTestContext ctx) {
             return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "answerTurns"));
+        }
+
+        /** The route tick node {@code n}'s first etherwarp use went out on, -1 if none did. */
+        private static int useTick(long mark, int n) {
+            String head = "Etherwarp use sent (#" + n + " ETHERWARP) at tick ";
+            for (String l : LogTap.since(mark)) {
+                int i = l.indexOf(head);
+                if (i >= 0) {
+                    return Integer.parseInt(l.substring(i + head.length()).split("[^0-9]", 2)[0]);
+                }
+            }
+            return -1;
         }
 
     }
@@ -11089,6 +11104,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 // The chest, clicked with the AOTV in hand (as Secret Aura clicks): its verdict is stored, unpaired.
                 rightClick(ctx, chest[0], chest[1], chest[2], Direction.UP);
                 met = waitFor(ctx, 40, () -> awaitMet(m));
+                // Under latency the chest's window comes after the await is met: closing it too early leaves it open.
+                waitFor(ctx, 20, () -> ctx.computeOnClient(mc -> McCompat.screen(mc) != null));
                 ctx.runOnClient(mc -> mc.player.closeContainer());
                 Vec3 end = expect.get(expect.size() - 1);
                 waitFor(ctx, 100, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(end) < 0.4));

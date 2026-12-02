@@ -4541,6 +4541,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 rightClick(ctx, 4, F, 6, Direction.UP);
                 check(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.util.RightClick", "unpaired")),
                         tag + ": no block click was unpaired - nothing tested");
+                // The window comes a round trip later; closing before it arrives would leave it open and nothing would fly.
+                check(waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> mc.player.containerMenu != mc.player.inventoryMenu)),
+                        tag + ": the chest's window never opened - the click did not reach the server");
                 ctx.runOnClient(mc -> {
                     if (mc.player.containerMenu != mc.player.inventoryMenu) {
                         mc.player.closeContainer();
