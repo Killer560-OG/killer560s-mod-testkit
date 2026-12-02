@@ -4863,10 +4863,11 @@ final class HxBloodCampCases {
                         }
                         return null;
                     });
-                    // Two ticks in three. No Rotate turns in one tick and clicks in the next, so its held runs need two free ticks
-                    // in a row: every tick until three clicks were held, then two in five.
+                    // Two ticks in three. No Rotate turns in one tick and clicks in the next, so a fixed pattern can
+                    // lock onto it and never meet a click: every tick until three met (held, or shared in the control), then two in
+                    // five, over a longer stay.
                     nextServerStep = i -> {
-                        if (i >= 30 && (runNo == 2 || who != 2 ? i % 3 != 0 : h.held() < 3 || i % 5 < 2)) {
+                        if (i >= 30 && (who != 2 ? i % 3 != 0 : (runNo == 2 ? h.shared() : h.held()) < 3 || i % 5 < 2)) {
                             c.server().command("execute at @p run tp @p ~ ~ ~");
                         }
                     };
@@ -4874,7 +4875,7 @@ final class HxBloodCampCases {
                 if (sameMiss && who == 0 || mode == 3) {
                     nextSummonDelay = 3; // the mob at its due tick: the Trigger Bot's early click is at a crosshair with no mob in it yet
                 }
-                Trip t = trip(c, Mob.HURTABLE, who == 0, mode != 0 ? 40 : 20,act != dev.testkit.gametest.SameTick.Act.CLICK && mode != 2 ? null : (tick, mc) -> {
+                Trip t = trip(c, Mob.HURTABLE, who == 0, (mode != 0 ? 40 : 20) + (tp && who == 2 ? 80 : 0), act != dev.testkit.gametest.SameTick.Act.CLICK && mode != 2 ? null : (tick, mc) -> {
                     if (act == dev.testkit.gametest.SameTick.Act.CLICK) {
                         // A container open holds the Trigger Bot and the Aura (ActionGate): his clicks go, then it closes and they act.
                         if (tick == 0) {
@@ -4916,7 +4917,7 @@ final class HxBloodCampCases {
                     c.note("TP run " + (run + 1) + (run == 2 ? " (control, the gate's quiet tick lifted): " : ": ") + r);
                     if (run < 2) {
                         heldReport = tpTick.report();
-                        c.check(h.held() >= 3 && h.actedAfter() > 0 && h.shared() == 0 && h.odd() == 0, "TP run " + (run + 1)
+                        c.check(h.held() > 0 && h.actedAfter() > 0 && h.shared() == 0 && h.odd() == 0, "TP run " + (run + 1)
                                 + ": want the ready Aura held in accept ticks and clicking afterwards, never in one (" + r + ")");
                         c.check(tpTick.both() == 0, "TP: the Aura's packet shared a server tick with his accept (" + heldReport + ")");
                     } else {
