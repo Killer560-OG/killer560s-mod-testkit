@@ -4904,6 +4904,7 @@ final class HxBloodCampCases {
             c.note("Blood Camp " + act + ": " + done.report());
             c.note("Blood Camp " + act + ": the feature's first server tick was " + done.firstFeature());
             c.note("Blood Camp " + act + ": the feature's server ticks:" + done.featureTickList());
+            c.note("Blood Camp " + act + ": his action's server ticks:" + done.playerTickList());
             if (mode != 0) {
                 int kt = (Integer) c.onClient(mc -> Mod.staticCall(WALK, "keyTicks"));
                 double tr = (Double) c.onClient(mc -> Mod.staticCall(WALK, "travelled"));

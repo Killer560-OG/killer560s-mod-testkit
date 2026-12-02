@@ -85,6 +85,7 @@ public final class SameTick implements AutoCloseable {
     /** Every server tick that carried a feature packet, as "n:his?" with the tick's index among all (a diagnostic, capped). */
     private final StringBuilder featureTicks = new StringBuilder();
     private int tickNo;
+    private final StringBuilder playerTicks = new StringBuilder();
     private int featureWindows;
     private int playerWindows;
     /** Server ticks in which a packet of his went out AFTER the feature's (a swap after a use is PacketOrderE). */
@@ -350,7 +351,10 @@ public final class SameTick implements AutoCloseable {
             featureWindows++;
             if (featureTicks.length() < 400) featureTicks.append(' ').append(tickNo).append(winPlayer ? "+P" : "");
         }
-        if (winPlayer) playerWindows++;
+        if (winPlayer) {
+            playerWindows++;
+            if (playerTicks.length() < 500) playerTicks.append(' ').append(tickNo);
+        }
         if (winFeature && winPlayer && both.size() < 400) both.add(String.join(" ", window));
         window.clear();
         winFeature = false;
@@ -362,6 +366,13 @@ public final class SameTick implements AutoCloseable {
     public String featureTickList() {
         synchronized (window) {
             return featureTicks.toString();
+        }
+    }
+
+    /** His action's server ticks (same numbering as {@link #featureTickList}), for a note. */
+    public String playerTickList() {
+        synchronized (window) {
+            return playerTicks.toString();
         }
     }
 
