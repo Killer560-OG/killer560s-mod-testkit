@@ -109,10 +109,10 @@ public class LeverReachAuraTests implements FabricClientGameTest {
                             int uses = PacketWatch.totalUses() - u0;
                             boolean answered = ctx.computeOnClient(mc -> {
                                 var s = mc.level.getBlockState(cell);
-                                return s.hasProperty(LeverBlock.POWERED) ? s.getValue(LeverBlock.POWERED) : mc.screen != null || uses > 0;
+                                return s.hasProperty(LeverBlock.POWERED) ? s.getValue(LeverBlock.POWERED) : dev.testkit.compat.McCompat.screen(mc) != null || uses > 0;
                             });
                             ctx.runOnClient(mc -> {
-                                mc.setScreen(null);
+                                dev.testkit.compat.McCompat.setScreen(mc, null);
                                 return;
                             });
                             ctx.waitTicks(4);
