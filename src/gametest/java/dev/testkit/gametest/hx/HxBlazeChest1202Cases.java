@@ -151,6 +151,7 @@ final class HxBlazeChest1202Cases {
             ModUnderTest.set(ModUnderTest.config(CLOSE_CONFIG), "setEnabled", false); // the window must open
             return null;
         });
+        c.ctx().getInput().releaseKey(o -> o.keyShift); // a sneaking click with an item in hand never opens a chest
         chestPos = HxStray1125Cases.floor(HxStray1125Cases.XA + 2, HxStray1125Cases.ZA - 1).above();
         c.server().command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:chest[facing=south]",
                 chestPos.getX(), chestPos.getY(), chestPos.getZ()));
