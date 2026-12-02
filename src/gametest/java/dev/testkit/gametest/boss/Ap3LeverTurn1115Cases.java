@@ -62,10 +62,10 @@ final class Ap3LeverTurn1115Cases {
         s.test("1202-ap3aura-secret-bosslever-same-useclick", c -> runSecret(c, SameTick.Act.USE_CLICK));
         // No Rotate ON (the owner's flagging exception: only RotationPlace / Hitboxes are accepted): no turn and no aimed move
         // packet at all, the lever click still goes, the walk is unchanged.
-        s.testExpectingFlags("1202-ap3aura-norotate-leverturn-states", c -> runNoRotate(c, null, false));
-        s.testExpectingFlags("1202-ap3aura-norotate-leverturn-same-use", c -> runNoRotate(c, SameTick.Act.USE, false));
-        s.testExpectingFlags("1202-ap3aura-norotate-secret-bosslever", c -> runNoRotate(c, null, true));
-        s.testExpectingFlags("1202-ap3aura-norotate-secret-bosslever-same-use", c -> runNoRotate(c, SameTick.Act.USE, true));
+        s.test("1202-ap3aura-norotate-leverturn-states", c -> runNoRotate(c, null, false));
+        s.test("1202-ap3aura-norotate-leverturn-same-use", c -> runNoRotate(c, SameTick.Act.USE, false));
+        s.test("1202-ap3aura-norotate-secret-bosslever", c -> runNoRotate(c, null, true));
+        s.test("1202-ap3aura-norotate-secret-bosslever-same-use", c -> runNoRotate(c, SameTick.Act.USE, true));
     }
 
     /** True while a case runs with the aura's No Rotate switch ON (auradefault-flags-1202). */
@@ -222,7 +222,11 @@ final class Ap3LeverTurn1115Cases {
         Object stop = node("STOP", 25.5, 141.5, WALK_YAW, 1.0);
         long mark = LogTap.mark();
         // His use every other tick (every tick would leave no tick the aim may ride: a use_item carries the live look).
-        SameTick st = sameAct == null ? null : sameAct == SameTick.Act.USE
+        // Zero-flag default Secret Aura: a click needs a tick with no use or click of his (the one-packet look cannot ride one),
+        // so his action goes every other tick and the click must land APART from it (auradefault-flags-1202).
+        boolean avoid = secret && !noRotate && (sameAct == SameTick.Act.USE || sameAct == SameTick.Act.USE_CLICK);
+        SameTick st = sameAct == null ? null : avoid ? c.onClient(mc -> SameTick.start(sameAct, 2, p -> p instanceof ServerboundUseItemOnPacket, 4, 5))
+                : sameAct == SameTick.Act.USE
                 // Secret Aura sends ONE lever click a walk, so his use goes every tick there: with every other tick the click
                 // fell on a tick without his use about one run in two (26.2 round 6: SHARED 0, nothing tested).
                 ? c.onClient(mc -> SameTick.start(sameAct, secret ? 1 : 2, p -> p instanceof ServerboundUseItemOnPacket, 4, 5))
@@ -272,9 +276,20 @@ final class Ap3LeverTurn1115Cases {
                     return null;
                 });
             } else {
-                SameTickCases.judge(c, st, "lever click with his " + sameAct);
-                c.check(st.both() > 0, "his " + sameAct + " and the lever click never shared a server tick (SHARED " + st.both()
-                        + "): the same-tick case tested nothing");
+                if (avoid) {
+                    SameTick s3 = st;
+                    c.onClient(mc -> {
+                        s3.close();
+                        return null;
+                    });
+                    c.note("lever click apart from his " + sameAct + " " + st.report());
+                    c.check(st.both() == 0, "the lever click shared a server tick with his " + sameAct + " (SHARED " + st.both()
+                            + "): the zero-flag default must wait for a tick without it");
+                } else {
+                    SameTickCases.judge(c, st, "lever click with his " + sameAct);
+                    c.check(st.both() > 0, "his " + sameAct + " and the lever click never shared a server tick (SHARED " + st.both()
+                            + "): the same-tick case tested nothing");
+                }
             }
         }
         int[] counts = new int[2];
@@ -319,9 +334,6 @@ final class Ap3LeverTurn1115Cases {
             c.waitUntil("DungeonState F7", mc -> Boolean.TRUE.equals(Mod.staticCall("secrets.DungeonState", "isF7OrM7")), 100);
             undo.add(c.onClient(mc -> Mod.with(CU, "AuraBossLevers", true)));
             undo.add(c.onClient(mc -> Mod.with(CU, "AuraNoRotate", noRotate)));
-            if (noRotate) {
-                dev.testkit.gametest.Scenario.acceptedFlag = l -> l.contains("RotationPlace") || l.contains("Hitboxes");
-            }
             undo.add(c.onClient(mc -> Mod.with(LA, "SectionLevers", !secret)));
             undo.add(c.onClient(mc -> Mod.with(LA, "SectionLeversEarly", !secret)));
             if (secret) {
@@ -424,16 +436,13 @@ final class Ap3LeverTurn1115Cases {
             List<String> all = new ArrayList<>(off.lines());
             all.addAll(on.lines());
             List<String> flagged = c.scenario().flags();
-            if (noRotate) {
-                c.note("No Rotate: " + (flagged.size() - flags0) + " flag line(s), accepted only RotationPlace / Hitboxes: "
-                        + flagged.subList(Math.min(flags0, flagged.size()), flagged.size()).stream().distinct().limit(4).toList());
-            } else {
+            c.check(flagged.size() == flags0, (noRotate ? "No Rotate" : "the default mode") + " drew " + (flagged.size() - flags0)
+                    + " GrimAC flag line(s): " + flagged.subList(Math.min(flags0, flagged.size()), flagged.size()).stream().distinct().limit(4).toList());
+            if (!noRotate) {
                 // Default Rotate: zero flags and no click with no look at all, however the keys were held.
                 long noLook = all.stream().filter(l -> l.contains("with no look")).count();
                 c.check(noLook == 0, "the default mode sent " + noLook + " click(s) with no look: " + all.stream()
                         .filter(l -> l.contains("with no look")).limit(3).toList());
-                c.check(flagged.size() == flags0, "the default mode drew " + (flagged.size() - flags0) + " GrimAC flag line(s): "
-                        + flagged.subList(Math.min(flags0, flagged.size()), flagged.size()).stream().distinct().limit(4).toList());
             }
             if (secret && !noRotate) {
                 c.note("Secret Aura one-packet-look clicks (lever off): " + secretPacketClicks + "; in boss "
