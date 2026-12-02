@@ -87,6 +87,7 @@ public final class SameTick implements AutoCloseable {
     private int tickNo;
     private final StringBuilder playerTicks = new StringBuilder();
     private int featureWindows;
+    private volatile int featurePackets;
     private int playerWindows;
     /** Server ticks in which a packet of his went out AFTER the feature's (a swap after a use is PacketOrderE). */
     private int playerAfterFeature;
@@ -308,7 +309,10 @@ public final class SameTick implements AutoCloseable {
                 playerAfterFeature++;
             }
             if (mine) winPlayer = true;
-            if (feat) winFeature = true;
+            if (feat) {
+                winFeature = true;
+                featurePackets++;
+            }
             // USE / USE_CLICK: his packets carry what his crosshair was on ({MISS} / {BLOCK} / {ENTITY}).
             window.add(name + (mine ? "(P)" + (injecting && injectHit != null ? "{" + injectHit + "}" : "") : feat ? "(F)" : accept ? "(T)" : ""));
             boolean tickPacket = (p instanceof ServerboundMovePlayerPacket && !echo)
@@ -401,6 +405,11 @@ public final class SameTick implements AutoCloseable {
         synchronized (window) {
             return featureWindows;
         }
+    }
+
+    /** Feature packets sent, counted as they go out (a window may close after the client tick's end). */
+    public int featurePackets() {
+        return featurePackets;
     }
 
     public Act act() {
