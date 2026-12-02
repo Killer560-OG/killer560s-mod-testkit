@@ -4822,8 +4822,10 @@ final class HxBloodCampCases {
             int[] keyAt = {-1, -1};
             if (act == dev.testkit.gametest.SameTick.Act.TP) {
                 nextServerStep = i -> {
-                    // a teleport packet every other tick round both runs' click moments (78.8 / 38.8): his accept goes out beside the feature's click
-                    if (who == 0 ? i >= 10 && i % 3 == 0 : i >= 30 && i <= 90 && i % 2 == 0) {
+                    // a teleport packet in every tick round the feature's click moments: his accept goes out beside the feature's click.
+                    // Every other tick met none of them since bloodcamp-move-1129 (1118-same-bloodaura-rotate-tp on origin: feature ticks
+                    // 14, his 31, SHARED 0, the feature's first tick right after one of his); the case note lists the feature's ticks.
+                    if (who == 0 ? i >= 10 && i % 3 == 0 : i >= 30 && i <= 90) {
                         c.server().command("execute at @p run tp @p ~ ~ ~");
                     }
                 };
@@ -4901,6 +4903,7 @@ final class HxBloodCampCases {
             });
             c.note("Blood Camp " + act + ": " + done.report());
             c.note("Blood Camp " + act + ": the feature's first server tick was " + done.firstFeature());
+            c.note("Blood Camp " + act + ": the feature's server ticks:" + done.featureTickList());
             if (mode != 0) {
                 int kt = (Integer) c.onClient(mc -> Mod.staticCall(WALK, "keyTicks"));
                 double tr = (Double) c.onClient(mc -> Mod.staticCall(WALK, "travelled"));
