@@ -211,7 +211,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // acslow2-1115: an await Auto Secret drives with nothing in reach lets go after 40 ticks (his log: 243)
             "1115-acslow2-await",
             // ap-item-await-1130: an await by an item secret out of pickup reach goes at once, by one that never appears after 15 ticks
-            "1130-ar-item-below", "1130-ar-item-absent"};
+            "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
     private static int F;
@@ -445,6 +445,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1115-acslow2-await" -> ArMainServerCases.acslow2AwaitNothing(ctx);
                         case "1130-ar-item-below" -> ArMainServerCases.itemBelow(ctx);
                         case "1130-ar-item-absent" -> ArMainServerCases.itemAbsent(ctx);
+                        case "96-ar-1202-awaitfar" -> ArMainServerCases.awaitFar(ctx);
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
                         case "96-ar-1128-cryptnokill" -> caseCryptNoKill(ctx);
@@ -4415,12 +4416,23 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             long mw = LogTap.mark();
             startSampling(ctx);
             tpRel(ctx, 6.5, 20.5, 0f, 0f);
-            // Held for a second (acslow-1115: after that the rest of the pair is planned again, 1115-acslow-gone).
-            ctx.waitTicks(14);
-            check(useTicks(stopSampling(ctx)).isEmpty(), "a path warp went out at a missing landing block");
+            // Planned round at once since arwarp20-1202 (a second's hold before): never a warp at the missing block itself.
+            check(waitLanded(ctx, nx, nz, 200) != null, "the path was not flown round the missing hop block");
+            stopSampling(ctx);
             check(logHas(mw, "Waiting for the block"), "no wait message for the missing hop block");
+            check(logHas(mw, "missing for"), "the pair was not planned round the missing hop block");
+            List<String> lw = LogTap.since(mw);
+            int missingAt = -1;
+            int firstUse = -1;
+            for (int i = 0; i < lw.size(); i++) {
+                missingAt = missingAt < 0 && lw.get(i).contains("missing for") ? i : missingAt;
+                firstUse = firstUse < 0 && lw.get(i).contains("use sent (#1 PATH") ? i : firstUse;
+            }
+            check(firstUse > missingAt, "a path warp went out before the pair was planned round the missing block (line "
+                    + firstUse + ", planned at line " + missingAt + ")");
+            check(lw.stream().noneMatch(l -> l.contains("did not land where it was recorded")),
+                    "a path warp of the new plan did not land where it was planned");
             setBlocks(ctx, Map.of(new int[]{bx, by, bz}, was));
-            check(waitLanded(ctx, nx, nz, 200) != null, "the path did not carry on once the hop block was back");
         } finally {
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setStartFromStartNodeOnly", true));
         }
@@ -9902,6 +9914,48 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
         }
 
+        /**
+         * {@code 96-ar-1202-awaitfar} (arwarp20-1202; ar-startnode-confirm-1129: Water #2 stood 51 and 52 ticks for a second
+         * secret 11 blocks off). The room's only secret spot is far from #2: under Auto Secret #2 lets go in about 10 ticks.
+         * Control: the same await with a spot 3 blocks away keeps its 40 ticks.
+         */
+        static void awaitFar(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+            resetRoutes(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            clearItems(ctx);
+            writeChain(ctx);
+            try {
+                driven(ctx, true);
+                long[] waited = new long[2];
+                for (int pass = 0; pass < 2; pass++) {
+                    stopRoute(ctx);
+                    forgetRunMemory(ctx);
+                    ctx.waitTicks(5);
+                    // Far: 18 blocks off. Near: 4 to 5 blocks off, too far for an item to appear for him (itemLetGo's own rule).
+                    itemSpot(ctx, pass == 0 ? 25 : 19, F, pass == 0 ? 24 : 6);
+                    check(armChain(ctx), "pass " + pass + ": the route did not start");
+                    check(waitLanded(ctx, 14, 6, 60) != null, "pass " + pass + ": #1 never warped him onto #2");
+                    long t0 = ctx.computeOnClient(mc -> mc.level.getGameTime());
+                    long m = LogTap.mark();
+                    boolean warped = waitLanded(ctx, 14, 14, 120) != null;
+                    waited[pass] = ctx.computeOnClient(mc -> mc.level.getGameTime()) - t0;
+                    println("awaitfar pass " + pass + ": let go " + logHas(m, "await let go") + ", #2 warped on " + warped
+                            + " after " + waited[pass] + " tick(s)");
+                    check(warped && logHas(m, "await let go"), "pass " + pass + ": #2's await never let go");
+                }
+                check(waited[0] <= 24, "no secret near the stand: #2 still waited " + waited[0] + " ticks (his log: 51, 52)");
+                check(waited[1] >= 35, "a secret spot near the stand: #2 let go after " + waited[1] + " ticks, too early");
+            } finally {
+                itemSpot(ctx, null);
+                driven(ctx, false);
+                stopRoute(ctx);
+                resetRoutes(ctx);
+            }
+        }
+
         /** Removes every loose item entity, so an item left by an earlier case (the shaft item) is not on the next one's stand. */
         private static void clearItems(ClientGameTestContext ctx) {
             serverRun(ctx, (server, sp) -> {
@@ -12153,7 +12207,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 Map<int[], BlockState> hole = new HashMap<>();
                 hole.put(new int[]{OX, F - 1, MZ}, Blocks.AIR.defaultBlockState());
                 setBlocks(ctx, hole);
-            }, "landing block", REPLAN_BOUND + 20, null);
+            }, "landing block", REPLAN_BOUND, m1 -> {
+                // arwarp20-1202: the chunk is loaded, so the missing block is planned round at once (20 ticks before).
+                java.util.regex.Matcher held = LogTap.since(m1).stream().map(l -> java.util.regex.Pattern
+                        .compile("missing for (\d+) tick").matcher(l)).filter(java.util.regex.Matcher::find).findFirst().orElse(null);
+                check(held != null, "no \"missing for N tick(s)\" line - nothing was planned round the missing block");
+                check(Integer.parseInt(held.group(1)) <= 2, "the missing block was waited for " + held.group(1) + " tick(s)");
+            });
         }
 
         /**
