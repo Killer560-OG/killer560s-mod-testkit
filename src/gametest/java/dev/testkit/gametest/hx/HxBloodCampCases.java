@@ -4851,10 +4851,14 @@ final class HxBloodCampCases {
             hold = tp ? c.onClient(mc -> dev.testkit.gametest.TeleportHold.start(tpTick, "BLOOD_CAMP")) : null;
             dev.testkit.gametest.TeleportHold h = hold;
             String heldReport = null;
-            for (int run = 0; run < (tp ? 3 : 2); run++) { // the second run of the feature right after the first
+            // The Trigger Bot's early miss goes only with no entity in his crosshair, his attack only with one: they can never share
+            // a tick. Runs 1 and 2 prove it is withheld while he attacks; run 3, with no target for him, is the control that sends it.
+            boolean missHeld = sameMiss && who == 0 && attackStep != null;
+            for (int run = 0; run < (tp || missHeld ? 3 : 2); run++) { // the second run of the feature right after the first
                 final int runNo = run;
                 int done0 = tpTick.done();
-                nextServerStep = attackStep; // per run: trip() clears it and kills its target (run 2 had none until 12-02)
+                boolean noTarget = missHeld && run == 2;
+                nextServerStep = noTarget ? null : attackStep; // per run: trip() clears it and kills its target (run 2 had none until 12-02)
                 if (tp) {
                     c.onClient(mc -> {
                         h.reset();
@@ -4911,7 +4915,11 @@ final class HxBloodCampCases {
                 }
                 clicks += acted;
                 c.note(act + " run " + (run + 1) + ": his own action went in " + (tpTick.done() - done0) + " time(s)");
-                c.check(attackStep == null || tpTick.done() > done0, "ATTACK run " + (run + 1) + ": he never had an entity in his crosshair (nothing tested)");
+                c.check(attackStep == null || noTarget || tpTick.done() > done0, "ATTACK run " + (run + 1) + ": he never had an entity in his crosshair (nothing tested)");
+                if (missHeld && run == 1) {
+                    int[] m = c.onClient(mc -> (int[]) Mod.staticCall(BC, "missStats"));
+                    c.check(m[1] >= 2 && m[2] == 0, "ATTACK: want both early misses planned and withheld while he attacks the mob in his crosshair: " + java.util.Arrays.toString(m));
+                }
                 if (tp) {
                     String r = c.onClient(mc -> h.report());
                     c.note("TP run " + (run + 1) + (run == 2 ? " (control, the gate's quiet tick lifted): " : ": ") + r);
