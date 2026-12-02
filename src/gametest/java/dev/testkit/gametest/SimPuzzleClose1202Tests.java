@@ -45,7 +45,7 @@ public final class SimPuzzleClose1202Tests {
 
             @Override
             boolean satisfied() {
-                return !open;
+                return !open && (closeOn || windowTicks > 0); // OFF: wait until the puzzle's own window has shown and gone
             }
 
             @Override
