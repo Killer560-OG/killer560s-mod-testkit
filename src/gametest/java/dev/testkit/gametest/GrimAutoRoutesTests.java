@@ -4515,10 +4515,28 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 Map<int[], String> lever = new LinkedHashMap<>();
                 lever.put(new int[]{6, F, 4}, "minecraft:lever[face=floor]");
                 setBlocks(ctx, lever);
+                // Looked at first, and clicked where the look's own ray meets it: a click the look does not strike is a
+                // RotationPlace of this test's making, not the chain's.
+                float[] was = ctx.computeOnClient(mc -> new float[]{mc.player.getYRot(), mc.player.getXRot()});
                 ctx.runOnClient(mc -> {
                     BlockPos lp = real(ModUnderTest.staticCall(FRAME, "current"), 6, F, 4);
-                    mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(
-                            new Vec3(lp.getX() + 0.5, lp.getY() + 0.1, lp.getZ() + 0.5), Direction.UP, lp, false));
+                    mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                            new Vec3(lp.getX() + 0.5, lp.getY() + 0.1, lp.getZ() + 0.5));
+                });
+                ctx.waitTicks(3);
+                String clicked = ctx.computeOnClient(mc -> {
+                    BlockPos lp = real(ModUnderTest.staticCall(FRAME, "current"), 6, F, 4);
+                    if (!(mc.player.pick(4.5, 1f, false) instanceof BlockHitResult hit) || !hit.getBlockPos().equals(lp)) {
+                        return "the look does not meet the lever at " + lp.toShortString();
+                    }
+                    mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+                    return "";
+                });
+                check(clicked.isEmpty(), clicked);
+                ctx.waitTicks(2);
+                ctx.runOnClient(mc -> {
+                    mc.player.setYRot(was[0]);
+                    mc.player.setXRot(was[1]);
                 });
                 ctx.waitTicks(2);
                 check(Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(
@@ -4579,14 +4597,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(noBlinkMw || bank >= 20, "the bank did not fill on the start node: " + bank);
             check(wireProblems.isEmpty(), "Tick Split wire: " + wireProblems);
             check(landed != null, "the chain did not reach its end at " + end[0] + "," + end[1] + " (at " + relPos(ctx) + ")");
-            check(acted == pts.length, "expected " + pts.length + " route etherwarps, the log says " + acted);
-            check(serverWarps == pts.length, "the server made " + serverWarps + " etherwarps, expected " + pts.length);
             // A PATH pair's hops are a chain of their own (mwnoblink-remove-1201: they never went in one tick before): 6 a pair.
             int wantBurst = chainPath ? 5 : pts.length - 2;
             check(bestBurst >= wantBurst, "the largest charged burst fired " + bestBurst + " warp(s), expected " + wantBurst);
             // No Blink sends a burst's uses with no tick end between them: they must be on the wire, not only in the log.
             check(!noBlinkMw || wireBurst >= wantBurst, "No Blink: at most " + wireBurst + " use(s) in one tick on the wire, "
                     + "expected " + wantBurst);
+            check(acted == pts.length, "expected " + pts.length + " route etherwarps, the log says " + acted);
+            check(serverWarps == pts.length, "the server made " + serverWarps + " etherwarps, expected " + pts.length);
             check(confirmed == chained && broken == 0, confirmed + " of " + chained + " predictions confirmed, " + broken
                     + " broken");
             check(corrections == 0, corrections + " correction line(s)");
