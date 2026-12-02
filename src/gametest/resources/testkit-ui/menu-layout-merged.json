@@ -1079,12 +1079,6 @@
     },
     {
       "owner": "Auto Clear",
-      "key": "blood first",
-      "text": "First clear the Blood Rush path and open its doors (wither doors with a key, then the blood door), then the rest of the floor by the Mode. Without the key it does the rest meanwhile.",
-      "why": "apmenu-1121 (killer560 2026-11-21): Dungeon Autopilot, Auto Secret, Auto Clear and Auto Blood Rush are one cheat card, Dungeons Autopilot"
-    },
-    {
-      "owner": "Auto Clear",
       "key": "chat feedback",
       "text": "Chat lines for each room it goes to or skips. Stops and server corrections are always said.",
       "why": "apmenu-1121 (killer560 2026-11-21): Dungeon Autopilot, Auto Secret, Auto Clear and Auto Blood Rush are one cheat card, Dungeons Autopilot"
