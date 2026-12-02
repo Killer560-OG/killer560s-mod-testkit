@@ -541,6 +541,9 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
                 expectUses > 1 ? 1 : expectUses);
     }
 
+    /** Landing x offsets a shot expects when they are not one step apart ("ground in the ray"); null = even steps. */
+    static double[] landings;
+
     /** Set by 1111-mwtick-wpt-tp: the server's own teleport before each burst is not a warp. */
     static boolean ownTpOk;
 
@@ -660,9 +663,10 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
             problems.add(label + ": " + tps.size() + " position packet(s), expected " + expectWarps + " | " + line);
         } else {
             for (int k = 0; k < tps.size(); k++) {
-                if (Math.abs(tps.get(k).x - (X0 + step * (k + 1) + 0.5)) > 0.01) {
+                double want = landings != null ? landings[k] : step * (k + 1) + 0.5;
+                if (Math.abs(tps.get(k).x - (X0 + want)) > 0.01) {
                     problems.add(label + ": warp " + (k + 1) + " landed at x+" + (tps.get(k).x - X0) + ", expected x+"
-                            + (step * (k + 1) + 0.5) + " (not cast from the previous landing) | " + line);
+                            + want + " (not cast from the previous landing) | " + line);
                 }
             }
         }
@@ -756,8 +760,14 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
                 server.sync(40);
                 ctx.waitTicks(10);
                 if (cheat) {
-                    problems.addAll(shot(ctx, server, hx, scenario, who, lat, "wpt-5 ground in the ray", SHORT_LANE,
-                            () -> ctx.getInput().pressKey(o -> o.keyUse), 5, 5, 4));
+                    // warps 1-2 on the floor (8 apart), warp 3 on the slab top where the ray meets it, 4 and 5 chained 8 on
+                    landings = new double[]{8.5, 16.5, 62.5, 70.5, 78.5};
+                    try {
+                        problems.addAll(shot(ctx, server, hx, scenario, who, lat, "wpt-5 ground in the ray", SHORT_LANE,
+                                () -> ctx.getInput().pressKey(o -> o.keyUse), 5, 5, 4));
+                    } finally {
+                        landings = null;
+                    }
                 }
             } finally {
                 ZpewCampaignTests.atTickStart = null;
