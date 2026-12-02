@@ -4863,8 +4863,9 @@ final class HxBloodCampCases {
                         }
                         return null;
                     });
-                    nextServerStep = i -> { // per run: trip() clears it. Two ticks in three, so a free tick is left to act in.
-                        if (i >= 30 && i % 3 != 0) {
+                    nextServerStep = i -> { // per run: trip() clears it. Every tick until three clicks were held (No Rotate met
+                        // only one with gaps from the start), then two in three, so a free tick is left to act in.
+                        if (i >= 30 && (h.held() < 3 || i % 3 != 0)) {
                             c.server().command("execute at @p run tp @p ~ ~ ~");
                         }
                     };
@@ -4912,7 +4913,7 @@ final class HxBloodCampCases {
                     c.note("TP run " + (run + 1) + (run == 2 ? " (control, the gate's quiet tick lifted): " : ": ") + r);
                     if (run < 2) {
                         heldReport = tpTick.report();
-                        c.check(h.held() > 0 && h.actedAfter() > 0 && h.shared() == 0 && h.odd() == 0, "TP run " + (run + 1)
+                        c.check(h.held() >= 3 && h.actedAfter() > 0 && h.shared() == 0 && h.odd() == 0, "TP run " + (run + 1)
                                 + ": want the ready Aura held in accept ticks and clicking afterwards, never in one (" + r + ")");
                         c.check(tpTick.both() == 0, "TP: the Aura's packet shared a server tick with his accept (" + heldReport + ")");
                     } else {

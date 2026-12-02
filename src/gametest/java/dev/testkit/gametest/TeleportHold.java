@@ -27,7 +27,7 @@ public final class TeleportHold implements AutoCloseable {
     private boolean lifted;
     private int acceptsSeen;
     private int packetsSeen;
-    private int held;
+    private volatile int held;
     private int odd;
     private int shared;
     private int actedAfter;
