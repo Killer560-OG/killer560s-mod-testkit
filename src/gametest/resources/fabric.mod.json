@@ -122,6 +122,7 @@
 			"dev.testkit.gametest.StreamSafeMapTests",
 			"dev.testkit.gametest.SimKeyDoorTests",
 			"dev.testkit.gametest.SimAcDoorOnly1115Tests",
+			"dev.testkit.gametest.SimAcDoorFace1202Tests",
 			"dev.testkit.gametest.SimAcTripRetry1126Tests",
 			"dev.testkit.gametest.SimAcSceptrePace1127Tests",
 			"dev.testkit.gametest.SimAcSceptreSeenBat1127Tests",
