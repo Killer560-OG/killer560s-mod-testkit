@@ -292,6 +292,9 @@ final class SimAp3Trace1112 {
     static boolean chargingAtStart;
 
     /** 1201-sim-s3-verify: the given route and picks from S3's start, as a Healer, sampled every tick by {@link SimS3Verify1201}. */
+    /** Secret Aura's click delay in ms for the S3 verify routes (his own is 100; 1202-sim-s3-lowlever). */
+    static int auraCd = 50;
+
     static void verifyRoute(ClientGameTestContext ctx, List<String> f, Path route, Path picks) throws Exception {
         try {
             verifyRoute0(ctx, f, route, picks);
@@ -660,7 +663,7 @@ final class SimAp3Trace1112 {
                     }
                     ModUnderTest.call(cu, "setAuraChests", new Class<?>[]{boolean.class}, new Object[]{false});
                     ModUnderTest.call(cu, "setAuraRange", new Class<?>[]{double.class}, new Object[]{REACH});
-                    ModUnderTest.call(cu, "setAuraCooldownMs", new Class<?>[]{int.class}, new Object[]{50});
+                    ModUnderTest.call(cu, "setAuraCooldownMs", new Class<?>[]{int.class}, new Object[]{auraCd});
                 }
                 ModUnderTest.call(la, "setCooldownMs", new Class<?>[]{int.class}, new Object[]{Integer.parseInt(System.getenv().getOrDefault("KM_LEVER_CD", "50"))}); // owner 11-17: 50 ms, the lowest
                 Path dir = (Path) ModUnderTest.staticCall(Ap3RuntimeTests.STORE, "directory");
