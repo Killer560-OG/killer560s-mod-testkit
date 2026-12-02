@@ -59,6 +59,7 @@ final class PuzzleTimingExtra extends SolveExtra {
     private static String lastProbe;
     private static int lastWait;
     private static long logMark;
+    private static int noArrowLines;
     private static Function<Minecraft, String> probe;
     private static Function<Minecraft, Boolean> gateProbe;
     private static Boolean lastGate;
@@ -182,6 +183,9 @@ final class PuzzleTimingExtra extends SolveExtra {
             for (String l : LogTap.since(logMark)) {
                 if (l.contains(": reward chest at ")) {
                     add(t, Kind.READY, "reward chest picked"); // logged by the auto at START of this tick
+                }
+                if (l.contains("shot made no arrow")) {
+                    noArrowLines++;
                 }
             }
             logMark = m;
@@ -370,6 +374,7 @@ final class PuzzleTimingExtra extends SolveExtra {
         lastWait = 0;
         waitUnreadable = null;
         logMark = LogTap.mark();
+        noArrowLines = 0;
         probe = roomProbe;
         gateProbe = gate;
         watchVolleys = need.contains(Pair.VOLLEY_NEXT);
@@ -644,6 +649,9 @@ final class PuzzleTimingExtra extends SolveExtra {
                     }
                     prev = e.tick();
                 }
+            }
+            if (noArrowLines > 0) {
+                bad.add(noArrowLines + " shot(s) judged as making no arrow: every shot made one, so the interval was lengthened for nothing");
             }
             long min = gaps.stream().mapToLong(Long::longValue).min().orElse(-1);
             SimPuzzleRoundTests.say(name, "shot gaps (ticks) " + gaps + ", interval " + cooldownTicks);
