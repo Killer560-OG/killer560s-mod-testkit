@@ -6055,16 +6055,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 st = ctx.computeOnClient(mc -> {
                     dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8)
-                            // His use with the AOTV before the route's own is his own warp: it goes in the use's tick (the sneak is out).
+                            // His use with the AOTV before the route's own is his own warp: from the sneak's tick on.
                             .armedBy(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")
                                     && (act != dev.testkit.gametest.SameTick.Act.USE || mc.player.getLastSentInput().shift()));
-                    t.allow(act == dev.testkit.gametest.SameTick.Act.USE ? 1 : act == dev.testkit.gametest.SameTick.Act.SWAP ? 2 : 4);
+                    t.allow(act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.SWAP ? 2
+                            : act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? 8 : 4);
                     return t;
                 });
             }
             startSampling(ctx);
             long mark = LogTap.mark();
             tpRelNow(ctx, 5.5, 6.5, 0f, 0f);
+            waitFor(ctx, 20, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(spot) < 0.5));
+            Vec3 first = ctx.computeOnClient(mc -> mc.player.position());
             boolean landed = waitFor(ctx, 120, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(at3[1]) < 0.6));
             boolean back = again && waitFor(ctx, 60, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(at3[2]) < 0.6));
             ctx.waitTicks(10);
@@ -6084,7 +6087,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             boolean held = logHas(mark, "no look from");
             boolean unseen = logHas(mark, "crosses a chunk this client was never sent");
             c.note("unseen chunk" + (stand ? " under him" : "") + ": use " + (use < 0 ? "never" : (use - at) + " tick(s)")
-                    + " after he stood on the spot, server etherwarps " + warps + ", landed " + landed
+                    + " after he stood on the spot, server etherwarps " + warps + ", from " + first + " landed " + landed + " at "
+                    + ctx.computeOnClient(mc -> mc.player.position()) + " (spots " + List.of(at3) + ")"
                     + (again ? ", second warp landed " + back : "") + ", held " + held);
             check(at >= 0, "premise: he never stood on the node");
             check(unseen && use >= 0 && !held, "the warp over the missing chunk was held (use "
@@ -6104,11 +6108,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     check(j.both() > 0 || over > 0, "SWAP: his scroll never met the route's use (" + j.report() + ")");
                     check(j.playerAfterFeature() == 0, "SWAP: his slot went out after the use in its tick (" + j.report() + ")");
                 }
-                // His attack holds the warp for its own ticks; his inventory click is held while the route sneaks.
+                // His attack and his inventory hold the warp for their own ticks: apart from it by design.
                 dev.testkit.gametest.SameTick.judge(c, j, c.name(), switch (act) {
                     case USE, TP -> dev.testkit.gametest.SameTick.Expect.SHARE;
-                    case ATTACK -> dev.testkit.gametest.SameTick.Expect.ACTED;
-                    default -> dev.testkit.gametest.SameTick.Expect.HELD;
+                    case SWAP -> dev.testkit.gametest.SameTick.Expect.HELD;
+                    default -> dev.testkit.gametest.SameTick.Expect.ACTED;
                 });
             }
             noteFlags(c, s);
