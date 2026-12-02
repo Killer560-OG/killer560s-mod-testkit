@@ -1,17 +1,17 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T19:14:41",
- "modSource": "lane-accharge-noboss-1201",
- "modGitSha": "10bddf33d42184585db65b306b2497138c3d92a6",
+ "generatedAt": "2026-12-01T19:26:58",
+ "modSource": "lane-acctban-1201",
+ "modGitSha": "a9c90bcec7f184a7d69ed5c5629e81206b98f597",
  "modSourceDirty": false,
- "count": 1001,
+ "count": 1004,
  "byKind": {
   "dynamic": 11,
   "element": 63,
-  "field": 881,
+  "field": 884,
   "local": 46
  },
- "unresolved": 161,
+ "unresolved": 164,
  "patterns": [
   {
    "id": "abilitycooldown.AbilityCooldownState#ABILITY_USE",
@@ -60,6 +60,42 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^(?:\\\\((\\\\d{1,2})/(\\\\d{1,2})\\\\) Accessory Bag|Accessory Bag \\\\((\\\\d{1,2})/(\\\\d{1,2})\\\\))$\""
+  },
+  {
+   "id": "accounts.core.HypixelBanStatus#FOR_SEGMENT",
+   "cls": "accounts.core.HypixelBanStatus",
+   "field": "FOR_SEGMENT",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/accounts/core/HypixelBanStatus.java",
+   "line": 42,
+   "regex": null,
+   "flags": null,
+   "kind": "field",
+   "expr": "java.util.regex.Pattern .compile(\"banned for\\\\s+(.+?)\\\\s+from\", java.util.regex.Pattern.CASE_INSENSITIVE)"
+  },
+  {
+   "id": "accounts.core.HypixelBanStatus#SHORT_UNIT",
+   "cls": "accounts.core.HypixelBanStatus",
+   "field": "SHORT_UNIT",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/accounts/core/HypixelBanStatus.java",
+   "line": 44,
+   "regex": null,
+   "flags": null,
+   "kind": "field",
+   "expr": "java.util.regex.Pattern .compile(\"(\\\\d+)\\\\s*(d|h|m|s)(?:ays?|ours?|ins?|inutes?|ecs?|econds?)?\\\\b\", java.util.regex.Pattern.CASE_INSENSITIVE)"
+  },
+  {
+   "id": "accounts.core.HypixelBanStatus#WORD_UNIT",
+   "cls": "accounts.core.HypixelBanStatus",
+   "field": "WORD_UNIT",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/accounts/core/HypixelBanStatus.java",
+   "line": 46,
+   "regex": null,
+   "flags": null,
+   "kind": "field",
+   "expr": "java.util.regex.Pattern .compile(\"(\\\\d+)\\\\s*(day|hour|minute|second)s?\\\\b\", java.util.regex.Pattern.CASE_INSENSITIVE)"
   },
   {
    "id": "ahflip.AhFlipMacro#PURCHASED_LINE",
