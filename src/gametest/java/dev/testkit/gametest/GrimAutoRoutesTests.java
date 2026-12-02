@@ -711,6 +711,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1201-same-pocket-use", c -> casePocket(c, true, dev.testkit.gametest.SameTick.Act.USE_CLICK));
                 s.test("62-argrim-1201-same-pocket-attack", c -> casePocket(c, true, dev.testkit.gametest.SameTick.Act.ATTACK));
                 s.test("62-argrim-1201-same-pocket-swap", c -> casePocket(c, true, dev.testkit.gametest.SameTick.Act.SWAP));
+                // aclastroom-1202 (Buttons' ledge): a pocket of 336 cells whose only wall that breaks is out of reach from
+                // where he stands - he walks to it, then opens it.
+                s.test("62-argrim-1202-farpocket-breaker", c -> casePocket(c, true, null, true));
+                s.test("62-argrim-1202-farpocket-boom", c -> casePocket(c, false, null, true));
+                s.test("62-argrim-1202-same-farpocket-use", c -> casePocket(c, true, dev.testkit.gametest.SameTick.Act.USE_CLICK, true));
+                s.test("62-argrim-1202-same-farpocket-attack", c -> casePocket(c, true, dev.testkit.gametest.SameTick.Act.ATTACK, true));
+                s.test("62-argrim-1202-same-farpocket-swap", c -> casePocket(c, true, dev.testkit.gametest.SameTick.Act.SWAP, true));
                 s.test("62-argrim-1130-fence-attack", c -> caseWalkOut(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, true));
                 // His container click while Auto Clear WALKS (every etherwarp trip priced out, as after failed trips): the
                 // server must not hear the walk's keys or sprint with the click (MultiActionsC; lane1125-0321 drew it on the
@@ -8101,6 +8108,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * the route. {@code act}: his action goes into every tick from the first trip, so the dig / tap meets it.
      */
     private static void casePocket(Session c, boolean breaker, dev.testkit.gametest.SameTick.Act act) {
+        casePocket(c, breaker, act, false);
+    }
+
+    /** {@code far}: a bedrock cavity of 336 cells, its one panel that breaks 6.5 blocks from where he stands. */
+    private static void casePocket(Session c, boolean breaker, dev.testkit.gametest.SameTick.Act act, boolean far) {
         ClientGameTestContext ctx = c.ctx();
         String as = "com.killer560.hub.autosecret.AutoSecretFeature";
         boolean hits = act == dev.testkit.gametest.SameTick.Act.ATTACK;
@@ -8116,7 +8128,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.server().command("item replace entity @a hotbar.8 with stick");
         Map<int[], String> box = new LinkedHashMap<>();
         Map<int[], String> gone = new LinkedHashMap<>();
-        for (int x = 5; x <= 7; x++) {
+        for (int x = 4; far && x <= 12; x++) {
+            for (int z = 4; z <= 13; z++) {
+                for (int y = F - 1; y <= F + 6; y++) {
+                    boolean shell = x == 4 || x == 12 || z == 4 || z == 13 || y == F - 1 || y == F + 6;
+                    boolean panel = x == 8 && z == 13 && (y == F || y == F + 1);
+                    box.put(new int[]{x, y, z}, panel ? breaker ? "minecraft:snow_block" : "minecraft:cracked_stone_bricks"
+                            : shell ? "minecraft:bedrock" : "minecraft:air");
+                    gone.put(new int[]{x, y, z}, y == F - 1 ? "minecraft:stone" : "minecraft:air");
+                }
+            }
+        }
+        for (int x = 5; !far && x <= 7; x++) {
             for (int z = 19; z <= 21; z++) {
                 for (int y = F; y <= F + 3; y++) {
                     boolean cavity = x == 6 && z == 20 && y <= F + 1;
@@ -8130,7 +8153,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         dev.testkit.gametest.SameTick st = null;
         try {
             setBlocks(ctx, box);
-            tpRel(ctx, 6.5, 20.5, 0f, 0f);
+            tpRel(ctx, far ? 8.5 : 6.5, far ? 6.5 : 20.5, 0f, 0f);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
             ctx.waitTicks(5);
             if (hits) {
@@ -8186,6 +8209,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
             }
             check(logHas(m, "a closed pocket of"), "Auto Secret never found a closed pocket (no 'a closed pocket of' line)");
+            check(!far || logHas(m, "walking to "), "he never walked to the far wall (no 'walking to' line)");
             check(logHas(m, breaker ? "pocket: dig 1" : "pocket: Superboom 1"), "no " + (breaker ? "Dungeon Breaker dig" : "Superboom")
                     + " went out of the pocket");
             check(opened, "the pocket's wall block never broke (no 'pocket break-out ended - the block at' line)");
