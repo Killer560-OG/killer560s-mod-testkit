@@ -7652,9 +7652,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // the server teleport is what puts him in the node's ring: his accept goes in the tick the node fires
                 tpRel(ctx, 14.5, 11.5, 0f, 0f);
                 ctx.waitTicks(10);
-                c.hx().call("dungeon.tp", "x", (double) ctx.computeOnClient(mc -> mc.player.getX()), "y",
-                        (double) ctx.computeOnClient(mc -> mc.player.getY()), "z",
-                        (double) ctx.computeOnClient(mc -> mc.player.getZ()) + 3.0, "yaw", lookYaw, "pitch", lookPitch);
+                double[] in = ctx.computeOnClient(mc -> {
+                    Object frame = ModUnderTest.staticCall(FRAME, "current");
+                    Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                            double.class, double.class}, new Object[]{frame, 14.5, (double) F, 14.4});
+                    return new double[]{v.x, v.y, v.z};
+                });
+                c.hx().call("dungeon.tp", "x", in[0], "y", in[1], "z", in[2], "yaw", lookYaw, "pitch", lookPitch);
             } else {
                 walkOnto(ctx, 14.5, 11.5, 14, 14);
             }
