@@ -154,6 +154,18 @@ final class SimS3Verify1201 {
     static final String MERGED = "1201-sim-s3-mergedpicks";
     /** ap3-s2s3-1201: his merged Brute Combined route's S3 part (from its S3 stopwatch, Blink nodes kept) with the merged picks. */
     static final String HIS = "1201-sim-s3-hisroute";
+    /** brp2-1202: his 12-02 S3 without / with the terminal Blink pair (route from his Brute Combined.json copy). */
+    static final String HISNOW = "1202-sim-s3-hisnow", HISPAIR = "1202-sim-s3-hispair", HISOFF = "1202-sim-s3-hisnow-off"; // -off: the same route with Blink off (control)
+
+    static void runPair(ClientGameTestContext ctx, List<String> f, String route) throws Exception {
+        boolean gate = Ap3ShotSteer1027Cases.blinkOn(ctx);
+        try {
+            run(ctx, f, false, route, "s3-merged-1201.picks.txt");
+        } finally {
+            Ap3ShotSteer1027Cases.blinkOff(ctx, gate);
+        }
+    }
+
 
     /** ap3-s2s3-1201: his S3 with the REAL Breaker Aura on the merged picks, without and with Blink Charge on (his Charge key; Auto Charge is forbidden in the boss)
      *  (his 12-01 setup): he must come up out of the lava shaft onto the terminal ledge (y 118+) with AP3 still running. */
