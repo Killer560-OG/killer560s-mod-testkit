@@ -283,8 +283,38 @@ final class SimAp3Trace1112 {
         }
     }
 
+    /** ap3-s2s3-1201: the REAL Breaker Aura digs the picks (Zero Ping, Auto Swap, one a tick, as his 26.3) instead of the
+     *  test's own setAir breaker; with {@link #autoCharge} Multi Warps' Auto Charge is on and he stands still first. */
+    static boolean realBreaker, autoCharge;
+    /** With {@link #realBreaker}: his live Breaker Aura settings (Burst Multi Break, swap delay 1) instead of the aimed one. */
+    static boolean realBurst;
+    /** Whether Blink Charge was charging when AP3 went on (the Auto Charge cases read it). */
+    static boolean chargingAtStart;
+
     /** 1201-sim-s3-verify: the given route and picks from S3's start, as a Healer, sampled every tick by {@link SimS3Verify1201}. */
     static void verifyRoute(ClientGameTestContext ctx, List<String> f, Path route, Path picks) throws Exception {
+        try {
+            verifyRoute0(ctx, f, route, picks);
+        } finally {
+            if (autoCharge) {
+                ctx.runOnClient(mc -> {
+                    ModUnderTest.set(ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig"), "setAutoCharge", false);
+                    ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "reset", new Class<?>[]{String.class}, new Object[]{"test teardown"});
+                });
+            }
+            if (realBreaker) {
+                ctx.runOnClient(mc -> {
+                    Object dx = ModUnderTest.config("com.killer560.hub.dungeonextras.DungeonExtrasConfig");
+                    ModUnderTest.set(dx, "setBreakerAuraEnabled", false);
+                    ModUnderTest.set(dx, "setBreakerAuraBurstMultiBreak", false);
+                    ModUnderTest.call(dx, "setBreakerAuraSwapDelayTicks", new Class<?>[]{int.class}, new Object[]{4});
+                });
+            }
+            realBreaker = autoCharge = realBurst = false;
+        }
+    }
+
+    private static void verifyRoute0(ClientGameTestContext ctx, List<String> f, Path route, Path picks) throws Exception {
         boolean strafeWas = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.call(ModUnderTest.config(Ap3RuntimeTests.CONFIG),
                 "isStrafe45", new Class<?>[]{}, new Object[]{}));
         verify = true;
@@ -640,6 +670,24 @@ final class SimAp3Trace1112 {
                 ModUnderTest.staticCall(Ap3RuntimeTests.STORE, "reload");
                 ModUnderTest.staticCall("com.killer560.hub.roomsim.SimItems", "give",
                         new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, "SUPERBOOM_TNT"});
+                if (realBreaker) {
+                    ModUnderTest.staticCall("com.killer560.hub.roomsim.SimItems", "give",
+                            new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, "DUNGEONBREAKER"});
+                    Object dx = ModUnderTest.config("com.killer560.hub.dungeonextras.DungeonExtrasConfig");
+                    ModUnderTest.set(dx, "setBreakerAuraEnabled", true);
+                    ModUnderTest.set(dx, "setBreakerAuraMultiBreak", false);
+                    ModUnderTest.set(dx, "setBreakerAuraBurstMultiBreak", realBurst);
+                    ModUnderTest.call(dx, "setBreakerAuraSwapDelayTicks", new Class<?>[]{int.class}, new Object[]{realBurst ? 1 : 4});
+                    ModUnderTest.set(dx, "setBreakerAuraZeroPing", true);
+                    ModUnderTest.set(dx, "setBreakerAuraAutoSwap", true);
+                    ModUnderTest.call(dx, "setBreakerAuraReach", new Class<?>[]{double.class}, new Object[]{REACH});
+                    Object store = ModUnderTest.staticCall("com.killer560.hub.dungeonextras.BreakerAuraStore", "getInstance");
+                    ModUnderTest.call(store, "clear", new Class<?>[0], new Object[0]);
+                    for (BlockPos q : pickList) {
+                        ModUnderTest.call(store, "addPick", new Class<?>[]{String.class},
+                                new Object[]{q.getX() + "," + q.getY() + "," + q.getZ()});
+                    }
+                }
                 if (video || verify) { // the LEAP node needs a Spirit Leap in the hotbar
                     net.minecraft.world.item.ItemStack leap = (net.minecraft.world.item.ItemStack) ModUnderTest.staticCall(
                             "com.killer560.hub.roomsim.SimItems", "build", new Class<?>[]{String.class}, new Object[]{"INFINITE_SPIRIT_LEAP"});
@@ -675,6 +723,13 @@ final class SimAp3Trace1112 {
         for (int k = 0; k < 3; k++) {
             tick(ctx);
         }
+        if (autoCharge) {
+            // His 12-01 S3 runs: Multi Warps' Auto Charge on, standing still on the S3 start banks a charge before AP3 goes
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig"),
+                    "setAutoCharge", true));
+            ctx.waitTicks(40);
+        }
+        chargingAtStart = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "isActive")));
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", true));
         if (verify) {
             SimS3Verify1201.arm(ctx, mark);
@@ -708,6 +763,9 @@ final class SimAp3Trace1112 {
                 charges++;
             }
             List<BlockPos> now = new ArrayList<>();
+            if (realBreaker) {
+                live.clear(); // the mod's Breaker Aura digs them
+            }
             live.sort(java.util.Comparator.comparingDouble(q -> boxDistSq(eye, q)));
             for (BlockPos q : live) {
                 if (!broken.contains(q) && boxDistSq(eye, q) <= REACH * REACH && charges > 0) {
