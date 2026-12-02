@@ -48,6 +48,12 @@ final class BossAuraTurnCases {
         // flake-ss-1120: the client frozen through whole reveals (rounds 2 and 3), as a loaded test PC does; the server's
         // lights then reach the client as one backlog, and a per-tick poll saw none of them (stuck in INPUT).
         s.test("1120-boss-ss-auto-freeze", c -> simonAuto(c, -90f, 23, true, 2000));
+        // aura-rotate-modes-1130: Rotate (default) sends a look and draws nothing, No Rotate sends no rotation packet and clicks.
+        for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE,
+                dev.testkit.gametest.SameTick.Act.SWAP}) {
+            s.test("1130-boss-lever-rotate-" + a.name().toLowerCase(Locale.ROOT), c -> leverSameTick(c, a, Boolean.FALSE));
+            s.test("1130-boss-lever-norotate-" + a.name().toLowerCase(Locale.ROOT), c -> leverSameTick(c, a, Boolean.TRUE));
+        }
         s.test("1109-boss-lever-cooldown", BossAuraTurnCases::leverCooldown);
         s.test("1109-boss-lever-cps-migrates", BossAuraTurnCases::leverMigrate);
         // (no use-key act: his right click on the lever flicks it himself, the Aura then has nothing to do)
@@ -202,6 +208,14 @@ final class BossAuraTurnCases {
      * the case needs it out, his action in, and (use or swap) at least one server tick carrying both; GrimAC must stay silent.
      */
     static void leverSameTick(Session c, dev.testkit.gametest.SameTick.Act act) throws Exception {
+        leverSameTick(c, act, null);
+    }
+
+    /**
+     * {@code noRotate} null = the plain 1109/1111 case; FALSE = Rotate mode: the wire must carry a rotation move and the lever must flip
+     * with GrimAC silent; TRUE = No Rotate (flags Grim): the click goes out and NO rotation move is sent (flags are only listed).
+     */
+    static void leverSameTick(Session c, dev.testkit.gametest.SameTick.Act act, Boolean noRotate) throws Exception {
         List<AutoCloseable> undo = new ArrayList<>();
         dev.testkit.gametest.SameTick st = null;
         try {
@@ -239,6 +253,20 @@ final class BossAuraTurnCases {
             undo.add(c.onClient(mc -> Mod.with(LEVER_CONFIG, "SectionLeversEarly", true)));
             undo.add(c.onClient(mc -> Mod.with(LEVER_CONFIG, "Range", 4.5)));
             undo.add(c.onClient(mc -> Mod.with(LEVER_CONFIG, "CooldownMs", 50)));
+            if (noRotate != null) {
+                undo.add(c.onClient(mc -> Mod.with("cheatutils.CheatUtilsConfig", "AuraNoRotate", noRotate)));
+                if (noRotate) {
+                    // the label says it flags: only the look checks of a click with no look are accepted, any other still fails
+                    dev.testkit.gametest.Scenario.acceptedFlag = l -> l.contains("RotationPlace") || l.contains("Hitboxes");
+                }
+                c.onClient(mc -> {
+                    dev.testkit.harness.WireCapture.describe = p -> p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket m
+                            ? (Float.isNaN(m.getYRot(Float.NaN)) ? "pos" : "rot")
+                            : p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket ? "useon" : "other";
+                    dev.testkit.harness.WireCapture.start();
+                    return null;
+                });
+            }
             int flags0 = c.scenario().flags().size();
             // His click every 2nd tick is phase-locked with the Aura's turn-then-click (two ticks, the click tick is the one his
             // queued click holds): it never flicks (fhA2-1111, 0 of 12). Every 3rd leaves a free tick behind each turn.
@@ -261,7 +289,26 @@ final class BossAuraTurnCases {
                 if (c.onClient(mc -> mc.level.getBlockState(LEVER).getValue(LeverBlock.POWERED))) flicks++;
             }
             c.note("lever flicked in " + flicks + " of 12 rounds at 50 ms");
-            c.check(flicks >= 3, "the Lever Aura flicked the lever in only " + flicks + " of 12 rounds (the feature did not act)");
+            if (noRotate != null) {
+                int rots = 0;
+                int clicks = 0;
+                for (dev.testkit.harness.WireCapture.Sent w : dev.testkit.harness.WireCapture.snapshot()) {
+                    rots += "rot".equals(w.text()) ? 1 : 0;
+                    clicks += "useon".equals(w.text()) ? 1 : 0;
+                }
+                c.note("wire: " + clicks + " use_item_on, " + rots + " rotation moves; flags " + c.scenario().flags().stream().distinct().limit(6).toList());
+                c.check(clicks >= 1, "the aura sent no use_item_on (the feature did not act)");
+                if (noRotate) {
+                    c.check(rots == 0, "No Rotate sent " + rots + " rotation move(s)");
+                    dev.testkit.gametest.SameTick.judge(c, st, "lever aura no rotate, his " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+                    st = null;
+                    return; // flags are the documented cost: listed above, never judged
+                }
+                c.check(rots >= 1, "Rotate mode sent no rotation move for a lever behind him");
+                c.check(flicks >= 1, "Rotate mode never flipped the lever");
+            } else {
+                c.check(flicks >= 3, "the Lever Aura flicked the lever in only " + flicks + " of 12 rounds (the feature did not act)");
+            }
             dev.testkit.gametest.SameTick.judge(c, st, "lever aura 50 ms, his " + act,
                     act == dev.testkit.gametest.SameTick.Act.SWAP || act == dev.testkit.gametest.SameTick.Act.TP
                             ? dev.testkit.gametest.SameTick.Expect.ACTED
@@ -270,6 +317,10 @@ final class BossAuraTurnCases {
             st = null;
             c.check(c.scenario().flags().size() == flags0, "GrimAC flagged during the levers with his " + act + " in the same ticks");
         } finally {
+            if (noRotate != null) {
+                dev.testkit.harness.WireCapture.stop();
+                dev.testkit.harness.WireCapture.describe = null;
+            }
             if (st != null) {
                 dev.testkit.gametest.SameTick s2 = st;
                 c.onClient(mc -> {

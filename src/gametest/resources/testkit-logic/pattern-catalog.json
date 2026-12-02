@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T18:30:34",
- "modSource": "lane-accharge-noboss-1201",
- "modGitSha": "129067e6f39d9e9a0f1dacf27584442a82b8d617",
+ "generatedAt": "2026-12-01T18:42:58",
+ "modSource": "lane-bw7dig-1201",
+ "modGitSha": "1a3001b66e38b169371194bcec5464db7d65d66c",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
