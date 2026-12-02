@@ -149,10 +149,11 @@ public class GrimClearWitherDoorsDig1202Tests implements FabricClientGameTest {
             } else {
                 ctx.waitTick();
             }
-            states.append(ctx.computeOnClient(mc -> {
+            String st = ctx.computeOnClient(mc -> {
                 var s = mc.level.getBlockState(TARGET);
-                return s.isAir() ? 'A' : s.is(Blocks.GLASS) ? 'G' : 'S';
-            }));
+                return s.isAir() ? "A" : s.is(Blocks.GLASS) ? "G" : "S";
+            });
+            states.append(st);
         }
         ctx.getInput().releaseKey(o -> o.keyAttack);
         if (walk) {
