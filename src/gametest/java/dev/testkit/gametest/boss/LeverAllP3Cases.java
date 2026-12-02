@@ -125,7 +125,6 @@ final class LeverAllP3Cases {
             c.waitUntil("the tracker back on S1 after Goldor's opening line", mc -> ((Number) Mod.staticCall("leveraura.P3SectionTracker", "section")).intValue() == 1, 100);
             int section = c.onClient(mc -> ((Number) Mod.staticCall("leveraura.P3SectionTracker", "section")).intValue());
             c.check(section == 1, "the tracker is not on S1 before P3 (section " + section + ")");
-            c.ctx().waitTicks(20); // the arrival's own landing flag (Simulation from the hover to ground step) is the harness's, before the aura is on
             int flags0 = c.scenario().flags().size();
             long mark = LogTap.mark();
             WireCapture.describe = LeverBest1112Cases::describe;
@@ -166,7 +165,6 @@ final class LeverAllP3Cases {
             f7(c);
             s1Done(c);
             config(c, undo);
-            c.ctx().waitTicks(20); // the arrival's own landing flag (Simulation from the hover to ground step) is the harness's, before the aura is on
             int flags0 = c.scenario().flags().size();
             long mark = LogTap.mark();
             WireCapture.describe = LeverBest1112Cases::describe;
@@ -199,6 +197,8 @@ final class LeverAllP3Cases {
         c.hx().give(4, "minecraft:air");
         c.hx().sidebarClear();
         c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", 0f, "pitch", 0f);
+        // A case that failed early leaves at once: let this teleport home land before the next case's arrival (s2-open drew a Simulation flag 1 s after storm's failed exit).
+        c.ctx().waitTicks(20);
     }
 
     private static void all(Session c) throws Exception {
@@ -212,7 +212,6 @@ final class LeverAllP3Cases {
             f7(c);
             s1Done(c);
             config(c, undo);
-            c.ctx().waitTicks(20); // the arrival's own landing flag (Simulation from the hover to ground step) is the harness's, before the aura is on
             int flags0 = c.scenario().flags().size();
             long mark = LogTap.mark();
             WireCapture.describe = LeverBest1112Cases::describe;
