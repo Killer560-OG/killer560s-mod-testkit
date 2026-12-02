@@ -164,11 +164,18 @@ public class SimAcSpawnFar1202Tests implements FabricClientGameTest {
                 continue;
             }
             int before = trips(ctx);
+            long mark = LogTap.mark();
+            boolean[] shut = {false};
             int[] t = {-1, -1, 0};   // entry, first death, now
             AtomicReference<String> gaveUp = new AtomicReference<>();
             SimAutoClearTests.Result res = SimAutoClear1020Tests.runCaseWith(ctx, r.name(), () -> ModUnderTest.staticCall(AUTO,
                     "clearRoom", new Class<?>[]{String.class, Runnable.class, Consumer.class},
                     new Object[]{r.name(), (Runnable) () -> { }, (Consumer<String>) gaveUp::set}), now -> {
+                // Behind a shut wither door (no key here): not a far room he can go to, on any jar.
+                if (!shut[0] && LogTap.since(mark).stream().anyMatch(l -> l.contains("only a wither door"))) {
+                    shut[0] = true;
+                    ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
+                }
                 if (t[0] < 0 && ctx.computeOnClient(mc -> inside(tiles, mc.player.position()))) {
                     t[0] = now;
                 }
@@ -176,6 +183,10 @@ public class SimAcSpawnFar1202Tests implements FabricClientGameTest {
                     t[1] = now;
                 }
             });
+            if (shut[0]) {
+                println("SKIPPED " + r.name() + ": behind a shut wither door");
+                continue;
+            }
             ctx.waitTicks(5);
             int left = alive(ctx, mobs);
             int went = trips(ctx) - before;
