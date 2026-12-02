@@ -208,8 +208,8 @@ final class HxBloodCampCases {
         s.test("1129-bloodmove-flick", HxBloodCampCases::moveFlick);
         s.test("1129-bloodmove-idle", HxBloodCampCases::moveIdle);
         s.test("1129-bloodmove-miss", HxBloodCampCases::moveMiss);
-        // Miss Percent 100: the early click with his own action in its tick; who 0 = Trigger Bot, 1 = Aura / Rotate. No TP rows: the
-        // 1118 TP rows never share a tick on the base jar either (bloodcamp-move-1129, origin 741c4e5a8, both PCs), so one here proves nothing.
+        // Miss Percent 100: the early click with his own action in its tick; who 0 = Trigger Bot, 1 = Aura / Rotate. No TP rows:
+        // the gate's quiet tick after a server position holds every Blood Camp click, and the 1118 TP rows prove that hold.
         for (int who = 0; who <= 1; who++) {
             for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK}) {
                 final int w = who;
@@ -230,7 +230,7 @@ final class HxBloodCampCases {
         s.test("1129-bloodportal-wait", c -> portalWalk(c, false));
         s.test("1129-bloodportal-300", c -> portalWalk(c, true));
         for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK}) {
-            // No TP rows: every Blood Camp TP row fails on the origin jar too (WORKQUEUE bloodcamp-tp-rows-1129).
+            // No TP rows: the 1118 ones prove the gate's hold of a click in an accept's tick, for every Blood Camp click.
             s.test("1129-same-bloodcorner-" + a.name().toLowerCase(Locale.ROOT), c -> sameTickOutside(c, a, 1, 3));
             s.test("1129-same-bloodportal-" + a.name().toLowerCase(Locale.ROOT), c -> samePortal(c, a));
         }
@@ -4767,6 +4767,7 @@ final class HxBloodCampCases {
             return;
         }
         dev.testkit.gametest.SameTick st = null;
+        dev.testkit.gametest.TeleportHold hold = null;
         try (HxKit.Settings s = base(c)) {
             // who: 0 = Trigger Bot, 1 = Aura / Rotate, 2 = Aura / No Rotate (killer560, 2026-11-18: the two are exclusive, the
             // aura ones at their fastest: Never Miss, 100 Attack Speed, the between-hits clicks on).
@@ -4820,16 +4821,7 @@ final class HxBloodCampCases {
             }
             int aura0 = who == 0 ? 0 : intStat(c, "auraAttacks");
             int[] keyAt = {-1, -1};
-            if (act == dev.testkit.gametest.SameTick.Act.TP) {
-                nextServerStep = i -> {
-                    // a teleport packet in every tick round the feature's click moments: his accept goes out beside the feature's click.
-                    // Every other tick met none of them since bloodcamp-move-1129 (1118-same-bloodaura-rotate-tp on origin: feature ticks
-                    // 14, his 31, SHARED 0, the feature's first tick right after one of his); the case note lists the feature's ticks.
-                    if (who == 0 ? i >= 10 && i % 3 == 0 : i >= 30 && i % 3 != 0) {
-                        c.server().command("execute at @p run tp @p ~ ~ ~");
-                    }
-                };
-            }
+            boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
             // ATTACK needs his crosshair on an entity within his reach (3 blocks; the husk is 9 away): an INVISIBLE NoAI zombie 1.6
             // blocks ahead on his look (an invisible thing never holds the Trigger Bot's line of fire; a visible one would).
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
@@ -4854,8 +4846,29 @@ final class HxBloodCampCases {
                     act == dev.testkit.gametest.SameTick.Act.ATTACK ? (who == 2 ? 6 : 2) : 1, // No Rotate yields its turn to his hand while he attacks every other tick
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 5));
             int clicks = 0;
-            for (int run = 0; run < 2; run++) { // the second run of the feature right after the first
+            // TP: ActionGate keeps the Aura quiet for the tick of a server position packet (flaghunt-1110 B, 35c61b6b9, after these
+            // rows were written), so his accept and its click can never share one. Both runs prove the hold (it was ready in an
+            // accept's tick, sent nothing, clicked later); run 3 is the control with the quiet lifted, where they must share.
+            dev.testkit.gametest.SameTick tpTick = st;
+            hold = tp ? c.onClient(mc -> dev.testkit.gametest.TeleportHold.start(tpTick, "BLOOD_CAMP")) : null;
+            dev.testkit.gametest.TeleportHold h = hold;
+            String heldReport = null;
+            for (int run = 0; run < (tp ? 3 : 2); run++) { // the second run of the feature right after the first
                 final int runNo = run;
+                if (tp) {
+                    c.onClient(mc -> {
+                        h.reset();
+                        if (runNo == 2) {
+                            h.lift();
+                        }
+                        return null;
+                    });
+                    nextServerStep = i -> { // per run: trip() clears it. Two ticks in three, so a free tick is left to act in.
+                        if (i >= 30 && i % 3 != 0) {
+                            c.server().command("execute at @p run tp @p ~ ~ ~");
+                        }
+                    };
+                }
                 if (sameMiss && who == 0 || mode == 3) {
                     nextSummonDelay = 3; // the mob at its due tick: the Trigger Bot's early click is at a crosshair with no mob in it yet
                 }
@@ -4879,7 +4892,7 @@ final class HxBloodCampCases {
                             run + 1, bs[0], bs[1], bs[2], bs[3]));
                     // Run 2 starts already on the mob: its approach is a sub-degree correction, below the bank's smallest path,
                     // so the formula takes it (a fallback, counted) - the bank-on path still plans and runs beside his action.
-                    c.check(bs[0] >= 1 && bs[1] >= 5 || run == 1 && bs[3] >= 1, act + " run " + (run + 1) + ": no bank turn ran (" + bs[0] + " paths, " + bs[1]
+                    c.check(bs[0] >= 1 && bs[1] >= 5 || run >= 1 && bs[3] >= 1, act + " run " + (run + 1) + ": no bank turn ran (" + bs[0] + " paths, " + bs[1]
                             + " frames) - the same-tick case did not test Human Turn Paths");
                     c.check(bs[2] == 0, bs[2] + " bank frame(s) were not whole mouse counts");
                 }
@@ -4894,6 +4907,22 @@ final class HxBloodCampCases {
                     c.check(keyAt[0] >= 0 && keyAt[1] == keyAt[0], "his keys were held but Move Around still pressed keys (" + keyAt[0] + " -> " + keyAt[1] + ")");
                 }
                 clicks += acted;
+                if (tp) {
+                    String r = c.onClient(mc -> h.report());
+                    c.note("TP run " + (run + 1) + (run == 2 ? " (control, the gate's quiet tick lifted): " : ": ") + r);
+                    if (run < 2) {
+                        heldReport = tpTick.report();
+                        c.check(h.held() > 0 && h.actedAfter() > 0 && h.shared() == 0 && h.odd() == 0, "TP run " + (run + 1)
+                                + ": want the ready Aura held in accept ticks and clicking afterwards, never in one (" + r + ")");
+                        c.check(tpTick.both() == 0, "TP: the Aura's packet shared a server tick with his accept (" + heldReport + ")");
+                    } else {
+                        c.check(h.shared() > 0 && tpTick.both() > 0, "TP control: with the quiet lifted the Aura still never clicked in an"
+                                + " accept's tick - the teleports do not meet its clicks, so the held ticks prove nothing (" + r + ")");
+                    }
+                }
+            }
+            if (tp) {
+                c.note("Blood Camp TP, the two held runs: " + heldReport);
             }
             dev.testkit.gametest.SameTick done = st;
             st = null;
@@ -4941,6 +4970,9 @@ final class HxBloodCampCases {
                 c.check(why == null, why);
             }
         } finally {
+            if (hold != null) {
+                hold.close();
+            }
             if (st != null) {
                 dev.testkit.gametest.SameTick left = st;
                 c.onClient(mc -> {
