@@ -12210,7 +12210,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }, "landing block", REPLAN_BOUND, m1 -> {
                 // arwarp20-1202: the chunk is loaded, so the missing block is planned round at once (20 ticks before).
                 java.util.regex.Matcher held = LogTap.since(m1).stream().map(l -> java.util.regex.Pattern
-                        .compile("missing for (\d+) tick").matcher(l)).filter(java.util.regex.Matcher::find).findFirst().orElse(null);
+                        .compile("missing for (\\d+) tick").matcher(l)).filter(java.util.regex.Matcher::find).findFirst().orElse(null);
                 check(held != null, "no \"missing for N tick(s)\" line - nothing was planned round the missing block");
                 check(Integer.parseInt(held.group(1)) <= 2, "the missing block was waited for " + held.group(1) + " tick(s)");
             });
