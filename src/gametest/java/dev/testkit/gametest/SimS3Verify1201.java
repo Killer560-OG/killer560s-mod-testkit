@@ -31,6 +31,13 @@ final class SimS3Verify1201 {
     static final String NAME = "1201-sim-s3-verify";
     /** The same run judged on what works with his route today: the section tracker, Healer, the Mage, the boom, the first lever and the leap. */
     static final String CORE = "1201-sim-s3-core";
+    /**
+     * 1202-sim-s3-lowlever (s3lowlever-1202, his 12-01 runs): the same route with Secret Aura's click delay long (250 ms: his 100 ms
+     * lost two of the three ticks the low lever 2,122,55 is in reach, and the delay is real time, so 250 makes that
+     * deterministic). Asserts only that the low lever went out on the wire and flipped.
+     */
+    static final String LOW_CASE = "1202-sim-s3-lowlever";
+    private static boolean lowOnly;
     private static final BlockPos LOW = new BlockPos(2, 122, 55);
     private static final BlockPos HIGH = new BlockPos(14, 122, 55);
     /** The Mage's S4 leap spot (BossLeapSpots, Goldor row 4): the leap goes out on the tick S3 ends, so it is the S3-to-S4 leap. */
@@ -181,6 +188,18 @@ final class SimS3Verify1201 {
         SimBossTests.expect(f, "highest point in the lava shaft >= 118 (he came up onto the terminal ledge)", top >= 118, true);
     }
 
+    /** 1202-sim-s3-lowlever: only the low lever is judged, with a long Secret Aura click delay. */
+    static void runLow(ClientGameTestContext ctx, List<String> f) throws Exception {
+        lowOnly = true;
+        SimAp3Trace1112.auraCd = 250;
+        try {
+            run(ctx, f, false);
+        } finally {
+            lowOnly = false;
+            SimAp3Trace1112.auraCd = 50;
+        }
+    }
+
     static void run(ClientGameTestContext ctx, List<String> f, boolean strict) throws Exception {
         run(ctx, f, strict, "s3-lever-jump.route.txt", "s3-lever-jump.picks.txt");
     }
@@ -252,6 +271,9 @@ final class SimS3Verify1201 {
         SimBossTests.expect(f, "P3SectionTracker section on the first sampled tick", SNAPS.get(0).section(), 3);
         SimBossTests.expect(f, "low S3 lever flicked on the wire", lowClick >= 0, true);
         SimBossTests.expect(f, "low S3 lever block changed state", lowState >= 0, true);
+        if (lowOnly) {
+            return;
+        }
         if (strict) {
             // Secret Aura's first lever click goes with no look (the route faces away from both), which arms GrimAC RotationPlace's
             // buffer (util/GrimHitBuffer, javap'd from 2.3.74): the second one is held until ten aimed block clicks, so the route
