@@ -91,5 +91,30 @@ final class BadRooms1202Cases {
         Object even = shape(Map.of("H", List.of("A", "C"), "A", List.of("H"), "C", List.of("H")), Map.of("A", 5.0, "C", 5.0));
         c.eq("equal scores: the nearer room", "A", first(Mod.staticCall(P, "badRoomFirst", List.of(cands.get(0), cands.get(2)),
                 Set.of("A", "C"), tr, even, "H")));
+        // badrooms-nopick-1202: his 12-02 alpha floors 2 and 3, one reason per bad room (state, rush, key, behindDoor,
+        // candidate, credited, missed, trip, solo300). Floor 2: Atlas and Layers had one UNOPENED tile, Pit and Pipes were
+        // blood rush rooms; floor 3: Pipes unopened, Slime undiscovered but behind a wither door.
+        c.check("floor 2 Atlas (one unopened tile): skipped as shown", reason("unopened", false, false, false, true, true,
+                false, 3.0, true).contains("unopened"), "");
+        c.check("floor 2 Pit (rush room): skipped as rush", reason("cleared", true, false, false, false, false, false, 0.0,
+                true).contains("blood rush"), "");
+        c.check("floor 3 Slime (undiscovered, shut wither door): skipped as behind the door", reason("undiscovered", false,
+                false, true, false, false, false, 9.0, true).contains("wither door"), "");
+        c.check("an undiscovered credited bad room is eligible", reason("undiscovered", false, false, false, true, true, false,
+                3.0, true) == null, "");
+        c.check("a missed room is skipped", reason("undiscovered", false, false, false, true, true, true, 3.0, true)
+                .contains("missed"), "");
+        c.check("a key room is skipped", reason("undiscovered", false, true, false, true, true, false, 3.0, true)
+                .contains("key"), "");
+        c.check("Solo 300 over 30 s of trip is skipped", reason("undiscovered", false, false, false, true, true, false, 40.0,
+                true).contains("Solo 300"), "");
+        c.check("the same trip is fine outside Solo 300", reason("undiscovered", false, false, false, true, true, false, 40.0,
+                false) == null, "");
+    }
+
+    private static String reason(String state, boolean rush, boolean key, boolean door, boolean cand, boolean cred,
+                                 boolean missed, double trip, boolean solo) throws Exception {
+        return (String) Mod.staticCall("autosecret.Autopilot", "badRoomReason", state, rush, key, door, cand, cred, missed,
+                trip, solo);
     }
 }
