@@ -36,6 +36,9 @@ final class HxBlazeChest1202Cases {
     private static volatile boolean again;
     private static volatile boolean tpAct;
     private static volatile int hisDelay = -1;
+    /** The mod's secret click is retried every tick until it goes out (the first try may only turn the body, as in the real flow). */
+    private static volatile boolean pendingClick;
+    private static volatile int hisAfter = -1;
     private static volatile BlockPos hisPos;
     private static java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prevTap;
     private static volatile int tickNo;
@@ -69,6 +72,14 @@ final class HxBlazeChest1202Cases {
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
             tickNo++;
             if (driving && mc.player != null) {
+                if (pendingClick && Boolean.TRUE.equals(Mod.staticCall(BLAZE, "secretClickForTest", chestPos))) {
+                    pendingClick = false;
+                    if (hisAfter == 0) {
+                        hisClick(mc); // his click in the very tick of the mod's, after it
+                    } else if (hisAfter > 0) {
+                        hisDelay = hisAfter;
+                    }
+                }
                 boolean open = windowOpen(mc);
                 Mod.staticCall(BLAZE, "closeTickForTest");
                 if (hisDelay == 0) {
@@ -149,11 +160,8 @@ final class HxBlazeChest1202Cases {
 
     /** The mod's secret click on the chest, then up to 60 ticks of its close; true when the window opened and shut again. */
     private static boolean clickAndClose(Session c, boolean[] opened) {
-        c.onClient(mc -> {
-            Mod.staticCall(BLAZE, "secretClickForTest", chestPos);
-            driving = true;
-            return null;
-        });
+        pendingClick = true;
+        driving = true;
         for (int t = 0; t < 60; t++) {
             if (tpAct && t < 12) {
                 c.server().command("execute as @a at @s run tp @s ~ ~ ~"); // a teleport accept in the close's ticks
@@ -246,6 +254,7 @@ final class HxBlazeChest1202Cases {
             warpLands(c);
         } finally {
             driving = false;
+            pendingClick = false;
             again = false;
             tpAct = false;
             SameTick s2 = st;
@@ -293,6 +302,7 @@ final class HxBlazeChest1202Cases {
                     "the mod closed a chest window he opened himself");
         } finally {
             driving = false;
+            pendingClick = false;
             c.onClient(mc -> {
                 if (mc.player != null && windowOpen(mc)) {
                     mc.player.closeContainer();
@@ -330,12 +340,9 @@ final class HxBlazeChest1202Cases {
             tap(c);
             c.onClient(mc -> {
                 dev.testkit.harness.Latency.install(150);
+                hisAfter = after;
+                pendingClick = true;
                 driving = true;
-                hisDelay = after == 0 ? -1 : after;
-                Mod.staticCall(BLAZE, "secretClickForTest", chestPos);
-                if (after == 0) {
-                    hisClick(mc); // his click in the very tick of the mod's, after it
-                }
                 return null;
             });
             c.ctx().waitTicks(40);
@@ -349,6 +356,9 @@ final class HxBlazeChest1202Cases {
             c.check(closes == 0, "the mod sent " + closes + " container close(s) with a chest of his in play");
         } finally {
             driving = false;
+            pendingClick = false;
+            pendingClick = false;
+            hisAfter = -1;
             hisDelay = -1;
             c.onClient(mc -> {
                 dev.testkit.harness.PacketTrace.tap = prevTap;
