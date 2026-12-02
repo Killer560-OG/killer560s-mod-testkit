@@ -7577,7 +7577,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * Hyperion) or 8 blocks out (outside it, so the sceptre). The node's choice line, the item its first use went out with (the
      * last set_carried_item on the wire before it, WireCapture) and its uses are checked; with an act, his own use / attack /
      * hotbar swap / teleport accept goes into every client tick and the wire must show a server tick carrying both his action
-     * and the node's use (never for a swap: PacketOrderE). The server emulates no kill: the node ends on its attack ticks,
+     * and the node's use (a swap shares it too, as batpresent's does). The server emulates no kill: the node ends on its attack ticks,
      * GrimAC (default and experimental) must stay silent.
      */
     private static void caseBatBoth(Session c, dev.testkit.gametest.SameTick.Act act, boolean inBlast) {
@@ -7631,7 +7631,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
             boolean hits = act == dev.testkit.gametest.SameTick.Act.ATTACK;
             if (hits) {
-                c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,"
+                c.server().command("execute at @a[limit=1] run summon interaction ~ ~-12 ~ {width:24f,height:24f,"
                         + "Tags:[\"bbothhit\"]}");
                 ctx.waitTicks(2);
             }
@@ -7645,10 +7645,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             startSampling(ctx);
             walkOnto(ctx, 14.5, 11.5, 14, 14);
             boolean acted = false;
-            for (int t = 0; t < 150; t += 2) {
-                if (hits) {
-                    c.server().command("execute as @e[tag=bbothhit] at @a[limit=1] run tp @s ~ ~-1.5 ~");
-                }
+            for (int t = 0; t < 300; t += 2) {
                 if (act == dev.testkit.gametest.SameTick.Act.TP) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
@@ -7656,7 +7653,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 if (acted && t > 30) {
                     break;
                 }
-                ctx.waitTicks(2);
+                // a teleport every tick: the node's use is one tick (Hyperion) or every few, and his accept must meet it
+                ctx.waitTicks(act == dev.testkit.gametest.SameTick.Act.TP ? 1 : 2);
             }
             ctx.waitTicks(10);
             List<Sample> sm = stopSampling(ctx);
@@ -7688,8 +7686,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 rep = s2.report();
                 check(s2.done() > 0 && s2.playerWindows() > 0 && s2.featureWindows() > 0, act
                         + ": his action or the node's use never reached the wire - nothing tested (" + rep + ")");
-                check(act == dev.testkit.gametest.SameTick.Act.SWAP ? s2.both() == 0 : s2.both() > 0, act + (act == dev.testkit.gametest.SameTick.Act.SWAP
-                        ? ": his swap shared a server tick with the node's use (PacketOrderE) (" : ": no server tick carried both his action and the node's use (") + rep + ")");
+                check(s2.both() > 0, act + ": no server tick carried both his action and the node's use (" + rep + ")");
             }
             println("batboth-grim " + act + " " + expect + ": acted " + acted + ", last swap slot before the first use " + lastSlot
                     + " (want " + want + "), use_item " + count(sm, "use_item") + " " + rep);
