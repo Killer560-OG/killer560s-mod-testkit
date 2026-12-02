@@ -325,6 +325,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     }
                 }
             }
+            // breakerburst-1202: one look for the whole list, already in the landing's teleport answer; his likely actions too.
+            s.testExpectingFlags("62-argrim-1202-burstlooks", c -> caseBurstLooks(c, null, false));
+            s.testExpectingFlags("62-argrim-1202-burstlooks-same-use", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+            s.testExpectingFlags("62-argrim-1202-burstlooks-same-attack", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+            s.testExpectingFlags("62-argrim-1202-burstlooks-same-swap", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+            s.testExpectingFlags("62-argrim-1202-burstlooks-same-open_click", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+            s.testExpectingFlags("62-argrim-1202-burstlooks-same-tp", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.TP, false));
+            s.testExpectingFlags("62-argrim-1202-burstlooks-same-again", c -> caseBurstLooks(c, null, true));
             // la-digwindow-1126: DigWindow on a breaker node; with Burst the second block a tick is the owner's burst, no WARN.
             s.test("62-argrim-1126-digwindow", c -> caseDigWindow(c, false));
             s.testExpectingFlags("62-argrim-1126-digwindow-burst", c -> caseDigWindow(c, true));
@@ -2543,6 +2551,145 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             tpRel(ctx, 13.5, 6.5, 0f, 0f);
             ctx.waitTicks(5);
         }
+    }
+
+    /**
+     * 62-argrim-1202-burstlooks* (breakerburst-1202): a route etherwarp lands on a Burst breaker node of eleven snow blocks
+     * (killer560's own list) and the landing's teleport answer carries the look that strikes them all; on the wire all eleven
+     * digs go in one server tick. {@code act} puts his own action into every tick from the node's fire on; {@code again} runs
+     * the route a second time straight after. Default GrimAC must stay silent; experimental may say MultiBreak* only.
+     */
+    private static void caseBurstLooks(Session c, dev.testkit.gametest.SameTick.Act act, boolean again) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        Object ar = ModUnderTest.config(AR_CONFIG);
+        String styleClass = AR_CONFIG + "$BreakStyle";
+        int[][] list = {{0, 0, 1}, {-1, 0, 1}, {-2, 0, 2}, {-2, 0, 1}, {-1, 1, 1}, {-2, 1, 2}, {-2, 1, 1}, {-1, 1, 2},
+                {-2, 1, 3}, {-2, 0, 3}, {-1, 0, 2}};
+        Map<int[], String> put = new LinkedHashMap<>();
+        JsonArray blocks = new JsonArray();
+        for (int[] b : list) {
+            put.put(new int[]{12 + b[0], F + b[1], 14 + b[2]}, "minecraft:snow_block");
+            blocks.add((12 + b[0]) + " " + (F + b[1]) + " " + (14 + b[2]));
+        }
+        java.util.Set<net.minecraft.core.BlockPos> pos = new java.util.HashSet<>();
+        dev.testkit.gametest.SameTick st = null;
+        boolean exp = dev.testkit.gametest.boss.AaFastCases.experimentalChecks();
+        List<String> bad = new ArrayList<>();
+        try {
+            ctx.runOnClient(mc -> ModUnderTest.call(ar, "setBreakStyle", new Class<?>[]{ModUnderTest.enumValue(styleClass, "BURST").getClass()},
+                    new Object[]{ModUnderTest.enumValue(styleClass, "BURST")}));
+            warmDig(ctx);
+            ctx.runOnClient(mc -> {
+                Object frame = ModUnderTest.staticCall(FRAME, "current");
+                for (int[] b : put.keySet()) {
+                    pos.add(real(frame, b[0], b[1], b[2]));
+                }
+            });
+            JsonObject br = node("DUNGEON_BREAKER", 12, 14, 0f, 0f);
+            br.add("blocks", blocks);
+            for (int run = 1; run <= (again ? 2 : 1); run++) {
+                setBlocks(ctx, put);
+                writeRoute(ctx, List.of(ew(12, 7, 12, 14, true), br));
+                int answers = burstAnswerTurns(ctx);
+                long m = LogTap.mark();
+                ctx.runOnClient(mc -> dev.testkit.harness.MultiBreakWatch.start());
+                if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                    c.server().command("execute as @p at @p run summon zombie ^ ^ ^2.4 {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
+                }
+                if (act != null && act != dev.testkit.gametest.SameTick.Act.TP) {
+                    final int every = act == dev.testkit.gametest.SameTick.Act.SWAP ? 7 : 1;
+                    st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, every,
+                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket pa
+                                    && pos.contains(pa.getPos()), 2, 3).armedBy(() -> logHas(m, "Node #1 ETHERWARP acted")));
+                }
+                warpOnto(ctx, 12.5, 4.5, 12, 7);
+                if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                    st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket pa
+                                    && pos.contains(pa.getPos()), 2, 3));
+                    for (int k = 0; k < 4; k++) {
+                        c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                        ctx.waitTick();
+                    }
+                }
+                boolean gone = waitFor(ctx, 120, () -> {
+                    for (int[] b : put.keySet()) {
+                        if (!blockAir(ctx, b[0], b[1], b[2])) {
+                            return false;
+                        }
+                    }
+                    return true;
+                });
+                ctx.waitTicks(10);
+                if (st != null) {
+                    dev.testkit.gametest.SameTick s1 = st;
+                    ctx.runOnClient(mc -> s1.close());
+                }
+                ctx.runOnClient(mc -> dev.testkit.harness.MultiBreakWatch.stop());
+                java.util.Map<Integer, java.util.Set<String>> per = new java.util.TreeMap<>();
+                java.util.Set<String> dug = new java.util.HashSet<>();
+                for (var d : dev.testkit.harness.MultiBreakWatch.digs()) {
+                    if (d.action() == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
+                            && pos.contains(d.pos())) {
+                        dug.add(d.pos().toShortString());
+                        per.computeIfAbsent(d.window(), w -> new java.util.HashSet<>()).add(d.pos().toShortString());
+                    }
+                }
+                int most = per.values().stream().mapToInt(java.util.Set::size).max().orElse(0);
+                int turns = burstAnswerTurns(ctx) - answers;
+                println(c.name() + " run " + run + ": act " + act + ", " + dug.size() + " block(s) dug, most in one server tick " + most
+                        + ", server ticks " + per.keySet() + ", looks inside the landing's answer " + turns + ", gone " + gone
+                        + ", experimental " + exp + (st == null ? "" : ", same-tick " + st.report()));
+                if (dug.isEmpty()) {
+                    bad.add("run " + run + ": the breaker node never dug");
+                }
+                if (!gone && !exp) {
+                    bad.add("run " + run + ": not all blocks broke");
+                }
+                // His own actions may move the look; the plain runs must be the one-tick burst.
+                if (act == null && (most != list.length || turns != 1)) {
+                    bad.add("run " + run + ": " + most + " of " + list.length + " blocks in one server tick, " + turns
+                            + " landing answer look(s), want all and 1");
+                }
+                if (st != null && st.done() == 0) {
+                    bad.add("run " + run + ": " + act + " never went in (nothing tested)");
+                }
+                resetRoutes(ctx);
+                ctx.waitTicks(10);
+            }
+            List<String> flags = c.scenario().flags();
+            println(c.name() + ": GrimAC " + (flags.isEmpty() ? "silent" : flags.size() + " line(s)"));
+            for (String f : flags) {
+                println("    " + f);
+            }
+            if (exp ? !flags.stream().allMatch(f -> f.contains("MultiBreak")) : !flags.isEmpty()) {
+                bad.add("GrimAC drew " + flags);
+            }
+            check(bad.isEmpty(), String.join("; ", bad));
+        } finally {
+            if (st != null) {
+                dev.testkit.gametest.SameTick s3 = st;
+                ctx.runOnClient(mc -> s3.close());
+            }
+            ctx.runOnClient(mc -> ModUnderTest.call(ar, "setBreakStyle", new Class<?>[]{ModUnderTest.enumValue(styleClass, "BURST").getClass()},
+                    new Object[]{ModUnderTest.enumValue(styleClass, "BREAKER_AURA")}));
+            c.server().command("kill @e[type=minecraft:zombie]");
+            tpRel(ctx, 13.5, 6.5, 0f, 0f);
+            ctx.waitTicks(5);
+        }
+    }
+
+    /** RouteExecutor.breakerAnswerTurns, 0 on a jar without it. */
+    private static int burstAnswerTurns(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            try {
+                return (Integer) ModUnderTest.staticCall(EXECUTOR, "breakerAnswerTurns");
+            } catch (AssertionError e) {
+                return 0;
+            }
+        });
     }
 
     /**
