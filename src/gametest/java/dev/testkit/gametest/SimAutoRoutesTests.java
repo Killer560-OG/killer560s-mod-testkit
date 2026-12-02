@@ -195,7 +195,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // simbreakrules-1112: the sim breaker leaves smooth granite, pistons and blocks with a torch, button or fire
             "96-ar-1112-breakrules",
             // simfire-1201: fire protects only the two blocks under it, not its sides, the block above it or the third below
-            "1201-simfire-column",
+            "1201-simfire-column", "1201-simfire-punch",
             // acslow-1115: a saved path hop that cannot go from here (a block in its line, its landing gone) plans the rest
             "1115-acslow-blocked", "1115-acslow-gone",
             // arholds-1123: a held hop's replan flies the floor graph's plan with no exact proof first
@@ -361,6 +361,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-charges" -> caseCharges(ctx);
                         case "96-ar-1112-breakrules" -> caseBreakRules(ctx);
                         case "1201-simfire-column" -> caseFireColumn(ctx);
+                        case "1201-simfire-punch" -> caseFirePunch(ctx);
                         case "96-ar-museum" -> caseMuseum(ctx);
                         case "96-ar-1020-boomsneak" -> caseBoomSneak(ctx);
                         case "96-ar-1126-boomdrop" -> caseBoomDrop(ctx, false);
@@ -1960,6 +1961,38 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         check(blockAir(ctx, 3, F, 9), "the third block under the fire stayed (the breaker never acted?)");
         check(blockAir(ctx, 3, F + 3, 8) && blockAir(ctx, 3, F + 3, 10), "a block beside the fire stayed");
         check(blockAir(ctx, 3, F + 4, 9), "the block above the fire stayed");
+    }
+
+    /** simfire2-1201: punching the fire with the breaker leaves it standing, so the two blocks under it still refuse; the third breaks. */
+    private void caseFirePunch(ClientGameTestContext ctx) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        Map<int[], BlockState> set = new LinkedHashMap<>();
+        int[][] punches = {{3, F + 3, 9}, {3, F + 2, 9}, {3, F + 1, 9}, {3, F, 9}};
+        for (int i = 1; i < punches.length; i++) {
+            set.put(punches[i], stone);
+        }
+        set.put(punches[0], Blocks.FIRE.defaultBlockState());
+        setBlocks(ctx, set);
+        tpRel(ctx, 4.5, 8.5, 90f, 0f);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(2));
+        ctx.waitTicks(3);
+        check(waitFor(ctx, 400, () -> simCharges(ctx) == 20), "the sim breaker never filled to 20");
+        for (int[] b : punches) {
+            ctx.runOnClient(mc -> {
+                BlockPos pos = real(ModUnderTest.staticCall(FRAME, "current"), b[0], b[1], b[2]);
+                mc.gameMode.startDestroyBlock(pos, Direction.EAST);
+                mc.gameMode.stopDestroyBlock();
+            });
+            ctx.waitTicks(4);
+        }
+        ctx.waitTicks(4);
+        check(blockState(ctx, 3, F + 3, 9).is(Blocks.FIRE), "the punched fire was put out");
+        check(!blockAir(ctx, 3, F + 2, 9), "the block right under the punched fire was broken");
+        check(!blockAir(ctx, 3, F + 1, 9), "the second block under the punched fire was broken");
+        check(blockAir(ctx, 3, F, 9), "the third block under the fire stayed (the breaker never acted?)");
     }
 
     private void caseChargesBody(ClientGameTestContext ctx) {
