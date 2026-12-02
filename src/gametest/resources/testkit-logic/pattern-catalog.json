@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T21:29:35",
- "modSource": "lane-sectionfix-1201",
- "modGitSha": "87864b7e022f18fb3718a907d2f0224f6c2f2cf2",
+ "generatedAt": "2026-12-01T21:59:05",
+ "modSource": "lane-ap3-eeend-jitter-1201",
+ "modGitSha": "41666a56f45cf68cc143b5e0ac4dc06bbd51bdb2",
  "modSourceDirty": false,
  "count": 1004,
  "byKind": {
