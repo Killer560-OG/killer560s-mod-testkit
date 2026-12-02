@@ -50,4 +50,94 @@ final class ShotCd1130Cases {
         c.eq("gate open 250 ms after a shot", true, Mod.staticCall(AC, "shotReady", mc, 250L));
         c.eq("gate open long after a shot", true, Mod.staticCall(AC, "shotReady", mc, 50_000L));
     }
+
+    // ---- 1130-logic-shotcd-latency: the "no arrow" verdict follows the ping and the server's stalls ----
+
+    private static Class<?> ac() throws Exception {
+        return Class.forName("com.killer560.hub." + AC);
+    }
+
+    private static void reset() throws Exception {
+        java.lang.reflect.Field f = ac().getDeclaredField("backoff");
+        f.setAccessible(true);
+        f.setInt(null, 0);
+        java.lang.reflect.Field p = ac().getDeclaredField("PENDING");
+        p.setAccessible(true);
+        ((java.util.Collection<?>) p.get(null)).clear();
+    }
+
+    /** The way shot i looked (and so its arrow flies): shot 1 turns away from the others, so a late arrow can be told apart. */
+    private static net.minecraft.world.phys.Vec3 look(int i) {
+        return i == 1 ? new net.minecraft.world.phys.Vec3(0, 0, 1) : new net.minecraft.world.phys.Vec3(1, 0, 0);
+    }
+
+    private static int backoff() throws Exception {
+        return (Integer) ac().getMethod("backoffTicks").invoke(null);
+    }
+
+    /**
+     * One shot every {@code every} ticks for {@code shots} shots; shot i's arrow shows {@code delay(i)} ticks after it (-1: never);
+     * the server stalls for ticks [spikeAt, spikeAt + spike) (the lag a shot sees is the stalled ticks since it). Returns the
+     * largest back-off seen over the run and leaves the final one readable.
+     */
+    private static int run(int every, int shots, int pingMs, java.util.function.IntUnaryOperator delay, int spikeAt, int spike) throws Exception {
+        reset();
+        java.lang.reflect.Method fire = ac().getMethod("fire", long.class, long.class, net.minecraft.world.phys.Vec3.class, net.minecraft.world.phys.Vec3.class);
+        java.lang.reflect.Method step = ac().getMethod("step", long.class, int.class, java.util.function.LongToIntFunction.class, boolean.class);
+        int worst = 0;
+        java.lang.reflect.Method credit = ac().getMethod("credit", net.minecraft.world.phys.Vec3.class);
+        long end = (long) every * shots + 80;
+        for (long now = 0; now < end; now++) {
+            final long n = now;
+            // a shot's mark is the number of stalled ticks that had passed when it went out
+            java.util.function.LongToIntFunction lag = m -> (int) Math.max(0, stalledUpTo(n, spikeAt, spike) - m);
+            if (now % every == 0 && now / every < shots) {
+                fire.invoke(null, now, stalledUpTo(now, spikeAt, spike), null, look((int) (now / every)));
+            }
+            boolean stalled = now >= spikeAt && now < spikeAt + spike;
+            for (int i = 0; i < shots; i++) {
+                if (!stalled && delay.applyAsInt(i) >= 0 && now == arrivalTick(i, every, delay.applyAsInt(i), spikeAt, spike)) {
+                    credit.invoke(null, look(i));
+                }
+            }
+            step.invoke(null, now, pingMs, lag, stalled);
+            worst = Math.max(worst, backoff());
+        }
+        return worst;
+    }
+
+    /** The client tick shot i's arrow shows: {@code d} SERVER ticks after the shot, so a stall pushes it out; none while stalled. */
+    private static long arrivalTick(int i, int every, int d, int spikeAt, int spike) {
+        long serverShot = (long) i * every - stalledUpTo((long) i * every, spikeAt, spike);
+        for (long x = (long) i * every; ; x++) {
+            boolean stalledNow = x >= spikeAt && x < spikeAt + spike;
+            if (!stalledNow && x - stalledUpTo(x, spikeAt, spike) >= serverShot + d) {
+                return x;
+            }
+        }
+    }
+
+    private static long stalledUpTo(long now, int spikeAt, int spike) {
+        return Math.max(0, Math.min(now, spikeAt + spike) - spikeAt);
+    }
+
+    static void latency(LogicCase c) throws Exception {
+        // arrival = 3 ticks (the sim) + the round trip in ticks
+        for (int ping : new int[]{0, 100, 250}) {
+            int delay = 3 + ping / 50;
+            c.eq("ping " + ping + " ms: every arrow on time, interval stays at the attack speed's value", 0,
+                    run(5, 12, ping, i -> delay, 9999, 0));
+        }
+        // a 600 ms server stall (12 ticks) while a shot is in the air: the arrow comes after it
+        c.eq("600 ms spike: interval stays", 0, run(5, 12, 50, i -> 4, 22, 12));
+        c.eq("600 ms spike, back-off at the end", 0, backoff());
+        // a shot the server refused (clicked too soon): backs off, and the shots after it bring it back to the base
+        int worst = run(6, 8, 50, i -> i == 2 ? -1 : 4, 9999, 0);
+        c.eq("a refused shot backs off by one tick", 1, worst);
+        c.eq("and the next arrows recover it to the base", 0, backoff());
+        // an arrow later than the deadline for an older shot is that shot's: it undoes that shot's verdict, and the newer
+        // shot (which has no arrow of its own) is the one left with the back-off
+        run(5, 2, 0, i -> i == 0 ? 9 : -1, 9999, 0);
+        c.eq("late arrow of shot 0 undoes its own no-arrow verdict, shot 1 (no arrow) keeps its own", 1, backoff());
+    }
 }
