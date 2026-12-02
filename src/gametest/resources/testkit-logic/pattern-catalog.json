@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-02T13:18:56",
- "modSource": "lane-trapfix-1201q",
- "modGitSha": "d73fe54d9886f98f6669fddf5bcf0bfab7e0f13d",
+ "generatedAt": "2026-12-02T14:19:34",
+ "modSource": "lane-acplay2-1201",
+ "modGitSha": "0c761e9f983bbaf872ce977ff6b8b87725fbc617",
  "modSourceDirty": false,
  "count": 1004,
  "byKind": {
