@@ -1,7 +1,6 @@
 package dev.testkit.gametest;
 
 import dev.testkit.gametest.hx.Session;
-import dev.testkit.gametest.mod.Mod;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 import java.util.List;
@@ -25,6 +24,11 @@ final class Ap3AlignEnd1201Cases {
     }
 
     static void register(Session s) {
+        if (!Ap3Crystal1109Cases.cheatBuild()) {
+            Scenario.skipped("1201-ap3-align-end-still", "AP3 is cheat-only (legit jar)");
+            Scenario.skipped("1201-ap3-align-end-s3", "AP3 is cheat-only (legit jar)");
+            return;
+        }
         s.test("1201-ap3-align-end-still", c -> run(c, false));
         s.test("1201-ap3-align-end-s3", c -> run(c, true));
     }
@@ -44,10 +48,6 @@ final class Ap3AlignEnd1201Cases {
     }
 
     private static void run(Session c, boolean s3) {
-        if (!Mod.isCheat()) {
-            c.skipLegit("legit jar: AP3 is cheat-only");
-            return;
-        }
         ClientGameTestContext ctx = c.ctx();
         double z = Ap3RuntimeTests.lane();
         double tx = LANE_X0 + 10.5;
