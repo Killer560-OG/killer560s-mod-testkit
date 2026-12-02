@@ -111,6 +111,7 @@
 			"dev.testkit.gametest.ApEstimateReplayLogicTests",
 			"dev.testkit.gametest.RoomCostsLogicTests",
 			"dev.testkit.gametest.RoomOrder1018LogicTests",
+			"dev.testkit.gametest.SecretCoverage1202LogicTests",
 			"dev.testkit.gametest.SimAutoSecretOptimizeTests",
 			"dev.testkit.gametest.SimMapPrecomputeTests",
 			"dev.testkit.gametest.SimAutopilotTests",
