@@ -4009,7 +4009,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4));
                 }
                 if (act == dev.testkit.gametest.SameTick.Act.TP && i == 1) { // the last run: a teleport accept in the route's ticks
-                    session.hx().call("dungeon.tp", "x", (double) ctx.computeOnClient(mc -> mc.player.getX()), "y",
+                    c.hx().call("dungeon.tp", "x", (double) ctx.computeOnClient(mc -> mc.player.getX()), "y",
                             (double) ctx.computeOnClient(mc -> mc.player.getY()), "z", (double) ctx.computeOnClient(mc -> mc.player.getZ()),
                             "yaw", lookYaw, "pitch", lookPitch);
                 }
@@ -4167,7 +4167,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 boolean started = beamsStartInTick(ctx, repo, spot);
                 check(started, "run " + i + ": AutoReposition did not start onto " + spot.toShortString());
                 if (act == dev.testkit.gametest.SameTick.Act.TP && i == 1) { // the last run: a teleport accept in the warp's ticks
-                    session.hx().call("dungeon.tp", "x", (double) ctx.computeOnClient(mc -> mc.player.getX()), "y",
+                    c.hx().call("dungeon.tp", "x", (double) ctx.computeOnClient(mc -> mc.player.getX()), "y",
                             (double) ctx.computeOnClient(mc -> mc.player.getY()), "z", (double) ctx.computeOnClient(mc -> mc.player.getZ()),
                             "yaw", lookYaw, "pitch", lookPitch);
                 }
@@ -7631,7 +7631,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
             boolean hits = act == dev.testkit.gametest.SameTick.Act.ATTACK;
             if (hits) {
-                c.server().command("execute at @a[limit=1] run summon interaction ~ ~-12 ~ {width:24f,height:24f,"
+                // one box around the walk-on spot and the node (3 blocks apart): his crosshair is on it all the way
+                tpRel(ctx, 14.5, 11.5, 0f, 0f);
+                c.server().command("execute at @a[limit=1] run summon interaction ~ ~-3 ~ {width:9f,height:9f,"
                         + "Tags:[\"bbothhit\"]}");
                 ctx.waitTicks(2);
             }
@@ -7643,18 +7645,28 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             long m = LogTap.mark();
             ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
             startSampling(ctx);
-            walkOnto(ctx, 14.5, 11.5, 14, 14);
+            boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
+            if (tp) {
+                // the server teleport is what puts him in the node's ring: his accept goes in the tick the node fires
+                tpRel(ctx, 14.5, 11.5, 0f, 0f);
+                ctx.waitTicks(10);
+                c.hx().call("dungeon.tp", "x", (double) ctx.computeOnClient(mc -> mc.player.getX()), "y",
+                        (double) ctx.computeOnClient(mc -> mc.player.getY()), "z",
+                        (double) ctx.computeOnClient(mc -> mc.player.getZ()) + 3.0, "yaw", lookYaw, "pitch", lookPitch);
+            } else {
+                walkOnto(ctx, 14.5, 11.5, 14, 14);
+            }
             boolean acted = false;
-            for (int t = 0; t < 300; t += 2) {
-                if (act == dev.testkit.gametest.SameTick.Act.TP) {
-                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
-                }
+            for (int t = 0; t < 300; t += 3) {
                 acted = logHas(m, "BAT acted");
                 if (acted && t > 30) {
                     break;
                 }
-                // a teleport every tick: the node's use is one tick (Hyperion) or every few, and his accept must meet it
-                ctx.waitTicks(act == dev.testkit.gametest.SameTick.Act.TP ? 1 : 2);
+                if (tp && acted) {
+                    // more accepts once the node is going (its sceptre uses go every few ticks)
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+                ctx.waitTicks(3);
             }
             ctx.waitTicks(10);
             List<Sample> sm = stopSampling(ctx);
