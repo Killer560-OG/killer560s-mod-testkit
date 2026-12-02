@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T17:45:38",
- "modSource": "lane-acplay-1201",
- "modGitSha": "86dcfc2c71efaae971993d586b54baf6e3459e1e",
+ "generatedAt": "2026-12-01T18:04:06",
+ "modSource": "lane-simfire-1201",
+ "modGitSha": "d2d3caf1bb1465edee9d1e638df7f55053b0c1a5",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
