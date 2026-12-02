@@ -2888,6 +2888,59 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
     }
 
+    /** For {@link #digAndAttackApart}: a packet as START, ATTACK (26.2: an interact), MOVE, END or nothing. */
+    private static String digOrAttack(Object o) {
+        if (o instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket a) {
+            return a.getAction() == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
+                    ? "START" : "";
+        }
+        if (o instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket) {
+            return "MOVE";
+        }
+        if (o instanceof net.minecraft.network.protocol.game.ServerboundClientTickEndPacket) {
+            return "END";
+        }
+        String name = o instanceof net.minecraft.network.protocol.Packet<?> p ? p.type().id().getPath() : "";
+        return name.equals("attack") || name.equals("interact") ? "ATTACK" : "";
+    }
+
+    /** The encoded packets of the same-attack fall: dig STARTs and entity attacks both went, never in one tick (GrimAC
+     *  MultiActionsF by its decompiled source, not by a trial): the reason his clicks cost the fall its ticks. */
+    private static void digAndAttackApart(Session c) {
+        int starts = 0;
+        int attacks = 0;
+        int both = 0;
+        boolean start = false;
+        boolean attack = false;
+        boolean moved = false;
+        for (dev.testkit.harness.WireCapture.Sent x : dev.testkit.harness.WireCapture.snapshot()) {
+            switch (x.text()) {
+                case "START" -> {
+                    starts++;
+                    start = true;
+                }
+                case "ATTACK" -> {
+                    attacks++;
+                    attack = true;
+                }
+                case "MOVE", "END" -> {
+                    // A tick ends at its movement packet, or at its tick end when it sent none.
+                    boolean end = x.text().equals("END");
+                    if (!end || !moved) {
+                        both += start && attack ? 1 : 0;
+                        start = attack = false;
+                    }
+                    moved = !end;
+                }
+                default -> {
+                }
+            }
+        }
+        c.note("wire: " + starts + " dig START(s), " + attacks + " entity attack(s), " + both + " tick(s) with both");
+        check(starts > 0 && attacks > 0, "nothing tested: " + starts + " dig START(s), " + attacks + " entity attack(s) on the wire");
+        check(both == 0, both + " tick(s) carried a dig START and an entity attack (GrimAC MultiActionsF)");
+    }
+
     private static void breakerFall(Session c, int ms, int stallMs, dev.testkit.gametest.SameTick.Act act, boolean instant) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
@@ -2973,6 +3026,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 act, act == A ? 3 : 1, pk -> pk instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket, 7, 8)
                 .armedBy(() -> mc.player != null && mc.player.getY() < fallFrom));
         int[] tps = {0};
+        if (act == A) {
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.WireCapture.describe = GrimAutoRoutesTests::digOrAttack;
+                dev.testkit.harness.WireCapture.start();
+            });
+        }
         startSampling(ctx);
         session.hx().call("dungeon.groundWatch", "on", true);
         boolean gone;
@@ -3019,6 +3078,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             session.hx().call("dungeon.groundWatch", "on", false);
             ctx.runOnClient(mc -> {
                 dev.testkit.harness.Latency.remove();
+                if (act == A) {
+                    dev.testkit.harness.WireCapture.stop();
+                    dev.testkit.harness.WireCapture.describe = null;
+                }
                 if (act == dev.testkit.gametest.SameTick.Act.CLICK) dev.testkit.compat.McCompat.setScreen(mc, null);
             });
             if (act == A) c.server().command("kill @e[type=minecraft:interaction,tag=k560fall]");
@@ -3067,6 +3130,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 timing = "the fall stopped " + stops + " tick(s) on column blocks still in his world and took "
                         + (landTick - fallStart) + " ticks for 13 blocks (free fall 18-19)";
             }
+        }
+        if (act == A) {
+            digAndAttackApart(c);
         }
         if (st != null) {
             // On the wire: his use / right click / container click shares a server tick with a breaker dig and never
