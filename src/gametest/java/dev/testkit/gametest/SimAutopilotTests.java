@@ -502,10 +502,12 @@ public class SimAutopilotTests implements FabricClientGameTest {
         if (!clicked || !bloodOpen) {
             failures.add("solo: it did not open the blood door (clicked " + clicked + ", air " + bloodOpen + ")");
         }
-        // autopilot-pauses-1130: the blood door may go mid-clear, but only as the planner's own "blood any time" pick.
-        boolean anyTime = solo.log.stream().anyMatch(l -> l.contains("blood any time"));
-        if (bloodLine >= 0 && lastPick > bloodLine && !anyTime) {
-            failures.add("solo: it picked more work after going to the blood door without a \"blood any time\" pick");
+        // killer560, 2026-12-02: Solo 300 plans no blood door and no Watcher time, so the door is always the last thing.
+        if (solo.log.stream().anyMatch(l -> l.contains("blood any time") || l.contains("blood key first"))) {
+            failures.add("solo: Solo 300 planned the blood door or its key around the Watcher");
+        }
+        if (bloodLine >= 0 && lastPick > bloodLine) {
+            failures.add("solo: it picked more work after going to the blood door");
         }
         if (solo.stopReason == null || !solo.stopReason.contains("blood camp")) {
             failures.add("solo: did not hand back for the blood camp (" + solo.stopReason + ")");

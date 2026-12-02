@@ -14,9 +14,6 @@ import java.util.Map;
  *   <li>1201-logic-acplay-insta: an insta clear is worth at least the kill clear it replaces, measured from the landing
  *   (Autopilot.instaSave; 1.9 s median kill against 0.55 s insta in his insta-clear.json). Before, a room with a ~1 s
  *   learned clear was credited about 0.4 s or nothing, so Mossy went last and was shown by the Waterfall visit.</li>
- *   <li>1201-logic-acplay-bloodkey: the room holding the blood key goes first when opening the blood door early lets the
- *   Watcher's ~56 s run beside the clear (AutopilotPlanner.bloodKeyFirst). Runs 1, 3 and 4 took that room last and opened
- *   blood with nothing left to do.</li>
  *   <li>1201-logic-acplay-keyhold: "nothing left" after a clear does not wait for a key that was already picked up during
  *   it (Autopilot.keyHoldAfterClear; run 1 held 19 ticks after Granite with the Blood Key in hand).</li>
  *   <li>1201-logic-acplay-quiz: the Quiz Solver never takes Oruo's "Question #1" header as the question (run 2 learned an
@@ -42,39 +39,6 @@ final class AcPlay1201Cases {
     private static Object cand(String kind, String room, double seconds) throws Exception {
         return Mod.cls(P + "$Candidate").getConstructor(Mod.cls(P + "$Kind"), String.class, double.class, double.class,
                 boolean.class, int.class).newInstance(Mod.enumValue(P + "$Kind", kind), room, 3.9, seconds, false, -1);
-    }
-
-    static void bloodKey(LogicCase c) throws Exception {
-        // His run 3 shape: H, rooms A..E across the map, K in front of the blood door far from H. Tour A > B > C > D > E > K.
-        Map<String, Double> at = Map.of("A", 2.0, "B", 4.0, "C", 6.0, "D", 8.0, "E", 10.0, "K", 5.0);
-        Object tr = java.lang.reflect.Proxy.newProxyInstance(AcPlay1201Cases.class.getClassLoader(),
-                new Class<?>[]{Mod.cls(P + "$Travel")}, (proxy, m, args) -> switch (m.getName()) {
-                    case "fromHere" -> at.get((String) args[0]);
-                    case "between" -> Math.abs(at.get((String) args[0]) - at.get((String) args[1]));
-                    default -> null;
-                });
-        List<Object> tour = new ArrayList<>();
-        for (String r : List.of("A", "B", "C", "D", "E")) {
-            tour.add(cand("CLEAR", r, 9.0));
-        }
-        tour.add(cand("CLEAR", "K", 6.0));
-        Object choice = Mod.cls(P + "$Choice").getConstructor(Mod.cls(P + "$Candidate"), String.class, List.class,
-                List.class).newInstance(tour.get(0), "test", tour, tour);
-        Object got = Mod.staticCall(P, "bloodKeyFirst", choice, "K", tr, 56.0);
-        Object pick = Mod.call(got, "pick");
-        c.check("the blood key room K goes first (45 s of clear left beside the Watcher)",
-                "K".equals(Mod.call(pick, "room")), String.valueOf(Mod.call(got, "why")));
-        List<?> newTour = (List<?>) Mod.call(got, "tour");
-        c.check("the rest of the tour keeps its order behind K", newTour.size() == 6
-                && "A".equals(Mod.call(newTour.get(1), "room")), String.valueOf(newTour.size()));
-        // One short step left: the detour costs more than the Watcher time it wins.
-        List<Object> two = List.of(cand("CLEAR", "A", 1.0), cand("CLEAR", "K", 6.0));
-        Object small = Mod.cls(P + "$Choice").getConstructor(Mod.cls(P + "$Candidate"), String.class, List.class,
-                List.class).newInstance(two.get(0), "test", two, two);
-        Object kept = Mod.staticCall(P, "bloodKeyFirst", small, "K", tr, 56.0);
-        c.check("with 1 s of clear left the detour is not worth it", "A".equals(Mod.call(Mod.call(kept, "pick"), "room")),
-                String.valueOf(Mod.call(kept, "why")));
-        c.check("no blood key room known: unchanged", Mod.staticCall(P, "bloodKeyFirst", choice, null, tr, 56.0) == choice, "");
     }
 
     static void keyHold(LogicCase c) {
