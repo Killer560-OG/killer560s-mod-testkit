@@ -8403,6 +8403,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 + c.ctx().computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "primedLastCastTicks")
                 + "/" + ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "primedWaitTicks")));
         check(d > 0, "Auto Secret never decided in the END that ended its step (nothing tested)");
+    }
+
     /**
      * A walk row (acwalk-vs-hype-1126): every etherwarp trip priced out so Auto Clear walks, his action armed by the walk
      * line. Asserted beyond the Grim judge: it walked, it sprinted on most walk ticks, and the Hyperion was in hand with the
