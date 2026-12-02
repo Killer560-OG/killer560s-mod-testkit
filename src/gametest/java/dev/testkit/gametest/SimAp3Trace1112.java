@@ -98,8 +98,9 @@ final class SimAp3Trace1112 {
      * video build interpolates it to 60.
      */
     private static void tick(ClientGameTestContext ctx) {
-        if (!video) {
+        if (!video || "1".equals(System.getenv("KM_NOSHOT"))) { // s4-use-vs-sim-1201: KM_NOSHOT=1 keeps the video setup, one trace row per game tick
             ctx.waitTick();
+            termTicks(ctx);
             if (verify) {
                 SimS3Verify1201.sample(ctx);
             }
@@ -111,6 +112,114 @@ final class SimAp3Trace1112 {
         int d = ctx.computeOnClient(mc -> mc.player == null ? 0 : mc.player.tickCount) - before;
         ticksPerFrame[Math.max(0, Math.min(3, d))]++;
         frameTicks.append(d).append("\n"); // ticks.txt: the client ticks that passed before each frame, for the video's frame durations
+    }
+
+    private static int wireSeen, firedSeen;
+
+    /** s4-use-vs-sim-1201: logs each use_item the client sent (yaw/pitch as encoded) and each Bonzo/Jerry shot the sim fired with the server player's rotation then. */
+    private static void wireLog(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            if (!dev.testkit.harness.WireCapture.armed()) {
+                dev.testkit.harness.WireCapture.describe = pk -> {
+                    String c = pk.getClass().getSimpleName();
+                    if (!c.contains("UseItem")) {
+                        return c;
+                    }
+                    try {
+                        return c + " yaw " + pk.getClass().getMethod("getYRot").invoke(pk) + " pitch " + pk.getClass().getMethod("getXRot").invoke(pk);
+                    } catch (Exception e) {
+                        return c + " " + pk;
+                    }
+                };
+                dev.testkit.harness.WireCapture.start();
+            }
+            var sent = dev.testkit.harness.WireCapture.snapshot();
+            for (; wireSeen < sent.size(); wireSeen++) {
+                if (sent.get(wireSeen).className().contains("UseItem")) {
+                    say("WIRE tick " + mc.player.tickCount + " " + sent.get(wireSeen).text());
+                }
+            }
+            var srv = mc.getSingleplayerServer();
+            if (srv != null) {
+                java.util.UUID me = mc.player.getUUID();
+                srv.execute(() -> {
+                    try {
+                        Class<?> li = Class.forName("com.killer560.hub.roomsim.SimLaunchItems");
+                        int fired = (int) li.getMethod("bonzoFired").invoke(null) + (int) li.getMethod("jerryFired").invoke(null);
+                        if (fired != firedSeen) {
+                            firedSeen = fired;
+                            var sp = srv.getPlayerList().getPlayer(me);
+                            say("FIRED " + fired + " server tick " + srv.getTickCount() + " sp yaw " + sp.getYRot() + " pitch " + sp.getXRot() + " pos " + sp.position());
+                        }
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+            }
+        });
+    }
+
+    private static int termOpenTick = -1;
+
+    /** s4-use-vs-sim-1201: KM_TERM_TICKS=N completes the open boss terminal N client ticks after it opened (the finder's owner terminal rest), testkit only. */
+    private static void termTicks(ClientGameTestContext ctx) {
+        String n = System.getenv("KM_TERM_TICKS");
+        if (n == null) {
+            return;
+        }
+        int want = Integer.parseInt(n);
+        if (System.getenv("KM_WIRE") != null) {
+            wireLog(ctx);
+        }
+        ctx.runOnClient(mc -> {
+            var srv = mc.getSingleplayerServer();
+            if (srv == null || mc.player == null) {
+                return;
+            }
+            if (!(mc.player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu)) {
+                termOpenTick = -1;
+                return;
+            }
+            if (termOpenTick < 0) {
+                termOpenTick = mc.player.tickCount;
+            }
+            if (mc.player.tickCount - termOpenTick < want) {
+                return;
+            }
+            termOpenTick = -1;
+            java.util.UUID me = mc.player.getUUID();
+            srv.execute(() -> {
+                try {
+                    var sp = srv.getPlayerList().getPlayer(me);
+                    Object menu = sp.containerMenu;
+                    if (!menu.getClass().getName().endsWith("BossTerminals$Menu")) {
+                        return;
+                    }
+                    java.lang.reflect.Field tf = menu.getClass().getDeclaredField("term");
+                    tf.setAccessible(true);
+                    Object term = tf.get(menu);
+                    java.lang.reflect.Field sf = term.getClass().getDeclaredField("station");
+                    sf.setAccessible(true);
+                    Object station = sf.get(term);
+                    sp.closeContainer();
+                    Class<?> st = Class.forName("com.killer560.hub.bosssim.BossStations");
+                    java.lang.reflect.Method m = null;
+                    for (java.lang.reflect.Method c : st.getDeclaredMethods()) {
+                        if (c.getName().equals("complete") && c.getParameterCount() == 3) {
+                            m = c;
+                        }
+                    }
+                    m.setAccessible(true);
+                    m.invoke(null, sp.level(), station, sp);
+                    say("terminal completed by KM_TERM_TICKS at client tick " + sp.tickCount);
+                    for (var e : sp.level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(70, 100, 30, 100, 140, 62))) {
+                        say("S4 entity " + e.getType() + " " + e.getName().getString() + " at " + e.position() + (e instanceof net.minecraft.world.entity.decoration.ArmorStand ? " (stand)" : ""));
+                    }
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
+        });
     }
 
     static void run(ClientGameTestContext ctx, List<String> f) throws Exception {
@@ -219,10 +328,11 @@ final class SimAp3Trace1112 {
     private static void begin(ClientGameTestContext ctx, String[] p) throws Exception {
         String dig = opt(p, "dig", null);
         List<BlockPos> air = blocks(dig == null ? null : DIR.resolve(dig));
-        if (video) {
+        boolean healer = video && "HEALER".equals(System.getenv("KM_VIDEO_CLASS")); // s4-video-1201: a Healer with the four other classes as teammates
+        if (video && !healer) {
             SimLeapSpots1117.pick(ctx, "TANK"); // the LEAP node's default class is Mage: as a Mage himself there is none to leap to
         }
-        if (verify) {
+        if (verify || healer) {
             SimLeapSpots1117.pick(ctx, "HEALER");
             SimLeap1116.setTeammates(ctx, 4); // the other four classes, so the Mage the leap goes to is there
         }
@@ -260,6 +370,11 @@ final class SimAp3Trace1112 {
                 for (String s : new String[]{"Panes", "Rubix", "Numbers", "StartsWith", "Select", "Melody"}) {
                     ModUnderTest.set(cfg, "setAuto" + s + "Enabled", true);
                     ModUnderTest.set(cfg, "set" + s + "Enabled", true);
+                }
+                if (System.getenv("KM_TERM_FAST") != null) { // s4-use-vs-sim-1201: the fastest Auto Terminals pacing, to match the finder's instant-term rest
+                    ModUnderTest.call(cfg, "setFirstClickDelayMs", new Class<?>[]{int.class}, new Object[]{0});
+                    ModUnderTest.call(cfg, "setAutoClickMinDelayMs", new Class<?>[]{int.class}, new Object[]{80});
+                    ModUnderTest.call(cfg, "setAutoClickMaxDelayMs", new Class<?>[]{int.class}, new Object[]{80});
                 }
                 Object ta = ModUnderTest.staticCall("com.killer560.hub.terminalaura.TerminalAuraConfig", "getInstance");
                 ModUnderTest.call(ta, "setRange", new Class<?>[]{double.class}, new Object[]{Double.parseDouble(opt(p, "termRange", "3.0"))});
@@ -508,8 +623,11 @@ final class SimAp3Trace1112 {
                 ModUnderTest.call(la, "setRange", new Class<?>[]{double.class}, new Object[]{REACH});
                 if (video || verify) {
                     // the S3 levers (2,122,55 / 14,122,55) are Secret Aura's boss levers, not Lever Aura's
-                    ModUnderTest.call(cu, "setSecretAuraEnabled", new Class<?>[]{boolean.class}, new Object[]{true});
+                    ModUnderTest.call(cu, "setSecretAuraEnabled", new Class<?>[]{boolean.class}, new Object[]{!"0".equals(System.getenv("KM_SECRET_AURA"))}); // s4-use-vs-sim-1201: KM_SECRET_AURA=0 leaves the levers to Lever Aura
                     ModUnderTest.call(cu, "setAuraLevers", new Class<?>[]{boolean.class}, new Object[]{true});
+                    if ("1".equals(System.getenv("KM_NO_ROTATE"))) { // s4-use-vs-sim-1201: Secret Aura No Rotate (aura-rotate-modes-1130 jar only)
+                        ModUnderTest.call(cu, "setAuraNoRotate", new Class<?>[]{boolean.class}, new Object[]{true});
+                    }
                     ModUnderTest.call(cu, "setAuraChests", new Class<?>[]{boolean.class}, new Object[]{false});
                     ModUnderTest.call(cu, "setAuraRange", new Class<?>[]{double.class}, new Object[]{REACH});
                     ModUnderTest.call(cu, "setAuraCooldownMs", new Class<?>[]{int.class}, new Object[]{50});
@@ -528,6 +646,13 @@ final class SimAp3Trace1112 {
                     var srv = mc.getSingleplayerServer();
                     java.util.UUID me = mc.player.getUUID();
                     srv.execute(() -> srv.getPlayerList().getPlayer(me).getInventory().setItem(8, leap));
+                    String[] staffs = {"BONZO_STAFF", "JERRY_STAFF"}; // s4-video-1201: the S4 routes USE both, in hotbar slots 6 and 7
+                    for (int k = 0; k < staffs.length; k++) {
+                        int slot = 6 + k;
+                        net.minecraft.world.item.ItemStack it = (net.minecraft.world.item.ItemStack) ModUnderTest.staticCall(
+                                "com.killer560.hub.roomsim.SimItems", "build", new Class<?>[]{String.class}, new Object[]{staffs[k]});
+                        srv.execute(() -> srv.getPlayerList().getPlayer(me).getInventory().setItem(slot, it));
+                    }
                 }
             } catch (Exception e) {
                 throw new RuntimeException(e);
