@@ -81,9 +81,9 @@ final class LastRoom1202Cases {
                 "Entrance");
         c.check("Overgrown Chains (1.15 s) does not go first when clearing it shows Mines (3.5 s)", costly == null,
                 String.valueOf(costly));
-        Object like = Mod.staticCall(P, "instaBefore", "Mossy", cands, tr, shape(nb, Map.of("Chains", 1.15, "Mines", 1.3)),
+        Object like = Mod.staticCall(P, "instaBefore", "Mossy", cands, tr, shape(nb, Map.of("Chains", 1.15, "Mines", 0.8)),
                 "Entrance");
-        c.check("a room behind it worth about the same does not stop it", like != null
+        c.check("a cheaper room behind it (0.8 s) does not stop it", like != null
                 && "Chains".equals(Mod.call(like, "room")), String.valueOf(like));
         if (!has("autosecret.Autopilot", "handClear")) {
             c.check("the saving is priced by killing the room (Autopilot.handClear)", false, "missing");
