@@ -284,6 +284,7 @@ public class SimLaunchItemsTests implements FabricClientGameTest {
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> {
             ModUnderTest.staticCall(Ap3RuntimeTests.EXEC, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+            ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", true);
             ModUnderTest.staticCall(Ap3RuntimeTests.FEATURE, "setForceDungeon", new Class<?>[]{boolean.class}, new Object[]{true});
             Ap3RuntimeTests.setChain(run, use, stop);
         });
