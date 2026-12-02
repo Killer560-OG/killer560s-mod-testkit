@@ -289,6 +289,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // newtrap-fall-no-alert-1127: a correction in a breaker fall is logged with no chat line and no alarm; one on the
             // floor after it alerts as always.
             s.test("62-argrim-1127-fallquiet", GrimAutoRoutesTests::caseBreakerFallQuiet);
+            // digspeed-1201: the same fall with a breaker vanilla breaks stone in one hit (Hypixel's Dungeonbreaker in a
+            // dungeon): every block must leave his world with its dig, so the fall is never stopped by a column block
+            // (his own hand mine-down: one block a tick). Timed in client ticks; his likely actions in the dig ticks too.
+            s.test("62-argrim-1201-digspeed", c -> caseBreakerFallLag(c, 50, 0, null, true));
+            s.test("62-argrim-1201-digspeed-ping0", c -> caseBreakerFallLag(c, 0, 0, null, true));
+            s.test("62-argrim-1201-digspeed-stall", c -> caseBreakerFallLag(c, 100, 350, null, true));
+            for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE,
+                    dev.testkit.gametest.SameTick.Act.USE_CLICK, dev.testkit.gametest.SameTick.Act.ATTACK,
+                    dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.TP}) {
+                s.test("62-argrim-1201-digspeed-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
+                        c -> caseBreakerFallLag(c, 50, 0, a, true));
+            }
             // Multi Break at one a server tick (mod multibreak-1102): ten blocks round him, back to back; repeat with
             // -PmultiBreakRepeat=N (names "#k").
             for (int k = 1; k <= Integer.getInteger("testkit.multiBreakRepeat", 1); k++) {
@@ -2859,6 +2871,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     private static void caseBreakerFallLag(Session c, int ms, int stallMs, dev.testkit.gametest.SameTick.Act act) {
+        caseBreakerFallLag(c, ms, stallMs, act, false);
+    }
+
+    /** {@code instant}: the breaker is a diamond pickaxe with Efficiency V and Haste III, which vanilla (and GrimAC) break
+     *  stone bricks with in one hit, as Hypixel's Dungeonbreaker does in a dungeon; the fall is then timed (digspeed-1201). */
+    private static void caseBreakerFallLag(Session c, int ms, int stallMs, dev.testkit.gametest.SameTick.Act act,
+                                           boolean instant) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
@@ -2897,6 +2916,23 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         lookYaw = (float) p[3];
         lookPitch = 30f;
         c.server().command("effect give @a minecraft:resistance 40 4 true"); // a 13-block fall, no physics change
+        if (instant) {
+            c.hx().give(2, "minecraft:diamond_pickaxe[custom_data={id:\"DUNGEONBREAKER\"},unbreakable={},"
+                    + "enchantments={\"minecraft:efficiency\":5},lore=[{text:\"Charges: 20/20\",italic:false}]]");
+            c.server().command("effect give @a minecraft:haste 60 2 true");
+            ctx.waitTicks(5);
+            boolean one = ctx.computeOnClient(mc -> {
+                net.minecraft.world.item.ItemStack was = mc.player.getMainHandItem();
+                int sel = mc.player.getInventory().getSelectedSlot();
+                mc.player.getInventory().setSelectedSlot(2);
+                net.minecraft.core.BlockPos bp = mc.player.blockPosition();
+                float prog = net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState()
+                        .getDestroyProgress(mc.player, mc.level, bp);
+                mc.player.getInventory().setSelectedSlot(sel);
+                return prog >= 1.0f && was != null;
+            });
+            check(one, "the instant breaker does not break stone bricks in one hit by vanilla rules");
+        }
         session.hx().call("dungeon.tp", "x", p[0], "y", p[1], "z", p[2], "yaw", (float) p[3], "pitch", 30f);
         Vec3 target = new Vec3(p[0], p[1], p[2]);
         waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(target) < 0.05));
@@ -2971,6 +3007,38 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (act == A) c.server().command("kill @e[type=minecraft:interaction,tag=k560fall]");
         }
         printTrace("breaker fall lag", s);
+        if (instant) {
+            // Client ticks from the node's dig of the block under him to his feet at the floor, and the ticks his fall
+            // stopped on the way (a column block still in his world). Free fall over 13 blocks is 19 ticks after the dig.
+            double off = p[1] - (stand + 1);
+            int digTick = -1;
+            int landTick = -1;
+            int stops = 0;
+            Vec3 prev = null;
+            for (Sample x : s) {
+                if (digTick < 0 && x.out().stream().anyMatch(o -> o.contains("player_action"))) {
+                    digTick = x.tick();
+                }
+                if (digTick >= 0 && landTick < 0 && x.pos().y < off + F + 0.5) {
+                    landTick = x.tick();
+                }
+                if (digTick >= 0 && landTick < 0 && prev != null && prev.y < p[1] - 0.05 && x.pos().y > prev.y - 0.01) {
+                    stops++;
+                }
+                prev = x.pos();
+            }
+            int fall = digTick < 0 || landTick < 0 ? -1 : landTick - digTick;
+            println(String.format(Locale.ROOT, "DIGSPEED %s ping=%d stall=%d fallTicks=%d stops=%d ticksPerBlock=%.2f", c.name(),
+                    ms, stallMs, fall, stops, fall / 13.0));
+            c.note(String.format(Locale.ROOT, "mine-down: %d tick(s) from the stand dig to the floor (13 blocks, free fall 19),"
+                    + " %d tick(s) stopped on a column block", fall, stops));
+            c.server().command("effect clear @a minecraft:haste");
+            giveHotbar(ctx, c.hx(), c);
+            check(fall > 0, "no stand dig or no landing in the samples (dig tick " + digTick + ", land tick " + landTick + ")");
+            check(stops == 0, "the fall stopped " + stops + " tick(s) on column blocks still in his world (" + fall
+                    + " ticks for 13 blocks)");
+            check(fall <= 21 + (stallMs > 0 ? 2 : 0), "the mine-down took " + fall + " ticks for 13 blocks (free fall 19)");
+        }
         if (st != null) {
             // On the wire: his use / right click / container click shares a server tick with a breaker dig and never
             // comes after it (a use after a START is GrimAC PacketOrderI, newtrap-sametick-fix-1127). His left click
