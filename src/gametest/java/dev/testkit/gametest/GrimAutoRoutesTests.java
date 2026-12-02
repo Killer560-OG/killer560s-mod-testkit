@@ -7643,7 +7643,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ctx.waitTicks(2);
             }
             if (act != null) {
-                dev.testkit.gametest.SameTick s1 = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 3 : 1,
+                dev.testkit.gametest.SameTick s1 = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 2 : 1,
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8));
                 st = s1;
             }
