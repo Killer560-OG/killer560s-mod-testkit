@@ -22,6 +22,8 @@ import java.util.Map;
 public class SimMushroomNoWayOut1202Tests implements FabricClientGameTest {
 
     static final String NAME = "1202-sim-mushroom-nowayout";
+    /** banners-pocket-1202: the same floor machinery, a start-node trip begun from a closed pocket three blocks off the node. */
+    static final String BANNERS = "1202-sim-banners-pocket";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String EXECUTOR = "com.killer560.hub.livemap.autoclear.ClearExecutor";
@@ -30,6 +32,12 @@ public class SimMushroomNoWayOut1202Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        for (String name : new String[]{NAME, BANNERS}) {
+            one(ctx, name);
+        }
+    }
+
+    private static void one(ClientGameTestContext ctx, String NAME) {
         if (Scenario.skip(NAME)) {
             return;
         }
@@ -64,8 +72,12 @@ public class SimMushroomNoWayOut1202Tests implements FabricClientGameTest {
         String routesBefore = null;
         try {
             routesBefore = java.nio.file.Files.exists(routesFile) ? java.nio.file.Files.readString(routesFile) : null;
-            SimPlannerGapsTests.buildFloor(ctx, NAME, SimAcKillPlanTests.CODE);
-            body(ctx, failures);
+            SimPlannerGapsTests.buildFloor(ctx, NAME, NAME.equals(BANNERS) ? SimAcHypeHops1127Tests.CODE : SimAcKillPlanTests.CODE);
+            if (NAME.equals(BANNERS)) {
+                banners(ctx, failures);
+            } else {
+                body(ctx, failures);
+            }
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
@@ -189,7 +201,81 @@ public class SimMushroomNoWayOut1202Tests implements FabricClientGameTest {
         }
     }
 
+    /**
+     * His 13:49:39 Banners trip: he stood in the closed pocket at relative (23, 70, 16) beside the crypt, the start node
+     * (BOOM, 20.5 69 17.5) three blocks off, and the planner called that "already there": the trip ended short, the
+     * start never armed, and every trip after it failed from the pocket. The trip must not end as "already there".
+     */
+    private static void banners(ClientGameTestContext ctx, List<String> failures) {
+        SimAutopilotTests.Status room = null;
+        for (SimAutopilotTests.Status s : ctx.computeOnClient(SimAutopilotTests::readStatus)) {
+            if (s.name().equals("Banners")) {
+                room = s;
+            }
+        }
+        if (room == null) {
+            failures.add("Banners is not on the floor - not a reproduction");
+            return;
+        }
+        JsonObject node = new JsonObject();
+        node.addProperty("type", "BOOM");
+        node.addProperty("x", 20.5);
+        node.addProperty("y", 69.0);
+        node.addProperty("z", 17.5);
+        node.addProperty("yaw", -93.35);
+        node.addProperty("pitch", 71.43);
+        node.addProperty("at", 0);
+        node.addProperty("start", true);
+        JsonArray nodes = new JsonArray();
+        nodes.add(node);
+        JsonObject route = new JsonObject();
+        route.add("nodes", nodes);
+        SimAutopilotTests.writeRoutes(ctx, Map.of("Banners", route));
+        int id = room.id();
+        Vec3 pocket = ctx.computeOnClient(mc -> {
+            int[] cr = (int[]) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"), "clayRotation",
+                    new Class<?>[]{int.class}, new Object[]{id});
+            try {
+                Object frame = Class.forName("com.killer560.hub.autoroutes.RouteCoords$Frame").getConstructor(String.class,
+                        int.class, int.class, int.class).newInstance("Banners", cr[0], cr[1], cr[2]);
+                return (Vec3) ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords", "toReal",
+                        new Class<?>[]{frame.getClass(), double.class, double.class, double.class},
+                        new Object[]{frame, 23.5, 71.0, 16.5});
+            } catch (ReflectiveOperationException e) {
+                throw new RuntimeException(e);
+            }
+        });
+        BlockPos block = BlockPos.containing(pocket.x, pocket.y - 0.5, pocket.z);
+        boolean wayOut = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(TELEPORT, "hasWayOut",
+                new Class<?>[]{BlockPos.class}, new Object[]{block}));
+        println(BANNERS, "pocket block " + block.toShortString() + ", an etherwarp leaves it: " + wayOut);
+        if (wayOut || !SimPlannerGapsTests.place(ctx, pocket)) {
+            failures.add("the pocket block " + block.toShortString() + " is not a closed pocket he can stand in - not a reproduction");
+            return;
+        }
+        long mark = LogTap.mark();
+        boolean warping = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AR, "warpToStartNode",
+                new Class<?>[]{SimTrapRoutes1121Tests.layoutClass(), int.class},
+                new Object[]{ModUnderTest.staticCall(LAYOUT, "capture"), id}));
+        ctx.waitTicks(40);
+        List<String> lines = LogTap.since(mark);
+        boolean there = lines.stream().anyMatch(l -> l.contains("already there"));
+        boolean refused = lines.stream().anyMatch(l -> l.contains("has no way out - not taking it"));
+        boolean ring = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AR, "inStartNodeRing"));
+        println(BANNERS, "warping " + warping + ", \"already there\" " + there + ", near end refused " + refused + ", on the start node " + ring);
+        if (there) {
+            failures.add("the planner called the pocket 'already there' for a start node it is not on");
+        }
+        if (!ring && !refused) {
+            failures.add("the trip neither reached the start node nor refused the pocket's near end");
+        }
+    }
+
     private static void println(String s) {
-        System.out.println("[" + NAME + "] " + s);
+        println(NAME, s);
+    }
+
+    private static void println(String name, String s) {
+        System.out.println("[" + name + "] " + s);
     }
 }
