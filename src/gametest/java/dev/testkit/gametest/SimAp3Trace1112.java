@@ -815,6 +815,7 @@ final class SimAp3Trace1112 {
                 if (video || verify) { // the LEAP node needs a Spirit Leap in the hotbar
                     net.minecraft.world.item.ItemStack leap = (net.minecraft.world.item.ItemStack) ModUnderTest.staticCall(
                             "com.killer560.hub.roomsim.SimItems", "build", new Class<?>[]{String.class}, new Object[]{"INFINITE_SPIRIT_LEAP"});
+                    mc.player.getInventory().setSelectedSlot(0); // each case starts on slot 1, not on the Spirit Leap the case before ended on
                     var srv = mc.getSingleplayerServer();
                     java.util.UUID me = mc.player.getUUID();
                     srv.execute(() -> srv.getPlayerList().getPlayer(me).getInventory().setItem(8, leap));
