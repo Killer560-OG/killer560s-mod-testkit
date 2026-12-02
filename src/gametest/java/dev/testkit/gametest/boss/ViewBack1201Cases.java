@@ -110,7 +110,7 @@ final class ViewBack1201Cases {
             for (int t = 0; t < TICKS; t++) {
                 final int tick = t;
                 if (tfAttack && t == 8) {
-                    st = c.onClient(mc -> SameTick.start(act, 3, p -> p instanceof ServerboundMovePlayerPacket m && m.hasRotation()
+                    st = c.onClient(mc -> SameTick.start(act, 2, p -> p instanceof ServerboundMovePlayerPacket m && m.hasRotation()
                             && Math.abs(Mth.wrapDegrees(m.getYRot(0f) - exp[0])) < 0.05f, 4, 5));
                 }
                 if (act == SameTick.Act.TP && t >= 3) {
@@ -120,13 +120,19 @@ final class ViewBack1201Cases {
                     var p = mc.player;
                     switch (kind) {
                         case "lapse" -> {
-                            if (tick == 0) Mod.staticCall("autopuzzles.AutoPuzzleUtil", "rotateCamera", p, p.getYRot() + 150f, 30f);
+                            // A TP case repeats the lapse every 6 ticks: whether his teleport accept lands in the hand-back's client tick depends on
+                            // where the server's teleport falls against it, so several hand-backs give it several offsets.
+                            if (tick == 0 || (act == SameTick.Act.TP && tick % 6 == 0 && tick < 18)) {
+                                Mod.staticCall("autopuzzles.AutoPuzzleUtil", "rotateCamera", p, p.getYRot() + 150f, 30f);
+                            }
                         }
                         case "tf" -> {
                             if (tick == 0) Mod.call(bodyAim, "turn", p, p.getYRot() + 90f, 0f);
                             if (tick >= 1) Mod.call(bodyAim, "tick", p, tick < 8);
                             if (tick >= 1) Mod.call(turnFirst, "tick", p);
-                            if (tick == 6 || tick == 7) {
+                            // His attack queued at the end of the turn's tick is what puts the hand-back in the attack's tick (TurnFirst: hisAttack ends the wait),
+                            // and a queued attack blocks a turn, so the aura asks every tick from 8 on: it turns on a tick with no click queued.
+                            if (tfAttack ? tick >= 8 : act == SameTick.Act.TP ? tick >= 6 : (tick == 6 || tick == 7)) {
                                 // A box to his left-behind, off both the BodyAim's aim and his view: the aura turns to it, then clicks.
                                 Vec3 eye = p.getEyePosition();
                                 Vec3 at = eye.add(Vec3.directionFromRotation(0f, cam0[0] - 120f).scale(3.0));
@@ -220,10 +226,10 @@ final class ViewBack1201Cases {
                     s2.close();
                     return null;
                 });
-                c.note("same tick: his " + act + " done " + s2.done() + ", hand-back ticks " + s2.featureWindows() + ", shared " + s2.both());
+                c.note("same tick: his " + act + " done " + s2.done() + ", hand-back ticks " + s2.featureWindows() + ", shared " + s2.both() + " | " + s2.report());
                 c.check(s2.done() > 0, "his " + act + " never went in (nothing tested)");
                 c.check(s2.featureWindows() > 0, "no hand-back look went out while his " + act + " ran");
-                c.check(act == SameTick.Act.ATTACK && kind.equals("tf") || s2.both() > 0,
+                c.check(s2.both() > 0,
                         "his " + act + " never shared a server tick with the hand-back look");
             }
             c.check(c.scenario().flags().size() == flags0, "GrimAC flagged the hand-back (" + kind + ", act " + act + ")");
