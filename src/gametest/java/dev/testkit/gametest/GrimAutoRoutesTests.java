@@ -6015,6 +6015,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             writeRoute(ctx, again ? List.of(ew(5, 6, 25, 6, true), ew(25, 6, 5, 12, false)) : List.of(ew(5, 6, 25, 6, true)));
             tpRel(ctx, 15.5, 20.5, 0f, 0f);
             ctx.waitTicks(10);
+            // World spots, read before the chunk goes: the room's clay may be in it, and the frame with it.
+            Vec3[] at3 = ctx.computeOnClient(mc -> {
+                Object frame = ModUnderTest.staticCall(FRAME, "current");
+                return new Vec3[]{Vec3.atBottomCenterOf(real(frame, 5, F, 6)), Vec3.atBottomCenterOf(real(frame, 25, F, 6)),
+                        Vec3.atBottomCenterOf(real(frame, 5, F, 12))};
+            });
+            Vec3 spot = at3[0];
             String premise = ctx.computeOnClient(mc -> {
                 Object frame = ModUnderTest.staticCall(FRAME, "current");
                 BlockPos from = real(frame, 5, F, 6);
@@ -6034,11 +6041,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         ? "the client still has chunk " + cx + "," + cz : null;
             });
             check(premise == null, "premise: " + premise);
-            Vec3 spot = ctx.computeOnClient(mc -> Vec3.atBottomCenterOf(real(ModUnderTest.staticCall(FRAME, "current"), 5, F, 6)));
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
                 double[] z = ctx.computeOnClient(mc -> {
-                    Object frame = ModUnderTest.staticCall(FRAME, "current");
-                    Vec3 t = Vec3.atBottomCenterOf(real(frame, 5, F, 12)).subtract(spot).normalize().scale(1.8).add(spot);
+                    Vec3 t = at3[2].subtract(spot).normalize().scale(1.8).add(spot);
                     return new double[]{t.x, t.y, t.z};
                 });
                 c.server().command(String.format(Locale.ROOT, "summon zombie %.3f %.3f %.3f"
@@ -6050,16 +6055,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 st = ctx.computeOnClient(mc -> {
                     dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8)
-                            .armedBy(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
-                    t.allow(act == dev.testkit.gametest.SameTick.Act.SWAP ? 2 : 4);
+                            // His use with the AOTV before the route's own is his own warp: it goes in the use's tick (the sneak is out).
+                            .armedBy(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")
+                                    && (act != dev.testkit.gametest.SameTick.Act.USE || mc.player.getLastSentInput().shift()));
+                    t.allow(act == dev.testkit.gametest.SameTick.Act.USE ? 1 : act == dev.testkit.gametest.SameTick.Act.SWAP ? 2 : 4);
                     return t;
                 });
             }
             startSampling(ctx);
             long mark = LogTap.mark();
             tpRelNow(ctx, 5.5, 6.5, 0f, 0f);
-            Vec3 landed = waitLanded(ctx, 25, 6, 120);
-            Vec3 back = again ? waitLanded(ctx, 5, 12, 60) : null;
+            boolean landed = waitFor(ctx, 120, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(at3[1]) < 0.6));
+            boolean back = again && waitFor(ctx, 60, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(at3[2]) < 0.6));
             ctx.waitTicks(10);
             List<Sample> s = stopSampling(ctx);
             printTrace(c.name(), s);
@@ -6075,25 +6082,34 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             int warps = delta(before, "etherwarps");
             boolean held = logHas(mark, "no look from");
+            boolean unseen = logHas(mark, "crosses a chunk this client was never sent");
             c.note("unseen chunk" + (stand ? " under him" : "") + ": use " + (use < 0 ? "never" : (use - at) + " tick(s)")
                     + " after he stood on the spot, server etherwarps " + warps + ", landed " + landed
                     + (again ? ", second warp landed " + back : "") + ", held " + held);
             check(at >= 0, "premise: he never stood on the node");
-            check(use >= 0 && !held, "the warp over the missing chunk was held (use "
+            check(unseen && use >= 0 && !held, "the warp over the missing chunk was held (use "
                     + (use < 0 ? "never sent" : (use - at) + " ticks after") + ")");
             if (act == null || act == dev.testkit.gametest.SameTick.Act.TP) {
                 check(use - at <= 6, "the use took " + (use - at) + " ticks");
-                check(landed != null, "the warp never landed on (25,6)");
+                check(landed, "the warp never landed on (25,6)");
                 check(warps >= (again ? 2 : 1), "server etherwarps " + warps);
-                check(!again || back != null, "the second warp never landed on (5,12)");
+                check(!again || back, "the second warp never landed on (5,12)");
             }
             if (act != null) {
                 dev.testkit.gametest.SameTick j = st;
                 st = null;
-                // His attack holds the warp for its own tick and an open container for its ticks (both by design).
-                boolean shares = act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.TP;
-                dev.testkit.gametest.SameTick.judge(c, j, c.name(), shares ? dev.testkit.gametest.SameTick.Expect.SHARE
-                        : dev.testkit.gametest.SameTick.Expect.ACTED);
+                long over = LogTap.since(mark).stream().filter(l -> l.contains("in hand at the send - selecting")).count();
+                if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                    // His scroll is overwritten by the route's own select ahead of its use (62-argrim-1123-holdreplan-same-swap).
+                    check(j.both() > 0 || over > 0, "SWAP: his scroll never met the route's use (" + j.report() + ")");
+                    check(j.playerAfterFeature() == 0, "SWAP: his slot went out after the use in its tick (" + j.report() + ")");
+                }
+                // His attack holds the warp for its own ticks; his inventory click is held while the route sneaks.
+                dev.testkit.gametest.SameTick.judge(c, j, c.name(), switch (act) {
+                    case USE, TP -> dev.testkit.gametest.SameTick.Expect.SHARE;
+                    case ATTACK -> dev.testkit.gametest.SameTick.Expect.ACTED;
+                    default -> dev.testkit.gametest.SameTick.Expect.HELD;
+                });
             }
             noteFlags(c, s);
         } finally {
