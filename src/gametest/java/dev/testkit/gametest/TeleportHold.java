@@ -32,6 +32,7 @@ public final class TeleportHold implements AutoCloseable {
     private int shared;
     private int actedAfter;
     private boolean owed;
+    private int unheard;
 
     private TeleportHold(SameTick st, String actorName) {
         this.st = st;
@@ -64,7 +65,7 @@ public final class TeleportHold implements AutoCloseable {
     public void reset() {
         acceptsSeen = st.done();
         packetsSeen = st.featurePackets();
-        held = odd = shared = actedAfter = 0;
+        held = odd = shared = actedAfter = unheard = 0;
         owed = false;
     }
 
@@ -84,6 +85,11 @@ public final class TeleportHold implements AutoCloseable {
         acceptsSeen = st.done();
         packetsSeen = st.featurePackets();
         if (accept && sent) shared++;
+        // A click whose look the server never heard: the teleport's echo carried another look, and his turn back to the look
+        // sent before it is no change to vanilla's sendPosition (yRotLast), so nothing reports it. GrimAC BadPacketsJ.
+        float[] heard = sent ? (float[]) Mod.staticCall("util.RightClick", "heardLook") : null;
+        var p = net.minecraft.client.Minecraft.getInstance().player;
+        if (heard != null && p != null && (heard[0] != p.getYRot() || heard[1] != p.getXRot())) unheard++;
         if (QUIET.equals(reasons[actor])) {
             if (accept && !sent) held++;
             else odd++;
@@ -115,7 +121,8 @@ public final class TeleportHold implements AutoCloseable {
     }
 
     public String report() {
-        return "held accept ticks " + held + ", acted after a hold " + actedAfter + ", shared " + shared + ", odd refusals " + odd;
+        return "held accept ticks " + held + ", acted after a hold " + actedAfter + ", shared " + shared + ", odd refusals " + odd
+                + ", clicks at a look the server had not heard " + unheard;
     }
 
     @Override
