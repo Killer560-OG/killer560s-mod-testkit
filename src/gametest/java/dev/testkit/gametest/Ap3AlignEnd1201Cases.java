@@ -43,6 +43,10 @@ final class Ap3AlignEnd1201Cases {
     }
 
     private static void run(Session c, boolean s3) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: AP3 is cheat-only");
+            return;
+        }
         ClientGameTestContext ctx = c.ctx();
         double z = Ap3RuntimeTests.lane();
         double tx = LANE_X0 + 10.5;
