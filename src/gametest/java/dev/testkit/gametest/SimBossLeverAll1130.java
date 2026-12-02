@@ -1,7 +1,9 @@
 package dev.testkit.gametest;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import dev.testkit.compat.McCompat;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.phys.Vec3;
 
@@ -15,7 +17,7 @@ import static dev.testkit.gametest.SimBossTests.until;
 /**
  * {@code 1130-boss-leverall} and {@code 1130-boss-leverall-secret} (leveraura-allp3-1130, killer560 2026-11-30: "Should Lever
  * Aura handle every P3 lever (S1-S4)?" - "Yes, all P3 levers"). In the dungeon sim's boss fight, started at each of S1 to S4
- * in turn (no section chat: the tracker is not told anything), the player stands beside each of the section's two levers
+ * in turn (S2 gets S1's end lines first, as Hypixel says them before S2), the player stands beside each of the section's two levers
  * with Lever Aura's P3 Levers on; every lever is flipped by Lever Aura (one flick line each, never a second) and the sim's
  * stand reads Activated. The -secret case has Secret Aura on too: it must click none of them (no bossLever click line), and
  * a control run with P3 Levers off shows Secret Aura does click a P3 lever when it is the one left to do it.
@@ -108,8 +110,19 @@ final class SimBossLeverAll1130 {
             for (int s = 1; s <= 4; s++) {
                 start(ctx, "S" + s, false);
                 config(ctx, true, secret);
+                if (s == 2) {
+                    // The sim jumps into P3 at S2 and says Goldor's opening line, but not S1's end; Hypixel said both before S2.
+                    ctx.runOnClient(mc -> {
+                        McCompat.chat(mc).addClientSystemMessage(Component.literal("Tester activated a terminal! (7/7)"));
+                        McCompat.chat(mc).addClientSystemMessage(Component.literal("The gate has been destroyed!"));
+                    });
+                    ctx.waitTicks(4);
+                }
                 int section = ((Number) ModUnderTest.staticCall("com.killer560.hub.leveraura.P3SectionTracker", "section")).intValue();
                 println(NAME, "S" + s + " started, tracker section " + section);
+                if (s == 2) {
+                    expect(f, "S2 tracker section after S1's end lines", section, 2);
+                }
                 long mark = LogTap.mark();
                 for (BlockPos lv : SECTIONS[s - 1]) {
                     if (on(ctx, lv)) {
