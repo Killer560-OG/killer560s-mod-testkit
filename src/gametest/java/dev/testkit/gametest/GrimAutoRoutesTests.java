@@ -289,6 +289,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // newtrap-fall-no-alert-1127: a correction in a breaker fall is logged with no chat line and no alarm; one on the
             // floor after it alerts as always.
             s.test("62-argrim-1127-fallquiet", GrimAutoRoutesTests::caseBreakerFallQuiet);
+            // digspeed-1201: the same fall with a breaker vanilla breaks stone in one hit (Hypixel's Dungeonbreaker in a
+            // dungeon): every block must leave his world with its dig, so the fall is never stopped by a column block
+            // (his own hand mine-down: one block a tick). Timed in client ticks; his likely actions in the dig ticks too.
+            s.test("62-argrim-1201-digspeed", c -> caseBreakerFallLag(c, 50, 0, null, true));
+            s.test("62-argrim-1201-digspeed-ping0", c -> caseBreakerFallLag(c, 0, 0, null, true));
+            s.test("62-argrim-1201-digspeed-stall", c -> caseBreakerFallLag(c, 100, 350, null, true));
+            for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE,
+                    dev.testkit.gametest.SameTick.Act.USE_CLICK, dev.testkit.gametest.SameTick.Act.ATTACK,
+                    dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.TP}) {
+                // USE_CLICK under its own name: OPEN, red with 7 RotationPlace on origin too (heldclick-1202), and a filter part
+                // matches by substring, so "-digspeed" or "-same-use" would pull it into a lane.
+                s.test(a == dev.testkit.gametest.SameTick.Act.USE_CLICK ? "62-argrim-1201-heldclick-fall-useclick"
+                        : "62-argrim-1201-digspeed-same-" + a.name().toLowerCase(Locale.ROOT), c -> caseBreakerFallLag(c, 50, 0, a, true));
+            }
             // Multi Break at one a server tick (mod multibreak-1102): ten blocks round him, back to back; repeat with
             // -PmultiBreakRepeat=N (names "#k").
             for (int k = 1; k <= Integer.getInteger("testkit.multiBreakRepeat", 1); k++) {
@@ -2859,11 +2873,84 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     private static void caseBreakerFallLag(Session c, int ms, int stallMs, dev.testkit.gametest.SameTick.Act act) {
+        caseBreakerFallLag(c, ms, stallMs, act, false);
+    }
+
+    /** {@code instant}: the breaker is a pickaxe with a tool speed of 500, which vanilla (and GrimAC) break stone bricks with
+     *  in one hit even in the air, as Hypixel's Dungeonbreaker does in a dungeon; the column is New Trap's 7 blocks and the
+     *  fall is timed (digspeed-1201). */
+    private static void caseBreakerFallLag(Session c, int ms, int stallMs, dev.testkit.gametest.SameTick.Act act,
+                                           boolean instant) {
+        try {
+            breakerFall(c, ms, stallMs, act, instant);
+        } finally {
+            if (instant) {
+                giveHotbar(c.ctx(), c.hx(), c); // the slow breaker back for the next case, whatever this one did
+            }
+        }
+    }
+
+    /** For {@link #digAndAttackApart}: a packet as START, ATTACK (26.2: an interact), MOVE, END or nothing. */
+    private static String digOrAttack(Object o) {
+        if (o instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket a) {
+            return a.getAction() == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
+                    ? "START" : "";
+        }
+        if (o instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket) {
+            return "MOVE";
+        }
+        if (o instanceof net.minecraft.network.protocol.game.ServerboundClientTickEndPacket) {
+            return "END";
+        }
+        String name = o instanceof net.minecraft.network.protocol.Packet<?> p ? p.type().id().getPath() : "";
+        return name.equals("attack") || name.equals("interact") ? "ATTACK" : "";
+    }
+
+    /** The encoded packets of the same-attack fall: dig STARTs and entity attacks both went, never in one tick (GrimAC
+     *  MultiActionsF by its decompiled source, not by a trial): the reason his clicks cost the fall its ticks. */
+    private static void digAndAttackApart(Session c) {
+        int starts = 0;
+        int attacks = 0;
+        int both = 0;
+        boolean start = false;
+        boolean attack = false;
+        boolean moved = false;
+        for (dev.testkit.harness.WireCapture.Sent x : dev.testkit.harness.WireCapture.snapshot()) {
+            switch (x.text()) {
+                case "START" -> {
+                    starts++;
+                    start = true;
+                }
+                case "ATTACK" -> {
+                    attacks++;
+                    attack = true;
+                }
+                case "MOVE", "END" -> {
+                    // A tick ends at its movement packet, or at its tick end when it sent none.
+                    boolean end = x.text().equals("END");
+                    if (!end || !moved) {
+                        both += start && attack ? 1 : 0;
+                        start = attack = false;
+                    }
+                    moved = !end;
+                }
+                default -> {
+                }
+            }
+        }
+        c.note("wire: " + starts + " dig START(s), " + attacks + " entity attack(s), " + both + " tick(s) with both");
+        check(starts > 0 && attacks > 0, "nothing tested: " + starts + " dig START(s), " + attacks + " entity attack(s) on the wire");
+        check(both == 0, both + " tick(s) carried a dig START and an entity attack (GrimAC MultiActionsF)");
+    }
+
+    private static void breakerFall(Session c, int ms, int stallMs, dev.testkit.gametest.SameTick.Act act, boolean instant) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
         int stand = F + 12;
-        int colTop = F + 2;
+        int colTop = F + (instant ? 6 : 2);
+        String timing = null;
+        int early0 = instant ? ((Number) ctx.computeOnClient(mc -> sentBeforeTravel())).intValue() : 0;
         ctx.runOnClient(mc -> ModUnderTest.setIfPresent(ModUnderTest.config(DX_CONFIG), "setBreakerAuraMultiBreak", true));
         Map<int[], String> put = new LinkedHashMap<>();
         JsonArray blocks = new JsonArray();
@@ -2897,6 +2984,27 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         lookYaw = (float) p[3];
         lookPitch = 30f;
         c.server().command("effect give @a minecraft:resistance 40 4 true"); // a 13-block fall, no physics change
+        if (instant) {
+            // Off the ground vanilla mines at a fifth of the speed, and his falls dig in the air, where Hypixel's Dungeonbreaker
+            // still breaks in one hit (his 12-01 hand mine-down was predicted mid-fall): 500 / 1.5 / 30 / 5 = 2.2.
+            c.server().command("item replace entity @a hotbar.2 with minecraft:diamond_pickaxe[custom_data={id:\"DUNGEONBREAKER\"},"
+                    + "unbreakable={},tool={rules:[{blocks:\"#minecraft:mineable/pickaxe\",speed:500.0,correct_for_drops:true}]},"
+                    + "lore=[{text:\"Charges: 20/20\",italic:false}]]");
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(2));
+            float[] prog = {0f};
+            String[] why = {""};
+            boolean one = waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> {
+                prog[0] = net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState()
+                        .getDestroyProgress(mc.player, mc.level, mc.player.blockPosition());
+                why[0] = mc.player.getMainHandItem().getComponents() + " break speed "
+                        + mc.player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_BREAK_SPEED);
+                return prog[0] >= 5.0f;
+            }));
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            ctx.waitTicks(3);
+            check(one, "the instant breaker does not break stone bricks in one hit by vanilla rules in the air (progress "
+                    + prog[0] + " where he stands; " + why[0] + ")");
+        }
         session.hx().call("dungeon.tp", "x", p[0], "y", p[1], "z", p[2], "yaw", (float) p[3], "pitch", 30f);
         Vec3 target = new Vec3(p[0], p[1], p[2]);
         waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(target) < 0.05));
@@ -2920,6 +3028,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 act, act == A ? 3 : 1, pk -> pk instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket, 7, 8)
                 .armedBy(() -> mc.player != null && mc.player.getY() < fallFrom));
         int[] tps = {0};
+        if (act == A) {
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.WireCapture.describe = GrimAutoRoutesTests::digOrAttack;
+                dev.testkit.harness.WireCapture.start();
+            });
+        }
         startSampling(ctx);
         session.hx().call("dungeon.groundWatch", "on", true);
         boolean gone;
@@ -2966,11 +3080,62 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             session.hx().call("dungeon.groundWatch", "on", false);
             ctx.runOnClient(mc -> {
                 dev.testkit.harness.Latency.remove();
+                if (act == A) {
+                    dev.testkit.harness.WireCapture.stop();
+                    dev.testkit.harness.WireCapture.describe = null;
+                }
                 if (act == dev.testkit.gametest.SameTick.Act.CLICK) dev.testkit.compat.McCompat.setScreen(mc, null);
             });
             if (act == A) c.server().command("kill @e[type=minecraft:interaction,tag=k560fall]");
         }
         printTrace("breaker fall lag", s);
+        if (instant) {
+            // Client ticks from the node's dig of the block under him to his feet at the floor, and the ticks his fall
+            // stopped on the way (a column block still in his world). Free fall over 13 blocks is 19 ticks after the dig.
+            double off = p[1] - (stand + 1);
+            int digTick = -1;
+            int landTick = -1;
+            int fallStart = -1; // the last tick at the stand's height: walking off the stone beside it is not the mine-down
+            int stops = 0;
+            Vec3 prev = null;
+            for (Sample x : s) {
+                if (digTick < 0 && x.out().stream().anyMatch(o -> o.contains("player_action"))) {
+                    digTick = x.tick();
+                }
+                if (digTick >= 0 && landTick < 0 && x.pos().y < off + F + 0.5) {
+                    landTick = x.tick();
+                }
+                if (digTick >= 0 && landTick < 0 && prev != null && prev.y < p[1] - 0.05 && x.pos().y > prev.y - 0.01) {
+                    stops++;
+                }
+                if (landTick < 0 && x.pos().y > p[1] - 0.01) {
+                    fallStart = x.tick();
+                }
+                prev = x.pos();
+            }
+            for (Sample x : s) {
+                if (x.tick() >= fallStart && (landTick < 0 || x.tick() <= landTick)) {
+                    println(String.format(Locale.ROOT, "FALLPOS t%d y %.4f %s", x.tick(), x.pos().y - off, x.out()));
+                }
+            }
+            int fall = digTick < 0 || landTick < 0 ? -1 : landTick - digTick;
+            println(String.format(Locale.ROOT, "DIGSPEED %s ping=%d stall=%d fromDig=%d fromFall=%d stops=%d", c.name(), ms,
+                    stallMs, fall, landTick - fallStart, stops));
+            c.note(String.format(Locale.ROOT, "mine-down: %d tick(s) from the stand dig, %d from the last tick at its height, to"
+                    + " the floor (13 blocks), %d tick(s) stopped on a column block", fall, landTick - fallStart, stops));
+            // Judged at the end, so a flag or a correction is never hidden behind it.
+            if (fallStart < 0 || landTick < 0) {
+                timing = "no fall or no landing in the samples (start " + fallStart + ", land tick " + landTick + ")";
+            } else if (landTick - fallStart > (act == A ? 24 : 19) || (act != A && stops > 0)) {
+                // His separate left clicks on an entity every third tick each take that tick's dig (an attack and a START in
+                // one tick are GrimAC MultiActionsF), so two digs in three ticks fall behind him and he stands once: 24.
+                timing = "the fall stopped " + stops + " tick(s) on column blocks still in his world and took "
+                        + (landTick - fallStart) + " ticks for 13 blocks (free fall 18-19)";
+            }
+        }
+        if (act == A) {
+            digAndAttackApart(c);
+        }
         if (st != null) {
             // On the wire: his use / right click / container click shares a server tick with a breaker dig and never
             // comes after it (a use after a START is GrimAC PacketOrderI, newtrap-sametick-fix-1127). His left click
@@ -3031,6 +3196,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(inside == 0, inside + " server tick(s) inside a block the server still has " + watch.get("first"));
         check(corrections == 0 && (teleports == 0 || act == dev.testkit.gametest.SameTick.Act.TP), corrections + " correction(s), " + teleports + " teleport(s) during the fall");
         noteFlags(c, s);
+        check(timing == null, timing);
+        if (instant) {
+            int early = ((Number) ctx.computeOnClient(mc -> sentBeforeTravel())).intValue() - early0;
+            check(early >= colTop - F + 2, "only " + early + " send(s) went ahead of a tick's travel");
+        }
+    }
+
+    /** {@code BeforeMove.sentBeforeTravel}; 0 on a jar without it (origin fails on the timing, not on a missing method). */
+    private static int sentBeforeTravel() {
+        try {
+            return (Integer) Class.forName("com.killer560.hub.util.BeforeMove").getMethod("sentBeforeTravel").invoke(null);
+        } catch (ReflectiveOperationException none) {
+            return 0;
+        }
     }
 
     /** A use node with the AOTV: Instant Transmission, shift up, from the packet's rotation. */
