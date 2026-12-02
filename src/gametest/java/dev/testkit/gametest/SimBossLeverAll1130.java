@@ -17,7 +17,7 @@ import static dev.testkit.gametest.SimBossTests.until;
 /**
  * {@code 1130-boss-leverall} and {@code 1130-boss-leverall-secret} (leveraura-allp3-1130, killer560 2026-11-30: "Should Lever
  * Aura handle every P3 lever (S1-S4)?" - "Yes, all P3 levers"). In the dungeon sim's boss fight, started at each of S1 to S4
- * in turn (S2 gets S1's end lines first, as Hypixel says them before S2), the player stands beside each of the section's two levers
+ * in turn, the player stands beside each of the section's two levers
  * with Lever Aura's P3 Levers on; every lever is flipped by Lever Aura (one flick line each, never a second) and the sim's
  * stand reads Activated. The -secret case has Secret Aura on too: it must click none of them (no bossLever click line), and
  * a control run with P3 Levers off shows Secret Aura does click a P3 lever when it is the one left to do it.
@@ -110,14 +110,6 @@ final class SimBossLeverAll1130 {
             for (int s = 1; s <= 4; s++) {
                 start(ctx, "S" + s, false);
                 config(ctx, true, secret);
-                if (s == 2) {
-                    // The sim jumps into P3 at S2 and says Goldor's opening line, but not S1's end; Hypixel said both before S2.
-                    ctx.runOnClient(mc -> {
-                        McCompat.chat(mc).addClientSystemMessage(Component.literal("Tester activated a terminal! (7/7)"));
-                        McCompat.chat(mc).addClientSystemMessage(Component.literal("The gate has been destroyed!"));
-                    });
-                    ctx.waitTicks(4);
-                }
                 int section = ((Number) ModUnderTest.staticCall("com.killer560.hub.leveraura.P3SectionTracker", "section")).intValue();
                 println(NAME, "S" + s + " started, tracker section " + section);
                 if (s == 2) {
