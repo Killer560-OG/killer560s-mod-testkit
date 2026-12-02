@@ -291,6 +291,8 @@ final class HxQolPort1126Cases {
             c.check(Files.exists(list) && Files.readString(list, StandardCharsets.UTF_8).contains("check the forge"),
                     "the list file does not hold the reminder");
             // A reload (a profile apply, a restart) keeps it.
+            // load() re-reads the config file, so the switches set above must be on disk, as a profile apply leaves them.
+            c.ctx().runOnClient(mc -> Mod.call(Mod.cfg(REM), "save"));
             c.ctx().runOnClient(mc -> Mod.staticCall(REM, "load"));
             c.check(pending(c) == 1, "a config reload lost the reminder: " + pending(c));
             c.waitUntil("the reminder going off", mc -> fired(c) == f0 + 1, 200);
