@@ -1,0 +1,378 @@
+package dev.testkit.gametest.hx;
+
+import dev.testkit.gametest.ModUnderTest;
+import dev.testkit.gametest.SameTick;
+import dev.testkit.gametest.mod.Mod;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.Locale;
+
+/**
+ * mazechest-1202 / puzzleclose-1202: Auto Teleport Maze's and Auto Boulder's reward chest click with Auto Close Chest OFF
+ * leaves the chest window on screen; the mod closes the window its own click opened (ChestWindows.OwnClick). The cases run
+ * the puzzle's own click and close ({@code ownClickForTest}, ticked at START where the autos run) on a real chest on the Grim
+ * server (default and experimental), with his action in the close's tick: 1202-same-{maze,boulder}close-use / -swap / -click /
+ * -attack / -tp / -twice (a server tick carries the close AND his packet; tp: his accept reached the wire; twice: a second
+ * click in the close's tick, both on the wire), and the window he opens himself is never closed:
+ * 1202-{maze,boulder}close-his-window / -his-same / -his-after1 / -after3 / -after5 / -his-locked. Cheat jar only.
+ */
+final class HxPuzzleClose1202Cases {
+
+    /** The puzzle class under test (set by each case): AutoTeleportMaze or AutoBoulder, both with ownClickForTest / closeTickForTest. */
+    private static volatile String puzzle = "autopuzzles.AutoTeleportMaze";
+    private static final String CLOSE_CONFIG = "com.killer560.hub.autoclosechest.AutoCloseChestConfig";
+    private static volatile boolean driving;
+    private static volatile boolean again;
+    private static volatile boolean tpAct;
+    private static volatile int hisDelay = -1;
+    /** The mod's secret click is retried every tick until it goes out (the first try may only turn the body, as in the real flow). */
+    private static volatile boolean pendingClick;
+    private static volatile int hisAfter = -1;
+    private static volatile BlockPos hisPos;
+    private static java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prevTap;
+    private static volatile int tickNo;
+    private static boolean hooked;
+    private static volatile BlockPos chestPos;
+    private static final java.util.List<int[]> WIRE = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+
+    private HxPuzzleClose1202Cases() {
+    }
+
+    static void register(Session s) {
+        for (String[] p : new String[][]{{"maze", "autopuzzles.AutoTeleportMaze"}, {"boulder", "autopuzzles.AutoBoulder"}}) {
+            String t = p[0];
+            String cls = p[1];
+            s.test("1202-same-" + t + "close-use", c -> same(c, cls, SameTick.Act.USE, false));
+            s.test("1202-same-" + t + "close-swap", c -> same(c, cls, SameTick.Act.SWAP, false));
+            s.test("1202-same-" + t + "close-click", c -> same(c, cls, SameTick.Act.CLICK, false));
+            s.test("1202-same-" + t + "close-attack", c -> same(c, cls, SameTick.Act.ATTACK, false));
+            s.test("1202-same-" + t + "close-tp", c -> same(c, cls, SameTick.Act.TP, false));
+            s.test("1202-same-" + t + "close-twice", c -> same(c, cls, null, true));
+            s.test("1202-" + t + "close-his-window", c -> hisWindow(c, cls));
+            s.test("1202-" + t + "close-his-same", c -> hisChest(c, cls, 0, false));
+            s.test("1202-" + t + "close-his-after1", c -> hisChest(c, cls, 1, false));
+            s.test("1202-" + t + "close-his-after3", c -> hisChest(c, cls, 3, false));
+            s.test("1202-" + t + "close-his-after5", c -> hisChest(c, cls, 5, false));
+            s.test("1202-" + t + "close-his-locked", c -> hisChest(c, cls, 2, true));
+        }
+    }
+
+    private static void hook() {
+        if (hooked) {
+            return;
+        }
+        hooked = true;
+        ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+            tickNo++;
+            if (driving && mc.player != null) {
+                if (pendingClick && Boolean.TRUE.equals(Mod.staticCall(puzzle, "ownClickForTest", chestPos))) {
+                    pendingClick = false;
+                    if (hisAfter == 0) {
+                        hisClick(mc); // his click in the very tick of the mod's, after it
+                    } else if (hisAfter > 0) {
+                        hisDelay = hisAfter;
+                    }
+                }
+                boolean open = windowOpen(mc);
+                Mod.staticCall(puzzle, "closeTickForTest");
+                if (hisDelay == 0) {
+                    hisClick(mc);
+                }
+                if (hisDelay > 0) {
+                    hisDelay--;
+                }
+                if (again && open) {
+                    again = false; // the second chest click, in the tick the close just went out
+                    Mod.staticCall(puzzle, "ownClickForTest", chestPos);
+                }
+            }
+        });
+    }
+
+    /** His own right click on his own chest, as the player makes it. */
+    private static void hisClick(net.minecraft.client.Minecraft mc) {
+        hisDelay = -1;
+        mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(hisPos), net.minecraft.core.Direction.UP, hisPos, false));
+    }
+
+    private static boolean windowOpen(net.minecraft.client.Minecraft mc) {
+        return mc.player != null && mc.player.containerMenu != mc.player.inventoryMenu;
+    }
+
+    private static void tap(Session c) {
+        WIRE.clear();
+        c.onClient(mc -> {
+            java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prev = dev.testkit.harness.PacketTrace.tap;
+            prevTap = prev;
+            dev.testkit.harness.PacketTrace.tap = p -> {
+                if (prev != null) {
+                    prev.accept(p);
+                }
+                int kind = p instanceof ServerboundContainerClosePacket ? 1 : p instanceof ServerboundUseItemOnPacket ? 2 : 0;
+                if (kind != 0) {
+                    WIRE.add(new int[]{kind, tickNo});
+                }
+            };
+            return null;
+        });
+    }
+
+    private static boolean sameWireTick() {
+        synchronized (WIRE) {
+            for (int[] a : WIRE) {
+                if (a[0] == 1) {
+                    for (int[] b : WIRE) {
+                        if (b[0] == 2 && b[1] == a[1]) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void setup(Session c, boolean sticks) {
+        HxStray1125Cases.area(c);
+        HxStray1125Cases.standAt(c, HxStray1125Cases.XA, HxStray1125Cases.Y, HxStray1125Cases.ZA);
+        if (sticks) {
+            c.hx().give(4, "minecraft:stick");
+            c.hx().give(5, "minecraft:stick");
+        }
+        c.onClient(mc -> {
+            ModUnderTest.set(ModUnderTest.config(CLOSE_CONFIG), "setEnabled", false); // the window must open
+            return null;
+        });
+        c.ctx().getInput().releaseKey(o -> o.keyShift); // a sneaking click with an item in hand never opens a chest
+        chestPos = HxStray1125Cases.floor(HxStray1125Cases.XA + 2, HxStray1125Cases.ZA - 1).above();
+        c.server().command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:chest[facing=south]",
+                chestPos.getX(), chestPos.getY(), chestPos.getZ()));
+        c.waitUntil("the chest on the client", mc -> mc.level.getBlockState(chestPos)
+                .getBlock() instanceof net.minecraft.world.level.block.ChestBlock, 100);
+    }
+
+    /** The mod's secret click on the chest, then up to 60 ticks of its close; true when the window opened and shut again. */
+    private static boolean clickAndClose(Session c, boolean[] opened) {
+        pendingClick = true;
+        driving = true;
+        for (int t = 0; t < 60; t++) {
+            if (tpAct && t < 12) {
+                c.server().command("execute as @a at @s run tp @s ~ ~ ~"); // a teleport accept in the close's ticks
+            }
+            c.ctx().waitTick();
+            boolean open = c.onClient(HxPuzzleClose1202Cases::windowOpen);
+            opened[0] |= open;
+            if (opened[0] && !open && !again) {
+                break;
+            }
+        }
+        c.ctx().waitTicks(3);
+        return opened[0] && !c.onClient(HxPuzzleClose1202Cases::windowOpen);
+    }
+
+    /** The etherwarp the window used to block: sent through the map's executor from the spot, it must land on its block. */
+    private static void warpLands(Session c) {
+        driving = false;
+        int warps0 = HxStray1125Cases.warps(c);
+        BlockPos block = HxStray1125Cases.floor(HxStray1125Cases.XA + 8, HxStray1125Cases.ZA);
+        c.hx().give(2, "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,tuned_transmission:4},unbreakable={}]");
+        c.onClient(mc -> {
+            mc.player.getInventory().setSelectedSlot(2);
+            return null;
+        });
+        c.ctx().getInput().holdKey(o -> o.keyShift);
+        c.ctx().waitTicks(3);
+        c.onClient(mc -> {
+            HxStray1125Cases.run(mc, HxStray1125Cases.nodes(mc.player.position(), block));
+            return null;
+        });
+        for (int i = 0; i < 80 && HxStray1125Cases.warps(c) == warps0; i++) {
+            c.ctx().waitTick();
+        }
+        c.ctx().waitTicks(10);
+        Vec3 end = c.onClient(mc -> mc.player.position());
+        int sent = HxStray1125Cases.warps(c) - warps0;
+        c.note(String.format(Locale.ROOT, "etherwarp after the chest: %d server warp(s), ended %.2f,%.2f", sent, end.x, end.z));
+        c.check(sent >= 1, "no etherwarp reached the server after the secret chest (the sneak was never heard)");
+        c.check(Math.abs(end.x - (block.getX() + 0.5)) < 0.1 && Math.abs(end.z - (block.getZ() + 0.5)) < 0.1,
+                "the etherwarp after the secret chest did not land on its block");
+    }
+
+    private static void same(Session c, String cls, SameTick.Act act, boolean twice) {
+        puzzle = cls;
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: the auto puzzles are cheat-only");
+            return;
+        }
+        hook();
+        SameTick st = null;
+        tpAct = act == SameTick.Act.TP;
+        try {
+            setup(c, true);
+            if (act == SameTick.Act.ATTACK) {
+                // a big interaction entity around him, so his left click has a target whatever look he has
+                c.server().command(String.format(Locale.ROOT, "summon minecraft:interaction %.2f %.2f %.2f "
+                        + "{width:6f,height:6f,response:true,Tags:[\"sametick\"]}", HxStray1125Cases.XA, HxStray1125Cases.Y - 2,
+                        HxStray1125Cases.ZA));
+            }
+            c.onClient(mc -> {
+                mc.player.getInventory().setSelectedSlot(4);
+                return null;
+            });
+            c.ctx().waitTicks(3);
+            tap(c);
+            if (act != null) {
+                st = c.onClient(mc -> SameTick.start(act, 1, p -> p instanceof ServerboundContainerClosePacket, 4, 5));
+            }
+            for (int trial = 0; trial < 3; trial++) {
+                boolean[] opened = {false};
+                again = twice;
+                boolean closed = clickAndClose(c, opened);
+                again = false;
+                c.check(opened[0], "trial " + trial + ": the chest window never opened (nothing tested)");
+                c.check(closed, "trial " + trial + ": the secret chest's window is still open");
+                c.ctx().waitTicks(20); // the lid shuts before the next click
+            }
+            if (twice) {
+                c.check(sameWireTick(), "the second chest click and the close never shared a client tick on the wire");
+            }
+            if (st != null) {
+                SameTick.judge(c, st, "puzzle chest close",
+                        SameTick.Expect.SHARE);
+                st.close();
+                st = null;
+            }
+            if (act == SameTick.Act.TP) {
+                c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+            }
+            warpLands(c);
+        } finally {
+            driving = false;
+            pendingClick = false;
+            again = false;
+            tpAct = false;
+            SameTick s2 = st;
+            c.onClient(mc -> {
+                dev.testkit.harness.PacketTrace.tap = prevTap;
+                if (s2 != null) {
+                    s2.close();
+                }
+                if (mc.player != null && windowOpen(mc)) {
+                    mc.player.closeContainer();
+                }
+                return null;
+            });
+            c.server().command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:air",
+                    chestPos.getX(), chestPos.getY(), chestPos.getZ()));
+            HxStray1125Cases.cleanup(c);
+        }
+    }
+
+    /** A chest window he opens himself a second after the click (the chest's window already closed by the mod) stays open. */
+    private static void hisWindow(Session c, String cls) {
+        puzzle = cls;
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: the auto puzzles are cheat-only");
+            return;
+        }
+        hook();
+        try {
+            setup(c, false);
+            c.onClient(mc -> {
+                mc.player.setYRot(0f);
+                return null;
+            });
+            boolean[] opened = {false};
+            boolean closed = clickAndClose(c, opened);
+            c.check(opened[0] && closed, "the secret chest's window did not open and close (nothing tested)");
+            // his own chest, opened by his own use (as a player does) after the mark was spent
+            c.onClient(mc -> {
+                mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                        new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(chestPos), net.minecraft.core.Direction.UP,
+                                chestPos, false));
+                return null;
+            });
+            c.ctx().waitTicks(20);
+            c.check(c.onClient(HxPuzzleClose1202Cases::windowOpen),
+                    "the mod closed a chest window he opened himself");
+        } finally {
+            driving = false;
+            pendingClick = false;
+            c.onClient(mc -> {
+                if (mc.player != null && windowOpen(mc)) {
+                    mc.player.closeContainer();
+                }
+                return null;
+            });
+            c.server().command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:air",
+                    chestPos.getX(), chestPos.getY(), chestPos.getZ()));
+            HxStray1125Cases.cleanup(c);
+        }
+    }
+
+    /**
+     * His own chest, opened {@code after} ticks after the mod's secret click (0: in the same tick), with 150 ms of latency so
+     * both answers come after both clicks, or, {@code locked}, with the puzzle chest blocked (its window never comes). The
+     * mod must send no close at all: a window is on screen 20 ticks later and the wire holds no close packet.
+     */
+    private static void hisChest(Session c, String cls, int after, boolean locked) {
+        puzzle = cls;
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: the auto puzzles are cheat-only");
+            return;
+        }
+        hook();
+        try {
+            setup(c, false);
+            hisPos = HxStray1125Cases.floor(HxStray1125Cases.XA + 2, HxStray1125Cases.ZA + 2).above();
+            c.server().command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:chest[facing=north]",
+                    hisPos.getX(), hisPos.getY(), hisPos.getZ()));
+            if (locked) {
+                c.server().command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:stone",
+                        chestPos.getX(), chestPos.getY() + 1, chestPos.getZ()));
+            }
+            c.waitUntil("his chest on the client", mc -> mc.level.getBlockState(hisPos)
+                    .getBlock() instanceof net.minecraft.world.level.block.ChestBlock, 100);
+            tap(c);
+            c.onClient(mc -> {
+                dev.testkit.harness.Latency.install(150);
+                hisAfter = after;
+                pendingClick = true;
+                driving = true;
+                return null;
+            });
+            c.ctx().waitTicks(40);
+            boolean open = c.onClient(HxPuzzleClose1202Cases::windowOpen);
+            int closes;
+            synchronized (WIRE) {
+                closes = (int) WIRE.stream().filter(a -> a[0] == 1).count();
+            }
+            c.note("after " + after + " tick(s), locked " + locked + ": window open " + open + ", close packets " + closes);
+            c.check(open, "no chest window is on screen: the mod closed the one he opened (or none ever opened)");
+            c.check(closes == 0, "the mod sent " + closes + " container close(s) with a chest of his in play");
+        } finally {
+            driving = false;
+            pendingClick = false;
+            pendingClick = false;
+            hisAfter = -1;
+            hisDelay = -1;
+            c.onClient(mc -> {
+                dev.testkit.harness.PacketTrace.tap = prevTap;
+                dev.testkit.harness.Latency.remove();
+                if (mc.player != null && windowOpen(mc)) {
+                    mc.player.closeContainer();
+                }
+                return null;
+            });
+            for (BlockPos b : new BlockPos[]{chestPos, chestPos.above(), hisPos}) {
+                c.server().command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:air", b.getX(), b.getY(), b.getZ()));
+            }
+            HxStray1125Cases.cleanup(c);
+        }
+    }
+}
