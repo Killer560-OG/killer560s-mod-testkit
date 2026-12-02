@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T19:26:58",
- "modSource": "lane-acctban-1201",
- "modGitSha": "a9c90bcec7f184a7d69ed5c5629e81206b98f597",
+ "generatedAt": "2026-12-01T19:49:01",
+ "modSource": "lane-tknodaemon-1201",
+ "modGitSha": "45921b76779eb73c0c73ca5121eb9b0822492578",
  "modSourceDirty": false,
  "count": 1004,
  "byKind": {
