@@ -35,6 +35,8 @@ final class HxBlazeChest1202Cases {
     private static volatile boolean driving;
     private static volatile boolean again;
     private static volatile boolean tpAct;
+    private static volatile int hisDelay = -1;
+    private static volatile BlockPos hisPos;
     private static java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prevTap;
     private static volatile int tickNo;
     private static boolean hooked;
@@ -52,6 +54,11 @@ final class HxBlazeChest1202Cases {
         s.test("1202-same-blazechest-tp", c -> same(c, SameTick.Act.TP, false));
         s.test("1202-same-blazechest-twice", c -> same(c, null, true));
         s.test("1202-blazechest-his-window", HxBlazeChest1202Cases::hisWindow);
+        s.test("1202-blazechest-his-same", c -> hisChest(c, 0, false));
+        s.test("1202-blazechest-his-after1", c -> hisChest(c, 1, false));
+        s.test("1202-blazechest-his-after3", c -> hisChest(c, 3, false));
+        s.test("1202-blazechest-his-after5", c -> hisChest(c, 5, false));
+        s.test("1202-blazechest-his-locked", c -> hisChest(c, 2, true));
     }
 
     private static void hook() {
@@ -64,12 +71,25 @@ final class HxBlazeChest1202Cases {
             if (driving && mc.player != null) {
                 boolean open = windowOpen(mc);
                 Mod.staticCall(BLAZE, "closeTickForTest");
+                if (hisDelay == 0) {
+                    hisClick(mc);
+                }
+                if (hisDelay > 0) {
+                    hisDelay--;
+                }
                 if (again && open) {
                     again = false; // the second Blaze chest click, in the tick the close just went out
                     Mod.staticCall(BLAZE, "secretClickForTest", chestPos);
                 }
             }
         });
+    }
+
+    /** His own right click on his own chest, as the player makes it. */
+    private static void hisClick(net.minecraft.client.Minecraft mc) {
+        hisDelay = -1;
+        mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(hisPos), net.minecraft.core.Direction.UP, hisPos, false));
     }
 
     private static boolean windowOpen(net.minecraft.client.Minecraft mc) {
@@ -135,7 +155,7 @@ final class HxBlazeChest1202Cases {
             return null;
         });
         for (int t = 0; t < 60; t++) {
-            if (tpAct && t % 3 == 1) {
+            if (tpAct && t < 12) {
                 c.server().command("execute as @a at @s run tp @s ~ ~ ~"); // a teleport accept in the close's ticks
             }
             c.ctx().waitTick();
@@ -216,7 +236,7 @@ final class HxBlazeChest1202Cases {
             }
             if (st != null) {
                 SameTick.judge(c, st, "blaze chest close",
-                        act == SameTick.Act.TP ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+                        SameTick.Expect.SHARE);
                 st.close();
                 st = null;
             }
@@ -281,6 +301,66 @@ final class HxBlazeChest1202Cases {
             });
             c.server().command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:air",
                     chestPos.getX(), chestPos.getY(), chestPos.getZ()));
+            HxStray1125Cases.cleanup(c);
+        }
+    }
+
+    /**
+     * His own chest, opened {@code after} ticks after the mod's secret click (0: in the same tick), with 150 ms of latency so
+     * both answers come after both clicks, or, {@code locked}, with the puzzle chest blocked (its window never comes). The
+     * mod must send no close at all: a window is on screen 20 ticks later and the wire holds no close packet.
+     */
+    private static void hisChest(Session c, int after, boolean locked) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: the auto puzzles are cheat-only");
+            return;
+        }
+        hook();
+        try {
+            setup(c, false);
+            hisPos = HxStray1125Cases.floor(HxStray1125Cases.XA + 2, HxStray1125Cases.ZA + 2).above();
+            c.server().command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:chest[facing=north]",
+                    hisPos.getX(), hisPos.getY(), hisPos.getZ()));
+            if (locked) {
+                c.server().command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:stone",
+                        chestPos.getX(), chestPos.getY() + 1, chestPos.getZ()));
+            }
+            c.waitUntil("his chest on the client", mc -> mc.level.getBlockState(hisPos)
+                    .getBlock() instanceof net.minecraft.world.level.block.ChestBlock, 100);
+            tap(c);
+            c.onClient(mc -> {
+                dev.testkit.harness.Latency.install(150);
+                driving = true;
+                hisDelay = after == 0 ? -1 : after;
+                Mod.staticCall(BLAZE, "secretClickForTest", chestPos);
+                if (after == 0) {
+                    hisClick(mc); // his click in the very tick of the mod's, after it
+                }
+                return null;
+            });
+            c.ctx().waitTicks(40);
+            boolean open = c.onClient(HxBlazeChest1202Cases::windowOpen);
+            int closes;
+            synchronized (WIRE) {
+                closes = (int) WIRE.stream().filter(a -> a[0] == 1).count();
+            }
+            c.note("after " + after + " tick(s), locked " + locked + ": window open " + open + ", close packets " + closes);
+            c.check(open, "no chest window is on screen: the mod closed the one he opened (or none ever opened)");
+            c.check(closes == 0, "the mod sent " + closes + " container close(s) with a chest of his in play");
+        } finally {
+            driving = false;
+            hisDelay = -1;
+            c.onClient(mc -> {
+                dev.testkit.harness.PacketTrace.tap = prevTap;
+                dev.testkit.harness.Latency.remove();
+                if (mc.player != null && windowOpen(mc)) {
+                    mc.player.closeContainer();
+                }
+                return null;
+            });
+            for (BlockPos b : new BlockPos[]{chestPos, chestPos.above(), hisPos}) {
+                c.server().command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:air", b.getX(), b.getY(), b.getZ()));
+            }
             HxStray1125Cases.cleanup(c);
         }
     }
