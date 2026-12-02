@@ -2935,7 +2935,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 return prog[0] >= 5.0f && was != null;
             });
             check(one, "the instant breaker does not break stone bricks in one hit by vanilla rules in the air (progress "
-                    + prog[0] + " on the ground)");
+                    + prog[0] + ", where he stands)");
         }
         session.hx().call("dungeon.tp", "x", p[0], "y", p[1], "z", p[2], "yaw", (float) p[3], "pitch", 30f);
         Vec3 target = new Vec3(p[0], p[1], p[2]);
