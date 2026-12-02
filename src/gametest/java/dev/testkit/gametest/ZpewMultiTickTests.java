@@ -670,7 +670,8 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
                 }
             }
         }
-        if (Math.abs(end.x - (X0 + step * expectWarps + 0.5)) > 0.01 || endCam > 0.05) {
+        double wantEnd = landings != null ? landings[landings.length - 1] : step * expectWarps + 0.5;
+        if (Math.abs(end.x - (X0 + wantEnd)) > 0.01 || endCam > 0.05) {
             problems.add(label + ": ended at x+" + (end.x - X0) + " cam-vs-eye " + endCam + " | " + line);
         }
         return problems;
