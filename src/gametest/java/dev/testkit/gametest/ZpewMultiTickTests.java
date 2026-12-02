@@ -447,6 +447,12 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
                     X0 + 100, Y + 6, z + 3));
             server.command(String.format(Locale.ROOT, "testkit fill %d %d %d %d %d %d minecraft:stone", X0 - 3, Y - 1,
                     z - 2, end, Y - 1, z + 2));
+            if (lane == SHORT_LANE) {
+                // The world is random (no level seed): natural terrain past the floor's end can sit in the 9-degree ray of
+                // the extra warps, and a warp that lands on it is a real warp (zpewmt50-1202: a hill 65 in made 5 uses).
+                server.command(String.format(Locale.ROOT, "testkit fill %d %d %d %d %d %d minecraft:air", end + 1, Y - 16,
+                        z - 3, X0 + 100, Y - 1, z + 3));
+            }
         }
         // The floor for different-look bursts (ZpewLooksTests): 16 x 24 at Z0 + 50.
         server.command(String.format(Locale.ROOT, "testkit fill %d %d %d %d %d %d minecraft:air", X0 - 4, Y, SQ_Z - 4,
@@ -743,6 +749,16 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
                 int cutUses = cheat ? 2 : 1;
                 problems.addAll(shot(ctx, server, hx, scenario, who, lat, "wpt-5 short floor", SHORT_LANE,
                         () -> ctx.getInput().pressKey(o -> o.keyUse), cutUses, cutUses, cutUses - 1));
+                // The same shot with ground in the ray (the condition that made zpewmt-50 send 5): a stone slab 7 below the
+                // floor from 60 in, so the 3rd warp lands on it and the 4th and 5th chain on. All 5 must go and be predicted.
+                server.command(String.format(Locale.ROOT, "testkit fill %d %d %d %d %d %d minecraft:stone", X0 + 60, Y - 12,
+                        Z0 + 10 * SHORT_LANE - 3, X0 + 100, Y - 7, Z0 + 10 * SHORT_LANE + 3));
+                server.sync(40);
+                ctx.waitTicks(10);
+                if (cheat) {
+                    problems.addAll(shot(ctx, server, hx, scenario, who, lat, "wpt-5 ground in the ray", SHORT_LANE,
+                            () -> ctx.getInput().pressKey(o -> o.keyUse), 5, 5, 4));
+                }
             } finally {
                 ZpewCampaignTests.atTickStart = null;
                 ctx.runOnClient(mc -> Mod.set(ZP_CFG, "setWarpsPerTick", 1));
