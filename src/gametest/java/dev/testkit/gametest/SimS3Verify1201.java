@@ -139,10 +139,56 @@ final class SimS3Verify1201 {
         return -1;
     }
 
+    /** ap3-s2s3-1201: the core checks on his merged Breaker Aura picks (49, Brute Combined) with the S3 LEVER JUMP route. */
+    static final String MERGED = "1201-sim-s3-mergedpicks";
+    /** ap3-s2s3-1201: his merged Brute Combined route's S3 part (from its S3 stopwatch, Blink nodes kept) with the merged picks. */
+    static final String HIS = "1201-sim-s3-hisroute";
+
+    /** ap3-s2s3-1201: his S3 with the REAL Breaker Aura on the merged picks, without and with Multi Warps' Auto Charge live
+     *  (his 12-01 setup): he must come up out of the lava shaft onto the terminal ledge (y 118+) with AP3 still running. */
+    static final String REAL = "1201-sim-s3-realbreaker";
+    static final String REAL_CHARGE = "1201-sim-s3-realbreaker-autocharge";
+
+    static void runReal(ClientGameTestContext ctx, List<String> f, boolean charge) throws Exception {
+        SimAp3Trace1112.realBreaker = true;
+        SimAp3Trace1112.autoCharge = charge;
+        SimAp3Trace1112.realBurst = !charge; // his live settings: Burst Multi Break, swap delay 1 (the Auto Charge case: aimed)
+        run(ctx, f, false, "s3-lever-jump.route.txt", "s3-merged-1201.picks.txt");
+        // The fault (12-01): the merged picks' -2,111,93 is the wall post the route's walk stops on at x -0.95; broken, he slid
+        // to x -1.70, missed the lava bounce's hole and bounced under the ceiling. The Breaker must break -2,111,91 (the route
+        // goes into it) and leave -2,111,93 standing.
+        List<String> all = LogTap.since(mark);
+        int end = 0;
+        while (end < all.size() && !all.get(end).contains("[AP3] Stopped")) {
+            end++;
+        }
+        List<String> log = all.subList(0, end); // while AP3 ran (the test stops it at the end)
+        boolean dug91 = log.stream().anyMatch(l -> l.contains("START_DESTROY_BLOCK sent: pos=-2, 111, 91 "));
+        boolean dug93 = log.stream().anyMatch(l -> l.contains("START_DESTROY_BLOCK sent: pos=-2, 111, 93 "));
+        double westmost = SNAPS.stream().filter(s -> s.z() > 90.5 && s.z() < 94 && s.y() < 112).mapToDouble(Snap::x).min().orElse(0);
+        System.out.println("[" + NAME + "] shaft walls: dug -2,111,91 " + dug91 + ", dug -2,111,93 " + dug93
+                + String.format(Locale.ROOT, ", westmost x in the shaft %.2f", westmost));
+        SimBossTests.expect(f, "Breaker Aura broke -2,111,91 (the route goes into it)", dug91, true);
+        SimBossTests.expect(f, "Breaker Aura left -2,111,93 standing (the route's walk stops on its post)", dug93, false);
+        SimBossTests.expect(f, "he stayed east of x -1.45 in the shaft (westmost " + String.format(Locale.ROOT, "%.2f", westmost) + ")",
+                westmost > -1.45, true);
+        String c = "Blink Charge charging when AP3 went on: " + SimAp3Trace1112.chargingAtStart;
+        System.out.println("[" + NAME + "] " + c);
+        if (charge && !SimAp3Trace1112.chargingAtStart) {
+            System.out.println("[" + NAME + "] NOTE Auto Charge did not charge in the boss (accharge-noboss behavior)");
+        }
+        double top = SNAPS.stream().filter(s -> s.x() < 0.5 && s.z() > 86 && s.z() < 93).mapToDouble(Snap::y).max().orElse(0);
+        SimBossTests.expect(f, "highest point in the lava shaft >= 118 (he came up onto the terminal ledge)", top >= 118, true);
+    }
+
     static void run(ClientGameTestContext ctx, List<String> f, boolean strict) throws Exception {
+        run(ctx, f, strict, "s3-lever-jump.route.txt", "s3-lever-jump.picks.txt");
+    }
+
+    static void run(ClientGameTestContext ctx, List<String> f, boolean strict, String routeRes, String picksRes) throws Exception {
         Path tmp = Files.createTempDirectory("s3verify1201");
         Path route = tmp.resolve("route.json"), picks = tmp.resolve("picks.txt");
-        for (String[] r : new String[][]{{"s3-lever-jump.route.txt", "route.json"}, {"s3-lever-jump.picks.txt", "picks.txt"}}) {
+        for (String[] r : new String[][]{{routeRes, "route.json"}, {picksRes, "picks.txt"}}) {
             try (InputStream in = SimS3Verify1201.class.getResourceAsStream("/testkit-fixtures/sim-s3/" + r[0])) {
                 if (in == null) {
                     f.add("fixture " + r[0] + " is missing from the testkit jar");
@@ -190,6 +236,13 @@ final class SimS3Verify1201 {
         System.out.println("[" + NAME + "] EVENT TICKS: low lever click " + lowClick + " (block flipped " + lowState + "), high lever click "
                 + highClick + " (block flipped " + highState + "), boom use " + boom + " (gate chat " + gateChat + "), leap use " + leap
                 + " (menu click " + menuClick + ", on the Mage's spot " + landed + "), section 4 from " + section4 + ", use_item ticks " + useItems);
+        StringBuilder shaft = new StringBuilder();
+        for (Snap s : SNAPS) {
+            if (s.x() < 1.5 && s.z() < 96 && s.z() > 86) {
+                shaft.append(String.format(Locale.ROOT, " t%d:%.2f,%.2f,%.2f", s.tick(), s.x(), s.y(), s.z()));
+            }
+        }
+        System.out.println("[" + NAME + "] SHAFT" + shaft);
         for (Snap s : SNAPS) {
             if (!s.wire().isEmpty()) {
                 System.out.println("[" + NAME + "] t" + s.tick() + " " + String.format(Locale.ROOT, "%.2f,%.2f,%.2f", s.x(), s.y(), s.z()) + " sec" + s.section() + " " + s.wire());
