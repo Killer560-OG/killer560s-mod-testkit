@@ -227,6 +227,7 @@
 			"dev.testkit.gametest.SimBlockInstaClearTests",
 			"dev.testkit.gametest.SimPlannerGapsTests",
 			"dev.testkit.gametest.SimStrandCagesTests",
+			"dev.testkit.gametest.SimMushroomNoWayOut1202Tests",
 			"dev.testkit.gametest.SimRouteStopPocket1130Tests",
 			"dev.testkit.gametest.SimImapGapTests",
 			"dev.testkit.gametest.SimImapNookTests",
