@@ -4824,22 +4824,20 @@ final class HxBloodCampCases {
             boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
             // ATTACK needs his crosshair on an entity within his reach (3 blocks; the husk is 9 away): an INVISIBLE NoAI zombie 1.6
             // blocks ahead on his look (an invisible thing never holds the Trigger Bot's line of fire; a visible one would).
-            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
-                nextServerStep = i -> {
-                    if (i == 0) {
-                        Vec3 end = c.onClient(mc -> endVector());
-                        Vec3 eye = c.onClient(mc -> mc.player.getEyePosition());
-                        // No Rotate never turns the camera: the crosshair target is on his own look, not toward the mob.
-                        Vec3 dir = who == 2 ? c.onClient(mc -> mc.player.getLookAngle()) : end.add(0, 1.4, 0).subtract(eye).normalize();
-                        Vec3 at = eye.add(dir.scale(1.6));
-                        c.server().command(String.format(Locale.ROOT, "summon zombie %.3f %.3f %.3f {Tags:[\"bc1015\"],NoAI:1b,"
-                                + "NoGravity:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,active_effects:[{id:\"minecraft:invisibility\",duration:99999,show_particles:0b}]}", at.x, at.y - 1.0, at.z));
-                    } else if (mode == 3) {
-                        // he walks out of the corner and back: the mob stays in his crosshair
-                        c.server().command("execute as @p at @s anchored eyes positioned ^ ^ ^1.6 run tp @e[type=zombie,tag=bc1015,limit=1] ~ ~-1 ~");
-                    }
-                };
-            }
+            java.util.function.IntConsumer attackStep = act != dev.testkit.gametest.SameTick.Act.ATTACK ? null : i -> {
+                if (i == 0) {
+                    Vec3 end = c.onClient(mc -> endVector());
+                    Vec3 eye = c.onClient(mc -> mc.player.getEyePosition());
+                    // No Rotate never turns the camera: the crosshair target is on his own look, not toward the mob.
+                    Vec3 dir = who == 2 ? c.onClient(mc -> mc.player.getLookAngle()) : end.add(0, 1.4, 0).subtract(eye).normalize();
+                    Vec3 at = eye.add(dir.scale(1.6));
+                    c.server().command(String.format(Locale.ROOT, "summon zombie %.3f %.3f %.3f {Tags:[\"bc1015\"],NoAI:1b,"
+                            + "NoGravity:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,active_effects:[{id:\"minecraft:invisibility\",duration:99999,show_particles:0b}]}", at.x, at.y - 1.0, at.z));
+                } else if (mode == 3) {
+                    // he walks out of the corner and back: the mob stays in his crosshair
+                    c.server().command("execute as @p at @s anchored eyes positioned ^ ^ ^1.6 run tp @e[type=zombie,tag=bc1015,limit=1] ~ ~-1 ~");
+                }
+            };
             boolean firstWave = c.onClient(mc -> (Boolean) Mod.staticCall("bloodcamp.BloodCampMoveTimer", "isFirstSpawns"));
             int closeAt = (firstWave ? 40 : 0) + 30;
             st = c.onClient(mc -> dev.testkit.gametest.SameTick.start(act,
@@ -4855,6 +4853,8 @@ final class HxBloodCampCases {
             String heldReport = null;
             for (int run = 0; run < (tp ? 3 : 2); run++) { // the second run of the feature right after the first
                 final int runNo = run;
+                int done0 = tpTick.done();
+                nextServerStep = attackStep; // per run: trip() clears it and kills its target (run 2 had none until 12-02)
                 if (tp) {
                     c.onClient(mc -> {
                         h.reset();
@@ -4863,10 +4863,10 @@ final class HxBloodCampCases {
                         }
                         return null;
                     });
-                    // per run: trip() clears it. Held runs: every tick until three clicks were held, then two in five. No Rotate
-                    // turns in one tick and clicks in the next, so it needs two free ticks in a row (two in three left it none).
+                    // Two ticks in three. No Rotate turns in one tick and clicks in the next, so its held runs need two free ticks
+                    // in a row: every tick until three clicks were held, then two in five.
                     nextServerStep = i -> {
-                        if (i >= 30 && (runNo == 2 ? i % 3 != 0 : h.held() < 3 || i % 5 < 2)) {
+                        if (i >= 30 && (runNo == 2 || who != 2 ? i % 3 != 0 : h.held() < 3 || i % 5 < 2)) {
                             c.server().command("execute at @p run tp @p ~ ~ ~");
                         }
                     };
@@ -4909,6 +4909,8 @@ final class HxBloodCampCases {
                     c.check(keyAt[0] >= 0 && keyAt[1] == keyAt[0], "his keys were held but Move Around still pressed keys (" + keyAt[0] + " -> " + keyAt[1] + ")");
                 }
                 clicks += acted;
+                c.note(act + " run " + (run + 1) + ": his own action went in " + (tpTick.done() - done0) + " time(s)");
+                c.check(attackStep == null || tpTick.done() > done0, "ATTACK run " + (run + 1) + ": he never had an entity in his crosshair (nothing tested)");
                 if (tp) {
                     String r = c.onClient(mc -> h.report());
                     c.note("TP run " + (run + 1) + (run == 2 ? " (control, the gate's quiet tick lifted): " : ": ") + r);
