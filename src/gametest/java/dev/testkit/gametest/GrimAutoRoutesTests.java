@@ -7580,7 +7580,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * and the node's use (a swap shares it too, as batpresent's does). The server emulates no kill: the node ends on its attack ticks,
      * GrimAC (default and experimental) must stay silent.
      */
-    private static void caseBatBoth(Session c, dev.testkit.gametest.SameTick.Act act, boolean inBlast) {
+    private static void caseBatBoth(Session c, dev.testkit.gametest.SameTick.Act actIn, boolean inBlast) {
+        // his right click as vanilla sends it (use_item_on then use_item on a block): a bare use_item before the node's block click is PacketOrderN
+        final dev.testkit.gametest.SameTick.Act act = actIn == dev.testkit.gametest.SameTick.Act.USE
+                ? dev.testkit.gametest.SameTick.Act.USE_CLICK : actIn;
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
