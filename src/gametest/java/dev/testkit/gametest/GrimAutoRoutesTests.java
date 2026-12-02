@@ -374,6 +374,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     s.test("62-argrim-1127-chainalways-path-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
                             c -> caseChainAlways(c, true, 150, a, null));
                 }
+                // mod arwarp20-1202: the same path chain with a chest click unpaired (Secret Aura's click, the AOTV in hand).
+                // 62-argrim-1202-unpaired-same-use, 62-argrim-1202-unpaired-same-openclick, 62-argrim-1202-unpaired-same-attack,
+                // 62-argrim-1202-unpaired-same-swap, 62-argrim-1202-unpaired-same-tp
+                s.test("62-argrim-1202-unpaired-path", c -> caseChainAlways(c, true, 150, null, null, true));
+                s.test("62-argrim-1202-unpaired-correction", c -> caseChainAlways(c, true, 150, null, "correction", true));
+                for (dev.testkit.gametest.SameTick.Act a : List.of(
+                        dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.OPEN_CLICK,
+                        dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP,
+                        dev.testkit.gametest.SameTick.Act.TP)) {
+                    s.test("62-argrim-1202-unpaired-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
+                            c -> caseChainAlways(c, true, 150, a, null, true));
+                }
                 s.test("62-argrim-1127-chainalways-nodes-same-swap", c -> caseChainAlways(c, false, 150,
                         dev.testkit.gametest.SameTick.Act.SWAP, null));
             }
@@ -4436,6 +4448,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * line, alarm), the route must not stop, and it must still reach the end.
      */
     private static void caseChainAlways(Session c, boolean path, int ms, dev.testkit.gametest.SameTick.Act act, String twist) {
+        caseChainAlways(c, path, ms, act, twist, false);
+    }
+
+    /**
+     * {@code click} (62-argrim-1202-unpaired-*, mod arwarp20-1202): the start node awaits a secret, and the chest two blocks
+     * west is clicked with the AOTV in hand, so a block click is unpaired for the whole chain. It must still chain; only
+     * a hop whose heard look meets the arena wall within reach (the corners) is held, one tick for the turn.
+     */
+    private static void caseChainAlways(Session c, boolean path, int ms, dev.testkit.gametest.SameTick.Act act, String twist,
+            boolean click) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
@@ -4453,8 +4475,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 n.add(ew(pts[i][0], pts[i][1], to[0], to[1], i == 0));
             }
         }
+        if (click) {
+            n.get(0).addProperty("awaitEnabled", true);
+            n.get(0).addProperty("await", "SECRET");
+            n.get(0).addProperty("amount", 1);
+            setBlocks(ctx, Map.of(new int[]{4, F, 6}, "minecraft:chest"));
+        }
         writeRoute(ctx, n);
-        String tag = (path ? "path" : "nodes") + " " + ms + " ms" + (act == null ? "" : " same-" + act)
+        String tag = (click ? "unpaired " : "") + (path ? "path" : "nodes") + " " + ms + " ms" + (act == null ? "" : " same-" + act)
                 + (twist == null ? "" : " " + twist);
         boolean plain = act == null && twist == null;
         boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
@@ -4482,6 +4510,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             long m = LogTap.mark();
             startSampling(ctx);
             warpOnto(ctx, 6.5, 10.5, 6, 6);
+            if (click) {
+                ctx.waitTicks(12);   // landed and standing: a sneaking click would not open the chest
+                // His action must meet the route's warps, so it is armed below; the route waits on this click.
+                check(LogTap.since(m).stream().noneMatch(l -> l.contains("(path warp ")), tag + ": the path flew before the chest click");
+            }
             // Armed once the route runs: his own hand warp onto the start node is not the route's.
             ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
             if (act != null) {
@@ -4492,6 +4525,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 if (act == dev.testkit.gametest.SameTick.Act.USE) {
                     st.allow(4);   // his use with the AOTV in hand is his own warp: a few among the chain's
                 }
+            }
+            if (click) {
+                rightClick(ctx, 4, F, 6, Direction.UP);
+                check(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.util.RightClick", "unpaired")),
+                        tag + ": no block click was unpaired - nothing tested");
+                ctx.runOnClient(mc -> {
+                    if (mc.player.containerMenu != mc.player.inventoryMenu) {
+                        mc.player.closeContainer();
+                    }
+                });
             }
             String third = path ? "(path warp " : "ETHERWARP acted";
             if (tp || twist != null) {
@@ -4547,6 +4590,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.note(line);
             // A pair's last hop and the chain's last node wait for their landing: 10 chainable gaps of 11 as a path, 11 as nodes.
             int chainable = path ? pts.length - 2 : pts.length - 1;
+            if (click) {
+                // Two of the corners chain too, a tick later each: the wall is in the heard look there, so the body turns first.
+                chainable -= 2;
+            }
             check(chained > 0 && chain.usesBeforeLanding() > 0, tag + ": no warp went out before the previous landing - "
                     + "nothing was chained (chained " + chained + ", gaps " + chain.gaps() + ")");
             check(!stopLine, tag + ": the route logged a stop");
