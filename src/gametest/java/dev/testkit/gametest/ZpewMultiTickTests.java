@@ -760,7 +760,16 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
                 server.sync(40);
                 ctx.waitTicks(10);
                 if (cheat) {
-                    // warps 1-2 on the floor (8 apart), warp 3 on the slab top where the ray meets it, 4 and 5 chained 8 on
+                    // Derived from the build, not from a run: sneaking eye = feet + 1.27, pitch 9.02 (tan 0.1587 = 1.27 / 8), ray
+                    // 3D range 57 + tuners (>= 57). Floor top y 151 (stone y 150) ends in cell x+16; slab top y 145 from x+60.
+                    // Warp 1 from x+0.5 (eye 152.27): drops 1.27 to the floor top at x+8.0 -> cell 8 -> lands 8.5. Warp 2 from
+                    // 8.5 (feet 151.05, eye 152.32): drops 1.32 -> 8.3 on -> x+16.8 -> cell 16 (the last floor cell) -> 16.5.
+                    // Warp 3 from 16.5: no floor past cell 16 (air cleared), the ray passes over the slab edge (60: y 145.4) and
+                    // meets its top at 7.32 drop / 0.1587 = 46.1 on -> x+62.6 -> cell 62 -> 62.5 (46.7 along the ray, in range):
+                    // the 46-block step is the empty gap past the floor, not a model quirk. Warps 4, 5: 1.32 / 0.1587 = 8.3 -> 70.5, 78.5.
+                    // Hypixel's rule (ray from the sneaking eye to the first solid block within range, land on its top with two
+                    // clear blocks above) gives the same cells; this server's etherwarp emulation only follows that rule, so the
+                    // numbers prove the mod and the rule agree, not Hypixel itself.
                     landings = new double[]{8.5, 16.5, 62.5, 70.5, 78.5};
                     try {
                         problems.addAll(shot(ctx, server, hx, scenario, who, lat, "wpt-5 ground in the ray", SHORT_LANE,
