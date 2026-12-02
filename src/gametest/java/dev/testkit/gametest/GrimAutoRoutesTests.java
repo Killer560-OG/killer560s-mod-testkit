@@ -3061,9 +3061,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // Judged at the end, so a flag or a correction is never hidden behind it.
             if (fallStart < 0 || landTick < 0) {
                 timing = "no fall or no landing in the samples (start " + fallStart + ", land tick " + landTick + ")";
-            } else if (act != A && act != dev.testkit.gametest.SameTick.Act.TP && (stops > 0 || landTick - fallStart > 19)) {
-                // Not his left click every third tick (the breaker gives up that tick's dig, two digs in three ticks cannot
-                // keep up with the fall) nor a server teleport mid-fall (it moves him back): both are timed and printed only.
+            } else if (landTick - fallStart > (act == A ? 24 : 19) || (act != A && stops > 0)) {
+                // His separate left clicks on an entity every third tick each take that tick's dig (an attack and a START in
+                // one tick are GrimAC MultiActionsF), so two digs in three ticks fall behind him and he stands once: 24.
                 timing = "the fall stopped " + stops + " tick(s) on column blocks still in his world and took "
                         + (landTick - fallStart) + " ticks for 13 blocks (free fall 18-19)";
             }
