@@ -139,5 +139,6 @@ final class ShotCd1130Cases {
         // shot (which has no arrow of its own) is the one left with the back-off
         run(5, 2, 0, i -> i == 0 ? 9 : -1, 9999, 0);
         c.eq("late arrow of shot 0 undoes its own no-arrow verdict, shot 1 (no arrow) keeps its own", 1, backoff());
+        reset(); // later cases in this client start from the base interval
     }
 }
