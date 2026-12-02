@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T17:56:57",
- "modSource": "lane-aura-rotate-modes-1130",
- "modGitSha": "9cbd1e5f4ad87cc305180767e955cb977b373182",
+ "generatedAt": "2026-12-01T18:04:06",
+ "modSource": "lane-simfire-1201",
+ "modGitSha": "d2d3caf1bb1465edee9d1e638df7f55053b0c1a5",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
