@@ -277,6 +277,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxNoLocraw1115Cases.register(s);
                     HxMapCycler1118Cases.register(s);
                     HxMapScan1129Cases.register(s); // 1129-hx-mapscan-* (mod mapscan-trap-1129)
+                    HxMapGridTransfer1202Cases.register(s); // 1202-hx-mapgrid-transfer-*
                 });
     }
 }
