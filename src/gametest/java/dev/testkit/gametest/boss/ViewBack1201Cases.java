@@ -89,9 +89,11 @@ final class ViewBack1201Cases {
             Object bodyAim = newOwner("util.BodyAim", (Runnable) () -> { });
             Object turnFirst = newOwner("util.TurnFirst", (Runnable) () -> { }, (java.util.function.BooleanSupplier) () -> true);
             int flags0 = c.scenario().flags().size();
+            // His attack from the BodyAim's turned body (ticks 1-7) is the BodyAim owner's own Hitboxes flag, not the hand-back's: it starts at tick 8, once the BodyAim has given back.
+            boolean tfAttack = act == SameTick.Act.ATTACK && kind.equals("tf");
             WireCapture.describe = ViewBack1201Cases::describe;
             WireCapture.start();
-            if (act != null) {
+            if (act != null && !tfAttack) {
                 // The feature's packet: the hand-back look (the body coming onto his final view).
                 int every = act == SameTick.Act.ATTACK && kind.equals("tf") ? 3 : 1; // an attack every tick would hold the aura's turn
                 st = c.onClient(mc -> SameTick.start(act, every,
@@ -107,6 +109,10 @@ final class ViewBack1201Cases {
             float[] cam = {cam0[0], cam0[1]};
             for (int t = 0; t < TICKS; t++) {
                 final int tick = t;
+                if (tfAttack && t == 8) {
+                    st = c.onClient(mc -> SameTick.start(act, 3, p -> p instanceof ServerboundMovePlayerPacket m && m.hasRotation()
+                            && Math.abs(Mth.wrapDegrees(m.getYRot(0f) - exp[0])) < 0.05f, 4, 5));
+                }
                 if (act == SameTick.Act.TP && t >= 3) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
