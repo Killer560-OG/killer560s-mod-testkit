@@ -269,6 +269,34 @@ final class HxP3ChatCases {
                 endP3(c);
             }
         });
+        // He waits in S3 while teammates finish S1: their (n/7) lines are S1's; his own device line there is S3's.
+        s.test("1202-hx-p3-s1-from-s3", c -> {
+            dungeon(c);
+            String self = self(c);
+            try (Settings st = new Settings(c)) {
+                st.custom(() -> Mod.set(CFG, "setEnabled", true), () -> Mod.set(CFG, "setEnabled", false));
+                c.server().command("forceload add -3 91 1 95");
+                c.server().sync(20);
+                c.server().command("fill -3 117 91 1 117 95 minecraft:stone");
+                c.server().command("tp " + self + " -1.5 118 93.5");
+                c.waitUntil("standing in S3", mc -> mc.player.position().distanceToSqr(-1.5, 118, 93.5) < 0.01 && mc.player.onGround(), 100);
+                c.hx().chat(GOLDOR);
+                waitRow(c, "Terminals", "Terminals 0/4");
+                c.hx().chat("HxMateA activated a terminal! (1/7)");
+                waitRow(c, "Terminals", "Terminals 1/4");
+                c.hx().chat(self + " completed a device! (1/7)");
+                c.ctx().waitTicks(10);
+                c.check(hud(c).contains("Device 0/1"), "his own S3 device line filled S1's row: " + hud(c));
+                for (int i = 2; i <= 7; i++) {
+                    c.hx().chat("HxMateA activated a terminal! (" + i + "/7)");
+                }
+                c.waitUntil("S1 done", mc -> (Boolean) Mod.staticCall("leveraura.P3SectionTracker", "sectionDone", 1), 60);
+            } finally {
+                endP3(c);
+                c.server().command("tp " + self + " -419.5 151 -419.5");
+                c.server().command("forceload remove -3 91 1 95");
+            }
+        });
         // S3 worked while S2 is unfinished: its (n/7) lines are S3's, and must not fill S2's rows (the sim's 'Terminals 4/5').
         s.test("1117-hx-p3-early-section", c -> {
             dungeon(c);
