@@ -44,7 +44,12 @@ public class SimFirstTripPrerun1126Tests implements FabricClientGameTest {
     private static final String NONE_CASE = "1126-sim-ac-firsttrip-prerun";
     private static final String DOOR_CASE = "1126-sim-ac-firsttrip-prerun-door";
     private static final String FLOORS_CASE = "1202-sim-ac-firsttrip-floors";
-    private static final int FLOORS = 8;
+    /**
+     * Seeds found by 1202-sim-ac-seedscan (800 layouts, recency emptied): the first four make a floor of 23 rooms and 22 doors
+     * whose blood door is cell 113 (the floor of the 12-02 failure), the last two have it at cell 67 (the floor origin passed).
+     */
+    private static final long[] FLOORS_SEEDS = {12020138L, 12020213L, 12020527L, 12020627L, 12020019L, 12020172L};
+    private static final int FLOORS = FLOORS_SEEDS.length;
     private static final String SCAN_CASE = "1202-sim-ac-seedscan";
     private static final int SCAN_SEEDS = 800;
     private static final String SIM_RUN = "com.killer560.hub.roomsim.SimRun";
@@ -116,7 +121,7 @@ public class SimFirstTripPrerun1126Tests implements FabricClientGameTest {
         if (!Scenario.skip(FLOORS_CASE)) {
             // One case per seeded floor, recency emptied: the same floors on every jar, so a branch and origin compare floor by floor.
             for (int i = 1; i <= FLOORS; i++) {
-                SimGreenStart1122Tests.seedOverride = 1202_0001L + i;
+                SimGreenStart1122Tests.seedOverride = FLOORS_SEEDS[i - 1];
                 System.out.println("[floors] seed " + SimGreenStart1122Tests.seedOverride + " begin");
                 run(ctx, FLOORS_CASE + "-" + i, "NONE", false, failed);
             }
