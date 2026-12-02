@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-01T18:42:58",
- "modSource": "lane-bw7dig-1201",
- "modGitSha": "1a3001b66e38b169371194bcec5464db7d65d66c",
+ "generatedAt": "2026-12-01T19:18:20",
+ "modSource": "lane-invwalk-main-1201",
+ "modGitSha": "9e926645f1cd82d75eb84b3c43fcd8a76698e7db",
  "modSourceDirty": false,
  "count": 1001,
  "byKind": {
