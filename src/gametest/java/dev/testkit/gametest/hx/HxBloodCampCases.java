@@ -4825,7 +4825,7 @@ final class HxBloodCampCases {
                     // a teleport packet in every tick round the feature's click moments: his accept goes out beside the feature's click.
                     // Every other tick met none of them since bloodcamp-move-1129 (1118-same-bloodaura-rotate-tp on origin: feature ticks
                     // 14, his 31, SHARED 0, the feature's first tick right after one of his); the case note lists the feature's ticks.
-                    if (who == 0 ? i >= 10 && i % 3 == 0 : i >= 30 && i <= 90) {
+                    if (who == 0 ? i >= 10 && i % 3 == 0 : i >= 30) {
                         c.server().command("execute at @p run tp @p ~ ~ ~");
                     }
                 };
