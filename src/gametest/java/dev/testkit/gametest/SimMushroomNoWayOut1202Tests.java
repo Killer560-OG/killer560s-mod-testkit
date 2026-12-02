@@ -24,6 +24,8 @@ public class SimMushroomNoWayOut1202Tests implements FabricClientGameTest {
     static final String NAME = "1202-sim-mushroom-nowayout";
     /** banners-pocket-1202: the same floor machinery, a start-node trip begun from a closed pocket three blocks off the node. */
     static final String BANNERS = "1202-sim-banners-pocket";
+    /** The Autopilot started from that pocket: one search per target, and no room left out for good for a pocket's sake. */
+    static final String TRIPS = "1202-sim-banners-pocket-trips";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String EXECUTOR = "com.killer560.hub.livemap.autoclear.ClearExecutor";
@@ -32,7 +34,7 @@ public class SimMushroomNoWayOut1202Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        for (String name : new String[]{NAME, BANNERS}) {
+        for (String name : new String[]{NAME, BANNERS, TRIPS}) {
             one(ctx, name);
         }
     }
@@ -72,9 +74,9 @@ public class SimMushroomNoWayOut1202Tests implements FabricClientGameTest {
         String routesBefore = null;
         try {
             routesBefore = java.nio.file.Files.exists(routesFile) ? java.nio.file.Files.readString(routesFile) : null;
-            SimPlannerGapsTests.buildFloor(ctx, NAME, NAME.equals(BANNERS) ? SimAcHypeHops1127Tests.CODE : SimAcKillPlanTests.CODE);
-            if (NAME.equals(BANNERS)) {
-                banners(ctx, failures);
+            SimPlannerGapsTests.buildFloor(ctx, NAME, !NAME.equals(TRIPS) && !NAME.equals(BANNERS) ? SimAcKillPlanTests.CODE : SimAcHypeHops1127Tests.CODE);
+            if (NAME.equals(BANNERS) || NAME.equals(TRIPS)) {
+                banners(ctx, failures, NAME.equals(TRIPS));
             } else {
                 body(ctx, failures);
             }
@@ -222,7 +224,7 @@ public class SimMushroomNoWayOut1202Tests implements FabricClientGameTest {
      * (BOOM, 20.5 69 17.5) three blocks off, and the planner called that "already there": the trip ended short, the
      * start never armed, and every trip after it failed from the pocket. The trip must not end as "already there".
      */
-    private static void banners(ClientGameTestContext ctx, List<String> failures) {
+    private static void banners(ClientGameTestContext ctx, List<String> failures, boolean trips) {
         SimAutopilotTests.Status room = null;
         for (SimAutopilotTests.Status s : ctx.computeOnClient(SimAutopilotTests::readStatus)) {
             if (s.name().equals("Banners")) {
@@ -270,6 +272,31 @@ public class SimMushroomNoWayOut1202Tests implements FabricClientGameTest {
             return;
         }
         long mark = LogTap.mark();
+        if (trips) {
+            ctx.runOnClient(mc -> {
+                Object as = ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig");
+                Object solo = ModUnderTest.enumValue("com.killer560.hub.autosecret.AutoSecretConfig$RunMode", "SOLO");
+                ModUnderTest.call(as, "setRunMode", new Class<?>[]{solo.getClass()}, new Object[]{solo});
+                ModUnderTest.set(as, "setChatFeedback", true);
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", true);
+            });
+            boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                    "com.killer560.hub.autosecret.AutoSecretFeature", "startAutopilot"));
+            ctx.waitTicks(300);
+            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autosecret.AutoSecretFeature", "stop",
+                    new Class<?>[]{String.class, boolean.class}, new Object[]{"test over", true}));
+            List<String> log = LogTap.since(mark);
+            long out = log.stream().filter(l -> l.contains("(no etherwarp path) - leaving it out")).count();
+            long failed = log.stream().filter(l -> l.contains("trip to ") && l.contains("(no etherwarp path)")).count();
+            println(TRIPS, "autopilot started " + started + ", no-path trips " + failed + ", rooms left out for no path " + out);
+            if (!started) {
+                failures.add("Dungeon Autopilot refused to start");
+            }
+            if (out > 0) {
+                failures.add(out + " target(s) left out for good over a no-path failure from the pocket");
+            }
+            return;
+        }
         boolean warping = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AR, "warpToStartNode",
                 new Class<?>[]{SimTrapRoutes1121Tests.layoutClass(), int.class},
                 new Object[]{ModUnderTest.staticCall(LAYOUT, "capture"), id}));
