@@ -43,6 +43,8 @@ public class SimFirstTripPrerun1126Tests implements FabricClientGameTest {
 
     private static final String NONE_CASE = "1126-sim-ac-firsttrip-prerun";
     private static final String DOOR_CASE = "1126-sim-ac-firsttrip-prerun-door";
+    private static final String FLOORS_CASE = "1202-sim-ac-firsttrip-floors";
+    private static final int FLOORS = 8;
     private static final String SIM_RUN = "com.killer560.hub.roomsim.SimRun";
     private static final String EXECUTOR = "com.killer560.hub.livemap.autoclear.ClearExecutor";
     private static final String PILOT = "com.killer560.hub.autosecret.DungeonsAutopilot";
@@ -63,7 +65,7 @@ public class SimFirstTripPrerun1126Tests implements FabricClientGameTest {
         boolean none = !Scenario.skip(NONE_CASE);
         boolean door = !Scenario.skip(DOOR_CASE);
         // "1126-sim-ac-firsttrip-prerun" selects both names (substring match); "-door" alone selects only the door row.
-        if (!none && !door) {
+        if (!none && !door && Scenario.skip(FLOORS_CASE)) {
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -105,6 +107,15 @@ public class SimFirstTripPrerun1126Tests implements FabricClientGameTest {
         List<String> failed = new ArrayList<>();
         if (none) {
             run(ctx, NONE_CASE, "NONE", false, failed);
+        }
+        if (!Scenario.skip(FLOORS_CASE)) {
+            // One case per seeded floor, recency emptied: the same floors on every jar, so a branch and origin compare floor by floor.
+            for (int i = 1; i <= FLOORS; i++) {
+                SimGreenStart1122Tests.seedOverride = 1202_0001L + i;
+                System.out.println("[floors] seed " + SimGreenStart1122Tests.seedOverride + " begin");
+                run(ctx, FLOORS_CASE + "-" + i, "NONE", false, failed);
+            }
+            SimGreenStart1122Tests.seedOverride = 0;
         }
         if (door) {
             run(ctx, DOOR_CASE, "DOOR", true, failed);
