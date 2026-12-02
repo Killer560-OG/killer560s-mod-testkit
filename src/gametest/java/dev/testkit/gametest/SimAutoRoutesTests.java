@@ -105,7 +105,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     private static final String[] CASES = {"96-ar-add", "96-ar-play", "96-ar-interact", "96-ar-await",
             "96-ar-awaitskip", "96-ar-leverwp", "96-ar-complete", "96-ar-mimic",
             "96-ar-crypt", "96-ar-breaker", "96-ar-breakerwait", "96-ar-vanillabreak", "96-ar-pingpong", "96-ar-chain", "96-ar-stackorder", "96-ar-crypthold",
-            "96-ar-1128-cryptnokill",
+            "96-ar-1128-cryptnokill", "96-ar-1202-cryptlever",
             // sim-crypt-prince-1129: One Try / Skip Kills act only on a Master Mode floor, never the sim's F7 clear
             "96-ar-1129-simskipkills",
             "96-ar-charges", "96-ar-museum",
@@ -469,6 +469,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1201-both-sceptre-out" -> caseWeaponBoth(ctx, "sceptre-out", 23, "Spirit Sceptre", "Spirit Sceptre", false);
                         case "96-ar-1201-both-lowmana" -> caseWeaponBoth(ctx, "lowmana", 18, "Spirit Sceptre", "Spirit Sceptre", true);
                         case "96-ar-1128-cryptnokill" -> caseCryptNoKill(ctx);
+                        case "96-ar-1202-cryptlever" -> caseCryptLever(ctx);
                         case "96-ar-1129-simskipkills" -> caseSimSkipKills(ctx);
                         case "96-ar-1013-breakerfall" -> caseBreakerFall(ctx);
                         case "96-ar-1201-spider-burst" -> caseBreakerSpiderBurst(ctx);
@@ -7500,6 +7501,64 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 }
                 waitFor(ctx, 40, () -> !running(ctx));
                 stopRoute(ctx);
+            }
+        } finally {
+            try {
+                stopRoute(ctx);
+            } catch (Throwable ignored) {
+                // the resets below matter more
+            }
+            clearCryptMobs(ctx);
+            ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks",
+                    new Class<?>[]{int.class}, new Object[]{100}));
+        }
+    }
+
+    /**
+     * 96-ar-1202-cryptlever (killmiss-1202, his Mines 13:40:35: "it just keeps flicking the lever instead of actually being
+     * able to kill the mobs"): a crypt node whose feet cell holds a lever, a chest or a button. The held use at pitch 90.0
+     * meets that block, vanilla sends only the block click for it ("This lever has already been used.") and the Hyperion
+     * never acts, for the whole attack time. With a crypt mob beside him the node must kill it, and the server must
+     * hear a use_item (a use with no block click paired to the switch) while it holds.
+     */
+    private void caseCryptLever(ClientGameTestContext ctx) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        giveSlot(ctx, 4, "HYPERION");
+        setArEnum(ctx, "setCryptWeapon", "CryptWeapon", "HYPERION");
+        ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks",
+                new Class<?>[]{int.class}, new Object[]{30}));
+        BlockState[] under = {Blocks.LEVER.defaultBlockState(), Blocks.CHEST.defaultBlockState(),
+                Blocks.STONE_BUTTON.defaultBlockState()};
+        String[] names = {"lever", "chest", "button"};
+        try {
+            for (int i = 0; i < under.length; i++) {
+                int x = 8 + i * 6;
+                clearCryptMobs(ctx);
+                setBlocks(ctx, Map.of(new int[]{x, F, 16}, under[i]));
+                ctx.waitTicks(5);
+                float p = standPitch(x, 16, x, 18, 0.25);
+                writeRoute(ctx, List.of(cryptNode(x, 16, 0f, p, true, 0)));
+                ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+                tpRel(ctx, x + 0.5, 14.5, 0f, p);
+                ctx.waitTicks(10);
+                spawnCryptMob(ctx, x + 1, 17);
+                check(waitFor(ctx, 40, () -> !clientCryptMobs(ctx).isEmpty()), names[i] + ": the client never saw the crypt mob");
+                long m = LogTap.mark();
+                tpRel(ctx, x + 0.5, 16.5, 0f, p);
+                boolean ended = waitFor(ctx, 120, () -> logHas(m, "CRYPT: 1 kill(s)") || logHas(m, "up, moving on"));
+                for (String l : LogTap.since(m)) {
+                    if (l.contains("CRYPT") || l.contains("RightClick") || l.contains("held use")) {
+                        println("cryptlever " + names[i] + " log: " + l);
+                    }
+                }
+                boolean killed = logHas(m, "CRYPT: 1 kill(s)");
+                println("RESULT cryptlever [" + names[i] + " under him]: ended " + ended + ", killed " + killed);
+                check(killed, names[i] + " under the crypt node: the held Hyperion never killed the mob in reach");
+                waitFor(ctx, 40, () -> !running(ctx));
+                stopRoute(ctx);
+                setBlocks(ctx, Map.of(new int[]{x, F, 16}, Blocks.AIR.defaultBlockState()));
             }
         } finally {
             try {
