@@ -317,7 +317,8 @@ public class SimLaunchItemsTests implements FabricClientGameTest {
                 : java.util.regex.Pattern.compile("push (-?[0-9.]+) (-?[0-9.]+) (-?[0-9.]+)").matcher(burst);
         if (m == null || !m.find() || num(LAUNCH, "launches") == launched) {
             f.add("the balloon never burst beside him (fired along the run's look, not the node's south/40)");
-        } else if (!(Double.parseDouble(m.group(3)) < -1.0 && Math.abs(Double.parseDouble(m.group(1))) < 0.6)) {
+        // north (-z) from a balloon shot south; east (+x) is allowed: he runs east, so the burst lands a little behind him.
+        } else if (!(Double.parseDouble(m.group(3)) < -1.0 && Double.parseDouble(m.group(1)) > -0.6)) {
             f.add("the burst pushed him (" + m.group(1) + ", " + m.group(3) + "), not north: the balloon did not fly along the node's look");
         }
         ctx.waitTicks(40);
