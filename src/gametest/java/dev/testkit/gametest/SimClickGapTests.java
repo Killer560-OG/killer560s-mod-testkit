@@ -194,6 +194,16 @@ public class SimClickGapTests implements FabricClientGameTest {
         // ---- Interactive Map: a press, no clicks (control), then a press with a click after every hop ------------
         imapCase(ctx, failures, false);
         imapCase(ctx, failures, true);
+        // arwarp20-1202: the same trip with 150 ms of round trip, so the hops go while the warps before them are in flight. A
+        // hop judged from the stand it left got a block half there and never happened (his 12-02 run, 13:33:57).
+        ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
+        try {
+            ctx.waitTicks(10);
+            imapCase(ctx, failures, true);
+        } finally {
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
+            ctx.waitTicks(20);
+        }
     }
 
     private static void giveSceptre(ClientGameTestContext ctx) {
@@ -318,6 +328,9 @@ public class SimClickGapTests implements FabricClientGameTest {
             int corrections = (int) LogTap.since(mark).stream().filter(l -> l.contains("[Path] off the plan:")).count();
             Vec3 to = ctx.computeOnClient(mc -> mc.player.position());
             double moved = from.distanceTo(to);
+            println(label + ": trip lines: block halves sent "
+                    + LogTap.since(mark).stream().filter(l -> l.contains("sent the block half")).count() + ", held for the landing "
+                    + LogTap.since(mark).stream().filter(l -> l.contains("waiting for the landing")).count());
             ctx.runOnClient(mc -> {
                 ClickPrimer.reset();
                 HypixelUseAfterClick.reset();
