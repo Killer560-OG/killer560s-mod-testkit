@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-02T13:46:09",
- "modSource": "lane-arweapon-both-1201",
- "modGitSha": "54db3c3fe5aa005f258282ba2432ab8cf68f8052",
+ "generatedAt": "2026-12-02T17:18:27",
+ "modSource": "lane-simlight-1202",
+ "modGitSha": "9ce8e33f8f160e0be71bb4a0b2cb8490d156f1f3",
  "modSourceDirty": false,
  "count": 1004,
  "byKind": {
