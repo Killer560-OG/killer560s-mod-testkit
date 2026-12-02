@@ -58,9 +58,14 @@ public class SimLaunchItemsTests implements FabricClientGameTest {
     public void runTest(ClientGameTestContext ctx) {
         List<String> chosen = new ArrayList<>();
         for (String n : new String[]{BONZO, JERRY, SPRING, NOKB, AP3BONZO}) {
-            if (!Scenario.skip(n)) {
-                chosen.add(n);
+            if (Scenario.skip(n)) {
+                continue;
             }
+            if (n.equals(AP3BONZO) && !Ap3Crystal1109Cases.cheatBuild()) {
+                Scenario.skipped(n, "AP3 is cheat-only: a legit jar has no AP3");
+                continue;
+            }
+            chosen.add(n);
         }
         if (chosen.isEmpty()) {
             return;
