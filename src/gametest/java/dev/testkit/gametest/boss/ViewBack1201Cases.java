@@ -50,14 +50,14 @@ final class ViewBack1201Cases {
         }
     }
 
-    private static String describe(Object p) {
+    static String describe(Object p) {
         if (p instanceof ServerboundMovePlayerPacket m && m.hasRotation()) {
             return String.format(Locale.ROOT, "rot %.3f %.3f", m.getYRot(0f), m.getXRot(0f));
         }
         return p instanceof ServerboundMovePlayerPacket ? "pos" : p.getClass().getSimpleName();
     }
 
-    private static Object newOwner(String cls, Object... args) throws Exception {
+    static Object newOwner(String cls, Object... args) throws Exception {
         Class<?> c = Mod.cls(cls);
         for (java.lang.reflect.Constructor<?> k : c.getConstructors()) {
             if (k.getParameterCount() == args.length) return k.newInstance(args);
@@ -81,6 +81,10 @@ final class ViewBack1201Cases {
             if (act == SameTick.Act.ATTACK) {
                 c.server().command("summon husk 22.5 124 127.5 {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"viewback\"]}");
                 c.waitUntil("the husk under his crosshair", mc -> mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult, 100);
+            }
+            if (act == SameTick.Act.TP) {
+                ViewBackTp1202Run.run(c, kind);
+                return;
             }
             float[] cam0 = c.onClient(mc -> new float[]{mc.player.getViewYRot(1f), mc.player.getViewXRot(1f)});
             float[] exp = {cam0[0] + 5 * (float) (MX * 0.15), Mth.clamp(cam0[1] + 5 * (float) (MY * 0.15), -90f, 90f)};
@@ -113,16 +117,11 @@ final class ViewBack1201Cases {
                     st = c.onClient(mc -> SameTick.start(act, 2, p -> p instanceof ServerboundMovePlayerPacket m && m.hasRotation()
                             && Math.abs(Mth.wrapDegrees(m.getYRot(0f) - exp[0])) < 0.05f, 4, 5));
                 }
-                if (act == SameTick.Act.TP && t >= 3) {
-                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
-                }
                 c.onClient(mc -> {
                     var p = mc.player;
                     switch (kind) {
                         case "lapse" -> {
-                            // A TP case repeats the lapse every 6 ticks: whether his teleport accept lands in the hand-back's client tick depends on
-                            // where the server's teleport falls against it, so several hand-backs give it several offsets.
-                            if (tick == 0 || (act == SameTick.Act.TP && tick % 6 == 0 && tick < 18)) {
+                            if (tick == 0) {
                                 Mod.staticCall("autopuzzles.AutoPuzzleUtil", "rotateCamera", p, p.getYRot() + 150f, 30f);
                             }
                         }
@@ -132,7 +131,7 @@ final class ViewBack1201Cases {
                             if (tick >= 1) Mod.call(turnFirst, "tick", p);
                             // His attack queued at the end of the turn's tick is what puts the hand-back in the attack's tick (TurnFirst: hisAttack ends the wait),
                             // and a queued attack blocks a turn, so the aura asks every tick from 8 on: it turns on a tick with no click queued.
-                            if (tfAttack ? tick >= 8 : act == SameTick.Act.TP ? tick >= 6 : (tick == 6 || tick == 7)) {
+                            if (tfAttack ? tick >= 8 : (tick == 6 || tick == 7)) {
                                 // A box to his left-behind, off both the BodyAim's aim and his view: the aura turns to it, then clicks.
                                 Vec3 eye = p.getEyePosition();
                                 Vec3 at = eye.add(Vec3.directionFromRotation(0f, cam0[0] - 120f).scale(3.0));
