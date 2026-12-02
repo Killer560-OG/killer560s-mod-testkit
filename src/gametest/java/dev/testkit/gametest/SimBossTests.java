@@ -220,7 +220,7 @@ public class SimBossTests implements FabricClientGameTest {
                     case SimS3Verify1201.LOW_CASE -> SimS3Verify1201.runLow(ctx, f);
                     case SimS3Verify1201.HISNOW -> SimS3Verify1201.runPair(ctx, f, "s3-hisnow.route.txt");
                     case SimS3Verify1201.HISPAIR -> SimS3Verify1201.runPair(ctx, f, "s3-hispair.route.txt");
-                    case SimS3Verify1201.HISOFF -> SimS3Verify1201.run(ctx, f, false, "s3-hisnow.route.txt", "s3-merged-1201.picks.txt");
+                    case SimS3Verify1201.HISOFF -> SimS3Verify1201.runPair(ctx, f, "s3-hisnow.route.txt", false);
                     case SimS3Verify1201.HIS -> SimS3Verify1201.run(ctx, f, false, "s3-his-1201.route.txt", "s3-merged-1201.picks.txt");
                     case SimS3Verify1201.REAL -> SimS3Verify1201.runReal(ctx, f, false);
                     case SimS3Verify1201.REAL_CHARGE -> SimS3Verify1201.runReal(ctx, f, true);
