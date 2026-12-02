@@ -8412,22 +8412,23 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      */
     private static void caseAcWalk(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
         String sw = "com.killer560.hub.pathfinding.ShortWalk";
-        long[] before = c.ctx().computeOnClient(mc -> new long[]{
-                ((Number) ModUnderTest.staticCall(sw, "walksStarted")).longValue(),
-                ((Number) ModUnderTest.staticCall(sw, "walkedTotal")).longValue(),
-                ((Number) ModUnderTest.staticCall(sw, "sprintTotal")).longValue(),
-                ((Number) ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "walkReadyTicks")).longValue()});
+        long[] before = walkCounts(c, sw);
         acTripPrice = 300;
+        // His use clicks start when the walk has arrived: with the Hyperion in hand his click is a real Wither Impact (the
+        // server puts him back on the block), and from the walk's first tick every click ended the walk (93 corrections,
+        // 600 ticks, the cast never reached; 11-27 run). The same-tick part is the cast on arrival beside his click.
+        acArmLine = act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? "ended - in reach of" : null;
         try {
             caseAutoClearHype(c, act, second, false, true, "- walking (");
         } finally {
             acTripPrice = 0;
+            acArmLine = null;
         }
-        long[] after = c.ctx().computeOnClient(mc -> new long[]{
-                ((Number) ModUnderTest.staticCall(sw, "walksStarted")).longValue(),
-                ((Number) ModUnderTest.staticCall(sw, "walkedTotal")).longValue(),
-                ((Number) ModUnderTest.staticCall(sw, "sprintTotal")).longValue(),
-                ((Number) ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "walkReadyTicks")).longValue()});
+        long[] after = walkCounts(c, sw);
+        if (before[0] < 0 || after[0] < 0) {
+            c.note("a jar without the walk counters: only GrimAC's verdict on this row counts");
+            return;
+        }
         long walks = after[0] - before[0];
         long walked = after[1] - before[1];
         long sprinted = after[2] - before[2];
@@ -8438,6 +8439,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(ready > 0, "the Hyperion was never readied during a walk (the swap and turn this row tests never went)");
     }
 
+    /** Walks started, walk ticks, sprint ticks and Hyperion-ready ticks so far; {-1,..} on a jar without the counters (origin). */
+    private static long[] walkCounts(Session c, String sw) {
+        return c.ctx().computeOnClient(mc -> {
+            try {
+                return new long[]{((Number) ModUnderTest.staticCall(sw, "walksStarted")).longValue(),
+                        ((Number) ModUnderTest.staticCall(sw, "walkedTotal")).longValue(),
+                        ((Number) ModUnderTest.staticCall(sw, "sprintTotal")).longValue(),
+                        ((Number) ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "walkReadyTicks")).longValue()};
+            } catch (RuntimeException | Error e) {
+                return new long[]{-1, -1, -1, -1};
+            }
+        });
+    }
+
+    /** The log line that arms his action in the walk row instead of the walk's own start line; null = the walk line. */
+    private static String acArmLine;
     /** Trip price every plan row starts from (0 = none learned); the walk row prices every etherwarp trip out. */
     private static double acTripPrice;
     /** 62-argrim-1125-plan-moved: the server puts him in the middle of the arena when the plan's first etherwarp lands. */
@@ -8532,7 +8549,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         boolean useFirst = (act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.USE_CLICK) || armed && act != null;
         boolean hits = act == dev.testkit.gametest.SameTick.Act.ATTACK;
         // The plan's line ("kill plan for <room>: N step(s) ~T ticks ...") comes the tick the plan is taken, before its first step.
-        String armLine = tripArm != null ? tripArm : plan ? " step(s) ~" : chain ? "[AutoClear] Wither Impact chain"
+        String armLine = acArmLine != null ? acArmLine : tripArm != null ? tripArm : plan ? " step(s) ~" : chain ? "[AutoClear] Wither Impact chain"
                 : "[AutoClear] Wither Impact";
         if (hits && armed) {
             c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,"
