@@ -516,10 +516,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1123-holdreplan-same-swap", c -> caseHoldReplan(c, dev.testkit.gametest.SameTick.Act.SWAP));
                 // mod arstuck-1125: his left click on a held warp sends it in its own tick, never as an attack.
                 s.test("62-argrim-1125-heldclick", GrimAutoRoutesTests::caseHeldClick);
-                // mod arstall-1202: a warp over a chunk the client was never sent goes at once; the floor missing under him
-                // makes him dip, which GrimAC may flag, so that row is measured only.
+                // mod arstall-1202: a warp over a chunk the client was never sent goes at once. In the -stand row the chunk he
+                // stands in is missing too: no gravity there, or his client falls through the floor it does not have.
                 s.test("62-argrim-1202-unseen", c -> caseUnseenChunk(c, null, false, false));
-                s.testExpectingFlags("62-argrim-1202-unseen-stand", c -> caseUnseenChunk(c, null, false, true));
+                s.test("62-argrim-1202-unseen-stand", c -> caseUnseenChunk(c, null, false, true));
                 s.test("62-argrim-1202-unseen-same-use", c -> caseUnseenChunk(c, dev.testkit.gametest.SameTick.Act.USE, false, false));
                 s.test("62-argrim-1202-unseen-same-swap", c -> caseUnseenChunk(c, dev.testkit.gametest.SameTick.Act.SWAP, false, false));
                 s.test("62-argrim-1202-unseen-same-attack", c -> caseUnseenChunk(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, false));
@@ -5997,7 +5997,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * server never sent one chunk): a start ew node (5,6) -> (25,6) whose line crosses a chunk the client is made to forget
      * ({@code stand}: the chunk he stands in). The saved look must go from its spot: at most 6 ticks from standing there to the
      * use, the server's etherwarp onto (25,6), never "no look from here lands on". {@code again}: a second warp back over the
-     * chunk, sent on the landing. GrimAC: nothing (the {@code stand} row only measures).
+     * chunk, sent on the landing. GrimAC: nothing.
      */
     private static void caseUnseenChunk(Session c, dev.testkit.gametest.SameTick.Act act, boolean again, boolean stand) {
         ClientGameTestContext ctx = c.ctx();
@@ -6063,6 +6063,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             : act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? 8 : 4);
                     return t;
                 });
+            }
+            if (stand) {
+                c.server().command("attribute @p minecraft:gravity base set 0");
+                ctx.waitTicks(5);
             }
             startSampling(ctx);
             long mark = LogTap.mark();
@@ -6141,6 +6145,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ModUnderTest.set(ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig"), "setKeepChunksLoaded", kept);
             });
             c.server().command("kill @e[tag=sametick]");
+            c.server().command("attribute @p minecraft:gravity base reset");
             ctx.waitTicks(5);
             resetRoutes(ctx);
         }
