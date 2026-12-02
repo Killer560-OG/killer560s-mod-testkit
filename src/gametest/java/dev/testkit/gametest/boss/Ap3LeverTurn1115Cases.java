@@ -273,6 +273,8 @@ final class Ap3LeverTurn1115Cases {
                 });
             } else {
                 SameTickCases.judge(c, st, "lever click with his " + sameAct);
+                c.check(st.both() > 0, "his " + sameAct + " and the lever click never shared a server tick (SHARED " + st.both()
+                        + "): the same-tick case tested nothing");
             }
         }
         int[] counts = new int[2];
@@ -375,6 +377,25 @@ final class Ap3LeverTurn1115Cases {
                 aimOn += aimed(t) ? 1 : 0;
             }
             boolean aimBefore = leverTick > 0 && aimed(off.ticks().get(leverTick - 1));
+            // What the zero-flag default costs (auradefault-flags-1202): ticks from the lever first inside reach (eye to block box
+            // 4.5) to its click, and whether the click went out before he left reach.
+            int inReach = -1, lastReach = -1;
+            for (int i = 0; i < off.ticks().size(); i++) {
+                double[] t = off.ticks().get(i);
+                double dx = Math.max(Math.max(LX - t[0], t[0] - (LX + 1)), 0);
+                double dy = Math.max(Math.max(LY - (t[1] + 1.62), (t[1] + 1.62) - (LY + 1)), 0);
+                double dz = Math.max(Math.max(LZ - t[2], t[2] - (LZ + 1)), 0);
+                if (Math.sqrt(dx * dx + dy * dy + dz * dz) <= 4.5) {
+                    inReach = inReach < 0 ? i : inReach;
+                    lastReach = i;
+                }
+            }
+            String waitLine = String.format(Locale.ROOT, "ADF-WAIT secret=%b noRotate=%b act=%s retry=%b: lever in reach ticks %d..%d,"
+                            + " click tick %d, waited %d tick(s), click inside reach %b, reach left %d tick(s) after it", secret, noRotate,
+                    sameAct, retry, inReach, lastReach, leverTick, leverTick - inReach, leverTick >= 0 && leverTick <= lastReach,
+                    lastReach - leverTick);
+            c.note(waitLine);
+            System.out.println("[adf-wait] " + waitLine);
             double endX = n == 0 ? Double.NaN : offT.get(n - 1)[0];
             c.note(String.format(Locale.ROOT, "ticks off/on %d/%d, compared %d (walk ended at x %.2f); lever clicks off/on %d/%d"
                             + " (click at tick %d, aim packet the tick before: %b); aimed move packets off/on %d/%d; camera / body off"
