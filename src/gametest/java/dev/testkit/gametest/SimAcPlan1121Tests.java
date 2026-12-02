@@ -123,6 +123,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private int goalTick = -1;
     private final Map<String, Integer> clearedAt = new HashMap<>();
     private final Map<String, Integer> instaAt = new HashMap<>();
+    private final Set<String> routesDone = new HashSet<>();
     /** The insta cleared armed rooms in the order the sim cleared them. */
     private final List<String> instaSeq = new ArrayList<>();
     /** Armed rooms the priority trip itself sent him into first ("insta clear X first: the way to ..." on its decide). */
@@ -481,7 +482,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             }
         }
         Set<String> simCleared = new HashSet<>();
-        Set<String> routesDone = new HashSet<>();
+        routesDone.clear();
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "startAutopilot"));
         if (name.equals(MAPWAIT)) {
@@ -847,6 +848,15 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         String offSeq = String.join(">", off.stream().map(p -> p[0].charAt(0) + ":" + p[1]).toList());
         String onSeq = String.join(">", on.stream().map(p -> p[0].charAt(0) + ":" + p[1]).toList());
         List<String> onDone = instaDone(instaLines);
+        // instaroute-1202: an armed room whose secrets the run takes starts with its route, and flips without a CLEAR pick.
+        List<String> viaRoute = new ArrayList<>();
+        for (String r : onDone) {
+            String[] first = on.stream().filter(p -> p[1].equals(r)).findFirst().orElse(null);
+            if (first != null && first[0].equals("SECRET") && instaAt.getOrDefault(r, -1) >= Integer.parseInt(first[2])
+                    && routesDone.contains(r) && on.stream().noneMatch(p -> p[0].equals("CLEAR") && p[1].equals(r))) {
+                viaRoute.add(r);
+            }
+        }
         List<String> offDone = instaDone(offLines);
         boolean credited = armList.stream().anyMatch(r -> instaLines.stream().anyMatch(l -> l.contains("insta clear " + r + " (")
                 || l.contains("insta clear " + r + " first")));
@@ -867,10 +877,11 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         // ticks next door are not insta clears), no fewer than OFF; the rush room was left out and no rush room credited;
         // ON is really faster (11-26 pc2: 1147 vs 1447 ticks with 3 of 5).
         row(INSTA_AP, credited && onDone.size() >= 3 && onDone.size() >= offDone.size() && rushOut && rushCredited.isEmpty()
-                        && onTick < offTick,
+                        && onTick < offTick && !viaRoute.isEmpty(),
                 "armed " + armList.size() + ", insta cleared ON " + onDone.size() + " " + onDone + " / OFF " + offDone.size()
                         + (credited ? ", credited" : ", NOT credited") + ", rush room " + armRush + (rushOut ? " left out"
-                        : " NOT left out") + ", rush rooms credited " + rushCredited + ", ticks off " + offTick + " on " + onTick);
+                        : " NOT left out") + ", started with the route and never cleared by hand " + viaRoute
+                        + ", rush rooms credited " + rushCredited + ", ticks off " + offTick + " on " + onTick);
     }
 
     /**
