@@ -19,8 +19,8 @@ import java.util.function.ToDoubleBiFunction;
  * <ul>
  *   <li>1202-logic-ap-doorpath: a trip between two rooms with a shut wither door on the way is estimated by the rooms it
  *   crosses, not by the straight line through the wall between them (Dragon to Boulder read 0.8 s and took 2.5).</li>
- *   <li>1202-logic-ap-instapick: a small insta clear whose clear shows a much costlier room next to it (Overgrown Chains,
- *   Mines) does not go first, a room hardly worth more does not stop it, and the saving is what killing the room takes.</li>
+ *   <li>1202-logic-ap-instapick: a much costlier room next to a small insta clear that would show it goes first (Mines
+ *   before Overgrown Chains), a cheaper one does not, and the saving is what killing the room takes.</li>
  *   <li>1202-logic-ap-instaroute: a credited insta clear whose secrets are wanted starts with the route; one the map did
  *   not flip by the route's end is cleared next.</li>
  *   <li>1202-logic-ap-tttpuzzle: the travel a puzzle adds later, between two rooms or last, is read right (his Boulder).</li>
@@ -79,8 +79,8 @@ final class LastRoom1202Cases {
         List<Object> cands = List.of(cand("CLEAR", "Chains", 3.9), cand("CLEAR", "Mines", 3.9));
         Object costly = Mod.staticCall(P, "instaBefore", "Mossy", cands, tr, shape(nb, Map.of("Chains", 1.15, "Mines", 3.5)),
                 "Entrance");
-        c.check("Overgrown Chains (1.15 s) does not go first when clearing it shows Mines (3.5 s)", costly == null,
-                String.valueOf(costly));
+        c.check("Mines (3.5 s) goes before Overgrown Chains (1.15 s), whose clear would show it", costly != null
+                && "Mines".equals(Mod.call(costly, "room")), String.valueOf(costly));
         Object like = Mod.staticCall(P, "instaBefore", "Mossy", cands, tr, shape(nb, Map.of("Chains", 1.15, "Mines", 0.8)),
                 "Entrance");
         c.check("a cheaper room behind it (0.8 s) does not stop it", like != null
