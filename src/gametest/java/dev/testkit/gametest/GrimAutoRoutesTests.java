@@ -215,22 +215,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // ac-trap-nowarp-1129: in a trap room a walk gap is walked by the route itself (never the warp); his own
             // actions land in the walk's ticks, and a second gap is walked right after the first.
             // ac-trap-1129: a route's USE_ITEM pearl node throws with the look PearlAim picks; same rows.
-            if (dev.testkit.gametest.mod.Mod.isCheat()) {
-                s.test("62-argrim-1129-trapgap", c -> caseTrapGapWalk(c, null, false));
-                s.test("62-argrim-1129-trapgap-same-use", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.USE, false));
-                s.test("62-argrim-1129-trapgap-same-attack", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
-                s.test("62-argrim-1129-trapgap-same-swap", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
-                s.test("62-argrim-1129-trapgap-same-click", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
-                s.test("62-argrim-1129-trapgap-same-tp", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.TP, false));
-                s.test("62-argrim-1129-trapgap-same-again", c -> caseTrapGapWalk(c, null, true));
-                s.test("62-argrim-1129-pearlnode", c -> casePearlNode(c, null, false));
-                s.test("62-argrim-1129-pearlnode-same-use", c -> casePearlNode(c, dev.testkit.gametest.SameTick.Act.USE, false));
-                s.test("62-argrim-1129-pearlnode-same-attack", c -> casePearlNode(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
-                s.test("62-argrim-1129-pearlnode-same-swap", c -> casePearlNode(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
-                s.test("62-argrim-1129-pearlnode-same-click", c -> casePearlNode(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
-                s.test("62-argrim-1129-pearlnode-same-tp", c -> casePearlNode(c, dev.testkit.gametest.SameTick.Act.TP, false));
-                s.test("62-argrim-1129-pearlnode-same-second", c -> casePearlNode(c, null, true));
-            }
+            s.test("62-argrim-1129-trapgap", c -> caseTrapGapWalk(c, null, false));
+            s.test("62-argrim-1129-trapgap-same-use", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.USE, false));
+            s.test("62-argrim-1129-trapgap-same-attack", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+            s.test("62-argrim-1129-trapgap-same-swap", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+            s.test("62-argrim-1129-trapgap-same-click", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+            s.test("62-argrim-1129-trapgap-same-tp", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.TP, false));
+            s.test("62-argrim-1129-trapgap-same-again", c -> caseTrapGapWalk(c, null, true));
+            s.test("62-argrim-1129-pearlnode", c -> casePearlNode(c, null, false));
+            s.test("62-argrim-1129-pearlnode-same-use", c -> casePearlNode(c, dev.testkit.gametest.SameTick.Act.USE, false));
+            s.test("62-argrim-1129-pearlnode-same-attack", c -> casePearlNode(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+            s.test("62-argrim-1129-pearlnode-same-swap", c -> casePearlNode(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+            s.test("62-argrim-1129-pearlnode-same-click", c -> casePearlNode(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+            s.test("62-argrim-1129-pearlnode-same-tp", c -> casePearlNode(c, dev.testkit.gametest.SameTick.Act.TP, false));
+            s.test("62-argrim-1129-pearlnode-same-second", c -> casePearlNode(c, null, true));
             // trapawait-1122: his attack queued EVERY tick (a held keyboard attack key repeats) no longer holds the align
             // for good: after 40 given-back ticks the node fires from where he stands.
             s.test("62-argrim-1123-trapwalkalign-attack-every-tick", c -> caseTrapWalkAlign(c,
