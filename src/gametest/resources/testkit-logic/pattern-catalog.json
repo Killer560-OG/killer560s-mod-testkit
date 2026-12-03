@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T06:38:18",
- "modSource": "lane-acwalk-hisfix-d-1202",
- "modGitSha": "a5fa1a2cec68415d87ad5fb40318b76d9a9ec7fc",
+ "generatedAt": "2026-12-03T07:09:02",
+ "modSource": "lane-ac-speed-quar-1203",
+ "modGitSha": "ec5eb6b7a1e19bdbb7e096d2f8b0efae579da7f7",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
