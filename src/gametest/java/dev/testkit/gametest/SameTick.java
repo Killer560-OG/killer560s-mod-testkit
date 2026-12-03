@@ -291,6 +291,9 @@ public final class SameTick implements AutoCloseable {
         throw new AssertionError("no field " + name + " on " + o.getClass());
     }
 
+    /** The previous packet was the feature's use_item (see useSwing). */
+    private boolean afterFeatUse;
+
     private void onSent(Packet<?> p) {
         java.util.function.Consumer<Packet<?>> prev = prevTap;
         if (prev != null) prev.accept(p);
@@ -307,13 +310,16 @@ public final class SameTick implements AutoCloseable {
             // in SWAP, by its slot.
             boolean carried = p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
             if (accept && act == Act.TP) done++;
+            // 26.2: a use the feature sends is followed at once by its own swing (vanilla's startUseItem), the same packet class as his
+            // bare swing; 26.3 sends none, and its attack is a Punch. That swing is the feature's, never his.
+            boolean useSwing = afterFeatUse && p.getClass().getSimpleName().contains("Swing");
             boolean mine = (injecting && !accept && !carried) || (accept && act == Act.TP)
                     || (act == Act.SWAP && p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket h
                     && (h.getSlot() == slotA || h.getSlot() == slotB))
                     || (act == Act.ATTACK && "attack".equals(name) && !feature.test(p))
                     // a click in the air (digAnywhereWhen) is a bare swing: punch on 26.3, swing on 26.2
                     || (act == Act.ATTACK && digAnywhere != null && armed && !feature.test(p)
-                    && (p.getClass().getSimpleName().contains("Punch") || p.getClass().getSimpleName().contains("Swing")))
+                    && (p.getClass().getSimpleName().contains("Punch") || p.getClass().getSimpleName().contains("Swing") && !useSwing))
                     // His click can leave late: a route's held answers queue it, and the queue flushes it outside the inject.
                     || (act == Act.OPEN_CLICK && p instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket)
                     || (act == Act.USE_KEY && (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
@@ -323,6 +329,7 @@ public final class SameTick implements AutoCloseable {
                     || ((act == Act.DIG || act == Act.DIG_HELD) && p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
                     && !feature.test(p));
             boolean feat = !mine && !accept && feature.test(p);
+            afterFeatUse = feat && p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket;
             if (mine && winFeature && !winPlayerAfter) {
                 winPlayerAfter = true;
                 playerAfterFeature++;
