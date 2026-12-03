@@ -79,9 +79,20 @@ final class Ap3TermDouble1115Cases {
             st.close();
             return null;
         });
-        if (!last && st.both() == 0) {
+        // A teleport's accept never shares the click's tick: ActionGate keeps one quiet tick after a server position
+        // packet (diag 12-03: the click was always the tick right after his accept, both parities). The case then
+        // asks for exactly that, his accept and the click within one tick of each other, with GrimAC silent.
+        boolean met = act == SameTick.Act.TP ? st.firstFeatureMet() : st.both() > 0;
+        if (!last && !met) {
             c.note("ap3 term click (not shared) " + st.report() + "; first feature tick: " + st.firstFeature());
             return false;
+        }
+        if (act == SameTick.Act.TP) {
+            c.note("ap3 term click TP " + st.report() + "; first feature tick: " + st.firstFeature());
+            c.check(st.done() > 0, "ap3 term click: his teleport accept never went in (nothing tested)");
+            c.check(st.featureWindows() > 0, "ap3 term click: the node sent nothing (nothing tested)");
+            c.check(met, "ap3 term click: the click was neither in his accept's tick nor the next (" + st.report() + ")");
+            return true;
         }
         SameTickCases.judge(c, st, "ap3 term click");
         return true;
