@@ -135,6 +135,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1118-nodechain",
             // secretfade-1102: a taken secret's waypoint goes within 2 ticks, and Secret Clicked leaves no gold box
             "96-ar-1102-secrettaken",
+            // evestalls-1202: a breaker stacked on a pair's destination tile fires after it arrives, so its blocks are not planned as gone
+            "96-ar-1202-breakerdest",
             // ar-warp-after-click (2026-10-15): Hypixel ignores a use right after a block click with the same item
             "96-ar-1015-warpclick",
             // click-gap-all (2026-10-15): the Auto Puzzles' shared use (AutoPuzzleUtil.useItemRotated) waits like the route's
@@ -153,6 +155,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1129-batvanish", "96-ar-1129-batgone",
             // crypt-aim (2026-10-15): a Spirit Sceptre crypt node aims at each crypt mob, two uses each
             "96-ar-1015-cryptaim",
+            // arweapon-both-1201: Crypt Weapon Both picks the Hyperion in its blast, the sceptre outside it or at low mana
+            "96-ar-1201-both-hype", "96-ar-1201-both-sceptre-out", "96-ar-1201-both-lowmana",
             "96-ar-edit", "96-ar-dbedit", "96-ar-mapopen", "96-ar-mapopen-aim", "96-ar-398-startawait",
             "96-ar-405-crypt-mapopen", "96-ar-405-startwarp", "96-ar-path", "96-ar-screen", "96-ar-rotate",
             // sim-world (2026-10-11)
@@ -162,7 +166,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // path-wait (2026-10-11): legit warps land exactly where obvious ones do
             "96-ar-639-legit-warp-exact",
             // hype-down (2026-10-11)
-            "96-ar-653-crypt-straight-down", "96-ar-1013-bat", "96-ar-1013-breakerfall", "96-ar-1201-spider-burst", "96-ar-1201-breaker-regrow",
+            "96-ar-653-crypt-straight-down", "96-ar-1013-bat", "96-ar-1013-breakerfall", "96-ar-1201-spider-burst", "96-ar-1201-breaker-regrow", "96-ar-1202-burst-looks",
             // arnoback-1115: a bat node the route gave up on is never fired again; a bat killed in time is not given up
             "96-ar-1115-arnoback-giveup", "96-ar-1115-arnoback-control",
             // ar-obvious-only (2026-10-11): legit mode exists only in -PtestingBuild jars
@@ -401,6 +405,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1118-nodechain" -> Ar1118Cases.nodeChain(ctx);
                         case "96-ar-1115-arfinder" -> { try { caseArFinder(ctx); } catch (Exception e) { throw new RuntimeException(e); } }
                         case "96-ar-1102-secrettaken" -> caseSecretTaken(ctx);
+                        case "96-ar-1202-breakerdest" -> caseBreakerDest(ctx);
                         case "96-ar-1015-warpclick" -> ArMainServerCases.warpAfterClick(ctx);
                         case "96-ar-1015-puzzleclick" -> ArMainServerCases.puzzleWarpAfterClick(ctx);
                         case "96-ar-1015-serverlag" -> ArServerLagCases.serverLag(ctx);
@@ -448,11 +453,15 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1202-awaitfar" -> ArMainServerCases.awaitFar(ctx);
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
+                        case "96-ar-1201-both-hype" -> caseWeaponBoth(ctx, "hype", 18, "Hyperion", "Wither Impact", false);
+                        case "96-ar-1201-both-sceptre-out" -> caseWeaponBoth(ctx, "sceptre-out", 23, "Spirit Sceptre", "Spirit Sceptre", false);
+                        case "96-ar-1201-both-lowmana" -> caseWeaponBoth(ctx, "lowmana", 18, "Spirit Sceptre", "Spirit Sceptre", true);
                         case "96-ar-1128-cryptnokill" -> caseCryptNoKill(ctx);
                         case "96-ar-1129-simskipkills" -> caseSimSkipKills(ctx);
                         case "96-ar-1013-breakerfall" -> caseBreakerFall(ctx);
                         case "96-ar-1201-spider-burst" -> caseBreakerSpiderBurst(ctx);
                         case "96-ar-1201-breaker-regrow" -> caseBreakerRegrow(ctx);
+                        case "96-ar-1202-burst-looks" -> caseBurstLooks(ctx);
                         case "96-ar-786-obvious-only" -> caseObviousOnly(ctx);
                         case "96-ar-920-nostart-mapwarp" -> caseNoStartMapWarp(ctx);
                         case "96-ar-960-redo-restore" -> caseRedoRestore(ctx);
@@ -5116,6 +5125,50 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
+     * 96-ar-1202-breakerdest (evestalls-1202, his Golden Oasis, 17:37:59): the route's last path ends on the tile of its
+     * own Dungeon Breaker node, which breaks the very block that path lands on. The planner took the breaker as already
+     * done (it is numbered before the pair) and stopped the route with "the planner found no etherwarp path". Such a
+     * breaker fires after the arrival, so the pair's plan stamp must not count it; a breaker on another tile still does.
+     */
+    private void caseBreakerDest(ClientGameTestContext ctx) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        JsonArray blocks = new JsonArray();
+        blocks.add("14 " + (F - 1) + " 20");
+        JsonObject br = node("DUNGEON_BREAKER", 14, 20, 0f, 0f);
+        br.add("blocks", blocks);
+        JsonObject first = node("PATH", 6, 6, 0f, 0f);
+        first.addProperty("start", true);
+        List<JsonObject> n = new ArrayList<>();
+        n.add(first);                          // #1 pair 1 start
+        n.add(br);                             // #2 breaker on the last path's tile
+        n.add(node("PATH", 6, 12, 0f, 0f));    // #3 pair 1 end
+        n.add(node("PATH", 6, 12, 0f, 0f));    // #4 pair 2 start
+        n.add(node("PATH", 14, 20, 0f, 0f));   // #5 pair 2 end, on the breaker's tile
+        writeRoute(ctx, n);
+        int onDest = ctx.computeOnClient(mc -> breakerStampOf(3));
+        check(onDest == 0, "a breaker stacked on the destination tile was counted as already broken (stamp " + onDest + ")");
+        n.set(1, node("DUNGEON_BREAKER", 10, 10, 0f, 0f));
+        JsonArray other = new JsonArray();
+        other.add("10 " + (F - 1) + " 10");
+        n.get(1).add("blocks", other);
+        writeRoute(ctx, n);
+        int elsewhere = ctx.computeOnClient(mc -> breakerStampOf(3));
+        check(elsewhere != 0, "control: a breaker on another tile before the pair was not counted (stamp 0)");
+        println("breakerdest: stamp on the destination tile " + onDest + ", on another tile " + elsewhere);
+    }
+
+    /** {@code RoutePathPlanner.breakerStamp} of the route's node at {@code index}. Client thread. */
+    private static int breakerStampOf(int index) {
+        Object store = ModUnderTest.staticCall(STORE, "getInstance");
+        Map<?, ?> routes = (Map<?, ?>) ModUnderTest.call(store, "routes", new Class<?>[]{}, new Object[]{});
+        Object route = routes.get(room);
+        List<?> nodes = (List<?>) ModUnderTest.call(route, "nodes", new Class<?>[]{}, new Object[]{});
+        return (Integer) ModUnderTest.staticCall(PLANNER, "breakerStamp", new Class<?>[]{route.getClass(),
+                nodes.get(index).getClass()}, new Object[]{route, nodes.get(index)});
+    }
+
+    /**
      * 96-ar-1102-secrettaken (mod secretfade-1102). killer560, 2026-11-02, after taking a Wither Essence: "i just got this
      * yet it still shows it is there and faded out over a few seconds". Every secret type is taken through its real
      * signal - a chest, an essence skull and a lever clicked through the game mode, an item picked up by walking onto it,
@@ -6235,6 +6288,74 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         }
     }
 
+    /**
+     * 96-ar-1201-both-* (killer560, 2026-12-01: Crypt Weapon "Both"). A lone crypt node at (15, 15) with the Hyperion and the
+     * Spirit Sceptre in the hotbar and one sim crypt mob already standing at x {@code mobX} (3 blocks out = inside the
+     * Hyperion's blast, 8 = outside it). The server's own use lines say which item went out ("[Sim] Wither Impact at" /
+     * "[Sim] Spirit Sceptre at"): all of them must be {@code serverTag}'s, at least one, the node's Both line must name
+     * {@code expect}, and the crypt mob must be dead with the node finished. {@code lowMana}: the action bar reads 100/2000
+     * mana first, so the mob in the blast still gets the sceptre.
+     */
+    private void caseWeaponBoth(ClientGameTestContext ctx, String label, int mobX, String expect, String serverTag,
+                                boolean lowMana) {
+        resetRoutes(ctx);
+        clearSecretBats(ctx);
+        clearCryptMobs(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        giveSlot(ctx, 4, "HYPERION");
+        giveSlot(ctx, 5, "BAT_WAND");
+        int attack0 = ctx.computeOnClient(mc -> ModUnderTest.getInt(ModUnderTest.config(AR_CONFIG), "getCryptAttackTicks"));
+        try {
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks", 200));
+            setArEnum(ctx, "setCryptWeapon", "CryptWeapon", "BOTH");
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
+            writeRoute(ctx, List.of(cryptNode(15, 15, 0f, 30f, true, 0)));
+            waitFor(ctx, 40, () -> !running(ctx));
+            spawnCryptMob(ctx, mobX, 15);
+            check(waitFor(ctx, 60, () -> clientCryptMobs(ctx).size() == 1), "the crypt mob never stood in the client's world");
+            if (lowMana) {
+                ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.playerstats.PlayerStatsFeature",
+                        "noteManaShort", new Class<?>[]{String.class}, new Object[]{"§b100/2000✎ Mana"}));
+            }
+            long m = LogTap.mark();
+            check(arm(ctx, 15, 15, 0f, 30f), "the crypt node did not start");
+            boolean done = waitFor(ctx, 260, () -> logHas(m, "\" complete") || logHas(m, "up, moving on"));
+            int hype = 0;
+            int sceptre = 0;
+            String both = null;
+            for (String l : LogTap.since(m)) {
+                if (l.contains("[STDOUT]")) {
+                    continue;
+                }
+                hype += l.contains("[Sim] Wither Impact at") ? 1 : 0;
+                sceptre += l.contains("[Sim] Spirit Sceptre at") ? 1 : 0;
+                if (l.contains("node, Both: ")) {
+                    both = l.substring(l.indexOf("node, Both: "));
+                }
+                if (l.contains("CRYPT") || l.contains("Both")) {
+                    println("both-" + label + " log: " + l.replaceAll("^.*?\\[AutoRoutes\\]", "[AutoRoutes]"));
+                }
+            }
+            int alive = clientCryptMobs(ctx).size();
+            println("both-" + label + ": server Wither Impact " + hype + ", Spirit Sceptre " + sceptre + ", mob alive " + alive
+                    + ", done " + done + ", choice " + both);
+            check(both != null && both.startsWith("node, Both: " + expect), "Both chose " + both + ", expected " + expect);
+            int own = "Wither Impact".equals(serverTag) ? hype : sceptre;
+            int other = "Wither Impact".equals(serverTag) ? sceptre : hype;
+            check(own >= 1, "the server took no " + serverTag + " use (the feature did not act)");
+            check(other == 0, "the server also took " + other + " use(s) of the other item");
+            check(alive == 0, "the crypt mob is still alive");
+            check(done, "the crypt node did not finish");
+        } finally {
+            stopRoute(ctx);
+            clearCryptMobs(ctx);
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setCryptAttackTicks", attack0));
+            setArEnum(ctx, "setCryptWeapon", "CryptWeapon", "HYPERION");
+            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.playerstats.PlayerStatsFeature", "resetManaReading"));
+        }
+    }
+
     // ============================================================================================ crypt-aim (2026-10-15)
 
     /** A sim crypt mob's name: Hypixel's tag, "⚔ Crypt Undead 512.6k❤" or "⚔ Prince ..." (mod crypt-aim-2-1016),
@@ -6760,6 +6881,100 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             ctx.getInput().releaseKey(o -> o.keyShift);
             stopRoute(ctx);
         }
+    }
+
+    /**
+     * 96-ar-1202-burst-looks (breakerburst-1202): Burst breaker nodes shaped like two of killer560's own from his 12-02 run.
+     * List A (his #3, eleven blocks, 5 ticks in his log) needs two looks (nine blocks, then two) and he lands on it by
+     * etherwarp: two ticks, the first on the tick the node fires. List B (his #6, eight blocks, 6 ticks) needs two looks and is
+     * also reached by etherwarp: two ticks. An origin jar turns to one block a tick and takes longer on both.
+     */
+    private void caseBurstLooks(ClientGameTestContext ctx) {
+        int[][] listA = {{0, 0, 1}, {-1, 0, 1}, {-2, 0, 2}, {-2, 0, 1}, {-1, 1, 1}, {-2, 1, 2}, {-2, 1, 1}, {-1, 1, 2},
+                {-2, 1, 3}, {-2, 0, 3}, {-1, 0, 2}};
+        int[][] listB = {{0, 2, -1}, {0, 3, -1}, {0, 4, -1}, {0, 5, -1}, {0, 5, -2}, {-1, 4, -1}, {-2, 3, -1}, {-2, 4, -1}};
+        List<String> bad = new ArrayList<>();
+        try {
+            for (int run = 0; run < 2; run++) {
+                int[][] list = run == 0 ? listA : listB;
+                int most = 2;
+                String tag = run == 0 ? "A (11 blocks, two looks)" : "B (8 blocks, two looks)";
+                resetRoutes(ctx);
+                arena(ctx, false);
+                giveHotbar(ctx);
+                setArEnum(ctx, "setBreakStyle", "BreakStyle", "BURST");
+                Map<int[], BlockState> put = new HashMap<>();
+                JsonArray blocks = new JsonArray();
+                for (int[] b : list) {
+                    put.put(new int[]{12 + b[0], F + b[1], 14 + b[2]}, Blocks.STONE.defaultBlockState());
+                    blocks.add((12 + b[0]) + " " + (F + b[1]) + " " + (14 + b[2]));
+                }
+                setBlocks(ctx, put);
+                // The warp comes from the side the list leaves open (A stands at z+, B at z-).
+                int fromZ = run == 0 ? 7 : 21;
+                JsonObject br = node("DUNGEON_BREAKER", 12, 14, 0f, 0f);
+                br.add("blocks", blocks);
+                writeRoute(ctx, List.of(ew(12, fromZ, 12, 14, true), br));
+                float yaw = relYawTo(12, fromZ, 12, 14);
+                float pitch = pitchTo(12, fromZ, 12, 14);
+                tpRel(ctx, 9.5, fromZ + 0.5, yaw, pitch);
+                ctx.waitTicks(60);   // charges back up
+                int answers = breakerAnswerTurns(ctx);
+                long m = LogTap.mark();
+                tpRel(ctx, 12.5, fromZ + 0.5, yaw, pitch);
+                boolean finished = waitFor(ctx, 120, () -> logHas(m, "DUNGEON_BREAKER finished"));
+                ctx.waitTicks(10);
+                int fired = -1;
+                java.util.TreeMap<Integer, Integer> ticks = new java.util.TreeMap<>();
+                for (String l : LogTap.since(m)) {
+                    java.util.regex.Matcher f = java.util.regex.Pattern.compile("DUNGEON_BREAKER begins.*run tick (\\d+)").matcher(l);
+                    if (f.find()) {
+                        fired = Integer.parseInt(f.group(1));
+                    }
+                    java.util.regex.Matcher d = java.util.regex.Pattern.compile("Breaker dig sent: START_DESTROY_BLOCK.*at tick (\\d+)").matcher(l);
+                    if (d.find()) {
+                        ticks.merge(Integer.parseInt(d.group(1)), 1, Integer::sum);
+                    }
+                }
+                int standing = 0;
+                for (int[] b : list) {
+                    standing += blockAir(ctx, 12 + b[0], F + b[1], 14 + b[2]) ? 0 : 1;
+                }
+                int took = fired < 0 || ticks.isEmpty() ? -1 : ticks.lastKey() - fired + 1;
+                int turns = breakerAnswerTurns(ctx) - answers;
+                println("burst looks " + tag + ": fired at run tick " + fired + ", digs per tick " + ticks + ", ticks from fire to last dig "
+                        + took + " (want " + most + "), looks inside the landing's answer " + turns + ", standing " + standing
+                        + ", finished " + finished);
+                if (fired < 0 || ticks.isEmpty()) {
+                    bad.add(tag + ": the breaker node never fired or never dug");
+                    continue;
+                }
+                if (standing > 0) {
+                    bad.add(tag + ": " + standing + " block(s) still standing");
+                }
+                if (took > most) {
+                    bad.add(tag + ": took " + took + " ticks from fire to last dig, want " + most);
+                }
+                if (turns != 1) {
+                    bad.add(tag + ": " + turns + " landing answers carried the breaker's look, want 1");
+                }
+                stopRoute(ctx);
+            }
+            check(bad.isEmpty(), String.join("; ", bad));
+        } finally {
+            stopRoute(ctx);
+        }
+    }
+
+    /** RouteExecutor.breakerAnswerTurns, 0 on a jar without it. */
+    private static int breakerAnswerTurns(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            try {
+                return (Integer) ModUnderTest.staticCall(EXECUTOR, "breakerAnswerTurns");
+            } catch (AssertionError e) {
+                return 0;
+            }
+        });
     }
 
     /**
