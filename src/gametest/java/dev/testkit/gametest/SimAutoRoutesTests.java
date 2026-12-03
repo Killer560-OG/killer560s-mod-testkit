@@ -10862,10 +10862,16 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             check(bad.isEmpty(), String.join(" | ", bad));
         }
 
+        /** A lever on the floor: its click stays unpaired like a chest's, and no window opens in the middle of the chain. */
+        private static final net.minecraft.world.level.block.state.BlockState FLOOR_LEVER = Blocks.LEVER.defaultBlockState().setValue(
+                net.minecraft.world.level.block.LeverBlock.FACE,
+                net.minecraft.world.level.block.state.properties.AttachFace.FLOOR);
+
         /**
          * {@code 96-ar-1202-unpaired} (arwarp20-1202). killer560, 2026-12-02: "the ether warps still don't feel like they're
-         * coming out as 20 warps a second". Six hops after a chest clicked with the AOTV held (the click stays unpaired: no
-         * ray meets a block within 4.5), 150 ms of round trip. Open floor: every gap one tick. Then a block stands two past
+         * coming out as 20 warps a second". Six hops after a lever clicked with the AOTV held (the click stays unpaired: no
+         * ray meets a block within 4.5; a chest's window closing mid-chain is held for Inventory Walk's still tick, which
+         * never came up in 1475 hops of his logs), 150 ms of round trip. Open floor: every gap one tick. Then a block stands two past
          * landing 2 on hop 2's line, so from there the heard look meets it: hop 3 must be held, never sent to be eaten.
          * Both: every landing in order and no use taken as the click's second half.
          */
@@ -10877,10 +10883,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 arena(ctx, false);
                 giveHotbar(ctx);
                 setBlocks(ctx, blocked
-                        ? Map.of(new int[]{8, F, 23}, Blocks.CHEST.defaultBlockState(),
+                        ? Map.of(new int[]{8, F, 23}, FLOOR_LEVER,
                                 new int[]{24, F, 20}, Blocks.STONE.defaultBlockState(),
                                 new int[]{24, F + 1, 20}, Blocks.STONE.defaultBlockState())
-                        : Map.of(new int[]{8, F, 23}, Blocks.CHEST.defaultBlockState()));
+                        : Map.of(new int[]{8, F, 23}, FLOOR_LEVER));
                 String label = blocked ? "unpaired, a block in the heard look" : "unpaired, open floor";
                 ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
                 String why;
@@ -11043,7 +11049,25 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
             int dropped0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimAbilities",
                     "usesTakenAsClickHalf"));
+            // Every teleport answered, in order, from the answer's own movement packet: two landings can be answered inside one
+            // client tick, and a position read once a tick then misses the first.
+            List<Vec3> answered = java.util.Collections.synchronizedList(new ArrayList<>());
+            boolean[] answer = {false};
+            var tapBefore = PacketTrace.tap;
             startSampling(ctx);
+            PacketTrace.tap = p -> {
+                if (tapBefore != null) {
+                    tapBefore.accept(p);
+                }
+                if (p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket) {
+                    answer[0] = true;
+                } else if (answer[0] && p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket mv) {
+                    answer[0] = false;
+                    answered.add(new Vec3(mv.getX(0), mv.getY(0), mv.getZ(0)));
+                }
+            };
+            boolean window = !(ctx.computeOnClient(mc -> mc.level.getBlockState(net.minecraft.core.BlockPos.containing(
+                    toReal(chest[0] + 0.5, chest[1] + 0.5, chest[2] + 0.5))).is(Blocks.LEVER)));
             List<Sample> s;
             boolean met;
             try {
@@ -11051,18 +11075,21 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 rightClick(ctx, chest[0], chest[1], chest[2], Direction.UP);
                 met = waitFor(ctx, 40, () -> awaitMet(m));
                 // Under latency the chest's window comes after the await is met: closing it too early leaves it open.
-                waitFor(ctx, 20, () -> ctx.computeOnClient(mc -> McCompat.screen(mc) != null));
-                ctx.runOnClient(mc -> mc.player.closeContainer());
+                if (window) {
+                    waitFor(ctx, 20, () -> ctx.computeOnClient(mc -> McCompat.screen(mc) != null));
+                    ctx.runOnClient(mc -> mc.player.closeContainer());
+                }
                 Vec3 end = expect.get(expect.size() - 1);
                 waitFor(ctx, 100, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(end) < 0.4));
                 ctx.waitTicks(10);
             } finally {
+                PacketTrace.tap = tapBefore;
                 s = stopSampling(ctx);
                 stopRoute(ctx);
             }
             int dropped = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimAbilities",
                     "usesTakenAsClickHalf")) - dropped0;
-            // Every sampled spot is the start or a planned landing, and the landings come in order.
+            // Every sampled spot and every answered teleport is the start or a planned landing; the answers come in order.
             int reached = 0;
             List<String> off = new ArrayList<>();
             for (Sample x : s) {
@@ -11078,11 +11105,25 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         off.add(String.format(Locale.US, "tick %d at %.2f, %.2f, %.2f", x.tick(), x.pos().x, x.pos().y,
                                 x.pos().z));
                     }
-                } else if (at > reached) {
-                    if (at != reached + 1) {
-                        off.add("landing " + at + " reached before landing " + (reached + 1));
+                }
+            }
+            synchronized (answered) {
+                for (Vec3 a : answered) {
+                    int at = -1;
+                    for (int i = 0; i < expect.size(); i++) {
+                        Vec3 e = expect.get(i);
+                        if (Math.hypot(a.x - e.x, a.z - e.z) < 0.35 && Math.abs(a.y - e.y) < 0.35) {
+                            at = i;
+                        }
                     }
-                    reached = at;
+                    if (at < 0) {
+                        off.add(String.format(Locale.US, "teleport to %.2f, %.2f, %.2f", a.x, a.y, a.z));
+                    } else if (at > reached) {
+                        if (at != reached + 1) {
+                            off.add("landing " + at + " answered before landing " + (reached + 1));
+                        }
+                        reached = at;
+                    }
                 }
             }
             int uses = useTicks(s).size();
