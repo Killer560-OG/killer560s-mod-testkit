@@ -399,7 +399,24 @@ final class HxPuzzleClose1202Cases {
                     + ", block clicks on the wire " + uses);
             c.check(clickSent && uses >= 2, "the puzzle's click and his both must go out (nothing tested): sent " + clickSent + ", uses " + uses);
             c.check(open, "no chest window is on screen: the mod closed the one he opened (or none ever opened)");
-            c.check(modCloses == 0, "the puzzle closed " + modCloses + " window(s) with a chest of his in play");
+            // a close is the puzzle's own window shut before his click left (wire order); one after his click would be his window
+            int closeAt = -1;
+            int hisUseAt = -1;
+            int usesSeen = 0;
+            synchronized (WIRE) {
+                for (int i = 0; i < WIRE.size(); i++) {
+                    int kind = WIRE.get(i)[0];
+                    if (kind == 1 && closeAt < 0) {
+                        closeAt = i;
+                    }
+                    if (kind == 2 && ++usesSeen == 2) {
+                        hisUseAt = i;
+                    }
+                }
+            }
+            c.note("wire order: close at " + closeAt + ", his click at " + hisUseAt);
+            c.check(modCloses <= 1 && (closeAt < 0 || closeAt < hisUseAt),
+                    "the puzzle closed " + modCloses + " window(s) after his click left (a chest of his in play)");
         } finally {
             driving = false;
             pendingClick = false;
