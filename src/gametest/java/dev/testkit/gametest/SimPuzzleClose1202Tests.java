@@ -30,6 +30,11 @@ public final class SimPuzzleClose1202Tests {
             }
 
             @Override
+            boolean countsWindowPackets() {
+                return closeOn;
+            }
+
+            @Override
             void configure(Object auto, Object cheat) {
                 ModUnderTest.set(ModUnderTest.config(CLOSE_CONFIG), "setEnabled", closeOn);
                 ModUnderTest.set(ModUnderTest.config(CLOSE_CONFIG), "setAuto", closeOn);
