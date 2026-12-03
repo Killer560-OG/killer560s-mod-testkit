@@ -9382,7 +9382,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             };
             boolean opened = waitFor(ctx, 300, () -> {
                 perTick.run();
-                return logHas(m, "pocket break-out ended - the block at");
+                return logHas(m, "pocket break-out ended - the block at") && logHas(m, "is gone");
             });
             boolean atStart = waitFor(ctx, 400, () -> {
                 perTick.run();
@@ -9408,7 +9408,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             check(logHas(m, "shut in by a cracked-brick wall: Superboom on"), "Auto Secret never chose the wall (no 'shut in by a cracked-brick wall' line)");
             check(logHas(m, "pocket: Superboom 1"), "no Superboom went out at the wall");
-            check(opened, "the wall never broke (no 'pocket break-out ended - the block at' line)");
+            check(opened, "the wall never broke (no 'pocket break-out ended - the block at ... is gone' line)");
             check(atStart, "the trip after the boom did not reach the start node (24,10) - at " + relPos(ctx));
             check(atEnd != null, "the route's etherwarp did not land on (24,22) - at " + relPos(ctx));
             check(stopped, "Auto Secret was still running with nothing left to do");
