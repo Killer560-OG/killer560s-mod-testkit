@@ -183,7 +183,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private final Map<String, Integer> badFirst = new TreeMap<>();
     /** Bad rooms the mod logged "can be insta cleared, goes first" for this run (its own judgment, never a typed list). */
     private final Set<String> goesFirst = new TreeSet<>();
-    private static final Pattern GOES_FIRST = Pattern.compile("\[Autopilot\] bad room (.+?): can be insta cleared, goes first");
+    private static final Pattern GOES_FIRST = Pattern.compile("\\[Autopilot\\] bad room (.+?): can be insta cleared, goes first");
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
