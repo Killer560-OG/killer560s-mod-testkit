@@ -522,6 +522,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // 62-argrim-1130-autocatch-block-same-click, 62-argrim-1130-autocatch-block-same-tp, 62-argrim-1130-autocatch-mobmove,
                 // 62-argrim-1130-autocatch-mobdeath (and 62-argrim-1130-autocatch-block below).
                 s.testExpectingFlags("62-argrim-1130-nobk-map", c -> noBlinkMw(c, () -> caseMapChain(c, true, null)));
+                // mwsplit2-1203: an await already met leaves a bare node, so the chain goes through it (2 of 99 pairs in his log).
+                s.testExpectingFlags("62-argrim-1203-nbawaitmet", c -> noBlinkMw(c, () -> {
+                    awaitMet = true;
+                    try {
+                        caseChargedChain(c, false);
+                    } finally {
+                        awaitMet = false;
+                    }
+                }));
                 s.testExpectingFlags("62-argrim-1130-nobk-route", c -> noBlinkMw(c, () -> caseChargedChain(c, false)));
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK,
@@ -5464,6 +5473,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     private static boolean chainPath;
     /** 62-argrim-1201-nbunpaired: a lever clicked with the etherwarp item before the chain (Secret Aura's click). */
     private static boolean unpairedClick;
+    /** 62-argrim-1203-nbawaitmet: every node after the first carries a secret await the run already met. */
+    private static boolean awaitMet;
 
     /** mwsplit-1203: with the click made, the look he leaves it with is straight down (Secret Aura's own look after a click):
      *  from every landing of the chain the server's last-heard look meets the floor, while no warp's own look meets a block. */
@@ -5542,6 +5553,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             for (int i = 0; i < pts.length; i++) {
                 int[] to = i + 1 < pts.length ? pts[i + 1] : end;
                 n.add(ew(pts[i][0], pts[i][1], to[0], to[1], i == 0));
+                if (awaitMet && i >= 1) { // mwsplit2-1203: a secret await the run already met
+                    n.get(n.size() - 1).addProperty("awaitEnabled", true);
+                    n.get(n.size() - 1).addProperty("await", "SECRET");
+                    n.get(n.size() - 1).addProperty("amount", 1);
+                }
             }
         }
         // Off every node first: a case before this one can leave him on the start, and the route then fires the moment it
@@ -5583,6 +5599,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             int confirmed0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingConfirmed"));
             int broken0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingBroken"));
             JsonObject before = stats();
+            if (awaitMet) {
+                ctx.runOnClient(mc -> {
+                    for (int i = 1; i < pts.length; i++) {
+                        ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteRunMemory", "met",
+                                new Class<?>[]{String.class, java.util.Collection.class}, new Object[]{
+                                        String.format(Locale.US, "%s|ETHERWARP|%.1f,%.1f,%.1f", room, pts[i][0] + 0.5, (double) F,
+                                                pts[i][1] + 0.5), List.of()});
+                    }
+                });
+            }
             long m = LogTap.mark();
             startSampling(ctx);
             ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
