@@ -97,16 +97,16 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
              AutoCloseable s = Mod.with("partydata.PartyDataConfig", "ShareEnabled", true)) {
             Mod.staticCall("bridge.BridgeFeature", "onSettingsChanged");
             // 1. Odin Bridge off: no connection (control: the same run connects once it is on).
-            wait(ctx, 80, () -> false);
+            until(ctx, 80, () -> false);
             check(problems, "switch off still connected", 0, odin.connections());
             Mod.set("bridge.BridgeConfig", "setOdin", true);
             Mod.staticCall("bridge.BridgeFeature", "onSettingsChanged");
-            if (!wait(ctx, 400, () -> odin.connections() == 1)) {
+            if (!until(ctx, 400, () -> odin.connections() == 1)) {
                 problems.add("no connection with the switch on (connections " + odin.connections() + ")");
                 return;
             }
             check(problems, "path", "/m123AB", odin.paths().get(0));
-            wait(ctx, 100, () -> false);
+            until(ctx, 100, () -> false);
             check(problems, "extra connections on an F5 run (melody socket must stay shut)", 1, odin.connections());
             for (Object ad : (List<?>) Mod.staticCall("bridge.BridgeFeature", "adapters")) {
                 if ("Odin Map".equals(Mod.call(ad, "displayName"))) {
@@ -120,7 +120,7 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
 
             // 2. A good teammate frame: secrets and the room's tiles land.
             odin.send(frame("Mate_A", ROOM, "[{\"data\":" + tile(1, 2) + "}]", "2"));
-            if (!wait(ctx, 100, () -> found(ROOM) == 2)) {
+            if (!until(ctx, 100, () -> found(ROOM) == 2)) {
                 problems.add("teammate frame did not raise found secrets: " + found(ROOM));
             }
             check(problems, "source", "SOCKET", source(ROOM));
@@ -155,7 +155,7 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
                 odin.send(f);
             }
             odin.send(frame("Mate_A", "Cathedral", "[{\"data\":" + tile(3, 3) + "}]", "5")); // control: the socket is still read
-            if (!wait(ctx, 200, () -> found("Cathedral") == 5)) {
+            if (!until(ctx, 200, () -> found("Cathedral") == 5)) {
                 problems.add("control frame after the hostile ones did not land");
             }
             // 3b. a room of our own scan with other tiles is refused, equal tiles pass (Odin's rule).
@@ -190,17 +190,17 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
 
             // 5. Drop: the bridge reconnects after its 30 s backoff and resends the room.
             odin.dropAll();
-            if (!wait(ctx, 1600, () -> odin.connections() == 2)) {
+            if (!until(ctx, 1600, () -> odin.connections() == 2)) {
                 problems.add("no reconnect after a drop (connections " + odin.connections() + ")");
             } else {
-                wait(ctx, 40, () -> false);
+                until(ctx, 40, () -> false);
                 check(problems, "resend after reconnect", true, Mod.call(adapter, "send", "TestPlayer", ROOM, new int[]{cell}));
             }
 
             // 6. Switch off closes it.
             Mod.set("bridge.BridgeConfig", "setOdin", false);
             Mod.staticCall("bridge.BridgeFeature", "onSettingsChanged");
-            if (!wait(ctx, 200, () -> odin.open() == 0)) {
+            if (!until(ctx, 200, () -> odin.open() == 0)) {
                 problems.add("socket still open after switching off: " + odin.open());
             }
         } finally {
@@ -246,7 +246,7 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
         return Mod.staticCall(STATE, "roomSnapshot").toString() + Mod.staticCall(INTEL, "roomSnapshot");
     }
 
-    private static boolean wait(ClientGameTestContext ctx, int ticks, BooleanSupplier until) {
+    private static boolean until(ClientGameTestContext ctx, int ticks, BooleanSupplier until) {
         for (int t = 0; t < ticks; t += 5) {
             if (until.getAsBoolean()) {
                 return true;
@@ -297,7 +297,7 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
         }
 
         JsonObject waitFrame(ClientGameTestContext ctx, int index) {
-            wait(ctx, 100, () -> frames.size() > index);
+            until(ctx, 100, () -> frames.size() > index);
             return frames.size() > index ? JsonParser.parseString(frames.get(index)).getAsJsonObject() : null;
         }
 
