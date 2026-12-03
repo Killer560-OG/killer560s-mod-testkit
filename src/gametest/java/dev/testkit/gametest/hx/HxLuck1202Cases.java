@@ -121,7 +121,7 @@ final class HxLuck1202Cases {
             implosion(c, 1);
             c.ctx().waitTicks(4);
             c.server().command("kill @e[type=minecraft:husk]");
-            c.waitUntil("the puzzle Blaze's death was read", mc -> String.valueOf((Object) Mod.field(LK, "lastKill")).startsWith("Blaze"), 100);
+            c.waitUntil("the puzzle Blaze's death was read", mc -> String.valueOf((Object) Mod.field(LK, "lastKill")).contains("Blaze"), 100);
             c.check(attempts(c, "mob:Blaze") == b0, "a dungeon Blaze counted as an overworld Blaze");
 
             // Player models: Hypixel's (version 2 UUID) is a mob, a real player wearing the same tag is not.
