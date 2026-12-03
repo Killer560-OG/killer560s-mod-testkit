@@ -34,8 +34,16 @@ public class SimMushroomNoWayOut1202Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        AssertionError first = null;
         for (String name : new String[]{NAME, BANNERS, TRIPS}) {
-            one(ctx, name);
+            try {
+                one(ctx, name);
+            } catch (AssertionError e) {
+                first = first == null ? e : first;   // one case failing must not hide the others
+            }
+        }
+        if (first != null) {
+            throw first;
         }
     }
 
@@ -66,6 +74,7 @@ public class SimMushroomNoWayOut1202Tests implements FabricClientGameTest {
                     "setAutoPuzzlesMasterEnabled", false);
             ModUnderTest.set(mapCfg, "setEnabled", true);
             ModUnderTest.set(mapCfg, "setInteractiveMapEnabled", false);
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoroutes.AutoRoutesConfig"), "setEnabled", true);
             ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class}, new Object[]{"gametest"});
         });
         List<String> failures = new ArrayList<>();
