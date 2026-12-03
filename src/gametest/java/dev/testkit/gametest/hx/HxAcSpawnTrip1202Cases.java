@@ -333,8 +333,10 @@ final class HxAcSpawnTrip1202Cases {
      * between his last click and the trip's next sneak and use.
      * <p>What can meet (ClearExecutor): canNext holds the warp while his inventory is up, forceSneakNow gives no sneak there,
      * and an etherwarp goes only once the server has heard the sneak. So the sneak comes in the first input after the menu
-     * closes, in the server tick of his last click (hx4 default: 26 of 26 legs), and the use a tick or more later: the use
-     * cannot share a tick with a menu click, and the shared ticks counted are the sneak's.
+     * closes, in the server tick of his last click, and the use a tick or more later: the use
+     * cannot share a tick with a menu click, and the shared ticks counted are the sneak's. A LATE leg whose use had
+     * already gone has nothing left to meet (a2807a46c: 24 of 26 legs met on default, 15 of 25 on experimental); it is read
+     * no further, because the next clicks on the wire belong to the next leg.
      */
     private static final class Menu {
         private static final net.minecraft.resources.Identifier LATE = net.minecraft.resources.Identifier.parse("testkit:spawntrip_late");
@@ -435,7 +437,7 @@ final class HxAcSpawnTrip1202Cases {
                         tick++;
                         line.append(" |");
                     } else if (t.endsWith("container_click")) {
-                        click = tick;
+                        click = opened ? tick : -1;
                         sneak = -1;
                         line.append(" click");
                     } else if (t.endsWith("player_input")) {
@@ -448,6 +450,7 @@ final class HxAcSpawnTrip1202Cases {
                             break;
                         }
                         before++;
+                        break;
                     } else if (t.endsWith("set_carried_item")) {
                         line.append(" slot");
                     }
