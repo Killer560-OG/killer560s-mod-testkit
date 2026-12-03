@@ -8923,8 +8923,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.server().command("item replace entity @a hotbar.8 with stick");
         // No Dungeon Breaker and no Superboom: with either Auto Secret opens a sealed pocket itself (PocketBreakOut, 12-01), so
         // the door this case drops would never be what lets him out and the early retry under test never runs.
-        c.server().command("clear @a minecraft:diamond_shovel");
-        c.server().command("clear @a minecraft:tnt");
+        c.server().command("item replace entity @a hotbar.1 with stick");
+        c.server().command("item replace entity @a hotbar.2 with stick");
         // The cell: a 3x3 column of stone four high around his 1x2 of air, so no block he can see takes an etherwarp.
         Map<int[], String> cell = new LinkedHashMap<>();
         Map<int[], String> gone = new LinkedHashMap<>();
