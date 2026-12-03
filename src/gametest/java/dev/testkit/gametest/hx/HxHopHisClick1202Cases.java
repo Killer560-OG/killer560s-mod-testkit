@@ -61,7 +61,7 @@ final class HxHopHisClick1202Cases {
         try {
             BlockPos[] ends = HxGreenWarp1126Cases.stage(c, act == SameTick.Act.ATTACK);
             forget(c);
-            dev.testkit.harness.GhostSlot.refused = 0;
+            dev.testkit.harness.GhostSlot.written = 0;
             dev.testkit.harness.GhostSlot.keep = 4; // his stick
             int x = ends[0].getX();
             int z = (ends[0].getZ() + ends[1].getZ()) / 2;
@@ -212,7 +212,7 @@ final class HxHopHisClick1202Cases {
         try {
             BlockPos[] ends = HxGreenWarp1126Cases.stage(c, false);
             forget(c);
-            dev.testkit.harness.GhostSlot.refused = 0;
+            dev.testkit.harness.GhostSlot.written = 0;
             dev.testkit.harness.GhostSlot.keep = 4; // his stick
             int x = ends[0].getX();
             int z = (ends[0].getZ() + ends[1].getZ()) / 2;
@@ -291,7 +291,7 @@ final class HxHopHisClick1202Cases {
                     + "his block click, of them %d with a hop use, %d with a container click, %d with a teleport accept (wire tally)",
                     kind, landed, hops, blkWin, withHop, withCont, withAcc));
             c.note("hops held through a burst went this many ticks after it: " + after);
-            c.note("warp items the anticheat's resync wrote into his stick's slot, refused: " + dev.testkit.harness.GhostSlot.refused);
+            c.note("warp items the anticheat's resync wrote into his stick's slot (let through): " + dev.testkit.harness.GhostSlot.written);
             c.check(!after.isEmpty(), "no hop was held through a burst of his clicks (nothing tested)");
             c.check(after.stream().allMatch(k -> k <= HOP_WITHIN), "a held hop went later than " + HOP_WITHIN + " ticks after his last click: " + after);
             c.check(t.rode == 0, t.rode + " of his block clicks went with the warp item in hand, not his stick");
@@ -335,7 +335,7 @@ final class HxHopHisClick1202Cases {
         try {
             BlockPos[] ends = HxGreenWarp1126Cases.stage(c, false);
             forget(c);
-            dev.testkit.harness.GhostSlot.refused = 0;
+            dev.testkit.harness.GhostSlot.written = 0;
             dev.testkit.harness.GhostSlot.keep = 4; // his stick
             int x = ends[0].getX();
             int z = (ends[0].getZ() + ends[1].getZ()) / 2;
