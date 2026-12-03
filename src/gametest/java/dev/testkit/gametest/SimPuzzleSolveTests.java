@@ -2033,7 +2033,7 @@ public final class SimPuzzleSolveTests {
     }
 
     /** The standable spot in this block's column whose feet are nearest the player's own height. */
-    private static double[] floorNear(Minecraft mc, net.minecraft.core.BlockPos column) {
+    static double[] floorNear(Minecraft mc, net.minecraft.core.BlockPos column) {
         double[] best = null;
         for (int dy = -12; dy <= 12; dy++) {
             net.minecraft.core.BlockPos b = column.offset(0, dy, 0);
@@ -3311,7 +3311,7 @@ public final class SimPuzzleSolveTests {
     }
 
     /** A server teleport, which is where the client is told to be - the sim's own /goto does the same. */
-    private static void teleport(ClientGameTestContext ctx, String name, double[] spot, String what) {
+    static void teleport(ClientGameTestContext ctx, String name, double[] spot, String what) {
         if (spot == null) {
             throw new AssertionError("could not find a standable spot " + what + " - the approach the auto "
                     + "needs could not be driven");

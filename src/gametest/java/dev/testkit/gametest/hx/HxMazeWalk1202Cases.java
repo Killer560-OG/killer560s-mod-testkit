@@ -32,7 +32,7 @@ final class HxMazeWalk1202Cases {
         s.test("1202-walk-line", c -> run(c, null));
         s.test("1202-same-walk-use", c -> run(c, SameTick.Act.USE));
         s.test("1202-same-walk-swap", c -> run(c, SameTick.Act.SWAP));
-        s.test("1202-same-walk-click", c -> run(c, SameTick.Act.CLICK));
+        s.test("1202-same-walk-click", c -> run(c, SameTick.Act.OPEN_CLICK));
         s.test("1202-same-walk-attack", c -> run(c, SameTick.Act.ATTACK));
         s.test("1202-same-walk-tp", c -> run(c, SameTick.Act.TP));
     }
@@ -53,7 +53,7 @@ final class HxMazeWalk1202Cases {
         c.hx().give(5, "minecraft:stick");
         if (act == SameTick.Act.ATTACK) {
             c.server().command(String.format(Locale.ROOT, "summon minecraft:interaction %.2f %.2f %.2f "
-                    + "{width:12f,height:6f,response:true,Tags:[\"sametick\"]}", X0 + 12, Y - 2, Z));
+                    + "{width:12f,height:6f,response:false,Tags:[\"sametick\"]}", X0 + 12, Y - 2, Z));
         }
         SameTick st = null;
         try {
