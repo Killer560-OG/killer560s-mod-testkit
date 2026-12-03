@@ -45,6 +45,12 @@ final class AcPlay1201Cases {
     }
 
     static void bloodKey(LogicCase c) throws Exception {
+        if (java.util.Arrays.stream(Mod.cls(P).getDeclaredMethods()).noneMatch(m -> m.getName().equals("bloodKeyFirst"))) {
+            // f240a1785 (acmodes-1202): Solo 300 no longer plans around the blood key; that is Blood First's job, and Blood
+            // First was removed. Nothing to check on a jar without the method.
+            c.note("bloodKeyFirst is gone (Solo 300 does not plan around the blood key any more) - nothing to check");
+            return;
+        }
         // His run 3 shape: H, rooms A..E across the map, K in front of the blood door far from H. Tour A > B > C > D > E > K.
         Map<String, Double> at = Map.of("A", 2.0, "B", 4.0, "C", 6.0, "D", 8.0, "E", 10.0, "K", 5.0);
         Object tr = java.lang.reflect.Proxy.newProxyInstance(AcPlay1201Cases.class.getClassLoader(),
