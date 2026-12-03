@@ -326,8 +326,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
             }
             // breakerburst-1202: one look for the whole list, already in the landing's teleport answer; his likely actions too.
+            // His right click has its own name: RotationPlace on origin too, owned by heldclick-1202 (as 1201-heldclick-fall-useclick).
             s.testExpectingFlags("62-argrim-1202-burstlooks", c -> caseBurstLooks(c, null, false, false));
-            s.testExpectingFlags("62-argrim-1202-burstlooks-same-use", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, false));
+            s.testExpectingFlags("62-argrim-1202-heldclick-burst-useclick", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, false));
             s.testExpectingFlags("62-argrim-1202-burstlooks-same-attack", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, false));
             s.testExpectingFlags("62-argrim-1202-burstlooks-same-swap", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.SWAP, false, false));
             s.testExpectingFlags("62-argrim-1202-burstlooks-same-open_click", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, false));
@@ -2564,8 +2565,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /**
      * 62-argrim-1202-burstlooks* (breakerburst-1202): a route etherwarp lands on a Burst breaker node of eleven snow blocks
-     * (killer560's own list) and the landing's teleport answer carries the look that strikes them all; on the wire all eleven
-     * digs go in one server tick. {@code oneTick}: One Tick Breaker ON (no look, no turn). {@code act} puts his own action into every tick from the node's fire on; {@code again} runs
+     * (killer560's own list) and the landing's teleport answer carries the look that strikes nine of them, the most any
+     * look does (an exact 45 degree ray only grazes the other two); on the wire those nine digs go in one server tick. {@code oneTick}: One Tick Breaker ON (no look, no turn). {@code act} puts his own action into every tick from the node's fire on; {@code again} runs
      * the route a second time straight after. Default GrimAC must stay silent; experimental may say MultiBreak* only.
      */
     private static void caseBurstLooks(Session c, dev.testkit.gametest.SameTick.Act act, boolean again, boolean oneTick) {
@@ -2575,10 +2576,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         Object ar = ModUnderTest.config(AR_CONFIG);
         String styleClass = AR_CONFIG + "$BreakStyle";
         // One Tick Breaker: a list no single look strikes (his #6, two looks), so it digs blocks his look never meets.
-        int[][] list = oneTick ? new int[][]{{0, 2, -1}, {0, 3, -1}, {0, 4, -1}, {0, 5, -1}, {0, 5, -2}, {-1, 4, -1}, {-2, 3, -1}, {-2, 4, -1}}
+        // ATTACK: a list over him, which leaves his crosshair open.
+        boolean over = oneTick || act == dev.testkit.gametest.SameTick.Act.ATTACK;
+        int[][] list = over ? new int[][]{{0, 2, -1}, {0, 3, -1}, {0, 4, -1}, {0, 5, -1}, {0, 5, -2}, {-1, 4, -1}, {-2, 3, -1}, {-2, 4, -1}}
                 : new int[][]{{0, 0, 1}, {-1, 0, 1}, {-2, 0, 2}, {-2, 0, 1}, {-1, 1, 1}, {-2, 1, 2}, {-2, 1, 1}, {-1, 1, 2},
                 {-2, 1, 3}, {-2, 0, 3}, {-1, 0, 2}};
-        int fromZ = oneTick ? 21 : 7;
+        int fromZ = over ? 21 : 7;
         Map<int[], String> put = new LinkedHashMap<>();
         JsonArray blocks = new JsonArray();
         for (int[] b : list) {
@@ -2609,7 +2612,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 long m = LogTap.mark();
                 ctx.runOnClient(mc -> dev.testkit.harness.MultiBreakWatch.start());
                 if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
-                    c.server().command("execute as @p at @p run summon zombie ^ ^ ^2.4 {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
+                    // In his held camera's line once he has landed: summoned before him ahead of the warp, it was never in his crosshair.
+                    net.minecraft.core.BlockPos z = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 12, F, 12));
+                    c.server().command("summon husk " + (z.getX() + 0.5) + " " + z.getY() + " " + (z.getZ() + 0.5)
+                            + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
                 }
                 if (act != null && act != dev.testkit.gametest.SameTick.Act.TP) {
                     final int every = act == dev.testkit.gametest.SameTick.Act.SWAP ? 7 : 1;
@@ -2617,7 +2623,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket pa
                                     && pos.contains(pa.getPos()), 2, 3).armedBy(() -> logHas(m, "Node #1 ETHERWARP acted")));
                 }
-                warpOnto(ctx, 12.5, oneTick ? 24.5 : 4.5, 12, fromZ);
+                warpOnto(ctx, 12.5, over ? 24.5 : 4.5, 12, fromZ);
                 if (act == dev.testkit.gametest.SameTick.Act.TP) {
                     st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket pa
@@ -2667,9 +2673,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     bad.add("run " + run + ": not all blocks broke");
                 }
                 // His own actions may move the look; the plain runs must be the one-tick burst.
-                if (act == null && (most != list.length || turns != (oneTick ? 0 : 1))) {
+                if (act == null && (most < (oneTick ? list.length : 9) || turns != (oneTick ? 0 : 1))) {
                     bad.add("run " + run + ": " + most + " of " + list.length + " blocks in one server tick, " + turns
-                            + " landing answer look(s), want all and " + (oneTick ? 0 : 1));
+                            + " landing answer look(s), want " + (oneTick ? list.length : 9) + " and " + (oneTick ? 0 : 1));
                 }
                 if (st != null && st.done() == 0) {
                     bad.add("run " + run + ": " + act + " never went in (nothing tested)");
@@ -2694,7 +2700,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ModUnderTest.setIfPresent(ar, "setBreakOneTick", false));
             ctx.runOnClient(mc -> ModUnderTest.call(ar, "setBreakStyle", new Class<?>[]{ModUnderTest.enumValue(styleClass, "BURST").getClass()},
                     new Object[]{ModUnderTest.enumValue(styleClass, "BREAKER_AURA")}));
-            c.server().command("kill @e[type=minecraft:zombie]");
+            c.server().command("kill @e[tag=sametick]");
             tpRel(ctx, 13.5, 6.5, 0f, 0f);
             ctx.waitTicks(5);
         }
