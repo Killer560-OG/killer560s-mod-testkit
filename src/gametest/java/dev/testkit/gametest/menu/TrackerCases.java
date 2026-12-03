@@ -456,13 +456,13 @@ final class TrackerCases {
         int[] geo = new int[6];
         c.ctx().runOnClient(mc -> {
             try {
-                Object tab = Mod.cls("gui.tab.ExperimentsTab").getConstructor().newInstance();
+                Object tab = Mod.cls("gui.tab.ProfitTrackerTab").getConstructor().newInstance();
                 List<AbstractWidget> ws = (List<AbstractWidget>) Mod.call(tab, "buildWidgets", 0, 0, 300,
                         (Runnable) () -> { });
                 for (AbstractWidget w : ws) {
                     String t = w.getMessage().getString().replaceAll("§.", "");
                     found.add(t);
-                    if (t.startsWith("Profit Tracker")) {
+                    if (t.startsWith("Experimentation Table Profit")) {
                         geo[0] = w.getX();
                         geo[1] = w.getY();
                         geo[2] = w.getWidth();
@@ -476,7 +476,7 @@ final class TrackerCases {
                 throw new AssertionError(e);
             }
         });
-        c.note("Experiments tab rows: " + found + "; Profit Tracker at " + geo[0] + "," + geo[1] + " w" + geo[2]
+        c.note("Profit Tracker card rows: " + found + "; Profit Tracker at " + geo[0] + "," + geo[1] + " w" + geo[2]
                 + ", Open /profit at " + geo[3] + "," + geo[4] + " w" + geo[5]);
         String joined = String.join("|", found);
         c.check(!joined.contains("Reset Profit Totals") && !joined.contains("Click again"), "reset button still there");
@@ -484,7 +484,7 @@ final class TrackerCases {
                 "totals text still there");
         c.check(found.contains("Open /profit"), "no Open /profit button");
         c.check(geo[4] == geo[1] && geo[3] == geo[0] + geo[2] + 6 && geo[5] == geo[2],
-                "Open /profit is not where the reset was (right half beside Profit Tracker)");
+                "Open /profit is not on the right half beside Experimentation Table Profit");
     }
 
     // ---- 735 -------------------------------------------------------------------------------------------------------

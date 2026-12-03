@@ -485,7 +485,7 @@ final class ProfitAccountCases {
                 show("THIS_ACCOUNT");
                 dataMode("SHARED");
             });
-            for (String cls : new String[]{"gui.tab.CroesusTab", "gui.tab.ExperimentsTab"}) {
+            for (String cls : new String[]{"gui.tab.CroesusTab", "gui.tab.ProfitTrackerTab"}) {
                 List<String> seen = new ArrayList<>();
                 String why = c.onClient(mc -> {
                     try {
@@ -515,9 +515,9 @@ final class ProfitAccountCases {
                         Mod.staticCall(PCFG, "load"); // a restart
                         seen.add("reloaded " + Mod.call(pcfg(), "getShow") + "/" + Mod.call(pcfg(), "getDataMode"));
                         String tipS = (String) Mod.staticCall("gui.SettingTooltips", "describe", cls.endsWith("CroesusTab")
-                                ? "Croesus" : "Experiments", text(s));
+                                ? "Croesus" : "Profit Tracker", text(s));
                         String tipD = (String) Mod.staticCall("gui.SettingTooltips", "describe", cls.endsWith("CroesusTab")
-                                ? "Croesus" : "Experiments", text(d));
+                                ? "Croesus" : "Profit Tracker", text(d));
                         if (tipS == null || !tipS.contains("This Account") || tipD == null || !tipD.contains("Per Mod Profile")) {
                             return "tooltips missing: '" + tipS + "' / '" + tipD + "'";
                         }
