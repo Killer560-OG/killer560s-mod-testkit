@@ -237,7 +237,8 @@ final class TermismHoverCases {
             int wire = wireClicks();
             dev.testkit.harness.WireCapture.stop();
             int repeats = c.onClient(mc -> ((Number) Mod.field(s, "holdClicks")).intValue());
-            c.check(solved(c, s), "holding the button over the correct cells did not solve the board");
+            c.check(solved(c, s), "holding the button over the correct cells did not solve the board (held repeats " + repeats + ", leftDown "
+                    + c.onClient(mc -> Mod.field(s, "leftDown")) + ", holdHeld " + c.onClient(mc -> Mod.field(s, "holdHeld")) + ", wanted " + wanted(c, s, "PANES") + ")");
             c.check(repeats >= 1, "the held repeat clicked " + repeats + " cells (only his press did anything)");
             c.check(wire == 0, wire + " container click packets on the wire, Termism is practice only");
         } finally {
