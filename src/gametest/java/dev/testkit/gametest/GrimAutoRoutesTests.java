@@ -1321,6 +1321,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         tpRel(ctx, 14.5, 24.5, 0f, 0f);
         trapRoom(ctx, true);
         dev.testkit.gametest.SameTick st = null;
+        long[] heldBefore = {0};
         try {
             JsonObject a = node("PATH", 6, 8, 90f, 0f);
             a.addProperty("start", true);
@@ -4547,6 +4548,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     boolean attack = act == dev.testkit.gametest.SameTick.Act.ATTACK;
                     boolean behind = act == dev.testkit.gametest.SameTick.Act.USE
                             || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK;
+                    heldBefore[0] = ctx.computeOnClient(mc -> ((Number) ModUnderTest.staticCall(
+                            "com.killer560.hub.invwalk.InventoryWalkFeature", "clicksHeld")).longValue());
                     st = ctx.computeOnClient(mc -> {
                         if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
                             dev.testkit.gametest.mod.Mod.set("invwalk.InventoryWalkConfig", "setEnabled", false);
@@ -4558,7 +4561,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         }
                         t.armedBy(() -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.util.RightClick", "unpaired"));
                         if (behind) {
-                            t.behindFeature().allow(act == dev.testkit.gametest.SameTick.Act.USE ? 4 : 1);
+                            t.behindFeature().allow(4);
                         }
                         return t;
                     });
@@ -4671,12 +4674,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     // His key presses fall in the chain's ticks (three or more); none of them reaches the wire in a warp's tick.
                     check(s2.done() >= 3 && s2.both() == 0, tag + ": want 3 or more presses of his and none on the wire in a "
                             + "warp's tick (" + s2.report() + ")");
+                } else if (click && act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+                    // His menu click is HELD while the route's etherwarp sneak is at the server (InventoryWalkFeature.holdsMenuPackets,
+                    // Inventory Walk on or off: GrimAC MultiActionsC/D, arsneak-1116), so it can never share a server tick with a warp
+                    // (arwarp20-1202 wire: "pong pong pong container_click container_close player_input", no warp packet beside it;
+                    // the stack was InventoryWalkFeature.flushClicks). The no-hold shared-tick demand is the chain row without an
+                    // unpaired click, 62-argrim-1127-chainalways-path-same-openclick. Here: his click was injected in 3 or more
+                    // ticks in which the route had sent its warp, the mod held every one, and all reached the wire.
+                    long held = ctx.computeOnClient(mc -> ((Number) ModUnderTest.staticCall(
+                            "com.killer560.hub.invwalk.InventoryWalkFeature", "clicksHeld")).longValue()) - heldBefore[0];
+                    check(s2.done() >= 3 && held >= s2.done() && s2.playerWindows() >= 1 && s2.both() == 0, tag + ": want 3 or more clicks injected "
+                            + "right behind a warp, each held by the mod and sent in a tick of its own (held " + held + ", " + s2.report() + ")");
                 } else if (act != dev.testkit.gametest.SameTick.Act.ATTACK
-                        && !(click && act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK)
                         && (click || act != dev.testkit.gametest.SameTick.Act.OPEN_CLICK)) {
-                    // (A menu click joins Blink's hold behind the held answers, so while the chain flies it leaves with them, in a
-                    // tick with no warp of the route: arwarp20-1202 measured "pong container_click container_close player_input".
-                    // That row asserts it reached the wire, and GrimAC below judges it.)
                     // Without a click: an opened inventory lets go of sneak, so no etherwarp can share that tick: the route sneaks again
                     // and warps in the ticks between his clicks (its landing still chained), and must reach the end.
                     check(s2.both() > 0, tag + ": no server tick carried both a chain warp and his " + act + " ("
