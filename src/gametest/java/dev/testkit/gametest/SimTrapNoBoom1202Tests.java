@@ -34,6 +34,7 @@ public class SimTrapNoBoom1202Tests implements FabricClientGameTest {
         List<String> failures = new ArrayList<>();
         try {
             SimTrapRoutes1121Tests.oneFloor(ctx, failures, "Old Trap", 0, (c, f, trap, rot, tag, north) -> {
+                emptyInventory(c);   // oneFloor hands him the sim gear, a Superboom included
                 boolean without = usable(c, "Old Trap");
                 boolean newWithout = usable(c, "New Trap");
                 SimTrapRoutes1121Tests.giveItems(c);
@@ -55,6 +56,25 @@ public class SimTrapNoBoom1202Tests implements FabricClientGameTest {
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
         }
         System.out.println("[" + NAME + "] PASS");
+    }
+
+    private static void emptyInventory(ClientGameTestContext ctx) {
+        java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            var uuid = mc.player.getUUID();
+            server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(uuid);
+                if (sp != null) {
+                    for (int i = 0; i < 36; i++) {
+                        sp.getInventory().setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+                    }
+                }
+                done.set(true);
+            });
+        });
+        ctx.waitFor(mc -> done.get(), 200);
+        ctx.waitTicks(10);
     }
 
     private static boolean usable(ClientGameTestContext ctx, String room) {
