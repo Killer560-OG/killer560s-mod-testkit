@@ -226,8 +226,7 @@ final class HxAcSpawnTrip1202Cases {
             FEATURE_USES.set(0);
             int dashes0 = dashes(c);
             int backs = 0;
-            int menuLeg = 0;
-            int menuTicks = -1;
+            Menu menu = act == SameTick.Act.SCREEN_CLICK ? Menu.start(c) : null;
             int off = 0;
             int legs = 0;
             int arrived = 0;
@@ -265,6 +264,12 @@ final class HxAcSpawnTrip1202Cases {
                         return b;
                     });
                     restarts += busy ? 1 : 0;
+                    if (menu != null) {
+                        c.onClient(mc -> {
+                            menu.arm();
+                            return null;
+                        });
+                    }
                     want = next;
                     legs++;
                     legTicks = 0;
@@ -279,25 +284,6 @@ final class HxAcSpawnTrip1202Cases {
                     });
                     restarts++;
                 }
-                if (act == SameTick.Act.SCREEN_CLICK) {
-                    // Auto Clear plans no trip and the warp sends no sneak while his menu is up, so a menu open from the leg's
-                    // start never meets the trip (ccd813723: SHARED 0). It opens once the trip's path runs and closes 1 to 3
-                    // ticks later: the held sneak follows his last click.
-                    if (menuTicks < 0 && menuLeg != legs && c.onClient(mc -> (Boolean) Mod.staticCall("livemap.autoclear.ClearExecutor", "isActive"))) {
-                        menuLeg = legs;
-                        menuTicks = 1 + legs % 3;
-                        c.onClient(mc -> {
-                            dev.testkit.compat.McCompat.setScreen(mc,
-                                    new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
-                            return null;
-                        });
-                    } else if (menuTicks >= 0 && menuTicks-- == 0) {
-                        c.onClient(mc -> {
-                            dev.testkit.compat.McCompat.setScreen(mc, null);
-                            return null;
-                        });
-                    }
-                }
                 if (act == SameTick.Act.TP && i % 4 == 1) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
@@ -310,6 +296,9 @@ final class HxAcSpawnTrip1202Cases {
             if (act != null) {
                 c.note("uses: " + FEATURE_USES.get() + " the feature's, " + st.done() + " action(s) of his; server: " + landed
                         + " etherwarp(s), " + (dashes(c) - dashes0) + " Instant Transmission(s); put back in room A " + backs + " time(s)");
+            }
+            if (menu != null) {
+                menu.report(c);
             }
             c.check(went >= 3, "only " + went + " spawn spot trip(s) (nothing tested)");
             c.check(landed >= 3, "only " + landed + " warp(s) landed (nothing tested)");
@@ -331,7 +320,141 @@ final class HxAcSpawnTrip1202Cases {
                     return null;
                 });
             }
+            Menu.stop();
             clean(c);
+        }
+    }
+
+    /**
+     * His menu in the trip's ticks, opened and closed inside the client tick (from the test thread it came a tick or more
+     * late, babaee122). An EARLY leg opens it at START the tick the trip is first searched or running, where his key would;
+     * a LATE leg at END once the path runs (the old timing). It closes at END 1 to 3 ticks later, after that tick's click, so
+     * the next tick's input is the first the mod can sneak in. WireCapture then says, leg by leg, how many server ticks lie
+     * between his last click and the trip's next sneak and use.
+     */
+    private static final class Menu {
+        private static final net.minecraft.resources.Identifier LATE = net.minecraft.resources.Identifier.parse("testkit:spawntrip_late");
+        private static volatile Menu on;
+        private static boolean hooked;
+        private final java.util.List<long[]> legs = new java.util.ArrayList<>();   // early (1/0), opened at, closed at (nanos)
+        private int armed;
+        private int left = -1;
+        private int n;
+
+        static Menu start(Session c) {
+            return c.onClient(mc -> {
+                if (!hooked) {
+                    hooked = true;
+                    var start = net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK;
+                    var end = net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK;
+                    start.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, LATE);
+                    end.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, LATE);
+                    start.register(LATE, m -> {
+                        if (on != null) {
+                            on.tick(m, true);
+                        }
+                    });
+                    end.register(LATE, m -> {
+                        if (on != null) {
+                            on.tick(m, false);
+                        }
+                    });
+                }
+                dev.testkit.harness.WireCapture.describe = p -> p instanceof ServerboundPlayerInputPacket in
+                        ? (in.input().shift() ? "S" : "-") : "";
+                dev.testkit.harness.WireCapture.start();
+                on = new Menu();
+                return on;
+            });
+        }
+
+        static void stop() {
+            on = null;
+            dev.testkit.harness.WireCapture.stop();
+            dev.testkit.harness.WireCapture.describe = null;
+        }
+
+        void arm() {
+            armed = ++n;
+        }
+
+        private void tick(net.minecraft.client.Minecraft mc, boolean start) {
+            if (left >= 0) {
+                if (!start && left-- == 0) {
+                    dev.testkit.compat.McCompat.setScreen(mc, null);
+                    legs.get(legs.size() - 1)[2] = System.nanoTime();
+                }
+                return;
+            }
+            boolean early = armed % 2 == 1;
+            if (armed == 0 || start != early || mc.player == null || dev.testkit.compat.McCompat.screen(mc) != null) {
+                return;
+            }
+            String ex = "livemap.autoclear.ClearExecutor";
+            if ((Boolean) Mod.field(ex, "active") || early && (Boolean) Mod.field(ex, "pathPending")) {
+                left = (armed / 2) % 3 + (early ? 0 : 1);
+                armed = 0;
+                legs.add(new long[]{early ? 1 : 0, System.nanoTime(), Long.MAX_VALUE});
+                dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+            }
+        }
+
+        /** One note a leg, from the bytes that left: | ends a client tick, [ and ] are the menu opening and closing. */
+        void report(Session c) {
+            var wire = dev.testkit.harness.WireCapture.snapshot();
+            java.util.Map<String, Integer> gaps = new java.util.TreeMap<>();
+            for (long[] leg : legs) {
+                StringBuilder line = new StringBuilder();
+                boolean opened = false;
+                boolean closed = false;
+                int tick = 0;
+                int click = -1;
+                int sneak = -1;
+                int use = -1;
+                int before = 0;
+                for (var s : wire) {
+                    if (!s.phase().equals("play") || s.nanos() < leg[1] - 150_000_000L) {
+                        continue;
+                    }
+                    if (!opened && s.nanos() >= leg[1]) {
+                        opened = true;
+                        line.append(" [");
+                    }
+                    if (!closed && s.nanos() >= leg[2]) {
+                        closed = true;
+                        line.append(" ]");
+                    }
+                    String t = s.type().substring(s.type().indexOf(':') + 1);
+                    if (t.endsWith("client_tick_end")) {
+                        tick++;
+                        line.append(" |");
+                    } else if (t.endsWith("container_click")) {
+                        click = tick;
+                        sneak = -1;
+                        line.append(" click");
+                    } else if (t.endsWith("player_input")) {
+                        sneak = sneak < 0 && click >= 0 && s.text().equals("S") ? tick : sneak;
+                        line.append(" input").append(s.text());
+                    } else if (t.endsWith("use_item")) {
+                        line.append(" use");
+                        if (opened && click >= 0) {
+                            use = tick;
+                            break;
+                        }
+                        before++;
+                    } else if (t.endsWith("set_carried_item")) {
+                        line.append(" slot");
+                    }
+                    if (s.nanos() > leg[1] + 1_500_000_000L) {
+                        break;
+                    }
+                }
+                String gap = (leg[0] == 1 ? "early" : "late") + ": last click to sneak " + (click < 0 ? "no click" : sneak < 0 ? "none" : sneak - click)
+                        + ", to use " + (use < 0 || click < 0 ? "none" : use - click) + ", uses before his click " + before;
+                gaps.merge(gap, 1, Integer::sum);
+                c.note("wire " + gap + " :" + line);
+            }
+            c.note("menu legs: " + legs.size() + " " + gaps);
         }
     }
 
