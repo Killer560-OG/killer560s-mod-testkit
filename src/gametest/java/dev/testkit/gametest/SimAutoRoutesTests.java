@@ -3647,7 +3647,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
             // ---- 1: the first boom, then the same route again with the wall open ----
             for (int run = 1; run <= 2; run++) {
-                List<String> l = waterfallRun(ctx, List.of(String.format(boom, ",\"start\":true"));
+                List<String> l = waterfallRun(ctx, List.of(String.format(boom, ",\"start\":true")));
                 long sends = l.stream().filter(x -> x.contains("BOOM: START+ABORT dig sent")).count();
                 long again = l.stream().filter(x -> x.contains("sending it again")).count();
                 int gone = 0;
