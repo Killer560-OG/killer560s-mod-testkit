@@ -200,6 +200,7 @@ public class SimAutoClearPrinceLastTests implements FabricClientGameTest {
             return;
         }
 
+        BlockPos startAt = ctx.computeOnClient(mc -> mc.player.blockPosition());
         // ---- Part 1: the last-step hold is on (Autopilot has other score to take) ----
         ctx.runOnClient(mc -> {
             Object cfg = ModUnderTest.config(AUTO_CONFIG);
@@ -244,6 +245,21 @@ public class SimAutoClearPrinceLastTests implements FabricClientGameTest {
         }
 
         // ---- Part 2: the last phase goes back for it ----
+        // Autopilot's trip walks him into the room before it hands the clear over: put him back where he started.
+        AtomicReference<Boolean> back = new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            UUID me = mc.player.getUUID();
+            server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(me);
+                if (sp != null) {
+                    sp.teleportTo(startAt.getX() + 0.5, startAt.getY(), startAt.getZ() + 0.5);
+                }
+                back.set(true);
+            });
+        });
+        ctx.waitFor(mc -> back.get() != null, 100);
+        ctx.waitTicks(40);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "princeNow", new Class<?>[]{String.class}, new Object[]{ROOM}));
         done.set(null);
         gaveUp.set(null);
