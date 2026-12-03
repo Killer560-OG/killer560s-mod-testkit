@@ -455,17 +455,31 @@ final class HxPvNickCases {
 
     // ---- 694 ------------------------------------------------------------------------------------------------------
 
-    /** pvtoggle-1118: the "/pv Command" switch. ON (and with no file) the typed command opens the viewer and sends nothing;
-     *  OFF the exact text goes to the server and no viewer opens, and the dispatcher stops offering it; ON again works. */
+    /** pvtoggle-1118, pvlist-1202: the Profile Viewer switch (it replaced "/pv Command"). ON the typed command opens the viewer
+     *  and sends nothing; OFF our node is gone from the dispatcher, so another mod's /pv (a second client command registered
+     *  here) answers it, and with no other command the exact text goes to the server; ON again works and merges with theirs. */
     private static void commandToggle(Session c) throws Exception {
         String cfg = "profileviewer.ProfileViewerConfig";
-        boolean[] was = {c.onClient(mc -> (Boolean) Mod.get(cfg, "isPvCommand"))};
+        boolean[] was = {c.onClient(mc -> (Boolean) Mod.get(cfg, "isEnabled"))};
+        List<String> otherModHits = new java.util.concurrent.CopyOnWriteArrayList<>();
         try {
-            c.check(was[0], "a config with no pvCommand key should read ON (default)");
-            for (boolean on : new boolean[]{true, false, true}) {
+            // step: 0 ON, 1 OFF with no other viewer (server gets it), 2 OFF with a second mod's /pv, 3 ON again
+            for (int step = 0; step < 4; step++) {
+                boolean on = step == 0 || step == 3;
+                boolean other = step == 2;
                 c.onClient(mc -> {
-                    Mod.set(cfg, "setPvCommand", on);
+                    Mod.set(cfg, "setEnabled", on);
+                    Mod.staticCall("profileviewer.ProfileViewerFeature", "syncCommand");
                     McCompat.setScreen(mc, null);
+                    if (other) {
+                        var d = net.fabricmc.fabric.impl.command.client.ClientCommandInternals.getActiveDispatcher();
+                        d.register(net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal("pv").then(
+                                net.fabricmc.fabric.api.client.command.v2.ClientCommands.argument("player",
+                                        com.mojang.brigadier.arguments.StringArgumentType.word()).executes(ctx -> {
+                                    otherModHits.add(com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "player"));
+                                    return 1;
+                                })));
+                    }
                     return null;
                 });
                 c.ctx().waitTicks(2);
@@ -489,11 +503,16 @@ final class HxPvNickCases {
                     var node = net.fabricmc.fabric.impl.command.client.ClientCommandInternals.getActiveDispatcher().getRoot().getChild("pv");
                     return node != null && node.canUse((net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource) mc.player.connection.getSuggestionsProvider());
                 });
-                c.note("switch " + (on ? "ON" : "OFF") + ": sent " + sent + ", screen " + open + ", dispatcher offers /pv " + offered);
+                c.note("step " + step + " switch " + (on ? "ON" : "OFF") + ": sent " + sent + ", other mod's /pv ran " + otherModHits
+                        + ", screen " + open + ", dispatcher offers /pv " + offered);
                 if (on) {
                     c.check(sent.isEmpty(), "ON: /pv must send nothing to the server, sent " + sent);
                     c.check(open.equals("ProfileViewerScreen"), "ON: /pv should open the viewer, screen is " + open);
                     c.check(offered, "ON: the dispatcher should offer /pv");
+                } else if (other) {
+                    c.check(otherModHits.equals(List.of(PV_NAME)), "OFF: a second mod's /pv must answer, it ran " + otherModHits);
+                    c.check(sent.isEmpty(), "OFF with another mod's /pv: nothing may reach the server, sent " + sent);
+                    c.check(!open.equals("ProfileViewerScreen"), "OFF: no viewer of ours may open, screen is " + open);
                 } else {
                     c.check(sent.equals(List.of("pv " + PV_NAME)), "OFF: the exact text 'pv " + PV_NAME + "' should reach the server, sent " + sent);
                     c.check(!open.equals("ProfileViewerScreen"), "OFF: no viewer may open, screen is " + open);
@@ -502,7 +521,8 @@ final class HxPvNickCases {
             }
         } finally {
             c.onClient(mc -> {
-                Mod.set(cfg, "setPvCommand", was[0]);
+                Mod.set(cfg, "setEnabled", was[0]);
+                Mod.staticCall("profileviewer.ProfileViewerFeature", "syncCommand");
                 McCompat.setScreen(mc, null);
                 return null;
             });
