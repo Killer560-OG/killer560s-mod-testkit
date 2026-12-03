@@ -318,7 +318,7 @@ final class SimAp3Trace1112 {
                                 noBlink = List.of(p).contains("off");
                                 verifyTrace = p[1];
                                 try {
-                                    route(ctx, f, ("route " + p[1] + " sec S4 start 54.5,115.0625,50.5,-90,0 levers 84,121,34/86,128,46 term PANES miny 90 maxt 330").split(" "));
+                                    route(ctx, f, ("route " + p[1] + " sec S4 start 54.5," + (List.of(p).contains("y116") ? "116.0" : "115.0625") + ",50.5,-90,0 levers 84,121,34/86,128,46 term PANES miny 90 maxt 330").split(" "));
                                 } finally {
                                     breakerOff(ctx);
                                     verifyTrace = null;
