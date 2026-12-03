@@ -84,8 +84,26 @@ final class SimBossTpto1109 {
                     boolean ran = false;
                     boolean held = false;
                     boolean inAir = false;
+                    boolean stalled = i % 2 == 0; // odd starts: the server stalls as he lands, so the floor's chunks reach him late (his 3-tick arrivals)
                     for (int t = 0; t < 600 && !ran; t++) {
                         ctx.waitTick();
+                        if (!stalled) {
+                            stalled = ctx.computeOnClient(mc -> {
+                                if (mc.player == null || mc.player.position().distanceTo(new Vec3(54.5, 115.06, 50.5)) > 1) {
+                                    return false;
+                                }
+                                boolean late = !mc.level.getChunkSource().hasChunk(3, 3);
+                                println(MENUSTART, "landed with the floor's chunk " + (late ? "still missing" : "there"));
+                                mc.getSingleplayerServer().execute(() -> {
+                                    try {
+                                        Thread.sleep(250);
+                                    } catch (InterruptedException e) {
+                                        Thread.currentThread().interrupt();
+                                    }
+                                });
+                                return true;
+                            });
+                        }
                         ran = ctx.computeOnClient(mc -> mc.player != null && mc.player.position().distanceTo(new Vec3(54.5, 115.06, 50.5)) < 2
                                 && (Boolean) ModUnderTest.staticCall(Ap3RuntimeTests.EXEC, "isRunning"));
                         if (ran) {
