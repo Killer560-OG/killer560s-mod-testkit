@@ -26,6 +26,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 final class HxHopHisClick1202Cases {
 
     private static final int GAP_MS = 40;
+    /** A held right click repeats every 4th tick in vanilla. Every 2nd left the hop no tick to turn and no tick to go: his click puts the look back each time (hopclick-merge-1203). */
+    private static final int HELD_EVERY = 4;
 
     private HxHopHisClick1202Cases() {
     }
@@ -220,7 +222,7 @@ final class HxHopHisClick1202Cases {
             c.onClient(mc -> {
                 st0.gapMs(GAP_MS);
                 st0.forceWhen(() -> {
-                    if (n[0]++ % 2 != 0) return false;
+                    if (n[0]++ % HELD_EVERY != 0) return false;
                     if (kind.equals("second")) {
                         Mod.staticCall(PILOT, "setOn", false);
                         Mod.staticCall(GRS, "testGoal", ends[(legsA.get() + 1) % 2]);
