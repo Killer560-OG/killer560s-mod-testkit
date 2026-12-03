@@ -42,8 +42,7 @@ public class SimAcSpawnFar1202Tests implements FabricClientGameTest {
             return;
         }
         ModUnderTest.require("killer560smod");
-        if (!dev.testkit.gametest.mod.Mod.isCheat()) {
-            Scenario.skipped(NAME, "Auto Clear is cheat build only");
+        if (SimAcHypeHops1127Tests.legitGate(ctx)) {
             return;
         }
         LogTap.install();
