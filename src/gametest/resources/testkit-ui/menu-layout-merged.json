@@ -1216,6 +1216,14 @@
       "key": "cheat build - automation",
       "variant": "cheat",
       "gone": "i4split-1202: the Cheat Build - Automation header is gone, the cheat rows have their own tab"
+    },
+    {
+      "owner": "Experiments",
+      "key": "profit tracker",
+      "to": "Profit Tracker",
+      "renamed": "experimentation table profit",
+      "text": "Tracks the rewards you claim from the Experimentation Table: coins, Enchanting XP and Bits spent.",
+      "why": "smalllist-1202 (killer560 2026-12-02): /profit has its own Profit Tracker card; the Experiments tab keeps only the solver"
     }
   ]
 }
