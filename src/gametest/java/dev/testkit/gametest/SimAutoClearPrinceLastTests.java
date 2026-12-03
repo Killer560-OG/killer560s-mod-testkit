@@ -211,6 +211,7 @@ public class SimAutoClearPrinceLastTests implements FabricClientGameTest {
                     new Object[]{ModUnderTest.enumValue("com.killer560.hub.autoroutes.AutoRoutesConfig$CryptWeapon", "HYPERION")});
         });
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "princeReset"));
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "princeLast", new Class<?>[]{boolean.class}, new Object[]{true}));
         AtomicReference<String> done = new AtomicReference<>();
         AtomicReference<String> gaveUp = new AtomicReference<>();
