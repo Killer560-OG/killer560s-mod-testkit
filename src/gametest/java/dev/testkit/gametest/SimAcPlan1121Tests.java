@@ -950,7 +950,18 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         int[] offGoal = {-1};
         List<Integer> killClears = new ArrayList<>();
         if (name.equals(BADROOMS)) {
-            badRooms(ctx, name);
+            // The fixed floor has one bad room at most; the pinned live F7 has Waterfall, Mines and Atlas.
+            String keep = System.getProperty("testkit.mobfloorCode");
+            System.setProperty("testkit.mobfloorCode", InstaClearTests.LIVE_FLOOR_CODE);
+            try {
+                badRooms(ctx, name);
+            } finally {
+                if (keep == null) {
+                    System.clearProperty("testkit.mobfloorCode");
+                } else {
+                    System.setProperty("testkit.mobfloorCode", keep);
+                }
+            }
             return;
         }
         if (COST_TRIPS.contains(name)) {
