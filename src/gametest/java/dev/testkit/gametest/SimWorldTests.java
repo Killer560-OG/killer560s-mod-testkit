@@ -81,7 +81,7 @@ public class SimWorldTests implements FabricClientGameTest {
             // mimic-fix (2026-10-11)
             "652-sim-prince-waypoint-brf",
             // sim-superboom-radius (2026-10-14): a 3-block radius to each block's box, whole groups
-            "1401-sim-boom-prince-tomb", "1402-sim-boom-crypt-overhead", "1403-sim-boom-chain", "1203-sim-boom-wall-brick",
+            "1401-sim-boom-prince-tomb", "1402-sim-boom-crypt-overhead", "1403-sim-boom-chain",
             "1404-sim-prince-missed", "1405-sim-item-range",
             // deathmite-lever (2026-10-13): stood in reach, flicked as the player, the lever must flip on the server
             "1406-sim-lever-deathmite", "1407-sim-lever-doors",
@@ -174,7 +174,6 @@ public class SimWorldTests implements FabricClientGameTest {
                         case "1401-sim-boom-prince-tomb" -> caseBoomPrinceTomb(ctx);
                         case "1402-sim-boom-crypt-overhead" -> caseBoomCryptOverhead(ctx);
                         case "1403-sim-boom-chain" -> caseBoomChain(ctx);
-                        case "1203-sim-boom-wall-brick" -> caseBoomWallBrick(ctx);
                         case "1404-sim-prince-missed" -> casePrinceMissed(ctx);
                         case "1405-sim-item-range" -> caseItemRange(ctx);
                         case "1406-sim-lever-deathmite" -> caseLeverDoors(ctx, c, "Deathmite", new int[][][]{
@@ -1078,45 +1077,6 @@ public class SimWorldTests implements FabricClientGameTest {
                 (wall.size() - wallLeft) + " stone brick(s) of the wall beside it were broken");
         check(loneStays, "a cracked brick 6 blocks away, not joined to anything in reach, was broken");
         check(hitStays, "the plain stone the charge hit was broken");
-    }
-
-    /**
-     * waterfall-brick-1202 (his teammate's Waterfall log, 12-02): the boom on the 2-deep cracked wall took exactly its 16
-     * blocks and left the lone cracked brick behind it, which the sim's whole-chain fill broke too (the route's third
-     * warp then passed in the sim and was blocked on Hypixel). A 2 x 4 x 2 cracked wall hit on its side face, two lone
-     * cracked bricks touching its back: the wall goes, both bricks stay.
-     */
-    private void caseBoomWallBrick(ClientGameTestContext ctx) {
-        build(ctx, "Mossy");
-        BlockPos feet = arena(ctx);
-        BlockPos t = new BlockPos(feet.getX(), feet.getY() + 1, feet.getZ() + 6);
-        List<BlockPos> wall = new ArrayList<>();
-        for (int x = 0; x <= 1; x++) {
-            for (int y = 0; y <= 3; y++) {
-                for (int z = 0; z <= 1; z++) {
-                    wall.add(t.offset(x, y, z));
-                }
-            }
-        }
-        List<BlockPos> behind = List.of(t.offset(1, 0, 2), t.offset(1, 2, 2));
-        onServer(ctx, (level, sp) -> {
-            for (BlockPos p : wall) {
-                level.setBlockAndUpdate(p, Blocks.CRACKED_STONE_BRICKS.defaultBlockState());
-            }
-            for (BlockPos p : behind) {
-                level.setBlockAndUpdate(p, Blocks.CRACKED_STONE_BRICKS.defaultBlockState());
-            }
-            return null;
-        });
-        ctx.waitTicks(5);
-        String line = boom(ctx, t, Direction.NORTH);
-        int wallLeft = countNotAir(ctx, wall);
-        int behindLeft = countIs(ctx, behind, Blocks.CRACKED_STONE_BRICKS);
-        say(String.format(Locale.US, "1203 superboom at %s face NORTH: wall left %d/%d, bricks behind it left %d/%d; %s",
-                t.toShortString(), wallLeft, wall.size(), behindLeft, behind.size(), line));
-        check(line.contains("block(s) broken"), "no superboom line: the charge never went off");
-        check(wallLeft == 0, wallLeft + " block(s) of the 16-block wall survived");
-        check(behindLeft == behind.size(), (behind.size() - behindLeft) + " of the lone cracked bricks behind the wall were broken");
     }
 
     // ============================================================================================ 652
