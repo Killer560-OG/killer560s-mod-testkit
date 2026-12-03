@@ -389,12 +389,15 @@ public final class SameTick implements AutoCloseable {
         }
     }
 
+    private int windowNo;
+
     private void closeWindow() {
+        windowNo++;
         if (winFeature && firstFeature == 0) {
             firstFeature = winPlayer ? 1 : prevPlayer ? 2 : 3;
-            firstFeatureWindow = String.join(" ", window);
+            firstFeatureWindow = "#" + windowNo + " " + String.join(" ", window);
         }
-        if (winPlayer && firstPlayerWindow.isEmpty()) firstPlayerWindow = String.join(" ", window);
+        if (winPlayer && firstPlayerWindow.isEmpty()) firstPlayerWindow = "#" + windowNo + " " + String.join(" ", window);
         if (winPlayer && !winFeature && prevFeature) playerRightAfterFeature++;
         prevFeature = winFeature;
         prevPlayer = winPlayer;
