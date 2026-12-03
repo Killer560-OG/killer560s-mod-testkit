@@ -43,6 +43,18 @@ public class SimAcHypeHops1127Tests implements FabricClientGameTest {
     private static final java.util.regex.Pattern TRIP = java.util.regex.Pattern.compile(
             "\\[AutoClear\\] trip time: etherwarp .* - (\\d+) tick\\(s\\), \\d+ use\\(s\\) sent, priced ~(\\d+)$");
 
+    /** A legit jar has no Auto Clear: asserts that and prints PASS; true = the case is done (hopclick-merge-1203). */
+    static boolean legitGate(ClientGameTestContext ctx) {
+        if (Ap3Crystal1109Cases.cheatBuild()) {
+            return false;
+        }
+        if ((Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "isAvailable"))) {
+            throw new AssertionError("Auto Clear is available on a legit jar");
+        }
+        println("PASS (legit jar: Auto Clear is not available)");
+        return true;
+    }
+
     @Override
     public void runTest(ClientGameTestContext ctx) {
         if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
