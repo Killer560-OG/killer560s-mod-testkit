@@ -96,10 +96,22 @@ final class SimAp3Trace1112 {
             }
         }
         System.out.println("[" + name + "] the charge after the terminal waited " + chargeWait + " tick(s) on its node");
+        // s4charge-1203 cut (12-03): a shot paused at a wall goes on as soon as the break is back, with no extra split tick.
+        int worstGo = 0;
+        for (String l : log) {
+            java.util.regex.Matcher m = GO_ON.matcher(l);
+            if (m.find()) {
+                worstGo = Math.max(worstGo, Integer.parseInt(m.group(1)));
+            }
+        }
+        System.out.println("[" + name + "] longest wait from a wall pause to the rest of the shot " + worstGo + " ms");
+        SimBossTests.expect(f, "the rest of a shot goes on within 75 ms of a wall pause (longest " + worstGo + ")", worstGo < 75, true);
         SimBossTests.expect(f, "the Blink Charge after the terminal banked during it (waited " + chargeWait + " tick(s) on its node)",
                 chargeWait >= 0 && chargeWait <= 1, true);
     }
 
+    private static final java.util.regex.Pattern GO_ON =
+            java.util.regex.Pattern.compile("charge SHOT split: continuing after ([0-9]+) ms");
     private static final java.util.regex.Pattern TERM_CHARGE =
             java.util.regex.Pattern.compile("\\[AP3\\] blinkcharge #21: charged - [0-9]+ tick\\(s\\) banked after ([0-9]+) tick");
 
