@@ -41,7 +41,7 @@ final class Ap3TermDouble1115Cases {
      *  node's click (which tick the click fires in is timing luck against the test's every-tick action), or, for TP,
      *  when the server dropped every click behind a teleport still in flight. The last
      *  attempt still fails a case that tested nothing (Ap3SameTick1105Cases' TP pattern). */
-    private static final int SHARE_ATTEMPTS = 6;
+    private static final int SHARE_ATTEMPTS = 10;
 
     private static void run(Session c, SameTick.Act act, boolean again) throws Exception {
         boolean retry = act == SameTick.Act.TP || act == SameTick.Act.OPEN_CLICK;
@@ -113,14 +113,14 @@ final class Ap3TermDouble1115Cases {
                 return null;
             });
             for (int i = 0; i < 80 && c.events("term.interact").size() <= before; i++) {
-                if (act == SameTick.Act.TP) { // his teleport accepts share ticks with the node's click
+                if (act == SameTick.Act.TP && i % 2 == 0) { // his accepts share ticks with the node's click; every tick, a newer /tp was always in flight and the server dropped every click
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
                 c.ctx().waitTick();
             }
             if (act == SameTick.Act.TP && !last && c.events("term.interact").size() <= before) {
                 // vanilla ignores an interact that reaches the server after a newer /tp it has not had the accept for
-                // (the test teleports every tick); the client cannot know of a teleport in flight (Ap3SameTick1105Cases)
+                // (the test teleports every second tick); the client cannot know of a teleport in flight (Ap3SameTick1105Cases)
                 c.note("the server dropped every click behind an in-flight teleport");
                 return false;
             }
