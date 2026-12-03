@@ -145,6 +145,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1015-serverlag",
             // sim-corrections-1015: a path's warps land on their planned blocks after a chest click with the AOTV held
             "96-ar-1015-pathland",
+            // arwarp20-1202: a path's hops chain a tick apart with a chest click unpaired; a heard look that meets a block holds one
+            "96-ar-1202-unpaired",
             // rightclick-reaim-1015: a warp whose server ray meets a block the client cannot click is re-aimed, one tick
             "96-ar-1015-reaim",
             // small-dungeon (2026-10-15): a secret bat already alive when the bat node arms is killed and counted
@@ -408,6 +410,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1015-puzzleclick" -> ArMainServerCases.puzzleWarpAfterClick(ctx);
                         case "96-ar-1015-serverlag" -> ArServerLagCases.serverLag(ctx);
                         case "96-ar-1015-pathland" -> ArPathLandCases.pathLand(ctx);
+                        case "96-ar-1202-unpaired" -> ArPathLandCases.unpairedChain(ctx);
                         case "96-ar-1015-reaim" -> ArReaimCases.reaim(ctx);
                         case "96-ar-1016-activeframe" -> ArRenderCases.activeFrame(ctx);
                         case "96-ar-1016-keyawait" -> ArRedstoneKeyCases.keyAwait(ctx);
@@ -10932,8 +10935,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      *   <li>{@code 96-ar-1118-nodechain}: two bare etherwarp nodes after a chest clicked with the AOTV held (Secret Aura's
      *   click). 11 of 32 such chains in his routes (Altar #2-#5, Layers #10-#14) sat a tick on the second node "waiting for
      *   the server to hear the look first": the look the server heard (the first warp's, carrying on into the arena wall
-     *   2.5 blocks past the landing) meets a block, so the use would pair with the stored click. The second node's look
-     *   must go in the landing's teleport answer, and its warp on the landing tick (acted 0 ticks after firing).</li>
+     *   2.5 blocks past the landing) meets a block, so the use would pair with the stored click. The second node
+     *   fires on the first warp's prediction since arwarp20-1202, so its use must go at most 2 ticks after the first's.</li>
      *   <li>{@code 96-ar-1118-freshsneak}: the start node is fired standing, so its sneak goes out in the use's own tick, and
      *   Hypixel casts that use from the standing eye ({@link dev.testkit.harness.FreshSneakEye}). All 7 wrong landings in
      *   his routes were such uses. A stone floats at (9, F+1, 20): the crouched ray passes under it onto (12, 20), the
@@ -10990,14 +10993,29 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             check(landed, "nodechain: node #2's warp did not land on (12, 12), at " + relPos(ctx));
             check(logHas(m, "hear the look first") || logHas(m, "server hears that look"),
                     "nodechain: no block click was unpaired at node #2 - the case tests nothing");
-            check(acted != null && acted.contains("acted 0 tick(s)"), "nodechain: node #2's warp did not go on its landing "
-                    + "tick: " + acted);
-            check(turns >= 1 && logHas(m, "body turned to node #2"), "nodechain: node #1's landing did not turn the body "
-                    + "to node #2's look in the teleport answer (answer turns " + turns + ")");
+            // arwarp20-1202: the chain no longer waits for the landing, so node #2 fires (and turns) on the prediction and
+            // "acted 0" / the turn in the teleport answer are the old wait's marks. What counts is the uses' distance.
+            int gap = useTick(m, 2) - useTick(m, 1);
+            println("nodechain: " + gap + " tick(s) between the two uses, on the prediction "
+                    + logHas(m, "taken as landed on its prediction"));
+            check(useTick(m, 1) >= 0 && useTick(m, 2) >= 0 && gap >= 1 && gap <= 2,
+                    "nodechain: node #2's use went " + gap + " tick(s) after node #1's, expected 1 or 2: " + acted);
         }
 
         private static int answerTurns(ClientGameTestContext ctx) {
             return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "answerTurns"));
+        }
+
+        /** The route tick node {@code n}'s first etherwarp use went out on, -1 if none did. */
+        private static int useTick(long mark, int n) {
+            String head = "Etherwarp use sent (#" + n + " ETHERWARP) at tick ";
+            for (String l : LogTap.since(mark)) {
+                int i = l.indexOf(head);
+                if (i >= 0) {
+                    return Integer.parseInt(l.substring(i + head.length()).split("[^0-9]", 2)[0]);
+                }
+            }
+            return -1;
         }
 
     }
@@ -11058,6 +11076,74 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
             check(bad.isEmpty(), String.join(" | ", bad));
         }
+
+        /** A lever on the floor: its click stays unpaired like a chest's, and no window opens in the middle of the chain. */
+        private static final net.minecraft.world.level.block.state.BlockState FLOOR_LEVER = Blocks.LEVER.defaultBlockState().setValue(
+                net.minecraft.world.level.block.LeverBlock.FACE,
+                net.minecraft.world.level.block.state.properties.AttachFace.FLOOR);
+
+        /**
+         * {@code 96-ar-1202-unpaired} (arwarp20-1202). killer560, 2026-12-02: "the ether warps still don't feel like they're
+         * coming out as 20 warps a second". Six hops after a lever clicked with the AOTV held (the click stays unpaired: no
+         * ray meets a block within 4.5; a chest's window closing mid-chain is held for Inventory Walk's still tick, which
+         * never came up in 1475 hops of his logs), 150 ms of round trip. Open floor: every gap one tick. Then a block stands two past
+         * landing 2 on hop 2's line, so from there the heard look meets it: hop 3 must be held, never sent to be eaten.
+         * Both: every landing in order and no use taken as the click's second half.
+         */
+        static void unpairedChain(ClientGameTestContext ctx) {
+            List<String> bad = new ArrayList<>();
+            int[][] targets = {{14, F - 1, 20}, {22, F - 1, 20}, {22, F - 1, 10}, {14, F - 1, 10}, {14, F - 1, 18}, {8, F - 1, 12}};
+            for (boolean blocked : new boolean[]{false, true}) {
+                resetRoutes(ctx);
+                arena(ctx, false);
+                giveHotbar(ctx);
+                setBlocks(ctx, blocked
+                        ? Map.of(new int[]{8, F, 23}, FLOOR_LEVER,
+                                new int[]{24, F, 20}, Blocks.STONE.defaultBlockState(),
+                                new int[]{24, F + 1, 20}, Blocks.STONE.defaultBlockState())
+                        : Map.of(new int[]{8, F, 23}, FLOOR_LEVER));
+                String label = blocked ? "unpaired, a block in the heard look" : "unpaired, open floor";
+                ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
+                String why;
+                try {
+                    ctx.waitTicks(10);
+                    why = flyPair(ctx, label, 6, 20, targets, new int[]{8, F, 23});
+                } finally {
+                    ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
+                    ctx.waitTicks(20);
+                }
+                if (why != null) {
+                    bad.add(why);
+                }
+                List<Integer> gaps = new ArrayList<>();
+                for (int i = 1; i < lastUseTicks.size(); i++) {
+                    gaps.add(lastUseTicks.get(i) - lastUseTicks.get(i - 1));
+                }
+                println(label + ": gaps between uses " + gaps + ", held before the use " + lastHeld + ", sim dropped " + lastDropped);
+                if (lastUseTicks.size() != targets.length) {
+                    bad.add(label + ": " + lastUseTicks.size() + " use(s) for " + targets.length + " hops");
+                }
+                if (lastDropped != 0) {
+                    bad.add(label + ": the sim took " + lastDropped + " use(s) as the click's second half");
+                }
+                long over = gaps.stream().filter(g -> g != 1).count();
+                if (!blocked && over > 0) {
+                    bad.add(label + ": " + over + " gap(s) of " + gaps.size() + " were not one tick: " + gaps);
+                }
+                // The premise of the second pass: hop 3 really was held there, and only there.
+                if (blocked && (gaps.size() < 2 || gaps.get(1) < 2 || over > 1)) {
+                    bad.add(label + ": expected one hold, before hop 3: " + gaps);
+                }
+            }
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            check(bad.isEmpty(), String.join(" | ", bad));
+        }
+
+        /** The last {@link #flyPair}: the ticks its uses went out on, uses the sim dropped, and its hold lines. */
+        private static List<Integer> lastUseTicks = List.of();
+        private static int lastDropped;
+        private static long lastHeld;
 
         private static volatile boolean syncArmed;
         private static volatile Vec3 syncLastEnd;
@@ -11178,24 +11264,44 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
             int dropped0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimAbilities",
                     "usesTakenAsClickHalf"));
+            // Every teleport answered, in order: where he stands when the answer goes out. On 26.3 the answer has no movement
+            // packet of its own (the tick's one follows), so two landings answered inside one client tick share one.
+            List<Vec3> answered = java.util.Collections.synchronizedList(new ArrayList<>());
+            var tapBefore = PacketTrace.tap;
             startSampling(ctx);
+            PacketTrace.tap = p -> {
+                if (tapBefore != null) {
+                    tapBefore.accept(p);
+                }
+                var me = net.minecraft.client.Minecraft.getInstance().player;
+                if (p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket && me != null) {
+                    answered.add(me.position());
+                }
+            };
+            boolean window = !(ctx.computeOnClient(mc -> mc.level.getBlockState(net.minecraft.core.BlockPos.containing(
+                    toReal(chest[0] + 0.5, chest[1] + 0.5, chest[2] + 0.5))).is(Blocks.LEVER)));
             List<Sample> s;
             boolean met;
             try {
                 // The chest, clicked with the AOTV in hand (as Secret Aura clicks): its verdict is stored, unpaired.
                 rightClick(ctx, chest[0], chest[1], chest[2], Direction.UP);
                 met = waitFor(ctx, 40, () -> awaitMet(m));
-                ctx.runOnClient(mc -> mc.player.closeContainer());
+                // Under latency the chest's window comes after the await is met: closing it too early leaves it open.
+                if (window) {
+                    waitFor(ctx, 20, () -> ctx.computeOnClient(mc -> McCompat.screen(mc) != null));
+                    ctx.runOnClient(mc -> mc.player.closeContainer());
+                }
                 Vec3 end = expect.get(expect.size() - 1);
                 waitFor(ctx, 100, () -> ctx.computeOnClient(mc -> mc.player.position().distanceTo(end) < 0.4));
                 ctx.waitTicks(10);
             } finally {
+                PacketTrace.tap = tapBefore;
                 s = stopSampling(ctx);
                 stopRoute(ctx);
             }
             int dropped = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimAbilities",
                     "usesTakenAsClickHalf")) - dropped0;
-            // Every sampled spot is the start or a planned landing, and the landings come in order.
+            // Every sampled spot and every answered teleport is the start or a planned landing; the answers come in order.
             int reached = 0;
             List<String> off = new ArrayList<>();
             for (Sample x : s) {
@@ -11211,14 +11317,31 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         off.add(String.format(Locale.US, "tick %d at %.2f, %.2f, %.2f", x.tick(), x.pos().x, x.pos().y,
                                 x.pos().z));
                     }
-                } else if (at > reached) {
-                    if (at != reached + 1) {
-                        off.add("landing " + at + " reached before landing " + (reached + 1));
+                }
+            }
+            synchronized (answered) {
+                for (Vec3 a : answered) {
+                    int at = -1;
+                    for (int i = 0; i < expect.size(); i++) {
+                        Vec3 e = expect.get(i);
+                        if (Math.hypot(a.x - e.x, a.z - e.z) < 0.35 && Math.abs(a.y - e.y) < 0.35) {
+                            at = i;
+                        }
                     }
-                    reached = at;
+                    if (at < 0) {
+                        off.add(String.format(Locale.US, "teleport to %.2f, %.2f, %.2f", a.x, a.y, a.z));
+                    } else if (at > reached) {
+                        if (at != reached + 1) {
+                            off.add("landing " + at + " answered before landing " + (reached + 1));
+                        }
+                        reached = at;
+                    }
                 }
             }
             int uses = useTicks(s).size();
+            lastUseTicks = useTicks(s).stream().map(Sample::tick).toList();
+            lastDropped = dropped;
+            lastHeld = LogTap.since(m).stream().filter(l -> l.contains("hear the look first") || l.contains("look early")).count();
             boolean noLanding = logHas(m, "no landing after");
             println(String.format(Locale.US, "pathland %s: await met %s, %d warp(s) planned, %d use(s) sent, landings reached "
                             + "%d of %d, off-plan spots %s, sim dropped %d use(s) as a click's second half, 'no landing' %s",
