@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T04:56:28",
- "modSource": "lane-twoautos-1202",
- "modGitSha": "d0924d83fb3560de44f93786191511fca6515e5e",
+ "generatedAt": "2026-12-03T05:56:09",
+ "modSource": "lane-breakerburst-1202b",
+ "modGitSha": "9614bd8e577b22a366ae278d22707e62be864644",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
