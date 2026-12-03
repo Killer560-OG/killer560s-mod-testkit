@@ -13,9 +13,15 @@ public class MixinInventoryWriter {
 
     private static int testkit$lines;
 
-    @Inject(method = "setItem", at = @At("HEAD"), require = 0)
+    @Inject(method = "setItem", at = @At("HEAD"), require = 0, cancellable = true)
     private void testkit$who(int slot, ItemStack stack, CallbackInfo ci) {
-        if (slot > 8 || stack.isEmpty() || testkit$lines >= 100 || !stack.getComponents().toString().contains("ASPECT_OF_THE_VOID")) {
+        if (slot > 8 || stack.isEmpty() || testkit$lines >= 100 && slot != dev.testkit.harness.GhostSlot.keep
+                || !stack.getComponents().toString().contains("ASPECT_OF_THE_VOID")) {
+            return;
+        }
+        if (slot == dev.testkit.harness.GhostSlot.keep && ((Inventory) (Object) this).player.level().isClientSide()) {
+            dev.testkit.harness.GhostSlot.refused++;
+            ci.cancel();
             return;
         }
         testkit$lines++;
