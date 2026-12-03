@@ -8921,6 +8921,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         writeRoute(ctx, List.of(ew(24, 10, 24, 22, true)));
         c.server().command("item replace entity @a hotbar.7 with stick");
         c.server().command("item replace entity @a hotbar.8 with stick");
+        // No Dungeon Breaker and no Superboom: with either Auto Secret opens a sealed pocket itself (PocketBreakOut, 12-01), so
+        // the door this case drops would never be what lets him out and the early retry under test never runs.
+        c.server().command("clear @a minecraft:diamond_shovel");
+        c.server().command("clear @a minecraft:tnt");
         // The cell: a 3x3 column of stone four high around his 1x2 of air, so no block he can see takes an etherwarp.
         Map<int[], String> cell = new LinkedHashMap<>();
         Map<int[], String> gone = new LinkedHashMap<>();
@@ -10610,6 +10614,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             int interacts = 0;
             for (Sample x : s) {
                 interacts += (int) x.out().stream().filter(p -> p.contains("interact")).count();
+            }
+            if (dst != null) {
+                interacts -= dst.hisEntityPackets();   // his own right click on a mob under his crosshair is his, not a melee hit
             }
             boolean here = logHas(m, "[AutoSecret] clear here:");
             boolean first = logHas(m, "[AutoSecret] clear first:");
