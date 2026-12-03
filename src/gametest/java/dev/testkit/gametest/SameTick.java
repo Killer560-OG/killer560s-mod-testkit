@@ -105,12 +105,12 @@ public final class SameTick implements AutoCloseable {
             ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, LATE);
             ClientTickEvents.START_CLIENT_TICK.register(LATE, mc -> {
                 SameTick s = active;
-                if (s != null && s.act == Act.USE) s.inject(mc);
+                if (s != null && (s.act == Act.USE || s.behindFeature)) s.inject(mc);
                 if (s != null && s.act == Act.USE_CLICK) s.sendClick(mc);
             });
             ClientTickEvents.END_CLIENT_TICK.register(mc -> {
                 SameTick s = active;
-                if (s != null && s.act != Act.USE) s.inject(mc);
+                if (s != null && s.act != Act.USE && !s.behindFeature) s.inject(mc);
             });
         }
         SameTick s = new SameTick(act, every, feature, slotA, slotB);
@@ -119,8 +119,27 @@ public final class SameTick implements AutoCloseable {
         return s;
     }
 
+    /** See {@link #behindFeature()}. */
+    private volatile boolean behindFeature;
+
+    /**
+     * His action goes in at START LATE, and only in a tick whose feature packet is already on the wire: it lands right
+     * behind that packet, in the same server tick (arwarp20-1202). ATTACK is then sent through the game mode on the entity in
+     * his crosshair, as handleKeybinds sends it: a queued click is held by a running route and never goes out.
+     */
+    public SameTick behindFeature() {
+        behindFeature = true;
+        return this;
+    }
+
     private void inject(Minecraft mc) {
         if (act == Act.TP || mc.player == null || mc.gameMode == null) return;
+        if (behindFeature) {
+            synchronized (window) {
+                if (!winFeature) return;
+            }
+            if (act == Act.ATTACK && !(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult)) return;
+        }
         if (!armed && armedBy != null) {
             if (!armedBy.getAsBoolean()) return;
             armed = true;
@@ -153,7 +172,11 @@ public final class SameTick implements AutoCloseable {
                             : mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult bh
                             && bh.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
                     boolean force = !on && act == Act.DIG && digAnywhere != null && digAnywhere.getAsBoolean();
-                    if (on || force) {
+                    if (behindFeature && act == Act.ATTACK) {
+                        mc.gameMode.attack(mc.player, ((net.minecraft.world.phys.EntityHitResult) mc.hitResult).getEntity());
+                        dev.testkit.compat.McCompat.swingArm(mc.player);
+                        done++;
+                    } else if (on || force) {
                         net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getDefaultKey());
                         done++;
                         forced += force ? 1 : 0;
