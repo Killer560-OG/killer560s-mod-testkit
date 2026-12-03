@@ -52,8 +52,8 @@ final class Ap3TermDouble1115Cases {
     /** Standing in the terminal's stand instead of 1.5 blocks in front of it. */
     private static boolean eyeInside;
 
-    /** How many ticks before the chain starts his /tp goes (0: on every second tick after it); the click fires a fixed tick after the chain starts, so each attempt moves the accept one tick on. */
-    private static int tpLead;
+    /** His /tp goes on every second tick from before the chain starts (the click fires a fixed tick after it and the node's window is only a few ticks); each attempt flips which ticks, so the accept lands in the click's tick on one of them. */
+    private static int tpParity;
 
     private static void inside(Session c, SameTick.Act act) throws Exception {
         eyeInside = true;
@@ -66,9 +66,9 @@ final class Ap3TermDouble1115Cases {
 
     private static void run(Session c, SameTick.Act act, boolean again) throws Exception {
         boolean retry = act == SameTick.Act.TP || act == SameTick.Act.OPEN_CLICK;
-        tpLead = 0;
+        tpParity = 0;
         for (int attempt = 1; !runOnce(c, act, again, !retry || attempt == SHARE_ATTEMPTS); attempt++) {
-            tpLead = attempt % 3;
+            tpParity = attempt % 2;
             c.note("attempt " + attempt + ": no server tick shared his " + act + " with the node's click, again");
         }
     }
@@ -135,16 +135,18 @@ final class Ap3TermDouble1115Cases {
             if (act != null) {
                 st = SameTickCases.start(c, act, p -> p instanceof ServerboundInteractPacket);
             }
-            if (act == SameTick.Act.TP && tpLead > 0) {
-                c.server().command("execute as @a at @s run tp @s ~ ~ ~");
-                c.ctx().waitTicks(tpLead);
+            for (int j = 0; act == SameTick.Act.TP && j < 6; j++) { // an even run-in, so the loop below carries on the same parity
+                if (j % 2 == tpParity) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+                c.ctx().waitTick();
             }
             c.onClient(mc -> {
                 Ap3TermAuraCases.setChain(termAura, terminal);
                 return null;
             });
             for (int i = 0; i < 80 && c.events("term.interact").size() <= before; i++) {
-                if (act == SameTick.Act.TP && tpLead == 0 && i % 2 == 0) { // his accepts share ticks with the node's click; every tick, a newer /tp was always in flight and the server dropped every click
+                if (act == SameTick.Act.TP && i % 2 == tpParity) { // his accepts share ticks with the node's click; every tick, a newer /tp was always in flight and the server dropped every click
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
                 c.ctx().waitTick();
