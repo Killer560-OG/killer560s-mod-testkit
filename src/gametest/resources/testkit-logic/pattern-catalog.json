@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T03:51:55",
- "modSource": "lane-evestalls-1202",
- "modGitSha": "dcb8b2837878db125862e100bf68682ca51e921d",
+ "generatedAt": "2026-12-03T04:19:50",
+ "modSource": "lane-mazewalk-1202",
+ "modGitSha": "4a38e58d754f5c0f2215ab95752f0611039d6ef0",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
