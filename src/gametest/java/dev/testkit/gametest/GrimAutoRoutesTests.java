@@ -9725,12 +9725,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 writeRoute(ctx, List.of(crypt));
                 ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
                 if (act != null) {
-                    // Every few ticks, from the tick the route runs: a right click every tick keeps vanilla's use delay up so the
-                    // held cast never goes out, and a click while he still walks in is his own (inventory walk) flag.
-                    int every = act == dev.testkit.gametest.SameTick.Act.SWAP ? 7 : act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? 5 : 3;
-                    st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, every,
-                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8)
-                            .armedBy(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
+                    // Every few ticks, from the tick the route runs. USE_CLICK every 5: vanilla's use delay is 4 and one startUseItem
+                    // goes per tick, so his click takes the held cast's tick and a click every 3 starves it (nothing tested).
+                    // SWAP moves between the Hyperion's slot (4) and 8: a swap to slots 7/8 took the weapon out of his hand for good.
+                    // DIG: his left click goes in the air (the held pick is a miss over the lever), counted by its swing.
+                    int every = act == dev.testkit.gametest.SameTick.Act.SWAP ? 7 : act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK
+                            || act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 5 : 3;
+                    boolean swap = act == dev.testkit.gametest.SameTick.Act.SWAP;
+                    boolean dig = act == dev.testkit.gametest.SameTick.Act.DIG;
+                    st = ctx.computeOnClient(mc -> {
+                        var t = dev.testkit.gametest.SameTick.start(act, every,
+                                p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, swap ? 4 : 7, 8)
+                                .armedBy(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
+                        return dig ? t.digAnywhereWhen(() -> true) : t;
+                    });
                 }
                 ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteRunMemory", "reset"));
                 long m = LogTap.mark();
@@ -9756,7 +9764,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     rep = s2.report();
                     check(s2.done() > 0 && s2.playerWindows() > 0 && s2.featureWindows() > 0, act
                             + ": his action or the node's use never reached the wire - nothing tested (" + rep + ")");
-                    check(s2.both() > 0, act + ": no server tick carried both his " + act + " and the node's use (" + rep + ")");
+                    // His click takes vanilla's one use of that tick, so the held cast comes in the ticks between: both on the wire.
+                    check(act == dev.testkit.gametest.SameTick.Act.USE_CLICK || s2.both() > 0, act + ": no server tick carried both his " + act + " and the node's use (" + rep + ")");
                 }
                 int uses = count(sm, "use_item");
                 println("cryptlever-grim " + block + " " + act + " run " + run + ": acted " + acted + ", use_item " + uses
