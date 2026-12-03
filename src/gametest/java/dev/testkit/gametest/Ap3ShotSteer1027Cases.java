@@ -476,6 +476,9 @@ final class Ap3ShotSteer1027Cases {
             nodes.add(charge);
             nodes.add(node("BLINK_RELEASE", LANE_X0 + 9.5, z, 0f, 0f, 2.0, 2.0));
             nodes.add(node("STOP", LANE_X0 + 30.5, z, 0f, 0f, 2.0, 2.0));
+            // A later Blink Release (off the lane, never reached): only then is the charge kept through AP3 stopping
+            // (blink-release-path-1201; with none ahead the stop ends it).
+            nodes.add(node("BLINK_RELEASE", LANE_X0 + 9.5, z + 40, 0f, 0f, 2.0, 2.0));
             List<Pt> pts = runLane(c, z, Ap3RuntimeTests.runNode(z), nodes, 200);
             note(c, "run", pts, z);
             for (String l : logSince(mark, "charge SHOT")) {
