@@ -540,7 +540,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 }
                 if (name.equals(CHESTBLOOD)) {
                     chestGrabbed |= chestRoom != null && l.contains("chest rule:") && l.contains("grabbed in " + chestRoom);
-                    if (bloodTick < 0 && l.contains("] decide (SOLO)") && l.contains("pick DOOR cell") && l.contains("(blood)")) {
+                    // Solo 300 plans no blood door since 12-02 (aclastroom-1202): its door step is the one at the run's end.
+                    if (bloodTick < 0 && (l.contains("] decide (SOLO)") && l.contains("pick DOOR cell") && l.contains("(blood)")
+                            || l.contains("the blood door is still shut at the end"))) {
                         bloodTick = tick;
                     }
                 }
