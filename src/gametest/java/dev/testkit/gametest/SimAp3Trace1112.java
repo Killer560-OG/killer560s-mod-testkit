@@ -97,15 +97,23 @@ final class SimAp3Trace1112 {
         }
         System.out.println("[" + name + "] the charge after the terminal waited " + chargeWait + " tick(s) on its node");
         // s4charge-1203 cut (12-03): a shot paused at a wall goes on as soon as the break is back, with no extra split tick.
+        // At the testkit's 40 ms both ways the two pings land inside the pause anyway; with less latency (his sim: pause
+        // 47 ms, rest after 97) the old split wait added a server tick after it. Measured as the gap after the pause ends.
         int worstGo = 0;
+        int pausedMs = -1;
         for (String l : log) {
-            java.util.regex.Matcher m = GO_ON.matcher(l);
+            java.util.regex.Matcher m = PAUSED.matcher(l);
             if (m.find()) {
-                worstGo = Math.max(worstGo, Integer.parseInt(m.group(1)));
+                pausedMs = Integer.parseInt(m.group(1));
+            }
+            m = GO_ON.matcher(l);
+            if (m.find() && pausedMs >= 0) {
+                worstGo = Math.max(worstGo, Integer.parseInt(m.group(1)) - pausedMs);
+                pausedMs = -1;
             }
         }
-        System.out.println("[" + name + "] longest wait from a wall pause to the rest of the shot " + worstGo + " ms");
-        SimBossTests.expect(f, "the rest of a shot goes on within 75 ms of a wall pause (longest " + worstGo + ")", worstGo < 75, true);
+        System.out.println("[" + name + "] longest wait after a wall pause ended before the rest of the shot " + worstGo + " ms");
+        SimBossTests.expect(f, "the rest of a shot goes on as a wall pause ends (" + worstGo + " ms after it)", worstGo <= 10, true);
         SimBossTests.expect(f, "the Blink Charge after the terminal banked during it (waited " + chargeWait + " tick(s) on its node)",
                 chargeWait >= 0 && chargeWait <= 1, true);
     }
