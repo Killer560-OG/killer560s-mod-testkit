@@ -246,7 +246,7 @@ final class HxHopHisClick1202Cases {
                     HxGreenWarp1126Cases.go(c, ends[legsA.getAndIncrement() % 2]);
                     settled = 0;
                 }
-                if (kind.equals("tp") && i % 2 == 1) {
+                if (kind.equals("tp")) {   // every tick: his click (every 4th) then always shares a tick with an accept
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
                 c.ctx().waitTick();
