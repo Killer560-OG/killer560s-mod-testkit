@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-02T18:32:00",
- "modSource": "lane-qol-port-1126b",
- "modGitSha": "5e38c1bf109c2485c6f06a955ea693625083d411",
+ "generatedAt": "2026-12-03T02:06:37",
+ "modSource": "lane-prince-loop-1202",
+ "modGitSha": "2991d633b5aec192edabc0b461c6d49a654ee452",
  "modSourceDirty": false,
- "count": 1012,
+ "count": 1013,
  "byKind": {
   "dynamic": 11,
   "element": 63,
-  "field": 892,
+  "field": 893,
   "local": 46
  },
  "unresolved": 164,
@@ -5304,6 +5304,18 @@
    "flags": null,
    "kind": "field",
    "expr": "\"§.\""
+  },
+  {
+   "id": "livemap.LiveMapFeature#TRANSFER",
+   "cls": "livemap.LiveMapFeature",
+   "field": "TRANSFER",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/livemap/LiveMapFeature.java",
+   "line": 256,
+   "regex": "^\\s*Sending to server (mini|mega)\\w{1,8}\\.\\.\\.\\s*$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^\\\\s*Sending to server (mini|mega)\\\\w{1,8}\\\\.\\\\.\\\\.\\\\s*$\""
   },
   {
    "id": "livemap.MapHeads#TAB_NAME",
