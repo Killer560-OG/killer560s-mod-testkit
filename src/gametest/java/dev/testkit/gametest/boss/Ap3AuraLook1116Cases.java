@@ -68,7 +68,9 @@ final class Ap3AuraLook1116Cases {
             s.test("1116-ap3aura-arrows-same-" + a.name().toLowerCase(Locale.ROOT), c -> arrows(c, a));
         }
         // Judged by stepFour: RotationPlace / Hitboxes only, and only behind a no-look click with keys held (owner 11-16).
-        s.testExpectingFlags("1116-ap3aura-term-beside", Ap3AuraLook1116Cases::termBeside);
+        s.testExpectingFlags("1116-ap3aura-term-beside", c -> termBeside(c, false));
+        // ap3-openclick-input-1203: Terminal Aura opens the terminal mid-walk and Auto Terminals (First Click Delay 0) clicks it
+        s.testExpectingFlags("1203-ap3-openclick-autoterm", c -> termBeside(c, true));
         s.testExpectingFlags("1116-ap3aura-term-still", Ap3AuraLook1116Cases::termStill);
         s.testExpectingFlags("1116-nolook-probe", Ap3AuraLook1116Cases::probe);
         s.testExpectingFlags("1116-movingclick-probe", Ap3AuraLook1116Cases::movingProbe);
@@ -487,7 +489,7 @@ final class Ap3AuraLook1116Cases {
 
     // ---- 1116-ap3aura-term-beside -----------------------------------------------------------------------------------
 
-    static void termBeside(Session c) throws Exception {
+    static void termBeside(Session c, boolean autoTerm) throws Exception {
         int x = Ap3TermAuraCases.X, z = Ap3TermAuraCases.Z, g = Ap3TermAuraCases.G;
         List<AutoCloseable> undo = new ArrayList<>();
         try {
@@ -517,10 +519,18 @@ final class Ap3AuraLook1116Cases {
             undo.add(c.onClient(mc -> Mod.with(ta, "FovDegrees", 360)));
             undo.add(c.onClient(mc -> Mod.with(ta, "TurnToTerminal", true)));
             undo.add(c.onClient(mc -> Mod.with(Ap3TermAuraCases.AP3_CONFIG, "Enabled", true)));
+            if (autoTerm) {
+                String sv = TermCloseCases.SOLVER_CFG;
+                for (String[] k : new String[][]{{"AutoTerminalsEnabled", "true"}, {"BlockInputWhileAutoClicking", "false"}}) {
+                    undo.add(c.onClient(mc -> Mod.with(sv, k[0], Boolean.parseBoolean(k[1]))));
+                }
+                undo.add(c.onClient(mc -> Mod.with(sv, "FirstClickDelayMs", 0)));
+            }
             c.onClient(mc -> {
                 Mod.staticCall(Ap3TermAuraCases.FEATURE, "setForceDungeon", true);
                 return null;
             });
+            int clicksWhileDriving = 0;
             List<double[]>[] runs = new List[2];
             long held = 0;
             int[] clicks = new int[2];
@@ -549,9 +559,17 @@ final class Ap3AuraLook1116Cases {
                     return null;
                 });
                 boolean started = false;
+                int seen = c.events("terminal.click").size();
                 for (int t = 0; t < 160; t++) {
                     c.ctx().waitTick();
                     boolean on = c.onClient(mc -> (Boolean) Mod.staticCall(EXEC, "isRunning"));
+                    if (autoTerm && aura) {
+                        int now = c.events("terminal.click").size();
+                        if (now > seen && c.onClient(mc -> (Boolean) Mod.staticCall(EXEC, "isDriving"))) {
+                            clicksWhileDriving += now - seen;
+                        }
+                        seen = now;
+                    }
                     started |= on;
                     if (started && !on && t > 20) {
                         break;
@@ -588,6 +606,13 @@ final class Ap3AuraLook1116Cases {
             List<String> fl = c.scenario().flags();
             c.check(flagsOn == flags0, "the aura-off walks drew flags: " + fl.subList(flags0, Math.min(flagsOn, fl.size())));
             stepFour(c, flagsOn, onLines, "Terminal Aura beside the walk");
+            if (autoTerm) {
+                List<String> multi = c.scenario().flags().subList(flagsOn, c.scenario().flags().size()).stream()
+                        .filter(l -> l.contains("MultiActions")).toList();
+                c.note("terminal clicks while AP3 drove: " + clicksWhileDriving + "; MultiActions flags: " + multi);
+                c.check(clicksWhileDriving > 0, "Auto Terminals never clicked while AP3 drove (nothing tested)");
+                c.check(multi.isEmpty(), "an auto click under the walk drew " + multi);
+            }
         } finally {
             stopAp3(c);
             WireCapture.stop();
