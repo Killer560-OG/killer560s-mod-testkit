@@ -3165,9 +3165,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             JsonObject br = node("DUNGEON_BREAKER", 12, 14, 0f, 0f);
             br.add("blocks", blocks);
             // USE / SWAP / OPEN_CLICK / TP: run again (another swap phase) until one server tick carried his action AND a dig.
-            boolean share = act != null && act != dev.testkit.gametest.SameTick.Act.ATTACK;
+            // One Tick + his menu click: the click is HELD while the route's etherwarp sneak is at the server (InventoryWalkFeature.holdsMenuPackets,
+            // GrimAC MultiActionsC/D), so it never shares a tick with the dig; it must go out held, in the tick right after the feature's.
+            boolean apart = oneTick && act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK;
+            boolean share = act != null && act != dev.testkit.gametest.SameTick.Act.ATTACK && !apart;
             boolean shared = false;
-            for (int run = 1; run <= (share ? 6 : again ? 2 : 1) && !shared; run++) {
+            for (int run = 1; run <= (share ? 6 : apart ? 3 : again ? 2 : 1) && !shared; run++) {
+                long heldBefore = apart ? ctx.computeOnClient(mc -> ((Number) ModUnderTest.staticCall(
+                        "com.killer560.hub.invwalk.InventoryWalkFeature", "clicksHeld")).longValue()) : 0;
                 setBlocks(ctx, put);
                 writeRoute(ctx, List.of(ew(12, fromZ, 12, 14, true), br));
                 int answers = burstAnswerTurns(ctx);
@@ -3243,6 +3248,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             + " landing answer look(s), want " + (oneTick ? list.length : 9) + " and " + (oneTick ? 0 : 1));
                 }
                 shared = share && st.both() > 0;
+                if (apart) {
+                    long held = ctx.computeOnClient(mc -> ((Number) ModUnderTest.staticCall(
+                            "com.killer560.hub.invwalk.InventoryWalkFeature", "clicksHeld")).longValue()) - heldBefore;
+                    if (st.done() < 3 || held < 1 || st.both() != 0 || st.playerRightAfterFeature() < 1) {
+                        bad.add("run " + run + ": want 3 or more clicks of his, each held by the mod (held " + held
+                                + ") and none in the dig's tick, one in the tick right after it (" + st.report() + ")");
+                    }
+                }
                 // An attack and a dig never share a tick: the dig waits for his click (One Tick: all gone on the landing tick).
                 if (act == dev.testkit.gametest.SameTick.Act.ATTACK && !oneTick && !logHas(m, "DUNGEON_BREAKER: his left click goes this tick")) {
                     bad.add("run " + run + ": his click never met a pending dig (nothing tested)");
