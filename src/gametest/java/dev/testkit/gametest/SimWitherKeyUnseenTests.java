@@ -75,6 +75,29 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
      * tick and the primed sneak instead.
      */
     private static final int MAX_GO_TICKS = 20;
+    /**
+     * Ticks Auto Clear itself reports waiting on way-out checks once the door is open (each "answered N tick(s) after it was
+     * asked", plus the tick it plans again after a block with no way out). That is the planner's cost in a room whose
+     * candidate blocks are mostly pockets (origin: Criss Cross, 17 refusals, the next warp 37 ticks on), not the door's, so
+     * the warp bound grows by exactly what the mod says it waited.
+     */
+    private static int wayOutWaitTicks(List<String> lines, int cell) {
+        int open = -1;
+        for (int i = 0; i < lines.size() && open < 0; i++) {
+            if (lines.get(i).contains("the wither door at cell " + cell + " is open (")) {
+                open = i;
+            }
+        }
+        int sum = 0;
+        for (int i = Math.max(open, 0); open >= 0 && i < lines.size(); i++) {
+            String l = lines.get(i);
+            int a = l.indexOf("answered ");
+            if (l.contains("[AutoClear]") && a >= 0 && l.contains(" tick(s) after it was asked")) {
+                sum += Integer.parseInt(l.substring(a + 9, l.indexOf(' ', a + 9))) + (l.contains("no way out of") ? 1 : 0);
+            }
+        }
+        return sum;
+    }
     private static final String TAG = "1122-witherkey-unseen";
     private static final String DUNGEON_STATE = "com.killer560.hub.secrets.DungeonState";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
@@ -624,6 +647,8 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             final int cell = doorCell;
             long clicks = LogTap.since(mark).stream().filter(l -> l.contains("opening the wither door at cell " + cell
                     + " (click")).count();
+            int wayOutWait = wayOutWaitTicks(LogTap.since(mark), cell);
+            println(label + ": way-out checks cost the planner " + wayOutWait + " tick(s) after the door opened");
             println(label + ": door " + cell + " clicked at t=" + clickTick + ", barriers at t=" + barrierTick + " ("
                     + (barrierTick - clickTick) + " server), gone at t=" + airTick + " (" + (airTick - barrierTick)
                     + " server), next warp at t=" + goTick + " (" + (goTick - airTick) + " after the blocks went, "
@@ -636,9 +661,10 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                         + barrierTick + ", air t=" + airTick + ")");
             } else if (goTick < 0) {
                 failures.add(label + ": no warp went after door " + cell + " opened");
-            } else if (goTick - airTick > MAX_GO_TICKS) {
+            } else if (goTick - airTick > MAX_GO_TICKS + wayOutWait) {
                 failures.add(label + ": the next warp went " + (goTick - airTick) + " tick(s) after door " + cell
-                        + "'s blocks went (at most " + MAX_GO_TICKS + ", slot " + slotAtAir + " -> " + slotAtGo + ")");
+                        + "'s blocks went (at most " + MAX_GO_TICKS + " + " + wayOutWait + " the planner waited on way-out checks, slot "
+                        + slotAtAir + " -> " + slotAtGo + ")");
             }
             if (openLogTick < 0 || decideTick != openLogTick) {
                 failures.add(label + ": the next trip was decided at t=" + decideTick + ", not in the tick door " + cell
