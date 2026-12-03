@@ -192,7 +192,17 @@ final class EventLog1202Cases {
         }
     }
 
-    static void perf(LogicCase c) throws Throwable {
+    static void perf(LogicCase c) throws Exception {
+        try {
+            perf0(c);
+        } catch (Exception | Error e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new RuntimeException(t);
+        }
+    }
+
+    private static void perf0(LogicCase c) throws Throwable {
         boolean was = (Boolean) Mod.call(cfg(), "isRecordEvents");
         try {
             Mod.call(cfg(), "setRecordEvents", true);
