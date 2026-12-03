@@ -273,6 +273,7 @@ public class SimClickGapTests implements FabricClientGameTest {
     private static int[] controlRoom;
     private static int controlCorrections;
     private static int controlExcess;
+    private static final int CLICK_GAP_TICKS = 3;
     private static boolean inFlight;   // the 150 ms pass: its trip is the control's, but landings are late, so no tick compare
 
     /** A server teleport back to {@link #home}, then a settle: both presses start from the same spot. */
@@ -365,11 +366,12 @@ public class SimClickGapTests implements FabricClientGameTest {
                 controlRoom = t;
                 controlCorrections = corrections;
                 controlExcess = excess;
-            } else if (!inFlight && controlRoom == t && excess > controlExcess) {
-                // arwarp20-1202: a click after every hop must cost the same ticks as no click (origin held each hop a tick
-                // behind an unpaired block click), on the same trip of the same fixed floor
+            } else if (!inFlight && controlRoom == t && excess > controlExcess + CLICK_GAP_TICKS * (hops - 1)) {
+                // arwarp20-1202: the click is made with the warp's own item after the tick's end, so the click-gap rule
+                // (RouteExecutor.CLICK_TO_WARP_TICKS) costs 3 ticks a hop; the turn to the hop's look is made inside it
                 failures.add(label + ": hops waited " + excess + " tick(s) beyond one apart with a click after each, against "
-                        + controlExcess + " without clicks on the same trip - a hop was held for the unpaired click");
+                        + controlExcess + " without clicks on the same trip and " + CLICK_GAP_TICKS + " a hop for the click "
+                        + "gap - a hop was held for the unpaired click");
             } else if (corrections > controlCorrections) {
                 failures.add(label + ": " + corrections + " off-the-plan line(s) against the control's " + controlCorrections
                         + " on the same trip - a held hop landed somewhere the plan did not expect");
