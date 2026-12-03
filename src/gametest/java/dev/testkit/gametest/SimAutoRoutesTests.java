@@ -164,7 +164,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // path-wait (2026-10-11): legit warps land exactly where obvious ones do
             "96-ar-639-legit-warp-exact",
             // hype-down (2026-10-11)
-            "96-ar-653-crypt-straight-down", "96-ar-1013-bat", "96-ar-1013-breakerfall", "96-ar-1201-spider-burst", "96-ar-1201-breaker-regrow",
+            "96-ar-653-crypt-straight-down", "96-ar-1013-bat", "96-ar-1013-breakerfall", "96-ar-1201-spider-burst", "96-ar-1201-breaker-regrow", "96-ar-1202-burst-looks",
             // arnoback-1115: a bat node the route gave up on is never fired again; a bat killed in time is not given up
             "96-ar-1115-arnoback-giveup", "96-ar-1115-arnoback-control",
             // ar-obvious-only (2026-10-11): legit mode exists only in -PtestingBuild jars
@@ -457,6 +457,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1013-breakerfall" -> caseBreakerFall(ctx);
                         case "96-ar-1201-spider-burst" -> caseBreakerSpiderBurst(ctx);
                         case "96-ar-1201-breaker-regrow" -> caseBreakerRegrow(ctx);
+                        case "96-ar-1202-burst-looks" -> caseBurstLooks(ctx);
                         case "96-ar-786-obvious-only" -> caseObviousOnly(ctx);
                         case "96-ar-920-nostart-mapwarp" -> caseNoStartMapWarp(ctx);
                         case "96-ar-960-redo-restore" -> caseRedoRestore(ctx);
@@ -6865,6 +6866,100 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             ctx.getInput().releaseKey(o -> o.keyShift);
             stopRoute(ctx);
         }
+    }
+
+    /**
+     * 96-ar-1202-burst-looks (breakerburst-1202): Burst breaker nodes shaped like two of killer560's own from his 12-02 run.
+     * List A (his #3, eleven blocks, 5 ticks in his log) needs two looks (nine blocks, then two) and he lands on it by
+     * etherwarp: two ticks, the first on the tick the node fires. List B (his #6, eight blocks, 6 ticks) needs two looks and is
+     * also reached by etherwarp: two ticks. An origin jar turns to one block a tick and takes longer on both.
+     */
+    private void caseBurstLooks(ClientGameTestContext ctx) {
+        int[][] listA = {{0, 0, 1}, {-1, 0, 1}, {-2, 0, 2}, {-2, 0, 1}, {-1, 1, 1}, {-2, 1, 2}, {-2, 1, 1}, {-1, 1, 2},
+                {-2, 1, 3}, {-2, 0, 3}, {-1, 0, 2}};
+        int[][] listB = {{0, 2, -1}, {0, 3, -1}, {0, 4, -1}, {0, 5, -1}, {0, 5, -2}, {-1, 4, -1}, {-2, 3, -1}, {-2, 4, -1}};
+        List<String> bad = new ArrayList<>();
+        try {
+            for (int run = 0; run < 2; run++) {
+                int[][] list = run == 0 ? listA : listB;
+                int most = 2;
+                String tag = run == 0 ? "A (11 blocks, two looks)" : "B (8 blocks, two looks)";
+                resetRoutes(ctx);
+                arena(ctx, false);
+                giveHotbar(ctx);
+                setArEnum(ctx, "setBreakStyle", "BreakStyle", "BURST");
+                Map<int[], BlockState> put = new HashMap<>();
+                JsonArray blocks = new JsonArray();
+                for (int[] b : list) {
+                    put.put(new int[]{12 + b[0], F + b[1], 14 + b[2]}, Blocks.STONE.defaultBlockState());
+                    blocks.add((12 + b[0]) + " " + (F + b[1]) + " " + (14 + b[2]));
+                }
+                setBlocks(ctx, put);
+                // The warp comes from the side the list leaves open (A stands at z+, B at z-).
+                int fromZ = run == 0 ? 7 : 21;
+                JsonObject br = node("DUNGEON_BREAKER", 12, 14, 0f, 0f);
+                br.add("blocks", blocks);
+                writeRoute(ctx, List.of(ew(12, fromZ, 12, 14, true), br));
+                float yaw = relYawTo(12, fromZ, 12, 14);
+                float pitch = pitchTo(12, fromZ, 12, 14);
+                tpRel(ctx, 9.5, fromZ + 0.5, yaw, pitch);
+                ctx.waitTicks(60);   // charges back up
+                int answers = breakerAnswerTurns(ctx);
+                long m = LogTap.mark();
+                tpRel(ctx, 12.5, fromZ + 0.5, yaw, pitch);
+                boolean finished = waitFor(ctx, 120, () -> logHas(m, "DUNGEON_BREAKER finished"));
+                ctx.waitTicks(10);
+                int fired = -1;
+                java.util.TreeMap<Integer, Integer> ticks = new java.util.TreeMap<>();
+                for (String l : LogTap.since(m)) {
+                    java.util.regex.Matcher f = java.util.regex.Pattern.compile("DUNGEON_BREAKER begins.*run tick (\\d+)").matcher(l);
+                    if (f.find()) {
+                        fired = Integer.parseInt(f.group(1));
+                    }
+                    java.util.regex.Matcher d = java.util.regex.Pattern.compile("Breaker dig sent: START_DESTROY_BLOCK.*at tick (\\d+)").matcher(l);
+                    if (d.find()) {
+                        ticks.merge(Integer.parseInt(d.group(1)), 1, Integer::sum);
+                    }
+                }
+                int standing = 0;
+                for (int[] b : list) {
+                    standing += blockAir(ctx, 12 + b[0], F + b[1], 14 + b[2]) ? 0 : 1;
+                }
+                int took = fired < 0 || ticks.isEmpty() ? -1 : ticks.lastKey() - fired + 1;
+                int turns = breakerAnswerTurns(ctx) - answers;
+                println("burst looks " + tag + ": fired at run tick " + fired + ", digs per tick " + ticks + ", ticks from fire to last dig "
+                        + took + " (want " + most + "), looks inside the landing's answer " + turns + ", standing " + standing
+                        + ", finished " + finished);
+                if (fired < 0 || ticks.isEmpty()) {
+                    bad.add(tag + ": the breaker node never fired or never dug");
+                    continue;
+                }
+                if (standing > 0) {
+                    bad.add(tag + ": " + standing + " block(s) still standing");
+                }
+                if (took > most) {
+                    bad.add(tag + ": took " + took + " ticks from fire to last dig, want " + most);
+                }
+                if (turns != 1) {
+                    bad.add(tag + ": " + turns + " landing answers carried the breaker's look, want 1");
+                }
+                stopRoute(ctx);
+            }
+            check(bad.isEmpty(), String.join("; ", bad));
+        } finally {
+            stopRoute(ctx);
+        }
+    }
+
+    /** RouteExecutor.breakerAnswerTurns, 0 on a jar without it. */
+    private static int breakerAnswerTurns(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            try {
+                return (Integer) ModUnderTest.staticCall(EXECUTOR, "breakerAnswerTurns");
+            } catch (AssertionError e) {
+                return 0;
+            }
+        });
     }
 
     /**
