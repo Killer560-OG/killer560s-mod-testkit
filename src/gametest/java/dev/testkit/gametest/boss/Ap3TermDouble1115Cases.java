@@ -80,7 +80,7 @@ final class Ap3TermDouble1115Cases {
             return null;
         });
         if (!last && st.both() == 0) {
-            c.note("ap3 term click (not shared) " + st.report());
+            c.note("ap3 term click (not shared) " + st.report() + "; first feature tick: " + st.firstFeature());
             return false;
         }
         SameTickCases.judge(c, st, "ap3 term click");
