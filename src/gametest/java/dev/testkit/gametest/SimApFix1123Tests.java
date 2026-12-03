@@ -46,7 +46,9 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     private static final String OFF = "1130-sim-ap-startnode-off";
     /** afterblood-1203: from 300 a room whose route ran with nothing to name is gone back to once more, never blood. */
     private static final String AFTER = "1203-sim-ap-afterblood";
-    private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF, AFTER);
+    /** ap-unknown-rotation-1202: a routed room whose rotation is not known yet is gone to first, then its route runs. */
+    private static final String UNKROT = "1203-sim-ap-unknown-rotation";
+    private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF, AFTER, UNKROT);
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String AP = "com.killer560.hub.autosecret.Autopilot";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
@@ -172,6 +174,9 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         if (Scenario.named(PARTIAL)) {
             partialCase(ctx, used);
         }
+        if (Scenario.named(UNKROT)) {
+            unknownRotationCase(ctx, used);
+        }
         if (Scenario.named(SHORT)) {
             startNodeCase(ctx, SHORT, used);
         }
@@ -290,6 +295,93 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 + (off ? "landed" : "ended bare") + " at tick " + endTick + ", " + (off ? "room left at tick " + leftTick
                 : "tried again " + retried + ", start node fired at tick " + fireTick) + " (" + took + " tick(s) after; "
                 + (off ? "5" : "30") + " allowed), \"did not arm\" after the 40-tick wait " + notArmed);
+    }
+
+    /**
+     * ap-unknown-rotation-1202 (his Pipes, 12-02 11:05 PM: picked with 3 of 4 tiles loaded, no rotation, "could not warp
+     * to its start node - skipped", the room lost for the run). A two-node route in a sim room whose rotation reads
+     * unknown until he stands in it (DungeonLayout.rotationHiddenForTest): the Autopilot must go to the room (the
+     * "exploring" line), never skip it, and once there run its route (node 1 fires).
+     */
+    private static void unknownRotationCase(ClientGameTestContext ctx, Set<String> used) {
+        String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
+        int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
+                "currentRoom", new Class<?>[]{}, new Object[]{}));
+        String room = null;
+        JsonObject route = null;
+        List<SimAutoSecretTests.Room> rooms = ctx.computeOnClient(SimAutoSecretTests::readRooms);
+        rooms.sort((a, b) -> Integer.compare(b.unfound(), a.unfound()));
+        for (SimAutoSecretTests.Room r : rooms) {
+            if (!r.reachable() || r.id() == here || r.unfound() <= 0 || r.name().equals("Unknown") || r.name().equals(preBlood)
+                    || used.contains(r.name()) || !SimAutoSecretTests.pathsOut(r)
+                    || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(r.type())) {
+                continue;
+            }
+            JsonObject rt = ctx.computeOnClient(mc -> spreadRoute(r, UNKROT, 2, 0, -1));
+            if (rt != null) {
+                room = r.name();
+                route = rt;
+                break;
+            }
+        }
+        if (room == null) {
+            row(UNKROT, "FAIL|no reachable room on this floor has 2 standable blocks 6+ apart in its main tile");
+            return;
+        }
+        used.add(room);
+        String target = room;
+        SimAutoSecretTests.writeRoutes(ctx, Map.of(room, route));
+        freshRun(ctx);
+        setHidden(target);
+        ctx.runOnClient(mc -> {
+            Object as = ModUnderTest.config(AS_CONFIG);
+            ModUnderTest.set(as, "setDoPuzzles", false);
+            Object mode = ModUnderTest.enumValue("com.killer560.hub.autosecret.AutoSecretConfig$Mode", "SOLO_300");
+            ModUnderTest.call(as, "setMode", new Class<?>[]{mode.getClass()}, new Object[]{mode});
+        });
+        long mark = LogTap.mark();
+        Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot"));
+        boolean skipped = false;
+        boolean explored = false;
+        boolean fired = false;
+        boolean revealed = false;
+        int tick = 0;
+        for (; tick < 20 * 120 && Boolean.TRUE.equals(started) && !skipped && !fired; tick++) {
+            ctx.waitTicks(1);
+            if (!revealed && target.equals(ctx.computeOnClient(SimApFix1123Tests::roomHere))) {
+                revealed = true;
+                setHidden(null);   // its last tile has loaded now that he is in it
+            }
+            for (String l : LogTap.since(mark)) {
+                skipped |= l.contains("[AutoSecret] " + target + ": could not warp to its start node - skipped");
+                explored |= l.contains("[AutoSecret] autopilot: exploring the unidentified room");
+                fired |= l.contains("[AutoRoutes] Node #1 ROTATE finished");
+            }
+        }
+        setHidden(null);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
+                new Object[]{"test over", true}));
+        boolean pass = Boolean.TRUE.equals(started) && explored && revealed && fired && !skipped;
+        row(UNKROT, (pass ? "PASS" : "FAIL") + "|route in " + target + " (rotation unknown until he stands in it): started "
+                + started + ", went to the room (exploring line) " + explored + ", in the room " + revealed
+                + ", route node 1 fired " + fired + ", skipped for no start-node warp " + skipped + " after " + tick
+                + " tick(s)");
+    }
+
+    private static void setHidden(String name) {
+        try {
+            Class.forName(LAYOUT).getField("rotationHiddenForTest").set(null, name);
+        } catch (ReflectiveOperationException e) {
+            if (name != null) {
+                System.out.println("[" + UNKROT + "] no DungeonLayout.rotationHiddenForTest on this jar");
+            }
+        }
+    }
+
+    private static String roomHere(Minecraft mc) {
+        Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+        int here = (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{});
+        return here < 0 ? null : (String) ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{here});
     }
 
     /** Where a route node of {@code r} stands in the world, or null. */
