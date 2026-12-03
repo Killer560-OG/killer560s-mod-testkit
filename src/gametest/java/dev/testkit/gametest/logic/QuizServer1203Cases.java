@@ -46,4 +46,36 @@ final class QuizServer1203Cases {
         c.check("an old learned 295 moves to alpha", "295 Fairy Souls".equals(alpha.get(FAIRY)) && !main.containsKey(FAIRY), main + " / " + alpha);
         c.check("an agreeing entry stays on main", main.containsKey(hub) && alpha.size() == 1, main + " / " + alpha);
     }
+
+    private static void quizRound(boolean alpha, String q, String[] opts) {
+        Mod.staticCall(Q, "handleLine", "          Question #2", alpha);
+        // A long question is centered with only a few spaces (his 12-03 alpha Quiz lost "...in Deep Caverns?" to the old ten-space test).
+        Mod.staticCall(Q, "handleLine", "  " + q, alpha);
+        String[] letters = {"ⓐ ", "ⓑ ", "ⓒ "};
+        for (int i = 0; i < 3; i++) Mod.staticCall(Q, "handleLine", letters[i] + opts[i], alpha);
+    }
+
+    @SuppressWarnings("unchecked")
+    static void learnFlow(LogicCase c) throws Exception {
+        String q = "Zzz learn flow question in Deep Caverns?";
+        String[] opts = {"22 Fairy Souls", "24 Fairy Souls", "18 Fairy Souls"};
+        Mod.staticCall(Q, "clearForNewQuestion");
+        quizRound(true, q, opts);
+        c.check("an unknown question on alpha is flagged as no known answer", (Boolean) Mod.staticCall(Q, "noKnownAnswer"), "");
+        Object arr = Mod.field(Q, "options");
+        var f = java.lang.reflect.Array.get(arr, 1).getClass().getDeclaredField("blockPos");
+        f.setAccessible(true);
+        f.set(java.lang.reflect.Array.get(arr, 1), new net.minecraft.core.BlockPos(10, 70, 10));
+        Mod.staticCall(Q, "shouldBlockClick", new net.minecraft.core.BlockPos(10, 70, 11), false);
+        Mod.staticCall(Q, "handleLine", "[STATUE] Oruo the Omniscient: Killer560 answered Question #2 correctly!", true);
+        c.check("the hand-answered question is learned for alpha", List.of("24 Fairy Souls").equals(answers(q, true)), String.valueOf(answers(q, true)));
+        c.check("and not for main", answers(q, false) == null, String.valueOf(answers(q, false)));
+        quizRound(true, q, opts);
+        List<String> known = (List<String>) Mod.field(Q, "triviaAnswers");
+        c.check("the next Quiz on alpha answers it by itself", List.of("24 Fairy Souls").equals(known) && !(Boolean) Mod.staticCall(Q, "noKnownAnswer"), String.valueOf(known));
+        Mod.staticCall(Q, "clearForNewQuestion");
+        quizRound(false, q, opts);
+        c.check("the next Quiz on main still has no answer", Mod.field(Q, "triviaAnswers") == null && (Boolean) Mod.staticCall(Q, "noKnownAnswer"), "");
+        Mod.staticCall(Q, "clearForNewQuestion");
+    }
 }
