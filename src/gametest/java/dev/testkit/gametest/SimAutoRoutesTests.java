@@ -135,6 +135,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1118-nodechain",
             // secretfade-1102: a taken secret's waypoint goes within 2 ticks, and Secret Clicked leaves no gold box
             "96-ar-1102-secrettaken",
+            // evestalls-1202: a breaker stacked on a pair's destination tile fires after it arrives, so its blocks are not planned as gone
+            "96-ar-1202-breakerdest",
             // ar-warp-after-click (2026-10-15): Hypixel ignores a use right after a block click with the same item
             "96-ar-1015-warpclick",
             // click-gap-all (2026-10-15): the Auto Puzzles' shared use (AutoPuzzleUtil.useItemRotated) waits like the route's
@@ -401,6 +403,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1118-nodechain" -> Ar1118Cases.nodeChain(ctx);
                         case "96-ar-1115-arfinder" -> { try { caseArFinder(ctx); } catch (Exception e) { throw new RuntimeException(e); } }
                         case "96-ar-1102-secrettaken" -> caseSecretTaken(ctx);
+                        case "96-ar-1202-breakerdest" -> caseBreakerDest(ctx);
                         case "96-ar-1015-warpclick" -> ArMainServerCases.warpAfterClick(ctx);
                         case "96-ar-1015-puzzleclick" -> ArMainServerCases.puzzleWarpAfterClick(ctx);
                         case "96-ar-1015-serverlag" -> ArServerLagCases.serverLag(ctx);
@@ -5105,6 +5108,50 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     new Class<?>[]{String.class}, new Object[]{k})).size());
         }
         return n;
+    }
+
+    /**
+     * 96-ar-1202-breakerdest (evestalls-1202, his Golden Oasis, 17:37:59): the route's last path ends on the tile of its
+     * own Dungeon Breaker node, which breaks the very block that path lands on. The planner took the breaker as already
+     * done (it is numbered before the pair) and stopped the route with "the planner found no etherwarp path". Such a
+     * breaker fires after the arrival, so the pair's plan stamp must not count it; a breaker on another tile still does.
+     */
+    private void caseBreakerDest(ClientGameTestContext ctx) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        JsonArray blocks = new JsonArray();
+        blocks.add("14 " + (F - 1) + " 20");
+        JsonObject br = node("DUNGEON_BREAKER", 14, 20, 0f, 0f);
+        br.add("blocks", blocks);
+        JsonObject first = node("PATH", 6, 6, 0f, 0f);
+        first.addProperty("start", true);
+        List<JsonObject> n = new ArrayList<>();
+        n.add(first);                          // #1 pair 1 start
+        n.add(br);                             // #2 breaker on the last path's tile
+        n.add(node("PATH", 6, 12, 0f, 0f));    // #3 pair 1 end
+        n.add(node("PATH", 6, 12, 0f, 0f));    // #4 pair 2 start
+        n.add(node("PATH", 14, 20, 0f, 0f));   // #5 pair 2 end, on the breaker's tile
+        writeRoute(ctx, n);
+        int onDest = ctx.computeOnClient(mc -> breakerStampOf(3));
+        check(onDest == 0, "a breaker stacked on the destination tile was counted as already broken (stamp " + onDest + ")");
+        n.set(1, node("DUNGEON_BREAKER", 10, 10, 0f, 0f));
+        JsonArray other = new JsonArray();
+        other.add("10 " + (F - 1) + " 10");
+        n.get(1).add("blocks", other);
+        writeRoute(ctx, n);
+        int elsewhere = ctx.computeOnClient(mc -> breakerStampOf(3));
+        check(elsewhere != 0, "control: a breaker on another tile before the pair was not counted (stamp 0)");
+        println("breakerdest: stamp on the destination tile " + onDest + ", on another tile " + elsewhere);
+    }
+
+    /** {@code RoutePathPlanner.breakerStamp} of the route's node at {@code index}. Client thread. */
+    private static int breakerStampOf(int index) {
+        Object store = ModUnderTest.staticCall(STORE, "getInstance");
+        Map<?, ?> routes = (Map<?, ?>) ModUnderTest.call(store, "routes", new Class<?>[]{}, new Object[]{});
+        Object route = routes.get(room);
+        List<?> nodes = (List<?>) ModUnderTest.call(route, "nodes", new Class<?>[]{}, new Object[]{});
+        return (Integer) ModUnderTest.staticCall(PLANNER, "breakerStamp", new Class<?>[]{route.getClass(),
+                nodes.get(index).getClass()}, new Object[]{route, nodes.get(index)});
     }
 
     /**
