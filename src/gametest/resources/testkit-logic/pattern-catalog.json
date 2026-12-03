@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T08:03:03",
- "modSource": "lane-blazehydra-1202",
- "modGitSha": "085b455b0a4840563dc2dbe5ab0cd47a808f9e06",
+ "generatedAt": "2026-12-03T14:54:37",
+ "modSource": "lane-ap-unknown-rotation-1202",
+ "modGitSha": "8592965e2355aaf90d0df27b9565775d87fbebb6",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
