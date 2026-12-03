@@ -4661,7 +4661,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     check(s2.done() >= 3 && s2.both() == 0, tag + ": want 3 or more presses of his and none on the wire in a "
                             + "warp's tick (" + s2.report() + ")");
                 } else if (act != dev.testkit.gametest.SameTick.Act.ATTACK
+                        && !(click && act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK)
                         && (click || act != dev.testkit.gametest.SameTick.Act.OPEN_CLICK)) {
+                    // (A menu click joins Blink's hold behind the held answers, so while the chain flies it leaves with them, in a
+                    // tick with no warp of the route: arwarp20-1202 measured "pong container_click container_close player_input".
+                    // That row asserts it reached the wire, and GrimAC below judges it.)
                     // Without a click: an opened inventory lets go of sneak, so no etherwarp can share that tick: the route sneaks again
                     // and warps in the ticks between his clicks (its landing still chained), and must reach the end.
                     check(s2.both() > 0, tag + ": no server tick carried both a chain warp and his " + act + " ("
