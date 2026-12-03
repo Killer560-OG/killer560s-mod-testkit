@@ -331,6 +331,10 @@ final class HxAcSpawnTrip1202Cases {
      * a LATE leg at END once the path runs (the old timing). It closes at END 1 to 3 ticks later, after that tick's click, so
      * the next tick's input is the first the mod can sneak in. WireCapture then says, leg by leg, how many server ticks lie
      * between his last click and the trip's next sneak and use.
+     * <p>What can meet (ClearExecutor): canNext holds the warp while his inventory is up, forceSneakNow gives no sneak there,
+     * and an etherwarp goes only once the server has heard the sneak. So the sneak comes in the first input after the menu
+     * closes, in the server tick of his last click (hx4 default: 26 of 26 legs), and the use a tick or more later: the use
+     * cannot share a tick with a menu click, and the shared ticks counted are the sneak's.
      */
     private static final class Menu {
         private static final net.minecraft.resources.Identifier LATE = net.minecraft.resources.Identifier.parse("testkit:spawntrip_late");
@@ -403,6 +407,8 @@ final class HxAcSpawnTrip1202Cases {
         void report(Session c) {
             var wire = dev.testkit.harness.WireCapture.snapshot();
             java.util.Map<String, Integer> gaps = new java.util.TreeMap<>();
+            int after = 0;
+            int met = 0;
             for (long[] leg : legs) {
                 StringBuilder line = new StringBuilder();
                 boolean opened = false;
@@ -452,9 +458,15 @@ final class HxAcSpawnTrip1202Cases {
                 String gap = (leg[0] == 1 ? "early" : "late") + ": last click to sneak " + (click < 0 ? "no click" : sneak < 0 ? "none" : sneak - click)
                         + ", to use " + (use < 0 || click < 0 ? "none" : use - click) + ", uses before his click " + before;
                 gaps.merge(gap, 1, Integer::sum);
+                if (use >= 0) {
+                    after++;
+                    met += use == click ? 1 : 0;
+                }
                 c.note("wire " + gap + " :" + line);
             }
             c.note("menu legs: " + legs.size() + " " + gaps);
+            c.check(after >= 5, "only " + after + " use(s) followed a menu click (nothing tested)");
+            c.check(met == 0, met + " of " + after + " use(s) went in the server tick of his menu click: the warp must wait for the sneak to be heard");
         }
     }
 
