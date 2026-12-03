@@ -391,6 +391,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     s.test("62-argrim-1127-chainalways-path-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
                             c -> caseChainAlways(c, true, 150, a, null));
                 }
+                // evestalls-1202: a 2 s server stall, then the server puts him back mid-chain: the broken chain's hold counts the
+                // stall since the BREAK, not the one the step already waited out
+                s.test("62-argrim-1202-chainstall-path", c -> caseChainAlways(c, true, 150, null, "stall"));
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
+                        dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.TP)) {
+                    s.test("62-argrim-1202-chainstall-path-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
+                            c -> caseChainAlways(c, true, 150, a, "stall"));
+                }
                 s.test("62-argrim-1127-chainalways-nodes-same-swap", c -> caseChainAlways(c, false, 150,
                         dev.testkit.gametest.SameTick.Act.SWAP, null));
             }
@@ -4818,10 +4826,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
             }
             String third = path ? "(path warp " : "ETHERWARP acted";
+            long tpNanos = 0L;
             if (tp || twist != null) {
                 check(waitFor(ctx, 200, () -> LogTap.since(m).stream().filter(l -> l.contains(third)).count() >= 3),
                         tag + ": premise: the route never sent its third warp");
-                if ("spike".equals(twist)) {
+                if ("stall".equals(twist)) {
+                    ctx.runOnClient(mc -> dev.testkit.harness.LagSpike.start(2000L));
+                    ctx.waitTicks(46);
+                    Vec3 to = relFeet(ctx, pts[1][0] + 0.5, pts[1][1] + 0.5);
+                    tpNanos = System.nanoTime();
+                    session.hx().call("dungeon.tp", "x", to.x, "y", to.y, "z", to.z, "yaw", lookYaw, "pitch", lookPitch);
+                } else if ("spike".equals(twist)) {
                     ctx.runOnClient(mc -> dev.testkit.harness.LagSpike.start(400L));
                 } else {
                     // TP: where the client has him (the server is warps ahead); correction: back on the second point.
@@ -4894,7 +4909,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         tag + ": the lag spike never ran");
                 check(serverWarps >= pts.length + 1, tag + ": the server made " + serverWarps + " etherwarps");
             }
-            if ("correction".equals(twist)) {
+            if ("stall".equals(twist)) {
+                final long tpAt = tpNanos;
+                long next = java.util.Arrays.stream(useAt).filter(u -> u > tpAt).findFirst().orElse(0L);
+                long ms1 = next == 0L ? -1L : (next - tpAt) / 1_000_000L;
+                println(tag + ": first warp use " + ms1 + " ms after the server put him back");
+                check(ms1 >= 0 && ms1 <= 1500, tag + ": the first warp after the broken chain went " + ms1 + " ms after the "
+                        + "server put him back (the stall was waited out twice)");
+            }
+            if ("correction".equals(twist) || "stall".equals(twist)) {
                 check(broken >= 1 && reports >= 1 && corrections >= 1 && alarms >= 1, tag + ": the server's teleport mid-chain "
                         + "was not reported (broken " + broken + ", reports " + reports + ", lines " + corrections + ", alarms "
                         + alarms + ")");
