@@ -57,6 +57,8 @@ public final class SimMazeLeft1202Tests {
                 int heldTicks = -1;
                 int seqAtHold;
                 boolean resumed;
+                boolean retriedAlone;
+                int restartAt = -1;
 
                 @Override
                 boolean endsWhenSatisfied() {
@@ -91,7 +93,21 @@ public final class SimMazeLeft1202Tests {
                         endHold = p;
                         hold(null); // he lets go, still in the entrance
                     }
-                    if (heldTicks > 15 && seq() != seqAtHold) {
+                    // mazestuck-1202 (shipped): after his keys stopped the walk it is NOT retried this visit on its own.
+                    // His 12-02 words (restarting autopilot in the entrance): a restart walks him out. Both hold.
+                    if (heldTicks > 15 && restartAt < 0 && seq() != seqAtHold) {
+                        retriedAlone = true;
+                    }
+                    if (heldTicks == 50) {
+                        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig"),
+                                "setAutoTeleportMazeEnabled", false));
+                    }
+                    if (heldTicks == 53) {
+                        restartAt = heldTicks;
+                        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig"),
+                                "setAutoTeleportMazeEnabled", true));
+                    }
+                    if (restartAt >= 0 && seq() != seqAtHold) {
                         resumed = true;
                     }
                 }
@@ -105,12 +121,15 @@ public final class SimMazeLeft1202Tests {
                     if (endHold != null && Math.hypot(endHold[0] - atHold[0], endHold[2] - atHold[2]) > 2.5) {
                         return "the auto kept walking while his forward key was down";
                     }
-                    return resumed ? null : "his key ended the walk and the auto never walked on to the start pad after he let go";
+                    if (retriedAlone) {
+                        return "the auto walked on by itself after his keys stopped it (mazestuck-1202: not retried this visit)";
+                    }
+                    return resumed ? null : "his key ended the walk and a restart of the auto in the entrance never walked on to the start pad";
                 }
 
                 @Override
                 String summary() {
-                    return "held 15 ticks, resumed=" + resumed;
+                    return "held 15 ticks, retried alone=" + retriedAlone + ", resumed after a restart=" + resumed;
                 }
             };
         }
