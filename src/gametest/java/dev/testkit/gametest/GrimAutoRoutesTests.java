@@ -608,6 +608,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1129-await-click", c -> caseAwaitClick(c, false, null, 250));
                 s.test("62-argrim-1129-his100-await-click", c -> caseAwaitClick(c, false, null, 100)); // his Click Cooldown
                 s.test("62-argrim-1129-stick-await-click", c -> caseAwaitClick(c, true, null, 250));
+                // arwarp20-1202: the body turns in the landing's tick, the click goes the next (two or three ticks before).
+                s.test("62-argrim-1202-await-look", c -> awaitLook(false, () -> caseAwaitClick(c, true, null, 250)));
+                s.test("62-argrim-1202-await-look-warped", c -> awaitLook(true, () -> caseAwaitClick(c, false, null, 250)));
+                // No USE row: the warp leaves the Aspect of the Void in his hand, so his use would be a warp of his own (the
+                // 1129-same-await-click-use row turns ahead too, with a stick).
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.SWAP,
+                        dev.testkit.gametest.SameTick.Act.OPEN_CLICK, dev.testkit.gametest.SameTick.Act.ATTACK,
+                        dev.testkit.gametest.SameTick.Act.TP)) {
+                    s.test("62-argrim-1202-same-await-warped-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
+                            c -> awaitLook(true, () -> caseAwaitClick(c, false, a, 250)));
+                }
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.OPEN_CLICK,
                         dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.TP)) {
@@ -7361,6 +7372,24 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     private static boolean awaitSneakCase;
 
+    /** {@link #caseAwaitClick} with its click due the tick after the landing's; {@code warped}: he comes by a route warp. */
+    private static void awaitLook(boolean warped, Runnable body) {
+        // By a warp the route sees the landing in the first client tick after the teleport accept, turns the body in that tick
+        // and clicks the next (a look moved in the click's own tick is BadPacketsJ): 2 after the accept is the floor, and the
+        // turn must be in the very first client tick (checked below). Without a warp the node was already waiting: 1.
+        awaitClickMax = warped ? 2 : 1;
+        awaitWarped = warped;
+        try {
+            body.run();
+        } finally {
+            awaitClickMax = 3;
+            awaitWarped = false;
+        }
+    }
+
+    private static int awaitClickMax = 3;
+    private static boolean awaitWarped;
+
     /**
      * ar-confirm-1129 (his 16 Auto Clear runs of 2026-11-29: 330 of 436 await clicks went 3-4 ticks after the landing, 2 of
      * them Secret Aura's fixed in-range Click Cooldown). Secret Aura is ON before he lands on the await node, as in a run,
@@ -7391,12 +7420,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         setBlocks(ctx, Map.of(new int[]{lp[0], F, lp[1]}, "minecraft:stone",
                 new int[]{lp[0], F + 1, lp[1]}, "minecraft:lever[face=floor,facing=north,powered=false]"));
         tpRel(ctx, 12.5, 12.5, 180f, 55f);
-        JsonObject w = ew(6, 6, 14, 6, true);
+        JsonObject w = ew(6, 6, 14, 6, !awaitWarped);
         w.addProperty("awaitEnabled", true);
         w.addProperty("await", "SECRET");
         w.addProperty("amount", 1);
         long mark = LogTap.mark();
-        writeRoute(ctx, List.of(w));
+        // Warped: a start node at (14, 14) warps him onto the await node, so the route's camera hold is still on at the landing.
+        writeRoute(ctx, awaitWarped ? List.of(ew(14, 14, 6, 6, true), w) : List.of(w));
         check(waitFor(ctx, 100, () -> logHas(mark, "Loaded 1 route")), label + ": the route never loaded");
         if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
             double[] z = ctx.computeOnClient(mc -> {
@@ -7409,6 +7439,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
         }
         final float yaw = lookYaw;
+        final int[] seenBegin = {0};
         dev.testkit.gametest.SameTick st = null;
         try {
             ctx.runOnClient(mc -> {
@@ -7437,7 +7468,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                                     || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                                     || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket,
                                     stick ? 7 : 0, 8)
-                            .armedBy(() -> Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - yaw)) > 1f
+                            // By a warp the node begins (and the aura turns) in the tick after the accept; his action goes at the
+                            // END of the click's tick, the one after, so it is in that tick with the click
+                            .armedBy(() -> awaitWarped ? logHas(m, "Node #2 ETHERWARP begins")
+                                    && (act != dev.testkit.gametest.SameTick.Act.SWAP || seenBegin[0]++ >= 1)
+                                    : Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - yaw)) > 1f
                                     || Math.abs(mc.player.getXRot() - 55f) > 1f);
                     if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
                         t.allow(3);
@@ -7449,7 +7484,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     return t;
                 });
             }
-            tpRel(ctx, 6.5, 6.5, 180f, 55f);
+            if (awaitWarped) {
+                tpRel(ctx, 14.5, 14.5, 180f, 55f);
+            } else {
+                tpRel(ctx, 6.5, 6.5, 180f, 55f);
+            }
             if (act != null && !armed) {
                 // ATTACK and TP wait for the click itself (a left click on a waiting node skips its await; a teleport
                 // unconfirmed at the click drops it), then fall in the warp's ticks.
@@ -7498,7 +7537,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             c.note(label + ": landing accept t" + land + ", aura click t" + click + " (" + (click - land) + " tick(s) after), warp use t"
                     + use + " (" + (use - click) + " after the click)");
-            check(logHas(m, "Node #1 ETHERWARP begins"), label + ": the await node never began (at " + relPos(ctx) + ")");
+            check(logHas(m, awaitWarped ? "Node #2 ETHERWARP begins" : "Node #1 ETHERWARP begins"), label
+                    + ": the await node never began (at " + relPos(ctx) + ")");
             check(String.valueOf(blockState(ctx, lp[0], F + 1, lp[1])).contains("powered=true"), label
                     + ": Secret Aura did not flip the lever");
             check(logHas(m, "secrets met"), label + ": the lever click did not meet the await");
@@ -7506,8 +7546,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(land >= 0 && click > land && use > click, label + ": landing, aura click and warp use not on the wire in "
                     + "that order (accept t" + land + ", click t" + click + ", use t" + use + ")");
             if (act == null) {
-                check(click - land <= 3, label + ": the aura's click went " + (click - land) + " ticks after the landing, a Click "
-                        + "Cooldown of 250 ms (5 ticks) waited out in range while the node stood on its await (at most 3)");
+                if (awaitWarped) {
+                    int turn = -1;
+                    for (Sample x : s) {
+                        if (turn < 0 && x.tick() > land && (x.out().contains("move_player_pos_rot") || x.out().contains("move_player_rot"))) {
+                            turn = x.tick();
+                        }
+                    }
+                    check(turn == land + 1, label + ": the body turn for the aura's click went in t" + turn + ", not the first "
+                            + "client tick after the landing's accept (t" + (land + 1) + ")");
+                }
+                check(click - land <= awaitClickMax, label + ": the aura's click went " + (click - land) + " ticks after the "
+                        + "landing while the node stood on its await (at most " + awaitClickMax + ")");
             } else {
                 dev.testkit.gametest.SameTick.Expect want = act == dev.testkit.gametest.SameTick.Act.ATTACK
                         ? dev.testkit.gametest.SameTick.Expect.APART : dev.testkit.gametest.SameTick.Expect.SHARE;
