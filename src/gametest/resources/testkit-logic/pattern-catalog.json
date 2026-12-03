@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-02T20:31:47",
- "modSource": "lane-prince-step-1202",
- "modGitSha": "683a772c17b0c4bafed6174a9a5264942307862f",
+ "generatedAt": "2026-12-02T20:41:55",
+ "modSource": "lane-acscore-1202b",
+ "modGitSha": "bb4789deba9bd57affd04bddaf468daff3c49bb2",
  "modSourceDirty": false,
  "count": 1012,
  "byKind": {
