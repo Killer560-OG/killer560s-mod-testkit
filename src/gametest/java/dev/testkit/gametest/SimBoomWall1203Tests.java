@@ -217,7 +217,7 @@ public class SimBoomWall1203Tests implements FabricClientGameTest {
                                 break;
                             }
                         }
-                        if (goal != null && out != null && inRoom.test(out)) {
+                        if (goal != null && out != null && inRoom.test(out) && !pocket.contains(out)) {
                             return new Geometry(b, goal, out);
                         }
                     }
