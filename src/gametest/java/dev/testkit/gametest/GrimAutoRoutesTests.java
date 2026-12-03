@@ -281,11 +281,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1126-boomretry-same-swap", c -> caseBoomRetry(c, dev.testkit.gametest.SameTick.Act.SWAP));
             s.test("62-argrim-1202-boomlid", c -> caseBoomLid(c, "", null));
             s.test("62-argrim-1202-boomlid-once", c -> caseBoomLid(c, "once", null));
-            s.test("62-argrim-1202-boomlid-late", c -> caseBoomLid(c, "late", null));
             s.test("62-argrim-1202-boomlid-same-use", c -> caseBoomLid(c, "", dev.testkit.gametest.SameTick.Act.USE_CLICK));
             s.test("62-argrim-1202-boomlid-same-attack", c -> caseBoomLid(c, "", dev.testkit.gametest.SameTick.Act.ATTACK));
             s.test("62-argrim-1202-boomlid-same-swap", c -> caseBoomLid(c, "", dev.testkit.gametest.SameTick.Act.SWAP));
             s.test("62-argrim-1202-boomlid-same-tp", c -> caseBoomLid(c, "", dev.testkit.gametest.SameTick.Act.TP));
+            s.test("62-argrim-1202-boomlid-late", c -> caseBoomLid(c, "late", null)); // last: its slow round trip stays learned
             s.test("62-argrim-1202-pushwarp", c -> casePushWarp(c, null));
             s.test("62-argrim-1202-pushwarp-same-use", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.USE_CLICK));
             s.test("62-argrim-1202-pushwarp-same-attack", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.ATTACK));
@@ -2591,8 +2591,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                                     && ap.getAction() == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
                                     .Action.START_DESTROY_BLOCK, 0, 1)
                             // his left click before the resend begins is the route's own skip click (taken, never sent)
-                            .armedBy(() -> act == dev.testkit.gametest.SameTick.Act.ATTACK
-                                    ? LogTap.since(m).stream().anyMatch(l -> l.contains("sent once more first")) : resendDue(m));
+                            .armedBy(() -> logHas(m, "sent once more first")
+                                    || act != dev.testkit.gametest.SameTick.Act.ATTACK && resendDue(m));
                     t.allow(act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 1 : 6);
                     return t;
                 });
