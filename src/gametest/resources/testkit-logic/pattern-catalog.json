@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-02T08:28:18",
- "modSource": "lane-argrimcombo-1202",
- "modGitSha": "83a3f33142f26de26cf87b553a5ab438eb9214ee",
+ "generatedAt": "2026-12-03T00:12:13",
+ "modSource": "lane-viewback-1201",
+ "modGitSha": "3ef74510739838f28e42a7b945fae3901b263d53",
  "modSourceDirty": false,
- "count": 1004,
+ "count": 1013,
  "byKind": {
   "dynamic": 11,
   "element": 63,
-  "field": 884,
+  "field": 893,
   "local": 46
  },
  "unresolved": 164,
@@ -5306,6 +5306,18 @@
    "expr": "\"§.\""
   },
   {
+   "id": "livemap.LiveMapFeature#TRANSFER",
+   "cls": "livemap.LiveMapFeature",
+   "field": "TRANSFER",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/livemap/LiveMapFeature.java",
+   "line": 256,
+   "regex": "^\\s*Sending to server (mini|mega)\\w{1,8}\\.\\.\\.\\s*$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^\\\\s*Sending to server (mini|mega)\\\\w{1,8}\\\\.\\\\.\\\\.\\\\s*$\""
+  },
+  {
    "id": "livemap.MapHeads#TAB_NAME",
    "cls": "livemap.MapHeads",
    "field": "TAB_NAME",
@@ -8220,6 +8232,102 @@
    "flags": null,
    "kind": "field",
    "expr": "\"Talk to all of us first[.!]?\""
+  },
+  {
+   "id": "qol.MentionAlertFeature#PARTY_LINE",
+   "cls": "qol.MentionAlertFeature",
+   "field": "PARTY_LINE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/qol/MentionAlertFeature.java",
+   "line": 30,
+   "regex": "^Party > (?:\\[[^]]{1,20}] )?([A-Za-z0-9_]{1,16})(?: [ቾ⚒])?: ?(.{1,256})$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^Party > \" + RANK + NAME + \"(?: [ቾ⚒])?\" + BODY"
+  },
+  {
+   "id": "qol.MentionAlertFeature#GUILD_LINE",
+   "cls": "qol.MentionAlertFeature",
+   "field": "GUILD_LINE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/qol/MentionAlertFeature.java",
+   "line": 31,
+   "regex": "^(?:Guild|Officer) > (?:\\[[^]]{1,20}] )?([A-Za-z0-9_]{1,16})(?: \\[[^]]{1,20}])?: ?(.{1,256})$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^(?:Guild|Officer) > \" + RANK + NAME + \"(?: \\\\[[^]]{1,20}])?\" + BODY"
+  },
+  {
+   "id": "qol.MentionAlertFeature#COOP_LINE",
+   "cls": "qol.MentionAlertFeature",
+   "field": "COOP_LINE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/qol/MentionAlertFeature.java",
+   "line": 32,
+   "regex": "^Co-op > (?:\\[[^]]{1,20}] )?([A-Za-z0-9_]{1,16})(?: [ቾ⚒])?: ?(.{1,256})$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^Co-op > \" + RANK + NAME + \"(?: [ቾ⚒])?\" + BODY"
+  },
+  {
+   "id": "qol.MentionAlertFeature#PRIVATE_LINE",
+   "cls": "qol.MentionAlertFeature",
+   "field": "PRIVATE_LINE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/qol/MentionAlertFeature.java",
+   "line": 33,
+   "regex": "^From (?:\\[[^]]{1,20}] )?([A-Za-z0-9_]{1,16}): ?(.{1,256})$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^From \" + RANK + NAME + BODY"
+  },
+  {
+   "id": "qol.MentionAlertFeature#ALL_LINE",
+   "cls": "qol.MentionAlertFeature",
+   "field": "ALL_LINE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/qol/MentionAlertFeature.java",
+   "line": 34,
+   "regex": "^(?:\\[\\d{1,4}] )?(?:[^\\x00-\\x7F]{1,2} )?(?:\\[(?:VIP|VIP\\+|MVP|MVP\\+|MVP\\+\\+|YOUTUBE|ADMIN|GM|MOD|HELPER|OWNER|MOJANG|EVENTS|PIG\\+\\+\\+|INNIT)] )?([A-Za-z0-9_]{1,16}): (.{1,256})$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^(?:\\\\[\\\\d{1,4}] )?(?:[^\\\\x00-\\\\x7F]{1,2} )?\" + \"(?:\\\\[(?:VIP|VIP\\\\+|MVP|MVP\\\\+|MVP\\\\+\\\\+|YOUTUBE|ADMIN|GM|MOD|HELPER|OWNER|MOJANG|EVENTS|PIG\\\\+\\\\+\\\\+|INNIT)] )?\" + NAME + \": (.{1,256})$\""
+  },
+  {
+   "id": "qol.RemindersFeature#TIME",
+   "cls": "qol.RemindersFeature",
+   "field": "TIME",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/qol/RemindersFeature.java",
+   "line": 30,
+   "regex": "^(?:(\\d{1,3})d)?(?:(\\d{1,3})h)?(?:(\\d{1,4})m)?(?:(\\d{1,5})s)?$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^(?:(\\\\d{1,3})d)?(?:(\\\\d{1,3})h)?(?:(\\\\d{1,4})m)?(?:(\\\\d{1,5})s)?$\""
+  },
+  {
+   "id": "qol.WikiLookupFeature#PET_LEVEL",
+   "cls": "qol.WikiLookupFeature",
+   "field": "PET_LEVEL",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/qol/WikiLookupFeature.java",
+   "line": 35,
+   "regex": "^\\[Lvl \\d{1,3}\\] ",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^\\\\[Lvl \\\\d{1,3}\\\\] \""
+  },
+  {
+   "id": "qol.WikiLookupFeature#NOT_NAME",
+   "cls": "qol.WikiLookupFeature",
+   "field": "NOT_NAME",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/qol/WikiLookupFeature.java",
+   "line": 36,
+   "regex": "[^A-Za-z0-9 '&.\\-]",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"[^A-Za-z0-9 '&.\\\\-]\""
   },
   {
    "id": "quiver.QuiverDisplayFeature#ARROWS_REMAINING",
