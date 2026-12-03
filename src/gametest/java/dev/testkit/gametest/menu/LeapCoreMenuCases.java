@@ -73,6 +73,14 @@ final class LeapCoreMenuCases {
         return c.onClient(mc -> (boolean[]) Mod.staticCall(CORE, "litForTest"));
     }
 
+    private static int count(boolean[] b) {
+        int n = 0;
+        for (boolean x : b) {
+            n += x ? 1 : 0;
+        }
+        return n;
+    }
+
     private static boolean[] want(List<String> full, Set<String> in) {
         boolean[] w = new boolean[4];
         for (int i = 0; i < 4; i++) {
@@ -137,7 +145,7 @@ final class LeapCoreMenuCases {
                 Set<String> one = Set.of("LoCara");
                 place(c, one, Set.of("LoAnna", "LoBen", "LoDev"));
                 awaitLit(c, want(full, one), mode + " 1 in core");
-                c.check(Arrays.stream(lit(c)).filter(b -> b).count() == 1, mode + ": one quadrant lit");
+                c.check(count(lit(c)) == 1, mode + ": one quadrant lit");
                 LeapBatchMenuCases.open(c, LeapBatchMenuCases.spec("keep"));
                 List<String> f1 = LeapBatchMenuCases.drawnSpots(c);
                 MenuKit.reset(c);
@@ -160,7 +168,7 @@ final class LeapCoreMenuCases {
                     return null;
                 });
                 awaitLit(c, want(full, two), mode + " 2 in core");
-                c.check(Arrays.stream(lit(c)).filter(b -> b).count() == 2, mode + ": two quadrants lit");
+                c.check(count(lit(c)) == 2, mode + ": two quadrants lit");
 
                 // section 3: nothing lit, full menu
                 section(c, 3);
@@ -171,7 +179,7 @@ final class LeapCoreMenuCases {
             }
 
             // the outline is really drawn: a frame with a quadrant lit differs from one without
-            c.onClient(mc -> Mod.setField(TRACKER, "section", 4));
+            section(c, 4);
             c.onClient(mc -> Mod.call(Mod.cfg("leapmenu.LeapMenuConfig"), "setDefaultOrder", Mod.enumValue("leapmenu.LeapOrderMode", "HYPIXEL")));
             place(c, Set.of("LoAnna"), Set.of("LoBen", "LoCara", "LoDev"));
             awaitLit(c, new boolean[]{true, false, false, false}, "LoAnna top-left");
