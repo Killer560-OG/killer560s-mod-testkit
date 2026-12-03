@@ -221,7 +221,7 @@ final class TermismHoverCases {
             int first = wanted(c, s, "PANES");
             point(c, s, first);
             c.ctx().waitTicks(2);
-            c.ctx().getInput().pressMouse(McKeys.mouse(0));
+            c.ctx().getInput().holdMouse(McKeys.mouse(0));
             String diag = "";
             try {
                 c.ctx().waitTicks(2);
