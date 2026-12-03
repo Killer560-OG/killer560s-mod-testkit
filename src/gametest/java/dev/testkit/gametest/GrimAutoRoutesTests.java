@@ -522,6 +522,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // 62-argrim-1130-autocatch-block-same-click, 62-argrim-1130-autocatch-block-same-tp, 62-argrim-1130-autocatch-mobmove,
                 // 62-argrim-1130-autocatch-mobdeath (and 62-argrim-1130-autocatch-block below).
                 s.testExpectingFlags("62-argrim-1130-nobk-map", c -> noBlinkMw(c, () -> caseMapChain(c, true, null)));
+                // mwsplit2-1203: an await already met leaves a bare node, so the chain goes through it (2 of 99 pairs in his log).
+                s.testExpectingFlags("62-argrim-1203-nbawaitmet", c -> noBlinkMw(c, () -> {
+                    awaitMet = true;
+                    try {
+                        caseChargedChain(c, false);
+                    } finally {
+                        awaitMet = false;
+                    }
+                }));
                 s.testExpectingFlags("62-argrim-1130-nobk-route", c -> noBlinkMw(c, () -> caseChargedChain(c, false)));
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK,
@@ -558,15 +567,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     s.testExpectingFlags("62-argrim-1203-nbmapunpaired-same-" + a.name().toLowerCase(Locale.ROOT),
                             c -> unpairedDownRun(c, () -> caseMapChain(c, true, a)));
                 }
-                // mwsplit2-1203: an await already met leaves a bare node, so the chain goes through it (2 of 99 pairs in his log).
-                s.testExpectingFlags("62-argrim-1203-nbawaitmet", c -> noBlinkMw(c, () -> {
-                    awaitMet = true;
-                    try {
-                        caseChargedChain(c, false);
-                    } finally {
-                        awaitMet = false;
-                    }
-                }));
                 s.testExpectingFlags("62-argrim-1201-nbunpaired", c -> noBlinkMw(c, () -> {
                     unpairedClick = true;
                     try {
