@@ -9336,7 +9336,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             for (int z = 9; z <= 11; z++) {
                 for (int y = F; y <= F + 3; y++) {
                     boolean mid = z == 10 && y <= F + 1;
-                    box.put(new int[]{x, y, z}, mid && x >= 24 ? "minecraft:air" : mid && x <= 23 ? "minecraft:cracked_stone_bricks"
+                    box.put(new int[]{x, y, z}, mid && x >= 24 && x <= 26 ? "minecraft:air" : mid && x <= 23 ? "minecraft:cracked_stone_bricks"
                             : y >= F + 2 ? "minecraft:stone" : "minecraft:bedrock");
                     gone.put(new int[]{x, y, z}, "minecraft:air");
                 }
