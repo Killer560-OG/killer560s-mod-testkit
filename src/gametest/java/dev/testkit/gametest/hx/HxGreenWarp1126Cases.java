@@ -51,7 +51,7 @@ final class HxGreenWarp1126Cases {
     }
 
     /** The floor; returns the two stands (feet blocks) 10 apart. */
-    private static BlockPos[] stage(Session c, boolean target) {
+    static BlockPos[] stage(Session c, boolean target) {
         // An earlier case in this session may have started a run (Mort); a real new run is a new world with none.
         Mod.setField("witherdoors.WitherDoorsFeature", "mortLevel", null);
         dungeon(c);
@@ -84,7 +84,7 @@ final class HxGreenWarp1126Cases {
         return new BlockPos[]{new BlockPos(x, 69, z + 5), new BlockPos(x, 69, z - 5)};
     }
 
-    private static void clean(Session c) {
+    static void clean(Session c) {
         c.onClient(mc -> {
             Mod.staticCall(PILOT, "setOn", false);
             Mod.staticCall(GRS, "testGoal", (Object) null);
@@ -100,7 +100,7 @@ final class HxGreenWarp1126Cases {
         hub(c);
     }
 
-    private static void go(Session c, BlockPos goal) {
+    static void go(Session c, BlockPos goal) {
         c.onClient(mc -> {
             Mod.staticCall(PILOT, "setOn", false);
             Mod.staticCall(GRS, "testGoal", goal);
@@ -109,15 +109,15 @@ final class HxGreenWarp1126Cases {
         });
     }
 
-    private static String result(Session c) {
+    static String result(Session c) {
         return c.onClient(mc -> String.valueOf(Mod.staticCall(GRS, "result")));
     }
 
-    private static int warps(Session c) {
+    static int warps(Session c) {
         return c.hx().call("dungeon.stats").getAsJsonObject().get("etherwarps").getAsInt();
     }
 
-    private static boolean feature(Packet<?> p) {
+    static boolean feature(Packet<?> p) {
         return p instanceof ServerboundUseItemPacket || p instanceof ServerboundPlayerInputPacket in && in.input().shift();
     }
 
