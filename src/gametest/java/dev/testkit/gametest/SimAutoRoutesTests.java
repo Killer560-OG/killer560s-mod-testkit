@@ -2906,15 +2906,15 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 Vec3 before = ctx.computeOnClient(mc -> mc.player.position());
                 serverRun(ctx, (server, sp) -> sp.teleportTo(server.overworld(), before.x, before.y, before.z + 1.0,
                         java.util.Set.<net.minecraft.world.entity.Relative>of(), sp.getYRot(), sp.getXRot(), false));
-                boolean landed = waitFor(ctx, 120, () -> logHas(m, "Landed in node #2") || logHas(m, "carrying on from here")
+                boolean landed = waitFor(ctx, 120, () -> logHas(m, "trace #2 ETHERWARP landed") || logHas(m, "carrying on from here")
                         || logHas(m, "Stopped"));
-                boolean ok = armedOk && waiting && logHas(m, "Landed in node #2") && !logHas(m, "carrying on from here");
+                boolean ok = armedOk && waiting && logHas(m, "trace #2 ETHERWARP landed") && !logHas(m, "carrying on from here");
                 if (ok) {
                     shiftedGood++;
                 }
                 println(String.format(Locale.US, "startwarp %s: armed %s, #1 still waiting when moved %s, moved from (%.2f, %.2f, "
                                 + "%.2f), landed in #2 %s, let go after a correction %s -> %s", label, armedOk, waiting,
-                        before.x, before.y, before.z, logHas(m, "Landed in node #2"), logHas(m, "carrying on from here"),
+                        before.x, before.y, before.z, logHas(m, "trace #2 ETHERWARP landed"), logHas(m, "carrying on from here"),
                         ok ? "OK" : "BAD"));
                 if (!ok) {
                     for (String l : LogTap.since(m)) {

@@ -7336,7 +7336,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             long m = LogTap.mark();
             // His use, swap or menu click goes in from the client tick the aura turns the body (the click goes the next).
             boolean armed = act == dev.testkit.gametest.SameTick.Act.SWAP || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK
-                    || act == dev.testkit.gametest.SameTick.Act.USE;
+                    || act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.USE_CLICK;
             long iwHeld0 = act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? iwClicksHeld(ctx) : 0L;
             ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
             if (armed) {
@@ -7366,18 +7366,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         .anyMatch(x -> x.type().equals("minecraft:use_item_on"))), label + ": the aura's click never went out");
                 boolean usesOnly = act == dev.testkit.gametest.SameTick.Act.ATTACK;
                 int every = usesOnly ? 3 : 1;
-                st = ctx.computeOnClient(mc -> {
-                    dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, every,
-                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
-                                    || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
-                                    || (!usesOnly && p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket),
-                            stick ? 7 : 0, 8);
-                    // His stick click stops once the warp has the AOTV in hand (a click with it is his own warp).
-                    if (stick && act == dev.testkit.gametest.SameTick.Act.USE_CLICK) {
-                        t.heldOnly();
-                    }
-                    return t;
-                });
+                st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, every,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
+                                || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
+                                || (!usesOnly && p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket),
+                        stick ? 7 : 0, 8));
             }
             if (act == dev.testkit.gametest.SameTick.Act.TP) {
                 for (int i = 0; i < 5; i++) {
