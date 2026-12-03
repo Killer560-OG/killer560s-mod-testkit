@@ -205,14 +205,16 @@ public class SimBoomWall1203Tests implements FabricClientGameTest {
                                 goal = c;
                             }
                         }
-                        BlockPos out = null;
-                        for (Direction e : Direction.Plane.HORIZONTAL) {
-                            BlockPos o = b.relative(e);
-                            for (int up = -1; up <= 1 && out == null; up++) {
-                                BlockPos oc = o.above(up);
-                                if (e != d && !pocket.contains(oc) && stand(level, oc)) {
-                                    out = oc;
+                        BlockPos out = null;   // the first open cell beyond the wall, down to the floor
+                        for (int k = 1; k <= 4 && out == null; k++) {
+                            BlockPos far = b.relative(d.getOpposite(), k);
+                            if (open(level, far)) {
+                                for (int down = 0; down <= 2 && out == null; down++) {
+                                    out = stand(level, far.below(down)) ? far.below(down) : null;
                                 }
+                                break;
+                            } else if (!level.getBlockState(far).is(Blocks.CRACKED_STONE_BRICKS)) {
+                                break;
                             }
                         }
                         if (goal != null && out != null) {
