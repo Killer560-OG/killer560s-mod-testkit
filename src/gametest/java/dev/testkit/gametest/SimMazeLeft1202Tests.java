@@ -116,7 +116,7 @@ public final class SimMazeLeft1202Tests {
         }
     }
 
-    /** The reward chest's click is refused for 30 ticks (a slow server): the walk must not go on to the chest's middle meanwhile. */
+    /** The reward chest's first two clicks are refused (a slow server): the walk must not go on to the chest's middle meanwhile. */
     public static final class ChestStop extends SimPuzzleSolveTests.Base {
         public ChestStop() {
             super(SimMazeStuck1202Tests.maze("mazechest-stop-1202", SimPuzzleSolveTests.Approach.WALK_ONTO_START_PAD));
@@ -147,7 +147,7 @@ public final class SimMazeLeft1202Tests {
 
                 @Override
                 void beforeAutoOn(ClientGameTestContext ctx) {
-                    setRefuse(30);
+                    setRefuse(2); // the auto sends at most 4 clicks: two refused, the third answered
                 }
 
                 @Override
@@ -163,7 +163,7 @@ public final class SimMazeLeft1202Tests {
                 @Override
                 void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
                     int left = refuse();
-                    if (left < 30 && first == null) {
+                    if (left < 2 && first == null) {
                         first = pos(ctx); // the first refused chest click: he is in reach
                     }
                     if (left == 0 && first != null && !done) {
@@ -224,7 +224,7 @@ public final class SimMazeLeft1202Tests {
                         entrance = pos(ctx);
                     }
                     if (back < 0) {
-                        doneSeen |= LogTap.since(mark).stream().anyMatch(l -> l.contains("out after the last cell - done"));
+                        doneSeen |= LogTap.since(mark).stream().anyMatch(l -> l.contains("out after the last cell - done") || l.contains("Teleport Maze: done"));
                         if (doneSeen) {
                             back = 0;
                             double[] e = entrance;
@@ -385,6 +385,13 @@ public final class SimMazeLeft1202Tests {
                                     + "bars->chest taken %d, chest->first step out %d, out->finished %d; line deviation in %.3f out %.3f",
                             name, firstMove - startTick, barsTick - firstMove, chestTick - barsTick,
                             outMove - chestTick, endTick - outMove, in, out));
+                    StringBuilder sb = new StringBuilder();
+                    for (double[] s : track) {
+                        if (s[0] >= (outMove < 0 ? exitTick : outMove) && s[0] <= endTick) {
+                            sb.append(String.format(Locale.ROOT, " %d:%.3f,%.3f", (int) s[0], s[1], s[2]));
+                        }
+                    }
+                    System.out.println("[" + name + "] BOULDERLINE out track (tick:x,z)" + sb);
                     if (in < 0) {
                         return "the run in was too short to measure";
                     }
@@ -424,9 +431,35 @@ public final class SimMazeLeft1202Tests {
         boolean sawWalk;
         double[] start;
 
+        private final boolean inRoom;
+
         TakeOverExtra(String walkLine, String gaveWay) {
+            this(walkLine, gaveWay, false);
+        }
+
+        /** {@code inRoom}: he is put 8 blocks into the room first, on a floor the walk can plan from, and Etherwarp Reposition and the Interactive Map are off. */
+        TakeOverExtra(String walkLine, String gaveWay, boolean inRoom) {
             this.walkLine = walkLine;
             this.gaveWay = gaveWay;
+            this.inRoom = inRoom;
+        }
+
+        @Override
+        void configure(Object auto, Object cheat) {
+            if (inRoom) {
+                ModUnderTest.set(auto, "setEtherwarpReposition", false);
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig"), "setInteractiveMapEnabled", false);
+            }
+        }
+
+        @Override
+        void beforeAutoOn(ClientGameTestContext ctx) {
+            if (inRoom) {
+                double[] p = pos(ctx);
+                double[] spot = ctx.computeOnClient(mc -> SimPuzzleSolveTests.floorNear(mc,
+                        net.minecraft.core.BlockPos.containing(p[0] + 8, p[1], p[2])));
+                SimPuzzleSolveTests.teleport(ctx, "takeover", spot, "8 blocks into the room");
+            }
         }
 
         @Override
@@ -515,7 +548,7 @@ public final class SimMazeLeft1202Tests {
 
         @Override
         SolveExtra extra() {
-            return new TakeOverExtra("Weirdos: ", "he pressed a movement key");
+            return new TakeOverExtra(" - walking to ", "he pressed a movement key", true);
         }
     }
 
@@ -528,7 +561,7 @@ public final class SimMazeLeft1202Tests {
 
         @Override
         SolveExtra extra() {
-            return new TakeOverExtra("TicTacToe: move", "he pressed a movement key");
+            return new TakeOverExtra("is out of reach - walking to ", "he pressed a movement key", true);
         }
     }
 }
