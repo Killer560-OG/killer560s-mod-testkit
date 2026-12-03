@@ -1046,7 +1046,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             bad = new ArrayList<>();
             for (String r : armList) {
                 if ((Boolean) ModUnderTest.staticCall("com.killer560.hub.autosecret.BadRooms", "is",
-                        new Class<?>[]{String.class, int.class, String.class}, new Object[]{r, armTiles.get(r), "NORMAL"})) {
+                        new Class<?>[]{String.class, int.class, String.class}, new Object[]{r, armTiles.getOrDefault(r, 3), "NORMAL"})) {
                     bad.add(r);
                 }
             }
@@ -1246,6 +1246,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     - ((int[]) ModUnderTest.call(layout, "tiles", new Class<?>[]{int.class}, new Object[]{a.id()})).length);
             for (SimAutopilotTests.Status r : pool.subList(0, Math.min(5, pool.size()))) {
                 armList.add(r.name());
+                armTiles.put(r.name(), ((int[]) ModUnderTest.call(layout, "tiles", new Class<?>[]{int.class},
+                        new Object[]{r.id()})).length);
             }
             armRush = rushPick;
         }
