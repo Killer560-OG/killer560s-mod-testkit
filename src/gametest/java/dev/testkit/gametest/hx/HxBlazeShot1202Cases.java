@@ -134,7 +134,15 @@ final class HxBlazeShot1202Cases {
         String tp = String.format(Locale.ROOT, "tp @p %.3f %.3f %.3f ~ ~", at[0], at[1], at[2]);
         boolean click = act == SameTick.Act.OPEN_CLICK;
         SameTick st = null;
-        try (AutoCloseable a = Mod.with(PUZZLES, "AutoBlazeEnabled", true);
+        boolean gate = c.onClient(mc -> {
+            boolean g = (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled");
+            Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+            return g;
+        });
+        // The master switch is off by default and gates every auto; without it the auto never shoots (first run, 12-02).
+        try (AutoCloseable g = () -> c.onClient(mc -> Mod.staticCall("util.SkyblockGate", "setEnabled", gate));
+             AutoCloseable m = Mod.with(PUZZLES, "AutoPuzzlesMasterEnabled", true);
+             AutoCloseable a = Mod.with(PUZZLES, "AutoBlazeEnabled", true);
              AutoCloseable b = Mod.with(PUZZLES, "AutoBlazeSecretEnabled", false);
              AutoCloseable d = Mod.with("puzzlesolvers.BlazeSolverConfig", "Enabled", true)) {
             c.hx().give(4, "minecraft:stick");
