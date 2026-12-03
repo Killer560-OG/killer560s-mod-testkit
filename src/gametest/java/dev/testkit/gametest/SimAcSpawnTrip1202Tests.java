@@ -79,7 +79,7 @@ public class SimAcSpawnTrip1202Tests implements FabricClientGameTest {
             return;
         }
         ModUnderTest.require("killer560smod");
-        if (SimAcHypeHops1127Tests.legitGate(ctx)) {
+        if (SimAcHypeHops1127Tests.legitGate(ctx, NAME)) {
             return;
         }
         LogTap.install();
