@@ -30,6 +30,11 @@ public final class SimPuzzleClose1202Tests {
             }
 
             @Override
+            boolean countsWindowPackets() {
+                return closeOn;
+            }
+
+            @Override
             void configure(Object auto, Object cheat) {
                 ModUnderTest.set(ModUnderTest.config(CLOSE_CONFIG), "setEnabled", closeOn);
                 ModUnderTest.set(ModUnderTest.config(CLOSE_CONFIG), "setAuto", closeOn);
@@ -45,7 +50,7 @@ public final class SimPuzzleClose1202Tests {
 
             @Override
             boolean satisfied() {
-                return !open;
+                return !open && (closeOn || windowTicks > 0); // OFF: wait until the puzzle's own window has shown and gone
             }
 
             @Override
