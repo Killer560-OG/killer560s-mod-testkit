@@ -126,7 +126,6 @@ final class Mojang4291112Cases {
             RELAY_HITS.clear();
             relayStatus = 200;
             String id = "0123456789abcdef0123456789abcdef";
-            c.check(((String) Mod.get("profileviewer.ProfileViewerConfig", "getApiKey")).isEmpty(), "the test instance has an API key set");
             Object profiles = done(c, Mod.staticCall("profileviewer.api.ProfileViewerApi", "fetchProfiles", UUID.fromString("01234567-89ab-cdef-0123-456789abcdef"), true, true));
             c.check(profiles != null && String.valueOf(profiles).contains("Shared Hypixel key"), "profiles were not served by the shared key: " + profiles);
             c.check(RELAY_HITS.contains("/hypixel/skyblock/profiles?id=" + id + "|Bearer test-token"), "the relay never got the profiles call: " + RELAY_HITS);

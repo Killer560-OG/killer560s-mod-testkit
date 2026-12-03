@@ -1224,6 +1224,36 @@
       "renamed": "experimentation table profit",
       "text": "Tracks the rewards you claim from the Experimentation Table: coins, Enchanting XP and Bits spent.",
       "why": "smalllist-1202 (killer560 2026-12-02): /profit has its own Profit Tracker card; the Experiments tab keeps only the solver"
+    },
+    {
+      "owner": "Profile Viewer",
+      "key": "clear",
+      "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
+    },
+    {
+      "owner": "Profile Viewer",
+      "key": "hypixel api key",
+      "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
+    },
+    {
+      "owner": "Profile Viewer",
+      "key": "non-cosmetic networth",
+      "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
+    },
+    {
+      "owner": "Profile Viewer",
+      "key": "show skin",
+      "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
+    },
+    {
+      "owner": "Profile Viewer",
+      "key": "source",
+      "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
+    },
+    {
+      "owner": "Profile Viewer",
+      "key": "style",
+      "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
     }
   ]
 }
