@@ -47,13 +47,15 @@ final class HxLuck1202Cases {
         s.test("1202-luck-mfpermob", HxLuck1202Cases::mfPerMob);
         s.test("1202-luck-overall", HxLuck1202Cases::overall);
         s.test("1202-luck-oldmobs", HxLuck1202Cases::oldMobs);
+        s.test("1203-luck-score-odds", HxLuck1202Cases::scoreOdds);
+        s.test("1203-luck-seen-chests", HxLuck1202Cases::seenChests);
+        s.test("1203-luck-seen-merge", HxLuck1202Cases::seenMerge);
     }
 
     private static Object row(Session c, String key) {
         return c.onClient(mc -> {
             @SuppressWarnings("unchecked")
-            List<Object> rows = (List<Object>) Mod.staticCall(LS, "rows", null,
-                    Mod.enumValue(CFG + "$ChestOdds", "BASE"), false);
+            List<Object> rows = (List<Object>) Mod.staticCall(LS, "rows", null, false);
             return rows.stream().filter(r -> key.equals(Mod.call(r, "key"))).findFirst().orElse(null);
         });
     }
@@ -219,9 +221,9 @@ final class HxLuck1202Cases {
                 Object other = priced.newInstance("Enchanted Book", "ENCHANTMENT_ULTIMATE_WISE_9", 1, 0L, false);
                 Object spirit = priced.newInstance("[Lvl 1] Spirit", "PET_SPIRIT", 1, 0L, false);
                 Mod.staticCall("croesus.CroesusProfitLog", "record", "F7", value.newInstance(bedrock, 0, 4_000_000L,
-                        List.of(wise, other), 0L, 0L, false, 0, false), "test");
+                        List.of(wise, other), 0L, 0L, false, 0, false), "test", "t-" + System.nanoTime(), 299);
                 Mod.staticCall("croesus.CroesusProfitLog", "record", "F4", value.newInstance(Mod.enumValue("croesus.DungeonChestValuer$ChestType", "OBSIDIAN"), 0, 4_000_000L,
-                        List.of(spirit), 0L, 0L, false, 0, false), "test");
+                        List.of(spirit), 0L, 0L, false, 0, false), "test", "t-" + System.nanoTime(), 299);
             } catch (ReflectiveOperationException e) {
                 throw new AssertionError(e);
             }
@@ -345,5 +347,111 @@ final class HxLuck1202Cases {
             });
         }
         c.check(attempts(c, act) > 1_000, "the old kills are gone from the store");
+    }
+
+    // ---- 1203-luck-score-odds / seen-chests / seen-merge (howlucky-1203) ------------------------------------------------
+
+    private static final String LOG = "croesus.CroesusProfitLog";
+    private static final String HANDLE = "chest:F7:Bedrock|Necron's Handle";
+
+    private static Object bedrockChest() {
+        try {
+            Class<?> priced = Mod.cls("croesus.DungeonChestValuer$PricedItem");
+            Class<?> value = Mod.cls("croesus.DungeonChestValuer$ChestValue");
+            Object book = priced.getConstructors()[0].newInstance("Enchanted Book (Ultimate Wise II)", "", 1, 0L, false);
+            return value.getConstructors()[0].newInstance(Mod.enumValue("croesus.DungeonChestValuer$ChestType", "BEDROCK"), 0,
+                    4_000_000L, List.of(book), 0L, 0L, false, 0, false);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** One F7 Bedrock chest of a fresh run with this score; returns how far the Handle's expected count moved. */
+    private static double claimDelta(Session c, int score, String tag) {
+        double before = num(c, HANDLE, "expected");
+        c.ctx().runOnClient(mc -> Mod.staticCall(LOG, "record", "F7", bedrockChest(), "test", tag + System.nanoTime(), score));
+        return num(c, HANDLE, "expected") - before;
+    }
+
+    private static int leftOut(Session c) {
+        c.onClient(mc -> Mod.staticCall(LS, "rows", null, false));
+        return c.onClient(mc -> (Integer) Mod.staticCall(LS, "chestsLeftOut"));
+    }
+
+    /** A chest's odds follow its run's own score: 300+ is S+ (the quality bonus), S and A are the same as below it, no score is left out. */
+    private static void scoreOdds(Session c) {
+        double base = 0.001067;
+        double d300 = claimDelta(c, 300, "so");
+        double d299 = claimDelta(c, 299, "so");
+        double dS = claimDelta(c, 285, "so");
+        double dA = claimDelta(c, 250, "so");
+        double dTop = claimDelta(c, 317, "so");
+        long att0 = attempts(c, "chest:F7:Bedrock");
+        int out0 = leftOut(c);
+        double dNone = claimDelta(c, -1, "so");
+        long att1 = attempts(c, "chest:F7:Bedrock");
+        int out1 = leftOut(c);
+        c.note("Handle expected per chest: 300 " + d300 + ", 299 " + d299 + ", S " + dS + ", A " + dA + ", 317 " + dTop
+                + ", unknown " + dNone + "; left out " + out0 + " -> " + out1);
+        c.check(Math.abs(d299 - base) < 1e-9, "a 299 run's Handle odds " + d299 + ", want the base " + base);
+        c.check(d300 > d299 && d300 <= 0.001176 + 1e-9, "a 300 run's Handle odds " + d300 + " are not above 299's " + d299 + " within the S+ Max one");
+        c.check(Math.abs(dTop - d300) < 1e-12, "a 317 run differs from a 300 run: " + dTop + " vs " + d300);
+        c.check(Math.abs(dS - d299) < 1e-12 && Math.abs(dA - d299) < 1e-12, "S " + dS + " and A " + dA + " are not equal to " + d299);
+        c.check(dNone == 0.0 && att1 == att0, "a run with no known score moved the odds by " + dNone + " (attempts " + att0 + " -> " + att1 + ")");
+        c.check(out1 == out0 + 1, "the screen's left-out count went " + out0 + " -> " + out1 + ", want +1");
+    }
+
+    private static long seenCount(Session c) {
+        return c.onClient(mc -> (long) ((List<?>) Mod.staticCall(LOG, "luckChests")).size());
+    }
+
+    /** A chest seen when its Croesus page opens counts once: reopening the page, then claiming it, add nothing; another chest of the run does. */
+    private static void seenChests(Session c) {
+        String run = "seen-" + System.nanoTime();
+        long a0 = attempts(c, "chest:F7:Bedrock");
+        long n0 = seenCount(c);
+        c.ctx().runOnClient(mc -> Mod.staticCall(LOG, "recordSeen", run, "F7", bedrockChest(), 305));
+        long a1 = attempts(c, "chest:F7:Bedrock");
+        c.ctx().runOnClient(mc -> Mod.staticCall(LOG, "recordSeen", run, "F7", bedrockChest(), 305));
+        long a2 = attempts(c, "chest:F7:Bedrock");
+        c.ctx().runOnClient(mc -> Mod.staticCall(LOG, "record", "F7", bedrockChest(), "test", run, 305));
+        long a3 = attempts(c, "chest:F7:Bedrock");
+        long n3 = seenCount(c);
+        c.note("Bedrock attempts " + a0 + " seen " + a1 + " reopened " + a2 + " claimed " + a3 + "; chests " + n0 + " -> " + n3);
+        c.check(a1 == a0 + 1, "a chest seen once counted " + (a1 - a0));
+        c.check(a2 == a1, "the same page opened again counted " + (a2 - a1) + " more");
+        c.check(a3 == a2 && n3 == n0 + 1, "seen then claimed counted " + (a3 - a2) + " more, chests " + n0 + " -> " + n3);
+        c.ctx().runOnClient(mc -> Mod.staticCall(LOG, "recordSeen", run + "-b", "F7", bedrockChest(), 305));
+        c.check(attempts(c, "chest:F7:Bedrock") == a3 + 1, "a chest of another run did not count");
+    }
+
+    /** Two instances each saw chests: the shared store's merge keeps every chest once, by run and chest, not twice. */
+    private static void seenMerge(Session c) {
+        com.google.gson.JsonObject base = log("A");
+        com.google.gson.JsonObject disk = log("A", "B");
+        com.google.gson.JsonObject mine = log("A", "C", "B");
+        Object kind = Mod.field("shared.RecordCatalog", "CROESUS_LOG");
+        Object policy = Mod.call(kind, "policy");
+        com.google.gson.JsonObject out = (com.google.gson.JsonObject) Mod.staticCall("shared.JsonMerge", "merge", disk, base, mine, policy);
+        int n = out.getAsJsonArray("seen").size();
+        c.note("merged seen chests: " + n + " " + out.getAsJsonArray("seen"));
+        c.check(n == 3, "two instances' seen chests merged to " + n + ", want 3 (A, B, C each once)");
+    }
+
+    private static com.google.gson.JsonObject log(String... runs) {
+        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+        com.google.gson.JsonArray seen = new com.google.gson.JsonArray();
+        long t = 0;
+        for (String r : runs) {
+            com.google.gson.JsonObject e = new com.google.gson.JsonObject();
+            e.addProperty("timestamp", "2026-12-03T10:00:0" + (t++) + "Z");
+            e.addProperty("runKey", r);
+            e.addProperty("chest", "Bedrock");
+            e.addProperty("score", 300);
+            seen.add(e);
+        }
+        o.add("seen", seen);
+        o.add("entries", new com.google.gson.JsonArray());
+        return o;
     }
 }

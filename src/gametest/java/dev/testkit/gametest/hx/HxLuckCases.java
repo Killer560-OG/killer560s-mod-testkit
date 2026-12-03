@@ -72,8 +72,7 @@ final class HxLuckCases {
     private static Object row(Session c, String key) {
         return c.onClient(mc -> {
             @SuppressWarnings("unchecked")
-            List<Object> rows = (List<Object>) Mod.staticCall(LS, "rows", null,
-                    Mod.enumValue(CFG + "$ChestOdds", "BASE"), false);
+            List<Object> rows = (List<Object>) Mod.staticCall(LS, "rows", null, false);
             for (Object r : rows) {
                 if (key.equals(Mod.call(r, "key"))) {
                     return r;
@@ -219,7 +218,7 @@ final class HxLuckCases {
                 for (int i = 0; i < 2; i++) {
                     Object v = value.getConstructors()[0].newInstance(bedrock, 0, 4_000_000L,
                             i == 0 ? List.of(handle, book) : List.of(book), 100_000_000L, 96_000_000L, false, 0, false);
-                    Mod.staticCall("croesus.CroesusProfitLog", "record", "F7", v, "test");
+                    Mod.staticCall("croesus.CroesusProfitLog", "record", "F7", v, "test", "t-" + System.nanoTime(), 299);
                 }
             } catch (ReflectiveOperationException e) {
                 throw new AssertionError(e);
@@ -443,7 +442,6 @@ final class HxLuckCases {
         try {
             c.ctx().runOnClient(mc -> {
                 Mod.call(cfg, "setAnnounce", false);
-                Mod.call(cfg, "setChestOdds", Mod.enumValue(CFG + "$ChestOdds", "MAX"));
                 Mod.call(cfg, "setManualMagicFind", 345);
                 Mod.call(cfg, "setShareMyLuck", true);
                 Mod.call(cfg, "save");
@@ -451,7 +449,6 @@ final class HxLuckCases {
             });
             Object back = c.onClient(mc -> cfg());
             c.check(!(Boolean) c.onClient(mc -> Mod.call(back, "isAnnounce")), "Drop Chat Line did not survive a reload");
-            c.check("MAX".equals(c.onClient(mc -> Mod.call(back, "getChestOdds").toString())), "Chest Odds did not survive");
             c.check((Integer) c.onClient(mc -> Mod.call(back, "getManualMagicFind")) == 345, "Magic Find did not survive");
             c.ctx().runOnClient(mc -> Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs"));
             Object after = c.onClient(mc -> cfg());
@@ -463,7 +460,7 @@ final class HxLuckCases {
             });
             c.check("NEARBY".equals(c.onClient(mc -> Mod.call(cfg(), "getMobKills").toString())), "Mob Kills did not survive a reload");
             for (String label : List.of("How Lucky Are You", "Open How Lucky Are You", "Drop Chat Line", "Count Dye Pickups",
-                    "Chest Odds", "Magic Find", "Share My Luck", "Mob Kills", "Hide Old Mob Kills")) {
+                    "Magic Find", "Share My Luck", "Mob Kills", "Hide Old Mob Kills")) {
                 String tip = c.onClient(mc -> (String) Mod.staticCall("gui.SettingTooltips", "describe", "How Lucky Are You", label));
                 c.check(tip != null && !tip.isBlank(), "no tooltip for " + label);
             }
@@ -471,7 +468,6 @@ final class HxLuckCases {
             c.ctx().runOnClient(mc -> {
                 Object o = cfg();
                 Mod.call(o, "setAnnounce", true);
-                Mod.call(o, "setChestOdds", Mod.enumValue(CFG + "$ChestOdds", "BASE"));
                 Mod.call(o, "setManualMagicFind", 0);
                 Mod.call(o, "setShareMyLuck", false);
                 Mod.call(o, "setMobKills", Mod.enumValue(CFG + "$MobKills", "HIT"));
