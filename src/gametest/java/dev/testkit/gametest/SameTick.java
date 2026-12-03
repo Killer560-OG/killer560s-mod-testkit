@@ -106,8 +106,14 @@ public final class SameTick implements AutoCloseable {
             ClientTickEvents.START_CLIENT_TICK.register(LATE, mc -> {
                 SameTick s = active;
                 if (s != null && s.act == Act.USE) s.inject(mc);
-                if (s != null && s.act == Act.USE_CLICK) s.sendClick(mc);
+                if (s != null && s.act == Act.USE_CLICK && s.gapMs == 0) s.sendClick(mc);
             });
+            // With a gap his click goes at handleKeybinds, as vanilla's does: sent at START, gameMode.tick's own channel flush
+            // (Connection.tick) puts it on the wire a gap before its movement packet, which no real click does (hopclick-flags-1203).
+            dev.testkit.harness.KeybindHook.at = mc -> {
+                SameTick s = active;
+                if (s != null && s.act == Act.USE_CLICK && s.gapMs > 0) s.sendClick(mc);
+            };
             ClientTickEvents.END_CLIENT_TICK.register(mc -> {
                 SameTick s = active;
                 if (s != null && s.act != Act.USE) s.inject(mc);
