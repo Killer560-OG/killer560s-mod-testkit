@@ -185,10 +185,10 @@ public class SimBoomWall1203Tests implements FabricClientGameTest {
     }
 
     /** A cracked-brick block with open space on both sides, one side a closed pocket; null when the room has none. */
-    private static Geometry geometry(Level level, BlockPos around) {
+    private static Geometry geometry(Level level, BlockPos around, int off) {
         for (int dx = -26; dx <= 26; dx++) {
             for (int dz = -26; dz <= 26; dz++) {
-                for (int y = around.getY() - 12; y <= around.getY() + 14; y++) {
+                for (int y = off + 62; y <= off + 100; y++) {
                     BlockPos b = new BlockPos(around.getX() + dx, y, around.getZ() + dz);
                     if (!level.getBlockState(b).is(Blocks.CRACKED_STONE_BRICKS)) {
                         continue;
@@ -235,9 +235,10 @@ public class SimBoomWall1203Tests implements FabricClientGameTest {
         }
         BlockPos centre = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter",
                 new Class<?>[]{int.class}, new Object[]{sword.mainTile()}));
-        Geometry g = ctx.computeOnClient(mc -> geometry(mc.level, centre));
+        int off = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(LAYOUT, "simYOffset"));
+        Geometry g = ctx.computeOnClient(mc -> geometry(mc.level, centre, off));
         if (g == null) {
-            failures.add("no cracked-brick wall shutting a pocket in " + ROOM + " near " + centre.toShortString());
+            failures.add("no cracked-brick wall shutting a pocket in " + ROOM + " near " + centre.toShortString() + " (y offset " + off + ")");
             return;
         }
         println(label + ": wall " + g.wall().toShortString() + ", start node block " + g.goal().below().toShortString()
