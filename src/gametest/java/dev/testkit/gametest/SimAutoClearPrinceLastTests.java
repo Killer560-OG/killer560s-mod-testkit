@@ -144,7 +144,7 @@ public class SimAutoClearPrinceLastTests implements FabricClientGameTest {
                 for (int i = 0; i < 36; i++) {
                     inv.setItem(i, ItemStack.EMPTY);
                 }
-                String[] ids = {"ASPECT_OF_THE_VOID", "HYPERION", "SUPERBOOM_TNT", "SPIRIT_SCEPTRE"};
+                String[] ids = {"ASPECT_OF_THE_VOID", "HYPERION", "SUPERBOOM_TNT", "BAT_WAND"};
                 for (int i = 0; i < ids.length; i++) {
                     inv.setItem(i, (ItemStack) ModUnderTest.staticCall(SIM_ITEMS, "build", new Class<?>[]{String.class},
                             new Object[]{ids[i]}));
