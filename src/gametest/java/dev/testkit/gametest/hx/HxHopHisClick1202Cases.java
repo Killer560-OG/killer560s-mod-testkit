@@ -26,6 +26,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 final class HxHopHisClick1202Cases {
 
     private static final int GAP_MS = 40;
+    /** A held right click repeats every 4th tick in vanilla. Every 2nd left the hop no tick to turn and no tick to go: his click puts the look back each time (hopclick-merge-1203). */
+    private static final int HELD_EVERY = 4;
 
     private HxHopHisClick1202Cases() {
     }
@@ -220,12 +222,12 @@ final class HxHopHisClick1202Cases {
             c.onClient(mc -> {
                 st0.gapMs(GAP_MS);
                 st0.forceWhen(() -> {
-                    if (n[0]++ % 2 != 0) return false;
+                    if (n[0]++ % HELD_EVERY != 0) return false;
                     if (kind.equals("second")) {
                         Mod.staticCall(PILOT, "setOn", false);
                         Mod.staticCall(GRS, "testGoal", ends[(legsA.get() + 1) % 2]);
                         Mod.staticCall(PILOT, "setOn", true);
-                    } else if (kind.equals("container")) {
+                    } else if (kind.equals("container") && n[0] % 10 == 1) { // a menu opened every other tick releases the sneak for good: no warp can go
                         dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
                         var menu = mc.player.containerMenu;
                         mc.gameMode.handleContainerInput(menu.containerId, menu.slots.size() - 1, 0,
@@ -244,7 +246,7 @@ final class HxHopHisClick1202Cases {
                     HxGreenWarp1126Cases.go(c, ends[legsA.getAndIncrement() % 2]);
                     settled = 0;
                 }
-                if (kind.equals("tp") && i % 2 == 1) {
+                if (kind.equals("tp")) {   // every tick: his click (every 4th) then always shares a tick with an accept
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
                 c.ctx().waitTick();
@@ -263,7 +265,7 @@ final class HxHopHisClick1202Cases {
                     kind, landed, hops, blkWin, withHop, withCont, withAcc));
             c.check(landed >= 3, "only " + landed + " warp(s) landed (nothing tested)");
             c.check(blkWin >= 5, "his block click shared only " + blkWin + " tick(s) of the wire (nothing tested)");
-            if (kind.equals("container")) c.check(withCont >= 1, "no tick carried his block click and his container click together");
+            if (kind.equals("container")) c.check(withCont >= 3, "only " + withCont + " tick(s) carried his block click and his container click together");
             if (kind.equals("tp")) c.check(withAcc >= 1, "no tick carried his block click and the teleport accept together");
             if (kind.equals("second")) c.check(hops >= 3, "only " + hops + " hop use(s) (nothing tested)");
             SameTick.judge(c, st, "held block click + " + kind, SameTick.Expect.ACTED);
