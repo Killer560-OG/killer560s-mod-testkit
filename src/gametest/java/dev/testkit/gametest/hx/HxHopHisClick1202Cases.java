@@ -225,7 +225,7 @@ final class HxHopHisClick1202Cases {
                         Mod.staticCall(PILOT, "setOn", false);
                         Mod.staticCall(GRS, "testGoal", ends[(legsA.get() + 1) % 2]);
                         Mod.staticCall(PILOT, "setOn", true);
-                    } else if (kind.equals("container")) {
+                    } else if (kind.equals("container") && n[0] % 10 == 1) { // a menu opened every other tick releases the sneak for good: no warp can go
                         dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
                         var menu = mc.player.containerMenu;
                         mc.gameMode.handleContainerInput(menu.containerId, menu.slots.size() - 1, 0,
@@ -263,7 +263,7 @@ final class HxHopHisClick1202Cases {
                     kind, landed, hops, blkWin, withHop, withCont, withAcc));
             c.check(landed >= 3, "only " + landed + " warp(s) landed (nothing tested)");
             c.check(blkWin >= 5, "his block click shared only " + blkWin + " tick(s) of the wire (nothing tested)");
-            if (kind.equals("container")) c.check(withCont >= 1, "no tick carried his block click and his container click together");
+            if (kind.equals("container")) c.check(withCont >= 3, "only " + withCont + " tick(s) carried his block click and his container click together");
             if (kind.equals("tp")) c.check(withAcc >= 1, "no tick carried his block click and the teleport accept together");
             if (kind.equals("second")) c.check(hops >= 3, "only " + hops + " hop use(s) (nothing tested)");
             SameTick.judge(c, st, "held block click + " + kind, SameTick.Expect.ACTED);
