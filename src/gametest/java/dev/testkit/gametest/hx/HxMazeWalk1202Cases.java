@@ -84,6 +84,16 @@ final class HxMazeWalk1202Cases {
                 }
                 target(c, null);
                 c.ctx().waitTicks(10);
+                if (act == SameTick.Act.ATTACK) {
+                    c.note(c.onClient(mc -> {
+                        long n = 0;
+                        for (var e : mc.level.entitiesForRendering()) {
+                            n += e.getType().getDescriptionId().endsWith("husk") ? 1 : 0;
+                        }
+                        return "husks seen " + n + ", crosshair " + (mc.hitResult == null ? "null" : mc.hitResult.getType())
+                                + ", yaw " + mc.player.getYRot();
+                    }));
+                }
                 c.note(String.format(Locale.ROOT, "trial %d: %.2f from the point, off the line by at most %.2f", trial, left, dev));
                 c.check(left <= 1.5, "trial " + trial + ": the run never got to its point (" + left + " away) - nothing tested");
                 c.check(dev <= 0.5, "trial " + trial + ": the run bent " + dev + " blocks off the straight line");
