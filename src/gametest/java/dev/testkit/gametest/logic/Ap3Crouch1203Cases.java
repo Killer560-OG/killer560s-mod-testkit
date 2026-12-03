@@ -6,14 +6,14 @@ import net.minecraft.world.entity.player.Input;
 
 /**
  * 1203-logic-ap3-crouch-servertick (mod branch ap3crouch-1203; killer560, 2026-12-03, on AP3's crouch:<n> modifier: "make sure
- * it is serverside ticks so if it lags it wont mess up"). A crouch:3 hold starts at server tick 5000; while the server
- * stalls (10 client ticks with no server tick) every installed input record keeps sneak; then it stays on for server
- * ticks 5001 and 5002 and is off from 5003, so the hold spans exactly 3 server ticks however many client ticks pass.
+ * it is serverside ticks so if it lags it wont mess up"). A crouch:3 hold starts; a ping from before the node does not count;
+ * then a 2 s server stall: the server-tick clock falls back to client ticks (40 clock ticks with no ping) and the hold must
+ * count none of them, so every input record keeps sneak. Then real server ticks (a ping, then the clock tick): sneak stays
+ * on through the first two and is off after the third, so the hold spans exactly 3 server ticks.
  */
 final class Ap3Crouch1203Cases {
 
     private static final String EX = "ap3.Ap3Executor";
-    private static final String CLOCK = "witherdragons.ServerTickClock";
 
     private Ap3Crouch1203Cases() {
     }
@@ -22,30 +22,35 @@ final class Ap3Crouch1203Cases {
         return ((Input) Mod.staticCall(EX, "drivenInput")).shift();
     }
 
+    private static void serverTick() {
+        Mod.staticCall(EX, "onServerPing");
+        Mod.staticCall(EX, "onServerTick");
+    }
+
     static void crouchServerTick(LogicCase c) {
-        Object was = R.get(CLOCK, "totalTicks");
         try {
-            R.set(CLOCK, "totalTicks", 5000L);
+            R.set(EX, "crouchLeft", 0);
             c.check("no hold before the node", !sneak(), "sneak on before startCrouch");
+            Mod.staticCall(EX, "onServerPing"); // a ping just before the node fired
             Mod.staticCall(EX, "startCrouch", 3);
-            int lagged = 0;
-            for (int i = 0; i < 10; i++) {
+            int held = 0;
+            for (int i = 0; i < 40; i++) { // 2 s stall: the clock ticks on client ticks, no ping comes
+                Mod.staticCall(EX, "onServerTick");
                 if (sneak()) {
-                    lagged++;
+                    held++;
                 }
             }
-            c.check("sneak held through a 10-client-tick server stall", lagged == 10, lagged + " of 10 records had sneak");
-            R.set(CLOCK, "totalTicks", 5001L);
+            c.check("sneak held through a 2 s server stall (no tick counted)", held == 40, held + " of 40 records had sneak");
+            serverTick();
             boolean t1 = sneak();
-            R.set(CLOCK, "totalTicks", 5002L);
+            serverTick();
             boolean t2 = sneak();
-            R.set(CLOCK, "totalTicks", 5003L);
+            serverTick();
             boolean t3 = sneak();
-            c.check("held on server ticks 5001 and 5002", t1 && t2, "5001=" + t1 + " 5002=" + t2);
-            c.check("released at server tick 5003 (3 server ticks)", !t3, "5003=" + t3);
+            c.check("held after server ticks 1 and 2", t1 && t2, "after1=" + t1 + " after2=" + t2);
+            c.check("released after server tick 3", !t3, "after3=" + t3);
         } finally {
-            R.set(EX, "crouchUntilServerTick", 0L);
-            R.set(CLOCK, "totalTicks", was);
+            R.set(EX, "crouchLeft", 0);
         }
     }
 }
