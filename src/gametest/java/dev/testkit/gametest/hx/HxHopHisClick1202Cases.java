@@ -61,6 +61,8 @@ final class HxHopHisClick1202Cases {
         try {
             BlockPos[] ends = HxGreenWarp1126Cases.stage(c, act == SameTick.Act.ATTACK);
             forget(c);
+            dev.testkit.harness.GhostSlot.refused = 0;
+            dev.testkit.harness.GhostSlot.keep = 4; // his stick
             int x = ends[0].getX();
             int z = (ends[0].getZ() + ends[1].getZ()) / 2;
             // His view (yaw 90, level) meets this wall 3 blocks away from both ends: his right click is a block click.
@@ -135,6 +137,7 @@ final class HxHopHisClick1202Cases {
                 return null;
             });
             if (wall != null) c.server().command(wall);
+            dev.testkit.harness.GhostSlot.keep = -1;
             HxGreenWarp1126Cases.clean(c);
         }
     }
@@ -208,6 +211,8 @@ final class HxHopHisClick1202Cases {
         try {
             BlockPos[] ends = HxGreenWarp1126Cases.stage(c, false);
             forget(c);
+            dev.testkit.harness.GhostSlot.refused = 0;
+            dev.testkit.harness.GhostSlot.keep = 4; // his stick
             int x = ends[0].getX();
             int z = (ends[0].getZ() + ends[1].getZ()) / 2;
             c.server().command(String.format("fill %d 69 %d %d 72 %d stone", x - 3, z - 9, x - 3, z + 9));
@@ -285,6 +290,7 @@ final class HxHopHisClick1202Cases {
                     + "his block click, of them %d with a hop use, %d with a container click, %d with a teleport accept (wire tally)",
                     kind, landed, hops, blkWin, withHop, withCont, withAcc));
             c.note("hops held through a burst went this many ticks after it: " + after);
+            c.note("warp items the anticheat's resync wrote into his stick's slot, refused: " + dev.testkit.harness.GhostSlot.refused);
             c.check(!after.isEmpty(), "no hop was held through a burst of his clicks (nothing tested)");
             c.check(after.stream().allMatch(k -> k <= HOP_WITHIN), "a held hop went later than " + HOP_WITHIN + " ticks after his last click: " + after);
             c.check(landed >= 3, "only " + landed + " warp(s) landed (nothing tested)");
@@ -308,6 +314,7 @@ final class HxHopHisClick1202Cases {
                 return null;
             });
             if (wall != null) c.server().command(wall);
+            dev.testkit.harness.GhostSlot.keep = -1;
             HxGreenWarp1126Cases.clean(c);
         }
     }
@@ -326,6 +333,8 @@ final class HxHopHisClick1202Cases {
         try {
             BlockPos[] ends = HxGreenWarp1126Cases.stage(c, false);
             forget(c);
+            dev.testkit.harness.GhostSlot.refused = 0;
+            dev.testkit.harness.GhostSlot.keep = 4; // his stick
             int x = ends[0].getX();
             int z = (ends[0].getZ() + ends[1].getZ()) / 2;
             c.server().command(String.format("fill %d 69 %d %d 72 %d stone", x - 3, z - 9, x - 3, z + 9));
@@ -380,6 +389,7 @@ final class HxHopHisClick1202Cases {
             c.check(!left, "a flush hold survived the connection reset");
         } finally {
             if (wall != null) c.server().command(wall);
+            dev.testkit.harness.GhostSlot.keep = -1;
             HxGreenWarp1126Cases.clean(c);
         }
     }
