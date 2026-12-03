@@ -1187,6 +1187,14 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 }
             }
         }
+        if (name.equals(BADROOMS)) {
+            // The 12-room cap would cut the bad rooms off: arm them first.
+            rooms = new ArrayList<>(rooms);
+            rooms.sort(java.util.Comparator.comparing(r -> !(r.name() != null && (Boolean) ModUnderTest.staticCall(
+                    "com.killer560.hub.autosecret.BadRooms", "is", new Class<?>[]{String.class, int.class, String.class},
+                    new Object[]{r.name(), ((int[]) ModUnderTest.call(layout, "tiles", new Class<?>[]{int.class},
+                            new Object[]{r.id()})).length, "NORMAL"}))));
+        }
         for (SimAutopilotTests.Status r : rooms) {
             if (armList.size() >= 12) {
                 break;
