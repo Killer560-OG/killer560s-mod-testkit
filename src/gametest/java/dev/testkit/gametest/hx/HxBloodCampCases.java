@@ -4842,7 +4842,11 @@ final class HxBloodCampCases {
             int closeAt = (firstWave ? 40 : 0) + 30;
             st = c.onClient(mc -> dev.testkit.gametest.SameTick.start(act,
                     act == dev.testkit.gametest.SameTick.Act.ATTACK ? (who == 2 ? 6 : 2) : 1, // No Rotate yields its turn to his hand while he attacks every other tick
-                    p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 5));
+                    // SWAP: his hand alternates the bow and a stick every tick and the Trigger Bot clicks every 10, so tick parity decides
+                    // which he holds at all of a run's clicks; with the stick its click is a swing (26.3 punch, 26.2 swing), not a use.
+                    p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket || who == 0
+                            && act == dev.testkit.gametest.SameTick.Act.SWAP && (p.getClass().getSimpleName().equals("ServerboundPunchPacket")
+                            || p.getClass().getSimpleName().equals("ServerboundSwingPacket")), 0, 5));
             int clicks = 0;
             // TP: ActionGate keeps the Aura quiet for the tick of a server position packet (flaghunt-1110 B, 35c61b6b9, after these
             // rows were written), so his accept and its click can never share one. Both runs prove the hold (it was ready in an
