@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T16:01:06",
- "modSource": "lane-stairsmini-1202",
- "modGitSha": "1916aaea2ac87c48f9c96d096c7ea2e0f8480048",
+ "generatedAt": "2026-12-03T16:21:46",
+ "modSource": "lane-acnullpos-1203",
+ "modGitSha": "f9f8c738c5cb06b66ef198bd79ab84c9634c54de",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
