@@ -173,7 +173,7 @@ final class SimS3Verify1201 {
             System.clearProperty("km.term.ticks");
         }
         long held = (Long) ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "pauseHeldTicks") - held0;
-        java.util.regex.Pattern charged = java.util.regex.Pattern.compile("blinkcharge #\d+: charged - (\d+) tick");
+        java.util.regex.Pattern charged = java.util.regex.Pattern.compile("blinkcharge #\\d+: charged - (\\d+) tick");
         List<Integer> banks = new ArrayList<>();
         for (String l : LogTap.since(mark)) {
             java.util.regex.Matcher m = charged.matcher(l);
