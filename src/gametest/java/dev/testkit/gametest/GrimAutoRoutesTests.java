@@ -548,6 +548,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // mwnoblink-1201b (killer560 12-01 23:20: "the noblink still isnt working"): in his log every Auto Routes No
                 // Blink burst fired 0 warps, because a block click Secret Aura left unpaired (194 of his 426 warps) stopped the
                 // chain whatever the rays. The chain must go when no ray from the landing can pair the click.
+                // mwsplit-1203 (his 12-03 log: Auto Secret / Interactive Map paths and Auto Routes chains split at a block click
+                // Secret Aura left unpaired, the server's last look met the floor beside a landing though no warp's own look
+                // meets a block): in No Blink a use carries its own look, so the whole chain still goes in one tick.
+                s.testExpectingFlags("62-argrim-1203-nbmapunpaired", c -> unpairedDownRun(c, () -> caseMapChain(c, true, null)));
+                s.testExpectingFlags("62-argrim-1203-nbunpaired-down", c -> unpairedDownRun(c, () -> caseChargedChain(c, false)));
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.SWAP,
+                        dev.testkit.gametest.SameTick.Act.TP)) {
+                    s.testExpectingFlags("62-argrim-1203-nbmapunpaired-same-" + a.name().toLowerCase(Locale.ROOT),
+                            c -> unpairedDownRun(c, () -> caseMapChain(c, true, a)));
+                }
                 s.testExpectingFlags("62-argrim-1201-nbunpaired", c -> noBlinkMw(c, () -> {
                     unpairedClick = true;
                     try {
@@ -5455,6 +5465,58 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /** 62-argrim-1201-nbunpaired: a lever clicked with the etherwarp item before the chain (Secret Aura's click). */
     private static boolean unpairedClick;
 
+    /** mwsplit-1203: with the click made, the look he leaves it with is straight down (Secret Aura's own look after a click):
+     *  from every landing of the chain the server's last-heard look meets the floor, while no warp's own look meets a block. */
+    private static boolean unpairedDown;
+
+    /** A lever clicked with the etherwarp item in hand (Secret Aura's click): a block click the server may pair a use with. */
+    private static void unpairLeverClick(ClientGameTestContext ctx) {
+        // Every ray of the chain from its landings meets nothing within 4.5, so nothing can pair it.
+        Map<int[], String> lever = new LinkedHashMap<>();
+        lever.put(new int[]{6, F, 4}, "minecraft:lever[face=floor]");
+        setBlocks(ctx, lever);
+        // Looked at first, and clicked where the look's own ray meets it: a click the look does not strike is a
+        // RotationPlace of this test's making, not the chain's.
+        float[] was = ctx.computeOnClient(mc -> new float[]{mc.player.getYRot(), mc.player.getXRot()});
+        ctx.runOnClient(mc -> {
+            BlockPos lp = real(ModUnderTest.staticCall(FRAME, "current"), 6, F, 4);
+            mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                    new Vec3(lp.getX() + 0.5, lp.getY() + 0.1, lp.getZ() + 0.5));
+        });
+        ctx.waitTicks(3);
+        String clicked = ctx.computeOnClient(mc -> {
+            BlockPos lp = real(ModUnderTest.staticCall(FRAME, "current"), 6, F, 4);
+            if (!(mc.player.pick(4.5, 1f, false) instanceof BlockHitResult hit) || !hit.getBlockPos().equals(lp)) {
+                return "the look does not meet the lever at " + lp.toShortString();
+            }
+            mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+            return "";
+        });
+        check(clicked.isEmpty(), clicked);
+        ctx.waitTicks(2);
+        ctx.runOnClient(mc -> {
+            mc.player.setYRot(was[0]);
+            mc.player.setXRot(unpairedDown ? 90f : was[1]);
+        });
+        ctx.waitTicks(2);
+        check(Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(
+                "com.killer560.hub.util.RightClick", "unpaired"))), "the lever click left no unpaired block click");
+    }
+
+    /** 62-argrim-1203-*: {@link #noBlinkMw} with a lever click left unpaired and the look straight down. */
+    private static void unpairedDownRun(Session c, Runnable body) {
+        noBlinkMw(c, () -> {
+            unpairedClick = true;
+            unpairedDown = true;
+            try {
+                body.run();
+            } finally {
+                unpairedClick = false;
+                unpairedDown = false;
+            }
+        });
+    }
+
     private static void caseChargedPath(Session c, boolean split) {
         chainPath = true;
         try {
@@ -5509,37 +5571,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
             ctx.waitTicks(10);
             if (unpairedClick) {
-                // Secret Aura's lever click with the etherwarp item in hand: a block click the server may still pair a use
-                // with. Every ray of the chain from its landings meets nothing within 4.5, so nothing can pair it.
-                Map<int[], String> lever = new LinkedHashMap<>();
-                lever.put(new int[]{6, F, 4}, "minecraft:lever[face=floor]");
-                setBlocks(ctx, lever);
-                // Looked at first, and clicked where the look's own ray meets it: a click the look does not strike is a
-                // RotationPlace of this test's making, not the chain's.
-                float[] was = ctx.computeOnClient(mc -> new float[]{mc.player.getYRot(), mc.player.getXRot()});
-                ctx.runOnClient(mc -> {
-                    BlockPos lp = real(ModUnderTest.staticCall(FRAME, "current"), 6, F, 4);
-                    mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
-                            new Vec3(lp.getX() + 0.5, lp.getY() + 0.1, lp.getZ() + 0.5));
-                });
-                ctx.waitTicks(3);
-                String clicked = ctx.computeOnClient(mc -> {
-                    BlockPos lp = real(ModUnderTest.staticCall(FRAME, "current"), 6, F, 4);
-                    if (!(mc.player.pick(4.5, 1f, false) instanceof BlockHitResult hit) || !hit.getBlockPos().equals(lp)) {
-                        return "the look does not meet the lever at " + lp.toShortString();
-                    }
-                    mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
-                    return "";
-                });
-                check(clicked.isEmpty(), clicked);
-                ctx.waitTicks(2);
-                ctx.runOnClient(mc -> {
-                    mc.player.setYRot(was[0]);
-                    mc.player.setXRot(was[1]);
-                });
-                ctx.waitTicks(2);
-                check(Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(
-                        "com.killer560.hub.util.RightClick", "unpaired"))), "the lever click left no unpaired block click");
+                unpairLeverClick(ctx);
             }
             // Charge on, through the test hook the Blink tick reads (Tick Split too: it spends only the bank), or Auto Charge.
             if (!noBlinkMw) {
@@ -6616,6 +6648,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
             }
             ctx.waitTicks(10);
+            if (unpairedClick) {
+                unpairLeverClick(ctx);
+            }
             long bank = noCharge || noBlinkMw ? 0 : chargeFull(ctx);
             check(noCharge || noBlinkMw || bank >= 20, tag + ": the bank did not fill: " + bank);
             // The start teleport's kept bank is backed again over 22 still ticks; a path pressed before then waits for it.
