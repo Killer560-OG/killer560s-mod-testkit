@@ -39,6 +39,47 @@ import java.util.Set;
  */
 final class SimAp3Trace1112 {
     static final String NAME = "1112-boss-ap3trace";
+    /** s4-outcore-pauses-1203: his live S4 alone (Blink pairs, real Breaker Aura) from the floor / from the Change Phase's y116 teleport. */
+    static final String S4BLINK = "1203-sim-s4-blink", S4BLINK116 = "1203-sim-s4-blink-y116";
+    private static final java.util.regex.Pattern PAUSED = java.util.regex.Pattern.compile("charge SHOT paused ([0-9]+) ms");
+
+    static void runS4Blink(ClientGameTestContext ctx, List<String> f, double startY) throws Exception {
+        Files.createDirectories(DIR);
+        for (String e : new String[]{"json", "picks"}) {
+            try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-s4/s4blink." + e)) {
+                if (in == null) {
+                    f.add("fixture s4blink." + e + " is missing from the testkit jar");
+                    return;
+                }
+                Files.copy(in, DIR.resolve("s4blink1203." + e), StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        long mark = LogTap.mark();
+        realBreaker = realBurst = verify = s4Alone = true;
+        verifyTrace = "s4blink1203";
+        try {
+            route(ctx, f, ("route s4blink1203 sec S4 start 54.5," + startY + ",50.5,-90,0 levers 84,121,34/86,128,46 term PANES miny 90 maxt 330").split(" "));
+        } finally {
+            breakerOff(ctx);
+            verifyTrace = null;
+            realBreaker = realBurst = verify = s4Alone = false;
+        }
+        List<String> log = LogTap.since(mark);
+        long released = log.stream().filter(l -> l.contains("[AP3] blinkrelease #") && l.contains(": fired ")).count();
+        int worst = 0;
+        for (String l : log) {
+            java.util.regex.Matcher m = PAUSED.matcher(l);
+            if (m.find()) {
+                worst = Math.max(worst, Integer.parseInt(m.group(1)));
+            }
+        }
+        System.out.println("[" + S4BLINK + "] releases fired " + released + ", longest shot pause " + worst + " ms");
+        SimBossTests.expect(f, "both S4 Blink releases fired", released >= 2, true);
+        SimBossTests.expect(f, "his leap landed (the S4 stopwatch stopped)", log.stream().anyMatch(l -> l.contains("Stopwatch s4:")), true);
+        SimBossTests.expect(f, "the leap's teleport is not called a shot set back", log.stream().noneMatch(l -> l.contains("SHOT SET BACK")), true);
+        SimBossTests.expect(f, "no shot pause for the Breaker's walls runs 200 ms (longest " + worst + ")", worst < 200, true);
+    }
+
     /** s3-video-1130: the same trace run as footage, only when named; needs -PvideoOut=dir (frames go to dir/s3-run). */
     static final String VIDEO = "1130-video-s3";
     private static boolean video;
