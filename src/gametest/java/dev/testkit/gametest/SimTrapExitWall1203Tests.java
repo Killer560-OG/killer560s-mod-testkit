@@ -19,11 +19,11 @@ public class SimTrapExitWall1203Tests implements FabricClientGameTest {
 
     static final String NAME = "1203-sim-trap-exit-wall";
     private static final String PAIR = "[TrapWalk] Path #7 -> #8 in New Trap";
-    /** Limits: ticks of the leg, ticks on a wall, ticks standing, live re-plans. */
-    static final int MAX_LEG = Integer.getInteger("tk.trapwall.maxLeg", 1000);
-    static final int MAX_WALL = Integer.getInteger("tk.trapwall.maxWall", 1000);
-    static final int MAX_STAND = Integer.getInteger("tk.trapwall.maxStand", 1000);
-    static final int MAX_REPLANS = Integer.getInteger("tk.trapwall.maxReplans", 1000);
+    /** Limits: ticks of the leg, ticks on a wall, ticks standing, live re-plans. His base jar: 64-94 ticks, 6-14 standing, 8-13 on a wall, a re-plan every run (12-02/12-03 logs); the fixed leg is a free run. */
+    static final int MAX_LEG = Integer.getInteger("tk.trapwall.maxLeg", 75);
+    static final int MAX_WALL = Integer.getInteger("tk.trapwall.maxWall", 3);
+    static final int MAX_STAND = Integer.getInteger("tk.trapwall.maxStand", 2);
+    static final int MAX_REPLANS = Integer.getInteger("tk.trapwall.maxReplans", 0);
 
     private static boolean armed;
     private static boolean inLeg;
