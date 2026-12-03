@@ -42,6 +42,8 @@ final class ShotCdGrim1130Cases {
         }
     }
 
+    private static volatile boolean again;
+
     private static void hook() {
         if (hooked) {
             return;
@@ -60,6 +62,10 @@ final class ShotCdGrim1130Cases {
             if ((Boolean) Mod.staticCall("autopuzzles.AutoPuzzleUtil", "useItemRotated", mc, mc.player, yaw, 5f)) {
                 SHOTS.add(now);
                 lastShot = now;
+                if (again) {
+                    // The feature runs a second time in the same tick (a feature run again on top of itself).
+                    Mod.staticCall("autopuzzles.AutoPuzzleUtil", "useItemRotated", mc, mc.player, -yaw, 5f);
+                }
             }
         });
     }
@@ -70,7 +76,7 @@ final class ShotCdGrim1130Cases {
             case "use" -> SameTick.Act.USE;
             case "swap" -> SameTick.Act.SWAP;
             case "tp" -> SameTick.Act.TP;
-            default -> null;
+            default -> SameTick.Act.MOVE; // move and again: his walking shares the feature's ticks
         };
         try (var off = GrimTickCases.gateOff(c); var ip = GrimTickCases.hypixelIp(c)) {
             c.server().command("item replace entity @a hotbar.0 with minecraft:diamond_shovel");
@@ -85,13 +91,14 @@ final class ShotCdGrim1130Cases {
             int interval = (Integer) Mod.staticCall("util.AttackCooldown", "shotTicks", 100, false);
             int laps = "again".equals(act) ? 3 : 2;
             WireCapture.start();
-            if (a != null) {
+            {
                 SameTick.Act aa = a;
                 st = c.onClient(mc -> SameTick.start(aa, 1, p -> p instanceof ServerboundUseItemPacket && driving, 0, 1));
             }
             SHOTS.clear();
             lastShot = Long.MIN_VALUE / 4;
-            boolean move = "move".equals(act);
+            boolean move = a == SameTick.Act.MOVE;
+            again = "again".equals(act);
             for (int lap = 0; lap < laps; lap++) {
                 c.ctx().waitTicks(8);
                 c.onClient(mc -> {
@@ -135,6 +142,7 @@ final class ShotCdGrim1130Cases {
             c.check(c.scenario().flags().size() == flags0, "GrimAC flagged the shots at the computed interval (" + act + ")");
         } finally {
             driving = false;
+            again = false;
             WireCapture.stop();
             if (st != null) {
                 SameTick s2 = st;
