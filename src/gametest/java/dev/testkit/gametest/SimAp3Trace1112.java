@@ -271,6 +271,19 @@ final class SimAp3Trace1112 {
                                     SimS3Verify1201.disarm();
                                 }
                             }
+                            // phaseblinks-1202: "s4 NAME": his S4 alone from the Change Phase spot, as a Healer with Secret Aura and the real Breaker Aura
+                            case "s4" -> {
+                                realBreaker = realBurst = verify = s4Alone = true;
+                                noBlink = List.of(p).contains("off");
+                                verifyTrace = p[1];
+                                try {
+                                    route(ctx, f, ("route " + p[1] + " sec S4 start 54.5,115.0625,50.5,-90,0 levers 84,121,34/86,128,46 term PANES miny 90 maxt 330").split(" "));
+                                } finally {
+                                    breakerOff(ctx);
+                                    verifyTrace = null;
+                                    realBreaker = realBurst = verify = s4Alone = noBlink = false;
+                                }
+                            }
                             case "route" -> {
                                 route(ctx, f, p);
                                 // hold N: leave the player where the route ended for N seconds (someone is watching)
@@ -314,6 +327,8 @@ final class SimAp3Trace1112 {
     static boolean realBurst;
     /** A job with the word "off" runs its route with Blink off: the Blink nodes are skipped (phaseblinks-1202). */
     private static boolean noBlink;
+    /** An "s4" job: no S3 samples (phaseblinks-1202). */
+    private static boolean s4Alone;
     /** Whether Blink Charge was charging when AP3 went on (the Auto Charge cases read it). */
     static boolean chargingAtStart;
 
@@ -892,7 +907,7 @@ final class SimAp3Trace1112 {
         }
         chargingAtStart = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "isActive")));
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", true));
-        if (verify) {
+        if (verify && !s4Alone) {
             SimS3Verify1201.arm(ctx, mark);
         }
         out.add(ctx.computeOnClient(mc -> row(mc, "S -1")));
@@ -935,7 +950,7 @@ final class SimAp3Trace1112 {
             // phaseblinks-1202: what AP3, Blink, the Breaker and the corrections logged in this tick ("L t line")
             long logNow = LogTap.mark();
             for (String l : LogTap.since(logAt)) {
-                if (l.contains("[AP3]") || l.contains("(blink") || l.contains("START_DESTROY_BLOCK sent") || l.contains("orrection")) {
+                if (l.contains("[AP3]") || l.contains("(blink") || l.contains("START_DESTROY_BLOCK sent") || l.contains("topwatch") || l.contains("orrection")) {
                     out.add("L " + t + " " + l.replace('\n', ' '));
                 }
             }
