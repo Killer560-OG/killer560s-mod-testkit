@@ -59,6 +59,10 @@ final class Ap3SameTick1105Cases {
             }
         }
         s.test("1105-ap3-same-boom-dig", c -> node1(c, "BOOM", SameTick.Act.DIG));
+        // tksametick-1202: a USE node's act in the tick his left click lands, and in the tick his E, click and Escape land (the real
+        // key path: the inventory opens at the tick's START, so the server hears his keys released before the click).
+        s.test("1201-ap3-same-use-attack", c -> node1(c, "USE", SameTick.Act.ATTACK));
+        s.test("1201-ap3-same-use-click", c -> node1(c, "USE", SameTick.Act.KEY_OPEN_CLICK));
         s.test("1105-ap3-same-align-camera-use", c -> align(c, "CAMERA"));
         s.test("1105-ap3-same-align-sentyaw-use", c -> align(c, "SENT_YAW"));
     }
@@ -73,6 +77,11 @@ final class Ap3SameTick1105Cases {
             return null;
         });
         c.ctx().waitTicks(3);
+    }
+
+    /** True from the START that armed the use until its packets go out ahead of that tick's movement packet: the tick he presses E in. */
+    private static boolean actPending() {
+        return Boolean.TRUE.equals(Mod.field("ap3.Ap3Executor", "actPending"));
     }
 
     private static boolean actFired() {
@@ -152,6 +161,18 @@ final class Ap3SameTick1105Cases {
         SameTick st = null;
         try {
             rods(c);
+            if (act == SameTick.Act.ATTACK) {
+                // A real mob for his left click to hit (an interaction entity's own attack handling leaves the client's sprint
+                // slowdown out of step with the server, which GrimAC cannot know: Simulation on a plain sprint attack): a scale-16
+                // husk (9.6 blocks wide, no AI, unhurtable) round the node, on a no-collision team with him so it never pushes him.
+                c.server().command("team add ap3same");
+                c.server().command("team modify ap3same collisionRule never");
+                c.server().command("team join ap3same @p");
+                c.server().command(String.format(Locale.ROOT, "summon minecraft:husk %d %d %.2f {NoAI:1b,Silent:1b,Invulnerable:1b,"
+                        + "NoGravity:1b,PersistenceRequired:1b,attributes:[{id:\"minecraft:scale\",base:16.0d}],Tags:[\"ap3same\"]}",
+                        LANE_X0 + 12, Ap3RuntimeTests.FLOOR + 1, z));
+                c.server().command("team join ap3same @e[type=minecraft:husk,tag=ap3same]");
+            }
             long since = c.hx().head();
             Ap3RuntimeTests.walkIntoRun(c, z, run, n, stop);
             if (act == SameTick.Act.DIG) {
@@ -162,6 +183,14 @@ final class Ap3SameTick1105Cases {
                 });
             }
             st = start(c, act, feature);
+            if (act == SameTick.Act.KEY_OPEN_CLICK) {
+                // E goes in the tick the node fires: actPending is set at its START and the packets go at the head of that tick's movement packet (actFired is only set after the key binds ran)
+                SameTick armed = st;
+                onClient(ctx, mc -> {
+                    armed.armedBy(Ap3SameTick1105Cases::actPending);
+                    return null;
+                });
+            }
             run(c, act, 60);
             close(c, st);
             SameTick done = st;
@@ -187,7 +216,8 @@ final class Ap3SameTick1105Cases {
             // His right click comes first in a tick, so the node's hotbar change waits for the next one (PacketOrderE); ActionGate
             // keeps one quiet tick after any server position packet, so a node click never rides beside the teleport accept
             // (flaghunt-1110 B: RotationPlace) and a TP case's two go out apart.
-            String why = done.verdict(type, act == SameTick.Act.USE_KEY || act == SameTick.Act.DIG || act == SameTick.Act.TP);
+            String why = done.verdict(type, act == SameTick.Act.USE_KEY || act == SameTick.Act.DIG || act == SameTick.Act.TP
+                    || act == SameTick.Act.ATTACK);
             c.check(why == null, why);
             return true;
         } finally {
@@ -197,6 +227,8 @@ final class Ap3SameTick1105Cases {
                 return null;
             });
             c.server().command("clear @p minecraft:blaze_rod");
+            c.server().command("kill @e[type=minecraft:husk,tag=ap3same]");
+            c.server().command("team remove ap3same");
         }
     }
 
