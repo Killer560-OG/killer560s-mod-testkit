@@ -92,6 +92,7 @@
 			"dev.testkit.gametest.SimCryptWaypointTests",
 			"dev.testkit.gametest.SimPrinceBoxTests",
 			"dev.testkit.gametest.SimAutoClearMidasTests",
+			"dev.testkit.gametest.SimAutoClearPrinceTests",
 			"dev.testkit.gametest.SimPuzzleTests",
 			"dev.testkit.gametest.SimPuzzleResetTests",
 			"dev.testkit.gametest.SimMapTests",
