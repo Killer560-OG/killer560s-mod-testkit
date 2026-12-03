@@ -251,7 +251,15 @@ public final class SameTick implements AutoCloseable {
             java.lang.reflect.Method use = Minecraft.class.getDeclaredMethod("startUseItem");
             use.setAccessible(true);
             use.invoke(mc);
-            if (gapMs > 0) Thread.sleep(gapMs); // a slow tick: his movement packet follows later than GrimAC's 15 ms lend
+            if (gapMs > 0) { // a slow tick: his movement packet follows later than GrimAC's 15 ms lend
+                Thread.sleep(gapMs / 2);
+                // The network thread answers a keep-alive on its own, mid-tick: that send must not flush a held click early.
+                Thread other = new Thread(() -> mc.getConnection().send(new net.minecraft.network.protocol.ping.ServerboundPingRequestPacket(0L)), "testkit-offthread");
+                other.start();
+                other.join();
+                offThread++;
+                Thread.sleep(gapMs - gapMs / 2);
+            }
             done++;
         } catch (ReflectiveOperationException | InterruptedException e) {
             throw new AssertionError("USE_CLICK: " + e, e);
@@ -442,6 +450,12 @@ public final class SameTick implements AutoCloseable {
     }
 
     private volatile int gapMs;
+    /** Packets sent from another thread inside the {@link #gapMs} stall (only goes up). */
+    private volatile int offThread;
+
+    public int offThread() {
+        return offThread;
+    }
 
     /** USE_CLICK: the client thread stalls this long right after his click, so the tick's movement packet leaves that much later. */
     public SameTick gapMs(int ms) {

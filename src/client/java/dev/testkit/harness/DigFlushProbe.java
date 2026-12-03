@@ -36,6 +36,9 @@ public final class DigFlushProbe {
         if (p instanceof ServerboundMovePlayerPacket m) {
             return m.hasRotation() ? String.format(Locale.ROOT, "move(%.2f/%.2f)", m.getYRot(0f), m.getXRot(0f)) : "move";
         }
+        if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket) {
+            return "useon"; // only to name what flushed a held one (hopclick-flags-1203)
+        }
         if (p instanceof ServerboundAcceptTeleportationPacket) {
             return "accept_tp";
         }
@@ -95,6 +98,10 @@ public final class DigFlushProbe {
             RING.addLast(new Ev(n, q == null ? now : q, now, flush, Thread.currentThread().getName()));
             while (RING.size() > 16) {
                 RING.removeFirst();
+            }
+            if (n.startsWith("useon")) {
+                if (!flush) unflushedDig = n;
+                return;
             }
             if (n.startsWith("dig:")) {
                 sinceDig = 0;
