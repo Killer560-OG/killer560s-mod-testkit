@@ -238,27 +238,35 @@ public class SimBoomWall1203Tests implements FabricClientGameTest {
         BlockPos centre = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter",
                 new Class<?>[]{int.class}, new Object[]{sword.mainTile()}));
         int off = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(LAYOUT, "simYOffset"));
-        Geometry g = ctx.computeOnClient(mc -> {
+        java.util.function.Supplier<Geometry> find = () -> ctx.computeOnClient(mc -> {
             Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
             return geometry(mc.level, centre, off, b -> (Integer) ModUnderTest.call(layout, "roomAtWorld",
                     new Class<?>[]{double.class, double.class}, new Object[]{b.getX() + 0.5, b.getZ() + 0.5}) == sword.id());
         });
-        if (g == null) {
+        Geometry g0 = find.get();
+        if (g0 == null) {
             failures.add("no cracked-brick wall shutting a pocket in " + ROOM + " near " + centre.toShortString() + " (y offset " + off + ")");
             return;
         }
-        println(label + ": wall " + g.wall().toShortString() + ", start node block " + g.goal().below().toShortString()
-                + ", stand beyond the wall " + g.outside().toShortString());
-        Vec3 goalFeet = new Vec3(g.goal().getX() + 0.5, g.goal().getY(), g.goal().getZ() + 0.5);
-        Vec3 outFeet = new Vec3(g.outside().getX() + 0.5, g.outside().getY(), g.outside().getZ() + 0.5);
-        Map<String, JsonObject> routes = new LinkedHashMap<>();
-        routes.put(ROOM, ctx.computeOnClient(mc -> SimAsDomeNoWay1128Tests.nodeAt(ROOM, sword.id(), goalFeet)));
-        SimAutoSecretTests.writeRoutes(ctx, routes);
+        Vec3 outFeet = new Vec3(g0.outside().getX() + 0.5, g0.outside().getY(), g0.outside().getZ() + 0.5);
         if (!SimPlannerGapsTests.place(ctx, outFeet)) {
             failures.add("could not stand him beyond the wall (" + ctx.computeOnClient(mc -> mc.player.position()) + ")");
             return;
         }
         ctx.waitTicks(40);
+        // The sim lays the room's secret chest once he is in it, maybe on the cell found first: look again, and put the start node on a free cell.
+        Geometry g = find.get();
+        if (g == null) {
+            failures.add("the pocket was gone once he stood in the room");
+            return;
+        }
+        println(label + ": wall " + g.wall().toShortString() + ", start node block " + g.goal().below().toShortString()
+                + ", stand beyond the wall " + g.outside().toShortString());
+        Vec3 goalFeet = new Vec3(g.goal().getX() + 0.5, g.goal().getY(), g.goal().getZ() + 0.5);
+        Map<String, JsonObject> routes = new LinkedHashMap<>();
+        routes.put(ROOM, ctx.computeOnClient(mc -> SimAsDomeNoWay1128Tests.nodeAt(ROOM, sword.id(), goalFeet)));
+        SimAutoSecretTests.writeRoutes(ctx, routes);
+        ctx.waitTicks(20);
         int startsBefore = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(ROUTE_EXEC, "starts"));
         long mark = LogTap.mark();
         Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "start"));
