@@ -86,6 +86,8 @@ public class SimGreenStart1122Tests implements FabricClientGameTest {
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final int HOLD = 20 * 120;
     private static final long SEED = 1122_2026_0950L;
+    /** Nonzero: {@link #stage} builds the floor of exactly this seed with the recency memory emptied (1202-sim-ac-firsttrip-floors). */
+    static volatile long seedOverride;
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -258,7 +260,12 @@ public class SimGreenStart1122Tests implements FabricClientGameTest {
         for (int attempt = 1; attempt <= 3; attempt++) {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class},
                     new Object[]{"gametest"}));
-            long seed = SEED + attempt;
+            long seed = seedOverride != 0 ? seedOverride : SEED + attempt;
+            if (seedOverride != 0) {
+                // The floor also depends on the room-recency memory (SimFloorLayout.RECENT, kept between floors and on disk): a pinned seed empties it first.
+                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRecencyStore", "ensureLoaded");
+                ((java.util.Map<?, ?>) dev.testkit.gametest.mod.Mod.field("roomsim.SimFloorLayout", "RECENT")).clear();
+            }
             // Seeded, so the origin jar and the branch's build the same floor and their first trips compare.
             for (String cls : new String[]{"roomsim.SimFloorGen", "roomsim.SimGenerator", "roomsim.SimMimic"}) {
                 try {
