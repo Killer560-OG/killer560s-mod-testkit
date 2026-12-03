@@ -185,7 +185,10 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1129-logic-puzzle-occupied", PartyLoop1129Cases::puzzleOccupied);
         if (dev.testkit.gametest.mod.Mod.isCheat()) {
             LogicCase.run(ctx, "1129-logic-partyloop-switch", PartyLoop1129Cases::sw);
+            LogicCase.run(ctx, "1202-logic-twoautos-queue", TwoAutos1202Cases::queue);
+            LogicCase.run(ctx, "1202-logic-twoautos-quizgap", TwoAutos1202Cases::quizGap);
         }
+        LogicCase.runOffClient(ctx, "1202-logic-twoautos-counts", TwoAutos1202Cases::counts);
         LogicCase.run(ctx, "1104-logic-leapcore", LeapCore1104Cases::leapCore);
         LogicCase.run(ctx, "1104-logic-leapcore-suppress", LeapCore1104Cases::suppress);
         LogicCase.run(ctx, "1105-logic-mapinfer-pit", MapInfer1105Cases::pit);
