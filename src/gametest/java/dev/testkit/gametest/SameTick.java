@@ -362,6 +362,15 @@ public final class SameTick implements AutoCloseable {
     private boolean prevPlayer;
     private boolean prevFeature;
     private int playerRightAfterFeature;
+    private boolean prevFeature2;
+    private int playerWithinTwoAfterFeature;
+
+    /** His packet (none of the feature's) one or two server ticks after the feature's: a click can go out no sooner than the end of the tick after the screen opened. */
+    public int playerWithinTwoAfterFeature() {
+        synchronized (window) {
+            return playerWithinTwoAfterFeature;
+        }
+    }
 
     /** Server ticks carrying his packet (and none of the feature's) straight after a tick with the feature's. */
     public int playerRightAfterFeature() {
@@ -399,6 +408,8 @@ public final class SameTick implements AutoCloseable {
         }
         if (winPlayer && firstPlayerWindow.isEmpty()) firstPlayerWindow = "#" + windowNo + " " + String.join(" ", window);
         if (winPlayer && !winFeature && prevFeature) playerRightAfterFeature++;
+        if (winPlayer && !winFeature && (prevFeature || prevFeature2)) playerWithinTwoAfterFeature++;
+        prevFeature2 = prevFeature;
         prevFeature = winFeature;
         prevPlayer = winPlayer;
         if (winFeature) featureWindows++;
@@ -457,9 +468,9 @@ public final class SameTick implements AutoCloseable {
     /** As {@link #verdict(String)}; {@code apart}: the feature must wait out his action (both out, never one tick). */
     public String verdict(String what, boolean apart) {
         if (done == 0) return what + ": his action never went in (nothing tested)";
-        if (act == Act.KEY_OPEN_CLICK) { // see keyOpenClick: his click goes the tick right after the use, AP3 having stopped on his screen
-            return featureWindows() > 0 && playerRightAfterFeature() > 0 ? null
-                    : what + ": the feature's packets and his click did not go out in adjacent server ticks (" + report() + ")";
+        if (act == Act.KEY_OPEN_CLICK) { // see keyOpenClick: his click goes at the end of the tick after the one the screen opened in (AP3 stopped on his screen, the server heard zero input first)
+            return featureWindows() > 0 && playerWithinTwoAfterFeature() > 0 ? null
+                    : what + ": the feature's packets and his click did not go out within two server ticks (" + report() + ")";
         }
         if (apart) {
             if (playerWindows() == 0 || featureWindows() == 0) return what + ": his click or the feature never went out (" + report() + ")";
