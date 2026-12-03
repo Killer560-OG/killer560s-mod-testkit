@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T16:32:29",
- "modSource": "lane-mwsplit2-1203",
- "modGitSha": "4a8c5b4b5d2e0d5828cefb2537d47df4dd139b65",
+ "generatedAt": "2026-12-03T17:17:14",
+ "modSource": "lane-hoverterms-sim-1202",
+ "modGitSha": "c6f87dbe9afa3507e078e091b6ba4277bfd8c71e",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
