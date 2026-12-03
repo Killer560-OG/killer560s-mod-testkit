@@ -3,6 +3,7 @@ package dev.testkit.gametest.menu;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.testkit.compat.McCompat;
+import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
 import net.minecraft.client.gui.screens.Screen;
 
@@ -24,6 +25,7 @@ final class PvList1202Cases {
     static void register(Session s) {
         MenuSuite.test(s, "1202-menu-pvlist-bank", PvList1202Cases::bank);
         MenuSuite.test(s, "1202-menu-pvlist-flicker", PvList1202Cases::flicker);
+        MenuSuite.test(s, "1202-menu-pvlist-pages", PvList1202Cases::pages);
     }
 
     private static final String MEMBER = "000000000000000000000000000000a1";
@@ -107,6 +109,83 @@ final class PvList1202Cases {
             c.note("info column " + x0 + "," + y0 + " to " + x1 + "," + y1 + ": " + stripes + " colors, worst differing pixels vs frame 0: " + worst);
             c.check(stripes >= 2, "the info column drew nothing to compare (" + stripes + " colors)");
             c.check(worst == 0, worst + " pixels of the info rows differ between frames (the stripes flicker)");
+        } finally {
+            c.ctx().runOnClient(mc -> {
+                McCompat.setScreen(mc, null);
+                ((Map<?, ?>) Mod.field(PvStyle1104Cases.API, "CACHE")).remove(PvStyle1104Cases.ID);
+            });
+        }
+    }
+
+    private static void setInt(Object screen, String field, int v) {
+        try {
+            java.lang.reflect.Field f = screen.getClass().getDeclaredField(field);
+            f.setAccessible(true);
+            f.setInt(screen, v);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("no field " + field + ": " + e, e);
+        }
+    }
+
+    /** Every Default page once, plus the inventory views and the Fishing bestiary, as screenshots; the search box shows only where it belongs. */
+    static void pages(Session c) throws Exception {
+        try (SocialCases.Env env = new SocialCases.Env(c)) {
+            BazaarV3Cases.setWindow(c, 1600, 900, 2);
+            c.ctx().runOnClient(mc -> {
+                Object cfg = Mod.cfg(PvStyle1104Cases.PVCFG);
+                Mod.call(cfg, "setRememberLastPage", false);
+                Mod.call(cfg, "setStyle", Mod.enumValue(PvStyle1104Cases.PVCFG + "$Style", "DEFAULT"));
+            });
+            PvStyle1104Cases.seedWith(c, PvStyle1104Cases.PROFILE);
+            Screen s = c.onClient(mc -> {
+                try {
+                    Object target = Mod.cls("profileviewer.ProfileViewerFeature$Target")
+                            .getDeclaredConstructor(String.class, UUID.class).newInstance("PvStyleTest", PvStyle1104Cases.ID);
+                    Screen pv = (Screen) Mod.cls("profileviewer.screen.ProfileViewerScreen")
+                            .getDeclaredConstructor(Screen.class, target.getClass()).newInstance(null, target);
+                    McCompat.setScreen(mc, pv);
+                    return pv;
+                } catch (ReflectiveOperationException ex) {
+                    throw new AssertionError("cannot open the PV: " + ex, ex);
+                }
+            });
+            c.waitUntil("the PV shows the offline profile", mc -> "READY".equals(String.valueOf(Mod.field(s, "state"))), 100);
+            c.waitUntil("the profile's extras are parsed", mc -> ((java.util.concurrent.Future<?>) Mod.call(Mod.call(s, "profile"), "extras")).isDone(), 400);
+            String[] names = {"basic", "dungeons", "inventories", "pets", "collections", "mining", "bestiary", "crimson", "museum", "rift",
+                    "farming", "networth", "misc", "weight"};
+            int worstSearch = 0;
+            for (int pg = 0; pg < names.length; pg++) {
+                final int page = pg;
+                c.ctx().runOnClient(mc -> Mod.call(s, "setPage", page));
+                c.ctx().waitTicks(8);
+                BazaarReskinCases.shot(c, "pvlist-page-" + names[pg]);
+                boolean searchShown = c.onClient(mc -> Boolean.TRUE.equals(Mod.call(Mod.field(s, "invSearch"), "isVisible")));
+                if (pg != 2 && searchShown) worstSearch++;
+            }
+            c.check(worstSearch == 0, worstSearch + " pages other than Inventories drew the search box");
+            String[] views = {"inventory", "ender", "backpacks", "wardrobe", "accessories", "vault", "quiver", "fishingbag", "potion", "sacks"};
+            int wrong = 0;
+            c.ctx().runOnClient(mc -> Mod.call(s, "setPage", 2));
+            for (int v = 0; v < views.length; v++) {
+                final int view = v;
+                c.ctx().runOnClient(mc -> setInt(s, "invView", view));
+                c.ctx().waitTicks(8);
+                BazaarReskinCases.shot(c, "pvlist-inv-" + views[v]);
+                boolean shown = c.onClient(mc -> Boolean.TRUE.equals(Mod.call(Mod.field(s, "invSearch"), "isVisible")));
+                boolean want = v <= 5 && v != 6;
+                if (shown != want) wrong++;
+                c.note("search box on " + views[v] + ": " + shown);
+            }
+            c.check(wrong == 0, wrong + " inventory views show or hide the search box wrongly");
+            // the Fishing bestiary category (needs the bestiary table: skipped when the offline run could not fetch it)
+            c.ctx().runOnClient(mc -> Mod.call(s, "setPage", 6));
+            c.ctx().waitTicks(60);
+            for (int sub = 0; sub < 24; sub++) {
+                final int idx = sub;
+                c.ctx().runOnClient(mc -> setInt(s, "subView", idx));
+                c.ctx().waitTicks(3);
+                if (sub == 15 || sub == 20) BazaarReskinCases.shot(c, "pvlist-bestiary-" + sub);
+            }
         } finally {
             c.ctx().runOnClient(mc -> {
                 McCompat.setScreen(mc, null);
