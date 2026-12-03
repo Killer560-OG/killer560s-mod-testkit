@@ -401,7 +401,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         int shiftAtAir = -1;
         int openLogTick = -1;
         int decideTick = -1;
-        boolean bloodTrip = false;
+        boolean toBlood = false;
         StringBuilder trace = new StringBuilder();
         int inK = 0;
         int inKAtOpen = -1;
@@ -478,7 +478,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                         }
                         if (at[1] == 1) {
                             decideTick = t;
-                            bloodTrip = at[2] == 1;
+                            toBlood = at[2] == 1;
                         }
                     }
                     if (airTick < 0) {
@@ -628,7 +628,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                     + (barrierTick - clickTick) + " server), gone at t=" + airTick + " (" + (airTick - barrierTick)
                     + " server), next warp at t=" + goTick + " (" + (goTick - airTick) + " after the blocks went, "
                     + (goTick - clickTick) + " from the click); open seen t=" + openLogTick + ", decided t=" + decideTick
-                    + (bloodTrip ? " (the blood door)" : "")
+                    + (toBlood ? " (the blood door)" : "")
                     + ", sneak heard at the air " + shiftAtAir + "; " + clicks + " click(s); uses while shut " + usesWhileShut
                     + "; per tick from the last barrier ticks:" + trace);
             if (cell < 0 || barrierTick < 0 || airTick < 0) {
