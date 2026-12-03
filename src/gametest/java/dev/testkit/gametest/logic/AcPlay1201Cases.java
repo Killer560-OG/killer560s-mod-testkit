@@ -41,6 +41,45 @@ final class AcPlay1201Cases {
                 boolean.class, int.class).newInstance(Mod.enumValue(P + "$Kind", kind), room, 3.9, seconds, false, -1);
     }
 
+    static void bloodKey(LogicCase c) throws Exception {
+        if (java.util.Arrays.stream(Mod.cls(P).getDeclaredMethods()).noneMatch(m -> m.getName().equals("bloodKeyFirst"))) {
+            // f240a1785 (acmodes-1202): Solo 300 no longer plans around the blood key; that is Blood First's job, and Blood
+            // First was removed. Nothing to check on a jar without the method.
+            c.check("the planner has no blood key detour any more (Solo 300 leaves the blood key to Blood Rush)", true, "");
+            return;
+        }
+        // His run 3 shape: H, rooms A..E across the map, K in front of the blood door far from H. Tour A > B > C > D > E > K.
+        Map<String, Double> at = Map.of("A", 2.0, "B", 4.0, "C", 6.0, "D", 8.0, "E", 10.0, "K", 5.0);
+        Object tr = java.lang.reflect.Proxy.newProxyInstance(AcPlay1201Cases.class.getClassLoader(),
+                new Class<?>[]{Mod.cls(P + "$Travel")}, (proxy, m, args) -> switch (m.getName()) {
+                    case "fromHere" -> at.get((String) args[0]);
+                    case "between" -> Math.abs(at.get((String) args[0]) - at.get((String) args[1]));
+                    default -> null;
+                });
+        List<Object> tour = new ArrayList<>();
+        for (String r : List.of("A", "B", "C", "D", "E")) {
+            tour.add(cand("CLEAR", r, 9.0));
+        }
+        tour.add(cand("CLEAR", "K", 6.0));
+        Object choice = Mod.cls(P + "$Choice").getConstructor(Mod.cls(P + "$Candidate"), String.class, List.class,
+                List.class).newInstance(tour.get(0), "test", tour, tour);
+        Object got = Mod.staticCall(P, "bloodKeyFirst", choice, "K", tr, 56.0);
+        Object pick = Mod.call(got, "pick");
+        c.check("the blood key room K goes first (45 s of clear left beside the Watcher)",
+                "K".equals(Mod.call(pick, "room")), String.valueOf(Mod.call(got, "why")));
+        List<?> newTour = (List<?>) Mod.call(got, "tour");
+        c.check("the rest of the tour keeps its order behind K", newTour.size() == 6
+                && "A".equals(Mod.call(newTour.get(1), "room")), String.valueOf(newTour.size()));
+        // One short step left: the detour costs more than the Watcher time it wins.
+        List<Object> two = List.of(cand("CLEAR", "A", 1.0), cand("CLEAR", "K", 6.0));
+        Object small = Mod.cls(P + "$Choice").getConstructor(Mod.cls(P + "$Candidate"), String.class, List.class,
+                List.class).newInstance(two.get(0), "test", two, two);
+        Object kept = Mod.staticCall(P, "bloodKeyFirst", small, "K", tr, 56.0);
+        c.check("with 1 s of clear left the detour is not worth it", "A".equals(Mod.call(Mod.call(kept, "pick"), "room")),
+                String.valueOf(Mod.call(kept, "why")));
+        c.check("no blood key room known: unchanged", Mod.staticCall(P, "bloodKeyFirst", choice, null, tr, 56.0) == choice, "");
+    }
+
     static void keyHold(LogicCase c) {
         c.check("a key room's clear with no pickup since it began waits for the key",
                 (Boolean) Mod.staticCall(A, "keyHoldAfterClear", true, 3, 3), "");
