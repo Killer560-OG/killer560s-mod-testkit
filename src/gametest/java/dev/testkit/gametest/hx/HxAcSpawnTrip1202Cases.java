@@ -226,6 +226,8 @@ final class HxAcSpawnTrip1202Cases {
             FEATURE_USES.set(0);
             int dashes0 = dashes(c);
             int backs = 0;
+            int menuLeg = 0;
+            int menuTicks = -1;
             int off = 0;
             int legs = 0;
             int arrived = 0;
@@ -251,15 +253,6 @@ final class HxAcSpawnTrip1202Cases {
                 }
                 if (want == null && now != null) {
                     String next = now.equals(ROOMS[0]) ? ROOMS[1] : ROOMS[0];
-                    if (act == SameTick.Act.SCREEN_CLICK) {
-                        // The mod holds its sneak and warp while his menu is up, so his click can only meet them in the tick
-                        // the menu closes: it is up from the leg's start and closes 2 to 6 ticks in, a different one each leg.
-                        c.onClient(mc -> {
-                            dev.testkit.compat.McCompat.setScreen(mc,
-                                    new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
-                            return null;
-                        });
-                    }
                     boolean busy = c.onClient(mc -> {
                         boolean b = (Boolean) Mod.staticCall(AC, "isBusy");
                         Mod.staticCall(AC, "cancel");
@@ -286,11 +279,24 @@ final class HxAcSpawnTrip1202Cases {
                     });
                     restarts++;
                 }
-                if (act == SameTick.Act.SCREEN_CLICK && want != null && legTicks == 2 + legs % 5) {
-                    c.onClient(mc -> {
-                        dev.testkit.compat.McCompat.setScreen(mc, null);
-                        return null;
-                    });
+                if (act == SameTick.Act.SCREEN_CLICK) {
+                    // Auto Clear plans no trip and the warp sends no sneak while his menu is up, so a menu open from the leg's
+                    // start never meets the trip (ccd813723: SHARED 0). It opens once the trip's path runs and closes 1 to 3
+                    // ticks later: the held sneak follows his last click.
+                    if (menuTicks < 0 && menuLeg != legs && c.onClient(mc -> (Boolean) Mod.staticCall("livemap.autoclear.ClearExecutor", "isActive"))) {
+                        menuLeg = legs;
+                        menuTicks = 1 + legs % 3;
+                        c.onClient(mc -> {
+                            dev.testkit.compat.McCompat.setScreen(mc,
+                                    new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                            return null;
+                        });
+                    } else if (menuTicks >= 0 && menuTicks-- == 0) {
+                        c.onClient(mc -> {
+                            dev.testkit.compat.McCompat.setScreen(mc, null);
+                            return null;
+                        });
+                    }
                 }
                 if (act == SameTick.Act.TP && i % 4 == 1) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
