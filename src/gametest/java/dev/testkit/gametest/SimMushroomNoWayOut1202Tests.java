@@ -260,17 +260,12 @@ public class SimMushroomNoWayOut1202Tests implements FabricClientGameTest {
         SimAutopilotTests.writeRoutes(ctx, Map.of("Banners", route));
         int id = room.id();
         Vec3 pocket = ctx.computeOnClient(mc -> {
-            int[] cr = (int[]) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"), "clayRotation",
-                    new Class<?>[]{int.class}, new Object[]{id});
-            try {
-                Object frame = Class.forName("com.killer560.hub.autoroutes.RouteCoords$Frame").getConstructor(String.class,
-                        int.class, int.class, int.class).newInstance("Banners", cr[0], cr[1], cr[2]);
-                return (Vec3) ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords", "toReal",
-                        new Class<?>[]{frame.getClass(), double.class, double.class, double.class},
-                        new Object[]{frame, 23.5, 71.0, 16.5});
-            } catch (ReflectiveOperationException e) {
-                throw new RuntimeException(e);
-            }
+            Object rr = ModUnderTest.staticCall(AR, "roomRoute", new Class<?>[]{SimTrapRoutes1121Tests.layoutClass(),
+                    int.class}, new Object[]{ModUnderTest.staticCall(LAYOUT, "capture"), id});
+            Object frame = ModUnderTest.call(rr, "frame", new Class<?>[0], new Object[0]);
+            return (Vec3) ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords", "toReal",
+                    new Class<?>[]{frame.getClass(), double.class, double.class, double.class},
+                    new Object[]{frame, 23.5, 71.0, 16.5});
         });
         BlockPos block = BlockPos.containing(pocket.x, pocket.y - 0.5, pocket.z);
         boolean wayOut = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(TELEPORT, "hasWayOut",
