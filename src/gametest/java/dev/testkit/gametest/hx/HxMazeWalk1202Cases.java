@@ -73,7 +73,7 @@ final class HxMazeWalk1202Cases {
                 double dev = 0;
                 double left = 99;
                 target(c, goal);
-                for (int t = 0; t < 120 && left > 1.0; t++) {
+                for (int t = 0; t < 120 && left > (act == SameTick.Act.ATTACK ? 0.4 : 1.0); t++) { // an attack needs the husk in reach: run to the point
                     if (act == SameTick.Act.TP && t >= 3 && t < 14) {
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~"); // a teleport accept in the run's ticks
                     }
@@ -89,7 +89,7 @@ final class HxMazeWalk1202Cases {
                 c.check(dev <= 0.5, "trial " + trial + ": the run bent " + dev + " blocks off the straight line");
             }
             if (st != null) {
-                SameTick.judge(c, st, "boulder run", SameTick.Expect.SHARE);
+                SameTick.judge(c, st, "boulder run", act == SameTick.Act.ATTACK ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
                 st.close();
                 st = null;
             }
