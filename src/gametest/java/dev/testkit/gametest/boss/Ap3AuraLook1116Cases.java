@@ -521,7 +521,7 @@ final class Ap3AuraLook1116Cases {
             undo.add(c.onClient(mc -> Mod.with(Ap3TermAuraCases.AP3_CONFIG, "Enabled", true)));
             if (autoTerm) {
                 String sv = TermCloseCases.SOLVER_CFG;
-                for (String[] k : new String[][]{{"AutoTerminalsEnabled", "true"}, {"BlockInputWhileAutoClicking", "false"}}) {
+                for (String[] k : new String[][]{{"AutoTerminalsEnabled", "true"}, {"AutoNumbersEnabled", "true"}, {"BlockInputWhileAutoClicking", "false"}}) {
                     undo.add(c.onClient(mc -> Mod.with(sv, k[0], Boolean.parseBoolean(k[1]))));
                 }
                 undo.add(c.onClient(mc -> Mod.with(sv, "FirstClickDelayMs", 0)));
