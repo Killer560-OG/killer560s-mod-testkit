@@ -186,7 +186,7 @@ final class HxLuck1202Cases {
             implosion(c, 1);
             c.ctx().waitTicks(6);
             if (away) {
-                c.server().command("tp @p ~200 ~ ~");
+                c.server().command("tp @p " + (at[0] + 200) + " " + at[1] + " " + at[2]); // absolute: the server's own idea of where he stands is not his client's
                 c.waitUntil("he is 200 blocks away", mc -> mc.player.getX() > at[0] + 150, 60);
             }
             c.ctx().runOnClient(mc -> mc.level.removeEntity(ID_MOB, Entity.RemovalReason.DISCARDED));
@@ -206,7 +206,7 @@ final class HxLuck1202Cases {
 
     private static void books(Session c) {
         String book = "chest:F7:Bedrock|Enchanted Book (Ultimate Wise II)";
-        String pet = "chest:F4:Bedrock|Spirit Pet";
+        String pet = "chest:F4:Obsidian|Spirit Pet";
         double b0 = num(c, book, "got");
         double p0 = num(c, pet, "got");
         c.ctx().runOnClient(mc -> {
@@ -220,7 +220,7 @@ final class HxLuck1202Cases {
                 Object spirit = priced.newInstance("[Lvl 1] Spirit", "PET_SPIRIT", 1, 0L, false);
                 Mod.staticCall("croesus.CroesusProfitLog", "record", "F7", value.newInstance(bedrock, 0, 4_000_000L,
                         List.of(wise, other), 0L, 0L, false, 0, false), "test");
-                Mod.staticCall("croesus.CroesusProfitLog", "record", "F4", value.newInstance(bedrock, 0, 4_000_000L,
+                Mod.staticCall("croesus.CroesusProfitLog", "record", "F4", value.newInstance(Mod.enumValue("croesus.DungeonChestValuer$ChestType", "OBSIDIAN"), 0, 4_000_000L,
                         List.of(spirit), 0L, 0L, false, 0, false), "test");
             } catch (ReflectiveOperationException e) {
                 throw new AssertionError(e);
