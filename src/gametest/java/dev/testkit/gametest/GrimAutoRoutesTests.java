@@ -2590,7 +2590,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket ap
                                     && ap.getAction() == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
                                     .Action.START_DESTROY_BLOCK, 0, 1)
-                            .armedBy(() -> resendDue(m));
+                            // his left click before the resend begins is the route's own skip click (taken, never sent)
+                            .armedBy(() -> act == dev.testkit.gametest.SameTick.Act.ATTACK
+                                    ? LogTap.since(m).stream().anyMatch(l -> l.contains("sent once more first")) : resendDue(m));
                     t.allow(act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 1 : 6);
                     return t;
                 });
@@ -2719,7 +2721,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             boolean waited = logHas(m, "waiting for it from here");
             boolean again = logHas(m, "retry 1 of 2");
             if (st != null) {
-                dev.testkit.gametest.SameTick.judge(c, st, "pushwarp " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+                // a left click while the route warps him is the route's skip click: taken, never sent
+                dev.testkit.gametest.SameTick.judge(c, st, "pushwarp " + act, act == dev.testkit.gametest.SameTick.Act.ATTACK
+                        ? dev.testkit.gametest.SameTick.Expect.HELD : dev.testkit.gametest.SameTick.Expect.ACTED);
                 st = null;
             }
             c.note("pushwarp: waited from there " + waited + ", sent again " + again + ", landed on the last tile " + landed
