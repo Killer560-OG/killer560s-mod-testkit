@@ -286,6 +286,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1202-boomlid-same-attack", c -> caseBoomLid(c, "", dev.testkit.gametest.SameTick.Act.ATTACK));
             s.test("62-argrim-1202-boomlid-same-swap", c -> caseBoomLid(c, "", dev.testkit.gametest.SameTick.Act.SWAP));
             s.test("62-argrim-1202-boomlid-same-tp", c -> caseBoomLid(c, "", dev.testkit.gametest.SameTick.Act.TP));
+            s.test("62-argrim-1202-pushwarp", c -> casePushWarp(c, null));
+            s.test("62-argrim-1202-pushwarp-same-use", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.USE_CLICK));
+            s.test("62-argrim-1202-pushwarp-same-attack", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.ATTACK));
+            s.test("62-argrim-1202-pushwarp-same-swap", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.SWAP));
+            s.test("62-argrim-1202-pushwarp-same-tp", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.TP));
             s.test("62-argrim-breaker", GrimAutoRoutesTests::caseBreaker);
             s.test("62-argrim-1013-breakerfall", GrimAutoRoutesTests::caseBreakerFall); // ar breaker linger (2026-10-13)
             // newtrap-fall-1127: a breaker node digs the block under him and a column 9 blocks lower, with a real round trip.
@@ -2543,6 +2548,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + blockAir(ctx, 10, F + 1, 11) + ")");
             noteFlags(c, s);
         } finally {
+            c.server().command("kill @e[type=minecraft:zombie]"); // a left one takes the next case's right click
             c.hx().call("dungeon.boomGap", new JsonObject());
             if (st != null) {
                 final dev.testkit.gametest.SameTick open = st;
@@ -2584,8 +2590,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket ap
                                     && ap.getAction() == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
                                     .Action.START_DESTROY_BLOCK, 0, 1)
-                            .armedBy(() -> LogTap.since(m).stream().anyMatch(l -> l.contains("sent once more first")));
-                    t.allow(6);
+                            .armedBy(() -> resendDue(m));
+                    t.allow(act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 1 : 6);
                     return t;
                 });
                 ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
@@ -2646,12 +2652,97 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (late) {
                 ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
             }
+            c.server().command("kill @e[type=minecraft:zombie]"); // a left one takes the next case's right click
             c.hx().call("dungeon.boomGap", new JsonObject());
             if (st != null) {
                 final dev.testkit.gametest.SameTick open = st;
                 ctx.runOnClient(mc -> open.close());
             }
         }
+    }
+
+    /**
+     * twoautos-1202 (a teammate's Redstone Crypt #4, 12-02): the server moved him one block a tick after an etherwarp's use
+     * and the use gave no landing. Off its ring the node was let go and the route stood 20 s. It must wait for the use from
+     * there, then aim again from there and land, once, GrimAC saying nothing, with his own action in the same ticks.
+     */
+    private static void casePushWarp(Session c, dev.testkit.gametest.SameTick.Act act) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        writeRoute(ctx, List.of(ew(6, 14, 10, 14, true), ew(10, 14, 10, 8, false), ew(10, 8, 20, 8, false)));
+        c.hx().call("dungeon.reset");
+        dev.testkit.gametest.SameTick st = null;
+        long m = LogTap.mark();
+        try {
+            if (act != null) {
+                st = ctx.computeOnClient(mc -> {
+                    dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
+                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 1)
+                            .armedBy(() -> LogTap.since(m).stream().anyMatch(l -> l.contains(
+                                    act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? "sending it once more"
+                                            : "waiting for it from here")));
+                    t.allow(act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 1 : 12);
+                    return t;
+                });
+                ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            }
+            startSampling(ctx);
+            JsonObject push = new JsonObject();
+            push.addProperty("nth", 2);
+            c.hx().call("dungeon.warpPush", push);
+            warpOnto(ctx, 6.5, 18.5, 6, 14);
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                for (String d : new String[]{"~1.2 ~ ~", "~-1.2 ~ ~", "~ ~ ~1.2", "~ ~ ~-1.2"}) {
+                    c.server().command("execute as @p at @p run summon zombie " + d + " {NoAI:1b,Invulnerable:1b,Silent:1b}");
+                }
+            }
+            int[] tps = {0};
+            boolean landed = waitFor(ctx, 100, () -> {
+                if (act == dev.testkit.gametest.SameTick.Act.TP && tps[0] < 9 && logHas(m, "waiting for it from here")
+                        && tps[0]++ % 3 == 0) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+                return Math.floor(relPos(ctx).x) == 20 && Math.floor(relPos(ctx).z) == 8;
+            });
+            ctx.waitTicks(5);
+            Vec3 at = relPos(ctx);
+            cmd(ctx, "/ar stop");
+            ctx.waitTicks(5);
+            List<Sample> s = stopSampling(ctx);
+            printTrace("pushwarp", s);
+            for (String l : LogTap.since(m)) {
+                if (l.contains("Etherwarp") || l.contains("Correction") || l.contains("let go")) {
+                    System.out.println("[62-argrim] pushwarp log: " + l);
+                }
+            }
+            boolean waited = logHas(m, "waiting for it from here");
+            boolean again = logHas(m, "retry 1 of 2");
+            if (st != null) {
+                dev.testkit.gametest.SameTick.judge(c, st, "pushwarp " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+                st = null;
+            }
+            c.note("pushwarp: waited from there " + waited + ", sent again " + again + ", landed on the last tile " + landed
+                    + ", at " + at);
+            check(act == dev.testkit.gametest.SameTick.Act.USE_CLICK || landed, "the route never went on after the push: " + at);
+            check(waited && again, "waited " + waited + ", sent again " + again);
+            noteFlags(c, s);
+        } finally {
+            c.server().command("kill @e[type=minecraft:zombie]");
+            c.hx().call("dungeon.warpPush", new JsonObject());
+            if (st != null) {
+                final dev.testkit.gametest.SameTick open = st;
+                ctx.runOnClient(mc -> open.close());
+            }
+        }
+    }
+
+    /** Read at a tick's end: the next tick is the first that may send the dropped boom again (RouteExecutor.rerunBoomFor). */
+    private static boolean resendDue(long mark) {
+        long since = ((Number) dev.testkit.gametest.mod.Mod.field("autoroutes.RouteExecutor", "execTicks")).longValue()
+                - ((Number) dev.testkit.gametest.mod.Mod.field("autoroutes.RouteExecutor", "boomSentAt")).longValue();
+        long need = Math.max(16, 2L * ((Number) ModUnderTest.staticCall(EXECUTOR, "boomSettleTicks")).intValue());
+        return since >= need - 1 && logHas(mark, "waiting for it to move");
     }
 
     private static long booms(long mark) {
