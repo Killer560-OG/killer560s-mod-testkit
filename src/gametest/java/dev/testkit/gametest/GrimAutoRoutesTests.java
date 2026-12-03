@@ -2594,7 +2594,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             });
             JsonObject br = node("DUNGEON_BREAKER", 12, 14, 0f, 0f);
             br.add("blocks", blocks);
-            for (int run = 1; run <= (again ? 2 : 1); run++) {
+            // USE / SWAP / OPEN_CLICK / TP: run again (another swap phase) until one server tick carried his action AND a dig.
+            boolean share = act != null && act != dev.testkit.gametest.SameTick.Act.ATTACK;
+            boolean shared = false;
+            for (int run = 1; run <= (share ? 6 : again ? 2 : 1) && !shared; run++) {
                 setBlocks(ctx, put);
                 writeRoute(ctx, List.of(ew(12, fromZ, 12, 14, true), br));
                 int answers = burstAnswerTurns(ctx);
@@ -2606,17 +2609,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     c.server().command("summon husk " + (z.getX() + 0.5) + " " + z.getY() + " " + (z.getZ() + 0.5)
                             + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
                 }
-                if (act != null && act != dev.testkit.gametest.SameTick.Act.TP) {
-                    final int every = act == dev.testkit.gametest.SameTick.Act.SWAP ? 7 : 1;
+                if (act != null) {
+                    final int every = act == dev.testkit.gametest.SameTick.Act.SWAP ? run + 1 : 1;
                     st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, every,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket pa
                                     && pos.contains(pa.getPos()), 2, 3).armedBy(() -> logHas(m, "Node #1 ETHERWARP acted")));
                 }
                 warpOnto(ctx, 12.5, over ? 24.5 : 4.5, 12, fromZ);
+                if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                    // Six clicks, then none: his click holds the dig, so one every tick for good would hold it for good.
+                    dev.testkit.gametest.SameTick clicks = st;
+                    waitFor(ctx, 60, () -> clicks.done() >= 6);
+                    st.allow(0);
+                }
                 if (act == dev.testkit.gametest.SameTick.Act.TP) {
-                    st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
-                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket pa
-                                    && pos.contains(pa.getPos()), 2, 3));
                     for (int k = 0; k < 4; k++) {
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                         ctx.waitTick();
@@ -2661,11 +2667,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     bad.add("run " + run + ": " + most + " of " + list.length + " blocks in one server tick, " + turns
                             + " landing answer look(s), want 9 and 1");
                 }
+                shared = share && st.both() > 0;
+                // An attack and a dig never share a tick: the dig waits for his click (One Tick: all gone on the landing tick).
+                if (act == dev.testkit.gametest.SameTick.Act.ATTACK && !logHas(m, "DUNGEON_BREAKER: his left click goes this tick")) {
+                    bad.add("run " + run + ": his click never met a pending dig (nothing tested)");
+                }
                 if (st != null && st.done() == 0) {
                     bad.add("run " + run + ": " + act + " never went in (nothing tested)");
                 }
                 resetRoutes(ctx);
                 ctx.waitTicks(10);
+            }
+            if (share && !shared) {
+                bad.add(act + " never shared a server tick with a dig in 6 runs");
             }
             List<String> flags = c.scenario().flags();
             println(c.name() + ": GrimAC " + (flags.isEmpty() ? "silent" : flags.size() + " line(s)"));
