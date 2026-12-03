@@ -102,6 +102,12 @@ final class SimS3Verify1201 {
         armed = true;
     }
 
+    static void disarm() {
+        armed = false;
+        WireCapture.stop();
+        WireCapture.describe = null;
+    }
+
     /** One sample after every route tick (SimAp3Trace1112.tick). */
     static void sample(ClientGameTestContext ctx) {
         if (!armed) {
