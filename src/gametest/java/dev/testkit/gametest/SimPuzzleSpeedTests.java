@@ -493,11 +493,15 @@ public final class SimPuzzleSpeedTests {
                 if (mc.level == null) return out;
                 for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
                     if (e instanceof net.minecraft.world.entity.decoration.ArmorStand
-                            && e.getName().getString().contains("Blaze")
-                            && !mc.level.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class,
-                            e.getBoundingBox().inflate(0.8, 3.5, 0.8),
-                            net.minecraft.world.entity.LivingEntity::isDeadOrDying).isEmpty()) {
-                        out.add(e.getName().getString());
+                            && e.getName().getString().contains("Blaze")) {
+                        // the label's OWN blaze is the nearest one: blazes sit 5 blocks apart, so a live blaze's label also
+                        // lies inside a dying neighbor's box (acalpha-1202, 12-03: the last blaze's label read as dead)
+                        net.minecraft.world.entity.monster.Blaze own = mc.level.getEntitiesOfClass(
+                                net.minecraft.world.entity.monster.Blaze.class, e.getBoundingBox().inflate(0.8, 3.5, 0.8))
+                                .stream().min(java.util.Comparator.comparingDouble(b -> b.distanceToSqr(e))).orElse(null);
+                        if (own != null && own.isDeadOrDying()) {
+                            out.add(e.getName().getString());
+                        }
                     }
                 }
                 return out;
