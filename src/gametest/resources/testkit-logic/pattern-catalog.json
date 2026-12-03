@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T02:06:37",
- "modSource": "lane-prince-loop-1202",
- "modGitSha": "2991d633b5aec192edabc0b461c6d49a654ee452",
+ "generatedAt": "2026-12-03T03:13:43",
+ "modSource": "lane-buttons-strand-1202",
+ "modGitSha": "9b7b728af67a79b52018ba171fa6ddac65b8dfa5",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
