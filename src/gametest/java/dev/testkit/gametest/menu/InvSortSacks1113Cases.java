@@ -20,7 +20,7 @@ import java.util.Set;
  *   <li>1113-invsort-sacks-unknown: a server without /gfs answers "Unknown or incomplete command"; the sorter sends ONE /gfs,
  *   stops asking, and still finishes (runs first: the stub of the next case cannot be undone).</li>
  *   <li>1113-invsort-sacks-split: storage holds the runebook, the sacks the pearl (fake "Moved N ... from your Sacks"), and the
- *   superboom is in neither ("You have no ... in your Sacks!"): the /enderchest visit goes before any /gfs, the pearl is
+ *   superboom is in neither ("You have no ... in your Sacks!"): the first /gfs goes before the /enderchest visit (invsort-gfs-1202: what no remembered page holds is asked first), the pearl is
  *   placed in its layout slot, and only the superboom is named as missing.</li>
  *   <li>1113-invsort-sacks-partial: the layout wants 7 pearls, storage supplies 1, so the ask is `/gfs ender_pearl 6` (wanted
  *   minus supplied, owner 11-13: "the amount that was in the invsort - the amount it finds in storage"); the split case
@@ -163,7 +163,7 @@ final class InvSortSacks1113Cases {
                 default -> {
                     int ec = cmds.indexOf(cmds.stream().filter(x -> x.startsWith("enderchest 1")).findFirst().orElse("?"));
                     int g = cmds.indexOf(gfs.isEmpty() ? "?" : gfs.get(0));
-                    c.check(ec >= 0 && g > ec, "storage must be visited before the sacks are asked: " + cmds);
+                    c.check(ec >= 0 && g >= 0 && g < ec, "the first /gfs is the very first action, before the storage visit (invsort-gfs-1202): " + cmds);
                     c.check(answeredPearl && answeredBoom, "pearl answered " + answeredPearl + ", boom answered " + answeredBoom
                             + "; " + gfs);
                     c.check(Set.copyOf(gfs).equals(Set.of("gfs ender_pearl 16", "gfs superboom_tnt 5")) && gfs.size() == 2,
