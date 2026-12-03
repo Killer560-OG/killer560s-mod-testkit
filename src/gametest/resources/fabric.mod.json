@@ -194,6 +194,7 @@
 			"dev.testkit.gametest.AcBoth1129LogicTests",
 			"dev.testkit.gametest.ApBloodMelon1129LogicTests",
 			"dev.testkit.gametest.JoinDefer1130LogicTests",
+			"dev.testkit.gametest.InteropCheck1202LogicTests",
 			"dev.testkit.gametest.SimAcStraySolved1129Tests",
 			"dev.testkit.gametest.ArPathEdit1129LogicTests",
 			"dev.testkit.gametest.SimSearchWait1128Tests",
