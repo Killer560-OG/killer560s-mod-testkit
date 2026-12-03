@@ -222,6 +222,7 @@ final class TermismHoverCases {
             point(c, s, first);
             c.ctx().waitTicks(2);
             c.ctx().getInput().pressMouse(McKeys.mouse(0));
+            String diag = "";
             try {
                 c.ctx().waitTicks(2);
                 for (int i = 0; i < 400 && !solved(c, s); i++) {
@@ -231,14 +232,15 @@ final class TermismHoverCases {
                     }
                     c.ctx().waitTicks(1);
                 }
+                diag = "held repeats " + c.onClient(mc -> Mod.field(s, "holdClicks")) + ", leftDown " + c.onClient(mc -> Mod.field(s, "leftDown"))
+                        + ", holdHeld " + c.onClient(mc -> Mod.field(s, "holdHeld")) + ", wanted " + wanted(c, s, "PANES") + ", pressed " + first;
             } finally {
                 c.ctx().getInput().releaseMouse(McKeys.mouse(0));
             }
             int wire = wireClicks();
             dev.testkit.harness.WireCapture.stop();
             int repeats = c.onClient(mc -> ((Number) Mod.field(s, "holdClicks")).intValue());
-            c.check(solved(c, s), "holding the button over the correct cells did not solve the board (held repeats " + repeats + ", leftDown "
-                    + c.onClient(mc -> Mod.field(s, "leftDown")) + ", holdHeld " + c.onClient(mc -> Mod.field(s, "holdHeld")) + ", wanted " + wanted(c, s, "PANES") + ")");
+            c.check(solved(c, s), "holding the button over the correct cells did not solve the board (" + diag + ")");
             c.check(repeats >= 1, "the held repeat clicked " + repeats + " cells (only his press did anything)");
             c.check(wire == 0, wire + " container click packets on the wire, Termism is practice only");
         } finally {
