@@ -950,11 +950,18 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         int[] offGoal = {-1};
         List<Integer> killClears = new ArrayList<>();
         if (name.equals(BADROOMS)) {
-            // The fixed floor has one bad room at most; the pinned live F7 has Waterfall, Mines and Atlas.
+            // The fixed floor has one bad room at most, and a bad room on the blood rush path is the rush's: try pinned floors
+            // until one has two bad rooms off the rush path (the first that does is the one that runs).
             String keep = System.getProperty("testkit.mobfloorCode");
-            System.setProperty("testkit.mobfloorCode", InstaClearTests.LIVE_FLOOR_CODE);
             try {
-                badRooms(ctx, name);
+                for (String code : new String[]{SimAcPreSneakTests.CODE, SimStrandCagesTests.CODE, InstaClearTests.LIVE_FLOOR_CODE}) {
+                    System.setProperty("testkit.mobfloorCode", code);
+                    armList = new ArrayList<>();
+                    armTiles.clear();
+                    if (badRooms(ctx, name, !code.equals(InstaClearTests.LIVE_FLOOR_CODE))) {
+                        break;
+                    }
+                }
             } finally {
                 if (keep == null) {
                     System.clearProperty("testkit.mobfloorCode");
@@ -1043,7 +1050,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
      * cleared (the sim's own line) are at least as many as OFF's and more than half of them, no SECRET is picked before the
      * last of those picks, and the "insta clear" lines of the run name its trip and both times; OFF's picks are printed.
      */
-    private void badRooms(ClientGameTestContext ctx, String name) {
+    private boolean badRooms(ClientGameTestContext ctx, String name, boolean mayRetry) {
         List<String> bad = new ArrayList<>();
         int offDone = -1;
         String offSeq = "";
@@ -1052,7 +1059,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             instaFor = true;
             one(ctx, name);
             if (lastPicks == null) {
-                return;
+                return true;
             }
             bad = new ArrayList<>();
             for (String r : armList) {
@@ -1063,6 +1070,12 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             }
             List<String> done = bad.stream().filter(instaAt::containsKey).toList();
             String seq = String.join(">", lastPicks.stream().map(p -> p[0].charAt(0) + ":" + p[1]).toList());
+            if (!on && mayRetry && bad.size() < 2) {
+                System.out.println("[" + name + "] floor has " + bad + " off the rush path, trying the next floor");
+                stop(ctx);
+                SimMobFloorTests.leave(ctx);
+                return false;
+            }
             if (!on) {
                 offDone = done.size();
                 offSeq = seq;
@@ -1088,6 +1101,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                             + done.size() + " " + done + " (OFF: " + offDone + "), first SECRET pick at index " + firstSecret
                             + ", " + lastTick + " ticks");
         }
+        return true;
     }
 
     /** Ticks from each CLEAR pick to the sim's "room cleared" line for rooms that were not insta cleared. */
