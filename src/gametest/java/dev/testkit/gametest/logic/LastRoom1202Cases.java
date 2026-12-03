@@ -99,6 +99,23 @@ final class LastRoom1202Cases {
                 (Double) Mod.staticCall("autosecret.Autopilot", "handClear", Double.NaN, 2.5) == 2.5, "");
     }
 
+    static void bloodKeyHeld(LogicCase c) throws Exception {
+        String a = "autosecret.Autopilot";
+        if (!has(a, "bloodKeyHeld")) {
+            c.check("an unknown blood key is not held while one is lying there (Autopilot.bloodKeyHeld)", false,
+                    "missing: the shut door is clicked without the key");
+            return;
+        }
+        c.check("held: the door", Boolean.TRUE.equals(Mod.staticCall(a, "bloodKeyHeld", 1, true, true)), "");
+        c.check("not held: no door", Boolean.FALSE.equals(Mod.staticCall(a, "bloodKeyHeld", 0, false, false)), "");
+        c.check("unknown, one lying there: fetched first",
+                Boolean.FALSE.equals(Mod.staticCall(a, "bloodKeyHeld", -1, true, false)), "");
+        c.check("unknown, its room just cleared: waits for the drop",
+                Boolean.FALSE.equals(Mod.staticCall(a, "bloodKeyHeld", -1, false, true)), "");
+        c.check("unknown, none in sight: the door is tried",
+                Boolean.TRUE.equals(Mod.staticCall(a, "bloodKeyHeld", -1, false, false)), "");
+    }
+
     static void instaRoute(LogicCase c) throws Exception {
         if (!has(P, "instaRoute")) {
             c.check("an expected insta clear starts with the room's route (AutopilotPlanner.instaRoute)", false,
