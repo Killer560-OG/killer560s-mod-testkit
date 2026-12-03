@@ -300,6 +300,11 @@ public final class HxAbilities {
 
     private static void etherwarp(ServerPlayer sp, double range) {
         ServerLevel level = (ServerLevel) sp.level();
+        if (warpPush > 0 && --warpPush == 0) {
+            System.out.println("[testkit] etherwarp answered by a one-block push");
+            teleport(sp, sp.getX() + 1.0, sp.getY(), sp.getZ());
+            return;
+        }
         // The rotation the use packet carried: handleUseItem snaps the server player to it before useItem runs.
         Vec3 dir = look(sp.getYRot(), sp.getXRot());
         double x0 = sp.getX();
@@ -486,6 +491,13 @@ public final class HxAbilities {
 
     static void setBoomGap(int ticks) {
         boomGap = ticks;
+    }
+
+    /** twoautos-1202: the etherwarp this many uses on is answered by a one-block push along +x, not by its landing; 0 = off. */
+    private static int warpPush;
+
+    static void setWarpPush(int nth) {
+        warpPush = nth;
     }
 
     private static void superboom(ServerPlayer sp, BlockPos target) {
