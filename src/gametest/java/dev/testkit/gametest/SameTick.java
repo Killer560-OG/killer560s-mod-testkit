@@ -86,6 +86,8 @@ public final class SameTick implements AutoCloseable {
     private int playerWindows;
     /** Server ticks in which a packet of his went out AFTER the feature's (a swap after a use is PacketOrderE). */
     private int playerAfterFeature;
+    /** Entity packets (interacts) of his own actions: his right click on the mob his crosshair is on is his, not the feature's. */
+    private int hisInteracts;
 
     private SameTick(Act act, int every, Predicate<Packet<?>> feature, int slotA, int slotB) {
         this.act = act;
@@ -305,6 +307,7 @@ public final class SameTick implements AutoCloseable {
                 playerAfterFeature++;
             }
             if (mine) winPlayer = true;
+            if (mine && p instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket) hisInteracts++;
             if (feat) winFeature = true;
             // USE / USE_CLICK: his packets carry what his crosshair was on ({MISS} / {BLOCK} / {ENTITY}).
             window.add(name + (mine ? "(P)" + (injecting && injectHit != null ? "{" + injectHit + "}" : "") : feat ? "(F)" : accept ? "(T)" : ""));
@@ -381,6 +384,13 @@ public final class SameTick implements AutoCloseable {
 
     public Act act() {
         return act;
+    }
+
+    /** Entity packets his own actions sent (a right click on a mob under his crosshair sends one per hand). */
+    public int hisEntityPackets() {
+        synchronized (window) {
+            return hisInteracts;
+        }
     }
 
     /** How many times his action was put in. */
