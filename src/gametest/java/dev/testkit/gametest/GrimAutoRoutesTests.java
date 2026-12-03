@@ -2645,7 +2645,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         + " sends, " + again + " resends)");
             } else {
                 check(drops >= 1, "the server dropped no boom, so the case proves nothing");
-                check(again == 1 && sends == 3, "the dropped boom did not go exactly once more (" + sends + " sends, " + again
+                // his own right click with the superboom may open the lid first: then the resend digs nothing and the warp goes
+                boolean hisOpened = act == dev.testkit.gametest.SameTick.Act.USE_CLICK && sends == 2 && landed;
+                check(again == 1 && (sends == 3 || hisOpened), "the dropped boom did not go exactly once more (" + sends + " sends, " + again
                         + " resends)");
             }
             check(once || act != null || landed, "the warp behind the boom did not land on (10,8): " + at);
