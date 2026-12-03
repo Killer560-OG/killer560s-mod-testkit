@@ -255,6 +255,7 @@
 			"dev.testkit.gametest.SimTrapStart1122Tests",
 			"dev.testkit.gametest.SimEntranceFlash1127Tests",
 			"dev.testkit.gametest.SimTrapSecrets1123Tests",
+			"dev.testkit.gametest.SimTrapCredit1202Tests",
 			"dev.testkit.gametest.SimTrapAddNodes1123Tests",
 			"dev.testkit.gametest.SimTrapPearlSpread1129Tests",
 			"dev.testkit.gametest.SimTrapNoWarp1129Tests",
