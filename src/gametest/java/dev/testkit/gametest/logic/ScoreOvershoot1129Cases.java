@@ -69,7 +69,10 @@ final class ScoreOvershoot1129Cases {
                 + ")");
         c.eq("Spider stops at the need", 6, taken);
         c.check("final 300-301", fin >= 300 && fin <= 301, "final " + fin);
-        c.eq("a crypt node the bonus pays (3 of 5 blown) keeps the route on", 9, walk("F7", 58, 40, 9, 9, 100, 3, 1, false, 0));
+        // acscore-1202 (killer560 12-02: it finished at 305): a crypt is spare work once the need is met, so the route stops at
+        // the need whatever its crypt nodes; the run sweeps the rest from 300 (crypts and secrets left count then).
+        c.eq("a crypt node the bonus pays (3 of 5 blown) no longer keeps the route past the need", 6,
+                walk("F7", 58, 40, 9, 9, 100, 3, 1, false, 0));
         c.eq("a crypt node with 5 blown pays nothing: stops at the need", 6, walk("F7", 58, 40, 9, 9, 100, 5, 1, false, 0));
         c.eq("Party never stops a route at the need", 9, walk("F7", 58, 40, 9, 9, 100, 5, 0, true, 0));
         // Bonus 0, speed 60: 40 + 40 of speed short - secrets alone cannot reach S+, every secret still counts.
