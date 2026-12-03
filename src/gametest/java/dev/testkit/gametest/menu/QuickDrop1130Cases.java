@@ -26,6 +26,10 @@ import java.util.Map;
  *   <li>1130-menu-quickdrop-zero: delay 0 drops as soon as the inventory opens, and never in a chest-type container.</li>
  *   <li>1130-menu-quickdrop-close: closing the inventory mid-drop stops it at once.</li>
  *   <li>1130-same-quickdrop-click: his container click in every client tick while Quick Drop throws (Grim, both configs).</li>
+ *   <li>1203-menu-quickdrop-books (quickdrop-books-1203): a book is listed by its enchant and tier, so only that book goes.</li>
+ *   <li>1203-menu-quickdrop-key: the toggle key over a book in his inventory lists ENCHANTMENT_ULTIMATE_WISE_5 on the Quick Drop
+ *       list (not the sell list), shown as "Ultimate Wise 5", and pressed again removes it.</li>
+ *   <li>1203-same-quickdrop-books: his click in every tick while a listed book is thrown (Grim, both configs).</li>
  * </ul>
  */
 final class QuickDrop1130Cases {
@@ -40,6 +44,9 @@ final class QuickDrop1130Cases {
         MenuSuite.test(s, "1130-menu-quickdrop-zero", QuickDrop1130Cases::zero);
         MenuSuite.test(s, "1130-menu-quickdrop-close", QuickDrop1130Cases::close);
         MenuSuite.test(s, "1130-same-quickdrop-click", QuickDrop1130Cases::sameTick);
+        MenuSuite.test(s, "1203-menu-quickdrop-books", QuickDrop1130Cases::books);
+        MenuSuite.test(s, "1203-menu-quickdrop-key", QuickDrop1130Cases::key);
+        MenuSuite.test(s, "1203-same-quickdrop-books", QuickDrop1130Cases::sameTickBooks);
     }
 
     private static void fill(Session c, int listed) {
@@ -222,6 +229,113 @@ final class QuickDrop1130Cases {
         } finally {
             SameTickMenu1105Cases.stop(c, st);
             unlist(c, cfgObj);
+            MenuKit.reset(c);
+            InventoryCases.clearInv(c);
+        }
+    }
+
+    private static final String WISE5 = "ENCHANTMENT_ULTIMATE_WISE_5";
+
+    private static String book(String enchants) {
+        return "minecraft:enchanted_book[custom_data={id:\"ENCHANTED_BOOK\",enchantments:{" + enchants + "}}]";
+    }
+
+    /** Slot 0 Ultimate Wise 5 (listed), 1 Ultimate Wise 4, 2 two enchants, 3 Sharpness 5, 4 a plain emerald. */
+    private static void fillBooks(Session c) {
+        InventoryCases.clearInv(c);
+        c.hx().give(0, book("ultimate_wise:5"));
+        c.hx().give(1, book("ultimate_wise:4"));
+        c.hx().give(2, book("ultimate_wise:5,sharpness:5"));
+        c.hx().give(3, book("sharpness:5"));
+        c.hx().give(4, "minecraft:emerald");
+        c.waitUntil("the books arrived", mc -> mc.player.getInventory().getItem(4).is(net.minecraft.world.item.Items.EMERALD), 60);
+    }
+
+    static void books(Session c) throws Exception {
+        MenuKit.reset(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Quick Drop does not exist");
+            return;
+        }
+        Object cfgObj = c.onClient(mc -> Mod.cfg(CFG));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "QuickDropEnabled", true).set(CFG, "QuickDropDelayTenths", 0);
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "addDropIdentity", WISE5));
+            fillBooks(c);
+            openInventory(c);
+            c.waitUntil("the listed book thrown", mc -> !throwsSince(c).isEmpty(), 100);
+            c.ctx().waitTicks(30);
+            c.note("threw " + throwsSince(c).size() + " stack(s)");
+            c.check(throwsSince(c).size() == 1, "expected exactly 1 throw (Ultimate Wise 5), got " + throwsSince(c).size());
+            c.check(count(c, 0, 1) == 0, "the Ultimate Wise 5 book is still in the inventory");
+            c.check(count(c, 1, 5) == 4, "another book (other tier, two enchants, other enchant) or the emerald was dropped: " + count(c, 1, 5) + " of 4 left");
+        } finally {
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "removeDropIdentity", WISE5));
+            MenuKit.reset(c);
+            InventoryCases.clearInv(c);
+        }
+    }
+
+    static void key(Session c) throws Exception {
+        MenuKit.reset(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Quick Drop does not exist");
+            return;
+        }
+        Object cfgObj = c.onClient(mc -> Mod.cfg(CFG));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "QuickDropEnabled", true).set(CFG, "QuickDropDelayTenths", 50).set(CFG, "ToggleKeyCode", 59);
+            fillBooks(c);
+            openInventory(c);
+            // the inventory menu's hotbar slot 0 is menu slot 36
+            double[] g = c.onClient(mc -> {
+                var s = (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) McCompat.screen(mc);
+                var sl = s.getMenu().slots.get(36);
+                return new double[]{((Number) Mod.field(s, "leftPos")).doubleValue() + sl.x + 8,
+                        ((Number) Mod.field(s, "topPos")).doubleValue() + sl.y + 8, mc.getWindow().getGuiScale()};
+            });
+            c.ctx().getInput().setCursorPos(g[0] * g[2], g[1] * g[2]);
+            c.ctx().waitTicks(6);
+            boolean took = c.onClient(mc -> (Boolean) Mod.staticCall("autosell.AutoSellToggleKey", "handle", McCompat.screen(mc), 59));
+            c.check(took, "the toggle key did nothing over the book");
+            boolean onDrop = c.onClient(mc -> ((java.util.Set<?>) Mod.call(cfgObj, "getDropIdentities")).contains(WISE5));
+            boolean onSell = c.onClient(mc -> ((java.util.Set<?>) Mod.call(cfgObj, "getSellIdentities")).contains(WISE5));
+            c.check(onDrop, "the book is not on the Quick Drop list: " + c.onClient(mc -> Mod.call(cfgObj, "getDropIdentities")));
+            c.check(!onSell, "the book went on the sell list from his inventory");
+            c.check("Ultimate Wise 5".equals(c.onClient(mc -> Mod.staticCall("autosell.AutoSellFeature", "label", WISE5))), "label is not 'Ultimate Wise 5'");
+            c.onClient(mc -> Mod.staticCall("autosell.AutoSellToggleKey", "handle", McCompat.screen(mc), 59));
+            c.check(c.onClient(mc -> ((java.util.Set<?>) Mod.call(cfgObj, "getDropIdentities")).isEmpty()), "a second press did not remove it");
+            c.note("key over an Ultimate Wise 5 book: added to the Quick Drop list as " + WISE5 + ", removed by a second press");
+        } finally {
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "removeDropIdentity", WISE5));
+            MenuKit.reset(c);
+            InventoryCases.clearInv(c);
+        }
+    }
+
+    static void sameTickBooks(Session c) throws Exception {
+        MenuKit.reset(c);
+        InventoryCases.clearInv(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Quick Drop does not exist");
+            return;
+        }
+        Object cfgObj = c.onClient(mc -> Mod.cfg(CFG));
+        SameTick st = null;
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "QuickDropEnabled", true).set(CFG, "QuickDropDelayTenths", 0);
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "addDropIdentity", WISE5));
+            fillBooks(c);
+            st = SameTickMenu1105Cases.start(c);
+            openInventory(c);
+            c.waitUntil("the listed book thrown", mc -> !throwsSince(c).isEmpty(), 200);
+            c.ctx().waitTicks(10);
+            c.check(count(c, 0, 1) == 0, "the listed book is still in the inventory");
+            SameTick.judge(c, st, "quick drop books", SameTick.Expect.SHARE);
+            st = null;
+        } finally {
+            SameTickMenu1105Cases.stop(c, st);
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "removeDropIdentity", WISE5));
             MenuKit.reset(c);
             InventoryCases.clearInv(c);
         }
