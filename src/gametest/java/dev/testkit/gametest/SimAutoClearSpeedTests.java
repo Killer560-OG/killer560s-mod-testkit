@@ -79,6 +79,14 @@ public class SimAutoClearSpeedTests implements FabricClientGameTest {
             return;
         }
         ModUnderTest.require("killer560smod");
+        if (!Ap3Crystal1109Cases.cheatBuild()) {
+            // A legit jar: Auto Clear is cheat-only, so there is nothing to time (it failed "0 rooms cleared" there, 12-03).
+            if ((Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall(AUTO, "isAvailable"))) {
+                throw new AssertionError("Auto Clear is available on a legit jar");
+            }
+            println("PASS (legit jar: Auto Clear is not available)");
+            return;
+        }
         LogTap.install();
         ctx.runOnClient(mc -> AcTickProbe.install());
         ctx.waitTicks(40);
