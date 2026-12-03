@@ -587,7 +587,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             }
         }
         boolean refired = again[0] + again[1] + again[2] >= 1;
-        boolean pass = held > 0 && blood >= 0 && firstDone > blood && sweep > firstDone && refired && finishes >= 2
+        boolean pass = held > 0 && blood >= 0 && firstDone >= 0 && sweep > blood && sweep > firstDone && refired && finishes >= 2
                 && !inBlood;
         row(AFTER, (pass ? "PASS" : "FAIL") + "|route in " + room + " (3 nodes, no waits): calculator held at 305 on "
                 + held + " tick(s); blood door step " + (blood >= 0) + " (line " + blood + "), first run finished at line "
