@@ -52,6 +52,9 @@ final class TwoAutos1202Cases {
             }
             c.check("the map's facts fill the queue", map == 64, map + " queued");
             Mod.staticCall(PD, "drainQueue");
+            for (int i = 0; i < 40 && fake.sentData("dg.v1.room").size() < 3; i++) {
+                Thread.sleep(50); // RelayClient sends on its own worker
+            }
             c.check("the first burst went out", fake.sentData("dg.v1.room").size() >= 3,
                     fake.sentData("dg.v1.room").size() + " room fact(s) sent");
             boolean secrets = enqueue("dg.v1.roomSecrets", "room", "Archway");
