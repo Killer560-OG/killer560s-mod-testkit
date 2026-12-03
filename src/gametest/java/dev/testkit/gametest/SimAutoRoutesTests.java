@@ -6750,8 +6750,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
     /**
      * 96-ar-1202-burst-looks (breakerburst-1202): Burst breaker nodes shaped like two of killer560's own from his 12-02 run.
-     * List A (his #3, eleven blocks, 5 ticks in his log) is one look's worth and he lands on it by etherwarp: every dig must
-     * go on one tick, the first on the tick the node fires. List B (his #6, eight blocks, 6 ticks) needs two looks and is
+     * List A (his #3, eleven blocks, 5 ticks in his log) needs two looks (nine blocks, then two) and he lands on it by
+     * etherwarp: two ticks, the first on the tick the node fires. List B (his #6, eight blocks, 6 ticks) needs two looks and is
      * also reached by etherwarp: two ticks. An origin jar turns to one block a tick and takes longer on both.
      */
     private void caseBurstLooks(ClientGameTestContext ctx) {
@@ -6762,8 +6762,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         try {
             for (int run = 0; run < 2; run++) {
                 int[][] list = run == 0 ? listA : listB;
-                int most = run == 0 ? 1 : 2;
-                String tag = run == 0 ? "A (11 blocks, one look)" : "B (8 blocks, two looks)";
+                int most = 2;
+                String tag = run == 0 ? "A (11 blocks, two looks)" : "B (8 blocks, two looks)";
                 resetRoutes(ctx);
                 arena(ctx, false);
                 giveHotbar(ctx);
