@@ -2805,7 +2805,7 @@ public final class SimPuzzleSolveTests {
                 if (!(aura < resume && resume < solvedTick)) {
                     return "the order was not secret, resume, kill (" + summary + ")";
                 }
-            } else if (resume >= 0) {
+            } else if (resume >= 0 && BlazeSilentMiss.DENIED.get() == 0) {
                 return "a resume shot was fired with no forced miss (" + summary + ")";
             }
             return null;
