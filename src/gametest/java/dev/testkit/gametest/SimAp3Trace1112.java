@@ -247,6 +247,27 @@ final class SimAp3Trace1112 {
                     try {
                         switch (p[0]) {
                             case "dump" -> dump(ctx, p);
+                            // phaseblinks-1202: "real NAME ..." is a route job dug by the REAL Breaker Aura (his settings) instead of the model
+                            case "real" -> {
+                                realBreaker = realBurst = true;
+                                try {
+                                    route(ctx, f, p);
+                                } finally {
+                                    breakerOff(ctx);
+                                    realBreaker = realBurst = false;
+                                }
+                            }
+                            // phaseblinks-1202: "s3 NAME": his S3 as 1202-sim-s3-hisnow runs it (Healer, Secret Aura, real Breaker Aura), from NAME.json / NAME.picks
+                            case "s3" -> {
+                                realBreaker = realBurst = true;
+                                verifyTrace = p[1];
+                                try {
+                                    verifyRoute(ctx, f, DIR.resolve(p[1] + ".json"), DIR.resolve(p[1] + ".picks"));
+                                } finally {
+                                    verifyTrace = null;
+                                    SimS3Verify1201.disarm();
+                                }
+                            }
                             case "route" -> {
                                 route(ctx, f, p);
                                 // hold N: leave the player where the route ended for N seconds (someone is watching)
@@ -306,15 +327,19 @@ final class SimAp3Trace1112 {
                 });
             }
             if (realBreaker) {
-                ctx.runOnClient(mc -> {
-                    Object dx = ModUnderTest.config("com.killer560.hub.dungeonextras.DungeonExtrasConfig");
-                    ModUnderTest.set(dx, "setBreakerAuraEnabled", false);
-                    ModUnderTest.set(dx, "setBreakerAuraBurstMultiBreak", false);
-                    ModUnderTest.call(dx, "setBreakerAuraSwapDelayTicks", new Class<?>[]{int.class}, new Object[]{4});
-                });
+                breakerOff(ctx);
             }
             realBreaker = autoCharge = realBurst = false;
         }
+    }
+
+    private static void breakerOff(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            Object dx = ModUnderTest.config("com.killer560.hub.dungeonextras.DungeonExtrasConfig");
+            ModUnderTest.set(dx, "setBreakerAuraEnabled", false);
+            ModUnderTest.set(dx, "setBreakerAuraBurstMultiBreak", false);
+            ModUnderTest.call(dx, "setBreakerAuraSwapDelayTicks", new Class<?>[]{int.class}, new Object[]{4});
+        });
     }
 
     private static void verifyRoute0(ClientGameTestContext ctx, List<String> f, Path route, Path picks) throws Exception {
@@ -870,6 +895,7 @@ final class SimAp3Trace1112 {
         model = new Model(live);
         boolean boomed = false;
         int still = 0;
+        long logAt = mark;
         for (int t = 0; t < Integer.parseInt(opt(p, "maxt", "300")); t++) {
             tick(ctx);
             final int tt = t;
@@ -901,6 +927,14 @@ final class SimAp3Trace1112 {
             }
             model.shotRows.forEach(out::add);
             model.shotRows.clear();
+            // phaseblinks-1202: what AP3, Blink, the Breaker and the corrections logged in this tick ("L t line")
+            long logNow = LogTap.mark();
+            for (String l : LogTap.since(logAt)) {
+                if (l.contains("[AP3]") || l.contains("(blink") || l.contains("START_DESTROY_BLOCK sent") || l.contains("orrection")) {
+                    out.add("L " + t + " " + l.replace('\n', ' '));
+                }
+            }
+            logAt = logNow;
             String br = ctx.computeOnClient(mc -> model.step(mc, String.valueOf(tt)));
             if (br != null) {
                 out.add(br);
