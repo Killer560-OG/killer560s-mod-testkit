@@ -9325,7 +9325,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> runStartedForTest(true));
         resetRoutes(ctx);
         arena(ctx, true);
-        writeRoute(ctx, List.of(ew(24, 10, 24, 22, true)));
+        writeRoute(ctx, List.of(ew(24, 10, 17, 10, true)));
         giveHotbar(ctx, c.hx(), c);
         c.server().command("item replace entity @a hotbar.2 with stick");
         c.server().command("item replace entity @a hotbar.7 with stick");
@@ -9391,7 +9391,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (hits) {
                 c.server().command("kill @e[tag=nowayhit]");
             }
-            Vec3 atEnd = waitLanded(ctx, 24, 22, 200);
+            Vec3 atEnd = waitLanded(ctx, 17, 10, 200);
             boolean stopped = waitFor(ctx, 200, () -> !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as,
                     "isRunning")));
             ctx.waitTicks(10);
@@ -9410,7 +9410,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(logHas(m, "pocket: Superboom 1"), "no Superboom went out at the wall");
             check(opened, "the wall never broke (no 'pocket break-out ended - the block at ... is gone' line)");
             check(atStart, "the trip after the boom did not reach the start node (24,10) - at " + relPos(ctx));
-            check(atEnd != null, "the route's etherwarp did not land on (24,22) - at " + relPos(ctx));
+            check(atEnd != null, "the route's etherwarp did not land on (17,10) - at " + relPos(ctx));
             check(stopped, "Auto Secret was still running with nothing left to do");
             if (second) {
                 check(again[0], "the second start never went in");
