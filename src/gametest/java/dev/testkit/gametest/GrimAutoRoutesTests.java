@@ -510,11 +510,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     s.test("62-argrim-1129-noblink-start-same-" + an, c -> cardOffOnly(() -> caseAutoEdge(c, a, true)));
                     s.test("62-argrim-1129-noblink-end-same-" + an, c -> cardOffOnly(() -> caseAutoEdge(c, a, false)));
                 }
-                s.test("62-argrim-1129-noblink-off", c -> caseNoBlinkOff(c, false));
-                // burst-noblink-1129 (killer560 2026-11-29: "burst isnt working to multiwarp me if i have blink off"): his
-                // config (Burst, Warps Per Tick 10, Blink and Auto Charge off): the chain still goes one warp a tick (a chain
-                // turns per warp, GrimAC BadPacketsJ/Timer without the bank) and the log line says Burst does not change it.
-                s.test("62-argrim-1129-burst-noblink-why", c -> caseNoBlinkOff(c, true));
+                s.test("62-argrim-1129-noblink-off", GrimAutoRoutesTests::caseNoBlinkOff);
                 s.test("62-argrim-1129-noblink-refuse", GrimAutoRoutesTests::caseNoBlinkRefuse);
                 // mod multiwarp-1130 (killer560 2026-11-30: "a multiwarp that needs no charged or held packets at all"): Multi
                 // Warp Mode No Blink (flags Grim) sends the map path's and the route's warps in one real tick with no bank.
@@ -544,6 +540,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }));
                 // No Blink never charges: Auto Charge switched on beside it banks nothing.
                 s.test("62-argrim-1130-nobk-nocharge", GrimAutoRoutesTests::caseNoBlinkNoCharge);
+                // mwnoblink-remove-1201 (killer560 12-01: "sometimes it feels like it isn't multi-warping at all"): his log had 501 PATH
+                // hops and no Auto Routes burst, because only bare etherwarp nodes chained in one tick. The PATH pairs must go in
+                // one tick too: No Blink (flags BadPacketsJ only) and Blink (no flag at all, the bank spent a tick a hop).
+                s.testExpectingFlags("62-argrim-1201-nbpath", c -> noBlinkMw(c, () -> caseChargedPath(c, false)));
+                s.test("62-argrim-1201-blinkpath", c -> caseChargedPath(c, true));
+                // mwnoblink-1201b (killer560 12-01 23:20: "the noblink still isnt working"): in his log every Auto Routes No
+                // Blink burst fired 0 warps, because a block click Secret Aura left unpaired (194 of his 426 warps) stopped the
+                // chain whatever the rays. The chain must go when no ray from the landing can pair the click.
+                s.testExpectingFlags("62-argrim-1201-nbunpaired", c -> noBlinkMw(c, () -> {
+                    unpairedClick = true;
+                    try {
+                        caseChargedChain(c, false);
+                    } finally {
+                        unpairedClick = false;
+                    }
+                }));
                 // Auto Charge never makes automation wait on the world (his 11-30 runs: BOOM nodes 25.2 ticks after their
                 // await with Auto Charge on, 3.6 off): a block change (a Superboom's wall, a crypt), a mob's move and a mob's
                 // death near him must show within 6 ticks at 150 ms (4-5 is the latency itself) while Auto Charge holds a bank (about 20 on origin), GrimAC clean,
@@ -5438,6 +5450,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * menu closes, the route fires its first warp and Charged Chain spends the bank on the rest, so the chain's warps all
      * leave within a tick or two. Every server etherwarp made, every prediction confirmed, none broken, GrimAC silent.
      */
+    /** 62-argrim-1201-*path: {@link #caseChargedChain} with the twelve warps as two PATH pairs of six saved hops. */
+    private static boolean chainPath;
+    /** 62-argrim-1201-nbunpaired: a lever clicked with the etherwarp item before the chain (Secret Aura's click). */
+    private static boolean unpairedClick;
+
+    private static void caseChargedPath(Session c, boolean split) {
+        chainPath = true;
+        try {
+            caseChargedChain(c, split);
+        } finally {
+            chainPath = false;
+        }
+    }
+
     private static void caseChargedChain(Session c, boolean split) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
@@ -5445,10 +5471,21 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         int[][] pts = ArChainMeasure.CHAIN;
         int[] end = ArChainMeasure.END;
         List<JsonObject> n = new ArrayList<>();
-        for (int i = 0; i < pts.length; i++) {
-            int[] to = i + 1 < pts.length ? pts[i + 1] : end;
-            n.add(ew(pts[i][0], pts[i][1], to[0], to[1], i == 0));
+        if (chainPath) {
+            n.add(pathSource(pts, 0, pts[6], 6, true));
+            n.add(node("PATH", pts[6][0], pts[6][1], 0f, 0f));
+            n.add(pathSource(pts, 6, end, 6, false));
+            n.add(node("PATH", end[0], end[1], 0f, 0f));
+        } else {
+            for (int i = 0; i < pts.length; i++) {
+                int[] to = i + 1 < pts.length ? pts[i + 1] : end;
+                n.add(ew(pts[i][0], pts[i][1], to[0], to[1], i == 0));
+            }
         }
+        // Off every node first: a case before this one can leave him on the start, and the route then fires the moment it
+        // is written, its test stop latches node #1 and the chain never starts (62-argrim-1129-noblink-route, 12-01).
+        tpRel(ctx, 15.5, 15.5, 0f, 0f);
+        ctx.waitTicks(3);
         writeRoute(ctx, n);
         List<Sample> all = new ArrayList<>();
         try {
@@ -5471,6 +5508,39 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             tpRel(ctx, pts[0][0] + 0.5, pts[0][1] + 0.5, relYawTo(pts[0][0], pts[0][1], pts[1][0], pts[1][1]), 0f);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
             ctx.waitTicks(10);
+            if (unpairedClick) {
+                // Secret Aura's lever click with the etherwarp item in hand: a block click the server may still pair a use
+                // with. Every ray of the chain from its landings meets nothing within 4.5, so nothing can pair it.
+                Map<int[], String> lever = new LinkedHashMap<>();
+                lever.put(new int[]{6, F, 4}, "minecraft:lever[face=floor]");
+                setBlocks(ctx, lever);
+                // Looked at first, and clicked where the look's own ray meets it: a click the look does not strike is a
+                // RotationPlace of this test's making, not the chain's.
+                float[] was = ctx.computeOnClient(mc -> new float[]{mc.player.getYRot(), mc.player.getXRot()});
+                ctx.runOnClient(mc -> {
+                    BlockPos lp = real(ModUnderTest.staticCall(FRAME, "current"), 6, F, 4);
+                    mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                            new Vec3(lp.getX() + 0.5, lp.getY() + 0.1, lp.getZ() + 0.5));
+                });
+                ctx.waitTicks(3);
+                String clicked = ctx.computeOnClient(mc -> {
+                    BlockPos lp = real(ModUnderTest.staticCall(FRAME, "current"), 6, F, 4);
+                    if (!(mc.player.pick(4.5, 1f, false) instanceof BlockHitResult hit) || !hit.getBlockPos().equals(lp)) {
+                        return "the look does not meet the lever at " + lp.toShortString();
+                    }
+                    mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+                    return "";
+                });
+                check(clicked.isEmpty(), clicked);
+                ctx.waitTicks(2);
+                ctx.runOnClient(mc -> {
+                    mc.player.setYRot(was[0]);
+                    mc.player.setXRot(was[1]);
+                });
+                ctx.waitTicks(2);
+                check(Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(
+                        "com.killer560.hub.util.RightClick", "unpaired"))), "the lever click left no unpaired block click");
+            }
             // Charge on, through the test hook the Blink tick reads (Tick Split too: it spends only the bank), or Auto Charge.
             if (!noBlinkMw) {
                 chargeOn(ctx);
@@ -5494,7 +5564,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             int bestBurst = 0;
             java.util.regex.Pattern bp = java.util.regex.Pattern.compile("Charged Chain: (\\d+) warp\\(s\\) fired in one tick");
             for (String l : LogTap.since(m)) {
-                acted += l.contains("ETHERWARP acted") ? 1 : 0;
+                acted += l.contains(chainPath ? "(path warp " : "ETHERWARP acted") ? 1 : 0;
                 corrections += l.contains("[Correction] Auto Routes") ? 1 : 0;
                 java.util.regex.Matcher bm = bp.matcher(l);
                 if (bm.find()) {
@@ -5508,18 +5578,32 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             List<String> wireProblems = new ArrayList<>();
             String wire = split ? ZpewMultiTickTests.splitWire(dev.testkit.harness.WireCapture.snapshot(), pts.length,
                     pts.length, wireProblems, "route chain split") : "";
+            int wireBurst = 0;
+            int inTick = 0;
+            for (dev.testkit.harness.WireCapture.Sent x : dev.testkit.harness.WireCapture.snapshot()) {
+                if (x.type().equals("minecraft:use_item")) {
+                    wireBurst = Math.max(wireBurst, ++inTick);
+                } else if (x.type().equals("minecraft:client_tick_end")) {
+                    inTick = 0;
+                }
+            }
             String line = String.format(Locale.ROOT, "%s chain: bank %d; largest burst %d warp(s) in one tick; server made %d "
                             + "etherwarp(s); %d acted; chained %d, confirmed %d, broken %d; %d correction line(s)%s",
                     split ? "tick split" : "charged", bank, bestBurst, serverWarps, acted, chained, confirmed, broken, corrections,
-                    split ? "; wire " + wire : "");
+                    (split ? "; wire " + wire : "") + "; most uses in one wire tick " + wireBurst);
             println(line);
             c.note(line);
             check(noBlinkMw || bank >= 20, "the bank did not fill on the start node: " + bank);
             check(wireProblems.isEmpty(), "Tick Split wire: " + wireProblems);
             check(landed != null, "the chain did not reach its end at " + end[0] + "," + end[1] + " (at " + relPos(ctx) + ")");
+            // A PATH pair's hops are a chain of their own (mwnoblink-remove-1201: they never went in one tick before): 6 a pair.
+            int wantBurst = chainPath ? 5 : pts.length - 2;
+            check(bestBurst >= wantBurst, "the largest charged burst fired " + bestBurst + " warp(s), expected " + wantBurst);
+            // No Blink sends a burst's uses with no tick end between them: they must be on the wire, not only in the log.
+            check(!noBlinkMw || wireBurst >= wantBurst, "No Blink: at most " + wireBurst + " use(s) in one tick on the wire, "
+                    + "expected " + wantBurst);
             check(acted == pts.length, "expected " + pts.length + " route etherwarps, the log says " + acted);
             check(serverWarps == pts.length, "the server made " + serverWarps + " etherwarps, expected " + pts.length);
-            check(bestBurst >= pts.length - 2, "the largest charged burst fired " + bestBurst + " warp(s), expected the chain's");
             check(confirmed == chained && broken == 0, confirmed + " of " + chained + " predictions confirmed, " + broken
                     + " broken");
             check(corrections == 0, corrections + " correction line(s)");
@@ -5565,9 +5649,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
     private static final String CHARGE = "com.killer560.hub.blink.BlinkCharge";
 
-    /** Multi Warp Mode Tick Split on or off (mod mwtick-1111); a jar without it skips. Client thread. */
+    /** Multi Warp Mode Tick Split on or off (mod mwtick-1111) and Warps Per Tick; a jar without it (Blink is the only mode
+     *  since mwnoblink-remove-1201) skips the mode. Client thread. */
     static void tickSplit(boolean on) {
-        ModUnderTest.set(ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig"), "setTickSplit", on);
+        ModUnderTest.setIfPresent(ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig"), "setTickSplit", on);
         // A chain sends up to Warps Per Tick of its warps a real tick (mwtick-1111): 20 while on, 1 (the default) after.
         ModUnderTest.set(ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig"), "setWarpsPerTick", on ? 20 : 1);
     }
@@ -5805,15 +5890,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * charges (no tick banked, no ping answer held, nothing spent), the map path goes one warp a tick as on origin, and the
      * log says once why (the card is off and Auto Charge is off).
      */
-    private static void caseNoBlinkOff(Session c, boolean burst) {
+    private static void caseNoBlinkOff(Session c) {
         ClientGameTestContext ctx = c.ctx();
         long m = LogTap.mark();
-        if (burst) {
-            ctx.runOnClient(mc -> {
-                tickSplit(false);
-                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig"), "setWarpsPerTick", 10);
-            });
-        }
         long banked0 = chargeNum(ctx, "bankedTotal");
         long held0 = chargeNum(ctx, "answersHeldTotal");
         cardOff = true;
@@ -5836,16 +5915,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + "off: " + line);
             check(single >= 1 && single <= 3, "expected one 'went one warp a tick' line with the reason for the chain, the log "
                     + "has " + single);
-            if (burst) {
-                long said = LogTap.since(m).stream().filter(l -> l.contains("chain went one warp a tick")
-                        && l.contains("Burst mode does not change this") && l.contains("switch Auto Charge on")).count();
-                println("burst noblink: " + said + " one-warp-a-tick line(s) saying Burst does not carry a chain");
-                check(said >= 1, "the one-warp-a-tick line does not say Burst mode does not multi-warp a chain");
-            }
         } finally {
-            if (burst) {
-                ctx.runOnClient(mc -> tickSplit(false));
-            }
             cardOff = false;
             noCharge = false;
             autoChargeSet(ctx, false, false);
@@ -6148,7 +6218,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         long nb = chargeNum(ctx, "noBlinkTicks") - nb0;
         int lines = 0;
         for (String l : LogTap.since(m)) {
-            lines += l.contains("warp(s) sent in one tick (No Blink)") || l.contains("fired in one tick with No Blink") ? 1 : 0;
+            // A burst that fired 0 warps is no chain (his 12-01 log had only those): count lines with warps in them.
+            lines += l.matches(".*Multi Warps: .* chain, [1-9]\\d* warp\\(s\\) sent in one tick \\(No Blink\\).*")
+                    || l.matches(".*Charged Chain: [1-9]\\d* warp\\(s\\) fired in one tick with No Blink.*") ? 1 : 0;
         }
         java.util.Map<String, Integer> byCheck = grimByCheck(c);
         String line = "nobk: No Blink ticks " + nb + ", '(No Blink)' chain line(s) " + lines + ", banked now "
