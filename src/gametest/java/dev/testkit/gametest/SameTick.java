@@ -302,6 +302,7 @@ public final class SameTick implements AutoCloseable {
             // A SWAP's slot change goes out later, from vanilla's gameMode.tick: it is his by its slot.
             // A teleport accept is marked (T) and never counts as his action: every warp has one, so it would make any
             // route case "share" a tick without his action in it.
+            if (!injecting && act == Act.OPEN_CLICK && name.equals("container_click")) new Throwable("[dbg-oc2] late click").printStackTrace(System.out);
             boolean accept = p instanceof ServerboundAcceptTeleportationPacket;
             // A held-item change inside his use / click is a slot someone set earlier (vanilla sends it first): his only
             // in SWAP, by its slot.
