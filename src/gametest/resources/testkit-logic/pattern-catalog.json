@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T15:15:56",
- "modSource": "lane-mwsplit-1203",
- "modGitSha": "596a0006904b4648cec8e0c2b433b7930408a245",
+ "generatedAt": "2026-12-03T15:37:39",
+ "modSource": "lane-mushroom-banners-3-1203",
+ "modGitSha": "b2b89ba694b6fbba22f4efc5c72433e51869923d",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
