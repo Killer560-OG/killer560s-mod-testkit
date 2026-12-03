@@ -401,6 +401,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         int shiftAtAir = -1;
         int openLogTick = -1;
         int decideTick = -1;
+        boolean bloodTrip = false;
         StringBuilder trace = new StringBuilder();
         int inK = 0;
         int inKAtOpen = -1;
@@ -463,17 +464,21 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                             for (int i = 0; i < ls.size(); i++) {
                                 if (open < 0 && ls.get(i).contains("the wither door at cell " + cell + " is open (")) {
                                     open = i;
-                                } else if (open >= 0 && ls.get(i).contains("[AutoSecret] autopilot:")) {
-                                    return new int[]{1, 1};
+                                } else if (open >= 0 && (ls.get(i).contains("[AutoSecret] autopilot:")
+                                        // Solo opens the blood door whenever its detour is cheapest there, which the random
+                                        // floor decides: that trip is the decision too, and says only this line.
+                                        || ls.get(i).contains("[AutoSecret] going to the blood door at cell "))) {
+                                    return new int[]{1, 1, ls.get(i).contains("going to the blood door") ? 1 : 0};
                                 }
                             }
-                            return new int[]{open >= 0 ? 1 : 0, 0};
+                            return new int[]{open >= 0 ? 1 : 0, 0, 0};
                         });
                         if (openLogTick < 0 && at[0] == 1) {
                             openLogTick = t;
                         }
                         if (at[1] == 1) {
                             decideTick = t;
+                            bloodTrip = at[2] == 1;
                         }
                     }
                     if (airTick < 0) {
@@ -623,6 +628,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                     + (barrierTick - clickTick) + " server), gone at t=" + airTick + " (" + (airTick - barrierTick)
                     + " server), next warp at t=" + goTick + " (" + (goTick - airTick) + " after the blocks went, "
                     + (goTick - clickTick) + " from the click); open seen t=" + openLogTick + ", decided t=" + decideTick
+                    + (bloodTrip ? " (the blood door)" : "")
                     + ", sneak heard at the air " + shiftAtAir + "; " + clicks + " click(s); uses while shut " + usesWhileShut
                     + "; per tick from the last barrier ticks:" + trace);
             if (cell < 0 || barrierTick < 0 || airTick < 0) {
