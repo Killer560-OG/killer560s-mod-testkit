@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T17:24:09",
- "modSource": "lane-afterblood-1203",
- "modGitSha": "0dbb2f3f55eb0ab60d420260d0791b9a2d283702",
+ "generatedAt": "2026-12-03T17:36:52",
+ "modSource": "lane-keyroom-insta-1202b",
+ "modGitSha": "64d1554c0b89fe168b55462926d689f3b8be6fa5",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
