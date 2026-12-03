@@ -88,7 +88,7 @@ public class SimTrapExit1202Tests implements FabricClientGameTest {
     }
 
     /** Bundled New Trap with #7 and #8 as a PATH pair and a WALK #9 on #8's tile (his own route's shape); "ok ..." or why not. */
-    private static String installExitRoute() {
+    static String installExitRoute() {
         Object bundled = ModUnderTest.staticCall(AUTO_TRAP, "routeFor", new Class<?>[]{String.class}, new Object[]{"New Trap"});
         if (bundled == null) {
             return "no bundled New Trap route";

@@ -150,6 +150,7 @@
 			"dev.testkit.gametest.SimTrapOwnRoute1129Tests",
 			"dev.testkit.gametest.SimTrapExit1202Tests",
 			"dev.testkit.gametest.SimTrapNoBoom1202Tests",
+			"dev.testkit.gametest.SimTrapExitWall1203Tests",
 			"dev.testkit.gametest.SimAsDomeNoWay1128Tests",
 			"dev.testkit.gametest.SimApDomeGate1129Tests",
 			"dev.testkit.gametest.SimAcWandered1126Tests",
