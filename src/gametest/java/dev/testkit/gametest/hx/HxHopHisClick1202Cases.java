@@ -191,7 +191,7 @@ final class HxHopHisClick1202Cases {
     /**
      * His block click every other tick in bursts ({@link #BURST}; the stall after it as in {@link #run}) while the feature hops, with a second action in the
      * click's own tick: "second" asks for another hop, "container" opens his inventory, clicks a slot and closes it,
-     * "tp" has the server teleport him every tick (the accept is the action). The wire tally counts the GrimAC ticks that
+     * "tp" has the server teleport him every 2nd tick (the accept is the action). The wire tally counts the GrimAC ticks that
      * carried his block click together with the action. A second hop request is held a tick by the mod behind his queued
      * click on purpose, so for it the count is a note; the other two must share at least one tick.
      */
@@ -261,11 +261,12 @@ final class HxHopHisClick1202Cases {
             int settled = 0;
             for (int i = 0; i < 240; i++) {
                 String r = HxGreenWarp1126Cases.result(c);
-                if (!"warping".equals(r) && !"armed".equals(r) && (settled++ > 6 || legsA.get() == 0)) {
+                int at = n[0] % (2 * BURST);   // also right before a burst's last click, so that hop has to wait for it
+                if (!"warping".equals(r) && !"armed".equals(r) && (settled++ > 6 || legsA.get() == 0 || at >= BURST - 4 && at < BURST - 1)) {
                     HxGreenWarp1126Cases.go(c, ends[legsA.getAndIncrement() % 2]);
                     settled = 0;
                 }
-                if (kind.equals("tp")) {   // every tick, so his clicks share ticks with an accept
+                if (kind.equals("tp") && (i + i / (2 * BURST)) % 2 == 1) {   // every 2nd tick, the other parity each burst: both his click ticks and the ones between get an accept
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
                 c.ctx().waitTick();
