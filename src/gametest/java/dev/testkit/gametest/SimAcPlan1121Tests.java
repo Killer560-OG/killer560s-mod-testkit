@@ -1229,6 +1229,16 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         if (armList.isEmpty()) {
             return "no mob room to arm for " + name;
         }
+        if (name.equals(BADROOMS)) {
+            // The sim has no calibrated map, so the map state reads "none": the bad rooms read undiscovered, as the live map shows an unseen room.
+            ModUnderTest.staticCall(INSTA_TRACKER, "testClearForcedStates");
+            for (String n : armList) {
+                if ((Boolean) ModUnderTest.staticCall("com.killer560.hub.autosecret.BadRooms", "is",
+                        new Class<?>[]{String.class, int.class, String.class}, new Object[]{n, armTiles.getOrDefault(n, 3), "NORMAL"})) {
+                    ModUnderTest.staticCall(INSTA_TRACKER, "testForceMapState", new Class<?>[]{String.class, Integer.class}, new Object[]{n, 5});
+                }
+            }
+        }
         for (String n : armList) {
             if (!(Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimKeyRoom", "armInstaForTest",
                     new Class<?>[]{net.minecraft.client.Minecraft.class, String.class},
