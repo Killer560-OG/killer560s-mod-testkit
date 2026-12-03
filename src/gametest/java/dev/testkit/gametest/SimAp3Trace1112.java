@@ -250,21 +250,24 @@ final class SimAp3Trace1112 {
                             // phaseblinks-1202: "real NAME ..." is a route job dug by the REAL Breaker Aura (his settings) instead of the model
                             case "real" -> {
                                 realBreaker = realBurst = true;
+                                noBlink = List.of(p).contains("off");
                                 try {
                                     route(ctx, f, p);
                                 } finally {
                                     breakerOff(ctx);
-                                    realBreaker = realBurst = false;
+                                    realBreaker = realBurst = noBlink = false;
                                 }
                             }
                             // phaseblinks-1202: "s3 NAME": his S3 as 1202-sim-s3-hisnow runs it (Healer, Secret Aura, real Breaker Aura), from NAME.json / NAME.picks
                             case "s3" -> {
                                 realBreaker = realBurst = true;
+                                noBlink = List.of(p).contains("off");
                                 verifyTrace = p[1];
                                 try {
                                     verifyRoute(ctx, f, DIR.resolve(p[1] + ".json"), DIR.resolve(p[1] + ".picks"));
                                 } finally {
                                     verifyTrace = null;
+                                    noBlink = false;
                                     SimS3Verify1201.disarm();
                                 }
                             }
@@ -309,6 +312,8 @@ final class SimAp3Trace1112 {
     static boolean realBreaker, autoCharge;
     /** With {@link #realBreaker}: his live Breaker Aura settings (Burst Multi Break, swap delay 1) instead of the aimed one. */
     static boolean realBurst;
+    /** A job with the word "off" runs its route with Blink off: the Blink nodes are skipped (phaseblinks-1202). */
+    private static boolean noBlink;
     /** Whether Blink Charge was charging when AP3 went on (the Auto Charge cases read it). */
     static boolean chargingAtStart;
 
@@ -778,7 +783,7 @@ final class SimAp3Trace1112 {
             }
         }
         boolean hasBoom = Files.readString(route).contains("\"BOOM\"");
-        boolean blink = Files.readString(route).contains("\"BLINK_CHARGE\""); // ap3-blink-ee-1201: Blink on for a route carrying Blink nodes
+        boolean blink = !noBlink && Files.readString(route).contains("\"BLINK_CHARGE\""); // ap3-blink-ee-1201: Blink on for a route carrying Blink nodes
         String tpCharged = opt(p, "tpcharged", null); // x,y,z,yaw,pitch: the tick the first charge reports "charged" the player is teleported there (a leap from SS to EE2)
         boolean tpDone = false;
         List<BlockPos> pickList = blocks(picksOverride != null ? picksOverride : DIR.resolve(name + ".picks"));
