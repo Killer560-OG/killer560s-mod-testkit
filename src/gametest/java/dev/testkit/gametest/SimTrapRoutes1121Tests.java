@@ -747,7 +747,7 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
         }
     }
 
-    private static void giveItems(ClientGameTestContext ctx) {
+    static void giveItems(ClientGameTestContext ctx) {
         AtomicReference<Boolean> given = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
