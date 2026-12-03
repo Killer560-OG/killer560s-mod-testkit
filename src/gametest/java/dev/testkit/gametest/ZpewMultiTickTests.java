@@ -130,7 +130,7 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
                 ctx.getInput().holdKey(o -> o.keyShift);
                 setWpt(ctx, n);
                 ctx.runOnClient(mc -> {
-                    Mod.set(ZP_CFG, "setTickSplit", true);
+                    ModUnderTest.setIfPresent(Mod.cfg(ZP_CFG), "setTickSplit", true); // an origin jar has the mode; mwnoblink-remove-1201 made Blink the only one
                     if (hasFallbackLine()) { // an origin jar has no line: the case then fails on the count, not here
                         Mod.staticCall("zpew.ZeroPingEtherwarp", "splitRan"); // the "fell back" chat line is news again
                     }
@@ -235,7 +235,7 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
                 }
                 ctx.runOnClient(mc -> {
                     dev.testkit.harness.WireCapture.stop();
-                    Mod.set(ZP_CFG, "setTickSplit", false);
+                    ModUnderTest.setIfPresent(Mod.cfg(ZP_CFG), "setTickSplit", false);
                     if (bank) {
                         Mod.setField("blink.BlinkCharge", "keyHeldForTest", null);
                         Mod.staticCall("blink.BlinkCharge", "reset", "test teardown");
@@ -447,6 +447,12 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
                     X0 + 100, Y + 6, z + 3));
             server.command(String.format(Locale.ROOT, "testkit fill %d %d %d %d %d %d minecraft:stone", X0 - 3, Y - 1,
                     z - 2, end, Y - 1, z + 2));
+            if (lane == SHORT_LANE) {
+                // The world is random (no level seed): natural terrain past the floor's end can sit in the 9-degree ray of
+                // the extra warps, and a warp that lands on it is a real warp (zpewmt50-1202: a hill 65 in made 5 uses).
+                server.command(String.format(Locale.ROOT, "testkit fill %d %d %d %d %d %d minecraft:air", end + 1, Y - 16,
+                        z - 3, X0 + 100, Y - 1, z + 3));
+            }
         }
         // The floor for different-look bursts (ZpewLooksTests): 16 x 24 at Z0 + 50.
         server.command(String.format(Locale.ROOT, "testkit fill %d %d %d %d %d %d minecraft:air", X0 - 4, Y, SQ_Z - 4,
@@ -534,6 +540,9 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
         return shot(ctx, server, hx, scenario, who, lat, label, lane, step, fire, expectUses, expectWarps, expectExtra,
                 expectUses > 1 ? 1 : expectUses);
     }
+
+    /** Landing x offsets a shot expects when they are not one step apart ("ground in the ray"); null = even steps. */
+    static double[] landings;
 
     /** Set by 1111-mwtick-wpt-tp: the server's own teleport before each burst is not a warp. */
     static boolean ownTpOk;
@@ -654,13 +663,15 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
             problems.add(label + ": " + tps.size() + " position packet(s), expected " + expectWarps + " | " + line);
         } else {
             for (int k = 0; k < tps.size(); k++) {
-                if (Math.abs(tps.get(k).x - (X0 + step * (k + 1) + 0.5)) > 0.01) {
+                double want = landings != null ? landings[k] : step * (k + 1) + 0.5;
+                if (Math.abs(tps.get(k).x - (X0 + want)) > 0.01) {
                     problems.add(label + ": warp " + (k + 1) + " landed at x+" + (tps.get(k).x - X0) + ", expected x+"
-                            + (step * (k + 1) + 0.5) + " (not cast from the previous landing) | " + line);
+                            + want + " (not cast from the previous landing) | " + line);
                 }
             }
         }
-        if (Math.abs(end.x - (X0 + step * expectWarps + 0.5)) > 0.01 || endCam > 0.05) {
+        double wantEnd = landings != null ? landings[landings.length - 1] : step * expectWarps + 0.5;
+        if (Math.abs(end.x - (X0 + wantEnd)) > 0.01 || endCam > 0.05) {
             problems.add(label + ": ended at x+" + (end.x - X0) + " cam-vs-eye " + endCam + " | " + line);
         }
         return problems;
@@ -743,6 +754,31 @@ public class ZpewMultiTickTests implements FabricClientGameTest {
                 int cutUses = cheat ? 2 : 1;
                 problems.addAll(shot(ctx, server, hx, scenario, who, lat, "wpt-5 short floor", SHORT_LANE,
                         () -> ctx.getInput().pressKey(o -> o.keyUse), cutUses, cutUses, cutUses - 1));
+                // The same shot with ground in the ray (the condition that made zpewmt-50 send 5): a stone slab 7 below the
+                // floor from 60 in, so the 3rd warp lands on it and the 4th and 5th chain on. All 5 must go and be predicted.
+                server.command(String.format(Locale.ROOT, "testkit fill %d %d %d %d %d %d minecraft:stone", X0 + 60, Y - 12,
+                        Z0 + 10 * SHORT_LANE - 3, X0 + 100, Y - 7, Z0 + 10 * SHORT_LANE + 3));
+                server.sync(40);
+                ctx.waitTicks(10);
+                if (cheat) {
+                    // Derived from the build, not from a run: sneaking eye = feet + 1.27, pitch 9.02 (tan 0.1587 = 1.27 / 8), ray
+                    // 3D range 57 + tuners (>= 57). Floor top y 151 (stone y 150) ends in cell x+16; slab top y 145 from x+60.
+                    // Warp 1 from x+0.5 (eye 152.27): drops 1.27 to the floor top at x+8.0 -> cell 8 -> lands 8.5. Warp 2 from
+                    // 8.5 (feet 151.05, eye 152.32): drops 1.32 -> 8.3 on -> x+16.8 -> cell 16 (the last floor cell) -> 16.5.
+                    // Warp 3 from 16.5: no floor past cell 16 (air cleared), the ray passes over the slab edge (60: y 145.4) and
+                    // meets its top at 7.32 drop / 0.1587 = 46.1 on -> x+62.6 -> cell 62 -> 62.5 (46.7 along the ray, in range):
+                    // the 46-block step is the empty gap past the floor, not a model quirk. Warps 4, 5: 1.32 / 0.1587 = 8.3 -> 70.5, 78.5.
+                    // Hypixel's rule (ray from the sneaking eye to the first solid block within range, land on its top with two
+                    // clear blocks above) gives the same cells; this server's etherwarp emulation only follows that rule, so the
+                    // numbers prove the mod and the rule agree, not Hypixel itself.
+                    landings = new double[]{8.5, 16.5, 62.5, 70.5, 78.5};
+                    try {
+                        problems.addAll(shot(ctx, server, hx, scenario, who, lat, "wpt-5 ground in the ray", SHORT_LANE,
+                                () -> ctx.getInput().pressKey(o -> o.keyUse), 5, 5, 4));
+                    } finally {
+                        landings = null;
+                    }
+                }
             } finally {
                 ZpewCampaignTests.atTickStart = null;
                 ctx.runOnClient(mc -> Mod.set(ZP_CFG, "setWarpsPerTick", 1));
