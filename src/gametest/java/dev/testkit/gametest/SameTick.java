@@ -52,7 +52,7 @@ import java.util.function.Predicate;
  */
 public final class SameTick implements AutoCloseable {
 
-    public enum Act { USE, ATTACK, DIG, SWAP, CLICK, SCREEN_CLICK, TP, DIG_HELD, USE_KEY, OPEN_CLICK, CLOSE, USE_CLICK, KEY_OPEN_CLICK }
+    public enum Act { USE, ATTACK, DIG, SWAP, CLICK, SCREEN_CLICK, TP, DIG_HELD, USE_KEY, OPEN_CLICK, CLOSE, USE_CLICK, KEY_OPEN_CLICK, MOVE }
 
     private static final Identifier LATE = Identifier.parse("testkit:sametick_late");
     private static boolean hooked;
@@ -135,7 +135,7 @@ public final class SameTick implements AutoCloseable {
     }
 
     private void inject(Minecraft mc) {
-        if (act == Act.TP || mc.player == null || mc.gameMode == null) return;
+        if (act == Act.TP || act == Act.MOVE || mc.player == null || mc.gameMode == null) return;
         if (act == Act.KEY_OPEN_CLICK) { // armed and counted by pressInventory, not by every / left
             if (inventoryKeyDown) { injecting = true; try { keyOpenClick(mc); } finally { injecting = false; } }
             return;
@@ -354,7 +354,10 @@ public final class SameTick implements AutoCloseable {
             // 26.2: a use the feature sends is followed at once by its own swing (vanilla's startUseItem), the same packet class as his
             // bare swing; 26.3 sends none, and its attack is a Punch. That swing is the feature's, never his.
             boolean useSwing = afterFeatUse && p.getClass().getSimpleName().contains("Swing");
-            boolean mine = (injecting && !accept && !carried) || (accept && act == Act.TP)
+            // MOVE: his own walking, a position packet that is not the echo of a teleport.
+            boolean walk = act == Act.MOVE && p instanceof ServerboundMovePlayerPacket && !echo;
+            if (walk) done++;
+            boolean mine = walk || (injecting && !accept && !carried) || (accept && act == Act.TP)
                     || (act == Act.SWAP && p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket h
                     && (h.getSlot() == slotA || h.getSlot() == slotB))
                     || (act == Act.ATTACK && "attack".equals(name) && !feature.test(p))
