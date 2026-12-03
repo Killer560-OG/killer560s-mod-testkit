@@ -163,7 +163,7 @@ final class SimAp3Trace1112 {
 
     /** s4-use-vs-sim-1201: KM_TERM_TICKS=N completes the open boss terminal N client ticks after it opened (the finder's owner terminal rest), testkit only. */
     private static void termTicks(ClientGameTestContext ctx) {
-        String n = System.getenv("KM_TERM_TICKS");
+        String n = System.getenv("KM_TERM_TICKS") != null ? System.getenv("KM_TERM_TICKS") : System.getProperty("km.term.ticks");
         if (n == null) {
             return;
         }

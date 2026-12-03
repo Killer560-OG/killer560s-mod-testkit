@@ -161,6 +161,32 @@ final class SimS3Verify1201 {
     /** ap3-s2s3-1201: his merged Brute Combined route's S3 part (from its S3 stopwatch, Blink nodes kept) with the merged picks. */
     static final String HIS = "1201-sim-s3-hisroute";
     /** brp2-1202: his 12-02 S3 without / with the terminal Blink pair (route from his Brute Combined.json copy). */
+    /** s3blink-slower-1203: his S3 with Blink on and the terminal done after 8 ticks (before the charge is full): the charge ends with what it holds and the release goes behind the terminal at once, and no shot pause holds him long. */
+    static final String TERMREL = "1203-sim-s3-terminal-release";
+
+    static void runTerminalRelease(ClientGameTestContext ctx, List<String> f) throws Exception {
+        long held0 = (Long) ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "pauseHeldTicks");
+        System.setProperty("km.term.ticks", "8");
+        try {
+            runPair(ctx, f, "s3-hisnow.route.txt");
+        } finally {
+            System.clearProperty("km.term.ticks");
+        }
+        long held = (Long) ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "pauseHeldTicks") - held0;
+        java.util.regex.Pattern charged = java.util.regex.Pattern.compile("blinkcharge #\d+: charged - (\d+) tick");
+        List<Integer> banks = new ArrayList<>();
+        for (String l : LogTap.since(mark)) {
+            java.util.regex.Matcher m = charged.matcher(l);
+            if (m.find()) {
+                banks.add(Integer.parseInt(m.group(1)));
+            }
+        }
+        System.out.println("[" + NAME + "] terminal-release: banks at charge end " + banks + ", ticks held by shot pauses " + held);
+        SimBossTests.expect(f, "two charges ended (start pair, terminal pair) " + banks, banks.size() >= 2, true);
+        SimBossTests.expect(f, "the terminal pair's charge ended before a full bank (terminal done first) " + banks, banks.size() >= 2 && banks.get(banks.size() - 1) < 20, true);
+        SimBossTests.expect(f, "ticks held by shot pauses over the whole run (a 1 s pause is 20) " + held, held <= 16, true);
+    }
+
     static final String HISNOW = "1202-sim-s3-hisnow", HISPAIR = "1202-sim-s3-hispair", HISOFF = "1202-sim-s3-hisnow-off"; // -off: the same route with Blink off (control)
 
     static void runPair(ClientGameTestContext ctx, List<String> f, String route) throws Exception {
