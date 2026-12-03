@@ -90,6 +90,8 @@ final class SimS4LeverReset1202 {
                 ctx.runOnClient(mc -> mc.level.setBlock(LEVER, mc.level.getBlockState(LEVER).setValue(BlockStateProperties.POWERED, false), 18));
                 ctx.waitTick();
             }
+            // the late powered state arrives (the server's lever is powered; only the client copy was held back)
+            ctx.runOnClient(mc -> mc.level.setBlock(LEVER, mc.level.getBlockState(LEVER).setValue(BlockStateProperties.POWERED, true), 18));
             ctx.waitTicks(80);
             long n = clicks(mark);
             say(name + ": clicks " + n + ", powered " + powered(ctx));
