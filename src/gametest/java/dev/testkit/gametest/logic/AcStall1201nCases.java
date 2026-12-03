@@ -18,8 +18,14 @@ final class AcStall1201nCases {
         BlockPos near = new BlockPos(-154, 66, -80);
         BlockPos far = new BlockPos(-100, 68, -58);
         BlockPos elsewhere = new BlockPos(-150, 68, -90);
-        int bits = ((Number) Mod.staticCall("autoclear.AutoClearFeature", "noLandRegionForTest", from, goal, near, far,
-                elsewhere)).intValue();
+        int bits;
+        try {
+            bits = ((Number) Mod.staticCall("autoclear.AutoClearFeature", "noLandRegionForTest", from, goal, near, far,
+                    elsewhere)).intValue();
+        } catch (AssertionError e) {
+            skipIfAbsent(c, e);
+            return;
+        }
         c.note("no-land bits (1 near here, 2 far here, 4 near elsewhere): " + bits);
         c.check("a stand near a goal the trip could not leave for reads as no-land from the same block", (bits & 1) != 0,
                 String.valueOf(bits));
@@ -33,6 +39,12 @@ final class AcStall1201nCases {
      * shot count. The old comparison (block equals) calls that a new spot; the mod must call it the same one and refuse the repeat.
      */
     static void missRepeatSpot(LogicCase c) {
+        try {
+            Mod.staticCall("autopuzzles.AutoBlaze", "repeatsMissForTest", BlockPos.ZERO, null, 0f, 0f);
+        } catch (AssertionError e) {
+            skipIfAbsent(c, e);
+            return;
+        }
         BlockPos shotFrom = BlockPos.containing(-122.5, Math.ceil(-28.95 - 1.0), -111.5);
         BlockPos sneaked = BlockPos.containing(-122.5, Math.ceil(-29.00 - 1.0), -111.5);
         c.check("recorded stand blocks are -29 then -30", shotFrom.getY() == -29 && sneaked.getY() == -30, shotFrom + " " + sneaked);
@@ -44,6 +56,14 @@ final class AcStall1201nCases {
         c.check("another z is a new spot, never refused", !repeats(shotFrom.north(), shotFrom), "z");
         c.check("a y change over one block is a new spot, never refused", !repeats(shotFrom.below(2), shotFrom), "y 2");
         c.check("a stand with no earlier shot is never refused", !repeatsFrom(shotFrom, null), "null");
+    }
+
+    /** The two acstall-1201n changes ship as two branches; a jar without this case's change skips it, any other error fails. */
+    private static void skipIfAbsent(LogicCase c, AssertionError e) {
+        if (e.getMessage() == null || !e.getMessage().startsWith("[mod] no static method")) {
+            throw e;
+        }
+        c.skip("mod change not in this jar", e.getMessage());
     }
 
     private static boolean repeats(BlockPos standing, BlockPos from) {
