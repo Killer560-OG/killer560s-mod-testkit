@@ -128,7 +128,7 @@ public final class SameTick implements AutoCloseable {
         int k = tick++;
         java.util.function.BooleanSupplier fw = forceWhen;
         boolean byForce = fw != null && fw.getAsBoolean();   // read every tick: the supplier may count
-        if (!byForce && (k % every != 0 || freeEvery > 0 && (k / every) % freeEvery == freeEvery - 1 && !(keepWhen != null && keepWhen.getAsBoolean()))) return;
+        if (!byForce && (every == Integer.MAX_VALUE || k % every != 0 || freeEvery > 0 && (k / every) % freeEvery == freeEvery - 1 && !(keepWhen != null && keepWhen.getAsBoolean()))) return;
         if (left == 0 || (heldOnly && heldSlot() != slotA && heldSlot() != slotB)) return;
         if (left > 0) left--;
         injecting = true;
@@ -245,8 +245,9 @@ public final class SameTick implements AutoCloseable {
             java.lang.reflect.Method use = Minecraft.class.getDeclaredMethod("startUseItem");
             use.setAccessible(true);
             use.invoke(mc);
+            if (gapMs > 0) Thread.sleep(gapMs); // a slow tick: his movement packet follows later than GrimAC's 15 ms lend
             done++;
-        } catch (ReflectiveOperationException e) {
+        } catch (ReflectiveOperationException | InterruptedException e) {
             throw new AssertionError("USE_CLICK: " + e, e);
         } finally {
             injecting = false;
@@ -429,6 +430,14 @@ public final class SameTick implements AutoCloseable {
     /** His action also goes in on every tick {@code c} holds (client thread, asked once a tick), whatever {@code every} says; null = never. */
     public SameTick forceWhen(java.util.function.BooleanSupplier c) {
         forceWhen = c;
+        return this;
+    }
+
+    private volatile int gapMs;
+
+    /** USE_CLICK: the client thread stalls this long right after his click, so the tick's movement packet leaves that much later. */
+    public SameTick gapMs(int ms) {
+        gapMs = ms;
         return this;
     }
 

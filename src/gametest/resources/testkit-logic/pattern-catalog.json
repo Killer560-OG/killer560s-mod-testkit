@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-02T08:28:18",
- "modSource": "lane-argrimcombo-1202",
- "modGitSha": "83a3f33142f26de26cf87b553a5ab438eb9214ee",
+ "generatedAt": "2026-12-02T17:30:10",
+ "modSource": "lane-arweapon-both-1201",
+ "modGitSha": "888fa8b4d9130de9841a4587e01a349132d0917e",
  "modSourceDirty": false,
  "count": 1004,
  "byKind": {
