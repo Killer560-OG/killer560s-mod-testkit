@@ -74,6 +74,7 @@ final class PriceTooltipCases {
             + "art_of_war_count:1,ability_scroll:[\"WITHER_SHIELD_SCROLL\"],"
             + "gems:{COMBAT_0:\"PERFECT\",COMBAT_0_gem:\"SAPPHIRE\",unlocked_slots:[\"COMBAT_0\"]}}]";
     static final String DIAMONDS = "minecraft:diamond[custom_data={id:\"ENCHANTED_DIAMOND\"}]";
+    static final String VALKYRIE = "minecraft:iron_sword[custom_data={id:\"VALKYRIE\"}]";
     static final String LEGACY_DATE = "minecraft:iron_sword[custom_data={id:\"HYPERION\",timestamp:\"4/24/26 12:00 PM\"}]";
 
     static void register(Session s) {
@@ -82,6 +83,7 @@ final class PriceTooltipCases {
         MenuSuite.test(s, "1752-menu-pricetip-obtained", PriceTooltipCases::obtained);
         MenuSuite.test(s, "1753-menu-pricetip-off", PriceTooltipCases::off);
         MenuSuite.test(s, "1754-menu-pricetip-shot", PriceTooltipCases::shot);
+        MenuSuite.test(s, "1202-menu-pricetip-museum", PriceTooltipCases::museum);
         MenuSuite.test(s, "1104-pricetip-recomb", PriceTooltipCases::recomb);
         MenuSuite.test(s, "1104-pricetip-pet", PriceTooltipCases::pet);
     }
@@ -186,6 +188,8 @@ final class PriceTooltipCases {
             + "{\"type\":\"ITEM\",\"item_id\":\"FLAWLESS_SAPPHIRE_GEM\",\"amount\":1},"
             + "{\"type\":\"ITEM\",\"item_id\":\"FLAWLESS_RUBY_GEM\",\"amount\":1},"
             + "{\"type\":\"ITEM\",\"item_id\":\"FLAWLESS_AMETHYST_GEM\",\"amount\":1}]}]},"
+            + "{\"id\":\"VALKYRIE\",\"name\":\"Valkyrie\",\"material\":\"IRON_SWORD\","
+            + "\"museum_data\":{\"donation_xp\":5,\"category\":\"COMBAT\",\"parent\":{\"VALKYRIE\":\"HYPERION\"}}},"
             + "{\"id\":\"ENCHANTED_DIAMOND\",\"name\":\"Enchanted Diamond\",\"material\":\"DIAMOND\",\"npc_sell_price\":1280}"
             + "]}";
 
@@ -322,6 +326,37 @@ final class PriceTooltipCases {
             shift(null);
             Mod.staticCall(MUSEUM, "clearForTest");
             ItemCases.clear(c, 0, 1, 2);
+        }
+    }
+
+    /** Donated-status line: an upgrade donated stands for the item under it, borrowed reads Borrowed, an unknown or absent museum never reads Not Donated. */
+    static void museum(Session c) throws Exception {
+        String uuid = "0123456789abcdef0123456789abcdef";
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c); Fake fake = loadPrices(c, cfg)) {
+            shift(false);
+            ItemStack valk = give(c, 0, VALKYRIE);
+            // Hypixel's museum answer: the member's items keyed by what was donated (Valkyrie's parent is Hyperion).
+            Mod.staticCall(MUSEUM, "setDonated", Set.of("HYPERION"));
+            List<String> up = priceLines(c, valk);
+            c.check(up.contains("§eMuseum (Combat): §bDonated"), "Hyperion donated, Valkyrie hover: " + up);
+            ItemStack hype = give(c, 1, HYPERION);
+            Mod.staticCall(MUSEUM, "applyJson", "{\"" + uuid + "\":{\"items\":{\"VALKYRIE\":{\"donated_time\":1}}}}", uuid);
+            List<String> low = priceLines(c, hype);
+            c.check(low.contains("§eMuseum (Combat): §cNot Donated"), "Valkyrie donated does not cover Hyperion above it: " + low);
+            Mod.staticCall(MUSEUM, "applyJson", "{\"" + uuid + "\":{\"items\":{\"HYPERION\":{\"borrowing\":true}}}}", uuid);
+            List<String> bor = priceLines(c, hype);
+            c.check(bor.contains("§eMuseum (Combat): §eBorrowed"), "borrowed Hyperion: " + bor);
+            Mod.staticCall(MUSEUM, "applyJson", "{\"" + uuid + "\":{\"items\":{}}}", uuid);
+            List<String> none = priceLines(c, hype);
+            c.check(none.contains("§eMuseum (Combat): §cNot Donated"), "empty museum: " + none);
+            // No entry for this player (museum API off or never opened): unknown, so the line shows only the category.
+            Mod.staticCall(MUSEUM, "applyJson", "{\"ffffffffffffffffffffffffffffffff\":{\"items\":{}}}", uuid);
+            List<String> unknown = priceLines(c, hype);
+            c.check(unknown.contains("§eMuseum (Combat)"), "no museum data for you: " + unknown);
+        } finally {
+            shift(null);
+            Mod.staticCall(MUSEUM, "clearForTest");
+            ItemCases.clear(c, 0, 1);
         }
     }
 
