@@ -157,7 +157,7 @@ final class HxHopHisClick1202Cases {
     /** What shared a GrimAC tick (a window of packets closed by the movement packet) with his block click. */
     private static final class Tally {
         boolean blk, hop, cont, acc, echoNext, movedSinceEnd;
-        int blkWin, withHop, withCont, withAcc, hops;
+        int blkWin, withHop, withCont, withAcc, hops, rode; // rode: his clicks made with the warp item
 
         synchronized int hops() { return hops; }
 
@@ -170,6 +170,7 @@ final class HxHopHisClick1202Cases {
                 acc = true;
             } else if (p instanceof ServerboundUseItemOnPacket) {
                 blk = true;
+                if (mc.player != null && mc.player.getInventory().getSelectedSlot() == 2) rode++;
             } else if (p instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket) {
                 cont = true;
             } else if (p instanceof ServerboundUseItemPacket && mc.player != null
@@ -293,6 +294,7 @@ final class HxHopHisClick1202Cases {
             c.note("warp items the anticheat's resync wrote into his stick's slot, refused: " + dev.testkit.harness.GhostSlot.refused);
             c.check(!after.isEmpty(), "no hop was held through a burst of his clicks (nothing tested)");
             c.check(after.stream().allMatch(k -> k <= HOP_WITHIN), "a held hop went later than " + HOP_WITHIN + " ticks after his last click: " + after);
+            c.check(t.rode == 0, t.rode + " of his block clicks went with the warp item in hand, not his stick");
             c.check(landed >= 3, "only " + landed + " warp(s) landed (nothing tested)");
             c.check(blkWin >= 5, "his block click shared only " + blkWin + " tick(s) of the wire (nothing tested)");
             if (kind.equals("container")) c.check(withCont >= 3, "only " + withCont + " tick(s) carried his block click and his container click together");
