@@ -1,0 +1,354 @@
+package dev.testkit.gametest.hx;
+
+import dev.testkit.compat.McCompat;
+import dev.testkit.compat.McKeys;
+import dev.testkit.gametest.LogTap;
+import dev.testkit.gametest.mod.Mod;
+
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static dev.testkit.gametest.hx.HxKit.*;
+
+/**
+ * 1126-hx-qol-* (mod branch qol-port-1126, killer560 2026-11-26: "do the recommended."): Calculator, Wiki Lookup, Chat
+ * Mention Alert, Reminders and Item Pickup Log, ported from staging-qol-3. Each case asserts the feature ACTED (the
+ * answer line, the URL handed to the open hook, the title, the fired reminder, the HUD row) and that a fresh config has
+ * every switch OFF.
+ */
+final class HxQolPort1126Cases {
+
+    private static final String CALC = "qol.CalculatorConfig";
+    private static final String CALC_F = "qol.CalculatorFeature";
+    private static final String WIKI = "qol.WikiLookupConfig";
+    private static final String WIKI_F = "qol.WikiLookupFeature";
+    private static final String MENT = "qol.MentionAlertConfig";
+    private static final String MENT_F = "qol.MentionAlertFeature";
+    private static final String REM = "qol.RemindersConfig";
+    private static final String REM_F = "qol.RemindersFeature";
+    private static final String PICK = "qol.PickupLogConfig";
+    private static final String PICK_F = "qol.PickupLogFeature";
+
+    private HxQolPort1126Cases() {
+    }
+
+    static void register(Session s) {
+        s.test("1126-hx-qol-calc", HxQolPort1126Cases::calc);
+        s.test("1126-hx-qol-wiki", HxQolPort1126Cases::wiki);
+        s.test("1126-hx-qol-mention", HxQolPort1126Cases::mention);
+        s.test("1126-hx-qol-remind", HxQolPort1126Cases::remind);
+        s.test("1126-hx-qol-pickup", HxQolPort1126Cases::pickup);
+    }
+
+    private static boolean flag(Session c, String cfg, String getter) {
+        return c.onClient(mc -> (Boolean) Mod.call(Mod.staticCall(cfg, "getInstance"), getter));
+    }
+
+    private static void onSkyblock(Session c) {
+        sidebar(c, "template", "hub");
+        c.hx().tab(List.of("Area: Hub", "Profile: Test", ""), null, null);
+        c.waitUntil("on SkyBlock", mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isOnSkyblock"), 200);
+    }
+
+    private static ItemStack sb(net.minecraft.world.item.Item base, String id, String name, String modifier) {
+        ItemStack s = new ItemStack(base);
+        CompoundTag tag = new CompoundTag();
+        tag.putString("id", id);
+        if (modifier != null) {
+            tag.putString("modifier", modifier);
+        }
+        s.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        s.set(DataComponents.CUSTOM_NAME, Component.literal(name));
+        return s;
+    }
+
+    // ---- Calculator -------------------------------------------------------------------------------------------------
+
+    private static void setSign(Session c, int line, String text) {
+        c.ctx().runOnClient(mc -> {
+            try {
+                java.lang.reflect.Field f = AbstractSignEditScreen.class.getDeclaredField("messages");
+                f.setAccessible(true);
+                ((String[]) f.get(McCompat.screen(mc)))[line] = text;
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
+    private static void calc(Session c) {
+        c.check(!flag(c, CALC, "isEnabled") && !flag(c, CALC, "isCommand") && !flag(c, CALC, "isSignPreview"),
+                "a fresh Calculator config has a switch ON");
+        // Off: /calc goes to the server as typed and nothing is worked out.
+        long mark = LogTap.mark();
+        type(c, "/calc 2.5m*3");
+        awaitCommand(c, "calc 2.5m*3", 60);
+        c.check(logLines(mark, "7,500,000").isEmpty(), "Calculator OFF answered in chat");
+
+        try (Settings set = new Settings(c).with(CALC, "Enabled", true).with(CALC, "Command", true)
+                .with(CALC, "SignPreview", true)) {
+            int a0 = c.onClient(mc -> (Integer) Mod.staticCall(CALC_F, "answered"));
+            long m2 = LogTap.mark();
+            int cmds0 = commandsStarting(c, "calc").size();
+            type(c, "/calc 2.5m*3");
+            c.waitUntil("an answer", mc -> (Integer) Mod.staticCall(CALC_F, "answered") == a0 + 1, 60);
+            c.check(!logLines(m2, "[CHAT]", "7,500,000").isEmpty(), "no '= 7,500,000' chat line: " + logSince(m2));
+            c.check(commandsStarting(c, "calc").size() == cmds0, "an answered /calc also went to the server");
+            type(c, "/calc (1b-250m)/4");
+            c.waitUntil("a second answer", mc -> (Integer) Mod.staticCall(CALC_F, "answered") == a0 + 2, 60);
+            c.check(!logLines(m2, "187,500,000").isEmpty(), "no 187,500,000 line");
+            type(c, "/calc 2+*");
+            c.waitUntil("a refusal line", mc -> !logLines(m2, "Cannot work out").isEmpty(), 60);
+            c.check((Integer) c.onClient(mc -> (Integer) Mod.staticCall(CALC_F, "answered")) == a0 + 2, "a bad expression counted");
+
+            // The sign: an expression shows its value above the sign, a plain number shows nothing.
+            c.ctx().runOnClient(mc -> {
+                var player = mc.player;
+                SignBlockEntity sign = new SignBlockEntity(player.blockPosition(), Blocks.OAK_SIGN.defaultBlockState());
+                sign.setLevel(mc.level);
+                sign.setAllowedPlayerEditor(player.getUUID());
+                McCompat.setScreen(mc, McCompat.signEditScreen(sign, true, false));
+            });
+            c.waitUntil("the sign screen", mc -> McCompat.screen(mc) instanceof AbstractSignEditScreen, 60);
+            setSign(c, 0, "2.5m*3");
+            c.waitUntil("the preview '7,500,000'", mc -> "7,500,000".equals(Mod.staticCall(CALC_F, "lastPreview")), 60);
+            setSign(c, 0, "12345");
+            c.waitUntil("no preview for a plain number", mc -> Mod.staticCall(CALC_F, "lastPreview") == null, 60);
+            setSign(c, 0, "2.5m*3");
+            c.waitUntil("the preview again", mc -> "7,500,000".equals(Mod.staticCall(CALC_F, "lastPreview")), 60);
+            c.ctx().runOnClient(mc -> Mod.set(CALC, "setSignPreview", false));
+            c.waitUntil("no preview with Sign Preview off", mc -> Mod.staticCall(CALC_F, "lastPreview") == null, 60);
+            c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
+        }
+    }
+
+    // ---- Wiki Lookup ------------------------------------------------------------------------------------------------
+
+    private static void hoverSlot(Session c, int slot) {
+        double[] g = c.onClient(mc -> {
+            AbstractContainerScreen<?> s = (AbstractContainerScreen<?>) McCompat.screen(mc);
+            var sl = s.getMenu().slots.get(slot);
+            return new double[]{((Number) Mod.field(s, "leftPos")).doubleValue() + sl.x + 8,
+                    ((Number) Mod.field(s, "topPos")).doubleValue() + sl.y + 8, mc.getWindow().getGuiScale()};
+        });
+        c.ctx().getInput().setCursorPos(g[0] * g[2], g[1] * g[2]);
+        c.ctx().waitTicks(6);
+        c.check(c.onClient(mc -> Mod.field(McCompat.screen(mc), "hoveredSlot") != null), "no slot hovered at slot " + slot);
+    }
+
+    private static int opened(Session c) {
+        return c.onClient(mc -> (Integer) Mod.staticCall(WIKI_F, "opened"));
+    }
+
+    private static String url(Session c) {
+        return c.onClient(mc -> (String) Mod.staticCall(WIKI_F, "lastUrl"));
+    }
+
+    private static void wiki(Session c) {
+        c.check(!flag(c, WIKI, "isEnabledRaw") && !flag(c, WIKI, "isChatLine"), "a fresh Wiki Lookup config has a switch ON");
+        c.check("true".equals(System.getProperty("killer560.test.noExternalOpen")), "the no-OS-opens hook is not on");
+        onSkyblock(c);
+        c.ctx().runOnClient(mc -> {
+            var inv = mc.player.getInventory();
+            inv.setItem(9, sb(Items.DIAMOND_SWORD, "ASPECT_OF_THE_END", "§dFabled Aspect of the End §6✪✪", "fabled"));
+            inv.setItem(10, new ItemStack(Items.STONE));
+            ItemStack book = sb(Items.ENCHANTED_BOOK, "ENCHANTED_BOOK", "§9Ultimate Wise V", null);
+            CompoundTag tag = book.get(DataComponents.CUSTOM_DATA).copyTag();
+            CompoundTag ench = new CompoundTag();
+            ench.putInt("ultimate_wise", 5);
+            tag.put("enchantments", ench);
+            book.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+            inv.setItem(11, book);
+            inv.setItem(12, sb(Items.PLAYER_HEAD, "PET", "§7[Lvl 100] §6Ender Dragon", null));
+            McCompat.setScreen(mc, new InventoryScreen(mc.player));
+        });
+        c.waitUntil("the inventory", mc -> McCompat.screen(mc) instanceof InventoryScreen, 60);
+        c.ctx().waitTicks(5);
+        hoverSlot(c, 9);
+        int n0 = opened(c);
+        // Off: the key does nothing.
+        c.ctx().getInput().pressKey(McKeys.nat(293));
+        c.ctx().waitTicks(8);
+        c.check(opened(c) == n0, "Wiki Lookup OFF opened a page");
+
+        try (Settings set = new Settings(c).with(WIKI, "Enabled", true)) {
+            long mark = LogTap.mark();
+            c.ctx().getInput().pressKey(McKeys.nat(293));
+            c.waitUntil("a page for the sword", mc -> opened(c) == n0 + 1, 40);
+            c.check("https://hypixelskyblock.minecraft.wiki/w/Special:Search?search=Aspect+of+the+End".equals(url(c)),
+                    "url " + url(c));
+            c.check(!logLines(mark, "would open").isEmpty() || !logLines(mark, "TestHook").isEmpty(),
+                    "the open hook logged nothing: " + logSince(mark));
+            hoverSlot(c, 11);
+            c.ctx().getInput().pressKey(McKeys.nat(293));
+            c.waitUntil("a page for the book", mc -> opened(c) == n0 + 2, 40);
+            c.check(url(c).endsWith("search=Ultimate+Wise"), "book url " + url(c));
+            hoverSlot(c, 12);
+            c.ctx().getInput().pressKey(McKeys.nat(293));
+            c.waitUntil("a page for the pet", mc -> opened(c) == n0 + 3, 40);
+            c.check(url(c).endsWith("search=Ender+Dragon+Pet"), "pet url " + url(c));
+            hoverSlot(c, 10);
+            c.ctx().getInput().pressKey(McKeys.nat(293));
+            c.ctx().waitTicks(8);
+            c.check(opened(c) == n0 + 3, "an item with no Skyblock id opened a page: " + url(c));
+            try (Settings s2 = new Settings(c).with(WIKI, "Wiki", Mod.enumValue("qol.WikiLookupConfig$Wiki", "OFFICIAL"))) {
+                hoverSlot(c, 9);
+                c.ctx().getInput().pressKey(McKeys.nat(293));
+                c.waitUntil("an official page", mc -> opened(c) == n0 + 4, 40);
+                c.check("https://wiki.hypixel.net/index.php?search=Aspect+of+the+End".equals(url(c)), "official url " + url(c));
+            }
+        } finally {
+            c.ctx().runOnClient(mc -> {
+                McCompat.setScreen(mc, null);
+                for (int i = 9; i <= 12; i++) {
+                    mc.player.getInventory().setItem(i, ItemStack.EMPTY);
+                }
+            });
+        }
+    }
+
+    // ---- Chat Mention Alert -----------------------------------------------------------------------------------------
+
+    private static int mentions(Session c) {
+        return c.onClient(mc -> (Integer) Mod.staticCall(MENT_F, "mentions"));
+    }
+
+    private static void mention(Session c) {
+        c.check(!flag(c, MENT, "isEnabledRaw") && !flag(c, MENT, "isParty") && !flag(c, MENT, "isGuild")
+                        && !flag(c, MENT, "isCoop") && !flag(c, MENT, "isPrivateMessages") && !flag(c, MENT, "isAllChat")
+                        && !flag(c, MENT, "isTitle") && !flag(c, MENT, "isSound"),
+                "a fresh Chat Mention Alert config has a switch ON");
+        onSkyblock(c);
+        String me = self(c);
+        String partyLine = "§9Party §8> §b[MVP§c+§b] HxMateA§f: hello " + me + "!";
+        int m0 = mentions(c);
+        c.hx().chat(partyLine);
+        c.ctx().waitTicks(10);
+        c.check(mentions(c) == m0, "Chat Mention Alert OFF alerted");
+
+        try (Settings set = new Settings(c).with(MENT, "Enabled", true).with(MENT, "Party", true)
+                .with(MENT, "AllChat", true).with(MENT, "Title", true).with(MENT, "Sound", false)
+                .with(MENT, "ExtraWords", "nick")) {
+            c.hx().chat(partyLine);
+            c.waitUntil("a mention", mc -> mentions(c) == m0 + 1, 40);
+            c.check("HxMateA".equals(c.onClient(mc -> (String) Mod.staticCall(MENT_F, "lastSender"))), "sender");
+            String t = c.onClient(mc -> (String) Mod.staticCall(MENT_F, "lastTitle"));
+            c.check(t != null && t.contains("HxMateA"), "title " + t);
+            // An extra word, whole word only, ignoring capitals.
+            c.hx().chat("§7[VIP] HxEvil§f: hey NICK come here");
+            c.waitUntil("an all-chat extra word", mc -> mentions(c) == m0 + 2, 40);
+            c.hx().chat("§7[VIP] HxEvil§f: " + me + "ie and nickel are not names");
+            // Your own line, a channel that is off, a server line and a forged rank prefix never count.
+            c.hx().chat("§9Party §8> §b[MVP§c+§b] " + me + "§f: I said " + me);
+            c.hx().chat("§2Guild > §b[MVP§c+§b] HxMateA§f: " + me + " guild line");
+            c.hx().chat("§eThe server says " + me + " won");
+            c.ctx().waitTicks(25);
+            c.check(mentions(c) == m0 + 2, "a line that must not count alerted, or one that must did not: " + (mentions(c) - m0));
+        }
+    }
+
+    // ---- Reminders --------------------------------------------------------------------------------------------------
+
+    private static int fired(Session c) {
+        return c.onClient(mc -> (Integer) Mod.staticCall(REM_F, "fired"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static int pending(Session c) {
+        return c.onClient(mc -> ((List<Object>) Mod.call(Mod.cfg(REM), "reminders")).size());
+    }
+
+    private static void remind(Session c) throws Exception {
+        c.check(!flag(c, REM, "isEnabled") && !flag(c, REM, "isTitle") && !flag(c, REM, "isSound"),
+                "a fresh Reminders config has a switch ON");
+        type(c, "/remind 3s from the server");
+        awaitCommand(c, "remind 3s from the server", 60);
+        c.check(pending(c) == 0, "Reminders OFF kept a reminder");
+
+        Path list = c.onClient(mc -> (Path) Mod.field(REM, "LIST_PATH"));
+        try (Settings set = new Settings(c).with(REM, "Enabled", true).with(REM, "Title", true).with(REM, "Sound", false)) {
+            long mark = LogTap.mark();
+            int f0 = fired(c);
+            type(c, "/remind abc nope");
+            c.waitUntil("a not-a-time line", mc -> !logLines(mark, "is not a time").isEmpty(), 60);
+            c.check(pending(c) == 0, "a bad time made a reminder");
+            type(c, "/remind 3s check the forge");
+            c.waitUntil("a reminder kept", mc -> pending(c) == 1, 60);
+            c.check(Files.exists(list) && Files.readString(list, StandardCharsets.UTF_8).contains("check the forge"),
+                    "the list file does not hold the reminder");
+            // A reload (a profile apply, a restart) keeps it.
+            // load() re-reads the config file, so the switches set above must be on disk, as a profile apply leaves them.
+            c.ctx().runOnClient(mc -> Mod.call(Mod.cfg(REM), "save"));
+            c.ctx().runOnClient(mc -> Mod.staticCall(REM, "load"));
+            c.check(pending(c) == 1, "a config reload lost the reminder: " + pending(c));
+            c.waitUntil("the reminder going off", mc -> fired(c) == f0 + 1, 200);
+            c.check("check the forge".equals(c.onClient(mc -> (String) Mod.staticCall(REM_F, "lastFired"))), "text");
+            c.check("§eReminder".equals(c.onClient(mc -> (String) Mod.staticCall(REM_F, "lastTitle"))), "no title");
+            c.check(!logLines(mark, "[CHAT]", "Reminder: check the forge").isEmpty(), "no chat line: " + logSince(mark));
+            c.check(pending(c) == 0, "a fired reminder stayed");
+
+            // One that came due while the game was closed goes off once a world is loaded again.
+            long due = System.currentTimeMillis() - 60_000;
+            Files.createDirectories(list.getParent());
+            Files.writeString(list, "{\"reminders\":[{\"dueMs\":" + due + ",\"text\":\"while closed\"}]}", StandardCharsets.UTF_8);
+            c.ctx().runOnClient(mc -> Mod.staticCall(REM, "load"));
+            c.waitUntil("the overdue reminder", mc -> fired(c) == f0 + 2, 100);
+            c.check("while closed".equals(c.onClient(mc -> (String) Mod.staticCall(REM_F, "lastFired"))), "overdue text");
+
+            type(c, "/remind 1h later");
+            c.waitUntil("a long reminder kept", mc -> pending(c) == 1, 60);
+            type(c, "/remind clear");
+            c.waitUntil("cleared", mc -> pending(c) == 0, 60);
+        }
+    }
+
+    // ---- Item Pickup Log --------------------------------------------------------------------------------------------
+
+    @SuppressWarnings("unchecked")
+    private static List<String> lines(Session c) {
+        return c.onClient(mc -> (List<String>) Mod.staticCall(PICK_F, "lines"));
+    }
+
+    private static void pickup(Session c) {
+        c.check(!flag(c, PICK, "isEnabledRaw") && !flag(c, PICK, "isShowRemoved") && !flag(c, PICK, "isCountMenuMoves"),
+                "a fresh Item Pickup Log config has a switch ON");
+        onSkyblock(c);
+        c.ctx().runOnClient(mc -> mc.player.getInventory().setItem(20, ItemStack.EMPTY));
+        c.ctx().runOnClient(mc -> mc.player.getInventory().setItem(20, new ItemStack(Items.COAL, 5)));
+        c.ctx().waitTicks(10);
+        c.check(lines(c).isEmpty(), "Item Pickup Log OFF logged: " + lines(c));
+        c.ctx().runOnClient(mc -> mc.player.getInventory().setItem(20, ItemStack.EMPTY));
+
+        try (Settings set = new Settings(c).with(PICK, "Enabled", true).with(PICK, "ShowRemoved", true)) {
+            c.ctx().runOnClient(mc -> Mod.staticCall(PICK_F, "reset"));
+            c.ctx().waitTicks(6);
+            c.ctx().runOnClient(mc -> mc.player.getInventory().setItem(20, new ItemStack(Items.COAL, 5)));
+            c.waitUntil("a +5 row", mc -> lines(c).stream().anyMatch(l -> l.contains("+5")), 40);
+            c.ctx().runOnClient(mc -> mc.player.getInventory().setItem(20, new ItemStack(Items.COAL, 8)));
+            c.waitUntil("the same item adds to its row (+8)", mc -> lines(c).stream().anyMatch(l -> l.contains("+8")), 40);
+            c.waitUntil("the HUD drew the rows", mc -> !((List<?>) Mod.staticCall(PICK_F, "drawn")).isEmpty(), 80);
+            c.ctx().runOnClient(mc -> mc.player.getInventory().setItem(20, ItemStack.EMPTY));
+            c.waitUntil("a -8 row", mc -> lines(c).stream().anyMatch(l -> l.contains("-8")), 40);
+            try (Settings s2 = new Settings(c).with(PICK, "ShowRemoved", false)) {
+                c.ctx().waitTicks(4);
+                c.check(lines(c).stream().noneMatch(l -> l.contains("-8")), "Show Removed Items OFF still lists a removal: " + lines(c));
+            }
+            c.ctx().runOnClient(mc -> Mod.staticCall(PICK_F, "reset"));
+            c.waitUntil("Clear Pickup Log", mc -> lines(c).isEmpty(), 20);
+        }
+    }
+}
