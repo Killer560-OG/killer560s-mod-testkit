@@ -261,16 +261,16 @@ public class SimMushroomNoWayOut1202Tests implements FabricClientGameTest {
         int id = room.id();
         // His pocket is a closed cell a few blocks off the start node. The sim room's own walls do not match his capture
         // there, so the cell is built: a stone shell five blocks east of the start node's block, two air cells inside.
-        BlockPos node = ctx.computeOnClient(mc -> {
+        BlockPos goal = ctx.computeOnClient(mc -> {
             Object rr = ModUnderTest.staticCall(AR, "roomRoute", new Class<?>[]{SimTrapRoutes1121Tests.layoutClass(),
                     int.class}, new Object[]{ModUnderTest.staticCall(LAYOUT, "capture"), id});
             return rr == null ? null : (BlockPos) ModUnderTest.call(rr, "goal", new Class<?>[0], new Object[0]);
         });
-        if (node == null) {
+        if (goal == null) {
             failures.add("Banners' start node has no etherwarpable block - not a reproduction");
             return;
         }
-        BlockPos cell = node.offset(5, 1, 0);
+        BlockPos cell = goal.offset(5, 1, 0);
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
             server.execute(() -> {
