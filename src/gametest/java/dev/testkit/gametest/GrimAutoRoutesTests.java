@@ -8418,11 +8418,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         // server puts him back on the block), and from the walk's first tick every click ended the walk (93 corrections,
         // 600 ticks, the cast never reached; 11-27 run). The same-tick part is the cast on arrival beside his click.
         acArmLine = act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? "ended - in reach of" : null;
+        acHitHusk = act == dev.testkit.gametest.SameTick.Act.ATTACK;
         try {
             caseAutoClearHype(c, act, second, false, true, "- walking (");
         } finally {
             acTripPrice = 0;
             acArmLine = null;
+            acHitHusk = false;
         }
         long[] after = walkCounts(c, sw);
         if (before[0] < 0 || after[0] < 0) {
@@ -8455,6 +8457,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /** The log line that arms his action in the walk row instead of the walk's own start line; null = the walk line. */
     private static String acArmLine;
+    /** Walk rows: his attack lands on a real mob (an Interaction is not attackable, so vanilla gives no sprint-attack slowdown and GrimAC expects one: Simulation .027 on origin too). */
+    private static boolean acHitHusk;
+    private static String hitTarget() {
+        return acHitHusk ? "execute at @a[limit=1] run summon husk ~ ~-1.5 ~ {NoAI:1b,Silent:1b,Health:2048f,Tags:[\"achypehit\"],"
+                + "attributes:[{id:\"minecraft:scale\",base:5},{id:\"minecraft:max_health\",base:2048}],"
+                + "active_effects:[{id:\"minecraft:fire_resistance\",duration:99999,show_particles:0b}]}"
+                : "execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,Tags:[\"achypehit\"]}";
+    }
     /** Trip price every plan row starts from (0 = none learned); the walk row prices every etherwarp trip out. */
     private static double acTripPrice;
     /** 62-argrim-1125-plan-moved: the server puts him in the middle of the arena when the plan's first etherwarp lands. */
@@ -8552,8 +8562,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         String armLine = acArmLine != null ? acArmLine : tripArm != null ? tripArm : plan ? " step(s) ~" : chain ? "[AutoClear] Wither Impact chain"
                 : "[AutoClear] Wither Impact";
         if (hits && armed) {
-            c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,"
-                    + "Tags:[\"achypehit\"]}");
+            c.server().command(hitTarget());
             ctx.waitTicks(2);
         }
         if (useFirst) {
