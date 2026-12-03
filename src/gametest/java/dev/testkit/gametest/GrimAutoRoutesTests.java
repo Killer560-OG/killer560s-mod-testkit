@@ -830,12 +830,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-crypt", GrimAutoRoutesTests::caseCrypt);
             s.test("62-argrim-1015-cryptaim", GrimAutoRoutesTests::caseCryptAim); // crypt-aim-1015
             // mineslever-1202 (written out for a ready line's preflight): 62-argrim-1202-cryptlever,
-            // 62-argrim-1202-cryptlever-same-useclick, 62-argrim-1202-cryptlever-same-attack, 62-argrim-1202-cryptlever-same-swap,
+            // 62-argrim-1202-cryptlever-same-useclick, 62-argrim-1202-cryptlever-same-dig, 62-argrim-1202-cryptlever-same-swap,
             // 62-argrim-1202-cryptlever-same-openclick, 62-argrim-1202-cryptlever-same-tp, 62-argrim-1202-cryptlever-second,
             // 62-argrim-1202-cryptlever-chest, 62-argrim-1202-cryptlever-skull
             if (dev.testkit.gametest.mod.Mod.isCheat()) {
                 for (Object[] lc : new Object[][]{{"", "lever", null}, {"-same-useclick", "lever", dev.testkit.gametest.SameTick.Act.USE_CLICK},
-                        {"-same-attack", "lever", dev.testkit.gametest.SameTick.Act.ATTACK}, {"-same-swap", "lever", dev.testkit.gametest.SameTick.Act.SWAP},
+                        {"-same-dig", "lever", dev.testkit.gametest.SameTick.Act.DIG}, {"-same-swap", "lever", dev.testkit.gametest.SameTick.Act.SWAP},
                         {"-same-openclick", "lever", dev.testkit.gametest.SameTick.Act.OPEN_CLICK}, {"-same-tp", "lever", dev.testkit.gametest.SameTick.Act.TP},
                         {"-second", "lever", null}, {"-chest", "chest", null}, {"-skull", "player_head", null}}) {
                     s.test("62-argrim-1202-cryptlever" + lc[0], c -> caseCryptLeverGrim(c, (String) lc[1],
@@ -9725,9 +9725,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 writeRoute(ctx, List.of(crypt));
                 ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
                 if (act != null) {
-                    st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
-                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8));
+                    // Every few ticks, from the tick the route runs: a right click every tick keeps vanilla's use delay up so the
+                    // held cast never goes out, and a click while he still walks in is his own (inventory walk) flag.
+                    int every = act == dev.testkit.gametest.SameTick.Act.SWAP ? 7 : act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? 5 : 3;
+                    st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, every,
+                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8)
+                            .armedBy(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
                 }
+                ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteRunMemory", "reset"));
                 long m = LogTap.mark();
                 startSampling(ctx);
                 walkOnto(ctx, 14.5, 11.5, 14, 14);
@@ -9735,7 +9740,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 if (act == dev.testkit.gametest.SameTick.Act.TP) {
                     for (int k = 0; k < 3; k++) {
                         ctx.waitTicks(6);
-                        c.server().command("tp @a ~ ~ ~");
+                        c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                     }
                 }
                 ctx.waitTicks(24);

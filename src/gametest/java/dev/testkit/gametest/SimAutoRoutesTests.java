@@ -7541,6 +7541,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         try {
             for (int i = 0; i < under.length; i++) {
                 int x = 5 + i * 3;
+                forgetRunMemory(ctx);   // an earlier case in the session may have met this node already
                 clearCryptMobs(ctx);
                 setBlocks(ctx, Map.of(new int[]{x, F, 16}, under[i]));
                 ctx.waitTicks(5);
