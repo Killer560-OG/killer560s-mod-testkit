@@ -43,6 +43,15 @@ public class SimFirstTripPrerun1126Tests implements FabricClientGameTest {
 
     private static final String NONE_CASE = "1126-sim-ac-firsttrip-prerun";
     private static final String DOOR_CASE = "1126-sim-ac-firsttrip-prerun-door";
+    private static final String FLOORS_CASE = "1202-sim-ac-firsttrip-floors";
+    /**
+     * Seeds found by 1202-sim-ac-seedscan (800 layouts, recency emptied): the first four make a floor of 23 rooms and 22 doors
+     * whose blood door is cell 113 (the floor of the 12-02 failure), the last two have it at cell 67 (the floor origin passed).
+     */
+    private static final long[] FLOORS_SEEDS = {12020138L, 12020213L, 12020527L, 12020627L, 12020019L, 12020172L};
+    private static final int FLOORS = FLOORS_SEEDS.length;
+    private static final String SCAN_CASE = "1202-sim-ac-seedscan";
+    private static final int SCAN_SEEDS = 800;
     private static final String SIM_RUN = "com.killer560.hub.roomsim.SimRun";
     private static final String EXECUTOR = "com.killer560.hub.livemap.autoclear.ClearExecutor";
     private static final String PILOT = "com.killer560.hub.autosecret.DungeonsAutopilot";
@@ -63,7 +72,7 @@ public class SimFirstTripPrerun1126Tests implements FabricClientGameTest {
         boolean none = !Scenario.skip(NONE_CASE);
         boolean door = !Scenario.skip(DOOR_CASE);
         // "1126-sim-ac-firsttrip-prerun" selects both names (substring match); "-door" alone selects only the door row.
-        if (!none && !door) {
+        if (!none && !door && Scenario.skip(FLOORS_CASE) && Scenario.skip(SCAN_CASE)) {
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -106,6 +115,18 @@ public class SimFirstTripPrerun1126Tests implements FabricClientGameTest {
         if (none) {
             run(ctx, NONE_CASE, "NONE", false, failed);
         }
+        if (!Scenario.skip(SCAN_CASE)) {
+            scan(ctx);
+        }
+        if (!Scenario.skip(FLOORS_CASE)) {
+            // One case per seeded floor, recency emptied: the same floors on every jar, so a branch and origin compare floor by floor.
+            for (int i = 1; i <= FLOORS; i++) {
+                SimGreenStart1122Tests.seedOverride = FLOORS_SEEDS[i - 1];
+                System.out.println("[floors] seed " + SimGreenStart1122Tests.seedOverride + " begin");
+                run(ctx, FLOORS_CASE + "-" + i, "NONE", false, failed);
+            }
+            SimGreenStart1122Tests.seedOverride = 0;
+        }
         if (door) {
             run(ctx, DOOR_CASE, "DOOR", true, failed);
         }
@@ -120,6 +141,52 @@ public class SimFirstTripPrerun1126Tests implements FabricClientGameTest {
         if (!failed.isEmpty()) {
             throw new AssertionError(String.join("; ", failed));
         }
+    }
+
+    /**
+     * Layouts only, no world: plans SCAN_SEEDS F7 floors the way {@link SimGreenStart1122Tests#stage} does (seed set, recency
+     * memory emptied) and prints each seed's blood door cell, room count and door count, so the floors a case needs are found
+     * by property and their seeds hard-coded ({@code FLOORS_SEEDS}).
+     */
+    private static void scan(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomdatabase.RoomDatabase", "ensureLoading"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomdatabase.RoomDatabase", "isReady"), 2400);
+        String fg = "com.killer560.hub.roomsim.SimFloorGen";
+        int[] done = {0};
+        ctx.runOnClient(mc -> {
+            ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRecencyStore", "ensureLoaded");
+            Object f7 = ModUnderTest.enumValue(fg + "$Floor", "F7");
+            for (int i = 1; i <= SCAN_SEEDS; i++) {
+                long seed = 1202_0001L + i;
+                ((java.util.Random) dev.testkit.gametest.mod.Mod.field("roomsim.SimFloorGen", "RNG")).setSeed(seed);
+                ((java.util.Map<?, ?>) dev.testkit.gametest.mod.Mod.field("roomsim.SimFloorLayout", "RECENT")).clear();
+                Object planned = ModUnderTest.staticCall(fg, "plan",
+                        new Class<?>[]{f7.getClass(), int.class, int.class}, new Object[]{f7, 3, 3});
+                if (planned == null) {
+                    System.out.println("[seedscan] seed " + seed + " none");
+                    continue;
+                }
+                Object dec = dev.testkit.gametest.mod.Mod.field(planned, "decoded");
+                int[] doors = (int[]) dev.testkit.gametest.mod.Mod.field(dec, "cellDoor");
+                String[] names = (String[]) dev.testkit.gametest.mod.Mod.field(dec, "nameTable");
+                int blood = -1;
+                int n = 0;
+                for (int c = 0; c < doors.length; c++) {
+                    if (doors[c] != 0) {
+                        n++;
+                    }
+                    if (doors[c] == 3 && blood < 0) {
+                        blood = c;
+                    }
+                }
+                System.out.println("[seedscan] seed " + seed + " blood " + blood + " rooms " + names.length + " doors " + n);
+                done[0]++;
+            }
+        });
+        System.out.println("[" + SCAN_CASE + "] " + (done[0] > 0 ? "PASS" : "FAIL") + " - planned " + done[0] + " of " + SCAN_SEEDS + " floors");
+        Report.caseStarted(SCAN_CASE);
+        Report.caseFinished(SCAN_CASE, done[0] > 0 ? "PASS" : "FAIL", "n/a (singleplayer)", "planned " + done[0] + " floors", List.of(), List.of());
+        SuiteVerdict.finished(SCAN_CASE);
     }
 
     private static void registerHook() {
