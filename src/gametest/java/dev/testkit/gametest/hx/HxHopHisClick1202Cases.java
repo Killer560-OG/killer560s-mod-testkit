@@ -26,8 +26,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 final class HxHopHisClick1202Cases {
 
     private static final int GAP_MS = 40;
-    /** A held right click repeats every 4th tick in vanilla. Every 2nd left the hop no tick to turn and no tick to go: his click puts the look back each time (hopclick-merge-1203). */
-    private static final int HELD_EVERY = 4;
+    /** He clicks 10 a second (every 2nd tick) in bursts of {@link #BURST} ticks with as many free: his clicks go first all through a
+     *  burst (an unpaired click leaves the hop no tick to turn and go), and the hop must go within {@link #HOP_WITHIN} ticks of the last. */
+    private static final int HELD_EVERY = 2;
+    private static final int BURST = 12;
+    private static final int HOP_WITHIN = 8;
 
     private HxHopHisClick1202Cases() {
     }
@@ -152,6 +155,8 @@ final class HxHopHisClick1202Cases {
         boolean blk, hop, cont, acc, echoNext, movedSinceEnd;
         int blkWin, withHop, withCont, withAcc, hops;
 
+        synchronized int hops() { return hops; }
+
         synchronized void on(Packet<?> p, net.minecraft.client.Minecraft mc) {
             boolean move = p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
             boolean echo = echoNext && move;
@@ -184,9 +189,9 @@ final class HxHopHisClick1202Cases {
     }
 
     /**
-     * His block click every other tick (the stall after it as in {@link #run}) while the feature hops, with a second action in the
+     * His block click every other tick in bursts ({@link #BURST}; the stall after it as in {@link #run}) while the feature hops, with a second action in the
      * click's own tick: "second" asks for another hop, "container" opens his inventory, clicks a slot and closes it,
-     * "tp" has the server teleport him every 2 ticks (the accept is the action). The wire tally counts the GrimAC ticks that
+     * "tp" has the server teleport him every tick (the accept is the action). The wire tally counts the GrimAC ticks that
      * carried his block click together with the action. A second hop request is held a tick by the mod behind his queued
      * click on purpose, so for it the count is a note; the other two must share at least one tick.
      */
@@ -216,18 +221,32 @@ final class HxHopHisClick1202Cases {
                 return null;
             });
             int[] n = {0};
+            int[] last = {-1, 0}; // ticks since a burst's last click with a hop held (-1: none), hop uses seen then
+            java.util.List<Integer> after = new java.util.concurrent.CopyOnWriteArrayList<>();
             st = c.onClient(mc -> SameTick.start(SameTick.Act.USE_CLICK, Integer.MAX_VALUE, p -> p instanceof ServerboundUseItemPacket
                     || p instanceof ServerboundPlayerInputPacket in && in.input().shift(), 4, 5));
             SameTick st0 = st;
             c.onClient(mc -> {
                 st0.gapMs(GAP_MS);
                 st0.forceWhen(() -> {
-                    if (n[0]++ % HELD_EVERY != 0) return false;
+                    int at = n[0]++ % (2 * BURST);
+                    if (last[0] >= 0) {
+                        last[0]++;
+                        if (t.hops() > last[1] || last[0] > 2 * BURST) {
+                            after.add(last[0]);
+                            last[0] = -1;
+                        }
+                    }
+                    if (at == BURST - HELD_EVERY && Mod.field("livemap.autoclear.ClearExecutor", "pendingInteract") != null) {
+                        last[0] = 0;
+                        last[1] = t.hops();
+                    }
+                    if (at >= BURST || at % HELD_EVERY != 0) return false;
                     if (kind.equals("second")) {
                         Mod.staticCall(PILOT, "setOn", false);
                         Mod.staticCall(GRS, "testGoal", ends[(legsA.get() + 1) % 2]);
                         Mod.staticCall(PILOT, "setOn", true);
-                    } else if (kind.equals("container") && n[0] % 10 == 1) { // a menu opened every other tick releases the sneak for good: no warp can go
+                    } else if (kind.equals("container") && n[0] % 8 == 1) { // a menu opened every other tick releases the sneak for good: no warp can go
                         dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
                         var menu = mc.player.containerMenu;
                         mc.gameMode.handleContainerInput(menu.containerId, menu.slots.size() - 1, 0,
@@ -246,7 +265,7 @@ final class HxHopHisClick1202Cases {
                     HxGreenWarp1126Cases.go(c, ends[legsA.getAndIncrement() % 2]);
                     settled = 0;
                 }
-                if (kind.equals("tp")) {   // every tick: his click (every 4th) then always shares a tick with an accept
+                if (kind.equals("tp")) {   // every tick, so his clicks share ticks with an accept
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
                 c.ctx().waitTick();
@@ -263,6 +282,9 @@ final class HxHopHisClick1202Cases {
             c.note(String.format(java.util.Locale.US, "held block click + %s: %d warp(s) landed, %d hop use(s), %d GrimAC tick(s) with "
                     + "his block click, of them %d with a hop use, %d with a container click, %d with a teleport accept (wire tally)",
                     kind, landed, hops, blkWin, withHop, withCont, withAcc));
+            c.note("hops held through a burst went this many ticks after it: " + after);
+            c.check(!after.isEmpty(), "no hop was held through a burst of his clicks (nothing tested)");
+            c.check(after.stream().allMatch(k -> k <= HOP_WITHIN), "a held hop went later than " + HOP_WITHIN + " ticks after his last click: " + after);
             c.check(landed >= 3, "only " + landed + " warp(s) landed (nothing tested)");
             c.check(blkWin >= 5, "his block click shared only " + blkWin + " tick(s) of the wire (nothing tested)");
             if (kind.equals("container")) c.check(withCont >= 3, "only " + withCont + " tick(s) carried his block click and his container click together");
