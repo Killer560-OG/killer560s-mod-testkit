@@ -52,8 +52,8 @@ final class HxMazeWalk1202Cases {
         c.hx().give(5, "minecraft:stick");
         if (act == SameTick.Act.ATTACK) {
             c.server().command(String.format(Locale.ROOT, "summon minecraft:husk %.2f %.2f %.2f "
-                    + "{NoAI:1b,Silent:1b,PersistenceRequired:1b,Health:1000f,attributes:[{id:\"minecraft:max_health\",base:1000}],"
-                    + "Tags:[\"sametick\"]}", X1 + 1.8, Y, Z)); // a real mob: vanilla's sprint reset on a hit matches what Grim predicts
+                    + "{NoAI:1b,Silent:1b,PersistenceRequired:1b,Health:1000f,attributes:[{id:\"minecraft:scale\",base:3},{id:\"minecraft:max_health\",base:1000}],"
+                    + "Tags:[\"sametick\"]}", X1 + 2.6, Y, Z)); // a real mob: vanilla's sprint reset on a hit matches what Grim predicts
         }
         SameTick st = null;
         try {
