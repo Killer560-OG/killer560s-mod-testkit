@@ -1321,7 +1321,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         tpRel(ctx, 14.5, 24.5, 0f, 0f);
         trapRoom(ctx, true);
         dev.testkit.gametest.SameTick st = null;
-        long[] heldBefore = {0};
         try {
             JsonObject a = node("PATH", 6, 8, 90f, 0f);
             a.addProperty("start", true);
