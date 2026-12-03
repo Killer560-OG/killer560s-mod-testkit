@@ -130,6 +130,11 @@ final class SimBossTpto1109 {
                     && near(mc.player.position(), (Double) w[1], (Double) w[2], (Double) w[3]), 1200);
             println(NAME, w[0] + " -> " + pos(ctx));
             expect(f, "the menu's " + w[0] + " lands on its spot", ok, true);
+            if ("Section 4".equals(w[0])) { // killer560 12-02: "it should not start me in the air, it should start me on the ground"
+                ctx.waitTicks(1);
+                expect(f, "Section 4 starts on the ground, feet under y 115.2", ctx.computeOnClient(mc ->
+                        mc.player.onGround() && mc.player.getY() < 115.2), true);
+            }
         }
     }
 
