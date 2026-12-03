@@ -4463,8 +4463,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
-     * {@code click} (62-argrim-1202-unpaired-*, mod arwarp20-1202): the start node awaits a secret, and the chest two blocks
-     * west is clicked with the AOTV in hand, so a block click is unpaired for the whole chain. It must still chain; only
+     * {@code click} (62-argrim-1202-unpaired-*, mod arwarp20-1202): the start node awaits a secret, and the lever two blocks
+     * west (no window to close mid-chain) is clicked with the AOTV in hand, so a block click is unpaired for the whole chain. It must still chain; only
      * a hop whose heard look meets the arena wall within reach (the corners) is held, one tick for the turn.
      */
     private static void caseChainAlways(Session c, boolean path, int ms, dev.testkit.gametest.SameTick.Act act, String twist,
@@ -4490,7 +4490,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             n.get(0).addProperty("awaitEnabled", true);
             n.get(0).addProperty("await", "SECRET");
             n.get(0).addProperty("amount", 1);
-            setBlocks(ctx, Map.of(new int[]{4, F, 6}, "minecraft:chest"));
+            setBlocks(ctx, Map.of(new int[]{4, F, 6}, "minecraft:lever[face=floor,facing=east,powered=false]"));
         }
         writeRoute(ctx, n);
         String tag = (click ? "unpaired " : "") + (path ? "path" : "nodes") + " " + ms + " ms" + (act == null ? "" : " same-" + act)
@@ -4498,6 +4498,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         boolean plain = act == null && twist == null;
         boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
         dev.testkit.gametest.SameTick st = null;
+        boolean invWalkWas = ctx.computeOnClient(mc -> (Boolean) dev.testkit.gametest.mod.Mod.get(
+                "invwalk.InventoryWalkConfig", "isEnabled"));
         List<Sample> all = new ArrayList<>();
         try {
             ctx.runOnClient(mc -> {
@@ -4524,11 +4526,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (click) {
                 ctx.waitTicks(12);   // landed and standing: a sneaking click would not open the chest
                 // His action must meet the route's warps, so it is armed below; the route waits on this click.
-                check(LogTap.since(m).stream().noneMatch(l -> l.contains("(path warp ")), tag + ": the path flew before the chest click");
+                check(LogTap.since(m).stream().noneMatch(l -> l.contains("(path warp ")), tag + ": the path flew before the lever click");
             }
             // Armed once the route runs: his own hand warp onto the start node is not the route's.
             ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
-            if (act != null) {
+            if (act != null && !click) {
                 st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act,
                         act == dev.testkit.gametest.SameTick.Act.ATTACK ? 3
                                 : act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? 5 : 1,
@@ -4538,17 +4540,33 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
             }
             if (click) {
+                if (act != null) {
+                    // Armed ahead of the click but only let in once the chain flies with that click unpaired: before that his own
+                    // use would pair it. USE and OPEN_CLICK go right behind a hop's use, in its server tick (Inventory Walk would
+                    // hold the click for a still tick, so it is off for this one). ATTACK is his key: every third tick.
+                    boolean attack = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+                    boolean behind = act == dev.testkit.gametest.SameTick.Act.USE
+                            || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK;
+                    st = ctx.computeOnClient(mc -> {
+                        if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+                            dev.testkit.gametest.mod.Mod.set("invwalk.InventoryWalkConfig", "setEnabled", false);
+                        }
+                        dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, attack ? 3 : 1,
+                                p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4);
+                        if (attack) {
+                            t.digAnywhereWhen(() -> true);
+                        }
+                        t.armedBy(() -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.util.RightClick", "unpaired"));
+                        if (behind) {
+                            t.behindFeature().allow(act == dev.testkit.gametest.SameTick.Act.USE ? 4 : 1);
+                        }
+                        return t;
+                    });
+                }
                 rightClick(ctx, 4, F, 6, Direction.UP);
-                check(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.util.RightClick", "unpaired")),
+                check(LogTap.since(m).stream().anyMatch(l -> l.contains("| unpaired block click at"))
+                                || ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.util.RightClick", "unpaired")),
                         tag + ": no block click was unpaired - nothing tested");
-                // The window comes a round trip later; closing before it arrives would leave it open and nothing would fly.
-                check(waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> mc.player.containerMenu != mc.player.inventoryMenu)),
-                        tag + ": the chest's window never opened - the click did not reach the server");
-                ctx.runOnClient(mc -> {
-                    if (mc.player.containerMenu != mc.player.inventoryMenu) {
-                        mc.player.closeContainer();
-                    }
-                });
             }
             String third = path ? "(path warp " : "ETHERWARP acted";
             if (tp || twist != null) {
@@ -4583,8 +4601,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             int acted = 0;
             int corrections = 0;
             boolean stopLine = false;
+            int unpairedHops = 0;
             for (String l : LogTap.since(m)) {
-                acted += l.contains(third) ? 1 : 0;
+                // The "secret gap" summary after an await names every warp again: it is not a warp.
+                acted += l.contains(third) && !l.contains("secret gap:") ? 1 : 0;
+                unpairedHops += l.contains("[RightClick] use seq") && l.contains("| unpaired block click at") ? 1 : 0;
                 corrections += l.contains("[Correction] Auto Routes") ? 1 : 0;
                 stopLine |= l.contains("[AutoRoutes] Stopped: ") && !l.contains("[AutoRoutes] Stopped: null");
             }
@@ -4610,6 +4631,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             check(chained > 0 && chain.usesBeforeLanding() > 0, tag + ": no warp went out before the previous landing - "
                     + "nothing was chained (chained " + chained + ", gaps " + chain.gaps() + ")");
+            check(!click || unpairedHops >= 3, tag + ": only " + unpairedHops + " use(s) went out with a block click unpaired");
             check(!stopLine, tag + ": the route logged a stop");
             check(ownWarps || landed != null, tag + ": the chain did not reach its end at " + end[0] + "," + end[1] + " (at "
                     + relPos(ctx) + ")");
@@ -4645,9 +4667,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
                     check(s2.playerAfterFeature() == 0, tag + ": his slot went out after a route warp in one tick ("
                             + s2.report() + ")");
+                } else if (click && act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                    // His key presses fall in the chain's ticks (three or more); none of them reaches the wire in a warp's tick.
+                    check(s2.done() >= 3 && s2.both() == 0, tag + ": want 3 or more presses of his and none on the wire in a "
+                            + "warp's tick (" + s2.report() + ")");
                 } else if (act != dev.testkit.gametest.SameTick.Act.ATTACK
-                        && act != dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
-                    // An opened inventory lets go of sneak, so no etherwarp can share that tick: the route sneaks again
+                        && (click || act != dev.testkit.gametest.SameTick.Act.OPEN_CLICK)) {
+                    // Without a click: an opened inventory lets go of sneak, so no etherwarp can share that tick: the route sneaks again
                     // and warps in the ticks between his clicks (its landing still chained), and must reach the end.
                     check(s2.both() > 0, tag + ": no server tick carried both a chain warp and his " + act + " ("
                             + s2.report() + ")");
@@ -4666,6 +4692,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 dev.testkit.harness.WireCapture.stop();
                 dev.testkit.harness.Latency.remove();
                 mc.player.getInventory().setSelectedSlot(3);
+                if (click && act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+                    dev.testkit.gametest.mod.Mod.set("invwalk.InventoryWalkConfig", "setEnabled", invWalkWas);
+                }
             });
             c.server().command("kill @e[tag=chainalwaysst]");
             ensureInRoom(ctx);
