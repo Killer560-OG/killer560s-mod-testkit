@@ -55,6 +55,7 @@ final class HxHopHisClick1202Cases {
         AtomicInteger hops = new AtomicInteger();
         try {
             BlockPos[] ends = HxGreenWarp1126Cases.stage(c, act == SameTick.Act.ATTACK);
+            forget(c);
             int x = ends[0].getX();
             int z = (ends[0].getZ() + ends[1].getZ()) / 2;
             // His view (yaw 90, level) meets this wall 3 blocks away from both ends: his right click is a block click.
@@ -132,6 +133,14 @@ final class HxHopHisClick1202Cases {
         }
     }
 
+    /** A warp that never landed (origin's flagged clicks set him back) is remembered by the trip cache and refused as a direct trip; every case starts without it. */
+    private static void forget(Session c) {
+        c.onClient(mc -> {
+            Mod.staticCall("livemap.autoclear.TripCache", "clear");
+            return null;
+        });
+    }
+
     private static final String PILOT = "autosecret.DungeonsAutopilot";
     private static final String GRS = "autosecret.GreenRoomStart";
     private static final String BM = "util.BeforeMove";
@@ -190,6 +199,7 @@ final class HxHopHisClick1202Cases {
         AtomicInteger legsA = new AtomicInteger();
         try {
             BlockPos[] ends = HxGreenWarp1126Cases.stage(c, false);
+            forget(c);
             int x = ends[0].getX();
             int z = (ends[0].getZ() + ends[1].getZ()) / 2;
             c.server().command(String.format("fill %d 69 %d %d 72 %d stone", x - 3, z - 9, x - 3, z + 9));
@@ -288,6 +298,7 @@ final class HxHopHisClick1202Cases {
         String wall = null;
         try {
             BlockPos[] ends = HxGreenWarp1126Cases.stage(c, false);
+            forget(c);
             int x = ends[0].getX();
             int z = (ends[0].getZ() + ends[1].getZ()) / 2;
             c.server().command(String.format("fill %d 69 %d %d 72 %d stone", x - 3, z - 9, x - 3, z + 9));
