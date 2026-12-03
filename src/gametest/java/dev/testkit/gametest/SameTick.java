@@ -52,7 +52,7 @@ import java.util.function.Predicate;
  */
 public final class SameTick implements AutoCloseable {
 
-    public enum Act { USE, ATTACK, DIG, SWAP, CLICK, SCREEN_CLICK, TP, DIG_HELD, USE_KEY, OPEN_CLICK, CLOSE, USE_CLICK }
+    public enum Act { USE, ATTACK, DIG, SWAP, CLICK, SCREEN_CLICK, TP, DIG_HELD, USE_KEY, OPEN_CLICK, CLOSE, USE_CLICK, KEY_OPEN_CLICK }
 
     private static final Identifier LATE = Identifier.parse("testkit:sametick_late");
     private static boolean hooked;
@@ -109,6 +109,7 @@ public final class SameTick implements AutoCloseable {
                 SameTick s = active;
                 if (s != null && (s.act == Act.USE || s.behindFeature)) s.inject(mc);
                 if (s != null && s.act == Act.USE_CLICK) s.sendClick(mc);
+                if (s != null && s.act == Act.KEY_OPEN_CLICK) s.pressInventory(mc);
             });
             ClientTickEvents.END_CLIENT_TICK.register(mc -> {
                 SameTick s = active;
@@ -135,6 +136,10 @@ public final class SameTick implements AutoCloseable {
 
     private void inject(Minecraft mc) {
         if (act == Act.TP || mc.player == null || mc.gameMode == null) return;
+        if (act == Act.KEY_OPEN_CLICK) { // armed and counted by pressInventory, not by every / left
+            if (inventoryKeyDown) { injecting = true; try { keyOpenClick(mc); } finally { injecting = false; } }
+            return;
+        }
         if (behindFeature) {
             synchronized (window) {
                 if (!winFeature) return;
@@ -272,6 +277,42 @@ public final class SameTick implements AutoCloseable {
         }
     }
 
+    private void keyOpenClick(Minecraft mc) {
+        // The click of pressInventory's E, one full tick after the screen opened (a hand cannot click within the tick it opened
+        // in; the tick the screen opened in still carried AP3's own driven input, the next one carries none): his click on the
+        // last slot, then Escape.
+        if (!screenTickSeen) {
+            screenTickSeen = true;
+            return;
+        }
+        inventoryKeyDown = false;
+        screenTickSeen = false;
+        if (dev.testkit.compat.McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen) {
+            var menu = mc.player.containerMenu;
+            mc.gameMode.handleContainerInput(menu.containerId, menu.slots.size() - 1, 0,
+                    net.minecraft.world.inventory.ContainerInput.PICKUP, mc.player);
+            mc.player.closeContainer();
+            done++;
+        }
+    }
+
+    private boolean screenTickSeen;
+
+    /** KEY_OPEN_CLICK: the inventory key was pressed at this tick's START. */
+    private boolean inventoryKeyDown;
+
+    /**
+     * KEY_OPEN_CLICK's press: his E at the START of a tick the feature acts in (the armedBy tick), as a real player's key press
+     * reaches handleKeybinds. The inventory opens before the tick's movement packet, vanilla releases every key and the server
+     * hears the stopped input, so his click at END (the next window, with the feature's next packets) is one a real client sends.
+     * The old OPEN_CLICK opened the screen at END, after the input packet, so the server's last input was still moving.
+     */
+    private void pressInventory(Minecraft mc) {
+        if (mc.player == null || inventoryKeyDown || done > 0 || armedBy != null && !armedBy.getAsBoolean()) return;
+        net.minecraft.client.KeyMapping.click(mc.options.keyInventory.getDefaultKey());
+        inventoryKeyDown = true;
+    }
+
     private static String hitType(Minecraft mc) {
         return mc.hitResult == null ? "NONE" : mc.hitResult.getType().name();
     }
@@ -321,7 +362,7 @@ public final class SameTick implements AutoCloseable {
                     || (act == Act.ATTACK && digAnywhere != null && armed && !feature.test(p)
                     && (p.getClass().getSimpleName().contains("Punch") || p.getClass().getSimpleName().contains("Swing") && !useSwing))
                     // His click can leave late: a route's held answers queue it, and the queue flushes it outside the inject.
-                    || (act == Act.OPEN_CLICK && p instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket)
+                    || ((act == Act.OPEN_CLICK || act == Act.KEY_OPEN_CLICK) && p instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket)
                     || (act == Act.USE_KEY && (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                     || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
                     || p instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket)
@@ -348,9 +389,28 @@ public final class SameTick implements AutoCloseable {
 
     /** The server tick before this one carried his action. */
     private boolean prevPlayer;
+    private boolean prevFeature;
+    private int playerRightAfterFeature;
+    private boolean prevFeature2;
+    private int playerWithinTwoAfterFeature;
+
+    /** His packet (none of the feature's) one or two server ticks after the feature's: a click can go out no sooner than the end of the tick after the screen opened. */
+    public int playerWithinTwoAfterFeature() {
+        synchronized (window) {
+            return playerWithinTwoAfterFeature;
+        }
+    }
+
+    /** Server ticks carrying his packet (and none of the feature's) straight after a tick with the feature's. */
+    public int playerRightAfterFeature() {
+        synchronized (window) {
+            return playerRightAfterFeature;
+        }
+    }
     /** The first server tick with a feature packet: 0 none yet, 1 his action in it too, 2 right after a tick of his, 3 apart. */
     private int firstFeature;
     private String firstFeatureWindow = "";
+    private String firstPlayerWindow = "";
 
     /** The feature's first packet shared a server tick with his action, or went in the tick right after one of his. */
     public boolean firstFeatureMet() {
@@ -367,11 +427,19 @@ public final class SameTick implements AutoCloseable {
         }
     }
 
+    private int windowNo;
+
     private void closeWindow() {
+        windowNo++;
         if (winFeature && firstFeature == 0) {
             firstFeature = winPlayer ? 1 : prevPlayer ? 2 : 3;
-            firstFeatureWindow = String.join(" ", window);
+            firstFeatureWindow = "#" + windowNo + " " + String.join(" ", window);
         }
+        if (winPlayer && firstPlayerWindow.isEmpty()) firstPlayerWindow = "#" + windowNo + " " + String.join(" ", window);
+        if (winPlayer && !winFeature && prevFeature) playerRightAfterFeature++;
+        if (winPlayer && !winFeature && (prevFeature || prevFeature2)) playerWithinTwoAfterFeature++;
+        prevFeature2 = prevFeature;
+        prevFeature = winFeature;
         prevPlayer = winPlayer;
         if (winFeature) featureWindows++;
         if (winPlayer) playerWindows++;
@@ -430,6 +498,10 @@ public final class SameTick implements AutoCloseable {
     /** As {@link #verdict(String)}; {@code apart}: the feature must wait out his action (both out, never one tick). */
     public String verdict(String what, boolean apart) {
         if (done == 0) return what + ": his action never went in (nothing tested)";
+        if (act == Act.KEY_OPEN_CLICK) { // see keyOpenClick: his click goes at the end of the tick after the one the screen opened in (AP3 stopped on his screen, the server heard zero input first)
+            return featureWindows() > 0 && playerWithinTwoAfterFeature() > 0 ? null
+                    : what + ": the feature's packets and his click did not go out within two server ticks (" + report() + ")";
+        }
         if (apart) {
             if (playerWindows() == 0 || featureWindows() == 0) return what + ": his click or the feature never went out (" + report() + ")";
             return both() == 0 ? null : what + ": his click and the feature shared a server tick (" + report() + ")";
@@ -508,7 +580,7 @@ public final class SameTick implements AutoCloseable {
     public String report() {
         synchronized (window) {
             return act + ": his action x" + done + ", feature ticks " + featureWindows + ", his ticks " + playerWindows
-                    + ", his after the feature's " + playerAfterFeature + ", SHARED " + both.size() + (both.isEmpty() ? " (the feature's first tick: " + firstFeature() + "; his ticks e.g. " + hisOnly + ")" : " e.g. [" + String.join("] [",
+                    + ", his after the feature's " + playerAfterFeature + ", SHARED " + both.size() + (both.isEmpty() ? " (the feature's first tick: " + firstFeature() + ", his first tick [" + firstPlayerWindow + "]; his ticks e.g. " + hisOnly + ")" : " e.g. [" + String.join("] [",
                     both.subList(0, Math.min(3, both.size()))) + "]");
         }
     }
