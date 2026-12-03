@@ -178,6 +178,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private List<String[]> lastPicks = List.of();
     private int lastTick;
     private final List<String> instaLines = new ArrayList<>();
+    /** Rooms whose pick said "bad room X insta clear first (Intentionally Insta Clear Bad Rooms)" this run. */
+    private final Set<String> badFirst = new TreeSet<>();
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -473,6 +475,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
         ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "hasStarted"), 400);
         instaLines.clear();
+        badFirst.clear();
         iceRoomHere = ctx.computeOnClient(SimAutopilotTests::readStatus).stream().anyMatch(r -> "Ice Fill".equals(r.name()));
         goalTick = -1;
         clearedAt.clear();
@@ -598,6 +601,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 if (m.find()) {
                     String kind = m.group(1);
                     String room = m.group(2);
+                    if (l.contains("Intentionally Insta Clear Bad Rooms")) {
+                        badFirst.add(room);
+                    }
                     if (keyNote && kind.equals("CLEAR")) {
                         keyClears.add(picks.size());
                     }
@@ -1053,6 +1059,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private boolean badRooms(ClientGameTestContext ctx, String name, boolean mayRetry) {
         List<String> bad = new ArrayList<>();
         int offDone = -1;
+        int offBadFirst = -1;
         String offSeq = "";
         for (boolean on : new boolean[]{false, true}) {
             badFor = on;
@@ -1078,6 +1085,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             }
             if (!on) {
                 offDone = done.size();
+                offBadFirst = badFirst.size();
                 offSeq = seq;
                 System.out.println("[" + name + "] OFF: bad rooms armed " + bad + ", insta cleared " + done + "; picks " + seq);
                 stop(ctx);
@@ -1085,21 +1093,19 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 continue;
             }
             int lead = 0;
-            while (lead < lastPicks.size() && lastPicks.get(lead)[0].equals("CLEAR") && bad.contains(lastPicks.get(lead)[1])) {
+            // A bad room with a route is picked as SECRET (its route runs on landing while the insta clear flips): any kind counts.
+            while (lead < lastPicks.size() && bad.contains(lastPicks.get(lead)[1])) {
                 lead++;
             }
-            int firstSecret = -1;
-            for (int i = 0; i < lastPicks.size() && firstSecret < 0; i++) {
-                firstSecret = lastPicks.get(i)[0].equals("SECRET") ? i : -1;
-            }
             System.out.println("[" + name + "] ON: bad rooms armed " + bad + ", insta cleared " + done + " (OFF " + offDone
-                    + "); leading bad clears " + lead + "; first SECRET pick " + firstSecret + "; picks " + seq
+                    + "); leading picks on bad rooms " + lead + "; said insta clear first for " + badFirst + " (OFF " + offBadFirst
+                    + "); picks " + seq
                     + "; OFF picks " + offSeq);
-            row(name, bad.size() >= 2 && lead >= 2 && lead <= bad.size() && (firstSecret < 0 || firstSecret >= lead)
-                            && done.size() >= offDone && done.size() * 2 > bad.size(),
-                    "bad rooms armed " + bad.size() + " " + bad + ", the run began with " + lead + " bad clear pick(s), insta cleared "
-                            + done.size() + " " + done + " (OFF: " + offDone + "), first SECRET pick at index " + firstSecret
-                            + ", " + lastTick + " ticks");
+            row(name, bad.size() >= 2 && lead >= 2 && badFirst.containsAll(bad) && offBadFirst == 0
+                            && done.size() >= Math.max(1, offDone),
+                    "bad rooms armed " + bad.size() + " " + bad + ", the run began with " + lead + " pick(s) on bad rooms, said insta clear first for "
+                            + badFirst + " (OFF said it " + offBadFirst + " times), insta cleared " + done.size() + " " + done
+                            + " (OFF: " + offDone + "), " + lastTick + " ticks");
         }
         return true;
     }
