@@ -32,6 +32,15 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
 
     static final String NAME = "1129-sim-beams-exit";
     static final String NAME_MISS = "1129-sim-beams-exit-miss";
+    /**
+     * trap-beams-again-1129 (killer560 11-29 ~11:40 PM: "creeper beams still didnt insta tp down and out"): his last hit
+     * went from the air (an AOTV landing at y 82) and the clear he left for was two rooms away, so the trip went through
+     * Auto Secret's map path, which still waited for the ground ("the map would not path to Tomioka", 0.9 s of falling).
+     * {@code -far}: Fairy (no mobs) is the room next door, so the exit is a clear two or more rooms away, and he is put in
+     * the air (a jump, inside the tick the last hit is logged) before the autopilot decides. Same bound.
+     */
+    static final String NAME_FAR = "1129-sim-beams-exit-far";
+    private static volatile int airLifts;
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
@@ -47,7 +56,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         List<String> failed = new ArrayList<>();
-        for (String name : new String[]{NAME, NAME_MISS}) {
+        for (String name : new String[]{NAME, NAME_MISS, NAME_FAR}) {
             if (!Scenario.skip(name)) {
                 try {
                     one(ctx, name, NAME_MISS.equals(name));
@@ -96,7 +105,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         });
         List<String> failures = new ArrayList<>();
         try {
-            String code = ctx.computeOnClient(mc -> floorCode());
+            String code = ctx.computeOnClient(mc -> floorCode(NAME_FAR.equals(name)));
             println(name, "floor code " + code);
             try {
                 SimPlannerGapsTests.buildFloor(ctx, name, code);
@@ -112,6 +121,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             t.printStackTrace(System.out);
         } finally {
             tapOff();
+            LogTap.onModLine = null;
             ctx.runOnClient(mc -> {
                 if ((Boolean) ModUnderTest.staticCall(AS, "isRunning")) {
                     ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
@@ -145,7 +155,13 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
 
     /** 1128-sim-ac-dome-lever's floor (big enough for the floor graph to warm), Creeper Beams where the Dome was. */
     static String floorCode() {
-        String[] names = {"Entrance", "Pirate", "Beams", "Dueces", "Fairy", "Long Hall", ROOM};
+        return floorCode(false);
+    }
+
+    /** {@code far}: Fairy and Long Hall change places, so the room next door has no mobs to clear. */
+    static String floorCode(boolean far) {
+        String[] names = far ? new String[]{"Entrance", "Pirate", "Beams", "Dueces", "Long Hall", "Fairy", ROOM}
+                : new String[]{"Entrance", "Pirate", "Beams", "Dueces", "Fairy", "Long Hall", ROOM};
         int cells = GRID * GRID;
         int[] room = new int[cells];
         int[] door = new int[cells];
@@ -235,6 +251,19 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             setDropLast(miss ? 1 : 0);
         });
         ctx.waitTicks(10);
+        boolean far = NAME_FAR.equals(name);
+        airLifts = 0;
+        if (far) {
+            LogTap.onModLine = msg -> {
+                net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+                if (msg.contains("Beams: last hit sent") && mc.player != null && mc.isSameThread()) {
+                    // In the air as the autopilot decides, as after his AOTV landing (the test's own jump, not the mod's).
+                    mc.player.jumpFromGround();
+                    mc.player.setOnGround(false);
+                    airLifts++;
+                }
+            };
+        }
         long mark = LogTap.mark();
         tapOn();
         Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot"));
@@ -312,6 +341,23 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
         }
         if (miss && !back) {
             failures.add("the last hit was dropped but the autopilot never came back for it");
+        }
+        if (far) {
+            String clear = log.stream().filter(l -> l.contains("[AutoSecret] autopilot: clear ")).findFirst().orElse("none");
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\((\\d+) room\\(s\\) away\\)").matcher(clear);
+            int away = m.find() ? Integer.parseInt(m.group(1)) : -1;
+            boolean refused = log.stream().anyMatch(l -> l.contains("the map would not path to"));
+            println(name, "air lifts " + airLifts + ", first clear: " + clear.replaceAll("^.*autopilot: ", "")
+                    + ", map path refused " + refused);
+            if (airLifts != 1) {
+                failures.add("he was put in the air " + airLifts + " time(s) at the last hit, not once - nothing measured");
+            }
+            if (away < 2) {
+                failures.add("the first clear after the puzzle was not two or more rooms away (" + clear + ")");
+            }
+            if (refused) {
+                failures.add("the map refused the trip from the air (\"would not path\")");
+            }
         }
         if (ROOM.equals(endRoom)) {
             failures.add("he was still in " + ROOM + " 80 ticks after the solve");
