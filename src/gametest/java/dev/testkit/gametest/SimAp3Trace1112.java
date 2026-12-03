@@ -63,14 +63,14 @@ final class SimAp3Trace1112 {
         long mark = LogTap.mark();
         realBreaker = realBurst = verify = s4Alone = true;
         verifyTrace = "s4blink1203";
-        ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(40)); // his ping; AP3 times are judged there
+        s4Ping = true; // his 40 ms ping, put on in route() once begin() has the connection
         try {
             route(ctx, f, ("route s4blink1203 sec S4 start " + start + " levers 84,121,34/86,128,46 term PANES miny 90 maxt 330").split(" "));
         } finally {
             ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
             breakerOff(ctx);
             verifyTrace = null;
-            realBreaker = realBurst = verify = s4Alone = false;
+            realBreaker = realBurst = verify = s4Alone = s4Ping = false;
         }
         List<String> log = LogTap.since(mark);
         long released = log.stream().filter(l -> l.contains("[AP3] blinkrelease #") && l.contains(": fired ")).count();
@@ -378,6 +378,8 @@ final class SimAp3Trace1112 {
     private static boolean noBlink;
     /** An "s4" job: no S3 samples (phaseblinks-1202). */
     private static boolean s4Alone;
+    /** 1203-sim-s4-blink*: route() puts on 40 ms after begin() (Latency needs the live connection). */
+    private static boolean s4Ping;
     /** Whether Blink Charge was charging when AP3 went on (the Auto Charge cases read it). */
     static boolean chargingAtStart;
 
@@ -853,6 +855,9 @@ final class SimAp3Trace1112 {
         boolean tpDone = false;
         List<BlockPos> pickList = blocks(picksOverride != null ? picksOverride : DIR.resolve(name + ".picks"));
         begin(ctx, p);
+        if (s4Ping) {
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(40)); // his ping; AP3 times are judged there
+        }
         boolean blinkGate = blink && Ap3ShotSteer1027Cases.blinkOn(ctx);
         if (blink) {
             ctx.runOnClient(mc -> hookShots());
