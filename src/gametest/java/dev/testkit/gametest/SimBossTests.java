@@ -1176,7 +1176,16 @@ public class SimBossTests implements FabricClientGameTest {
             f.add("the mod could not read the P3 fixture");
             return;
         }
-        expect(f, "P3 band cells differing from the P3 capture at S1 (Lights left out)", diff(ctx, cap3, false, 100, 145)[0], 0);
+        // s4map-real-1202: the old P3 capture was taken after S1's way was dug, so exactly its 214 cells at x 77-92 z 35-45 stay as P1 has them.
+        expect(f, "P3 band cells differing from the P3 capture at S1 (Lights left out; S1's way 214 cells kept as P1)", diff(ctx, cap3, false, 100, 145)[0], 214);
+        String[][] way = {{"91,115,36", "minecraft:cobblestone", "S1's way: cobblestone"}, {"91,115,40", "minecraft:cobblestone", "S1's way: cobblestone"},
+                {"90,114,35", "minecraft:nether_bricks", "S1's way: nether bricks"}, {"83,115,35", "minecraft:yellow_stained_glass_pane", "S1's way: yellow pane"},
+                {"87,124,45", "minecraft:yellow_stained_glass_pane", "S1's way: yellow pane"}, {"77,120,36", "minecraft:chiseled_quartz_block", "S1's way: quartz"},
+                {"77,106,36", "minecraft:lava", "S1's way: lava"}, {"85,106,45", "minecraft:lava", "S1's way: lava"}};
+        for (String[] sp : way) {
+            String[] c = sp[0].split(",");
+            expect(f, sp[2] + " at " + sp[0] + " at P3's start", serverBlockId(ctx, new BlockPos(Integer.parseInt(c[0]), Integer.parseInt(c[1]), Integer.parseInt(c[2]))), sp[1]);
+        }
         // Maxor's and Storm's holes as the P3 capture shows them (solid in P1, air in P3), open at S1.
         int[] holes = holesLeft(ctx, ModUnderTest.staticCall(ARENA, "readCapture", new Class<?>[]{String.class}, new Object[]{"P1"}), cap3);
         println(CAPTURE, "boss holes: " + holes[0] + " cell(s), " + holes[1] + " still solid");
