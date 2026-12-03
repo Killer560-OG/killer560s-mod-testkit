@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T17:04:12",
- "modSource": "lane-mushroom-banners-3-1203",
- "modGitSha": "be1efa39ca0d597d3ee54bd91c908798e7eba1ba",
+ "generatedAt": "2026-12-03T17:24:09",
+ "modSource": "lane-afterblood-1203",
+ "modGitSha": "0dbb2f3f55eb0ab60d420260d0791b9a2d283702",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
