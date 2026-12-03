@@ -259,14 +259,35 @@ public class SimMushroomNoWayOut1202Tests implements FabricClientGameTest {
         route.add("nodes", nodes);
         SimAutopilotTests.writeRoutes(ctx, Map.of("Banners", route));
         int id = room.id();
-        Vec3 pocket = ctx.computeOnClient(mc -> {
+        // His pocket is a closed cell a few blocks off the start node. The sim room's own walls do not match his capture
+        // there, so the cell is built: a stone shell five blocks east of the start node's block, two air cells inside.
+        BlockPos node = ctx.computeOnClient(mc -> {
             Object rr = ModUnderTest.staticCall(AR, "roomRoute", new Class<?>[]{SimTrapRoutes1121Tests.layoutClass(),
                     int.class}, new Object[]{ModUnderTest.staticCall(LAYOUT, "capture"), id});
-            Object frame = ModUnderTest.call(rr, "frame", new Class<?>[0], new Object[0]);
-            return (Vec3) ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords", "toReal",
-                    new Class<?>[]{frame.getClass(), double.class, double.class, double.class},
-                    new Object[]{frame, 23.5, 71.0, 16.5});
+            return rr == null ? null : (BlockPos) ModUnderTest.call(rr, "goal", new Class<?>[0], new Object[0]);
         });
+        if (node == null) {
+            failures.add("Banners' start node has no etherwarpable block - not a reproduction");
+            return;
+        }
+        BlockPos cell = node.offset(5, 1, 0);
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                var level = server.overworld();
+                for (int dx = -2; dx <= 2; dx++) {
+                    for (int dy = -2; dy <= 3; dy++) {
+                        for (int dz = -2; dz <= 2; dz++) {
+                            boolean air = dx == 0 && dz == 0 && (dy == 0 || dy == 1);
+                            level.setBlockAndUpdate(cell.offset(dx, dy, dz), air ? net.minecraft.world.level.block.Blocks.AIR
+                                    .defaultBlockState() : net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                        }
+                    }
+                }
+            });
+        });
+        ctx.waitTicks(10);
+        Vec3 pocket = new Vec3(cell.getX() + 0.5, cell.getY(), cell.getZ() + 0.5);
         BlockPos block = BlockPos.containing(pocket.x, pocket.y - 0.5, pocket.z);
         boolean wayOut = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(TELEPORT, "hasWayOut",
                 new Class<?>[]{BlockPos.class}, new Object[]{block}));
