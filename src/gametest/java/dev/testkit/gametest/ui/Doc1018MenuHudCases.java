@@ -49,7 +49,7 @@ import java.util.function.LongConsumer;
  *   <li>40 sim-keybinds-text: no "Dungeon Sim only" line.</li>
  *   <li>41 performance-hud-colors: five colors, drawn and saved.</li>
  *   <li>42 chat-hider-ban: Hide Ban Announcements hides the Watchdog lines and nothing a player says.</li>
- *   <li>43 party-commands-defaults: every command on, Guild and All Chat off.</li>
+ *   <li>43 party-commands-defaults: every command and every channel on (since 2026-12-02), the switch off.</li>
  *   <li>44 inventory-theme-settings: the rearranged tab, Default follows the menu, Customize, the old preset carried over.</li>
  *   <li>46 ribbon-in-cosmetics: no Ribbon Trail card; its settings are a Player Cosmetics section.</li>
  * </ul>
@@ -1430,8 +1430,7 @@ final class Doc1018MenuHudCases {
             for (Object ch : Mod.cls(cfgCls + "$Channel").getEnumConstants()) {
                 String n = ((Enum<?>) ch).name();
                 boolean on = (Boolean) Mod.call(cfg, "isChannelOn", ch);
-                boolean want = !(n.equals("GUILD") || n.equals("ALL"));
-                c.check(on == want, "the " + n + " channel starts " + (on ? "ON" : "OFF") + ", want " + (want ? "ON" : "OFF"));
+                c.check(on, "the " + n + " channel starts OFF");
             }
             boolean master = (Boolean) Mod.call(cfg, "isEnabledRaw");
             c.check(!master, "the Party Commands switch itself starts ON");
@@ -1442,6 +1441,55 @@ final class Doc1018MenuHudCases {
                 return null;
             });
         }
+    }
+
+    /** smalllist-1202: fresh = switch off; switch on = all channels and commands on; a version 2 off file = all on; a version 2 on file keeps its channels. */
+    static void partyCommandDefaultsV3(UiCase c) throws Exception {
+        String cfgCls = "partycommands.PartyCommandsConfig";
+        Path file = (Path) Mod.field(cfgCls, "CONFIG_PATH");
+        byte[] saved = snapshot(file);
+        try {
+            Files.deleteIfExists(file);
+            Object cfg = reloadParty(c, cfgCls);
+            c.check(!(Boolean) Mod.call(cfg, "isEnabledRaw"), "fresh: the switch is on");
+            Mod.call(cfg, "setEnabled", true);
+            Mod.call(cfg, "save");
+            cfg = reloadParty(c, cfgCls);
+            c.check((Boolean) Mod.call(cfg, "isEnabledRaw") && partyAllOn(c, cfgCls, cfg, true), "switch on: a channel or command is off");
+            String head = "{\"version\":2,\"leaveWhenNotLeader\":true,\"channel.guild\":false,\"channel.officer\":false,\"channel.all\":false,\"channel.party\":true";
+            Files.writeString(file, head + ",\"enabled\":false}");
+            cfg = reloadParty(c, cfgCls);
+            c.check(!(Boolean) Mod.call(cfg, "isEnabledRaw") && partyAllOn(c, cfgCls, cfg, true), "version 2 off file: channels not all on");
+            c.check((Boolean) Mod.call(cfg, "isLeaveWhenNotLeader"), "version 2 off file: Leave When Not Leader changed");
+            Files.writeString(file, head + ",\"enabled\":true}");
+            cfg = reloadParty(c, cfgCls);
+            Object guild = Mod.enumValue(cfgCls + "$Channel", "GUILD");
+            c.check((Boolean) Mod.call(cfg, "isEnabledRaw") && !(Boolean) Mod.call(cfg, "isChannelOn", guild), "version 2 on file: saved Guild OFF was not kept");
+            c.check(!partyAllOn(c, cfgCls, cfg, false), "version 2 on file: channels were all turned on");
+        } finally {
+            restore(file, saved);
+            reloadParty(c, cfgCls);
+        }
+    }
+
+    private static Object reloadParty(UiCase c, String cfgCls) {
+        c.onClient(mc -> {
+            Mod.staticCall(cfgCls, "load");
+            return null;
+        });
+        return c.onClient(mc -> Mod.cfg(cfgCls));
+    }
+
+    private static boolean partyAllOn(UiCase c, String cfgCls, Object cfg, boolean withCommands) {
+        for (Object ch : Mod.cls(cfgCls + "$Channel").getEnumConstants()) {
+            if (!(Boolean) Mod.call(cfg, "isChannelOn", ch)) return false;
+        }
+        if (withCommands) {
+            for (Object cmd : Mod.cls(cfgCls + "$Command").getEnumConstants()) {
+                if (!(Boolean) Mod.call(cfg, "isOn", cmd)) return false;
+            }
+        }
+        return true;
     }
 
     // =================================================================================================================
