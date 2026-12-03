@@ -38,7 +38,9 @@ public class SimAcSlow1121Tests implements FabricClientGameTest {
     private static final String WALK = "1121-sim-acwaits-walkstall";
     private static final String PUZZLE = "1121-sim-acwaits-pilotpuzzle";
     private static final String SETTLE = "1121-sim-acwaits2-settle";
-    private static final String[] ALL = {GREEN, DOOR, FIRST, UNSEEN, DOORCLICK, AWAIT, WALK, PUZZLE, SETTLE};
+    /** acwait-1203: Auto Clear's own trips (into a room, to a mob) end on the confirmed landing, not ~9 ticks later. */
+    private static final String ARRIVE = "1203-sim-acwait-arrive";
+    private static final String[] ALL = {GREEN, DOOR, FIRST, UNSEEN, DOORCLICK, AWAIT, WALK, PUZZLE, SETTLE, ARRIVE};
     private static final String RE = "com.killer560.hub.autoroutes.RouteExecutor";
     private static final String NAME = "1121-sim-acslow";
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
@@ -165,6 +167,9 @@ public class SimAcSlow1121Tests implements FabricClientGameTest {
         double[] lastPos = null;
         int lastHop = -1;   // tick of the last warp landing (a jump over 2 blocks) in this TRAVEL phase
         List<Integer> settles = new ArrayList<>();   // ticks from a trip's last landing to the next phase (acwaits2-1121)
+        String acLast = "";
+        int acHop = -1;   // tick of the last warp landing in Auto Clear's TRAVEL phase
+        List<Integer> acSettles = new ArrayList<>();   // ticks from it to Auto Clear's next phase (acwait-1203)
         for (; tick < minutes * 1200; tick++) {
             ctx.waitTicks(1);
             if (ctx.computeOnClient(mc -> mc.level == null || mc.player == null)) {
@@ -239,6 +244,18 @@ public class SimAcSlow1121Tests implements FabricClientGameTest {
                 }
                 lastHop = -1;
             }
+            String acPhase = ctx.computeOnClient(mc -> String.valueOf(getStatic(AC, "phase")));
+            if (lastPos != null && acPhase.equals("TRAVEL") && Math.abs(pos[0] - lastPos[0]) + Math.abs(pos[1] - lastPos[1])
+                    + Math.abs(pos[2] - lastPos[2]) > 2.0) {
+                acHop = tick;
+            }
+            if (acLast.equals("TRAVEL") && !acPhase.equals("TRAVEL")) {
+                if (acHop >= 0 && !acPhase.equals("IDLE")) {
+                    acSettles.add(tick - acHop);
+                }
+                acHop = -1;
+            }
+            acLast = acPhase;
             lastPos = pos;
             lastPhase = phase;
             String status = ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall(AC, "status"));
@@ -279,6 +296,11 @@ public class SimAcSlow1121Tests implements FabricClientGameTest {
         row(SETTLE, acted && settleTicks.length >= 3 && settleMedian >= 0 && settleMedian <= 2,
                 "median " + settleMedian + " tick(s) from a trip's last warp landing to its next step (max 2, was ~9: the "
                         + "arrival settle) over " + settles + "; " + did);
+        int[] acTicks = acSettles.stream().mapToInt(Integer::intValue).sorted().toArray();
+        int acMedian = acTicks.length == 0 ? -1 : acTicks[acTicks.length / 2];
+        row(ARRIVE, acted && acTicks.length >= 3 && acMedian >= 0 && acMedian <= 2,
+                "median " + acMedian + " tick(s) from an Auto Clear trip's last warp landing to its next phase (max 2, was ~9:"
+                        + " the arrival settle) over " + acSettles + "; " + did);
         waitCases(ctx);
     }
 
