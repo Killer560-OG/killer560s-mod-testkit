@@ -39,11 +39,17 @@ import java.util.Set;
  */
 final class SimAp3Trace1112 {
     static final String NAME = "1112-boss-ap3trace";
-    /** s4-outcore-pauses-1203: his live S4 alone (Blink pairs, real Breaker Aura) from the floor / from the Change Phase's y116 teleport. */
-    static final String S4BLINK = "1203-sim-s4-blink", S4BLINK116 = "1203-sim-s4-blink-y116";
+    /**
+     * s4-outcore-pauses-1203: his live S4 alone (Blink pairs, real Breaker Aura) from a tp to the start, and from where the
+     * sim's own S4 start puts him once he stands there. The second replaces "-y116", which turned AP3 on at y 116 in the air:
+     * no jar ever ran the route from there (a charge froze him mid-fall and the release had no AP3 walk to steer: "AP3 has
+     * nothing more to drive"), and it is no start he has. killer560 12-02 8 PM: the S4 sim start stands on the ground, not in
+     * the air (s4start-ground-1202); S3-BRIEF S4: "start 54.5,115.0625,50.5 on the ground".
+     */
+    static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot";
     private static final java.util.regex.Pattern PAUSED = java.util.regex.Pattern.compile("charge SHOT paused ([0-9]+) ms");
 
-    static void runS4Blink(ClientGameTestContext ctx, List<String> f, double startY) throws Exception {
+    static void runS4Blink(ClientGameTestContext ctx, List<String> f, String name, String start) throws Exception {
         Files.createDirectories(DIR);
         for (String e : new String[]{"json", "picks"}) {
             try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-s4/s4blink." + e)) {
@@ -57,9 +63,11 @@ final class SimAp3Trace1112 {
         long mark = LogTap.mark();
         realBreaker = realBurst = verify = s4Alone = true;
         verifyTrace = "s4blink1203";
+        ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(40)); // his ping; AP3 times are judged there
         try {
-            route(ctx, f, ("route s4blink1203 sec S4 start 54.5," + startY + ",50.5,-90,0 levers 84,121,34/86,128,46 term PANES miny 90 maxt 330").split(" "));
+            route(ctx, f, ("route s4blink1203 sec S4 start " + start + " levers 84,121,34/86,128,46 term PANES miny 90 maxt 330").split(" "));
         } finally {
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
             breakerOff(ctx);
             verifyTrace = null;
             realBreaker = realBurst = verify = s4Alone = false;
@@ -73,7 +81,7 @@ final class SimAp3Trace1112 {
                 worst = Math.max(worst, Integer.parseInt(m.group(1)));
             }
         }
-        System.out.println("[" + S4BLINK + "] releases fired " + released + ", longest shot pause " + worst + " ms");
+        System.out.println("[" + name + "] releases fired " + released + ", longest shot pause " + worst + " ms");
         SimBossTests.expect(f, "both S4 Blink releases fired", released >= 2, true);
         SimBossTests.expect(f, "his leap landed (the S4 stopwatch stopped)", log.stream().anyMatch(l -> l.contains("Stopwatch s4:")), true);
         SimBossTests.expect(f, "the leap's teleport is not called a shot set back", log.stream().noneMatch(l -> l.contains("SHOT SET BACK")), true);
@@ -832,7 +840,8 @@ final class SimAp3Trace1112 {
         boolean strafe = !"0".equals(opt(p, "strafe", "1"));
         double[] at = {60.5, 132, 139, 117, 46.3};
         String st = opt(p, "start", null);
-        if (st != null) {
+        boolean spot = "spot".equals(st); // no tp: he starts where the sim's section start put him
+        if (st != null && !spot) {
             String[] c = st.split(",");
             for (int i = 0; i < c.length; i++) {
                 at[i] = Double.parseDouble(c[i]);
@@ -930,7 +939,14 @@ final class SimAp3Trace1112 {
         List<String> out = new ArrayList<>();
         out.add("# route " + name + " strafe " + strafe + " picks " + pickList.size() + " solid " + live.size());
         long mark = LogTap.mark();
-        SimBossTests.command(ctx, String.format(Locale.ROOT, "tp @p %s %s %s %s %s", at[0], at[1], at[2], at[3], at[4]));
+        if (spot) {
+            boolean stands = ctx.computeOnClient(mc -> mc.player.onGround()
+                    && mc.player.position().distanceTo(new Vec3(54.5, 115.0625, 50.5)) < 0.5);
+            SimBossTests.expect(f, "the sim's S4 start stands him on the ground at the out core spot ("
+                    + ctx.computeOnClient(mc -> mc.player.position()) + ")", stands, true);
+        } else {
+            SimBossTests.command(ctx, String.format(Locale.ROOT, "tp @p %s %s %s %s %s", at[0], at[1], at[2], at[3], at[4]));
+        }
         for (int k = 0; k < 3; k++) {
             tick(ctx);
         }
