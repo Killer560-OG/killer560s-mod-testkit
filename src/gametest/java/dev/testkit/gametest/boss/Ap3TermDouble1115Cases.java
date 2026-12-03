@@ -31,6 +31,12 @@ final class Ap3TermDouble1115Cases {
             return;
         }
         s.test("1115-ap3-termdouble", c -> run(c, null, false));
+        // s4menustart-1202: his eye was 0.09 blocks from the S4 stand, inside its box, and the node's click was refused
+        s.test("1202-ap3-term-eyeinside", c -> inside(c, null));
+        // no USE / ATTACK here: from inside the stand his own click lands on the stand itself
+        for (SameTick.Act a : new SameTick.Act[]{SameTick.Act.SWAP, SameTick.Act.TP, SameTick.Act.OPEN_CLICK}) {
+            s.test("1202-ap3-term-eyeinside-" + (a == SameTick.Act.OPEN_CLICK ? "click" : a.name().toLowerCase(java.util.Locale.ROOT)), c -> inside(c, a));
+        }
         s.test("1115-ap3-termdouble-again", c -> run(c, null, true));
         for (SameTick.Act a : new SameTick.Act[]{SameTick.Act.USE, SameTick.Act.ATTACK, SameTick.Act.SWAP, SameTick.Act.TP, SameTick.Act.OPEN_CLICK}) {
             s.test("1115-ap3-termdouble-" + (a == SameTick.Act.OPEN_CLICK ? "click" : a.name().toLowerCase(java.util.Locale.ROOT)), c -> run(c, a, false));
@@ -42,6 +48,18 @@ final class Ap3TermDouble1115Cases {
      *  when the server dropped every click behind a teleport still in flight. The last
      *  attempt still fails a case that tested nothing (Ap3SameTick1105Cases' TP pattern). */
     private static final int SHARE_ATTEMPTS = 10;
+
+    /** Standing in the terminal's stand instead of 1.5 blocks in front of it. */
+    private static boolean eyeInside;
+
+    private static void inside(Session c, SameTick.Act act) throws Exception {
+        eyeInside = true;
+        try {
+            run(c, act, false);
+        } finally {
+            eyeInside = false;
+        }
+    }
 
     private static void run(Session c, SameTick.Act act, boolean again) throws Exception {
         boolean retry = act == SameTick.Act.TP || act == SameTick.Act.OPEN_CLICK;
@@ -67,7 +85,7 @@ final class Ap3TermDouble1115Cases {
     private static boolean runOnce(Session c, SameTick.Act act, boolean again, boolean last) throws Exception {
         String ex = Ap3TermAuraCases.EXEC;
         String cfg = TerminalAuraCases.CONFIG;
-        double px = Ap3TermAuraCases.X - 1.5;
+        double px = Ap3TermAuraCases.X + (eyeInside ? 0.35 : -1.5);
         double pz = Ap3TermAuraCases.Z + 0.5;
         int g = Ap3TermAuraCases.G;
         List<AutoCloseable> undo = new ArrayList<>();
@@ -101,6 +119,10 @@ final class Ap3TermDouble1115Cases {
                         + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
                 c.waitUntil("the zombie under his crosshair", mc -> mc.hitResult instanceof
                         net.minecraft.world.phys.EntityHitResult, 100);
+            }
+            if (eyeInside) {
+                c.check(c.onClient(mc -> mc.level.getEntity(standId).getBoundingBox().inflate(0.1).contains(mc.player.getEyePosition())),
+                        "the eye is not inside the stand's box, so this tests nothing");
             }
             int before = c.events("term.interact").size();
             Object termAura = Ap3TermAuraCases.node("TERM_AURA", px, g + 3, pz);

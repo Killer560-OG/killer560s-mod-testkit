@@ -23,6 +23,9 @@ import static dev.testkit.gametest.SimBossTests.until;
 final class SimBossTpto1109 {
 
     static final String NAME = "1109-boss-tpto";
+    /** s4menustart-1202 (killer560: a Section 4 start from the Change Phase menu "would mess up underneath the terminal"). */
+    static final String MENUSTART = "1202-boss-s4-menustart";
+    private static final int STARTS = 12;
     private static final String B = "com.killer560.hub.bosssim.";
     private static final String FIGHT = B + "BossFight";
     private static final String CMDS = "com.killer560.hub.roomsim.SimTeleportCommands";
@@ -44,6 +47,68 @@ final class SimBossTpto1109 {
                 dragon(ctx, f);
             } catch (Exception e) {
                 throw new AssertionError(e);
+            }
+        });
+    }
+
+    /**
+     * The menu's Section 4 button pressed over and over with a Fast Align and a RUN on the start spot, as in his route: AP3
+     * runs them every time, never while the landing is still held, and no server correction meets the run.
+     */
+    static void menuStart(ClientGameTestContext ctx, List<String> f) throws Exception {
+        SimBossTests.withCapture(f, () -> {
+            try {
+                start(ctx, "S4", true);
+                ctx.waitTicks(40);
+                for (int i = 1; i <= STARTS; i++) {
+                    ctx.runOnClient(mc -> {
+                        ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", true);
+                        ModUnderTest.staticCall(Ap3RuntimeTests.FEATURE, "setForceDungeon", new Class<?>[]{boolean.class}, new Object[]{false});
+                        ModUnderTest.staticCall(Ap3RuntimeTests.EXEC, "stop", new Class<?>[]{String.class}, new Object[]{"next start"});
+                        Ap3RuntimeTests.setChain();
+                    });
+                    SimBossTests.tp(ctx, 58.5, 118, 46.5, 0, 0); // off the nodes, as he is when he opens the menu
+                    ctx.waitTicks(3);
+                    ctx.runOnClient(mc -> {
+                        Object align = SimBossTests.ap3Node("FAST_ALIGN", 54.5, 113.57, 50.5, 0f, 0f);
+                        Object run = SimBossTests.ap3Node("RUN", 54.5, 113.57, 50.5, 273.5f, 0f);
+                        Ap3RuntimeTests.set(align, "length", 5.0);
+                        Ap3RuntimeTests.set(align, "width", 5.0);
+                        Ap3RuntimeTests.set(run, "length", 1.0);
+                        Ap3RuntimeTests.set(run, "width", 1.0);
+                        Ap3RuntimeTests.setChain(align, run);
+                    });
+                    ctx.waitTicks(2);
+                    long mark = LogTap.mark();
+                    clickSection(ctx, f, "Section 4");
+                    boolean ran = false;
+                    boolean held = false;
+                    boolean inAir = false;
+                    for (int t = 0; t < 600 && !ran; t++) {
+                        ctx.waitTick();
+                        ran = ctx.computeOnClient(mc -> mc.player != null && mc.player.position().distanceTo(new Vec3(54.5, 115.06, 50.5)) < 2
+                                && (Boolean) ModUnderTest.staticCall(Ap3RuntimeTests.EXEC, "isRunning"));
+                        if (ran) {
+                            held = ctx.computeOnClient(mc -> (Boolean) call("com.killer560.hub.roomsim.SimArrival", "holding"));
+                            inAir = !ctx.computeOnClient(mc -> mc.player.onGround());
+                        }
+                    }
+                    ctx.waitTicks(15);
+                    long fixes = LogTap.since(mark).stream().filter(l -> l.contains("[AP3] Server correction #")).count();
+                    println(MENUSTART, "start " + i + ": ran " + ran + " while held " + held + " in the air " + inAir + " corrections " + fixes);
+                    expect(f, "start " + i + ": AP3 ran the nodes on the start spot", ran, true);
+                    expect(f, "start " + i + ": AP3 began while the landing was still held", held, false);
+                    expect(f, "start " + i + ": AP3 began off the ground", inAir, false);
+                    expect(f, "start " + i + ": server corrections", fixes, 0L);
+                }
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            } finally {
+                ctx.runOnClient(mc -> {
+                    ModUnderTest.staticCall(Ap3RuntimeTests.EXEC, "stop", new Class<?>[]{String.class}, new Object[]{"test over"});
+                    Ap3RuntimeTests.setChain();
+                    ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", false);
+                });
             }
         });
     }
