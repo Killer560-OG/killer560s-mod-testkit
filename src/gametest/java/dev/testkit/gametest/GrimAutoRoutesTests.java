@@ -8130,8 +8130,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         Map<int[], String> gone = new LinkedHashMap<>();
         for (int x = 4; far && x <= 12; x++) {
             for (int z = 4; z <= 13; z++) {
-                for (int y = F - 1; y <= F + 6; y++) {
-                    boolean shell = x == 4 || x == 12 || z == 4 || z == 13 || y == F - 1 || y == F + 6;
+                for (int y = F - 1; y <= F + 7; y++) {   // the roof is two thick: a look at a one thick roof lands on top of it
+                    boolean shell = x == 4 || x == 12 || z == 4 || z == 13 || y == F - 1 || y >= F + 6;
                     boolean panel = x == 8 && z == 13 && (y == F || y == F + 1);
                     box.put(new int[]{x, y, z}, panel ? breaker ? "minecraft:snow_block" : "minecraft:cracked_stone_bricks"
                             : shell ? "minecraft:bedrock" : "minecraft:air");
