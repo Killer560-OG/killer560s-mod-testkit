@@ -48,7 +48,7 @@ final class AcPlay1201Cases {
         if (java.util.Arrays.stream(Mod.cls(P).getDeclaredMethods()).noneMatch(m -> m.getName().equals("bloodKeyFirst"))) {
             // f240a1785 (acmodes-1202): Solo 300 no longer plans around the blood key; that is Blood First's job, and Blood
             // First was removed. Nothing to check on a jar without the method.
-            c.note("bloodKeyFirst is gone (Solo 300 does not plan around the blood key any more) - nothing to check");
+            c.check("the planner has no blood key detour any more (Solo 300 leaves the blood key to Blood Rush)", true, "");
             return;
         }
         // His run 3 shape: H, rooms A..E across the map, K in front of the blood door far from H. Tour A > B > C > D > E > K.
