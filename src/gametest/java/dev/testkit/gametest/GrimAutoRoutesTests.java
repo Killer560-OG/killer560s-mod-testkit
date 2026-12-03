@@ -399,6 +399,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     s.test("62-argrim-1202-chainstall-path-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
                             c -> caseChainAlways(c, true, 150, a, "stall"));
                 }
+                // evestalls-1202: the server DID make the warp but its teleport answer is late; the mod resends the "lost" hop.
+                // The answer is let in one tick before the resend, at the start of the resend's tick (before the use), right
+                // after the resend's use in the same tick, and one tick after.
+                for (String when : List.of("before", "samefirst", "sameafter", "after")) {
+                    s.test("62-argrim-1202-lateanswer-" + when, c -> caseLateAnswer(c, when));
+                }
                 s.test("62-argrim-1127-chainalways-nodes-same-swap", c -> caseChainAlways(c, false, 150,
                         dev.testkit.gametest.SameTick.Act.SWAP, null));
             }
@@ -4752,6 +4758,137 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             o.addProperty("start", true);
         }
         return o;
+    }
+
+    /**
+     * 62-argrim-1202-lateanswer-{before,samefirst,sameafter,after} (evestalls-1202): a one-hop path whose teleport answer
+     * the test holds back (dev.testkit.harness.AnswerGate; the server made the warp). Run 1 never lets it in until the
+     * mod's resend has gone out and measures the tick D of that resend after the first use. Run 2 lets the answer in
+     * at D-2 ("before": one tick before the resend's tick), at the start of tick D ("samefirst": before the resend's
+     * use), on the resend's own use ("sameafter": the answer is processed right after it, one tick) or at D+1 ("after").
+     * Asserted: the server made exactly the one warp, he ends on the hop's block, no GrimAC flag; where the answer came
+     * first the mod sent no second use; where the resend and the answer share the tick both are on the wire in it
+     * (WireCapture: use_item, then the teleport accept within 30 ms).
+     */
+    private static void caseLateAnswer(Session c, String when) {
+        ClientGameTestContext ctx = c.ctx();
+        int[][] pts = ArChainMeasure.CHAIN;
+        int[] to = pts[1];
+        try {
+            int d = lateRun(c, ctx, pts, to, "calibrate", -1, -1);
+            c.note(when + ": calibration measured the resend " + d + " tick(s) after the first use");
+            check(d >= 2, when + ": premise: the mod never resent the held-back hop (resend after " + d + " tick(s))");
+            switch (when) {
+                case "before" -> lateRun(c, ctx, pts, to, when, d - 2, -1);
+                case "samefirst" -> lateRun(c, ctx, pts, to, when, d - 1, -1);
+                case "sameafter" -> lateRun(c, ctx, pts, to, when, -1, 2);
+                default -> lateRun(c, ctx, pts, to, when, d, -1);
+            }
+        } finally {
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.AnswerGate.remove();
+                ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+                McCompat.setScreen(mc, null);
+                dev.testkit.harness.WireCapture.stop();
+                mc.player.getInventory().setSelectedSlot(3);
+            });
+            ensureInRoom(ctx);
+            ctx.waitTicks(5);
+        }
+    }
+
+    /**
+     * One run. {@code releaseAfterTick} >= 0: the answer is let in after that many ticks past the first use (it lands
+     * in the tick after); {@code releaseOnUse} > 0: when that use goes out. Both -1 (calibrate): held until the resend
+     * went out, then let in. @return the ticks from the first use to the second.
+     */
+    private static int lateRun(Session c, ClientGameTestContext ctx, int[][] pts, int[] to, String tag,
+                               int releaseAfterTick, int releaseOnUse) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        List<JsonObject> n = new ArrayList<>();
+        n.add(pathSource(pts, 0, to, 1, true));
+        n.add(node("PATH", to[0], to[1], 0f, 0f));
+        writeRoute(ctx, n);
+        ctx.runOnClient(mc -> arChain(false, false));
+        ctx.waitTicks(40);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"}));
+        JsonObject before = stats();
+        long m = LogTap.mark();
+        boolean calibrate = "calibrate".equals(tag);
+        startSampling(ctx);
+        warpOnto(ctx, 6.5, 10.5, 6, 6);
+        ctx.waitTicks(8);
+        // His own hand warp onto the start node is over; the gate and the wire start with the route.
+        ctx.runOnClient(mc -> {
+            dev.testkit.harness.WireCapture.start();
+            dev.testkit.harness.AnswerGate.install();
+            if (releaseOnUse > 0) {
+                dev.testkit.harness.AnswerGate.releaseOnUse(releaseOnUse);
+            }
+        });
+        int first = -1;
+        int second = -1;
+        int released = -1;
+        for (int t = 0; t < 120 && (second < 0 || t < second + 12); t++) {
+            ctx.waitTicks(1);
+            int uses = ctx.computeOnClient(mc -> dev.testkit.harness.AnswerGate.uses());
+            if (first < 0 && uses >= 1) {
+                first = t;
+            }
+            if (second < 0 && uses >= 2) {
+                second = t;
+            }
+            if (calibrate) {
+                if (second >= 0 && released < 0) {
+                    released = t;
+                    ctx.runOnClient(mc -> dev.testkit.harness.AnswerGate.release());
+                }
+            } else if (releaseAfterTick >= 0 && first >= 0 && released < 0 && t == first + releaseAfterTick) {
+                released = t;
+                ctx.runOnClient(mc -> dev.testkit.harness.AnswerGate.release());
+            }
+        }
+        ctx.runOnClient(mc -> dev.testkit.harness.AnswerGate.release());
+        Vec3 landed = waitLanded(ctx, to[0], to[1], 60);
+        ctx.waitTicks(15);
+        List<dev.testkit.harness.WireCapture.Sent> wire = ctx.computeOnClient(mc -> {
+            List<dev.testkit.harness.WireCapture.Sent> l = dev.testkit.harness.WireCapture.snapshot();
+            dev.testkit.harness.WireCapture.stop();
+            return l;
+        });
+        List<Sample> smp = stopSampling(ctx);
+        int uses = (int) wire.stream().filter(x -> x.type().equals("minecraft:use_item")).count();
+        int serverWarps = delta(before, "etherwarps");
+        long useNs = wire.stream().filter(x -> x.type().equals("minecraft:use_item")).skip(1).mapToLong(
+                dev.testkit.harness.WireCapture.Sent::nanos).findFirst().orElse(0L);
+        long acceptMs = wire.stream().filter(x -> x.type().equals("minecraft:accept_teleportation") && x.nanos() >= useNs)
+                .mapToLong(x -> (x.nanos() - useNs) / 1_000_000L).findFirst().orElse(-1L);
+        String line = String.format(Locale.ROOT, "late answer %s: first use tick %d, resend tick %d, released %d; %d use(s) on the "
+                + "wire, accept %d ms after the 2nd use; server made %d etherwarp(s); landed %s at %s", tag, first, second,
+                released, uses, acceptMs, serverWarps, landed != null, relPos(ctx));
+        println(line);
+        c.note(line);
+        if (calibrate) {
+            check(first >= 0 && second > first, tag + ": the mod never resent the held-back hop (uses at " + first + ", "
+                    + second + ")");
+            return second - first;
+        }
+        check(first >= 0, tag + ": the route never warped");
+        check(landed != null, tag + ": he did not end on the hop's block (at " + relPos(ctx) + ")");
+        check(serverWarps == 1, tag + ": the server made " + serverWarps + " etherwarps, expected exactly 1 (a double warp)");
+        if (tag.equals("before") || tag.equals("samefirst")) {
+            check(uses == 1, tag + ": the mod resent a warp although its answer had come in (" + uses + " uses)");
+        } else {
+            check(uses == 2, tag + ": expected the resend and nothing more, " + uses + " uses on the wire");
+        }
+        if (tag.equals("sameafter")) {
+            check(acceptMs >= 0 && acceptMs <= 30, tag + ": the teleport accept did not follow the resend in its tick ("
+                    + acceptMs + " ms)");
+        }
+        noteFlags(c, smp);
+        check(c.scenario().flags().isEmpty(), tag + ": GrimAC flagged: " + c.scenario().flags());
+        return second - first;
     }
 
     /**
