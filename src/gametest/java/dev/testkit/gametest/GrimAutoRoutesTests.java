@@ -4487,6 +4487,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         boolean plain = act == null && twist == null;
         boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
         dev.testkit.gametest.SameTick st = null;
+        boolean invWalkWas = ctx.computeOnClient(mc -> (Boolean) dev.testkit.gametest.mod.Mod.get(
+                "invwalk.InventoryWalkConfig", "isEnabled"));
         List<Sample> all = new ArrayList<>();
         try {
             ctx.runOnClient(mc -> {
@@ -4529,12 +4531,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (click) {
                 if (act != null) {
                     // Armed ahead of the click but only let in once the chain flies with that click unpaired: before that his own
-                    // use would pair it. USE, ATTACK and OPEN_CLICK go right behind a hop's use, in its server tick.
-                    boolean behind = act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.ATTACK
+                    // use would pair it. USE and OPEN_CLICK go right behind a hop's use, in its server tick (Inventory Walk would
+                    // hold the click for a still tick, so it is off for this one). ATTACK is his key: every third tick.
+                    boolean attack = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+                    boolean behind = act == dev.testkit.gametest.SameTick.Act.USE
                             || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK;
                     st = ctx.computeOnClient(mc -> {
-                        dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
+                        if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+                            dev.testkit.gametest.mod.Mod.set("invwalk.InventoryWalkConfig", "setEnabled", false);
+                        }
+                        dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, attack ? 3 : 1,
                                 p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4);
+                        if (attack) {
+                            t.digAnywhereWhen(() -> true);
+                        }
                         t.armedBy(() -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.util.RightClick", "unpaired"));
                         if (behind) {
                             t.behindFeature().allow(act == dev.testkit.gametest.SameTick.Act.USE ? 4 : 1);
@@ -4646,8 +4656,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
                     check(s2.playerAfterFeature() == 0, tag + ": his slot went out after a route warp in one tick ("
                             + s2.report() + ")");
-                } else if (click || act != dev.testkit.gametest.SameTick.Act.ATTACK
-                        && act != dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+                } else if (click && act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                    // His key presses fall in the chain's ticks (three or more); none of them reaches the wire in a warp's tick.
+                    check(s2.done() >= 3 && s2.both() == 0, tag + ": want 3 or more presses of his and none on the wire in a "
+                            + "warp's tick (" + s2.report() + ")");
+                } else if (act != dev.testkit.gametest.SameTick.Act.ATTACK
+                        && (click || act != dev.testkit.gametest.SameTick.Act.OPEN_CLICK)) {
                     // Without a click: an opened inventory lets go of sneak, so no etherwarp can share that tick: the route sneaks again
                     // and warps in the ticks between his clicks (its landing still chained), and must reach the end.
                     check(s2.both() > 0, tag + ": no server tick carried both a chain warp and his " + act + " ("
@@ -4667,6 +4681,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 dev.testkit.harness.WireCapture.stop();
                 dev.testkit.harness.Latency.remove();
                 mc.player.getInventory().setSelectedSlot(3);
+                if (click && act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+                    dev.testkit.gametest.mod.Mod.set("invwalk.InventoryWalkConfig", "setEnabled", invWalkWas);
+                }
             });
             c.server().command("kill @e[tag=chainalwaysst]");
             ensureInRoom(ctx);

@@ -11049,21 +11049,18 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
             int dropped0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimAbilities",
                     "usesTakenAsClickHalf"));
-            // Every teleport answered, in order, from the answer's own movement packet: two landings can be answered inside one
-            // client tick, and a position read once a tick then misses the first.
+            // Every teleport answered, in order: where he stands when the answer goes out. On 26.3 the answer has no movement
+            // packet of its own (the tick's one follows), so two landings answered inside one client tick share one.
             List<Vec3> answered = java.util.Collections.synchronizedList(new ArrayList<>());
-            boolean[] answer = {false};
             var tapBefore = PacketTrace.tap;
             startSampling(ctx);
             PacketTrace.tap = p -> {
                 if (tapBefore != null) {
                     tapBefore.accept(p);
                 }
-                if (p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket) {
-                    answer[0] = true;
-                } else if (answer[0] && p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket mv) {
-                    answer[0] = false;
-                    answered.add(new Vec3(mv.getX(0), mv.getY(0), mv.getZ(0)));
+                var me = net.minecraft.client.Minecraft.getInstance().player;
+                if (p instanceof net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket && me != null) {
+                    answered.add(me.position());
                 }
             };
             boolean window = !(ctx.computeOnClient(mc -> mc.level.getBlockState(net.minecraft.core.BlockPos.containing(
