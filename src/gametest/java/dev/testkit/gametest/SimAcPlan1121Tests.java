@@ -180,6 +180,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private final List<String> instaLines = new ArrayList<>();
     /** Rooms whose pick said "bad room X insta clear first (Intentionally Insta Clear Bad Rooms)" this run. */
     private final Set<String> badFirst = new TreeSet<>();
+    /** Armed rooms with an unentered key room on the way from the start (the mod leaves them as bad rooms to insta clear). */
+    private final Set<String> keyedBad = new TreeSet<>();
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -1072,7 +1074,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             for (String r : armList) {
                 if ((Boolean) ModUnderTest.staticCall("com.killer560.hub.autosecret.BadRooms", "is",
                         new Class<?>[]{String.class, int.class, String.class}, new Object[]{r, armTiles.getOrDefault(r, 3), "NORMAL"})) {
-                    bad.add(r);
+                    if (!keyedBad.contains(r)) {
+                        bad.add(r);
+                    }
                 }
             }
             List<String> done = bad.stream().filter(instaAt::containsKey).toList();
@@ -1102,7 +1106,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     + "); picks " + seq
                     + "; OFF picks " + offSeq);
             row(name, bad.size() >= 2 && lead >= 2 && badFirst.containsAll(bad) && offBadFirst == 0
-                            && done.size() >= Math.max(1, offDone),
+                            && done.size() > offDone && done.size() * 2 > bad.size(),
                     "bad rooms armed " + bad.size() + " " + bad + ", the run began with " + lead + " pick(s) on bad rooms, said insta clear first for "
                             + badFirst + " (OFF said it " + offBadFirst + " times), insta cleared " + done.size() + " " + done
                             + " (OFF: " + offDone + "), " + lastTick + " ticks");
@@ -1242,6 +1246,15 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 if ((Boolean) ModUnderTest.staticCall("com.killer560.hub.autosecret.BadRooms", "is",
                         new Class<?>[]{String.class, int.class, String.class}, new Object[]{n, armTiles.getOrDefault(n, 3), "NORMAL"})) {
                     ModUnderTest.staticCall(INSTA_TRACKER, "testForceMapState", new Class<?>[]{String.class, Integer.class}, new Object[]{n, 5});
+                }
+            }
+            // A bad room behind a key room on the way is left out by the mod (the key room is cleared first, standing next door
+            // shows the room): it does not count as a bad room this run can insta clear.
+            keyedBad.clear();
+            for (SimAutopilotTests.Status r : rooms) {
+                if (armList.contains(r.name()) && (Integer) ModUnderTest.staticCall(KEY_ROOMS, "unenteredKeyRoomOnTheWay",
+                        new Class<?>[]{layout.getClass(), int.class, int.class}, new Object[]{layout, here, r.id()}) >= 0) {
+                    keyedBad.add(r.name());
                 }
             }
         }
