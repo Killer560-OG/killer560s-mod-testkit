@@ -36,6 +36,8 @@ final class HxPuzzleClose1202Cases {
     /** The mod's secret click is retried every tick until it goes out (the first try may only turn the body, as in the real flow). */
     private static volatile boolean pendingClick;
     private static volatile int hisAfter = -1;
+    /** His-same staging: 0 aim at his chest, 1 his right click queued (END of the tick before the puzzle's turn), 2 queued. */
+    private static volatile int sameStep;
     private static volatile BlockPos hisPos;
     private static java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prevTap;
     private static volatile int tickNo;
@@ -86,16 +88,28 @@ final class HxPuzzleClose1202Cases {
             return;
         }
         hooked = true;
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (driving && hisAfter == 0 && mc.player != null && mc.gameMode != null) {
+                // His right click as a player makes it: look on his chest (sent in this tick's flying), then the press queued
+                // before the next START, where the puzzle's own click must see it and wait a tick (two block clicks in one tick
+                // are GrimAC MultiPlace).
+                if (sameStep == 0) {
+                    hisAim(mc);
+                    sameStep = 1;
+                } else if (sameStep == 1) {
+                    net.minecraft.client.KeyMapping.click(mc.options.keyUse.getDefaultKey());
+                    sameStep = 2;
+                }
+            }
+        });
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
             tickNo++;
             if (driving && mc.player != null) {
-                if (pendingClick && Boolean.TRUE.equals(Mod.staticCall(puzzle, "ownClickForTest", chestPos))) {
+                if (pendingClick && (hisAfter != 0 || sameStep == 2) && Boolean.TRUE.equals(Mod.staticCall(puzzle, "ownClickForTest", chestPos))) {
                     pendingClick = false;
                     clickSent = true;
                     clickTick = tickNo;
-                    if (hisAfter == 0) {
-                        hisClick(mc); // his click in the very tick of the mod's, after it
-                    } else if (hisAfter > 0) {
+                    if (hisAfter > 0) {
                         hisDelay = hisAfter;
                     }
                 }
@@ -126,9 +140,6 @@ final class HxPuzzleClose1202Cases {
     /** His own right click on his own chest, as the player makes it. */
     private static void hisClick(net.minecraft.client.Minecraft mc) {
         hisDelay = -1;
-        if (hisAfter == 0) {
-            hisAim(mc);
-        }
         Vec3 aim = new Vec3(hisPos.getX() + 0.5, hisPos.getY() + 0.875, hisPos.getZ() + 0.5);
         mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND,
                 new net.minecraft.world.phys.BlockHitResult(aim, net.minecraft.core.Direction.UP, hisPos, false));
@@ -411,6 +422,7 @@ final class HxPuzzleClose1202Cases {
             c.onClient(mc -> {
                 dev.testkit.harness.Latency.install(150);
                 hisAfter = after;
+                sameStep = 0;
                 clickSent = false;
                 modCloses = 0;
                 pendingClick = true;
@@ -426,6 +438,19 @@ final class HxPuzzleClose1202Cases {
             c.note("after " + after + " tick(s), locked " + locked + ": window open " + open + ", puzzle closes " + modCloses
                     + ", block clicks on the wire " + uses);
             c.check(clickSent && uses >= 2, "the puzzle's click and his both must go out (nothing tested): sent " + clickSent + ", uses " + uses);
+            if (after == 0) {
+                // His press was queued before the puzzle's turn: the puzzle waits a tick, so no tick carries two block clicks
+                // (MultiPlace); his chest was clicked first, so a window is on screen and no close of the puzzle's went before it.
+                synchronized (WIRE) {
+                    for (int[] x : WIRE) {
+                        for (int[] y : WIRE) {
+                            c.check(x == y || x[0] != 2 || y[0] != 2 || x[1] != y[1], "two block clicks in client tick " + x[1]);
+                        }
+                    }
+                }
+                c.check(open, "no chest window is on screen: the mod closed the one he opened (or none ever opened)");
+                return;
+            }
             c.check(open, "no chest window is on screen: the mod closed the one he opened (or none ever opened)");
             // a close is the puzzle's own window shut before his click left (wire order); one after his click would be his window
             int closeAt = -1;
@@ -450,6 +475,7 @@ final class HxPuzzleClose1202Cases {
             pendingClick = false;
             pendingClick = false;
             hisAfter = -1;
+            sameStep = 0;
             hisDelay = -1;
             c.onClient(mc -> {
                 dev.testkit.harness.PacketTrace.tap = prevTap;
