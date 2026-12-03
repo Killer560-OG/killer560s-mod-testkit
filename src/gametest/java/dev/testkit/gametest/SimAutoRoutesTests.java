@@ -2801,7 +2801,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     if (acted < 0 && logHas(m, "Node #1 ETHERWARP acted")) {
                         acted = i;
                     }
-                    if (logHas(m, "Landed in node #2")) {
+                    if (logHas(m, "trace #2 ETHERWARP landed")) {
                         landed2 = i;
                         break;
                     }
@@ -2818,7 +2818,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 for (String l : LogTap.since(m)) {
                     if (l.contains("[Path] running") || l.contains("Arming: armed") || l.contains("Node #1 ")
                             || l.contains("Kill Mimic") || l.contains("Correction") || l.contains("Mimic of")
-                            || l.contains("no ray from") || l.contains("Landed in node #2") || l.contains("Stopped")
+                            || l.contains("no ray from") || l.contains("trace #2 ETHERWARP landed") || l.contains("Stopped")
                             || l.contains("await secret")) {
                         lines.add(strip(l));
                     }
@@ -11263,7 +11263,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         }
 
         private record Run(boolean met, boolean landed, int acted, int dropped, boolean reaimed, boolean noLanding,
-                           List<String> off, boolean window, int clickGap, boolean tickHold) {
+                           List<String> off, boolean window, int clickGap, boolean tickHold, int freshHolds) {
         }
 
         /** Runs per side before giving up on one the chest's window did not land in. */
@@ -11312,7 +11312,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // (control 2 / mismatch 3 with both held). Judge each side's ticks minus its own hold; the re-aim still costs
             // exactly one more, overlapping only the click-gap hold.
             int base = control.acted() - control.clickGap() - (control.tickHold() ? 1 : 0);
-            int want = base + Math.max(1, control.clickGap()) + (mismatch.tickHold() ? 1 : 0);
+            // No look lands on the block from both eye heights, so the warp also waits for its fresh sneak to age
+            // (standeye-ar-1123, 814beef0a): the re-aim's turn overlaps the first of those held ticks, each further one adds.
+            int want = base + Math.max(1, control.clickGap()) + (mismatch.tickHold() ? 1 : 0)
+                    + Math.max(0, mismatch.freshHolds() - 1);
             check(mismatch.acted() == want, "mismatch: the warp went " + mismatch.acted() + " tick(s) after firing, the "
                     + "control " + control.acted() + " (click-gap hold " + control.clickGap() + ") - the re-aim must cost "
                     + "exactly one tick, overlapping any click-gap hold (want " + want + ")");
@@ -11434,7 +11437,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
             return new Run(met, landed, acted, dropped, logHas(m, "re-aimed"), logHas(m, "no landing after"), off,
                     logHas(m, "window arrived after the await was met"), clickGap,
-                    logHas(m, "a use_item_on already went out this server tick"));
+                    logHas(m, "a use_item_on already went out this server tick"),
+                    (int) LogTap.since(m).stream().filter(l -> l.contains("waiting a tick for the sneak to reach the server")).count());
         }
     }
 
