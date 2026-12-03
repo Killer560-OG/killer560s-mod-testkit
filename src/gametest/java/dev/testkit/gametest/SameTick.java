@@ -105,12 +105,12 @@ public final class SameTick implements AutoCloseable {
             ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, LATE);
             ClientTickEvents.START_CLIENT_TICK.register(LATE, mc -> {
                 SameTick s = active;
-                if (s != null && s.act == Act.USE) s.inject(mc);
+                if (s != null && (s.act == Act.USE || s.behindFeature)) s.inject(mc);
                 if (s != null && s.act == Act.USE_CLICK) s.sendClick(mc);
             });
             ClientTickEvents.END_CLIENT_TICK.register(mc -> {
                 SameTick s = active;
-                if (s != null && s.act != Act.USE) s.inject(mc);
+                if (s != null && s.act != Act.USE && !s.behindFeature) s.inject(mc);
             });
         }
         SameTick s = new SameTick(act, every, feature, slotA, slotB);
@@ -119,8 +119,25 @@ public final class SameTick implements AutoCloseable {
         return s;
     }
 
+    /** See {@link #behindFeature()}. */
+    private volatile boolean behindFeature;
+
+    /**
+     * His action goes in at START LATE, and only in a tick whose feature packet is already on the wire: it lands right
+     * behind that packet, in the same server tick (arwarp20-1202). Not for ATTACK: a running route holds his queued click.
+     */
+    public SameTick behindFeature() {
+        behindFeature = true;
+        return this;
+    }
+
     private void inject(Minecraft mc) {
         if (act == Act.TP || mc.player == null || mc.gameMode == null) return;
+        if (behindFeature) {
+            synchronized (window) {
+                if (!winFeature) return;
+            }
+        }
         if (!armed && armedBy != null) {
             if (!armedBy.getAsBoolean()) return;
             armed = true;
@@ -152,7 +169,7 @@ public final class SameTick implements AutoCloseable {
                     boolean on = act == Act.ATTACK ? mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult
                             : mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult bh
                             && bh.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
-                    boolean force = !on && act == Act.DIG && digAnywhere != null && digAnywhere.getAsBoolean();
+                    boolean force = !on && digAnywhere != null && digAnywhere.getAsBoolean();
                     if (on || force) {
                         net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getDefaultKey());
                         done++;
@@ -292,6 +309,9 @@ public final class SameTick implements AutoCloseable {
                     || (act == Act.SWAP && p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket h
                     && (h.getSlot() == slotA || h.getSlot() == slotB))
                     || (act == Act.ATTACK && "attack".equals(name) && !feature.test(p))
+                    // a click in the air (digAnywhereWhen) is a bare swing: punch on 26.3, swing on 26.2
+                    || (act == Act.ATTACK && digAnywhere != null && armed && !feature.test(p)
+                    && (p.getClass().getSimpleName().contains("Punch") || p.getClass().getSimpleName().contains("Swing")))
                     || (act == Act.USE_KEY && (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                     || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
                     || p instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket)
@@ -435,7 +455,7 @@ public final class SameTick implements AutoCloseable {
     private volatile java.util.function.BooleanSupplier digAnywhere;
     private volatile int forced;
 
-    /** DIG: while {@code c} holds (client thread) his left click goes even with no block under the crosshair (a click in the air). */
+    /** DIG / ATTACK: while {@code c} holds (client thread) his left click goes even with no block under the crosshair (a click in the air). */
     public SameTick digAnywhereWhen(java.util.function.BooleanSupplier c) {
         digAnywhere = c;
         return this;
