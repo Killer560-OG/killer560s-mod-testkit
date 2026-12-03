@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T09:01:57",
- "modSource": "lane-arwarp20-1202c",
- "modGitSha": "a1afb9de08b0ea2af96e8905ad7bc10b913feea8",
+ "generatedAt": "2026-12-03T09:41:02",
+ "modSource": "lane-hisfix-g-1203",
+ "modGitSha": "b0945c85fd260c3503102982031ba862e80f351f",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
