@@ -185,12 +185,12 @@ public class SimBoomWall1203Tests implements FabricClientGameTest {
     }
 
     /** A cracked-brick block with open space on both sides, one side a closed pocket; null when the room has none. */
-    private static Geometry geometry(Level level, BlockPos around, int off) {
+    private static Geometry geometry(Level level, BlockPos around, int off, java.util.function.Predicate<BlockPos> inRoom) {
         for (int dx = -26; dx <= 26; dx++) {
             for (int dz = -26; dz <= 26; dz++) {
                 for (int y = off + 62; y <= off + 100; y++) {
                     BlockPos b = new BlockPos(around.getX() + dx, y, around.getZ() + dz);
-                    if (!level.getBlockState(b).is(Blocks.CRACKED_STONE_BRICKS)) {
+                    if (!level.getBlockState(b).is(Blocks.CRACKED_STONE_BRICKS) || !inRoom.test(b)) {
                         continue;
                     }
                     for (Direction d : Direction.Plane.HORIZONTAL) {
@@ -201,7 +201,7 @@ public class SimBoomWall1203Tests implements FabricClientGameTest {
                         }
                         BlockPos goal = null;
                         for (BlockPos c : pocket) {
-                            if (stand(level, c) && c.distSqr(b) >= 9 && (goal == null || c.distSqr(b) < goal.distSqr(b))) {
+                            if (stand(level, c) && inRoom.test(c) && c.distSqr(b) >= 9 && (goal == null || c.distSqr(b) < goal.distSqr(b))) {
                                 goal = c;
                             }
                         }
@@ -217,7 +217,7 @@ public class SimBoomWall1203Tests implements FabricClientGameTest {
                                 break;
                             }
                         }
-                        if (goal != null && out != null) {
+                        if (goal != null && out != null && inRoom.test(out)) {
                             return new Geometry(b, goal, out);
                         }
                     }
@@ -238,7 +238,11 @@ public class SimBoomWall1203Tests implements FabricClientGameTest {
         BlockPos centre = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter",
                 new Class<?>[]{int.class}, new Object[]{sword.mainTile()}));
         int off = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(LAYOUT, "simYOffset"));
-        Geometry g = ctx.computeOnClient(mc -> geometry(mc.level, centre, off));
+        Geometry g = ctx.computeOnClient(mc -> {
+            Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+            return geometry(mc.level, centre, off, b -> (Integer) ModUnderTest.call(layout, "roomAtWorld",
+                    new Class<?>[]{double.class, double.class}, new Object[]{b.getX() + 0.5, b.getZ() + 0.5}) == sword.id());
+        });
         if (g == null) {
             failures.add("no cracked-brick wall shutting a pocket in " + ROOM + " near " + centre.toShortString() + " (y offset " + off + ")");
             return;
