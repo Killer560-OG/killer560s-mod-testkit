@@ -283,6 +283,86 @@ public final class SimPuzzleSolveTests {
         }
     }
 
+    /**
+     * acstall-1201n (his 12-01 11 PM run: the same aim fired three times from one spot at a blaze that had not
+     * moved). The server refuses every hit for {@link #WINDOW} ticks from the first one and leaves the arrow alive, so
+     * the volley misses without the arrow being removed. After that miss the auto must not fire the same aim from the
+     * same eye again: it moves or re-aims.
+     */
+    public static final class BlazeSilentMiss extends Base {
+        static final int WINDOW = 12;
+        static final java.util.concurrent.atomic.AtomicInteger FIRST = new java.util.concurrent.atomic.AtomicInteger(-1);
+        static final java.util.concurrent.atomic.AtomicInteger DENIED = new java.util.concurrent.atomic.AtomicInteger();
+        static volatile boolean armed;
+        static boolean hooked;
+
+        public BlazeSilentMiss() {
+            super(new Spec("blazesilentmiss", "Lower Blaze", "setAutoBlazeEnabled", "isAutoBlazeEnabled",
+                    "BlazeSolverConfig", "SimBlazePuzzle", TERM_SLOT, false, 75, Approach.NONE,
+                    "BlazeSolverFeature.getOrderedBlazes"));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolveExtra() {
+                @Override
+                void beforeAutoOn(ClientGameTestContext ctx) {
+                    ctx.runOnClient(mc -> {
+                        if (!hooked) {
+                            hooked = true;
+                            net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register(
+                                    (entity, source, amount) -> {
+                                        if (!armed || !(entity instanceof net.minecraft.world.entity.monster.Blaze)) {
+                                            return true;
+                                        }
+                                        int now = ((net.minecraft.server.level.ServerLevel) entity.level()).getServer()
+                                                .getTickCount();
+                                        FIRST.compareAndSet(-1, now);
+                                        if (now - FIRST.get() > WINDOW) {
+                                            armed = false;
+                                            return true;
+                                        }
+                                        DENIED.incrementAndGet();
+                                        return false; // the arrow stays alive: a plain miss
+                                    });
+                        }
+                    });
+                    FIRST.set(-1);
+                    DENIED.set(0);
+                    armed = true;
+                }
+
+                @Override
+                String verdict(ClientGameTestContext ctx, int solvedAt) {
+                    armed = false;
+                    java.util.regex.Pattern shot = java.util.regex.Pattern.compile(
+                            "shot at '.*?' \\(id (\\d+), .*?\\) from (\\S+), yaw (\\S+) pitch (\\S+),");
+                    String prev = null;
+                    int shots = 0;
+                    for (String l : LogTap.since(mark)) {
+                        var m = shot.matcher(l);
+                        if (!m.find()) continue;
+                        shots++;
+                        String key = m.group(1) + "|" + m.group(2) + "|" + m.group(3) + "|" + m.group(4);
+                        if (key.equals(prev)) {
+                            return "the same aim was fired twice in a row from one spot at an unmoved blaze: " + key;
+                        }
+                        prev = key;
+                    }
+                    if (DENIED.get() == 0 || shots < 2) {
+                        return "the miss never happened (" + DENIED.get() + " hits refused, " + shots + " shots)";
+                    }
+                    return null;
+                }
+
+                @Override
+                String summary() {
+                    return DENIED.get() + " hit(s) refused";
+                }
+            };
+        }
+    }
+
     /** The case is named at runtime, "93-solve-creeperbeams"; written out so a ready line's preflight finds it. */
     public static final class CreeperBeams extends Base {
         public CreeperBeams() {
