@@ -8938,7 +8938,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         writeRoute(ctx, List.of(ew(24, 10, 24, 22, true)));
         c.server().command("item replace entity @a hotbar.7 with stick");
         c.server().command("item replace entity @a hotbar.8 with stick");
-        // The cell: a 3x3 column of stone four high around his 1x2 of air, so no block he can see takes an etherwarp.
+        // The cell: a 3x3 column four high around his 1x2 of air, so no block he can see takes an etherwarp. Bedrock: a
+        // block the Dungeon Breaker opens is the pocket break-out's (62-argrim-1201-pocket-*), and nothing waits there.
         Map<int[], String> cell = new LinkedHashMap<>();
         Map<int[], String> gone = new LinkedHashMap<>();
         for (int x = 5; x <= 7; x++) {
@@ -8947,7 +8948,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     if (x == 6 && z == 20 && y <= F + 1) {
                         continue;
                     }
-                    cell.put(new int[]{x, y, z}, "minecraft:stone");
+                    cell.put(new int[]{x, y, z}, "minecraft:bedrock");
                     gone.put(new int[]{x, y, z}, "minecraft:air");
                 }
             }
