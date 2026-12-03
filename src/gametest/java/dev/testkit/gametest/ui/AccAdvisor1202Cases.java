@@ -326,7 +326,7 @@ final class AccAdvisor1202Cases {
             for (int f = 0; f < 160; f++) {
                 for (int t = 0; t < 4; t++) {
                     cat.put("F" + f + "_" + t, "Fam" + f + " " + t + "|" + tiers[t]);
-                    prices.put("F" + f + "_" + t, (1 + t * t * 3 + f % 13) * 1e6);
+                    prices.put("F" + f + "_" + t, (1 + t * t * 3 + f % 13) * 0.5e6);
                 }
                 up.put("F" + f + "_0", List.of("F" + f + "_1", "F" + f + "_2", "F" + f + "_3"));
             }
