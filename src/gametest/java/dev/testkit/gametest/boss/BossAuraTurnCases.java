@@ -43,6 +43,7 @@ final class BossAuraTurnCases {
         InstaNpcTile1204Cases.register(s);
         LeverBest1112Cases.register(s);
         ViewBack1201Cases.register(s); // viewback-1201
+        FullBlockLever1202Cases.register(s); // fullblock-levers-1202
         s.test("421-boss-leveraura-behind", BossAuraTurnCases::leverBehind);
         s.test("422-boss-ss-autosolve-norotate-behind", c -> simonAuto(c, 90f, 21));
         s.test("423-boss-ss-autosolve-norotate-front", c -> simonAuto(c, -90f, 22));
