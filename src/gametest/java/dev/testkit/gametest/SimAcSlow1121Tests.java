@@ -245,7 +245,7 @@ public class SimAcSlow1121Tests implements FabricClientGameTest {
                 lastHop = -1;
             }
             String acPhase = ctx.computeOnClient(mc -> String.valueOf(getStatic(AC, "phase")));
-            if (lastPos != null && acPhase.equals("TRAVEL") && Math.abs(pos[0] - lastPos[0]) + Math.abs(pos[1] - lastPos[1])
+            if (lastPos != null && (acPhase.equals("TRAVEL") || acLast.equals("TRAVEL")) && Math.abs(pos[0] - lastPos[0]) + Math.abs(pos[1] - lastPos[1])
                     + Math.abs(pos[2] - lastPos[2]) > 2.0) {
                 acHop = tick;
             }
