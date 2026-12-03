@@ -247,6 +247,43 @@ final class SimAp3Trace1112 {
                     try {
                         switch (p[0]) {
                             case "dump" -> dump(ctx, p);
+                            // phaseblinks-1202: "real NAME ..." is a route job dug by the REAL Breaker Aura (his settings) instead of the model
+                            case "real" -> {
+                                realBreaker = realBurst = true;
+                                noBlink = List.of(p).contains("off");
+                                try {
+                                    route(ctx, f, p);
+                                } finally {
+                                    breakerOff(ctx);
+                                    realBreaker = realBurst = noBlink = false;
+                                }
+                            }
+                            // phaseblinks-1202: "s3 NAME": his S3 as 1202-sim-s3-hisnow runs it (Healer, Secret Aura, real Breaker Aura), from NAME.json / NAME.picks
+                            case "s3" -> {
+                                realBreaker = realBurst = true;
+                                noBlink = List.of(p).contains("off");
+                                verifyTrace = p[1];
+                                try {
+                                    verifyRoute(ctx, f, DIR.resolve(p[1] + ".json"), DIR.resolve(p[1] + ".picks"));
+                                } finally {
+                                    verifyTrace = null;
+                                    noBlink = false;
+                                    SimS3Verify1201.disarm();
+                                }
+                            }
+                            // phaseblinks-1202: "s4 NAME": his S4 alone from the Change Phase spot, as a Healer with Secret Aura and the real Breaker Aura
+                            case "s4" -> {
+                                realBreaker = realBurst = verify = s4Alone = true;
+                                noBlink = List.of(p).contains("off");
+                                verifyTrace = p[1];
+                                try {
+                                    route(ctx, f, ("route " + p[1] + " sec S4 start 54.5,115.0625,50.5,-90,0 levers 84,121,34/86,128,46 term PANES miny 90 maxt 330").split(" "));
+                                } finally {
+                                    breakerOff(ctx);
+                                    verifyTrace = null;
+                                    realBreaker = realBurst = verify = s4Alone = noBlink = false;
+                                }
+                            }
                             case "route" -> {
                                 route(ctx, f, p);
                                 // hold N: leave the player where the route ended for N seconds (someone is watching)
@@ -284,10 +321,14 @@ final class SimAp3Trace1112 {
     }
 
     /** ap3-s2s3-1201: the REAL Breaker Aura digs the picks (Zero Ping, Auto Swap, one a tick, as his 26.3) instead of the
-     *  test's own setAir breaker; with {@link #autoCharge} Multi Warps' Auto Charge is on and he stands still first. */
+     *  test's own setAir breaker; with {@link #autoCharge} Blink Charge is on (his Charge key, test hook) and he stands still first. */
     static boolean realBreaker, autoCharge;
     /** With {@link #realBreaker}: his live Breaker Aura settings (Burst Multi Break, swap delay 1) instead of the aimed one. */
     static boolean realBurst;
+    /** A job with the word "off" runs its route with Blink off: the Blink nodes are skipped (phaseblinks-1202). */
+    private static boolean noBlink;
+    /** An "s4" job: no S3 samples (phaseblinks-1202). */
+    private static boolean s4Alone;
     /** Whether Blink Charge was charging when AP3 went on (the Auto Charge cases read it). */
     static boolean chargingAtStart;
 
@@ -301,20 +342,24 @@ final class SimAp3Trace1112 {
         } finally {
             if (autoCharge) {
                 ctx.runOnClient(mc -> {
-                    ModUnderTest.set(ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig"), "setAutoCharge", false);
+                    ModUnderTest.set(ModUnderTest.config("com.killer560.hub.blink.BlinkConfig"), "setEnabled", false);
                     ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "reset", new Class<?>[]{String.class}, new Object[]{"test teardown"});
                 });
             }
             if (realBreaker) {
-                ctx.runOnClient(mc -> {
-                    Object dx = ModUnderTest.config("com.killer560.hub.dungeonextras.DungeonExtrasConfig");
-                    ModUnderTest.set(dx, "setBreakerAuraEnabled", false);
-                    ModUnderTest.set(dx, "setBreakerAuraBurstMultiBreak", false);
-                    ModUnderTest.call(dx, "setBreakerAuraSwapDelayTicks", new Class<?>[]{int.class}, new Object[]{4});
-                });
+                breakerOff(ctx);
             }
             realBreaker = autoCharge = realBurst = false;
         }
+    }
+
+    private static void breakerOff(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            Object dx = ModUnderTest.config("com.killer560.hub.dungeonextras.DungeonExtrasConfig");
+            ModUnderTest.set(dx, "setBreakerAuraEnabled", false);
+            ModUnderTest.set(dx, "setBreakerAuraBurstMultiBreak", false);
+            ModUnderTest.call(dx, "setBreakerAuraSwapDelayTicks", new Class<?>[]{int.class}, new Object[]{4});
+        });
     }
 
     private static void verifyRoute0(ClientGameTestContext ctx, List<String> f, Path route, Path picks) throws Exception {
@@ -753,7 +798,7 @@ final class SimAp3Trace1112 {
             }
         }
         boolean hasBoom = Files.readString(route).contains("\"BOOM\"");
-        boolean blink = Files.readString(route).contains("\"BLINK_CHARGE\""); // ap3-blink-ee-1201: Blink on for a route carrying Blink nodes
+        boolean blink = !noBlink && Files.readString(route).contains("\"BLINK_CHARGE\""); // ap3-blink-ee-1201: Blink on for a route carrying Blink nodes
         String tpCharged = opt(p, "tpcharged", null); // x,y,z,yaw,pitch: the tick the first charge reports "charged" the player is teleported there (a leap from SS to EE2)
         boolean tpDone = false;
         List<BlockPos> pickList = blocks(picksOverride != null ? picksOverride : DIR.resolve(name + ".picks"));
@@ -849,14 +894,20 @@ final class SimAp3Trace1112 {
             tick(ctx);
         }
         if (autoCharge) {
-            // His 12-01 S3 runs: Multi Warps' Auto Charge on, standing still on the S3 start banks a charge before AP3 goes
-            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig"),
-                    "setAutoCharge", true));
+            // Charge on through his Charge key (the test hook; Auto Charge is forbidden in the boss): standing still banks a charge before AP3 goes
+            ctx.runOnClient(mc -> {
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.blink.BlinkConfig"), "setEnabled", true);
+                dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "keyHeldForTest", Boolean.TRUE);
+            });
+            ctx.waitTicks(1);
+            ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "keyHeldForTest", Boolean.FALSE));
             ctx.waitTicks(40);
+            SimBossTests.expect(f, "Blink Charge is charging on his Charge key before AP3 goes", Boolean.TRUE.equals(
+                    ctx.computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "isActive"))), true);
         }
         chargingAtStart = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "isActive")));
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", true));
-        if (verify) {
+        if (verify && !s4Alone) {
             SimS3Verify1201.arm(ctx, mark);
         }
         out.add(ctx.computeOnClient(mc -> row(mc, "S -1")));
@@ -864,6 +915,7 @@ final class SimAp3Trace1112 {
         model = new Model(live);
         boolean boomed = false;
         int still = 0;
+        long logAt = mark;
         for (int t = 0; t < Integer.parseInt(opt(p, "maxt", "300")); t++) {
             tick(ctx);
             final int tt = t;
@@ -895,6 +947,14 @@ final class SimAp3Trace1112 {
             }
             model.shotRows.forEach(out::add);
             model.shotRows.clear();
+            // phaseblinks-1202: what AP3, Blink, the Breaker and the corrections logged in this tick ("L t line")
+            long logNow = LogTap.mark();
+            for (String l : LogTap.since(logAt)) {
+                if (l.contains("[AP3]") || l.contains("(blink") || l.contains("START_DESTROY_BLOCK sent") || l.contains("topwatch") || l.contains("orrection")) {
+                    out.add("L " + t + " " + l.replace('\n', ' '));
+                }
+            }
+            logAt = logNow;
             String br = ctx.computeOnClient(mc -> model.step(mc, String.valueOf(tt)));
             if (br != null) {
                 out.add(br);
