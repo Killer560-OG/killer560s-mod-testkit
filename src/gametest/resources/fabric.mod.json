@@ -189,6 +189,7 @@
 			"dev.testkit.gametest.SimAutoClearSpeedTests",
 			"dev.testkit.gametest.SimAcKillPlanTests",
 			"dev.testkit.gametest.SimAcHypeHops1127Tests",
+			"dev.testkit.gametest.SimAcWalkHype1126Tests",
 			"dev.testkit.gametest.SimAcPreSneakTests",
 			"dev.testkit.gametest.SimTripFirstUseTests",
 			"dev.testkit.gametest.SimAcCastAhead1128Tests",
