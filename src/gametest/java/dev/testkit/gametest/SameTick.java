@@ -82,6 +82,8 @@ public final class SameTick implements AutoCloseable {
     private boolean winPlayer;
     private boolean winPlayerAfter;
     private final List<String> both = new ArrayList<>();
+    /** The first three server ticks that carried his action without a feature packet, for the report when none was shared. */
+    private final List<String> hisOnly = new ArrayList<>();
     private int featureWindows;
     private int playerWindows;
     /** Server ticks in which a packet of his went out AFTER the feature's (a swap after a use is PacketOrderE). */
@@ -366,6 +368,7 @@ public final class SameTick implements AutoCloseable {
         prevPlayer = winPlayer;
         if (winFeature) featureWindows++;
         if (winPlayer) playerWindows++;
+        if (winPlayer && !winFeature && hisOnly.size() < 3) hisOnly.add(String.join(" ", window));
         if (winFeature && winPlayer && both.size() < 400) both.add(String.join(" ", window));
         window.clear();
         winFeature = false;
@@ -498,7 +501,7 @@ public final class SameTick implements AutoCloseable {
     public String report() {
         synchronized (window) {
             return act + ": his action x" + done + ", feature ticks " + featureWindows + ", his ticks " + playerWindows
-                    + ", his after the feature's " + playerAfterFeature + ", SHARED " + both.size() + (both.isEmpty() ? " (the feature's first tick: " + firstFeature() + ")" : " e.g. [" + String.join("] [",
+                    + ", his after the feature's " + playerAfterFeature + ", SHARED " + both.size() + (both.isEmpty() ? " (the feature's first tick: " + firstFeature() + "; his ticks e.g. " + hisOnly + ")" : " e.g. [" + String.join("] [",
                     both.subList(0, Math.min(3, both.size()))) + "]");
         }
     }
