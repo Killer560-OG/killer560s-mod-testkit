@@ -8,7 +8,7 @@ import static dev.testkit.gametest.hx.HxKit.*;
 
 /**
  * Party Commands answers "!" lines in officer chat like guild chat (mod officercmd-1118): the line is
- * "Officer > [rank] Name [GuildRank]: !help", the reply goes out as /oc. The channel is OFF by default.
+ * "Officer > [rank] Name [GuildRank]: !help", the reply goes out as /oc. The channel is ON by default since 2026-12-02.
  */
 final class HxOfficerCmd1118Cases {
 
