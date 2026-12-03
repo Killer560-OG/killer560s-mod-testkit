@@ -42,10 +42,13 @@ final class HxPuzzleClose1202Cases {
     /** The mod's own click went out (the arming for his action) and how many closes the puzzle's own OwnClick sent. */
     private static volatile boolean clickSent;
     private static volatile int modCloses;
+    private static volatile int clickTick;
     /** The second click of -twice, retried each tick until the puzzle sends it. */
     private static volatile boolean secondPending;
     private static boolean hooked;
     private static volatile BlockPos chestPos;
+    /** Client tick and packet of the close, block clicks and his attack, for the case note (why a tick did not share). */
+    private static final java.util.List<String> TRACE = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
     private static final java.util.List<int[]> WIRE = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
 
     private HxPuzzleClose1202Cases() {
@@ -87,6 +90,7 @@ final class HxPuzzleClose1202Cases {
                 if (pendingClick && Boolean.TRUE.equals(Mod.staticCall(puzzle, "ownClickForTest", chestPos))) {
                     pendingClick = false;
                     clickSent = true;
+                    clickTick = tickNo;
                     if (hisAfter == 0) {
                         hisClick(mc); // his click in the very tick of the mod's, after it
                     } else if (hisAfter > 0) {
@@ -133,6 +137,7 @@ final class HxPuzzleClose1202Cases {
 
     private static void tap(Session c) {
         WIRE.clear();
+        TRACE.clear();
         c.onClient(mc -> {
             java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prev = dev.testkit.harness.PacketTrace.tap;
             prevTap = prev;
@@ -143,6 +148,10 @@ final class HxPuzzleClose1202Cases {
                 int kind = p instanceof ServerboundContainerClosePacket ? 1 : p instanceof ServerboundUseItemOnPacket ? 2 : 0;
                 if (kind != 0) {
                     WIRE.add(new int[]{kind, tickNo});
+                }
+                String n = p.getClass().getSimpleName();
+                if (kind != 0 || n.contains("Attack") || n.contains("Punch") || n.contains("Swing") || n.contains("Interact")) {
+                    TRACE.add(tickNo + ":" + (kind == 1 ? "close" : kind == 2 ? "useOn" : n.replace("Serverbound", "").replace("Packet", "")));
                 }
             };
             return null;
@@ -281,6 +290,10 @@ final class HxPuzzleClose1202Cases {
                 c.check(!sameWireTick(), "the second chest click went out in the close's own tick (the puzzle must hold it past the screen change)");
             }
             if (st != null) {
+                synchronized (TRACE) {
+                    c.note("wire by client tick: " + String.join(" ", TRACE.subList(0, Math.min(60, TRACE.size()))) + ", click sent at tick "
+                            + clickTick + ", puzzle closes " + modCloses);
+                }
                 SameTick.judge(c, st, "puzzle chest close",
                         SameTick.Expect.SHARE);
                 st.close();
