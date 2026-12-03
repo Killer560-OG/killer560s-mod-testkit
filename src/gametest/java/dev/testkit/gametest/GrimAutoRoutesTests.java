@@ -354,6 +354,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     }
                 }
             }
+            // breakerburst-1202: one look for the whole list, already in the landing's teleport answer; his likely actions too.
+            // His right click has its own name: RotationPlace on origin too, owned by heldclick-1202 (as 1201-heldclick-fall-useclick).
+            s.testExpectingFlags("62-argrim-1202-burstlooks", c -> caseBurstLooks(c, null, false));
+            s.testExpectingFlags("62-argrim-1202-heldclick-burst-useclick", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+            s.testExpectingFlags("62-argrim-1202-burstlooks-same-attack", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+            s.testExpectingFlags("62-argrim-1202-burstlooks-same-swap", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+            s.testExpectingFlags("62-argrim-1202-burstlooks-same-open_click", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+            s.testExpectingFlags("62-argrim-1202-burstlooks-same-tp", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.TP, false));
+            s.testExpectingFlags("62-argrim-1202-burstlooks-same-again", c -> caseBurstLooks(c, null, true));
             // la-digwindow-1126: DigWindow on a breaker node; with Burst the second block a tick is the owner's burst, no WARN.
             s.test("62-argrim-1126-digwindow", c -> caseDigWindow(c, false));
             s.testExpectingFlags("62-argrim-1126-digwindow-burst", c -> caseDigWindow(c, true));
@@ -788,6 +797,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     c.note("Auto Clear walks " + walks);
                     check(walks > 0, "Auto Clear never walked (the walk row tested nothing)");
                 });
+                // acwalk-vs-hype-1126: while Auto Clear walks to a mob it now takes the Hyperion in hand and looks down for the
+                // cast (a swap and a turn inside the walk); his own actions land in those walk ticks, and a second clear.
+                s.test("62-argrim-1126-walk-use", c -> caseAcWalk(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+                s.test("62-argrim-1126-walk-attack", c -> caseAcWalk(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+                s.test("62-argrim-1126-walk-swap", c -> caseAcWalk(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+                s.test("62-argrim-1126-walk-tp", c -> caseAcWalk(c, dev.testkit.gametest.SameTick.Act.TP, false));
+                s.test("62-argrim-1126-walk-second", c -> caseAcWalk(c, null, true));
                 s.test("62-argrim-1122-planprobe", GrimAutoRoutesTests::casePlanProbe);
                 // acnohype-1125: the server rewrites the Hyperion's slot with another item until Auto Clear reaches for it, and
                 // for 3 ticks more (as GrimAC's resync of a refused block click did in f2-q1-def-2); Auto Clear waits for it
@@ -3083,6 +3099,166 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             tpRel(ctx, 13.5, 6.5, 0f, 0f);
             ctx.waitTicks(5);
         }
+    }
+
+    /**
+     * 62-argrim-1202-burstlooks* (breakerburst-1202): a route etherwarp lands on a Burst breaker node of eleven snow blocks
+     * (killer560's own list) and the landing's teleport answer carries the look that strikes nine of them, the most any
+     * look does (an exact 45 degree ray only grazes the other two); on the wire those nine digs go in one server tick. {@code act} puts his own action into every tick from the node's fire on; {@code again} runs
+     * the route a second time straight after. Default GrimAC must stay silent; experimental may say MultiBreak* only.
+     */
+    private static void caseBurstLooks(Session c, dev.testkit.gametest.SameTick.Act act, boolean again) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        Object ar = ModUnderTest.config(AR_CONFIG);
+        String styleClass = AR_CONFIG + "$BreakStyle";
+        // ATTACK: a list over him (his #6), which leaves his crosshair open.
+        boolean over = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+        int[][] list = over ? new int[][]{{0, 2, -1}, {0, 3, -1}, {0, 4, -1}, {0, 5, -1}, {0, 5, -2}, {-1, 4, -1}, {-2, 3, -1}, {-2, 4, -1}}
+                : new int[][]{{0, 0, 1}, {-1, 0, 1}, {-2, 0, 2}, {-2, 0, 1}, {-1, 1, 1}, {-2, 1, 2}, {-2, 1, 1}, {-1, 1, 2},
+                {-2, 1, 3}, {-2, 0, 3}, {-1, 0, 2}};
+        int fromZ = over ? 21 : 7;
+        Map<int[], String> put = new LinkedHashMap<>();
+        JsonArray blocks = new JsonArray();
+        for (int[] b : list) {
+            put.put(new int[]{12 + b[0], F + b[1], 14 + b[2]}, "minecraft:snow_block");
+            blocks.add((12 + b[0]) + " " + (F + b[1]) + " " + (14 + b[2]));
+        }
+        java.util.Set<net.minecraft.core.BlockPos> pos = new java.util.HashSet<>();
+        dev.testkit.gametest.SameTick st = null;
+        boolean exp = dev.testkit.gametest.boss.AaFastCases.experimentalChecks();
+        List<String> bad = new ArrayList<>();
+        try {
+            ctx.runOnClient(mc -> ModUnderTest.call(ar, "setBreakStyle", new Class<?>[]{ModUnderTest.enumValue(styleClass, "BURST").getClass()},
+                    new Object[]{ModUnderTest.enumValue(styleClass, "BURST")}));
+            warmDig(ctx);
+            ctx.runOnClient(mc -> {
+                Object frame = ModUnderTest.staticCall(FRAME, "current");
+                for (int[] b : put.keySet()) {
+                    pos.add(real(frame, b[0], b[1], b[2]));
+                }
+            });
+            JsonObject br = node("DUNGEON_BREAKER", 12, 14, 0f, 0f);
+            br.add("blocks", blocks);
+            // USE / SWAP / OPEN_CLICK / TP: run again (another swap phase) until one server tick carried his action AND a dig.
+            boolean share = act != null && act != dev.testkit.gametest.SameTick.Act.ATTACK;
+            boolean shared = false;
+            for (int run = 1; run <= (share ? 6 : again ? 2 : 1) && !shared; run++) {
+                setBlocks(ctx, put);
+                writeRoute(ctx, List.of(ew(12, fromZ, 12, 14, true), br));
+                int answers = burstAnswerTurns(ctx);
+                long m = LogTap.mark();
+                ctx.runOnClient(mc -> dev.testkit.harness.MultiBreakWatch.start());
+                if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                    // In his held camera's line once he has landed: summoned before him ahead of the warp, it was never in his crosshair.
+                    net.minecraft.core.BlockPos z = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 12, F, 12));
+                    c.server().command("summon husk " + (z.getX() + 0.5) + " " + z.getY() + " " + (z.getZ() + 0.5)
+                            + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
+                }
+                if (act != null) {
+                    final int every = act == dev.testkit.gametest.SameTick.Act.SWAP ? run + 1 : 1;
+                    st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, every,
+                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket pa
+                                    && pos.contains(pa.getPos()), 2, 3).armedBy(() -> logHas(m, "Node #1 ETHERWARP acted")));
+                }
+                warpOnto(ctx, 12.5, over ? 24.5 : 4.5, 12, fromZ);
+                if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                    // Six clicks, then none: his click holds the dig, so one every tick for good would hold it for good.
+                    dev.testkit.gametest.SameTick clicks = st;
+                    waitFor(ctx, 60, () -> clicks.done() >= 6);
+                    st.allow(0);
+                }
+                if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                    for (int k = 0; k < 4; k++) {
+                        c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                        ctx.waitTick();
+                    }
+                }
+                boolean gone = waitFor(ctx, 120, () -> {
+                    for (int[] b : put.keySet()) {
+                        if (!blockAir(ctx, b[0], b[1], b[2])) {
+                            return false;
+                        }
+                    }
+                    return true;
+                });
+                ctx.waitTicks(10);
+                if (st != null) {
+                    dev.testkit.gametest.SameTick s1 = st;
+                    ctx.runOnClient(mc -> s1.close());
+                }
+                ctx.runOnClient(mc -> dev.testkit.harness.MultiBreakWatch.stop());
+                java.util.Map<Integer, java.util.Set<String>> per = new java.util.TreeMap<>();
+                java.util.Set<String> dug = new java.util.HashSet<>();
+                for (var d : dev.testkit.harness.MultiBreakWatch.digs()) {
+                    if (d.action() == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
+                            && pos.contains(d.pos())) {
+                        dug.add(d.pos().toShortString());
+                        per.computeIfAbsent(d.window(), w -> new java.util.HashSet<>()).add(d.pos().toShortString());
+                    }
+                }
+                int most = per.values().stream().mapToInt(java.util.Set::size).max().orElse(0);
+                int turns = burstAnswerTurns(ctx) - answers;
+                println(c.name() + " run " + run + ": act " + act + ", " + dug.size() + " block(s) dug, most in one server tick " + most
+                        + ", server ticks " + per.keySet() + ", looks inside the landing's answer " + turns + ", gone " + gone
+                        + ", experimental " + exp + (st == null ? "" : ", same-tick " + st.report()));
+                if (dug.isEmpty()) {
+                    bad.add("run " + run + ": the breaker node never dug");
+                }
+                if (!gone && !exp) {
+                    bad.add("run " + run + ": not all blocks broke");
+                }
+                // His own actions may move the look; the plain runs must be the one-tick burst.
+                if (act == null && (most < 9 || turns != 1)) {
+                    bad.add("run " + run + ": " + most + " of " + list.length + " blocks in one server tick, " + turns
+                            + " landing answer look(s), want 9 and 1");
+                }
+                shared = share && st.both() > 0;
+                // An attack and a dig never share a tick: the dig waits for his click (One Tick: all gone on the landing tick).
+                if (act == dev.testkit.gametest.SameTick.Act.ATTACK && !logHas(m, "DUNGEON_BREAKER: his left click goes this tick")) {
+                    bad.add("run " + run + ": his click never met a pending dig (nothing tested)");
+                }
+                if (st != null && st.done() == 0) {
+                    bad.add("run " + run + ": " + act + " never went in (nothing tested)");
+                }
+                resetRoutes(ctx);
+                ctx.waitTicks(10);
+            }
+            if (share && !shared) {
+                bad.add(act + " never shared a server tick with a dig in 6 runs");
+            }
+            List<String> flags = c.scenario().flags();
+            println(c.name() + ": GrimAC " + (flags.isEmpty() ? "silent" : flags.size() + " line(s)"));
+            for (String f : flags) {
+                println("    " + f);
+            }
+            if (exp ? !flags.stream().allMatch(f -> f.contains("MultiBreak")) : !flags.isEmpty()) {
+                bad.add("GrimAC drew " + flags);
+            }
+            check(bad.isEmpty(), String.join("; ", bad));
+        } finally {
+            if (st != null) {
+                dev.testkit.gametest.SameTick s3 = st;
+                ctx.runOnClient(mc -> s3.close());
+            }
+            ctx.runOnClient(mc -> ModUnderTest.call(ar, "setBreakStyle", new Class<?>[]{ModUnderTest.enumValue(styleClass, "BURST").getClass()},
+                    new Object[]{ModUnderTest.enumValue(styleClass, "BREAKER_AURA")}));
+            c.server().command("kill @e[tag=sametick]");
+            tpRel(ctx, 13.5, 6.5, 0f, 0f);
+            ctx.waitTicks(5);
+        }
+    }
+
+    /** RouteExecutor.breakerAnswerTurns, 0 on a jar without it. */
+    private static int burstAnswerTurns(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            try {
+                return (Integer) ModUnderTest.staticCall(EXECUTOR, "breakerAnswerTurns");
+            } catch (AssertionError e) {
+                return 0;
+            }
+        });
     }
 
     /**
@@ -9310,6 +9486,66 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(d > 0, "Auto Secret never decided in the END that ended its step (nothing tested)");
     }
 
+    /**
+     * A walk row (acwalk-vs-hype-1126): every etherwarp trip priced out so Auto Clear walks, his action armed by the walk
+     * line. Asserted beyond the Grim judge: it walked, it sprinted on most walk ticks, and the Hyperion was in hand with the
+     * look down on walk ticks (the swap and turn this row puts beside his action). An origin jar has no walkReadyTicks.
+     */
+    private static void caseAcWalk(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        String sw = "com.killer560.hub.pathfinding.ShortWalk";
+        long[] before = walkCounts(c, sw);
+        acTripPrice = 300;
+        // His use clicks start when the walk has arrived: with the Hyperion in hand his click is a real Wither Impact (the
+        // server puts him back on the block), and from the walk's first tick every click ended the walk (93 corrections,
+        // 600 ticks, the cast never reached; 11-27 run). The same-tick part is the cast on arrival beside his click.
+        acArmLine = act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? "ended - in reach of" : null;
+        acHitHusk = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+        try {
+            caseAutoClearHype(c, act, second, false, true, "- walking (");
+        } finally {
+            acTripPrice = 0;
+            acArmLine = null;
+            acHitHusk = false;
+        }
+        long[] after = walkCounts(c, sw);
+        if (before[0] < 0 || after[0] < 0) {
+            c.note("a jar without the walk counters: only GrimAC's verdict on this row counts");
+            return;
+        }
+        long walks = after[0] - before[0];
+        long walked = after[1] - before[1];
+        long sprinted = after[2] - before[2];
+        long ready = after[3] - before[3];
+        c.note("Auto Clear walks " + walks + ", walk ticks " + walked + ", sprinting " + sprinted + ", Hyperion ready " + ready);
+        check(walks > 0, "Auto Clear never walked (the walk row tested nothing)");
+        check(sprinted * 2 >= walked, "sprinting on only " + sprinted + " of " + walked + " walk ticks");
+        check(ready > 0, "the Hyperion was never readied during a walk (the swap and turn this row tests never went)");
+    }
+
+    /** Walks started, walk ticks, sprint ticks and Hyperion-ready ticks so far; {-1,..} on a jar without the counters (origin). */
+    private static long[] walkCounts(Session c, String sw) {
+        return c.ctx().computeOnClient(mc -> {
+            try {
+                return new long[]{((Number) ModUnderTest.staticCall(sw, "walksStarted")).longValue(),
+                        ((Number) ModUnderTest.staticCall(sw, "walkedTotal")).longValue(),
+                        ((Number) ModUnderTest.staticCall(sw, "sprintTotal")).longValue(),
+                        ((Number) ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "walkReadyTicks")).longValue()};
+            } catch (RuntimeException | Error e) {
+                return new long[]{-1, -1, -1, -1};
+            }
+        });
+    }
+
+    /** The log line that arms his action in the walk row instead of the walk's own start line; null = the walk line. */
+    private static String acArmLine;
+    /** Walk rows: his attack lands on a real mob (an Interaction is not attackable, so vanilla gives no sprint-attack slowdown and GrimAC expects one: Simulation .027 on origin too). */
+    private static boolean acHitHusk;
+    private static String hitTarget() {
+        return acHitHusk ? "execute at @a[limit=1] run summon husk ~ ~-1.5 ~ {NoAI:1b,Silent:1b,Health:2048f,Tags:[\"achypehit\"],"
+                + "attributes:[{id:\"minecraft:scale\",base:5},{id:\"minecraft:max_health\",base:2048}],"
+                + "active_effects:[{id:\"minecraft:fire_resistance\",duration:99999,show_particles:0b}]}"
+                : "execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,Tags:[\"achypehit\"]}";
+    }
     /** Trip price every plan row starts from (0 = none learned); the walk row prices every etherwarp trip out. */
     private static double acTripPrice;
     /** 62-argrim-1125-plan-moved: the server puts him in the middle of the arena when the plan's first etherwarp lands. */
@@ -9404,11 +9640,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         boolean useFirst = (act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.USE_CLICK) || armed && act != null;
         boolean hits = act == dev.testkit.gametest.SameTick.Act.ATTACK;
         // The plan's line ("kill plan for <room>: N step(s) ~T ticks ...") comes the tick the plan is taken, before its first step.
-        String armLine = tripArm != null ? tripArm : plan ? " step(s) ~" : chain ? "[AutoClear] Wither Impact chain"
+        String armLine = acArmLine != null ? acArmLine : tripArm != null ? tripArm : plan ? " step(s) ~" : chain ? "[AutoClear] Wither Impact chain"
                 : "[AutoClear] Wither Impact";
         if (hits && armed) {
-            c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,"
-                    + "Tags:[\"achypehit\"]}");
+            c.server().command(hitTarget());
             ctx.waitTicks(2);
         }
         if (useFirst) {
