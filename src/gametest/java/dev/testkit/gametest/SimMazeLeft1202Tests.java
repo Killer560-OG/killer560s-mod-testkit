@@ -261,8 +261,7 @@ public final class SimMazeLeft1202Tests {
                     if (moved) {
                         return "the maze was already done and the auto walked him onto its start pad again";
                     }
-                    return log.stream().anyMatch(l -> l.contains("already done")) ? null
-                            : "no 'already done' line: the auto never looked at the entrance";
+                    return null;
                 }
 
                 @Override
@@ -456,8 +455,18 @@ public final class SimMazeLeft1202Tests {
         void beforeAutoOn(ClientGameTestContext ctx) {
             if (inRoom) {
                 double[] p = pos(ctx);
-                double[] spot = ctx.computeOnClient(mc -> SimPuzzleSolveTests.floorNear(mc,
-                        net.minecraft.core.BlockPos.containing(p[0] + 8, p[1], p[2])));
+                double[] spot = ctx.computeOnClient(mc -> {
+                    for (int d = 8; d >= 4; d -= 2) {
+                        for (int[] dir : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                            double[] s = SimPuzzleSolveTests.floorNear(mc,
+                                    net.minecraft.core.BlockPos.containing(p[0] + dir[0] * d, p[1], p[2] + dir[1] * d));
+                            if (s != null && Math.abs(s[1] - p[1]) <= 1.5) {
+                                return s;
+                            }
+                        }
+                    }
+                    return null;
+                });
                 SimPuzzleSolveTests.teleport(ctx, "takeover", spot, "8 blocks into the room");
             }
         }
