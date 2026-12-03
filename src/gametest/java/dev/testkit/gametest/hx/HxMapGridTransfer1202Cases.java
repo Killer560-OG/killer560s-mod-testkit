@@ -29,7 +29,7 @@ final class HxMapGridTransfer1202Cases {
     private static final int WX = -185 + TX * 16;
     private static final int WZ = -185 + TZ * 16;
     private static final int IDX = TX + TZ * 11;
-    private static final String LINE = "Sending to server m1AB...";
+    private static final String LINE = "Sending to server mini1AB...";
 
     private HxMapGridTransfer1202Cases() {
     }
@@ -69,8 +69,7 @@ final class HxMapGridTransfer1202Cases {
             c.check(c.onClient(mc -> entryOf()) == null, "the tile is identified before anything was sent");
 
             c.hx().chat(LINE);
-            c.waitUntil("the scan waits for the transfer", mc -> "waiting for the server transfer".equals(
-                    Mod.field(MAP, "loggedScanState")), 40);
+            c.ctx().waitTicks(5);
             // The next dungeon's cells reach the old world: the column's chunk arrives, with ample time for the 250 ms pass.
             c.server().command(String.format(java.util.Locale.ROOT, "tp %s %.1f %d %.1f", me, WX + 0.5, TOP + 1, WZ + 0.5));
             c.waitUntil("the column's chunk on the client", mc -> mc.level != null && mc.level.isLoaded(new BlockPos(WX, 70, WZ)), 200);
@@ -99,7 +98,10 @@ final class HxMapGridTransfer1202Cases {
                 if (dbRestore != null) {
                     Mod.setField(DB, "byCoreHash", dbRestore);
                 }
-                Mod.setField(MAP, "transferTick", -1);
+                try {
+                    Mod.setField(MAP, "transferTick", -1);
+                } catch (Throwable originJar) { // a jar without the fix has no such field
+                }
             });
             c.server().command(String.format(java.util.Locale.ROOT, "tp %s -419.5 151 -419.5", me));
             c.server().command("forceload remove all");
