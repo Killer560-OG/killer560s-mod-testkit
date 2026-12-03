@@ -108,8 +108,14 @@ public final class SameTick implements AutoCloseable {
             ClientTickEvents.START_CLIENT_TICK.register(LATE, mc -> {
                 SameTick s = active;
                 if (s != null && s.act == Act.USE) s.inject(mc);
-                if (s != null && s.act == Act.USE_CLICK) s.sendClick(mc);
+                if (s != null && s.act == Act.USE_CLICK && s.gapMs == 0) s.sendClick(mc);
             });
+            // With a gap his click goes at handleKeybinds, as vanilla's does: sent at START, gameMode.tick's own channel flush
+            // (Connection.tick) puts it on the wire a gap before its movement packet, which no real click does (hopclick-flags-1203).
+            dev.testkit.harness.KeybindHook.at = mc -> {
+                SameTick s = active;
+                if (s != null && s.act == Act.USE_CLICK && s.gapMs > 0) s.sendClick(mc);
+            };
             ClientTickEvents.END_CLIENT_TICK.register(mc -> {
                 SameTick s = active;
                 if (s != null && s.act != Act.USE) s.inject(mc);
@@ -247,7 +253,15 @@ public final class SameTick implements AutoCloseable {
             java.lang.reflect.Method use = Minecraft.class.getDeclaredMethod("startUseItem");
             use.setAccessible(true);
             use.invoke(mc);
-            if (gapMs > 0) Thread.sleep(gapMs); // a slow tick: his movement packet follows later than GrimAC's 15 ms lend
+            if (gapMs > 0) { // a slow tick: his movement packet follows later than GrimAC's 15 ms lend
+                Thread.sleep(gapMs / 2);
+                // The network thread answers a keep-alive on its own, mid-tick: that send must not flush a held click early.
+                Thread other = new Thread(() -> mc.getConnection().send(new net.minecraft.network.protocol.ping.ServerboundPingRequestPacket(0L)), "testkit-offthread");
+                other.start();
+                other.join();
+                offThread++;
+                Thread.sleep(gapMs - gapMs / 2);
+            }
             done++;
         } catch (ReflectiveOperationException | InterruptedException e) {
             throw new AssertionError("USE_CLICK: " + e, e);
@@ -295,6 +309,8 @@ public final class SameTick implements AutoCloseable {
                     || (act == Act.SWAP && p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket h
                     && (h.getSlot() == slotA || h.getSlot() == slotB))
                     || (act == Act.ATTACK && "attack".equals(name) && !feature.test(p))
+                    // His click can leave late: a route's held answers queue it, and the queue flushes it outside the inject.
+                    || (act == Act.OPEN_CLICK && p instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket)
                     || (act == Act.USE_KEY && (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                     || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
                     || p instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket)
@@ -444,6 +460,12 @@ public final class SameTick implements AutoCloseable {
     }
 
     private volatile int gapMs;
+    /** Packets sent from another thread inside the {@link #gapMs} stall (only goes up). */
+    private volatile int offThread;
+
+    public int offThread() {
+        return offThread;
+    }
 
     /** USE_CLICK: the client thread stalls this long right after his click, so the tick's movement packet leaves that much later. */
     public SameTick gapMs(int ms) {
@@ -495,7 +517,7 @@ public final class SameTick implements AutoCloseable {
     public String report() {
         synchronized (window) {
             return act + ": his action x" + done + ", feature ticks " + featureWindows + ", his ticks " + playerWindows
-                    + ", his after the feature's " + playerAfterFeature + ", SHARED " + both.size() + (both.isEmpty() ? "" : " e.g. [" + String.join("] [",
+                    + ", his after the feature's " + playerAfterFeature + ", SHARED " + both.size() + (both.isEmpty() ? " (the feature's first tick: " + firstFeature() + ")" : " e.g. [" + String.join("] [",
                     both.subList(0, Math.min(3, both.size()))) + "]");
         }
     }

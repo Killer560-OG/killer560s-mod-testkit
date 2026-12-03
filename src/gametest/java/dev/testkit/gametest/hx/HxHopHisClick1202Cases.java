@@ -26,6 +26,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 final class HxHopHisClick1202Cases {
 
     private static final int GAP_MS = 40;
+    /** He clicks 10 a second (every 2nd tick) in bursts of {@link #BURST} ticks with as many free: his clicks go first all through a
+     *  burst (an unpaired click leaves the hop no tick to turn and go), and the hop must go within {@link #HOP_WITHIN} ticks of the last. */
+    private static final int HELD_EVERY = 2;
+    private static final int BURST = 12;
+    private static final int HOP_WITHIN = 8;
 
     private HxHopHisClick1202Cases() {
     }
@@ -56,6 +61,8 @@ final class HxHopHisClick1202Cases {
         try {
             BlockPos[] ends = HxGreenWarp1126Cases.stage(c, act == SameTick.Act.ATTACK);
             forget(c);
+            dev.testkit.harness.GhostSlot.refused = 0;
+            dev.testkit.harness.GhostSlot.keep = 4; // his stick
             int x = ends[0].getX();
             int z = (ends[0].getZ() + ends[1].getZ()) / 2;
             // His view (yaw 90, level) meets this wall 3 blocks away from both ends: his right click is a block click.
@@ -114,6 +121,7 @@ final class HxHopHisClick1202Cases {
             if (act == SameTick.Act.USE_CLICK) {
                 c.check(blockUses.get() >= 3, "his block click reached the wire only " + blockUses.get() + " time(s) (nothing tested)");
             }
+            if (act == SameTick.Act.USE_CLICK) c.check(st.offThread() >= 3, "only " + st.offThread() + " packet(s) from another thread inside his click's stall (nothing tested)");
             SameTick.judge(c, st, "hop " + after + " tick(s) before his action", SameTick.Expect.ACTED);
             st = null;
         } finally {
@@ -129,6 +137,7 @@ final class HxHopHisClick1202Cases {
                 return null;
             });
             if (wall != null) c.server().command(wall);
+            dev.testkit.harness.GhostSlot.keep = -1;
             HxGreenWarp1126Cases.clean(c);
         }
     }
@@ -148,7 +157,9 @@ final class HxHopHisClick1202Cases {
     /** What shared a GrimAC tick (a window of packets closed by the movement packet) with his block click. */
     private static final class Tally {
         boolean blk, hop, cont, acc, echoNext, movedSinceEnd;
-        int blkWin, withHop, withCont, withAcc, hops;
+        int blkWin, withHop, withCont, withAcc, hops, rode; // rode: his clicks made with the warp item
+
+        synchronized int hops() { return hops; }
 
         synchronized void on(Packet<?> p, net.minecraft.client.Minecraft mc) {
             boolean move = p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
@@ -159,6 +170,7 @@ final class HxHopHisClick1202Cases {
                 acc = true;
             } else if (p instanceof ServerboundUseItemOnPacket) {
                 blk = true;
+                if (mc.player != null && mc.player.getInventory().getSelectedSlot() == 2) rode++;
             } else if (p instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket) {
                 cont = true;
             } else if (p instanceof ServerboundUseItemPacket && mc.player != null
@@ -182,9 +194,9 @@ final class HxHopHisClick1202Cases {
     }
 
     /**
-     * His block click every other tick (the stall after it as in {@link #run}) while the feature hops, with a second action in the
+     * His block click every other tick in bursts ({@link #BURST}; the stall after it as in {@link #run}) while the feature hops, with a second action in the
      * click's own tick: "second" asks for another hop, "container" opens his inventory, clicks a slot and closes it,
-     * "tp" has the server teleport him every 2 ticks (the accept is the action). The wire tally counts the GrimAC ticks that
+     * "tp" has the server teleport him every 2nd tick (the accept is the action). The wire tally counts the GrimAC ticks that
      * carried his block click together with the action. A second hop request is held a tick by the mod behind his queued
      * click on purpose, so for it the count is a note; the other two must share at least one tick.
      */
@@ -200,6 +212,8 @@ final class HxHopHisClick1202Cases {
         try {
             BlockPos[] ends = HxGreenWarp1126Cases.stage(c, false);
             forget(c);
+            dev.testkit.harness.GhostSlot.refused = 0;
+            dev.testkit.harness.GhostSlot.keep = 4; // his stick
             int x = ends[0].getX();
             int z = (ends[0].getZ() + ends[1].getZ()) / 2;
             c.server().command(String.format("fill %d 69 %d %d 72 %d stone", x - 3, z - 9, x - 3, z + 9));
@@ -214,18 +228,32 @@ final class HxHopHisClick1202Cases {
                 return null;
             });
             int[] n = {0};
+            int[] last = {-1, 0}; // ticks since a burst's last click with a hop held (-1: none), hop uses seen then
+            java.util.List<Integer> after = new java.util.concurrent.CopyOnWriteArrayList<>();
             st = c.onClient(mc -> SameTick.start(SameTick.Act.USE_CLICK, Integer.MAX_VALUE, p -> p instanceof ServerboundUseItemPacket
                     || p instanceof ServerboundPlayerInputPacket in && in.input().shift(), 4, 5));
             SameTick st0 = st;
             c.onClient(mc -> {
                 st0.gapMs(GAP_MS);
                 st0.forceWhen(() -> {
-                    if (n[0]++ % 2 != 0) return false;
+                    int at = n[0]++ % (2 * BURST);
+                    if (last[0] >= 0) {
+                        last[0]++;
+                        if (t.hops() > last[1] || last[0] > 2 * BURST) {
+                            after.add(last[0]);
+                            last[0] = -1;
+                        }
+                    }
+                    if (at == BURST - HELD_EVERY && Mod.field("livemap.autoclear.ClearExecutor", "pendingInteract") != null) {
+                        last[0] = 0;
+                        last[1] = t.hops();
+                    }
+                    if (at >= BURST || at % HELD_EVERY != 0) return false;
                     if (kind.equals("second")) {
                         Mod.staticCall(PILOT, "setOn", false);
                         Mod.staticCall(GRS, "testGoal", ends[(legsA.get() + 1) % 2]);
                         Mod.staticCall(PILOT, "setOn", true);
-                    } else if (kind.equals("container") && n[0] % 10 == 1) { // a menu opened every other tick releases the sneak for good: no warp can go
+                    } else if (kind.equals("container") && n[0] % 8 == 1) { // a menu opened every other tick releases the sneak for good: no warp can go
                         dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
                         var menu = mc.player.containerMenu;
                         mc.gameMode.handleContainerInput(menu.containerId, menu.slots.size() - 1, 0,
@@ -240,11 +268,12 @@ final class HxHopHisClick1202Cases {
             int settled = 0;
             for (int i = 0; i < 240; i++) {
                 String r = HxGreenWarp1126Cases.result(c);
-                if (!"warping".equals(r) && !"armed".equals(r) && (settled++ > 6 || legsA.get() == 0)) {
+                int at = n[0] % (2 * BURST);   // also right before a burst's last click, so that hop has to wait for it
+                if (!"warping".equals(r) && !"armed".equals(r) && (settled++ > 6 || legsA.get() == 0 || at >= BURST - 4 && at < BURST - 1)) {
                     HxGreenWarp1126Cases.go(c, ends[legsA.getAndIncrement() % 2]);
                     settled = 0;
                 }
-                if (kind.equals("tp") && i % 2 == 1) {
+                if (kind.equals("tp") && (i + i / (2 * BURST)) % 2 == 1) {   // every 2nd tick, the other parity each burst: both his click ticks and the ones between get an accept
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
                 c.ctx().waitTick();
@@ -261,11 +290,17 @@ final class HxHopHisClick1202Cases {
             c.note(String.format(java.util.Locale.US, "held block click + %s: %d warp(s) landed, %d hop use(s), %d GrimAC tick(s) with "
                     + "his block click, of them %d with a hop use, %d with a container click, %d with a teleport accept (wire tally)",
                     kind, landed, hops, blkWin, withHop, withCont, withAcc));
+            c.note("hops held through a burst went this many ticks after it: " + after);
+            c.note("warp items the anticheat's resync wrote into his stick's slot, refused: " + dev.testkit.harness.GhostSlot.refused);
+            c.check(!after.isEmpty(), "no hop was held through a burst of his clicks (nothing tested)");
+            c.check(after.stream().allMatch(k -> k <= HOP_WITHIN), "a held hop went later than " + HOP_WITHIN + " ticks after his last click: " + after);
+            c.check(t.rode == 0, t.rode + " of his block clicks went with the warp item in hand, not his stick");
             c.check(landed >= 3, "only " + landed + " warp(s) landed (nothing tested)");
             c.check(blkWin >= 5, "his block click shared only " + blkWin + " tick(s) of the wire (nothing tested)");
             if (kind.equals("container")) c.check(withCont >= 3, "only " + withCont + " tick(s) carried his block click and his container click together");
             if (kind.equals("tp")) c.check(withAcc >= 1, "no tick carried his block click and the teleport accept together");
             if (kind.equals("second")) c.check(hops >= 3, "only " + hops + " hop use(s) (nothing tested)");
+            c.check(st.offThread() >= 3, "only " + st.offThread() + " packet(s) from another thread inside his click's stall (nothing tested)");
             SameTick.judge(c, st, "held block click + " + kind, SameTick.Expect.ACTED);
             st = null;
         } finally {
@@ -281,6 +316,7 @@ final class HxHopHisClick1202Cases {
                 return null;
             });
             if (wall != null) c.server().command(wall);
+            dev.testkit.harness.GhostSlot.keep = -1;
             HxGreenWarp1126Cases.clean(c);
         }
     }
@@ -299,6 +335,8 @@ final class HxHopHisClick1202Cases {
         try {
             BlockPos[] ends = HxGreenWarp1126Cases.stage(c, false);
             forget(c);
+            dev.testkit.harness.GhostSlot.refused = 0;
+            dev.testkit.harness.GhostSlot.keep = 4; // his stick
             int x = ends[0].getX();
             int z = (ends[0].getZ() + ends[1].getZ()) / 2;
             c.server().command(String.format("fill %d 69 %d %d 72 %d stone", x - 3, z - 9, x - 3, z + 9));
@@ -353,6 +391,7 @@ final class HxHopHisClick1202Cases {
             c.check(!left, "a flush hold survived the connection reset");
         } finally {
             if (wall != null) c.server().command(wall);
+            dev.testkit.harness.GhostSlot.keep = -1;
             HxGreenWarp1126Cases.clean(c);
         }
     }
