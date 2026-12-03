@@ -6912,7 +6912,12 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     boolean sneak = Boolean.parseBoolean(f[2]);
                     String tag = "node " + f[0] + (on ? " ON" : " OFF");
                     resetRoutes(ctx);
+                    // Off the last row's ring before this row's start node exists, or it fires before the mark.
+                    tpRel(ctx, 15 + fx, 8.5, 0f, 0f);
+                    ctx.waitTicks(5);
                     arena(ctx, false);
+                    tpRel(ctx, 15 + fx, 8.5, 0f, 0f);
+                    ctx.waitTicks(5);
                     giveHotbar(ctx);
                     setArEnum(ctx, "setBreakStyle", "BreakStyle", "BURST");
                     ctx.runOnClient(mc -> ModUnderTest.setIfPresent(cfg, "setBreakOneTick", on));
@@ -6937,7 +6942,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     br.add("blocks", blocks);
                     br.addProperty("start", true);
                     writeRoute(ctx, List.of(br));
-                    tpRel(ctx, 15 + fx, 8.5, 0f, 0f);
                     if (sneak) {
                         ctx.getInput().holdKey(o -> o.keyShift);
                     }
