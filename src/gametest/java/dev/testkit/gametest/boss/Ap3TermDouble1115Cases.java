@@ -52,6 +52,9 @@ final class Ap3TermDouble1115Cases {
     /** Standing in the terminal's stand instead of 1.5 blocks in front of it. */
     private static boolean eyeInside;
 
+    /** Which ticks his /tp goes on; the click fires a fixed few ticks after the chain starts, so each attempt flips it to land on the other tick. */
+    private static int tpParity;
+
     private static void inside(Session c, SameTick.Act act) throws Exception {
         eyeInside = true;
         try {
@@ -63,7 +66,9 @@ final class Ap3TermDouble1115Cases {
 
     private static void run(Session c, SameTick.Act act, boolean again) throws Exception {
         boolean retry = act == SameTick.Act.TP || act == SameTick.Act.OPEN_CLICK;
+        tpParity = 0;
         for (int attempt = 1; !runOnce(c, act, again, !retry || attempt == SHARE_ATTEMPTS); attempt++) {
+            tpParity = attempt % 2;
             c.note("attempt " + attempt + ": no server tick shared his " + act + " with the node's click, again");
         }
     }
@@ -135,7 +140,7 @@ final class Ap3TermDouble1115Cases {
                 return null;
             });
             for (int i = 0; i < 80 && c.events("term.interact").size() <= before; i++) {
-                if (act == SameTick.Act.TP && i % 2 == 0) { // his accepts share ticks with the node's click; every tick, a newer /tp was always in flight and the server dropped every click
+                if (act == SameTick.Act.TP && i % 2 == tpParity) { // his accepts share ticks with the node's click; every tick, a newer /tp was always in flight and the server dropped every click
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
                 c.ctx().waitTick();
