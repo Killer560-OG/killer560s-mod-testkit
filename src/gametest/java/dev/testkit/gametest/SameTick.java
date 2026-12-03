@@ -259,9 +259,15 @@ public final class SameTick implements AutoCloseable {
     }
 
     private void keyOpenClick(Minecraft mc) {
-        // The click of pressInventory's E, once the screen it opened at this tick's handleKeybinds is up (vanilla released
-        // every key then, and the tick's input packet told the server): his click on the last slot, then Escape.
+        // The click of pressInventory's E, one full tick after the screen opened (a hand cannot click within the tick it opened
+        // in; the tick the screen opened in still carried AP3's own driven input, the next one carries none): his click on the
+        // last slot, then Escape.
+        if (!screenTickSeen) {
+            screenTickSeen = true;
+            return;
+        }
         inventoryKeyDown = false;
+        screenTickSeen = false;
         if (dev.testkit.compat.McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen) {
             var menu = mc.player.containerMenu;
             mc.gameMode.handleContainerInput(menu.containerId, menu.slots.size() - 1, 0,
@@ -270,6 +276,8 @@ public final class SameTick implements AutoCloseable {
             done++;
         }
     }
+
+    private boolean screenTickSeen;
 
     /** KEY_OPEN_CLICK: the inventory key was pressed at this tick's START. */
     private boolean inventoryKeyDown;
