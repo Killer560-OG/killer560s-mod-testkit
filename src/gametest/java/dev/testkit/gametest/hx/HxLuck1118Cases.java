@@ -46,8 +46,7 @@ final class HxLuck1118Cases {
     private static Object row(Session c, String key) {
         return c.onClient(mc -> {
             @SuppressWarnings("unchecked")
-            List<Object> rows = (List<Object>) Mod.staticCall(LS, "rows", null,
-                    Mod.enumValue(CFG + "$ChestOdds", "BASE"), false);
+            List<Object> rows = (List<Object>) Mod.staticCall(LS, "rows", null, false);
             for (Object r : rows) {
                 if (key.equals(Mod.call(r, "key"))) {
                     return r;

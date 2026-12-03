@@ -68,8 +68,7 @@ final class HxLuck1102Cases {
     private static Object row(Session c, String key) {
         return c.onClient(mc -> {
             @SuppressWarnings("unchecked")
-            List<Object> rows = (List<Object>) Mod.staticCall(LS, "rows", null,
-                    Mod.enumValue(CFG + "$ChestOdds", "BASE"), false);
+            List<Object> rows = (List<Object>) Mod.staticCall(LS, "rows", null, false);
             for (Object r : rows) {
                 if (key.equals(Mod.call(r, "key"))) {
                     return r;
@@ -640,8 +639,8 @@ final class HxLuck1102Cases {
                         100_000_000L, 96_000_000L, false, 0, false);
                 Object v2 = value.getConstructors()[0].newInstance(bedrock, 0, 4_000_000L, List.of(bk),
                         0L, -4_000_000L, false, 0, false);
-                Mod.staticCall("croesus.CroesusProfitLog", "record", null, v1, "test");
-                Mod.staticCall("croesus.CroesusProfitLog", "record", null, v2, "test");
+                Mod.staticCall("croesus.CroesusProfitLog", "record", null, v1, "test", "t-" + System.nanoTime(), 299);
+                Mod.staticCall("croesus.CroesusProfitLog", "record", null, v2, "test", "t-" + System.nanoTime(), 299);
             } catch (ReflectiveOperationException e) {
                 throw new AssertionError(e);
             }
@@ -667,14 +666,13 @@ final class HxLuck1102Cases {
         String key = "mob:Zealot|Enchanted Ender Pearl";
         long got0 = got(c, key);
         c.onClient(mc -> Mod.staticCall(LS, "drop", key, 1, "chat", 100));
-        Object odds = c.onClient(mc -> Mod.enumValue(CFG + "$ChestOdds", "BASE"));
         String result = c.onClient(mc -> {
             @SuppressWarnings("unchecked")
-            List<Object> rows = (List<Object>) Mod.staticCall(LS, "rows", null, odds, false);
+            List<Object> rows = (List<Object>) Mod.staticCall(LS, "rows", null, false);
             int compared = 0;
             for (Object r : rows) {
                 String k = (String) Mod.call(r, "key");
-                Object one = Mod.staticCall(LS, "row", null, k, odds, false);
+                Object one = Mod.staticCall(LS, "row", null, k, false);
                 if (one == null) {
                     return "row() gave null for " + k;
                 }
@@ -690,7 +688,7 @@ final class HxLuck1102Cases {
         c.note("rows compared: " + result);
         c.check(result.startsWith("ok"), result);
         c.check(got(c, key) == got0 + 1, "the drop did not count (got " + got(c, key) + ", was " + got0 + ")");
-        Object one = c.onClient(mc -> Mod.staticCall(LS, "row", null, key, odds, false));
+        Object one = c.onClient(mc -> Mod.staticCall(LS, "row", null, key, false));
         c.check(one != null && ((Number) Mod.call(one, "got")).longValue() == got0 + 1, "row() did not see the drop");
     }
 }
