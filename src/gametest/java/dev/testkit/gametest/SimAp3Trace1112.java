@@ -49,6 +49,9 @@ final class SimAp3Trace1112 {
     static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot", S4ALIGNIN = "1204-sim-s4-alignin", S4PHASE = "1204-sim-s4-phasewait";
     private static final java.util.regex.Pattern PAUSED = java.util.regex.Pattern.compile("charge SHOT paused ([0-9]+) ms");
 
+    private static volatile int phaseTicks;
+    private static boolean phaseInstalled;
+    private static volatile long phaseMark;
     private static volatile int sneakPhase;
     private static boolean sneakInstalled;
     private static volatile long sneakMark;
@@ -66,6 +69,30 @@ final class SimAp3Trace1112 {
             }
         }
         long mark = LogTap.mark();
+        if (name.equals(S4PHASE)) {
+            // The sim finishes no earlier section while he stands on the wall Run, so a phase is finished for him two seconds
+            // after the gate holds: Maxor's "2/2 Energy Crystals are now active!" line (any phase counts).
+            phaseMark = mark;
+            phaseTicks = 0;
+            ctx.runOnClient(mc -> {
+                if (!phaseInstalled) {
+                    phaseInstalled = true;
+                    net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(m -> {
+                        if (phaseTicks < 0) {
+                            return;
+                        }
+                        if (phaseTicks > 0 || LogTap.since(phaseMark).stream().anyMatch(l -> l.contains("phase gate:") && l.contains("holds for"))) {
+                            if (++phaseTicks > 50) {
+                                phaseTicks = -1;
+                                ModUnderTest.staticCall("com.killer560.hub.util.ChatObserver", "onChatComponentAdd",
+                                        new Class<?>[]{net.minecraft.network.chat.Component.class},
+                                        new Object[]{net.minecraft.network.chat.Component.literal("2/2 Energy Crystals are now active!")});
+                            }
+                        }
+                    });
+                }
+            });
+        }
         realBreaker = realBurst = verify = s4Alone = true;
         verifyTrace = "s4blink1203";
         s4Ping = true; // his 40 ms ping, put on in route() once begin() has the connection
@@ -124,7 +151,7 @@ final class SimAp3Trace1112 {
                 String l = log.get(i);
                 if (hold < 0 && l.contains("phase gate:") && l.contains("holds for the next phase")) hold = i;
                 if (hold >= 0 && rel < 0 && l.contains("phase gate: released")) rel = i;
-                if (charge < 0 && l.contains("charge started - banking")) charge = i;
+                if (rel >= 0 && charge < 0 && l.contains("charge started - banking")) charge = i;
             }
             System.out.println("[" + name + "] phase gate held at log line " + hold + ", released " + rel + ", first charge " + charge);
             SimBossTests.expect(f, "the phase gate held on the wall Run (the case acted)", hold >= 0, true);
