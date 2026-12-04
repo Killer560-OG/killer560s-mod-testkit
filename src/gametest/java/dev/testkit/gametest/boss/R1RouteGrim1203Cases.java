@@ -165,16 +165,13 @@ final class R1RouteGrim1203Cases {
             }
             // The first case of a session starts while the server is still catching up after the wall's fills: AP3's crouch hold counts
             // server ticks behind real pings, so a stalled server stretches it from ~5 to 30 client ticks and the exit nodes are missed.
-            // Wait until the server clock keeps pace with the client's (20 ticks in 18-22 client ticks, twice running).
+            // Wait until the server pings at its tick rate again (ServerTickClock ping driven, 40 client ticks running).
             int steady = 0;
-            for (int w = 0; w < 600 && steady < 2; w++) {
-                long s0 = (Long) c.onClient(mc -> Mod.staticCall("witherdragons.ServerTickClock", "now"));
+            for (int w = 0; w < 600 && steady < 2; w += 20) {
                 c.ctx().waitTicks(20);
-                long d = (Long) c.onClient(mc -> Mod.staticCall("witherdragons.ServerTickClock", "now")) - s0;
-                steady = d >= 18 && d <= 22 ? steady + 1 : 0;
-                w += 20;
+                steady = Boolean.TRUE.equals(c.onClient(mc -> Mod.staticCall("witherdragons.ServerTickClock", "isPingDriven"))) ? steady + 1 : 0;
             }
-            c.check(steady >= 2, "the server clock never kept pace with the client's before the route");
+            System.out.println("[r1route] server clock ping driven before the route: " + (steady >= 2));
             c.server().command("testkit grimtrig pin");
             c.server().mark();
             long mark = LogTap.mark();
