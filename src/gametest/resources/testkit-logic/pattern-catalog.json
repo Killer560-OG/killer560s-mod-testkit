@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T23:35:17",
- "modSource": "lane-s4outcore-1203",
- "modGitSha": "caf61371d825457b681bbc13dd0935efa06dafe1",
+ "generatedAt": "2026-12-04T07:21:30",
+ "modSource": "lane-ap3r1-grim-install-1203",
+ "modGitSha": "d19bbd6cab0774efdf263cb547d739a41ed16b15",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
