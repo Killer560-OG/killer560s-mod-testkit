@@ -2857,7 +2857,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         resetRoutes(ctx);
         arena(ctx, false);
         String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
-        int nz = 8 + 6 * (act == null ? 3 : act.ordinal() % 3);
+        // Each case its own block: the aura's done-set keeps a block it clicked, so same-swap on same-use's z had no target.
+        int nz = act == null ? 26 : act == dev.testkit.gametest.SameTick.Act.USE ? 8
+                : act == dev.testkit.gametest.SameTick.Act.ATTACK ? 14 : 20;
         Map<int[], String> put = new LinkedHashMap<>();
         put.put(new int[]{15, F, nz}, "minecraft:redstone_block");
         setBlocks(ctx, put);
