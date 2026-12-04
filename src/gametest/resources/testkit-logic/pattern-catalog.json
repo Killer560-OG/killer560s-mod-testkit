@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-04T11:08:25",
- "modSource": "acperfect2-1204",
- "modGitSha": "3ce2f93c5518ada0f2cb210a0d018addf281a3eb",
+ "generatedAt": "2026-12-04T11:16:16",
+ "modSource": "lane-acperfect2-1204",
+ "modGitSha": "cab242b4f45f12a452680f25d9fa6ef0e14ffe3a",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
