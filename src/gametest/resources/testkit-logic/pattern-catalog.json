@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-04T14:33:55",
- "modSource": "lane-acscore-refile-1204",
- "modGitSha": "be329e36dc484879fabf662ea4e09b4e9c7950c2",
+ "generatedAt": "2026-12-04T14:49:09",
+ "modSource": "lane-mapcorner-1204",
+ "modGitSha": "5fea3e57b32e4497f6a12f84b22565e23edeb3b5",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
