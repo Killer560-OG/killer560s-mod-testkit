@@ -50,8 +50,9 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     /** ap-unknown-rotation-1202: a routed room whose rotation is not known yet is gone to first, then its route runs. */
     private static final String UNKROT = "1203-sim-ap-unknown-rotation";
     /**
-     * acperfect-1204 (his 12-03 Buttons go-back, 16:00:16): the walk node is roofed over three blocks thick in a 7x7 square,
-     * so the planner can only land near it, more than 2 blocks off. That landing is where the plan ends: no second warp
+     * acperfect-1204 (his 12-03 Buttons go-back, 16:00:16): the walk node is shut in a 7x7 stone box (walls 3 blocks out,
+     * a roof 3 above), so it still reads as a block to stand on but no warp reaches it: the planner can only land near it,
+     * on the roof, 3 blocks off. That landing is where the plan ends: no second warp
      * onto the same goal (origin warped again twice, "already there", about 2 s).
      */
     private static final String WALK_NEAR = "1204-sim-ap-walkgap-near";
@@ -979,7 +980,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         if (near) {
             // The feature acted: a landing more than 2 blocks off the goal was seen (a stop or a retry), and none warped again.
             boolean ok = Boolean.TRUE.equals(started) && warped && farRetries + farStops > 0 && farRetries == 0;
-            row(name, (ok ? "PASS" : "FAIL") + "|route in " + room + ", walk node " + goal.toShortString() + " roofed over:"
+            row(name, (ok ? "PASS" : "FAIL") + "|route in " + room + ", walk node " + goal.toShortString() + " boxed in:"
                     + " started " + started + ", warped onto it " + warped + ", landings >2 blocks off that warped again "
                     + farRetries + " (want 0), that stopped there " + farStops + ", route finished " + finished + ", given up "
                     + gaveUp + "; last: " + far);
@@ -1053,7 +1054,8 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     private static final java.util.regex.Pattern STOP = java.util.regex.Pattern.compile(
             "walk gap warp landed at -?\\d+, -?\\d+, -?\\d+, (\\d+) block\\(s\\) off");
 
-    /** Stone three thick over a 7x7 square at head height over {@code node}: nothing there or beside it can be landed on. */
+    /** A 7x7 stone box over {@code node}: walls 3 blocks out from y+1 up, a roof at y+3. The node keeps its two blocks of
+     *  headroom (still a block to stand on) but no line reaches it, so the nearest landing is the roof, 3 blocks off. */
     private static void roofOver(ClientGameTestContext ctx, BlockPos node) {
         AtomicBoolean done = new AtomicBoolean();
         ctx.runOnClient(mc -> {
@@ -1063,8 +1065,10 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 var level = server.getLevel(key);
                 for (int dx = -3; dx <= 3; dx++) {
                     for (int dz = -3; dz <= 3; dz++) {
-                        for (int dy = 2; dy <= 4; dy++) {
-                            level.setBlock(node.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+                        for (int dy = 1; dy <= 3; dy++) {
+                            if (dy == 3 || Math.abs(dx) == 3 || Math.abs(dz) == 3) {
+                                level.setBlock(node.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+                            }
                         }
                     }
                 }
@@ -1073,7 +1077,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         });
         ctx.waitFor(mc -> done.get(), 200);
         ctx.waitTicks(10);
-        System.out.println("[" + WALK_NEAR + "] roofed over " + node.toShortString() + " (7x7, y+2..y+4)");
+        System.out.println("[" + WALK_NEAR + "] roofed over " + node.toShortString() + " (7x7 box, roof y+3)");
     }
 
     private static BlockPos inTile(BlockPos centre, Vec3 near) {

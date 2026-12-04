@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
  * Key!" (all 39 wither and 10 blood pickups in his 12-03 logs). DungeonKeys' patterns wanted the name first, so no pickup
  * was ever counted from chat: the key count waited up to a second for the sidebar, Auto Clear logged "chat: null" at every
  * pickup, and the Autopilot's "a key picked up during the clear" (acplay-1201) never saw one, so it still held "nothing
- * left" up to 500 ms after each key room. Off the client thread; the counters are put back.
+ * left" up to 500 ms after each key room. On the client thread (onChat reads the level); the counters are put back.
  * <ul>
  *   <li>1204-logic-key-chat-rank: the ranked lines match and are counted (pickups, last pickup line, the team's chat
  *       count); the unranked line still matches; every forged prefix (a player's chat, party, guild, DM) still does not.</li>
