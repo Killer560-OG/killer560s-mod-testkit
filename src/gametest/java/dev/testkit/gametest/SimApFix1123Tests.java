@@ -1055,7 +1055,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             "walk gap warp landed at -?\\d+, -?\\d+, -?\\d+, (\\d+) block\\(s\\) off");
 
     /** A closed 7x7 stone shell round {@code node}: walls 3 blocks out from y-1 to y+3, a roof at y+3 and a floor at y-1
-     *  (air only: Bridges' node over the void was reached from under the walls). The node keeps its two blocks of headroom
+     *  (all of it: a node over the void or water was reached from under it, Bridges and Mines). The node keeps its two blocks of headroom
      *  (still a block to stand on) but no line reaches it, so the nearest landing is the roof, 3 blocks off. */
     private static void roofOver(ClientGameTestContext ctx, BlockPos node) {
         AtomicBoolean done = new AtomicBoolean();
@@ -1068,7 +1068,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                     for (int dz = -3; dz <= 3; dz++) {
                         for (int dy = -1; dy <= 3; dy++) {
                             BlockPos at = node.offset(dx, dy, dz);
-                            if (dy == 3 || Math.abs(dx) == 3 || Math.abs(dz) == 3 || (dy == -1 && level.getBlockState(at).isAir())) {
+                            if (dy == 3 || Math.abs(dx) == 3 || Math.abs(dz) == 3 || dy == -1) {
                                 level.setBlock(at, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
                             }
                         }
