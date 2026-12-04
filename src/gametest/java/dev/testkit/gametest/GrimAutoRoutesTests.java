@@ -12847,6 +12847,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         var ends = startClear(ctx);
         boolean setBack = false;
+        boolean sawWalk = false;   // read at once: his use every tick fills the log tap
         if (walk) {
             boolean waiting = waitFor(ctx, 600, () -> logHas(m, "reach - waiting for the pickup")
                     || !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AC, "isBusy")));
@@ -12854,6 +12855,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 session.hx().call("dungeon.tp", "x", start.x, "y", start.y, "z", start.z, "yaw", lookYaw, "pitch", 0f);
                 c.hx().call("dungeon.felKeySet", "id", key.get("stand").getAsString(), "value", 6.0);
                 setBack = true;
+                sawWalk = waitFor(ctx, 200, () -> logHas(m, "walking to it"));
             }
         }
         boolean finished = awaitClearEnd(ctx, 1200);
@@ -12882,7 +12884,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(!full || !"alive".equals(zState), "the starred zombie is still alive");
         if (walk) {
             check(setBack, "the setback was never sent (Auto Clear never waited at the key)");
-            check(logHas(m, "walking to it") && walks > 0, "after the setback the key was not walked to (walks " + walks
+            check((sawWalk || logHas(m, "walking to it")) && walks > 0, "after the setback the key was not walked to (walks " + walks
                     + ")");
         }
         if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
