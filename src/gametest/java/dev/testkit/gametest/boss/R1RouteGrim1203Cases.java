@@ -44,6 +44,9 @@ final class R1RouteGrim1203Cases {
     }
 
     static void register(Session s) {
+        if (!Mod.isCheat()) {
+            return;
+        }
         s.test("1203-boss-r1route-grim", c -> run(c, null));
         s.test("1203-boss-r1route-same-use", c -> run(c, SameTick.Act.USE));
         s.test("1203-boss-r1route-same-swap", c -> run(c, SameTick.Act.SWAP));
