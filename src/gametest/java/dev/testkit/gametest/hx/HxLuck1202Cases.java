@@ -118,6 +118,7 @@ final class HxLuck1202Cases {
             c.server().command("kill @e[type=minecraft:husk]");
             c.waitUntil("the starred Flaming Crypt Souleater counted", mc -> attempts(c, "mob:Crypt Souleater") == s0 + 1, 100);
 
+            c.ctx().waitTicks(30); // the first husk's death animation (about 20 ticks) must end, or the next hit marks that corpse
             // The Blaze puzzle's Blaze: tracked and killed the same way, but no Dungeon Mob of the table.
             summon(c, "[Lv15] Blaze 1,000/1,000❤", 2.2, "luck1202", "1.0");
             implosion(c, 1);
