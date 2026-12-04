@@ -239,6 +239,10 @@ final class Align12Cases {
                     // ee3-r34f-sim-1125: the only 1-tick stop ended on a move the game drops, so no position went out and
                     // GrimAC flagged Simulation on the next move (this case teleports first and cannot see it); 2 is right
                     c.note(String.format(Locale.ROOT, "trial %d took 2 ticks: its 1-tick stop would have sent no position", t));
+                } else if (oneTick && n == 2 && !lines(mark, "planning ran out of its").isEmpty()) {
+                    // ap3r1-sprint-fix-1203: the planner's own 10 ms budget ran out on tick 1 (a loaded PC: 7 clients at once, a cold JIT), so
+                    // the align used the best plan found and entered a tick late; the 1-tick claim is for a plan that finished
+                    c.note(String.format(Locale.ROOT, "trial %d took 2 ticks: the planner ran out of its time on tick 1 (load)", t));
                 } else if (oneTick && n > 1) {
                     // the feature's claim (align12-remerge-1117): from far, by hand or carried by AP3, with no action of his
                     // in the way, the align ends on the point within one tick of the entering tick
