@@ -193,7 +193,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // arstack-1115: a stack is only a run of CONSECUTIVE same-tile nodes; a later return to the tile is a new stack
             "96-ar-1115-stack-return",
             // autoroutes-node-number-skip-1126: a node on the tile he is left standing on fires whatever its number
-            "1126-ar-node-number-jump-later", "1126-ar-node-number-jump-skipped", "1126-ar-node-number-jump-control",
+            "1203-ar-stack-late-node", "1126-ar-node-number-jump-later", "1126-ar-node-number-jump-skipped", "1126-ar-node-number-jump-control",
             // sim-secrets-1018: an await beside a Redstone Key spot the key never spawned at starts one secret on
             "1018-ar-keyspot-empty", "1122-ar-steporder",
             // ar-range-1026: Replan For My Range - a saved path warp longer than his etherwarp reaches is planned again
@@ -360,6 +360,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-chain" -> caseChain(ctx);
                         case "96-ar-stackorder" -> caseStackOrder(ctx);
                         case "96-ar-1115-stack-return" -> caseStackReturn(ctx);
+                        case "1203-ar-stack-late-node" -> caseNodeNumberJump(ctx, "lateend");
                         case "1126-ar-node-number-jump-later" -> caseNodeNumberJump(ctx, "later");
                         case "1126-ar-node-number-jump-skipped" -> caseNodeNumberJump(ctx, "skipped");
                         case "1126-ar-node-number-jump-control" -> caseNodeNumberJump(ctx, "control");
@@ -1766,6 +1767,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 late = 5;
                 goal = new int[]{12, 12};
             }
+            case "lateend" -> { // arstackbat-1203: #4 appended last on #2's tile, whose stack moves him off it (his Pipes #23 BAT)
+                nodes = List.of(ew(6, 6, 12, 6, true), ew(12, 6, 12, 12, false), ew(12, 12, 18, 12, false),
+                        node("ROTATE", 12, 6, 0f, 0f));
+                first = 2;
+                late = 4;
+                goal = new int[]{18, 12};
+            }
             case "skipped" -> {
                 nodes = List.of(ew(6, 6, 18, 6, true), ew(12, 12, 6, 12, false), ew(18, 6, 12, 12, false),
                         node("ROTATE", 12, 12, 0f, 0f));
@@ -1797,16 +1805,16 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         ctx.waitTicks(3);
         int a = logIndex(m, "Node #1 ETHERWARP acted");
         int b = logIndex(m, "Node #" + first + " ");
-        int c = logIndex(m, "Node #" + late + " ETHERWARP acted");
+        int c = logIndex(m, "Node #" + late + (variant.equals("lateend") ? " ROTATE" : " ETHERWARP") + " acted");
         println("node number jump " + variant + ": #1@" + a + " #" + first + "@" + b + " #" + late + "@" + c + " at " + relPos(ctx)
                 + " | " + LogTap.since(m).stream().filter(l -> l.contains("Stack of") || l.contains("trace idle")
                 || l.contains("Landed in")).limit(8).toList());
         check(a >= 0 && b > a, "premise: #1 did not warp him onto #" + first + " first (#1@" + a + " #" + first + "@" + b + ")");
-        check(c > b, "node #" + late + " on the tile he stood on never fired (#" + first + "@" + b + " #" + late + "@" + c + ")");
+        check(variant.equals("lateend") ? c >= 0 && logHas(m, "Stack of 2 on node #2's tile") : c > b, "node #" + late + " on the tile he stood on never fired (#" + first + "@" + b + " #" + late + "@" + c + ")");
         check(landed != null, "node #" + late + "'s warp did not put him on " + goal[0] + ", " + goal[1] + " (at " + relPos(ctx) + ")");
         check(!logHas(m, "trace idle"), "the route sat idle before node #" + late);
         if (!variant.equals("control")) {
-            int on = variant.equals("later") ? 2 : 4;
+            int on = variant.equals("later") || variant.equals("lateend") ? 2 : 4;
             check(logHas(m, "Stack of 2 on node #" + on + "'s tile"), "node #" + late + " did not fire in #" + on + "'s stack");
         }
         stopRoute(ctx);
