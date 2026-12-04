@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-04T10:54:13",
- "modSource": "lane-ac-origin-failures-1204",
- "modGitSha": "a81eba822fedbfb41b7ccac933989aa7d7a8358a",
+ "generatedAt": "2026-12-04T11:08:25",
+ "modSource": "acperfect2-1204",
+ "modGitSha": "3ce2f93c5518ada0f2cb210a0d018addf281a3eb",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
@@ -3163,11 +3163,11 @@
    "field": "WITHER_OBTAINED",
    "index": null,
    "file": "src/main/java/com/killer560/hub/doorkeys/DungeonKeys.java",
-   "line": 31,
-   "regex": "^[A-Za-z0-9_]{1,16} has obtained Wither Key!?$",
+   "line": 35,
+   "regex": "^(?:\\[[A-Z+]{1,10}\\] )?[A-Za-z0-9_]{1,16} has obtained Wither Key!?$",
    "flags": null,
    "kind": "field",
-   "expr": "\"^[A-Za-z0-9_]{1,16} has obtained Wither Key!?$\""
+   "expr": "\"^\" + RANK + \"[A-Za-z0-9_]{1,16} has obtained Wither Key!?$\""
   },
   {
    "id": "doorkeys.DungeonKeys#BLOOD_OBTAINED",
@@ -3175,11 +3175,11 @@
    "field": "BLOOD_OBTAINED",
    "index": null,
    "file": "src/main/java/com/killer560/hub/doorkeys/DungeonKeys.java",
-   "line": 32,
-   "regex": "^[A-Za-z0-9_]{1,16} has obtained Blood Key!?$",
+   "line": 36,
+   "regex": "^(?:\\[[A-Z+]{1,10}\\] )?[A-Za-z0-9_]{1,16} has obtained Blood Key!?$",
    "flags": null,
    "kind": "field",
-   "expr": "\"^[A-Za-z0-9_]{1,16} has obtained Blood Key!?$\""
+   "expr": "\"^\" + RANK + \"[A-Za-z0-9_]{1,16} has obtained Blood Key!?$\""
   },
   {
    "id": "doorkeys.DungeonKeys#WITHER_PICKED_UP",
@@ -3187,7 +3187,7 @@
    "field": "WITHER_PICKED_UP",
    "index": null,
    "file": "src/main/java/com/killer560/hub/doorkeys/DungeonKeys.java",
-   "line": 34,
+   "line": 38,
    "regex": "^(?:A )?Wither Key was picked up!?$",
    "flags": null,
    "kind": "field",
@@ -3199,7 +3199,7 @@
    "field": "BLOOD_PICKED_UP",
    "index": null,
    "file": "src/main/java/com/killer560/hub/doorkeys/DungeonKeys.java",
-   "line": 35,
+   "line": 39,
    "regex": "^(?:A )?Blood Key was picked up!?$",
    "flags": null,
    "kind": "field",
@@ -3211,7 +3211,7 @@
    "field": "WITHER_DOOR_OPENED",
    "index": null,
    "file": "src/main/java/com/killer560/hub/doorkeys/DungeonKeys.java",
-   "line": 36,
+   "line": 40,
    "regex": "^[A-Za-z0-9_]{1,16} opened a WITHER door!?$",
    "flags": null,
    "kind": "field",
@@ -3223,7 +3223,7 @@
    "field": "BLOOD_DOOR_OPENED",
    "index": null,
    "file": "src/main/java/com/killer560/hub/doorkeys/DungeonKeys.java",
-   "line": 37,
+   "line": 41,
    "regex": "^The BLOOD DOOR has been opened!?$",
    "flags": null,
    "kind": "field",
