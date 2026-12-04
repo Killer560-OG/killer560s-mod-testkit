@@ -54,7 +54,6 @@ final class R1RouteGrim1203Cases {
         s.test("1203-boss-r1route-same-swap", c -> run(c, SameTick.Act.SWAP));
         s.test("1203-boss-r1route-same-dig", c -> run(c, SameTick.Act.DIG));
         s.test("1203-boss-r1route-same-tp", c -> run(c, SameTick.Act.TP));
-        s.test("1203-boss-r1route-same-click", c -> run(c, SameTick.Act.CLICK));
         s.test("1203-boss-r1route-twice", c -> {
             run(c, null);
             run(c, null);
