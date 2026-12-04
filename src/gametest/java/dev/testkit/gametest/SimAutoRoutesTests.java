@@ -193,7 +193,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // arstack-1115: a stack is only a run of CONSECUTIVE same-tile nodes; a later return to the tile is a new stack
             "96-ar-1115-stack-return",
             // autoroutes-node-number-skip-1126: a node on the tile he is left standing on fires whatever its number
-            "1126-ar-node-number-jump-later", "1126-ar-node-number-jump-skipped", "1126-ar-node-number-jump-control",
+            "1203-ar-stack-late-node", "1126-ar-node-number-jump-later", "1126-ar-node-number-jump-skipped", "1126-ar-node-number-jump-control",
             // sim-secrets-1018: an await beside a Redstone Key spot the key never spawned at starts one secret on
             "1018-ar-keyspot-empty", "1122-ar-steporder",
             // ar-range-1026: Replan For My Range - a saved path warp longer than his etherwarp reaches is planned again
@@ -215,7 +215,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // acslow2-1115: an await Auto Secret drives with nothing in reach lets go after 40 ticks (his log: 243)
             "1115-acslow2-await",
             // ap-item-await-1130: an await by an item secret out of pickup reach goes at once, by one that never appears after 15 ticks
-            "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent"};
+            "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent",
+            // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
+            "1203-ar-awaitletgo"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
     private static int F;
@@ -360,6 +362,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-chain" -> caseChain(ctx);
                         case "96-ar-stackorder" -> caseStackOrder(ctx);
                         case "96-ar-1115-stack-return" -> caseStackReturn(ctx);
+                        case "1203-ar-stack-late-node" -> caseNodeNumberJump(ctx, "lateend");
                         case "1126-ar-node-number-jump-later" -> caseNodeNumberJump(ctx, "later");
                         case "1126-ar-node-number-jump-skipped" -> caseNodeNumberJump(ctx, "skipped");
                         case "1126-ar-node-number-jump-control" -> caseNodeNumberJump(ctx, "control");
@@ -451,6 +454,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1130-ar-item-below" -> ArMainServerCases.itemBelow(ctx);
                         case "1130-ar-item-absent" -> ArMainServerCases.itemAbsent(ctx);
                         case "96-ar-1202-awaitfar" -> ArMainServerCases.awaitFar(ctx);
+                        case "1203-ar-awaitletgo" -> ArMainServerCases.awaitLetGo(ctx);
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
                         case "96-ar-1201-both-hype" -> caseWeaponBoth(ctx, "hype", 18, "Hyperion", "Wither Impact", false);
@@ -1766,6 +1770,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 late = 5;
                 goal = new int[]{12, 12};
             }
+            case "lateend" -> { // arstackbat-1203: #4 appended last on #2's tile, whose stack moves him off it (his Pipes #23 BAT)
+                nodes = List.of(ew(6, 6, 12, 6, true), ew(12, 6, 12, 12, false), ew(12, 12, 18, 12, false),
+                        node("ROTATE", 12, 6, 0f, 0f));
+                first = 2;
+                late = 4;
+                goal = new int[]{18, 12};
+            }
             case "skipped" -> {
                 nodes = List.of(ew(6, 6, 18, 6, true), ew(12, 12, 6, 12, false), ew(18, 6, 12, 12, false),
                         node("ROTATE", 12, 12, 0f, 0f));
@@ -1797,16 +1808,16 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         ctx.waitTicks(3);
         int a = logIndex(m, "Node #1 ETHERWARP acted");
         int b = logIndex(m, "Node #" + first + " ");
-        int c = logIndex(m, "Node #" + late + " ETHERWARP acted");
+        int c = logIndex(m, "Node #" + late + (variant.equals("lateend") ? " ROTATE" : " ETHERWARP") + " acted");
         println("node number jump " + variant + ": #1@" + a + " #" + first + "@" + b + " #" + late + "@" + c + " at " + relPos(ctx)
                 + " | " + LogTap.since(m).stream().filter(l -> l.contains("Stack of") || l.contains("trace idle")
                 || l.contains("Landed in")).limit(8).toList());
         check(a >= 0 && b > a, "premise: #1 did not warp him onto #" + first + " first (#1@" + a + " #" + first + "@" + b + ")");
-        check(c > b, "node #" + late + " on the tile he stood on never fired (#" + first + "@" + b + " #" + late + "@" + c + ")");
+        check(variant.equals("lateend") ? c >= 0 && logHas(m, "Stack of 2 on node #2's tile") : c > b, "node #" + late + " on the tile he stood on never fired (#" + first + "@" + b + " #" + late + "@" + c + ")");
         check(landed != null, "node #" + late + "'s warp did not put him on " + goal[0] + ", " + goal[1] + " (at " + relPos(ctx) + ")");
         check(!logHas(m, "trace idle"), "the route sat idle before node #" + late);
         if (!variant.equals("control")) {
-            int on = variant.equals("later") ? 2 : 4;
+            int on = variant.equals("later") || variant.equals("lateend") ? 2 : 4;
             check(logHas(m, "Stack of 2 on node #" + on + "'s tile"), "node #" + late + " did not fire in #" + on + "'s stack");
         }
         stopRoute(ctx);
@@ -10130,6 +10141,54 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         }
 
         /**
+         * {@code 1203-ar-awaitletgo} (his 12-03 Pit #2: let go only after 41 ticks with nothing that could count). Driven by
+         * Auto Secret with no chest, item or bat and no database spot: #2 lets go within 2 ticks of landing (origin: 40).
+         * Then with an item spot beside #2 and the item appearing 6 ticks after landing: it still waits, picks it up and
+         * meets the await with no let-go.
+         */
+        static void awaitLetGo(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            clearItems(ctx);
+            writeChain(ctx);
+            try {
+                driven(ctx, true);
+                check(armChain(ctx), "the route did not start");
+                check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
+                long t0 = ctx.computeOnClient(mc -> mc.level.getGameTime());
+                long m = LogTap.mark();
+                boolean warped = waitLanded(ctx, 14, 14, 120) != null;
+                long waited = ctx.computeOnClient(mc -> mc.level.getGameTime()) - t0;
+                println("awaitletgo: nothing in reach, #2 warped on " + warped + " after " + waited + " tick(s) (his log: 41)");
+                check(logHas(m, "await let go"), "#2's await never let go - the case proves nothing");
+                check(warped && waited <= 12, "#2 did not let go at once: warped on after " + waited + " tick(s)");
+                stopRoute(ctx);
+                forgetRunMemory(ctx);
+                ctx.waitTicks(5);
+                itemSpot(ctx, 15, F, 6);
+                check(armChain(ctx), "the route did not start (item)");
+                check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2 (item)");
+                long m2 = LogTap.mark();
+                ctx.waitTicks(6);
+                spawnItem(ctx, 15, F, 6);
+                boolean warped2 = waitLanded(ctx, 14, 14, 120) != null;
+                check(logHas(m2, "item picked up by you"), "the item was never picked up - the case proves nothing");
+                check(logHas(m2, "secrets met") && !logHas(m2, "await let go"), "the await did not wait for the item beside it");
+                check(warped2, "#2 never warped on after its item");
+            } finally {
+                itemSpot(ctx, null);
+                driven(ctx, false);
+                stopRoute(ctx);
+                resetRoutes(ctx);
+                clearItems(ctx);
+            }
+        }
+
+        /**
          * {@code 96-ar-1202-awaitfar} (arwarp20-1202; ar-startnode-confirm-1129: Water #2 stood 51 and 52 ticks for a second
          * secret 11 blocks off). The room's only secret spot is far from #2: under Auto Secret #2 lets go in about 10 ticks.
          * Control: the same await with a spot 3 blocks away keeps its 40 ticks.
@@ -10162,7 +10221,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     check(warped && logHas(m, "await let go"), "pass " + pass + ": #2's await never let go");
                 }
                 check(waited[0] <= 24, "no secret near the stand: #2 still waited " + waited[0] + " ticks (his log: 51, 52)");
-                check(waited[1] >= 35, "a secret spot near the stand: #2 let go after " + waited[1] + " ticks, too early");
+                check(waited[1] <= 24, "a spot 4 blocks off with nothing in reach: #2 still waited " + waited[1] + " ticks");
             } finally {
                 itemSpot(ctx, null);
                 driven(ctx, false);
