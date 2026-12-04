@@ -565,6 +565,29 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // one tick too: No Blink (flags BadPacketsJ only) and Blink (no flag at all, the bank spent a tick a hop).
                 s.testExpectingFlags("62-argrim-1201-nbpath", c -> noBlinkMw(c, () -> caseChargedPath(c, false)));
                 s.test("62-argrim-1201-blinkpath", c -> caseChargedPath(c, true));
+                // acloss-1203 (his 12-03 alpha runs: every multi-hop PATH node sent its first hop alone and the rest a tick later):
+                // in No Blink a pair's six hops all go in ONE wire tick, the first with the rest.
+                s.testExpectingFlags("62-argrim-1203-nbpath-whole", c -> noBlinkMw(c, () -> {
+                    pathWhole = true;
+                    try {
+                        caseChargedPath(c, false);
+                    } finally {
+                        pathWhole = false;
+                    }
+                }));
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.TP)) { // no ATTACK: the arena has no mob to hit
+                    s.testExpectingFlags("62-argrim-1203-nbpath-whole-same-" + a.name().toLowerCase(Locale.ROOT),
+                            c -> noBlinkMw(c, () -> {
+                                pathWhole = true;
+                                chainAct = a;
+                                try {
+                                    caseChargedPath(c, false);
+                                } finally {
+                                    pathWhole = false;
+                                    chainAct = null;
+                                }
+                            }));
+                }
                 // mwnoblink-1201b (killer560 12-01 23:20: "the noblink still isnt working"): in his log every Auto Routes No
                 // Blink burst fired 0 warps, because a block click Secret Aura left unpaired (194 of his 426 warps) stopped the
                 // chain whatever the rays. The chain must go when no ray from the landing can pair the click.
@@ -5687,6 +5710,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         });
     }
 
+    /** 62-argrim-1203-nbpath-whole: a PATH pair's first hop must leave in the same wire tick as the rest. */
+    private static boolean pathWhole;
+    /** 62-argrim-1203-nbpath-whole-same-*: his action put into every tick of the chain (null: none). */
+    private static dev.testkit.gametest.SameTick.Act chainAct;
+
     private static void caseChargedPath(Session c, boolean split) {
         chainPath = true;
         try {
@@ -5771,9 +5799,29 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             long m = LogTap.mark();
             startSampling(ctx);
             ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
-            ctx.runOnClient(mc -> dev.testkit.compat.McCompat.setScreen(mc, null));
+            dev.testkit.gametest.SameTick.Act act = chainAct;
+            dev.testkit.gametest.SameTick st = act == null ? null : ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+                    p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4));
+            if (act == dev.testkit.gametest.SameTick.Act.USE) {
+                st.allow(4); // his use with the AOTV in hand is his own Instant Transmission
+            }
+            ctx.runOnClient(mc -> {
+                dev.testkit.compat.McCompat.setScreen(mc, null);
+                if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                    // His scroll the moment the menu closes: the whole chain fires on the next tick, before SameTick's first END swap.
+                    var inv = mc.player.getInventory();
+                    inv.setSelectedSlot(inv.getSelectedSlot() == 0 ? 4 : 0);
+                }
+            });
+            if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                c.server().command("execute as " + mcName(ctx) + " at @s run tp @s ~ ~ ~");
+            }
             Vec3 landed = waitLanded(ctx, end[0], end[1], 600);
+            boolean own = act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.TP;
             ctx.waitTicks(20);
+            if (st != null) {
+                ctx.runOnClient(mc -> st.close());
+            }
             all.addAll(stopSampling(ctx));
             ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
             int acted = 0;
@@ -5812,18 +5860,26 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.note(line);
             check(noBlinkMw || bank >= 20, "the bank did not fill on the start node: " + bank);
             check(wireProblems.isEmpty(), "Tick Split wire: " + wireProblems);
-            check(landed != null, "the chain did not reach its end at " + end[0] + "," + end[1] + " (at " + relPos(ctx) + ")");
+            check(own || landed != null, "the chain did not reach its end at " + end[0] + "," + end[1] + " (at " + relPos(ctx) + ")");
             // A PATH pair's hops are a chain of their own (mwnoblink-remove-1201: they never went in one tick before): 6 a pair.
-            int wantBurst = chainPath ? 5 : pts.length - 2;
-            check(bestBurst >= wantBurst, "the largest charged burst fired " + bestBurst + " warp(s), expected " + wantBurst);
+            int wantBurst = chainPath ? (pathWhole ? 6 : 5) : pts.length - 2;
+            // nbpath-whole: the log's burst line counts the hops after the first, the wire all six.
+            check(bestBurst >= (pathWhole ? 5 : wantBurst), "the largest charged burst fired " + bestBurst + " warp(s), expected " + wantBurst);
             // No Blink sends a burst's uses with no tick end between them: they must be on the wire, not only in the log.
-            check(!noBlinkMw || wireBurst >= wantBurst, "No Blink: at most " + wireBurst + " use(s) in one tick on the wire, "
+            check(!noBlinkMw || own || wireBurst >= wantBurst, "No Blink: at most " + wireBurst + " use(s) in one tick on the wire, "
                     + "expected " + wantBurst);
-            check(acted == pts.length, "expected " + pts.length + " route etherwarps, the log says " + acted);
-            check(serverWarps == pts.length, "the server made " + serverWarps + " etherwarps, expected " + pts.length);
-            check(confirmed == chained && broken == 0, confirmed + " of " + chained + " predictions confirmed, " + broken
+            if (st != null) {
+                c.note("same-tick " + st.report());
+                check(st.done() > 0 && st.playerWindows() > 0, "his action never reached the wire (" + st.report() + ")");
+                check(st.both() > 0, "no tick carried both a chain warp and his action (" + st.report() + ")");
+                check(act != dev.testkit.gametest.SameTick.Act.SWAP || st.playerAfterFeature() == 0, "his slot went out after a warp in one tick ("
+                        + st.report() + ")");
+            }
+            check(own || acted == pts.length, "expected " + pts.length + " route etherwarps, the log says " + acted);
+            check(own || serverWarps == pts.length, "the server made " + serverWarps + " etherwarps, expected " + pts.length);
+            check(own || confirmed == chained && broken == 0, confirmed + " of " + chained + " predictions confirmed, " + broken
                     + " broken");
-            check(corrections == 0, corrections + " correction line(s)");
+            check(own || corrections == 0, corrections + " correction line(s)");
         } finally {
             ctx.runOnClient(mc -> {
                 dev.testkit.compat.McCompat.setScreen(mc, null);
