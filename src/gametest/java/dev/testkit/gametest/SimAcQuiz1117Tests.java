@@ -496,6 +496,20 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 return;
             }
             println(name, "removed " + gone + " mob(s) on the server, every starred mob counted dead: nothing else to clear");
+            // A mob room the plan gave no starred mob never clears by a death: mark every mob room cleared, or Auto Clear
+            // rightly goes to one in the countdown (acwait-1203b, 12-03: Cages on a random floor).
+            int marked = 0;
+            for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
+                if (r.mob() && !r.cleared()) {
+                    ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState", "markCleared",
+                            new Class<?>[]{String.class}, new Object[]{r.name()}));
+                    marked++;
+                }
+            }
+            if (marked > 0) {
+                println(name, marked + " mob room(s) with no starred mob marked cleared");
+                ctx.waitTicks(5);
+            }
             // With no mobs no Wither Key drops, so a Quiz behind a wither door is never reached: start inside it (walking in
             // starts Oruo, as on Hypixel) and let Auto Clear take it from there.
             int[] area = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimQuizPuzzle",
