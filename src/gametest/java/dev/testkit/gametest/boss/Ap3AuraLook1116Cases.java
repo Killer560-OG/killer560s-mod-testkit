@@ -610,7 +610,6 @@ final class Ap3AuraLook1116Cases {
             c.ctx().waitTicks(20);
             List<String> fl = c.scenario().flags();
             c.check(flagsOn == flags0, "the aura-off walks drew flags: " + fl.subList(flags0, Math.min(flagsOn, fl.size())));
-            stepFour(c, flagsOn, onLines, "Terminal Aura beside the walk");
             if (autoTerm) {
                 List<String> multi = c.scenario().flags().subList(flagsOn, c.scenario().flags().size()).stream()
                         .filter(l -> l.contains("MultiActions")).toList();
@@ -619,6 +618,7 @@ final class Ap3AuraLook1116Cases {
                 c.check(clicksWhileDriving == 0, "Auto Terminals clicked " + clicksWhileDriving + " time(s) while AP3 still drove his input");
                 c.check(multi.isEmpty(), "an auto click under the walk drew " + multi);
             }
+            stepFour(c, flagsOn, onLines, "Terminal Aura beside the walk");
         } finally {
             stopAp3(c);
             WireCapture.stop();
