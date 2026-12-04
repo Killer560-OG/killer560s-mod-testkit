@@ -165,6 +165,15 @@ final class Ap3R3GrimCases {
             undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraZeroPing", true)));
             undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraAutoSwap", true)));
             undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraReach", 4.5)));
+            c.onClient(mc -> {
+                Object store = Mod.staticCall("dungeonextras.BreakerAuraStore", "getInstance");
+                Mod.call(store, "clear");
+                for (String l : pickLines) {
+                    Mod.call(store, "addPick", l.replace(" ", ""));
+                }
+                return null;
+            });
+            undo.add(() -> c.onClient(mc -> Mod.call(Mod.staticCall("dungeonextras.BreakerAuraStore", "getInstance"), "clear")));
             Path routeFile = Files.createTempFile("ap3r3-", ".json");
             try (InputStream in = Ap3R3GrimCases.class.getResourceAsStream(RES + ROUTE + ".json")) {
                 Files.copy(in, routeFile, StandardCopyOption.REPLACE_EXISTING);
