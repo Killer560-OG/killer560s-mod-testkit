@@ -543,6 +543,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     }
                 }));
                 s.testExpectingFlags("62-argrim-1130-nobk-route", c -> noBlinkMw(c, () -> caseChargedChain(c, false)));
+                // mwgaps-1204 (killer560 12-04: "not every auto route is multi-warped still"; his log: a path pair's last hop and an
+                // etherwarp node waited a round trip before the next path node, 32 of them with a secret await met from memory):
+                // the chain goes on into a PATH pair's first hop, and past a pair's last hop (its end is only an arrival).
+                for (boolean ew : new boolean[]{false, true}) {
+                    for (boolean met : new boolean[]{false, true}) {
+                        s.testExpectingFlags("62-argrim-1204-nb" + (ew ? "ewpath" : "pathjoin") + (met ? "-met" : ""),
+                                c -> noBlinkMw(c, () -> joinRun(c, ew, met, false, null)));
+                    }
+                    for (dev.testkit.gametest.SameTick.Act a : ew ? List.of(dev.testkit.gametest.SameTick.Act.SWAP,
+                            dev.testkit.gametest.SameTick.Act.TP) : List.of(dev.testkit.gametest.SameTick.Act.USE,
+                            dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.TP)) {
+                        s.testExpectingFlags("62-argrim-1204-nb" + (ew ? "ewpath" : "pathjoin") + "-same-"
+                                + a.name().toLowerCase(Locale.ROOT), c -> noBlinkMw(c, () -> joinRun(c, ew, true, false, a)));
+                    }
+                }
+                s.test("62-argrim-1204-blinkpathjoin", c -> joinRun(c, false, true, true, null));
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK,
                         dev.testkit.gametest.SameTick.Act.TP)) {
@@ -5678,6 +5694,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     private static boolean unpairedClick;
     /** 62-argrim-1203-nbawaitmet: every node after the first carries a secret await the run already met. */
     private static boolean awaitMet;
+    /** mwgaps-1204: pathJoin = two PATH pairs, the second starting on the first's end tile; ewIntoPath = six etherwarp nodes, then a
+     *  PATH pair; with awaitMet the PATH start carries a secret await the run already met. The chain must not stop between them. */
+    private static boolean pathJoin;
+    private static boolean ewIntoPath;
 
     /** mwsplit-1203: with the click made, the look he leaves it with is straight down (Secret Aura's own look after a click):
      *  from every landing of the chain the server's last-heard look meets the floor, while no warp's own look meets a block. */
@@ -5756,6 +5776,32 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         return n;
     }
 
+    private static void withAwait(JsonObject o) {
+        o.addProperty("awaitEnabled", true);
+        o.addProperty("await", "SECRET");
+        o.addProperty("amount", 1);
+    }
+
+    /** mwgaps-1204: {@code ew}: etherwarp nodes into a PATH pair, else two PATH pairs; {@code met}: a met secret await on the PATH start. */
+    private static void joinRun(Session c, boolean ew, boolean met, boolean split, dev.testkit.gametest.SameTick.Act act) {
+        ewIntoPath = ew;
+        pathJoin = !ew;
+        awaitMet = met;
+        chainAct = act;
+        try {
+            if (ew) {
+                caseChargedChain(c, split);
+            } else {
+                caseChargedPath(c, split);
+            }
+        } finally {
+            ewIntoPath = false;
+            pathJoin = false;
+            awaitMet = false;
+            chainAct = null;
+        }
+    }
+
     private static void caseChargedPath(Session c, boolean split) {
         chainPath = true;
         try {
@@ -5772,11 +5818,23 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         int[][] pts = ArChainMeasure.CHAIN;
         int[] end = ArChainMeasure.END;
         List<JsonObject> n = new ArrayList<>();
-        if (chainPath) {
+        if (ewIntoPath) {
+            for (int i = 0; i < 6; i++) {
+                n.add(ew(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], i == 0));
+            }
+            n.add(pathSource(pts, 6, end, 6, false));
+            n.add(node("PATH", end[0], end[1], 0f, 0f));
+            if (awaitMet) {
+                withAwait(n.get(6));
+            }
+        } else if (chainPath) {
             n.add(pathSource(pts, 0, pts[6], 6, true));
             n.add(node("PATH", pts[6][0], pts[6][1], 0f, 0f));
             n.add(pathSource(pts, 6, end, 6, false));
             n.add(node("PATH", end[0], end[1], 0f, 0f));
+            if (awaitMet) {
+                withAwait(n.get(2));
+            }
         } else {
             for (int i = 0; i < pts.length; i++) {
                 int[] to = i + 1 < pts.length ? pts[i + 1] : end;
@@ -5827,7 +5885,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             int confirmed0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingConfirmed"));
             int broken0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingBroken"));
             JsonObject before = stats();
-            if (awaitMet) {
+            if (awaitMet && (chainPath || ewIntoPath)) {
+                ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteRunMemory", "met",
+                        new Class<?>[]{String.class, java.util.Collection.class}, new Object[]{
+                                String.format(Locale.US, "%s|PATH|%.1f,%.1f,%.1f", room, pts[6][0] + 0.5, (double) F,
+                                        pts[6][1] + 0.5), List.of()}));
+            } else if (awaitMet) {
                 ctx.runOnClient(mc -> {
                     for (int i = 1; i < pts.length; i++) {
                         ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteRunMemory", "met",
@@ -5903,9 +5966,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(wireProblems.isEmpty(), "Tick Split wire: " + wireProblems);
             check(own || landed != null, "the chain did not reach its end at " + end[0] + "," + end[1] + " (at " + relPos(ctx) + ")");
             // A PATH pair's hops are a chain of their own (mwnoblink-remove-1201: they never went in one tick before): 6 a pair.
-            int wantBurst = chainPath ? (pathWhole ? 6 : 5) : pts.length - 2;
+            boolean join = pathJoin || ewIntoPath;
+            int wantBurst = join ? 7 : chainPath ? (pathWhole ? 6 : 5) : pts.length - 2;
             // nbpath-whole: the log's burst line counts the hops after the first, the wire all six.
-            check(bestBurst >= (pathWhole ? 5 : wantBurst), "the largest charged burst fired " + bestBurst + " warp(s), expected " + wantBurst);
+            check(join || bestBurst >= (pathWhole ? 5 : wantBurst), "the largest charged burst fired " + bestBurst + " warp(s), expected " + wantBurst);
             // No Blink sends a burst's uses with no tick end between them: they must be on the wire, not only in the log.
             check(!noBlinkMw || own || wireBurst >= wantBurst, "No Blink: at most " + wireBurst + " use(s) in one tick on the wire, "
                     + "expected " + wantBurst);
@@ -5916,7 +5980,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(act != dev.testkit.gametest.SameTick.Act.SWAP || st.playerAfterFeature() == 0, "his slot went out after a warp in one tick ("
                         + st.report() + ")");
             }
-            check(own || acted == pts.length, "expected " + pts.length + " route etherwarps, the log says " + acted);
+            check(own || ewIntoPath || acted == pts.length, "expected " + pts.length + " route etherwarps, the log says " + acted);
             check(own || serverWarps == pts.length, "the server made " + serverWarps + " etherwarps, expected " + pts.length);
             check(own || confirmed == chained && broken == 0, confirmed + " of " + chained + " predictions confirmed, " + broken
                     + " broken");
