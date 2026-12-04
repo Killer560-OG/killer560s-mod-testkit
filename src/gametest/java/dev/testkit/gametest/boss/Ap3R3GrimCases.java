@@ -29,7 +29,7 @@ import java.util.zip.GZIPInputStream;
 
 /**
  * 1203-boss-ap3r3-* (ap3r3-grim-1203): AP3 route 3, the right crystal (Maxor, P1) down to the predev arrows at the S3 hall
- * ({@code testkit-fixtures/sim-ap3r3/<route>.json + .picks}, found in the PC2 sim; 59 Breaker picks, no Blink), on GrimAC with
+ * ({@code testkit-fixtures/sim-ap3r3/<route>.route + .picks}, found in the PC2 sim; 59 Breaker picks, no Blink), on GrimAC with
  * the REAL Breaker Aura (his settings: Burst Multi Break, swap delay 1, Zero Ping, Auto Swap) on a Dungeonbreaker pickaxe. The
  * world is the sim arena's own blocks with their states ({@code arena-fills.txt.gz}: every cell within 5 blocks of the route
  * and its picks, written from {@code sim-bossarena.bin}), so the route walks the floors, stairs, lava pits and walls the sim
@@ -179,7 +179,7 @@ final class Ap3R3GrimCases {
             });
             undo.add(() -> c.onClient(mc -> Mod.call(Mod.staticCall("dungeonextras.BreakerAuraStore", "getInstance"), "clear")));
             Path routeFile = Files.createTempFile("ap3r3-", ".json");
-            try (InputStream in = Ap3R3GrimCases.class.getResourceAsStream(RES + ROUTE + ".json")) {
+            try (InputStream in = Ap3R3GrimCases.class.getResourceAsStream(RES + ROUTE + ".route")) {
                 Files.copy(in, routeFile, StandardCopyOption.REPLACE_EXISTING);
             }
             c.onClient(mc -> {
