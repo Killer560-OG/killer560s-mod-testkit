@@ -183,6 +183,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1204-logic-acsecrets-landing", AcRunSecrets1204Cases::landing);
         LogicCase.runOffClient(ctx, "1204-logic-acsecrets-rotation", AcRunSecrets1204Cases::rotation);
         LogicCase.runOffClient(ctx, "1204-logic-acsecrets-trap", AcRunSecrets1204Cases::trap);
+        LogicCase.runOffClient(ctx, "1204-logic-acsecrets-gone-item", AcRunSecrets1204Cases::goneItem);
+        LogicCase.runOffClient(ctx, "1204-logic-acsecrets-letgo", AcRunSecrets1204Cases::letGo);
         LogicCase.run(ctx, "1203-logic-afterblood-allmet", AfterBlood1203Cases::allMet);
         LogicCase.run(ctx, "1203-logic-afterblood-revisited", AfterBlood1203Cases::revisited);
         LogicCase.run(ctx, "1203-logic-afterblood-puzzle", AfterBlood1203Cases::puzzle);
