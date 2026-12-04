@@ -163,15 +163,10 @@ final class R1RouteGrim1203Cases {
             if (!setupFlags.isEmpty()) {
                 System.out.println("[r1route] setup flags before the run (not judged): " + setupFlags);
             }
-            // The first case of a session starts while the server is still catching up after the wall's fills: AP3's crouch hold counts
-            // server ticks behind real pings, so a stalled server stretches it from ~5 to 30 client ticks and the exit nodes are missed.
-            // Wait until the server pings at its tick rate again (ServerTickClock ping driven, 40 client ticks running).
-            int steady = 0;
-            for (int w = 0; w < 600 && steady < 2; w += 20) {
-                c.ctx().waitTicks(20);
-                steady = Boolean.TRUE.equals(c.onClient(mc -> Mod.staticCall("witherdragons.ServerTickClock", "isPingDriven"))) ? steady + 1 : 0;
-            }
-            System.out.println("[r1route] server clock ping driven before the route: " + (steady >= 2));
+            // Hypixel pings once per server tick and AP3's crouch hold counts server ticks behind real pings; this server pings on its own
+            // cadence, which stretched the hold from ~5 to 30 client ticks and missed the exit nodes. Ping every tick like Hypixel.
+            c.hx().call("boss.pertickping", "player", dev.testkit.gametest.hx.HxKit.self(c), "on", true);
+            c.ctx().waitTicks(10);
             c.server().command("testkit grimtrig pin");
             c.server().mark();
             long mark = LogTap.mark();
@@ -272,6 +267,7 @@ final class R1RouteGrim1203Cases {
                 });
             }
             WireCapture.stop();
+            c.hx().call("boss.pertickping", "player", dev.testkit.gametest.hx.HxKit.self(c), "on", false);
             c.onClient(mc -> {
                 if (PacketTrace.inTap == airIn) {
                     PacketTrace.inTap = null;
