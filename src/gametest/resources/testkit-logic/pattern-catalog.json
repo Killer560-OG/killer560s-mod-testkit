@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T19:16:20",
- "modSource": "lane-ap3-section-flakes-1203",
- "modGitSha": "1529af0c11fbd3a22006fdcd511cc9078d47aff7",
+ "generatedAt": "2026-12-03T19:37:45",
+ "modSource": "lane-s4map-real-1202",
+ "modGitSha": "818664fc9f6fa2430c85e5c69f3434ff4c2cdd2e",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
