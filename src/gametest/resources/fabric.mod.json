@@ -188,6 +188,8 @@
 			"dev.testkit.gametest.SimAutoClearTests",
 			"dev.testkit.gametest.SimAutoClearSpeedTests",
 			"dev.testkit.gametest.SimAcKillPlanTests",
+			"dev.testkit.gametest.SimAcSpawnTrip1202Tests",
+			"dev.testkit.gametest.SimAcSpawnFar1202Tests",
 			"dev.testkit.gametest.SimAcHypeHops1127Tests",
 			"dev.testkit.gametest.SimAcPlanMw1203Tests",
 			"dev.testkit.gametest.SimAcGiveUpPlaces1203Tests",
