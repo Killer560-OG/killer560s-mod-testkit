@@ -9349,19 +9349,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             tpRel(ctx, 18.5, 10.5, 0f, 0f);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
             ctx.waitTicks(5);
-            if (hits) {
-                c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,"
-                        + "Tags:[\"nowayhit\"]}");
-                ctx.waitTicks(2);
-            }
             long m = LogTap.mark();
             startSampling(ctx);
             java.util.concurrent.atomic.AtomicBoolean armed = new java.util.concurrent.atomic.AtomicBoolean(false);
+            java.util.concurrent.atomic.AtomicBoolean actArmed = new java.util.concurrent.atomic.AtomicBoolean(false);
             st = act == null ? null : ctx.computeOnClient(mc -> {
                 dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
-                        .armedBy(armed::get);
+                        .armedBy(actArmed::get);
                 t.allow(NOWAY_ACT_TICKS);
                 return t;
             });
@@ -9372,7 +9368,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 if (!armed.get() && logHas(m, "shut in by a cracked-brick wall")) {
                     armed.set(true);
                 }
-                if (hits) {
+                if (!hits) {
+                    actArmed.set(armed.get());
+                } else if (armed.get() && !actArmed.get() && waitLanded(ctx, 21, 10, 0) != null) {
+                    // His attack target (a big interaction entity at his feet swallows a right click, so a warp onto the
+                    // stand before it would never land): it appears once he stands where the boom goes out.
+                    c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,"
+                            + "Tags:[\"nowayhit\"]}");
+                    actArmed.set(true);
+                }
+                if (hits && actArmed.get()) {
                     c.server().command("execute as @e[tag=nowayhit] at @a[limit=1] run tp @s ~ ~-1.5 ~");
                 }
                 if (second && !again[0] && armed.get()) {
