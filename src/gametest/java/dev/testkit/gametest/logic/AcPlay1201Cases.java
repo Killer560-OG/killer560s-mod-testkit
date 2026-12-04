@@ -14,9 +14,6 @@ import java.util.Map;
  *   <li>1201-logic-acplay-insta: an insta clear is worth at least the kill clear it replaces, measured from the landing
  *   (Autopilot.instaSave; 1.9 s median kill against 0.55 s insta in his insta-clear.json). Before, a room with a ~1 s
  *   learned clear was credited about 0.4 s or nothing, so Mossy went last and was shown by the Waterfall visit.</li>
- *   <li>1201-logic-acplay-bloodkey: the room holding the blood key goes first when opening the blood door early lets the
- *   Watcher's ~56 s run beside the clear (AutopilotPlanner.bloodKeyFirst). Runs 1, 3 and 4 took that room last and opened
- *   blood with nothing left to do.</li>
  *   <li>1201-logic-acplay-keyhold: "nothing left" after a clear does not wait for a key that was already picked up during
  *   it (Autopilot.keyHoldAfterClear; run 1 held 19 ticks after Granite with the Blood Key in hand).</li>
  *   <li>1201-logic-acplay-quiz: the Quiz Solver never takes Oruo's "Question #1" header as the question (run 2 learned an
