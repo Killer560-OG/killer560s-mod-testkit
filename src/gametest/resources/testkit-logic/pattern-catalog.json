@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-04T07:57:56",
- "modSource": "lane-invsort-selldrop-1204",
- "modGitSha": "4bc81d3aa1452671c1d6341c611f716744a9a035",
+ "generatedAt": "2026-12-04T10:25:32",
+ "modSource": "lane-acperfect-ticks-1204",
+ "modGitSha": "62ae832ee6b8d3265d7baa57983b7dfc77fb1f2b",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
