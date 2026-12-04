@@ -133,9 +133,13 @@ final class InstaCost1126Cases {
                     double.class, boolean.class, int.class).newInstance(Mod.enumValue(P + "$Kind", "CLEAR"), r, 3.9, 5.0,
                     false, -1));
         }
-        Object way3 = Mod.staticCall(P, "instaBefore", "F", cands2, tr2, shape(nb2, Map.of("G", 3.0, "B", 4.0)), "H");
-        c.check("a bigger credited room merely next to the swap room does not block the swap", way3 != null
+        Object way3 = Mod.staticCall(P, "instaBefore", "F", cands2, tr2, shape(nb2, Map.of("G", 3.0, "B", 3.2)), "H");
+        c.check("a little bigger credited room merely next to the swap room does not block the swap", way3 != null
                 && "G".equals(Mod.call(way3, "room")), String.valueOf(way3));
+        // instapick-1202 (his 12-02 "Fix so the biggest real saving wins"): a clearly bigger B may go first, past G; what
+        // must never happen again is no swap at all.
+        Object way4 = Mod.staticCall(P, "instaBefore", "F", cands2, tr2, shape(nb2, Map.of("G", 3.0, "B", 4.0)), "H");
+        c.check("a clearly bigger one does not block it either", way4 != null, String.valueOf(way4));
         // hisfix-g-1202 (autopilot-insta-swap-standing-1127): standing in H, B is H's neighbour, so the map shows it already;
         // the way to the pick G (next to B) must not swap to "B first".
         Map<String, Double> at3 = Map.of("H", 0.0, "G", 1.0, "B", 1.0);
