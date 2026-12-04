@@ -468,10 +468,10 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                                     + cell + " (click"));
                             clickTick = t;
                             usesAtClick = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(RIGHT_CLICK, "itemUsesSent"));
-                            // Opened by someone else (no key room judged: nothing of his opened it) and the key spent, as
-                            // Hypixel says it: "<name> opened a WITHER door!".
+                            // Opened by someone else and the key spent, as Hypixel says it: "<name> opened a WITHER door!".
+                            // The key room stays armed, so his own click is still held for its mobs (the sim may count the
+                            // room lost; this row judges the door alone) until the barriers and the chat line reach him.
                             boolean opened = ctx.computeOnClient(mc -> {
-                                ModUnderTest.staticCall(SIM_KEY_ROOM, "disarm");
                                 boolean ok = (Boolean) ModUnderTest.staticCall(SIM_DOORS, "openDoorAtCell",
                                         new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, cell});
                                 var server = mc.getSingleplayerServer();
