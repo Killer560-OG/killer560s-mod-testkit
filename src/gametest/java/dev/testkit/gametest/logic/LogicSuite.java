@@ -160,6 +160,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1126-logic-autopilot-roomorder", Autopilot1126Cases::roomOrder);
         LogicCase.runOffClient(ctx, "1126-logic-autopilot-instaclear", Autopilot1126Cases::instaClear);
         LogicCase.runOffClient(ctx, "1126-logic-autopilot-skipplan", Autopilot1126Cases::skipPlan);
+        LogicCase.runOffClient(ctx, "1203-logic-ap-bloodway", Acplan1203Cases::bloodWay);
         LogicCase.runOffClient(ctx, "1126-logic-roomcost", InstaCost1126Cases::roomCost);
         LogicCase.runOffClient(ctx, "1127-logic-instapick", InstaCost1126Cases::instaPick);
         LogicCase.runOffClient(ctx, "1127-logic-goback-expensive", GoBackWeigh1127Cases::expensive);
