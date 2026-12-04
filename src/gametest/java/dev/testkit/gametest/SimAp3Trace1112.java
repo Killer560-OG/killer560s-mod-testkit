@@ -51,6 +51,7 @@ final class SimAp3Trace1112 {
 
     private static volatile int sneakPhase;
     private static boolean sneakInstalled;
+    private static volatile long sneakMark;
 
     static void runS4Blink(ClientGameTestContext ctx, List<String> f, String name, String start) throws Exception {
         boolean alignIn = name.equals(S4ALIGNIN); // s4lava-1204: he warps in at his live landing; its Fast Align crosses the jump node's box
@@ -78,7 +79,8 @@ final class SimAp3Trace1112 {
                     net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(m -> {
                         if (sneakPhase == 1) {
                             m.options.keyShift.setDown(true);
-                            if (Boolean.TRUE.equals(ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "isActive"))) {
+                            // The charge on his landing node (on the ground), not one the warp-in may start in the air first.
+                            if (LogTap.since(sneakMark).stream().anyMatch(l -> l.contains("charge started - banking") && l.contains("on the ground"))) {
                                 sneakPhase = 2; // the charge began this tick with the sneak held: let go now, as he did
                                 m.options.keyShift.setDown(false);
                             }
@@ -86,6 +88,7 @@ final class SimAp3Trace1112 {
                     });
                 }
             });
+            sneakMark = LogTap.mark();
             sneakPhase = 1;
         }
         try {
