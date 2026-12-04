@@ -46,4 +46,11 @@ final class AcRunSecrets1204Cases {
         c.eq("rotation unknown, not visited: the visit", "EXPLORE", String.valueOf(Mod.staticCall(AP, "secretKind", true, false)));
         c.eq("rotation unknown after the visit: no pick", "null", String.valueOf(Mod.staticCall(AP, "secretKind", true, true)));
     }
+
+    /** 1204-logic-acsecrets-trap: a trap room is one secret for the planners, done once any chest is found (origin: 3 and owed). */
+    static void trap(LogicCase c) {
+        c.eq("New Trap 0 of 3 found: 1 secret, 1 owed", "[1, 1]", java.util.Arrays.toString((int[]) Mod.staticCall("livemap.RoomStatus", "countFor", "TRAP", 3, 0)));
+        c.eq("New Trap 1 of 3 found: done", "[1, 0]", java.util.Arrays.toString((int[]) Mod.staticCall("livemap.RoomStatus", "countFor", "TRAP", 3, 1)));
+        c.eq("a normal room is counted as before", "[7, 5]", java.util.Arrays.toString((int[]) Mod.staticCall("livemap.RoomStatus", "countFor", "NORMAL", 7, 2)));
+    }
 }
