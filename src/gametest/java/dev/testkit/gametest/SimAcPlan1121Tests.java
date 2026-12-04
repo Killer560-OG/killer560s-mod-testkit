@@ -152,6 +152,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private int planDoneTick = -1;
     private int bloodOpenTick = -1;
     private int keyTick = -1;
+    /** 1203-sim-ap-solo300-blood: the Blood Key is put in the team's hands at the run's start (acblood-1204). */
+    private boolean giveKey;
     /** Each score the calculator read the first time, with its tick ("score@tick"), for the jar-vs-jar comparison. */
     private final List<String> scoreSteps = new ArrayList<>();
     private int finalScore = -1;
@@ -584,6 +586,10 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         bloodOpenTick = -1;
         keyTick = -1;
         floorNeedsKey = false;
+        if (giveKey) {
+            SimWitherDoor1121.setKeys(SimWitherDoor1121.witherKeys(), true);
+            keyTick = 0;
+        }
         scoreSteps.clear();
         finalScore = -1;
         finalTick = -1;
@@ -955,8 +961,18 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
 
     /** 1203-sim-ap-mw-floors (and the two cases judged on its runs): Solo 300 floor by floor, mode by mode. */
     private void mwFloors(ClientGameTestContext ctx, List<String> cases) {
-        boolean full = cases.contains(MW_FLOORS);
-        String[] floors = System.getProperty("testkit.apmwFloors", full ? "1,2,3" : "1").split(",");
+        if (cases.contains(MW_FLOORS) || cases.contains(TRIP_WAIT)) {
+            mwPass(ctx, cases.contains(MW_FLOORS), false);
+        }
+        if (cases.contains(SOLO_BLOOD)) {
+            mwPass(ctx, false, true);
+        }
+    }
+
+    /** One pass of floors by modes; {@code keyPass}: the Blood Key held from the start (solo300-blood's own runs). */
+    private void mwPass(ClientGameTestContext ctx, boolean full, boolean keyPass) {
+        giveKey = keyPass;
+        String[] floors = System.getProperty("testkit.apmwFloors", full ? "1,2,3" : keyPass ? "1,2" : "1").split(",");
         String[] modes = System.getProperty("testkit.apmwModes", full ? "off,blink,noblink" : "off,noblink").split(",");
         String codeBefore = System.getProperty("testkit.mobfloorCode");
         List<String> problems = new ArrayList<>();
@@ -1005,6 +1021,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 System.out.println(String.format(Locale.US, "[%s] APMW-TOTAL %s final scores at %.1f s", MW_FLOORS, m, total));
             }
         } finally {
+            giveKey = false;
             SimAcPlanMw1203Tests.setMode(ctx, "off");
             if (codeBefore == null) {
                 System.clearProperty("testkit.mobfloorCode");
@@ -1012,10 +1029,16 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 System.setProperty("testkit.mobfloorCode", codeBefore);
             }
         }
+        if (keyPass) {
+            // The key is held from the start, so nothing but the plan decides when the door opens: every run opens it before
+            // its last score (origin opens it at the end, the sim's tab never reaches 300).
+            row(SOLO_BLOOD, keyed > 0 && early == keyed && problems.isEmpty(), keyed + " run(s) with the Blood Key held from the"
+                    + " start: blood opened before the last score in " + early + ", after it in " + late
+                    + (keyed == 0 ? " (the case could not act)" : "") + (problems.isEmpty() ? "" : "; " + problems));
+            return;
+        }
         row(MW_FLOORS, problems.isEmpty(), problems.isEmpty() ? "every run ended by itself (times in the APMW lines)"
                 : String.join("; ", problems));
-        row(SOLO_BLOOD, keyed > 0 && early > 0, keyed + " run(s) with the Blood Key before the last score:"
-                + " blood opened before it in " + early + ", after it in " + late + (keyed == 0 ? " (the case could not act)" : ""));
         row(TRIP_WAIT, warmWait <= 250, String.format(Locale.US, "longest map trip wait behind a warm-up %.0f ms (250 allowed): %s",
                 warmWait, warmLine));
     }
