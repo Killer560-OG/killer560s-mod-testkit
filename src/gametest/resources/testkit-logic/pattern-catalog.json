@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T19:56:13",
- "modSource": "lane-s4map-real-1202",
- "modGitSha": "6a9cde7787656f468fe0ef9fc7491f5160c1dacb",
+ "generatedAt": "2026-12-03T20:17:26",
+ "modSource": "lane-awaitletgo-1203",
+ "modGitSha": "b3189d61153620a3ee6e6c0010366ea0e312f614",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
