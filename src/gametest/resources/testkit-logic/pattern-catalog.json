@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T17:53:01",
- "modSource": "lane-hoverterms-sim-1202",
- "modGitSha": "2e90c35568dd1cfa150c0b964f29c33158d6a424",
+ "generatedAt": "2026-12-03T18:09:15",
+ "modSource": "lane-acgaps-blaze-1203",
+ "modGitSha": "cacd6688c8835d7b532db78380250e6d805c7235",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
