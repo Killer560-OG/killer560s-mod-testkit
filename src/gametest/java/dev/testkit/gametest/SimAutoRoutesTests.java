@@ -110,7 +110,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // boom-eye-1020: a stack's booms aim at the block they were recorded on, whatever eye the warp's sneak leaves
             "96-ar-1020-boomsneak",
             // sarcophagus-boom-nochange-1126: a boom the server drops while its cracked wall stands is sent again; one with nothing to blow is not
-            "96-ar-1126-boomdrop", "96-ar-1126-boomgone",
+            "96-ar-1126-boomdrop", "96-ar-1126-boomgone", "96-ar-1203-waterfallbrick",
             "96-ar-398-offnode", "96-ar-398-regrow",
             // ar-nodes block (mod ar-nodes, 2026-10-11): run before 96-ar-edit's Go To, like the cases above.
             "96-ar-656-dbaddbreak", "96-ar-657-dbeditattack", "96-ar-658-dbreach", "96-ar-659-ewblockwait",
@@ -375,6 +375,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1020-boomsneak" -> caseBoomSneak(ctx);
                         case "96-ar-1126-boomdrop" -> caseBoomDrop(ctx, false);
                         case "96-ar-1126-boomgone" -> caseBoomDrop(ctx, true);
+                        case "96-ar-1203-waterfallbrick" -> caseWaterfallBrick(ctx);
                         case "96-ar-1016-eaten" -> caseEatenHop(ctx);
                         case "1126-arstuck-spendloop" -> caseSpendLoop(ctx);
                         case "96-ar-1016-carry" -> ArMainServerCases.carryPastAwaitless(ctx);
@@ -3632,6 +3633,91 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     new Class<?>[]{int.class}, new Object[]{0}));
             stopRoute(ctx);
         }
+    }
+
+    /**
+     * waterfall-brick-1202 (his teammate's Waterfall log, 12-02), on the REAL Waterfall room. A BOOM on its 16-block cracked
+     * wall (rel x47-48, y44-47, z27-28): the wall goes and the cracked brick at rel (48,44,26), which the log proves stood
+     * after the boom, stays (the sim took it with the chain); one boom click, no resend. The same boom again with the wall
+     * open and the brick standing nearby: the origin jar sent it again because "cracked brick stands in the watched cube",
+     * the fix sends no resend (the block it hit is no wall). A dropped boom with its wall standing is resent: 96-ar-1126-boomdrop.
+     */
+    private void caseWaterfallBrick(ClientGameTestContext ctx) {
+        String saved = room;
+        List<String> problems = new ArrayList<>();
+        String boom = "{\"type\":\"BOOM\",\"x\":44.5,\"y\":44.0,\"z\":27.5,\"yaw\":-99.48,\"pitch\":14.21,\"at\":0%s}";
+        int[][] wall = new int[16][];
+        for (int i = 0; i < 16; i++) {
+            wall[i] = new int[]{47 + (i & 1), 44 + ((i >> 1) & 3), 27 + (i >> 3)};
+        }
+        try {
+            room = "Waterfall";
+            buildRoom(ctx, 0);
+            resetRoutes(ctx);
+            giveHotbar(ctx);
+            int standing = 0;
+            for (int[] w : wall) {
+                standing += blockState(ctx, w[0], w[1], w[2]).is(Blocks.CRACKED_STONE_BRICKS) ? 1 : 0;
+            }
+            if (standing != 16 || !blockState(ctx, 48, 44, 26).is(Blocks.CRACKED_STONE_BRICKS)) {
+                problems.add("the room is not as captured: " + standing + "/16 wall bricks, brick (48,44,26) "
+                        + blockState(ctx, 48, 44, 26));
+            }
+            // ---- 1: the first boom, then the same route again with the wall open ----
+            for (int run = 1; run <= 2; run++) {
+                List<String> l = waterfallRun(ctx, List.of(String.format(boom, ",\"start\":true")));
+                long sends = l.stream().filter(x -> x.contains("BOOM: START+ABORT dig sent")).count();
+                long again = l.stream().filter(x -> x.contains("sending it again")).count();
+                int gone = 0;
+                for (int[] w : wall) {
+                    gone += blockAir(ctx, w[0], w[1], w[2]) ? 1 : 0;
+                }
+                boolean brick = blockState(ctx, 48, 44, 26).is(Blocks.CRACKED_STONE_BRICKS);
+                println("waterfallbrick run " + run + ": wall gone " + gone + "/16, brick (48,44,26) stands " + brick + ", boom clicks "
+                        + sends + ", resends " + again);
+                if (run == 1 && gone != 16) {
+                    problems.add("run 1: " + gone + "/16 wall blocks went");
+                }
+                if (!brick) {
+                    problems.add("run " + run + ": the cracked brick Hypixel left at rel (48,44,26) was broken");
+                }
+                if (sends > 2 || again != 0) {
+                    problems.add("run " + run + ": " + sends + " boom click(s), " + again + " resend(s); no resend expected");
+                }
+            }
+        } finally {
+            try {
+                stopRoute(ctx);
+            } catch (Throwable ignored) {
+                // the rebuild below matters more
+            }
+            room = saved;
+            buildRoom(ctx, 0);
+        }
+        check(problems.isEmpty(), String.join("; ", problems));
+    }
+
+    /** One Waterfall route run from a tile beside its first node; returns the mod's log lines of the run. */
+    private List<String> waterfallRun(ClientGameTestContext ctx, List<String> nodeJson) {
+        List<JsonObject> nodes = new ArrayList<>();
+        nodeJson.forEach(j -> nodes.add(JsonParser.parseString(j).getAsJsonObject()));
+        writeRoute(ctx, nodes);
+        forgetRunMemory(ctx);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+        tpRelY(ctx, 43.5, 44.0, 28.5, 0f, 0f);
+        ctx.waitTicks(10);
+        long m = LogTap.mark();
+        tpRelY(ctx, 44.5, 44.0, 27.5, 0f, 0f);
+        waitFor(ctx, 300, () -> logHas(m, "\" complete") || logHas(m, "Stopped"));
+        ctx.waitTicks(5);
+        List<String> out = new ArrayList<>(LogTap.since(m));
+        for (String x : out) {
+            if (x.contains("Sim superboom at") || x.contains("Boom") || x.contains("BOOM: START")) {
+                println("waterfallbrick log: " + x);
+            }
+        }
+        stopRoute(ctx);
+        return out;
     }
 
     /** One room of {@link #caseBoomSneak}: @return what went wrong (empty on a pass). */
