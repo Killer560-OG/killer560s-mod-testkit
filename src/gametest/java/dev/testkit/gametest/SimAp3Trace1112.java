@@ -1020,9 +1020,9 @@ final class SimAp3Trace1112 {
         chargingAtStart = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "isActive")));
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", true));
         if ("1".equals(opt(p, "enter", "0"))) { // the boxes he starts in count as entered: step out and back in, as his warp chain does
-            ctx.waitTicks(2);
+            ctx.waitTicks(5);
             SimBossTests.command(ctx, String.format(Locale.ROOT, "tp @p %s %s %s %s %s", at[0], at[1], at[2] + 4, at[3], at[4]));
-            ctx.waitTicks(1);
+            ctx.waitTicks(5);
             SimBossTests.command(ctx, String.format(Locale.ROOT, "tp @p %s %s %s %s %s", at[0], at[1], at[2], at[3], at[4]));
         }
         if (verify && !s4Alone) {
