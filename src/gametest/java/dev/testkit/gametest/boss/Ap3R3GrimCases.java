@@ -281,6 +281,12 @@ final class Ap3R3GrimCases {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
                 c.ctx().waitTick();
+                if (t < 20) {
+                    c.onClient(mc -> { // the node engages its gate when reached and clears the release: release for the first ticks
+                        Mod.setField("ap3.Ap3Executor", "gateCrystalSkipped", true);
+                        return null;
+                    });
+                }
                 double[] s = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ(),
                         mc.player.onGround() ? 1 : 0});
                 minY = Math.min(minY, s[1]);
