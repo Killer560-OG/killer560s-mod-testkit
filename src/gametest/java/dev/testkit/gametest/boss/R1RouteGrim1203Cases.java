@@ -67,6 +67,16 @@ final class R1RouteGrim1203Cases {
         return dx * dx + dy * dy + dz * dz;
     }
 
+    private static double ahead(BlockPos q, double fx, double fz, double dx, double dz) {
+        return (q.getX() + 0.5 - fx) * dx + (q.getZ() + 0.5 - fz) * dz;
+    }
+
+    private static boolean inTheWay(BlockPos q, double fx, double fz, double dx, double dz) {
+        double ox = q.getX() + 0.5 - fx;
+        double oz = q.getZ() + 0.5 - fz;
+        return ox * dx + oz * dz >= -0.5 && Math.abs(ox * dz - oz * dx) <= 0.9;
+    }
+
     private static void park(Session c) {
         c.server().command("setblock 62 143 139 minecraft:barrier");
         TerminalAuraCases.tp(c, 62.5, 144, 139, 72f);
@@ -174,6 +184,8 @@ final class R1RouteGrim1203Cases {
             });
             int charges = 20;
             int crouchTicks = 0;
+            double px = 63.5;
+            double pz = 35.5;
             int recharge = 0;
             java.util.Set<BlockPos> broken = new java.util.HashSet<>();
             int dugAll = 0;
@@ -204,7 +216,23 @@ final class R1RouteGrim1203Cases {
                     }
                 }
                 double fx = s[0], fy = s[1], fz = s[2];
-                reachable.sort(java.util.Comparator.comparingDouble(q -> q.distToCenterSqr(fx, fy, fz)));
+                double vx = fx - px, vz = fz - pz, sp = Math.hypot(vx, vz);
+                double dx = sp > 0.05 ? vx / sp : Double.NaN, dz = sp > 0.05 ? vz / sp : Double.NaN;
+                // BreakerAuraFeature's order: blocks in the corridor he walks down first (nearest ahead first), then the rest by distance.
+                reachable.sort((a, b) -> {
+                    if (!Double.isNaN(dx)) {
+                        boolean wa = inTheWay(a, fx, fz, dx, dz), wb = inTheWay(b, fx, fz, dx, dz);
+                        if (wa != wb) {
+                            return wa ? -1 : 1;
+                        }
+                        if (wa) {
+                            return Double.compare(ahead(a, fx, fz, dx, dz), ahead(b, fx, fz, dx, dz));
+                        }
+                    }
+                    return Double.compare(a.distToCenterSqr(fx, fy, fz), b.distToCenterSqr(fx, fy, fz));
+                });
+                px = fx;
+                pz = fz;
                 for (BlockPos q : reachable) {
                     if (charges > 0) {
                         charges--;
