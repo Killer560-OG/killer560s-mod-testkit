@@ -1242,7 +1242,8 @@ public class SimBossTests implements FabricClientGameTest {
     }
 
     private static boolean lamp(net.minecraft.world.level.block.state.BlockState b) {
-        return b.is(net.minecraft.world.level.block.Blocks.SEA_LANTERN) || b.is(net.minecraft.world.level.block.Blocks.BLUE_TERRACOTTA);
+        String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b.getBlock()).getPath();
+        return id.equals("sea_lantern") || id.equals("blue_terracotta");
     }
 
     /** {differing cells, lava cells in the capture, x y z of a falling lava cell}; each kind of difference is printed. Fluid cells only when asked. */
