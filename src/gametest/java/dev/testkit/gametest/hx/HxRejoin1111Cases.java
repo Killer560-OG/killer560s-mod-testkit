@@ -348,7 +348,7 @@ final class HxRejoin1111Cases {
             c.ctx().waitTicks(2);
             board(c, null, "01m 24s");   // the old world's sidebar ticks on while it is being left
             c.ctx().waitTicks(5);
-            int runGen = c.onClient(mc -> (Integer) Mod.staticCall(RUN, "generation"));
+            c.hx().sidebarClear();         // the transient world between the two dungeons shows no dungeon sidebar
             awayAndBack(c, 54.5, 115, 58.5);
             sidebarNoTime(c);              // the new dungeon's lobby: no Time Elapsed yet
             c.ctx().waitTicks(40);
