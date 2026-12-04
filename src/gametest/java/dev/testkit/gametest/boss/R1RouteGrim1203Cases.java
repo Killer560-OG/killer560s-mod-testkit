@@ -163,6 +163,18 @@ final class R1RouteGrim1203Cases {
             if (!setupFlags.isEmpty()) {
                 System.out.println("[r1route] setup flags before the run (not judged): " + setupFlags);
             }
+            // The first case of a session starts while the server is still catching up after the wall's fills: AP3's crouch hold counts
+            // server ticks behind real pings, so a stalled server stretches it from ~5 to 30 client ticks and the exit nodes are missed.
+            // Wait until the server clock keeps pace with the client's (20 ticks in 18-22 client ticks, twice running).
+            int steady = 0;
+            for (int w = 0; w < 600 && steady < 2; w++) {
+                long s0 = (Long) c.onClient(mc -> Mod.staticCall("witherdragons.ServerTickClock", "now"));
+                c.ctx().waitTicks(20);
+                long d = (Long) c.onClient(mc -> Mod.staticCall("witherdragons.ServerTickClock", "now")) - s0;
+                steady = d >= 18 && d <= 22 ? steady + 1 : 0;
+                w += 20;
+            }
+            c.check(steady >= 2, "the server clock never kept pace with the client's before the route");
             c.server().command("testkit grimtrig pin");
             c.server().mark();
             long mark = LogTap.mark();
@@ -185,6 +197,7 @@ final class R1RouteGrim1203Cases {
             int crossed = -1;
             int arrive = -1;
             double minY = 999;
+            int sbBeforePark = -1; // the park teleport below is the test's own position packet, not a setback
             StringBuilder path = new StringBuilder();
             for (int t = 0; t < 260 && arrive < 0; t++) {
                 if (act == SameTick.Act.TP && t >= 1 && t < 3) {
@@ -217,6 +230,7 @@ final class R1RouteGrim1203Cases {
                     arrive = t;
                 }
                 if (s[1] < 110) {
+                    sbBeforePark = setbacks.get();
                     c.note(String.format(Locale.ROOT, "fell at t%d to %.2f %.2f %.2f", t, s[0], s[1], s[2]));
                     park(c);
                     break;
@@ -226,7 +240,7 @@ final class R1RouteGrim1203Cases {
             List<String> logs = LogTap.since(mark);
             long crouchFired = logs.stream().filter(l -> l.contains("[AP3]") && l.contains(": crouch ")).count();
             c.note(String.format(Locale.ROOT, "crossed the wall t%d, at the S1 box t%d, lowest y %.2f, picks dug %d of %d, crouch fired %d, crouched ticks %d, server position packets %d",
-                    crossed, arrive, minY, dugAll, live.size(), crouchFired, crouchTicks, setbacks.get()));
+                    crossed, arrive, minY, dugAll, live.size(), crouchFired, crouchTicks, sbBeforePark >= 0 ? sbBeforePark : setbacks.get()));
             c.check(lateAir == 0, "fake Breaker: " + lateAir + " air update(s) reached the client late");
             if (st != null) {
                 SameTick s2 = st;
@@ -245,10 +259,9 @@ final class R1RouteGrim1203Cases {
                 c.check(dugAll >= live.size(), "only " + dugAll + " of the wall's " + live.size() + " picks dug");
                 c.check(crouchTicks > 0, "never crouched");
                 c.check(crossed >= 0, "never crossed the wall (path above)");
-                if (arrive < 0) {
-                    c.note("not at the S1 box within 260 ticks (path above): the crouch hold counts server ticks, so on a loaded PC it spans 6-17 client ticks and the exit node can be missed; Grim is judged on the wall crossing, crouch, picks and no setback");
-                }
-                c.check(setbacks.get() == 0, "the server sent " + setbacks.get() + " position packet(s) (a setback) on the route");
+                c.check(arrive >= 0, "never reached the S1 box within 260 ticks (path above): the exit must work whatever the crouch hold spans");
+                int sb = sbBeforePark >= 0 ? sbBeforePark : setbacks.get();
+                c.check(sb == 0, "the server sent " + sb + " position packet(s) (a setback) on the route");
                 c.check(stops.isEmpty(), "AP3 stopped on the route: " + stops);
             } else if (crossed < 0) {
                 c.note("route outcome under his " + act + " (not required): never crossed the wall");
