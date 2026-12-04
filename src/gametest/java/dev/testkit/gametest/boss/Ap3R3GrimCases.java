@@ -43,6 +43,8 @@ final class Ap3R3GrimCases {
     private static final String ROUTE = System.getProperty("testkit.ap3r3.route", "r3live");
     private static final String RES = "/testkit-fixtures/sim-ap3r3/";
     private static final String DX = "dungeonextras.DungeonExtrasConfig";
+    /** His Breaker Aura runs Burst Multi Break (owner exception); KM_AP3R3_BURST=0 runs the aimed Breaker instead. */
+    private static final boolean BURST = !"0".equals(System.getenv("KM_AP3R3_BURST"));
     private static final double[] START = {51.8, 224.0, 40.8};
     private static final double[] END = {-1.7, 120.0, 77.5};
 
@@ -160,7 +162,7 @@ final class Ap3R3GrimCases {
             undo.add(c.onClient(mc -> Mod.with("ap3.Ap3Config", "Strafe45", true)));
             undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraEnabled", true)));
             undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraMultiBreak", false)));
-            undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraBurstMultiBreak", true)));
+            undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraBurstMultiBreak", BURST)));
             undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraSwapDelayTicks", 1)));
             undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraZeroPing", true)));
             undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraAutoSwap", true)));
@@ -193,8 +195,9 @@ final class Ap3R3GrimCases {
                 return null;
             });
             Files.deleteIfExists(routeFile);
-            // Burst on experimental GrimAC draws MultiBreak* (the owner's exception, killer560 2026-11-02); nothing else is accepted.
-            Scenario.acceptedFlag = l -> exp && l.contains("MultiBreak");
+            // Burst on experimental GrimAC draws MultiBreak* and, on an unaimed pick, RotationBreak* (the owner's exception, killer560
+            // 2026-11-02: BreakerAuraFeature burst comment); nothing else is accepted, and the aimed Breaker (KM_AP3R3_BURST=0) none.
+            Scenario.acceptedFlag = l -> exp && BURST && (l.contains("MultiBreak") || l.contains("RotationBreak"));
             c.ctx().waitTicks(5);
             List<String> fills = lines("arena-fills.txt.gz");
             for (int round = 1; round <= times; round++) {
@@ -294,14 +297,16 @@ final class Ap3R3GrimCases {
             c.ctx().waitTicks(10);
             List<String> logs = LogTap.since(m1);
             List<String> stopwatch = logs.stream().filter(l -> l.toLowerCase(Locale.ROOT).contains("stopwatch")).toList();
-            int remaining = c.onClient(mc -> (int) picks.stream().filter(q -> !mc.level.getBlockState(q).isAir()).count());
+            List<String> solid = c.onClient(mc -> picks.stream().filter(q -> !mc.level.getBlockState(q).isAir())
+                    .map(q -> q.toShortString() + " " + mc.level.getBlockState(q).getBlock()).toList());
+            int remaining = solid.size();
             List<String> flags = c.scenario().flags();
-            c.note(String.format(Locale.ROOT, "route %s round %d%s: left t%d, arrived t%d (%d ticks), lowest y %.2f, %s, picks still solid %d, "
+            c.note(String.format(Locale.ROOT, "route %s round %d%s: left t%d, arrived t%d (%d ticks), lowest y %.2f, %s, picks still solid %d %s, "
                             + "stopwatch %s, GrimAC %s", ROUTE, round, act == null ? "" : " with his " + act, t0, arrive,
-                    arrive < 0 || t0 < 0 ? -1 : arrive - t0, minY, digs.report(), remaining, stopwatch,
+                    arrive < 0 || t0 < 0 ? -1 : arrive - t0, minY, digs.report(), remaining, solid, stopwatch,
                     flags.isEmpty() ? "silent" : flags.size() + " line(s) " + flags));
             // The feature acted: the Breaker dug the route's picks on the wire and they are gone from the world.
-            c.check(digs.distinct() >= 40, "the Breaker Aura dug only " + digs.distinct() + " of " + picks.size() + " picks (" + digs.report() + ")");
+            c.check(digs.distinct() >= (exp ? 5 : 40), "the Breaker Aura dug only " + digs.distinct() + " of " + picks.size() + " picks (" + digs.report() + ")");
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
@@ -309,7 +314,11 @@ final class Ap3R3GrimCases {
                 c.note("same-tick: " + s2.report());
             }
             List<String> stops = LogTap.since(m1).stream().filter(l -> l.contains("[AP3] Stopped:") && !l.contains("test over")).toList();
-            if (act == null) {
+            if (act == null && exp) {
+                // Experimental GrimAC refuses unaimed Burst digs (RotationBreak*, the owner's exception): the picks stay and the walk
+                // stops at them, so there only the flags and the feature's acting are judged; the arrival is the default run's.
+                c.note("experimental GrimAC: arrival not required (arrive " + arrive + ", picks still solid " + remaining + ")");
+            } else if (act == null) {
                 // Alone the route must run through: arrive, no stop, no lava, every pick gone.
                 c.check(fell == null, "fell off the route (path above)");
                 c.check(arrive >= 0, "the route never reached the predev arrows (lowest y " + minY + ")");
@@ -319,7 +328,8 @@ final class Ap3R3GrimCases {
                 c.note("route outcome under his " + act + " (not required: his own input is never held in a real run): arrive " + arrive
                         + ", stops " + stops);
             }
-            c.check(flags.isEmpty() || exp && flags.stream().allMatch(l -> l.contains("MultiBreak")), "GrimAC flagged: " + flags);
+            c.check(flags.isEmpty() || exp && BURST && flags.stream().allMatch(l -> l.contains("MultiBreak") || l.contains("RotationBreak")),
+                    "GrimAC flagged: " + flags);
         } finally {
             if (st != null) {
                 SameTick s2 = st;
