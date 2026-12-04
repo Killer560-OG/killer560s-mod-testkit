@@ -555,7 +555,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         pathWhole = false;
                     }
                 }));
-                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.TP)) {
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.TP)) { // no ATTACK: the arena has no mob to hit
                     s.testExpectingFlags("62-argrim-1203-nbpath-whole-same-" + a.name().toLowerCase(Locale.ROOT),
                             c -> noBlinkMw(c, () -> {
                                 pathWhole = true;
