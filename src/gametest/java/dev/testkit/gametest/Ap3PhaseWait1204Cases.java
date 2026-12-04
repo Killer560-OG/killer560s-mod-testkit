@@ -172,6 +172,13 @@ final class Ap3PhaseWait1204Cases {
         c.check(r[1] != null && Boolean.FALSE.equals(field(ctx, r[1], "phaseWait")), "a command without the word set phaseWait");
         Object walk = node("WALK", 0.5, 0.5, 0f, 0f, 3.0, 3.0);
         set(walk, "phaseWait", true);
-        c.check(walk.toString().contains(" phase"), "the node text does not show the suffix: " + walk);
+        String text = onClient(ctx, mc -> {
+            try {
+                return String.valueOf(walk.getClass().getMethod("describe").invoke(walk));
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+        c.check(text.contains(" phase"), "the node text does not show the suffix: " + text);
     }
 }
