@@ -44,7 +44,11 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     private static final String SHORT = "1130-sim-ap-startnode-short";
     /** ap-startnode-arm-1129: a start-node warp that lands off the node is left at once, not after 40 ticks. */
     private static final String OFF = "1130-sim-ap-startnode-off";
-    private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF);
+    /** afterblood-1203: from 300 a room whose route ran with nothing to name is gone back to once more, never blood. */
+    private static final String AFTER = "1203-sim-ap-afterblood";
+    /** ap-unknown-rotation-1202: a routed room whose rotation is not known yet is gone to first, then its route runs. */
+    private static final String UNKROT = "1203-sim-ap-unknown-rotation";
+    private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF, AFTER, UNKROT);
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String AP = "com.killer560.hub.autosecret.Autopilot";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
@@ -170,11 +174,17 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         if (Scenario.named(PARTIAL)) {
             partialCase(ctx, used);
         }
+        if (Scenario.named(UNKROT)) {
+            unknownRotationCase(ctx, used);
+        }
         if (Scenario.named(SHORT)) {
             startNodeCase(ctx, SHORT, used);
         }
         if (Scenario.named(OFF)) {
             startNodeCase(ctx, OFF, used);
+        }
+        if (Scenario.named(AFTER)) {
+            afterBloodCase(ctx, used);
         }
     }
 
@@ -285,6 +295,93 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 + (off ? "landed" : "ended bare") + " at tick " + endTick + ", " + (off ? "room left at tick " + leftTick
                 : "tried again " + retried + ", start node fired at tick " + fireTick) + " (" + took + " tick(s) after; "
                 + (off ? "5" : "30") + " allowed), \"did not arm\" after the 40-tick wait " + notArmed);
+    }
+
+    /**
+     * ap-unknown-rotation-1202 (his Pipes, 12-02 11:05 PM: picked with 3 of 4 tiles loaded, no rotation, "could not warp
+     * to its start node - skipped", the room lost for the run). A two-node route in a sim room whose rotation reads
+     * unknown until he stands in it (DungeonLayout.rotationHiddenForTest): the Autopilot must go to the room (the
+     * "exploring" line), never skip it, and once there run its route (node 1 fires).
+     */
+    private static void unknownRotationCase(ClientGameTestContext ctx, Set<String> used) {
+        String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
+        int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
+                "currentRoom", new Class<?>[]{}, new Object[]{}));
+        String room = null;
+        JsonObject route = null;
+        List<SimAutoSecretTests.Room> rooms = ctx.computeOnClient(SimAutoSecretTests::readRooms);
+        rooms.sort((a, b) -> Integer.compare(b.unfound(), a.unfound()));
+        for (SimAutoSecretTests.Room r : rooms) {
+            if (!r.reachable() || r.id() == here || r.unfound() <= 0 || r.name().equals("Unknown") || r.name().equals(preBlood)
+                    || used.contains(r.name()) || !SimAutoSecretTests.pathsOut(r)
+                    || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(r.type())) {
+                continue;
+            }
+            JsonObject rt = ctx.computeOnClient(mc -> spreadRoute(r, UNKROT, 2, 0, -1));
+            if (rt != null) {
+                room = r.name();
+                route = rt;
+                break;
+            }
+        }
+        if (room == null) {
+            row(UNKROT, "FAIL|no reachable room on this floor has 2 standable blocks 6+ apart in its main tile");
+            return;
+        }
+        used.add(room);
+        String target = room;
+        SimAutoSecretTests.writeRoutes(ctx, Map.of(room, route));
+        freshRun(ctx);
+        setHidden(target);
+        ctx.runOnClient(mc -> {
+            Object as = ModUnderTest.config(AS_CONFIG);
+            ModUnderTest.set(as, "setDoPuzzles", false);
+            Object mode = ModUnderTest.enumValue("com.killer560.hub.autosecret.AutoSecretConfig$Mode", "SOLO_300");
+            ModUnderTest.call(as, "setMode", new Class<?>[]{mode.getClass()}, new Object[]{mode});
+        });
+        long mark = LogTap.mark();
+        Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot"));
+        boolean skipped = false;
+        boolean explored = false;
+        boolean fired = false;
+        boolean revealed = false;
+        int tick = 0;
+        for (; tick < 20 * 120 && Boolean.TRUE.equals(started) && !skipped && !fired; tick++) {
+            ctx.waitTicks(1);
+            if (!revealed && target.equals(ctx.computeOnClient(SimApFix1123Tests::roomHere))) {
+                revealed = true;
+                setHidden(null);   // its last tile has loaded now that he is in it
+            }
+            for (String l : LogTap.since(mark)) {
+                skipped |= l.contains("[AutoSecret] " + target + ": could not warp to its start node - skipped");
+                explored |= l.contains("[AutoSecret] autopilot: exploring the unidentified room");
+                fired |= l.contains("[AutoRoutes] Node #1 ROTATE finished");
+            }
+        }
+        setHidden(null);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
+                new Object[]{"test over", true}));
+        boolean pass = Boolean.TRUE.equals(started) && explored && revealed && fired && !skipped;
+        row(UNKROT, (pass ? "PASS" : "FAIL") + "|route in " + target + " (rotation unknown until he stands in it): started "
+                + started + ", went to the room (exploring line) " + explored + ", in the room " + revealed
+                + ", route node 1 fired " + fired + ", skipped for no start-node warp " + skipped + " after " + tick
+                + " tick(s)");
+    }
+
+    private static void setHidden(String name) {
+        try {
+            Class.forName(LAYOUT).getField("rotationHiddenForTest").set(null, name);
+        } catch (ReflectiveOperationException e) {
+            if (name != null) {
+                System.out.println("[" + UNKROT + "] no DungeonLayout.rotationHiddenForTest on this jar");
+            }
+        }
+    }
+
+    private static String roomHere(Minecraft mc) {
+        Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+        int here = (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{});
+        return here < 0 ? null : (String) ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{here});
     }
 
     /** Where a route node of {@code r} stands in the world, or null. */
@@ -483,6 +580,154 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 + " started " + started + ", first run fired " + java.util.Arrays.toString(first) + ", went back "
                 + (goBack >= 0) + ", named only #3 " + named + ", go-back fired " + java.util.Arrays.toString(again)
                 + " (want only #3), route finished " + finishes + " time(s)");
+    }
+
+    /**
+     * afterblood-1203 (killer560 12-03: "it just entered blood with 307 score. it should have opened blood then gone to do
+     * more secrets left after getting the 300"): Solo Dungeons Autopilot with the score calculator held at 305 from the
+     * start and the Blood Key held, so it goes for the blood door first ("300 reached: the blood door"); the floor's only
+     * route has three ROTATE nodes and no secret wait, so every node fires and nothing can be named as missed while the
+     * room stays short. After the route's first run it must go back to that room once more ("the sweep's one more visit")
+     * and fire its nodes again, and he must never stand in the blood room. Origin ends after the first run ("no node can
+     * be named").
+     */
+    private static void afterBloodCase(ClientGameTestContext ctx, Set<String> used) {
+        String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
+        int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
+                "currentRoom", new Class<?>[]{}, new Object[]{}));
+        String room = null;
+        JsonObject route = null;
+        List<SimAutoSecretTests.Room> rooms = ctx.computeOnClient(SimAutoSecretTests::readRooms);
+        rooms.sort((a, b) -> Integer.compare(b.unfound(), a.unfound()));
+        for (SimAutoSecretTests.Room r : rooms) {
+            if (!r.reachable() || r.id() == here || r.unfound() <= 0 || r.name().equals("Unknown") || r.name().equals(preBlood)
+                    || used.contains(r.name()) || !SimAutoSecretTests.pathsOut(r)
+                    || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(r.type())) {
+                continue;
+            }
+            route = ctx.computeOnClient(mc -> spreadRoute(r, AFTER, 3, 0, -1));
+            if (route != null) {
+                room = r.name();
+                break;
+            }
+        }
+        if (room == null) {
+            row(AFTER, "FAIL|no reachable room on this floor has 3 standable blocks 6+ apart in its main tile");
+            return;
+        }
+        used.add(room);
+        SimAutoSecretTests.writeRoutes(ctx, Map.of(room, route));
+        ctx.runOnClient(mc -> {
+            Object as = ModUnderTest.config(AS_CONFIG);
+            ModUnderTest.call(as, "setRunMode", new Class<?>[]{ModUnderTest.enumValue(AS_CONFIG + "$RunMode", "SOLO").getClass()},
+                    new Object[]{ModUnderTest.enumValue(AS_CONFIG + "$RunMode", "SOLO")});
+            ModUnderTest.call(as, "setMode", new Class<?>[]{ModUnderTest.enumValue(AS_CONFIG + "$Mode", "SOLO_300").getClass()},
+                    new Object[]{ModUnderTest.enumValue(AS_CONFIG + "$Mode", "SOLO_300")});
+            ModUnderTest.set(as, "setBloodFirst", false);
+            ModUnderTest.set(as, "setDoPuzzles", false);
+            ModUnderTest.set(as, "setAutoClearRooms", false);
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", false);
+        });
+        freshRun(ctx);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.doorkeys.DungeonKeys", "onChat",
+                new Class<?>[]{String.class}, new Object[]{"Tester has obtained Blood Key!"}));
+        long mark = LogTap.mark();
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "startAutopilot"));
+        String target = room;
+        int finishes = 0;
+        long blood = -1;
+        long sweep = -1;
+        boolean inBlood = false;
+        int held = 0;
+        boolean stopped = false;
+        for (int t = 0; t < 20 * 240 && finishes < 2 && !stopped; t++) {
+            ctx.waitTicks(1);
+            held += Boolean.TRUE.equals(ctx.computeOnClient(mc -> force305())) ? 1 : 0;
+            if (t % 5 != 0) {
+                continue;
+            }
+            inBlood |= "BLOOD".equals(ctx.computeOnClient(SimApFix1123Tests::roomTypeHere));
+            finishes = 0;
+            List<String> lines = LogTap.since(mark);
+            for (int i = 0; i < lines.size(); i++) {
+                String l = lines.get(i);
+                finishes += l.contains("[AutoSecret] route " + target + " finished") ? 1 : 0;
+                if (blood < 0 && l.contains("300 reached: the blood door")) {
+                    blood = i;
+                }
+                if (sweep < 0 && l.contains(target + " ended its route short") && l.contains("the sweep's one more visit")) {
+                    sweep = i;
+                }
+            }
+            stopped = t > 40 && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"));
+        }
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
+                new Object[]{"test over", true}));
+        List<String> lines = LogTap.since(mark);
+        int[] again = new int[3];
+        int firstDone = -1;
+        for (int i = 0; i < lines.size(); i++) {
+            String l = lines.get(i);
+            if (firstDone < 0 && l.contains("[AutoSecret] route " + target + " finished")) {
+                firstDone = i;
+            }
+            for (int k = 0; k < 3; k++) {
+                if (sweep >= 0 && i > sweep && l.contains("[AutoRoutes] Node #" + (k + 1) + " ROTATE finished")) {
+                    again[k]++;
+                }
+            }
+        }
+        boolean refired = again[0] + again[1] + again[2] >= 1;
+        boolean pass = held > 0 && blood >= 0 && firstDone >= 0 && sweep > blood && sweep > firstDone && refired && finishes >= 2
+                && !inBlood;
+        row(AFTER, (pass ? "PASS" : "FAIL") + "|route in " + room + " (3 nodes, no waits): calculator held at 305 on "
+                + held + " tick(s); blood door step " + (blood >= 0) + " (line " + blood + "), first run finished at line "
+                + firstDone + ", the sweep went back " + (sweep >= 0) + " (line " + sweep + "), nodes fired again "
+                + java.util.Arrays.toString(again) + ", route finished " + finishes + " time(s), stood in the blood room "
+                + inBlood);
+    }
+
+    /** The calculator's last result held at 305 (it recalculates about once a second); false while it has none. */
+    private static boolean force305() {
+        try {
+            Class<?> f = Class.forName("com.killer560.hub.scorecalc.ScoreCalculatorFeature");
+            java.lang.reflect.Field last = f.getDeclaredField("lastResult");
+            last.setAccessible(true);
+            Object r = last.get(null);
+            if (r == null) {
+                return false;
+            }
+            java.lang.reflect.RecordComponent[] comps = r.getClass().getRecordComponents();
+            Object[] vals = new Object[comps.length];
+            Class<?>[] types = new Class<?>[comps.length];
+            for (int i = 0; i < comps.length; i++) {
+                types[i] = comps[i].getType();
+                vals[i] = comps[i].getAccessor().invoke(r);
+            }
+            if ((Integer) vals[0] >= 300) {
+                return true;
+            }
+            vals[0] = 305;
+            java.lang.reflect.Constructor<?> c = r.getClass().getDeclaredConstructor(types);
+            c.setAccessible(true);
+            last.set(null, c.newInstance(vals));
+            return true;
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /** The map type of the room he stands in ("" off the map). */
+    private static String roomTypeHere(Minecraft mc) {
+        Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+        int cur = (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{});
+        for (Object r : (List<?>) ModUnderTest.staticCall("com.killer560.hub.livemap.RoomStatus", "rooms")) {
+            if ((Integer) ModUnderTest.call(r, "room", new Class<?>[]{}, new Object[]{}) == cur) {
+                return (String) ModUnderTest.call(r, "type", new Class<?>[]{}, new Object[]{});
+            }
+        }
+        return "";
     }
 
     /** {@code count} ROTATE nodes on standable blocks 6+ apart in the room's main tile, start flag on {@code startIdx}. */
