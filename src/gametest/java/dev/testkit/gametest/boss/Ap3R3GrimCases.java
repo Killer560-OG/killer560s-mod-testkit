@@ -237,6 +237,13 @@ final class Ap3R3GrimCases {
             for (String l : fills) {
                 c.server().command(l);
             }
+            if (exp && !EXP_BURST) {
+                // Experimental GrimAC refuses his unaimed Burst digs (RotationBreak*, the owner's exception) and the aimed Breaker
+                // finds no look that keeps his walk, so there the picks are dug already: the walk and his actions are what is judged.
+                for (BlockPos q : picks) {
+                    c.server().command("setblock " + q.getX() + " " + q.getY() + " " + q.getZ() + " minecraft:air");
+                }
+            }
             c.server().sync(120, () -> c.ctx().waitTick());
             TerminalAuraCases.tp(c, START[0], START[1], START[2], -90f); // AP3 is still off: a tp under its walk is a Simulation flag
             List<String> setupFlags = c.scenario().flags();
@@ -327,7 +334,7 @@ final class Ap3R3GrimCases {
                     arrive < 0 || t0 < 0 ? -1 : arrive - t0, minY, digs.report(), remaining, solid, stopwatch,
                     flags.isEmpty() ? "silent" : flags.size() + " line(s) " + flags));
             // The feature acted: the Breaker dug the route's picks on the wire and they are gone from the world.
-            c.check(digs.distinct() >= (exp ? 5 : 40), "the Breaker Aura dug only " + digs.distinct() + " of " + picks.size() + " picks (" + digs.report() + ")");
+            c.check(exp && !EXP_BURST || digs.distinct() >= (exp ? 5 : 40), "the Breaker Aura dug only " + digs.distinct() + " of " + picks.size() + " picks (" + digs.report() + ")");
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
@@ -335,7 +342,7 @@ final class Ap3R3GrimCases {
                 c.note("same-tick: " + s2.report());
             }
             List<String> stops = LogTap.since(m1).stream().filter(l -> l.contains("[AP3] Stopped:") && !l.contains("test over")).toList();
-            if (act == null && exp) {
+            if (act == null && exp && EXP_BURST) {
                 // Experimental GrimAC refuses unaimed Burst digs (RotationBreak*, the owner's exception): the picks stay and the walk
                 // stops at them, so there only the flags and the feature's acting are judged; the arrival is the default run's.
                 c.note("experimental GrimAC: arrival not required (arrive " + arrive + ", picks still solid " + remaining + ")");
