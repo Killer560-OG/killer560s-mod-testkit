@@ -89,6 +89,10 @@ public final class Acplan1203Cases {
                 String.valueOf(Mod.staticCall(P, "bloodOnTheWay", new double[]{1.4, 1.2, Double.NaN, 0.5}, 3, 1.0)));
         c.eq("now when now is cheapest", "0", String.valueOf(Mod.staticCall(P, "bloodOnTheWay",
                 new double[]{0.7, 0.8, 0.9}, 2, 1.0)));
+    }
+
+    /** 1203-logic-ap-icefill-after (acplan-mw-1203): Ice Fill held for the Quiz goes after the Quiz in the tour. */
+    static void iceFillAfter(LogicCase c) throws Exception {
         c.eq("Ice Fill after the Quiz", "Gold > Dino > Quiz > Ice Fill > Atlas",
                 tourAfter(List.of("Gold", "Ice Fill", "Dino", "Quiz", "Atlas")));
         c.eq("Ice Fill last without a Quiz, the pick follows", "Gold > Ice Fill", tourAfter(List.of("Ice Fill", "Gold")));
