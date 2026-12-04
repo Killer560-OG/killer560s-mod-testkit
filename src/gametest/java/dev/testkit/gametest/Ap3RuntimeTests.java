@@ -155,6 +155,7 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
             Doc1101EtherPosCases.register(s);
             Ap3Gates1027Cases.register(s);
             Ap3Crystals1112Cases.register(s);
+            Ap3CrystalGate1204Cases.register(s);
             Ap3Crystal1109Cases.register(s);
             Ap3BlinkCombo1027Cases.register(s);
             // mod ap3-stop-1101: a Term Aura stops him like a Stop; a Stop / Term Aura fires once per entry.

@@ -105,6 +105,6 @@ final class AcPlay1201Cases {
         c.check("Hub has 81 Fairy Souls (run 2: options 85/77/81, 81 was right)",
                 json.contains("\"How many Fairy Souls are there in Hub?\": [\"81 Fairy Souls\"]"), "");
         c.check("The Hub too", json.contains("\"How many Fairy Souls are there in The Hub?\": [\"81 Fairy Souls\"]"), "");
-        c.check("291 in total (run 2)", json.contains("\"How many total Fairy Souls are there?\": [\"291 Fairy Souls\"]"), "");
+        c.check("291 in total (main; alpha has its own table)", json.contains("\"How many total Fairy Souls are there?\": [\"291 Fairy Souls\"]"), "");
     }
 }

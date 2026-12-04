@@ -24,7 +24,7 @@ final class HxRejoin1111Cases {
     private static final String SPLIT_CFG = "splittimers.SplitTimersConfig";
     private static final String SCORE = "scorecalc.ScoreCalculatorFeature";
     private static final String SCORE_CFG = "scorecalc.ScoreCalculatorConfig";
-    private static final String SERVER_LINE = "§710/04/26 §8m12AB";
+    static final String SERVER_LINE = "§710/04/26 §8m12AB";
     private static final String BC_STATS = "bloodcamp.BloodCampStats";
     private static final String BC_TIMER = "bloodcamp.BloodCampMoveTimer";
     private static final String BR = "bloodrush.BloodRushHelperFeature";
@@ -142,7 +142,7 @@ final class HxRejoin1111Cases {
     }
 
     /** The F7 dungeon sidebar with {@code serverLine} as its top line ({@code null}: no server line) at {@code time}. */
-    private static void board(Session c, String serverLine, String time) {
+    static void board(Session c, String serverLine, String time) {
         JsonObject r = c.hx().call("surface.sidebar", Hx.args("template", "dungeon", "floor", "F7", "time", time)).getAsJsonObject();
         JsonArray lines = r.getAsJsonArray("lines");
         JsonArray out = new JsonArray();
@@ -209,7 +209,7 @@ final class HxRejoin1111Cases {
     }
 
     /** Arms a run on the standard dungeon with a server line: splits armed, mimic counted, map generation read. */
-    private static int[] armRun(Session c) {
+    static int[] armRun(Session c) {
         run(c, () -> Mod.staticCall(RUN, "resetForTest"));
         dungeon(c);
         board(c, SERVER_LINE, "01m 23s");
@@ -237,18 +237,18 @@ final class HxRejoin1111Cases {
         }
     }
 
-    private static Settings settings(Session c) {
+    static Settings settings(Session c) {
         return new Settings(c).with(SPLIT_CFG, "Enabled", true).with(SCORE_CFG, "Enabled", true);
     }
 
     /** A stone pad west of the boss arena (x, z < 0) to come back to, so Grim sees a normal landing. */
-    private static void pad(Session c) {
+    static void pad(Session c) {
         c.server().command("forceload add -70 -70 -50 -50");
         c.ctx().waitTicks(10);
         c.server().command("fill -64 99 -64 -56 99 -56 minecraft:stone");
     }
 
-    private static void cleanup(Session c) {
+    static void cleanup(Session c) {
         pad(c);
         c.server().command("tp @a -59.5 100 -59.5");
         hub(c);
