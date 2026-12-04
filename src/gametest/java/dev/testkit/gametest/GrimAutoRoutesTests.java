@@ -622,6 +622,21 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     s.test("62-argrim-1130-autocatch-block-same-" + a.name().toLowerCase(Locale.ROOT),
                             c -> caseAutoCatch(c, "block", a));
                 }
+                // blink-autocatchup-1204: the tick-start catch-up (BlinkCharge.catchUpForAuto(true)) must not send held answers
+                // after a dig/use/swap/click sent since his last move (GrimAC Post). Wire-asserted: no pong between his
+                // action and the next move/tick end.
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
+                        dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP,
+                        dev.testkit.gametest.SameTick.Act.CLICK)) {
+                    s.test("1204-autocatch-tickstart-" + a.name().toLowerCase(Locale.ROOT), c -> {
+                        pongProof = true;
+                        try {
+                            caseAutoCatch(c, "block", a);
+                        } finally {
+                            pongProof = false;
+                        }
+                    });
+                }
                 // The use-only shape (coordinator 11-30): a chain as N use_item packets in ONE tick, each carrying its own warp's
                 // look, with no rotation, movement or tick-end packet between them. Measures what GrimAC draws (lines by check,
                 // an experimental check carries '*') and whether the server warps along each packet's look (every warp lands).
@@ -5714,6 +5729,26 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     private static boolean pathWhole;
     /** 62-argrim-1203-nbpath-whole-same-*: his action put into every tick of the chain (null: none). */
     private static dev.testkit.gametest.SameTick.Act chainAct;
+    /** 1204-autocatch-tickstart-*: caseAutoCatch also asserts no pong went out between his action and his next move. */
+    private static boolean pongProof;
+
+    /** Pongs sent after one of his action packets and before the next movement packet / tick end (GrimAC Post's shape). */
+    private static int pongAfterAct(List<dev.testkit.harness.WireCapture.Sent> sent) {
+        int n = 0;
+        boolean acted = false;
+        for (dev.testkit.harness.WireCapture.Sent p : sent) {
+            String k = p.className();
+            if (k.contains("MovePlayer") || k.contains("ClientTickEnd")) {
+                acted = false;
+            } else if (k.contains("ContainerClick") || k.contains("UseItem") || k.contains("SetCarriedItem")
+                    || k.contains("AttackPacket") || k.contains("PlayerAction") || k.contains("Interact")) {
+                acted = true;
+            } else if (acted && k.contains("ServerboundPongPacket")) {
+                n++;
+            }
+        }
+        return n;
+    }
 
     private static void caseChargedPath(Session c, boolean split) {
         chainPath = true;
@@ -6625,6 +6660,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
                 same = "; same-tick " + s2.report();
                 check(s2.done() > 0 && s2.playerWindows() > 0, tag + ": his action never reached the wire (" + s2.report() + ")");
+                if (pongProof) {
+                    int n = pongAfterAct(dev.testkit.harness.WireCapture.snapshot());
+                    same += "; pongs after his action before his move: " + n;
+                    check(n == 0, tag + ": " + n + " held answer(s) went out after his action and before his move");
+                }
                 st = null;
             }
             String line = String.format(Locale.ROOT, "%s: Auto Charge charging %s, bank %d, answers held %d; the client showed it "
