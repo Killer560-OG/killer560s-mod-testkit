@@ -208,6 +208,13 @@ public class BreakerAuraTests implements FabricClientGameTest {
                 firstBreaker = firstBreaker == null ? e : firstBreaker;
             }
         }
+        // s4wall-east-1203: he charges with the whole wall inside Breaker reach (his S4 charge moved into the out-core
+        // tunnel), so the aura breaks it while he banks and the shot goes through with no pause.
+        try {
+            blinkBreakerHypixel(ctx, "1027-blink-breaker-inreach", false, true);
+        } catch (AssertionError e) {
+            firstBreaker = firstBreaker == null ? e : firstBreaker;
+        }
         // simbreakdelay-1112: his own break shows at once while Charge banks (alone, with his use / swap / attack in every
         // tick, and a Burst pair), he walks into the gap the next tick and the kept bank fires after.
         String[] ownBreak = {"walk", "use", "swap", "attack", "burst", "use-nocharge"};
@@ -764,16 +771,27 @@ public class BreakerAuraTests implements FabricClientGameTest {
                         for (int rep = 0; rep < 3; rep++) {
                             final int r = rep;
                             server.command("fill " + fill + " minecraft:stone_bricks");
-                            double startX = cx + 0.5;
+                            boolean inreach = name.endsWith("-inreach");
+                            double startX = cx + (inreach ? 4.0 : 0.5); // -inreach: the far face (x cx+9) 5 from the eye, every block of it in 4.5
                             double chargeX = leap ? cx - 18.5 : startX;
                             server.command(String.format(Locale.ROOT, "tp %s %.2f %d %.2f -90 0", player, chargeX, SURFACE_Y,
                                     cz + 0.5));
+                            if (inreach) { // the aura sleeps until he banks, so it breaks the wall DURING the charge, as in his S4
+                                ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(CONFIG), "setBreakerAuraEnabled", false));
+                            }
                             ctx.waitTicks(10 + ms / 25);
+                            boolean wallAtStart = !isAir(ctx, wall.get(0)) && !isAir(ctx, wall.get(wall.size() - 1));
                             if (blink) {
                                 ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "keyHeldForTest", Boolean.TRUE));
                                 ctx.waitTicks(1);
                                 ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "keyHeldForTest", Boolean.FALSE));
-                                ctx.waitTicks(40);
+                                if (inreach) {
+                                    ctx.waitTicks(5);
+                                    ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(CONFIG), "setBreakerAuraEnabled", true));
+                                    ctx.waitTicks(35);
+                                } else {
+                                    ctx.waitTicks(40);
+                                }
                             }
                             long bank = blink ? ctx.computeOnClient(mc -> ((Number) dev.testkit.gametest.mod.Mod.staticCall("blink.BlinkCharge", "banked")).longValue()) : 20;
                             if (leap) {
@@ -815,7 +833,10 @@ public class BreakerAuraTests implements FabricClientGameTest {
                             scenario.log(String.format(Locale.ROOT, "rep %d: bank %d, wall there before %s, %d shot part(s), wall "
                                     + "gone (server) %s, client x %.2f (wall ends at %d)", r, bank, wallBefore, shots, wallGone,
                                     clientX, cx + 9));
-                            if (bank < 20 || !wallBefore) {
+                            if (inreach && wallBefore) {
+                                throw new AssertionError("rep " + r + ": the aura did not break the in-reach wall while he banked");
+                            }
+                            if (bank < 20 || !(inreach ? wallAtStart : wallBefore)) {
                                 throw new AssertionError("nothing was tested on rep " + r + ": bank " + bank + ", wall before "
                                         + wallBefore);
                             }
@@ -829,6 +850,13 @@ public class BreakerAuraTests implements FabricClientGameTest {
                                     throw new AssertionError("rep " + r + ": he fell " + (clientX < cx + 6.3
                                             ? "into the trench before the wall" : "off the floor past the wall") + " (y " + clientY
                                             + ", x " + clientX + ")");
+                                }
+                            }
+                            if (inreach) {
+                                long pauses = gapCount(ctx, "shotPauses") - pauses0;
+                                scenario.log("rep " + r + " in reach: shot pauses " + pauses + ", wall gone before the shot " + !wallBefore);
+                                if (pauses != 0) {
+                                    throw new AssertionError("rep " + r + ": the wall was in reach the whole charge, yet the shot paused " + pauses + " time(s)");
                                 }
                             }
                             if (!wallGone || clientX < cx + 9.5) {
