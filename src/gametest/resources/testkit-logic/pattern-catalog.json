@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T20:17:26",
- "modSource": "lane-awaitletgo-1203",
- "modGitSha": "b3189d61153620a3ee6e6c0010366ea0e312f614",
+ "generatedAt": "2026-12-03T20:42:58",
+ "modSource": "lane-rcrypt-1203",
+ "modGitSha": "1e093e728117a400c67c40012d01a649791d3f81",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
