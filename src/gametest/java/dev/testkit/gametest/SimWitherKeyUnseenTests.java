@@ -47,6 +47,15 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
     private static final String BK = "1122-sim-ap-bloodkey-late";
     /** acrev-door-1122: the AP row, timed from the door's blocks going to the next warp. */
     private static final String GO = "1122-sim-ap-door-go";
+    /**
+     * acperfect-1204 (his 12-03 15:55:20 run: the wither door was opened on his way in, and at it he said "No wither key"
+     * for 14 ticks with the next warp not made ready): the GO row with the door opened by the sim (barriers, then air, and
+     * the key spent) the tick after he arrives at it, before any click of his. He must not wait "no wither key", must not
+     * click it, must decide in the tick it reads open with the next etherwarp's sneak already heard, and a warp must go.
+     */
+    private static final String PREOPEN = "1204-sim-ap-door-preopened";
+    private static final java.util.regex.Pattern AT_DOOR =
+            java.util.regex.Pattern.compile("\\[AutoSecret\\] at the wither door at cell (\\d+)");
     /** simkeyroom-judge-1122: an unshown key room is judged at the door CLICK, not when the blocks go. */
     private static final String JUDGE = "1122-sim-keyroom-judge-click";
     /**
@@ -133,6 +142,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             if (Scenario.named(RACE)) rows.put(RACE, true);
             if (Scenario.named(BK)) rows.put(BK, true);
             if (Scenario.named(GO)) rows.put(GO, true);
+            if (Scenario.named(PREOPEN)) rows.put(PREOPEN, true);
             if (Scenario.named(JUDGE)) rows.put(JUDGE, false);
             if (Scenario.named(STOP)) rows.put(STOP, true);
             if (Scenario.named(ATDOOR)) rows.put(ATDOOR, true);
@@ -411,7 +421,9 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             keyLostAtDoor(ctx, failures, label, setup, mark);
             return;
         }
-        boolean timed = GO.equals(label);
+        boolean preopen = PREOPEN.equals(label);
+        boolean timed = GO.equals(label) || preopen;
+        boolean clickedFirst = false;
         int doorCell = -1;
         int clickTick = -1;
         int barrierTick = -1;
@@ -445,6 +457,36 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             if (timed && goTick < 0) {
                 if (doorCell < 0) {
                     for (String l : LogTap.since(mark)) {
+                        if (preopen) {
+                            java.util.regex.Matcher m = AT_DOOR.matcher(l);
+                            if (!m.find()) {
+                                continue;
+                            }
+                            doorCell = Integer.parseInt(m.group(1));
+                            final int cell = doorCell;
+                            clickedFirst = LogTap.since(mark).stream().anyMatch(x -> x.contains("opening the wither door at cell "
+                                    + cell + " (click"));
+                            clickTick = t;
+                            usesAtClick = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(RIGHT_CLICK, "itemUsesSent"));
+                            // Opened by someone else (no key room judged: nothing of his opened it) and the key spent, as
+                            // Hypixel says it: "<name> opened a WITHER door!".
+                            boolean opened = ctx.computeOnClient(mc -> {
+                                ModUnderTest.staticCall(SIM_KEY_ROOM, "disarm");
+                                boolean ok = (Boolean) ModUnderTest.staticCall(SIM_DOORS, "openDoorAtCell",
+                                        new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, cell});
+                                var server = mc.getSingleplayerServer();
+                                String name = mc.player.getGameProfile().name();
+                                server.execute(() -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimCoop", "broadcast",
+                                        new Class<?>[]{net.minecraft.server.MinecraftServer.class,
+                                                net.minecraft.network.chat.Component.class},
+                                        new Object[]{server, net.minecraft.network.chat.Component.literal(name
+                                                + " opened a WITHER door!")}));
+                                return ok;
+                            });
+                            println(label + ": at door " + cell + " (t=" + t + "), opened by the test " + opened
+                                    + ", clicked by him first " + clickedFirst);
+                            break;
+                        }
                         java.util.regex.Matcher m = DOOR_CLICK.matcher(l);
                         if (m.find()) {
                             doorCell = Integer.parseInt(m.group(1));
@@ -511,6 +553,9 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                         slotAtGo = now[3];
                     }
                 }
+            }
+            if (preopen && goTick >= 0 && t > goTick + 5) {
+                break;
             }
             keysAfter = (int) LogTap.since(mark).stream().filter(l -> l.contains("has obtained Wither Key!")).count();
             if (keysAfter > 0 && openTick >= 0 && !race && !bloodLate) {
@@ -635,6 +680,11 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         println(label + ": " + ticks + " ticks; door opened at t=" + openTick + " after " + inKAtOpen + " tick(s) in "
                 + setup.key() + "; mobs made tick " + reveal + ", first key click tick " + click + "; wait line " + waitLine + "; sim state " + state + ", insta " + insta + "; mobs " + alive
                 + "; " + setup.leaf() + " cleared " + xCleared + "; keys obtained after the start " + keysAfter);
+        if (preopen) {
+            judgePreopen(failures, label, mark, doorCell, clickedFirst, airTick, goTick, openLogTick, decideTick, shiftAtAir,
+                    usesWhileShut);
+            return;
+        }
         if (openTick < 0) {
             failures.add(label + ": the wither door into " + setup.leaf() + " never opened");
             return;
@@ -714,6 +764,45 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             } else {
                 failures.add(miss);
             }
+        }
+    }
+
+    /** {@link #PREOPEN}: the door opened by the test the tick after he reached it; nothing of his may treat it as shut. */
+    private static void judgePreopen(List<String> failures, String label, long mark, int cell, boolean clickedFirst, int airTick,
+                                     int goTick, int openLogTick, int decideTick, int shiftAtAir, int usesWhileShut) {
+        List<String> lines = LogTap.since(mark);
+        boolean noKey = lines.stream().anyMatch(l -> l.contains("waiting at the wither door at cell " + cell + ": no wither key"));
+        long clicks = lines.stream().filter(l -> l.contains("opening the wither door at cell " + cell + " (click")).count();
+        println(label + ": door " + cell + " air t=" + airTick + ", next warp t=" + goTick + ", open seen t=" + openLogTick
+                + ", decided t=" + decideTick + ", sneak heard at the air " + shiftAtAir + ", \"no wither key\" " + noKey
+                + ", clicks " + clicks + ", uses while shut " + usesWhileShut);
+        if (cell < 0 || clickedFirst) {
+            failures.add(label + ": the premise failed (" + (cell < 0 ? "he never reached a wither door" : "he clicked door "
+                    + cell + " in the tick he reached it") + ")");
+            return;
+        }
+        if (airTick < 0) {
+            failures.add(label + ": the premise failed (door " + cell + " opened by the test was never seen open)");
+            return;
+        }
+        if (noKey) {
+            failures.add(label + ": he waited at door " + cell + " saying \"no wither key\" while it was already opening");
+        }
+        if (clicks != 0) {
+            failures.add(label + ": door " + cell + " opening on its own was clicked " + clicks + " time(s)");
+        }
+        if (goTick < 0) {
+            failures.add(label + ": no warp went after door " + cell + " opened");
+        }
+        if (openLogTick < 0 || decideTick != openLogTick) {
+            failures.add(label + ": the next trip was decided at t=" + decideTick + ", not in the tick door " + cell
+                    + " was seen open (t=" + openLogTick + ")");
+        }
+        if (shiftAtAir != 1) {
+            failures.add(label + ": the next etherwarp's sneak was not already heard when door " + cell + "'s blocks went");
+        }
+        if (usesWhileShut != 0) {
+            failures.add(label + ": " + usesWhileShut + " item use(s) went while door " + cell + " still stood");
         }
     }
 
