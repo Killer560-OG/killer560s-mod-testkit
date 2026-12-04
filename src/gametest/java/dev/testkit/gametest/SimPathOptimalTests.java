@@ -475,19 +475,6 @@ public class SimPathOptimalTests implements FabricClientGameTest {
 
     // ============================================================================================ 1127 first hop clip
 
-    /**
-     * rlf1127-swallow (his 26.3 log 11-27 23:20:22, the trip from Slime to Pipes, 30 dead ticks): the trip was planned on
-     * the landing tick from 0.05 above the block, and when its first warp went he had settled: cast from there the planned
-     * look clipped a block beside him (a chest), the warp put him ON it, the flyer counted that as its landing and then sat
-     * "not on any spot of the path" for its 20-tick stall.
-     * <p>Arena (the same fault with a margin the sim's physics cannot blur): he stands on a 6-high pillar at its z edge
-     * (z 15.12), the goal is a floor block 15 ahead and 7 under his eye, and one stone (11, F+6, 14) sits a block ahead
-     * beside the line: every look onto the goal passes it by a tenth of a block. The search hands its result back late
-     * ({@code testLateSearch}) and he is 0.25 to the side by then (still on the plan's first spot): cast from there the
-     * planned look, and every other look onto the goal, strikes the stone. The trip must reach the goal without ever
-     * standing on the stone, within {@code testkit.firstHopClipTicks} ticks, and the case needs proof the clip happened
-     * (the flyer's held-first-warp count, or him on the stone).
-     */
     private static void caseHoldSameRoom(ClientGameTestContext ctx, List<String> f) {
         clearArena(ctx, 12);
         settle(ctx);
@@ -498,15 +485,27 @@ public class SimPathOptimalTests implements FabricClientGameTest {
             return;
         }
         long mark = LogTap.mark();
-        List<?> path = ctx.computeOnClient(mc -> {
-            Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
-            Object cfg = ModUnderTest.staticCall(CLEAR, "pathConfig");
-            double range = (Double) ModUnderTest.staticCall(CLEAR, "hopRange");
-            long hold = (Long) field(PATHFINDER, "HOLD_EXACT_NANOS");
-            return (List<?>) ModUnderTest.staticCall(PATHFINDER, "findOptimalPath",
-                    new Class<?>[]{Vec3.class, BlockPos.class, cfg.getClass(), double.class, layout.getClass(), long.class},
-                    new Object[]{s, goal, cfg, range, layout, hold});
-        });
+        List<?> path;
+        try {
+            path = ctx.computeOnClient(mc -> {
+                Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+                Object cfg = ModUnderTest.staticCall(CLEAR, "pathConfig");
+                double range = (Double) ModUnderTest.staticCall(CLEAR, "hopRange");
+                long hold = (Long) field(PATHFINDER, "HOLD_EXACT_NANOS");
+                return (List<?>) ModUnderTest.staticCall(PATHFINDER, "findOptimalPath",
+                        new Class<?>[]{Vec3.class, BlockPos.class, cfg.getClass(), double.class, layout.getClass(), long.class},
+                        new Object[]{s, goal, cfg, range, layout, hold});
+            });
+        } catch (Throwable t) {
+            // Off the planner thread the floor graph refuses to run: that IS the floor graph being searched first.
+            for (Throwable c = t; c != null; c = c.getCause()) {
+                if (String.valueOf(c.getMessage()).contains("planner-thread only")) {
+                    f.add("the floor graph was searched before the room's own exact search");
+                    return;
+                }
+            }
+            throw t;
+        }
         List<String> log = LogTap.since(mark);
         for (String l : log) {
             println(HOLDROOM, "  " + l.replaceAll("^.*?\\[Path\\]", "[Path]"));
@@ -522,6 +521,19 @@ public class SimPathOptimalTests implements FabricClientGameTest {
         }
     }
 
+    /**
+     * rlf1127-swallow (his 26.3 log 11-27 23:20:22, the trip from Slime to Pipes, 30 dead ticks): the trip was planned on
+     * the landing tick from 0.05 above the block, and when its first warp went he had settled: cast from there the planned
+     * look clipped a block beside him (a chest), the warp put him ON it, the flyer counted that as its landing and then sat
+     * "not on any spot of the path" for its 20-tick stall.
+     * <p>Arena (the same fault with a margin the sim's physics cannot blur): he stands on a 6-high pillar at its z edge
+     * (z 15.12), the goal is a floor block 15 ahead and 7 under his eye, and one stone (11, F+6, 14) sits a block ahead
+     * beside the line: every look onto the goal passes it by a tenth of a block. The search hands its result back late
+     * ({@code testLateSearch}) and he is 0.25 to the side by then (still on the plan's first spot): cast from there the
+     * planned look, and every other look onto the goal, strikes the stone. The trip must reach the goal without ever
+     * standing on the stone, within {@code testkit.firstHopClipTicks} ticks, and the case needs proof the clip happened
+     * (the flyer's held-first-warp count, or him on the stone).
+     */
     private static void caseFirstHopClip(ClientGameTestContext ctx, List<String> f) {
         clearArena(ctx, 12);
         Map<int[], BlockState> b = new LinkedHashMap<>();
