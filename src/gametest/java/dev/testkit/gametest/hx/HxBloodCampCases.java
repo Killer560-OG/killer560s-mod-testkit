@@ -138,6 +138,7 @@ final class HxBloodCampCases {
         s.test("1105-esp-scan", HxBloodCampCases::espScan);
         // untestbugs-1109 (16b): Work Just Outside Blood Room, and his own use / attack / swap / container click in the same tick.
         s.test("1109-bloodcamp-outside", HxBloodCampCases::outsideRoom);
+        s.test("1204-bloodtrigger-holditems", HxBloodCampCases::holdItems);
         for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE,
                 dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK}) {
             s.test("1109-same-bloodcamp-" + a.name().toLowerCase(Locale.ROOT), c -> sameTickOutside(c, a, 0));
@@ -4583,6 +4584,45 @@ final class HxBloodCampCases {
             c.note("option ON, 7.5 past the wall: " + fmt(far));
             c.check(!far.inRoom && far.clicks == 0, "option ON, 7.5 blocks past the wall: inRoom " + far.inRoom + ", clicks "
                     + far.clicks + " (the margin is 6)");
+        } finally {
+            outsidePlatform(c, "minecraft:air");
+            c.hx().removeStands();
+        }
+    }
+
+    /**
+     * bctrigger-holditems-1204 (killer560: "will not attack the things if I am holding things like Ice Spray, Last Breath,
+     * Ragnarok Axe, a gyro"): the Trigger Bot runs with his shortbow (it acts), then sends nothing while an ability item or a
+     * plain bow is held, then acts again with the shortbow. Cheat build only.
+     */
+    private static void holdItems(Session c) {
+        if (!Mod.isCheat()) {
+            return;
+        }
+        String[] ids = {"ICE_SPRAY_WAND", "STARRED_LAST_BREATH", "RAGNAROCK_AXE", "GYROKINETIC_WAND", "BONZO_STAFF"};
+        try (HxKit.Settings s = base(c)) {
+            s.with(BC_CFG, "TriggerBotEnabled", true).with(BC_CFG, "WorkOutside", true);
+            outsidePlatform(c, "minecraft:stone");
+            watcher(c, WATCHER_IN);
+            holding(c, SHORTBOW);
+            standAt(c, NEAR_OUT_X, PZ, 0f, 0f);
+            Trip base = trip(c, Mob.HURTABLE, true, 20, null);
+            c.check(base.inRoom && base.clicks >= 1, "shortbow: the Trigger Bot did not act (in room " + base.inRoom + ", clicks " + base.clicks + ") - nothing tested");
+            for (int i = 0; i <= ids.length; i++) {
+                String id = i < ids.length ? ids[i] : "";
+                holding(c, i < ids.length ? "minecraft:stick[minecraft:custom_data={id:\"" + id + "\"}]" : "minecraft:bow");
+                standAt(c, NEAR_OUT_X, PZ, 0f, 0f);
+                long s0 = c.hx().head();
+                Trip t = trip(c, Mob.HURTABLE, true, 20, null);
+                String what = i < ids.length ? id : "a plain bow";
+                c.note(what + ": " + fmt(t));
+                c.check(t.inRoom && t.clicks == 0 && t.attacks == 0 && useItemsSince(c, s0).isEmpty(),
+                        "holding " + what + ": the Trigger Bot clicked " + t.clicks + " time(s), " + useItemsSince(c, s0).size() + " use_item on the wire");
+            }
+            holding(c, SHORTBOW);
+            standAt(c, NEAR_OUT_X, PZ, 0f, 0f);
+            Trip again = trip(c, Mob.HURTABLE, true, 20, null);
+            c.check(again.clicks >= 1, "back on the shortbow the Trigger Bot did not act again (clicks " + again.clicks + ")");
         } finally {
             outsidePlatform(c, "minecraft:air");
             c.hx().removeStands();
