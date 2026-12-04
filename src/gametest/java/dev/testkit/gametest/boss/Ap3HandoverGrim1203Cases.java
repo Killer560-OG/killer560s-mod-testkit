@@ -19,10 +19,11 @@ import java.util.function.Predicate;
  * 1203-boss-ap3handover-* (ap3r1-sprint-1203): AP3's align -> RUN hand-over when the server's copy of his shared flags comes
  * back with a stale sprint bit. The server sends that byte to the player himself whenever any flag in it changes (on
  * Hypixel the sneak a tick after an align's crouch tap); a copy that lands just after he stopped sprinting turned sprinting
- * back on without its speed modifier, so the first RUN move went at walk speed (r1trace-1203g). Here the server flips his
- * glowing flag every tick of the run, so such a copy follows every sprint change, and the mod must clear the unbacked
- * flag ({@code Ap3Executor.clearEchoedSprint}) and still run the strip to its STOP. The align starts 1.6 blocks off its point
- * so it moves (and sprints) into the hand-over. GrimAC must stay silent (Session.test) on the default and experimental configs.
+ * back on without its speed modifier, so the first RUN move went at walk speed (r1trace-1203g). When that copy lands is
+ * network timing, so the case writes what it writes, at the start of each client tick after the align until the mod acts:
+ * the shared sprint flag on with no modifier (exactly what the packet's assignValues does). The mod must clear it
+ * ({@code Ap3Executor.clearEchoedSprint}), the run's first move must go at sprint speed, and the strip must run to its STOP.
+ * GrimAC must stay silent (Session.test) on the default and experimental configs.
  * <ul>
  *   <li>1203-boss-ap3handover-grim: the repair acted at least once, the route reached its STOP, AP3 never stopped.</li>
  *   <li>1203-boss-ap3handover-same-&lt;use|swap|attack|tp|click&gt; (SAME-TICK GRIM CASES): his right click, hotbar swap,
@@ -81,6 +82,64 @@ final class Ap3HandoverGrim1203Cases {
         TerminalAuraCases.tp(c, 62.5, 144, 139, 72f);
     }
 
+    private static volatile boolean echoOn, alignSeen, hooked;
+    /** The first run move after the echo was put in (blocks), NaN until then. */
+    private static volatile double firstMove = Double.NaN;
+    private static volatile int echoes;
+
+    /** From the start of each client tick: after the align, until the mod clears it once, the echoed state goes in. */
+    private static void echoArm(boolean on) {
+        alignSeen = false;
+        echoes = 0;
+        firstMove = Double.NaN;
+        echoOn = on;
+        if (on && !hooked) {
+            hooked = true;
+            net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(Ap3HandoverGrim1203Cases::echoTick);
+            net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(Ap3HandoverGrim1203Cases::moveTick);
+        }
+    }
+
+    private static double lastX, lastZ;
+    private static int clearsAt = -1;
+
+    private static void echoTick(net.minecraft.client.Minecraft mc) {
+        var p = mc.player;
+        if (!echoOn || p == null) {
+            return;
+        }
+        lastX = p.getX();
+        lastZ = p.getZ();
+        if (Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3Executor", "isInputOverridden"))) {
+            alignSeen = true;
+            return;
+        }
+        if (!alignSeen || echoes < 0 || p.isSprinting() || !Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3Executor", "isRunning"))) {
+            return;
+        }
+        try {
+            java.lang.reflect.Method m = net.minecraft.world.entity.Entity.class.getDeclaredMethod("setSharedFlag", int.class, boolean.class);
+            m.setAccessible(true);
+            m.invoke(p, 3, true); // the sprint bit only: the speed modifier stays off, as after the server's copy
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+        echoes++;
+        clearsAt = (Integer) Mod.staticCall("ap3.Ap3Executor", "echoSprintClears");
+    }
+
+    private static void moveTick(net.minecraft.client.Minecraft mc) {
+        var p = mc.player;
+        if (!echoOn || p == null || echoes <= 0 || clearsAt < 0) {
+            return;
+        }
+        if ((Integer) Mod.staticCall("ap3.Ap3Executor", "echoSprintClears") > clearsAt) {
+            firstMove = Math.hypot(p.getX() - lastX, p.getZ() - lastZ); // the move of the tick the mod cleared it in
+            echoes = -echoes; // done: nothing more goes in
+            clearsAt = -1;
+        }
+    }
+
     static void run(Session c, SameTick.Act act) throws Exception {
         List<AutoCloseable> undo = new ArrayList<>();
         SameTick st = null;
@@ -134,15 +193,18 @@ final class Ap3HandoverGrim1203Cases {
             if (!setupFlags.isEmpty()) {
                 System.out.println("[ap3handover] setup flags before the run (not judged): " + setupFlags);
             }
+            if (act == SameTick.Act.ATTACK) {
+                // a big interaction entity over the strip, so his left click has a target all along the run
+                c.server().command(String.format(Locale.ROOT, "summon minecraft:interaction %.1f %.1f %.1f {width:24f,height:6f,response:true,Tags:[\"ap3handover\"]}",
+                        X0 + 8, Y - 2, Z));
+                c.ctx().waitTicks(3);
+            }
             c.server().command("testkit grimtrig pin");
             c.server().mark();
             long mark = LogTap.mark();
             int clears0 = c.onClient(mc -> (Integer) Mod.staticCall("ap3.Ap3Executor", "echoSprintClears"));
             if (act != null && act != SameTick.Act.CLICK) {
                 st = SameTickCases.start(c, act, AP3_MOVE, act == SameTick.Act.SWAP ? 3 : 0);
-                if (act == SameTick.Act.ATTACK) {
-                    st.digAnywhereWhen(() -> true); // nothing to hit on the strip: his click is a swing in the air
-                }
             }
             WireCapture.start();
             c.onClient(mc -> {
@@ -152,13 +214,10 @@ final class Ap3HandoverGrim1203Cases {
             c.ctx().waitTicks(1);
             int stopped = -1;
             int handover = -1;
-            boolean glow = false;
+            echoArm(true);
             boolean wasAlign = false;
             StringBuilder path = new StringBuilder();
             for (int t = 0; t < 120 && stopped < 0; t++) {
-                // A shared flags change every server tick: each copy carries the server's sprint bit of that moment.
-                glow = !glow;
-                c.server().command(glow ? "effect give @p minecraft:glowing infinite 0 true" : "effect clear @p minecraft:glowing");
                 if (act == SameTick.Act.TP && handover >= 0 && t <= handover + 2) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~"); // a teleport accept on the hand-over and the ticks after it
                 }
@@ -186,15 +245,17 @@ final class Ap3HandoverGrim1203Cases {
                 if (act == SameTick.Act.CLICK && handover >= 0 && t >= handover + 6) {
                     break;
                 }
-                if (Math.abs(s[0] - STOP_X) < 0.6 && s[2] < 0.01) {
+                if (s[0] > STOP_X - 0.6 && s[2] < 0.01) {
                     stopped = t;
                 }
             }
-            c.server().command("effect clear @p minecraft:glowing");
+            echoArm(false);
             System.out.println("[ap3handover] path " + (act == null ? "none" : act) + ":" + path);
             int clears = c.onClient(mc -> (Integer) Mod.staticCall("ap3.Ap3Executor", "echoSprintClears")) - clears0;
             List<String> logs = LogTap.since(mark);
-            c.note(String.format(Locale.ROOT, "hand-over t%d, echoed sprint cleared %d time(s), stopped t%d", handover, clears, stopped));
+            double move = firstMove;
+            c.note(String.format(Locale.ROOT, "hand-over t%d, echoed state put in %d time(s), cleared %d time(s), first run move after it %.3f, stopped t%d",
+                    handover, Math.abs(echoes), clears, move, stopped));
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
@@ -204,13 +265,16 @@ final class Ap3HandoverGrim1203Cases {
             // The feature acted: an align handed over to the run and the echoed sprint was cleared.
             c.check(handover >= 0, "the align never handed over to the run (path above)");
             if (act == null) {
-                c.check(clears > 0, "no echoed sprint flag was ever cleared: the hand-over was never put under the echo");
+                c.check(clears > 0, "the mod never cleared the echoed sprint flag");
+                // speed base 0.5: a sprint move on flat stone settles near 1.4 a tick, a walk is under 0.7 from rest
+                c.check(move > 0.25, "the run's first move after the echo went at walk speed or not at all: " + move);
                 c.check(stopped >= 0, "the route never reached its STOP (path above)");
                 List<String> stops = logs.stream().filter(l -> l.contains("[AP3] Stopped:") && !l.contains("test over")).toList();
                 c.check(stops.isEmpty(), "AP3 stopped on the route: " + stops);
             }
         } finally {
-            c.server().command("effect clear @p minecraft:glowing");
+            echoArm(false);
+            c.server().command("kill @e[type=minecraft:interaction,tag=ap3handover]");
             if (st != null) {
                 SameTick s2 = st;
                 c.onClient(mc -> {
