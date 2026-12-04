@@ -58,6 +58,7 @@ final class HxStandEye1123Cases {
         s.test("1125-hx-standeye-twotick-same-dig", c -> run(c, "dig", 2));
         s.test("1125-hx-standeye-twotick-same-swap", c -> run(c, "swap", 2));
         s.test("1125-hx-standeye-twotick-same-tp", c -> run(c, "tp", 2));
+        s.test("1204-hx-standeye-twotick-far", HxStandEye1123Cases::twoTickFar);
     }
 
     /** The mod's re-aim counter, 0 on a jar from before it (the origin jar). */
@@ -112,6 +113,38 @@ final class HxStandEye1123Cases {
         int warps = c.hx().call("dungeon.stats").getAsJsonObject().get("etherwarps").getAsInt() - warpsBefore;
         int reaims = reaims(c) - reaimsBefore;
         return new double[]{ticks, end.x, end.z, cast, warps, reaims};
+    }
+
+    /**
+     * acrun-1204-pitwarp: two ticks after the sneak (stalled server casts standing), a flat shot at a block 14 away lands
+     * 4 blocks further from the standing eye. The hop must wait a tick for the sneak to age and land on the plan (the
+     * 1125 case above keeps the 6-block hop, 1.65 past, going at once).
+     */
+    private static void twoTickFar(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Clear hops are cheat-only");
+            return;
+        }
+        try {
+            c.server().command("fill -426 150 -424 -400 150 -416 smooth_stone");
+            c.server().command("fill -426 151 -424 -400 154 -416 air");
+            c.server().sync(10);
+            c.hx().give(2, AOTV);
+            c.hx().call("dungeon.abilities", "enabled", true);
+            c.hx().call("dungeon.standingEye", "fresh", true, "ticks", 2);
+            c.ctx().waitTicks(10);
+            double[] far = hop(c, 14.0, 0, false, 2);
+            c.note(String.format(Locale.ROOT, "far 14: use after %.0f tick(s), landed %.2f,%.2f, %.0f standing cast(s), %.0f warp(s)",
+                    far[0], far[1], far[2], far[3], far[4]));
+            c.check(far[0] >= 2 && far[3] == 0 && far[4] == 1 && Math.abs(far[1] - (X0 + 14.0)) < 0.1 && Math.abs(far[2] - Z0) < 0.1,
+                    "two ticks, 14 block far hop: want the use a tick late (>= 2), a crouched cast, landing at x " + (X0 + 14.0)
+                            + ", got " + far[0] + " tick(s), " + far[3] + " standing cast(s), landed " + far[1] + "," + far[2]);
+        } finally {
+            c.ctx().getInput().releaseKey(o -> o.keyShift);
+            c.hx().call("dungeon.standingEye", "fresh", false);
+            c.hx().call("dungeon.abilities", "enabled", false);
+            c.hx().give(2, "minecraft:air");
+        }
     }
 
     private static void run(Session c, String act) {
