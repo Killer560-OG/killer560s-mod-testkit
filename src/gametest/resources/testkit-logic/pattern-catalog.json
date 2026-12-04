@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-04T02:05:34",
- "modSource": "lane-mapstale-1203-fix",
- "modGitSha": "9bfa49515db5783800c02856227ab921144a26eb",
+ "generatedAt": "2026-12-04T02:29:12",
+ "modSource": "lane-ap3r1-sprint-fix-1203",
+ "modGitSha": "81a2ef6e4187127f323b1b59efbbd9445ba72dc9",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
