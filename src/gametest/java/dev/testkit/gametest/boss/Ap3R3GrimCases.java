@@ -1,0 +1,328 @@
+package dev.testkit.gametest.boss;
+
+import dev.testkit.gametest.LogTap;
+import dev.testkit.gametest.Scenario;
+import dev.testkit.gametest.SameTick;
+import dev.testkit.gametest.hx.Session;
+import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.PacketTrace;
+import dev.testkit.harness.WireCapture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.zip.GZIPInputStream;
+
+/**
+ * 1203-boss-ap3r3-* (ap3r3-grim-1203): AP3 route 3, the right crystal (Maxor, P1) down to the predev arrows at the S3 hall
+ * ({@code testkit-fixtures/sim-ap3r3/<route>.json + .picks}, found in the PC2 sim; 59 Breaker picks, no Blink), on GrimAC with
+ * the REAL Breaker Aura (his settings: Burst Multi Break, swap delay 1, Zero Ping, Auto Swap) on a Dungeonbreaker pickaxe. The
+ * world is the sim arena's own blocks with their states ({@code arena-fills.txt.gz}: every cell within 5 blocks of the route
+ * and its picks, written from {@code sim-bossarena.bin}), so the route walks the floors, stairs, lava pits and walls the sim
+ * proved it on. The plain case must arrive; the same-* cases put his own use, hotbar swap, container click, teleport accept
+ * or attack into the route's ticks ({@link SameTick}, the feature = the Breaker's digs of the route's picks); "twice" runs the
+ * whole route again at once. GrimAC must stay silent on default and experimental (Burst's MultiBreak* on experimental is the
+ * owner's exception, nothing else).
+ */
+final class Ap3R3GrimCases {
+
+    private static final String ROUTE = System.getProperty("testkit.ap3r3.route", "r3g");
+    private static final String RES = "/testkit-fixtures/sim-ap3r3/";
+    private static final String DX = "dungeonextras.DungeonExtrasConfig";
+    private static final double[] START = {53.3, 224.0, 40.8};
+    private static final double[] END = {-1.7, 120.0, 77.5};
+
+    private Ap3R3GrimCases() {
+    }
+
+    static void register(Session s) {
+        for (SameTick.Act a : new SameTick.Act[]{null, SameTick.Act.USE, SameTick.Act.SWAP, SameTick.Act.CLICK, SameTick.Act.TP,
+                SameTick.Act.ATTACK}) {
+            String name = "1203-boss-ap3r3-" + (a == null ? "grim" : "same-" + a.name().toLowerCase(Locale.ROOT));
+            add(s, name, c -> run(c, a, 1));
+        }
+        add(s, "1203-boss-ap3r3-twice", c -> run(c, null, 2));
+    }
+
+    private static void add(Session s, String name, Session.Case body) {
+        if (Mod.isCheat()) {
+            s.test(name, body);
+        } else {
+            s.shelved(name, "AP3 route 3 with the Breaker Aura is a cheat-build feature", body);
+        }
+    }
+
+    private static List<String> lines(String file) throws Exception {
+        try (InputStream in = Ap3R3GrimCases.class.getResourceAsStream(RES + file)) {
+            if (in == null) {
+                throw new AssertionError("missing fixture " + RES + file);
+            }
+            InputStream src = file.endsWith(".gz") ? new GZIPInputStream(in) : in;
+            List<String> out = new ArrayList<>();
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(src, StandardCharsets.UTF_8))) {
+                for (String l; (l = r.readLine()) != null; ) {
+                    if (!l.isBlank() && !l.startsWith("#")) {
+                        out.add(l.strip());
+                    }
+                }
+            }
+            return out;
+        }
+    }
+
+    private static BlockPos pos(String l) {
+        String[] x = l.split(",");
+        return new BlockPos(Integer.parseInt(x[0].strip()), Integer.parseInt(x[1].strip()), Integer.parseInt(x[2].strip()));
+    }
+
+    /** Dig starts on the route's picks, counted from the wire (network thread). */
+    private static final class Digs implements Consumer<Packet<?>> {
+        final Consumer<Packet<?>> prev = PacketTrace.tap;
+        final Set<BlockPos> picks;
+        final Set<BlockPos> dug = new HashSet<>();
+        int starts;
+
+        Digs(Set<BlockPos> picks) {
+            this.picks = picks;
+        }
+
+        @Override
+        public synchronized void accept(Packet<?> p) {
+            if (prev != null) {
+                prev.accept(p);
+            }
+            if (p instanceof ServerboundPlayerActionPacket a && a.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
+                    && picks.contains(a.getPos())) {
+                starts++;
+                dug.add(a.getPos().immutable());
+            }
+        }
+
+        synchronized String report() {
+            return "dig starts on picks " + starts + ", distinct picks dug " + dug.size() + " of " + picks.size();
+        }
+
+        synchronized int distinct() {
+            return dug.size();
+        }
+    }
+
+    private static void park(Session c) {
+        c.server().command("setblock 53 228 41 minecraft:barrier");
+        TerminalAuraCases.tp(c, 53.5, 229, 41.5, 0f);
+    }
+
+    /** One run of the route from the crystal spot; returns the tick it arrived at (-1 = never) and fills the notes. */
+    private static void run(Session c, SameTick.Act act, int times) throws Exception {
+        List<AutoCloseable> undo = new ArrayList<>();
+        List<String> pickLines = lines(ROUTE + ".picks");
+        List<BlockPos> picks = new ArrayList<>();
+        for (String l : pickLines) {
+            picks.add(pos(l));
+        }
+        Set<BlockPos> pickSet = new HashSet<>(picks);
+        Digs digs = new Digs(pickSet);
+        Predicate<Packet<?>> feature = p -> p instanceof ServerboundPlayerActionPacket a
+                && a.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK && pickSet.contains(a.getPos());
+        boolean exp = AaFastCases.experimentalChecks();
+        try {
+            c.server().command("forceload add -8 30 62 105");
+            c.server().sync(30);
+            c.server().command("item replace entity @p hotbar.2 with minecraft:diamond_pickaxe[custom_data={id:\"DUNGEONBREAKER\"},"
+                    + "unbreakable={},tool={default_mining_speed:500.0,rules:[{blocks:\"#minecraft:mineable/pickaxe\",speed:500.0,"
+                    + "correct_for_drops:true}]},lore=[{text:\"Charges: 20/20\",italic:false}]]");
+            c.server().command("attribute @p minecraft:movement_speed base set 0.6");
+            c.server().command("effect give @p minecraft:fire_resistance 999 0 true");
+            c.server().command("effect give @p minecraft:resistance 999 4 true"); // a 55-block fall in the route, no physics change
+            c.server().sync(30);
+            park(c);
+            c.ctx().waitTicks(10);
+            if (act != null) {
+                SameTickCases.sticks(c);
+            }
+            c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
+            c.waitUntil("DungeonState F7", mc -> Boolean.TRUE.equals(Mod.staticCall("secrets.DungeonState", "isF7OrM7")), 100);
+            undo.add(c.onClient(mc -> Mod.with("ap3.Ap3Config", "Enabled", true)));
+            undo.add(c.onClient(mc -> Mod.with("ap3.Ap3Config", "Strafe45", true)));
+            undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraEnabled", true)));
+            undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraMultiBreak", false)));
+            undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraBurstMultiBreak", true)));
+            undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraSwapDelayTicks", 1)));
+            undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraZeroPing", true)));
+            undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraAutoSwap", true)));
+            undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraReach", 4.5)));
+            Path routeFile = Files.createTempFile("ap3r3-", ".json");
+            try (InputStream in = Ap3R3GrimCases.class.getResourceAsStream(RES + ROUTE + ".json")) {
+                Files.copy(in, routeFile, StandardCopyOption.REPLACE_EXISTING);
+            }
+            c.onClient(mc -> {
+                try {
+                    Mod.staticCall("ap3.Ap3Executor", "stop", "test lane");
+                    Mod.staticCall("ap3.Ap3Feature", "setForceDungeon", true);
+                    Path dir = (Path) Mod.staticCall("ap3.Ap3Store", "directory");
+                    Files.createDirectories(dir);
+                    Files.copy(routeFile, dir.resolve("ap3r3-grim.json"), StandardCopyOption.REPLACE_EXISTING);
+                    Mod.staticCall("ap3.Ap3Store", "select", "ap3r3-grim.json");
+                    Mod.staticCall("ap3.Ap3Store", "reload");
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+                return null;
+            });
+            Files.deleteIfExists(routeFile);
+            // Burst on experimental GrimAC draws MultiBreak* (the owner's exception, killer560 2026-11-02); nothing else is accepted.
+            Scenario.acceptedFlag = l -> exp && l.contains("MultiBreak");
+            c.ctx().waitTicks(5);
+            List<String> fills = lines("arena-fills.txt.gz");
+            for (int round = 1; round <= times; round++) {
+                runOnce(c, act, round, picks, digs, feature, exp, fills);
+            }
+        } finally {
+            WireCapture.stop();
+            c.onClient(mc -> {
+                if (PacketTrace.tap == digs) {
+                    PacketTrace.tap = digs.prev;
+                }
+                Mod.staticCall("ap3.Ap3Executor", "stop", "test over");
+                return null;
+            });
+            for (int i = undo.size() - 1; i >= 0; i--) {
+                undo.get(i).close();
+            }
+            c.server().command("kill @e[tag=ap3r3]");
+            c.server().command("attribute @p minecraft:movement_speed base set 0.1");
+            c.server().command("effect clear @p");
+            c.server().command("forceload remove -8 30 62 105");
+            c.hx().sidebarClear();
+        }
+    }
+
+    private static void runOnce(Session c, SameTick.Act act, int round, List<BlockPos> picks, Digs digs,
+                                Predicate<Packet<?>> feature, boolean exp, List<String> fills) throws Exception {
+        SameTick st = null;
+        try {
+            // The arena again, every pick back, as a fresh run of the route finds them; he waits above it.
+            park(c);
+            c.ctx().waitTicks(5);
+            for (String l : fills) {
+                c.server().command(l);
+            }
+            c.server().sync(120, () -> c.ctx().waitTick());
+            TerminalAuraCases.tp(c, START[0], START[1], START[2], -30f); // AP3 is still off: a tp under its walk is a Simulation flag
+            List<String> setupFlags = c.scenario().flags();
+            if (!setupFlags.isEmpty()) {
+                System.out.println("[ap3r3] setup flags before the run (not judged): " + setupFlags);
+            }
+            c.server().mark();
+            c.onClient(mc -> {
+                PacketTrace.tap = digs;
+                return null;
+            });
+            WireCapture.start();
+            double[] rest = null;
+            for (int w = 0; w < 40; w++) {
+                c.ctx().waitTick();
+                rest = c.onClient(mc -> new double[]{mc.player.onGround() ? 1 : 0, mc.player.getDeltaMovement().horizontalDistance()});
+                if (w >= 2 && rest[0] > 0 && rest[1] == 0) {
+                    break;
+                }
+            }
+            c.check(rest[0] > 0 && rest[1] == 0, "not standing still on the crystal spot at the start");
+            if (act != null) {
+                st = SameTickCases.start(c, act, feature, act == SameTick.Act.SWAP ? 3 : 0);
+            }
+            long m1 = LogTap.mark();
+            c.onClient(mc -> {
+                Mod.set("ap3.Ap3Config", "setEnabled", true);
+                return null;
+            });
+            int arrive = -1;
+            int t0 = -1;
+            double minY = 999;
+            double[] fell = null;
+            StringBuilder path = new StringBuilder();
+            for (int t = 0; t < 450 && arrive < 0; t++) {
+                if (act == SameTick.Act.TP && t % 2 == 0 && t > 0) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+                c.ctx().waitTick();
+                double[] s = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+                        mc.player.onGround() ? 1 : 0});
+                minY = Math.min(minY, s[1]);
+                if (t0 < 0 && Math.hypot(s[0] - START[0], s[2] - START[2]) > 0.2) {
+                    t0 = t;
+                }
+                if (t % 5 == 0) {
+                    path.append(String.format(Locale.ROOT, " %d:%.1f,%.1f,%.1f", t, s[0], s[1], s[2]));
+                }
+                if (Math.hypot(s[0] - END[0], s[2] - END[2]) < 1.7 && Math.abs(s[1] - END[1]) < 1.6 && s[3] > 0) {
+                    arrive = t;
+                }
+                if (s[1] < 112) {
+                    fell = s;
+                    c.note(String.format(Locale.ROOT, "fell below y 112 at t%d (%.2f %.2f %.2f)", t, s[0], s[1], s[2]));
+                    park(c);
+                    break;
+                }
+            }
+            System.out.println("[ap3r3] path " + (act == null ? "none" : act) + " round " + round + ":" + path);
+            c.ctx().waitTicks(10);
+            List<String> logs = LogTap.since(m1);
+            List<String> stopwatch = logs.stream().filter(l -> l.toLowerCase(Locale.ROOT).contains("stopwatch")).toList();
+            int remaining = c.onClient(mc -> (int) picks.stream().filter(q -> !mc.level.getBlockState(q).isAir()).count());
+            List<String> flags = c.scenario().flags();
+            c.note(String.format(Locale.ROOT, "route %s round %d%s: left t%d, arrived t%d (%d ticks), lowest y %.2f, %s, picks still solid %d, "
+                            + "stopwatch %s, GrimAC %s", ROUTE, round, act == null ? "" : " with his " + act, t0, arrive,
+                    arrive < 0 || t0 < 0 ? -1 : arrive - t0, minY, digs.report(), remaining, stopwatch,
+                    flags.isEmpty() ? "silent" : flags.size() + " line(s) " + flags));
+            // The feature acted: the Breaker dug the route's picks on the wire and they are gone from the world.
+            c.check(digs.distinct() >= 40, "the Breaker Aura dug only " + digs.distinct() + " of " + picks.size() + " picks (" + digs.report() + ")");
+            if (st != null) {
+                SameTick s2 = st;
+                st = null;
+                SameTick.judge(c, s2, "ap3r3 route", SameTick.Expect.ACTED);
+                c.note("same-tick: " + s2.report());
+            }
+            List<String> stops = LogTap.since(m1).stream().filter(l -> l.contains("[AP3] Stopped:") && !l.contains("test over")).toList();
+            if (act == null) {
+                // Alone the route must run through: arrive, no stop, no lava, every pick gone.
+                c.check(fell == null, "fell off the route (path above)");
+                c.check(arrive >= 0, "the route never reached the predev arrows (lowest y " + minY + ")");
+                c.check(stops.isEmpty(), "AP3 stopped on the route: " + stops);
+                c.check(remaining == 0, remaining + " picks still solid at the end");
+            } else if (arrive < 0 || !stops.isEmpty()) {
+                c.note("route outcome under his " + act + " (not required: his own input is never held in a real run): arrive " + arrive
+                        + ", stops " + stops);
+            }
+            c.check(flags.isEmpty() || exp && flags.stream().allMatch(l -> l.contains("MultiBreak")), "GrimAC flagged: " + flags);
+        } finally {
+            if (st != null) {
+                SameTick s2 = st;
+                c.onClient(mc -> {
+                    s2.close();
+                    return null;
+                });
+            }
+            WireCapture.stop();
+            c.onClient(mc -> {
+                Mod.set("ap3.Ap3Config", "setEnabled", false);
+                Mod.staticCall("ap3.Ap3Executor", "stop", "test over");
+                return null;
+            });
+        }
+    }
+}
