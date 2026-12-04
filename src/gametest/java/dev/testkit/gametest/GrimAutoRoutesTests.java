@@ -622,6 +622,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     s.test("62-argrim-1130-autocatch-block-same-" + a.name().toLowerCase(Locale.ROOT),
                             c -> caseAutoCatch(c, "block", a));
                 }
+                // blink-autocatchup-1204: the tick-start catch-up (BlinkCharge.catchUpForAuto(true)) must not send held answers
+                // after a dig/use/swap/click sent since his last move (GrimAC Post). Wire-asserted: no pong between his
+                // action and the next move/tick end (GrimAC clean on both configs; the click row proves it fired). Rows: 1204-autocatch-tickstart-use, 1204-autocatch-tickstart-attack,
+                // 1204-autocatch-tickstart-swap, 1204-autocatch-tickstart-click.
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
+                        dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP,
+                        dev.testkit.gametest.SameTick.Act.CLICK)) {
+                    s.test("1204-autocatch-tickstart-" + a.name().toLowerCase(Locale.ROOT), c -> {
+                        pongProof = true;
+                        try {
+                            caseAutoCatch(c, "block", a);
+                        } finally {
+                            pongProof = false;
+                        }
+                    });
+                }
                 // The use-only shape (coordinator 11-30): a chain as N use_item packets in ONE tick, each carrying its own warp's
                 // look, with no rotation, movement or tick-end packet between them. Measures what GrimAC draws (lines by check,
                 // an experimental check carries '*') and whether the server warps along each packet's look (every warp lands).
@@ -5714,6 +5730,26 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     private static boolean pathWhole;
     /** 62-argrim-1203-nbpath-whole-same-*: his action put into every tick of the chain (null: none). */
     private static dev.testkit.gametest.SameTick.Act chainAct;
+    /** 1204-autocatch-tickstart-*: caseAutoCatch counts the pongs sent between his action and his next move. */
+    private static boolean pongProof;
+
+    /** Pongs sent after one of his action packets and before the next movement packet / tick end (GrimAC Post's shape). */
+    private static int pongAfterAct(List<dev.testkit.harness.WireCapture.Sent> sent) {
+        int n = 0;
+        boolean acted = false;
+        for (dev.testkit.harness.WireCapture.Sent p : sent) {
+            String k = p.className();
+            if (k.contains("MovePlayer") || k.contains("ClientTickEnd")) {
+                acted = false;
+            } else if (k.contains("ContainerClick") || k.contains("UseItem") || k.contains("SetCarriedItem")
+                    || k.contains("AttackPacket") || k.contains("PlayerAction") || k.contains("Interact")) {
+                acted = true;
+            } else if (acted && k.contains("ServerboundPongPacket")) {
+                n++;
+            }
+        }
+        return n;
+    }
 
     private static void caseChargedPath(Session c, boolean split) {
         chainPath = true;
@@ -6548,6 +6584,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         arena(ctx, false);
         int[][] pts = ArChainMeasure.CHAIN;
         String tag = "autocatch " + kind + (act == null ? "" : " same-" + act);
+        int pongN = 0;
         dev.testkit.gametest.SameTick st = null;
         try {
             chainSettings(ctx, true);
@@ -6625,14 +6662,27 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
                 same = "; same-tick " + s2.report();
                 check(s2.done() > 0 && s2.playerWindows() > 0, tag + ": his action never reached the wire (" + s2.report() + ")");
+                if (pongProof) {
+                    int n = pongAfterAct(dev.testkit.harness.WireCapture.snapshot());
+                    same += "; pongs after his action before his move: " + n;
+                    pongN = n;
+                }
                 st = null;
             }
             String line = String.format(Locale.ROOT, "%s: Auto Charge charging %s, bank %d, answers held %d; the client showed it "
                     + "%d tick(s) after the server command; Auto Charge catch-ups +%d (banked ticks given up +%d)%s", tag, charging,
                     bank, held, seen, cu[0] - cu0[0], cu[1] - cu0[1], same);
+            if (pongProof) {
+                line += "; GrimAC lines by check " + grimByCheck(c);
+            }
             println(line);
             c.note(line);
             check(charging && bank > 0 && held > 0, tag + ": Auto Charge held nothing before the change (nothing tested)");
+            // A container click is the one action sent between ticks (before START), so only its row has the tick-start catch-up
+            // answer after it: the wire must show that (12-23 pongs), or its clean GrimAC verdict proves nothing. The other
+            // actions go after the START actors, behind the catch-up (pongs first, then the action).
+            check(act != dev.testkit.gametest.SameTick.Act.CLICK || !pongProof || pongN > 0,
+                    tag + ": the catch-up never answered after his click (nothing tested)");
             // 150 ms of latency alone puts a change 4-5 ticks after the server command (measured 11-30); a held one waited
             // for its ping's answer, about 20 more.
             // A mob's move also lerps on the client over 3 ticks. A death is never held (it shows in 4 ticks on origin too).
