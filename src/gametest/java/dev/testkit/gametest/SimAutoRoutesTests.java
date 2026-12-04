@@ -215,7 +215,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // acslow2-1115: an await Auto Secret drives with nothing in reach lets go after 40 ticks (his log: 243)
             "1115-acslow2-await",
             // ap-item-await-1130: an await by an item secret out of pickup reach goes at once, by one that never appears after 15 ticks
-            "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent"};
+            "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent",
+            // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
+            "1203-ar-awaitletgo"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
     private static int F;
@@ -452,6 +454,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1130-ar-item-below" -> ArMainServerCases.itemBelow(ctx);
                         case "1130-ar-item-absent" -> ArMainServerCases.itemAbsent(ctx);
                         case "96-ar-1202-awaitfar" -> ArMainServerCases.awaitFar(ctx);
+                        case "1203-ar-awaitletgo" -> ArMainServerCases.awaitLetGo(ctx);
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
                         case "96-ar-1201-both-hype" -> caseWeaponBoth(ctx, "hype", 18, "Hyperion", "Wither Impact", false);
@@ -10138,6 +10141,54 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         }
 
         /**
+         * {@code 1203-ar-awaitletgo} (his 12-03 Pit #2: let go only after 41 ticks with nothing that could count). Driven by
+         * Auto Secret with no chest, item or bat and no database spot: #2 lets go within 2 ticks of landing (origin: 40).
+         * Then with an item spot beside #2 and the item appearing 6 ticks after landing: it still waits, picks it up and
+         * meets the await with no let-go.
+         */
+        static void awaitLetGo(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            clearItems(ctx);
+            writeChain(ctx);
+            try {
+                driven(ctx, true);
+                check(armChain(ctx), "the route did not start");
+                check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
+                long t0 = ctx.computeOnClient(mc -> mc.level.getGameTime());
+                long m = LogTap.mark();
+                boolean warped = waitLanded(ctx, 14, 14, 120) != null;
+                long waited = ctx.computeOnClient(mc -> mc.level.getGameTime()) - t0;
+                println("awaitletgo: nothing in reach, #2 warped on " + warped + " after " + waited + " tick(s) (his log: 41)");
+                check(logHas(m, "await let go"), "#2's await never let go - the case proves nothing");
+                check(warped && waited <= 12, "#2 did not let go at once: warped on after " + waited + " tick(s)");
+                stopRoute(ctx);
+                forgetRunMemory(ctx);
+                ctx.waitTicks(5);
+                itemSpot(ctx, 15, F, 6);
+                check(armChain(ctx), "the route did not start (item)");
+                check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2 (item)");
+                long m2 = LogTap.mark();
+                ctx.waitTicks(6);
+                spawnItem(ctx, 15, F, 6);
+                boolean warped2 = waitLanded(ctx, 14, 14, 120) != null;
+                check(logHas(m2, "item picked up by you"), "the item was never picked up - the case proves nothing");
+                check(logHas(m2, "secrets met") && !logHas(m2, "await let go"), "the await did not wait for the item beside it");
+                check(warped2, "#2 never warped on after its item");
+            } finally {
+                itemSpot(ctx, null);
+                driven(ctx, false);
+                stopRoute(ctx);
+                resetRoutes(ctx);
+                clearItems(ctx);
+            }
+        }
+
+        /**
          * {@code 96-ar-1202-awaitfar} (arwarp20-1202; ar-startnode-confirm-1129: Water #2 stood 51 and 52 ticks for a second
          * secret 11 blocks off). The room's only secret spot is far from #2: under Auto Secret #2 lets go in about 10 ticks.
          * Control: the same await with a spot 3 blocks away keeps its 40 ticks.
@@ -10170,7 +10221,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     check(warped && logHas(m, "await let go"), "pass " + pass + ": #2's await never let go");
                 }
                 check(waited[0] <= 24, "no secret near the stand: #2 still waited " + waited[0] + " ticks (his log: 51, 52)");
-                check(waited[1] >= 35, "a secret spot near the stand: #2 let go after " + waited[1] + " ticks, too early");
+                check(waited[1] <= 24, "a spot 4 blocks off with nothing in reach: #2 still waited " + waited[1] + " ticks");
             } finally {
                 itemSpot(ctx, null);
                 driven(ctx, false);
