@@ -110,7 +110,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // boom-eye-1020: a stack's booms aim at the block they were recorded on, whatever eye the warp's sneak leaves
             "96-ar-1020-boomsneak",
             // sarcophagus-boom-nochange-1126: a boom the server drops while its cracked wall stands is sent again; one with nothing to blow is not
-            "96-ar-1126-boomdrop", "96-ar-1126-boomgone",
+            "96-ar-1126-boomdrop", "96-ar-1126-boomgone", "96-ar-1203-waterfallbrick",
             "96-ar-398-offnode", "96-ar-398-regrow",
             // ar-nodes block (mod ar-nodes, 2026-10-11): run before 96-ar-edit's Go To, like the cases above.
             "96-ar-656-dbaddbreak", "96-ar-657-dbeditattack", "96-ar-658-dbreach", "96-ar-659-ewblockwait",
@@ -193,7 +193,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // arstack-1115: a stack is only a run of CONSECUTIVE same-tile nodes; a later return to the tile is a new stack
             "96-ar-1115-stack-return",
             // autoroutes-node-number-skip-1126: a node on the tile he is left standing on fires whatever its number
-            "1126-ar-node-number-jump-later", "1126-ar-node-number-jump-skipped", "1126-ar-node-number-jump-control",
+            "1203-ar-stack-late-node", "1126-ar-node-number-jump-later", "1126-ar-node-number-jump-skipped", "1126-ar-node-number-jump-control",
             // sim-secrets-1018: an await beside a Redstone Key spot the key never spawned at starts one secret on
             "1018-ar-keyspot-empty", "1122-ar-steporder",
             // ar-range-1026: Replan For My Range - a saved path warp longer than his etherwarp reaches is planned again
@@ -215,7 +215,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // acslow2-1115: an await Auto Secret drives with nothing in reach lets go after 40 ticks (his log: 243)
             "1115-acslow2-await",
             // ap-item-await-1130: an await by an item secret out of pickup reach goes at once, by one that never appears after 15 ticks
-            "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent"};
+            "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent",
+            // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
+            "1203-ar-awaitletgo"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
     private static int F;
@@ -360,6 +362,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-chain" -> caseChain(ctx);
                         case "96-ar-stackorder" -> caseStackOrder(ctx);
                         case "96-ar-1115-stack-return" -> caseStackReturn(ctx);
+                        case "1203-ar-stack-late-node" -> caseNodeNumberJump(ctx, "lateend");
                         case "1126-ar-node-number-jump-later" -> caseNodeNumberJump(ctx, "later");
                         case "1126-ar-node-number-jump-skipped" -> caseNodeNumberJump(ctx, "skipped");
                         case "1126-ar-node-number-jump-control" -> caseNodeNumberJump(ctx, "control");
@@ -372,6 +375,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1020-boomsneak" -> caseBoomSneak(ctx);
                         case "96-ar-1126-boomdrop" -> caseBoomDrop(ctx, false);
                         case "96-ar-1126-boomgone" -> caseBoomDrop(ctx, true);
+                        case "96-ar-1203-waterfallbrick" -> caseWaterfallBrick(ctx);
                         case "96-ar-1016-eaten" -> caseEatenHop(ctx);
                         case "1126-arstuck-spendloop" -> caseSpendLoop(ctx);
                         case "96-ar-1016-carry" -> ArMainServerCases.carryPastAwaitless(ctx);
@@ -451,6 +455,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1130-ar-item-below" -> ArMainServerCases.itemBelow(ctx);
                         case "1130-ar-item-absent" -> ArMainServerCases.itemAbsent(ctx);
                         case "96-ar-1202-awaitfar" -> ArMainServerCases.awaitFar(ctx);
+                        case "1203-ar-awaitletgo" -> ArMainServerCases.awaitLetGo(ctx);
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
                         case "96-ar-1201-both-hype" -> caseWeaponBoth(ctx, "hype", 18, "Hyperion", "Wither Impact", false);
@@ -1766,6 +1771,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 late = 5;
                 goal = new int[]{12, 12};
             }
+            case "lateend" -> { // arstackbat-1203: #4 appended last on #2's tile, whose stack moves him off it (his Pipes #23 BAT)
+                nodes = List.of(ew(6, 6, 12, 6, true), ew(12, 6, 12, 12, false), ew(12, 12, 18, 12, false),
+                        node("ROTATE", 12, 6, 0f, 0f));
+                first = 2;
+                late = 4;
+                goal = new int[]{18, 12};
+            }
             case "skipped" -> {
                 nodes = List.of(ew(6, 6, 18, 6, true), ew(12, 12, 6, 12, false), ew(18, 6, 12, 12, false),
                         node("ROTATE", 12, 12, 0f, 0f));
@@ -1797,16 +1809,16 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         ctx.waitTicks(3);
         int a = logIndex(m, "Node #1 ETHERWARP acted");
         int b = logIndex(m, "Node #" + first + " ");
-        int c = logIndex(m, "Node #" + late + " ETHERWARP acted");
+        int c = logIndex(m, "Node #" + late + (variant.equals("lateend") ? " ROTATE" : " ETHERWARP") + " acted");
         println("node number jump " + variant + ": #1@" + a + " #" + first + "@" + b + " #" + late + "@" + c + " at " + relPos(ctx)
                 + " | " + LogTap.since(m).stream().filter(l -> l.contains("Stack of") || l.contains("trace idle")
                 || l.contains("Landed in")).limit(8).toList());
         check(a >= 0 && b > a, "premise: #1 did not warp him onto #" + first + " first (#1@" + a + " #" + first + "@" + b + ")");
-        check(c > b, "node #" + late + " on the tile he stood on never fired (#" + first + "@" + b + " #" + late + "@" + c + ")");
+        check(variant.equals("lateend") ? c >= 0 && logHas(m, "Stack of 2 on node #2's tile") : c > b, "node #" + late + " on the tile he stood on never fired (#" + first + "@" + b + " #" + late + "@" + c + ")");
         check(landed != null, "node #" + late + "'s warp did not put him on " + goal[0] + ", " + goal[1] + " (at " + relPos(ctx) + ")");
         check(!logHas(m, "trace idle"), "the route sat idle before node #" + late);
         if (!variant.equals("control")) {
-            int on = variant.equals("later") ? 2 : 4;
+            int on = variant.equals("later") || variant.equals("lateend") ? 2 : 4;
             check(logHas(m, "Stack of 2 on node #" + on + "'s tile"), "node #" + late + " did not fire in #" + on + "'s stack");
         }
         stopRoute(ctx);
@@ -3621,6 +3633,91 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     new Class<?>[]{int.class}, new Object[]{0}));
             stopRoute(ctx);
         }
+    }
+
+    /**
+     * waterfall-brick-1202 (his teammate's Waterfall log, 12-02), on the REAL Waterfall room. A BOOM on its 16-block cracked
+     * wall (rel x47-48, y44-47, z27-28): the wall goes and the cracked brick at rel (48,44,26), which the log proves stood
+     * after the boom, stays (the sim took it with the chain); one boom click, no resend. The same boom again with the wall
+     * open and the brick standing nearby: the origin jar sent it again because "cracked brick stands in the watched cube",
+     * the fix sends no resend (the block it hit is no wall). A dropped boom with its wall standing is resent: 96-ar-1126-boomdrop.
+     */
+    private void caseWaterfallBrick(ClientGameTestContext ctx) {
+        String saved = room;
+        List<String> problems = new ArrayList<>();
+        String boom = "{\"type\":\"BOOM\",\"x\":44.5,\"y\":44.0,\"z\":27.5,\"yaw\":-99.48,\"pitch\":14.21,\"at\":0%s}";
+        int[][] wall = new int[16][];
+        for (int i = 0; i < 16; i++) {
+            wall[i] = new int[]{47 + (i & 1), 44 + ((i >> 1) & 3), 27 + (i >> 3)};
+        }
+        try {
+            room = "Waterfall";
+            buildRoom(ctx, 0);
+            resetRoutes(ctx);
+            giveHotbar(ctx);
+            int standing = 0;
+            for (int[] w : wall) {
+                standing += blockState(ctx, w[0], w[1], w[2]).is(Blocks.CRACKED_STONE_BRICKS) ? 1 : 0;
+            }
+            if (standing != 16 || !blockState(ctx, 48, 44, 26).is(Blocks.CRACKED_STONE_BRICKS)) {
+                problems.add("the room is not as captured: " + standing + "/16 wall bricks, brick (48,44,26) "
+                        + blockState(ctx, 48, 44, 26));
+            }
+            // ---- 1: the first boom, then the same route again with the wall open ----
+            for (int run = 1; run <= 2; run++) {
+                List<String> l = waterfallRun(ctx, List.of(String.format(boom, ",\"start\":true")));
+                long sends = l.stream().filter(x -> x.contains("BOOM: START+ABORT dig sent")).count();
+                long again = l.stream().filter(x -> x.contains("sending it again")).count();
+                int gone = 0;
+                for (int[] w : wall) {
+                    gone += blockAir(ctx, w[0], w[1], w[2]) ? 1 : 0;
+                }
+                boolean brick = blockState(ctx, 48, 44, 26).is(Blocks.CRACKED_STONE_BRICKS);
+                println("waterfallbrick run " + run + ": wall gone " + gone + "/16, brick (48,44,26) stands " + brick + ", boom clicks "
+                        + sends + ", resends " + again);
+                if (run == 1 && gone != 16) {
+                    problems.add("run 1: " + gone + "/16 wall blocks went");
+                }
+                if (!brick) {
+                    problems.add("run " + run + ": the cracked brick Hypixel left at rel (48,44,26) was broken");
+                }
+                if (sends > 2 || again != 0) {
+                    problems.add("run " + run + ": " + sends + " boom click(s), " + again + " resend(s); no resend expected");
+                }
+            }
+        } finally {
+            try {
+                stopRoute(ctx);
+            } catch (Throwable ignored) {
+                // the rebuild below matters more
+            }
+            room = saved;
+            buildRoom(ctx, 0);
+        }
+        check(problems.isEmpty(), String.join("; ", problems));
+    }
+
+    /** One Waterfall route run from a tile beside its first node; returns the mod's log lines of the run. */
+    private List<String> waterfallRun(ClientGameTestContext ctx, List<String> nodeJson) {
+        List<JsonObject> nodes = new ArrayList<>();
+        nodeJson.forEach(j -> nodes.add(JsonParser.parseString(j).getAsJsonObject()));
+        writeRoute(ctx, nodes);
+        forgetRunMemory(ctx);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+        tpRelY(ctx, 43.5, 44.0, 28.5, 0f, 0f);
+        ctx.waitTicks(10);
+        long m = LogTap.mark();
+        tpRelY(ctx, 44.5, 44.0, 27.5, 0f, 0f);
+        waitFor(ctx, 300, () -> logHas(m, "\" complete") || logHas(m, "Stopped"));
+        ctx.waitTicks(5);
+        List<String> out = new ArrayList<>(LogTap.since(m));
+        for (String x : out) {
+            if (x.contains("Sim superboom at") || x.contains("Boom") || x.contains("BOOM: START")) {
+                println("waterfallbrick log: " + x);
+            }
+        }
+        stopRoute(ctx);
+        return out;
     }
 
     /** One room of {@link #caseBoomSneak}: @return what went wrong (empty on a pass). */
@@ -10130,6 +10227,54 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         }
 
         /**
+         * {@code 1203-ar-awaitletgo} (his 12-03 Pit #2: let go only after 41 ticks with nothing that could count). Driven by
+         * Auto Secret with no chest, item or bat and no database spot: #2 lets go within 2 ticks of landing (origin: 40).
+         * Then with an item spot beside #2 and the item appearing 6 ticks after landing: it still waits, picks it up and
+         * meets the await with no let-go.
+         */
+        static void awaitLetGo(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            clearItems(ctx);
+            writeChain(ctx);
+            try {
+                driven(ctx, true);
+                check(armChain(ctx), "the route did not start");
+                check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
+                long t0 = ctx.computeOnClient(mc -> mc.level.getGameTime());
+                long m = LogTap.mark();
+                boolean warped = waitLanded(ctx, 14, 14, 120) != null;
+                long waited = ctx.computeOnClient(mc -> mc.level.getGameTime()) - t0;
+                println("awaitletgo: nothing in reach, #2 warped on " + warped + " after " + waited + " tick(s) (his log: 41)");
+                check(logHas(m, "await let go"), "#2's await never let go - the case proves nothing");
+                check(warped && waited <= 12, "#2 did not let go at once: warped on after " + waited + " tick(s)");
+                stopRoute(ctx);
+                forgetRunMemory(ctx);
+                ctx.waitTicks(5);
+                itemSpot(ctx, 15, F, 6);
+                check(armChain(ctx), "the route did not start (item)");
+                check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2 (item)");
+                long m2 = LogTap.mark();
+                ctx.waitTicks(6);
+                spawnItem(ctx, 15, F, 6);
+                boolean warped2 = waitLanded(ctx, 14, 14, 120) != null;
+                check(logHas(m2, "item picked up by you"), "the item was never picked up - the case proves nothing");
+                check(logHas(m2, "secrets met") && !logHas(m2, "await let go"), "the await did not wait for the item beside it");
+                check(warped2, "#2 never warped on after its item");
+            } finally {
+                itemSpot(ctx, null);
+                driven(ctx, false);
+                stopRoute(ctx);
+                resetRoutes(ctx);
+                clearItems(ctx);
+            }
+        }
+
+        /**
          * {@code 96-ar-1202-awaitfar} (arwarp20-1202; ar-startnode-confirm-1129: Water #2 stood 51 and 52 ticks for a second
          * secret 11 blocks off). The room's only secret spot is far from #2: under Auto Secret #2 lets go in about 10 ticks.
          * Control: the same await with a spot 3 blocks away keeps its 40 ticks.
@@ -10162,7 +10307,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     check(warped && logHas(m, "await let go"), "pass " + pass + ": #2's await never let go");
                 }
                 check(waited[0] <= 24, "no secret near the stand: #2 still waited " + waited[0] + " ticks (his log: 51, 52)");
-                check(waited[1] >= 35, "a secret spot near the stand: #2 let go after " + waited[1] + " ticks, too early");
+                check(waited[1] <= 24, "a spot 4 blocks off with nothing in reach: #2 still waited " + waited[1] + " ticks");
             } finally {
                 itemSpot(ctx, null);
                 driven(ctx, false);
