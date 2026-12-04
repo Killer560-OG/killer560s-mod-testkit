@@ -44,8 +44,9 @@ final class Ap3R3GrimCases {
     private static final String RES = "/testkit-fixtures/sim-ap3r3/";
     private static final String DX = "dungeonextras.DungeonExtrasConfig";
     /** His Breaker Aura runs Burst Multi Break (owner exception: flags newest Grim, the label says so): every run has it on; KM_AP3R3_BURST=0 runs the aimed Breaker with the picks dug beforehand (a control). */
-    /** Burst's flags on experimental GrimAC (owner exception): the refused unaimed digs and the Simulation setbacks they cause. */
-    private static final Predicate<String> BURST_FLAG = l -> l.contains("MultiBreak") || l.contains("RotationBreak") || l.contains("Simulation");
+    /** Burst's flags on experimental GrimAC (owner exception): the refused unaimed digs and the setbacks they cause (Simulation; GroundSpoof
+     *  when the refused dig was the block he stands on: the zero-ping prediction drops him a hair, the server puts the block back). */
+    private static final Predicate<String> BURST_FLAG = l -> l.contains("MultiBreak") || l.contains("RotationBreak") || l.contains("Simulation") || l.contains("GroundSpoof");
     private static final boolean EXP_BURST = !"0".equals(System.getenv("KM_AP3R3_BURST"));
     private static final double[] START = {51.8, 224.0, 40.8};
     private static final double[] END = {-1.7, 120.0, 77.5};
