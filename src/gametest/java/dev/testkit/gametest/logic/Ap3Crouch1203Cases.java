@@ -28,6 +28,10 @@ final class Ap3Crouch1203Cases {
     }
 
     static void crouchServerTick(LogicCase c) {
+        if (!Mod.isCheat()) {
+            c.skip("crouch hold", "AP3 is cheat-only");
+            return;
+        }
         try {
             R.set(EX, "crouchLeft", 0);
             c.check("no hold before the node", !sneak(), "sneak on before startCrouch");
