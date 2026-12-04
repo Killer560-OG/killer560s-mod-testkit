@@ -139,7 +139,7 @@ final class Ap3CrystalGate1204Cases {
             c.server().command("kill @e[type=item]");
             c.server().command("item replace entity @p hotbar.0 with minecraft:air");
             Ap3RuntimeTests.jumpTo(c, LANE_X0 + 0.5, Ap3RuntimeTests.FLOOR + 1, z, "-90 0", LANE_X0 - 8, LANE_X0 + 48 + 8);
-            c.server().command("attribute @p minecraft:movement_speed base set 0.3"); // his Hypixel speed: 0.43 blocks a tick in a run
+            c.server().command("effect give @p minecraft:speed 999 1 true"); // his speed: about 0.4 blocks a tick in a run
             ctx.waitTicks(5);
             // his real neighbors (Brute Combined #245-#247 before the pad, #291-#294 after route 3's start), shifted onto the lane
             double sx = px - 51.8, sz = z - 40.8;
@@ -196,7 +196,7 @@ final class Ap3CrystalGate1204Cases {
                             Math.hypot(last[0] - px, last[1] - z)));
             c.check(!regated, "the crystal gate held again after the click skipped it");
         } finally {
-            c.server().command("attribute @p minecraft:movement_speed base set 0.1");
+            c.server().command("effect clear @p minecraft:speed");
             onClient(ctx, mc -> {
                 Ap3RuntimeTests.staticCallStop();
                 return null;
