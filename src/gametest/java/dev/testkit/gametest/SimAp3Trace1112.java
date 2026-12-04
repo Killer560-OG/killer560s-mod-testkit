@@ -46,7 +46,7 @@ final class SimAp3Trace1112 {
      * nothing more to drive"), and it is no start he has. killer560 12-02 8 PM: the S4 sim start stands on the ground, not in
      * the air (s4start-ground-1202); S3-BRIEF S4: "start 54.5,115.0625,50.5 on the ground".
      */
-    static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot", S4ALIGNIN = "1204-sim-s4-alignin";
+    static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot", S4ALIGNIN = "1204-sim-s4-alignin", S4PHASE = "1204-sim-s4-phasewait";
     private static final java.util.regex.Pattern PAUSED = java.util.regex.Pattern.compile("charge SHOT paused ([0-9]+) ms");
 
     private static volatile int sneakPhase;
@@ -57,7 +57,7 @@ final class SimAp3Trace1112 {
         boolean alignIn = name.equals(S4ALIGNIN); // s4lava-1204: he warps in at his live landing; its Fast Align crosses the jump node's box
         Files.createDirectories(DIR);
         for (String e : new String[]{"json", "picks"}) {
-            try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-s4/s4blink." + (e.equals("json") ? "route.txt" : e))) {
+            try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-s4/" + (name.equals(S4PHASE) ? "s4phase." : "s4blink.") + (e.equals("json") ? "route.txt" : e))) {
                 if (in == null) {
                     f.add("fixture s4blink." + e + " is missing from the testkit jar");
                     return;
@@ -116,6 +116,21 @@ final class SimAp3Trace1112 {
         }
         System.out.println("[" + name + "] releases fired " + released + ", longest shot pause " + worst + " ms");
         SimBossTests.expect(f, "both S4 Blink releases fired", released >= 2, true);
+        if (name.equals(S4PHASE)) {
+            // ap3phasewait-1204 (killer560: "freeze in that wall waiting for the section prior to it to finish"): the Run on the wall
+            // holds until a phase finishes, and only then do the charge and the shot go.
+            int hold = -1, rel = -1, charge = -1;
+            for (int i = 0; i < log.size(); i++) {
+                String l = log.get(i);
+                if (hold < 0 && l.contains("phase gate:") && l.contains("holds for the next phase")) hold = i;
+                if (hold >= 0 && rel < 0 && l.contains("phase gate: released")) rel = i;
+                if (charge < 0 && l.contains("charge started - banking")) charge = i;
+            }
+            System.out.println("[" + name + "] phase gate held at log line " + hold + ", released " + rel + ", first charge " + charge);
+            SimBossTests.expect(f, "the phase gate held on the wall Run (the case acted)", hold >= 0, true);
+            SimBossTests.expect(f, "the phase gate released on a finished phase", rel > hold, true);
+            SimBossTests.expect(f, "the charge began only after the release", charge > rel, true);
+        }
         if (alignIn) {
             // killer560 12-04 2:13 AM: the Fast Align passed through the jump node's box, that node was dropped, and the first
             // release ran into the wall and out the side into the lava (end z 44.6 at y 112.7; right: 71.5, 113.0, 47.7).
