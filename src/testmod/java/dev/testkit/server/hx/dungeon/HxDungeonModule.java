@@ -72,7 +72,9 @@ public final class HxDungeonModule implements HxModule {
             return null;
         });
         HxBridge.register("dungeon.warpPush", (server, args) -> {
-            HxAbilities.setWarpPush(args != null && args.has("nth") ? args.get("nth").getAsInt() : 0);
+            HxAbilities.setWarpPush(args != null && args.has("nth") ? args.get("nth").getAsInt() : 0,
+                    args != null && args.has("x") ? new net.minecraft.world.phys.Vec3(args.get("x").getAsDouble(),
+                            args.get("y").getAsDouble(), args.get("z").getAsDouble()) : null);
             return null;
         });
         HxBridge.register("dungeon.boomGap", (server, args) -> {
