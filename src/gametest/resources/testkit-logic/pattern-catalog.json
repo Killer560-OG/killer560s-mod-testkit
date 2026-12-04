@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T20:45:50",
- "modSource": "lane-s4menustart-1202c",
- "modGitSha": "ebb1394616e30983124243f83bdfd12907600a0e",
+ "generatedAt": "2026-12-03T21:10:17",
+ "modSource": "lane-rcrypt-1203",
+ "modGitSha": "2c01b0b64f39b952836fe0f2a1168d33eb0cc95d",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
@@ -8551,7 +8551,7 @@
    "field": "CHARGES_LINE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/roomsim/SimBreakerState.java",
-   "line": 211,
+   "line": 209,
    "regex": "Charges: \\d+/\\d+",
    "flags": null,
    "kind": "field",
