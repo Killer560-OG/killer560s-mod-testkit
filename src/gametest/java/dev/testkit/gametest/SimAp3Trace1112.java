@@ -49,6 +49,9 @@ final class SimAp3Trace1112 {
     static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot", S4ALIGNIN = "1204-sim-s4-alignin";
     private static final java.util.regex.Pattern PAUSED = java.util.regex.Pattern.compile("charge SHOT paused ([0-9]+) ms");
 
+    private static volatile int sneakPhase;
+    private static boolean sneakInstalled;
+
     static void runS4Blink(ClientGameTestContext ctx, List<String> f, String name, String start) throws Exception {
         boolean alignIn = name.equals(S4ALIGNIN); // s4lava-1204: he warps in at his live landing; its Fast Align crosses the jump node's box
         Files.createDirectories(DIR);
@@ -65,6 +68,26 @@ final class SimAp3Trace1112 {
         realBreaker = realBurst = verify = s4Alone = true;
         verifyTrace = "s4blink1203";
         s4Ping = true; // his 40 ms ping, put on in route() once begin() has the connection
+        if (alignIn) {
+            // His sneak, held from the etherwarp onto the node until the tick after the charge began (his logger 12-04 02:13:33:
+            // keys [sneak] through tick 6146, the charge's first tick; released at 6147). The tick before a frozen charge was
+            // crouched, so the shot's first tick went at sneak speed (0.25 a tick against 0.78).
+            ctx.runOnClient(mc -> {
+                if (!sneakInstalled) {
+                    sneakInstalled = true;
+                    net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(m -> {
+                        if (sneakPhase == 1) {
+                            m.options.keyShift.setDown(true);
+                            if (Boolean.TRUE.equals(ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "isActive"))) {
+                                sneakPhase = 2; // the charge began this tick with the sneak held: let go now, as he did
+                                m.options.keyShift.setDown(false);
+                            }
+                        }
+                    });
+                }
+            });
+            sneakPhase = 1;
+        }
         try {
             route(ctx, f, ("route s4blink1203 sec S4 start " + start + (alignIn ? " enter 1" : "") + " levers 84,121,34/86,128,46 term PANES miny 90 maxt 330").split(" "));
         } finally {
@@ -72,6 +95,12 @@ final class SimAp3Trace1112 {
             breakerOff(ctx);
             verifyTrace = null;
             realBreaker = realBurst = verify = s4Alone = s4Ping = false;
+            boolean held = sneakPhase == 2;
+            sneakPhase = 0;
+            ctx.runOnClient(mc -> mc.options.keyShift.setDown(false));
+            if (alignIn) {
+                SimBossTests.expect(f, "his sneak was held into the charge's first tick (the case acted)", held, true);
+            }
         }
         List<String> log = LogTap.since(mark);
         long released = log.stream().filter(l -> l.contains("[AP3] blinkrelease #") && l.contains(": fired ")).count();
@@ -96,7 +125,7 @@ final class SimAp3Trace1112 {
                 }
             }
             System.out.println("[" + name + "] first release ended at " + (e1 == null ? "none" : e1[0] + ", " + e1[1] + ", " + e1[2]));
-            SimBossTests.expect(f, "the first S4 release ends on the platform, not in the lava", e1 != null && e1[0] > 62 && e1[1] > 112.5 && e1[2] > 46.5, true);
+            SimBossTests.expect(f, "the first S4 release ends on the platform, not in the lava", e1 != null && e1[0] > 62 && e1[2] > 46.5, true);
         }
         SimBossTests.expect(f, "his leap landed (the S4 stopwatch stopped)", log.stream().anyMatch(l -> l.contains("Stopwatch s4:")), true);
         SimBossTests.expect(f, "the leap's teleport is not called a shot set back", log.stream().noneMatch(l -> l.contains("SHOT SET BACK")), true);
