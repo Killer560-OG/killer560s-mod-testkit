@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T18:58:09",
- "modSource": "lane-boomwall-1203",
- "modGitSha": "230a2ead2b04ef603dcd90a1d11be2e7f89631c5",
+ "generatedAt": "2026-12-03T19:16:20",
+ "modSource": "lane-ap3-section-flakes-1203",
+ "modGitSha": "1529af0c11fbd3a22006fdcd511cc9078d47aff7",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
