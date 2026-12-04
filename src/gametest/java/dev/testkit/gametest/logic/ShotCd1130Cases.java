@@ -141,4 +141,18 @@ final class ShotCd1130Cases {
         c.eq("late arrow of shot 0 undoes its own no-arrow verdict, shot 1 (no arrow) keeps its own", 1, backoff());
         reset(); // later cases in this client start from the base interval
     }
+    /**
+     * His 12-04 Blaze (Spirit Shortbow, Attack Speed 11): every second shot at the computed interval made no arrow, because
+     * an arrow lowered the learned back-off by the tick the last refusal had added. A refusal must stay learned until
+     * several arrows in a row prove the interval safe.
+     */
+    static void alternate(LogicCase c) throws Exception {
+        int worst = run(14, 10, 50, i -> i % 2 == 1 ? -1 : 4, 9999, 0);
+        c.check("every second shot refused: the interval keeps growing (largest back-off " + worst + ")", worst >= 3, "back-off stayed at " + worst);
+        run(6, 3, 50, i -> i == 0 ? -1 : 4, 9999, 0);
+        c.eq("one refusal then two arrows: the tick stays", 1, backoff());
+        run(6, 6, 50, i -> i == 0 ? -1 : 4, 9999, 0);
+        c.eq("one refusal then five arrows: the tick is given back", 0, backoff());
+        reset();
+    }
 }
