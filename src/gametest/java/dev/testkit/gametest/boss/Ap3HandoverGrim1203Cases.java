@@ -86,11 +86,13 @@ final class Ap3HandoverGrim1203Cases {
     /** The first run move after the echo was put in (blocks), NaN until then. */
     private static volatile double firstMove = Double.NaN;
     private static volatile int echoes;
+    private static volatile boolean cleared;
 
     /** From the start of each client tick: after the align, until the mod clears it once, the echoed state goes in. */
     private static void echoArm(boolean on) {
         alignSeen = false;
         echoes = 0;
+        cleared = false;
         firstMove = Double.NaN;
         echoOn = on;
         if (on && !hooked) {
@@ -110,11 +112,12 @@ final class Ap3HandoverGrim1203Cases {
         }
         lastX = p.getX();
         lastZ = p.getZ();
+        clearsAt = (Integer) Mod.staticCall("ap3.Ap3Executor", "echoSprintClears");
         if (Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3Executor", "isInputOverridden"))) {
             alignSeen = true;
             return;
         }
-        if (!alignSeen || echoes < 0 || p.isSprinting() || !Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3Executor", "isRunning"))) {
+        if (!alignSeen || cleared || p.isSprinting() || !Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3Executor", "isRunning"))) {
             return;
         }
         try {
@@ -125,18 +128,16 @@ final class Ap3HandoverGrim1203Cases {
             throw new RuntimeException(e);
         }
         echoes++;
-        clearsAt = (Integer) Mod.staticCall("ap3.Ap3Executor", "echoSprintClears");
     }
 
     private static void moveTick(net.minecraft.client.Minecraft mc) {
         var p = mc.player;
-        if (!echoOn || p == null || echoes <= 0 || clearsAt < 0) {
+        if (!echoOn || p == null || !alignSeen || cleared || clearsAt < 0) {
             return;
         }
         if ((Integer) Mod.staticCall("ap3.Ap3Executor", "echoSprintClears") > clearsAt) {
             firstMove = Math.hypot(p.getX() - lastX, p.getZ() - lastZ); // the move of the tick the mod cleared it in
-            echoes = -echoes; // done: nothing more goes in
-            clearsAt = -1;
+            cleared = true; // done: nothing more goes in (the server's own echo may have set it, with no injection)
         }
     }
 
@@ -195,9 +196,15 @@ final class Ap3HandoverGrim1203Cases {
                 System.out.println("[ap3handover] setup flags before the run (not judged): " + setupFlags);
             }
             if (act == SameTick.Act.ATTACK) {
-                // a big interaction entity over the strip, so his left click has a target all along the run
-                c.server().command(String.format(Locale.ROOT, "summon minecraft:interaction %.1f %.1f %.1f {width:24f,height:6f,response:true,Tags:[\"ap3handover\"]}",
-                        X0 + 8, Y - 2, Z));
+                // A real mob round the hand-over for his left click (an interaction entity's attack drew Simulation, as in
+                // Ap3SameTick1105Cases): a scale-16 husk (9.6 wide, no AI, unhurtable) on a no-collision team with him.
+                c.server().command("team add ap3handover");
+                c.server().command("team modify ap3handover collisionRule never");
+                c.server().command("team join ap3handover @p");
+                c.server().command(String.format(Locale.ROOT, "summon minecraft:husk %.1f %.1f %.1f {NoAI:1b,Silent:1b,Invulnerable:1b,"
+                        + "NoGravity:1b,PersistenceRequired:1b,attributes:[{id:\"minecraft:scale\",base:16.0d}],Tags:[\"ap3handover\"]}",
+                        X0 + 3, Y, Z));
+                c.server().command("team join ap3handover @e[type=minecraft:husk,tag=ap3handover]");
                 c.ctx().waitTicks(3);
             }
             c.server().command("testkit grimtrig pin");
@@ -287,7 +294,10 @@ final class Ap3HandoverGrim1203Cases {
             }
         } finally {
             echoArm(false);
-            c.server().command("kill @e[type=minecraft:interaction,tag=ap3handover]");
+            if (act == SameTick.Act.ATTACK) {
+                c.server().command("kill @e[type=minecraft:husk,tag=ap3handover]");
+                c.server().command("team remove ap3handover");
+            }
             if (st != null) {
                 SameTick s2 = st;
                 c.onClient(mc -> {
