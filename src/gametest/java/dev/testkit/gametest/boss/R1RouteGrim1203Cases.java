@@ -35,7 +35,9 @@ import java.util.function.Predicate;
  */
 final class R1RouteGrim1203Cases {
 
-    private static final Path DIR = Path.of(System.getProperty("user.home"), "killer560s-mod-logs", "ap3finder-1112", "r1route-b25a");
+    /** KM_R1ROUTE_DIR (the second PC: its pushed input folder) or the log folder's r1route-b25a. */
+    private static final Path DIR = System.getenv("KM_R1ROUTE_DIR") != null ? Path.of(System.getenv("KM_R1ROUTE_DIR"))
+            : Path.of(System.getProperty("user.home"), "killer560s-mod-logs", "ap3finder-1112", "r1route-b25a");
     /** AP3's own packets on this route: a sneak/keys input, or a movement packet carrying a look. */
     private static final Predicate<Packet<?>> AP3_TURN_OR_SNEAK = p -> p instanceof ServerboundPlayerInputPacket
             || p instanceof ServerboundMovePlayerPacket m && m.hasRotation();
