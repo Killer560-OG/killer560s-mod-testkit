@@ -30,11 +30,13 @@ final class Ap3CrystalGate1204Cases {
             dev.testkit.gametest.Scenario.skipped("1204-ap3-crystalgate-holds", "AP3 is cheat-only (legit jar)");
             dev.testkit.gametest.Scenario.skipped("1204-ap3-crystalgate-entity", "AP3 is cheat-only (legit jar)");
             dev.testkit.gametest.Scenario.skipped("1204-ap3-fwdback", "AP3 is cheat-only (legit jar)");
+            dev.testkit.gametest.Scenario.skipped("1204-ap3-fwdback-hands", "AP3 is cheat-only (legit jar)");
             return;
         }
         s.test("1204-ap3-crystalgate-holds", c -> hold(c, false));
         s.test("1204-ap3-crystalgate-entity", c -> hold(c, true));
-        s.test("1204-ap3-fwdback", Ap3CrystalGate1204Cases::fwdBack);
+        s.test("1204-ap3-fwdback", c -> fwdBack(c, false));
+        s.test("1204-ap3-fwdback-hands", c -> fwdBack(c, true));
     }
 
     private static void line(Session c, int n) {
@@ -116,7 +118,7 @@ final class Ap3CrystalGate1204Cases {
      * spot, Fast Align B 1.5 blocks ahead (wait 100 ms), Run C on B. He clicks the wait away, runs ahead, B aligns him,
      * and then C must run: no node behind him may pull him back to the pad (A fired from 1.5 blocks out and C was lost).
      */
-    private static void fwdBack(Session c) {
+    private static void fwdBack(Session c, boolean hands) {
         ClientGameTestContext ctx = c.ctx();
         double z = Ap3RuntimeTests.lane();
         double px = LANE_X0 + 10.5, bx = px + 1.5;
@@ -157,12 +159,18 @@ final class Ap3CrystalGate1204Cases {
             ctx.getInput().pressKey(o -> o.keyAttack);
             ctx.waitTicks(2);
             ctx.getInput().releaseKey(o -> o.keyAttack);
+            if (hands) {
+                ctx.getInput().holdKey(o -> o.keyUp); // he walks along with W held while the route moves him
+            }
             double maxX = p0[0], zEnd = z;
             double[] last = p0;
             boolean regated = false;
             for (int t = 0; t < 120; t++) {
                 ctx.waitTick();
                 last = pos(ctx);
+                if (hands && t == 25) {
+                    ctx.getInput().releaseKey(o -> o.keyUp);
+                }
                 maxX = Math.max(maxX, last[0]);
                 regated |= t > 5 && onClient(ctx, mc -> ModUnderTest.staticCall(EXEC, "leapGateNode") == g);
             }
