@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T20:30:35",
- "modSource": "lane-quizlearn-1203",
- "modGitSha": "4d3a7a3e3b5148492cb0a10dc29085e466b5fd8d",
+ "generatedAt": "2026-12-03T21:10:17",
+ "modSource": "lane-rcrypt-1203",
+ "modGitSha": "2c01b0b64f39b952836fe0f2a1168d33eb0cc95d",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
