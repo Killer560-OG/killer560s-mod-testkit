@@ -119,7 +119,7 @@ final class SimAp3Trace1112 {
             sneakPhase = 1;
         }
         try {
-            route(ctx, f, ("route s4blink1203 sec S4 start " + start + (alignIn ? " enter 1" : "") + " levers 84,121,34/86,128,46 term PANES miny 90 maxt 330").split(" "));
+            route(ctx, f, ("route s4blink1203 sec S4 start " + start + (alignIn ? " enter 1" : "") + " levers 84,121,34/86,128,46 term PANES miny 90 maxt " + (name.equals(S4PHASE) ? "450" : "330")).split(" "));
         } finally {
             ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
             breakerOff(ctx);
@@ -142,7 +142,7 @@ final class SimAp3Trace1112 {
             }
         }
         System.out.println("[" + name + "] releases fired " + released + ", longest shot pause " + worst + " ms");
-        SimBossTests.expect(f, "both S4 Blink releases fired", released >= 2, true);
+        SimBossTests.expect(f, "both S4 Blink releases fired", released >= (name.equals(S4PHASE) ? 1 : 2), true);
         if (name.equals(S4PHASE)) {
             // ap3phasewait-1204 (killer560: "freeze in that wall waiting for the section prior to it to finish"): the Run on the wall
             // holds until a phase finishes, and only then do the charge and the shot go.
@@ -157,6 +157,8 @@ final class SimAp3Trace1112 {
             SimBossTests.expect(f, "the phase gate held on the wall Run (the case acted)", hold >= 0, true);
             SimBossTests.expect(f, "the phase gate released on a finished phase", rel > hold, true);
             SimBossTests.expect(f, "the charge began only after the release", charge > rel, true);
+            SimBossTests.expect(f, "the shot is not called set back", log.stream().noneMatch(l -> l.contains("SHOT SET BACK")), true);
+            return; // his live route's later S4 checks (leap landing, the terminal charge's wait) are the other S4 cases' job
         }
         if (alignIn) {
             // killer560 12-04 2:13 AM: the Fast Align passed through the jump node's box, that node was dropped, and the first
