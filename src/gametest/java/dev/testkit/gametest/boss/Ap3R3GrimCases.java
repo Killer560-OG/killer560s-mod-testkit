@@ -52,8 +52,8 @@ final class Ap3R3GrimCases {
     }
 
     static void register(Session s) {
-        for (SameTick.Act a : new SameTick.Act[]{null, SameTick.Act.USE, SameTick.Act.SWAP, SameTick.Act.CLICK, SameTick.Act.TP,
-                SameTick.Act.ATTACK}) {
+        for (SameTick.Act a : new SameTick.Act[]{null, SameTick.Act.USE, SameTick.Act.SWAP, SameTick.Act.OPEN_CLICK, SameTick.Act.TP,
+                SameTick.Act.DIG}) {
             String name = "1203-boss-ap3r3-" + (a == null ? "grim" : "same-" + a.name().toLowerCase(Locale.ROOT));
             add(s, name, c -> run(c, a, 1));
         }
@@ -228,6 +228,10 @@ final class Ap3R3GrimCases {
         SameTick st = null;
         try {
             // The arena again, every pick back, as a fresh run of the route finds them; he waits above it.
+            c.onClient(mc -> {
+                Mod.set("ap3.Ap3Config", "setEnabled", false); // a second run starts from a stopped chain
+                return null;
+            });
             park(c);
             c.ctx().waitTicks(5);
             for (String l : fills) {
@@ -256,6 +260,9 @@ final class Ap3R3GrimCases {
             c.check(rest[0] > 0 && rest[1] == 0, "not standing still on the crystal spot at the start");
             if (act != null) {
                 st = SameTickCases.start(c, act, feature, act == SameTick.Act.SWAP ? 3 : 0);
+                if (act == SameTick.Act.DIG) {
+                    st.digAnywhereWhen(() -> true); // his left click every tick, a bare swing where no block is under his crosshair
+                }
             }
             long m1 = LogTap.mark();
             c.onClient(mc -> {
@@ -270,7 +277,7 @@ final class Ap3R3GrimCases {
             double[] fell = null;
             StringBuilder path = new StringBuilder();
             for (int t = 0; t < 450 && arrive < 0; t++) {
-                if (act == SameTick.Act.TP && t % 2 == 0 && t > 0) {
+                if (act == SameTick.Act.TP && t % 15 == 7) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
                 c.ctx().waitTick();
