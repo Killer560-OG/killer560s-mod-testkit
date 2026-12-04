@@ -28,14 +28,14 @@ import java.util.function.Predicate;
  * route's Breaker picks stay in the world and are dug on the way as in 1109-boss-ee3route-grim (setblock air in reach, the
  * client held until the air reaches it). GrimAC must stay silent (Session.test) on the default and experimental configs.
  * <ul>
- *   <li>1203-boss-r1route-grim: the route must cross the window (feet y 119 past x 89.6) with the crouch fired.</li>
+ *   <li>1203-boss-r1route-grim: the route (b25a: crouched fall down the west face, digs z47-49 x89-92, tunnel at y119) must cross the wall, reach the S1 box with the crouch fired and no setback.</li>
  *   <li>1203-boss-r1route-same-&lt;use|swap|dig&gt; (SAME-TICK GRIM CASES): his right click, hotbar swap or dig in the route's ticks;
  *       his packet must share a server tick with AP3's turn / sneak input at least once.</li>
  * </ul>
  */
 final class R1RouteGrim1203Cases {
 
-    private static final Path DIR = Path.of(System.getProperty("user.home"), "killer560s-mod-logs", "ap3finder-1112", "r1route");
+    private static final Path DIR = Path.of(System.getProperty("user.home"), "killer560s-mod-logs", "ap3finder-1112", "r1route-b25a");
     /** AP3's own packets on this route: a sneak/keys input, or a movement packet carrying a look. */
     private static final Predicate<Packet<?>> AP3_TURN_OR_SNEAK = p -> p instanceof ServerboundPlayerInputPacket
             || p instanceof ServerboundMovePlayerPacket m && m.hasRotation();
@@ -48,6 +48,12 @@ final class R1RouteGrim1203Cases {
         s.test("1203-boss-r1route-same-use", c -> run(c, SameTick.Act.USE));
         s.test("1203-boss-r1route-same-swap", c -> run(c, SameTick.Act.SWAP));
         s.test("1203-boss-r1route-same-dig", c -> run(c, SameTick.Act.DIG));
+        s.test("1203-boss-r1route-same-tp", c -> run(c, SameTick.Act.TP));
+        s.test("1203-boss-r1route-same-click", c -> run(c, SameTick.Act.CLICK));
+        s.test("1203-boss-r1route-twice", c -> {
+            run(c, null);
+            run(c, null);
+        });
     }
 
     private static double boxDistSq(double ex, double ey, double ez, BlockPos p) {
@@ -62,9 +68,12 @@ final class R1RouteGrim1203Cases {
         TerminalAuraCases.tp(c, 62.5, 144, 139, 72f);
     }
 
+    private static final java.util.concurrent.atomic.AtomicInteger setbacks = new java.util.concurrent.atomic.AtomicInteger();
     private static final java.util.Set<BlockPos> airWait = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final Consumer<Packet<?>> airIn = p -> {
-        if (p instanceof net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket u && u.getBlockState().isAir()) {
+        if (p instanceof net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket) {
+            setbacks.incrementAndGet();
+        } else if (p instanceof net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket u && u.getBlockState().isAir()) {
             airWait.remove(u.getPos());
         } else if (p instanceof net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket u) {
             u.runUpdates((q, b) -> {
@@ -146,6 +155,7 @@ final class R1RouteGrim1203Cases {
             c.server().command("testkit grimtrig pin");
             c.server().mark();
             long mark = LogTap.mark();
+            setbacks.set(0);
             c.onClient(mc -> {
                 PacketTrace.inTap = airIn;
                 return null;
@@ -159,6 +169,7 @@ final class R1RouteGrim1203Cases {
                 return null;
             });
             int charges = 20;
+            int crouchTicks = 0;
             int recharge = 0;
             java.util.Set<BlockPos> broken = new java.util.HashSet<>();
             int dugAll = 0;
@@ -168,10 +179,14 @@ final class R1RouteGrim1203Cases {
             double minY = 999;
             StringBuilder path = new StringBuilder();
             for (int t = 0; t < 260 && arrive < 0; t++) {
+                if (act == SameTick.Act.TP && t >= 1 && t < 3) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~"); // a teleport accept in AP3's first ticks (Align12LeapCases' window)
+                }
                 c.ctx().waitTick();
                 double[] s = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ(),
                         mc.player.onGround() ? 1 : 0, mc.player.isCrouching() ? 1 : 0});
                 minY = Math.min(minY, s[1]);
+                crouchTicks += s[4] > 0 ? 1 : 0;
                 if (charges < 20 && ++recharge >= 10) {
                     recharge = 0;
                     charges++;
@@ -198,7 +213,7 @@ final class R1RouteGrim1203Cases {
                     airWait.clear();
                 }
                 path.append(String.format(Locale.ROOT, " %d:%.2f,%.2f,%.2f%s%s", t, s[0], s[1], s[2], s[3] > 0 ? "g" : "", s[4] > 0 ? "C" : ""));
-                if (crossed < 0 && s[0] > 89.6 && s[1] > 118.99 && s[1] < 119.55 && Math.abs(s[2] - 36.5) <= 0.25) { // the body inside the window cell
+                if (crossed < 0 && s[0] > 92.5 && s[1] > 118.9 && s[1] < 119.6 && s[2] > 46.9 && s[2] < 50) { // out of the z47-49 stone-brick wall onto the tunnel floor (feet y 119)
                     crossed = t;
                 }
                 if (Math.abs(s[0] - 101) <= 1 && Math.abs(s[2] - 50) <= 1 && Math.abs(s[1] - 115.063) <= 0.5 && s[3] > 0) {
@@ -213,8 +228,8 @@ final class R1RouteGrim1203Cases {
             System.out.println("[r1route] path " + (act == null ? "none" : act) + ":" + path);
             List<String> logs = LogTap.since(mark);
             long crouchFired = logs.stream().filter(l -> l.contains("[AP3]") && l.contains(": crouch ")).count();
-            c.note(String.format(Locale.ROOT, "crossed the window t%d, at the S1 box t%d, lowest y %.2f, picks dug %d, crouch fired %d",
-                    crossed, arrive, minY, dugAll, crouchFired));
+            c.note(String.format(Locale.ROOT, "crossed the wall t%d, at the S1 box t%d, lowest y %.2f, picks dug %d of %d, crouch fired %d, crouched ticks %d, server position packets %d",
+                    crossed, arrive, minY, dugAll, live.size(), crouchFired, crouchTicks, setbacks.get()));
             c.check(lateAir == 0, "fake Breaker: " + lateAir + " air update(s) reached the client late");
             if (st != null) {
                 SameTick s2 = st;
@@ -230,14 +245,14 @@ final class R1RouteGrim1203Cases {
             if (act == null) {
                 // The feature acted: the crouch node fired, the picks were dug and he went through the window.
                 c.check(crouchFired > 0, "the crouch node never fired");
-                c.check(dugAll >= 6, "only " + dugAll + " of the window's 6 picks dug");
-                c.check(crossed >= 0, "never crossed the window (path above)");
+                c.check(dugAll >= live.size(), "only " + dugAll + " of the wall's " + live.size() + " picks dug");
+                c.check(crouchTicks > 0, "never crouched");
+                c.check(crossed >= 0, "never crossed the wall (path above)");
+                c.check(arrive >= 0, "not at the S1 box within 260 ticks (path above)");
+                c.check(setbacks.get() == 0, "the server sent " + setbacks.get() + " position packet(s) (a setback) on the route");
                 c.check(stops.isEmpty(), "AP3 stopped on the route: " + stops);
-                if (arrive < 0) {
-                    c.note("not at the S1 box within 260 ticks (the Grim map is the sim dump with approximate stair shapes)");
-                }
             } else if (crossed < 0) {
-                c.note("route outcome under his " + act + " (not required): never crossed the window");
+                c.note("route outcome under his " + act + " (not required): never crossed the wall");
             }
         } finally {
             if (st != null) {
