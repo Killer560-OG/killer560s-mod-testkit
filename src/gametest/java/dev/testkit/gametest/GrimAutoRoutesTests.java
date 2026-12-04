@@ -624,7 +624,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 // blink-autocatchup-1204: the tick-start catch-up (BlinkCharge.catchUpForAuto(true)) must not send held answers
                 // after a dig/use/swap/click sent since his last move (GrimAC Post). Wire-asserted: no pong between his
-                // action and the next move/tick end.
+                // action and the next move/tick end. Rows: 1204-autocatch-tickstart-use, 1204-autocatch-tickstart-attack,
+                // 1204-autocatch-tickstart-swap, 1204-autocatch-tickstart-click.
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP,
                         dev.testkit.gametest.SameTick.Act.CLICK)) {
