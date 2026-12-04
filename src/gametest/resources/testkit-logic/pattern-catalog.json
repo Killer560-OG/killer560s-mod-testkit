@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-04T10:25:32",
- "modSource": "lane-acperfect-ticks-1204",
- "modGitSha": "62ae832ee6b8d3265d7baa57983b7dfc77fb1f2b",
+ "generatedAt": "2026-12-04T10:54:13",
+ "modSource": "lane-ac-origin-failures-1204",
+ "modGitSha": "a81eba822fedbfb41b7ccac933989aa7d7a8358a",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
