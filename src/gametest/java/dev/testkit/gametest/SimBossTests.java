@@ -1241,6 +1241,10 @@ public class SimBossTests implements FabricClientGameTest {
         expect(f, "P4 spawn on the captured platform (y 64), on ground", Math.abs(p4[0] - 64) < 0.01 && p4[1] == 1, true);
     }
 
+    private static boolean lamp(net.minecraft.world.level.block.state.BlockState b) {
+        return b.is(net.minecraft.world.level.block.Blocks.SEA_LANTERN) || b.is(net.minecraft.world.level.block.Blocks.BLUE_TERRACOTTA);
+    }
+
     /** {differing cells, lava cells in the capture, x y z of a falling lava cell}; each kind of difference is printed. Fluid cells only when asked. */
     private static int[] diff(ClientGameTestContext ctx, Object cap, boolean fluidOnly) {
         return diff(ctx, cap, fluidOnly, 0, 255);
@@ -1274,6 +1278,9 @@ public class SimBossTests implements FabricClientGameTest {
                         fx = pos.getX(); fy = pos.getY(); fz = pos.getZ();
                         fall = !want.getFluidState().isSource();
                     }
+                }
+                if (yFrom > 0 && lamp(got) && lamp(want)) {
+                    continue; // the Lights lamps (sea lantern / blue terracotta) follow the puzzle, not the capture
                 }
                 if (got == want || fluidOnly && got.getFluidState().isEmpty() && want.getFluidState().isEmpty()) {
                     continue;
