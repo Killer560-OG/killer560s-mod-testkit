@@ -198,7 +198,7 @@ final class R1RouteGrim1203Cases {
                     airWait.clear();
                 }
                 path.append(String.format(Locale.ROOT, " %d:%.2f,%.2f,%.2f%s%s", t, s[0], s[1], s[2], s[3] > 0 ? "g" : "", s[4] > 0 ? "C" : ""));
-                if (crossed < 0 && s[0] > 89.6 && Math.abs(s[1] - 119) < 0.05 && Math.abs(s[2] - 36.5) < 0.25) {
+                if (crossed < 0 && s[0] > 89.6 && s[1] > 118.99 && s[1] < 119.55 && Math.abs(s[2] - 36.5) <= 0.25) { // the body inside the window cell
                     crossed = t;
                 }
                 if (Math.abs(s[0] - 101) <= 1 && Math.abs(s[2] - 50) <= 1 && Math.abs(s[1] - 115.063) <= 0.5 && s[3] > 0) {
@@ -219,7 +219,12 @@ final class R1RouteGrim1203Cases {
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
-                SameTickCases.judge(c, s2, "route 1 turns and crouch");
+                if (act == SameTick.Act.DIG) {
+                    // his dig turns the body (HandDigAim) and that look rides the same tick by design: both must reach the wire
+                    SameTick.judge(c, s2, "route 1 turns and crouch", SameTick.Expect.ACTED);
+                } else {
+                    SameTickCases.judge(c, s2, "route 1 turns and crouch");
+                }
             }
             List<String> stops = logs.stream().filter(l -> l.contains("[AP3] Stopped:") && !l.contains("test over")).toList();
             if (act == null) {
