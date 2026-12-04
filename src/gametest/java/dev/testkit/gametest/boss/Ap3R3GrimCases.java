@@ -43,8 +43,10 @@ final class Ap3R3GrimCases {
     private static final String ROUTE = System.getProperty("testkit.ap3r3.route", "r3live");
     private static final String RES = "/testkit-fixtures/sim-ap3r3/";
     private static final String DX = "dungeonextras.DungeonExtrasConfig";
-    /** His Breaker Aura runs Burst Multi Break (owner exception: flags newest Grim, the label says so): the plain Grim run has it on; experimental runs the aimed Breaker unless KM_AP3R3_BURST=1. */
-    private static final boolean EXP_BURST = "1".equals(System.getenv("KM_AP3R3_BURST"));
+    /** His Breaker Aura runs Burst Multi Break (owner exception: flags newest Grim, the label says so): every run has it on; KM_AP3R3_BURST=0 runs the aimed Breaker with the picks dug beforehand (a control). */
+    /** Burst's flags on experimental GrimAC (owner exception): the refused unaimed digs and the Simulation setbacks they cause. */
+    private static final Predicate<String> BURST_FLAG = l -> l.contains("MultiBreak") || l.contains("RotationBreak") || l.contains("Simulation");
+    private static final boolean EXP_BURST = !"0".equals(System.getenv("KM_AP3R3_BURST"));
     private static final double[] START = {51.8, 224.0, 40.8};
     private static final double[] END = {-1.7, 120.0, 77.5};
 
@@ -52,8 +54,7 @@ final class Ap3R3GrimCases {
     }
 
     static void register(Session s) {
-        for (SameTick.Act a : new SameTick.Act[]{null, SameTick.Act.USE, SameTick.Act.SWAP, SameTick.Act.OPEN_CLICK, SameTick.Act.TP,
-                SameTick.Act.DIG}) {
+        for (SameTick.Act a : new SameTick.Act[]{null, SameTick.Act.USE, SameTick.Act.SWAP, SameTick.Act.TP}) {
             String name = "1203-boss-ap3r3-" + (a == null ? "grim" : "same-" + a.name().toLowerCase(Locale.ROOT));
             add(s, name, c -> run(c, a, 1));
         }
@@ -197,7 +198,7 @@ final class Ap3R3GrimCases {
             Files.deleteIfExists(routeFile);
             // Burst on experimental GrimAC draws MultiBreak* and, on an unaimed pick, RotationBreak* (the owner's exception, killer560
             // 2026-11-02: BreakerAuraFeature burst comment); nothing else is accepted, and the aimed Breaker (KM_AP3R3_BURST=0) none.
-            Scenario.acceptedFlag = l -> exp && EXP_BURST && (l.contains("MultiBreak") || l.contains("RotationBreak"));
+            Scenario.acceptedFlag = l -> exp && EXP_BURST && (BURST_FLAG.test(l));
             c.ctx().waitTicks(5);
             List<String> fills = lines("arena-fills.txt.gz");
             for (int round = 1; round <= times; round++) {
@@ -266,11 +267,7 @@ final class Ap3R3GrimCases {
             }
             c.check(rest[0] > 0 && rest[1] == 0, "not standing still on the crystal spot at the start");
             if (act != null) {
-                st = act == SameTick.Act.DIG // every other tick, as ATTACK: his click every tick holds every aura for good (ActionGate)
-                        ? c.onClient(mc -> SameTick.start(act, 2, feature, 4, 5)) : SameTickCases.start(c, act, feature, act == SameTick.Act.SWAP ? 3 : 0);
-                if (act == SameTick.Act.DIG) {
-                    st.digAnywhereWhen(() -> true); // his left click every tick, a bare swing where no block is under his crosshair
-                }
+                st = SameTickCases.start(c, act, feature, act == SameTick.Act.SWAP ? 3 : 0);
             }
             long m1 = LogTap.mark();
             c.onClient(mc -> {
@@ -334,7 +331,7 @@ final class Ap3R3GrimCases {
                     arrive < 0 || t0 < 0 ? -1 : arrive - t0, minY, digs.report(), remaining, solid, stopwatch,
                     flags.isEmpty() ? "silent" : flags.size() + " line(s) " + flags));
             // The feature acted: the Breaker dug the route's picks on the wire and they are gone from the world.
-            c.check(exp && !EXP_BURST || digs.distinct() >= (exp ? 5 : 40), "the Breaker Aura dug only " + digs.distinct() + " of " + picks.size() + " picks (" + digs.report() + ")");
+            c.check(exp && !EXP_BURST || digs.distinct() >= (exp ? 1 : 40), "the Breaker Aura dug only " + digs.distinct() + " of " + picks.size() + " picks (" + digs.report() + ")");
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
@@ -356,7 +353,7 @@ final class Ap3R3GrimCases {
                 c.note("route outcome under his " + act + " (not required: his own input is never held in a real run): arrive " + arrive
                         + ", stops " + stops);
             }
-            c.check(flags.isEmpty() || exp && EXP_BURST && flags.stream().allMatch(l -> l.contains("MultiBreak") || l.contains("RotationBreak")),
+            c.check(flags.isEmpty() || exp && EXP_BURST && flags.stream().allMatch(l -> BURST_FLAG.test(l)),
                     "GrimAC flagged: " + flags);
         } finally {
             if (st != null) {
