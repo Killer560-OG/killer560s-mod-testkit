@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-04T06:39:48",
- "modSource": "lane-blink-autocatchup-1204",
- "modGitSha": "66ab3a05f72c9599d5655b91b0e185dfb9e40057",
+ "generatedAt": "2026-12-04T07:21:30",
+ "modSource": "lane-ap3r1-grim-install-1203",
+ "modGitSha": "d19bbd6cab0774efdf263cb547d739a41ed16b15",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
