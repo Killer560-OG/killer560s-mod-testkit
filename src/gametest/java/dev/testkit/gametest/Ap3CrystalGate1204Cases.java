@@ -29,10 +29,12 @@ final class Ap3CrystalGate1204Cases {
         if (!Ap3Crystal1109Cases.cheatBuild()) {
             dev.testkit.gametest.Scenario.skipped("1204-ap3-crystalgate-holds", "AP3 is cheat-only (legit jar)");
             dev.testkit.gametest.Scenario.skipped("1204-ap3-crystalgate-entity", "AP3 is cheat-only (legit jar)");
+            dev.testkit.gametest.Scenario.skipped("1204-ap3-fwdback", "AP3 is cheat-only (legit jar)");
             return;
         }
         s.test("1204-ap3-crystalgate-holds", c -> hold(c, false));
         s.test("1204-ap3-crystalgate-entity", c -> hold(c, true));
+        s.test("1204-ap3-fwdback", Ap3CrystalGate1204Cases::fwdBack);
     }
 
     private static void line(Session c, int n) {
@@ -100,6 +102,75 @@ final class Ap3CrystalGate1204Cases {
             }
             c.note(String.format(Locale.ROOT, "after phase 2: x %.3f (align point %.3f)", endX, alignX));
             c.check(Math.abs(endX - alignX) <= 0.05, "the align behind the gate never ran after the release");
+        } finally {
+            onClient(ctx, mc -> {
+                Ap3RuntimeTests.staticCallStop();
+                return null;
+            });
+            clear(ctx);
+        }
+    }
+
+    /**
+     * ap3fwdback-1204 (killer560's route 3 start): Fast Align A and a stopwatch-less pad, Run G (crystals:2) on the same
+     * spot, Fast Align B 1.5 blocks ahead (wait 100 ms), Run C on B. He clicks the wait away, runs ahead, B aligns him,
+     * and then C must run: no node behind him may pull him back to the pad (A fired from 1.5 blocks out and C was lost).
+     */
+    private static void fwdBack(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        double z = Ap3RuntimeTests.lane();
+        double px = LANE_X0 + 10.5, bx = px + 1.5;
+        clear(ctx);
+        try {
+            Object a = node("FAST_ALIGN", px, z, 0f, 0f, 1.0, 1.0);
+            Object g = node("RUN", px, z, -90f, 0f, 0.5, 0.5);
+            set(g, "crystalWait", 2);
+            Object b = node("FAST_ALIGN", bx, z, 0f, 0f, 1.0, 1.0);
+            set(b, "waitAfterMs", 100);
+            Object run = node("RUN", bx, z, -11.25f, 0f, 0.6, 0.6);
+            onClient(ctx, mc -> {
+                ModUnderTest.staticCall(EXEC, "stop", new Class<?>[]{String.class}, new Object[]{"test lane"});
+                ModUnderTest.staticCall(Ap3RuntimeTests.FEATURE, "setForceDungeon", new Class<?>[]{boolean.class}, new Object[]{true});
+                Ap3RuntimeTests.setChain();
+                return null;
+            });
+            c.server().command("kill @e[type=item]");
+            c.server().command("item replace entity @p hotbar.0 with minecraft:air");
+            Ap3RuntimeTests.jumpTo(c, LANE_X0 + 0.5, Ap3RuntimeTests.FLOOR + 1, z, "-90 0", LANE_X0 - 8, LANE_X0 + 48 + 8);
+            ctx.waitTicks(5);
+            onClient(ctx, mc -> {
+                Ap3RuntimeTests.setChain(a, g, b, run);
+                return null;
+            });
+            ctx.waitTicks(2);
+            ctx.getInput().holdKey(o -> o.keyUp);
+            for (int i = 0; i < 80 && !onClient(ctx, mc -> ModUnderTest.staticCall(EXEC, "leapGateNode") == g); i++) {
+                ctx.waitTick();
+            }
+            ctx.getInput().releaseKey(o -> o.keyUp);
+            c.check(onClient(ctx, mc -> ModUnderTest.staticCall(EXEC, "leapGateNode") == g), "the crystal gate never held on the pad");
+            ctx.waitTicks(20);
+            double[] p0 = pos(ctx);
+            c.check(Math.abs(p0[0] - px) < 0.3, String.format(Locale.ROOT, "he left the pad while the gate held (x %.3f)", p0[0]));
+            ctx.getInput().pressKey(o -> o.keyAttack);
+            ctx.waitTicks(2);
+            ctx.getInput().releaseKey(o -> o.keyAttack);
+            double maxX = p0[0], zEnd = z;
+            double[] last = p0;
+            boolean regated = false;
+            for (int t = 0; t < 120; t++) {
+                ctx.waitTick();
+                last = pos(ctx);
+                maxX = Math.max(maxX, last[0]);
+                regated |= t > 5 && onClient(ctx, mc -> ModUnderTest.staticCall(EXEC, "leapGateNode") == g);
+            }
+            c.note(String.format(Locale.ROOT, "after the click: max x %.3f (B at %.3f), end (%.3f, %.3f), pad %.3f, gate held again %b",
+                    maxX, bx, last[0], last[1], px, regated));
+            c.check(maxX > bx - 0.3, "he never ran ahead to the second align");
+            c.check(Math.hypot(last[0] - px, last[1] - z) > 2.5,
+                    String.format(Locale.ROOT, "he ended %.2f blocks from the pad: pulled back, the Run behind the second align never ran",
+                            Math.hypot(last[0] - px, last[1] - z)));
+            c.check(!regated, "the crystal gate held again after the click skipped it");
         } finally {
             onClient(ctx, mc -> {
                 Ap3RuntimeTests.staticCallStop();
