@@ -168,7 +168,7 @@ final class SimS3Verify1201 {
         long held0 = (Long) ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "pauseHeldTicks");
         System.setProperty("km.term.ticks", "8");
         try {
-            runPair(ctx, f, "s3-hisnow.route.txt");
+            runPair(ctx, f, "s3-hispair.route.txt");
         } finally {
             System.clearProperty("km.term.ticks");
         }
