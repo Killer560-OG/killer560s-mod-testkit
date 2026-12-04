@@ -297,7 +297,7 @@ final class Ap3R3GrimCases {
             c.ctx().waitTicks(10);
             List<String> logs = LogTap.since(m1);
             List<String> stopwatch = logs.stream().filter(l -> l.toLowerCase(Locale.ROOT).contains("stopwatch")).toList();
-            List<String> solid = c.onClient(mc -> picks.stream().filter(q -> !mc.level.getBlockState(q).isAir())
+            List<String> solid = c.onClient(mc -> picks.stream().filter(q -> !mc.level.getBlockState(q).isAir() && mc.level.getBlockState(q).getFluidState().isEmpty())
                     .map(q -> q.toShortString() + " " + mc.level.getBlockState(q).getBlock()).toList());
             int remaining = solid.size();
             List<String> flags = c.scenario().flags();
