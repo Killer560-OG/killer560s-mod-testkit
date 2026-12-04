@@ -788,7 +788,10 @@ public class BreakerAuraTests implements FabricClientGameTest {
                                 if (inreach) {
                                     ctx.waitTicks(5);
                                     ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(CONFIG), "setBreakerAuraEnabled", true));
-                                    ctx.waitTicks(35);
+                                    // each break that comes back sends the held answers, so the bank refills once the wall is down
+                                    for (int i = 0; i < 120 && ctx.computeOnClient(mc -> ((Number) dev.testkit.gametest.mod.Mod.staticCall("blink.BlinkCharge", "banked")).longValue()) < 20; i++) {
+                                        ctx.waitTicks(1);
+                                    }
                                 } else {
                                     ctx.waitTicks(40);
                                 }
