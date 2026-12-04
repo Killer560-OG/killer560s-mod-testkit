@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Dungeons Autopilot fixes from his 11-22 F7 runs (apfix-1123):
@@ -48,7 +49,15 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     private static final String AFTER = "1203-sim-ap-afterblood";
     /** ap-unknown-rotation-1202: a routed room whose rotation is not known yet is gone to first, then its route runs. */
     private static final String UNKROT = "1203-sim-ap-unknown-rotation";
-    private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF, AFTER, UNKROT);
+    /**
+     * acperfect-1204 (his 12-03 Buttons go-back, 16:00:16): the walk node is roofed over three blocks thick in a 7x7 square,
+     * so the planner can only land near it, more than 2 blocks off. That landing is where the plan ends: no second warp
+     * onto the same goal (origin warped again twice, "already there", about 2 s).
+     */
+    private static final String WALK_NEAR = "1204-sim-ap-walkgap-near";
+    private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF, AFTER, UNKROT, WALK_NEAR);
+    /** The walk node of the last {@link #twoNodeRoute}. */
+    private static BlockPos lastWalkNode;
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String AP = "com.killer560.hub.autosecret.Autopilot";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
@@ -162,7 +171,10 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             row(HOLD, ctx.computeOnClient(SimApFix1123Tests::holdCase));
         }
         if (Scenario.named(WALK)) {
-            walkCase(ctx);
+            walkCase(ctx, WALK, null);
+        }
+        if (Scenario.named(WALK_NEAR)) {
+            walkCase(ctx, WALK_NEAR, Scenario.named(WALK) ? lastWalkRoom : null);
         }
         Set<String> used = new HashSet<>();
         if (Scenario.named(BELOW)) {
@@ -888,7 +900,10 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     }
 
     /** A two-node path-less route in one reachable room, with a walk between the nodes; Auto Secret runs it. */
-    private static void walkCase(ClientGameTestContext ctx) {
+    private static String lastWalkRoom;
+
+    private static void walkCase(ClientGameTestContext ctx, String name, String skipRoom) {
+        boolean near = name.equals(WALK_NEAR);
         String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
         int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
                 "currentRoom", new Class<?>[]{}, new Object[]{}));
@@ -898,7 +913,8 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         rooms.sort((a, b) -> Integer.compare(b.unfound(), a.unfound()));
         for (SimAutoSecretTests.Room r : rooms) {
             if (!r.reachable() || r.id() == here || r.unfound() <= 0 || r.name().equals("Unknown") || r.name().equals(preBlood)
-                    || !SimAutoSecretTests.pathsOut(r) || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(r.type())) {
+                    || !SimAutoSecretTests.pathsOut(r) || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(r.type())
+                    || r.name().equals(skipRoom)) {
                 continue;
             }
             route = ctx.computeOnClient(mc -> twoNodeRoute(r));
@@ -908,8 +924,13 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             }
         }
         if (room == null) {
-            row(WALK, "FAIL|no reachable room on this floor has two standable blocks 6+ apart in its main tile");
+            row(name, "FAIL|no reachable room on this floor has two standable blocks 6+ apart in its main tile");
             return;
+        }
+        lastWalkRoom = room;
+        BlockPos goal = lastWalkNode;
+        if (near) {
+            roofOver(ctx, goal);
         }
         Map<String, JsonObject> routes = new HashMap<>();
         routes.put(room, route);
@@ -921,6 +942,9 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         boolean second = false;
         boolean finished = false;
         boolean gaveUp = false;
+        int farRetries = 0;
+        int farStops = 0;
+        String far = "";
         for (int t = 0; t < 20 * 90 && !finished && !gaveUp && Boolean.TRUE.equals(started); t += 5) {
             ctx.waitTicks(5);
             for (String l : LogTap.since(mark)) {
@@ -930,9 +954,37 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 gaveUp |= l.contains("[AutoSecret] route " + target + " waits for a walk")
                         || l.contains("[AutoSecret] route " + target + ": the warp onto its next node failed");
             }
+            if (near) {
+                // Counted over the whole log so far each time: the last pass's counts stand.
+                farRetries = 0;
+                farStops = 0;
+                for (String l : LogTap.since(mark)) {
+                    java.util.regex.Matcher m = RETRY.matcher(l);
+                    if (m.find() && Math.max(Math.abs(Integer.parseInt(m.group(1)) - goal.getX()), Math.max(
+                            Math.abs(Integer.parseInt(m.group(2)) - 1 - goal.getY()),
+                            Math.abs(Integer.parseInt(m.group(3)) - goal.getZ()))) > 2) {
+                        farRetries++;
+                        far = l.substring(l.indexOf("walk gap"));
+                    }
+                    java.util.regex.Matcher s = STOP.matcher(l);
+                    if (s.find() && Integer.parseInt(s.group(1)) > 2) {
+                        farStops++;
+                        far = l.substring(l.indexOf("walk gap"));
+                    }
+                }
+            }
         }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
                 new Object[]{"test over", true}));
+        if (near) {
+            // The feature acted: a landing more than 2 blocks off the goal was seen (a stop or a retry), and none warped again.
+            boolean ok = Boolean.TRUE.equals(started) && warped && farRetries + farStops > 0 && farRetries == 0;
+            row(name, (ok ? "PASS" : "FAIL") + "|route in " + room + ", walk node " + goal.toShortString() + " roofed over:"
+                    + " started " + started + ", warped onto it " + warped + ", landings >2 blocks off that warped again "
+                    + farRetries + " (want 0), that stopped there " + farStops + ", route finished " + finished + ", given up "
+                    + gaveUp + "; last: " + far);
+            return;
+        }
         boolean pass = Boolean.TRUE.equals(started) && warped && second && finished && !gaveUp;
         row(WALK, (pass ? "PASS" : "FAIL") + "|route in " + room + " (start node, then a node across the room): started "
                 + started + ", warped onto the walk node " + warped + ", node #2 fired " + second + ", route finished "
@@ -966,6 +1018,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         if (a == null || b == null) {
             return null;
         }
+        lastWalkNode = b;
         try {
             Object frame = Class.forName(FRAME).getConstructor(String.class, int.class, int.class, int.class)
                     .newInstance(r.name(), cr[0], cr[1], cr[2]);
@@ -993,6 +1046,34 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         } catch (ReflectiveOperationException e) {
             return null;
         }
+    }
+
+    private static final java.util.regex.Pattern RETRY = java.util.regex.Pattern.compile(
+            "walk gap warp landed at (-?\\d+), (-?\\d+), (-?\\d+), not on .* - warping again");
+    private static final java.util.regex.Pattern STOP = java.util.regex.Pattern.compile(
+            "walk gap warp landed at -?\\d+, -?\\d+, -?\\d+, (\\d+) block\\(s\\) off");
+
+    /** Stone three thick over a 7x7 square at head height over {@code node}: nothing there or beside it can be landed on. */
+    private static void roofOver(ClientGameTestContext ctx, BlockPos node) {
+        AtomicBoolean done = new AtomicBoolean();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            var key = mc.level.dimension();
+            server.execute(() -> {
+                var level = server.getLevel(key);
+                for (int dx = -3; dx <= 3; dx++) {
+                    for (int dz = -3; dz <= 3; dz++) {
+                        for (int dy = 2; dy <= 4; dy++) {
+                            level.setBlock(node.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+                        }
+                    }
+                }
+                done.set(true);
+            });
+        });
+        ctx.waitFor(mc -> done.get(), 200);
+        ctx.waitTicks(10);
+        System.out.println("[" + WALK_NEAR + "] roofed over " + node.toShortString() + " (7x7, y+2..y+4)");
     }
 
     private static BlockPos inTile(BlockPos centre, Vec3 near) {
