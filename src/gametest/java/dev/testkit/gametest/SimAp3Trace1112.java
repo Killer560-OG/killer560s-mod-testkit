@@ -46,10 +46,11 @@ final class SimAp3Trace1112 {
      * nothing more to drive"), and it is no start he has. killer560 12-02 8 PM: the S4 sim start stands on the ground, not in
      * the air (s4start-ground-1202); S3-BRIEF S4: "start 54.5,115.0625,50.5 on the ground".
      */
-    static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot";
+    static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot", S4ALIGNIN = "1204-sim-s4-alignin";
     private static final java.util.regex.Pattern PAUSED = java.util.regex.Pattern.compile("charge SHOT paused ([0-9]+) ms");
 
     static void runS4Blink(ClientGameTestContext ctx, List<String> f, String name, String start) throws Exception {
+        boolean alignIn = name.equals(S4ALIGNIN); // s4lava-1204: he warps in at his live landing; its Fast Align crosses the jump node's box
         Files.createDirectories(DIR);
         for (String e : new String[]{"json", "picks"}) {
             try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-s4/s4blink." + (e.equals("json") ? "route.txt" : e))) {
@@ -65,7 +66,7 @@ final class SimAp3Trace1112 {
         verifyTrace = "s4blink1203";
         s4Ping = true; // his 40 ms ping, put on in route() once begin() has the connection
         try {
-            route(ctx, f, ("route s4blink1203 sec S4 start " + start + " levers 84,121,34/86,128,46 term PANES miny 90 maxt 330").split(" "));
+            route(ctx, f, ("route s4blink1203 sec S4 start " + start + (alignIn ? " enter 1" : "") + " levers 84,121,34/86,128,46 term PANES miny 90 maxt 330").split(" "));
         } finally {
             ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
             breakerOff(ctx);
@@ -83,6 +84,20 @@ final class SimAp3Trace1112 {
         }
         System.out.println("[" + name + "] releases fired " + released + ", longest shot pause " + worst + " ms");
         SimBossTests.expect(f, "both S4 Blink releases fired", released >= 2, true);
+        if (alignIn) {
+            // killer560 12-04 2:13 AM: the Fast Align passed through the jump node's box, that node was dropped, and the first
+            // release ran into the wall and out the side into the lava (end z 44.6 at y 112.7; right: 71.5, 113.0, 47.7).
+            java.util.regex.Pattern end = java.util.regex.Pattern.compile("blinkrelease #[0-9]+: fired [0-9]+ tick\\(s\\), moved [0-9.]+ blocks from \\([^)]*\\) to \\(([0-9.]+), ([0-9.]+), ([0-9.]+)\\)");
+            double[] e1 = null;
+            for (String l : log) {
+                java.util.regex.Matcher m = end.matcher(l);
+                if (e1 == null && m.find()) {
+                    e1 = new double[]{Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2)), Double.parseDouble(m.group(3))};
+                }
+            }
+            System.out.println("[" + name + "] first release ended at " + (e1 == null ? "none" : e1[0] + ", " + e1[1] + ", " + e1[2]));
+            SimBossTests.expect(f, "the first S4 release ends on the platform, not in the lava", e1 != null && e1[0] > 68 && e1[1] > 112.5 && e1[2] > 46.5, true);
+        }
         SimBossTests.expect(f, "his leap landed (the S4 stopwatch stopped)", log.stream().anyMatch(l -> l.contains("Stopwatch s4:")), true);
         SimBossTests.expect(f, "the leap's teleport is not called a shot set back", log.stream().noneMatch(l -> l.contains("SHOT SET BACK")), true);
         SimBossTests.expect(f, "no shot pause for the Breaker's walls runs 200 ms (longest " + worst + ")", worst < 200, true);
@@ -1004,6 +1019,12 @@ final class SimAp3Trace1112 {
         }
         chargingAtStart = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "isActive")));
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", true));
+        if ("1".equals(opt(p, "enter", "0"))) { // the boxes he starts in count as entered: step out and back in, as his warp chain does
+            ctx.waitTicks(2);
+            SimBossTests.command(ctx, String.format(Locale.ROOT, "tp @p %s %s %s %s %s", at[0], at[1], at[2] + 4, at[3], at[4]));
+            ctx.waitTicks(1);
+            SimBossTests.command(ctx, String.format(Locale.ROOT, "tp @p %s %s %s %s %s", at[0], at[1], at[2], at[3], at[4]));
+        }
         if (verify && !s4Alone) {
             SimS3Verify1201.arm(ctx, mark);
         }
