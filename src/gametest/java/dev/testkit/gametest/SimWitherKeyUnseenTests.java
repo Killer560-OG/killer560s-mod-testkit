@@ -787,7 +787,14 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
     private static void judgePreopen(List<String> failures, String label, long mark, int cell, boolean clickedFirst, int airTick,
                                      int goTick, int openLogTick, int decideTick, int shiftAtAir, int usesWhileShut) {
         List<String> lines = LogTap.since(mark);
-        boolean noKey = lines.stream().anyMatch(l -> l.contains("waiting at the wither door at cell " + cell + ": no wither key"));
+        // A "no wither key" said before the barriers reached him is fair; he must not stay on it once they stand.
+        int lastNoKey = -1;
+        int lastOpening = -1;
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).contains("waiting at the wither door at cell " + cell + ": no wither key")) lastNoKey = i;
+            if (lines.get(i).contains("the wither door at cell " + cell + " is opening (")) lastOpening = i;
+        }
+        boolean noKey = lastNoKey > lastOpening;
         long clicks = lines.stream().filter(l -> l.contains("opening the wither door at cell " + cell + " (click")).count();
         println(label + ": door " + cell + " air t=" + airTick + ", next warp t=" + goTick + ", open seen t=" + openLogTick
                 + ", decided t=" + decideTick + ", sneak heard at the air " + shiftAtAir + ", \"no wither key\" " + noKey
@@ -802,7 +809,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             return;
         }
         if (noKey) {
-            failures.add(label + ": he waited at door " + cell + " saying \"no wither key\" while it was already opening");
+            failures.add(label + ": he waited at door " + cell + " saying \"no wither key\" and never took it as opening");
         }
         if (clicks != 0) {
             failures.add(label + ": door " + cell + " opening on its own was clicked " + clicks + " time(s)");
