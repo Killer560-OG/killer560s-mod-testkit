@@ -175,7 +175,11 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             walkCase(ctx, WALK, null);
         }
         if (Scenario.named(WALK_NEAR)) {
-            walkCase(ctx, WALK_NEAR, Scenario.named(WALK) ? lastWalkRoom : null);
+            nearTried.clear();
+            if (Scenario.named(WALK)) {
+                nearTried.add(lastWalkRoom);
+            }
+            walkCase(ctx, WALK_NEAR, null);
         }
         Set<String> used = new HashSet<>();
         if (Scenario.named(BELOW)) {
@@ -902,6 +906,8 @@ public class SimApFix1123Tests implements FabricClientGameTest {
 
     /** A two-node path-less route in one reachable room, with a walk between the nodes; Auto Secret runs it. */
     private static String lastWalkRoom;
+    /** Rooms the near case already used (its own tries, and the plain case's room). */
+    private static final Set<String> nearTried = new HashSet<>();
 
     private static void walkCase(ClientGameTestContext ctx, String name, String skipRoom) {
         boolean near = name.equals(WALK_NEAR);
@@ -915,7 +921,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         for (SimAutoSecretTests.Room r : rooms) {
             if (!r.reachable() || r.id() == here || r.unfound() <= 0 || r.name().equals("Unknown") || r.name().equals(preBlood)
                     || !SimAutoSecretTests.pathsOut(r) || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(r.type())
-                    || r.name().equals(skipRoom)) {
+                    || r.name().equals(skipRoom) || (near && nearTried.contains(r.name()))) {
                 continue;
             }
             route = ctx.computeOnClient(mc -> twoNodeRoute(r));
@@ -977,6 +983,14 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
                 new Object[]{"test over", true}));
+        if (near && farRetries + farStops == 0 && finished && nearTried.size() < 3) {
+            // The warp still reached the node inside its shell (a way in the shell missed): the setup did not take, so the
+            // feature had nothing to act on. Another room, at most three.
+            System.out.println("[" + WALK_NEAR + "] " + room + ": the warp reached the boxed-in node, trying another room");
+            nearTried.add(room);
+            walkCase(ctx, name, null);
+            return;
+        }
         if (near) {
             // The feature acted: a landing more than 2 blocks off the goal was seen (a stop or a retry), and none warped again.
             boolean ok = Boolean.TRUE.equals(started) && warped && farRetries + farStops > 0 && farRetries == 0;
