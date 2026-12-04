@@ -137,6 +137,15 @@ final class HxLuck1102Cases {
     /** A one-health, no-AI husk named like a Hypixel mob, 2.2 blocks in front of him; returns its client entity id. */
     private static int summon(Session c, String name, String tag) {
         c.server().command("kill @e[type=minecraft:husk]");
+        // A dying husk stays pickable for ~20 ticks and would take the next swing: wait until the client has dropped it.
+        c.waitUntil("the old husk left the client", mc -> {
+            for (Entity e : mc.level.entitiesForRendering()) {
+                if (e.getType() == net.minecraft.world.entity.EntityType.HUSK) {
+                    return false;
+                }
+            }
+            return true;
+        }, 60);
         c.server().command("execute as @p at @s rotated ~ 0 run summon minecraft:husk ^ ^ ^2.2 {NoAI:1b,Silent:1b,"
                 + "PersistenceRequired:1b,CustomNameVisible:1b,CustomName:\"" + name + "\",Health:1.0f,"
                 + "attributes:[{id:\"minecraft:max_health\",base:1.0d}],Tags:[\"" + tag + "\"]}");
