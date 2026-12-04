@@ -47,6 +47,54 @@ final class HxSplitChat1102Cases {
         s.test("1102-splitchat-core0ticks", c -> coreZero(c, true));
         s.test("1104-logic-core-dead", HxSplitChat1102Cases::coreDead);
         s.test("1201-split300-line", HxSplitChat1102Cases::score300);
+        s.test("1204-splits-hud-draws", HxSplitChat1102Cases::hudDraws);
+    }
+
+    // ---- the HUD draws through a whole run (splitshud-1204) ---------------------------------------------------------
+
+    /** The split lines of a real F7 run as Hypixel sends them (killer560's log, 12-04 3:39 PM): the HUD element must draw at
+     *  every stage, in game, with his config (Lagless Times, Tick Counting, Core Entry). */
+    private static void hudDraws(Session c) {
+        try (Settings set = new Settings(c).with(SPLIT_CFG, "Enabled", true).with(SPLIT_CFG, "LaglessTimes", true)
+                .with(SPLIT_CFG, "TickCounting", true).with(SPLIT_CFG, "CoreEntryTimes", true)
+                .with(SPLIT_CFG, "CoreEntryOnlySlowest", true).with(SPLIT_CFG, "CoreEntrySlowestHud", true)) {
+            dungeon(c);
+            c.onClient(mc -> Mod.staticCall("hud.HudSeen", "forget", "split_timers"));
+            long t0 = System.currentTimeMillis() - 200_000L;
+            String[][] stages = {
+                    {"before the run", null},
+                    {"Mort", "[NPC] Mort: Here, I found this map when I first entered the dungeon."},
+                    {"blood open", "[BOSS] The Watcher: Ah, we meet again. As I foresaw..."},
+                    {"watcher mobs", "[BOSS] The Watcher: Let's see how you can handle this."},
+                    {"portal entry", "[BOSS] The Watcher: You have proven yourself. You may pass."},
+                    {"Maxor", "[BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!"},
+                    {"Storm", "[BOSS] Storm: Pathetic Maxor, just like expected."},
+                    {"Goldor", "[BOSS] Goldor: Who dares trespass into my domain?"},
+                    {"core", "The Core entrance is opening!"},
+                    {"Necron", "[BOSS] Necron: Finally, I heard so much about you. The Eye likes you very much."}};
+            List<String> notDrawn = new ArrayList<>();
+            long t = t0;
+            for (String[] st : stages) {
+                if (st[1] == null) {
+                    c.onClient(mc -> Mod.staticCall(SPLITS, "onLine", "Starting in 1 second.", t0));
+                } else {
+                    t += 15_000L;
+                    long at = t;
+                    c.onClient(mc -> Mod.staticCall(SPLITS, "onLine", st[1], at));
+                }
+                if ("before the run".equals(st[0])) {
+                    continue;   // nothing is timed yet
+                }
+                c.onClient(mc -> Mod.staticCall("hud.HudSeen", "forget", "split_timers"));
+                c.ctx().waitTicks(6);
+                long since = c.onClient(mc -> (Long) Mod.staticCall("hud.HudSeen", "msSince", "split_timers", System.currentTimeMillis()));
+                if (since > 400L) {
+                    notDrawn.add(st[0] + " (" + (since == Long.MAX_VALUE ? "never" : since + " ms ago") + ")");
+                }
+            }
+            c.note("stages the Split Timers HUD did not draw: " + notDrawn);
+            c.check(notDrawn.isEmpty(), "Split Timers HUD did not draw at: " + notDrawn);
+        }
     }
 
     // ---- segment colors -------------------------------------------------------------------------------------------
