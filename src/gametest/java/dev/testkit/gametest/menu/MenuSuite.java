@@ -188,6 +188,7 @@ public class MenuSuite implements FabricClientGameTest {
                     ClickOrder1116Cases.register(s); // 1116-term-invsync-*: window-0 packets between board updates (clickorder-1116)
                     Doc1101TermCases.register(s); // 1101-menu-term-*: doc-terms-1101
                     TermHumanCases.register(s); // 1027-menu-term-*: Stream Safe human cursor, Rubix repeats (autoterms-human-1027)
+                    TermismHoverCases.register(s); // 1202-menu-termism-hover-*, -hold: Hover Terminals and Hold To Click in Termism (hoverterms-sim-1202)
                     TermismStreamSafeCases.register(s); // 1102-menu-termism-ss-*: Stream Safe in Termism (termismss-1102)
                     ExperimentCases.register(s);
                     DungeonMenuCases.register(s);
