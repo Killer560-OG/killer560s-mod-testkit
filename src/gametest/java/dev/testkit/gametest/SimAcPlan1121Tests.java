@@ -629,7 +629,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     keyTick = tick;
                 }
                 Matcher ww = WARM_WAIT.matcher(l);
-                if (ww.find() && ww.group(2).startsWith("warm-up") && Double.parseDouble(ww.group(1)) > warmWait) {
+                if (ww.find() && ww.group(2).startsWith("warm-up") && Double.parseDouble(ww.group(3)) * 2 >= Double.parseDouble(ww.group(1))
+                        && Double.parseDouble(ww.group(1)) > warmWait) {   // a wait the warm-up ran through (a 0 ms warm-up: the client stalled)
                     warmWait = Double.parseDouble(ww.group(1));
                     warmLine = l.substring(l.indexOf("[Path]"));
                 }
