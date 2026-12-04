@@ -267,8 +267,8 @@ final class Ap3R3GrimCases {
             long m1 = LogTap.mark();
             c.onClient(mc -> {
                 // his crystal start: the first node waits for one crystal phase; here it is released as the phase would
+                Mod.set("ap3.Ap3Config", "setEnabled", true); // turning AP3 on clears the release, so the release comes second
                 Mod.setField("ap3.Ap3Executor", "gateCrystalSkipped", true);
-                Mod.set("ap3.Ap3Config", "setEnabled", true);
                 return null;
             });
             int arrive = -1;
