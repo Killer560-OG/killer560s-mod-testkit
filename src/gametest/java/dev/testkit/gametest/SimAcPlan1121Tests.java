@@ -154,6 +154,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private int keyTick = -1;
     /** 1203-sim-ap-solo300-blood: the Blood Key is put in the team's hands at the run's start (acblood-1204). */
     private boolean giveKey;
+    /** The run's Autopilot picked the blood door itself on the way ("blood any time (Solo 300)"). */
+    private boolean bloodPick;
     /** Each score the calculator read the first time, with its tick ("score@tick"), for the jar-vs-jar comparison. */
     private final List<String> scoreSteps = new ArrayList<>();
     private int finalScore = -1;
@@ -584,6 +586,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         readKeyRooms(LogTap.between(-1, mark), keyRooms);   // the floor line came before the start
         planDoneTick = -1;
         bloodOpenTick = -1;
+        bloodPick = false;
         keyTick = -1;
         floorNeedsKey = false;
         if (giveKey) {
@@ -631,6 +634,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                         || l.contains("[Autopilot] the blood door reads open"))) {
                     bloodOpenTick = tick;
                 }
+                bloodPick |= l.contains("[Autopilot] decide") && l.contains("blood any time (Solo 300)");
                 if (keyTick < 0 && l.contains("Blood Key") && l.contains("obtained")) {
                     keyTick = tick;
                 }
@@ -1011,7 +1015,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     }
                     if (floorNeedsKey && keyTick >= 0 && finalTick >= 0 && keyTick < finalTick) {
                         keyed++;
-                        if (bloodOpenTick >= 0 && bloodOpenTick < finalTick) {
+                        if (keyPass ? bloodPick : bloodOpenTick >= 0 && bloodOpenTick < finalTick) {
                             early++;
                         } else {
                             late.add(m + " floor " + fi);
@@ -1030,10 +1034,11 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             }
         }
         if (keyPass) {
-            // The key is held from the start, so nothing but the plan decides when the door opens: every run opens it before
-            // its last score (origin opens it at the end, the sim's tab never reaches 300).
+            // The key is held from the start, so nothing but the plan decides when the door opens: in every run Solo 300's own
+            // pick opens it on the way (origin picks no door before the end; the sim's tab never reaches 300, so the last
+            // score is no mark - the pick and its text are).
             row(SOLO_BLOOD, keyed > 0 && early == keyed && problems.isEmpty(), keyed + " run(s) with the Blood Key held from the"
-                    + " start: blood opened before the last score in " + early + ", after it in " + late
+                    + " start: the door picked on the way in " + early + ", not in " + late
                     + (keyed == 0 ? " (the case could not act)" : "") + (problems.isEmpty() ? "" : "; " + problems));
             return;
         }
