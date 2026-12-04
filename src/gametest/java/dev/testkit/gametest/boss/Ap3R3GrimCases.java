@@ -219,6 +219,8 @@ final class Ap3R3GrimCases {
             c.server().command("kill @e[tag=ap3r3]");
             c.server().command("attribute @p minecraft:movement_speed base set 0.1");
             c.server().command("effect clear @p");
+            park(c); // out of the arena, on solid ground, so the setbacks of the Burst end and the session positive control sees a quiet player
+            c.ctx().waitTicks(60);
             c.server().command("forceload remove -8 30 62 105");
             c.hx().sidebarClear();
         }
