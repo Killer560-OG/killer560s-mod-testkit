@@ -140,7 +140,7 @@ final class HxLuck1102Cases {
         // A dying husk stays pickable for ~20 ticks and would take the next swing: wait until the client has dropped it.
         c.waitUntil("the old husk left the client", mc -> {
             for (Entity e : mc.level.entitiesForRendering()) {
-                if (e.getType() == net.minecraft.world.entity.EntityType.HUSK) {
+                if (e.hasCustomName()) {
                     return false;
                 }
             }
