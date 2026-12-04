@@ -259,7 +259,8 @@ final class Ap3R3GrimCases {
             }
             c.check(rest[0] > 0 && rest[1] == 0, "not standing still on the crystal spot at the start");
             if (act != null) {
-                st = SameTickCases.start(c, act, feature, act == SameTick.Act.SWAP ? 3 : 0);
+                st = act == SameTick.Act.DIG // every other tick, as ATTACK: his click every tick holds every aura for good (ActionGate)
+                        ? c.onClient(mc -> SameTick.start(act, 2, feature, 4, 5)) : SameTickCases.start(c, act, feature, act == SameTick.Act.SWAP ? 3 : 0);
                 if (act == SameTick.Act.DIG) {
                     st.digAnywhereWhen(() -> true); // his left click every tick, a bare swing where no block is under his crosshair
                 }
@@ -276,10 +277,10 @@ final class Ap3R3GrimCases {
             double minY = 999;
             double[] fell = null;
             StringBuilder path = new StringBuilder();
+            double[] prev = null;
+            int lastTp = -99;
+            int tps = 0;
             for (int t = 0; t < 450 && arrive < 0; t++) {
-                if (act == SameTick.Act.TP && t % 15 == 7) {
-                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
-                }
                 c.ctx().waitTick();
                 if (t < 20) {
                     c.onClient(mc -> { // the node engages its gate when reached and clears the release: release for the first ticks
@@ -290,6 +291,13 @@ final class Ap3R3GrimCases {
                 double[] s = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ(),
                         mc.player.onGround() ? 1 : 0});
                 minY = Math.min(minY, s[1]);
+                // his teleport accept: the server puts him where it has him, at each Fast Align stop (a tp into a run is a leap)
+                if (act == SameTick.Act.TP && prev != null && s[3] > 0 && t - lastTp >= 12 && Math.hypot(s[0] - prev[0], s[2] - prev[2]) < 1e-3) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                    lastTp = t;
+                    tps++;
+                }
+                prev = s;
                 if (t0 < 0 && Math.hypot(s[0] - START[0], s[2] - START[2]) > 0.2) {
                     t0 = t;
                 }
