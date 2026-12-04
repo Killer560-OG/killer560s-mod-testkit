@@ -591,6 +591,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         floorNeedsKey = false;
         if (giveKey) {
             SimWitherDoor1121.setKeys(SimWitherDoor1121.witherKeys(), true);
+            // The sim draws no Keys line: the client knows the key from the chat line the pickup sends.
+            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.doorkeys.DungeonKeys", "onChat",
+                    new Class<?>[]{String.class}, new Object[]{"Tester has obtained Blood Key!"}));
             keyTick = 0;
         }
         scoreSteps.clear();
