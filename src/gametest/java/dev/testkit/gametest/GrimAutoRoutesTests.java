@@ -6584,6 +6584,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         arena(ctx, false);
         int[][] pts = ArChainMeasure.CHAIN;
         String tag = "autocatch " + kind + (act == null ? "" : " same-" + act);
+        int pongN = 0;
         dev.testkit.gametest.SameTick st = null;
         try {
             chainSettings(ctx, true);
@@ -6664,16 +6665,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 if (pongProof) {
                     int n = pongAfterAct(dev.testkit.harness.WireCapture.snapshot());
                     same += "; pongs after his action before his move: " + n;
-                    check(n == 0, tag + ": " + n + " held answer(s) went out after his action and before his move");
+                    pongN = n;
                 }
                 st = null;
             }
             String line = String.format(Locale.ROOT, "%s: Auto Charge charging %s, bank %d, answers held %d; the client showed it "
                     + "%d tick(s) after the server command; Auto Charge catch-ups +%d (banked ticks given up +%d)%s", tag, charging,
                     bank, held, seen, cu[0] - cu0[0], cu[1] - cu0[1], same);
+            if (pongProof) {
+                line += "; GrimAC lines by check " + grimByCheck(c);
+            }
             println(line);
             c.note(line);
             check(charging && bank > 0 && held > 0, tag + ": Auto Charge held nothing before the change (nothing tested)");
+            check(pongN == 0, tag + ": " + pongN + " held answer(s) went out after his action and before his move");
             // 150 ms of latency alone puts a change 4-5 ticks after the server command (measured 11-30); a held one waited
             // for its ping's answer, about 20 more.
             // A mob's move also lerps on the client over 3 ticks. A death is never held (it shows in 4 ticks on origin too).
