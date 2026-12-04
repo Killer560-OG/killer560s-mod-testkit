@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-04T12:38:58",
- "modSource": "lane-ac-stray-traphold-1204g",
- "modGitSha": "fc3ab524f65c0cc8445d10690a163961f5869ed3",
+ "generatedAt": "2026-12-04T12:32:55",
+ "modSource": "lane-ap3model-zero-1201",
+ "modGitSha": "7fef372da19184034959a868ede263610e64f4b9",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
