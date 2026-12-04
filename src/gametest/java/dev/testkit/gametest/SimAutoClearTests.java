@@ -2,6 +2,8 @@ package dev.testkit.gametest;
 
 import dev.testkit.compat.McCompat;
 import dev.testkit.harness.PacketWatch;
+import dev.testkit.harness.Report;
+import dev.testkit.harness.SuiteVerdict;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
@@ -46,6 +48,9 @@ public class SimAutoClearTests implements FabricClientGameTest {
     /** Runs in 131's room after repositions, so naming it alone runs 131's setup too (train lanes run it alone). */
     private static final String NO_LAND = "1115-acslow2-noland";
     private static boolean noLand;
+    /** acwait-1203: in case 3 (Any Mob Room) Auto Clear's trips into rooms end on the landing, not ~9 ticks later. */
+    private static final String ARRIVE = "1203-sim-acwait-arrive";
+    private static boolean arrive;
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String SIM_MOBS = "com.killer560.hub.roomsim.SimMobs";
     private static final String SIM_ITEMS = "com.killer560.hub.roomsim.SimItems";
@@ -85,8 +90,9 @@ public class SimAutoClearTests implements FabricClientGameTest {
             }
         }
         hype &= !hypeLegit;
+        arrive = Scenario.named(ARRIVE) && !Scenario.legitSkip(ARRIVE);
         boolean main = !Scenario.skip(NAME);
-        if (System.getProperty("testkit.scenario", "").isBlank() || !main && !noLand && !hype) {
+        if (System.getProperty("testkit.scenario", "").isBlank() || !main && !noLand && !hype && !arrive) {
             return;
         }
         if (!dev.testkit.gametest.mod.Mod.isCheat()) { // Auto Clear is cheat build only
@@ -343,7 +349,22 @@ public class SimAutoClearTests implements FabricClientGameTest {
 
         // ==== case 3: Any Mob Room, Hyperion ====
         setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
-        Result r3 = runCase(ctx, "any", () -> ModUnderTest.staticCall(AUTO, "start"));
+        int[] settle = new int[1];
+        long arriveMark = LogTap.mark();
+        Result r3 = runCase(ctx, "any", () -> ModUnderTest.staticCall(AUTO, "start"),
+                t -> settle[0] += ctx.computeOnClient(mc -> settlingInTravel()) ? 1 : 0);
+        if (arrive && !Scenario.skip(ARRIVE)) {
+            long fast = LogTap.since(arriveMark).stream().filter(l -> l.contains("[Path] arrived: the server confirmed")).count();
+            long trips = LogTap.since(arriveMark).stream().filter(l -> l.contains("[AutoClear] trip time:")).count();
+            boolean pass = trips >= 3 && settle[0] <= 2;
+            String detail = settle[0] + " tick(s) Auto Clear stood in TRAVEL with every landing answered, waiting out the"
+                    + " arrival settle (max 2; ~9 a slow trip before acwait-1203), over " + trips + " trip(s), " + fast
+                    + " ended on the landing; " + r3;
+            println(ARRIVE + " " + (pass ? "PASS" : "FAIL") + " - " + detail);
+            Report.caseStarted(ARRIVE);
+            Report.caseFinished(ARRIVE, pass ? "PASS" : "FAIL", "n/a (singleplayer)", detail, List.of(), List.of());
+            SuiteVerdict.finished(ARRIVE);
+        }
         Map<UUID, String> after3 = aliveReport(ctx, placed);
         List<Room> floor3 = floor(ctx);
         println("any: " + r3 + "; mobs " + after3);
@@ -1919,6 +1940,35 @@ public class SimAutoClearTests implements FabricClientGameTest {
         }
         if (!after.isEmpty()) {
             failures.add("hud: still drawing after the run ended: " + after);
+        }
+    }
+
+    /** Auto Clear is in TRAVEL and its trip has every landing answered, waiting out ClearExecutor's arrival settle. */
+    private static boolean settlingInTravel() {
+        try {
+            Class<?> ce = Class.forName("com.killer560.hub.livemap.autoclear.ClearExecutor");
+            java.util.function.Function<String, Object> get = n -> {
+                try {
+                    java.lang.reflect.Field f = ce.getDeclaredField(n);
+                    f.setAccessible(true);
+                    return f.get(null);
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+            };
+            java.lang.reflect.Field ph = Class.forName(AUTO).getDeclaredField("phase");
+            ph.setAccessible(true);
+            if (!"TRAVEL".equals(String.valueOf(ph.get(null)))) {
+                return false;
+            }
+            List<?> nodes = (List<?>) get.apply("nodes");
+            int sync = (Integer) get.apply("syncDelay");
+            int confirmed = (Integer) get.apply("confirmed");
+            int issued = ((List<?>) get.apply("issued")).size();
+            boolean running = nodes != null && !nodes.isEmpty() || sync == 1 && confirmed < issued;
+            return !running && sync != 0;
+        } catch (ReflectiveOperationException e) {
+            return false;
         }
     }
 
