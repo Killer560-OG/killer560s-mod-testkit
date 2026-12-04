@@ -161,7 +161,56 @@ final class SimS3Verify1201 {
     /** ap3-s2s3-1201: his merged Brute Combined route's S3 part (from its S3 stopwatch, Blink nodes kept) with the merged picks. */
     static final String HIS = "1201-sim-s3-hisroute";
     /** brp2-1202: his 12-02 S3 without / with the terminal Blink pair (route from his Brute Combined.json copy). */
-    static final String HISNOW = "1202-sim-s3-hisnow", HISPAIR = "1202-sim-s3-hispair", HISOFF = "1202-sim-s3-hisnow-off"; // -off: the same route with Blink off (control)
+    static final String HISNOW = "1202-sim-s3-hisnow", HISPAIR = "1202-sim-s3-hispair", HISOFF = "1202-sim-s3-hisnow-off", WALLPAUSE = "1204-sim-s3-wallpause"; // -off: the same route with Blink off (control)
+
+    /**
+     * s4lava-1204 (killer560 12-04 2:19 AM: "it freezes for a long time"): the S3 entry shot's wall break came back between ticks
+     * after a packet sent there had marked the tick open; it was refused and waited a whole answer delay (~1050 ms). A wall
+     * pause is about one ping: no pause over 150 ms, and a pause did happen.
+     */
+    private static volatile boolean between;
+    private static boolean betweenInstalled;
+    private static volatile int betweenSent;
+
+    static void runWallPause(ClientGameTestContext ctx, List<String> f) throws Exception {
+        // What his game sends BETWEEN ticks while the shot is paused (his logger, 12-04 02:19:31): the chunk batch ack after the
+        // shot crossed into new chunks, and the mod's ping request each second. Each marks Blink's tick open until the next
+        // tick end, and the break that came back then was refused and waited for its ping (1029 ms).
+        ctx.runOnClient(mc -> {
+            if (!betweenInstalled) {
+                betweenInstalled = true;
+                net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(m -> {
+                    if (between && m.getConnection() != null && Boolean.TRUE.equals(dev.testkit.gametest.mod.Mod.staticCall(
+                            "com.killer560.hub.blink.BlinkCharge", "shotPaused"))) {
+                        m.getConnection().send(new net.minecraft.network.protocol.game.ServerboundChunkBatchReceivedPacket(9.0f));
+                        betweenSent++;
+                    }
+                });
+            }
+        });
+        betweenSent = 0;
+        between = true;
+        try {
+            runPair(ctx, f, "s3-hisnow.route.txt", true);
+        } finally {
+            between = false;
+        }
+        System.out.println("[" + WALLPAUSE + "] " + betweenSent + " packet(s) sent between paused ticks");
+        SimBossTests.expect(f, "a packet went between ticks while a shot was paused (the case acted)", betweenSent >= 1, true);
+        java.util.regex.Pattern pat = java.util.regex.Pattern.compile("charge SHOT paused ([0-9]+) ms");
+        int worst = -1;
+        int n = 0;
+        for (String l : LogTap.since(mark)) {
+            java.util.regex.Matcher m = pat.matcher(l);
+            if (m.find()) {
+                n++;
+                worst = Math.max(worst, Integer.parseInt(m.group(1)));
+            }
+        }
+        System.out.println("[" + WALLPAUSE + "] " + n + " wall pause(s), longest " + worst + " ms");
+        SimBossTests.expect(f, "a shot paused at a wall at least once (the case acted)", n >= 1, true);
+        SimBossTests.expect(f, "no wall pause over 150 ms (longest " + worst + ")", worst <= 150, true);
+    }
 
     static void runPair(ClientGameTestContext ctx, List<String> f, String route) throws Exception {
         runPair(ctx, f, route, true);

@@ -160,8 +160,13 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1126-logic-autopilot-roomorder", Autopilot1126Cases::roomOrder);
         LogicCase.runOffClient(ctx, "1126-logic-autopilot-instaclear", Autopilot1126Cases::instaClear);
         LogicCase.runOffClient(ctx, "1126-logic-autopilot-skipplan", Autopilot1126Cases::skipPlan);
+        LogicCase.runOffClient(ctx, "1203-logic-acplan-cover", Acplan1203Cases::cover);
+        LogicCase.runOffClient(ctx, "1203-logic-acplan-warppace", Acplan1203Cases::warpPace);
+        LogicCase.runOffClient(ctx, "1203-logic-ap-bloodway", Acplan1203Cases::bloodWay);
+        LogicCase.runOffClient(ctx, "1203-logic-ap-icefill-after", Acplan1203Cases::iceFillAfter);
         LogicCase.runOffClient(ctx, "1126-logic-roomcost", InstaCost1126Cases::roomCost);
         LogicCase.runOffClient(ctx, "1127-logic-instapick", InstaCost1126Cases::instaPick);
+        LogicCase.run(ctx, "1203-logic-ap3-crouch-servertick", Ap3Crouch1203Cases::crouchServerTick);
         LogicCase.runOffClient(ctx, "1127-logic-goback-expensive", GoBackWeigh1127Cases::expensive);
         LogicCase.runOffClient(ctx, "1127-logic-goback-cheap", GoBackWeigh1127Cases::cheap);
         LogicCase.runOffClient(ctx, "1127-logic-goback-enough", GoBackWeigh1127Cases::enough);
