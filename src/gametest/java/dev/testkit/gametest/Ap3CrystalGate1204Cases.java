@@ -144,10 +144,11 @@ final class Ap3CrystalGate1204Cases {
             });
             ctx.waitTicks(2);
             ctx.getInput().holdKey(o -> o.keyUp);
-            for (int i = 0; i < 80 && !onClient(ctx, mc -> ModUnderTest.staticCall(EXEC, "leapGateNode") == g); i++) {
+            for (int i = 0; i < 80 && !onClient(ctx, mc -> Ap3RuntimeTests.contains(a, mc.player.position())); i++) {
                 ctx.waitTick();
             }
-            ctx.getInput().releaseKey(o -> o.keyUp);
+            ctx.getInput().releaseKey(o -> o.keyUp); // hands off in the first align's box: it aligns him, then the gate engages
+            c.waitUntil("the crystal gate to hold on the pad", mc -> ModUnderTest.staticCall(EXEC, "leapGateNode") == g, 60);
             c.check(onClient(ctx, mc -> ModUnderTest.staticCall(EXEC, "leapGateNode") == g), "the crystal gate never held on the pad");
             ctx.waitTicks(20);
             double[] p0 = pos(ctx);
