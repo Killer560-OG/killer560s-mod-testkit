@@ -50,7 +50,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
     /**
      * acperfect-1204 (his 12-03 15:55:20 run: the wither door was opened on his way in, and at it he said "No wither key"
      * for 14 ticks with the next warp not made ready): the GO row with the door opened by the sim (barriers, then air, and
-     * the key spent) while he is on his way, 9 blocks out (else as he arrives), before any click of his. He must not wait "no wither key", must not
+     * the key spent) its coal barred while he is on his way and its opening run from the tick he reaches it, before any click of his. He must not wait "no wither key", must not
      * click it, must decide in the tick it reads open with the next etherwarp's sneak already heard, and a warp must go.
      */
     private static final String PREOPEN = "1204-sim-ap-door-preopened";
@@ -59,8 +59,6 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
     /** simkeyroom-judge-1122: an unshown key room is judged at the door CLICK, not when the blocks go. */
     private static final java.util.regex.Pattern GOING_DOOR =
             java.util.regex.Pattern.compile("\\[AutoSecret\\] going to the wither door at cell (\\d+)");
-    /** Blocks from the door cell's center at which the test opens it while he is on his way (inside the barrier time). */
-    private static final double PREOPEN_NEAR = 9.0;
     private static final String JUDGE = "1122-sim-keyroom-judge-click";
     /**
      * ac-keyroom-1129 (his 11-29 runs 7 and 11: the key room was insta cleared as its wither door opened and the Autopilot
@@ -428,6 +426,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         boolean preopen = PREOPEN.equals(label);
         boolean timed = GO.equals(label) || preopen;
         boolean clickedFirst = false;
+        int preBarred = -1;
         int doorCell = -1;
         int clickTick = -1;
         int barrierTick = -1;
@@ -464,21 +463,21 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                         if (preopen) {
                             java.util.regex.Matcher m = AT_DOOR.matcher(l);
                             java.util.regex.Matcher g = GOING_DOOR.matcher(l);
-                            int near = -1;
-                            if (g.find()) {
-                                // His case: opened while he was on his way, so the barriers already stand when he gets there.
-                                final int c = Integer.parseInt(g.group(1));
-                                double d = ctx.computeOnClient(mc -> {
-                                    BlockPos cc = (BlockPos) ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout",
-                                            "cellCenter", new Class<?>[]{int.class}, new Object[]{c});
-                                    return Math.hypot(mc.player.getX() - cc.getX() - 0.5, mc.player.getZ() - cc.getZ() - 0.5);
-                                });
-                                if (d <= PREOPEN_NEAR) near = c;
-                            }
-                            if (near < 0 && !m.find()) {
+                            if (preBarred < 0 && g.find()) {
+                                // His case: opened by a teammate while he was on his way, so the barriers already stand
+                                // when he gets there. The door's coal goes to barrier now (and the chat line), and the
+                                // sim's own barrier-then-air opening runs from the tick he reaches it.
+                                preBarred = Integer.parseInt(g.group(1));
+                                final int c = preBarred;
+                                int barred = ctx.computeOnClient(mc -> barDoor(mc, c));
+                                println(label + ": door " + c + " barred while he is on his way (t=" + t + ", " + barred
+                                        + " block(s) by the time it was asked)");
                                 continue;
                             }
-                            doorCell = near >= 0 ? near : Integer.parseInt(m.group(1));
+                            if (!m.find()) {
+                                continue;
+                            }
+                            doorCell = Integer.parseInt(m.group(1));
                             final int cell = doorCell;
                             clickedFirst = LogTap.since(mark).stream().anyMatch(x -> x.contains("opening the wither door at cell "
                                     + cell + " (click"));
@@ -487,16 +486,13 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                             // Opened by someone else and the key spent, as Hypixel says it: "<name> opened a WITHER door!".
                             // The key room stays armed, so his own click is still held for its mobs (the sim may count the
                             // room lost; this row judges the door alone) until the barriers and the chat line reach him.
+                            final boolean announce = preBarred != cell;
                             boolean opened = ctx.computeOnClient(mc -> {
                                 boolean ok = (Boolean) ModUnderTest.staticCall(SIM_DOORS, "openDoorAtCell",
                                         new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, cell});
-                                var server = mc.getSingleplayerServer();
-                                String name = mc.player.getGameProfile().name();
-                                server.execute(() -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimCoop", "broadcast",
-                                        new Class<?>[]{net.minecraft.server.MinecraftServer.class,
-                                                net.minecraft.network.chat.Component.class},
-                                        new Object[]{server, net.minecraft.network.chat.Component.literal(name
-                                                + " opened a WITHER door!")}));
+                                if (announce) {
+                                    announceOpen(mc);
+                                }
                                 return ok;
                             });
                             println(label + ": at door " + cell + " (t=" + t + "), opened by the test " + opened
@@ -781,6 +777,43 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                 failures.add(miss);
             }
         }
+    }
+
+    /** {@link #PREOPEN}: the shut door's coal round cell {@code cell} turned to barrier, as an opening door stands, and the
+     *  team's "opened a WITHER door!" line. Client thread; the blocks change on the integrated server. */
+    private static int barDoor(Minecraft mc, int cell) {
+        BlockPos cc = (BlockPos) ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "cellCenter",
+                new Class<?>[]{int.class}, new Object[]{cell});
+        var server = mc.getSingleplayerServer();
+        java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
+        server.execute(() -> {
+        var level = server.overworld();
+        java.util.List<BlockPos> coal = new java.util.ArrayList<>();
+        for (int y = level.getMinY(); y < level.getMaxY(); y++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    BlockPos q = new BlockPos(cc.getX() + dx, y, cc.getZ() + dz);
+                    if (level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.COAL_BLOCK)) {
+                        coal.add(q);
+                    }
+                }
+            }
+        }
+        for (BlockPos q : coal) {
+            level.setBlockAndUpdate(q, net.minecraft.world.level.block.Blocks.BARRIER.defaultBlockState());
+        }
+        n.set(coal.size());
+        });
+        announceOpen(mc);
+        return n.get();
+    }
+
+    private static void announceOpen(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        String name = mc.player.getGameProfile().name();
+        server.execute(() -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimCoop", "broadcast",
+                new Class<?>[]{net.minecraft.server.MinecraftServer.class, net.minecraft.network.chat.Component.class},
+                new Object[]{server, net.minecraft.network.chat.Component.literal(name + " opened a WITHER door!")}));
     }
 
     /** {@link #PREOPEN}: the door opened by the test the tick after he reached it; nothing of his may treat it as shut. */
