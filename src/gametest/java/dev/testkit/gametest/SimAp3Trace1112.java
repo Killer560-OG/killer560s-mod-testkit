@@ -46,9 +46,12 @@ final class SimAp3Trace1112 {
      * nothing more to drive"), and it is no start he has. killer560 12-02 8 PM: the S4 sim start stands on the ground, not in
      * the air (s4start-ground-1202); S3-BRIEF S4: "start 54.5,115.0625,50.5 on the ground".
      */
-    static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot", S4ALIGNIN = "1204-sim-s4-alignin";
+    static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot", S4ALIGNIN = "1204-sim-s4-alignin", S4PHASE = "1204-sim-s4-phasewait";
     private static final java.util.regex.Pattern PAUSED = java.util.regex.Pattern.compile("charge SHOT paused ([0-9]+) ms");
 
+    private static volatile int phaseTicks;
+    private static boolean phaseInstalled;
+    private static volatile long phaseMark;
     private static volatile int sneakPhase;
     private static boolean sneakInstalled;
     private static volatile long sneakMark;
@@ -57,7 +60,7 @@ final class SimAp3Trace1112 {
         boolean alignIn = name.equals(S4ALIGNIN); // s4lava-1204: he warps in at his live landing; its Fast Align crosses the jump node's box
         Files.createDirectories(DIR);
         for (String e : new String[]{"json", "picks"}) {
-            try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-s4/s4blink." + (e.equals("json") ? "route.txt" : e))) {
+            try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-s4/" + (name.equals(S4PHASE) ? "s4phase." : "s4blink.") + (e.equals("json") ? "route.txt" : e))) {
                 if (in == null) {
                     f.add("fixture s4blink." + e + " is missing from the testkit jar");
                     return;
@@ -66,6 +69,30 @@ final class SimAp3Trace1112 {
             }
         }
         long mark = LogTap.mark();
+        if (name.equals(S4PHASE)) {
+            // The sim finishes no earlier section while he stands on the wall Run, so a phase is finished for him two seconds
+            // after the gate holds: Maxor's "2/2 Energy Crystals are now active!" line (any phase counts).
+            phaseMark = mark;
+            phaseTicks = 0;
+            ctx.runOnClient(mc -> {
+                if (!phaseInstalled) {
+                    phaseInstalled = true;
+                    net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(m -> {
+                        if (phaseTicks < 0) {
+                            return;
+                        }
+                        if (phaseTicks > 0 || LogTap.since(phaseMark).stream().anyMatch(l -> l.contains("phase gate:") && l.contains("holds for"))) {
+                            if (++phaseTicks > 50) {
+                                phaseTicks = -1;
+                                ModUnderTest.staticCall("com.killer560.hub.util.ChatObserver", "onChatComponentAdd",
+                                        new Class<?>[]{net.minecraft.network.chat.Component.class},
+                                        new Object[]{net.minecraft.network.chat.Component.literal("2/2 Energy Crystals are now active!")});
+                            }
+                        }
+                    });
+                }
+            });
+        }
         realBreaker = realBurst = verify = s4Alone = true;
         verifyTrace = "s4blink1203";
         s4Ping = true; // his 40 ms ping, put on in route() once begin() has the connection
@@ -92,7 +119,7 @@ final class SimAp3Trace1112 {
             sneakPhase = 1;
         }
         try {
-            route(ctx, f, ("route s4blink1203 sec S4 start " + start + (alignIn ? " enter 1" : "") + " levers 84,121,34/86,128,46 term PANES miny 90 maxt 330").split(" "));
+            route(ctx, f, ("route s4blink1203 sec S4 start " + start + (alignIn ? " enter 1" : "") + " levers 84,121,34/86,128,46 term PANES miny 90 maxt " + (name.equals(S4PHASE) ? "450" : "330")).split(" "));
         } finally {
             ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
             breakerOff(ctx);
@@ -115,7 +142,24 @@ final class SimAp3Trace1112 {
             }
         }
         System.out.println("[" + name + "] releases fired " + released + ", longest shot pause " + worst + " ms");
-        SimBossTests.expect(f, "both S4 Blink releases fired", released >= 2, true);
+        SimBossTests.expect(f, "both S4 Blink releases fired", released >= (name.equals(S4PHASE) ? 1 : 2), true);
+        if (name.equals(S4PHASE)) {
+            // ap3phasewait-1204 (killer560: "freeze in that wall waiting for the section prior to it to finish"): the Run on the wall
+            // holds until a phase finishes, and only then do the charge and the shot go.
+            int hold = -1, rel = -1, charge = -1;
+            for (int i = 0; i < log.size(); i++) {
+                String l = log.get(i);
+                if (hold < 0 && l.contains("phase gate:") && l.contains("holds for the next phase")) hold = i;
+                if (hold >= 0 && rel < 0 && l.contains("phase gate: released")) rel = i;
+                if (rel >= 0 && charge < 0 && l.contains("charge started - banking")) charge = i;
+            }
+            System.out.println("[" + name + "] phase gate held at log line " + hold + ", released " + rel + ", first charge " + charge);
+            SimBossTests.expect(f, "the phase gate held on the wall Run (the case acted)", hold >= 0, true);
+            SimBossTests.expect(f, "the phase gate released on a finished phase", rel > hold, true);
+            SimBossTests.expect(f, "the charge began only after the release", charge > rel, true);
+            SimBossTests.expect(f, "the shot is not called set back", log.stream().noneMatch(l -> l.contains("SHOT SET BACK")), true);
+            return; // his live route's later S4 checks (leap landing, the terminal charge's wait) are the other S4 cases' job
+        }
         if (alignIn) {
             // killer560 12-04 2:13 AM: the Fast Align passed through the jump node's box, that node was dropped, and the first
             // release ran into the wall and out the side into the lava (end z 44.6 at y 112.7; right: 71.5, 113.0, 47.7).
