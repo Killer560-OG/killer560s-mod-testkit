@@ -132,7 +132,7 @@ public final class SimNoWaitTimingTests {
         @Override
         SolveExtra extra() {
             return new PuzzleTimingExtra(List.of(Pair.LAND_ACT, Pair.VOLLEY_NEXT), SimNoWaitTimingTests::blazeProbe, null,
-                    SimNoWaitTimingTests::minCooldown);
+                    SimNoWaitTimingTests::minCooldown).skipReadyClick();
         }
     }
 
@@ -146,7 +146,7 @@ public final class SimNoWaitTimingTests {
         @Override
         SolveExtra extra() {
             return new PuzzleTimingExtra(List.of(Pair.LAND_ACT, Pair.VOLLEY_NEXT), SimNoWaitTimingTests::blazeProbe, null,
-                    SimNoWaitTimingTests::minCooldown);
+                    SimNoWaitTimingTests::minCooldown).skipReadyClick();
         }
     }
 
@@ -169,7 +169,7 @@ public final class SimNoWaitTimingTests {
         @Override
         SolveExtra extra() {
             return new PuzzleTimingExtra(List.of(Pair.LAND_ACT, Pair.VOLLEY_NEXT), SimNoWaitTimingTests::blazeProbe, null,
-                    SimNoWaitTimingTests::minCooldown);
+                    SimNoWaitTimingTests::minCooldown).skipReadyClick();
         }
     }
 
@@ -189,7 +189,7 @@ public final class SimNoWaitTimingTests {
         @Override
         SolveExtra extra() {
             return new PuzzleTimingExtra(List.of(Pair.LAND_ACT, Pair.VOLLEY_NEXT), SimNoWaitTimingTests::blazeProbe, null,
-                    SimNoWaitTimingTests::minCooldown);
+                    SimNoWaitTimingTests::minCooldown).skipReadyClick();
         }
     }
 
