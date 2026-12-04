@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T22:42:24",
- "modSource": "lane-waterfall-brick-1202",
- "modGitSha": "ae33e89234e57b8e0d5839859112162cb4230bbd",
+ "generatedAt": "2026-12-03T22:58:20",
+ "modSource": "lane-acloss-1203b",
+ "modGitSha": "c03bc5b51eb90a9627bc1e720ee0d9d6cabb7a0c",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
