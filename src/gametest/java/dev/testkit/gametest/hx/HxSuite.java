@@ -216,6 +216,7 @@ public class HxSuite implements FabricClientGameTest {
                     // Auto Superboom, cheat only, with his dig / use / scroll / teleport in the swap tick (1108-same-superboom-*, featD-1108).
                     HxSuperboom1108Cases.register(s);
                     HxSuperboomRange1118Cases.register(s);
+                    HxSimHeadName1204Cases.register(s);
                     // Storm Bow release and Auto M5, idle and with his actions in their ticks (1111-*stormbow*, 1111-*autom5*, mod stormm5-1111).
                     HxStormM51111Cases.register(s);
                     HxCheatBugs1109Cases.register(s);
@@ -281,6 +282,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxMapScan1129Cases.register(s); // 1129-hx-mapscan-* (mod mapscan-trap-1129)
                     HxMapScan1203Cases.register(s); // 1203-hx-mapscan-icefill-variant (mod icefillid-1203)
                     HxMapGridTransfer1202Cases.register(s); // 1202-hx-mapgrid-transfer-*
+                    HxMapStale1203Cases.register(s); // 1203-hx-mapstale-held-transfer (mod mapstale-1203)
                     // mod qol-port-1126: Calculator, Wiki Lookup, Chat Mention Alert, Reminders, Item Pickup Log (1126-hx-qol-*).
                     HxQolPort1126Cases.register(s);
                 });
