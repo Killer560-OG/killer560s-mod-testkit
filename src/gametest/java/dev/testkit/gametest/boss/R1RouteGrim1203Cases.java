@@ -195,7 +195,7 @@ final class R1RouteGrim1203Cases {
                         mc.player.onGround() ? 1 : 0, mc.player.isCrouching() ? 1 : 0});
                 minY = Math.min(minY, s[1]);
                 crouchTicks += s[4] > 0 ? 1 : 0;
-                List<BlockPos> dug = breaks.getOrDefault(t, List.of());
+                List<BlockPos> dug = breaks.getOrDefault(t + 1, List.of()); // a block set after tick t is read reaches the client's level after its tick t+1 moved: one tick early
                 if (!dug.isEmpty()) {
                     airWait.addAll(c.onClient(mc -> dug.stream().filter(q -> !mc.level.getBlockState(q).isAir()).toList()));
                     for (BlockPos q : dug) {
