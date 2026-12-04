@@ -61,6 +61,14 @@ final class HxStandEye1123Cases {
         s.test("1204-hx-standeye-twotick-far", HxStandEye1123Cases::twoTickFar);
     }
 
+    /** The newest client tick a hop was sent on, -1 for none. */
+    private static long lastHop(Session c) {
+        return c.onClient(mc -> {
+            List<?> l = (List<?>) Mod.staticCall(CE, "hopSendTicks");
+            return l.isEmpty() ? -1L : ((Number) l.get(l.size() - 1)).longValue();
+        });
+    }
+
     /** The mod's re-aim counter, 0 on a jar from before it (the origin jar). */
     private static int reaims(Session c) {
         return c.onClient(mc -> {
@@ -82,7 +90,8 @@ final class HxStandEye1123Cases {
         c.ctx().getInput().releaseKey(o -> o.keyShift);
         c.server().command(String.format(Locale.ROOT, "tp @p %.2f %.2f %.2f -90 %d", X0, Y, Z0, dig ? 45 : 0));
         c.ctx().waitTicks(8);
-        int sizeBefore = c.onClient(mc -> ((List<?>) Mod.staticCall(CE, "hopSendTicks")).size());
+        // the mod keeps only the newest 200 send ticks, so the size stops growing: compare the newest tick
+        long lastBefore = lastHop(c);
         int reaimsBefore = reaims(c);
         int castBefore = c.hx().call("dungeon.stats").getAsJsonObject().get("standingEyeCast").getAsInt();
         int warpsBefore = c.hx().call("dungeon.stats").getAsJsonObject().get("etherwarps").getAsInt();
@@ -101,8 +110,8 @@ final class HxStandEye1123Cases {
         int ticks = -1;
         for (int i = 1; i <= 20; i++) {
             c.ctx().waitTick();
-            int now = c.onClient(mc -> ((List<?>) Mod.staticCall(CE, "hopSendTicks")).size());
-            if (now > sizeBefore) {
+            long now = lastHop(c);
+            if (now != lastBefore) {
                 ticks = i;
                 break;
             }
