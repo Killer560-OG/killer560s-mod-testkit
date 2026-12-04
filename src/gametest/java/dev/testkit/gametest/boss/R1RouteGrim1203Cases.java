@@ -197,8 +197,17 @@ final class R1RouteGrim1203Cases {
                     charges++;
                 }
                 List<BlockPos> dug = new ArrayList<>();
+                // The real Breaker's burst order (BreakerAuraFeature): nearest to his feet first, the charges the only limit.
+                List<BlockPos> reachable = new ArrayList<>();
                 for (BlockPos q : live) {
-                    if (!broken.contains(q) && charges > 0 && boxDistSq(s[0], s[1] + 1.62, s[2], q) <= 4.5 * 4.5) {
+                    if (!broken.contains(q) && boxDistSq(s[0], s[1] + 1.62, s[2], q) <= 4.5 * 4.5) {
+                        reachable.add(q);
+                    }
+                }
+                double fx = s[0], fy = s[1], fz = s[2];
+                reachable.sort(java.util.Comparator.comparingDouble(q -> q.distToCenterSqr(fx, fy, fz)));
+                for (BlockPos q : reachable) {
+                    if (charges > 0) {
                         charges--;
                         broken.add(q);
                         dug.add(q);
