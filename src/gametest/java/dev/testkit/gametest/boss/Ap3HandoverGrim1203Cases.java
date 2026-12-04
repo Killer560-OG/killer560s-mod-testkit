@@ -112,8 +112,10 @@ final class Ap3HandoverGrim1203Cases {
         }
         lastX = p.getX();
         lastZ = p.getZ();
-        clearsAt = (Integer) Mod.staticCall("ap3.Ap3Executor", "echoSprintClears");
         if (Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3Executor", "isInputOverridden"))) {
+            // the count while the align holds the input (the mod never clears then): a clear past it may come in a
+            // predicted step between two ticks, so the first tick that sees it carries the run's first move
+            clearsAt = (Integer) Mod.staticCall("ap3.Ap3Executor", "echoSprintClears");
             alignSeen = true;
             return;
         }
@@ -135,8 +137,9 @@ final class Ap3HandoverGrim1203Cases {
         if (!echoOn || p == null || !alignSeen || cleared || clearsAt < 0) {
             return;
         }
-        if ((Integer) Mod.staticCall("ap3.Ap3Executor", "echoSprintClears") > clearsAt) {
-            firstMove = Math.hypot(p.getX() - lastX, p.getZ() - lastZ); // the move of the tick the mod cleared it in
+        double move = Math.hypot(p.getX() - lastX, p.getZ() - lastZ);
+        if ((Integer) Mod.staticCall("ap3.Ap3Executor", "echoSprintClears") > clearsAt && move > 0.01) {
+            firstMove = move; // the run's first move once the mod has cleared it (sprint from rest 0.637, walk 0.49)
             cleared = true; // done: nothing more goes in (the server's own echo may have set it, with no injection)
         }
     }
