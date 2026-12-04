@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-04T15:29:59",
- "modSource": "lane-acstall-1204b",
- "modGitSha": "a5b0030310be099687c5dcd53740aeb80e4b38e2",
+ "generatedAt": "2026-12-04T16:17:59",
+ "modSource": "lane-acnodraw-1204",
+ "modGitSha": "3894b2e5ae0c07d6ba73e9dc7930b4628086c407",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
