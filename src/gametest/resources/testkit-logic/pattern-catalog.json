@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T20:42:58",
- "modSource": "lane-rcrypt-1203",
- "modGitSha": "1e093e728117a400c67c40012d01a649791d3f81",
+ "generatedAt": "2026-12-03T20:30:35",
+ "modSource": "lane-quizlearn-1203",
+ "modGitSha": "4d3a7a3e3b5148492cb0a10dc29085e466b5fd8d",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
@@ -7963,7 +7963,7 @@
    "field": "HEADER",
    "index": null,
    "file": "src/main/java/com/killer560/hub/puzzlesolvers/QuizSolverFeature.java",
-   "line": 100,
+   "line": 147,
    "regex": "(?i)(final )?question( #\\d+)?\\W*",
    "flags": null,
    "kind": "field",
