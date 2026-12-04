@@ -16,6 +16,10 @@ import java.util.Map;
  *   the need), B alone covers it for 3 s. Origin plans "A,B".</li>
  *   <li>1203-logic-acplan-warppace: a trip's warps priced by Multi Warp's bursts: 8 warps cost 8 x 2 ticks with it off,
  *   one burst (2) with No Blink (cheat jar; a legit jar has no Multi Warp, so 16 both times).</li>
+ *   <li>1203-logic-ap-bloodway (solo300-blood-best-1203): Solo 300's blood door goes at the cheapest place before 300,
+ *   the earliest of equals, never at the place after the last step, and nowhere when the cheapest costs more than the
+ *   allowance; Ice Fill held for the Quiz moves right after the Quiz in a tour ("Gold > Ice Fill > Dino > Quiz > Atlas"
+ *   becomes "Gold > Dino > Quiz > Ice Fill > Atlas"), or last with no Quiz, and the pick follows. Origin has neither.</li>
  * </ul>
  */
 public final class Acplan1203Cases {
@@ -75,6 +79,34 @@ public final class Acplan1203Cases {
             plan3.add(String.valueOf(o));
         }
         c.eq("rooms taken when they cannot cover the need", "3", String.valueOf(plan3.size()));
+    }
+
+    static void bloodWay(LogicCase c) throws Exception {
+        c.eq("cheapest place, earliest of equals", "1", String.valueOf(Mod.staticCall(P, "bloodOnTheWay",
+                new double[]{1.4, 0.8, 0.8, 0.0}, 3, 1.0)));
+        c.eq("none within the allowance (the place after the last step does not count)", "-1",
+                String.valueOf(Mod.staticCall(P, "bloodOnTheWay", new double[]{1.4, 1.2, Double.NaN, 0.5}, 3, 1.0)));
+        c.eq("now when now is cheapest", "0", String.valueOf(Mod.staticCall(P, "bloodOnTheWay",
+                new double[]{0.7, 0.8, 0.9}, 2, 1.0)));
+        c.eq("Ice Fill after the Quiz", "Gold > Dino > Quiz > Ice Fill > Atlas",
+                tourAfter(List.of("Gold", "Ice Fill", "Dino", "Quiz", "Atlas")));
+        c.eq("Ice Fill last without a Quiz, the pick follows", "Gold > Ice Fill", tourAfter(List.of("Ice Fill", "Gold")));
+    }
+
+    private static String tourAfter(List<String> rooms) throws Exception {
+        List<Object> tour = new ArrayList<>();
+        for (String r : rooms) {
+            tour.add(cand(r.equals("Quiz") || r.equals("Ice Fill") ? "PUZZLE" : "SECRET", r, 1.0, 1.0));
+        }
+        Object choice = Mod.cls(P + "$Choice").getConstructor(Mod.cls(P + "$Candidate"), String.class, List.class, List.class)
+                .newInstance(tour.get(0), "test", tour, tour);
+        Object out = Mod.staticCall(P, "after", choice, "Ice Fill", "Quiz");
+        List<String> names = new ArrayList<>();
+        for (Object k : (List<?>) out.getClass().getMethod("tour").invoke(out)) {
+            names.add((String) k.getClass().getMethod("room").invoke(k));
+        }
+        String pick = (String) Mod.cls(P + "$Candidate").getMethod("room").invoke(out.getClass().getMethod("pick").invoke(out));
+        return pick.equals(names.get(0)) ? String.join(" > ", names) : "pick " + pick + " is not the tour's first";
     }
 
     static void warpPace(LogicCase c) {
