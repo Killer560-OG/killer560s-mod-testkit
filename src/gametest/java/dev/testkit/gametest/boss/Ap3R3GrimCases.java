@@ -40,10 +40,10 @@ import java.util.zip.GZIPInputStream;
  */
 final class Ap3R3GrimCases {
 
-    private static final String ROUTE = System.getProperty("testkit.ap3r3.route", "r3g");
+    private static final String ROUTE = System.getProperty("testkit.ap3r3.route", "r3live");
     private static final String RES = "/testkit-fixtures/sim-ap3r3/";
     private static final String DX = "dungeonextras.DungeonExtrasConfig";
-    private static final double[] START = {53.3, 224.0, 40.8};
+    private static final double[] START = {51.8, 224.0, 40.8};
     private static final double[] END = {-1.7, 120.0, 77.5};
 
     private Ap3R3GrimCases() {
@@ -222,7 +222,7 @@ final class Ap3R3GrimCases {
                 c.server().command(l);
             }
             c.server().sync(120, () -> c.ctx().waitTick());
-            TerminalAuraCases.tp(c, START[0], START[1], START[2], -30f); // AP3 is still off: a tp under its walk is a Simulation flag
+            TerminalAuraCases.tp(c, START[0], START[1], START[2], -90f); // AP3 is still off: a tp under its walk is a Simulation flag
             List<String> setupFlags = c.scenario().flags();
             if (!setupFlags.isEmpty()) {
                 System.out.println("[ap3r3] setup flags before the run (not judged): " + setupFlags);
@@ -247,6 +247,8 @@ final class Ap3R3GrimCases {
             }
             long m1 = LogTap.mark();
             c.onClient(mc -> {
+                // his crystal start: the first node waits for one crystal phase; here it is released as the phase would
+                Mod.setField("ap3.Ap3Executor", "gateCrystalSkipped", true);
                 Mod.set("ap3.Ap3Config", "setEnabled", true);
                 return null;
             });
@@ -320,6 +322,7 @@ final class Ap3R3GrimCases {
             WireCapture.stop();
             c.onClient(mc -> {
                 Mod.set("ap3.Ap3Config", "setEnabled", false);
+                Mod.setField("ap3.Ap3Executor", "gateCrystalSkipped", false);
                 Mod.staticCall("ap3.Ap3Executor", "stop", "test over");
                 return null;
             });
