@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -74,6 +75,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private static final String COST_ALL = "1126-sim-instacost-all";
     /** instaclear-pick-1127: COST_ALL's run, judged by its biggest credited room (see the class doc). */
     private static final String COST_BIG = "1127-sim-instapick-big";
+    /** acbadrooms-1202: Intentionally Insta Clear Bad Rooms, OFF then ON on COST_ALL's floor with every mob room armed. */
+    private static final String BADROOMS = "1202-sim-badrooms";
     private static final String COST_QUIZ = "1126-sim-instacost-quiz";
     private static final String COST_ICE = "1126-sim-instacost-icefill";
     private static final String COST_BLOOD = "1126-sim-instacost-bloodfirst";
@@ -176,6 +179,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private int goalTick = -1;
     private final Map<String, Integer> clearedAt = new HashMap<>();
     private final Map<String, Integer> instaAt = new HashMap<>();
+    private final Set<String> routesDone = new HashSet<>();
     /** The insta cleared armed rooms in the order the sim cleared them. */
     private final List<String> instaSeq = new ArrayList<>();
     /** Armed rooms the priority trip itself sent him into first ("insta clear X first: the way to ..." on its decide). */
@@ -217,6 +221,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private final List<String> all = new ArrayList<>();
     // 1126-sim-autopilot-instaclear: the run's Allow Insta Clearing, the armed room, and what one() saw.
     private boolean instaFor;
+    /** 1202-sim-badrooms: this run's Intentionally Insta Clear Bad Rooms. */
+    private boolean badFor;
     /** 1127-sim-ap-icefill-solver: whether the Ice Fill Solver is on in this run, and whether the floor has an Ice Fill. */
     private boolean iceSolverOn;
     private boolean iceRoomHere;
@@ -226,6 +232,11 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private List<String[]> lastPicks = List.of();
     private int lastTick;
     private final List<String> instaLines = new ArrayList<>();
+    /** Rooms whose pick said "bad room X insta clear first (Intentionally Insta Clear Bad Rooms)" this run. */
+    private final Map<String, Integer> badFirst = new TreeMap<>();
+    /** Bad rooms the mod logged "can be insta cleared, goes first" for this run (its own judgment, never a typed list). */
+    private final Set<String> goesFirst = new TreeSet<>();
+    private static final Pattern GOES_FIRST = Pattern.compile("\\[Autopilot\\] bad room (.+?): can be insta cleared, goes first");
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -238,7 +249,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             Scenario.skipped(CLEAR_FIRST, "Clear First was removed (autopilot-menu-1126): Clear Then Secret is the"
                     + " clear-everything-first order (1121-sim-acplan-clearthensecret)");
         }
-        for (String n : new String[]{SOLO, PARTY_ON, PARTY_OFF, CLEAR_THEN, SKIP_BLOOD, INSTA, INSTA_AP, COST_ALL, COST_BIG,
+        for (String n : new String[]{SOLO, PARTY_ON, PARTY_OFF, CLEAR_THEN, SKIP_BLOOD, INSTA, INSTA_AP, COST_ALL, COST_BIG, BADROOMS,
                 COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, MID300, NEED, CHESTBLOOD, MW_FLOORS, SOLO_BLOOD,
                 TRIP_WAIT, ICE_LAST}) {
             if (!System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(n)) {
@@ -487,6 +498,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 setEnum(as, "setRoomBeforeBlood", "RoomBeforeBlood", name.equals(SKIP_BLOOD) ? "SKIP" : "SAVE_FOR_LAST");
                 if (name.equals(INSTA_AP) || allArm(name) || COST_TRIPS.contains(name) || name.equals(ICE_SOLVER)) {
                     ModUnderTest.set(as, "setInstaClear", instaFor);
+                    if (name.equals(BADROOMS)) {
+                        ModUnderTest.set(as, "setBadRoomsInsta", badFor);
+                    }
                 }
             } else if (name.equals(SOLO) || name.equals(PARTY_OFF)) {
                 setEnum(as, "setRunMode", "RunMode", party ? "PARTY" : "SOLO");
@@ -538,6 +552,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
         ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "hasStarted"), 400);
         instaLines.clear();
+        badFirst.clear();
+        goesFirst.clear();
         iceRoomHere = ctx.computeOnClient(SimAutopilotTests::readStatus).stream().anyMatch(r -> "Ice Fill".equals(r.name()));
         goalTick = -1;
         clearedAt.clear();
@@ -554,7 +570,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             }
         }
         Set<String> simCleared = new HashSet<>();
-        Set<String> routesDone = new HashSet<>();
+        routesDone.clear();
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "startAutopilot"));
         if (name.equals(MAPWAIT)) {
@@ -718,10 +734,17 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 if (l.contains("[AutoSecret] autopilot: no Wither Key for the door")) {
                     keyNote = true;
                 }
+                Matcher gf = GOES_FIRST.matcher(l);
+                if (gf.find()) {
+                    goesFirst.add(gf.group(1));
+                }
                 Matcher m = PICK.matcher(l);
                 if (m.find()) {
                     String kind = m.group(1);
                     String room = m.group(2);
+                    if (l.contains("Intentionally Insta Clear Bad Rooms")) {
+                        badFirst.putIfAbsent(room, picks.size());
+                    }
                     if (keyNote && kind.equals("CLEAR")) {
                         keyClears.add(picks.size());
                     }
@@ -844,7 +867,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     : "Ice Fill never waited for the Quiz (the case could not act)") + "; " + iceTours + " tour line(s) with Ice"
                     + " Fill while it waited, Ice Fill before the Quiz in " + iceBad.size() + (iceBad.isEmpty() ? ""
                     : ": " + iceBad.get(0)) + "; Quiz began at " + (quizAt < 0 ? "never" : quizAt) + "; " + did);
-            case INSTA_AP, COST_ALL, COST_BIG, COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, MW_FLOORS -> {
+            case INSTA_AP, COST_ALL, COST_BIG, BADROOMS, COST_QUIZ, COST_ICE, COST_BLOOD, ICE_SOLVER, MAPWAIT, MW_FLOORS -> {
                 // judged by instaAp / instaCost
             }
             case CHESTBLOOD -> {
@@ -1079,6 +1102,15 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         String offSeq = String.join(">", off.stream().map(p -> p[0].charAt(0) + ":" + p[1]).toList());
         String onSeq = String.join(">", on.stream().map(p -> p[0].charAt(0) + ":" + p[1]).toList());
         List<String> onDone = instaDone(instaLines);
+        // instaroute-1202: an armed room whose secrets the run takes starts with its route, and flips without a CLEAR pick.
+        List<String> viaRoute = new ArrayList<>();
+        for (String r : onDone) {
+            String[] first = on.stream().filter(p -> p[1].equals(r)).findFirst().orElse(null);
+            if (first != null && first[0].equals("SECRET") && instaAt.getOrDefault(r, -1) >= Integer.parseInt(first[2])
+                    && routesDone.contains(r) && on.stream().noneMatch(p -> p[0].equals("CLEAR") && p[1].equals(r))) {
+                viaRoute.add(r);
+            }
+        }
         List<String> offDone = instaDone(offLines);
         boolean credited = armList.stream().anyMatch(r -> instaLines.stream().anyMatch(l -> l.contains("insta clear " + r + " (")
                 || l.contains("insta clear " + r + " first")));
@@ -1099,10 +1131,11 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         // ticks next door are not insta clears), no fewer than OFF; the rush room was left out and no rush room credited;
         // ON is really faster (11-26 pc2: 1147 vs 1447 ticks with 3 of 5).
         row(INSTA_AP, credited && onDone.size() >= 3 && onDone.size() >= offDone.size() && rushOut && rushCredited.isEmpty()
-                        && onTick < offTick,
+                        && onTick < offTick && !viaRoute.isEmpty(),
                 "armed " + armList.size() + ", insta cleared ON " + onDone.size() + " " + onDone + " / OFF " + offDone.size()
                         + (credited ? ", credited" : ", NOT credited") + ", rush room " + armRush + (rushOut ? " left out"
-                        : " NOT left out") + ", rush rooms credited " + rushCredited + ", ticks off " + offTick + " on " + onTick);
+                        : " NOT left out") + ", started with the route and never cleared by hand " + viaRoute
+                        + ", rush rooms credited " + rushCredited + ", ticks off " + offTick + " on " + onTick);
     }
 
     /**
@@ -1163,6 +1196,34 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         armRush = null;
         int[] offGoal = {-1};
         List<Integer> killClears = new ArrayList<>();
+        if (name.equals(BADROOMS)) {
+            // A bad room on the blood rush path is the rush's, one behind a shut door or a key room is not ready at the start: the
+            // mod's own "can be insta cleared, goes first" lines say which rooms count. Floors are run until two rooms count, so
+            // one room never decides the case.
+            String keep = System.getProperty("testkit.mobfloorCode");
+            badTot = new int[3];
+            badNotes.clear();
+            try {
+                for (String code : new String[]{SimAcPreSneakTests.CODE, SimStrandCagesTests.CODE, InstaClearTests.LIVE_FLOOR_CODE}) {
+                    System.setProperty("testkit.mobfloorCode", code);
+                    armList = new ArrayList<>();
+                    armTiles.clear();
+                    if (!badRooms(ctx, name) || badTot[0] >= 2) {
+                        break;
+                    }
+                }
+                row(name, badTot[0] >= 2 && badNotes.stream().noneMatch(s -> s.startsWith("!")) && badTot[1] * 2 > badTot[0]
+                                && badTot[1] > badTot[2],
+                        "countable bad rooms " + badTot[0] + ", insta cleared ON " + badTot[1] + " OFF " + badTot[2] + "; " + badNotes);
+            } finally {
+                if (keep == null) {
+                    System.clearProperty("testkit.mobfloorCode");
+                } else {
+                    System.setProperty("testkit.mobfloorCode", keep);
+                }
+            }
+            return;
+        }
         if (COST_TRIPS.contains(name)) {
             instaFor = false;
             one(ctx, name);
@@ -1233,6 +1294,65 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                         + " (allowed " + (offGoal[0] + oneClear) + ")");
     }
 
+    /**
+     * 1202-sim-badrooms (acbadrooms-1202, killer560 2026-12-02: "insta-clear those rooms first and then go back to
+     * secreting"): the fixed floor with every mob room armed as an insta room and Allow Insta Clearing ON, Intentionally
+     * Insta Clear Bad Rooms OFF then ON (Secret Then Clear is not the sim's default, so Solo 300 runs). Bad rooms are the
+     * armed ones BadRooms calls bad (by their tiles). ON: at least two bad rooms (the floor must have them), the first
+     * picks are CLEAR picks of bad rooms only until every bad room is insta cleared or gone, the bad rooms really insta
+     * cleared (the sim's own line) are at least as many as OFF's and more than half of them, no SECRET is picked before the
+     * last of those picks, and the "insta clear" lines of the run name its trip and both times; OFF's picks are printed.
+     */
+    private boolean badRooms(ClientGameTestContext ctx, String name) {
+        Set<String> offInsta = new HashSet<>();
+        int offSaid = 0;
+        for (boolean on : new boolean[]{false, true}) {
+            badFor = on;
+            instaFor = true;
+            one(ctx, name);
+            if (lastPicks == null) {
+                return false;
+            }
+            String seq = String.join(">", lastPicks.stream().map(p -> p[0].charAt(0) + ":" + p[1]).toList());
+            if (!on) {
+                offInsta = new HashSet<>(instaAt.keySet());
+                offSaid = badFirst.size();
+                System.out.println("[" + name + "] OFF: insta cleared " + offInsta + "; picks " + seq);
+                stop(ctx);
+                SimMobFloorTests.leave(ctx);
+                continue;
+            }
+            List<String> count = new ArrayList<>(goesFirst);
+            int onDone = (int) count.stream().filter(instaAt::containsKey).count();
+            int offDone = (int) count.stream().filter(offInsta::contains).count();
+            // The mod decided each counted room: its first pick is the one that says insta clear first, not a normal pick before it.
+            for (String r : count) {
+                int firstPick = -1;
+                for (int i = 0; i < lastPicks.size() && firstPick < 0; i++) {
+                    firstPick = lastPicks.get(i)[1].equals(r) ? i : -1;
+                }
+                if (!badFirst.containsKey(r) || badFirst.get(r) != firstPick) {
+                    badNotes.add("!" + r + " first picked at " + firstPick + ", insta first said at " + badFirst.get(r));
+                }
+            }
+            if (offSaid > 0) {
+                badNotes.add("!OFF said insta clear first " + offSaid + " time(s)");
+            }
+            badTot[0] += count.size();
+            badTot[1] += onDone;
+            badTot[2] += offDone;
+            badNotes.add("floor " + armList + ": counted " + count + ", insta cleared ON " + instaAt.keySet() + " OFF " + offInsta);
+            System.out.println("[" + name + "] ON: counted " + count + ", insta cleared " + onDone + " (OFF " + offDone + "), said first "
+                    + badFirst + "; picks " + seq);
+            stop(ctx);
+            SimMobFloorTests.leave(ctx);
+        }
+        return true;
+    }
+
+    private int[] badTot = new int[3];
+    private final List<String> badNotes = new ArrayList<>();
+
     /** Ticks from each CLEAR pick to the sim's "room cleared" line for rooms that were not insta cleared. */
     private List<Integer> killClearTicks(List<String[]> picks) {
         List<Integer> out = new ArrayList<>();
@@ -1246,7 +1366,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     }
 
     private static boolean allArm(String name) {
-        return name.equals(COST_ALL) || name.equals(COST_BIG);
+        return name.equals(COST_ALL) || name.equals(COST_BIG) || name.equals(BADROOMS);
     }
 
     /** Armed room -> its map tiles: the sim credits a room's insta clear by its tiles (Autopilot.clearEstimate). */
@@ -1330,6 +1450,14 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 }
             }
         }
+        if (name.equals(BADROOMS)) {
+            // The 12-room cap would cut the bad rooms off: arm them first.
+            rooms = new ArrayList<>(rooms);
+            rooms.sort(java.util.Comparator.comparing(r -> !(r.name() != null && (Boolean) ModUnderTest.staticCall(
+                    "com.killer560.hub.autosecret.BadRooms", "is", new Class<?>[]{String.class, int.class, String.class},
+                    new Object[]{r.name(), ((int[]) ModUnderTest.call(layout, "tiles", new Class<?>[]{int.class},
+                            new Object[]{r.id()})).length, "NORMAL"}))));
+        }
         for (SimAutopilotTests.Status r : rooms) {
             if (armList.size() >= 12) {
                 break;
@@ -1349,6 +1477,16 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         }
         if (armList.isEmpty()) {
             return "no mob room to arm for " + name;
+        }
+        if (name.equals(BADROOMS)) {
+            // The sim has no calibrated map, so the map state reads "none": the bad rooms read undiscovered, as the live map shows an unseen room.
+            ModUnderTest.staticCall(INSTA_TRACKER, "testClearForcedStates");
+            for (String n : armList) {
+                if ((Boolean) ModUnderTest.staticCall("com.killer560.hub.autosecret.BadRooms", "is",
+                        new Class<?>[]{String.class, int.class, String.class}, new Object[]{n, armTiles.getOrDefault(n, 3), "NORMAL"})) {
+                    ModUnderTest.staticCall(INSTA_TRACKER, "testForceMapState", new Class<?>[]{String.class, Integer.class}, new Object[]{n, 5});
+                }
+            }
         }
         for (String n : armList) {
             if (!(Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimKeyRoom", "armInstaForTest",
@@ -1400,6 +1538,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     - ((int[]) ModUnderTest.call(layout, "tiles", new Class<?>[]{int.class}, new Object[]{a.id()})).length);
             for (SimAutopilotTests.Status r : pool.subList(0, Math.min(5, pool.size()))) {
                 armList.add(r.name());
+                armTiles.put(r.name(), ((int[]) ModUnderTest.call(layout, "tiles", new Class<?>[]{int.class},
+                        new Object[]{r.id()})).length);
             }
             armRush = rushPick;
         }

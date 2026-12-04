@@ -74,6 +74,8 @@ public class RoomCostsLogicTests implements FabricClientGameTest {
                         new Object[]{"clearing", false}));
                 ctx.waitTicks(1);
             }
+            // A room cleared with no kill of ours is an insta clear and is not recorded (instapick-1202): the clock sees one kill.
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(CLOCK, "kill", new Class<?>[0], new Object[0]));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(CLOCK, "end", new Class<?>[]{String.class}, new Object[]{"cleared"}));
         }
         ctx.runOnClient(mc -> {
