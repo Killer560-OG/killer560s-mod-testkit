@@ -178,7 +178,7 @@ public class SimAcTrapHold1202Tests implements FabricClientGameTest {
         SimAutoClearTests.Room trapRoom = null;
         BlockPos at = null;
         for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
-            if (trapRoom == null && r.name().contains("Trap") && (at = spotIn(ctx, r, y)) != null) {
+            if (trapRoom == null && r.name().contains("Trap") && (at = spotIn(ctx, r, y, true)) != null) {
                 trapRoom = r;
             }
         }
@@ -198,7 +198,7 @@ public class SimAcTrapHold1202Tests implements FabricClientGameTest {
         SimAutoClearTests.Room target = null;
         BlockPos mobAt = null;
         for (SimAutoClearTests.Room r : cand) {
-            if (target == null && (mobAt = spotIn(ctx, r, y)) != null) {
+            if (target == null && (mobAt = spotIn(ctx, r, y, false)) != null) {
                 target = r;
             }
         }
@@ -253,8 +253,8 @@ public class SimAcTrapHold1202Tests implements FabricClientGameTest {
         }
     }
 
-    /** A floor spot (solid below, three clear blocks) inside the room's own bounds, nearest its center; null if none. */
-    private static BlockPos spotIn(ClientGameTestContext ctx, SimAutoClearTests.Room room, int yHint) {
+    /** A floor spot (solid below, three clear blocks) inside the room's own bounds, nearest its center (a trap room: on the level most of its floor spots share, not in its pit); null if none. */
+    private static BlockPos spotIn(ClientGameTestContext ctx, SimAutoClearTests.Room room, int yHint, boolean top) {
         AtomicReference<List<BlockPos>> found = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
@@ -275,7 +275,11 @@ public class SimAcTrapHold1202Tests implements FabricClientGameTest {
                         }
                     }
                 }
-                list.sort((a, b) -> Double.compare(Math.abs(a.getX() - room.x()) + Math.abs(a.getZ() - room.z())
+                java.util.Map<Integer, Integer> ys = new java.util.HashMap<>();
+                for (BlockPos f : list) {
+                    ys.merge(f.getY(), 1, Integer::sum);
+                }
+                list.sort((a, b) -> top && !ys.get(a.getY()).equals(ys.get(b.getY())) ? Integer.compare(ys.get(b.getY()), ys.get(a.getY())) : Double.compare(Math.abs(a.getX() - room.x()) + Math.abs(a.getZ() - room.z())
                         + Math.abs(a.getY() - yHint) * 0.1, Math.abs(b.getX() - room.x()) + Math.abs(b.getZ() - room.z())
                         + Math.abs(b.getY() - yHint) * 0.1));
                 found.set(list);
