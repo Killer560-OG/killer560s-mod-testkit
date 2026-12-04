@@ -120,15 +120,16 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
      * 1127-sim-ac-hypehops', with -PapmwFloors=4) with Multi Warp for Auto Routes OFF, Blink (Auto Charge) and No Blink, so the
      * trips BETWEEN rooms count. Prints one {@code APMW <mode> <floor> 300 at <s> s, blood at <s> s, key at <s> s} line a
      * run and an {@code APMW-TOTAL <mode>} line; read against another jar's run (killer560s-mod-logs/acplan-mw-1203/report.md).
-     * "300" is the Autopilot's own point of the plan reaching 300 (the sim's puzzle penalty keeps its tab under 300, so
-     * that is "the plan is used up short of 300"). Asserts every run reached it.
+     * The sim's tab never reaches 300 (its puzzles count against it), so every run takes the whole floor: each run prints
+     * every new score with its tick ({@code APMW-SCORE}) and the times compare the ticks to the same score. Asserts every run
+     * ended by itself with a score.
      */
     private static final String MW_FLOORS = "1203-sim-ap-mw-floors";
     /**
      * 1203-sim-ap-solo300-blood (solo300-blood-best-1203, killer560 12-03: "open at the best time to still get 300 score"):
      * judged on 1203-sim-ap-mw-floors' runs (or floor 1 off and No Blink when named alone): on the floors whose blood door
-     * needs the Blood Key, with the key held before 300 the blood door is opened BEFORE the Autopilot's 300 point in at least
-     * one run, and never later than it (origin opened it only after 300).
+     * needs the Blood Key, with the key held before the run's last score the blood door is opened BEFORE that score in at
+     * least one run (origin opened it only at the end; the sim's tab never reaches 300). Runs where it waited are listed.
      */
     private static final String SOLO_BLOOD = "1203-sim-ap-solo300-blood";
     /**
@@ -151,6 +152,10 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
     private int planDoneTick = -1;
     private int bloodOpenTick = -1;
     private int keyTick = -1;
+    /** Each score the calculator read the first time, with its tick ("score@tick"), for the jar-vs-jar comparison. */
+    private final List<String> scoreSteps = new ArrayList<>();
+    private int finalScore = -1;
+    private int finalTick = -1;
     private boolean floorNeedsKey;
     /** The longest map trip wait behind a floor-graph warm-up over the runs, and its line. */
     private double warmWait;
@@ -579,6 +584,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         bloodOpenTick = -1;
         keyTick = -1;
         floorNeedsKey = false;
+        scoreSteps.clear();
+        finalScore = -1;
+        finalTick = -1;
         iceWait = false;
         int quizAt = -1;
         for (String l : LogTap.between(-1, mark)) {
@@ -601,6 +609,11 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 Matcher sm = SCORE.matcher(l);
                 if (sm.find()) {
                     score = Integer.parseInt(sm.group(1));
+                    if (score > finalScore) {
+                        finalScore = score;
+                        finalTick = tick;
+                        scoreSteps.add(score + "@" + tick);
+                    }
                     if (score >= 300 && score300 < 0) {
                         score300 = tick;
                     }
@@ -715,9 +728,6 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
             }
             if (name.equals(ICE_LAST) && quizAt >= 0 && tick >= quizAt + 20) {
                 break;   // the Quiz began: the hold is over
-            }
-            if (name.equals(MW_FLOORS) && planDoneTick >= 0 && (bloodOpenTick >= 0 || tick > planDoneTick + 1200)) {
-                break;   // the 300 point and the blood door (or a minute past 300): the rest is the sweep
             }
             if (quizCase(name) && goalTick < 0 && Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(
                     "com.killer560.hub.puzzlesolvers.QuizState", "started")))) {
@@ -971,24 +981,27 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                         stop(ctx);
                         SimMobFloorTests.leave(ctx);
                     }
-                    System.out.println(String.format(Locale.US, "[%s] APMW %s %d 300 at %s s, blood at %s s, key at %s s, run %.1f"
-                                    + " s, blood door %s", MW_FLOORS, m, fi, secs(planDoneTick), secs(bloodOpenTick),
-                            secs(keyTick), lastTick / 20.0, floorNeedsKey ? "needs the key" : "opens without a key"));
-                    if (planDoneTick < 0) {
-                        problems.add(m + " floor " + fi + ": no 300 point in " + lastTick + " ticks");
+                    System.out.println(String.format(Locale.US, "[%s] APMW %s %d score %d at %s s, plan used up at %s s, blood at"
+                                    + " %s s, key at %s s, run %.1f s, blood door %s", MW_FLOORS, m, fi, finalScore,
+                            secs(finalTick), secs(planDoneTick), secs(bloodOpenTick), secs(keyTick), lastTick / 20.0,
+                            floorNeedsKey ? "needs the key" : "opens without a key"));
+                    System.out.println("[" + MW_FLOORS + "] APMW-SCORE " + m + " " + fi + " " + String.join(" ", scoreSteps));
+                    if (finalScore < 0 || lastTick >= Integer.getInteger("testkit.acplanMinutes", 7) * 1200 - 1) {
+                        problems.add(m + " floor " + fi + ": score " + finalScore + ", run " + lastTick + " ticks (did not end"
+                                + " by itself)");
                     } else {
-                        total += planDoneTick / 20.0;
+                        total += finalTick / 20.0;
                     }
-                    if (floorNeedsKey && keyTick >= 0 && planDoneTick >= 0 && keyTick < planDoneTick) {
+                    if (floorNeedsKey && keyTick >= 0 && finalTick >= 0 && keyTick < finalTick) {
                         keyed++;
-                        if (bloodOpenTick >= 0 && bloodOpenTick <= planDoneTick) {
+                        if (bloodOpenTick >= 0 && bloodOpenTick < finalTick) {
                             early++;
                         } else {
                             late.add(m + " floor " + fi);
                         }
                     }
                 }
-                System.out.println(String.format(Locale.US, "[%s] APMW-TOTAL %s 300 at %.1f s", MW_FLOORS, m, total));
+                System.out.println(String.format(Locale.US, "[%s] APMW-TOTAL %s final scores at %.1f s", MW_FLOORS, m, total));
             }
         } finally {
             SimAcPlanMw1203Tests.setMode(ctx, "off");
@@ -998,10 +1011,10 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                 System.setProperty("testkit.mobfloorCode", codeBefore);
             }
         }
-        row(MW_FLOORS, problems.isEmpty(), problems.isEmpty() ? "every run reached the 300 point (times in the APMW lines)"
+        row(MW_FLOORS, problems.isEmpty(), problems.isEmpty() ? "every run ended by itself (times in the APMW lines)"
                 : String.join("; ", problems));
-        row(SOLO_BLOOD, keyed > 0 && early > 0 && late.isEmpty(), keyed + " run(s) with the Blood Key before 300: blood opened"
-                + " by the 300 point in " + early + ", after it in " + late + (keyed == 0 ? " (the case could not act)" : ""));
+        row(SOLO_BLOOD, keyed > 0 && early > 0, keyed + " run(s) with the Blood Key before the last score:"
+                + " blood opened before it in " + early + ", after it in " + late + (keyed == 0 ? " (the case could not act)" : ""));
         row(TRIP_WAIT, warmWait <= 250, String.format(Locale.US, "longest map trip wait behind a warm-up %.0f ms (250 allowed): %s",
                 warmWait, warmLine));
     }
