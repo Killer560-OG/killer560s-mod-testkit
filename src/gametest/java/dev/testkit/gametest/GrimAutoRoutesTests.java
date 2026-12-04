@@ -8947,6 +8947,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     }
                 }
             }
+            if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                // his swaps scramble the slot the wire shows; the feature's own log lines count its uses
+                hypeUses = (int) LogTap.since(m).stream().filter(l -> l.contains("Hyperion used straight down")).count();
+                batUses = (int) LogTap.since(m).stream().filter(l -> l.contains("Spirit Sceptre used")).count();
+            }
             String rep = "";
             if (st != null) {
                 dev.testkit.gametest.SameTick s2 = st;
