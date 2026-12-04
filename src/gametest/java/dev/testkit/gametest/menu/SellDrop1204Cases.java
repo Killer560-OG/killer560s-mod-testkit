@@ -125,7 +125,7 @@ final class SellDrop1204Cases {
                     .set(SELL, "Enabled", true);
             c.ctx().runOnClient(mc -> {
                 Mod.call(sellCfg, "setScreenTitlePattern", "(?i).*sell.*");
-                Mod.call(sellCfg, "addDropIdentity", protect ? "HYPERION" : "DIAMOND");
+                Mod.call(sellCfg, "addSellIdentity", protect ? "HYPERION" : "DIAMOND");
                 if (sell) {
                     Mod.call(sellCfg, "addSellIdentity", "ENCHANTED_DIAMOND");
                 }
@@ -188,7 +188,7 @@ final class SellDrop1204Cases {
             c.check(c.onClient(mc -> !mc.player.getInventory().getItem(6).is(Items.DIAMOND)), "the listed diamond is still in slot 6");
             c.check(firstSort > lastThrow, "a sort click went out before the last throw: " + cl.stream().map(e -> input(e)).toList());
             if (mode.equals("drop")) {
-                c.check(!trades, "nothing is sell-listed but /trades was sent: " + cmds);
+                c.check(trades, "one list: the listed diamond is sell-listed, so the sorter tries /trades first: " + cmds);
             }
             if (mode.equals("sell")) {
                 c.check(trades, "the sorter never sent /trades: " + cmds);
@@ -207,7 +207,7 @@ final class SellDrop1204Cases {
             }
             c.ctx().runOnClient(mc -> {
                 for (String id : new String[] {"DIAMOND", "HYPERION"}) {
-                    Mod.call(sellCfg, "removeDropIdentity", id);
+                    Mod.call(sellCfg, "removeSellIdentity", id);
                 }
                 Mod.call(sellCfg, "removeSellIdentity", "ENCHANTED_DIAMOND");
                 Mod.call(sellCfg, "removeNeverSellIdentity", "ENCHANTED_DIAMOND");
@@ -249,7 +249,7 @@ final class SellDrop1204Cases {
             c.ctx().runOnClient(mc -> {
                 Mod.call(sellCfg, "setScreenTitlePattern", "(?i).*sell.*");
                 Mod.call(sellCfg, "addSellIdentity", "ENCHANTED_DIAMOND");
-                Mod.call(sellCfg, "addDropIdentity", "DIAMOND");
+                Mod.call(sellCfg, "addSellIdentity", "DIAMOND");
             });
             c.hx().call("menu.onCommand", Hx.args("name", "trades", "menu", MenuKit.menu("menus.sell")));
             for (int i = 0; i < 6; i++) {
@@ -282,7 +282,7 @@ final class SellDrop1204Cases {
             c.ctx().runOnClient(mc -> {
                 Mod.staticCall(EXEC, "requestStop");
                 Mod.call(sellCfg, "removeSellIdentity", "ENCHANTED_DIAMOND");
-                Mod.call(sellCfg, "removeDropIdentity", "DIAMOND");
+                Mod.call(sellCfg, "removeSellIdentity", "DIAMOND");
             });
             c.hx().call("menu.onCommand", Hx.args("name", "trades", "menu", JsonNull.INSTANCE));
             MenuKit.reset(c);
