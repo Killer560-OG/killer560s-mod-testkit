@@ -8890,6 +8890,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         boolean shared = false;
         for (String l : LogTap.since(m)) {
             shared |= l.contains("[AutoClear] reposition plan") && java.util.regex.Pattern.compile(" x[2-9]").matcher(l).find();
+            // The kill planner can beat the old choice with casts across and warps (acwait-1203: its old-choice price moves
+            // 16-18 ticks run to run, on origin too); then no hop is owed either.
+            shared |= l.contains("[AutoClear] kill plan for") && l.contains(" vs the old choice ~");
         }
         println("autoclear: Hyperion hop tried " + hopped + ", every hop landed " + hopLanded + ", a planned block"
                 + " reaching two or more mobs " + shared);
