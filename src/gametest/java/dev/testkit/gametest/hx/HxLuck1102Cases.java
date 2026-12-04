@@ -137,7 +137,7 @@ final class HxLuck1102Cases {
     /** A one-health, no-AI husk named like a Hypixel mob, 2.2 blocks in front of him; returns its client entity id. */
     private static int summon(Session c, String name, String tag) {
         c.server().command("kill @e[type=minecraft:husk]");
-        c.server().command("execute as @p at @s run summon minecraft:husk ^ ^ ^2.2 {NoAI:1b,Silent:1b,"
+        c.server().command("execute as @p at @s rotated ~ 0 run summon minecraft:husk ^ ^ ^2.2 {NoAI:1b,Silent:1b,"
                 + "PersistenceRequired:1b,CustomNameVisible:1b,CustomName:\"" + name + "\",Health:1.0f,"
                 + "attributes:[{id:\"minecraft:max_health\",base:1.0d}],Tags:[\"" + tag + "\"]}");
         String plain = name.substring(0, Math.min(12, name.length()));

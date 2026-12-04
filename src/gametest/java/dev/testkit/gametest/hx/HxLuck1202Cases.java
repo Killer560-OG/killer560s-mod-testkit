@@ -85,7 +85,7 @@ final class HxLuck1202Cases {
     }
 
     private static void summon(Session c, String name, double ahead, String tag, String health) {
-        c.server().command("execute as @p at @s run summon minecraft:husk ^ ^ ^" + ahead + " {NoAI:1b,Silent:1b,"
+        c.server().command("execute as @p at @s rotated ~ 0 run summon minecraft:husk ^ ^ ^" + ahead + " {NoAI:1b,Silent:1b,"
                 + "PersistenceRequired:1b,CustomNameVisible:1b,CustomName:\"" + name + "\",Health:" + health + "f,Tags:[\"" + tag + "\"]}");
         String end = name.substring(Math.max(0, name.length() - 14));
         c.waitUntil("the " + name + " husk reached the client", mc -> {
@@ -138,8 +138,11 @@ final class HxLuck1202Cases {
                     p.setCustomName(Component.literal("Shadow Assassin 4.2M❤"));
                     mc.level.addEntity(p);
                 });
+                c.ctx().waitTicks(4); // the player model must be in the world before the ability line is read
                 implosion(c, 1);
                 c.ctx().waitTicks(6);
+                c.note("dbg " + c.onClient(mc -> mc.level.getEntity(id) == null ? "gone" : "uuidVersion " + mc.level.getEntity(id).getUUID().version()
+                        + " tracked " + Mod.field(LK, "TRACKED") + " lastKill " + Mod.field(LK, "lastKill")));
                 c.ctx().runOnClient(mc -> mc.level.removeEntity(id, Entity.RemovalReason.KILLED));
                 c.ctx().waitTicks(6);
                 c.note((real ? "real player" : "player model") + ": Shadow Assassin " + a0 + " -> " + attempts(c, "mob:Shadow Assassin"));
