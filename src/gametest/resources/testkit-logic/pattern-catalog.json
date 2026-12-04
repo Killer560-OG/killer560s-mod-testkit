@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-04T12:48:10",
- "modSource": "lane-ac-etherheld-1204",
- "modGitSha": "5eae1fc41bdc0302b1959b21112a3ab158120f3e",
+ "generatedAt": "2026-12-04T13:21:45",
+ "modSource": "lane-acbadrooms-1204",
+ "modGitSha": "fb5b8be73c6228e2553a23a6400210a49b3d9bb4",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {

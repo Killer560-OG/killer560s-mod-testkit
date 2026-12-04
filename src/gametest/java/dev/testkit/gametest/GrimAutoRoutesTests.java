@@ -935,6 +935,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1102-acfelwalk", c -> caseAutoClearFel(c, true));
             s.test("62-argrim-1102-ackey", c -> caseAutoClearKey(c, false));
             s.test("62-argrim-1102-ackeywalk", c -> caseAutoClearKey(c, true));
+            // ac-stray-traphold-1204: the trap room walk-out is the key room walk (ShortWalk, phase WALK) started from a trap room;
+            // his use, attack and hotbar swap land in the walk's ticks, on both Grim configs.
+            s.test("62-argrim-1204-keywalk-same-use", c -> caseAutoClearKey(c, true, dev.testkit.gametest.SameTick.Act.USE));
+            s.test("62-argrim-1204-keywalk-same-attack", c -> caseAutoClearKey(c, true, dev.testkit.gametest.SameTick.Act.ATTACK));
+            s.test("62-argrim-1204-keywalk-same-swap", c -> caseAutoClearKey(c, true, dev.testkit.gametest.SameTick.Act.SWAP));
             // 62-argrim-1020-battest removed: the Bat Test (/test) was dropped (mod cmdclean-1101, killer560 2026-11-01).
             // The Interactive Map's own executor (livemap/autoclear/ClearExecutor), last: a map warp or a Go To sets the
             // map-arrival interlock (only a START node arms afterwards) and Go To leaves edit mode on.
@@ -12804,7 +12809,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * the range is 6 again, so the etherwarps "ended" out of reach and the key must be WALKED to ("walking to it").
      */
     private static void caseAutoClearKey(Session c, boolean walk) {
+        caseAutoClearKey(c, walk, null);
+    }
+
+    private static void caseAutoClearKey(Session c, boolean walk, dev.testkit.gametest.SameTick.Act act) {
         ClientGameTestContext ctx = c.ctx();
+        // His use and swap change what the trip does before the walk; those rows judge the walk, the wire and the flags only.
+        boolean full = act == null || act == dev.testkit.gametest.SameTick.Act.ATTACK;
         resetRoutes(ctx);
         arena(ctx, false);
         c.hx().call("dungeon.felKeyReset");
@@ -12825,8 +12836,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         Vec3 start = ctx.computeOnClient(mc -> mc.player.position());
         int walksBefore = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(AC, "walks"));
         startSampling(ctx);
+        dev.testkit.gametest.SameTick st = act == null ? null : ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act,
+                act == dev.testkit.gametest.SameTick.Act.ATTACK ? 3 : 1,
+                p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket
+                        || (p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket mp && mp.hasRotation()), 7, 8)
+                .armedBy(() -> logHas(m, "walking to it")));
+        if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+            c.server().command(hitTarget());   // his attack lands on something, so it goes out
+            ctx.waitTicks(2);
+        }
         var ends = startClear(ctx);
         boolean setBack = false;
+        boolean sawWalk = false;   // read at once: his use every tick fills the log tap
         if (walk) {
             boolean waiting = waitFor(ctx, 600, () -> logHas(m, "reach - waiting for the pickup")
                     || !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AC, "isBusy")));
@@ -12834,10 +12855,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 session.hx().call("dungeon.tp", "x", start.x, "y", start.y, "z", start.z, "yaw", lookYaw, "pitch", 0f);
                 c.hx().call("dungeon.felKeySet", "id", key.get("stand").getAsString(), "value", 6.0);
                 setBack = true;
+                sawWalk = waitFor(ctx, 200, () -> logHas(m, "walking to it"));
             }
         }
         boolean finished = awaitClearEnd(ctx, 1200);
         ctx.waitTicks(5);
+        if (st != null) {
+            dev.testkit.gametest.SameTick.judge(c, st, "keywalk " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+        }
         List<Sample> s = stopSampling(ctx);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AC_CFG), "setEnabled", false));
         String zState = c.hx().call("dungeon.alive", "id", zombie.get("mob").getAsString(), "stand",
@@ -12852,18 +12877,21 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 + " onGiveUp=" + ends.get(1).get() + ", keys seen " + keysSeen + ", zombie " + zState + ", key " + ks
                 + ", set back " + setBack + ", walks " + walks + ", etherwarps " + delta(before, "etherwarps")
                 + ", entity packets " + interacts);
-        check(keysSeen == 1, "the client saw " + keysSeen + " Wither Key stand(s)");
-        check(!ks.get("takenBy").getAsString().isEmpty(), "the Wither Key was never picked up");
-        check(logHas(m, "[AutoClear] key: trip to Wither Key"), "no etherwarp trip to the Wither Key");
-        check(logHas(m, "picked up"), "Auto Clear never counted the key picked up");
-        check(!"alive".equals(zState), "the starred zombie is still alive");
+        check(!full || keysSeen == 1, "the client saw " + keysSeen + " Wither Key stand(s)");
+        check(!full || !ks.get("takenBy").getAsString().isEmpty(), "the Wither Key was never picked up");
+        check(!full || logHas(m, "[AutoClear] key: trip to Wither Key"), "no etherwarp trip to the Wither Key");
+        check(!full || logHas(m, "picked up"), "Auto Clear never counted the key picked up");
+        check(!full || !"alive".equals(zState), "the starred zombie is still alive");
         if (walk) {
             check(setBack, "the setback was never sent (Auto Clear never waited at the key)");
-            check(logHas(m, "walking to it") && walks > 0, "after the setback the key was not walked to (walks " + walks
+            check((sawWalk || logHas(m, "walking to it")) && walks > 0, "after the setback the key was not walked to (walks " + walks
                     + ")");
         }
-        check(interacts == 0, interacts + " entity packet(s): a melee hit or an entity click");
-        check(finished && ends.get(0).get() != null && ends.get(1).get() == null, "clearRoom ended onDone="
+        if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+            c.server().command("kill @e[tag=achypehit]");
+        }
+        check(act == dev.testkit.gametest.SameTick.Act.ATTACK || interacts == 0, interacts + " entity packet(s): a melee hit or an entity click");
+        check(!full || finished && ends.get(0).get() != null && ends.get(1).get() == null, "clearRoom ended onDone="
                 + ends.get(0).get() + " onGiveUp=" + ends.get(1).get());
         c.note(c.name() + ": Wither Key taken " + String.format(Locale.ROOT, "%.1f", ks.get("takenAt").getAsDouble())
                 + " blocks off by " + (walk ? "a walk after a setback" : "an etherwarp trip") + ", zombie killed; walks "
