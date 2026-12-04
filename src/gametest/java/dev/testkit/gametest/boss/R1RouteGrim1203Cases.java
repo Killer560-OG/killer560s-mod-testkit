@@ -60,23 +60,6 @@ final class R1RouteGrim1203Cases {
         });
     }
 
-    private static double boxDistSq(double ex, double ey, double ez, BlockPos p) {
-        double dx = Math.max(0, Math.max(p.getX() - ex, ex - (p.getX() + 1)));
-        double dy = Math.max(0, Math.max(p.getY() - ey, ey - (p.getY() + 1)));
-        double dz = Math.max(0, Math.max(p.getZ() - ez, ez - (p.getZ() + 1)));
-        return dx * dx + dy * dy + dz * dz;
-    }
-
-    private static double ahead(BlockPos q, double fx, double fz, double dx, double dz) {
-        return (q.getX() + 0.5 - fx) * dx + (q.getZ() + 0.5 - fz) * dz;
-    }
-
-    private static boolean inTheWay(BlockPos q, double fx, double fz, double dx, double dz) {
-        double ox = q.getX() + 0.5 - fx;
-        double oz = q.getZ() + 0.5 - fz;
-        return ox * dx + oz * dz >= -0.5 && Math.abs(ox * dz - oz * dx) <= 0.9;
-    }
-
     private static void park(Session c) {
         c.server().command("setblock 62 143 139 minecraft:barrier");
         TerminalAuraCases.tp(c, 62.5, 144, 139, 72f);
@@ -122,6 +105,20 @@ final class R1RouteGrim1203Cases {
                 if (!l.isEmpty() && !l.startsWith("#")) {
                     String[] x = l.split(",");
                     live.add(new BlockPos(Integer.parseInt(x[0].strip()), Integer.parseInt(x[1].strip()), Integer.parseInt(x[2].strip())));
+                }
+            }
+            // The real Breaker's schedule from the route's sim trace (r1.breaks: "<tick> x,y,z;x,y,z"): a burst of 20 as the wall comes
+            // into reach, then one block every 10 ticks (the tick the sim broke each cell).
+            java.util.Map<Integer, List<BlockPos>> breaks = new java.util.HashMap<>();
+            for (String l : Files.readAllLines(DIR.resolve("r1.breaks"))) {
+                if (!l.isBlank()) {
+                    String[] x = l.strip().split(" ");
+                    List<BlockPos> cells = new ArrayList<>();
+                    for (String q : x[1].split(";")) {
+                        String[] v = q.split(",");
+                        cells.add(new BlockPos(Integer.parseInt(v[0]), Integer.parseInt(v[1]), Integer.parseInt(v[2])));
+                    }
+                    breaks.put(Integer.parseInt(x[0]), cells);
                 }
             }
             c.server().command("attribute @p minecraft:movement_speed base set 0.6");
@@ -182,12 +179,7 @@ final class R1RouteGrim1203Cases {
                 Mod.set("ap3.Ap3Config", "setEnabled", true);
                 return null;
             });
-            int charges = 20;
             int crouchTicks = 0;
-            double px = 63.5;
-            double pz = 35.5;
-            int recharge = 0;
-            java.util.Set<BlockPos> broken = new java.util.HashSet<>();
             int dugAll = 0;
             int lateAir = 0;
             int crossed = -1;
@@ -203,43 +195,7 @@ final class R1RouteGrim1203Cases {
                         mc.player.onGround() ? 1 : 0, mc.player.isCrouching() ? 1 : 0});
                 minY = Math.min(minY, s[1]);
                 crouchTicks += s[4] > 0 ? 1 : 0;
-                if (charges < 20 && ++recharge >= 10) {
-                    recharge = 0;
-                    charges++;
-                }
-                List<BlockPos> dug = new ArrayList<>();
-                // The real Breaker's burst order (BreakerAuraFeature): nearest to his feet first, the charges the only limit.
-                List<BlockPos> reachable = new ArrayList<>();
-                for (BlockPos q : live) {
-                    if (!broken.contains(q) && boxDistSq(s[0], s[1] + 1.62, s[2], q) <= 4.5 * 4.5) {
-                        reachable.add(q);
-                    }
-                }
-                double fx = s[0], fy = s[1], fz = s[2];
-                double vx = fx - px, vz = fz - pz, sp = Math.hypot(vx, vz);
-                double dx = sp > 0.05 ? vx / sp : Double.NaN, dz = sp > 0.05 ? vz / sp : Double.NaN;
-                // BreakerAuraFeature's order: blocks in the corridor he walks down first (nearest ahead first), then the rest by distance.
-                reachable.sort((a, b) -> {
-                    if (!Double.isNaN(dx)) {
-                        boolean wa = inTheWay(a, fx, fz, dx, dz), wb = inTheWay(b, fx, fz, dx, dz);
-                        if (wa != wb) {
-                            return wa ? -1 : 1;
-                        }
-                        if (wa) {
-                            return Double.compare(ahead(a, fx, fz, dx, dz), ahead(b, fx, fz, dx, dz));
-                        }
-                    }
-                    return Double.compare(a.distToCenterSqr(fx, fy, fz), b.distToCenterSqr(fx, fy, fz));
-                });
-                px = fx;
-                pz = fz;
-                for (BlockPos q : reachable) {
-                    if (charges > 0) {
-                        charges--;
-                        broken.add(q);
-                        dug.add(q);
-                    }
-                }
+                List<BlockPos> dug = breaks.getOrDefault(t, List.of());
                 if (!dug.isEmpty()) {
                     airWait.addAll(c.onClient(mc -> dug.stream().filter(q -> !mc.level.getBlockState(q).isAir()).toList()));
                     for (BlockPos q : dug) {
