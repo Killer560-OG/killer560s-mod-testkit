@@ -531,6 +531,7 @@ final class Ap3AuraLook1116Cases {
                 return null;
             });
             int clicksWhileDriving = 0;
+            int clicksTotal = 0;
             List<double[]>[] runs = new List[2];
             long held = 0;
             int[] clicks = new int[2];
@@ -560,6 +561,7 @@ final class Ap3AuraLook1116Cases {
                 });
                 boolean started = false;
                 int seen = c.events("terminal.click").size();
+                int clicksStart = seen;
                 for (int t = 0; t < 160; t++) {
                     c.ctx().waitTick();
                     boolean on = c.onClient(mc -> (Boolean) Mod.staticCall(EXEC, "isRunning"));
@@ -576,6 +578,9 @@ final class Ap3AuraLook1116Cases {
                     }
                 }
                 c.ctx().waitTicks(5);
+                if (autoTerm && aura) {
+                    clicksTotal = c.events("terminal.click").size() - clicksStart;
+                }
                 WireCapture.stop();
                 WireCapture.describe = null;
                 c.onClient(mc -> {
@@ -609,8 +614,9 @@ final class Ap3AuraLook1116Cases {
             if (autoTerm) {
                 List<String> multi = c.scenario().flags().subList(flagsOn, c.scenario().flags().size()).stream()
                         .filter(l -> l.contains("MultiActions")).toList();
-                c.note("terminal clicks while AP3 drove: " + clicksWhileDriving + "; MultiActions flags: " + multi);
-                c.check(clicksWhileDriving > 0, "Auto Terminals never clicked while AP3 drove (nothing tested)");
+                c.note("terminal clicks: " + clicksTotal + ", while AP3 drove: " + clicksWhileDriving + "; MultiActions flags: " + multi);
+                c.check(clicksTotal > 0, "Auto Terminals never clicked the terminal at all (nothing tested)");
+                c.check(clicksWhileDriving == 0, "Auto Terminals clicked " + clicksWhileDriving + " time(s) while AP3 still drove his input");
                 c.check(multi.isEmpty(), "an auto click under the walk drew " + multi);
             }
         } finally {
