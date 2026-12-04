@@ -236,6 +236,7 @@
 			"dev.testkit.gametest.SimStrandCagesTests",
 			"dev.testkit.gametest.SimMushroomNoWayOut1202Tests",
 			"dev.testkit.gametest.SimButtonsStrand1202Tests",
+			"dev.testkit.gametest.SimBoomWall1203Tests",
 			"dev.testkit.gametest.SimRouteStopPocket1130Tests",
 			"dev.testkit.gametest.SimImapGapTests",
 			"dev.testkit.gametest.SimImapNookTests",
