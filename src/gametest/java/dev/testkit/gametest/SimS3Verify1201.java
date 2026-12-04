@@ -102,6 +102,12 @@ final class SimS3Verify1201 {
         armed = true;
     }
 
+    static void disarm() {
+        armed = false;
+        WireCapture.stop();
+        WireCapture.describe = null;
+    }
+
     /** One sample after every route tick (SimAp3Trace1112.tick). */
     static void sample(ClientGameTestContext ctx) {
         if (!armed) {
@@ -154,11 +160,31 @@ final class SimS3Verify1201 {
     static final String MERGED = "1201-sim-s3-mergedpicks";
     /** ap3-s2s3-1201: his merged Brute Combined route's S3 part (from its S3 stopwatch, Blink nodes kept) with the merged picks. */
     static final String HIS = "1201-sim-s3-hisroute";
+    /** brp2-1202: his 12-02 S3 without / with the terminal Blink pair (route from his Brute Combined.json copy). */
+    static final String HISNOW = "1202-sim-s3-hisnow", HISPAIR = "1202-sim-s3-hispair", HISOFF = "1202-sim-s3-hisnow-off"; // -off: the same route with Blink off (control)
 
-    /** ap3-s2s3-1201: his S3 with the REAL Breaker Aura on the merged picks, without and with Multi Warps' Auto Charge live
+    static void runPair(ClientGameTestContext ctx, List<String> f, String route) throws Exception {
+        runPair(ctx, f, route, true);
+    }
+
+    /** His S3 route with the REAL Breaker Aura on his live settings (the test breaker removes -2,111,93 and he slides into the lava), Blink on or off. */
+    static void runPair(ClientGameTestContext ctx, List<String> f, String route, boolean blink) throws Exception {
+        SimAp3Trace1112.realBreaker = true;
+        SimAp3Trace1112.realBurst = true;
+        boolean gate = blink && Ap3ShotSteer1027Cases.blinkOn(ctx);
+        try {
+            run(ctx, f, false, route, "s3-merged-1201.picks.txt");
+        } finally {
+            if (blink) {
+                Ap3ShotSteer1027Cases.blinkOff(ctx, gate);
+            }
+        }
+    }
+
+
+    /** ap3-s2s3-1201: his S3 with the REAL Breaker Aura on the merged picks, without and with Blink Charge on (his Charge key; Auto Charge is forbidden in the boss)
      *  (his 12-01 setup): he must come up out of the lava shaft onto the terminal ledge (y 118+) with AP3 still running. */
     static final String REAL = "1201-sim-s3-realbreaker";
-    static final String REAL_CHARGE = "1201-sim-s3-realbreaker-autocharge";
 
     static void runReal(ClientGameTestContext ctx, List<String> f, boolean charge) throws Exception {
         SimAp3Trace1112.realBreaker = true;
@@ -215,7 +241,9 @@ final class SimS3Verify1201 {
             run(ctx, f, strict, fixture + ".route.txt", "s3-lever-jump.picks.txt");
         } finally {
             if (blink) {
+                if (blink) {
                 Ap3ShotSteer1027Cases.blinkOff(ctx, gate);
+            }
             }
         }
     }

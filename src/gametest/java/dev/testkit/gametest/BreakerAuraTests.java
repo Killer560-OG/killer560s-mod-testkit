@@ -721,6 +721,10 @@ public class BreakerAuraTests implements FabricClientGameTest {
         Scenario.run(ctx, name,
                 (server, scenario) -> TestMap.on(server)
                         .platform(cx + 4, fy, cz, 26)
+                        // gapstand-1203: a stand shot plus 20 live ticks ends him ~31 blocks on, at the pad's far edge
+                        // (cx + 30): reps that held 2 paused ticks instead of 4 walked off it and read as a trench fall.
+                        .floor(cx + 31, fy, cz - 3, cx + 50, cz + 3)
+                        .fill(cx + 31, fy + 1, cz - 3, cx + 50, fy + 4, cz + 3, "air")
                         .catchFloor(120)
                         .survival()
                         .clearInventory()
@@ -822,7 +826,8 @@ public class BreakerAuraTests implements FabricClientGameTest {
                                 scenario.log(String.format(Locale.ROOT, "rep %d gap: client y %.2f (floor %d), shot pauses %d, "
                                         + "paused ticks held %d", r, clientY, SURFACE_Y, pauses, held));
                                 if (clientY < SURFACE_Y - 0.1) {
-                                    throw new AssertionError("rep " + r + ": he fell into the trench before the wall (y " + clientY
+                                    throw new AssertionError("rep " + r + ": he fell " + (clientX < cx + 6.3
+                                            ? "into the trench before the wall" : "off the floor past the wall") + " (y " + clientY
                                             + ", x " + clientX + ")");
                                 }
                             }
