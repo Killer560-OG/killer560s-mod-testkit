@@ -24,7 +24,7 @@ import java.util.List;
  */
 public final class LogTap {
 
-    private static final int RING = 4000;
+    private static final int RING = 20000;
     private static final ArrayDeque<String> LINES = new ArrayDeque<>();
     private static volatile boolean installed;
     /**
