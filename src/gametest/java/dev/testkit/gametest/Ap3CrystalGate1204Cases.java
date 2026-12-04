@@ -29,12 +29,14 @@ final class Ap3CrystalGate1204Cases {
         if (!Ap3Crystal1109Cases.cheatBuild()) {
             dev.testkit.gametest.Scenario.skipped("1204-ap3-crystalgate-holds", "AP3 is cheat-only (legit jar)");
             dev.testkit.gametest.Scenario.skipped("1204-ap3-crystalgate-entity", "AP3 is cheat-only (legit jar)");
+            dev.testkit.gametest.Scenario.skipped("1204-ap3-crystalgate-292", "AP3 is cheat-only (legit jar)");
             dev.testkit.gametest.Scenario.skipped("1204-ap3-fwdback", "AP3 is cheat-only (legit jar)");
             dev.testkit.gametest.Scenario.skipped("1204-ap3-fwdback-hands", "AP3 is cheat-only (legit jar)");
             return;
         }
         s.test("1204-ap3-crystalgate-holds", c -> hold(c, false));
         s.test("1204-ap3-crystalgate-entity", c -> hold(c, true));
+        s.test("1204-ap3-crystalgate-292", Ap3CrystalGate1204Cases::his292);
         s.test("1204-ap3-fwdback", c -> fwdBack(c, false));
         s.test("1204-ap3-fwdback-hands", c -> fwdBack(c, true));
     }
@@ -104,6 +106,69 @@ final class Ap3CrystalGate1204Cases {
             }
             c.note(String.format(Locale.ROOT, "after phase 2: x %.3f (align point %.3f)", endX, alignX));
             c.check(Math.abs(endX - alignX) <= 0.05, "the align behind the gate never ran after the release");
+        } finally {
+            onClient(ctx, mc -> {
+                Ap3RuntimeTests.staticCallStop();
+                return null;
+            });
+            clear(ctx);
+        }
+    }
+
+    /**
+     * overnight-crystalgate (killer560 12-03: "why does my 292 run node keep running without crystals being placed, it needs
+     * to wait on 2"): his Brute Combined crystal pad (a Run, 0.5 wide, crystals:2) and the five Run nodes behind it (his
+     * #289-#293), shifted onto the lane. No crystal is placed: the gate must hold on the pad and nothing behind it may run;
+     * one 2/2 line is one phase of two and holds too; the second releases and the route runs on.
+     */
+    private static void his292(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        double z = Ap3RuntimeTests.lane();
+        double px = LANE_X0 + 10.5;
+        double sx = px - 51.8, sz = z - 40.8;
+        clear(ctx);
+        try {
+            Object run = Ap3RuntimeTests.runNode(z);
+            Object stop = node("STOP", px, z, -90f, 0f, 3.0, 3.0);
+            Object pad = node("RUN", px, z, -33.75f, 0f, 0.5, 0.5);
+            set(pad, "crystalWait", 2);
+            double[][] after = {{52.2285, 41.4516, -22.5}, {52.7686, 42.5232, -28.5}, {53.4331, 43.7954, -22.5},
+                    {54.0944, 45.2106, -11.25}, {54.6078, 46.7484, -12.75}};
+            Object align = node("FAST_ALIGN", px + 1.0, z, 0f, 0f, 1.0, 1.0); // route 3's Fast Align right behind the pad
+            java.util.List<Object> rest = new java.util.ArrayList<>(java.util.List.of(stop, pad, align));
+            for (double[] r : after) {
+                rest.add(node("RUN", r[0] + sx, r[1] + sz, (float) r[2], 0f, 0.6, 0.6));
+            }
+            Ap3RuntimeTests.walkIntoRun(c, z, run, rest.toArray());
+            c.waitUntil("the crystal gate to hold on his pad", mc -> ModUnderTest.staticCall(EXEC, "leapGateNode") == pad, 60);
+            ctx.waitTicks(4);
+            double[] p0 = pos(ctx);
+            ctx.waitTicks(100);
+            double[] p1 = pos(ctx);
+            boolean held = onClient(ctx, mc -> ModUnderTest.staticCall(EXEC, "leapGateNode") == pad);
+            double moved = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+            c.note(String.format(Locale.ROOT, "no crystal placed, 100 ticks on the pad: gate held %s, moved %.3f", held, moved));
+            c.check(held, "the crystal gate let go with no crystal placed");
+            c.check(moved < 0.05, String.format(Locale.ROOT, "the Fast Align and Run nodes behind the gate moved him %.3f blocks with no crystal placed", moved));
+            line(c, 1);
+            ctx.waitTicks(20);
+            boolean held1 = onClient(ctx, mc -> ModUnderTest.staticCall(EXEC, "leapGateNode") == pad);
+            c.check(held1, "the gate let go after ONE phase of two");
+            c.check(Math.hypot(pos(ctx)[0] - p0[0], pos(ctx)[1] - p0[1]) < 0.05, "he ran on after ONE phase of two");
+            line(c, 2);
+            ctx.waitTicks(4);
+            line(c, 1);
+            ctx.waitTicks(4);
+            line(c, 2);
+            c.waitUntil("the gate to release on the second phase", mc -> ModUnderTest.staticCall(EXEC, "leapGateNode") == null, 20);
+            double far = 0;
+            for (int k = 0; k < 80 && far < 2.0; k++) {
+                ctx.waitTick();
+                double[] q = pos(ctx);
+                far = Math.hypot(q[0] - p0[0], q[1] - p0[1]);
+            }
+            c.note(String.format(Locale.ROOT, "after two phases he ran %.2f blocks on", far));
+            c.check(far >= 2.0, "the route never ran on after both phases were done");
         } finally {
             onClient(ctx, mc -> {
                 Ap3RuntimeTests.staticCallStop();
