@@ -161,7 +161,29 @@ final class SimS3Verify1201 {
     /** ap3-s2s3-1201: his merged Brute Combined route's S3 part (from its S3 stopwatch, Blink nodes kept) with the merged picks. */
     static final String HIS = "1201-sim-s3-hisroute";
     /** brp2-1202: his 12-02 S3 without / with the terminal Blink pair (route from his Brute Combined.json copy). */
-    static final String HISNOW = "1202-sim-s3-hisnow", HISPAIR = "1202-sim-s3-hispair", HISOFF = "1202-sim-s3-hisnow-off"; // -off: the same route with Blink off (control)
+    static final String HISNOW = "1202-sim-s3-hisnow", HISPAIR = "1202-sim-s3-hispair", HISOFF = "1202-sim-s3-hisnow-off", WALLPAUSE = "1204-sim-s3-wallpause"; // -off: the same route with Blink off (control)
+
+    /**
+     * s4lava-1204 (killer560 12-04 2:19 AM: "it freezes for a long time"): the S3 entry shot's wall dig goes at the release tick's
+     * start, so it opened the tick the pause then held open and the break waited a whole answer delay (~1050 ms). A wall
+     * pause is about one ping: no pause over 150 ms, and a pause did happen.
+     */
+    static void runWallPause(ClientGameTestContext ctx, List<String> f) throws Exception {
+        runPair(ctx, f, "s3-hisnow.route.txt", true);
+        java.util.regex.Pattern pat = java.util.regex.Pattern.compile("charge SHOT paused ([0-9]+) ms");
+        int worst = -1;
+        int n = 0;
+        for (String l : LogTap.since(mark)) {
+            java.util.regex.Matcher m = pat.matcher(l);
+            if (m.find()) {
+                n++;
+                worst = Math.max(worst, Integer.parseInt(m.group(1)));
+            }
+        }
+        System.out.println("[" + WALLPAUSE + "] " + n + " wall pause(s), longest " + worst + " ms");
+        SimBossTests.expect(f, "a shot paused at a wall at least once (the case acted)", n >= 1, true);
+        SimBossTests.expect(f, "no wall pause over 150 ms (longest " + worst + ")", worst <= 150, true);
+    }
 
     static void runPair(ClientGameTestContext ctx, List<String> f, String route) throws Exception {
         runPair(ctx, f, route, true);
