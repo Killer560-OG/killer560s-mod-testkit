@@ -5620,7 +5620,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (act == dev.testkit.gametest.SameTick.Act.USE) {
                 st.allow(4); // his use with the AOTV in hand is his own Instant Transmission
             }
-            ctx.runOnClient(mc -> dev.testkit.compat.McCompat.setScreen(mc, null));
+            ctx.runOnClient(mc -> {
+                dev.testkit.compat.McCompat.setScreen(mc, null);
+                if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                    // His scroll the moment the menu closes: the whole chain fires on the next tick, before SameTick's first END swap.
+                    var inv = mc.player.getInventory();
+                    inv.setSelectedSlot(inv.getSelectedSlot() == 0 ? 4 : 0);
+                }
+            });
             if (act == dev.testkit.gametest.SameTick.Act.TP) {
                 c.server().command("execute as " + mcName(ctx) + " at @s run tp @s ~ ~ ~");
             }
