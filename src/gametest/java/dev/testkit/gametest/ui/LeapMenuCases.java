@@ -370,7 +370,7 @@ final class LeapMenuCases {
                 // the per-leap rows live on the Universal page now (untestbugs-1109)
                 press(c, d, uni);
                 List<String> uls = labels(rows(c, d));
-                c.check(uls.contains("Crystal Leap: Fast") && uls.contains("S1 to S2 Switch: ON") && uls.contains("S4 to Core Fast/Auto: Auto")
+                c.check(uls.contains("Crystal Leap: Fast") && uls.contains("S1 to S2 Leap: Auto") && uls.contains("S4 to Core Leap: Auto")
                         && uls.contains("Relic Leap: Off"),
                         "Crystal (set Fast), P3 rows (each ON, Auto) and Relic (unset, Off) read wrong: " + uls);
                 List<String> walk = new ArrayList<>();
@@ -747,6 +747,52 @@ final class LeapMenuCases {
         }
     }
 
+    // ---- 1204-ui-p3leap-cycle -----------------------------------------------------------------------------------
+
+    /** p3leapmode-1204 (killer560: every P3 leap gets its own Off / Fast / Auto like every other leap): each of the five P3
+     *  rows has one "<row> Leap" cycler; pressing one steps only that row (Auto, Off, Fast, Auto) and saves it to the file. */
+    static void p3Cycle(UiCase c) throws Exception {
+        if (!Mod.isCheat()) {
+            c.skipCase("legit jar: Fast/Auto Leap is cheat-only");
+            return;
+        }
+        try (State st = new State(c); AutoCloseable all = MenuLayoutCases.allTested(c)) {
+            ModScreenDriver d = open(c);
+            c.check(d != null, "no Fast/Auto Leap tab in the menu");
+            if (d == null) {
+                return;
+            }
+            press(c, d, find(rows(c, d), "Universal Targets"));
+            String[] want = {"Off", "Fast", "Auto"};
+            String[] rowsN = {"I3", "S1", "S2", "S3", "S4"};
+            String[] lbl = {"I3 Leap", "S1 to S2 Leap", "S2 to S3 Leap", "S3 to S4 Leap", "S4 to Core Leap"};
+            for (int i = 0; i < 5; i++) {
+                AbstractWidget w0 = find(rows(c, d), lbl[i] + ":");
+                c.check(w0 != null, "no '" + lbl[i] + "' Off/Fast/Auto cycler in the grid: " + labels(rows(c, d)));
+                if (w0 == null) {
+                    return;
+                }
+                for (int step = 0; step < 3; step++) {
+                    press(c, d, find(rows(c, d), lbl[i] + ":"));
+                    String shown = ModScreenDriver.label(find(rows(c, d), lbl[i] + ":")).trim();
+                    JsonObject saved = JsonParser.parseString(Files.readString(st.file)).getAsJsonObject()
+                            .getAsJsonObject("targets");
+                    StringBuilder others = new StringBuilder();
+                    for (int j = 0; j < 5; j++) {
+                        JsonObject o = saved.getAsJsonObject(rowsN[j]);
+                        if (j != i && !(o.get("leapOn").getAsBoolean() && "AUTO".equals(o.get("leapMode").getAsString()))) {
+                            others.append(rowsN[j]).append(' ');
+                        }
+                    }
+                    JsonObject me = saved.getAsJsonObject(rowsN[i]);
+                    String got = !me.get("leapOn").getAsBoolean() ? "Off" : "AUTO".equals(me.get("leapMode").getAsString()) ? "Auto" : "Fast";
+                    c.check(shown.endsWith(": " + want[step]) && got.equals(want[step]) && others.length() == 0,
+                            lbl[i] + " press " + (step + 1) + ": shows '" + shown + "', file says " + got + ", rows moved with it: " + others);
+                }
+            }
+        }
+    }
+
     // ---- 1110-ui-leaprow ----------------------------------------------------------------------------------------
 
     /**
@@ -868,7 +914,7 @@ final class LeapMenuCases {
                 String l = ModScreenDriver.label(w).trim();
                 byLabel.putIfAbsent(l.contains(":") ? l.substring(0, l.indexOf(':')) : l, w);
                 boolean compact = flag(w, "isCompact");
-                if (l.matches(".+ Leap: (Off|Fast|Auto)") || l.matches(".+ Fast/Auto: (Fast|Auto)")) {
+                if (l.matches(".+ Leap: (Off|Fast|Auto)")) {
                     leaps.add(w);
                 } else if (l.matches(".+ Target: .+")) {
                     targets.add(w);
@@ -922,11 +968,10 @@ final class LeapMenuCases {
                 boolean p3 = java.util.List.of("I3 Leap", "S1 to S2", "S2 to S3", "S3 to S4", "S4 to Core").contains(name);
                 String group = p3 ? "P3" : name;
                 if (p3) {
-                    AbstractWidget sw = byLabel.get(name + " Switch");
-                    AbstractWidget fa = byLabel.get(name + " Fast/Auto");
-                    if (sw == null || sw.getY() != t.getY() || fa == null || fa.getY() != t.getY()
-                            || sw.getX() + sw.getWidth() > fa.getX()) {
-                        out.add(name + ": its own switch and Fast/Auto are not on the row");
+                    String own = name.endsWith("Leap") ? name : name + " Leap";
+                    AbstractWidget lp = leaps.stream().filter(w -> ModScreenDriver.label(w).trim().startsWith(own + ":")).findFirst().orElse(null);
+                    if (lp == null || lp.getY() != t.getY()) {
+                        out.add(name + ": its own Off/Fast/Auto is not on the row");
                     }
                 } else {
                     AbstractWidget lp = byLabel.get(group + " Leap");
