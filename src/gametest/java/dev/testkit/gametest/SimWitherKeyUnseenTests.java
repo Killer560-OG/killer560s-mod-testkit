@@ -59,12 +59,45 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
     private static final String STOP = "1129-sim-ap-keylost-stop";
     private static final String ATDOOR = "1129-sim-ap-keylost-atdoor";
     /**
+     * keyroom-insta-1202 (his 12-02 run: Mural cleared as its door opened, 288 ms after he entered the tile in front of it,
+     * with Mural long on the map): X's mobs are made {@link #UNMADE_TICKS} server ticks after he enters the tile in front of
+     * D, whatever the map shows. The first key click must come at or after that tick and at most {@link #MAX_LATE_TICKS}
+     * after it when it was held: no wait past the one that is needed.
+     */
+    private static final String UNMADE_AP = "1202-sim-ap-keyroom-unmade";
+    private static final String UNMADE_AC = "1202-sim-ac-keyroom-unmade";
+    private static final int UNMADE_TICKS = 11;
+    private static final int MAX_LATE_TICKS = 6;
+    /**
      * Client ticks at most from the door's blocks going to the next trip's first use: only proof that a trip went. The
      * time is the planner's, not the door's (acrev-door-1122, random floors: 2, 3 and 6 on the branch, 4 on origin; the 6
      * was Auto Clear's first warp queued behind a 291 ms room-order search), so the door part is judged on the decision
      * tick and the primed sneak instead.
      */
     private static final int MAX_GO_TICKS = 20;
+    /**
+     * Ticks Auto Clear itself reports waiting on way-out checks once the door is open (each "answered N tick(s) after it was
+     * asked", plus the tick it plans again after a block with no way out). That is the planner's cost in a room whose
+     * candidate blocks are mostly pockets (origin: Criss Cross, 17 refusals, the next warp 37 ticks on), not the door's, so
+     * the warp bound grows by exactly what the mod says it waited.
+     */
+    private static int wayOutWaitTicks(List<String> lines, int cell) {
+        int open = -1;
+        for (int i = 0; i < lines.size() && open < 0; i++) {
+            if (lines.get(i).contains("the wither door at cell " + cell + " is open (")) {
+                open = i;
+            }
+        }
+        int sum = 0;
+        for (int i = Math.max(open, 0); open >= 0 && i < lines.size(); i++) {
+            String l = lines.get(i);
+            int a = l.indexOf("answered ");
+            if (l.contains("[AutoClear]") && a >= 0 && l.contains(" tick(s) after it was asked")) {
+                sum += Integer.parseInt(l.substring(a + 9, l.indexOf(' ', a + 9))) + (l.contains("no way out of") ? 1 : 0);
+            }
+        }
+        return sum;
+    }
     private static final String TAG = "1122-witherkey-unseen";
     private static final String DUNGEON_STATE = "com.killer560.hub.secrets.DungeonState";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
@@ -103,6 +136,8 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             if (Scenario.named(JUDGE)) rows.put(JUDGE, false);
             if (Scenario.named(STOP)) rows.put(STOP, true);
             if (Scenario.named(ATDOOR)) rows.put(ATDOOR, true);
+            if (Scenario.named(UNMADE_AP)) rows.put(UNMADE_AP, true);
+            if (Scenario.named(UNMADE_AC)) rows.put(UNMADE_AC, false);
         }
         if (rows.isEmpty()) {
             return;
@@ -284,6 +319,13 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             return;
         }
 
+        boolean unmade = label.equals(UNMADE_AP) || label.equals(UNMADE_AC);
+        if (unmade && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_KEY_ROOM, "madeAfterForTest",
+                new Class<?>[]{String.class, int.class}, new Object[]{setup.leaf(), UNMADE_TICKS}))) {
+            failures.add(label + ": the premise failed (no tile in front of door " + setup.door() + ")");
+            return;
+        }
+
         if (label.equals(JUDGE)) {
             judgeAtClick(ctx, failures, label, setup);
             return;
@@ -382,6 +424,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         int shiftAtAir = -1;
         int openLogTick = -1;
         int decideTick = -1;
+        boolean toBlood = false;
         StringBuilder trace = new StringBuilder();
         int inK = 0;
         int inKAtOpen = -1;
@@ -444,17 +487,21 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                             for (int i = 0; i < ls.size(); i++) {
                                 if (open < 0 && ls.get(i).contains("the wither door at cell " + cell + " is open (")) {
                                     open = i;
-                                } else if (open >= 0 && ls.get(i).contains("[AutoSecret] autopilot:")) {
-                                    return new int[]{1, 1};
+                                } else if (open >= 0 && (ls.get(i).contains("[AutoSecret] autopilot:")
+                                        // Solo opens the blood door whenever its detour is cheapest there, which the random
+                                        // floor decides: that trip is the decision too, and says only this line.
+                                        || ls.get(i).contains("[AutoSecret] going to the blood door at cell "))) {
+                                    return new int[]{1, 1, ls.get(i).contains("going to the blood door") ? 1 : 0};
                                 }
                             }
-                            return new int[]{open >= 0 ? 1 : 0, 0};
+                            return new int[]{open >= 0 ? 1 : 0, 0, 0};
                         });
                         if (openLogTick < 0 && at[0] == 1) {
                             openLogTick = t;
                         }
                         if (at[1] == 1) {
                             decideTick = t;
+                            toBlood = at[2] == 1;
                         }
                     }
                     if (airTick < 0) {
@@ -530,7 +577,11 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                 }
             }
             int pick = indexOf(lines, "pick KEY Wither Key");
-            int bloodTrip = indexOf(lines, "going to the blood door");
+            // Only a blood trip after the drop leaves the key behind: on a floor whose blood door is already reachable the
+            // Autopilot may open it before X ("blood any time"), and the key must still be picked afterward (keyroom-insta-1202).
+            int drop = indexOf(lines, "last starred mob died");
+            int after = drop < 0 ? -1 : indexOf(lines.subList(drop, lines.size()), "going to the blood door");
+            int bloodTrip = after < 0 ? -1 : drop + after;
             if (race) {
                 println(label + ": pick KEY wither line " + pick + ", going to the blood door line " + bloodTrip);
                 if (pick < 0 && indexOf(lines, "has obtained Wither Key!") >= 0
@@ -572,7 +623,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                 println("  log: " + l.replaceAll("^.*?(\\[AutoClear\\]|\\[AutoSecret\\]|\\[Sim\\]|Sim key room|\\[CHAT\\])",
                         "$1"));
             }
-            waitLine |= l.contains("is not on the map yet");
+            waitLine |= l.contains("has no mobs yet");
             insta |= l.contains("Sim key room: " + setup.leaf() + " insta cleared");
         }
         String[] st = state == null ? new String[0] : state.split("\\|");
@@ -582,20 +633,27 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         long click = st.length > 7 ? Long.parseLong(st[7]) : -1;
         boolean xCleared = after.stream().anyMatch(r -> r.name().equals(setup.leaf()) && r.cleared());
         println(label + ": " + ticks + " ticks; door opened at t=" + openTick + " after " + inKAtOpen + " tick(s) in "
-                + setup.key() + "; map reveal tick " + reveal + ", first key click tick " + click + "; wait line " + waitLine + "; sim state " + state + ", insta " + insta + "; mobs " + alive
+                + setup.key() + "; mobs made tick " + reveal + ", first key click tick " + click + "; wait line " + waitLine + "; sim state " + state + ", insta " + insta + "; mobs " + alive
                 + "; " + setup.leaf() + " cleared " + xCleared + "; keys obtained after the start " + keysAfter);
         if (openTick < 0) {
             failures.add(label + ": the wither door into " + setup.leaf() + " never opened");
             return;
         }
+        if (unmade && waitLine && click - reveal > MAX_LATE_TICKS) {
+            failures.add(label + ": the held click went " + (click - reveal) + " tick(s) after the mobs were made (at most "
+                    + MAX_LATE_TICKS + ")");
+        }
         if (timed) {
             final int cell = doorCell;
             long clicks = LogTap.since(mark).stream().filter(l -> l.contains("opening the wither door at cell " + cell
                     + " (click")).count();
+            int wayOutWait = wayOutWaitTicks(LogTap.since(mark), cell);
+            println(label + ": way-out checks cost the planner " + wayOutWait + " tick(s) after the door opened");
             println(label + ": door " + cell + " clicked at t=" + clickTick + ", barriers at t=" + barrierTick + " ("
                     + (barrierTick - clickTick) + " server), gone at t=" + airTick + " (" + (airTick - barrierTick)
                     + " server), next warp at t=" + goTick + " (" + (goTick - airTick) + " after the blocks went, "
                     + (goTick - clickTick) + " from the click); open seen t=" + openLogTick + ", decided t=" + decideTick
+                    + (toBlood ? " (the blood door)" : "")
                     + ", sneak heard at the air " + shiftAtAir + "; " + clicks + " click(s); uses while shut " + usesWhileShut
                     + "; per tick from the last barrier ticks:" + trace);
             if (cell < 0 || barrierTick < 0 || airTick < 0) {
@@ -603,9 +661,10 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                         + barrierTick + ", air t=" + airTick + ")");
             } else if (goTick < 0) {
                 failures.add(label + ": no warp went after door " + cell + " opened");
-            } else if (goTick - airTick > MAX_GO_TICKS) {
+            } else if (goTick - airTick > MAX_GO_TICKS + wayOutWait) {
                 failures.add(label + ": the next warp went " + (goTick - airTick) + " tick(s) after door " + cell
-                        + "'s blocks went (at most " + MAX_GO_TICKS + ", slot " + slotAtAir + " -> " + slotAtGo + ")");
+                        + "'s blocks went (at most " + MAX_GO_TICKS + " + " + wayOutWait + " the planner waited on way-out checks, slot "
+                        + slotAtAir + " -> " + slotAtGo + ")");
             }
             if (openLogTick < 0 || decideTick != openLogTick) {
                 failures.add(label + ": the next trip was decided at t=" + decideTick + ", not in the tick door " + cell
@@ -627,7 +686,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             failures.add(label + ": no key click on the wither door was stamped (sim state " + state + ")");
         } else if (reveal < 0 || reveal > click) {
             failures.add(label + ": the wither door was clicked at server tick " + click + " while " + setup.leaf()
-                    + " was not on the map yet (shown tick " + reveal + ") - a door opened then insta clears it");
+                    + "'s mobs were not made yet (made tick " + reveal + ") - a door opened then insta clears it");
         }
         if (lost || insta) {
             failures.add(label + ": " + setup.leaf() + " was insta cleared - its key is lost");
