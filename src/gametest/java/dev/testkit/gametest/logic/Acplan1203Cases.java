@@ -14,8 +14,9 @@ import java.util.Map;
  *   <li>1203-logic-acplan-cover: the secret rooms taken for a need are the cheapest WHOLE-room set that covers it. Rooms
  *   A (1 point, 0.5 s), B (5, 3 s), C (4, 3 s), need 5: cheapest-per-point first took A then B (3.5 s, B's route cut at
  *   the need), B alone covers it for 3 s. Origin plans "A,B".</li>
- *   <li>1203-logic-acplan-warppace: a trip's warps priced by Multi Warp's bursts: 8 warps cost 8 x 2 ticks with it off,
- *   one burst (2) with No Blink (cheat jar; a legit jar has no Multi Warp, so 16 both times).</li>
+ *   <li>1203-logic-acplan-warppace: a trip's warps priced by Multi Warp: 8 warps cost 8 x 2 ticks with it off, and with
+ *   No Blink too (measured on the full floors: a No Blink warp costs about a warp's time even inside a burst; Blink's
+ *   banked bursts are what the full-floor case prices as one).</li>
  *   <li>1203-logic-ap-bloodway (solo300-blood-best-1203): Solo 300's blood door goes at the cheapest place before 300,
  *   the earliest of equals, never at the place after the last step, and nowhere when the cheapest costs more than the
  *   allowance; Ice Fill held for the Quiz moves right after the Quiz in a tour ("Gold > Ice Fill > Dino > Quiz > Atlas"
@@ -123,7 +124,7 @@ public final class Acplan1203Cases {
             Mod.call(cfg, "setMultiWarpsForByName", "AUTO_ROUTES", true);
             double on = ((Number) Mod.staticCall("livemap.autoclear.WarpPace", "ticks", 8, 2.0)).doubleValue();
             c.eq("8 warps without Multi Warp", "16.0", String.valueOf(off));
-            c.eq("8 warps with Multi Warp No Blink", cheat ? "2.0" : "16.0", String.valueOf(on));
+            c.eq("8 warps with Multi Warp No Blink (" + (cheat ? "cheat" : "legit") + ")", "16.0", String.valueOf(on));
         } finally {
             Mod.call(cfg, "setMultiWarps", mw);
             Mod.call(cfg, "setNoBlink", nb);
