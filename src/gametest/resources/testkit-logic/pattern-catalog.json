@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-03T18:33:40",
- "modSource": "lane-acgaps-blaze-1203",
- "modGitSha": "a5c3a3d6c39b37569cedcb49c05eaf4f5aac0c07",
+ "generatedAt": "2026-12-03T18:58:09",
+ "modSource": "lane-boomwall-1203",
+ "modGitSha": "230a2ead2b04ef603dcd90a1d11be2e7f89631c5",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
