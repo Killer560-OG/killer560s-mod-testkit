@@ -33,7 +33,8 @@ import java.util.function.Predicate;
 final class Ap3HandoverGrim1203Cases {
 
     private static final double Y = 151, Z = 173.5, X0 = 12.5;
-    private static final double[] RUNS = {X0 + 4, X0 + 8, X0 + 12};
+    /** The first RUN sits on the align point (a RUN fires when he is in its box), the rest along +x. */
+    private static final double[] RUNS = {X0, X0 + 5, X0 + 10};
     private static final double STOP_X = X0 + 17;
     /** AP3's own packets: its keys input or a movement packet. */
     private static final Predicate<Packet<?>> AP3_MOVE = p -> p instanceof ServerboundPlayerInputPacket
@@ -148,6 +149,7 @@ final class Ap3HandoverGrim1203Cases {
                 Mod.set("ap3.Ap3Config", "setEnabled", true);
                 return null;
             });
+            c.ctx().waitTicks(1);
             int stopped = -1;
             int handover = -1;
             boolean glow = false;
