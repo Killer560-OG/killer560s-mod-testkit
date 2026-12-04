@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-04T16:37:18",
- "modSource": "lane-acmodes-refile-1204",
- "modGitSha": "79f09ddb33721e55e95f4a1ed3f2236f5c9e88ac",
+ "generatedAt": "2026-12-04T17:21:17",
+ "modSource": "lane-hopclick-refile-1204",
+ "modGitSha": "18ae03c5f9c6abeb1209f60c6a265aa20e36be1d",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
