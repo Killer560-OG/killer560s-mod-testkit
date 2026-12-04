@@ -266,8 +266,8 @@ final class Ap3HandoverGrim1203Cases {
             c.check(handover >= 0, "the align never handed over to the run (path above)");
             if (act == null) {
                 c.check(clears > 0, "the mod never cleared the echoed sprint flag");
-                // speed base 0.5: a sprint move on flat stone settles near 1.4 a tick, a walk is under 0.7 from rest
-                c.check(move > 0.25, "the run's first move after the echo went at walk speed or not at all: " + move);
+                // speed base 0.5 from rest on stone: a sprinting first move is 0.5 x 1.3 x 0.98 = 0.637, a walking one 0.49
+                c.check(move > 0.56, "the run's first move after the echo went at walk speed or not at all: " + move);
                 c.check(stopped >= 0, "the route never reached its STOP (path above)");
                 List<String> stops = logs.stream().filter(l -> l.contains("[AP3] Stopped:") && !l.contains("test over")).toList();
                 c.check(stops.isEmpty(), "AP3 stopped on the route: " + stops);
