@@ -53,6 +53,13 @@ final class Ap3Crouch1203Cases {
             boolean t3 = sneak();
             c.check("held after server ticks 1 and 2", t1 && t2, "after1=" + t1 + " after2=" + t2);
             c.check("released after server tick 3", !t3, "after3=" + t3);
+            // A server tick that lands between the node and its first sneak input does not count: crouch:1 still sends one.
+            Mod.staticCall(EX, "startCrouch", 1);
+            serverTick();
+            boolean first = sneak();
+            serverTick();
+            boolean after = sneak();
+            c.check("crouch:1 sends its sneak input though a server tick came first", first && !after, "first=" + first + " after=" + after);
         } finally {
             R.set(EX, "crouchLeft", 0);
         }
