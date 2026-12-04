@@ -3621,13 +3621,12 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
      * wall (rel x47-48, y44-47, z27-28): the wall goes and the cracked brick at rel (48,44,26), which the log proves stood
      * after the boom, stays (the sim took it with the chain); one boom click, no resend. The same boom again with the wall
      * open and the brick standing nearby: the origin jar sent it again because "cracked brick stands in the watched cube",
-     * the fix sends once (the block it hit is no wall). A boom the server drops with the wall standing is still sent again.
+     * the fix sends no resend (the block it hit is no wall). A dropped boom with its wall standing is resent: 96-ar-1126-boomdrop.
      */
     private void caseWaterfallBrick(ClientGameTestContext ctx) {
         String saved = room;
         List<String> problems = new ArrayList<>();
         String boom = "{\"type\":\"BOOM\",\"x\":44.5,\"y\":44.0,\"z\":27.5,\"yaw\":-99.48,\"pitch\":14.21,\"at\":0%s}";
-        String floor = "{\"type\":\"BOOM\",\"x\":44.5,\"y\":44.0,\"z\":27.5,\"yaw\":0.0,\"pitch\":90.0,\"at\":0,\"start\":true}";
         int[][] wall = new int[16][];
         for (int i = 0; i < 16; i++) {
             wall[i] = new int[]{47 + (i & 1), 44 + ((i >> 1) & 3), 27 + (i >> 3)};
@@ -3667,24 +3666,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     problems.add("run " + run + ": " + sends + " boom click(s), " + again + " resend(s); no resend expected");
                 }
             }
-            // ---- 2: a boom the server drops (dev hook: within 12 ticks of the one before) with the wall standing is sent again ----
-            buildRoom(ctx, 0);
-            resetRoutes(ctx);
-            giveHotbar(ctx);
-            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimItems", "testBoomGap",
-                    new Class<?>[]{int.class}, new Object[]{40}));
-            List<String> l = waterfallRun(ctx, List.of(floor, String.format(boom, "")));
-            long sends = l.stream().filter(x -> x.contains("BOOM: START+ABORT dig sent")).count();
-            long again = l.stream().filter(x -> x.contains("sending it again")).count();
-            boolean open = blockAir(ctx, 47, 44, 27) && blockAir(ctx, 48, 47, 28);
-            println("waterfallbrick dropped boom: boom clicks " + sends + ", resends " + again + ", wall open " + open);
-            if (again != 1 || sends < 3 || !open) {
-                problems.add("a dropped boom with its wall standing: " + sends + " click(s), " + again + " resend(s), wall open "
-                        + open + " (3 clicks, 1 resend, open expected)");
-            }
         } finally {
-            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimItems", "testBoomGap",
-                    new Class<?>[]{int.class}, new Object[]{0}));
             try {
                 stopRoute(ctx);
             } catch (Throwable ignored) {
