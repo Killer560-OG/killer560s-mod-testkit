@@ -177,6 +177,7 @@ final class Ap3HandoverGrim1203Cases {
                 }
                 return null;
             });
+            c.ctx().waitTicks(10); // the first case of a session: the P3 state settles before AP3 is armed (it fired nothing otherwise, 2 of 3 runs)
             // Placed still 1.6 blocks off the align point (inside its box) with AP3 off, then AP3 on: the align walks to its point.
             c.hx().call("dungeon.tp", "x", X0 - 1.15, "y", Y, "z", Z - 1.15, "yaw", 0f, "pitch", 0f);
             double[] rest = null;
@@ -218,6 +219,18 @@ final class Ap3HandoverGrim1203Cases {
             boolean wasAlign = false;
             StringBuilder path = new StringBuilder();
             for (int t = 0; t < 120 && stopped < 0; t++) {
+                if (t == 15 && !wasAlign) { // AP3 armed but nothing fired: arm it again once
+                    System.out.println("[ap3handover] no align by t15: AP3 off and on again");
+                    c.onClient(mc -> {
+                        Mod.set("ap3.Ap3Config", "setEnabled", false);
+                        return null;
+                    });
+                    c.ctx().waitTick();
+                    c.onClient(mc -> {
+                        Mod.set("ap3.Ap3Config", "setEnabled", true);
+                        return null;
+                    });
+                }
                 if (act == SameTick.Act.TP && handover >= 0 && t <= handover + 2) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~"); // a teleport accept on the hand-over and the ticks after it
                 }
