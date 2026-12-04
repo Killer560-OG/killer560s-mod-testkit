@@ -43,8 +43,8 @@ final class Ap3R3GrimCases {
     private static final String ROUTE = System.getProperty("testkit.ap3r3.route", "r3live");
     private static final String RES = "/testkit-fixtures/sim-ap3r3/";
     private static final String DX = "dungeonextras.DungeonExtrasConfig";
-    /** His Breaker Aura runs Burst Multi Break (owner exception); KM_AP3R3_BURST=0 runs the aimed Breaker instead. */
-    private static final boolean BURST = !"0".equals(System.getenv("KM_AP3R3_BURST"));
+    /** His Breaker Aura runs Burst Multi Break (owner exception: flags newest Grim, the label says so): the plain Grim run has it on; experimental runs the aimed Breaker unless KM_AP3R3_BURST=1. */
+    private static final boolean EXP_BURST = "1".equals(System.getenv("KM_AP3R3_BURST"));
     private static final double[] START = {51.8, 224.0, 40.8};
     private static final double[] END = {-1.7, 120.0, 77.5};
 
@@ -162,7 +162,7 @@ final class Ap3R3GrimCases {
             undo.add(c.onClient(mc -> Mod.with("ap3.Ap3Config", "Strafe45", true)));
             undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraEnabled", true)));
             undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraMultiBreak", false)));
-            undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraBurstMultiBreak", BURST)));
+            undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraBurstMultiBreak", !exp || EXP_BURST)));
             undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraSwapDelayTicks", 1)));
             undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraZeroPing", true)));
             undo.add(c.onClient(mc -> Mod.with(DX, "BreakerAuraAutoSwap", true)));
@@ -197,7 +197,7 @@ final class Ap3R3GrimCases {
             Files.deleteIfExists(routeFile);
             // Burst on experimental GrimAC draws MultiBreak* and, on an unaimed pick, RotationBreak* (the owner's exception, killer560
             // 2026-11-02: BreakerAuraFeature burst comment); nothing else is accepted, and the aimed Breaker (KM_AP3R3_BURST=0) none.
-            Scenario.acceptedFlag = l -> exp && BURST && (l.contains("MultiBreak") || l.contains("RotationBreak"));
+            Scenario.acceptedFlag = l -> exp && EXP_BURST && (l.contains("MultiBreak") || l.contains("RotationBreak"));
             c.ctx().waitTicks(5);
             List<String> fills = lines("arena-fills.txt.gz");
             for (int round = 1; round <= times; round++) {
@@ -335,7 +335,7 @@ final class Ap3R3GrimCases {
                 c.note("route outcome under his " + act + " (not required: his own input is never held in a real run): arrive " + arrive
                         + ", stops " + stops);
             }
-            c.check(flags.isEmpty() || exp && BURST && flags.stream().allMatch(l -> l.contains("MultiBreak") || l.contains("RotationBreak")),
+            c.check(flags.isEmpty() || exp && EXP_BURST && flags.stream().allMatch(l -> l.contains("MultiBreak") || l.contains("RotationBreak")),
                     "GrimAC flagged: " + flags);
         } finally {
             if (st != null) {
