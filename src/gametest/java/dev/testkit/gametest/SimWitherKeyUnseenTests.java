@@ -50,13 +50,17 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
     /**
      * acperfect-1204 (his 12-03 15:55:20 run: the wither door was opened on his way in, and at it he said "No wither key"
      * for 14 ticks with the next warp not made ready): the GO row with the door opened by the sim (barriers, then air, and
-     * the key spent) the tick after he arrives at it, before any click of his. He must not wait "no wither key", must not
+     * the key spent) while he is on his way, 9 blocks out (else as he arrives), before any click of his. He must not wait "no wither key", must not
      * click it, must decide in the tick it reads open with the next etherwarp's sneak already heard, and a warp must go.
      */
     private static final String PREOPEN = "1204-sim-ap-door-preopened";
     private static final java.util.regex.Pattern AT_DOOR =
             java.util.regex.Pattern.compile("\\[AutoSecret\\] at the wither door at cell (\\d+)");
     /** simkeyroom-judge-1122: an unshown key room is judged at the door CLICK, not when the blocks go. */
+    private static final java.util.regex.Pattern GOING_DOOR =
+            java.util.regex.Pattern.compile("\\[AutoSecret\\] going to the wither door at cell (\\d+)");
+    /** Blocks from the door cell's center at which the test opens it while he is on his way (inside the barrier time). */
+    private static final double PREOPEN_NEAR = 9.0;
     private static final String JUDGE = "1122-sim-keyroom-judge-click";
     /**
      * ac-keyroom-1129 (his 11-29 runs 7 and 11: the key room was insta cleared as its wither door opened and the Autopilot
@@ -459,10 +463,22 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                     for (String l : LogTap.since(mark)) {
                         if (preopen) {
                             java.util.regex.Matcher m = AT_DOOR.matcher(l);
-                            if (!m.find()) {
+                            java.util.regex.Matcher g = GOING_DOOR.matcher(l);
+                            int near = -1;
+                            if (g.find()) {
+                                // His case: opened while he was on his way, so the barriers already stand when he gets there.
+                                final int c = Integer.parseInt(g.group(1));
+                                double d = ctx.computeOnClient(mc -> {
+                                    BlockPos cc = (BlockPos) ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout",
+                                            "cellCenter", new Class<?>[]{int.class}, new Object[]{c});
+                                    return Math.hypot(mc.player.getX() - cc.getX() - 0.5, mc.player.getZ() - cc.getZ() - 0.5);
+                                });
+                                if (d <= PREOPEN_NEAR) near = c;
+                            }
+                            if (near < 0 && !m.find()) {
                                 continue;
                             }
-                            doorCell = Integer.parseInt(m.group(1));
+                            doorCell = near >= 0 ? near : Integer.parseInt(m.group(1));
                             final int cell = doorCell;
                             clickedFirst = LogTap.since(mark).stream().anyMatch(x -> x.contains("opening the wither door at cell "
                                     + cell + " (click"));
