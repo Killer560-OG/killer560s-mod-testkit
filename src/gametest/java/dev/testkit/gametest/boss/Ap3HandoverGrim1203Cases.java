@@ -134,12 +134,13 @@ final class Ap3HandoverGrim1203Cases {
 
     private static void moveTick(net.minecraft.client.Minecraft mc) {
         var p = mc.player;
-        if (!echoOn || p == null || !alignSeen || cleared || clearsAt < 0) {
+        if (!echoOn || p == null || !alignSeen || cleared
+                || Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3Executor", "isInputOverridden"))) {
             return;
         }
         double move = Math.hypot(p.getX() - lastX, p.getZ() - lastZ);
-        if ((Integer) Mod.staticCall("ap3.Ap3Executor", "echoSprintClears") > clearsAt && move > 0.01) {
-            firstMove = move; // the run's first move once the mod has cleared it (sprint from rest 0.637, walk 0.49)
+        if (move > 0.01) {
+            firstMove = move; // the run's first move after the align let go (sprint from rest 0.637, walk 0.49)
             cleared = true; // done: nothing more goes in (the server's own echo may have set it, with no injection)
         }
     }
