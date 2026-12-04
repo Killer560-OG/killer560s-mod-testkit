@@ -833,6 +833,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1202-same-hall-use", c -> casePocket(c, true, dev.testkit.gametest.SameTick.Act.USE_CLICK, true));
                 s.test("62-argrim-1202-same-hall-attack", c -> casePocket(c, true, dev.testkit.gametest.SameTick.Act.ATTACK, true));
                 s.test("62-argrim-1202-same-hall-swap", c -> casePocket(c, true, dev.testkit.gametest.SameTick.Act.SWAP, true));
+                // boomwall-1203: a start node shut in by a cracked-brick wall - the Superboom, with his action in the same ticks.
+                s.test("62-argrim-1203-wall", c -> caseWall(c, null, false));
+                s.test("62-argrim-1203-wall-same-use", c -> caseWall(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+                s.test("62-argrim-1203-wall-same-click", c -> caseWall(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+                s.test("62-argrim-1203-wall-same-attack", c -> caseWall(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+                s.test("62-argrim-1203-wall-same-swap", c -> caseWall(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+                s.test("62-argrim-1203-wall-same-tp", c -> caseWall(c, dev.testkit.gametest.SameTick.Act.TP, false));
+                s.test("62-argrim-1203-wall-second", c -> caseWall(c, null, true));
                 s.test("62-argrim-1130-fence-attack", c -> caseWalkOut(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, true));
                 // His container click while Auto Clear WALKS (every etherwarp trip priced out, as after failed trips): the
                 // server must not hear the walk's keys or sprint with the click (MultiActionsC; lane1125-0321 drew it on the
@@ -9557,6 +9565,139 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(stopped, "Auto Secret was still running with nothing left to do");
             if (st != null) {
                 dev.testkit.gametest.SameTick.judge(c, st, "pocket " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+            }
+            noteFlags(c, s);
+        } finally {
+            ctx.runOnClient(mc -> {
+                runStartedForTest(false);
+                if ((Boolean) ModUnderTest.staticCall(as, "isRunning")) {
+                    ModUnderTest.staticCall(as, "stop", new Class<?>[]{String.class, boolean.class},
+                            new Object[]{"test over", true});
+                }
+                mc.player.getInventory().setSelectedSlot(0);
+            });
+            if (st != null) {
+                dev.testkit.gametest.SameTick open = st;
+                ctx.runOnClient(mc -> open.close());
+            }
+            if (hits) {
+                c.server().command("kill @e[tag=nowayhit]");
+            }
+            setBlocks(ctx, gone);
+            writeRoute(ctx, null);
+        }
+    }
+
+    /**
+     * 62-argrim-1203-wall-* (mod boomwall-1203): the route's start node (24,10) lies in a bedrock pocket shut by a two block
+     * cracked-brick wall, and he stands outside it (Silver Sword). Auto Secret must Superboom the wall and then warp onto
+     * the start node and fly the route. {@code act}: his action goes into every tick from the first trip, so the swap, the
+     * turn and the tap meet it; {@code second}: Auto Secret is started again in the tick the boom is chosen.
+     */
+    private static void caseWall(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        ClientGameTestContext ctx = c.ctx();
+        String as = "com.killer560.hub.autosecret.AutoSecretFeature";
+        boolean hits = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+        ctx.runOnClient(mc -> runStartedForTest(true));
+        resetRoutes(ctx);
+        arena(ctx, true);
+        writeRoute(ctx, List.of(ew(24, 10, 17, 10, true)));
+        giveHotbar(ctx, c.hx(), c);
+        c.server().command("item replace entity @a hotbar.2 with stick");
+        c.server().command("item replace entity @a hotbar.7 with stick");
+        c.server().command("item replace entity @a hotbar.8 with stick");
+        Map<int[], String> box = new LinkedHashMap<>();
+        Map<int[], String> gone = new LinkedHashMap<>();
+        for (int x = 22; x <= 27; x++) {
+            for (int z = 9; z <= 11; z++) {
+                for (int y = F; y <= F + 3; y++) {
+                    boolean mid = z == 10 && y <= F + 1;
+                    box.put(new int[]{x, y, z}, mid && x >= 24 && x <= 26 ? "minecraft:air" : mid && x <= 23 ? "minecraft:cracked_stone_bricks"
+                            : y >= F + 2 ? "minecraft:stone" : "minecraft:bedrock");
+                    gone.put(new int[]{x, y, z}, "minecraft:air");
+                }
+            }
+        }
+        List<Sample> s = List.of();
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            setBlocks(ctx, box);
+            tpRel(ctx, 18.5, 10.5, 0f, 0f);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
+            ctx.waitTicks(5);
+            long m = LogTap.mark();
+            startSampling(ctx);
+            java.util.concurrent.atomic.AtomicBoolean armed = new java.util.concurrent.atomic.AtomicBoolean(false);
+            java.util.concurrent.atomic.AtomicBoolean actArmed = new java.util.concurrent.atomic.AtomicBoolean(false);
+            st = act == null ? null : ctx.computeOnClient(mc -> {
+                dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
+                                || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
+                        .armedBy(actArmed::get);
+                t.allow(NOWAY_ACT_TICKS);
+                return t;
+            });
+            Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as, "start"));
+            check(Boolean.TRUE.equals(started), "Auto Secret refused to start");
+            boolean[] again = {false};
+            Runnable perTick = () -> {
+                if (!armed.get() && logHas(m, "shut in by a cracked-brick wall")) {
+                    armed.set(true);
+                }
+                if (!hits) {
+                    actArmed.set(armed.get());
+                } else if (armed.get() && !actArmed.get() && waitLanded(ctx, 21, 10, 0) != null) {
+                    // His attack target (a big interaction entity at his feet swallows a right click, so a warp onto the
+                    // stand before it would never land): it appears once he stands where the boom goes out.
+                    c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,"
+                            + "Tags:[\"nowayhit\"]}");
+                    actArmed.set(true);
+                }
+                if (hits && actArmed.get()) {
+                    c.server().command("execute as @e[tag=nowayhit] at @a[limit=1] run tp @s ~ ~-1.5 ~");
+                }
+                if (second && !again[0] && armed.get()) {
+                    again[0] = true;
+                    ctx.runOnClient(mc -> ModUnderTest.staticCall(as, "start"));
+                }
+            };
+            boolean opened = waitFor(ctx, 300, () -> {
+                perTick.run();
+                return logHas(m, "pocket break-out ended - the block at") && logHas(m, "is gone");
+            });
+            boolean atStart = waitFor(ctx, 400, () -> {
+                perTick.run();
+                return waitLanded(ctx, 24, 10, 1) != null || logHas(m, "[AutoSecret] route " + room + " finished");
+            });
+            if (hits) {
+                c.server().command("kill @e[tag=nowayhit]");
+            }
+            Vec3 atEnd = waitLanded(ctx, 17, 10, 200);
+            boolean stopped = waitFor(ctx, 200, () -> !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as,
+                    "isRunning")));
+            ctx.waitTicks(10);
+            if (st != null) {
+                dev.testkit.gametest.SameTick his = st;
+                ctx.runOnClient(mc -> his.close());
+            }
+            s = stopSampling(ctx);
+            printTrace("wall", s);
+            for (String l : LogTap.since(m)) {
+                if (l.contains("[AutoSecret]") || l.contains("[Path] ")) {
+                    println("  " + l.replaceAll("^.*?\\[(AutoSecret|Path)\\]", "[$1]"));
+                }
+            }
+            check(logHas(m, "shut in by a cracked-brick wall: Superboom on"), "Auto Secret never chose the wall (no 'shut in by a cracked-brick wall' line)");
+            check(logHas(m, "pocket: Superboom 1"), "no Superboom went out at the wall");
+            check(opened, "the wall never broke (no 'pocket break-out ended - the block at ... is gone' line)");
+            check(atStart, "the trip after the boom did not reach the start node (24,10) - at " + relPos(ctx));
+            check(atEnd != null, "the route's etherwarp did not land on (17,10) - at " + relPos(ctx));
+            check(stopped, "Auto Secret was still running with nothing left to do");
+            if (second) {
+                check(again[0], "the second start never went in");
+            }
+            if (st != null) {
+                dev.testkit.gametest.SameTick.judge(c, st, "wall " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
             }
             noteFlags(c, s);
         } finally {
