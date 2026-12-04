@@ -96,7 +96,7 @@ final class SimAp3Trace1112 {
                 }
             }
             System.out.println("[" + name + "] first release ended at " + (e1 == null ? "none" : e1[0] + ", " + e1[1] + ", " + e1[2]));
-            SimBossTests.expect(f, "the first S4 release ends on the platform, not in the lava", e1 != null && e1[0] > 68 && e1[1] > 112.5 && e1[2] > 46.5, true);
+            SimBossTests.expect(f, "the first S4 release ends on the platform, not in the lava", e1 != null && e1[0] > 62 && e1[1] > 112.5 && e1[2] > 46.5, true);
         }
         SimBossTests.expect(f, "his leap landed (the S4 stopwatch stopped)", log.stream().anyMatch(l -> l.contains("Stopwatch s4:")), true);
         SimBossTests.expect(f, "the leap's teleport is not called a shot set back", log.stream().noneMatch(l -> l.contains("SHOT SET BACK")), true);
@@ -1020,6 +1020,8 @@ final class SimAp3Trace1112 {
         chargingAtStart = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "isActive")));
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", true));
         if ("1".equals(opt(p, "enter", "0"))) { // the boxes he starts in count as entered: step out and back in, as his warp chain does
+            // his run B had these four walls dug already by the attempt before (zero-ping predicted air), so the first wall the shot meets is at x 60
+            SimBossTests.command(ctx, "fill 58 116 51 59 117 51 air");
             ctx.waitTicks(5);
             SimBossTests.command(ctx, String.format(Locale.ROOT, "tp @p %s %s %s %s %s", at[0], at[1], at[2] + 4, at[3], at[4]));
             ctx.waitTicks(5);
