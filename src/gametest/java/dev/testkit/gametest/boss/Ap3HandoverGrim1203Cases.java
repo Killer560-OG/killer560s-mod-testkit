@@ -228,6 +228,7 @@ final class Ap3HandoverGrim1203Cases {
             int handover = -1;
             echoArm(true);
             boolean wasAlign = false;
+            double runMove = Double.NaN, prevX = Double.NaN, prevZ = Double.NaN;
             StringBuilder path = new StringBuilder();
             for (int t = 0; t < 120 && stopped < 0; t++) {
                 if (t == 15 && !wasAlign) { // AP3 armed but nothing fired: arm it again once
@@ -266,6 +267,11 @@ final class Ap3HandoverGrim1203Cases {
                         });
                     }
                 }
+                if (handover >= 0 && Double.isNaN(runMove) && !Double.isNaN(prevX) && Math.hypot(s[0] - prevX, s[1] - prevZ) > 0.01) {
+                    runMove = Math.hypot(s[0] - prevX, s[1] - prevZ); // the run's first move, read from the test thread's own samples
+                }
+                prevX = s[0];
+                prevZ = s[1];
                 if (act == SameTick.Act.CLICK && handover >= 0 && t >= handover + 6) {
                     break;
                 }
@@ -277,7 +283,8 @@ final class Ap3HandoverGrim1203Cases {
             System.out.println("[ap3handover] path " + (act == null ? "none" : act) + ":" + path);
             int clears = c.onClient(mc -> (Integer) Mod.staticCall("ap3.Ap3Executor", "echoSprintClears")) - clears0;
             List<String> logs = LogTap.since(mark);
-            double move = firstMove;
+            double move = runMove; // (the tick hook's own reading, firstMove, never arrived on PC2: kept only as a log value)
+            System.out.println("[ap3handover] tick-hook first move " + firstMove);
             c.note(String.format(Locale.ROOT, "hand-over t%d, echoed state put in %d time(s), cleared %d time(s), first run move after it %.3f, stopped t%d",
                     handover, Math.abs(echoes), clears, move, stopped));
             if (st != null) {
@@ -291,7 +298,7 @@ final class Ap3HandoverGrim1203Cases {
             if (act == null) {
                 c.check(clears > 0, "the mod never cleared the echoed sprint flag");
                 // speed base 0.5 from rest on stone: a sprinting first move is 0.5 x 1.3 x 0.98 = 0.637, a walking one 0.49
-                c.check(move > 0.56, "the run's first move after the echo went at walk speed or not at all: " + move);
+                c.check(move > 0.56, "the run's first move after the hand-over went at walk speed or not at all: " + move);
                 c.check(stopped >= 0, "the route never reached its STOP (path above)");
                 List<String> stops = logs.stream().filter(l -> l.contains("[AP3] Stopped:") && !l.contains("test over")).toList();
                 c.check(stops.isEmpty(), "AP3 stopped on the route: " + stops);
