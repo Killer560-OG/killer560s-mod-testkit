@@ -141,8 +141,22 @@ final class Ap3CrystalGate1204Cases {
             Ap3RuntimeTests.jumpTo(c, LANE_X0 + 0.5, Ap3RuntimeTests.FLOOR + 1, z, "-90 0", LANE_X0 - 8, LANE_X0 + 48 + 8);
             c.server().command("attribute @p minecraft:movement_speed base set 0.2"); // his Hypixel speed: 0.43 blocks a tick in a run
             ctx.waitTicks(5);
+            // his real neighbors (Brute Combined #245-#247 before the pad, #291-#294 after route 3's start), shifted onto the lane
+            double sx = px - 51.8, sz = z - 40.8;
+            double[][] around = {{49.6984, 42.5491, 168.75}, {50.0288, 42.0157, -123.75}, {50.8577, 41.2912, -120.75}};
+            double[][] after = {{53.4522, 41.565, -22.5}, {53.8339, 42.7033, 0}, {54.0423, 44.1048, 22.5}, {53.8576, 45.5906, -33.75}};
+            java.util.List<Object> chain = new java.util.ArrayList<>();
+            for (double[] r : around) {
+                chain.add(node("RUN", r[0] + sx, r[1] + sz, (float) r[2], 0f, 0.6, 0.6));
+            }
+            Object watch = node("STOPWATCH", px, z, 0f, 0f, 1.0, 1.0);
+            chain.addAll(java.util.List.of(a, watch, g, b, run));
+            for (double[] r : after) {
+                chain.add(node("RUN", r[0] + sx, r[1] + sz, (float) r[2], 0f, 0.6, 0.6));
+            }
+            Object[] all = chain.toArray();
             onClient(ctx, mc -> {
-                Ap3RuntimeTests.setChain(a, g, b, run);
+                Ap3RuntimeTests.setChain(all);
                 return null;
             });
             ctx.waitTicks(2);
