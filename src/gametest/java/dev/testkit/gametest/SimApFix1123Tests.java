@@ -952,8 +952,15 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         int farRetries = 0;
         int farStops = 0;
         String far = "";
-        for (int t = 0; t < 20 * 90 && !finished && !gaveUp && Boolean.TRUE.equals(started); t += 5) {
-            ctx.waitTicks(5);
+        // arstall-1202: still ticks before the warp onto the node (his Pipes stood 10 for nothing).
+        int waited = 0;
+        for (int t = 0; t < 20 * 90 && !finished && !gaveUp && Boolean.TRUE.equals(started); t++) {
+            ctx.waitTicks(1);
+            if (!warped && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                    "com.killer560.hub.autoroutes.RouteExecutor", "awaitingWalk") && mc.player.onGround()
+                    && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1.0E-4)) {
+                waited++;
+            }
             for (String l : LogTap.since(mark)) {
                 warped |= l.contains("[AutoSecret] route " + target + ": its next node needs a walk - warping onto it");
                 second |= l.contains("[AutoRoutes] Node #2 ROTATE finished");
@@ -1000,9 +1007,9 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                     + gaveUp + "; last: " + far);
             return;
         }
-        boolean pass = Boolean.TRUE.equals(started) && warped && second && finished && !gaveUp;
+        boolean pass = Boolean.TRUE.equals(started) && warped && second && finished && !gaveUp && waited >= 1 && waited <= 4;
         row(WALK, (pass ? "PASS" : "FAIL") + "|route in " + room + " (start node, then a node across the room): started "
-                + started + ", warped onto the walk node " + warped + ", node #2 fired " + second + ", route finished "
+                + started + ", warped onto the walk node " + warped + " after " + waited + " still tick(s) (4 allowed), node #2 fired " + second + ", route finished "
                 + finished + ", given up " + gaveUp);
     }
 
