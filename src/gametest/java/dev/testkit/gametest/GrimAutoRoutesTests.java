@@ -301,6 +301,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1202-pushwarp-same-attack", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.ATTACK));
             s.test("62-argrim-1202-pushwarp-same-swap", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.SWAP));
             s.test("62-argrim-1202-pushwarp-same-tp", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.TP));
+            // dupe-rot-warps-1205: a staircase of equal warp turns; each use's look is moved off the repeat before it goes.
+            if (dev.testkit.gametest.mod.Mod.isCheat()) {
+                s.test("62-argrim-1205-warpsteer", c -> caseWarpSteer(c, null));
+                s.test("62-argrim-1205-warpsteer-same-use", c -> caseWarpSteer(c, dev.testkit.gametest.SameTick.Act.USE_CLICK));
+                s.test("62-argrim-1205-warpsteer-same-attack", c -> caseWarpSteer(c, dev.testkit.gametest.SameTick.Act.ATTACK));
+                s.test("62-argrim-1205-warpsteer-same-swap", c -> caseWarpSteer(c, dev.testkit.gametest.SameTick.Act.SWAP));
+                s.test("62-argrim-1205-warpsteer-same-tp", c -> caseWarpSteer(c, dev.testkit.gametest.SameTick.Act.TP));
+            }
             // rcrypt-1203: the push puts him behind a pillar, where no look holds on the warp's block.
             s.test("62-argrim-1203-pushwarp-hidden", c -> casePushWarp(c, null, true));
             s.test("62-argrim-1203-pushwarp-hidden-same-use", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, true));
@@ -2847,6 +2855,103 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             c.server().command("kill @e[type=minecraft:zombie]"); // a left one takes the next case's right click
             c.hx().call("dungeon.boomGap", new JsonObject());
+            if (st != null) {
+                final dev.testkit.gametest.SameTick open = st;
+                ctx.runOnClient(mc -> open.close());
+            }
+        }
+    }
+
+    /**
+     * dupe-rot-warps-1205: eight etherwarps up a staircase, every aim turn 90 degrees. GrimAC judges an item use as a place
+     * and flags a turn equal to the one before the last judged place (experimental DuplicateRotPlace), and a use's look
+     * cannot be moved after it is sent (BadPacketsJ). So each use must leave at a look moved off the repeat, the tick's own
+     * move reporting it: on the wire no judged use turn equals the one before, at least one sits a few hundredths off 90,
+     * every warp lands, GrimAC says nothing; with his own action in the warps' ticks.
+     */
+    private static void caseWarpSteer(Session c, dev.testkit.gametest.SameTick.Act act) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        writeRoute(ctx, List.of(ew(6, 22, 10, 22, true), ew(10, 22, 10, 18, false), ew(10, 18, 14, 18, false),
+                ew(14, 18, 14, 14, false), ew(14, 14, 18, 14, false), ew(18, 14, 18, 10, false), ew(18, 10, 22, 10, false),
+                ew(22, 10, 22, 6, false)));
+        c.hx().call("dungeon.reset");
+        boolean useClick = act == dev.testkit.gametest.SameTick.Act.USE_CLICK;
+        dev.testkit.gametest.SameTick st = null;
+        long m = LogTap.mark();
+        int steers0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "useSteers"));
+        try {
+            if (act != null) {
+                st = ctx.computeOnClient(mc -> {
+                    dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
+                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 1)
+                            .armedBy(() -> LogTap.since(m).stream().anyMatch(l -> l.contains("Etherwarp use sent")));
+                    t.allow(useClick ? 1 : 8);
+                    return t;
+                });
+            }
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.WireCapture.describe = ZpewLooksTests::describe;
+                dev.testkit.harness.WireCapture.start();
+            });
+            startSampling(ctx);
+            warpOnto(ctx, 6.5, 26.5, 6, 22);
+            int[] tps = {0};
+            boolean landed = waitFor(ctx, 200, () -> {
+                if (act == dev.testkit.gametest.SameTick.Act.TP && tps[0] < 9 && logHas(m, "Etherwarp use sent")
+                        && tps[0]++ % 3 == 0) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+                return Math.floor(relPos(ctx).x) == 22 && Math.floor(relPos(ctx).z) == 6;
+            });
+            ctx.waitTicks(5);
+            Vec3 at = relPos(ctx);
+            cmd(ctx, "/ar stop");
+            ctx.waitTicks(5);
+            List<Sample> s = stopSampling(ctx);
+            List<dev.testkit.harness.WireCapture.Sent> wire = ctx.computeOnClient(mc -> {
+                List<dev.testkit.harness.WireCapture.Sent> l = dev.testkit.harness.WireCapture.snapshot();
+                dev.testkit.harness.WireCapture.stop();
+                return l;
+            });
+            printTrace("warpsteer", s);
+            for (String l : LogTap.since(m)) {
+                if (l.contains("Etherwarp use sent") || l.contains("would repeat a turn") || l.contains("Correction")) {
+                    System.out.println("[62-argrim] warpsteer log: " + l);
+                }
+            }
+            int steers = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "useSteers")) - steers0;
+            long uses = wire.stream().filter(w -> w.text().startsWith("USE")).count();
+            List<Float> turns = ZpewLooksTests.useTurns(wire);
+            long moved = turns.stream().filter(t -> Math.abs(t - 90f) > 0.005f && Math.abs(t - 90f) < 0.2f).count();
+            if (st != null) {
+                final dev.testkit.gametest.SameTick his = st;
+                st = null;
+                if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                    // His crosshair is on nothing: the click is a swing, and the warp waits a tick for it.
+                    ctx.runOnClient(mc -> his.close());
+                    c.note("warpsteer " + act + " " + his.report());
+                    check(his.done() > 0, "his attack never went in (nothing tested)");
+                    check(his.featureWindows() > 0, "the route sent no use (nothing tested)");
+                } else {
+                    dev.testkit.gametest.SameTick.judge(c, his, "warpsteer " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+                }
+            }
+            c.note("warpsteer: " + uses + " use(s) on the wire, judged turns " + turns + ", aims moved " + steers
+                    + ", landed on the last tile " + landed + ", at " + at);
+            check(steers > 0 && moved > 0, "no use left at a look moved off a repeated turn (nothing tested): counter "
+                    + steers + ", turns " + turns);
+            String repeat = ZpewLooksTests.repeatedUseTurn(turns);
+            check(repeat == null, "a use's turn repeats the one before it: " + repeat + " in " + turns);
+            // His own right click with the Aspect of the Void is a warp of his: it takes him off the staircase.
+            check(useClick || (landed && uses >= 9), "the route did not finish: " + uses + " use(s), at " + at);
+            noteFlags(c, s);
+        } finally {
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.WireCapture.stop();
+                dev.testkit.harness.WireCapture.describe = null;
+            });
             if (st != null) {
                 final dev.testkit.gametest.SameTick open = st;
                 ctx.runOnClient(mc -> open.close());
