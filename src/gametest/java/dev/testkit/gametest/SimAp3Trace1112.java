@@ -49,7 +49,7 @@ final class SimAp3Trace1112 {
     static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot", S4ALIGNIN = "1204-sim-s4-alignin", S4PHASE = "1204-sim-s4-phasewait", S4TERMWALK = "1205-sim-s4-termwalk";
     private static final java.util.regex.Pattern PAUSED = java.util.regex.Pattern.compile("charge SHOT paused ([0-9]+) ms");
 
-    private static volatile int phaseTicks;
+    private static volatile int phaseTicks, phaseAfter = 50;
     private static boolean phaseInstalled;
     private static volatile long phaseMark;
     private static volatile int sneakPhase;
@@ -104,9 +104,11 @@ final class SimAp3Trace1112 {
 
     static void runS4Blink(ClientGameTestContext ctx, List<String> f, String name, String start) throws Exception {
         boolean alignIn = name.equals(S4ALIGNIN); // s4lava-1204: he warps in at his live landing; its Fast Align crosses the jump node's box
+        // zeeks's sim (ping 0): his wall Run holds for the phase, so the first shot lands him on the terminal and a slow Melody opens there.
+        boolean termWalk = name.equals(S4TERMWALK), phase = name.equals(S4PHASE) || termWalk;
         Files.createDirectories(DIR);
         for (String e : new String[]{"json", "picks"}) {
-            try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-s4/" + (name.equals(S4PHASE) ? "s4phase." : "s4blink.") + (e.equals("json") ? "route.txt" : e))) {
+            try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-s4/" + (phase ? "s4phase." : "s4blink.") + (e.equals("json") ? "route.txt" : e))) {
                 if (in == null) {
                     f.add("fixture s4blink." + e + " is missing from the testkit jar");
                     return;
@@ -115,11 +117,12 @@ final class SimAp3Trace1112 {
             }
         }
         long mark = LogTap.mark();
-        if (name.equals(S4PHASE)) {
+        if (phase) {
             // The sim finishes no earlier section while he stands on the wall Run, so a phase is finished for him two seconds
             // after the gate holds: Maxor's "2/2 Energy Crystals are now active!" line (any phase counts).
             phaseMark = mark;
             phaseTicks = 0;
+            phaseAfter = termWalk ? 20 : 50; // his gate held about a second
             ctx.runOnClient(mc -> {
                 if (!phaseInstalled) {
                     phaseInstalled = true;
@@ -128,7 +131,7 @@ final class SimAp3Trace1112 {
                             return;
                         }
                         if (phaseTicks > 0 || LogTap.since(phaseMark).stream().anyMatch(l -> l.contains("phase gate:") && l.contains("holds for"))) {
-                            if (++phaseTicks > 50) {
+                            if (++phaseTicks > phaseAfter) {
                                 phaseTicks = -1;
                                 ModUnderTest.staticCall("com.killer560.hub.util.ChatObserver", "onChatComponentAdd",
                                         new Class<?>[]{net.minecraft.network.chat.Component.class},
@@ -141,7 +144,6 @@ final class SimAp3Trace1112 {
         }
         realBreaker = realBurst = verify = s4Alone = true;
         verifyTrace = "s4blink1203";
-        boolean termWalk = name.equals(S4TERMWALK); // zeeks's sim: ping 0, a slow Melody under the first shot's landing
         s4Ping = !termWalk; // his 40 ms ping, put on in route() once begin() has the connection
         if (alignIn) {
             // His sneak, held from the etherwarp onto the node until the tick after the charge began (his logger 12-04 02:13:33:
@@ -166,7 +168,7 @@ final class SimAp3Trace1112 {
             sneakPhase = 1;
         }
         try {
-            route(ctx, f, ("route s4blink1203 sec S4 start " + start + (alignIn ? " enter 1" : "") + " levers 84,121,34/86,128,46 term " + (termWalk ? "MELODY" : "PANES") + " miny 90 maxt " + (name.equals(S4PHASE) || termWalk ? "450" : "330")).split(" "));
+            route(ctx, f, ("route s4blink1203 sec S4 start " + start + (alignIn ? " enter 1" : "") + " levers 84,121,34/86,128,46 term " + (termWalk ? "MELODY" : "PANES") + " miny 90 maxt " + (phase ? "450" : "330")).split(" "));
         } finally {
             ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
             breakerOff(ctx);
