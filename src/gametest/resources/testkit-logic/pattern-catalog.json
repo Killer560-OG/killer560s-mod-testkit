@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-04T20:13:20",
- "modSource": "lane-acrun-1204-crypts-b",
- "modGitSha": "a7ad4d1afd217df5e775a63ab7002f972ef792bc",
+ "generatedAt": "2026-12-04T20:22:50",
+ "modSource": "lane-acrun-1204-insta",
+ "modGitSha": "4261000a9baca14141c9dd11c95761b71d15a5ae",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
