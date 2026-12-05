@@ -51,9 +51,13 @@ final class HxMazeWalk1202Cases {
         c.hx().give(4, "minecraft:stick");
         c.hx().give(5, "minecraft:stick");
         if (act == SameTick.Act.ATTACK) {
-            c.server().command(String.format(Locale.ROOT, "summon minecraft:husk %.2f %.2f %.2f "
-                    + "{NoAI:1b,Silent:1b,PersistenceRequired:1b,Health:1000f,attributes:[{id:\"minecraft:scale\",base:3},{id:\"minecraft:max_health\",base:1000}],"
-                    + "Tags:[\"sametick\"]}", X1 + 2.6, Y, Z)); // a real mob: vanilla's sprint reset on a hit matches what Grim predicts
+            // a scale-16 husk round the run (the run looks at the floor, so his click needs the mob to enclose it), on a no-collision team
+            c.server().command("team add mazewalk");
+            c.server().command("team modify mazewalk collisionRule never");
+            c.server().command("team join mazewalk @p");
+            c.server().command(String.format(Locale.ROOT, "summon minecraft:husk %.2f %.2f %.2f {NoAI:1b,Silent:1b,Invulnerable:1b,NoGravity:1b,"
+                    + "PersistenceRequired:1b,attributes:[{id:\"minecraft:scale\",base:16.0d}],Tags:[\"sametick\"]}", (X0 + X1) / 2, Y, Z));
+            c.server().command("team join mazewalk @e[type=minecraft:husk,tag=sametick]");
         }
         SameTick st = null;
         try {
