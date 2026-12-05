@@ -236,16 +236,15 @@ final class HxBeamsExit1129Cases {
                                 && ap.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
                                 && ap.getPos().equals(lantern) && hitting && digTick < 0) {
                             digTick = tickNo;
-                        } else if (HOP_GAP_MS > 0 && p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
-                                && digTick >= 0 && useTick < 0 && net.minecraft.client.Minecraft.getInstance().isSameThread()
-                                && net.minecraft.client.Minecraft.getInstance().player.getInventory().getSelectedSlot() == AOTV_SLOT) {
-                            hopStall();
                         } else if (p instanceof ServerboundUseItemPacket && digTick >= 0) {
                             var pl = net.minecraft.client.Minecraft.getInstance().player;
                             if (pl != null && pl.getInventory().getSelectedSlot() == AOTV_SLOT) {
                                 usesAfterDig++;
                                 if (useTick < 0) {
                                     useTick = tickNo;
+                                    if (HOP_GAP_MS > 0 && net.minecraft.client.Minecraft.getInstance().isSameThread()) {
+                                        hopStall();
+                                    }
                                 }
                             }
                         }
