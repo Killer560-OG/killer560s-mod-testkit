@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-04T18:34:06",
- "modSource": "lane-ap3r3-trainfix-1204",
- "modGitSha": "e5c0e983fb6e4e895ff08aae12749312b6440a7a",
+ "generatedAt": "2026-12-04T18:50:54",
+ "modSource": "lane-acrun-1204-secrets",
+ "modGitSha": "5d4e40f7f6a07a7291fe47dc4338842172de3a58",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
