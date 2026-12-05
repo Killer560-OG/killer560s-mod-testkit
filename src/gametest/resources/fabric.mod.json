@@ -142,6 +142,7 @@
 			"dev.testkit.gametest.SimAutoClearEtaTests",
 			"dev.testkit.gametest.SimAutoClear1020Tests",
 			"dev.testkit.gametest.SimAcRoamUnseen1127",
+			"dev.testkit.gametest.SimAcHopTurn1128Tests",
 			"dev.testkit.gametest.SimAcChaser1123Tests",
 			"dev.testkit.gametest.SimAcHopRefused1127Tests",
 			"dev.testkit.gametest.SimAcSaLeapMelee1129Tests",
