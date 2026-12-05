@@ -49,6 +49,7 @@ public class LogicSuite implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         long t0 = System.nanoTime();
+        CoreOnlyBootCases.run(ctx);
         LogicCase.run(ctx, "350-logic-catalog", FixtureCases::catalog);
         LogicCase.run(ctx, "351-logic-fixture-integrity", FixtureCases::integrity);
         LogicCase.run(ctx, "352-logic-pattern-coverage", FixtureCases::coverage);
