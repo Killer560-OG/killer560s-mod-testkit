@@ -452,8 +452,10 @@ public class SimImapGapTests implements FabricClientGameTest {
             double scale = mc.getWindow().getWidth() / (double) ((net.minecraft.client.gui.screens.Screen) screen).width;
             return new double[]{ox, oy, ppu, scale};
         });
-        // Cursor near the tile's middle, off the room's label.
-        double cux = (ux0 + ux1) / 2 - dx * cellSize(tx) * 0.25;
+        // Cursor off the room's label. The room tooltip opens 12 GUI px right of the cursor and would lie over a notch on
+        // the tile's right (the map is a fixed size, a tile ~20 GUI px): there the cursor sits 2.5 GUI px inside the right
+        // edge, so the tooltip starts past both sampled edges. A notch on the left is never under it.
+        double cux = dx > 0 ? ux1 - 2.5 / px[2] : (ux0 + ux1) / 2 - dx * cellSize(tx) * 0.25;
         double cuz = (uz0 + uz1) / 2 - dz * cellSize(tz) * 0.25;
         ctx.getInput().setCursorPos((px[0] + cux * px[2]) * px[3], (px[1] + cuz * px[2]) * px[3]);
         ctx.waitTicks(4);
