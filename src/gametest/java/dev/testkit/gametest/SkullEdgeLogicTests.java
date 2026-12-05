@@ -38,6 +38,7 @@ public class SkullEdgeLogicTests implements FabricClientGameTest {
     }
 
     private static void load(Path file, String json) throws Exception {
+        Files.createDirectories(file.getParent());
         Files.writeString(file, json, StandardCharsets.UTF_8);
         call(null, CFG, "load", new Class<?>[]{});
     }

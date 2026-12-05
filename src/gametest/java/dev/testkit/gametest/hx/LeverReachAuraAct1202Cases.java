@@ -94,6 +94,8 @@ final class LeverReachAuraAct1202Cases {
             for (int i = 0; i < n; i++) {
                 BlockPos p = cell(i);
                 double z = p.getZ() - D;
+                // before the teleport: the aura clicks within two ticks of landing
+                int w0 = c.onClient(mc -> cur.featureWindows());
                 c.hx().call("dungeon.tp", "x", p.getX() + 0.5, "y", 151.0, "z", z, "yaw", 0f, "pitch", 0f);
                 c.ctx().waitTicks(8);
                 if (act == SameTick.Act.ATTACK) {
@@ -103,7 +105,6 @@ final class LeverReachAuraAct1202Cases {
                     c.ctx().waitTicks(4);
                 }
                 double box = c.onClient(mc -> Math.sqrt(new AABB(p).distanceToSqr(mc.player.getEyePosition())));
-                int w0 = c.onClient(mc -> cur.featureWindows());
                 boolean ok = false;
                 for (int t = 0; t < 60 && !ok; t++) {
                     c.ctx().waitTicks(1);
