@@ -48,6 +48,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxHopHisClick1202Cases.register(s);
                     HxQuizWarp1129Cases.register(s);
                     HxQuizMinions1129Cases.register(s);
+                    HxLeaveWaits1129Cases.register(s); // Leave Puzzle Waits same-tick warps (ac-puzzle-interleave-1129)
                     HxSocialCases.register(s);
                     HxHudCases.register(s);
                     HxBatCases.register(s); // 521-523, the Murkbat bat bonus (own block)
