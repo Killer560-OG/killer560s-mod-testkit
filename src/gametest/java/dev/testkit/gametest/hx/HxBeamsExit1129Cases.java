@@ -43,6 +43,11 @@ final class HxBeamsExit1129Cases {
     private static final int AOTV_SLOT = 2;
     private static final Identifier PHASE = Identifier.fromNamespaceAndPath("testkit", "beamsexit_hit");
 
+    /** -PbeamsExitRepeat=N or N@G: N runs of each case, and with @G his click's tick is stalled G ms (a slow tick). */
+    private static final String[] RG = System.getProperty("testkit.beamsExitRepeat", "1").split("@");
+    private static final int REPEAT = Integer.parseInt(RG[0]);
+    private static final int GAP_MS = RG.length > 1 ? Integer.parseInt(RG[1]) : 0;
+
     private static boolean hooked;
     private static volatile int tickNo;
     /** The leg's path, handed over in the tick the hit goes; null once handed (or between legs). */
@@ -61,7 +66,7 @@ final class HxBeamsExit1129Cases {
 
     static void register(Session s) {
         for (String a : new String[]{"idle", "use", "dig", "swap", "tp", "twice"}) {
-            for (int k = 1; k <= Integer.getInteger("testkit.beamsExitRepeat", 1); k++) {
+            for (int k = 1; k <= REPEAT; k++) {
                 s.test("1129-hx-beamsexit-same-" + a + (k == 1 ? "" : "#" + k), c -> same(c, a));
             }
         }
@@ -205,7 +210,7 @@ final class HxBeamsExit1129Cases {
                 if (leg == 0) {
                     st = act == null ? null : c.onClient(mc -> SameTick.start(act,
                             act == SameTick.Act.USE_CLICK || act == SameTick.Act.DIG ? 2 : 1, HxBeamsExit1129Cases::feature,
-                            4, 5).gapMs(Integer.getInteger("testkit.beamsExitGapMs", 0)));
+                            4, 5).gapMs(GAP_MS));
                     prevTap = dev.testkit.harness.PacketTrace.tap;
                     java.util.function.Consumer<Packet<?>> chain = prevTap;
                     dev.testkit.harness.PacketTrace.tap = p -> {
