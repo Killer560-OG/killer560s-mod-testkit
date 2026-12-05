@@ -42,6 +42,7 @@ final class HxRejoin1111Cases {
         s.test("1111-hx-rejoin-same", HxRejoin1111Cases::same);
         s.test("1130-hx-rejoin-idline", HxRejoin1111Cases::idLine);
         s.test("1111-hx-rejoin-other", HxRejoin1111Cases::other);
+        s.test("1204-hx-splits-nextrun", HxRejoin1111Cases::nextRun);
         s.test("1111-hx-rejoin-noserver", HxRejoin1111Cases::noServer);
         s.test("1111-hx-rejoin-camp", HxRejoin1111Cases::camp);
         s.test("1121-hx-rejoin-runstarted", HxRejoin1111Cases::runStarted);
@@ -323,6 +324,59 @@ final class HxRejoin1111Cases {
         } finally {
             cleanup(c);
         }
+    }
+
+    /**
+     * splitshud-1204 (his 26.3 log 4:31 PM 12-04): he left a run early, then joined the next dungeon. Hypixel's sidebar had no
+     * server id line, so the left run's id came from its join line; the NEXT join line ("Sending to server mini99ZZ...", sent
+     * while the old world was still ticking) renamed it to the new server, the new dungeon read as "the same server" and
+     * waited 100 ticks, and the drop then wiped the Split Timers armed by "Starting in 1 second." and hid the HUD meanwhile.
+     * Origin: the run armed in the new dungeon is gone 100 ticks after the join. Fixed: it stays armed.
+     */
+    private static void nextRun(Session c) {
+        c.server().command("forceload add 40 40 70 70");
+        c.ctx().waitTicks(10);
+        c.server().command("fill 50 114 54 58 114 62 minecraft:stone");
+        try (Settings set = settings(c)) {
+            run(c, () -> Mod.staticCall(RUN, "resetForTest"));
+            c.hx().chat("Sending to server mini12AB...");
+            dungeon(c);
+            board(c, null, "01m 23s");
+            c.waitUntil("DungeonRun holds the run under the join line's id", mc ->
+                    ((String) Mod.staticCall(RUN, "describe")).contains("server=m12AB"), 100);
+            c.hx().chat("Sending to server mini99ZZ...");
+            c.ctx().waitTicks(2);
+            board(c, null, "01m 24s");   // the old world's sidebar ticks on while it is being left
+            c.ctx().waitTicks(5);
+            c.hx().sidebarClear();         // the transient world between the two dungeons shows no dungeon sidebar
+            awayAndBack(c, 54.5, 115, 58.5);
+            sidebarNoTime(c);              // the new dungeon's lobby: no Time Elapsed yet
+            c.ctx().waitTicks(40);
+            c.hx().chat("Starting in 1 second.");
+            c.waitUntil("Split Timers armed in the new dungeon", mc -> armedAtLocal() > 0L, 60);
+            long armed = armedAt(c);
+            c.ctx().waitTicks(150);        // past the 100-tick wait for a sidebar id
+            long armedAfter = armedAt(c);
+            boolean holding = c.onClient(mc -> (Boolean) Mod.staticCall(RUN, "holding"));
+            c.note("armed " + armed + " -> " + armedAfter + ", holding " + holding + "; " + describe(c));
+            c.check(armedAfter == armed, "the new dungeon's Split Timers were wiped by the old run's drop: armed " + armed + " -> " + armedAfter);
+            c.check(!holding, "the left run is still held in the new dungeon");
+        } finally {
+            cleanup(c);
+        }
+    }
+
+    /** The F7 dungeon sidebar with no server id line and no Time Elapsed (a dungeon lobby before the run starts). */
+    private static void sidebarNoTime(Session c) {
+        JsonObject r = c.hx().call("surface.sidebar", Hx.args("template", "dungeon", "floor", "F7", "time", "00m 00s")).getAsJsonObject();
+        JsonArray lines = r.getAsJsonArray("lines");
+        JsonArray out = new JsonArray();
+        for (int i = 1; i < lines.size(); i++) {
+            String l = lines.get(i).getAsString();
+            if (!l.contains("Time Elapsed")) out.add(l);
+        }
+        r.add("lines", out);
+        c.hx().call("sidebar.set", r);
     }
 
     /** Blood camp state that only a new run may clear: the Watcher's greeting and move line, a camp stat, the rush's blood
