@@ -281,12 +281,14 @@ public class ZpewExtras1129Tests implements FabricClientGameTest {
                 latency(ctx, 0);
                 home(ctx, server, who);
                 ctx.waitTicks(6);
-                // no sneak: Instant Transmission. Aimed at the floor under his feet, then 12 blocks along (a real hop).
-                for (Vec3 at : new Vec3[]{new Vec3(X0 + 0.5, Y, Z0 + 0.5), new Vec3(X0 + 12.5, Y + 1, Z0 + 0.5)}) {
+                // no sneak: Instant Transmission. Aimed at the floor under his feet, then level (a real hop: the server's
+                // Transmission stops dead on a downward look).
+                Runnable[] fires = {pressAt(ctx, new Vec3(X0 + 0.5, Y, Z0 + 0.5)), press(ctx, -90f, 0f)};
+                for (int i = 0; i < fires.length; i++) {
                     home(ctx, server, who);
-                    Shot sh = shot(ctx, hx, "no sneak", pressAt(ctx, at), 0);
+                    Shot sh = shot(ctx, hx, "no sneak", fires[i], 0);
                     scenario.log("it-skip " + sh.line());
-                    if (sh.preds() != 0 || sh.camFrames() != 0 || at.x > X0 + 5 && sh.transmissions() != 1) {
+                    if (sh.preds() != 0 || sh.camFrames() != 0 || i == 1 && sh.transmissions() != 1) {
                         problems.add("predicted a no-sneak (Instant Transmission) use, or the server never transmitted: " + sh.line());
                     }
                 }
