@@ -52,6 +52,7 @@ final class HxGreenStart1122Cases {
         // The floor a few ticks before he arrives, and he stands still on it before anything walks: a teleport onto a
         // floor the client did not have yet drew one GrimAC Simulation line at the first case's walk start (default run 1).
         c.ctx().waitTicks(5);
+        built(c);
         c.hx().call("dungeon.tp", "x", x + 0.5, "y", 69.0, "z", z - 4.5, "yaw", 90f, "pitch", 0f);
         c.hx().give(4, "minecraft:stick");
         c.hx().give(5, "minecraft:stick");

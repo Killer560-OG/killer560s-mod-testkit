@@ -73,6 +73,7 @@ final class HxAcSpawnTrip1202Cases {
             c.server().command(String.format("fill %d %d %d %d %d %d air", x0, Math.max(69, y - 30), z - 7, x1, y, z + 7));
         }
         c.ctx().waitTicks(5);
+        built(c);
         c.hx().call("dungeon.tp", "x", a.getX() + 0.5, "y", 69.0, "z", z + 0.5, "yaw", -90f, "pitch", 0f);
         c.hx().give(2, AOTV);
         c.hx().give(3, HYPE);
