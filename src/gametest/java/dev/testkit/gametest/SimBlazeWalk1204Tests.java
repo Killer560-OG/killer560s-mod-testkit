@@ -34,14 +34,14 @@ public final class SimBlazeWalk1204Tests {
 
         /**
          * Each time the auto moves to a standing spot for a shot, until it has walked once, one stone goes into the client's
-         * world on the line from that spot to the blaze it is for, where a step of 0.45 block clears it: the spot has no
+         * world on the line from that spot to the blaze it is for, where a step of 0.45 or 0.9 block clears it: the spot has no
          * clean shot and a step sideways has one. The stone goes in on the arrival line (logged before that tick's shot
          * check): placed earlier, the auto saw it and chose another spot. It goes when a new spot is chosen or a walk ends.
          */
         @Override
         void beforeAutoOn(ClientGameTestContext ctx) {
             java.util.regex.Pattern at = java.util.regex.Pattern.compile("Blaze: (?:moving to standing spot \\d+ (-?\\d+), (-?\\d+), (-?\\d+), which has a shot at '[^']*?(Blaze \\d+/\\d+)"
-                    + "|no listed spot has a clean shot at '[^']*?(Blaze \\d+/\\d+)'.*? - moving to (-?\\d+), (-?\\d+), (-?\\d+))");
+                    + "|no listed spot has a clean shot at '[^']*?(Blaze \\d+/\\d+)[^']*'.*? - moving to (-?\\d+), (-?\\d+), (-?\\d+))");
             String[] pending = {null, null}; // the "arrived on x, y, z" text awaited, and the blaze it is for
             dev.testkit.gametest.LogTap.onModLine = msg -> {
                 net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
@@ -104,7 +104,7 @@ public final class SimBlazeWalk1204Tests {
 
         /**
          * One stone block in the client's world on the shot from the spot's standing and sneaking eyes, placed where a step of
-         * 0.45 block to a neighbor with floor takes the standing eye's shot clear of it (a spot with none gets nothing).
+         * 0.45 or 0.9 block to a neighbor with floor takes the standing eye's shot clear of it (a spot with none gets nothing).
          */
         private boolean place(net.minecraft.client.Minecraft mc, int x, int y, int z, net.minecraft.world.phys.Vec3 aim) {
             net.minecraft.world.phys.Vec3 stand = new net.minecraft.world.phys.Vec3(x + 0.5, y + 1 + 1.62, z + 0.5);
@@ -125,7 +125,8 @@ public final class SimBlazeWalk1204Tests {
                         continue;
                     }
                     double len = Math.sqrt(st[0] * st[0] + st[1] * st[1]);
-                    if (!crosses(stand.add(st[0] * 0.45 / len, 0, st[1] * 0.45 / len), aim, c)) {
+                    if (!crosses(stand.add(st[0] * 0.45 / len, 0, st[1] * 0.45 / len), aim, c)
+                            || !crosses(stand.add(st[0] * 0.9 / len, 0, st[1] * 0.9 / len), aim, c)) {
                         mc.level.setBlock(c, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
                         stones.add(c);
                         SimPuzzleSpeedTests.say(name, "blocked the shot from spot " + x + ", " + y + ", " + z + " with stone at " + c.toShortString() + " (a step " + st[0] + "," + st[1] + " clears it)");
@@ -133,7 +134,7 @@ public final class SimBlazeWalk1204Tests {
                     }
                 }
             }
-            SimPuzzleSpeedTests.say(name, "no stone could be placed for spot " + x + ", " + y + ", " + z + " (no step of 0.45 clears one)");
+            SimPuzzleSpeedTests.say(name, "no stone could be placed for spot " + x + ", " + y + ", " + z + " (no step of 0.45 or 0.9 clears one)");
             return false;
         }
 
