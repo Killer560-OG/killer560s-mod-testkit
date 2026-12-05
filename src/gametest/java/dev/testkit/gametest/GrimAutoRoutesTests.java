@@ -2896,6 +2896,23 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 dev.testkit.harness.WireCapture.start();
             });
             startSampling(ctx);
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                // A zombie in his held view (north) at each landing, so his click there is an attack.
+                List<double[]> spots = ctx.computeOnClient(mc -> {
+                    Object frame = ModUnderTest.staticCall(FRAME, "current");
+                    List<double[]> out = new ArrayList<>();
+                    for (int[] t : new int[][]{{10, 22}, {10, 18}, {14, 18}, {14, 14}, {18, 14}, {18, 10}, {22, 10}}) {
+                        Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                                double.class, double.class}, new Object[]{frame, t[0] + 0.5, (double) F, t[1] - 1.1});
+                        out.add(new double[]{v.x, v.y, v.z});
+                    }
+                    return out;
+                });
+                for (double[] p : spots) {
+                    c.server().command(String.format(Locale.ROOT, "summon zombie %.2f %.2f %.2f {NoAI:1b,Invulnerable:1b,Silent:1b}",
+                            p[0], p[1], p[2]));
+                }
+            }
             warpOnto(ctx, 6.5, 26.5, 6, 22);
             int[] tps = {0};
             boolean landed = waitFor(ctx, 200, () -> {
@@ -2928,15 +2945,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (st != null) {
                 final dev.testkit.gametest.SameTick his = st;
                 st = null;
-                if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
-                    // His crosshair is on nothing: the click is a swing, and the warp waits a tick for it.
-                    ctx.runOnClient(mc -> his.close());
-                    c.note("warpsteer " + act + " " + his.report());
-                    check(his.done() > 0, "his attack never went in (nothing tested)");
-                    check(his.featureWindows() > 0, "the route sent no use (nothing tested)");
-                } else {
-                    dev.testkit.gametest.SameTick.judge(c, his, "warpsteer " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
-                }
+                dev.testkit.gametest.SameTick.judge(c, his, "warpsteer " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
             }
             c.note("warpsteer: " + uses + " use(s) on the wire, judged turns " + turns + ", aims moved " + steers
                     + ", landed on the last tile " + landed + ", at " + at);
@@ -2948,6 +2957,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(useClick || (landed && uses >= 9), "the route did not finish: " + uses + " use(s), at " + at);
             noteFlags(c, s);
         } finally {
+            c.server().command("kill @e[type=minecraft:zombie]");
             ctx.runOnClient(mc -> {
                 dev.testkit.harness.WireCapture.stop();
                 dev.testkit.harness.WireCapture.describe = null;
