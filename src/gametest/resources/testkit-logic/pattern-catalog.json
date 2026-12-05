@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T03:22:05",
- "modSource": "lane-ac-doorpredict-s5",
- "modGitSha": "f030ee52bd022c100ce53afc2e5b27939983a4db",
+ "generatedAt": "2026-12-05T05:10:15",
+ "modSource": "lane-ac-hide-low-1129-s5-m2",
+ "modGitSha": "be4d213eb219a1f0362ca429fa7189d5237db85d",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
