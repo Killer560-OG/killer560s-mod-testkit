@@ -123,7 +123,7 @@ public class ChatBatchSuite implements FabricClientGameTest {
         List<String> all = c.onClient(mc -> (List<String>) Mod.staticCall(TIDY, "testChatLines", max + 40));
         List<String> out = new ArrayList<>();
         for (String l : all) {
-            if (!l.startsWith("[ModChat]") && !l.contains("copied to clipboard") && out.size() < max) {
+            if (!l.startsWith("[ModChat]") && !l.startsWith("[Mod Chat]") && !l.contains("copied to clipboard") && out.size() < max) {
                 out.add(l);
             }
         }
