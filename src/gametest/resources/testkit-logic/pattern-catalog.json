@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T16:37:51",
- "modSource": "lane-modsplit-3a-1205",
- "modGitSha": "8da1add70d20cf860ac9389af81fd0676412a97a",
+ "generatedAt": "2026-12-05T16:49:42",
+ "modSource": "lane-inreach-flags-1205",
+ "modGitSha": "ebc7abd0d44a860a352400cec051dc9121f75128",
  "modSourceDirty": false,
  "count": 1014,
  "byKind": {
