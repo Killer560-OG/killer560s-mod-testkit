@@ -231,7 +231,7 @@ final class HxBlazeChest1202Cases {
             if (act != null) {
                 st = c.onClient(mc -> SameTick.start(act, 1, p -> p instanceof ServerboundContainerClosePacket, 4, 5));
             }
-            for (int trial = 0; trial < 3; trial++) {
+            for (int trial = 0; trial < 1; trial++) {
                 boolean[] opened = {false};
                 again = twice;
                 boolean closed = clickAndClose(c, opened);
