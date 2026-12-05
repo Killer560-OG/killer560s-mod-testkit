@@ -8964,6 +8964,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     check(s2.both() > 0, act + ": no server tick carried both his action and a Kill Mimic use (" + rep + ")");
                 }
             }
+            // his repeated chest clicks can start another cycle: with his clicks stopped it times out and hands the slot back
+            for (int t = 0; t < 100 && ctx.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot()) < 6; t++) {
+                ctx.waitTicks(1);
+            }
             boolean hypeLogged = logHas(m, "Hyperion used straight down (use 1");
             boolean batDown = logHas(m, "Spirit Sceptre used straight down");
             boolean batAimed = logHas(m, "Spirit Sceptre used at the mimic");
