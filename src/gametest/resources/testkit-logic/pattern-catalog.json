@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T11:57:59",
- "modSource": "lane-hidearmor-1205",
- "modGitSha": "1eeb4c1d9bddc894827b1d605018802f570ab75d",
+ "generatedAt": "2026-12-05T12:31:27",
+ "modSource": "lane-arstall-1202",
+ "modGitSha": "053b9d36d43300a9386dcd91a06ea670eb48c076",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
