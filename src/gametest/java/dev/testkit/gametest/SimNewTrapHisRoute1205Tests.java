@@ -20,11 +20,24 @@ public class SimNewTrapHisRoute1205Tests implements FabricClientGameTest {
 
     static final String NAME = "1205-sim-newtrap-hisroute";
     static final int MAX_LEG = Integer.getInteger("tk.newtrap.maxLeg", 35);
+    /** His speed in his 12-05 runs: about 0.49 blocks a tick sprinting on flat ground (vanilla 100 is 0.28). */
+    static final int HIS_SPEED = Integer.getInteger("tk.newtrap.speed", 175);
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        SimTrapExitWall1203Tests.runCase(ctx, NAME, SimNewTrapHisRoute1205Tests::install, MAX_LEG,
-                List.of("its saved trap walk ends short at this speed"));
+        speed(ctx, HIS_SPEED);
+        try {
+            SimTrapExitWall1203Tests.runCase(ctx, NAME, SimNewTrapHisRoute1205Tests::install, MAX_LEG,
+                    List.of("its saved trap walk ends short at this speed"));
+        } finally {
+            speed(ctx, 100);
+        }
+    }
+
+    /** The sim speed every floor starts with (SimSpeed's saved value; the floor build applies it). */
+    private static void speed(ClientGameTestContext ctx, int hypixelSpeed) {
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimSpeed", "remember",
+                new Class<?>[]{int.class}, new Object[]{hypixelSpeed}));
     }
 
     static String install() {
