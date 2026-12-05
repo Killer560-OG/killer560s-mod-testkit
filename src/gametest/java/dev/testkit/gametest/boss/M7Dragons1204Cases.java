@@ -34,6 +34,10 @@ final class M7Dragons1204Cases {
         s.test("1204-boss-dragon-noburst", M7Dragons1204Cases::noBurst);
     }
 
+    private static List<String> plain(List<String> lines) {
+        return lines.stream().map(l -> l.replaceAll("§.", "")).toList();
+    }
+
     @SuppressWarnings("unchecked")
     private static int chatSize(Session c) {
         return c.onClient(mc -> ((List<GuiMessage>) Mod.field(dev.testkit.compat.McCompat.chat(mc), "allMessages")).size());
@@ -75,7 +79,7 @@ final class M7Dragons1204Cases {
             c.ctx().waitTicks(30);
             c.hx().chat("[BOSS] Wither King: You... again?");
             c.ctx().waitTicks(10);
-            List<String> chat = WitherDragonsP5Cases.chatSince(c, before);
+            List<String> chat = plain(WitherDragonsP5Cases.chatSince(c, before));
             c.note("chat: " + chat);
             long placed = chat.stream().filter(s -> s.startsWith("[King Relics]") && s.contains("Relic placed in")).count();
             c.check(placed == 5, "the placed summary has " + placed + " lines, wanted 5");
@@ -115,18 +119,21 @@ final class M7Dragons1204Cases {
             // No flame burst at all: only the entity (the box of Red at 27, 59).
             c.server().command("summon minecraft:ender_dragon 27 18 59 {NoAI:1b,Silent:1b,Tags:[\"tk1204dragon\"]}");
             c.waitUntil("Red ALIVE on its entity", mc -> "ALIVE".equals(WitherDragonsP5Cases.state("RED")), 60);
-            c.ctx().waitTicks(3);
-            String priority = c.onClient(mc -> String.valueOf(Mod.staticCall(WitherDragonsP5Cases.FEATURE, "priorityDragon")));
-            String title = c.onClient(mc -> {
+            // The title lasts 25 ticks: catch it the tick it shows.
+            String[] titleBox = {""};
+            c.waitUntil("the no-burst title", mc -> {
                 Object t = Mod.field(dev.testkit.compat.McCompat.hud(mc), "title");
-                return t == null ? "" : net.minecraft.ChatFormatting.stripFormatting(((Component) t).getString());
-            });
+                titleBox[0] = t == null ? "" : net.minecraft.ChatFormatting.stripFormatting(((Component) t).getString());
+                return !titleBox[0].isEmpty();
+            }, 40);
+            String title = titleBox[0];
+            String priority = c.onClient(mc -> String.valueOf(Mod.staticCall(WitherDragonsP5Cases.FEATURE, "priorityDragon")));
             c.note("priority " + priority + ", title '" + title + "'");
             c.check("RED".equals(priority), "no priority for a dragon that spawned with no burst: " + priority);
             c.check(title.equals("RED DRAGON IS SPAWNING"), "no title for the no-burst dragon: '" + title + "'");
             c.hx().chat("[BOSS] Wither King: Oh, this one hurts!");
             c.ctx().waitTicks(10);
-            List<String> chat = WitherDragonsP5Cases.chatSince(c, before);
+            List<String> chat = plain(WitherDragonsP5Cases.chatSince(c, before));
             c.note("chat: " + chat);
             c.check(chat.stream().anyMatch(s -> s.contains("alive for") && s.contains("arrows hit")),
                     "no 'alive for ... arrows hit' line for the no-burst dragon's death");
