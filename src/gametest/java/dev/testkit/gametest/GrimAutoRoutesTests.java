@@ -2951,6 +2951,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + (steers < 0 ? "n/a (jar without the counter)" : String.valueOf(steers))
                     + ", landed on the last tile " + landed + ", at " + at);
             noteFlags(c, s); // before the checks, so a jar without the fix still shows what GrimAC said
+            // his block click after the route's bare use in one tick is PacketOrderN: the warp must wait for it
+            check(!useClick || steers0 < 0 || LogTap.since(m).stream().anyMatch(l -> l.contains("your right click goes out this tick")),
+                    "his right click was queued and no warp waited a tick for it");
             check(steers > 0 && moved > 0, "no use left at a look moved off a repeated turn (nothing tested): counter "
                     + steers + ", turns " + turns);
             String repeat = ZpewLooksTests.repeatedUseTurn(turns);
