@@ -38,7 +38,8 @@ public final class SimBlazeWalk1204Tests {
          */
         @Override
         void beforeAutoOn(ClientGameTestContext ctx) {
-            java.util.regex.Pattern at = java.util.regex.Pattern.compile("Blaze: moving to standing spot \\d+ (-?\\d+), (-?\\d+), (-?\\d+), which has a shot at '[^']*?(Blaze \\d+/\\d+)");
+            java.util.regex.Pattern at = java.util.regex.Pattern.compile("Blaze: (?:moving to standing spot \\d+ (-?\\d+), (-?\\d+), (-?\\d+), which has a shot at '[^']*?(Blaze \\d+/\\d+)"
+                    + "|no listed spot has a clean shot at '[^']*?(Blaze \\d+/\\d+)'.*? - moving to (-?\\d+), (-?\\d+), (-?\\d+))");
             dev.testkit.gametest.LogTap.onModLine = msg -> {
                 java.util.regex.Matcher m = at.matcher(msg);
                 net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
@@ -52,13 +53,16 @@ public final class SimBlazeWalk1204Tests {
                 if (blocked || !m.find() || mc.level == null || !mc.isSameThread()) {
                     return;
                 }
+                boolean listed = m.group(1) != null;
+                String name = listed ? m.group(4) : m.group(5);
+                int g = listed ? 1 : 6;
                 Object list = ModUnderTest.staticCall("com.killer560.hub.puzzlesolvers.BlazeSolverFeature", "getOrderedBlazes");
                 if (!(list instanceof List<?> l)) {
                     return;
                 }
                 net.minecraft.world.entity.Entity e = null;
                 for (Object o : l) {
-                    if (o instanceof net.minecraft.world.entity.Entity en && en.getDisplayName().getString().contains(m.group(4))) {
+                    if (o instanceof net.minecraft.world.entity.Entity en && en.getDisplayName().getString().contains(name)) {
                         e = en;
                         break;
                     }
@@ -66,7 +70,7 @@ public final class SimBlazeWalk1204Tests {
                 if (e == null) {
                     return;
                 }
-                blocked = place(mc, Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)),
+                blocked = place(mc, Integer.parseInt(m.group(g)), Integer.parseInt(m.group(g + 1)), Integer.parseInt(m.group(g + 2)),
                         e.getBoundingBox().getCenter());
             };
         }
