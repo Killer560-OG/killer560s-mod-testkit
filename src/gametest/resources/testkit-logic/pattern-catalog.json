@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T01:01:13",
- "modSource": "lane-trim-1204-w11",
- "modGitSha": "22fd9e9b38563ea98aadeec4de892929f88b5ab1",
+ "generatedAt": "2026-12-05T01:16:53",
+ "modSource": "lane-hopwalker-r3-1204",
+ "modGitSha": "06bde1dd5ce969e55d6b014f471a5cd32eff5c41",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
