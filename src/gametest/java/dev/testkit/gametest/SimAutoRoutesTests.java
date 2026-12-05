@@ -10309,14 +10309,23 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 long m = LogTap.mark();
                 ctx.waitTicks(5);
                 setBlocks(ctx, Map.of(new int[]{11, F, 6}, Blocks.CHEST.defaultBlockState()));
+                // The chest's screen opens on the test server and the route waits under it: close it as the player would.
+                for (int i = 0; i < 60 && ctx.computeOnClient(mc -> mc.player.containerMenu == mc.player.inventoryMenu); i++) {
+                    ctx.waitTick();
+                }
+                ctx.runOnClient(mc -> {
+                    if (mc.player.containerMenu != mc.player.inventoryMenu) {
+                        mc.player.closeContainer();
+                    }
+                });
                 boolean warped = waitLanded(ctx, 14, 14, 120) != null;
                 for (String l : LogTap.since(m)) {
                     if (l.contains("await") || l.contains("secret click") || l.contains("SecretAura")) {
                         println("  " + l);
                     }
                 }
-                check(logHas(m, "secret click sent: chest"), "Secret Aura never clicked the chest - the case proves nothing");
                 check(!logHas(m, "await let go"), "#2's await let go with a chest in Secret Aura's reach");
+                check(logHas(m, "secret click sent: chest"), "Secret Aura never clicked the chest - the case proves nothing");
                 check(warped, "#2 never warped on after the chest");
             } finally {
                 ctx.runOnClient(mc -> {
