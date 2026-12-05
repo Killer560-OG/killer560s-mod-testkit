@@ -40,6 +40,14 @@ public final class SimBlazeWalk1204Tests {
         void beforeAutoOn(ClientGameTestContext ctx) {
             java.util.regex.Pattern at = java.util.regex.Pattern.compile("Blaze: (?:moving to standing spot \\d+ (-?\\d+), (-?\\d+), (-?\\d+), which has a shot at '[^']*?(Blaze \\d+/\\d+)"
                     + "|no listed spot has a clean shot at '[^']*?(Blaze \\d+/\\d+)'.*? - moving to (-?\\d+), (-?\\d+), (-?\\d+))");
+            blocked = ctx.computeOnClient(mc -> {
+                if (mc.player == null || mc.level == null || !(ModUnderTest.staticCall("com.killer560.hub.puzzlesolvers.BlazeSolverFeature", "getOrderedBlazes") instanceof List<?> l0)
+                        || l0.isEmpty() || !(l0.get(0) instanceof net.minecraft.world.entity.Entity first)) {
+                    return false;
+                }
+                net.minecraft.core.BlockPos f = mc.player.blockPosition();
+                return place(mc, f.getX(), f.getY() - 1, f.getZ(), first.getBoundingBox().getCenter());
+            });
             dev.testkit.gametest.LogTap.onModLine = msg -> {
                 java.util.regex.Matcher m = at.matcher(msg);
                 net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
