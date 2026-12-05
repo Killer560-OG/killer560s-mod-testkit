@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-04T18:58:13",
- "modSource": "lane-ac-roompredict-1204s",
- "modGitSha": "954f2b91da082fab72e947bd763f3ff16cfc3b07",
+ "generatedAt": "2026-12-04T19:10:24",
+ "modSource": "lane-acrun-1204-pitwarp-fix",
+ "modGitSha": "54cbe89545a33504e5137b496ed97eabc00ff612",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
