@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T00:48:17",
- "modSource": "lane-quickdrop-yet-1204",
- "modGitSha": "ac7324b3e965359e2b43ec87ab1017eaedbe1bd8",
+ "generatedAt": "2026-12-05T00:59:32",
+ "modSource": "lane-quiz-stash-1204-rb",
+ "modGitSha": "5956d9403b0dc329862804cb266afd34597dd6e6",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
