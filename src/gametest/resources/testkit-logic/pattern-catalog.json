@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T01:36:15",
- "modSource": "lane-doorfix-1204",
- "modGitSha": "77d61c99a43fe4c5ca95b9dc0480d5c23aa3c10b",
+ "generatedAt": "2026-12-05T02:26:04",
+ "modSource": "lane-meleemb-1205",
+ "modGitSha": "00f9a9a0673ce51e32456d6972a71ab98198bb09",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
