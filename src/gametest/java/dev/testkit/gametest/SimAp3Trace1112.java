@@ -46,7 +46,7 @@ final class SimAp3Trace1112 {
      * nothing more to drive"), and it is no start he has. killer560 12-02 8 PM: the S4 sim start stands on the ground, not in
      * the air (s4start-ground-1202); S3-BRIEF S4: "start 54.5,115.0625,50.5 on the ground".
      */
-    static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot", S4ALIGNIN = "1204-sim-s4-alignin", S4PHASE = "1204-sim-s4-phasewait";
+    static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot", S4ALIGNIN = "1204-sim-s4-alignin", S4PHASE = "1204-sim-s4-phasewait", S4TERMWALK = "1205-sim-s4-termwalk";
     private static final java.util.regex.Pattern PAUSED = java.util.regex.Pattern.compile("charge SHOT paused ([0-9]+) ms");
 
     private static volatile int phaseTicks;
@@ -141,7 +141,8 @@ final class SimAp3Trace1112 {
         }
         realBreaker = realBurst = verify = s4Alone = true;
         verifyTrace = "s4blink1203";
-        s4Ping = true; // his 40 ms ping, put on in route() once begin() has the connection
+        boolean termWalk = name.equals(S4TERMWALK); // zeeks's sim: ping 0, a slow Melody under the first shot's landing
+        s4Ping = !termWalk; // his 40 ms ping, put on in route() once begin() has the connection
         if (alignIn) {
             // His sneak, held from the etherwarp onto the node until the tick after the charge began (his logger 12-04 02:13:33:
             // keys [sneak] through tick 6146, the charge's first tick; released at 6147). The tick before a frozen charge was
@@ -165,7 +166,7 @@ final class SimAp3Trace1112 {
             sneakPhase = 1;
         }
         try {
-            route(ctx, f, ("route s4blink1203 sec S4 start " + start + (alignIn ? " enter 1" : "") + " levers 84,121,34/86,128,46 term PANES miny 90 maxt " + (name.equals(S4PHASE) ? "450" : "330")).split(" "));
+            route(ctx, f, ("route s4blink1203 sec S4 start " + start + (alignIn ? " enter 1" : "") + " levers 84,121,34/86,128,46 term " + (termWalk ? "MELODY" : "PANES") + " miny 90 maxt " + (name.equals(S4PHASE) || termWalk ? "450" : "330")).split(" "));
         } finally {
             ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
             breakerOff(ctx);
@@ -189,6 +190,21 @@ final class SimAp3Trace1112 {
         }
         System.out.println("[" + name + "] releases fired " + released + ", longest shot pause " + worst + " ms");
         SimBossTests.expect(f, "both S4 Blink releases fired", released >= (name.equals(S4PHASE) ? 1 : 2), true);
+        if (termWalk) {
+            // s4termwalk-1205 (zeeks): after the Melody and the charge behind it he stood at the terminal for good.
+            boolean solved = log.stream().anyMatch(l -> l.contains("terminal S4 T4 solved (MELODY"));
+            boolean after = false, walked = false;
+            for (String l : log) {
+                after |= l.contains("terminal S4 T4 solved");
+                walked |= after && l.contains("blinkrelease #22: fired");
+            }
+            System.out.println("[" + name + "] melody solved " + solved + ", second release after it " + walked
+                    + ", walk-on line " + log.stream().anyMatch(l -> l.contains("walks on after terminal")));
+            SimBossTests.expect(f, "the S4 T4 Melody was solved (the case acted)", solved, true);
+            SimBossTests.expect(f, "after the terminal he walked on and the second release fired", walked, true);
+            SimBossTests.expect(f, "his leap landed (the S4 stopwatch stopped)", log.stream().anyMatch(l -> l.contains("Stopwatch s4:")), true);
+            return;
+        }
         if (name.equals(S4PHASE)) {
             // ap3phasewait-1204 (killer560: "freeze in that wall waiting for the section prior to it to finish"): the Run on the wall
             // holds until a phase finishes, and only then do the charge and the shot go.
