@@ -1005,6 +1005,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.testExpectingFlags("62-argrim-1125-tp-walk-control", GrimAutoRoutesTests::caseTpWalkControl);
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1027-zpew-routes", GrimAutoRoutesTests::caseZpewRoutes);
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1027-zpew-secret", GrimAutoRoutesTests::caseZpewSecret);
+            // autocrypt-grim-1205: the tomb step an Auto Crypt pick hands over to, with his own action in its ticks.
+            for (String a : new String[]{"idle", "use", "click", "attack", "swap", "tp", "again"}) {
+                s.test("62-argrim-1205-accrypt-same-" + a, c -> caseAcCrypt(c, a));
+            }
             // midas-1020: pastes King Midas over the session's room, so it goes last.
             s.test("62-argrim-1020-midas", GrimAutoRoutesTests::caseMidas);
             teardown(ctx);
@@ -11184,6 +11188,258 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 + " blocks), mob placed when it opened and killed by " + delta(before, "witherImpacts")
                 + " Wither Impact(s); onDone");
         noteFlags(c, s);
+    }
+
+    /** Rel x/z of each crypt lid's low corner (3 x 2 bottom slabs on a brick base): one 3 blocks in front of him, one 4 behind. */
+    private static final int[][] CRYPT_LIDS = {{13, 20}, {13, 11}};
+
+    /** The lid's slabs in the world. */
+    private static List<BlockPos> cryptLid(ClientGameTestContext ctx, int[] at) {
+        return ctx.computeOnClient(mc -> {
+            Object frame = ModUnderTest.staticCall(FRAME, "current");
+            List<BlockPos> out = new ArrayList<>();
+            for (int dx = 0; dx < 3; dx++) {
+                for (int dz = 0; dz < 2; dz++) {
+                    out.add(real(frame, at[0] + dx, F + 1, at[1] + dz));
+                }
+            }
+            return out;
+        });
+    }
+
+    private static int slabsStanding(ClientGameTestContext ctx, List<BlockPos> lid) {
+        return ctx.computeOnClient(mc -> (int) lid.stream().filter(p -> mc.level.getBlockState(p)
+                .is(net.minecraft.world.level.block.Blocks.SMOOTH_STONE_SLAB)).count());
+    }
+
+    /**
+     * Has Auto Clear read the room's tombs, as its cleared-room check does on Hypixel. The Grim server has no dungeon map,
+     * so no room ever reads cleared there and that check never runs by itself. False until the clear has its room.
+     */
+    private static boolean cryptInit(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            try {
+                Class<?> ac = Class.forName(AC);
+                java.lang.reflect.Field rn = ac.getDeclaredField("roomName");
+                rn.setAccessible(true);
+                String name = (String) rn.get(null);
+                if (name == null) {
+                    return false;
+                }
+                Class<?> lay = Class.forName("com.killer560.hub.livemap.DungeonLayout");
+                java.lang.reflect.Method cap = lay.getDeclaredMethod("capture");
+                cap.setAccessible(true);
+                Object layout = cap.invoke(null);
+                java.lang.reflect.Method by = Class.forName("com.killer560.hub.autoclear.AutoClearTargets")
+                        .getDeclaredMethod("roomByName", lay, String.class);
+                by.setAccessible(true);
+                int r = (Integer) by.invoke(null, layout, name);
+                if (r < 0) {
+                    return false;
+                }
+                java.lang.reflect.Method init = ac.getDeclaredMethod("princeInit", net.minecraft.client.Minecraft.class,
+                        lay, int.class);
+                init.setAccessible(true);
+                init.invoke(null, mc, layout, r);
+                return true;
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("could not start Auto Clear's tomb step: " + e, e);
+            }
+        });
+    }
+
+    /**
+     * SAME-TICK GRIM CASES for Auto Clear's crypt step, the only code an Auto Crypt pick runs that clicks (the pick itself is
+     * {@code princeNow(room)} and a clear order; the planner needs a score and a floor the Grim server does not have). A
+     * crypt lid stands 3 blocks in front of him in the arena, the tab reads "Crypts: 0". The step must take the Superboom,
+     * turn, tap the lid (the server blows it), and kill the Crypt Undead the test puts in the tomb once it is open, as
+     * Hypixel does; the tab then counts the crypt. {@code a}: idle, or HIS use / inventory click / attack / hotbar scroll /
+     * teleport answer in the step's ticks, both required on the wire ({@link dev.testkit.gametest.SameTick}).
+     * {@code again}: a second pick for the same room in the tick after the first one's tap, while that Superboom is still
+     * unanswered; it must open the second crypt (4 blocks behind him) and both mobs must die.
+     */
+    private static void caseAcCrypt(Session c, String a) {
+        if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Clear is cheat-only");
+            return;
+        }
+        ClientGameTestContext ctx = c.ctx();
+        boolean again = a.equals("again");
+        dev.testkit.gametest.SameTick.Act act = switch (a) {
+            case "use" -> dev.testkit.gametest.SameTick.Act.USE;
+            case "click" -> dev.testkit.gametest.SameTick.Act.OPEN_CLICK;
+            case "attack" -> dev.testkit.gametest.SameTick.Act.ATTACK;
+            case "swap" -> dev.testkit.gametest.SameTick.Act.SWAP;
+            case "tp" -> dev.testkit.gametest.SameTick.Act.TP;
+            default -> null;
+        };
+        resetRoutes(ctx);
+        arena(ctx, false);
+        c.hx().call("dungeon.felKeyReset");
+        clearLeftoverMobs(c);
+        autoClearHyperion(ctx);
+        int lids = again ? 2 : 1;
+        Map<int[], String> blocks = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < lids; i++) {
+            for (int dx = 0; dx < 3; dx++) {
+                for (int dz = 0; dz < 2; dz++) {
+                    blocks.put(new int[]{CRYPT_LIDS[i][0] + dx, F, CRYPT_LIDS[i][1] + dz}, "minecraft:stone_bricks");
+                    blocks.put(new int[]{CRYPT_LIDS[i][0] + dx, F + 1, CRYPT_LIDS[i][1] + dz},
+                            "minecraft:smooth_stone_slab[type=bottom]");
+                }
+            }
+        }
+        setBlocks(ctx, blocks);
+        List<List<BlockPos>> lid = new ArrayList<>();
+        for (int i = 0; i < lids; i++) {
+            lid.add(cryptLid(ctx, CRYPT_LIDS[i]));
+        }
+        tpRel(ctx, 14.5, 17.0, 0f, 0f);
+        c.hx().tab(List.of(" Crypts: §r§60"), null, null);
+        dev.testkit.gametest.SameTick st = null;
+        List<Sample> s = List.of();
+        try {
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
+            String score = "com.killer560.hub.scorecalc.ScoreCalculatorFeature";
+            check(waitFor(ctx, 100, () -> ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(score, "tabCrypts",
+                    new Class<?>[]{net.minecraft.client.Minecraft.class}, new Object[]{mc}) == 0)),
+                    "the mod never read \"Crypts: 0\" off the tab");
+            for (int i = 0; i < lids; i++) {
+                int up = slabsStanding(ctx, lid.get(i));
+                check(up == 6, "crypt " + i + " has " + up + " of 6 lid slabs on the client");
+            }
+            JsonObject before = stats();
+            long m = LogTap.mark();
+            startSampling(ctx);
+            if (act != null) {
+                // every 2nd tick for his use, every 3rd for the rest (the step's own slot, turn and tap need the ticks between)
+                st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act,
+                        act == dev.testkit.gametest.SameTick.Act.USE ? 2 : 3,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
+                                || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
+                                || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
+                        .armedBy(() -> logHas(m, "[AutoClear] Prince: crypt of")));
+            }
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                c.server().command(hitTarget());   // his attack lands on something, so it goes out
+                ctx.waitTicks(2);
+            }
+            var ends = startClear(ctx);
+            boolean needInit = true;
+            boolean restarted = false;
+            boolean finished = false;
+            boolean sawInit = false;
+            boolean sawGone = false;
+            int booms = 0;
+            boolean opened = false;
+            int crypts = 0;
+            long boomMark = m;
+            JsonObject[] mob = new JsonObject[lids];
+            String[] state = new String[lids];
+            for (int t = 0; t < 900; t++) {
+                if (act == dev.testkit.gametest.SameTick.Act.TP && t % 2 == 0) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+                ctx.waitTicks(1);
+                // The second pick's read waits for the first tomb to be open on the client, so it takes the other one.
+                if (needInit && (!restarted || mob[0] != null)) {
+                    needInit = !cryptInit(ctx);
+                }
+                for (int i = 0; i < lids; i++) {
+                    if (mob[i] == null && slabsStanding(ctx, lid.get(i)) < 6) {
+                        // Hypixel's part: the crypt's undead stands in the open tomb.
+                        Vec3 at = relFeet(ctx, CRYPT_LIDS[i][0] + 1.5, CRYPT_LIDS[i][1] + 1.0);
+                        mob[i] = c.hx().call("dungeon.starred", "x", at.x, "y", at.y + 1, "z", at.z, "name",
+                                "⚔ Crypt Undead 45k❤").getAsJsonObject();
+                        println(c.name() + ": crypt " + i + " open at t" + t + ", its undead placed");
+                    } else if (mob[i] != null && !"dead".equals(state[i]) && !"missing".equals(state[i])) {
+                        state[i] = c.hx().call("dungeon.alive", "id", mob[i].get("mob").getAsString(), "stand",
+                                mob[i].get("stand").getAsString()).getAsString();
+                        if (!"alive".equals(state[i])) {
+                            c.hx().tab(List.of(" Crypts: §r§6" + ++crypts), null, null);
+                        }
+                    }
+                }
+                sawInit |= logHas(m, "[AutoClear] Prince: crypt of");
+                sawGone |= logHas(m, "[AutoClear] Prince: killed or gone");
+                opened |= logHas(m, "[AutoClear] Prince: tomb at");
+                if (logHas(boomMark, "[AutoClear] Prince: Superboom 1 on the tomb")) {
+                    booms++;
+                    boomMark = LogTap.mark();
+                    if (again && !restarted) {
+                        restarted = true;
+                        needInit = true;
+                        ctx.runOnClient(mc -> {
+                            ModUnderTest.staticCall(AC, "princeNow", new Class<?>[]{String.class}, new Object[]{room});
+                            ModUnderTest.staticCall(AC, "clearRoom", new Class<?>[]{String.class, Runnable.class,
+                                    java.util.function.Consumer.class}, new Object[]{room,
+                                    (Runnable) () -> ends.get(0).set("done"),
+                                    (java.util.function.Consumer<String>) ends.get(1)::set});
+                        });
+                    }
+                }
+                if (!ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AC, "isBusy"))) {
+                    finished = true;
+                    break;
+                }
+            }
+            if (!finished) {
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(AC, "cancel"));
+            }
+            ctx.waitTicks(5);
+            if (st != null) {
+                dev.testkit.gametest.SameTick stx = st;
+                st = null;
+                dev.testkit.gametest.SameTick.judge(c, stx, "crypt step " + a, dev.testkit.gametest.SameTick.Expect.ACTED);
+            }
+            s = stopSampling(ctx);
+            printAutoClear(m);
+            printTrace(c.name(), s);
+            List<Integer> tapTicks = new ArrayList<>();
+            for (Sample x : s) {
+                if (x.out().contains("player_action")) {
+                    tapTicks.add(x.tick());
+                }
+            }
+            int interacts = entityPackets(s);
+            println(c.name() + ": " + (finished ? "finished" : "STILL RUNNING") + ", onDone=" + ends.get(0).get()
+                    + " onGiveUp=" + ends.get(1).get() + ", read " + sawInit + ", Superboom taps logged " + booms + " (wire ticks "
+                    + tapTicks + "), server superbooms " + delta(before, "superbooms") + " (blocks " + delta(before, "boomBlocks")
+                    + "), opened " + opened + ", undead " + java.util.Arrays.toString(state) + ", Wither Impacts "
+                    + delta(before, "witherImpacts") + ", killed-or-gone " + sawGone + ", tab crypts " + crypts
+                    + ", entity packets " + interacts);
+            check(sawInit, "Auto Clear never took the crypt for its tomb step (CryptScanner or the tab count)");
+            check(booms >= lids && tapTicks.size() >= lids, "the step tapped " + booms + " crypt(s) of " + lids + " (wire ticks "
+                    + tapTicks + ")");
+            check(delta(before, "superbooms") >= lids, "the server ran " + delta(before, "superbooms") + " Superboom(s) of " + lids);
+            for (int i = 0; i < lids; i++) {
+                check(mob[i] != null, "crypt " + i + " never opened in the client's world");
+                check("dead".equals(state[i]) || "missing".equals(state[i]), "the undead of crypt " + i + " is " + state[i]);
+            }
+            check(delta(before, "witherImpacts") >= 1, "no Wither Impact reached the server: the kill was not Auto Clear's");
+            check(sawGone, "the step never saw its crypt's undead dead");
+            check(act == dev.testkit.gametest.SameTick.Act.ATTACK || interacts == 0, interacts
+                    + " entity packet(s): a melee hit or an entity click");
+            check(finished && ends.get(0).get() != null && ends.get(1).get() == null, "clearRoom ended onDone="
+                    + ends.get(0).get() + " onGiveUp=" + ends.get(1).get());
+            c.note(c.name() + ": " + booms + " crypt(s) tapped open (wire ticks " + tapTicks + "), undead killed by "
+                    + delta(before, "witherImpacts") + " Wither Impact(s), tab crypts " + crypts);
+            noteFlags(c, s);
+        } finally {
+            if (st != null) {
+                dev.testkit.gametest.SameTick open = st;
+                ctx.runOnClient(mc -> open.close());
+            }
+            ctx.runOnClient(mc -> {
+                if ((Boolean) ModUnderTest.staticCall(AC, "isBusy")) {
+                    ModUnderTest.staticCall(AC, "cancel");
+                }
+                ModUnderTest.set(ModUnderTest.config(AC_CFG), "setEnabled", false);
+            });
+            c.server().command("kill @e[tag=achypehit]");
+            clearLeftoverMobs(c);
+            c.hx().tabClear();
+        }
     }
 
     /**
