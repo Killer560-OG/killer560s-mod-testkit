@@ -99,6 +99,14 @@ public final class SimPuzzleSpeedTests {
         String gaveUp = null;
         String exitPlan = null;
 
+        /** A room rebuilt where the last case's stood keeps the solver's old answer (it rescans only on a new room entry): the
+         *  next case's buttons were never there (boulder-speed-buttons after boulder-speed-aura, mazeleft-1202 round 4). */
+        @Override
+        void beforeAutoOn(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.puzzlesolvers.BoulderSolverFeature", "reset", new Class<?>[0], new Object[0]));
+            ctx.waitTicks(30);
+        }
+
         /** Every tick from the start to finished (at most 400): where he was and what he did - the
          *  evidence of how a walk went wrong. */
         final List<String> trace = new ArrayList<>();

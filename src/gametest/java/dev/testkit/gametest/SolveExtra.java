@@ -28,6 +28,11 @@ abstract class SolveExtra {
     void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
     }
 
+    /** True when a chest window PACKET counts as the chest opening (Auto Close Chest ON never lets a screen show). */
+    boolean countsWindowPackets() {
+        return false;
+    }
+
     /** True when the case needs the harness to leave a container window open (it closes one every tick as a player would). */
     boolean keepsWindows() {
         return false;
