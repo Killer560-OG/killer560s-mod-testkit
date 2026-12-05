@@ -58,7 +58,7 @@ public class ZpewExtras1129Tests implements FabricClientGameTest {
     }
 
     private static List<Station> lane() {
-        return List.of(new Station("zpex", 4, List.of(), null, 0, 0, true, ""));
+        return List.of(new Station("zpex", 4, List.of(sb(X0 + 12, Y, Z0, "stone")), null, 0, 0, true, ""));
     }
 
     private static void bar(ClientGameTestContext ctx, String text) {
