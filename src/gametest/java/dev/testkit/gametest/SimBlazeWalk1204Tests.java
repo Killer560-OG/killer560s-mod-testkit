@@ -32,7 +32,7 @@ public final class SimBlazeWalk1204Tests {
          */
         @Override
         void beforeAutoOn(ClientGameTestContext ctx) {
-            java.util.regex.Pattern at = java.util.regex.Pattern.compile("Blaze: (?:moving to standing spot \d+|moving to) (-?\d+), (-?\d+), (-?\d+)");
+            java.util.regex.Pattern at = java.util.regex.Pattern.compile("Blaze: (?:moving to standing spot \\d+|moving to) (-?\\d+), (-?\\d+), (-?\\d+)");
             dev.testkit.gametest.LogTap.onModLine = msg -> {
                 java.util.regex.Matcher m = at.matcher(msg);
                 net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
