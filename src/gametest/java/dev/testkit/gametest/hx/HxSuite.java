@@ -112,6 +112,7 @@ public class HxSuite implements FabricClientGameTest {
                     // charges, key spawn (1025-alerts-*, branch dungeon-alerts-1025), own block.
                     HxAlerts1025Cases.register(s);
                     HxRagStrength1201Cases.register(s);
+                    HxHideArmor1205Cases.register(s); // hidearmor-1205
                     // featB-1108 dungeon alerts (Rare Room, Rare Drop, Duplicate Class, Wither King), mod branch featB-1108.
                     HxFeatB1108Cases.register(s);
                     // To-do Doc items of 2026-11-01: Creation Cooldown, Insta Clear Warning, Gyrokinetic Wand Overlay,

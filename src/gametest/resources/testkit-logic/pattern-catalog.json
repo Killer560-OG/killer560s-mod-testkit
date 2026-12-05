@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T12:06:23",
- "modSource": "lane-aimbank-1205",
- "modGitSha": "ae3317780fe1976d026b9d97f3dd7ee00b39c744",
+ "generatedAt": "2026-12-05T14:40:05",
+ "modSource": "lane-license-1205",
+ "modGitSha": "2a3118c42961e487397ac1dd829b4ed7e653dbf9",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
