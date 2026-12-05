@@ -570,7 +570,6 @@
       "auto secret key": "Starts or stops Auto Secret (Esc clears it). Works only in a dungeon, outside the boss.",
       "start autopilot": "Cheat build: Dungeon Autopilot - Auto Secret, Auto Clear and Auto Puzzles under one planner. Each step it re-reads the map and score and picks the next route, clear, puzzle or door. Any movement key takes over; a server correction only warns you.",
       "autopilot key": "Starts or stops Dungeon Autopilot (Esc clears it). Works only in a dungeon, outside the boss.",
-      "blood first": "First clear the Blood Rush Split path and open its doors (wither doors with a key, then the blood door), then the rest of the floor by the Run Mode. Without the key it does the rest meanwhile.",
       "chat feedback": "Chat lines for each room Auto Secret goes to or skips. Stops and server corrections are always said.",
       "do puzzles": "Treat puzzles like rooms: go to one and let its Auto Puzzles auto do it. Only puzzles whose auto is switched on.",
       "dungeon autopilot": "",
@@ -1106,6 +1105,12 @@
     },
     "Maxor's Crystals": {
       "active crystal counter": "Shows how many of the five crystals are currently active.",
+      "aggro color": "Color of the Aggro Sphere while someone else is closest to Maxor.",
+      "aggro color (you closest)": "Color of the Aggro Sphere while you are the closest, when it shows your margin to the 2nd closest.",
+      "aggro match theme": "Colors the Aggro Sphere with the menu theme's accent. Turn off to use your own color.",
+      "aggro sphere": "In Phase 1, a see-through sphere around Maxor out to the closest player: step inside it and you take his aggro. While you are the closest it reaches the 2nd closest, your margin.",
+      "aggro sphere (p1)": "",
+      "aggro through walls": "Draws the Aggro Sphere through walls instead of hiding it behind them.",
       "crystal highlight": "",
       "crystal timers (p1)": "",
       "filled boxes": "Also fills the crystal boxes instead of drawing only the outline.",
@@ -1317,11 +1322,13 @@
       "secrets hud": "Shows the secrets found in your current dungeon room over its total, as a small movable HUD."
     },
     "Sharp Shooter (i4)": {
-      "aim marker color": "Color of the i4 Solver's aim dots.",
+      "hit color": "Color of the i4 blocks you have already hit.",
+      "prediction color": "Color of the i4 Solver's aim dots.",
+      "show predictions": "Also shows the aim dots between blocks; a spot disappears once a block beside it is hit.",
       "auto i4": "Cheat build: aims at and shoots each target on the i4 device while you hold your bow.",
       "cheat build - automation": "Cheat build: everything below automates clicks or aim for you, against Hypixel's rules.",
       "i4 leap": "Leaps you out from the i4 spot to your chosen target (cheat build only).",
-      "solver": "Highlights the i4 targets you still need to hit and draws dots showing where to aim."
+      "solver": "Highlights the i4 blocks you have hit, in Hit Color."
     },
     "Sim Keybinds": {
       "dungeon sim only. pick a set in dungeon sim > all rooms (route practice).": "",

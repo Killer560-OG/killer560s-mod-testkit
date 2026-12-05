@@ -79,6 +79,12 @@ public class SimFloorSizeTests implements FabricClientGameTest {
                 failures.add(floorName + ": " + e.getMessage());
             } finally {
                 leave(ctx);
+                // The floor's y shift is the sim world's: left behind it breaks room identification on a real server (argrimcombo-1202).
+                int[] left = new int[1];
+                ctx.runOnClient(mc -> left[0] = (Integer) ModUnderTest.staticCall(ALTITUDE, "offset"));
+                if (left[0] != 0) {
+                    failures.add(floorName + ": SimAltitude.offset() is " + left[0] + " after leaving the sim, not 0");
+                }
             }
         }
 

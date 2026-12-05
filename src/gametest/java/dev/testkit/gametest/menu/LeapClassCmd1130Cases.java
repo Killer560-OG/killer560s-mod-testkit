@@ -23,7 +23,7 @@ final class LeapClassCmd1130Cases {
 
     private static void run(Session c) {
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Fast Leap and its class commands are cheat-only, nothing to check");
+            c.skipLegit("legit jar: Fast Leap and its class commands are cheat-only, nothing to check");
             return;
         }
         Object cfg = c.onClient(mc -> Mod.cfg(FLC));

@@ -714,7 +714,8 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
 
     /**
      * {@link #ICE_PILOT}: Dungeons Autopilot on the planned floor (Quiz First off): its first trip is Ice Fill ("[AutoSecret] Ice
-     * Fill first" before any other target, puzzle or route) and Auto Ice Fill finishes it ("[AutoSecret] Ice Fill done").
+     * Fill first" before any other target, puzzle or route except the floor's Quiz, which goes before Ice Fill since 11-26
+     * (killer560: "it should always open quiz before icefill if both are on")) and Auto Ice Fill finishes it ("[AutoSecret] Ice Fill done").
      */
     private static final java.util.regex.Pattern TICK_OF = java.util.regex.Pattern.compile("\\(tick (\\d+)\\)|tick=(\\d+)");
 
@@ -823,15 +824,17 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         int iceFirst = -1;
         int iceDone = -1;
         String before = null;
+        boolean quizSeen = false;   // Ice Fill waits for the Quiz (11-26): the tour may clear rooms before it, nothing may sit between the Quiz and Ice Fill
         for (int i = 0; i < log.size(); i++) {
             String l = log.get(i);
+            quizSeen |= l.contains("[AutoSecret] autopilot: puzzle Quiz");
             if (iceFirst < 0 && l.contains("[AutoSecret] Ice Fill first:")) {
                 iceFirst = i;
             }
             if (iceDone < 0 && l.contains("[AutoSecret] Ice Fill done")) {
                 iceDone = i;
             }
-            if (iceFirst < 0 && before == null && (l.contains("[AutoSecret] target ") || l.contains("[AutoSecret] autopilot: puzzle")
+            if (iceFirst < 0 && before == null && quizSeen && !l.contains("Quiz") && (l.contains("[AutoSecret] target ") || l.contains("[AutoSecret] autopilot: puzzle")
                     || l.contains("[AutoSecret] route ") && l.contains(" started") || l.contains("[AutoSecret] handing "))) {
                 before = l.replaceAll("^.*\\[AutoSecret\\] ", "");
             }

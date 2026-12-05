@@ -141,7 +141,7 @@ final class HxDrillSwap1114Cases {
 
     private static boolean legit(Session c) {
         if (Mod.isCheat()) return false;
-        c.note("legit jar: Swap To Drill On Pigeon is cheat-only");
+        c.skipLegit("legit jar: Swap To Drill On Pigeon is cheat-only");
         return true;
     }
 

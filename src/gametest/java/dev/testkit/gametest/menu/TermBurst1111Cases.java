@@ -73,7 +73,7 @@ final class TermBurst1111Cases {
     static void burst(Session c, TerminalCases.Spec spec, boolean on, boolean sameTick, int size, boolean useToo) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Terminals and Burst Finish are cheat-only");
+            c.skipLegit("legit jar: Auto Terminals and Burst Finish are cheat-only");
             boolean legitOn = c.onClient(mc -> (Boolean) Mod.get(CONFIG, "isBurstFinish"));
             c.check(!legitOn, "legit jar: isBurstFinish() is true");
             return;

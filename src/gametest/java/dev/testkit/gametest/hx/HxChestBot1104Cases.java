@@ -52,7 +52,7 @@ final class HxChestBot1104Cases {
      */
     private static void retry(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Powder Chest Triggerbot is cheat-only");
+            c.skipLegit("legit jar: Powder Chest Triggerbot is cheat-only");
             return;
         }
         c.waitUntil("standing still", mc -> mc.player.onGround()
@@ -158,7 +158,7 @@ final class HxChestBot1104Cases {
      */
     private static void same(Session c, dev.testkit.gametest.SameTick.Act act) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Powder Chest Triggerbot is cheat-only");
+            c.skipLegit("legit jar: Powder Chest Triggerbot is cheat-only");
             return;
         }
         c.waitUntil("standing still", mc -> mc.player.onGround()
@@ -243,7 +243,7 @@ final class HxChestBot1104Cases {
         if (!Mod.isCheat()) {
             c.check(c.onClient(mc -> !(Boolean) Mod.call(Mod.cfg(CFG), "isChestTriggerbot")),
                     "the triggerbot reads ON in a legit jar");
-            c.note("legit jar: Powder Chest Triggerbot is cheat-only");
+            c.skipLegit("legit jar: Powder Chest Triggerbot is cheat-only");
             return;
         }
         // As a session's first case the player can still be falling or taking teleports from the join: chest A must be
@@ -370,7 +370,7 @@ final class HxChestBot1104Cases {
      */
     private static void swapBack(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Powder Chest Triggerbot is cheat-only");
+            c.skipLegit("legit jar: Powder Chest Triggerbot is cheat-only");
             return;
         }
         c.waitUntil("standing still", mc -> mc.player.onGround()
@@ -453,7 +453,7 @@ final class HxChestBot1104Cases {
      */
     private static void noSwapWhileMining(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Powder Chest Triggerbot is cheat-only");
+            c.skipLegit("legit jar: Powder Chest Triggerbot is cheat-only");
             return;
         }
         c.waitUntil("standing still", mc -> mc.player.onGround()

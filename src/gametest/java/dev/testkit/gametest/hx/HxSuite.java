@@ -44,8 +44,12 @@ public class HxSuite implements FabricClientGameTest {
                     HxAcDoorLeft1121Cases.register(s);
                     HxGreenStart1122Cases.register(s);
                     HxGreenWarp1126Cases.register(s);
+                    HxAcSpawnTrip1202Cases.register(s);
+                    HxHopHisClick1202Cases.register(s);
                     HxQuizWarp1129Cases.register(s);
                     HxQuizMinions1129Cases.register(s);
+                    HxLeaveWaits1129Cases.register(s); // Leave Puzzle Waits same-tick warps (ac-puzzle-interleave-1129)
+                    HxHideLow1129Cases.register(s);   // 1129-hx-hidelow-same-* (ac-hide-low-1129)
                     HxSocialCases.register(s);
                     HxHudCases.register(s);
                     HxBatCases.register(s); // 521-523, the Murkbat bat bonus (own block)
@@ -105,6 +109,7 @@ public class HxSuite implements FabricClientGameTest {
                     // Dungeon alerts of 2026-10-25: low health, Livid extras, score warning, secret feedback, breaker
                     // charges, key spawn (1025-alerts-*, branch dungeon-alerts-1025), own block.
                     HxAlerts1025Cases.register(s);
+                    HxRagStrength1201Cases.register(s);
                     // featB-1108 dungeon alerts (Rare Room, Rare Drop, Duplicate Class, Wither King), mod branch featB-1108.
                     HxFeatB1108Cases.register(s);
                     // To-do Doc items of 2026-11-01: Creation Cooldown, Insta Clear Warning, Gyrokinetic Wand Overlay,
@@ -128,18 +133,18 @@ public class HxSuite implements FabricClientGameTest {
                     // Performance HUD stutters: frame times and attribution (1026-stutter-*, branch stutter-1026).
                     // Before Boss Health, which latches the boss room until its cleanup case.
                     // The pre-2.0 mining features (1101-mining-*, mod doc-mining-1101), own block, before Boss Health.
-                    HxMining1101Cases.register(s);
-                    HxFiestaFlask1116Cases.register(s);
-                    HxMineHud1117Cases.register(s);
+                    s.register20(HxMining1101Cases::register);
+                    s.register20(HxFiestaFlask1116Cases::register);
+                    s.register20(HxMineHud1117Cases::register);
                     // Commission Mobs and the Emissary label's gray distance (1103-mining-*, mod commissions-1103).
-                    HxCommissions1103Cases.register(s);
+                    s.register20(HxCommissions1103Cases::register);
                     // Per-block commission areas, event-driven highlights, carpet stability (1103-mining-block-area,
                     // -highlight-latency, -carpet-stable; mod mithrilarea-1103).
-                    HxMiningArea1103Cases.register(s);
+                    s.register20(HxMiningArea1103Cases::register);
                     // Commission Block Colors (1114-commcolors-*, mod glacitecomm-b-1114).
-                    HxCommColors1114Cases.register(s);
-                    HxCrystalWalls1104Cases.register(s);
-                    HxDarkStone1104Cases.register(s);
+                    s.register20(HxCommColors1114Cases::register);
+                    s.register20(HxCrystalWalls1104Cases::register);
+                    s.register20(HxDarkStone1104Cases::register);
                     // Blaze Solver boxes against water behind / in front / around (1103-blaze-water, mod blazewater-1103).
                     HxBlazeWater1103Cases.register(s);
                     HxDioriteGlass1103Cases.register(s);
@@ -155,15 +160,15 @@ public class HxSuite implements FabricClientGameTest {
                     HxF5LyricPixels1103Cases.register(s);
                     // Pickobulus timer and Commission HUD progress between tab refreshes (1103-mining-pick-timer,
                     // 1103-mining-com-progress*, mod mithril-interp-1103).
-                    HxMiningInterp1103Cases.register(s);
+                    s.register20(HxMiningInterp1103Cases::register);
                     // Commission Route, Walk / AOTE / Etherwarp (1103-mining-route-*, mod comroute-1103).
-                    HxCommissionRoute1103Cases.register(s);
+                    s.register20(HxCommissionRoute1103Cases::register);
                     // Commission Mob Style and no range (1103-mining-mob-*, mod mithril-mobs-1103).
-                    HxCommissionMobs1103Cases.register(s);
+                    s.register20(HxCommissionMobs1103Cases::register);
                     // Powder Ghast alert, timer, box and tracer (1103-powderghast-*, mod powderghast-1103).
-                    HxPowderGhast1103Cases.register(s);
+                    s.register20(HxPowderGhast1103Cases::register);
                     // Crystal Hollows powder grinding (1103-powdergrind-*, mod powdergrind-1103).
-                    HxPowderGrind1103Cases.register(s);
+                    s.register20(HxPowderGrind1103Cases::register);
                     // Chat Hider mining/sack hides and Hide Treasure Chest Uncovered (1104-chattidy-*, mod chattidy-1104).
                     HxChatTidy1104Cases.register(s);
                     // Chat Hider custom list, alert sounds, mask proc sound, Terracotta style, HUD text store (1124-*, mod gaps-sounds-hud-1124).
@@ -173,52 +178,55 @@ public class HxSuite implements FabricClientGameTest {
                     // Garden Plot Menu (1126-gardenplot-menu, mod garden-plot-menu-1126).
                     HxGardenPlot1126Cases.register(s);
                     // Treasure chest hide / tracer / countdown and the Golden Goblin (1104-chestgoblin-*, mod chestgoblin-1104).
-                    HxChestGoblin1104Cases.register(s);
+                    s.register20(HxChestGoblin1104Cases::register);
                     // Beeheemoth Highlight and Tree Gift Messages (1123-foraging-*, mod beeheemoth-foragingtab-1123).
-                    HxForaging1123Cases.register(s);
-                    HxAgatha1123Cases.register(s);
-                    HxTreeRegen1123Cases.register(s);
+                    s.register20(HxForaging1123Cases::register);
+                    s.register20(HxAgatha1123Cases::register);
+                    s.register20(HxTreeRegen1123Cases::register);
                     HxTeamLedger1124Cases.register(s);
-                    HxSweepOverlay1124Cases.register(s);
+                    s.register20(HxSweepOverlay1124Cases::register);
                     // Highlight Optimal Blocks: practical picks and every tree of the kind last broken (mod optimal-blocks-reachable-1124).
-                    HxSweepReach1124Cases.register(s);
+                    s.register20(HxSweepReach1124Cases::register);
                     HxKitCheck1124Cases.register(s);
                     // Crystal Hollows Map HUD (1104-chmap-hud, mod chhud-1104).
-                    HxChMapHud1104Cases.register(s);
+                    s.register20(HxChMapHud1104Cases::register);
                     // Structure Scanner: every loaded chunk once, named waypoints (1104-chscan-scan, mod chscan-1104).
-                    HxChScan1104Cases.register(s);
+                    s.register20(HxChScan1104Cases::register);
                     // Treasure chest Hide Opened re-send and the chain tracer (1104-chestfx-*, mod chestfx-1104).
-                    HxChestFx1104Cases.register(s);
+                    s.register20(HxChestFx1104Cases::register);
                     // Treasure chests only in the Crystal Hollows, never carried to another world (1117-chesthl-*, mod chesthl-ch-1117).
-                    HxChestHollows1117Cases.register(s);
+                    s.register20(HxChestHollows1117Cases::register);
                     // Powder Chest Triggerbot: swap to the best Gemstone Powder drill, click, rate limit (1104-chestbot-*, mod chestbot-1104).
-                    HxChestBot1104Cases.register(s);
+                    s.register20(HxChestBot1104Cases::register);
                     // Water Board reward chest click with his use / scroll / dig / teleport in its ticks (1115-same-waterchest-*, mod acslow3-1115).
                     HxWaterChest1115Cases.register(s);
                     // Auto Water Board lever clicks (the board recovery sends many) with his use / swap / attack in their ticks (1129-same-waterlever-*, mod waterboard-fail-1129).
                     HxWaterLever1129Cases.register(s);
                     // Auto Restart Failed Puzzles: the draft swap and use with his use / dig / teleport / scroll in their ticks (1127-same-puzzlerestart-*, mod blazefail-restart-1127pm).
                     HxPuzzleRestart1127Cases.register(s);
+                    // Auto Blaze itself shooting, with his use / attack / scroll / teleport / click in its ticks (1202-same-blazeshot-*, mod blazehydra-1202).
+                    HxBlazeShot1202Cases.register(s);
                     // Creeper Beams exit: the warp handed over in the last hit's tick, with his use / dig / scroll / teleport in its ticks (1129-hx-beamsexit-same-*, mod beams-exit-1129).
                     HxBeamsExit1129Cases.register(s);
                     // Reward chest step closes the window it opened itself, waits on his own screen (1126-same-rewardchest-close-*, 1126-rewardchest-player-screen).
                     HxRewardChestClose1126Cases.register(s);
                     // Powder chests he dug with no line, beside another player's, far, island lapse, section update (1113-chestmiss-*, mod chestmiss-1113).
-                    HxChestMiss1113Cases.register(s);
+                    s.register20(HxChestMiss1113Cases::register);
                     // Swap To Drill On Pigeon and Auto Ult, idle and with his use / attack / swap in their ticks (1105-same-*, grimgapC-1105).
                     HxSameTick1105Cases.register(s);
                     // Swap To Drill On Pigeon: Powder Bonus / Compact Level, claim powder detection (1114-drillswap-*, mod drillswap-1114).
-                    HxDrillSwap1114Cases.register(s);
+                    s.register20(HxDrillSwap1114Cases::register);
 
                     // Auto Superboom, cheat only, with his dig / use / scroll / teleport in the swap tick (1108-same-superboom-*, featD-1108).
                     HxSuperboom1108Cases.register(s);
                     HxSuperboomRange1118Cases.register(s);
+                    HxSimHeadName1204Cases.register(s);
                     // Storm Bow release and Auto M5, idle and with his actions in their ticks (1111-*stormbow*, 1111-*autom5*, mod stormm5-1111).
                     HxStormM51111Cases.register(s);
                     HxCheatBugs1109Cases.register(s);
                     // Deployables: lantern circles, in-radius and the timer HUD (1104-minedeploy, mod minedeploy-1104).
-                    HxMineDeploy1104Cases.register(s);
-                    HxDeploySphere1116Cases.register(s);
+                    s.register20(HxMineDeploy1104Cases::register);
+                    s.register20(HxDeploySphere1116Cases::register);
                     // Owner requests 2026-11-03 late (1103-mask-proc-title, 1103-partycmd-self).
                     HxOwner1103Cases.register(s);
                     // Party Commands floor requests: Creation Cooldown wait, retry, your own !f (1104-partycmd-floor-*, mod partycmd-1104).
@@ -229,7 +237,7 @@ public class HxSuite implements FabricClientGameTest {
                     // Team Melody config first read off the render thread (1122-melody-config-load, melodyhud-load-1122).
                     HxMelodyConfigLoad1122Cases.register(s);
                     // Powder Break Sounds (1104-powdersound-*, mod powdersound-1104).
-                    HxPowderSound1104Cases.register(s);
+                    s.register20(HxPowderSound1104Cases::register);
                     // Owner-evidence log lines (1102-diag-*, mod diag-1101): Fast Leap stuck state, Raffle start dump.
                     HxDiag1102Cases.register(s);
                     // Online Count heartbeat against a stub relay (1102-online-*, mod onlinecount-1102), own block.
@@ -252,17 +260,17 @@ public class HxSuite implements FabricClientGameTest {
                     HxKickRejoin1103Cases.register(s);
                     HxRejoin1111Cases.register(s);
                     // mod chport-1104: the Mining features pulled from staging-mining-3 (2026-11-04).
-                    HxMining3Cases.register(s);
+                    s.register20(HxMining3Cases::register);
                     // mod glacitecomm-c-1114: the Glacite Mineshafts card (1114-mineshaft-*).
-                    HxMineshaft1114Cases.register(s);
+                    s.register20(HxMineshaft1114Cases::register);
                     // Hide Ghost Mobs: a silent starred mob in a map-cleared room is hidden, idle, unstarred or later-heard ones never (1109-ghostmob-hide, 1118-ghostmob-*, mod ghostmob-redo-1118).
                     HxGhostMob1109Cases.register(s);
                     // mod highlight-random-mobs-1125: a starred tag never moves to a plain mob beside it (1125-esp-starred-*).
                     HxStarredMatch1125Cases.register(s);
                     HxArrowParticles1117Cases.register(s);
                     // mod invisibug-1122: Invisibug Highlight.
-                    HxInvisibug1122Cases.register(s);
-                    HxInvisibug1125Cases.register(s); // 1125-invisibug-* (invibug-tracer-1125)
+                    s.register20(HxInvisibug1122Cases::register);
+                    s.register20(HxInvisibug1125Cases::register); // 1125-invisibug-* (invibug-tracer-1125)
                     HxEnderNode1128Cases.register(s); // 1128-endernode-* (mod endernode-1128: Ender Nodes)
                     // mod featC-1108: Puzzle HUD, Reparty, Watcher Helper.
                     HxFeatC1108Cases.register(s);
@@ -272,10 +280,15 @@ public class HxSuite implements FabricClientGameTest {
                     HxCoop1109Cases.register(s);
                     // mod nobosspearl-1110: Block Ender Pearls In Boss.
                     HxNoBossPearl1110Cases.register(s);
-                    HxGlaciteCommA1114Cases.register(s);
+                    s.register20(HxGlaciteCommA1114Cases::register);
                     HxNoLocraw1115Cases.register(s);
                     HxMapCycler1118Cases.register(s);
                     HxMapScan1129Cases.register(s); // 1129-hx-mapscan-* (mod mapscan-trap-1129)
+                    HxMapScan1203Cases.register(s); // 1203-hx-mapscan-icefill-variant (mod icefillid-1203)
+                    HxMapGridTransfer1202Cases.register(s); // 1202-hx-mapgrid-transfer-*
+                    HxMapStale1203Cases.register(s); // 1203-hx-mapstale-held-transfer (mod mapstale-1203)
+                    // mod qol-port-1126: Calculator, Wiki Lookup, Chat Mention Alert, Reminders, Item Pickup Log (1126-hx-qol-*).
+                    HxQolPort1126Cases.register(s);
                 });
     }
 }

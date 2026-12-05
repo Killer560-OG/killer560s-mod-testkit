@@ -36,7 +36,7 @@ final class ReskinSwitchCases {
 
     static void keyStops(Session c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no flipper (761 checks it never starts)");
+            c.skipLegit("legit jar: no flipper (761 checks it never starts)");
             return;
         }
         try (AutoCloseable w = FlipCroesusCases.flipWorld(c, true, true, 50.0)) {

@@ -379,7 +379,9 @@ public final class SimWaterTimingTests {
                     long gap = use - c.tick();
                     worstGap = Math.max(worstGap, gap);
                     line += "; next warp's use " + gap + " tick(s) after the click";
-                    if (gap != 1) {
+                    // two ticks after the click (puzzle-audit-1130: Hypixel dropped 83-87% of warps used the tick after
+                    // a lever click, every one two ticks after landed)
+                    if (gap != 2) {
                         bad.add("click " + c.index() + "'s warp went " + gap + " tick(s) after it");
                     }
                 }

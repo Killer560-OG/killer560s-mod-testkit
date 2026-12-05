@@ -98,7 +98,7 @@ final class I3Leap1124Cases {
     /** His own device line with a mod screen open: one use and one head click on the wire, the mod screen replaced. */
     private static void underModScreen(Session c, dev.testkit.gametest.ModScreenOpen.Which which) throws Exception {
         if (!cheat()) {
-            c.note("legit jar: Fast Leap is cheat-only");
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
             return;
         }
         AutoCloseable on = setUp(c, "AUTO", X, Z, ACTIVE, false);
@@ -130,7 +130,7 @@ final class I3Leap1124Cases {
      *  swing and ActionGate and drew experimental PacketOrderB on its own, lm 11-27). */
     private static void sameTickUnderMenu(Session c, String act) throws Exception {
         if (!cheat()) {
-            c.note("legit jar: Fast Leap is cheat-only");
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
             return;
         }
         AutoCloseable on = setUp(c, "AUTO", X, Z, ACTIVE, false);
@@ -250,7 +250,7 @@ final class I3Leap1124Cases {
 
     private static void fast(Session c, double x, double z, String p3, boolean expectLeap) throws Exception {
         if (!cheat()) {
-            c.note("legit jar: Fast Leap is cheat-only");
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
             return;
         }
         AutoCloseable on = setUp(c, "FAST", x, z, p3, false);
@@ -272,7 +272,7 @@ final class I3Leap1124Cases {
     /** A Fast Leap press in {@code sec}'s area with {@code rows} ON; the pick MATE is on {@code mate} (the row that must be used). */
     private static void rowFast(Session c, String rows, double x, double z, String p3, String mate, boolean expectLeap) throws Exception {
         if (!cheat()) {
-            c.note("legit jar: Fast Leap is cheat-only");
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
             return;
         }
         AutoCloseable on = setUp(c, rows, x, z, p3, false, mate);
@@ -298,7 +298,7 @@ final class I3Leap1124Cases {
     /** His own device line in section 3 while section 1 is active, with {@code rows} ON. */
     private static void rowAuto(Session c, String rows, boolean expectLeap) throws Exception {
         if (!cheat()) {
-            c.note("legit jar: Fast Leap is cheat-only");
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
             return;
         }
         AutoCloseable on = setUp(c, rows, X, Z, ACTIVE, false, "I3");
@@ -376,7 +376,7 @@ final class I3Leap1124Cases {
 
     private static void auto(Session c, String mode, boolean own, String p3, boolean expectLeap) throws Exception {
         if (!cheat()) {
-            c.note("legit jar: Fast Leap is cheat-only");
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
             return;
         }
         AutoCloseable on = setUp(c, mode, X, Z, p3, false);
@@ -405,7 +405,7 @@ final class I3Leap1124Cases {
     /** His own action lands in the very tick the device line starts the leap; both must be on the wire in one tick. */
     private static void sameTick(Session c, String act) throws Exception {
         if (!cheat()) {
-            c.note("legit jar: Fast Leap is cheat-only");
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
             return;
         }
         AutoCloseable on = setUp(c, "AUTO", X, Z, ACTIVE, act.equals("attack"));

@@ -18,3 +18,5 @@ secrets/
 *-token*.txt
 *api-key*.txt
 secret-fingerprints.json
+mod-under-test.jar
+last*.txt

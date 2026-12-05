@@ -30,7 +30,7 @@ final class TttWalkOut1118Cases {
 
     static void gone(UiCase c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("Auto Puzzles is cheat-only: nothing to check on a legit jar");
+            c.skipLegit("Auto Puzzles is cheat-only: nothing to check on a legit jar");
             return;
         }
         String cls = "autopuzzles.AutoPuzzlesConfig";

@@ -283,6 +283,86 @@ public final class SimPuzzleSolveTests {
         }
     }
 
+    /**
+     * acstall-1201n (his 12-01 11 PM run: the same aim fired three times from one spot at a blaze that had not
+     * moved). The server refuses every hit for {@link #WINDOW} ticks from the first one and leaves the arrow alive, so
+     * the volley misses without the arrow being removed. After that miss the auto must not fire the same aim from the
+     * same eye again: it moves or re-aims.
+     */
+    public static final class BlazeSilentMiss extends Base {
+        static final int WINDOW = 12;
+        static final java.util.concurrent.atomic.AtomicInteger FIRST = new java.util.concurrent.atomic.AtomicInteger(-1);
+        static final java.util.concurrent.atomic.AtomicInteger DENIED = new java.util.concurrent.atomic.AtomicInteger();
+        static volatile boolean armed;
+        static boolean hooked;
+
+        public BlazeSilentMiss() {
+            super(new Spec("blazesilentmiss", "Lower Blaze", "setAutoBlazeEnabled", "isAutoBlazeEnabled",
+                    "BlazeSolverConfig", "SimBlazePuzzle", TERM_SLOT, false, 75, Approach.NONE,
+                    "BlazeSolverFeature.getOrderedBlazes"));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolveExtra() {
+                @Override
+                void beforeAutoOn(ClientGameTestContext ctx) {
+                    ctx.runOnClient(mc -> {
+                        if (!hooked) {
+                            hooked = true;
+                            net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register(
+                                    (entity, source, amount) -> {
+                                        if (!armed || !(entity instanceof net.minecraft.world.entity.monster.Blaze)) {
+                                            return true;
+                                        }
+                                        int now = ((net.minecraft.server.level.ServerLevel) entity.level()).getServer()
+                                                .getTickCount();
+                                        FIRST.compareAndSet(-1, now);
+                                        if (now - FIRST.get() > WINDOW) {
+                                            armed = false;
+                                            return true;
+                                        }
+                                        DENIED.incrementAndGet();
+                                        return false; // the arrow stays alive: a plain miss
+                                    });
+                        }
+                    });
+                    FIRST.set(-1);
+                    DENIED.set(0);
+                    armed = true;
+                }
+
+                @Override
+                String verdict(ClientGameTestContext ctx, int solvedAt) {
+                    armed = false;
+                    java.util.regex.Pattern shot = java.util.regex.Pattern.compile(
+                            "shot at '.*?' \\(id (\\d+), .*?\\) from (\\S+), yaw (\\S+) pitch (\\S+),");
+                    String prev = null;
+                    int shots = 0;
+                    for (String l : LogTap.since(mark)) {
+                        var m = shot.matcher(l);
+                        if (!m.find()) continue;
+                        shots++;
+                        String key = m.group(1) + "|" + m.group(2) + "|" + m.group(3) + "|" + m.group(4);
+                        if (key.equals(prev)) {
+                            return "the same aim was fired twice in a row from one spot at an unmoved blaze: " + key;
+                        }
+                        prev = key;
+                    }
+                    if (DENIED.get() == 0 || shots < 2) {
+                        return "the miss never happened (" + DENIED.get() + " hits refused, " + shots + " shots)";
+                    }
+                    return null;
+                }
+
+                @Override
+                String summary() {
+                    return DENIED.get() + " hit(s) refused";
+                }
+            };
+        }
+    }
+
     /** The case is named at runtime, "93-solve-creeperbeams"; written out so a ready line's preflight finds it. */
     public static final class CreeperBeams extends Base {
         public CreeperBeams() {
@@ -2725,7 +2805,7 @@ public final class SimPuzzleSolveTests {
                 if (!(aura < resume && resume < solvedTick)) {
                     return "the order was not secret, resume, kill (" + summary + ")";
                 }
-            } else if (resume >= 0) {
+            } else if (resume >= 0 && BlazeSilentMiss.DENIED.get() == 0) {
                 return "a resume shot was fired with no forced miss (" + summary + ")";
             }
             return null;
@@ -2815,6 +2895,8 @@ public final class SimPuzzleSolveTests {
         private double maxDrop = 0;
         private String maxDropAt = "";
         private double leftGroundY = Double.NaN;
+        private double leftGroundX;
+        private double leftGroundZ;
         private boolean wasOnGround = true;
         private float lastYaw = Float.NaN;
         private float lastPitch = Float.NaN;
@@ -3048,9 +3130,12 @@ public final class SimPuzzleSolveTests {
                 minY = Math.min(minY, y);
                 if (!wasOnGround && !Double.isNaN(leftGroundY) && leftGroundY - y > maxDrop) {
                     maxDrop = leftGroundY - y;
-                    maxDropAt = String.format("t=%.1fs landing at y %.2f from %.2f", t / 20.0, y, leftGroundY);
+                    maxDropAt = String.format("t=%.1fs landing at y %.2f from %.2f, left (%.2f, %.2f) landed (%.2f, %.2f)", t / 20.0, y,
+                            leftGroundY, leftGroundX, leftGroundZ, (Double) s[0], (Double) s[2]);
                 }
                 leftGroundY = y;
+                leftGroundX = (Double) s[0];
+                leftGroundZ = (Double) s[2];
             }
             wasOnGround = ground;
             if (!Float.isNaN(lastYaw)) {
@@ -3191,7 +3276,9 @@ public final class SimPuzzleSolveTests {
                 if (pressesOffButton > 0) {
                     bad.add(pressesOffButton + " press(es) without his crosshair on a button");
                 }
-                if (maxDrop > 2.0) {
+                // The walk leaves the roof lip at his sim speed and flies 2.0-2.5 blocks onto the stairs, landing a half block either side
+                // of 2.0 by timing; over 3.0 is a fall that hurts, which is off the stairs.
+                if (maxDrop > 3.0) {
                     bad.add(String.format("dropped %.2f blocks in one fall (%s) - not the stairs", maxDrop, maxDropAt));
                 }
             }

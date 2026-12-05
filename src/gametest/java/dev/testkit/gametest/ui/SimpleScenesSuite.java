@@ -513,7 +513,7 @@ public class SimpleScenesSuite implements FabricClientGameTest {
 
     static void video(UiCase c) throws Exception {
         if (!System.getProperty("testkit.scenario", "").contains("1704")) {
-            c.note("skipped: the video only runs when 1704 is named");
+            c.skipCase("the video only runs when 1704 is named");
             return;
         }
         double fps = Double.parseDouble(System.getProperty("testkit.paintedFps", "60"));

@@ -1,0 +1,425 @@
+{
+ "version": 2,
+ "note": "AP3 - one chain for the whole boss room, optionally per class, absolute coordinates. Node types: ALIGN, AXIS_ALIGN, WALK, RUN, LEAP, LEAP_COUNTER, TERMINAL, STOP, LOOK, BOOM, STOPWATCH, JUMP, EDGE, BLOCK. Every node has a trigger box (width x length), and the modifiers waitAfterMs / jump / ss. Edit, then /ap3 reload.",
+ "chains": {
+  "BOSS": {
+   "class": "",
+   "nodes": [
+    {
+     "type": "ALIGN",
+     "x": 73.5,
+     "y": 221.0,
+     "z": 14.5,
+     "width": 1.5,
+     "length": 1.5
+    },
+    {
+     "type": "STOPWATCH",
+     "x": 73.5,
+     "y": 221.0,
+     "z": 14.5,
+     "width": 1.5,
+     "length": 1.5,
+     "name": "p1"
+    },
+    {
+     "type": "RUN",
+     "x": 73.5,
+     "y": 221.0,
+     "z": 14.5,
+     "yaw": 6.0,
+     "width": 1.5,
+     "length": 1.5
+    },
+    {
+     "type": "RUN",
+     "x": 73.4185,
+     "y": 221.0,
+     "z": 15.2757,
+     "yaw": 33.75,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 72.9407,
+     "y": 221.0,
+     "z": 16.3479,
+     "yaw": 22.5,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 72.3813,
+     "y": 221.0,
+     "z": 17.6539,
+     "yaw": 19.5,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 71.8156,
+     "y": 221.0,
+     "z": 19.1022,
+     "yaw": 21.0,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 71.2273,
+     "y": 221.0,
+     "z": 20.6213,
+     "yaw": 19.5,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 70.0679,
+     "y": 221.0,
+     "z": 23.7755,
+     "yaw": 22.5,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 69.4539,
+     "y": 221.0,
+     "z": 25.3641,
+     "yaw": 19.5,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 68.8584,
+     "y": 221.0,
+     "z": 26.9667,
+     "yaw": 22.5,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 68.2347,
+     "y": 221.0,
+     "z": 28.5624,
+     "yaw": 45.0,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 66.304,
+     "y": 221.0,
+     "z": 31.3135,
+     "yaw": 78.75,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 64.9719,
+     "y": 221.0,
+     "z": 32.191,
+     "yaw": 75.75,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 63.4886,
+     "y": 221.0,
+     "z": 32.8622,
+     "yaw": 56.25,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 62.0302,
+     "y": 221.0,
+     "z": 33.6621,
+     "yaw": 67.5,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 60.5133,
+     "y": 221.0,
+     "z": 34.3973,
+     "yaw": 78.75,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 58.9201,
+     "y": 221.0,
+     "z": 34.951,
+     "yaw": 90.0,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 57.2702,
+     "y": 221.0,
+     "z": 35.2533,
+     "yaw": 93.0,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 55.5904,
+     "y": 221.0,
+     "z": 35.3776,
+     "yaw": 99.0,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 53.9029,
+     "y": 221.0,
+     "z": 35.3235,
+     "yaw": 112.5,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 52.2608,
+     "y": 221.0,
+     "z": 34.9955,
+     "yaw": 56.25,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 50.7157,
+     "y": 221.0,
+     "z": 35.2497,
+     "yaw": 22.5,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 49.5736,
+     "y": 221.0,
+     "z": 36.1092,
+     "yaw": 28.5,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 48.5778,
+     "y": 221.0,
+     "z": 37.2639,
+     "yaw": -11.25,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 48.1249,
+     "y": 221.5,
+     "z": 40.1864,
+     "yaw": -9.75,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 48.2234,
+     "y": 222.0,
+     "z": 41.7888,
+     "yaw": -112.5,
+     "width": 0.6,
+     "length": 0.6,
+     "jump": "JUMP"
+    },
+    {
+     "type": "RUN",
+     "x": 49.1681,
+     "y": 222.5,
+     "z": 42.2946,
+     "yaw": -146.25,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 49.6984,
+     "y": 223.0,
+     "z": 42.5491,
+     "yaw": 168.75,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 50.0288,
+     "y": 223.5,
+     "z": 42.0157,
+     "yaw": -123.75,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 50.8577,
+     "y": 224.0,
+     "z": 41.2912,
+     "yaw": -120.75,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "FAST_ALIGN",
+     "x": 51.8,
+     "y": 224.0,
+     "z": 40.8,
+     "width": 1.0,
+     "length": 1.0
+    },
+    {
+     "type": "STOPWATCH",
+     "x": 51.8,
+     "y": 224.0,
+     "z": 40.8,
+     "width": 1.0,
+     "length": 1.0,
+     "name": "p1"
+    },
+    {
+     "type": "RUN",
+     "x": 51.8,
+     "y": 224.0,
+     "z": 40.8,
+     "yaw": -90.0,
+     "width": 0.5,
+     "length": 0.5,
+     "crystalWait": 2
+    },
+    {
+     "type": "FAST_ALIGN",
+     "x": 53.3,
+     "y": 224.0,
+     "z": 40.8,
+     "width": 1.0,
+     "length": 1.0,
+     "waitAfterMs": 100
+    },
+    {
+     "type": "RUN",
+     "x": 53.3,
+     "y": 224.0,
+     "z": 40.8,
+     "yaw": -11.25,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 53.4522,
+     "y": 224.0,
+     "z": 41.565,
+     "yaw": -22.5,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 53.8339,
+     "y": 224.0,
+     "z": 42.7033,
+     "yaw": 0.0,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 54.0423,
+     "y": 224.0,
+     "z": 44.1048,
+     "yaw": 22.5,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 53.8576,
+     "y": 224.0,
+     "z": 45.5906,
+     "yaw": -33.75,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 54.1902,
+     "y": 223.5,
+     "z": 47.0504,
+     "yaw": -101.25,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 54.3973,
+     "y": 223.5,
+     "z": 47.8424,
+     "yaw": -95.25,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 54.6116,
+     "y": 223.5,
+     "z": 48.5607,
+     "yaw": -157.5,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 54.8166,
+     "y": 223.0,
+     "z": 49.1903,
+     "yaw": -22.5,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 55.0131,
+     "y": 222.5,
+     "z": 49.7873,
+     "yaw": -33.75,
+     "width": 0.6,
+     "length": 0.6
+    },
+    {
+     "type": "RUN",
+     "x": 55.2063,
+     "y": 222.0,
+     "z": 50.3522,
+     "yaw": -39.75,
+     "width": 0.6,
+     "length": 0.6
+    }
+   ]
+  }
+ }
+}

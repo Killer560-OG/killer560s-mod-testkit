@@ -219,7 +219,7 @@ final class TermismStreamSafeCases {
     static void cursorBack(Session c, Kind k) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Terminals is cheat-only");
+            c.skipLegit("legit jar: Auto Terminals is cheat-only");
             return;
         }
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
@@ -274,7 +274,7 @@ final class TermismStreamSafeCases {
     static void streamSafe(Session c, Kind k) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Terminals is cheat-only (1102-menu-termism-ss-legit covers legit)");
+            c.skipLegit("legit jar: Auto Terminals is cheat-only (1102-menu-termism-ss-legit covers legit)");
             return;
         }
         List<String> problems = new ArrayList<>();
