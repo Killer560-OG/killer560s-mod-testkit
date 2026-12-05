@@ -56,6 +56,52 @@ final class SimAp3Trace1112 {
     private static boolean sneakInstalled;
     private static volatile long sneakMark;
 
+    /**
+     * 1204-sim-maxor-crystalalign (ap3-maxor-align-1204): his Maxor route from the P1 start to the right crystal (Fast Align
+     * #32 here, #248 in his file), then the crystal-wait Run #34 (#288) and the old second Fast Align #35 (#289) 1.5 blocks
+     * east. His 12-04 12:08 PM run: the look-ahead read #32's first keys as a walk into #35's box, queued #35 ahead of #34,
+     * and the moment #32 stopped him #35 walked him over and dropped #34 ("Run #34 dropped: crossed on the way into align
+     * #35"), so the crystal wait never held. Fixed: no look-ahead while an align drives.
+     */
+    static final String MAXORALIGN = "1204-sim-maxor-crystalalign";
+
+    static void runMaxorAlign(ClientGameTestContext ctx, List<String> f) throws Exception {
+        Files.createDirectories(DIR);
+        for (String e : new String[]{"json", "picks"}) {
+            try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-maxor/maxoralign." + (e.equals("json") ? "route.txt" : e))) {
+                if (in == null) {
+                    f.add("fixture maxoralign." + e + " is missing from the testkit jar");
+                    return;
+                }
+                Files.copy(in, DIR.resolve("maxoralign1204." + e), StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        long mark = LogTap.mark();
+        realBreaker = realBurst = true;
+        try {
+            route(ctx, f, "route maxoralign1204 sec P1 start 73.5,221,14.5,0,0 maxt 120 miny 200 strafe 1".split(" "));
+        } finally {
+            breakerOff(ctx);
+            realBreaker = realBurst = false;
+        }
+        List<String> log = LogTap.since(mark);
+        boolean landed = log.stream().anyMatch(l -> l.contains("Fast Align #32: on its point"));
+        boolean dropped = log.stream().anyMatch(l -> l.contains("#34 dropped: crossed on the way into align #35"));
+        boolean held = log.stream().anyMatch(l -> l.contains("crystal gate: Run #34 holds"));
+        boolean early = false; // #35 began while #34 had not yet reached its crystal gate
+        for (String l : log) {
+            if (l.contains("crystal gate: Run #34 holds")) {
+                break;
+            }
+            early |= l.contains("[AP3] Fast Align #35:");
+        }
+        System.out.println("[" + MAXORALIGN + "] landed " + landed + ", Run #34 dropped " + dropped + ", gate held " + held + ", #35 before the gate " + early);
+        SimBossTests.expect(f, "route 2 reached the crystal spot (Fast Align #32 on its point)", landed, true);
+        SimBossTests.expect(f, "the crystal-wait Run #34 is not dropped by Fast Align #35", dropped, false);
+        SimBossTests.expect(f, "the crystal wait holds him on the crystal spot (no crystals in the sim)", held, true);
+        SimBossTests.expect(f, "Fast Align #35 does not walk him off before the crystal wait", early, false);
+    }
+
     static void runS4Blink(ClientGameTestContext ctx, List<String> f, String name, String start) throws Exception {
         boolean alignIn = name.equals(S4ALIGNIN); // s4lava-1204: he warps in at his live landing; its Fast Align crosses the jump node's box
         Files.createDirectories(DIR);
