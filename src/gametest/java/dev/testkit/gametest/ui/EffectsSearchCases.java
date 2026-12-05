@@ -748,15 +748,8 @@ final class EffectsSearchCases {
         return -1;
     }
 
-    /**
-     * killer560 (2026-11-02): "i search invsort and the inventory sorter doesnt show up even tho it is the command". Every
-     * root chat command the mod registered (its handler's class is the mod's) has an owner card ({@code gui.SearchCommands})
-     * or a reason in NO_CARD; typing it, bare and with "/", lists that card in the first three results.
-     */
-    @SuppressWarnings("unchecked")
     /** 1205-modules-registry (modsplit-api-1205): a module registered through ModuleContext adds its card, config reload,
      *  tooltip, blurb, search alias and command, path row, folded keybind, activity and service; unregistering takes them out. */
-    @SuppressWarnings("unchecked")
     static void modulesRegistry(UiCase c) {
         if (!Mod.has("modules.Modules")) {
             c.skipCase("the jar has no module registry (modsplit-api-1205)");
@@ -852,6 +845,12 @@ final class EffectsSearchCases {
                 "the service stayed after unregister");
     }
 
+    /**
+     * killer560 (2026-11-02): "i search invsort and the inventory sorter doesnt show up even tho it is the command". Every
+     * root chat command the mod registered (its handler's class is the mod's) has an owner card ({@code gui.SearchCommands})
+     * or a reason in NO_CARD; typing it, bare and with "/", lists that card in the first three results.
+     */
+    @SuppressWarnings("unchecked")
     static void searchCommands(UiCase c) {
         if (!Mod.has("gui.SearchCommands")) {
             c.skipCase("the jar has no gui.SearchCommands (mod effects-search-1102)");
