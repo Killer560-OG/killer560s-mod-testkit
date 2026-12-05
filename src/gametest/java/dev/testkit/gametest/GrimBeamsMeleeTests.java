@@ -69,6 +69,7 @@ public class GrimBeamsMeleeTests implements FabricClientGameTest {
     private static long landTick;
     private static boolean hooked;
     private static int sneakWaits;
+    private static int act2Tries;
     private static int breaksBefore;
     private static final List<String> STEPS = new ArrayList<>();
     private static final List<String> BAD = new ArrayList<>();
@@ -115,6 +116,7 @@ public class GrimBeamsMeleeTests implements FabricClientGameTest {
                     return;
                 }
                 landTick = tick;
+                act2Tries = 0;
                 try {
                     Class<?> actor = Class.forName("com.killer560.hub.util.ActionGate$Actor");
                     ModUnderTest.staticCall("com.killer560.hub.util.ActionGate", "expectSelfTeleport",
@@ -174,6 +176,10 @@ public class GrimBeamsMeleeTests implements FabricClientGameTest {
             }
             case ACT2 -> {
                 boolean sent = click(mc, p, r.lantern());
+                if (!sent && "attack".equals(r.his()) && ++act2Tries <= 4) {
+                    step("his dig turned the body back to his view - the hit turns it again and goes a tick later");
+                    return;
+                }
                 expect(sent, "the hit on " + r.lantern().toShortString() + " the tick after the turn / his right click", true);
                 callCam("release", p);
                 stage = Stage.DONE;
