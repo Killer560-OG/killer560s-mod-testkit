@@ -230,9 +230,10 @@ public class BreakerAuraTests implements FabricClientGameTest {
         }
         // The aura's aim turn lands in a tick Charge would bank (the bank still filling): the turn must reach the wire
         // before the dig that rides it. Alone, and with his right click / swap in the same ticks.
-        for (int k = 0; k < 3; k++) {
+        String[] aimBank = {"1205-blink-aimbank", "1205-blink-aimbank-use", "1205-blink-aimbank-swap"};
+        for (int k = 0; k < aimBank.length; k++) {
             try {
-                blinkOwnBreak(ctx, "1205-blink-aimbank" + (k == 0 ? "" : "-" + ownBreak[k]), ownAct[k], false, 6 + k, true, true);
+                blinkOwnBreak(ctx, aimBank[k], ownAct[k], false, 6 + k, true, true);
             } catch (AssertionError e) {
                 firstBreaker = firstBreaker == null ? e : firstBreaker;
             }
