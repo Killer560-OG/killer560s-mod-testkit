@@ -66,6 +66,91 @@ public class SimAcLooking1127 {
         }
     }
 
+    /**
+     * 1128-sim-ac-clicktable (mod ac-notes-1128pm; killer560 2026-11-28, Steps: 83 casts in 170 ticks from the top of a
+     * Crafting Table, no Wither Impact went and it never moved): he stands on a Crafting Table with one starred zombie 3
+     * blocks off, inside the blast of a cast in place. Asserted: Auto Clear says the look straight down meets a block that
+     * takes the click, the zombie dies, and he no longer stands on the table when the clear ends.
+     */
+    public static class ClickTable implements FabricClientGameTest {
+        @Override
+        public void runTest(ClientGameTestContext ctx) {
+            run(ctx, "1128-sim-ac-clicktable", SimAcLooking1127::clickTable);
+        }
+    }
+
+    static void clickTable(ClientGameTestContext ctx, String name, List<String> failures) {
+        List<SimAutoClearTests.Room> rooms = SimAutoClearTests.floor(ctx);
+        String standing = SimAutoClear1020Tests.standingIn(ctx);
+        String room = null;
+        BlockPos[] at = null;
+        for (SimAutoClearTests.Room r : rooms) {
+            if (!r.mob() || r.name().equals(standing)) continue;
+            BlockPos[] two = ctx.computeOnClient(mc -> twoTiles(r.name()));
+            if (two == null) continue;
+            BlockPos[] f = floors(ctx, two[0], two[0].offset(3, 0, 0));
+            if (f[0] != null && f[1] != null && Math.abs(f[0].getY() - f[1].getY()) <= 1) {
+                room = r.name();
+                at = f;
+                break;
+            }
+        }
+        if (room == null) {
+            failures.add("premise: no mob room with floor at a tile center and 3 blocks beside it");
+            return;
+        }
+        prepare(ctx, rooms, room);
+        // Hyperion only: with the Spirit Sceptre too, a bat from here (3 ticks) beats the move and he never leaves the table
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            UUID uuid = mc.player.getUUID();
+            server.execute(() -> server.getPlayerList().getPlayer(uuid).getInventory().setItem(2, net.minecraft.world.item.ItemStack.EMPTY));
+        });
+        BlockPos table = at[0];
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> server.overworld().setBlockAndUpdate(table,
+                    net.minecraft.world.level.block.Blocks.CRAFTING_TABLE.defaultBlockState()));
+        });
+        teleport(ctx, table.above());
+        ctx.waitTicks(40);
+        killFloorMobs(ctx, room);
+        boolean onTable = ctx.computeOnClient(mc -> mc.level.getBlockState(table).is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE)
+                && mc.player.blockPosition().equals(table.above()) && mc.player.onGround());
+        UUID[] z = spawnZombie(ctx, at[1]);
+        if (!onTable || z == null) {
+            failures.add("premise: on the Crafting Table " + onTable + ", zombie " + (z == null ? "not spawned" : "spawned"));
+            return;
+        }
+        ctx.waitTicks(20);
+        int before = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(AUTO, "castDownBlockedCount"));
+        AtomicReference<String> done = new AtomicReference<>();
+        AtomicReference<String> gaveUp = new AtomicReference<>();
+        long mark = LogTap.mark();
+        String r0 = room;
+        SimAutoClearTests.Result res = SimAutoClear1020Tests.runCaseWith(ctx, "clicktable", () -> startClear(r0, done, gaveUp),
+                t -> {
+                });
+        Map<UUID, String> alive = SimAutoClearTests.aliveReport(ctx, List.of(
+                new SimAutoClearTests.Placed(room, false, z[0], at[1])));
+        int blocked = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(AUTO, "castDownBlockedCount")) - before;
+        boolean said = LogTap.since(mark).stream().anyMatch(l -> l.contains("no Wither Impact in place here")
+                && l.contains("Crafting Table"));
+        boolean still = ctx.computeOnClient(mc -> mc.player.blockPosition().equals(table.above()));
+        System.out.println(String.format(Locale.US, "[%s] %s: table at %s, casts in place given up %d, said %s, zombie %s, still"
+                        + " on the table %s, onDone=%s onGiveUp=%s, %d tick(s), uses %d", name, room, table.toShortString(),
+                blocked, said, alive.get(z[0]), still, done.get(), gaveUp.get(), res.ticks, res.uses));
+        if (blocked < 1 || !said) {
+            failures.add("Auto Clear never gave up the cast in place on the Crafting Table (count " + blocked + ", said " + said + ")");
+        }
+        if (!"dead".equals(alive.get(z[0]))) {
+            failures.add("the zombie is " + alive.get(z[0]));
+        }
+        if (still) {
+            failures.add("he still stands on the Crafting Table after the clear");
+        }
+    }
+
     interface Body {
         void run(ClientGameTestContext ctx, String name, List<String> failures);
     }
@@ -100,7 +185,7 @@ public class SimAcLooking1127 {
         try {
             // a real world: the fixed F7 with mobs that 1121-sim-acslow uses (same floor for a branch and its base)
             if (code.isBlank()) {
-                System.setProperty("testkit.mobfloorCode", SimAcBloodFirst1118Tests.FIXED_FLOOR);
+                System.setProperty("testkit.mobfloorCode", SimKeysLine1118.FIXED_FLOOR);
             }
             List<String> problems = new ArrayList<>();
             SimMobFloorTests.buildMobFloor(ctx, problems, new ArrayList<>());
