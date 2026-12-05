@@ -39,6 +39,227 @@ import java.util.Set;
  */
 final class SimAp3Trace1112 {
     static final String NAME = "1112-boss-ap3trace";
+    /**
+     * s4-outcore-pauses-1203: his live S4 alone (Blink pairs, real Breaker Aura) from a tp to the start, and from where the
+     * sim's own S4 start puts him once he stands there. The second replaces "-y116", which turned AP3 on at y 116 in the air:
+     * no jar ever ran the route from there (a charge froze him mid-fall and the release had no AP3 walk to steer: "AP3 has
+     * nothing more to drive"), and it is no start he has. killer560 12-02 8 PM: the S4 sim start stands on the ground, not in
+     * the air (s4start-ground-1202); S3-BRIEF S4: "start 54.5,115.0625,50.5 on the ground".
+     */
+    static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot", S4ALIGNIN = "1204-sim-s4-alignin", S4PHASE = "1204-sim-s4-phasewait";
+    private static final java.util.regex.Pattern PAUSED = java.util.regex.Pattern.compile("charge SHOT paused ([0-9]+) ms");
+
+    private static volatile int phaseTicks;
+    private static boolean phaseInstalled;
+    private static volatile long phaseMark;
+    private static volatile int sneakPhase;
+    private static boolean sneakInstalled;
+    private static volatile long sneakMark;
+
+    /**
+     * 1204-sim-maxor-crystalalign (ap3-maxor-align-1204): his Maxor route from the P1 start to the right crystal (Fast Align
+     * #32 here, #248 in his file), then the crystal-wait Run #34 (#288) and the old second Fast Align #35 (#289) 1.5 blocks
+     * east. His 12-04 12:08 PM run: the look-ahead read #32's first keys as a walk into #35's box, queued #35 ahead of #34,
+     * and the moment #32 stopped him #35 walked him over and dropped #34 ("Run #34 dropped: crossed on the way into align
+     * #35"), so the crystal wait never held. Fixed: no look-ahead while an align drives.
+     */
+    static final String MAXORALIGN = "1204-sim-maxor-crystalalign";
+
+    static void runMaxorAlign(ClientGameTestContext ctx, List<String> f) throws Exception {
+        Files.createDirectories(DIR);
+        for (String e : new String[]{"json", "picks"}) {
+            try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-maxor/maxoralign." + (e.equals("json") ? "route.txt" : e))) {
+                if (in == null) {
+                    f.add("fixture maxoralign." + e + " is missing from the testkit jar");
+                    return;
+                }
+                Files.copy(in, DIR.resolve("maxoralign1204." + e), StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        long mark = LogTap.mark();
+        realBreaker = realBurst = true;
+        try {
+            route(ctx, f, "route maxoralign1204 sec P1 start 73.5,221,14.5,0,0 maxt 120 miny 200 strafe 1".split(" "));
+        } finally {
+            breakerOff(ctx);
+            realBreaker = realBurst = false;
+        }
+        List<String> log = LogTap.since(mark);
+        boolean landed = log.stream().anyMatch(l -> l.contains("Fast Align #32: on its point"));
+        boolean dropped = log.stream().anyMatch(l -> l.contains("#34 dropped: crossed on the way into align #35"));
+        boolean held = log.stream().anyMatch(l -> l.contains("crystal gate: Run #34 holds"));
+        boolean early = false; // #35 began while #34 had not yet reached its crystal gate
+        for (String l : log) {
+            if (l.contains("crystal gate: Run #34 holds")) {
+                break;
+            }
+            early |= l.contains("[AP3] Fast Align #35:");
+        }
+        System.out.println("[" + MAXORALIGN + "] landed " + landed + ", Run #34 dropped " + dropped + ", gate held " + held + ", #35 before the gate " + early);
+        SimBossTests.expect(f, "route 2 reached the crystal spot (Fast Align #32 on its point)", landed, true);
+        SimBossTests.expect(f, "the crystal-wait Run #34 is not dropped by Fast Align #35", dropped, false);
+        SimBossTests.expect(f, "the crystal wait holds him on the crystal spot (no crystals in the sim)", held, true);
+        SimBossTests.expect(f, "Fast Align #35 does not walk him off before the crystal wait", early, false);
+    }
+
+    static void runS4Blink(ClientGameTestContext ctx, List<String> f, String name, String start) throws Exception {
+        boolean alignIn = name.equals(S4ALIGNIN); // s4lava-1204: he warps in at his live landing; its Fast Align crosses the jump node's box
+        Files.createDirectories(DIR);
+        for (String e : new String[]{"json", "picks"}) {
+            try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-s4/" + (name.equals(S4PHASE) ? "s4phase." : "s4blink.") + (e.equals("json") ? "route.txt" : e))) {
+                if (in == null) {
+                    f.add("fixture s4blink." + e + " is missing from the testkit jar");
+                    return;
+                }
+                Files.copy(in, DIR.resolve("s4blink1203." + e), StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        long mark = LogTap.mark();
+        if (name.equals(S4PHASE)) {
+            // The sim finishes no earlier section while he stands on the wall Run, so a phase is finished for him two seconds
+            // after the gate holds: Maxor's "2/2 Energy Crystals are now active!" line (any phase counts).
+            phaseMark = mark;
+            phaseTicks = 0;
+            ctx.runOnClient(mc -> {
+                if (!phaseInstalled) {
+                    phaseInstalled = true;
+                    net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(m -> {
+                        if (phaseTicks < 0) {
+                            return;
+                        }
+                        if (phaseTicks > 0 || LogTap.since(phaseMark).stream().anyMatch(l -> l.contains("phase gate:") && l.contains("holds for"))) {
+                            if (++phaseTicks > 50) {
+                                phaseTicks = -1;
+                                ModUnderTest.staticCall("com.killer560.hub.util.ChatObserver", "onChatComponentAdd",
+                                        new Class<?>[]{net.minecraft.network.chat.Component.class},
+                                        new Object[]{net.minecraft.network.chat.Component.literal("2/2 Energy Crystals are now active!")});
+                            }
+                        }
+                    });
+                }
+            });
+        }
+        realBreaker = realBurst = verify = s4Alone = true;
+        verifyTrace = "s4blink1203";
+        s4Ping = true; // his 40 ms ping, put on in route() once begin() has the connection
+        if (alignIn) {
+            // His sneak, held from the etherwarp onto the node until the tick after the charge began (his logger 12-04 02:13:33:
+            // keys [sneak] through tick 6146, the charge's first tick; released at 6147). The tick before a frozen charge was
+            // crouched, so the shot's first tick went at sneak speed (0.25 a tick against 0.78).
+            ctx.runOnClient(mc -> {
+                if (!sneakInstalled) {
+                    sneakInstalled = true;
+                    net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(m -> {
+                        if (sneakPhase == 1) {
+                            m.options.keyShift.setDown(true);
+                            // The charge on his landing node (on the ground), not one the warp-in may start in the air first.
+                            if (LogTap.since(sneakMark).stream().anyMatch(l -> l.contains("charge started - banking") && l.contains("on the ground"))) {
+                                sneakPhase = 2; // the charge began this tick with the sneak held: let go now, as he did
+                                m.options.keyShift.setDown(false);
+                            }
+                        }
+                    });
+                }
+            });
+            sneakMark = LogTap.mark();
+            sneakPhase = 1;
+        }
+        try {
+            route(ctx, f, ("route s4blink1203 sec S4 start " + start + (alignIn ? " enter 1" : "") + " levers 84,121,34/86,128,46 term PANES miny 90 maxt " + (name.equals(S4PHASE) ? "450" : "330")).split(" "));
+        } finally {
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
+            breakerOff(ctx);
+            verifyTrace = null;
+            realBreaker = realBurst = verify = s4Alone = s4Ping = false;
+            boolean held = sneakPhase == 2;
+            sneakPhase = 0;
+            ctx.runOnClient(mc -> mc.options.keyShift.setDown(false));
+            if (alignIn) {
+                SimBossTests.expect(f, "his sneak was held into the charge's first tick (the case acted)", held, true);
+            }
+        }
+        List<String> log = LogTap.since(mark);
+        long released = log.stream().filter(l -> l.contains("[AP3] blinkrelease #") && l.contains(": fired ")).count();
+        int worst = 0;
+        for (String l : log) {
+            java.util.regex.Matcher m = PAUSED.matcher(l);
+            if (m.find()) {
+                worst = Math.max(worst, Integer.parseInt(m.group(1)));
+            }
+        }
+        System.out.println("[" + name + "] releases fired " + released + ", longest shot pause " + worst + " ms");
+        SimBossTests.expect(f, "both S4 Blink releases fired", released >= (name.equals(S4PHASE) ? 1 : 2), true);
+        if (name.equals(S4PHASE)) {
+            // ap3phasewait-1204 (killer560: "freeze in that wall waiting for the section prior to it to finish"): the Run on the wall
+            // holds until a phase finishes, and only then do the charge and the shot go.
+            int hold = -1, rel = -1, charge = -1;
+            for (int i = 0; i < log.size(); i++) {
+                String l = log.get(i);
+                if (hold < 0 && l.contains("phase gate:") && l.contains("holds for the next phase")) hold = i;
+                if (hold >= 0 && rel < 0 && l.contains("phase gate: released")) rel = i;
+                if (rel >= 0 && charge < 0 && l.contains("charge started - banking")) charge = i;
+            }
+            System.out.println("[" + name + "] phase gate held at log line " + hold + ", released " + rel + ", first charge " + charge);
+            SimBossTests.expect(f, "the phase gate held on the wall Run (the case acted)", hold >= 0, true);
+            SimBossTests.expect(f, "the phase gate released on a finished phase", rel > hold, true);
+            SimBossTests.expect(f, "the charge began only after the release", charge > rel, true);
+            SimBossTests.expect(f, "the shot is not called set back", log.stream().noneMatch(l -> l.contains("SHOT SET BACK")), true);
+            return; // his live route's later S4 checks (leap landing, the terminal charge's wait) are the other S4 cases' job
+        }
+        if (alignIn) {
+            // killer560 12-04 2:13 AM: the Fast Align passed through the jump node's box, that node was dropped, and the first
+            // release ran into the wall and out the side into the lava (end z 44.6 at y 112.7; right: 71.5, 113.0, 47.7).
+            java.util.regex.Pattern end = java.util.regex.Pattern.compile("blinkrelease #[0-9]+: fired [0-9]+ tick\\(s\\), moved [0-9.]+ blocks from \\([^)]*\\) to \\(([0-9.]+), ([0-9.]+), ([0-9.]+)\\)");
+            double[] e1 = null;
+            for (String l : log) {
+                java.util.regex.Matcher m = end.matcher(l);
+                if (e1 == null && m.find()) {
+                    e1 = new double[]{Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2)), Double.parseDouble(m.group(3))};
+                }
+            }
+            System.out.println("[" + name + "] first release ended at " + (e1 == null ? "none" : e1[0] + ", " + e1[1] + ", " + e1[2]));
+            SimBossTests.expect(f, "the first S4 release ends on the platform, not in the lava", e1 != null && e1[0] > 62 && e1[2] > 46.5, true);
+        }
+        SimBossTests.expect(f, "his leap landed (the S4 stopwatch stopped)", log.stream().anyMatch(l -> l.contains("Stopwatch s4:")), true);
+        SimBossTests.expect(f, "the leap's teleport is not called a shot set back", log.stream().noneMatch(l -> l.contains("SHOT SET BACK")), true);
+        SimBossTests.expect(f, "no shot pause for the Breaker's walls runs 200 ms (longest " + worst + ")", worst < 200, true);
+        // s4charge-1203 (killer560 12-03: "it should be charging Blink as it does the terminal in S4"): the charge behind the
+        // terminal banks while the terminal is done, so its node waits no tick of its own after it (origin: about 20).
+        int chargeWait = -1;
+        for (String l : log) {
+            java.util.regex.Matcher m = TERM_CHARGE.matcher(l);
+            if (m.find()) {
+                chargeWait = Integer.parseInt(m.group(1));
+            }
+        }
+        System.out.println("[" + name + "] the charge after the terminal waited " + chargeWait + " tick(s) on its node");
+        // s4charge-1203 cut (12-03): a shot paused at a wall goes on as soon as the break is back, with no extra split tick.
+        // At the testkit's 40 ms both ways the two pings land inside the pause anyway; with less latency (his sim: pause
+        // 47 ms, rest after 97) the old split wait added a server tick after it. Measured as the gap after the pause ends.
+        int worstGo = 0;
+        int pausedMs = -1;
+        for (String l : log) {
+            java.util.regex.Matcher m = PAUSED.matcher(l);
+            if (m.find()) {
+                pausedMs = Integer.parseInt(m.group(1));
+            }
+            m = GO_ON.matcher(l);
+            if (m.find() && pausedMs >= 0) {
+                worstGo = Math.max(worstGo, Integer.parseInt(m.group(1)) - pausedMs);
+                pausedMs = -1;
+            }
+        }
+        System.out.println("[" + name + "] longest wait after a wall pause ended before the rest of the shot " + worstGo + " ms");
+        SimBossTests.expect(f, "the rest of a shot goes on as a wall pause ends (" + worstGo + " ms after it)", worstGo <= 10, true);
+        SimBossTests.expect(f, "the Blink Charge after the terminal banked during it (waited " + chargeWait + " tick(s) on its node)",
+                chargeWait >= 0 && chargeWait <= 1, true);
+    }
+
+    private static final java.util.regex.Pattern GO_ON =
+            java.util.regex.Pattern.compile("charge SHOT split: continuing after ([0-9]+) ms");
+    private static final java.util.regex.Pattern TERM_CHARGE =
+            java.util.regex.Pattern.compile("\\[AP3\\] blinkcharge #21: charged - [0-9]+ tick\\(s\\) banked after ([0-9]+) tick");
+
     /** s3-video-1130: the same trace run as footage, only when named; needs -PvideoOut=dir (frames go to dir/s3-run). */
     static final String VIDEO = "1130-video-s3";
     private static boolean video;
@@ -247,6 +468,43 @@ final class SimAp3Trace1112 {
                     try {
                         switch (p[0]) {
                             case "dump" -> dump(ctx, p);
+                            // phaseblinks-1202: "real NAME ..." is a route job dug by the REAL Breaker Aura (his settings) instead of the model
+                            case "real" -> {
+                                realBreaker = realBurst = true;
+                                noBlink = List.of(p).contains("off");
+                                try {
+                                    route(ctx, f, p);
+                                } finally {
+                                    breakerOff(ctx);
+                                    realBreaker = realBurst = noBlink = false;
+                                }
+                            }
+                            // phaseblinks-1202: "s3 NAME": his S3 as 1202-sim-s3-hisnow runs it (Healer, Secret Aura, real Breaker Aura), from NAME.json / NAME.picks
+                            case "s3" -> {
+                                realBreaker = realBurst = true;
+                                noBlink = List.of(p).contains("off");
+                                verifyTrace = p[1];
+                                try {
+                                    verifyRoute(ctx, f, DIR.resolve(p[1] + ".json"), DIR.resolve(p[1] + ".picks"));
+                                } finally {
+                                    verifyTrace = null;
+                                    noBlink = false;
+                                    SimS3Verify1201.disarm();
+                                }
+                            }
+                            // phaseblinks-1202: "s4 NAME": his S4 alone from the Change Phase spot, as a Healer with Secret Aura and the real Breaker Aura
+                            case "s4" -> {
+                                realBreaker = realBurst = verify = s4Alone = true;
+                                noBlink = List.of(p).contains("off");
+                                verifyTrace = p[1];
+                                try {
+                                    route(ctx, f, ("route " + p[1] + " sec S4 start 54.5," + (List.of(p).contains("y116") ? "116.0" : "115.0625") + ",50.5,-90,0 levers 84,121,34/86,128,46 term PANES miny 90 maxt 330").split(" "));
+                                } finally {
+                                    breakerOff(ctx);
+                                    verifyTrace = null;
+                                    realBreaker = realBurst = verify = s4Alone = noBlink = false;
+                                }
+                            }
                             case "route" -> {
                                 route(ctx, f, p);
                                 // hold N: leave the player where the route ended for N seconds (someone is watching)
@@ -284,10 +542,16 @@ final class SimAp3Trace1112 {
     }
 
     /** ap3-s2s3-1201: the REAL Breaker Aura digs the picks (Zero Ping, Auto Swap, one a tick, as his 26.3) instead of the
-     *  test's own setAir breaker; with {@link #autoCharge} Multi Warps' Auto Charge is on and he stands still first. */
+     *  test's own setAir breaker; with {@link #autoCharge} Blink Charge is on (his Charge key, test hook) and he stands still first. */
     static boolean realBreaker, autoCharge;
     /** With {@link #realBreaker}: his live Breaker Aura settings (Burst Multi Break, swap delay 1) instead of the aimed one. */
     static boolean realBurst;
+    /** A job with the word "off" runs its route with Blink off: the Blink nodes are skipped (phaseblinks-1202). */
+    private static boolean noBlink;
+    /** An "s4" job: no S3 samples (phaseblinks-1202). */
+    private static boolean s4Alone;
+    /** 1203-sim-s4-blink*: route() puts on 40 ms after begin() (Latency needs the live connection). */
+    private static boolean s4Ping;
     /** Whether Blink Charge was charging when AP3 went on (the Auto Charge cases read it). */
     static boolean chargingAtStart;
 
@@ -301,20 +565,24 @@ final class SimAp3Trace1112 {
         } finally {
             if (autoCharge) {
                 ctx.runOnClient(mc -> {
-                    ModUnderTest.set(ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig"), "setAutoCharge", false);
+                    ModUnderTest.set(ModUnderTest.config("com.killer560.hub.blink.BlinkConfig"), "setEnabled", false);
                     ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "reset", new Class<?>[]{String.class}, new Object[]{"test teardown"});
                 });
             }
             if (realBreaker) {
-                ctx.runOnClient(mc -> {
-                    Object dx = ModUnderTest.config("com.killer560.hub.dungeonextras.DungeonExtrasConfig");
-                    ModUnderTest.set(dx, "setBreakerAuraEnabled", false);
-                    ModUnderTest.set(dx, "setBreakerAuraBurstMultiBreak", false);
-                    ModUnderTest.call(dx, "setBreakerAuraSwapDelayTicks", new Class<?>[]{int.class}, new Object[]{4});
-                });
+                breakerOff(ctx);
             }
             realBreaker = autoCharge = realBurst = false;
         }
+    }
+
+    private static void breakerOff(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            Object dx = ModUnderTest.config("com.killer560.hub.dungeonextras.DungeonExtrasConfig");
+            ModUnderTest.set(dx, "setBreakerAuraEnabled", false);
+            ModUnderTest.set(dx, "setBreakerAuraBurstMultiBreak", false);
+            ModUnderTest.call(dx, "setBreakerAuraSwapDelayTicks", new Class<?>[]{int.class}, new Object[]{4});
+        });
     }
 
     private static void verifyRoute0(ClientGameTestContext ctx, List<String> f, Path route, Path picks) throws Exception {
@@ -327,6 +595,7 @@ final class SimAp3Trace1112 {
             route(ctx, f, "route s3v sec S3 start 2.5,109,105.5,-180,0 levers 2,122,55/14,122,55 gate 3 term PANES arrow 20 miny 100 maxt 330".split(" "));
         } finally {
             verify = false;
+            model = null;
             routeOverride = picksOverride = null;
             SimBossTests.cleanup(ctx);
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setStrafe45", strafeWas));
@@ -503,18 +772,131 @@ final class SimAp3Trace1112 {
     }
 
     private static void setAir(ClientGameTestContext ctx, List<BlockPos> now) {
-        ctx.runOnClient(mc -> {
+        ctx.runOnClient(mc -> setAir(mc, now));
+    }
+
+    private static void setAir(Minecraft mc, List<BlockPos> now) {
+        for (BlockPos q : now) {
+            mc.level.setBlock(q, Blocks.AIR.defaultBlockState(), 11);
+        }
+        var srv = mc.getSingleplayerServer();
+        Runnable apply = () -> {
+            var lvl = srv.getPlayerList().getPlayers().get(0).level();
             for (BlockPos q : now) {
-                mc.level.setBlock(q, Blocks.AIR.defaultBlockState(), 11);
+                lvl.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
             }
-            var srv = mc.getSingleplayerServer();
-            srv.execute(() -> {
-                var lvl = srv.getPlayerList().getPlayers().get(0).level();
-                for (BlockPos q : now) {
-                    lvl.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
+        };
+        // blink-release-path-1201: 26.3 runs his move packets from the server's PacketProcessor queue at the head of its tick,
+        // before its task queue, so a break sent with srv.execute inside a Blink shot (20 moves in 4 ms) landed after the
+        // moves that needed it and the server set him back for walking into a block the client had already broken. The break
+        // goes into that same queue instead, in order with his moves (a client gametest server waits for the client, so a
+        // blocking submit never runs). A server without the queue (26.2) keeps srv.execute.
+        if (!inPacketOrder(srv, apply)) {
+            srv.execute(apply);
+        }
+    }
+
+    private static boolean inPacketOrder(net.minecraft.server.MinecraftServer srv, Runnable apply) {
+        try {
+            Object proc = srv.getClass().getMethod("packetProcessor").invoke(srv);
+            Object listener = srv.getPlayerList().getPlayers().get(0).connection;
+            Class<?> packet = Class.forName("net.minecraft.network.protocol.Packet");
+            Object fake = java.lang.reflect.Proxy.newProxyInstance(packet.getClassLoader(), new Class<?>[]{packet}, (o, m, a) -> switch (m.getName()) {
+                case "handle" -> {
+                    apply.run();
+                    yield null;
                 }
+                case "isSkippable", "isTerminal", "equals" -> m.getName().equals("equals") ? o == a[0] : false;
+                case "hashCode" -> System.identityHashCode(o);
+                case "toString" -> "testkit break";
+                default -> null;
             });
-        });
+            for (java.lang.reflect.Method m : proc.getClass().getMethods()) {
+                if (m.getName().equals("scheduleIfPossible") && m.getParameterCount() == 2) {
+                    m.invoke(proc, listener, fake);
+                    return true;
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            say("no packet queue for the break (" + e + "): srv.execute");
+        }
+        return false;
+    }
+
+    /**
+     * The Breaker model of a route run: 20 charges, one back every 10 ticks, nearest pick in 4.5 first. It steps once after every
+     * client tick AND (blink-release-path-1201) after every banked tick a Blink shot runs, as the mod's Breaker Aura does (a shot
+     * tick hook): a model that stepped only between client ticks left the walls of a release standing, so the release met blocks
+     * the same route without Blink had broken. Each shot tick is also recorded as a "B t.i" row.
+     */
+    private static final class Model {
+        final List<BlockPos> live;
+        final Set<BlockPos> broken = new LinkedHashSet<>();
+        final List<String> shotRows = new ArrayList<>();
+        int charges = 20, rc, shotTick;
+
+        Model(List<BlockPos> live) {
+            this.live = live;
+        }
+
+        String step(Minecraft mc, String t) {
+            if (charges < 20 && ++rc >= 10) {
+                rc = 0;
+                charges++;
+            }
+            Vec3 eye = mc.player.position().add(0, 1.62, 0);
+            List<BlockPos> now = new ArrayList<>();
+            if (realBreaker) {
+                live.clear(); // the mod's Breaker Aura digs them
+            }
+            live.sort(java.util.Comparator.comparingDouble(q -> boxDistSq(eye, q)));
+            for (BlockPos q : live) {
+                if (!broken.contains(q) && boxDistSq(eye, q) <= REACH * REACH && charges > 0) {
+                    charges--;
+                    broken.add(q);
+                    now.add(q);
+                }
+            }
+            if (now.isEmpty()) {
+                return null;
+            }
+            setAir(mc, now);
+            StringBuilder b = new StringBuilder("BREAK " + t);
+            for (BlockPos q : now) {
+                b.append(' ').append(q.getX()).append(',').append(q.getY()).append(',').append(q.getZ());
+            }
+            return b.toString();
+        }
+
+        /** After one banked tick of a Blink shot (BlinkCharge.addShotTickEndHook, render thread). */
+        void shotTick(Minecraft mc) {
+            String id = "s" + (shotTick++);
+            shotRows.add(row(mc, "B " + id));
+            String br = step(mc, id);
+            if (br != null) {
+                shotRows.add(br);
+            }
+        }
+    }
+
+    private static volatile Model model;
+    private static boolean shotHook;
+    /** verify mode: the trace file name (without .trace) under DIR, or null for none. */
+    static String verifyTrace;
+
+    private static void hookShots() {
+        if (shotHook) {
+            return;
+        }
+        shotHook = true;
+        java.util.function.Consumer<Minecraft> hook = mc -> {
+            Model m = model;
+            if (m != null && mc.player != null && mc.level != null) {
+                m.shotTick(mc);
+            }
+        };
+        ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "addShotTickEndHook",
+                new Class<?>[]{java.util.function.Consumer.class}, new Object[]{hook});
     }
 
     private static void dump(ClientGameTestContext ctx, String[] p) throws Exception {
@@ -632,15 +1014,26 @@ final class SimAp3Trace1112 {
         boolean strafe = !"0".equals(opt(p, "strafe", "1"));
         double[] at = {60.5, 132, 139, 117, 46.3};
         String st = opt(p, "start", null);
-        if (st != null) {
+        boolean spot = "spot".equals(st); // no tp: he starts where the sim's section start put him
+        if (st != null && !spot) {
             String[] c = st.split(",");
             for (int i = 0; i < c.length; i++) {
                 at[i] = Double.parseDouble(c[i]);
             }
         }
         boolean hasBoom = Files.readString(route).contains("\"BOOM\"");
+        boolean blink = !noBlink && Files.readString(route).contains("\"BLINK_CHARGE\""); // ap3-blink-ee-1201: Blink on for a route carrying Blink nodes
+        String tpCharged = opt(p, "tpcharged", null); // x,y,z,yaw,pitch: the tick the first charge reports "charged" the player is teleported there (a leap from SS to EE2)
+        boolean tpDone = false;
         List<BlockPos> pickList = blocks(picksOverride != null ? picksOverride : DIR.resolve(name + ".picks"));
         begin(ctx, p);
+        if (s4Ping) {
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(40)); // his ping; AP3 times are judged there
+        }
+        boolean blinkGate = blink && Ap3ShotSteer1027Cases.blinkOn(ctx);
+        if (blink) {
+            ctx.runOnClient(mc -> hookShots());
+        }
         String file = "trace-" + name + ".json";
         ctx.runOnClient(mc -> {
             try {
@@ -694,6 +1087,7 @@ final class SimAp3Trace1112 {
                 if (video || verify) { // the LEAP node needs a Spirit Leap in the hotbar
                     net.minecraft.world.item.ItemStack leap = (net.minecraft.world.item.ItemStack) ModUnderTest.staticCall(
                             "com.killer560.hub.roomsim.SimItems", "build", new Class<?>[]{String.class}, new Object[]{"INFINITE_SPIRIT_LEAP"});
+                    mc.player.getInventory().setSelectedSlot(0); // each case starts on slot 1, not on the Spirit Leap the case before ended on
                     var srv = mc.getSingleplayerServer();
                     java.util.UUID me = mc.player.getUUID();
                     srv.execute(() -> srv.getPlayerList().getPlayer(me).getInventory().setItem(8, leap));
@@ -722,27 +1116,52 @@ final class SimAp3Trace1112 {
         List<String> out = new ArrayList<>();
         out.add("# route " + name + " strafe " + strafe + " picks " + pickList.size() + " solid " + live.size());
         long mark = LogTap.mark();
-        SimBossTests.command(ctx, String.format(Locale.ROOT, "tp @p %s %s %s %s %s", at[0], at[1], at[2], at[3], at[4]));
+        if (spot) {
+            boolean stands = ctx.computeOnClient(mc -> mc.player.onGround()
+                    && mc.player.position().distanceTo(new Vec3(54.5, 115.0625, 50.5)) < 0.5);
+            SimBossTests.expect(f, "the sim's S4 start stands him on the ground at the out core spot ("
+                    + ctx.computeOnClient(mc -> mc.player.position()) + ")", stands, true);
+        } else {
+            SimBossTests.command(ctx, String.format(Locale.ROOT, "tp @p %s %s %s %s %s", at[0], at[1], at[2], at[3], at[4]));
+        }
         for (int k = 0; k < 3; k++) {
             tick(ctx);
         }
         if (autoCharge) {
-            // His 12-01 S3 runs: Multi Warps' Auto Charge on, standing still on the S3 start banks a charge before AP3 goes
-            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig"),
-                    "setAutoCharge", true));
+            // Charge on through his Charge key (the test hook; Auto Charge is forbidden in the boss): standing still banks a charge before AP3 goes
+            ctx.runOnClient(mc -> {
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.blink.BlinkConfig"), "setEnabled", true);
+                dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "keyHeldForTest", Boolean.TRUE);
+            });
+            ctx.waitTicks(1);
+            ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "keyHeldForTest", Boolean.FALSE));
             ctx.waitTicks(40);
+            SimBossTests.expect(f, "Blink Charge is charging on his Charge key before AP3 goes", Boolean.TRUE.equals(
+                    ctx.computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "isActive"))), true);
         }
         chargingAtStart = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "isActive")));
+        boolean enterWarp = "1".equals(opt(p, "enter", "0")); // the boxes he starts in count as entered: he steps out and back in, as his warp chain does
+        if (enterWarp) {
+            // 1204: out BEFORE AP3 goes, back in right after: with AP3 already running its first Fast Align raced the +4 teleport (the
+            // align ended before the step-out landed on a loaded PC, the charge started in the air 4 blocks off and no release fired).
+            // his run B had these four walls dug already by the attempt before (zero-ping predicted air), so the first wall the shot meets is at x 60
+            SimBossTests.command(ctx, "fill 58 116 51 59 117 51 air");
+            SimBossTests.command(ctx, String.format(Locale.ROOT, "tp @p %s %s %s %s %s", at[0], at[1], at[2] + 4, at[3], at[4]));
+            ctx.waitTicks(5);
+        }
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", true));
-        if (verify) {
+        if (enterWarp) {
+            SimBossTests.command(ctx, String.format(Locale.ROOT, "tp @p %s %s %s %s %s", at[0], at[1], at[2], at[3], at[4]));
+        }
+        if (verify && !s4Alone) {
             SimS3Verify1201.arm(ctx, mark);
         }
         out.add(ctx.computeOnClient(mc -> row(mc, "S -1")));
         ctx.runOnClient(mc -> events(mc, -1, out));
-        int charges = 20, rc = 0;
-        Set<BlockPos> broken = new LinkedHashSet<>();
+        model = new Model(live);
         boolean boomed = false;
         int still = 0;
+        long logAt = mark;
         for (int t = 0; t < Integer.parseInt(opt(p, "maxt", "300")); t++) {
             tick(ctx);
             final int tt = t;
@@ -752,6 +1171,17 @@ final class SimAp3Trace1112 {
             ctx.runOnClient(mc -> events(mc, tt, out));
             Vec3 pos = (Vec3) s[1];
             Vec3 eye = pos.add(0, 1.62, 0);
+            if (tpCharged != null && !tpDone) {
+                for (String l : LogTap.since(mark)) {
+                    if (l.contains("blinkcharge #") && l.contains("charged -")) {
+                        tpDone = true;
+                        String[] c = tpCharged.split(",");
+                        SimBossTests.command(ctx, String.format(Locale.ROOT, "tp @p %s %s %s %s %s", c[0], c[1], c[2], c[3], c[4]));
+                        out.add("TP " + t);
+                        break;
+                    }
+                }
+            }
             if (!boomed && hasBoom) {
                 for (String l : LogTap.since(mark)) {
                     if (l.contains("[CHAT]") && l.contains("The gate has been destroyed!")) {
@@ -761,42 +1191,44 @@ final class SimAp3Trace1112 {
                     }
                 }
             }
-            if (charges < 20 && ++rc >= 10) {
-                rc = 0;
-                charges++;
-            }
-            List<BlockPos> now = new ArrayList<>();
-            if (realBreaker) {
-                live.clear(); // the mod's Breaker Aura digs them
-            }
-            live.sort(java.util.Comparator.comparingDouble(q -> boxDistSq(eye, q)));
-            for (BlockPos q : live) {
-                if (!broken.contains(q) && boxDistSq(eye, q) <= REACH * REACH && charges > 0) {
-                    charges--;
-                    broken.add(q);
-                    now.add(q);
+            model.shotRows.forEach(out::add);
+            model.shotRows.clear();
+            // phaseblinks-1202: what AP3, Blink, the Breaker and the corrections logged in this tick ("L t line")
+            long logNow = LogTap.mark();
+            for (String l : LogTap.since(logAt)) {
+                if (l.contains("[AP3]") || l.contains("(blink") || l.contains("START_DESTROY_BLOCK sent") || l.contains("topwatch") || l.contains("orrection")) {
+                    out.add("L " + t + " " + l.replace('\n', ' '));
                 }
             }
-            if (!now.isEmpty()) {
-                setAir(ctx, now);
-                StringBuilder b = new StringBuilder("BREAK " + t);
-                for (BlockPos q : now) {
-                    b.append(' ').append(q.getX()).append(',').append(q.getY()).append(',').append(q.getZ());
-                }
-                out.add(b.toString());
+            logAt = logNow;
+            String br = ctx.computeOnClient(mc -> model.step(mc, String.valueOf(tt)));
+            if (br != null) {
+                out.add(br);
             }
             if (pos.y < Double.parseDouble(opt(p, "miny", "107")) || !(Boolean) s[2] && ++still > 30) {
                 break;
             }
         }
+        model = null;
         ctx.runOnClient(mc -> ModUnderTest.staticCall(Ap3RuntimeTests.EXEC, "stop", new Class<?>[]{String.class},
                 new Object[]{"test over"}));
         ctx.waitTicks(5);
+        if (blink) {
+            for (String l : LogTap.since(mark)) {
+                if (l.contains("[AP3] blinkrelease #") || l.contains("[AP3] blinkcharge #") && l.contains("charged -")) {
+                    out.add("LOG " + l.substring(l.indexOf("[AP3]")));
+                }
+            }
+            Ap3ShotSteer1027Cases.blinkOff(ctx, blinkGate);
+        }
         int arch = hasBoom ? SimBossTests.gateCells(ctx, Integer.parseInt(opt(p, "gate", "2")))[0] : -1;
         lastArch = arch;
         out.add("END arch " + arch + " " + ctx.computeOnClient(mc -> row(mc, "F")));
         if (!verify) {
             Files.write(DIR.resolve(name + ".trace"), out);
+        } else if (verifyTrace != null) {
+            Files.createDirectories(DIR);
+            Files.write(DIR.resolve(verifyTrace + ".trace"), out);
         }
         say("route " + name + ": " + out.size() + " lines");
     }

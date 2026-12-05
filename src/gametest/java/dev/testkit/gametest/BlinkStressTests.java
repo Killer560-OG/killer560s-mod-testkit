@@ -1195,7 +1195,7 @@ public class BlinkStressTests implements FabricClientGameTest {
     private static void itemsB(ClientGameTestContext ctx) {
         int x = -8200;
         int z = -6000;
-        Scenario.runExpectingFlags(ctx, "1026-blink-items-b", (server, scenario) -> arena(server, x, z), (server, scenario) -> {
+        Scenario.run(ctx, "1026-blink-items-b", (server, scenario) -> arena(server, x, z), (server, scenario) -> {
             server.command("setblock " + (x + 2) + " " + SURFACE_Y + " " + (z + 2) + " minecraft:stone");
             server.command("setblock " + (x + 2) + " " + (SURFACE_Y + 1) + " " + (z + 2) + " minecraft:lever[face=floor,facing=east]");
             server.command("setblock " + (x + 2) + " " + SURFACE_Y + " " + (z - 2) + " minecraft:chest");
@@ -1624,7 +1624,7 @@ public class BlinkStressTests implements FabricClientGameTest {
     private static void lag(ClientGameTestContext ctx) {
         int x = -8700;
         int z = -6000;
-        Scenario.runExpectingFlags(ctx, "1026-blink-lag", (server, scenario) -> arena(server, x, z), (server, scenario) -> {
+        Scenario.runJudgingOwnFlags(ctx, "1026-blink-lag", (server, scenario) -> arena(server, x, z), (server, scenario) -> {
             boolean gate = setUp(ctx, 20);
             Rows rows = new Rows();
             try {
