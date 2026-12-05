@@ -51,6 +51,22 @@ final class Ap3CrystalGate1204Cases {
         onClient(ctx, mc -> ModUnderTest.staticCall(MAXOR, "reset"));
     }
 
+    /** The node waits in the executor's queue (render thread only). */
+    private static boolean queued(Object node) {
+        try {
+            java.lang.reflect.Field f = Class.forName(EXEC).getDeclaredField("queue");
+            f.setAccessible(true);
+            for (Object q : (java.util.List<?>) f.get(null)) {
+                if (q == node) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("cannot read Ap3Executor.queue", e);
+        }
+    }
+
     private static double[] pos(ClientGameTestContext ctx) {
         return onClient(ctx, mc -> new double[]{mc.player.getX(), mc.player.getZ()});
     }
@@ -119,9 +135,10 @@ final class Ap3CrystalGate1204Cases {
      * overnight-crystalgate (killer560 12-03: "why does my 292 run node keep running without crystals being placed, it needs
      * to wait on 2"): his Brute Combined crystal pad (a Run, 0.5 wide, crystals:2), a Fast Align behind it with
      * a Run on it, and the five Run nodes behind the pad (his #289-#293), shifted onto the lane. The gate itself stops
-     * him (a Stop ahead of the pad would park him short of a 0.5 box). No crystal is placed: he then steps into the Fast
-     * Align's box by hand, so the align is waiting behind the gate, and it must not walk him on; one 2/2 line is one phase
-     * of two and holds too; the second releases and the route runs on.
+     * him (a Stop ahead of the pad would park him short of a 0.5 box). No crystal is placed. The Fast Align's box is then
+     * widened over the spot he waits on (a step of his own would stop the route, and a box he runs into fires ahead of the
+     * pad), so the align is queued behind the gate, checked in the executor's queue, and it must not walk him on; one 2/2
+     * line is one phase of two and holds too; the second releases and the route runs on.
      */
     private static void his292(Session c) {
         ClientGameTestContext ctx = c.ctx();
@@ -135,8 +152,8 @@ final class Ap3CrystalGate1204Cases {
             set(pad, "crystalWait", 2);
             double[][] after = {{52.2285, 41.4516, -22.5}, {52.7686, 42.5232, -28.5}, {53.4331, 43.7954, -22.5},
                     {54.0944, 45.2106, -11.25}, {54.6078, 46.7484, -12.75}};
-            double alignX = px + 2.5; // box from px + 1: his step stops well short of its point
-            Object align = node("FAST_ALIGN", alignX, z, 0f, 0f, 3.0, 3.0);
+            double alignX = px + 2.5;
+            Object align = node("FAST_ALIGN", alignX, z, 0f, 0f, 1.0, 1.0);
             Object onAlign = node("RUN", alignX, z, -90f, 0f, 0.6, 0.6);
             java.util.List<Object> rest = new java.util.ArrayList<>(java.util.List.of(pad, align, onAlign));
             for (double[] r : after) {
@@ -147,17 +164,17 @@ final class Ap3CrystalGate1204Cases {
             ctx.waitTicks(10);
             double[] rest0 = pos(ctx);
             c.check(Math.abs(rest0[0] - px) < 0.75, String.format(Locale.ROOT, "the gate did not stop him at the pad (x %.3f, pad %.3f)", rest0[0], px));
-            ctx.getInput().holdKey(o -> o.keyUp);
-            for (int i = 0; i < 40 && !onClient(ctx, mc -> Ap3RuntimeTests.contains(align, mc.player.position())); i++) {
-                ctx.waitTick();
-            }
-            ctx.getInput().releaseKey(o -> o.keyUp);
+            onClient(ctx, mc -> {
+                set(align, "length", 6.0);
+                set(align, "width", 6.0);
+                return null;
+            });
+            ctx.waitTicks(3);
             c.check(onClient(ctx, mc -> Ap3RuntimeTests.contains(align, mc.player.position())),
-                    "his own step never reached the Fast Align's box: the align is not waiting behind the gate, nothing below would mean anything");
-            ctx.waitTicks(8); // his own slide ends
+                    "he is not in the widened Fast Align's box: nothing below would mean anything");
             double[] p0 = pos(ctx);
-            c.note(String.format(Locale.ROOT, "gate stopped him at x %.3f (pad %.3f); his own step put him at x %.3f, inside the Fast Align's box (point %.3f)",
-                    rest0[0], px, p0[0], alignX));
+            c.note(String.format(Locale.ROOT, "gate stopped him at x %.3f (pad %.3f); the Fast Align (point %.3f) now holds him in its box",
+                    rest0[0], px, alignX));
             ctx.waitTicks(100);
             double[] p1 = pos(ctx);
             boolean held = onClient(ctx, mc -> ModUnderTest.staticCall(EXEC, "leapGateNode") == pad);
@@ -166,6 +183,7 @@ final class Ap3CrystalGate1204Cases {
             c.check(held, "the crystal gate let go with no crystal placed");
             c.check(moved < 0.05, String.format(Locale.ROOT, "the Fast Align and Run nodes behind the gate moved him %.3f blocks with no crystal placed", moved));
             c.check(Math.abs(p1[0] - alignX) > 0.5, String.format(Locale.ROOT, "the Fast Align behind the gate put him on its point (x %.3f) with no crystal placed", p1[0]));
+            c.check(onClient(ctx, mc -> queued(align)), "the Fast Align never fired behind the gate: the hold above proved nothing");
             line(c, 1);
             ctx.waitTicks(20);
             boolean held1 = onClient(ctx, mc -> ModUnderTest.staticCall(EXEC, "leapGateNode") == pad);
