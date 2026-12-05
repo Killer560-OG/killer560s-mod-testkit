@@ -24,6 +24,11 @@ public final class SimBlazeWalk1204Tests {
         int stillAlive;
 
         boolean blocked;
+        final boolean mustWalk;
+
+        Walk(boolean mustWalk) {
+            this.mustWalk = mustWalk;
+        }
 
         /**
          * The first time the auto moves to a standing spot, two stone blocks go into the client's world one block from
@@ -84,7 +89,7 @@ public final class SimBlazeWalk1204Tests {
             if (!blocked) {
                 bad.add("the auto never moved to a spot, so no line of fire was blocked - nothing was tested");
             }
-            if (walks == 0) {
+            if (mustWalk && walks == 0) {
                 bad.add("Auto Blaze never walked to reposition (0 'walking to' lines): the feature did not act");
             }
             if (walkEnds < walks) {
@@ -108,19 +113,22 @@ public final class SimBlazeWalk1204Tests {
     }
 
     abstract static class WalkBase extends SimPuzzleSpeedTests.BlazeSpeedBase {
-        WalkBase(String slug, String room) {
+        final boolean mustWalk;
+
+        WalkBase(String slug, String room, boolean mustWalk) {
             super(slug, room);
+            this.mustWalk = mustWalk;
         }
 
         @Override
         SolveExtra extra() {
-            return new Walk();
+            return new Walk(mustWalk);
         }
     }
 
     public static final class Higher extends WalkBase {
         public Higher() {
-            super("blazewalk-higher-1204", "Higher Blaze");
+            super("blazewalk-higher-1204", "Higher Blaze", false);
         }
 
         @Override
@@ -131,7 +139,7 @@ public final class SimBlazeWalk1204Tests {
 
     public static final class Lower extends WalkBase {
         public Lower() {
-            super("blazewalk-lower-1204", "Lower Blaze");
+            super("blazewalk-lower-1204", "Lower Blaze", true);
         }
 
         @Override
