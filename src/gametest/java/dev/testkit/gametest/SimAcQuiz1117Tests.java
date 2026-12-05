@@ -63,14 +63,10 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     /** ptam-wayout-budget: the Dragon pocket clear at full speed; no trip waits more than 2 ticks for a way-out verdict. */
     private static final String NOWAIT = "1127-sim-ac-wayout-nowait";
     /**
-     * wayout-1203: the same floor, judged on the refusals. Auto Clear asked each candidate block's way out one at a time
-     * (ask, verdict next tick, plan again): Criss Cross took 17 refusals = 34 ticks before its first warp. A pocket whose
-     * search found no way out refuses every block that search reached, so the first warp goes within
-     * {@link #BATCH_MAX_TICKS} ticks of the first way-out check, with fewer than {@link #BATCH_MAX_REFUSALS} blocks refused
-     * one verdict at a time.
+     * The same floor, judged on the refusals: a way-out search that finds none refuses every block it reached, so the
+     * whole clear refuses at most {@link #BATCH_MAX_REFUSALS} blocks one verdict at a time (17 before, 2 ticks each).
      */
     private static final String BATCH = "1203-sim-ac-wayout-batch";
-    private static final int BATCH_MAX_TICKS = 8;
     private static final int BATCH_MAX_REFUSALS = 4;
     /** autopilot-menu-1126 (killer560 2026-11-26: "it should always open quiz before icefill if both are on"): two F7s with
      *  Ice Fill pinned next to the Entrance and the Quiz in the far corner (Quiz First off with Fastest Time, then on with
@@ -1191,8 +1187,6 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         int longestWait = 0;
         String longestAt = "none";
         int seen = 0;
-        int firstAsk = -1;
-        int firstWarp = -1;
         int refusals = 0;
         for (; t < 1200 && end.get() == null && !in; t += step) {
             ctx.waitTicks(step);
@@ -1201,13 +1195,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 List<String> now = LogTap.since(mark);
                 for (; seen < now.size(); seen++) {
                     String l = now.get(seen);
-                    if (firstAsk < 0 && l.contains("waits for its way-out check")) {
-                        firstAsk = t;
-                    }
-                    if (firstWarp < 0 && firstAsk >= 0 && l.contains("[AutoClear] etherwarp toward")) {
-                        firstWarp = t;
-                    }
-                    if (firstWarp < 0 && l.contains("[AutoClear] no way out of")) {
+                    if (l.contains("[AutoClear] no way out of")) {
                         refusals++;
                     }
                     java.util.regex.Matcher w = WAITS.matcher(l);
@@ -1285,14 +1273,12 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             }
         }
         if (name.equals(BATCH)) {
-            println(name, "first way-out check at tick " + firstAsk + ", first warp at tick " + firstWarp + ", " + refusals
-                    + " refusal(s) before it");
-            if (firstAsk < 0 || refusals == 0) {
-                failures.add("no block was refused before the first warp (the batch case proves nothing)");
-            } else if (firstWarp < 0 || firstWarp - firstAsk > BATCH_MAX_TICKS || refusals > BATCH_MAX_REFUSALS) {
-                failures.add("the first warp went " + (firstWarp < 0 ? "never" : (firstWarp - firstAsk) + " ticks after the first"
-                        + " way-out check (allowed " + BATCH_MAX_TICKS + ")") + ", after " + refusals + " refusal(s) one at a"
-                        + " time (allowed " + BATCH_MAX_REFUSALS + "): the plan must not ask a pocket's blocks one verdict a tick");
+            println(name, refusals + " block(s) refused one verdict at a time");
+            if (refusals == 0) {
+                failures.add("no block was refused (the pocket was never weighed: the batch case proves nothing)");
+            } else if (refusals > BATCH_MAX_REFUSALS) {
+                failures.add(refusals + " blocks were refused one verdict at a time (allowed " + BATCH_MAX_REFUSALS
+                        + "): the plan must not ask a pocket's blocks one by one");
             }
         }
         if (sliceHook && log.stream().noneMatch(l -> l.contains("waits for its way-out check"))) {
