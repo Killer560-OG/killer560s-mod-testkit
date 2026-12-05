@@ -40,13 +40,18 @@ public class HxSuite implements FabricClientGameTest {
                     HxDoorPrime1122Cases.register(s);
                     HxStandEye1123Cases.register(s);
                     HxStray1125Cases.register(s);
+                    HxPuzzleClose1202Cases.register(s);
+                    HxMazeWalk1202Cases.register(s);
                     HxAcCut1122Cases.register(s);
                     HxAcDoorLeft1121Cases.register(s);
                     HxGreenStart1122Cases.register(s);
                     HxGreenWarp1126Cases.register(s);
+                    HxAcSpawnTrip1202Cases.register(s);
                     HxHopHisClick1202Cases.register(s);
                     HxQuizWarp1129Cases.register(s);
                     HxQuizMinions1129Cases.register(s);
+                    HxLeaveWaits1129Cases.register(s); // Leave Puzzle Waits same-tick warps (ac-puzzle-interleave-1129)
+                    HxHideLow1129Cases.register(s);   // 1129-hx-hidelow-same-* (ac-hide-low-1129)
                     HxSocialCases.register(s);
                     HxHudCases.register(s);
                     HxBatCases.register(s); // 521-523, the Murkbat bat bonus (own block)
@@ -107,6 +112,7 @@ public class HxSuite implements FabricClientGameTest {
                     // charges, key spawn (1025-alerts-*, branch dungeon-alerts-1025), own block.
                     HxAlerts1025Cases.register(s);
                     HxRagStrength1201Cases.register(s);
+                    HxHideArmor1205Cases.register(s); // hidearmor-1205
                     // featB-1108 dungeon alerts (Rare Room, Rare Drop, Duplicate Class, Wither King), mod branch featB-1108.
                     HxFeatB1108Cases.register(s);
                     // To-do Doc items of 2026-11-01: Creation Cooldown, Insta Clear Warning, Gyrokinetic Wand Overlay,

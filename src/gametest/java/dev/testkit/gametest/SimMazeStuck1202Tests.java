@@ -18,7 +18,7 @@ public final class SimMazeStuck1202Tests {
     private SimMazeStuck1202Tests() {
     }
 
-    private static SimPuzzleSolveTests.Spec maze(String slug, SimPuzzleSolveTests.Approach approach) {
+    static SimPuzzleSolveTests.Spec maze(String slug, SimPuzzleSolveTests.Approach approach) {
         return new SimPuzzleSolveTests.Spec(slug, "Teleport Maze", "setAutoTeleportMazeEnabled",
                 "isAutoTeleportMazeEnabled", "TeleportMazeSolverConfig", "SimTeleportMazePuzzle",
                 SimPuzzleSolveTests.AOTV_SLOT, false, 90, approach,
