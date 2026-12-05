@@ -496,6 +496,20 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 return;
             }
             println(name, "removed " + gone + " mob(s) on the server, every starred mob counted dead: nothing else to clear");
+            // A mob room the plan gave no starred mob never clears by a death: mark every mob room cleared, or Auto Clear
+            // rightly goes to one in the countdown (acwait-1203b, 12-03: Cages on a random floor).
+            int marked = 0;
+            for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
+                if (r.mob() && !r.cleared()) {
+                    ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState", "markCleared",
+                            new Class<?>[]{String.class}, new Object[]{r.name()}));
+                    marked++;
+                }
+            }
+            if (marked > 0) {
+                println(name, marked + " mob room(s) with no starred mob marked cleared");
+                ctx.waitTicks(5);
+            }
             // With no mobs no Wither Key drops, so a Quiz behind a wither door is never reached: start inside it (walking in
             // starts Oruo, as on Hypixel) and let Auto Clear take it from there.
             int[] area = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimQuizPuzzle",
@@ -509,8 +523,14 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             ctx.waitTicks(30);
             java.util.concurrent.atomic.AtomicReference<double[]> found = new java.util.concurrent.atomic.AtomicReference<>();
             java.util.concurrent.atomic.AtomicBoolean searched = new java.util.concurrent.atomic.AtomicBoolean();
-            ctx.runOnClient(mc -> standIn(mc, (area[0] + area[2]) / 2, (area[1] + area[3]) / 2, found, searched));
-            ctx.waitFor(mc -> searched.get(), 400);
+            for (int tries = 0; tries < 5 && found.get() == null; tries++) {
+                if (tries > 0) {
+                    ctx.waitTicks(40);
+                }
+                searched.set(false);
+                ctx.runOnClient(mc -> standIn(mc, (area[0] + area[2]) / 2, (area[1] + area[3]) / 2, found, searched));
+                ctx.waitFor(mc -> searched.get(), 400);
+            }
             double[] spot = found.get();
             if (spot == null) {
                 failures.add("no standable block in the Quiz around " + (area[0] + area[2]) / 2 + "," + (area[1] + area[3]) / 2);
@@ -890,6 +910,18 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         }
     }
 
+    /** The sim's starred mob ids (a copy). */
+    @SuppressWarnings("unchecked")
+    private static java.util.Set<java.util.UUID> starredIds() {
+        try {
+            java.lang.reflect.Field s = Class.forName("com.killer560.hub.roomsim.SimMobs").getDeclaredField("STARRED");
+            s.setAccessible(true);
+            return new java.util.HashSet<>((java.util.Collection<java.util.UUID>) s.get(null));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("no STARRED in SimMobs", e);
+        }
+    }
+
     /** Every starred mob the sim placed is in its dead set (SimMobs.STARRED / STARRED_DEAD). */
     @SuppressWarnings("unchecked")
     private static boolean allStarredDead() {
@@ -912,8 +944,11 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             int n = 0;
             for (var level : server.getAllLevels()) {
                 List<net.minecraft.world.entity.Entity> list = new ArrayList<>();
+                java.util.Set<java.util.UUID> starred = starredIds();
                 for (net.minecraft.world.entity.Entity e : level.getAllEntities()) {
-                    if (e instanceof net.minecraft.world.entity.Mob) {
+                    boolean realPlayer = e instanceof net.minecraft.server.level.ServerPlayer sp
+                            && server.getPlayerList().getPlayer(sp.getUUID()) == sp;
+                    if (e instanceof net.minecraft.world.entity.Mob || !realPlayer && starred.contains(e.getUUID())) {
                         list.add(e);
                     }
                 }

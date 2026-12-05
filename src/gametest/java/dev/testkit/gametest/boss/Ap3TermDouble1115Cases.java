@@ -31,6 +31,12 @@ final class Ap3TermDouble1115Cases {
             return;
         }
         s.test("1115-ap3-termdouble", c -> run(c, null, false));
+        // s4menustart-1202: his eye was 0.09 blocks from the S4 stand, inside its box, and the node's click was refused
+        s.test("1202-ap3-term-eyeinside", c -> inside(c, null));
+        // no USE / ATTACK here: from inside the stand his own click lands on the stand itself
+        for (SameTick.Act a : new SameTick.Act[]{SameTick.Act.SWAP, SameTick.Act.TP, SameTick.Act.OPEN_CLICK}) {
+            s.test("1202-ap3-term-eyeinside-" + (a == SameTick.Act.OPEN_CLICK ? "click" : a.name().toLowerCase(java.util.Locale.ROOT)), c -> inside(c, a));
+        }
         s.test("1115-ap3-termdouble-again", c -> run(c, null, true));
         for (SameTick.Act a : new SameTick.Act[]{SameTick.Act.USE, SameTick.Act.ATTACK, SameTick.Act.SWAP, SameTick.Act.TP, SameTick.Act.OPEN_CLICK}) {
             s.test("1115-ap3-termdouble-" + (a == SameTick.Act.OPEN_CLICK ? "click" : a.name().toLowerCase(java.util.Locale.ROOT)), c -> run(c, a, false));
@@ -41,11 +47,28 @@ final class Ap3TermDouble1115Cases {
      *  node's click (which tick the click fires in is timing luck against the test's every-tick action), or, for TP,
      *  when the server dropped every click behind a teleport still in flight. The last
      *  attempt still fails a case that tested nothing (Ap3SameTick1105Cases' TP pattern). */
-    private static final int SHARE_ATTEMPTS = 6;
+    private static final int SHARE_ATTEMPTS = 10;
+
+    /** Standing in the terminal's stand instead of 1.5 blocks in front of it. */
+    private static boolean eyeInside;
+
+    /** His /tp goes on every second tick from before the chain starts (the click fires a fixed tick after it and the node's window is only a few ticks); each attempt flips which ticks, so the accept lands in the click's tick on one of them. */
+    private static int tpParity;
+
+    private static void inside(Session c, SameTick.Act act) throws Exception {
+        eyeInside = true;
+        try {
+            run(c, act, false);
+        } finally {
+            eyeInside = false;
+        }
+    }
 
     private static void run(Session c, SameTick.Act act, boolean again) throws Exception {
         boolean retry = act == SameTick.Act.TP || act == SameTick.Act.OPEN_CLICK;
+        tpParity = 0;
         for (int attempt = 1; !runOnce(c, act, again, !retry || attempt == SHARE_ATTEMPTS); attempt++) {
+            tpParity = attempt % 2;
             c.note("attempt " + attempt + ": no server tick shared his " + act + " with the node's click, again");
         }
     }
@@ -56,9 +79,20 @@ final class Ap3TermDouble1115Cases {
             st.close();
             return null;
         });
-        if (!last && st.both() == 0) {
-            c.note("ap3 term click (not shared) " + st.report());
+        // A teleport's accept never shares the click's tick: ActionGate keeps one quiet tick after a server position
+        // packet (diag 12-03: the click was always the tick right after his accept, both parities). The case then
+        // asks for exactly that, his accept and the click within one tick of each other, with GrimAC silent.
+        boolean met = act == SameTick.Act.TP ? st.firstFeatureMet() : st.both() > 0;
+        if (!last && !met) {
+            c.note("ap3 term click (not shared) " + st.report() + "; first feature tick: " + st.firstFeature());
             return false;
+        }
+        if (act == SameTick.Act.TP) {
+            c.note("ap3 term click TP " + st.report() + "; first feature tick: " + st.firstFeature());
+            c.check(st.done() > 0, "ap3 term click: his teleport accept never went in (nothing tested)");
+            c.check(st.featureWindows() > 0, "ap3 term click: the node sent nothing (nothing tested)");
+            c.check(met, "ap3 term click: the click was neither in his accept's tick nor the next (" + st.report() + ")");
+            return true;
         }
         SameTickCases.judge(c, st, "ap3 term click");
         return true;
@@ -67,7 +101,7 @@ final class Ap3TermDouble1115Cases {
     private static boolean runOnce(Session c, SameTick.Act act, boolean again, boolean last) throws Exception {
         String ex = Ap3TermAuraCases.EXEC;
         String cfg = TerminalAuraCases.CONFIG;
-        double px = Ap3TermAuraCases.X - 1.5;
+        double px = Ap3TermAuraCases.X + (eyeInside ? 0.35 : -1.5);
         double pz = Ap3TermAuraCases.Z + 0.5;
         int g = Ap3TermAuraCases.G;
         List<AutoCloseable> undo = new ArrayList<>();
@@ -102,25 +136,35 @@ final class Ap3TermDouble1115Cases {
                 c.waitUntil("the zombie under his crosshair", mc -> mc.hitResult instanceof
                         net.minecraft.world.phys.EntityHitResult, 100);
             }
+            if (eyeInside) {
+                c.check(c.onClient(mc -> mc.level.getEntity(standId).getBoundingBox().inflate(0.1).contains(mc.player.getEyePosition())),
+                        "the eye is not inside the stand's box, so this tests nothing");
+            }
             int before = c.events("term.interact").size();
             Object termAura = Ap3TermAuraCases.node("TERM_AURA", px, g + 3, pz);
             Object terminal = Ap3TermAuraCases.node("TERMINAL", px, g + 3, pz);
             if (act != null) {
                 st = SameTickCases.start(c, act, p -> p instanceof ServerboundInteractPacket);
             }
+            for (int j = 0; act == SameTick.Act.TP && j < 6; j++) { // an even run-in, so the loop below carries on the same parity
+                if (j % 2 == tpParity) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+                c.ctx().waitTick();
+            }
             c.onClient(mc -> {
                 Ap3TermAuraCases.setChain(termAura, terminal);
                 return null;
             });
             for (int i = 0; i < 80 && c.events("term.interact").size() <= before; i++) {
-                if (act == SameTick.Act.TP) { // his teleport accepts share ticks with the node's click
+                if (act == SameTick.Act.TP && i % 2 == tpParity) { // his accepts share ticks with the node's click; every tick, a newer /tp was always in flight and the server dropped every click
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
                 c.ctx().waitTick();
             }
             if (act == SameTick.Act.TP && !last && c.events("term.interact").size() <= before) {
                 // vanilla ignores an interact that reaches the server after a newer /tp it has not had the accept for
-                // (the test teleports every tick); the client cannot know of a teleport in flight (Ap3SameTick1105Cases)
+                // (the test teleports every second tick); the client cannot know of a teleport in flight (Ap3SameTick1105Cases)
                 c.note("the server dropped every click behind an in-flight teleport");
                 return false;
             }
