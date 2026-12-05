@@ -185,7 +185,7 @@ public class SimAcLooking1127 {
         try {
             // a real world: the fixed F7 with mobs that 1121-sim-acslow uses (same floor for a branch and its base)
             if (code.isBlank()) {
-                System.setProperty("testkit.mobfloorCode", SimKeysLine1118.FIXED_FLOOR);
+                System.setProperty("testkit.mobfloorCode", SimAcBloodFirst1118Tests.FIXED_FLOOR);
             }
             List<String> problems = new ArrayList<>();
             SimMobFloorTests.buildMobFloor(ctx, problems, new ArrayList<>());
