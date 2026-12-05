@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T11:36:34",
- "modSource": "lane-beamsexit-nowarp-1205",
- "modGitSha": "3e075d4921a4e8f2c130ec1c6f1e37957a0582c3",
+ "generatedAt": "2026-12-05T12:06:23",
+ "modSource": "lane-aimbank-1205",
+ "modGitSha": "ae3317780fe1976d026b9d97f3dd7ee00b39c744",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
