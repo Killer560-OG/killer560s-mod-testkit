@@ -168,7 +168,13 @@ public class SimFullClearTests implements FabricClientGameTest {
             println("replaying " + codes.size() + " floor(s) from " + codesFile + ", " + runs + " run(s)");
         }
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
-        ctx.runOnClient(mc -> mc.options.renderDistance().set(10));
+        // -PfullclearEntity=0.5: the integrated server tracks mobs to ~64 blocks, nearer Hypixel's than the sim's ~120.
+        double entityBefore = ctx.computeOnClient(mc -> mc.options.entityDistanceScaling().get());
+        double entity = Double.parseDouble(System.getProperty("testkit.fullclearEntity", String.valueOf(entityBefore)));
+        ctx.runOnClient(mc -> {
+            mc.options.renderDistance().set(10);
+            mc.options.entityDistanceScaling().set(entity);
+        });
         List<String> verdicts = new ArrayList<>();
         int failed = 0;
         try {
@@ -197,7 +203,10 @@ public class SimFullClearTests implements FabricClientGameTest {
                 }
             }
         } finally {
-            ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
+            ctx.runOnClient(mc -> {
+                mc.options.renderDistance().set(renderBefore);
+                mc.options.entityDistanceScaling().set(entityBefore);
+            });
         }
         for (String v : verdicts) {
             println(v);
