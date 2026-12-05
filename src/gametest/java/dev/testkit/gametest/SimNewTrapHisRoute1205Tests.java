@@ -19,7 +19,8 @@ import java.util.List;
 public class SimNewTrapHisRoute1205Tests implements FabricClientGameTest {
 
     static final String NAME = "1205-sim-newtrap-hisroute";
-    static final int MAX_LEG = Integer.getInteger("tk.newtrap.maxLeg", 35);
+    /** Exit leg limit: a fresh plan at his speed is 36-37 ticks (his stale walk: 46-155 real, 107-115 at speed 100 in the sim). */
+    static final int MAX_LEG = Integer.getInteger("tk.newtrap.maxLeg", 40);
     /** His speed in his 12-05 runs: about 0.49 blocks a tick sprinting on flat ground (vanilla 100 is 0.28). */
     static final int HIS_SPEED = Integer.getInteger("tk.newtrap.speed", 175);
 
