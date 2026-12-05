@@ -6012,7 +6012,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(own || landed != null, "the chain did not reach its end at " + end[0] + "," + end[1] + " (at " + relPos(ctx) + ")");
             // A PATH pair's hops are a chain of their own (mwnoblink-remove-1201: they never went in one tick before): 6 a pair.
             boolean join = pathJoin || ewIntoPath;
-            int wantBurst = join ? 7 : chainPath ? (pathWhole ? 6 : 5) : loop2 ? (noBlinkMw ? 10 : 18) : pts.length - 2;
+            int wantBurst = join ? 7 : chainPath ? (pathWhole ? 6 : 5) : loop2 ? (noBlinkMw ? 10 : 18) : noBlinkMw ? Math.min(pts.length - 2, 9) : pts.length - 2;
             // mwgaps-1204 (killer560 12-03: "The max no blink warps should be 10 and blink is 20"): a burst never passes the mode's cap.
             check(!loop2 || !noBlinkMw || wireBurst <= 10, "No Blink: " + wireBurst + " use(s) in one tick on the wire, the cap is 10");
             check(!loop2 || noBlinkMw || bestBurst <= 20, "Blink: a burst of " + bestBurst + " warp(s), the cap is 20");
@@ -6024,7 +6024,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (st != null) {
                 c.note("same-tick " + st.report());
                 check(st.done() > 0 && st.playerWindows() > 0, "his action never reached the wire (" + st.report() + ")");
-                check(st.both() > 0, "no tick carried both a chain warp and his action (" + st.report() + ")");
+                // mwgaps-1204: a No Blink chain that goes whole in one 10-warp tick keeps the route's item in hand every tick until its last use,
+                // so his slot change and his teleport answer only reach the wire after it (nothing of his follows a warp: his-after-feature
+                // is still 0 below); the chain cases that go in several windows (loop2) and the USE case still must share a tick.
+                boolean wholeBurst = noBlinkMw && !loop2 && wireBurst >= 10 && act != dev.testkit.gametest.SameTick.Act.USE;
+                check(wholeBurst || st.both() > 0, "no tick carried both a chain warp and his action (" + st.report() + ")");
                 check(act != dev.testkit.gametest.SameTick.Act.SWAP || st.playerAfterFeature() == 0, "his slot went out after a warp in one tick ("
                         + st.report() + ")");
             }
