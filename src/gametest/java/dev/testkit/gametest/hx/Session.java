@@ -282,6 +282,10 @@ public final class Session {
         if (!caseSelected(caseName)) {
             return;
         }
+        if (removed20) {
+            Scenario.skipped(caseName, "Remove for 2.0: this jar has none of Mining, Foraging, Garden");
+            return;
+        }
         if (Scenario.legitSkip(caseName)) {
             return;
         }
@@ -304,7 +308,14 @@ public final class Session {
                 ctx.waitTicks(20);
             }
             Scenario.acceptedFlag = null; // a case sets its own owner exception inside its body
+            legitSkipWhy = null;
             body.run(this);
+            if (legitSkipWhy != null) {
+                System.out.println("[" + caseName + "] SKIPPED - " + legitSkipWhy);
+                SuiteVerdict.finished(caseName);
+                Report.caseFinished(caseName, "SKIP", "", legitSkipWhy, List.of(), List.of());
+                return;
+            }
             ctx.waitTicks(10);
             String verdict;
             List<String> flags = scenario.flags();
@@ -422,6 +433,34 @@ public final class Session {
 
     public String name() {
         return currentCase != null ? currentCase : name;
+    }
+
+    private boolean removed20;
+
+    /** Registers a Remove-for-2.0 feature's cases: on a jar that carries none of them each selected case is a SKIP row, not an absent one. */
+    public void register20(java.util.function.Consumer<Session> register) {
+        removed20 = Mod.removedFor20();
+        try {
+            register.accept(this);
+        } finally {
+            removed20 = false;
+        }
+    }
+
+    private String legitSkipWhy;
+
+    /** A cheat-only case on a legit jar: noted, and the case is reported as a SKIP row (never a PASS) when its body returns. */
+    public void skipLegit(String why) {
+        note(why);
+        if (!Mod.isCheat()) {
+            legitSkipWhy = why;
+        }
+    }
+
+    /** The case cannot run on this jar (a removed feature): noted, and reported as a SKIP row when its body returns. */
+    public void skipCase(String why) {
+        note(why);
+        legitSkipWhy = why;
     }
 
     /** A line in the case's log and report notes. */

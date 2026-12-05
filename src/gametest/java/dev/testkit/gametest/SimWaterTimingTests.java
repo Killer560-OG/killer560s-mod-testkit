@@ -219,7 +219,38 @@ public final class SimWaterTimingTests {
         prevNext = next;
     }
 
+    // Wire order of a lever click made with the sneak held: unshift, click, reshift, all in one tick (mod wb-sneakage-tick-1130).
+    private static boolean shiftNow;
+    private static long blipTick = -1;
+    private static int sneakingClicks;
+    private static final List<Long> sneakTicks = new ArrayList<>();
+    private static int sandwiches;
+    private static int reshifts;
+
+    private static void onWire(Packet<?> p) {
+        long tick = ended + 1;
+        if (p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket in) {
+            boolean shift = in.input().shift();
+            if (shiftNow && !shift) {
+                blipTick = tick;
+            } else if (!shiftNow && shift && blipTick == tick) {
+                reshifts++;
+            }
+            shiftNow = shift;
+        } else if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket) {
+            if (shiftNow) {
+                sneakingClicks++;
+                sneakTicks.add(tick);
+            } else if (blipTick == tick) {
+                sandwiches++;
+            }
+        }
+    }
+
     private static void onPacket(Packet<?> p) {
+        if (recording) {
+            onWire(p);
+        }
         if (recording && p instanceof ServerboundUseItemPacket) {
             synchronized (USES) {
                 USES.add(ended + 1); // the tick in progress: END_CLIENT_TICK has not counted it yet
@@ -250,6 +281,12 @@ public final class SimWaterTimingTests {
                 USES.clear();
             }
             ended = 0;
+            shiftNow = false;
+            blipTick = -1;
+            sneakingClicks = 0;
+            sneakTicks.clear();
+            sandwiches = 0;
+            reshifts = 0;
             prevCount = 0;
             prevNext = null;
             oldTap = PacketTrace.tap;
@@ -342,12 +379,23 @@ public final class SimWaterTimingTests {
                     long gap = use - c.tick();
                     worstGap = Math.max(worstGap, gap);
                     line += "; next warp's use " + gap + " tick(s) after the click";
-                    if (gap != 1) {
+                    // two ticks after the click (puzzle-audit-1130: Hypixel dropped 83-87% of warps used the tick after
+                    // a lever click, every one two ticks after landed)
+                    if (gap != 2) {
                         bad.add("click " + c.index() + "'s warp went " + gap + " tick(s) after it");
                     }
                 }
                 SimPuzzleRoundTests.say(name, line);
             }
+            // the wire: a click made with the sneak held went between an unshift and a reshift of its own tick
+            // (a sneaking use_item_on on a later tick is the warp itself, which sneaks by design)
+            sneakingClicks = (int) sneakTicks.stream().filter(t -> clicks.stream().anyMatch(c -> c.tick() == t)).count();
+            if (sneakingClicks > 0 || sandwiches < 3 || reshifts != sandwiches) {
+                bad.add("lever clicks on the wire: " + sneakingClicks + " while sneaking, " + sandwiches
+                        + " between unshift and reshift (" + reshifts + " reshifts); wanted 0, 3+, equal");
+            }
+            SimPuzzleRoundTests.say(name, "wire: " + sandwiches + " lever click(s) between an unshift and a reshift, "
+                    + sneakingClicks + " while sneaking");
             if (timed < 2) {
                 bad.add("only " + timed + " timed click(s) measured - nothing to judge");
             }

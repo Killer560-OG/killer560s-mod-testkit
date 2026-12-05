@@ -527,7 +527,7 @@ final class InvBatchCases {
                 }
             });
             boolean started = c.onClient(mc -> (Boolean) Mod.staticCall("invsort.InventorySorterExecutor", "start", layout));
-            c.note("legit jar: /invsort registered " + root + ", executor start " + started);
+            c.skipLegit("legit jar: /invsort registered " + root + ", executor start " + started);
             c.check(!root, "the legit jar registers /invsort");
             c.check(!started, "the legit jar's sorter started");
             return;

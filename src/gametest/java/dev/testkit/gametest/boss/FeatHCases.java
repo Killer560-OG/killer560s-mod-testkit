@@ -143,12 +143,15 @@ final class FeatHCases {
         try (HxKit.Settings off = GrimTickCases.gateOff(c)) {
             arena(c, false, "stick");
             c.ctx().waitTicks(60);
+            double z0 = c.onClient(mc -> mc.player.getZ());
             c.onClient(mc -> {
                 mc.options.keyUp.setDown(true);
                 return null;
             });
             c.ctx().waitTicks(20);
-            c.note("open walk ended at z=" + c.onClient(mc -> mc.player.getZ()));
+            double z1 = c.onClient(mc -> mc.player.getZ());
+            c.note("open walk ended at z=" + z1 + " (from " + z0 + ")");
+            c.check(Math.abs(z1 - z0) >= 1.5, "the open walk did not go anywhere (z " + z0 + " -> " + z1 + "): the arena or the key press is broken, so the other FeatH cases prove nothing");
         } finally {
             leave(c, new ArrayList<>(), null);
         }

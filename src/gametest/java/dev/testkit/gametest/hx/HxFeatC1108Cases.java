@@ -34,6 +34,7 @@ final class HxFeatC1108Cases {
         s.test("1118-puzzlehud-stale", HxFeatC1108Cases::puzzleStale);
         s.test("1127-puzzlehud-blaze-alias", HxFeatC1108Cases::puzzleBlazeAlias);
         s.test("1126-puzzlehud-tabnames", HxFeatC1108Cases::puzzleTabNames);
+        s.test("1201-puzzlehud-boss-hide", HxFeatC1108Cases::puzzleBossHide);
         s.test("1108-reparty-run", HxFeatC1108Cases::repartyRun);
         s.test("1108-reparty-notleader", HxFeatC1108Cases::repartyNotLeader);
         s.test("1109-reparty-delay", HxFeatC1108Cases::repartyDelay);
@@ -176,6 +177,42 @@ final class HxFeatC1108Cases {
                         blaze + " on the map: blaze rows " + now);
             }
         } finally {
+            hub(c);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> drawn(Session c) {
+        return (List<String>) c.onClient(mc -> Mod.staticCall(PUZZLE, "drawnRowsForTest"));
+    }
+
+    /** puzzlehud-1201: drawn in a run, gone in the boss with Hide In Boss (default ON), drawn in the boss with it off, gone in the hub. */
+    private static void puzzleBossHide(Session c) {
+        boolean boss = false;
+        try (Settings set = new Settings(c).with(PUZZLE_CFG, "Enabled", true)) {
+            c.check(Boolean.TRUE.equals(c.onClient(mc -> Mod.get(PUZZLE_CFG, "isHideInBoss"))), "Hide In Boss is not ON by default");
+            dungeon(c, "puzzles", puzzles("§e" + OPEN, "§e" + OPEN));
+            c.waitUntil("two puzzle rows drawn in the run", mc -> ((List<?>) Mod.staticCall(PUZZLE, "drawnRowsForTest")).size() == 2, 80);
+            c.onClient(mc -> Mod.staticCall("secrets.DungeonState", "toggleSimOverride"));
+            boss = true;
+            c.check((Boolean) c.onClient(mc -> Mod.staticCall("secrets.DungeonState", "isBossPhaseActive")), "boss phase did not turn on");
+            c.ctx().waitTicks(15);
+            c.check(rows(c).size() == 2, "the rows were dropped in the boss (only the drawing must hide): " + rows(c));
+            c.check(drawn(c).isEmpty(), "Hide In Boss ON still draws in the boss: " + drawn(c));
+            try (Settings off = new Settings(c).with(PUZZLE_CFG, "HideInBoss", false)) {
+                c.check(drawn(c).size() == 2, "Hide In Boss OFF does not draw in the boss: " + drawn(c));
+            }
+            c.check(drawn(c).isEmpty(), "Hide In Boss back ON still draws in the boss: " + drawn(c));
+            c.onClient(mc -> Mod.staticCall("secrets.DungeonState", "toggleSimOverride"));
+            boss = false;
+            c.waitUntil("drawn again after the boss", mc -> ((List<?>) Mod.staticCall(PUZZLE, "drawnRowsForTest")).size() == 2, 40);
+            hub(c);
+            c.ctx().waitTicks(15);
+            c.check(drawn(c).isEmpty(), "still drawn in the hub: " + drawn(c));
+        } finally {
+            if (boss) {
+                c.onClient(mc -> Mod.staticCall("secrets.DungeonState", "toggleSimOverride"));
+            }
             hub(c);
         }
     }

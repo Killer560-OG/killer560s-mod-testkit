@@ -1,0 +1,367 @@
+package dev.testkit.gametest;
+
+import dev.testkit.harness.Report;
+import dev.testkit.harness.SuiteVerdict;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Dungeons Autopilot's Tic Tac Toe Gaps (ac-partial-rooms-1129, killer560 11-29: "did you look into things like leaving mid
+ * puzzle and coming back for puzzles"). On Hypixel the computer answers about 62 ticks after each square and the board
+ * keeps its state while he is out of the room, so with the switch on the run leaves during the reply for a room that is
+ * still to do and comes back for the next square. A sim F7 with live mobs and Tic Tac Toe pinned, run by the Autopilot
+ * (Solo, Do Puzzles, no Blood First) until Tic Tac Toe is done:
+ * <ul>
+ *   <li>1129-sim-tttgaps (switch on): every reply wait is weighed; at least one gap leaves for a room ("ROOM meanwhile",
+ *   each sparing 10+ ticks), the Autopilot says it left the puzzle mid-way (the first leave: later visits are the gap's
+ *   own trips, not Autopilot actions), Auto Clear clears the gap room before "back to the board", and the game is still
+ *   played to its end. FAILS on the origin jar (no Tic Tac Toe Gaps setting).</li>
+ *   <li>1129-sim-tttgaps-off (switch off): no gap line at all, Tic Tac Toe finished.</li>
+ * </ul>
+ */
+public class SimTttGaps1129Tests implements FabricClientGameTest {
+    private static final String ON = "1129-sim-tttgaps";
+    private static final String OFF = "1129-sim-tttgaps-off";
+    /** sim-tttchest-1130: the same run with the secret chest trip on; the spot Auto Tic Tac Toe goes to must hold a chest block. */
+    private static final String CHEST = "1130-sim-tttchest-click";
+    /** The F7 of the first passing run (Tic Tac Toe picked early, Crypt, Bridges and Andesite near it); one floor for
+     * every jar, and the same for the switch on and off. -Dtestkit.tttgapsRandom=true plans a random one. */
+    static final String FIXED_FLOOR = "MC2:CxYLVGljIFRhYyBUb2UIRW50cmFuY2UFTW9zc3kGTXVzZXVtBUZsYWdzB0J1dHRvbnMGUml0dWFsBUZhaXJ5BlRlbXBsZQVCbG9vZA1UZW"
+            + "xlcG9ydCBNYXplBFF1aXoITmV3IFRyYXALUHJpc29uIENlbGwMU21hbGwgU3RhaXJzBUNyeXB0B0JyaWRnZXMEQ2FnZQRMb2dzCEFuZGVzaXRl"
+            + "BkxlYXZlcwlUb21ic3RvbmUAAwMEAAAAAgIAAAAAEQEBAAAAEAAAEAAAEAABAAAAFAMAAwMAAAAAAAAAAAAAEQEAAAAAAAAAAAABAAAAAAAAAA"
+            + "AAAwMBAAAAEwMAAAAAEQEAAAAAFgIAAAAABgEABgEABgEAAwMAAAAAAAAAAAABAAAAAAABAAAAAAAABgEABgEABgEAAwMBAAAACwMAAAAAAQIA"
+            + "AAAAFQMAAAAABgEABgEABgEAAwMAAAAAAAAAAAAAAAAAAAABAAAAAAABAAAAAAABAAAAAwMBAAAABAIABAIABAIAAAAABQIABQIABQIAAAAABw"
+            + "IAAAAAAAAABAIABAIABAIAAAAABQIABQIABQIAAAABAAAADAIBAAAABAIABAIABAIBAAAABQIABQIABQIAAAAACAIAAAAAAAABAAAAAAABAAAA"
+            + "AAABAAAAAAAAAAAAAAABAAAAEgEBAAAADgIAAAAADQAAAAAADwMAAAAACgIDAAAACQE";
+    private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
+    private static final String AS_CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
+    private static final String PUZ_CONFIG = "com.killer560.hub.autopuzzles.AutoPuzzlesConfig";
+    private static final String FLOOR_GEN = "com.killer560.hub.roomsim.SimFloorGen";
+    private static final String SIM_FLOOR = "com.killer560.hub.roomsim.SimMobFloor";
+    private static final Pattern MEANWHILE = Pattern.compile(
+            "Tic Tac Toe gap: (-?\\d+) tick\\(s\\) to the computer's reply - (.+?) meanwhile \\(visit ~(\\d+), back ~(\\d+), spares ~(\\d+)");
+
+    @Override
+    public void runTest(ClientGameTestContext ctx) {
+        for (String name : new String[]{ON, OFF, CHEST}) {
+            if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
+                continue;
+            }
+            if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+                Scenario.skipped(name, "Dungeons Autopilot is cheat build only");
+                continue;
+            }
+            one(ctx, name, name.equals(ON));
+        }
+    }
+
+    private static void one(ClientGameTestContext ctx, String name, boolean gaps) {
+        ModUnderTest.require("killer560smod");
+        LogTap.install();
+        ctx.waitTicks(40);
+        ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
+        if (SimMapTests.copyRoomsForOthers() < 20) {
+            Scenario.skipped(name, "needs real room captures and room database");
+            return;
+        }
+        Scenario.ensureRoomDatabase(ctx);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.RoomLibrary", "forceReload"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.RoomLibrary", "isReady"), 2400);
+        int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
+        ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
+        List<String> failures = new ArrayList<>();
+        Report.caseStarted(name);
+        String before = System.getProperty("testkit.mobfloorCode", "");
+        try {
+            if (before.isBlank() && !Boolean.getBoolean("testkit.tttgapsRandom")) {
+                System.setProperty("testkit.mobfloorCode", FIXED_FLOOR);
+            } else if (before.isBlank()) {
+                String code = null;
+                for (int i = 0; i < 12 && code == null; i++) {
+                    final int n = i;
+                    code = ctx.computeOnClient(mc -> planFloor(name, n));
+                }
+                if (code == null) {
+                    failures.add("no F7 with Tic Tac Toe could be planned");
+                    return;
+                }
+                println(name, "floor code " + code);
+                System.setProperty("testkit.mobfloorCode", code);
+            }
+            List<String> problems = new ArrayList<>();
+            List<String> facts = new ArrayList<>();
+            SimMobFloorTests.buildMobFloor(ctx, problems, facts);
+            if (ctx.computeOnClient(mc -> mc.level == null)) {
+                failures.add("the floor did not load: " + problems);
+                return;
+            }
+            body(ctx, name, gaps, failures);
+        } catch (Throwable t) {
+            failures.add("threw: " + t);
+            t.printStackTrace(System.out);
+        } finally {
+            if (before.isBlank()) {
+                System.clearProperty("testkit.mobfloorCode");
+            }
+            ctx.runOnClient(mc -> {
+                try {
+                    ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class}, new Object[]{"test over", true});
+                } catch (Throwable ignored) {
+                    // cleanup must not replace the verdict
+                }
+                try {
+                    Object auto = ModUnderTest.config(PUZ_CONFIG);
+                    ModUnderTest.set(auto, "setAutoTicTacToeEnabled", false);
+                    ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", false);
+                    Object as = ModUnderTest.config(AS_CONFIG);
+                    ModUnderTest.set(as, "setTicTacToeGaps", false);
+                    ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", false);
+                } catch (Throwable ignored) {
+                    // cleanup must not replace the verdict
+                }
+            });
+            ctx.runOnClient(mc -> SimAcBloodFirst1118Tests.clearKeys(mc.getSingleplayerServer()));
+            ctx.waitTicks(2);
+            SimMobFloorTests.leave(ctx);
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_FLOOR, "setEnabled", new Class<?>[]{boolean.class},
+                    new Object[]{false}));
+            ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
+            for (String f : failures) {
+                println(name, "FAIL: " + f);
+            }
+            println(name, failures.isEmpty() ? "PASS" : "FAIL (" + failures.size() + ")");
+            Report.caseFinished(name, failures.isEmpty() ? "PASS" : "FAIL", "n/a (singleplayer)", String.join("; ", failures),
+                    List.of(), List.of());
+            SuiteVerdict.finished(name);
+        }
+    }
+
+    private static void body(ClientGameTestContext ctx, String name, boolean gaps, List<String> failures) {
+        ctx.runOnClient(mc -> {
+            Object auto = ModUnderTest.config(PUZ_CONFIG);
+            for (String s : new String[]{"setAutoQuizEnabled", "setAutoWeirdosEnabled", "setAutoBlazeEnabled",
+                    "setAutoBeamsEnabled", "setAutoIcePathEnabled", "setAutoWaterEnabled", "setAutoBoulderEnabled",
+                    "setAutoTeleportMazeEnabled", "setAutoIceFillEnabled"}) {
+                ModUnderTest.set(auto, s, false);
+            }
+            ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", true);
+            ModUnderTest.set(auto, "setEtherwarpReposition", true);
+            ModUnderTest.set(auto, "setAutoPuzzlePathingEnabled", true);
+            ModUnderTest.set(auto, "setAutoTicTacToeEnabled", true);
+            ModUnderTest.set(auto, "setTicTacToeAuraChestEnabled", name.equals(CHEST));
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.puzzlesolvers.TicTacToeSolverConfig"), "setEnabled", true);
+            Object as = ModUnderTest.config(AS_CONFIG);
+            Object solo = ModUnderTest.enumValue(AS_CONFIG + "$RunMode", "SOLO");
+            ModUnderTest.call(as, "setRunMode", new Class<?>[]{solo.getClass()}, new Object[]{solo});
+            ModUnderTest.set(as, "setBloodFirst", false);
+            ModUnderTest.set(as, "setDoPuzzles", true);
+            ModUnderTest.set(as, "setQuizFirst", false);
+            ModUnderTest.set(as, "setIceFillFirst", false);
+            ModUnderTest.set(as, "setChatFeedback", true);
+            ModUnderTest.set(as, "setTicTacToeGaps", gaps);
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", true);
+        });
+        SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
+        ctx.runOnClient(mc -> SimAcBloodFirst1118Tests.drawKeys(mc.getSingleplayerServer()));
+        ctx.waitTicks(25);
+        long mark = LogTap.mark();
+        Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot"));
+        if (!Boolean.TRUE.equals(started)) {
+            failures.add("Dungeons Autopilot refused to start");
+            return;
+        }
+        List<String> log = new ArrayList<>();
+        int ticks = 0;
+        int tttStart = -1;
+        int tttDone = -1;
+        int heldInGap = 0;   // 5-tick samples of Auto Clear waiting on Auto Tic Tac Toe's grace in a gap room (acwait-1203)
+        for (; ticks < 12 * 1200; ticks += 5) {
+            ctx.waitTicks(5);
+            if (ctx.computeOnClient(mc -> mc.level == null || mc.player == null)) {
+                failures.add("the world went away");
+                return;
+            }
+            if (ticks % 20 == 0) {
+                ctx.runOnClient(mc -> SimAcBloodFirst1118Tests.drawKeys(mc.getSingleplayerServer()));
+            }
+            long upTo = LogTap.mark();
+            log.addAll(LogTap.between(mark, upTo));
+            mark = upTo;
+            if (ctx.computeOnClient(mc -> gapHeld())) {
+                heldInGap++;
+            }
+            if (tttStart < 0 && log.stream().anyMatch(l -> l.contains("pick PUZZLE Tic Tac Toe"))) {
+                tttStart = ticks;
+            }
+            if (tttDone < 0 && log.stream().anyMatch(l -> l.contains("TicTacToe: game over"))) {
+                tttDone = ticks;
+            }
+            if (tttDone >= 0 && (!name.equals(CHEST) || ticks - tttDone > 1200
+                    || log.stream().anyMatch(l -> l.contains("clicked the secret chest") || l.contains("no clickable shape")))) {
+                break;
+            }
+            if (!(Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS, "isRunning"))) {
+                break;
+            }
+        }
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class}, new Object[]{"test over", true}));
+        log.addAll(LogTap.since(mark));
+        println(name, "Tic Tac Toe first picked at tick " + tttStart + ", done at " + tttDone + " (run tick " + ticks + ")");
+        if (tttDone < 0) {
+            failures.add("Tic Tac Toe was never done (first picked at tick " + tttStart + ")");
+        }
+        List<String> weighs = new ArrayList<>();
+        for (String l : log) {
+            if (l.contains("Tic Tac Toe gap:") || l.contains("left mid-way") || l.contains("TicTacToe: game over")
+                    || l.contains("pick PUZZLE Tic Tac Toe")) {
+                println(name, "  " + strip(l));
+            }
+            if (l.contains("Tic Tac Toe gap:") && l.contains("computer's reply")) {
+                weighs.add(l);
+            }
+        }
+        if (name.equals(CHEST)) {
+            chestCheck(ctx, name, log, failures);
+            return;
+        }
+        if (!gaps) {
+            log.stream().filter(l -> l.contains("Tic Tac Toe gap:")).findFirst()
+                    .ifPresent(l -> failures.add("a gap with the switch off: " + strip(l)));
+            return;
+        }
+        if (weighs.isEmpty()) {
+            failures.add("no reply wait was ever weighed (the gap code never ran)");
+        }
+        int left = 0;
+        boolean pausedAny = false;
+        int nearNone = 0;
+        Map<String, Integer> openGaps = new HashMap<>();
+        for (int i = 0; i < log.size(); i++) {
+            String l = log.get(i);
+            Matcher m = MEANWHILE.matcher(l);
+            if (l.contains("Tic Tac Toe gap:") && l.contains("no room near enough")) {
+                nearNone++;
+            }
+            if (!m.find()) {
+                continue;
+            }
+            left++;
+            String room = m.group(2);
+            if (Integer.parseInt(m.group(5)) < 10) {
+                failures.add("a gap sparing under 10 ticks: " + strip(l));
+            }
+            boolean cleared = false;
+            boolean back = false;
+            boolean paused = false;
+            for (int j = i + 1; j < log.size() && !back; j++) {
+                String n = log.get(j);
+                paused |= n.contains("left mid-way: PUZZLE Tic Tac Toe");
+                cleared |= n.contains("[AutoClear] done: " + room + " cleared");
+                back = n.contains("Tic Tac Toe gap: " + room + " done - back to the board");
+            }
+            if (!back) {
+                failures.add("the gap for " + room + " never came back to the board");
+            } else if (!cleared) {
+                failures.add("the gap for " + room + " came back without its clear done");
+            }
+            pausedAny |= paused;
+            openGaps.merge(room, 1, Integer::sum);
+        }
+        println(name, "reply waits weighed " + weighs.size() + ": " + left + " left for a room " + openGaps + ", "
+                + nearNone + " stayed (no room near enough)");
+        if (left > 0 && !pausedAny) {
+            failures.add("the Autopilot never noted Tic Tac Toe as left mid-way (its time would be learned short)");
+        }
+        if (left == 0) {
+            failures.add("no gap left the board for a room in " + weighs.size() + " reply wait(s)");
+        }
+        println(name, "Auto Clear held by Auto Tic Tac Toe's grace in a gap room: " + heldInGap + " sample(s) of 5 ticks");
+        if (left > 0 && heldInGap > 1) {
+            failures.add("Auto Clear stood " + heldInGap + " sample(s) of 5 ticks waiting on Auto Tic Tac Toe's 40-tick grace"
+                    + " in a gap room (max 1; it left the board on purpose, acwait-1203)");
+        }
+    }
+
+    /** A Tic Tac Toe gap is open and Auto Clear's status says it waits for Auto Tic Tac Toe. */
+    private static boolean gapHeld() {
+        try {
+            java.lang.reflect.Field f = Class.forName(AS).getDeclaredField("tttGapRoom");
+            f.setAccessible(true);
+            return f.get(null) != null && String.valueOf(ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature",
+                    "status")).contains("Tic Tac Toe is working");
+        } catch (ReflectiveOperationException e) {
+            return false;
+        }
+    }
+
+    /** The "secret chest at x, y, z" Auto Tic Tac Toe went for is a chest block on the server, and it clicked it. */
+    private static void chestCheck(ClientGameTestContext ctx, String name, List<String> log, List<String> failures) {
+        Matcher m = Pattern.compile("TicTacToe: secret chest at (-?\\d+), (-?\\d+), (-?\\d+)").matcher("");
+        int[] at = null;
+        for (String l : log) {
+            if (m.reset(l).find()) {
+                at = new int[]{Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3))};
+            }
+        }
+        if (at == null) {
+            failures.add("Auto Tic Tac Toe never named its secret chest (no \"secret chest at\" line)");
+            return;
+        }
+        var server = ctx.computeOnClient(mc -> mc.getSingleplayerServer());
+        var pos = new net.minecraft.core.BlockPos(at[0], at[1], at[2]);
+        String[] id = new String[1];
+        var done = server.submit(() -> id[0] = net.minecraft.core.registries.BuiltInRegistries.BLOCK
+                .getKey(server.overworld().getBlockState(pos).getBlock()).getPath());
+        ctx.waitFor(mc -> done.isDone(), 1200);
+        // What his client holds there too: Auto Tic Tac Toe aims by the client's block (a stale cached chunk once held the previous floor's stone bricks).
+        String seen = ctx.computeOnClient(mc -> net.minecraft.core.registries.BuiltInRegistries.BLOCK
+                .getKey(mc.level.getBlockState(pos).getBlock()).getPath());
+        boolean clicked = log.stream().anyMatch(l -> l.contains("clicked the secret chest"));
+        println(name, "secret chest spot " + pos.toShortString() + " is " + id[0] + " (client: " + seen + "), clicked " + clicked);
+        if (!"chest".equals(id[0])) {
+            failures.add("the secret chest spot " + pos.toShortString() + " holds " + id[0] + ", not a chest");
+        }
+        if (!"chest".equals(seen)) {
+            failures.add("the client sees " + seen + " at the secret chest spot " + pos.toShortString() + ", not a chest");
+        }
+        if (!clicked) {
+            failures.add("Auto Tic Tac Toe never clicked its secret chest");
+        }
+    }
+
+    /** An F7 with Tic Tac Toe pinned; its code, or null when the pin was dropped. Client thread. */
+    private static String planFloor(String name, int attempt) {
+        int[] cells = {14, 8, 20, 15, 9, 21};
+        Object floor = ModUnderTest.enumValue(FLOOR_GEN + "$Floor", "F7");
+        Map<Integer, String> pins = new HashMap<>();
+        pins.put(cells[attempt % cells.length], "Tic Tac Toe");
+        Object planned = ModUnderTest.staticCall(FLOOR_GEN, "plan", new Class<?>[]{floor.getClass(), int.class, int.class,
+                Map.class}, new Object[]{floor, 3, 6, pins});
+        if (planned == null) {
+            return null;
+        }
+        @SuppressWarnings("unchecked")
+        List<String> kept = (List<String>) ModUnderTest.call(planned, "keptPins", new Class<?>[0], new Object[0]);
+        println(name, "planned an F7 (Tic Tac Toe at " + cells[attempt % cells.length] + "), pins kept: " + kept);
+        if (kept == null || kept.isEmpty()) {
+            return null;
+        }
+        return (String) ModUnderTest.call(planned, "code", new Class<?>[0], new Object[0]);
+    }
+
+    private static String strip(String l) {
+        String s = l.replaceAll("^.*?(\\[Autopilot\\]|\\[AutoSecret\\]|\\[AutoClear\\])", "$1");
+        return s.length() > 300 ? s.substring(0, 300) + "..." : s;
+    }
+
+    private static void println(String name, String line) {
+        System.out.println("[" + name + "] " + line);
+    }
+}

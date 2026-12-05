@@ -175,7 +175,7 @@ public class UiSuite implements FabricClientGameTest {
     static final String[] PARTY_FINDER_1018_CASES = {"1018-pf-leader-accept", "1018-pf-joiner-accept", "1018-pf-dual-list",
             "1018-pf-requirements", "1018-pf-settings", "1018-pf-nokuudra", "1022-pf-dropdown", "1022-pf-no-label"};
     /** 2026-11-01: the mod never opens or signs into NoammAddons' socket ({@link NoammNever1101Cases}). Own block for merges. */
-    static final String[] NOAMM_NEVER_CASES = {"1101-noamm-never", "1112-mojang-budget", "1112-mojang-relay"};
+    static final String[] NOAMM_NEVER_CASES = {"1101-noamm-never", "1112-mojang-budget", "1112-mojang-relay", "1204-ac-nodraw"};
     /** killer560's 2026-10-11 "left click forward, right click backward" for every cycling setting ({@link CycleButtonCases}). Own block. */
     static final String[] CYCLE_BACK_CASES = {"806-ui-cycle-buttons-both-ways"};
     /** killer560's 2026-11-01 "press enter should save that value" for every mod text box ({@link TextBoxEnterCases}). Own block. */
@@ -606,12 +606,12 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "395-ui-map-heads", MapHeadCases::run);
                     UiCase.run(ctx, "401-ui-scoreboard-editor", ScoreboardEditorCases::run);
                     // 411-ui-mining-shelved retired: mining was pulled onto main (mod chport-1104, 2026-11-04).
-                    UiCase.run(ctx, "1104-ui-mining-pulled-jar", MiningPulledCases::jar);
-                    UiCase.run(ctx, "1104-ui-mining-pulled-menu", MiningPulledCases::menu);
-                    UiCase.run(ctx, "1104-ui-mining-pulled-tabs", MiningPulledCases::tabs);
-                    UiCase.run(ctx, "1104-ui-mining-pulled-profit", MiningPulledCases::profit);
-                    UiCase.run(ctx, "1104-ui-mining-chmap", MiningPulledCases::chMap);
-                    UiCase.run(ctx, "1105-ui-chmap-tab", MiningPulledCases::chMapTab);
+                    UiCase.run20(ctx, "1104-ui-mining-pulled-jar", MiningPulledCases::jar);
+                    UiCase.run20(ctx, "1104-ui-mining-pulled-menu", MiningPulledCases::menu);
+                    UiCase.run20(ctx, "1104-ui-mining-pulled-tabs", MiningPulledCases::tabs);
+                    UiCase.run20(ctx, "1104-ui-mining-pulled-profit", MiningPulledCases::profit);
+                    UiCase.run20(ctx, "1104-ui-mining-chmap", MiningPulledCases::chMap);
+                    UiCase.run20(ctx, "1105-ui-chmap-tab", MiningPulledCases::chMapTab);
                     UiCase.run(ctx, "1118-ui-sounddisabler-tab", SoundDisabler1118Cases::tabCase);
                     UiCase.run(ctx, "1118-ui-sounddisabler-screen", SoundDisabler1118Cases::screenCase);
                     UiCase.run(ctx, "1124-ui-gaps-rows", GapsSoundsHud1124Cases::rows);
@@ -735,6 +735,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1102-ui-leapmenu-search", LeapMenuCases::search);
                     UiCase.run(ctx, "1102-ui-leapmenu-shots", LeapMenuCases::shots);
                     UiCase.run(ctx, "1110-ui-leaprow", LeapMenuCases::leapRow);
+                    UiCase.run(ctx, "1204-ui-p3leap-cycle", LeapMenuCases::p3Cycle);
                     // ---- /class + /leaporder, overrides folded in, editor layout, Party Finder styles (1071-1075) ----
                     UiCase.run(ctx, "1071-ui-class-commands", LeapQueueCases::commands);
                     UiCase.run(ctx, "1072-ui-class-overrides-migrated", LeapQueueCases::overridesGoneAndMigrated);
@@ -804,6 +805,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1101-noamm-never", NoammNever1101Cases::noammNever);
                     UiCase.run(ctx, "1112-mojang-budget", Mojang4291112Cases::budget);
                     UiCase.run(ctx, "1112-mojang-relay", Mojang4291112Cases::relay);
+                    UiCase.run(ctx, "1204-ac-nodraw", AcNoDraw1204Cases::noDraw);
                     // ---- cycle-back (806) ----
                     UiCase.run(ctx, "806-ui-cycle-buttons-both-ways", c -> CycleButtonCases.cycleButtons(c, deny));
                     // ---- every mod text box: type + Enter saves (1101) ----

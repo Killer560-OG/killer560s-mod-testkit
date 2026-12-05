@@ -28,6 +28,11 @@ abstract class SolveExtra {
     void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
     }
 
+    /** True when a chest window PACKET counts as the chest opening (Auto Close Chest ON never lets a screen show). */
+    boolean countsWindowPackets() {
+        return false;
+    }
+
     /** True when the case needs the harness to leave a container window open (it closes one every tick as a player would). */
     boolean keepsWindows() {
         return false;
@@ -35,6 +40,16 @@ abstract class SolveExtra {
 
     /** True when the case fails the room itself on purpose, so the sim marking it FAILED is not the verdict. */
     boolean failExpected() {
+        return false;
+    }
+
+    /** True when the room's auto stays OFF for the whole run (the case plays the player's part itself). */
+    boolean autoOff() {
+        return false;
+    }
+
+    /** True when the run ends once {@link #satisfied} says so, solved or not (a reset with no auto to solve it). */
+    boolean endsWhenSatisfied() {
         return false;
     }
 

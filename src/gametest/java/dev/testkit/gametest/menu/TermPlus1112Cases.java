@@ -60,7 +60,7 @@ final class TermPlus1112Cases {
     private static void parts(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: the loaded gate is covered on the cheat jar (Auto Terminals is cheat-only)");
+            c.skipLegit("legit jar: the loaded gate is covered on the cheat jar (Auto Terminals is cheat-only)");
             return;
         }
         TerminalCases.Spec spec = new TerminalCases.Spec("PANES", new Object[]{"seed", 41, "count", 8, "parts", 2, "partGap", 30},
@@ -89,7 +89,7 @@ final class TermPlus1112Cases {
     private static void stall(Session c, boolean burst) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Terminals is cheat-only");
+            c.skipLegit("legit jar: Auto Terminals is cheat-only");
             return;
         }
         TerminalCases.Spec spec = new TerminalCases.Spec("PANES", new Object[]{"seed", 51, "count", 7, "dropClicks", 1},

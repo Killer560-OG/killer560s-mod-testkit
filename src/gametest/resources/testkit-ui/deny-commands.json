@@ -28,6 +28,8 @@
     {"root": "k560", "why": "Command Prefixes (mod cmdprefix-1109): same as k"},
     {"root": "help", "why": "sim only: opens the Dungeon Sim guide (roomsim/SimHelp, gated by requires); testkit 1117-sim-help"},
     {"root": "online", "why": "opens the Online Now screen (counts per island from the relay, no chat output); mod onlineisland-1113, testkit 1113-online-screen covers it"},
+    {"root": "calc", "why": "Calculator (mod qol-port-1126): evaluates the typed expression and prints it to chat, OFF by default; testkit 1126-hx-qol-calc"},
+    {"root": "remind", "why": "Reminders (mod qol-port-1126): /remind adds a timed reminder to the saved list, OFF by default; testkit 1126-hx-qol-remind"},
     {"root": "carry", "why": "Carry Tracker (mod carryhud-1109): /carry add, remove and list edit the client list; testkit 1109-carry-* drive it"},
     {"root": "roomcycle", "why": "Map Cycler (mod roomcycle-1118, cheat): starts or stops re-rolling the dungeon with /joininstance; testkit 1118-hx-mapcycler drives it"},
     {"root": "rp", "why": "Reparty (mod featC-1108): as party leader it sends /party disband and /party invite lines to the server; testkit 1108-reparty-* drive it"},
@@ -140,6 +142,16 @@
     {"root": "simboss", "why": "mod doc-adm-boss-1101: starts the F7 boss sim (builds a world); SimBossTests 1101-boss-* run it"},
     {"root": "start", "why": "mod simstart-1116: starts the F7 boss sim at a phase, the same as simboss (builds a world); 1116-boss-start-cmd runs it"},
     {"root": "luck", "why": "mod doc-rng-1101: opens the How Lucky Are You screen; HxLuckCases 1101-luck-* run it and check it"},
-    {"root": "teammate", "why": "mod teamledger-1124: /teammate NAME needs a player name and prints that teammate's ledger line from run history; 1124-hx-teamledger runs it"}
+    {"root": "teammate", "why": "mod teamledger-1124: /teammate NAME needs a player name and prints that teammate's ledger line from run history; 1124-hx-teamledger runs it"},
+    {"root": "hee2", "why": "cheat-only Fast Leap: points the EE2 leap at that class; changes settings, so only parsed here; 1130-menu-leap-class-commands runs it"},
+    {"root": "hee3", "why": "cheat-only Fast Leap: points the EE3 leap at that class; changes settings, so only parsed here; 1130-menu-leap-class-commands runs it"},
+    {"root": "aee2", "why": "cheat-only Fast Leap: points the EE2 leap at that class; changes settings, so only parsed here; 1130-menu-leap-class-commands runs it"},
+    {"root": "aee3", "why": "cheat-only Fast Leap: points the EE3 leap at that class; changes settings, so only parsed here; 1130-menu-leap-class-commands runs it"},
+    {"root": "bee2", "why": "cheat-only Fast Leap: points the EE2 leap at that class; changes settings, so only parsed here; 1130-menu-leap-class-commands runs it"},
+    {"root": "bee3", "why": "cheat-only Fast Leap: points the EE3 leap at that class; changes settings, so only parsed here; 1130-menu-leap-class-commands runs it"},
+    {"root": "mee2", "why": "cheat-only Fast Leap: points the EE2 leap at that class; changes settings, so only parsed here; 1130-menu-leap-class-commands runs it"},
+    {"root": "mee3", "why": "cheat-only Fast Leap: points the EE3 leap at that class; changes settings, so only parsed here; 1130-menu-leap-class-commands runs it"},
+    {"root": "tee2", "why": "cheat-only Fast Leap: points the EE2 leap at that class; changes settings, so only parsed here; 1130-menu-leap-class-commands runs it"},
+    {"root": "tee3", "why": "cheat-only Fast Leap: points the EE3 leap at that class; changes settings, so only parsed here; 1130-menu-leap-class-commands runs it"}
   ]
 }

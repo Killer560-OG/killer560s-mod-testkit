@@ -15,6 +15,7 @@ import java.util.List;
  * click -> use, sneak -> warp use, landing -> next action, and ready -> click must each be 1 tick, and the puzzle autos'
  * {@code TurnFirst} must never wait on the auto's own camera. Which of those a room must have measured is listed per
  * case: a room that never clicks a block has no click pairs to judge.
+ * Ice rooms (93-solve-icepath-timing, 93-solve-icefill-timing): the reward chest warp is the one that waits 1 tick for the sneak.
  */
 public final class SimNoWaitTimingTests {
 
@@ -83,7 +84,7 @@ public final class SimNoWaitTimingTests {
     }
 
     private static void minCooldown(Object auto, Object cheat) {
-        ModUnderTest.set(auto, "setShootCooldownMs", 250);
+        // no Shoot cooldown setting any more (shotcd-auto-1130): shots follow Attack Speed
     }
 
     // ------------------------------------------------------------------ the rooms
@@ -99,7 +100,7 @@ public final class SimNoWaitTimingTests {
         SolveExtra extra() {
             // Secret Aura off: the auto claims the reward chest itself (RewardChest's warp and click are measured too).
             return new PuzzleTimingExtra(List.of(Pair.SNEAK_USE, Pair.LAND_ACT), SimNoWaitTimingTests::icePathProbe,
-                    SimPuzzleRoundTests.claim("SimIcePathPuzzle"), SimNoWaitTimingTests::minCooldown);
+                    SimPuzzleRoundTests.claim("SimIcePathPuzzle"), SimNoWaitTimingTests::minCooldown).sneakAgeWait();
         }
     }
 
@@ -117,7 +118,7 @@ public final class SimNoWaitTimingTests {
                     SimPuzzleRoundTests.claim(null), (auto, cheat) -> {
                         ModUnderTest.set(auto, "setIceFillDelayTicks", 1);
                         ModUnderTest.set(auto, "setIceFillAdaptive", false);
-                    });
+                    }).sneakAgeWait();
         }
     }
 
@@ -131,6 +132,21 @@ public final class SimNoWaitTimingTests {
         @Override
         SolveExtra extra() {
             return new PuzzleTimingExtra(List.of(Pair.LAND_ACT, Pair.VOLLEY_NEXT), SimNoWaitTimingTests::blazeProbe, null,
+                    SimNoWaitTimingTests::minCooldown).skipReadyClick();
+        }
+    }
+
+    /** 93-solve-higherblaze-shotcd (shotcd-auto-1130): the shots follow the automatic shortbow interval, not a fixed 10 ticks. */
+    public static final class HigherBlazeShotCd extends SimPuzzleSolveTests.Base {
+        public HigherBlazeShotCd() {
+            super(new SimPuzzleSolveTests.Spec("higherblaze-shotcd", "Higher Blaze", "setAutoBlazeEnabled", "isAutoBlazeEnabled",
+                    "BlazeSolverConfig", "SimBlazePuzzle", 1, false, 60, SimPuzzleSolveTests.Approach.NONE,
+                    "BlazeSolverFeature.getOrderedBlazes"));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new PuzzleTimingExtra(List.of(Pair.SHOT_GAP, Pair.VOLLEY_NEXT), SimNoWaitTimingTests::blazeProbe, null,
                     SimNoWaitTimingTests::minCooldown);
         }
     }
@@ -145,7 +161,7 @@ public final class SimNoWaitTimingTests {
         @Override
         SolveExtra extra() {
             return new PuzzleTimingExtra(List.of(Pair.LAND_ACT, Pair.VOLLEY_NEXT), SimNoWaitTimingTests::blazeProbe, null,
-                    SimNoWaitTimingTests::minCooldown);
+                    SimNoWaitTimingTests::minCooldown).skipReadyClick();
         }
     }
 
@@ -168,7 +184,7 @@ public final class SimNoWaitTimingTests {
         @Override
         SolveExtra extra() {
             return new PuzzleTimingExtra(List.of(Pair.LAND_ACT, Pair.VOLLEY_NEXT), SimNoWaitTimingTests::blazeProbe, null,
-                    SimNoWaitTimingTests::minCooldown);
+                    SimNoWaitTimingTests::minCooldown).skipReadyClick();
         }
     }
 
@@ -188,7 +204,7 @@ public final class SimNoWaitTimingTests {
         @Override
         SolveExtra extra() {
             return new PuzzleTimingExtra(List.of(Pair.LAND_ACT, Pair.VOLLEY_NEXT), SimNoWaitTimingTests::blazeProbe, null,
-                    SimNoWaitTimingTests::minCooldown);
+                    SimNoWaitTimingTests::minCooldown).skipReadyClick();
         }
     }
 
@@ -243,7 +259,8 @@ public final class SimNoWaitTimingTests {
                     SimPuzzleRoundTests.claim("SimWaterPuzzle"), null)
                     .judgeOnly(e -> e.info().endsWith(" chest")) // the levers' own timing is 93-solve-waterboard-timing's
                     .gate(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimWaterPuzzle",
-                            "isComplete", new Class<?>[]{}, new Object[]{})); // the server unlocks the chest then
+                            "isComplete", new Class<?>[]{}, new Object[]{})) // the server unlocks the chest then
+                    .sneakAgeWait(); // the room's first warp (after the map walk, no lever click before it) still waits 1 tick for the sneak to age (mod fd183aef1)
         }
     }
 }

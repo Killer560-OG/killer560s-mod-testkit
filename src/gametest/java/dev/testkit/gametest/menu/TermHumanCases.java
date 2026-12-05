@@ -71,7 +71,7 @@ final class TermHumanCases {
     static void human(Session c, TerminalCases.Spec spec) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Terminals is cheat-only");
+            c.skipLegit("legit jar: Auto Terminals is cheat-only");
             return;
         }
         boolean melody = spec.type().equals("MELODY");
@@ -252,7 +252,7 @@ final class TermHumanCases {
 
     static void rates(Session c) {
         if (!MenuKit.cheat()) {
-            c.note("legit jar: nothing to count");
+            c.skipLegit("legit jar: nothing to count");
             return;
         }
         double miss = movesSum == 0 ? 0 : 100.0 * missSum / movesSum;
@@ -271,7 +271,7 @@ final class TermHumanCases {
     static void normalHide(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Terminals is cheat-only");
+            c.skipLegit("legit jar: Auto Terminals is cheat-only");
             return;
         }
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {

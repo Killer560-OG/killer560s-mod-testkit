@@ -19,6 +19,9 @@ import java.util.Locale;
  * absolute error 3.24 s on actions of 3.4 s (clears 1.3, routes 3.3, puzzles 11.5; sum of estimates 1.78x the real sum).
  * Measured offline with the new estimator: 1.15 s (0.83 / 1.27 / 2.01; 1.12x) on the first pass and 0.76 s once the
  * per-room factors are known. The bounds are about 1.3x those measurements and under half the old error.
+ * Since ap-adaptive-estimates-1129 a route is priced by its own nodes (autoroutes.RouteTimes), which this fixture (node
+ * counts only) cannot hold: its routes are left out of the replay and 1129-logic-apestimate-untimed / -routeedit test them
+ * from his whole route runs; the clears and puzzles replay as before (bounds over those two).
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class ApEstimateReplayLogicTests implements FabricClientGameTest {
@@ -26,7 +29,7 @@ public class ApEstimateReplayLogicTests implements FabricClientGameTest {
     private static final String EST = "com.killer560.hub.autosecret.AutopilotEstimates";
     private static final String PILOT = "com.killer560.hub.autosecret.Autopilot";
     private static final String[] KINDS = {"CLEAR", "SECRET", "PUZZLE"};
-    private static final double[] BOUND = {1.1, 1.7, 3.0};
+    private static final double[] BOUND = {1.1, Double.MAX_VALUE, 3.0};
 
     private record Action(String kind, String room, double took, double logged, double travel, int nodes) {
     }
@@ -44,19 +47,21 @@ public class ApEstimateReplayLogicTests implements FabricClientGameTest {
     /** One pass over the night, as Autopilot.candidates / closeCurrent do it; returns {mae all, clear, secret, puzzle, sum est / sum real}. */
     private static double[] replay(List<Action> actions) throws ReflectiveOperationException {
         double floor = field("WORK_FLOOR");
-        double base = field("ROUTE_BASE_SECONDS");
         double clear = field("CLEAR_SECONDS_START");
-        double perNode = field("ROUTE_SECONDS_PER_NODE_START");
         int clears = 0;
+        int counted = 0;
         double[] err = new double[3];
         int[] n = new int[3];
         double sumEst = 0;
         double sumReal = 0;
         for (Action a : actions) {
             int k = a.kind.equals("CLEAR") ? 0 : a.kind.equals("SECRET") ? 1 : 2;
+            if (k == 1) {
+                continue;   // routes: priced by their nodes, which this fixture does not hold
+            }
+            counted++;
             double work = k == 0 ? call("com.killer560.hub.autoclear.RoomClearTable", "scaled",
                     new Class<?>[]{String.class, double.class}, a.room, clear)
-                    : k == 1 ? base + perNode * Math.max(0, a.nodes)
                     : call(EST, "puzzleSeconds", new Class<?>[]{String.class}, a.room);
             String key = "Zz" + a.kind + ":" + a.room;   // never a real room's key: the client's other cases keep theirs
             double est = call(EST, "corrected", new Class<?>[]{String.class, double.class, double.class}, key,
@@ -68,16 +73,11 @@ public class ApEstimateReplayLogicTests implements FabricClientGameTest {
             double real = Math.max(floor, a.took - a.travel);
             if (k == 0) {
                 clear = call(PILOT, "learnClear", new Class<?>[]{double.class, int.class, double.class}, clear, clears++, real);
-            } else if (k == 1 && a.nodes > 0) {
-                perNode = call(EST, "learnRoute", new Class<?>[]{double.class, int.class}, real, a.nodes);
             }
-            if (k != 1 || a.nodes > 0) {
-                ModUnderTest.staticCall(EST, "learn", new Class<?>[]{String.class, double.class, double.class, double.class},
-                        new Object[]{key, a.took, est, a.travel});
-            }
+            ModUnderTest.staticCall(EST, "learn", new Class<?>[]{String.class, double.class, double.class, double.class},
+                    new Object[]{key, a.took, est, a.travel});
         }
-        return new double[]{(err[0] + err[1] + err[2]) / actions.size(), err[0] / n[0], err[1] / n[1], err[2] / n[2],
-            sumEst / sumReal};
+        return new double[]{(err[0] + err[2]) / counted, err[0] / n[0], 0.0, err[2] / n[2], sumEst / sumReal};
     }
 
     private static String line(String what, double[] r) {
@@ -161,12 +161,6 @@ public class ApEstimateReplayLogicTests implements FabricClientGameTest {
                 System.out.println(line("replayed again with the stored factors", second));
                 if (second[0] >= 1.0) {
                     problems.add(String.format(Locale.US, "with the stored factors: mean abs error %.2f s (bound 1.0)", second[0]));
-                }
-                // The estimate of one slow 1-node route no longer moves every route (the old average went to 4.98 s a node).
-                ModUnderTest.staticCall(EST, "resetForTest", new Class<?>[0], new Object[0]);
-                double node = call(EST, "learnRoute", new Class<?>[]{double.class, int.class}, 13.0, 1);
-                if (node > 0.7) {
-                    problems.add("one 13 s 1-node route took the seconds a node to " + node);
                 }
             } catch (Throwable t) {
                 problems.add("threw: " + t + (t.getCause() == null ? "" : " / " + t.getCause()));

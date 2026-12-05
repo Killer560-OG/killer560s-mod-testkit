@@ -90,7 +90,7 @@ final class InvSortGfs1116Cases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: the sorter is cheat-only");
+            c.skipLegit("legit jar: the sorter is cheat-only");
             return;
         }
         boolean storage = mode.equals("combine") || mode.equals("partial");
