@@ -656,6 +656,12 @@ final class HxAlerts1025Cases {
                     && hidden.contains("Smile Livid hide=true drawn=false tagHide=true tagDrawn=false"),
                     "a wrong Livid (or its tag) still renders: " + hidden);
 
+            // lividearly-1204: during clear the wool is already placed and resolved, but Announce Color stays silent until the
+            // Livid fight's welcome line.
+            int pcBefore = commandsStarting(c, "pc ").size();
+            c.ctx().waitTicks(100);
+            c.check(commandsStarting(c, "pc ").size() == pcBefore, "the color was announced to the party before the Livid fight started");
+            c.hx().chat("[BOSS] Livid: Welcome, you've arrived right on time. I am Livid, the Master of Shadows.");
             // Announce Color: one party message once the answer has held 2 s.
             String pc = awaitCommand(c, "pc ", 120);
             c.check("pc Livid is Red (Hockey Livid)".equals(pc), "announcement was '/" + pc + "'");
