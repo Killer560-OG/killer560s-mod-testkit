@@ -223,6 +223,7 @@ public class ZpewLooksTests implements FabricClientGameTest {
                 label, uses.size(), ticks, warps, at, flags));
         ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
         if (label.startsWith("aimed")) {
+            lastTurns = useTurns(dev.testkit.harness.WireCapture.snapshot());
             wireLog(scenario, label);
         }
         return new Result(uses.size(), ticks.size(), warps, tps, flags);
@@ -232,16 +233,55 @@ public class ZpewLooksTests implements FabricClientGameTest {
      *  packets with their rotation. zpew263-1101: a BadPacketsJ seen only at 0 ms needed the wire, not the hand-off. */
     static String describe(Object p) {
         if (p instanceof ServerboundUseItemPacket u) {
-            return String.format(Locale.ROOT, "USE %.2f/%.2f seq %d", dev.testkit.compat.McPackets.useItemYRot(u),
+            return String.format(Locale.ROOT, "USE %.4f/%.4f seq %d", dev.testkit.compat.McPackets.useItemYRot(u),
                     dev.testkit.compat.McPackets.useItemXRot(u), dev.testkit.compat.McPackets.useItemSequence(u));
         }
         if (p instanceof ServerboundMovePlayerPacket m) {
             String k = m.hasPosition() ? (m.hasRotation() ? "posrot" : "pos") : (m.hasRotation() ? "rot" : "status");
-            return m.hasRotation() ? String.format(Locale.ROOT, "move-%s %.2f/%.2f", k, m.getYRot(0), m.getXRot(0)) : "move-" + k;
+            return m.hasRotation() ? String.format(Locale.ROOT, "move-%s %.4f/%.4f", k, m.getYRot(0), m.getXRot(0)) : "move-" + k;
         }
         String n = p.getClass().getSimpleName();
         return n.startsWith("Serverbound") ? n.substring(11).replace("Packet", "") : n;
     }
+
+    /**
+     * The yaw turns GrimAC's DuplicateRotPlace judges item uses by, from a wire written with {@link #describe}: for each
+     * move carrying a look that follows a use, its turn from the look before it, when over 2 degrees (one per move, as
+     * GrimAC judges only the first place after a rotation).
+     */
+    static List<Float> useTurns(List<dev.testkit.harness.WireCapture.Sent> wire) {
+        List<Float> out = new ArrayList<>();
+        float last = Float.NaN;
+        boolean used = false;
+        for (dev.testkit.harness.WireCapture.Sent w : wire) {
+            String t = w.text();
+            if (t.startsWith("USE")) {
+                used = true;
+            } else if (t.startsWith("move-") && t.contains("/")) {
+                float yaw = Float.parseFloat(t.substring(t.indexOf(' ') + 1).split("/")[0]);
+                float turn = Math.abs(yaw - last);
+                if (used && turn > 2f) {
+                    out.add(turn);
+                }
+                used = false;
+                last = yaw;
+            }
+        }
+        return out;
+    }
+
+    /** The first of {@link #useTurns} that equals the one before it (what DuplicateRotPlace flags), or null. */
+    static String repeatedUseTurn(List<Float> turns) {
+        for (int i = 1; i < turns.size(); i++) {
+            if (Math.abs(turns.get(i) - turns.get(i - 1)) < 0.0005f) {
+                return "#" + (i + 1) + " " + turns.get(i);
+            }
+        }
+        return null;
+    }
+
+    /** {@link #useTurns} of the last aimed {@link #shot}. */
+    static List<Float> lastTurns = List.of();
 
     /** One line per wire packet from the first use_item -3 packets to the end of the window, with a BadPacketsJ replay. */
     static void wireLog(Scenario scenario, String label) {
@@ -442,6 +482,7 @@ public class ZpewLooksTests implements FabricClientGameTest {
                 BlinkTests.chargeOn(ctx);
                 ZpewCampaignTests.latency(ctx, lat);
                 waitAimed = true;
+                long steers0 = ZpewCampaignTests.num(ctx, "aimedSteers");
                 st[0] = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
                         p -> p instanceof ServerboundUseItemPacket, 0, 1));
                 dev.testkit.gametest.SameTick hold = st[0];
@@ -464,6 +505,17 @@ public class ZpewLooksTests implements FabricClientGameTest {
                     if (sent != 3 || !landed || !r.flags().isEmpty()) {
                         problems.add("rep " + rep + ": aimed sent " + sent + ", " + r);
                     }
+                    // dupe-rot-warps-1205: the burst's turns are 90 and 90; the second must leave moved off the repeat.
+                    String repeat = repeatedUseTurn(lastTurns);
+                    scenario.log(name + " rep " + rep + ": judged use turns " + lastTurns);
+                    if (repeat != null) {
+                        problems.add("rep " + rep + ": a use's turn repeats the one before it (" + repeat + " in " + lastTurns + ")");
+                    }
+                }
+                long steers = ZpewCampaignTests.num(ctx, "aimedSteers") - steers0;
+                scenario.log(name + ": aimed warps moved off a repeated turn " + steers);
+                if (steers <= 0) {
+                    problems.add("no aimed warp was moved off a repeated turn (nothing tested)");
                 }
                 dev.testkit.gametest.SameTick done = st[0];
                 ctx.runOnClient(mc -> done.close());
