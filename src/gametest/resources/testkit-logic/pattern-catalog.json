@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T01:17:16",
- "modSource": "lane-trim2-1205-all",
- "modGitSha": "f0f610c1a08c999b650aafb87fa0cc2074a7aa6b",
+ "generatedAt": "2026-12-05T01:24:31",
+ "modSource": "lane-quiz-stash-1204-rb",
+ "modGitSha": "c29015a70b6bb991ace2dc37f5ef2d262d24de0d",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
