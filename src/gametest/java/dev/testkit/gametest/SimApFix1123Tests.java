@@ -188,7 +188,11 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             }
             walkCase(ctx, WALK_NEAR, null);
         }
-        Set<String> used = new HashSet<>();
+        // A room a walk case ran in this client reads as already done: a second route there starts as a go-back.
+        Set<String> used = new HashSet<>(nearTried);
+        if (lastWalkRoom != null) {
+            used.add(lastWalkRoom);
+        }
         if (Scenario.named(BELOW)) {
             wrapCase(ctx, BELOW, 3, 2, used);
         }
