@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T09:34:18",
- "modSource": "lane-doorclick-1205",
- "modGitSha": "533d2a5ed68ef59e6a7176ddde414c49fda995ac",
+ "generatedAt": "2026-12-05T10:18:12",
+ "modSource": "lane-mazeleft-1202-s5-m2",
+ "modGitSha": "760d650fe25f31a7b9a2ab8b47c3e88c3d08bb1f",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
