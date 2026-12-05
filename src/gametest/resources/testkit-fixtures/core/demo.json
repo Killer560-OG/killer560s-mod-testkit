@@ -47,7 +47,7 @@
         "§r[38] §r§6[MVP§r§c+§r§6] HxMateB §r§f(§r§cBerserk XL§r§f)"
       ]
     },
-    "source": {"file": "src/main/java/com/killer560/hub/leapmenu/PartyTracker.java", "line": 45},
+    "source": {"file": "src/main/java/com/killer560/hub/leapmenu/PartyTracker.java", "line": 45, "anchor": "private static final Pattern NAME_ONLY"},
     "matches": ["leapmenu.PartyTracker#TAB_REGEX"],
     "mode": "matches",
     "verifiedBy": "regex",

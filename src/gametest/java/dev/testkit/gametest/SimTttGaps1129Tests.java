@@ -181,6 +181,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
         int ticks = 0;
         int tttStart = -1;
         int tttDone = -1;
+        int heldInGap = 0;   // 5-tick samples of Auto Clear waiting on Auto Tic Tac Toe's grace in a gap room (acwait-1203)
         for (; ticks < 12 * 1200; ticks += 5) {
             ctx.waitTicks(5);
             if (ctx.computeOnClient(mc -> mc.level == null || mc.player == null)) {
@@ -193,6 +194,9 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
             long upTo = LogTap.mark();
             log.addAll(LogTap.between(mark, upTo));
             mark = upTo;
+            if (ctx.computeOnClient(mc -> gapHeld())) {
+                heldInGap++;
+            }
             if (tttStart < 0 && log.stream().anyMatch(l -> l.contains("pick PUZZLE Tic Tac Toe"))) {
                 tttStart = ticks;
             }
@@ -277,6 +281,23 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
         }
         if (left == 0) {
             failures.add("no gap left the board for a room in " + weighs.size() + " reply wait(s)");
+        }
+        println(name, "Auto Clear held by Auto Tic Tac Toe's grace in a gap room: " + heldInGap + " sample(s) of 5 ticks");
+        if (left > 0 && heldInGap > 1) {
+            failures.add("Auto Clear stood " + heldInGap + " sample(s) of 5 ticks waiting on Auto Tic Tac Toe's 40-tick grace"
+                    + " in a gap room (max 1; it left the board on purpose, acwait-1203)");
+        }
+    }
+
+    /** A Tic Tac Toe gap is open and Auto Clear's status says it waits for Auto Tic Tac Toe. */
+    private static boolean gapHeld() {
+        try {
+            java.lang.reflect.Field f = Class.forName(AS).getDeclaredField("tttGapRoom");
+            f.setAccessible(true);
+            return f.get(null) != null && String.valueOf(ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature",
+                    "status")).contains("Tic Tac Toe is working");
+        } catch (ReflectiveOperationException e) {
+            return false;
         }
     }
 
