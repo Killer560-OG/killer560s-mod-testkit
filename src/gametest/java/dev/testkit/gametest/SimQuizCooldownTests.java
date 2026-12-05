@@ -48,6 +48,10 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
     private static final String PLAN = "1017-sim-quiz-autosecret";
     /** ap-quizfill-1122 (his 11-22 F7: Ice Fill found at 20:09:01, done 83 s later): the same floor as Dungeons Autopilot with
      *  Quiz First off and Ice Fill First on - the first trip must be Ice Fill, and Auto Ice Fill must finish it. */
+    /** 1129-sim-quiz-unknown (quizminions-1129): the solver knows no answer to the sim's questions (its table is emptied), as on his
+     *  11-29 run's minions question. "No known answer" is logged, nothing answers, and Dungeons Autopilot leaves the Quiz to the
+     *  player within a few ticks and goes on to its next work instead of standing at it. */
+    private static final String UNKNOWN = "1129-sim-quiz-unknown";
     private static final String ICE_PILOT = "1122-sim-icefill-first-pilot";
     /** reledger-fixes-d-1128 (his 11-27 11:18 PM run): the same run as {@link #ICE_PILOT}, judged on the waits around Auto Ice
      *  Fill: hop 0 goes within a tick of the path (the map trip's landing held it 6), the chest step begins in the tick the
@@ -100,7 +104,8 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         boolean plan = !Scenario.skip(PLAN);
         boolean icePilot = !Scenario.skip(ICE_PILOT);
         boolean iceHandoff = !Scenario.skip(ICE_HANDOFF);
-        if (!timing && !plan && !icePilot && !iceHandoff) {
+        boolean unknown = !Scenario.skip(UNKNOWN);
+        if (!timing && !plan && !icePilot && !iceHandoff && !unknown) {
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -125,6 +130,11 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             List<String> f4 = new ArrayList<>();
             run(ctx, ICE_HANDOFF, f4, () -> plan(ctx, f4, ICE_HANDOFF));
             failures.addAll(f4);
+        }
+        if (unknown) {
+            List<String> f5 = new ArrayList<>();
+            run(ctx, UNKNOWN, f5, () -> plan(ctx, f5, UNKNOWN));
+            failures.addAll(f5);
         }
         if (!failures.isEmpty()) {
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
@@ -510,6 +520,10 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             iceHandoff(ctx, failures);
             return;
         }
+        if (name.equals(UNKNOWN)) {
+            unknown(ctx, failures);
+            return;
+        }
 
         long mark = LogTap.mark();
         Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "start"));
@@ -633,9 +647,75 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         }
     }
 
+    /** {@link #UNKNOWN}. Ticks are counted by this test's own polling, the lines come from the mod's log. */
+    private static void unknown(ClientGameTestContext ctx, List<String> failures) {
+        ctx.runOnClient(mc -> {
+            ((Map<?, ?>) dev.testkit.gametest.mod.Mod.field("puzzlesolvers.QuizSolverFeature", "ANSWERS")).clear();
+            ((Map<?, ?>) dev.testkit.gametest.mod.Mod.field("puzzlesolvers.QuizSolverFeature", "LEARNED")).clear();
+        });
+        long mark = LogTap.mark();
+        if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "start")))) {
+            failures.add("Auto Secret refused to start");
+            return;
+        }
+        int noTick = -1;
+        int giveTick = -1;
+        List<String> log = List.of();
+        for (int t = 0; t < 20 * 240; t += 2) {
+            ctx.waitTicks(2);
+            log = LogTap.since(mark);
+            if (noTick < 0 && firstWith(log, 0, "[QuizSolver] no option matches") != null) {
+                noTick = t;
+            }
+            if (giveTick < 0 && firstWith(log, 0, "no known answer for this question - left to the player") != null) {
+                giveTick = t;
+            }
+            if (giveTick >= 0 && t >= giveTick + 80 || noTick >= 0 && t >= noTick + 200) {
+                break;
+            }
+            if (!ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"))) {
+                break;
+            }
+        }
+        int idle = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(AS, "quizIdleTicks"));
+        println(UNKNOWN, "no-known-answer at poll tick " + noTick + ", Autopilot gave the Quiz up at " + giveTick + ", idle at the Quiz " + idle);
+        if (noTick < 0) {
+            failures.add("the solver never logged that no option matches (nothing tested)");
+        }
+        // Question 1's lock is spent on Ice Fill, so the Autopilot is away from the Quiz when "No known answer" shows: it gives the
+        // Quiz up at its next decision (after that hop run) and never stands at the Quiz meanwhile (idle bound below).
+        if (giveTick < 0) {
+            failures.add("Autopilot never gave the Quiz up after 'No known answer' (" + noTick + ")");
+        }
+        int giveIdx = -1;
+        for (int i = 0; i < log.size(); i++) {
+            String l = log.get(i);
+            if (giveIdx < 0 && l.contains("left to the player")) {
+                giveIdx = i;
+            }
+            if (ANSWERED.matcher(l).find() || l.contains("[AutoPuzzles] Quiz: answered question") || l.contains("[QuizLog] press (")) {
+                failures.add("a press was sent for a question with no known answer: " + l);
+            }
+            if (giveIdx >= 0 && i > giveIdx && l.contains("[AutoSecret] Quiz:") && l.contains("back to the Quiz")) {
+                failures.add("Autopilot went back to the Quiz after giving it up: " + l);
+            }
+        }
+        boolean moved = false;
+        for (int i = Math.max(0, giveIdx); giveIdx >= 0 && i < log.size(); i++) {
+            moved |= log.get(i).contains("[AutoSecret] target ") || log.get(i).contains("Ice Fill first:") || log.get(i).contains("[AutoSecret] route ");
+        }
+        if (giveIdx >= 0 && !moved) {
+            failures.add("Autopilot gave the Quiz up but started no next target, route or puzzle in 80 ticks");
+        }
+        if (idle > 60) {
+            failures.add("stood " + idle + " tick(s) at the Quiz");
+        }
+    }
+
     /**
      * {@link #ICE_PILOT}: Dungeons Autopilot on the planned floor (Quiz First off): its first trip is Ice Fill ("[AutoSecret] Ice
-     * Fill first" before any other target, puzzle or route) and Auto Ice Fill finishes it ("[AutoSecret] Ice Fill done").
+     * Fill first" before any other target, puzzle or route except the floor's Quiz, which goes before Ice Fill since 11-26
+     * (killer560: "it should always open quiz before icefill if both are on")) and Auto Ice Fill finishes it ("[AutoSecret] Ice Fill done").
      */
     private static final java.util.regex.Pattern TICK_OF = java.util.regex.Pattern.compile("\\(tick (\\d+)\\)|tick=(\\d+)");
 
@@ -744,15 +824,17 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         int iceFirst = -1;
         int iceDone = -1;
         String before = null;
+        boolean quizSeen = false;   // Ice Fill waits for the Quiz (11-26): the tour may clear rooms before it, nothing may sit between the Quiz and Ice Fill
         for (int i = 0; i < log.size(); i++) {
             String l = log.get(i);
+            quizSeen |= l.contains("[AutoSecret] autopilot: puzzle Quiz");
             if (iceFirst < 0 && l.contains("[AutoSecret] Ice Fill first:")) {
                 iceFirst = i;
             }
             if (iceDone < 0 && l.contains("[AutoSecret] Ice Fill done")) {
                 iceDone = i;
             }
-            if (iceFirst < 0 && before == null && (l.contains("[AutoSecret] target ") || l.contains("[AutoSecret] autopilot: puzzle")
+            if (iceFirst < 0 && before == null && quizSeen && !l.contains("Quiz") && (l.contains("[AutoSecret] target ") || l.contains("[AutoSecret] autopilot: puzzle")
                     || l.contains("[AutoSecret] route ") && l.contains(" started") || l.contains("[AutoSecret] handing "))) {
                 before = l.replaceAll("^.*\\[AutoSecret\\] ", "");
             }

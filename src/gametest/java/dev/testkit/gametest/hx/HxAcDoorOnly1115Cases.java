@@ -98,7 +98,7 @@ final class HxAcDoorOnly1115Cases {
 
     private static void same(Session c, String a) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Clear Door Only is cheat-only");
+            c.skipLegit("legit jar: Auto Clear Door Only is cheat-only");
             return;
         }
         SameTick.Act act = switch (a) {
@@ -151,7 +151,7 @@ final class HxAcDoorOnly1115Cases {
 
     private static void rerun(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Clear Door Only is cheat-only");
+            c.skipLegit("legit jar: Auto Clear Door Only is cheat-only");
             return;
         }
         BlockPos door = null;

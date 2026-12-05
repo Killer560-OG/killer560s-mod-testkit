@@ -697,7 +697,7 @@ public class InstaClearTests implements FabricClientGameTest {
      * The F7 this case runs on (98-sim-insta-clear-live), pinned 2026-10-06 from a passing run: map path S=End -> T=Dome,
      * 9 tiles apart, and both paths land in 4+ rooms on the way. null plans a random one. See liveCase.
      */
-    private static final String LIVE_FLOOR_CODE =
+    static final String LIVE_FLOOR_CODE =
             "MC2:CxUIRW50cmFuY2UJV2F0ZXJmYWxsBUZsYWdzBUZhaXJ5BU1pbmVzBUF0bGFzBUJsb29kBU1vc3N5CVF1YWQgTGF2YQRRdWl6"
             + "CEljZSBQYXRoDkRvdWJsZSBEaWFtb25kC1dhdGVyIEJvYXJkCE5ldyBUcmFwDFJlZHN0b25lIEtleQNFbmQJT3Zlcmdyb3duA0Rp"
             + "cAtQcmlzb24gQ2VsbAREb21lDlJhcmUgT3Zlcmdyb3duABEDAQAAABAAAQAAAAICAAICAAICAAICAAICAAICAAICAAAAAAAAAAAA"

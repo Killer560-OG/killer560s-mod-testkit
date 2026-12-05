@@ -69,7 +69,7 @@ final class HxSbData1026Cases {
 
     private static void autoGfsGate(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto GFS is cheat-only");
+            c.skipLegit("legit jar: Auto GFS is cheat-only");
             return;
         }
         try (Settings set = new Settings(c).with(BOARD, "Enabled", false)

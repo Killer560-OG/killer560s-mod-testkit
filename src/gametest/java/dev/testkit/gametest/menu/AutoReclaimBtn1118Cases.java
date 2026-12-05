@@ -113,7 +113,7 @@ final class AutoReclaimBtn1118Cases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: the Reclaim Menu buttons do not exist");
+            c.skipLegit("legit jar: the Reclaim Menu buttons do not exist");
             return;
         }
         String key = c.onClient(mc -> (String) Mod.staticCall("storageoverlay.StorageOverlayFeature", "storageKeyForTitle",
@@ -163,7 +163,7 @@ final class AutoReclaimBtn1118Cases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: the Reclaim Menu buttons do not exist");
+            c.skipLegit("legit jar: the Reclaim Menu buttons do not exist");
             return;
         }
         String key = c.onClient(mc -> (String) Mod.staticCall("storageoverlay.StorageOverlayFeature", "storageKeyForTitle",
@@ -189,7 +189,7 @@ final class AutoReclaimBtn1118Cases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: the Reclaim Menu buttons do not exist");
+            c.skipLegit("legit jar: the Reclaim Menu buttons do not exist");
             return;
         }
         String key = c.onClient(mc -> (String) Mod.staticCall("storageoverlay.StorageOverlayFeature", "storageKeyForTitle",

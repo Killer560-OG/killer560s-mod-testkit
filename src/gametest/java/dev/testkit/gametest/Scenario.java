@@ -88,10 +88,12 @@ public final class Scenario {
      * minute or so after the start; its ERROR twin names GrimAC and is already exempt, this INFO line does not). It
      * failed 1025-blink-shot-lever on 2026-10-25 as "anticheat flagged 1 time(s)" with no check named.
      */
+    /** The server JVM's authlib "Minecraft Services Discovery" thread logs a WARN plus a stack line ("Failed to connect", mcs-discovery) when it cannot reach the offline test hub; it races the measurement window (airborne-flag-1130: 1125-hx-airborne-start-same-tp "flagged 2"). Not an anticheat line. */
     private static final String[] FLAG_EXEMPT = {"verbose enabled", "verbose is now", "alerts enabled",
             "alerts is now", "now receiving", "no longer receiving", "grimac", "logged in",
             "joined the game", "left the game", "made the advancement", "[testkit]", "packetevents", "[hx] ",
-            "failed to check latest version"};
+            "failed to check latest version",
+            "services discovery", "mcs-discovery"};
 
     /** A flag line the owner accepted for the running case (set inside that case's body, reset by Session.runCase). */
     public static volatile java.util.function.Predicate<String> acceptedFlag;
@@ -261,10 +263,10 @@ public final class Scenario {
     }
 
     /** Case names (prefixes) of features that exist only in the cheat build: Blink, Zero Ping Etherwarp, Inventory Walk, AP3, Breaker Aura. 1115-termclose-stillhold: StillHold only holds with the Blink send hook (noteLeft), so no close is ever held on legit. */
-    private static final List<String> CHEAT_ONLY = List.of("1118-ui-imap-hudclick", "1121-apmenu-", "99-sim-im", "1025-blink-", "1026-blink-", "1027-blink-", "1105-blink-", "1111-blink-",
+    private static final List<String> CHEAT_ONLY = List.of("1202-ac-doorface", "1201-sim-clearwitherdoors", "1118-ui-imap-hudclick", "1203-sim-acwait-arrive", "1129-sim-trap-", "1121-apmenu-", "99-sim-im", "1025-blink-", "1026-blink-", "1027-blink-", "1105-blink-", "1111-blink-",
             "1026-ap3-blink-", "1027-ap3-blink-", "1110-ap3-stopwatch-", "1025-invwalk-", "1025-zpew-", "1027-zpew", "1105-zpew-",
             "1111-zpew", "1025-lcew-", "63-ap3-", "1018-ap3-", "1022-ap3-", "1026-ap3-", "1027-ap3-", "1018-breaker-fairy", "62-argrim-1111-archarge",
-            "1117-ac-hype-", "1111-blinktp-", "1112-ap3-", "1112-blink-", "1112-viewhold", "1110-align12-", "1112-align12-", "62-argrim-", "1105-same-breaker", "1105-ap3-", "1101-ap3-", "1109-ap3-", "1027-iw-", "1105-iw-", "1108-iw-", "1114-drillswap-", "1115-acslow-", "1115-acslow2-", "93-solve-waterboard-chest-locked", "1115-same-waterchest-", "1115-ap3-", "1115-termclose-stillhold", "1118-termclose-serverclosed", "96-ar-", "1110-blink-breaker-gap-", "1115-ac-dooronly-", "1020-sim-ac-keyroom", "1116-ap3-", "1116-same-i4terror-", "1113-witherpick", "1119-queueleap-", "1118-hx-mapcycler-loop", "1118-sim-mapcycler", "1121-sim-trap-routes", "1122-sim-trapstart", "1123-sim-trap-secrets", "1123-sim-trap-addnodes", "1123-sim-trap-editnodes", "1122-sim-ap-door-", "1122-hx-doorprime-", "1122-sim-ac-witherkey-", "1122-sim-ap-witherkey-", "1122-sim-ac-killplan", "1127-sim-ac-hypehops", "1124-sim-ac-presneak", "1125-sim-ac-searchtick", "1125-sim-ac-warmyield", "1125-sim-ac-nearprime","1120-sim-fastleap", "1124-same-i3leap-");
+            "1117-ac-hype-", "1111-blinktp-", "1112-ap3-", "1112-blink-", "1112-viewhold", "1110-align12-", "1112-align12-", "62-argrim-", "1105-same-breaker", "1105-ap3-", "1101-ap3-", "1109-ap3-", "1027-iw-", "1105-iw-", "1108-iw-", "1114-drillswap-", "1115-acslow-", "1115-acslow2-", "93-solve-waterboard-chest-locked", "1115-same-waterchest-", "1115-ap3-", "1115-termclose-stillhold", "1118-termclose-serverclosed", "96-ar-", "1110-blink-breaker-gap-", "1115-ac-dooronly-", "1020-sim-ac-keyroom", "1116-ap3-", "1116-same-i4terror-", "1113-witherpick", "1119-queueleap-", "1118-hx-mapcycler-loop", "1118-sim-mapcycler", "1121-sim-trap-routes", "1122-sim-trapstart", "1123-sim-trap-secrets", "1123-sim-trap-addnodes", "1123-sim-trap-editnodes", "1122-sim-ap-door-", "1122-hx-doorprime-", "1122-sim-ac-witherkey-", "1122-sim-ap-witherkey-", "1122-sim-ac-killplan", "1127-sim-ac-hypehops", "1203-sim-ac-giveup-places", "1124-sim-ac-presneak", "1125-sim-ac-searchtick", "1125-sim-ac-warmyield", "1125-sim-ac-nearprime","1120-sim-fastleap", "1124-same-i3leap-");
 
     /** On a legit jar a cheat-only case is one SKIP row (the only {@code *-legit-absent} case tests that absence and still runs). */
     public static boolean legitSkip(String name) {

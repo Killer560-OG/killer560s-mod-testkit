@@ -36,8 +36,10 @@ final class GoBackWeigh1127Cases {
         return cand("SECRET", room, gain, travel + 1.0 + PER_NODE * nodes);
     }
 
+    /** A go-back as Autopilot prices it: trip + its work, here 1 s + every missed node (since ap-adaptive-estimates-1129 the
+     *  work is the missed nodes' own costs, autoroutes.RouteTimes). */
     private static Object goBack(String room, double gain, double travel, int missedNodes) {
-        return Mod.staticCall(P, "goBack", room, gain, travel, missedNodes, PER_NODE, false, -1);
+        return Mod.staticCall(P, "goBack", room, gain, travel, 1.0 + PER_NODE * missedNodes, false, -1);
     }
 
     private static Object travel(Map<String, Double> at) {

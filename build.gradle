@@ -466,6 +466,13 @@ loom {
 			// The Hx RPC bridge (dev.testkit.server.hx.HxBridge) listens on loopback here. Copied into the launch
 			// spec by writeTestServerLaunch, so a gametest-started server gets it too.
 			vmArg "-Dtestkit.hx.port=${hxPort}"
+			// authlib fetches the Minecraft Services public keys at login even with online-mode=false, and a hung fetch kept the client
+			// from joining (2026-11-30, four checkouts at 01:07). Point its discovery host at the local HTTP fake port (server port + 6), where
+			// nothing listens outside a case: the fetch is refused at once and never waits on the internet.
+			String extraJvm = String.valueOf(project.findProperty("testServerJvmArgs") ?: "").trim()
+			if (!extraJvm.contains("minecraft.api.discovery.host")) vmArg "-Dminecraft.api.discovery.host=http://127.0.0.1:${serverPort + 6}/mcs-discovery"
+			// -PtestServerJvmArgs="-Dx=y@@-Dz=w" adds server JVM flags (separated by @@, like -PclientJvmArgs: run-scenario.ps1 passes -Extra through Start-Process, which splits a value at a space); a -Dminecraft.api.discovery.host here replaces the default (the proof of the fix points it at the real host behind a black-hole proxy).
+			extraJvm.split(/\s+|@@/).findAll { it }.each { vmArg it }
 		}
 	}
 }
@@ -618,6 +625,30 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 		logger.lifecycle("Test client volume set to ${volume}")
 	}
 
+	// Video runs (-PvideoOut) use his video settings (killer560 11-30): FOV 100, view bobbing off and his Faithful 32x pack
+	// (copied read-only from his 26.3 instance, which is never written). Normal runs are untouched.
+	doFirst {
+		if (project.hasProperty("videoOut")) {
+			def runDir = file("build/run/clientGameTest")
+			def pack = "Faithful 32x - 26.3.zip"
+			def src = new File(System.getProperty("user.home"), "AppData/Roaming/PrismLauncher/instances/26.3/minecraft/resourcepacks/" + pack)
+			def options = new File(runDir, "options.txt")
+			def keep = (options.exists() ? options.readLines() : []).findAll { !it.startsWith("fov:") && !it.startsWith("bobView:") && !it.startsWith("resourcePacks:") && !it.startsWith("gamma:") }
+			def packs = '["vanilla"]'
+			if (src.exists()) {
+				new File(runDir, "resourcepacks").mkdirs()
+				java.nio.file.Files.copy(src.toPath(), new File(runDir, "resourcepacks/" + pack).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+				packs = '["vanilla","file/' + pack + '"]'
+			}
+			options.text = (keep + ["fov:0.75", "bobView:false", "gamma:1.0", "resourcePacks:" + packs]).join(System.lineSeparator()) + System.lineSeparator()
+			logger.lifecycle("Video options: fov 100, bobView off, resourcePacks " + packs)
+			// full bright for the footage (killer560 11-30): the mod's own Fullbright switch plus the brightness slider at max
+			def fb = new File(runDir, "config/killer560/interface/fullbright/killer560smod-fullbright.json")
+			fb.parentFile.mkdirs()
+			fb.text = '{"enabled":true}'
+		}
+	}
+
 	doFirst {
 		// Default: windowScreen from the machine configuration ("auto" lets the placer pick the monitor itself).
 		def where = (project.findProperty("testWindow") ?: machineWindowScreen).toString().trim()
@@ -709,7 +740,7 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 	// 1104-sim-spawnload: -PspawnloadReps=N rounds (default 3).
 	["fullclearRuns", "fullclearCode", "fullclearOut", "fullclearMobs", "fullclearCodes", "fullclearPlan", "fullclearNoTraps", "acCode",
 	 "acsCodes", "acsRuns", "acsMobs", "acsHp", "acsWalk", "acsHype", "acsHypeWeapon", "acsWeapon", "acsMinutes", "fullclearLive",
-	 "fullclearLiveHp", "mobfloorCode", "mobfloorWeapon", "mobfloorMinutes", "fullclearMobFloor", "spawnloadReps", "doorPin"].each { k ->
+	 "fullclearLiveHp", "fullclearEntity", "fullclearReveal", "fullclearPredict", "mobfloorCode", "mobfloorWeapon", "mobfloorMinutes", "fullclearMobFloor", "spawnloadReps", "doorPin", "acpFloors", "acpModes"].each { k ->
 		if (project.hasProperty(k)) {
 			systemProperty "testkit.${k}", project.property(k)
 		}
@@ -785,7 +816,7 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 	// and/or Ice Fill's negative control before the auto plays, plus a mistake forced mid-section while it plays
 	// (sections 1 and 2 by default, or -PicefillBreaks=2):  -PicefillControl=true
 	// 97-sim-roomspawn: -ProomspawnOnly=first,rooms,goto  -ProomspawnRooms="Altar,Market"
-	["serverStallMs", "serverStallEvery", "netStallMs", "icefillControl", "icefillBreaks", "floorRepeat", "multiBreakRepeat", "rbRepeat", "iwRepeat",
+	["serverStallMs", "serverStallEvery", "netStallMs", "icefillControl", "icefillBreaks", "floorRepeat", "multiBreakRepeat", "rbRepeat", "iwRepeat", "beamsExitRepeat",
 	 "roomspawnOnly", "roomspawnRooms", "roomspawnFloors", "pathoptRooms", "nametagShots", "nametagShotsOnly",
 	 "videoOut", "pathlandFloors", "pathlandSeed", "paintedScene", "paintedFrames", "paintedFps", "perfWorldTicks", "perfWorldRounds"].each { p ->
 		if (project.hasProperty(p)) {
@@ -1021,6 +1052,44 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 				into target
 			}
 			logger.lifecycle("Seeded client config from ${seed}")
+		}
+	}
+}
+
+// -PclientLaunchSpec=<file> (tknodaemon-1201): runClientGameTest does all its usual work (compile, server staging, run dir
+// wipe, every doFirst above) and then, in place of starting the client, writes the exact command line, working directory
+// and the environment it would have added to <file> as JSON and stops. run-scenario.ps1 (KM_NODAEMON=1) starts that java
+// itself, so the Gradle daemon is idle (and reusable by the next run) for the whole client run instead of busy holding
+// ~1.7 GB. The spec action is put right before the task's own exec action, so it sees every doFirst's result.
+if (project.hasProperty("clientLaunchSpec")) {
+	def specFile = file(project.property("clientLaunchSpec").toString())
+	gradle.taskGraph.whenReady {
+		tasks.matching { it.name == "runClientGameTest" }.each { t ->
+			def acts = t.actions
+			int at = acts.findIndexOf { it.respondsTo("getDisplayName") && it.displayName.startsWith("Execute exec") }
+			if (at < 0) {
+				throw new GradleException("-PclientLaunchSpec: no exec action on runClientGameTest (" + acts.collect { it.class.name }.join(", ") + ")")
+			}
+			acts.add(at, { task ->
+				// What Loom's AbstractRunTask.exec() sets just before it starts the client: the run dir as working dir, its
+				// environment, and the classpath (none when it goes in Loom's @argfile, which allJvmArgs already names).
+				def env = [:]
+				(task.environment + task.internalEnvironmentVars.get()).each { k, v ->
+					if (System.getenv(k.toString()) != v?.toString()) env[k.toString()] = v?.toString()
+				}
+				def exe = task.javaLauncher.present ? task.javaLauncher.get().executablePath.asFile.absolutePath
+						: (task.executable ?: org.gradle.internal.jvm.Jvm.current().javaExecutable.absolutePath)
+				def cl = [exe] + task.allJvmArgs
+				if (!task.useArgFile.get()) cl += ["-cp", task.internalClasspath.asPath]
+				cl += [task.mainClass.get()] + task.args + task.argumentProviders.collectMany { it.asArguments() as List }
+				def runDir = task.internalRunDir.get().asFile
+				runDir.mkdirs()
+				def spec = [commandLine: cl, workingDir: runDir.absolutePath, env: env]
+				specFile.parentFile.mkdirs()
+				specFile.setText(groovy.json.JsonOutput.toJson(spec), "UTF-8")
+				logger.lifecycle("Client launch spec written to ${specFile}; not starting the client here")
+				throw new StopExecutionException()
+			} as Action)
 		}
 	}
 }

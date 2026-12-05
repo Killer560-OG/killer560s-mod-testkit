@@ -41,6 +41,10 @@ import java.util.Map;
  *       joins at place 0 and pushes every run one place later. Every old run keeps its own state at its new place, the
  *       new head takes no memory and reads unclaimed. With 28 old runs (page 1 full) the old matcher gave shift 0 28
  *       votes against 27 (the new head paired with run 0), so every run took its successor's state.</li>
+ *   <li>1129 (croesus-unseen-1129, killer560 2026-11-29: "it shows those chests as unseen even though i opened them the
+ *       other day"): his real record (names anonymized): 26 runs Auto Croesus claimed a day before, then new runs push
+ *       them along until four of them sit on page 2 behind a page 1 of new runs only. Every claimed run keeps its own
+ *       memory; before the fix those four read "not looked at", and stayed so on every later read.</li>
  * </ul>
  */
 final class CroesusTrackCases {
@@ -62,6 +66,10 @@ final class CroesusTrackCases {
             newRunFront(c, 27, true);
             newRunFront(c, 28, false);
             newRunFront(c, 28, true);
+        });
+        MenuSuite.test(s, "1129-menu-croesus-pushed-page", c -> {
+            pushedPage(c, true);
+            pushedPage(c, false);
         });
     }
 
@@ -525,6 +533,155 @@ final class CroesusTrackCases {
                 all &= checked[step] == Math.min(per, heads - readOrder[step] * per);
             }
             c.check(all, variant + ": heads checked " + java.util.Arrays.toString(checked));
+            c.check(bad.length() == 0, variant + ": " + bad);
+        }
+    }
+
+    /**
+     * 1129: his record of 11-29 22:45 (killer560s-mod-logs/croesus-unseen-1129-state.md), players renamed. The 26 runs
+     * Auto Croesus claimed on 11-28 18:01, as {sig, claimed chest, expiry in minutes from now} in list order.
+     * {@code replay}: the file as it was before his 11-29 18:05 read (runs at places 0..25, last seen a day before); read
+     * page 1 with 24 new runs in front (runs 0..3 at places 24..27), 4 h 40 min pass, then page 1 holds 28 new runs only
+     * (9 more joined) and page 2 has 5 new runs, runs 0..3 at places 33..36 and runs 4..22 at 37..55; read page 1, page 2,
+     * page 2 again, page 1 again. Not {@code replay}: his file as saved at 22:45 (runs 0..3 at places 24..27 seen 4 h 40
+     * min ago, runs 4..22 at 37..55 seen a minute ago), the same second set of pages. Every claimed head must carry its
+     * own run (state opened, its id); the new heads read unclaimed and take no memory.
+     */
+    static void pushedPage(Session c, boolean replay) throws Exception {
+        final int per = HEAD_SLOTS.length;
+        final long min = 60_000L;
+        String ma = "Master Mode The Catacombs|Floor VII|Alpha: Berserk (44)|Bravo: Healer (40)";
+        String mb = "Master Mode The Catacombs|Floor VII|Charlie: Mage (40)|Delta: Tank (45)";
+        String f1 = "The Catacombs|Floor VII|Charlie: Archer (40)|Echo: Berserk (41)";
+        String f2 = "The Catacombs|Floor VII|Charlie: Archer (40)|Foxtrot: Tank (50)";
+        String f3 = "The Catacombs|Floor VII|Golf: Tank (49)|Hotel: Archer (50)";
+        String f3b = "The Catacombs|Floor VII|Golf: Berserk (43)|Hotel: Archer (50)";
+        String f5 = "The Catacombs|Floor VII|Hotel: Archer (50)|Charlie: Tank (40)";
+        String f4 = "The Catacombs|Floor VII|India: Tank (50)|Hotel: Berserk (50)";
+        Object[][] his = {
+                {ma, "Diamond", 2536}, {ma, "Bedrock", 2536}, {mb, "Bedrock", 2536}, {f1, "Gold", 2296},
+                {f1, "Wood", 2297}, {f1, "Wood", 2268}, {f2, "Wood", 2268}, {f2, "Bedrock", 2268}, {f2, "Wood", 2297},
+                {f3, "Emerald", 1608}, {f3, "Wood", 1577}, {f3, "Obsidian", 1608}, {f3, "Gold", 1608},
+                {f3, "Obsidian", 1577}, {f3b, "Bedrock", 1577}, {f5, "Obsidian", 1577}, {f5, "Diamond", 1548},
+                {f4, "Bedrock", 108}, {f4, "Wood", 108}, {f4, "Wood", 137}, {f4, "Gold", 137}, {f4, "Gold", 108},
+                {f4, "Bedrock", 77}, {f4, "Wood", 77}, {f4, "Bedrock", 77}, {f4, "Wood", 78}};
+        long now = System.currentTimeMillis();
+        long pause = 280 * min; // 18:05 to 22:45
+        JsonArray runs = new JsonArray();
+        for (int o = 0; o < his.length; o++) {
+            JsonObject r = new JsonObject();
+            r.addProperty("id", "testkit-1129-" + o);
+            r.addProperty("sig", (String) his[o][0]);
+            r.addProperty("expiresAt", now + (int) his[o][2] * min);
+            r.addProperty("tolMs", HOUR);
+            // Saved at 22:45: 0..3 where the 18:05 read left them, 4..22 where 22:45's page 2 read found them, 23..25
+            // where 18:05 moved them (page 3 now, not read).
+            int order = replay ? o : o < 4 ? o + 24 : o < 23 ? o + 33 : o + 24;
+            r.addProperty("order", order);
+            r.addProperty("seenAt", replay ? now - DAY : o < 4 ? now - pause : o < 23 ? now - min : now - DAY - pause);
+            JsonObject chests = new JsonObject();
+            chests.addProperty("OBSIDIAN", 100_000L);
+            r.add("chests", chests);
+            r.addProperty("claimType", ((String) his[o][1]).toUpperCase(java.util.Locale.ROOT));
+            r.addProperty("claimKeyed", false);
+            r.addProperty("claimAt", now - DAY - 2 * min);
+            runs.add(r);
+        }
+        // The new runs, newest first, none opened: 9 joined after 18:05 ("2d 20h"), then the 24 before it.
+        String fresh = "The Catacombs|Floor VII|Juliett: Archer (50)|Kilo: Tank (48)";
+        List<Integer> newer = new java.util.ArrayList<>();
+        for (int i = 0; i < 9; i++) {
+            newer.add(68 * 60);
+        }
+        for (int i = 0; i < 24; i++) {
+            newer.add(i < 4 ? 48 * 60 + 30 : i < 16 ? 47 * 60 + 30 : 46 * 60 + 30);
+        }
+        // A page as Croesus shows it with {@code joined} new runs in front of run 0 (the oldest 'joined' of the newer ones).
+        java.util.function.BiFunction<Integer, Integer, JsonObject> page = (pg, joined) -> {
+            Map<Integer, JsonObject> heads = new LinkedHashMap<>();
+            for (int i = 0; i < per; i++) {
+                int place = pg * per + i;
+                int old = place - joined;
+                if (old < 0) {
+                    int ni = place + (newer.size() - joined);
+                    heads.put(HEAD_SLOTS[i], realHead(fresh, "§cNo chests opened yet!", expiry(newer.get(ni) * min)));
+                } else if (old < his.length) {
+                    heads.put(HEAD_SLOTS[i], realHead((String) his[old][0], "§7Opened Chest: §6" + his[old][1],
+                            expiry((int) his[old][2] * min)));
+                }
+            }
+            Map<Integer, JsonObject> slots = new LinkedHashMap<>(heads);
+            slots.put(49, FlipCroesusCases.item("minecraft:barrier", "§cClose"));
+            Map<Integer, JsonObject> on = new LinkedHashMap<>();
+            heads.keySet().forEach(k -> on.put(k, new JsonObject()));
+            JsonObject m = FlipCroesusCases.menu("(" + (pg + 1) + "/3) Croesus", 6, slots, on);
+            m.addProperty("fill", false);
+            return m;
+        };
+        String variant = replay ? "replay from 11-28" : "his file as saved";
+        try (AutoCloseable w = CroesusStableCases.world(c)) {
+            Path p = c.onClient(mc -> runFile());
+            JsonObject file = new JsonObject();
+            file.add("runs", runs);
+            Files.createDirectories(p.getParent());
+            drainRunsWriter(); // a save queued by the reset must not land on top of the fixture
+            Files.writeString(p, file.toString(), StandardCharsets.UTF_8);
+            c.ctx().runOnClient(mc -> Mod.staticCall("croesus.ChestProfitFeature", "reloadRunMemoryForTest"));
+            StringBuilder bad = new StringBuilder();
+            int checkedHeads = 0;
+            int own = 0;
+            // {page, runs joined in front of run 0}
+            List<int[]> reads = new java.util.ArrayList<>();
+            if (replay) {
+                reads.add(new int[]{0, 24});
+            }
+            reads.add(new int[]{0, 33});
+            reads.add(new int[]{1, 33});
+            reads.add(new int[]{1, 33});
+            reads.add(new int[]{0, 33});
+            for (int step = 0; step < reads.size(); step++) {
+                int pg = reads.get(step)[0];
+                int joined = reads.get(step)[1];
+                if (replay && step == 1) {
+                    pushSightingsBack(c, pause);
+                }
+                MenuKit.show(c, page.apply(pg, joined));
+                MenuKit.awaitScreen(c, "(" + (pg + 1) + "/3) Croesus", 100);
+                c.ctx().getInput().setCursorPos(2, 2);
+                c.ctx().waitTicks(8);
+                byte[] st = c.onClient(mc -> (byte[]) Mod.staticCall("croesus.ChestProfitFeature", "runStatesForTest"));
+                Map<Integer, String> idBySlot = c.onClient(mc -> {
+                    Map<Integer, String> ids = new java.util.HashMap<>();
+                    Map<?, ?> bySlot = (Map<?, ?>) Mod.field("croesus.ChestProfitFeature", "runBySlot");
+                    bySlot.forEach((k, v) -> ids.put((Integer) k, (String) Mod.field(v, "id")));
+                    return ids;
+                });
+                String label = "read " + (step + 1) + " (page " + (pg + 1) + ")";
+                for (int i = 0; i < per; i++) {
+                    int old = pg * per + i - joined;
+                    if (old >= his.length) {
+                        continue;
+                    }
+                    byte got = HEAD_SLOTS[i] < st.length ? st[HEAD_SLOTS[i]] : -1;
+                    String gotId = idBySlot.get(HEAD_SLOTS[i]);
+                    byte want = old < 0 ? (byte) 1 : (byte) 3;
+                    String wantId = old < 0 ? null : "testkit-1129-" + old;
+                    checkedHeads++;
+                    if (wantId != null && wantId.equals(gotId)) {
+                        own++;
+                    }
+                    if ((got != want || !java.util.Objects.equals(gotId, wantId)) && bad.length() < 700) {
+                        bad.append(label).append(" place ").append(pg * per + i).append(" state ").append(got)
+                                .append(" run ").append(gotId).append(" want ").append(want).append(" run ")
+                                .append(wantId).append("; ");
+                    }
+                }
+            }
+            c.note(String.format("%s: %d reads, %d heads checked, %d claimed heads carried their own run", variant,
+                    reads.size(), checkedHeads, own));
+            // Premise: every read drew all 28 heads, and claimed runs were judged on page 2 (the matcher acted).
+            c.check(checkedHeads == reads.size() * per && own >= 2 * 23, variant + ": heads checked " + checkedHeads
+                    + ", own runs " + own);
             c.check(bad.length() == 0, variant + ": " + bad);
         }
     }

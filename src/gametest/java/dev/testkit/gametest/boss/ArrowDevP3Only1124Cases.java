@@ -62,7 +62,7 @@ final class ArrowDevP3Only1124Cases {
 
     private static void trigger(Session c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Trigger Bot to gate");
+            c.skipLegit("legit jar: no Trigger Bot to gate");
             return;
         }
         String cfg = BossTriggerDelayCases.AA_CFG;
@@ -117,7 +117,7 @@ final class ArrowDevP3Only1124Cases {
 
     private static void aura(Session c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Aura to gate");
+            c.skipLegit("legit jar: no Aura to gate");
             return;
         }
         String cfg = BossTriggerDelayCases.AA_CFG;

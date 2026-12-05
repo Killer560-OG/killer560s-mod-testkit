@@ -28,7 +28,7 @@ final class ManaResetCases {
     }
 
     private static boolean held() {
-        return ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(FEATURE, "manaTooLowForAotv"));
+        return ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(FEATURE, "manaTooLowForAotv", (Object) net.minecraft.world.item.ItemStack.EMPTY));
     }
 
     private static long manaNow() {
@@ -58,5 +58,38 @@ final class ManaResetCases {
         c.check("leaving the world clears the hold", !held(), "manaNow " + manaNow());
         c.eq("leaving the world forgets the figure", -1L, manaNow());
         c.note("NOT ENOUGH MANA and a 20/500 figure each held the etherwarp in their own world; both world changes cleared it");
+    }
+
+    private static net.minecraft.world.item.ItemStack aotv(int sneakCost) {
+        net.minecraft.world.item.ItemStack st = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD);
+        st.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(java.util.List.of(
+                Component.literal("Ability: Instant Transmission  RIGHT CLICK"), Component.literal("Mana Cost: 23"),
+                Component.literal("Ability: Ether Transmission  SNEAK RIGHT CLICK"), Component.literal("Mana Cost: " + sneakCost))));
+        return st;
+    }
+
+    private static boolean heldWith(net.minecraft.world.item.ItemStack st) {
+        return ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(FEATURE, "manaTooLowForAotv", (Object) st));
+    }
+
+    /** 2026-12-01 Auto Clear: the real Ether Transmission cost was 90 (not 50) and the bar lagged, so three warps went on one
+     *  stale 204 and the third was refused. The gate reads the cost from the lore and counts the uses sent since the bar. */
+    static void loreCost(LogicCase c) {
+        net.minecraft.world.item.ItemStack st = aotv(90);
+        c.eq("the sneak ability's cost is read from the lore", 90L, (Long) Mod.staticCall(FEATURE, "abilityCost", st, true));
+        c.eq("the plain ability's cost is read from the lore", 23L, (Long) Mod.staticCall(FEATURE, "abilityCost", st, false));
+        ctx.runOnClient(mc -> Mod.staticCall(FEATURE, "resetManaReading"));
+        actionBar("§c900/900❤     §b80/500✎ Mana");
+        c.check("80 mana is short of a 90 warp (the old fixed 50 let it go)", heldWith(st));
+        actionBar("§c900/900❤     §b204/500✎ Mana");
+        c.check("204 mana covers one 90 warp", !heldWith(st));
+        ctx.runOnClient(mc -> Mod.staticCall(FEATURE, "onUseSent", st, true));
+        c.check("one warp sent, 114 left: the next goes", !heldWith(st));
+        ctx.runOnClient(mc -> Mod.staticCall(FEATURE, "onUseSent", st, true));
+        c.check("two warps sent before the bar moved, 24 left: the third is held", heldWith(st));
+        actionBar("§c900/900❤     §b150/500✎ Mana");
+        c.check("a new bar figure replaces the estimate", !heldWith(st));
+        ctx.runOnClient(mc -> Mod.staticCall(FEATURE, "resetManaReading"));
+        c.note("90 read from the lore; the third warp on a stale 204 is held");
     }
 }

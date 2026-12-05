@@ -31,10 +31,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/croesus/DungeonChestValuer.java",
-      "line": 94
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/croesus/DungeonChestValuer.java", "line": 94, "anchor": "private static final Pattern COST"},
     "verifiedBy": "regex",
     "notes": "RUN_VIEW_TITLE (:94); chest heads named by CHEST_NAME (:95) in slots 0-27 with a 'Contents' lore block; fromLore (:183-224) reads Contents ... '' / Cost, '<n> Coins' (COST :96), FREE, ESSENCE (:97)."
   },
@@ -45,10 +42,7 @@
       "title": "Chest",
       "rows": 3
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/autoclosechest/AutoCloseChestFeature.java",
-      "line": 30
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/autoclosechest/AutoCloseChestFeature.java", "line": 33, "anchor": "public final class AutoCloseChestFeature {"},
     "verifiedBy": "regex",
     "notes": "SECRET_CHEST_TITLES (:30): a plain 'Chest' of a GENERIC_9xN type, closed unopened inside a dungeon."
   },
@@ -85,10 +79,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/spiritleap/SpiritLeapOverlayFeature.java",
-      "line": 94
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/spiritleap/SpiritLeapOverlayFeature.java", "line": 97, "anchor": "private static volatile List<com.killer560.hub.livemap.LeapMapView.Head> lastHeads"},
     "verifiedBy": "regex",
     "notes": "Exact title (:94, QUOI's equalsOneOf); teammates are player heads whose stripped name ends in the IGN (IGN :40). Names carry rank colors mid-name like Hypixel's. A click on a head closes the menu (the leap)."
   },
@@ -129,10 +120,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/partyfinder/PartyFinderParser.java",
-      "line": 21
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/partyfinder/PartyFinderParser.java", "line": 21, "anchor": "public static final String CATACOMBS_GATE_TITLE"},
     "verifiedBy": "regex",
     "notes": "CATACOMBS_GATE_TITLE (:21); class items named exactly a class (dungeonclass/ClassSelectionOverlay.java:38, alias 'berserk' :137); slot 45 lore CURRENTLY_SELECTED (PartyFinderParser.java:39, GATE_CLASS_SLOT :23). Item TYPES and any display name the mod does not match are testkit placeholders (the mod does not read them)."
   },
@@ -159,10 +147,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/partyfinder/PartyFinderParser.java",
-      "line": 20
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/partyfinder/PartyFinderParser.java", "line": 20, "anchor": "public static final String PARTY_FINDER_TITLE"},
     "verifiedBy": "regex",
     "notes": "PARTY_FINDER_TITLE (:20); lore TYPE (:25), FLOOR (:26), member lines USER_ROLE (:35, leading space), read from player heads in slots 0-45."
   }

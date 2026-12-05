@@ -34,7 +34,11 @@ import java.util.function.Supplier;
  * real mouse drag draws a red pen stroke, a pixelate box and a text are added, Undo / Redo move the counts, Save As Copy
  * writes name-edited.png at the cropped size with the drawn pixels changed and the original byte-identical, a second Save As
  * Copy takes the next name and leaves the first alone, Copy puts the cropped PNG on the (fake) clipboard, Esc with unsaved
- * edits asks once, and closing releases the preview texture.
+ * edits asks once, and closing releases the preview texture. Part 3 (shotedit2-1129, killer560 11-29): the top bar is symbols with
+ * hover names and no Crop button; crop is a real drag of an edge or corner handle with the pen selected (undoable, widens
+ * again), a drag elsewhere draws; Rotate left / right through their buttons turn the size, the crop and a drawn line (saved
+ * PNG checked pixel by pixel for the clockwise orientation) and undo; rename through the name box: refused names and an
+ * existing name change nothing, Enter renames, the old chat name still resolves and later saves use the new name.
  */
 final class ScreenshotEdit1126Cases {
 
@@ -122,16 +126,34 @@ final class ScreenshotEdit1126Cases {
         });
     }
 
-    private static void pressButton(UiCase c, Screen s, String label) {
+    /** The editor widget whose hover text starts with {@code tip} (the editor keeps its tooltips in a widget map). */
+    @SuppressWarnings("unchecked")
+    private static AbstractWidget byTip(UiCase c, Screen s, String tip) {
         AbstractWidget hit = null;
-        for (var child : s.children()) {
-            if (child instanceof AbstractWidget w && ModScreenDriver.label(w).equals(label)) {
-                hit = w;
+        for (var e : ((java.util.Map<AbstractWidget, String>) Mod.field(s, "tips")).entrySet()) {
+            if (e.getValue().startsWith(tip)) {
+                hit = e.getKey();
             }
         }
-        AbstractWidget w = hit;
-        c.check(w != null, "no \"" + label + "\" button on the editor");
+        c.check(hit != null, "no widget with the hover \"" + tip + "...\" on the editor");
+        return hit;
+    }
+
+    private static void pressTip(UiCase c, Screen s, String tip) {
+        AbstractWidget w = byTip(c, s, tip);
         c.onClient(mc -> ModScreenDriver.press(w));
+    }
+
+    private static void waitIdle(UiCase c, Screen s, String what) {
+        waitUntil(c, () -> !(Boolean) Mod.call(s, "isBusy"), 300, what);
+    }
+
+    private static int[] dims(Screen s) {
+        return new int[]{(Integer) Mod.call(s, "imageWidth"), (Integer) Mod.call(s, "imageHeight")};
+    }
+
+    private static boolean red(int p) {
+        return ((p >> 16) & 0xFF) > 200 && ((p >> 8) & 0xFF) < 90 && (p & 0xFF) < 90;
     }
 
     private static void command(UiCase c, String cmd) {
@@ -249,19 +271,15 @@ final class ScreenshotEdit1126Cases {
             waitUntil(c, () -> (Boolean) Mod.call(e2, "isLoaded") && !(Boolean) Mod.call(e2, "isBusy"), 300, "the synthetic picture to load");
             c.check((Integer) Mod.call(e2, "imageWidth") == 320 && (Integer) Mod.call(e2, "imageHeight") == 200, "synthetic picture size read wrong");
 
-            // Crop with a real drag, then the Apply Crop button
-            Object cropKind = Mod.enumValue(EDIT + "$Kind", "CROP");
+            // Crop with a real drag of the top-left corner handle: no mode button, the default tool is the pen
             Object penKind = Mod.enumValue(EDIT + "$Kind", "PEN");
-            c.onClient(mc -> Mod.call(e2, "selectTool", cropKind));
-            drag(c, e2, 20, 10, 300, 190);
-            int[] cr = (int[]) Mod.field(e2, "crop");
-            c.note("crop rectangle after the drag -> " + java.util.Arrays.toString(cr));
-            c.check(cr != null && Math.abs(cr[0] - 20) <= 1 && Math.abs(cr[1] - 10) <= 1 && Math.abs(cr[2] - 300) <= 1 && Math.abs(cr[3] - 190) <= 1,
-                    "crop rectangle is " + java.util.Arrays.toString(cr));
-            pressButton(c, e2, "Apply Crop");
-            c.check((Integer) Mod.call(e2, "opCount") == 1, "Apply Crop did not add one edit");
+            c.check(Mod.call(e2, "tool") == penKind, "the editor should start on the pen, not a crop mode");
+            drag(c, e2, 0, 0, 20, 10);
+            c.check((Integer) Mod.call(e2, "opCount") == 1, "dragging the corner handle did not add one crop edit (a pen stroke instead?)");
             int[] applied = (int[]) Mod.field(e2, "appliedCrop");
-            c.check(applied != null && applied[2] == cr[2] - cr[0] && applied[3] == cr[3] - cr[1], "applied crop " + java.util.Arrays.toString(applied));
+            c.note("applied crop after the handle drag -> " + java.util.Arrays.toString(applied));
+            c.check(applied != null && Math.abs(applied[0] - 20) <= 1 && Math.abs(applied[1] - 10) <= 1 && applied[0] + applied[2] == 320 && applied[1] + applied[3] == 200,
+                    "applied crop " + java.util.Arrays.toString(applied));
             int cx = applied[0];
             int cy = applied[1];
             int cw = applied[2];
@@ -385,6 +403,174 @@ final class ScreenshotEdit1126Cases {
                     && (Integer) ((java.util.concurrent.atomic.AtomicInteger) Mod.field("screenshotcopy.ScreenshotEditorScreen", "LIVE_TEXTURES")).get() == liveBefore,
                     "the texture was not released after closing the second editor");
             c.check(sha(synth).equals(synthSha), "the original synthetic file changed");
+
+            // ---- part 3 (shotedit2-1129): symbol buttons, crop with no mode button, rotate, rename ------------------------------
+            command(c, "k560screenshot edit " + SYNTH);
+            Screen e3 = current(c);
+            c.check(isEditor(e3), "the command did not open the editor for part 3");
+            waitUntil(c, () -> (Boolean) Mod.call(e3, "isLoaded") && !(Boolean) Mod.call(e3, "isBusy"), 300, "the part 3 picture to load");
+            java.util.Map<?, ?> toolButtons = (java.util.Map<?, ?>) Mod.field(e3, "toolButtons");
+            c.check(!toolButtons.containsKey(Mod.enumValue(EDIT + "$Kind", "CROP")), "the editor still has a Crop mode button");
+            c.check(toolButtons.size() == 7, "expected 7 tool buttons, found " + toolButtons.size());
+            for (var child : e3.children()) {
+                if (child instanceof AbstractWidget w) {
+                    String l = ModScreenDriver.label(w);
+                    c.check(!l.equals("Apply Crop") && !l.equals("Crop") && !l.equals("Pen") && !l.equals("Undo"), "a word button is left on the top bar: " + l);
+                }
+            }
+            for (Object w : toolButtons.values()) {
+                String l = ModScreenDriver.label((AbstractWidget) w);
+                c.check(l.length() <= 2, "tool button label is not a symbol: " + l);
+            }
+            byTip(c, e3, "Rotate left");
+            byTip(c, e3, "Rotate right");
+            byTip(c, e3, "Reset crop");
+            byTip(c, e3, "File name");
+
+            // every symbol on the bar has a real glyph in the font the buttons draw with (not the shared missing-glyph box)
+            Object fontDesc = Mod.field("net.minecraft.network.chat.FontDescription", "DEFAULT");
+            Object glyphs = c.onClient(mc -> Mod.call(mc.font, "getGlyphSource", fontDesc));
+            Object missingGlyph = c.onClient(mc -> Mod.call(glyphs, "getGlyph", 0x10FFFE));
+            c.check(missingGlyph == c.onClient(mc -> Mod.call(glyphs, "getGlyph", 0x10FFFD)) && missingGlyph != c.onClient(mc -> Mod.call(glyphs, "getGlyph", (int) 'A')),
+                    "the missing-glyph reference is not one shared glyph, so the symbol check below would mean nothing");
+            int symbols = 0;
+            for (var child : e3.children()) {
+                if (child instanceof AbstractWidget w && w != Mod.field(e3, "nameBox")) {
+                    String l = ModScreenDriver.label(w);
+                    if (!l.isEmpty() && l.length() <= 2) {
+                        symbols++;
+                        l.codePoints().forEach(cp -> c.check(c.onClient(mc -> Mod.call(glyphs, "getGlyph", cp)) != missingGlyph,
+                                "top-bar label \"" + l + "\" has no glyph (U+" + Integer.toHexString(cp) + ")"));
+                    }
+                }
+            }
+            c.note("top-bar symbol buttons checked for a real glyph -> " + symbols);
+            c.check(symbols >= 14, "expected at least 14 symbol buttons on the bar, found " + symbols);
+            c.ticks(10);
+            Path barShot = c.ctx().takeScreenshot("shotedit2-editor-bar");
+            Path shotDir = dev.testkit.gametest.Machine.logs("shotedit2-1129");
+            Files.createDirectories(shotDir);
+            Files.copy(barShot, shotDir.resolve("editor-bar.png"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+
+            // crop by dragging the right edge handle (midpoint of the right edge) with the pen selected
+            drag(c, e3, 320, 100, 300, 100);
+            c.check((Integer) Mod.call(e3, "opCount") == 1, "an edge handle drag did not make exactly one edit: " + Mod.call(e3, "opCount"));
+            int[] ap = (int[]) Mod.field(e3, "appliedCrop");
+            c.check(ap != null && ap[0] == 0 && ap[1] == 0 && Math.abs(ap[2] - 300) <= 1 && ap[3] == 200, "edge crop " + java.util.Arrays.toString(ap));
+            int cwid = ap[2];
+            // a drag away from every handle draws
+            drag(c, e3, 100, 100, 200, 100);
+            c.check((Integer) Mod.call(e3, "opCount") == 2, "a drag away from the handles did not draw");
+            c.onClient(mc -> Mod.call(e3, "undo"));
+            c.onClient(mc -> Mod.call(e3, "undo"));
+            c.check((Integer) Mod.call(e3, "opCount") == 0 && Mod.field(e3, "appliedCrop") == null, "undo did not take the crop back");
+            c.onClient(mc -> Mod.call(e3, "redo"));
+            c.check(Mod.field(e3, "appliedCrop") != null, "redo did not bring the crop back");
+            // dragging the edge back out widens it again
+            drag(c, e3, cwid, 100, 320, 100);
+            c.check(Mod.field(e3, "appliedCrop") == null || ((int[]) Mod.field(e3, "appliedCrop"))[2] == 320, "dragging the handle out did not widen the crop");
+            c.onClient(mc -> Mod.call(e3, "undo"));
+            c.check(((int[]) Mod.field(e3, "appliedCrop"))[2] == cwid, "undo of the widening did not restore the 300 crop");
+
+            // a red line, then Rotate right through its button: size swaps, the crop and the line turn with the picture
+            Object redLine = op("LINE", 0xFFFF0000, 2, new int[]{100, 100, 200, 100}, null);
+            c.onClient(mc -> Mod.call(e3, "addOp", redLine));
+            pressTip(c, e3, "Rotate right");
+            c.check(dims(e3)[0] == 200 && dims(e3)[1] == 320, "after Rotate right the size is " + dims(e3)[0] + "x" + dims(e3)[1]);
+            int[] ar = (int[]) Mod.field(e3, "appliedCrop");
+            c.check(ar != null && ar[0] == 0 && ar[1] == 0 && ar[2] == 200 && Math.abs(ar[3] - cwid) <= 1, "the crop did not turn with the picture: " + java.util.Arrays.toString(ar));
+            waitIdle(c, e3, "the rotated preview");
+            c.onClient(mc -> Mod.call(e3, "saveAsCopy"));
+            waitUntil(c, () -> !(Boolean) Mod.call(e3, "isBusy") && Mod.call(e3, "lastSaved") != null, 300, "the rotated Save As Copy");
+            Path rot = (Path) Mod.call(e3, "lastSaved");
+            made.add(rot);
+            BufferedImage ro = ImageIO.read(rot.toFile());
+            c.note("rotated copy " + rot.getFileName() + " is " + ro.getWidth() + "x" + ro.getHeight());
+            c.check(ro.getWidth() == 200 && ro.getHeight() == cwid, "rotated saved size " + ro.getWidth() + "x" + ro.getHeight());
+            // clockwise: picture point (x, y) lands at (199 - y, x)
+            int exact = 0;
+            for (int[] q : new int[][]{{3, 4}, {250, 150}, {299, 0}, {10, 199}, {120, 40}}) {
+                exact += ro.getRGB(199 - q[1], q[0]) == orig.getRGB(q[0], q[1]) ? 1 : 0;
+            }
+            c.check(exact == 5, "clockwise orientation: only " + exact + " of 5 sample pixels moved to the right place");
+            int redPx = 0;
+            for (int x = 96; x <= 102; x++) {
+                for (int y = 105; y < 195; y++) {
+                    redPx += red(ro.getRGB(x, y)) ? 1 : 0;
+                }
+            }
+            c.note("red pixels of the turned line -> " + redPx);
+            c.check(redPx >= 150, "the drawn line did not turn with the picture: " + redPx + " red pixels in the turned band");
+
+            // Rotate left twice: back to the start, then the other way (undo each too)
+            pressTip(c, e3, "Rotate left");
+            c.check(dims(e3)[0] == 320 && dims(e3)[1] == 200, "Rotate left did not undo the turn: " + dims(e3)[0] + "x" + dims(e3)[1]);
+            pressTip(c, e3, "Rotate left");
+            c.check(dims(e3)[0] == 200 && dims(e3)[1] == 320, "second Rotate left size " + dims(e3)[0] + "x" + dims(e3)[1]);
+            waitIdle(c, e3, "the preview after two left turns");
+            c.onClient(mc -> Mod.call(e3, "saveAsCopy"));
+            waitUntil(c, () -> !(Boolean) Mod.call(e3, "isBusy") && !rot.equals(Mod.call(e3, "lastSaved")), 300, "the counterclockwise Save As Copy");
+            Path ccw = (Path) Mod.call(e3, "lastSaved");
+            made.add(ccw);
+            BufferedImage lo = ImageIO.read(ccw.toFile());
+            // ops are crop (x 0..299), line, R, L, L: net one left turn, so picture point (x, y) lands at (y, 319 - x), and the crop starts at y 20
+            c.check(lo.getWidth() == 200 && lo.getHeight() == cwid, "counterclockwise saved size " + lo.getWidth() + "x" + lo.getHeight());
+            int exactL = 0;
+            for (int[] q : new int[][]{{3, 4}, {250, 150}, {299, 0}, {10, 199}, {120, 40}}) {
+                exactL += lo.getRGB(q[1], 319 - q[0] - 20) == orig.getRGB(q[0], q[1]) ? 1 : 0;
+            }
+            c.check(exactL == 5, "counterclockwise orientation: only " + exactL + " of 5 sample pixels moved to the right place");
+            c.onClient(mc -> Mod.call(e3, "undo"));
+            c.onClient(mc -> Mod.call(e3, "undo"));
+            c.onClient(mc -> Mod.call(e3, "undo"));
+            c.check(dims(e3)[0] == 320 && dims(e3)[1] == 200, "undoing the three turns left " + dims(e3)[0] + "x" + dims(e3)[1]);
+
+            // rename: a refused name, an existing name, then a good one
+            Path other = dir.resolve("k560-test-1126-other.png");
+            made.add(other);
+            ImageIO.write(orig, "png", other.toFile());
+            Object box = Mod.field(e3, "nameBox");
+            for (String bad : new String[]{"a?b", "x/y", "", "con\"x"}) {
+                c.onClient(mc -> Mod.call(box, "setValue", bad));
+                pressTip(c, e3, "Renames");
+                c.ticks(4);
+                c.check(Files.isRegularFile(synth), "a refused name \"" + bad + "\" moved the file");
+                c.check(((String) Mod.call(e3, "statusText")).length() > 0 && !((String) Mod.call(e3, "statusText")).startsWith("Renamed"), "no reason shown for \"" + bad + "\": " + Mod.call(e3, "statusText"));
+            }
+            c.onClient(mc -> Mod.call(box, "setValue", "k560-test-1126-other"));
+            pressTip(c, e3, "Renames");
+            waitIdle(c, e3, "the refused rename");
+            c.check(((String) Mod.call(e3, "statusText")).contains("already exists") && Files.isRegularFile(synth) && Files.isRegularFile(other),
+                    "an existing name was not refused: " + Mod.call(e3, "statusText"));
+            String renamed = "k560-test-1126-renamed";
+            c.onClient(mc -> Mod.call(box, "setValue", renamed));
+            c.onClient(mc -> {
+                Mod.call(e3, "setFocused", box);
+                Mod.call(box, "setFocused", true);
+                MenuACases.key((Screen) e3, InputConstants.KEY_RETURN, 0); // Enter in the box commits, like Set
+                return null;
+            });
+            waitUntil(c, () -> Files.isRegularFile(dir.resolve(renamed + ".png")), 200, "the renamed file");
+            Path moved = dir.resolve(renamed + ".png");
+            made.add(moved);
+            c.check(!Files.exists(synth) && sha(moved).equals(synthSha), "rename left the old file or changed the bytes");
+            waitIdle(c, e3, "the rename to finish");
+            c.check(((Path) Mod.field(e3, "file")).equals(moved), "the editor still points at the old name");
+            c.check(c.onClient(mc -> Mod.staticCall(EDIT, "resolve", SYNTH)) != null, "the old chat link no longer opens the renamed file");
+            Object blackLine = op("LINE", 0xFF000000, 0, new int[]{10, 10, 60, 60}, null);
+            c.onClient(mc -> Mod.call(e3, "addOp", blackLine));
+            c.onClient(mc -> Mod.call(e3, "saveAsCopy"));
+            waitUntil(c, () -> !(Boolean) Mod.call(e3, "isBusy") && Mod.call(e3, "lastSaved") != null && !ccw.equals(Mod.call(e3, "lastSaved")), 300, "Save As Copy after the rename");
+            Path afterRename = (Path) Mod.call(e3, "lastSaved");
+            made.add(afterRename);
+            c.check(afterRename.getFileName().toString().equals(renamed + "-edited.png"), "a save after the rename is named " + afterRename.getFileName());
+            c.onClient(mc -> {
+                MenuACases.key((Screen) e3, InputConstants.KEY_ESCAPE, 0);
+                MenuACases.key((Screen) e3, InputConstants.KEY_ESCAPE, 0);
+                return null;
+            });
+            c.ticks(4);
+            c.check(!isEditor(current(c)), "the part 3 editor did not close");
         } finally {
             System.clearProperty(CLIP);
             Mod.call(cfg, "setEnabled", was);
