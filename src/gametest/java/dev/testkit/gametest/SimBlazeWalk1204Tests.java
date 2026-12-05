@@ -24,6 +24,7 @@ public final class SimBlazeWalk1204Tests {
         int stillAlive;
 
         boolean blocked;
+        final List<net.minecraft.core.BlockPos> stones = new ArrayList<>();
         final boolean mustWalk;
 
         Walk(boolean mustWalk) {
@@ -41,6 +42,13 @@ public final class SimBlazeWalk1204Tests {
             dev.testkit.gametest.LogTap.onModLine = msg -> {
                 java.util.regex.Matcher m = at.matcher(msg);
                 net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+                if (!stones.isEmpty() && msg.contains("walk ended - ") && mc.level != null && mc.isSameThread()) {
+                    for (net.minecraft.core.BlockPos p : stones) {
+                        mc.level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                    }
+                    stones.clear();
+                    return;
+                }
                 if (blocked || !m.find() || mc.level == null || !mc.isSameThread()) {
                     return;
                 }
@@ -48,17 +56,43 @@ public final class SimBlazeWalk1204Tests {
                 if (!(list instanceof List<?> l) || l.isEmpty() || !(l.get(0) instanceof net.minecraft.world.entity.Entity e)) {
                     return;
                 }
-                blocked = true;
-                net.minecraft.world.phys.Vec3 aim = e.position().add(0, -1.0, 0);
-                for (double eyeY : new double[] {1.27, 1.62}) {
-                    net.minecraft.world.phys.Vec3 eye = new net.minecraft.world.phys.Vec3(Integer.parseInt(m.group(1)) + 0.5,
-                            Integer.parseInt(m.group(2)) + 1 + eyeY, Integer.parseInt(m.group(3)) + 0.5);
-                    net.minecraft.core.BlockPos p = net.minecraft.core.BlockPos.containing(eye.add(aim.subtract(eye).normalize()));
-                    if (mc.level.getBlockState(p).isAir()) {
-                        mc.level.setBlock(p, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+                blocked = place(mc, Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)),
+                        e.getBoundingBox().getCenter());
+            };
+        }
+
+        /**
+         * One stone block in the client's world on the shot from the spot's standing and sneaking eyes, placed where a step of
+         * 0.4 block to a neighbor with floor takes the standing eye's shot clear of it (a spot with none gets nothing).
+         */
+        private boolean place(net.minecraft.client.Minecraft mc, int x, int y, int z, net.minecraft.world.phys.Vec3 aim) {
+            net.minecraft.world.phys.Vec3 stand = new net.minecraft.world.phys.Vec3(x + 0.5, y + 1 + 1.62, z + 0.5);
+            net.minecraft.world.phys.Vec3 sneak = new net.minecraft.world.phys.Vec3(x + 0.5, y + 1 + 1.27, z + 0.5);
+            net.minecraft.world.phys.Vec3 dir = aim.subtract(stand).normalize();
+            int[][] steps = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            for (double t = 0.6; t < 3.0; t += 0.02) {
+                net.minecraft.core.BlockPos c = net.minecraft.core.BlockPos.containing(stand.add(dir.scale(t)));
+                if (!mc.level.getBlockState(c).isAir() || !crosses(stand, aim, c) || !crosses(sneak, aim, c)) {
+                    continue;
+                }
+                for (int[] st : steps) {
+                    net.minecraft.core.BlockPos goal = new net.minecraft.core.BlockPos(x + st[0], y + 1, z + st[1]);
+                    if (mc.level.getBlockState(goal.below()).isAir() || !mc.level.getBlockState(goal).isAir()
+                            || !mc.level.getBlockState(goal.above()).isAir() || c.equals(goal) || c.equals(goal.above())) {
+                        continue;
+                    }
+                    if (!crosses(stand.add(st[0] * 0.4, 0, st[1] * 0.4), aim, c)) {
+                        mc.level.setBlock(c, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+                        stones.add(c);
+                        return true;
                     }
                 }
-            };
+            }
+            return false;
+        }
+
+        private static boolean crosses(net.minecraft.world.phys.Vec3 from, net.minecraft.world.phys.Vec3 to, net.minecraft.core.BlockPos c) {
+            return new net.minecraft.world.phys.AABB(c).clip(from, to).isPresent();
         }
 
         @Override
