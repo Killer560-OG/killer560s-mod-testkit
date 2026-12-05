@@ -134,7 +134,9 @@ final class LeverReachAuraAct1202Cases {
             }
             c.check(hit >= 4, "Secret Aura clicked only " + hit + " of " + n + " blocks at 4.47 from the edge (the feature did not act): " + rows);
             c.check(cur.done() > 0, "his " + act + " never went in (nothing tested)");
-            c.check(act == SameTick.Act.TP || cur.both() > 0, "the aura click and his " + act + " never shared a tick: " + cur.report());
+            // an attack holds the actor for its tick, so the aura click goes apart from it (SameTick.verdict)
+            String v = act == SameTick.Act.TP ? null : cur.verdict("Secret Aura with his " + act);
+            c.check(v == null, v);
             c.check(flags.isEmpty(), "GrimAC flagged at the highest aura reach beside his " + act + ": " + flags);
         } finally {
             if (st != null) {
