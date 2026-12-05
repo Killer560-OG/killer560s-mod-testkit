@@ -9730,7 +9730,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     // SWAP moves between the Hyperion's slot (4) and 8: a swap to slots 7/8 took the weapon out of his hand for good.
                     // DIG: his left click goes in the air (the held pick is a miss over the lever), counted by its swing.
                     int every = act == dev.testkit.gametest.SameTick.Act.SWAP ? 7 : act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK
-                            || act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 5 : 3;
+                            || act == dev.testkit.gametest.SameTick.Act.USE_CLICK || act == dev.testkit.gametest.SameTick.Act.DIG ? 5 : 3;
                     boolean swap = act == dev.testkit.gametest.SameTick.Act.SWAP;
                     boolean dig = act == dev.testkit.gametest.SameTick.Act.DIG;
                     st = ctx.computeOnClient(mc -> {
