@@ -10277,8 +10277,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
         /**
          * {@code 1205-ar-pit-chest-await} (his 12-05 Pit #8: the await let go 1 tick after the landing with the chest 3.1
-         * blocks away, so the chest was missed on the first pass). Secret Aura on, Auto Secret driving, a chest 3 blocks from
-         * #2: #2 must stay until Secret Aura clicks the chest, meet its await on it and warp on, with no let-go.
+         * blocks away, so the chest was missed on the first pass: Hypixel spawns a secret chest in once he has been near it a
+         * moment). Secret Aura on, Auto Secret driving, the room database's chest spot 3 blocks from #2 and the chest placed 5
+         * ticks after the landing: #2 must stay until Secret Aura clicks it, meet its await on it and warp on, no let-go.
          */
         static void pitChestAwait(ClientGameTestContext ctx) {
             resetRoutes(ctx);
@@ -10291,13 +10292,23 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setSecretAuraEnabled", true);
             });
             clearItems(ctx);
-            setBlocks(ctx, Map.of(new int[]{11, F, 6}, Blocks.CHEST.defaultBlockState()));
             writeChain(ctx);
             try {
+                BlockPos spot = realNow(ctx, 11, F, 6);
+                ctx.runOnClient(mc -> {
+                    try {
+                        ModUnderTest.staticCall("com.killer560.hub.autosecret.AutoSecretFeature", "chestSpotsForTest",
+                                new Class<?>[]{List.class}, new Object[]{List.of(spot)});
+                    } catch (Throwable e) {
+                        println("  (no chestSpotsForTest hook: origin)");
+                    }
+                });
                 driven(ctx, true);
                 check(armChain(ctx), "the route did not start");
                 check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
                 long m = LogTap.mark();
+                ctx.waitTicks(5);
+                setBlocks(ctx, Map.of(new int[]{11, F, 6}, Blocks.CHEST.defaultBlockState()));
                 boolean warped = waitLanded(ctx, 14, 14, 120) != null;
                 for (String l : LogTap.since(m)) {
                     if (l.contains("await") || l.contains("secret click") || l.contains("SecretAura")) {
@@ -10308,6 +10319,14 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 check(!logHas(m, "await let go"), "#2's await let go with a chest in Secret Aura's reach");
                 check(warped, "#2 never warped on after the chest");
             } finally {
+                ctx.runOnClient(mc -> {
+                    try {
+                        ModUnderTest.staticCall("com.killer560.hub.autosecret.AutoSecretFeature", "chestSpotsForTest",
+                                new Class<?>[]{List.class}, new Object[]{null});
+                    } catch (Throwable e) {
+                        // origin has no hook
+                    }
+                });
                 driven(ctx, false);
                 stopRoute(ctx);
                 resetRoutes(ctx);
