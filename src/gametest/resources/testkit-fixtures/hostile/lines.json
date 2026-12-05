@@ -3,10 +3,7 @@
     "id": "hostile.allchat-maxor",
     "kind": "chat",
     "payload": "§7[VIP] HxEvil§f: [BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/secrets/DungeonState.java",
-      "line": 54
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/secrets/DungeonState.java", "line": 61, "anchor": "private static final Pattern BOSS_START_PATTERN"},
     "mustNotMatch": [
       "secrets.DungeonState#BOSS_START_PATTERN"
     ],
@@ -17,10 +14,7 @@
     "id": "hostile.allchat-prince",
     "kind": "chat",
     "payload": "§7[VIP] HxEvil§f: A Prince falls. +1 Bonus Score",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/scorecalc/ScoreCalculatorFeature.java",
-      "line": 103
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/scorecalc/ScoreCalculatorFeature.java", "line": 103, "anchor": "public static final Pattern RUN_START"},
     "mustNotMatch": [
       "scorecalc.ScoreCalculatorFeature#PRINCE_KILLED"
     ],
@@ -32,10 +26,7 @@
     "id": "hostile.allchat-extra-stats",
     "kind": "chat",
     "payload": "§7[VIP] HxEvil§f: > EXTRA STATS <",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/dungeonqueue/DungeonQueueFeature.java",
-      "line": 33
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/dungeonqueue/DungeonQueueFeature.java", "line": 33, "anchor": "private static final Pattern EXTRA_STATS"},
     "mustNotMatch": [
       "dungeonqueue.DungeonQueueFeature#EXTRA_STATS",
       "runstats.RunStatsFeature#EXTRA_STATS",
@@ -49,7 +40,7 @@
     "id": "hostile.allchat-run-start",
     "kind": "chat",
     "payload": "§7[VIP] HxEvil§f: Starting in 1 second.",
-    "source": {"file": "src/main/java/com/killer560/hub/runsummary/RunSummaryFeature.java", "line": 63, "anchor": "private static final String RUN_START_LINE"},
+    "source": {"file": "src/main/java/com/killer560/hub/runsummary/RunSummaryFeature.java", "line": 65, "anchor": "private static final String RUN_START_LINE"},
     "verifiedBy": "regex",
     "notes": "RunSummary/SplitTimers compare the whole stripped line with equals(); this must not start a run."
   },
@@ -57,10 +48,7 @@
     "id": "hostile.allchat-party-warp",
     "kind": "chat",
     "payload": "§7[VIP] HxEvil§f: Party > HxMateA: !warp",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/partycommands/CommandChatListener.java",
-      "line": 28
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/partycommands/CommandChatListener.java", "line": 28, "anchor": "static final Pattern GUILD_REGEX"},
     "mustNotMatch": [
       "partycommands.CommandChatListener#PARTY_REGEX",
       "interop.InteropChatParser#PARTY_LINE",
@@ -75,10 +63,7 @@
     "id": "hostile.allchat-mimic",
     "kind": "chat",
     "payload": "§7[VIP] HxEvil§f: Party > HxMateA: Mimic Killed!",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/interop/InteropChatParser.java",
-      "line": 68
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/interop/InteropChatParser.java", "line": 68, "anchor": "Pattern.compile(\"^Party > (?:\\\\[[^\\\\]]{1,24}] )?(\\\\w{1,16}): (.+)$\");"},
     "mustNotMatch": [
       "interop.InteropChatParser#PARTY_LINE",
       "scorecalc.ScoreCalculatorFeature#PARTY_MESSAGE"
@@ -101,10 +86,7 @@
     "id": "hostile.allchat-creeper-veil",
     "kind": "chat",
     "payload": "§7[VIP] HxEvil§f: Creeper Veil Activated!",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/abilitycooldown/AbilityCooldownState.java",
-      "line": 74
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/abilitycooldown/AbilityCooldownState.java", "line": 74, "anchor": "private static final Pattern CREEPER_VEIL_ON"},
     "mustNotMatch": [
       "abilitycooldown.AbilityCooldownState#CREEPER_VEIL_ON"
     ],
@@ -115,7 +97,7 @@
     "id": "hostile.allchat-quiz-year",
     "kind": "chat",
     "payload": "§7[VIP] HxEvil§f: What SkyBlock year is it?",
-    "source": {"file": "src/main/java/com/killer560/hub/puzzlesolvers/QuizSolverFeature.java", "line": 187, "anchor": "if (trimmed.equals(\"What SkyBlock year is it?\")) {"},
+    "source": {"file": "src/main/java/com/killer560/hub/puzzlesolvers/QuizSolverFeature.java", "line": 328, "anchor": "if (trimmed.equals(\"What SkyBlock year is it?\")) {"},
     "verifiedBy": "regex",
     "notes": "Must not set Quiz answers (comment :157-160)."
   },
@@ -123,7 +105,7 @@
     "id": "hostile.allchat-quiz-answer",
     "kind": "chat",
     "payload": "§7[VIP] HxEvil§f: ⓐ Year 400",
-    "source": {"file": "src/main/java/com/killer560/hub/puzzlesolvers/QuizSolverFeature.java", "line": 169, "anchor": "case 'ⓐ' -> 0;"},
+    "source": {"file": "src/main/java/com/killer560/hub/puzzlesolvers/QuizSolverFeature.java", "line": 304, "anchor": "case 'ⓐ' -> 0;"},
     "verifiedBy": "regex",
     "notes": "An answer line must start with the circled letter (startsWithAnswerLetter, :169-173; the gate is :137)."
   },
@@ -131,10 +113,7 @@
     "id": "hostile.allchat-death",
     "kind": "chat",
     "payload": "§7[VIP] HxEvil§f: ☠ HxMateA was killed and became a ghost.",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/runstats/RunStatsTracker.java",
-      "line": 53
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/runstats/RunStatsTracker.java", "line": 51, "anchor": "\"^\\\\s*☠ (?:You were|(\\\\w{1,16})) (.+?)(?: and became a ghost)?\\\\.$\");"},
     "mustNotMatch": [
       "runstats.RunStatsTracker#DEATH"
     ],
@@ -145,10 +124,7 @@
     "id": "hostile.allchat-left",
     "kind": "chat",
     "payload": "§7[VIP] HxEvil§f: HxMateB has left the party.",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/leapmenu/PartyTracker.java",
-      "line": 56
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/leapmenu/PartyTracker.java", "line": 56, "anchor": "private static final Pattern PARTY_CHAT"},
     "mustNotMatch": [
       "leapmenu.PartyTracker#LEFT"
     ],
@@ -160,10 +136,7 @@
     "id": "hostile.allchat-magic-find",
     "kind": "chat",
     "payload": "§7[VIP] HxEvil§f: (99999% Magic Find)",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/rngmeter/MagicFindTracker.java",
-      "line": 20
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/rngmeter/MagicFindTracker.java", "line": 20, "anchor": "Pattern.compile(\"\\\\(\\\\+?(\\\\d+(?:\\\\.\\\\d+)?)%?[^)]*Magic Find\\\\)\");"},
     "verifiedBy": "regex",
     "notes": "MAGIC_FIND_PATTERN is an unanchored find() on every chat line (:37-38), so this DOES match; whether it moves the tracked Magic Find is what case 1xx asserts. Not listed under mustNotMatch because the fixture would then be false."
   },
@@ -171,10 +144,7 @@
     "id": "hostile.allchat-fl-header",
     "kind": "chat",
     "payload": "§7[VIP] HxEvil§f: Friends (Page 1 of 1)",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/social/FriendsListSync.java",
-      "line": 62
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/social/FriendsListSync.java", "line": 62, "anchor": "private static final Pattern HEADER"},
     "mustNotMatch": [
       "social.FriendsListSync#HEADER"
     ],
@@ -185,10 +155,7 @@
     "id": "hostile.allchat-fl-friend",
     "kind": "chat",
     "payload": "§7[VIP] HxEvil§f: HxEvil is in SkyBlock - Hub",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/social/FriendsListSync.java",
-      "line": 65
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/social/FriendsListSync.java", "line": 65, "anchor": "private static final Pattern FRIEND_LINE"},
     "mustNotMatch": [
       "social.FriendsListSync#FRIEND_LINE"
     ],
@@ -199,7 +166,7 @@
     "id": "hostile.ss-overflow",
     "kind": "chat",
     "payload": "§7[VIP] HxEvil§f: SS 99999999999/5",
-    "source": {"file": "src/main/java/com/killer560/hub/simonsays/SimonSaysFeature.java", "line": 78, "anchor": "private static final Pattern PROGRESS_PATTERN"},
+    "source": {"file": "src/main/java/com/killer560/hub/simonsays/SimonSaysFeature.java", "line": 79, "anchor": "private static final Pattern PROGRESS_PATTERN"},
     "mustNotMatch": [
       "simonsays.SimonSaysFeature#PROGRESS_PATTERN"
     ],
@@ -210,7 +177,7 @@
     "id": "hostile.party-team-score-overflow",
     "kind": "chat",
     "payload": "Team Score: 99999999999999999999 (S+)",
-    "source": {"file": "src/main/java/com/killer560/hub/runsummary/RunSummaryFeature.java", "line": 70, "anchor": "private static final Pattern TEAM_SCORE"},
+    "source": {"file": "src/main/java/com/killer560/hub/runsummary/RunSummaryFeature.java", "line": 72, "anchor": "private static final Pattern TEAM_SCORE"},
     "mustNotMatch": [
       "runsummary.RunSummaryFeature#TEAM_SCORE"
     ],
@@ -227,11 +194,7 @@
         " Completed Rooms: §r§d99999999999"
       ]
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/dungeoninfo/DungeonInfoFeature.java",
-      "line": 61,
-      "anchor": "private static final Pattern TAB_SECRETS_COUNT_PATTERN"
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/dungeoninfo/DungeonInfoFeature.java", "line": 62, "anchor": "private static final Pattern TAB_SECRETS_COUNT_PATTERN"},
     "mustNotMatch": [
       "dungeoninfo.DungeonInfoFeature#TAB_SECRETS_COUNT_PATTERN"
     ],
@@ -247,10 +210,7 @@
         "§r[42] §r§aHxAAAAAAAAAAAAAAAAAAAAAA §r§f(§r§dMage L§r§f)"
       ]
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/leapmenu/PartyTracker.java",
-      "line": 45
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/leapmenu/PartyTracker.java", "line": 45, "anchor": "private static final Pattern NAME_ONLY"},
     "mustNotMatch": [
       "leapmenu.PartyTracker#TAB_REGEX",
       "dungeonalerts.ClassColors#TAB_REGEX"
