@@ -94,6 +94,7 @@ public class BossSuite implements FabricClientGameTest {
                     R1RouteGrim1203Cases.register(s); // ap3-newroutes-1203-r1 (AP3 route i4 -> S1, crouch through the Breaker window)
                     Ap3CrouchGrim1203Cases.register(s); // ap3crouch-1203 (AP3 crouch:<n> on Grim, same-tick use/swap/dig/attack)
                     Ap3HandoverGrim1203Cases.register(s); // ap3r1-sprint-1203 (align -> RUN hand-over under a stale sprint echo, same-tick use/swap/attack/tp/click)
+                    Ap3R3GrimCases.register(s); // AP3 route 3 with the real Breaker Aura (1203-boss-ap3r3-*, ap3r3-grim-1203)
                     Ap3LeverTurn1115Cases.register(s); // ap3leverturn-1115
                     Ap3AuraLook1116Cases.register(s); // ap3auralook-1116
                     TermCloseCases.register(s); // mod lines wait out a terminal opening (1111-termclose-*, termclose-1111)

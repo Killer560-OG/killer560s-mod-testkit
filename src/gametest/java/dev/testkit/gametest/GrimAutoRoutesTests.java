@@ -9236,7 +9236,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         dev.testkit.gametest.SameTick st = act == null ? null : ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(
                 // His swap every tick for the whole clear leaves Auto Clear no tick to take the Hyperion back (it never
                 // swaps over his), so it skipped the last mob after 80 ticks (achype6): every third tick, like his USE.
-                act, act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.SWAP ? 3 : 1,
+                // His open-and-click every tick for the whole clear likewise leaves no tick the server hears the sneak a
+                // trip's etherwarp waits for (the mod yields its sneak to his menu click on purpose, MultiActionsC), so a
+                // kill plan that needs one trip after the landing never ran (originfails-1204, acland-openclick): every third.
+                act, act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.SWAP
+                        || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? 3 : 1,
                 p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                         || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
                 .armedBy(() -> logHas(m, landLine)));
@@ -10030,6 +10034,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         writeRoute(ctx, List.of(ew(24, 10, 24, 22, true)));
         c.server().command("item replace entity @a hotbar.7 with stick");
         c.server().command("item replace entity @a hotbar.8 with stick");
+        // No Dungeon Breaker and no Superboom: with either Auto Secret opens a sealed pocket itself (PocketBreakOut, 12-01), so
+        // the door this case drops would never be what lets him out and the early retry under test never runs.
+        c.server().command("item replace entity @a hotbar.1 with stick");
+        c.server().command("item replace entity @a hotbar.2 with stick");
         // The cell: a 3x3 column four high around his 1x2 of air, so no block he can see takes an etherwarp. Bedrock: a
         // block the Dungeon Breaker opens is the pocket break-out's (62-argrim-1201-pocket-*), and nothing waits there.
         Map<int[], String> cell = new LinkedHashMap<>();
@@ -11779,6 +11787,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             int interacts = 0;
             for (Sample x : s) {
                 interacts += (int) x.out().stream().filter(p -> p.contains("interact")).count();
+            }
+            if (dst != null) {
+                interacts -= dst.hisEntityPackets();   // his own right click on a mob under his crosshair is his, not a melee hit
             }
             boolean here = logHas(m, "[AutoSecret] clear here:");
             boolean first = logHas(m, "[AutoSecret] clear first:");
