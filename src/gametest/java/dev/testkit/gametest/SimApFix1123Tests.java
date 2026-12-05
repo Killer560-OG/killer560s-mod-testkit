@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Dungeons Autopilot fixes from his 11-22 F7 runs (apfix-1123):
@@ -44,7 +45,20 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     private static final String SHORT = "1130-sim-ap-startnode-short";
     /** ap-startnode-arm-1129: a start-node warp that lands off the node is left at once, not after 40 ticks. */
     private static final String OFF = "1130-sim-ap-startnode-off";
-    private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF);
+    /** afterblood-1203: from 300 a room whose route ran with nothing to name is gone back to once more, never blood. */
+    private static final String AFTER = "1203-sim-ap-afterblood";
+    /** ap-unknown-rotation-1202: a routed room whose rotation is not known yet is gone to first, then its route runs. */
+    private static final String UNKROT = "1203-sim-ap-unknown-rotation";
+    /**
+     * acperfect-1204 (his 12-03 Buttons go-back, 16:00:16): the walk node is shut in a 7x7 stone shell (walls 3 blocks out, a floor
+     * under it, a roof 3 above), so it still reads as a block to stand on but no warp reaches it: the planner can only land near it,
+     * on the roof, 3 blocks off. That landing is where the plan ends: no second warp
+     * onto the same goal (origin warped again twice, "already there", about 2 s).
+     */
+    private static final String WALK_NEAR = "1204-sim-ap-walkgap-near";
+    private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF, AFTER, UNKROT, WALK_NEAR);
+    /** The walk node of the last {@link #twoNodeRoute}. */
+    private static BlockPos lastWalkNode;
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String AP = "com.killer560.hub.autosecret.Autopilot";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
@@ -158,7 +172,14 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             row(HOLD, ctx.computeOnClient(SimApFix1123Tests::holdCase));
         }
         if (Scenario.named(WALK)) {
-            walkCase(ctx);
+            walkCase(ctx, WALK, null);
+        }
+        if (Scenario.named(WALK_NEAR)) {
+            nearTried.clear();
+            if (Scenario.named(WALK)) {
+                nearTried.add(lastWalkRoom);
+            }
+            walkCase(ctx, WALK_NEAR, null);
         }
         Set<String> used = new HashSet<>();
         if (Scenario.named(BELOW)) {
@@ -170,11 +191,17 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         if (Scenario.named(PARTIAL)) {
             partialCase(ctx, used);
         }
+        if (Scenario.named(UNKROT)) {
+            unknownRotationCase(ctx, used);
+        }
         if (Scenario.named(SHORT)) {
             startNodeCase(ctx, SHORT, used);
         }
         if (Scenario.named(OFF)) {
             startNodeCase(ctx, OFF, used);
+        }
+        if (Scenario.named(AFTER)) {
+            afterBloodCase(ctx, used);
         }
     }
 
@@ -285,6 +312,93 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 + (off ? "landed" : "ended bare") + " at tick " + endTick + ", " + (off ? "room left at tick " + leftTick
                 : "tried again " + retried + ", start node fired at tick " + fireTick) + " (" + took + " tick(s) after; "
                 + (off ? "5" : "30") + " allowed), \"did not arm\" after the 40-tick wait " + notArmed);
+    }
+
+    /**
+     * ap-unknown-rotation-1202 (his Pipes, 12-02 11:05 PM: picked with 3 of 4 tiles loaded, no rotation, "could not warp
+     * to its start node - skipped", the room lost for the run). A two-node route in a sim room whose rotation reads
+     * unknown until he stands in it (DungeonLayout.rotationHiddenForTest): the Autopilot must go to the room (the
+     * "exploring" line), never skip it, and once there run its route (node 1 fires).
+     */
+    private static void unknownRotationCase(ClientGameTestContext ctx, Set<String> used) {
+        String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
+        int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
+                "currentRoom", new Class<?>[]{}, new Object[]{}));
+        String room = null;
+        JsonObject route = null;
+        List<SimAutoSecretTests.Room> rooms = ctx.computeOnClient(SimAutoSecretTests::readRooms);
+        rooms.sort((a, b) -> Integer.compare(b.unfound(), a.unfound()));
+        for (SimAutoSecretTests.Room r : rooms) {
+            if (!r.reachable() || r.id() == here || r.unfound() <= 0 || r.name().equals("Unknown") || r.name().equals(preBlood)
+                    || used.contains(r.name()) || !SimAutoSecretTests.pathsOut(r)
+                    || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(r.type())) {
+                continue;
+            }
+            JsonObject rt = ctx.computeOnClient(mc -> spreadRoute(r, UNKROT, 2, 0, -1));
+            if (rt != null) {
+                room = r.name();
+                route = rt;
+                break;
+            }
+        }
+        if (room == null) {
+            row(UNKROT, "FAIL|no reachable room on this floor has 2 standable blocks 6+ apart in its main tile");
+            return;
+        }
+        used.add(room);
+        String target = room;
+        SimAutoSecretTests.writeRoutes(ctx, Map.of(room, route));
+        freshRun(ctx);
+        setHidden(target);
+        ctx.runOnClient(mc -> {
+            Object as = ModUnderTest.config(AS_CONFIG);
+            ModUnderTest.set(as, "setDoPuzzles", false);
+            Object mode = ModUnderTest.enumValue("com.killer560.hub.autosecret.AutoSecretConfig$Mode", "SOLO_300");
+            ModUnderTest.call(as, "setMode", new Class<?>[]{mode.getClass()}, new Object[]{mode});
+        });
+        long mark = LogTap.mark();
+        Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot"));
+        boolean skipped = false;
+        boolean explored = false;
+        boolean fired = false;
+        boolean revealed = false;
+        int tick = 0;
+        for (; tick < 20 * 120 && Boolean.TRUE.equals(started) && !skipped && !fired; tick++) {
+            ctx.waitTicks(1);
+            if (!revealed && target.equals(ctx.computeOnClient(SimApFix1123Tests::roomHere))) {
+                revealed = true;
+                setHidden(null);   // its last tile has loaded now that he is in it
+            }
+            for (String l : LogTap.since(mark)) {
+                skipped |= l.contains("[AutoSecret] " + target + ": could not warp to its start node - skipped");
+                explored |= l.contains("[AutoSecret] autopilot: exploring the unidentified room");
+                fired |= l.contains("[AutoRoutes] Node #1 ROTATE finished");
+            }
+        }
+        setHidden(null);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
+                new Object[]{"test over", true}));
+        boolean pass = Boolean.TRUE.equals(started) && explored && revealed && fired && !skipped;
+        row(UNKROT, (pass ? "PASS" : "FAIL") + "|route in " + target + " (rotation unknown until he stands in it): started "
+                + started + ", went to the room (exploring line) " + explored + ", in the room " + revealed
+                + ", route node 1 fired " + fired + ", skipped for no start-node warp " + skipped + " after " + tick
+                + " tick(s)");
+    }
+
+    private static void setHidden(String name) {
+        try {
+            Class.forName(LAYOUT).getField("rotationHiddenForTest").set(null, name);
+        } catch (ReflectiveOperationException e) {
+            if (name != null) {
+                System.out.println("[" + UNKROT + "] no DungeonLayout.rotationHiddenForTest on this jar");
+            }
+        }
+    }
+
+    private static String roomHere(Minecraft mc) {
+        Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+        int here = (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{});
+        return here < 0 ? null : (String) ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{here});
     }
 
     /** Where a route node of {@code r} stands in the world, or null. */
@@ -485,6 +599,154 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 + " (want only #3), route finished " + finishes + " time(s)");
     }
 
+    /**
+     * afterblood-1203 (killer560 12-03: "it just entered blood with 307 score. it should have opened blood then gone to do
+     * more secrets left after getting the 300"): Solo Dungeons Autopilot with the score calculator held at 305 from the
+     * start and the Blood Key held, so it goes for the blood door first ("300 reached: the blood door"); the floor's only
+     * route has three ROTATE nodes and no secret wait, so every node fires and nothing can be named as missed while the
+     * room stays short. After the route's first run it must go back to that room once more ("the sweep's one more visit")
+     * and fire its nodes again, and he must never stand in the blood room. Origin ends after the first run ("no node can
+     * be named").
+     */
+    private static void afterBloodCase(ClientGameTestContext ctx, Set<String> used) {
+        String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
+        int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
+                "currentRoom", new Class<?>[]{}, new Object[]{}));
+        String room = null;
+        JsonObject route = null;
+        List<SimAutoSecretTests.Room> rooms = ctx.computeOnClient(SimAutoSecretTests::readRooms);
+        rooms.sort((a, b) -> Integer.compare(b.unfound(), a.unfound()));
+        for (SimAutoSecretTests.Room r : rooms) {
+            if (!r.reachable() || r.id() == here || r.unfound() <= 0 || r.name().equals("Unknown") || r.name().equals(preBlood)
+                    || used.contains(r.name()) || !SimAutoSecretTests.pathsOut(r)
+                    || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(r.type())) {
+                continue;
+            }
+            route = ctx.computeOnClient(mc -> spreadRoute(r, AFTER, 3, 0, -1));
+            if (route != null) {
+                room = r.name();
+                break;
+            }
+        }
+        if (room == null) {
+            row(AFTER, "FAIL|no reachable room on this floor has 3 standable blocks 6+ apart in its main tile");
+            return;
+        }
+        used.add(room);
+        SimAutoSecretTests.writeRoutes(ctx, Map.of(room, route));
+        ctx.runOnClient(mc -> {
+            Object as = ModUnderTest.config(AS_CONFIG);
+            ModUnderTest.call(as, "setRunMode", new Class<?>[]{ModUnderTest.enumValue(AS_CONFIG + "$RunMode", "SOLO").getClass()},
+                    new Object[]{ModUnderTest.enumValue(AS_CONFIG + "$RunMode", "SOLO")});
+            ModUnderTest.call(as, "setMode", new Class<?>[]{ModUnderTest.enumValue(AS_CONFIG + "$Mode", "SOLO_300").getClass()},
+                    new Object[]{ModUnderTest.enumValue(AS_CONFIG + "$Mode", "SOLO_300")});
+            ModUnderTest.set(as, "setBloodFirst", false);
+            ModUnderTest.set(as, "setDoPuzzles", false);
+            ModUnderTest.set(as, "setAutoClearRooms", false);
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclear.AutoClearConfig"), "setEnabled", false);
+        });
+        freshRun(ctx);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.doorkeys.DungeonKeys", "onChat",
+                new Class<?>[]{String.class}, new Object[]{"Tester has obtained Blood Key!"}));
+        long mark = LogTap.mark();
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "startAutopilot"));
+        String target = room;
+        int finishes = 0;
+        long blood = -1;
+        long sweep = -1;
+        boolean inBlood = false;
+        int held = 0;
+        boolean stopped = false;
+        for (int t = 0; t < 20 * 240 && finishes < 2 && !stopped; t++) {
+            ctx.waitTicks(1);
+            held += Boolean.TRUE.equals(ctx.computeOnClient(mc -> force305())) ? 1 : 0;
+            if (t % 5 != 0) {
+                continue;
+            }
+            inBlood |= "BLOOD".equals(ctx.computeOnClient(SimApFix1123Tests::roomTypeHere));
+            finishes = 0;
+            List<String> lines = LogTap.since(mark);
+            for (int i = 0; i < lines.size(); i++) {
+                String l = lines.get(i);
+                finishes += l.contains("[AutoSecret] route " + target + " finished") ? 1 : 0;
+                if (blood < 0 && l.contains("300 reached: the blood door")) {
+                    blood = i;
+                }
+                if (sweep < 0 && l.contains(target + " ended its route short") && l.contains("the sweep's one more visit")) {
+                    sweep = i;
+                }
+            }
+            stopped = t > 40 && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"));
+        }
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
+                new Object[]{"test over", true}));
+        List<String> lines = LogTap.since(mark);
+        int[] again = new int[3];
+        int firstDone = -1;
+        for (int i = 0; i < lines.size(); i++) {
+            String l = lines.get(i);
+            if (firstDone < 0 && l.contains("[AutoSecret] route " + target + " finished")) {
+                firstDone = i;
+            }
+            for (int k = 0; k < 3; k++) {
+                if (sweep >= 0 && i > sweep && l.contains("[AutoRoutes] Node #" + (k + 1) + " ROTATE finished")) {
+                    again[k]++;
+                }
+            }
+        }
+        boolean refired = again[0] + again[1] + again[2] >= 1;
+        boolean pass = held > 0 && blood >= 0 && firstDone >= 0 && sweep > blood && sweep > firstDone && refired && finishes >= 2
+                && !inBlood;
+        row(AFTER, (pass ? "PASS" : "FAIL") + "|route in " + room + " (3 nodes, no waits): calculator held at 305 on "
+                + held + " tick(s); blood door step " + (blood >= 0) + " (line " + blood + "), first run finished at line "
+                + firstDone + ", the sweep went back " + (sweep >= 0) + " (line " + sweep + "), nodes fired again "
+                + java.util.Arrays.toString(again) + ", route finished " + finishes + " time(s), stood in the blood room "
+                + inBlood);
+    }
+
+    /** The calculator's last result held at 305 (it recalculates about once a second); false while it has none. */
+    private static boolean force305() {
+        try {
+            Class<?> f = Class.forName("com.killer560.hub.scorecalc.ScoreCalculatorFeature");
+            java.lang.reflect.Field last = f.getDeclaredField("lastResult");
+            last.setAccessible(true);
+            Object r = last.get(null);
+            if (r == null) {
+                return false;
+            }
+            java.lang.reflect.RecordComponent[] comps = r.getClass().getRecordComponents();
+            Object[] vals = new Object[comps.length];
+            Class<?>[] types = new Class<?>[comps.length];
+            for (int i = 0; i < comps.length; i++) {
+                types[i] = comps[i].getType();
+                vals[i] = comps[i].getAccessor().invoke(r);
+            }
+            if ((Integer) vals[0] >= 300) {
+                return true;
+            }
+            vals[0] = 305;
+            java.lang.reflect.Constructor<?> c = r.getClass().getDeclaredConstructor(types);
+            c.setAccessible(true);
+            last.set(null, c.newInstance(vals));
+            return true;
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /** The map type of the room he stands in ("" off the map). */
+    private static String roomTypeHere(Minecraft mc) {
+        Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+        int cur = (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{});
+        for (Object r : (List<?>) ModUnderTest.staticCall("com.killer560.hub.livemap.RoomStatus", "rooms")) {
+            if ((Integer) ModUnderTest.call(r, "room", new Class<?>[]{}, new Object[]{}) == cur) {
+                return (String) ModUnderTest.call(r, "type", new Class<?>[]{}, new Object[]{});
+            }
+        }
+        return "";
+    }
+
     /** {@code count} ROTATE nodes on standable blocks 6+ apart in the room's main tile, start flag on {@code startIdx}. */
     private static JsonObject spreadRoute(SimAutoSecretTests.Room r, String name, int count, int startIdx,
                                           int awaitIdx) {
@@ -643,7 +905,12 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     }
 
     /** A two-node path-less route in one reachable room, with a walk between the nodes; Auto Secret runs it. */
-    private static void walkCase(ClientGameTestContext ctx) {
+    private static String lastWalkRoom;
+    /** Rooms the near case already used (its own tries, and the plain case's room). */
+    private static final Set<String> nearTried = new HashSet<>();
+
+    private static void walkCase(ClientGameTestContext ctx, String name, String skipRoom) {
+        boolean near = name.equals(WALK_NEAR);
         String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
         int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
                 "currentRoom", new Class<?>[]{}, new Object[]{}));
@@ -653,7 +920,8 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         rooms.sort((a, b) -> Integer.compare(b.unfound(), a.unfound()));
         for (SimAutoSecretTests.Room r : rooms) {
             if (!r.reachable() || r.id() == here || r.unfound() <= 0 || r.name().equals("Unknown") || r.name().equals(preBlood)
-                    || !SimAutoSecretTests.pathsOut(r) || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(r.type())) {
+                    || !SimAutoSecretTests.pathsOut(r) || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(r.type())
+                    || r.name().equals(skipRoom) || (near && nearTried.contains(r.name()))) {
                 continue;
             }
             route = ctx.computeOnClient(mc -> twoNodeRoute(r));
@@ -663,8 +931,13 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             }
         }
         if (room == null) {
-            row(WALK, "FAIL|no reachable room on this floor has two standable blocks 6+ apart in its main tile");
+            row(name, "FAIL|no reachable room on this floor has two standable blocks 6+ apart in its main tile");
             return;
+        }
+        lastWalkRoom = room;
+        BlockPos goal = lastWalkNode;
+        if (near) {
+            roofOver(ctx, goal);
         }
         Map<String, JsonObject> routes = new HashMap<>();
         routes.put(room, route);
@@ -676,6 +949,9 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         boolean second = false;
         boolean finished = false;
         boolean gaveUp = false;
+        int farRetries = 0;
+        int farStops = 0;
+        String far = "";
         // arstall-1202: still ticks before the warp onto the node (his Pipes stood 10 for nothing).
         int waited = 0;
         for (int t = 0; t < 20 * 90 && !finished && !gaveUp && Boolean.TRUE.equals(started); t++) {
@@ -692,9 +968,45 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 gaveUp |= l.contains("[AutoSecret] route " + target + " waits for a walk")
                         || l.contains("[AutoSecret] route " + target + ": the warp onto its next node failed");
             }
+            if (near) {
+                // Counted over the whole log so far each time: the last pass's counts stand.
+                farRetries = 0;
+                farStops = 0;
+                for (String l : LogTap.since(mark)) {
+                    java.util.regex.Matcher m = RETRY.matcher(l);
+                    if (m.find() && Math.max(Math.abs(Integer.parseInt(m.group(1)) - goal.getX()), Math.max(
+                            Math.abs(Integer.parseInt(m.group(2)) - 1 - goal.getY()),
+                            Math.abs(Integer.parseInt(m.group(3)) - goal.getZ()))) > 2) {
+                        farRetries++;
+                        far = l.substring(l.indexOf("walk gap"));
+                    }
+                    java.util.regex.Matcher s = STOP.matcher(l);
+                    if (s.find() && Integer.parseInt(s.group(1)) > 2) {
+                        farStops++;
+                        far = l.substring(l.indexOf("walk gap"));
+                    }
+                }
+            }
         }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
                 new Object[]{"test over", true}));
+        if (near && farRetries + farStops == 0 && finished && nearTried.size() < 3) {
+            // The warp still reached the node inside its shell (a way in the shell missed): the setup did not take, so the
+            // feature had nothing to act on. Another room, at most three.
+            System.out.println("[" + WALK_NEAR + "] " + room + ": the warp reached the boxed-in node, trying another room");
+            nearTried.add(room);
+            walkCase(ctx, name, null);
+            return;
+        }
+        if (near) {
+            // The feature acted: a landing more than 2 blocks off the goal was seen (a stop or a retry), and none warped again.
+            boolean ok = Boolean.TRUE.equals(started) && warped && farRetries + farStops > 0 && farRetries == 0;
+            row(name, (ok ? "PASS" : "FAIL") + "|route in " + room + ", walk node " + goal.toShortString() + " boxed in:"
+                    + " started " + started + ", warped onto it " + warped + ", landings >2 blocks off that warped again "
+                    + farRetries + " (want 0), that stopped there " + farStops + ", route finished " + finished + ", given up "
+                    + gaveUp + "; last: " + far);
+            return;
+        }
         boolean pass = Boolean.TRUE.equals(started) && warped && second && finished && !gaveUp && waited >= 1 && waited <= 4;
         row(WALK, (pass ? "PASS" : "FAIL") + "|route in " + room + " (start node, then a node across the room): started "
                 + started + ", warped onto the walk node " + warped + " after " + waited + " still tick(s) (4 allowed), node #2 fired " + second + ", route finished "
@@ -728,6 +1040,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         if (a == null || b == null) {
             return null;
         }
+        lastWalkNode = b;
         try {
             Object frame = Class.forName(FRAME).getConstructor(String.class, int.class, int.class, int.class)
                     .newInstance(r.name(), cr[0], cr[1], cr[2]);
@@ -755,6 +1068,39 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         } catch (ReflectiveOperationException e) {
             return null;
         }
+    }
+
+    private static final java.util.regex.Pattern RETRY = java.util.regex.Pattern.compile(
+            "walk gap warp landed at (-?\\d+), (-?\\d+), (-?\\d+), not on .* - warping again");
+    private static final java.util.regex.Pattern STOP = java.util.regex.Pattern.compile(
+            "walk gap warp landed at -?\\d+, -?\\d+, -?\\d+, (\\d+) block\\(s\\) off");
+
+    /** A closed 7x7 stone shell round {@code node}: walls 3 blocks out from y-1 to y+3, a roof at y+3 and a floor at y-1
+     *  (all of it: a node over the void or water was reached from under it, Bridges and Mines). The node keeps its two blocks of headroom
+     *  (still a block to stand on) but no line reaches it, so the nearest landing is the roof, 3 blocks off. */
+    private static void roofOver(ClientGameTestContext ctx, BlockPos node) {
+        AtomicBoolean done = new AtomicBoolean();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            var key = mc.level.dimension();
+            server.execute(() -> {
+                var level = server.getLevel(key);
+                for (int dx = -3; dx <= 3; dx++) {
+                    for (int dz = -3; dz <= 3; dz++) {
+                        for (int dy = -1; dy <= 3; dy++) {
+                            BlockPos at = node.offset(dx, dy, dz);
+                            if (dy == 3 || Math.abs(dx) == 3 || Math.abs(dz) == 3 || dy == -1) {
+                                level.setBlock(at, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+                            }
+                        }
+                    }
+                }
+                done.set(true);
+            });
+        });
+        ctx.waitFor(mc -> done.get(), 200);
+        ctx.waitTicks(10);
+        System.out.println("[" + WALK_NEAR + "] roofed over " + node.toShortString() + " (closed 7x7 shell, roof y+3)");
     }
 
     private static BlockPos inTile(BlockPos centre, Vec3 near) {

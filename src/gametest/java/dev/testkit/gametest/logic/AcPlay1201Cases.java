@@ -14,9 +14,6 @@ import java.util.Map;
  *   <li>1201-logic-acplay-insta: an insta clear is worth at least the kill clear it replaces, measured from the landing
  *   (Autopilot.instaSave; 1.9 s median kill against 0.55 s insta in his insta-clear.json). Before, a room with a ~1 s
  *   learned clear was credited about 0.4 s or nothing, so Mossy went last and was shown by the Waterfall visit.</li>
- *   <li>1201-logic-acplay-bloodkey: the room holding the blood key goes first when opening the blood door early lets the
- *   Watcher's ~56 s run beside the clear (AutopilotPlanner.bloodKeyFirst). Runs 1, 3 and 4 took that room last and opened
- *   blood with nothing left to do.</li>
  *   <li>1201-logic-acplay-keyhold: "nothing left" after a clear does not wait for a key that was already picked up during
  *   it (Autopilot.keyHoldAfterClear; run 1 held 19 ticks after Granite with the Blood Key in hand).</li>
  *   <li>1201-logic-acplay-quiz: the Quiz Solver never takes Oruo's "Question #1" header as the question (run 2 learned an
@@ -45,6 +42,12 @@ final class AcPlay1201Cases {
     }
 
     static void bloodKey(LogicCase c) throws Exception {
+        if (java.util.Arrays.stream(Mod.cls(P).getDeclaredMethods()).noneMatch(m -> m.getName().equals("bloodKeyFirst"))) {
+            // f240a1785 (acmodes-1202): Solo 300 no longer plans around the blood key; that is Blood First's job, and Blood
+            // First was removed. Nothing to check on a jar without the method.
+            c.check("the planner has no blood key detour any more (Solo 300 leaves the blood key to Blood Rush)", true, "");
+            return;
+        }
         // His run 3 shape: H, rooms A..E across the map, K in front of the blood door far from H. Tour A > B > C > D > E > K.
         Map<String, Double> at = Map.of("A", 2.0, "B", 4.0, "C", 6.0, "D", 8.0, "E", 10.0, "K", 5.0);
         Object tr = java.lang.reflect.Proxy.newProxyInstance(AcPlay1201Cases.class.getClassLoader(),
@@ -102,6 +105,6 @@ final class AcPlay1201Cases {
         c.check("Hub has 81 Fairy Souls (run 2: options 85/77/81, 81 was right)",
                 json.contains("\"How many Fairy Souls are there in Hub?\": [\"81 Fairy Souls\"]"), "");
         c.check("The Hub too", json.contains("\"How many Fairy Souls are there in The Hub?\": [\"81 Fairy Souls\"]"), "");
-        c.check("291 in total (run 2)", json.contains("\"How many total Fairy Souls are there?\": [\"291 Fairy Souls\"]"), "");
+        c.check("291 in total (main; alpha has its own table)", json.contains("\"How many total Fairy Souls are there?\": [\"291 Fairy Souls\"]"), "");
     }
 }
