@@ -138,6 +138,21 @@ public class ArSaveClobber1203LogicTests implements FabricClientGameTest {
             // in the game: room B gets a third node, then the game saves
             nodes(own(st[0], B)).add(node(9));
             ModUnderTest.call(st[0], "save", new Class<?>[]{}, new Object[]{});
+            // Judged inside this client task, before a game tick: Auto Routes is off in a logic session and its tick stops
+            // any running route. The writer hands the disk's routes to memory through a client task, pumped here.
+            ModUnderTest.staticCall("com.killer560.hub.shared.SharedWriter", "drain", new Class<?>[]{long.class}, new Object[]{8000L});
+            long until = System.nanoTime() + 5_000_000_000L;
+            net.minecraft.client.Minecraft.getInstance().managedBlock(() -> memNodes(st[0], A) == 3 || System.nanoTime() > until);
+            if (memNodes(st[0], A) != 3) {
+                problems.add("room A's disk edit did not reach memory in 5 s (A=" + memNodes(st[0], A) + "): the running-route check tested nothing");
+            }
+            // the running route was not stopped: still running, the executor still holds its own route with its nodes
+            if (!(Boolean) ModUnderTest.staticCall(EXEC, "isRunning") || execField("route", null, false) != runRoute
+                    || nodes(runRoute).size() != 2 || !java.util.Objects.equals(execField("stopReason", null, false), stopBefore)) {
+                problems.add("the running route was stopped or swapped out from under the executor");
+            }
+            execField("running", false, true);
+            execField("route", null, true);
         });
         flush(ctx);
         guarded(ctx, () -> {
@@ -152,13 +167,6 @@ public class ArSaveClobber1203LogicTests implements FabricClientGameTest {
             if (memNodes(st[0], A) != 3 || memNodes(st[0], B) != 3 || memNodes(st[0], C) != -1) {
                 problems.add("memory after save: A=" + memNodes(st[0], A) + " B=" + memNodes(st[0], B) + " C=" + memNodes(st[0], C));
             }
-            // the running route was not stopped: still running, the executor still holds its own route with its nodes
-            if (!(Boolean) ModUnderTest.staticCall(EXEC, "isRunning") || execField("route", null, false) != runRoute
-                    || nodes(runRoute).size() != 2 || !java.util.Objects.equals(execField("stopReason", null, false), stopBefore)) {
-                problems.add("the running route was stopped or swapped out from under the executor");
-            }
-            execField("running", false, true);
-            execField("route", null, true);
             // a route this game deletes stays deleted although the disk still holds it; A's disk edit still arrives
             JsonObject root = read(file);
             root.getAsJsonObject("routes").getAsJsonObject(A).getAsJsonArray("nodes").add(root.getAsJsonObject("routes").getAsJsonObject(A).getAsJsonArray("nodes").get(0).deepCopy());
