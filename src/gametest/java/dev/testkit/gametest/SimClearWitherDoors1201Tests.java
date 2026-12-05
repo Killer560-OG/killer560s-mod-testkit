@@ -46,11 +46,15 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
+        if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
+        List<String> rows = List.of(R_WITHER, R_COLLISION, R_OPEN, R_OFF, R_ENTRANCE);
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
-            Scenario.skipped(NAME, "Clear Wither Doors is cheat build only");
+            rows.forEach(Scenario::skip); // a legit jar: one SKIP row for each selected row
+            return;
+        }
+        if (Scenario.skip(NAME) && rows.stream().noneMatch(Scenario::named)) {
             return;
         }
         ModUnderTest.require("killer560smod");

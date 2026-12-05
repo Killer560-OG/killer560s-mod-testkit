@@ -27,12 +27,13 @@ import java.util.List;
  *   <li>that the feature acted (12 glass blocks and a swap count of 12 before the ON dig) and the digs really went out.</li>
  * </ul>
  * Cases: 1202-grim-cwd-sword (Hyperion-like sword, held), 1202-grim-cwd-pick (pickaxe, held until it breaks),
- * 1202-grim-cwd-use (pickaxe held, a right click use on the block in the middle of the hold), 1202-grim-cwd-walk (sword held
+ * 1202-grim-cwd-use (pickaxe held, a right click use on the block the tick before the hold), 1202-grim-cwd-walk (sword held
  * while walking into the door). Cheat build only.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class GrimClearWitherDoorsDig1202Tests implements FabricClientGameTest {
     private static final String CWD = "com.killer560.hub.doorhelpers.ClearWitherDoors";
+    private static final String SCANNER = "com.killer560.hub.doorhelpers.DoorScanner";
     private static final String DUNGEON_LABEL = "localhost.p3sim.net:25565";
     /** Door cell 1 of the dungeon grid (DoorScanner): coal slab 3 wide along z, y 69..72, roof at y 73. */
     private static final int DX = -169;
@@ -73,6 +74,8 @@ public class GrimClearWitherDoorsDig1202Tests implements FabricClientGameTest {
         Scenario.run(ctx, name,
                 (server, scenario) -> TestMap.on(server)
                         .platform(DX, 68, DZ, 8)
+                        // the world can have terrain above the roof: Door Helpers needs the column's top block at y 73
+                        .fill(DX - 8, 74, DZ - 8, DX + 8, 140, DZ + 8, "air")
                         .fill(DX - 1, 73, DZ - 1, DX + 1, 73, DZ + 1, "stone")
                         .survival()
                         .clearInventory()
@@ -106,7 +109,16 @@ public class GrimClearWitherDoorsDig1202Tests implements FabricClientGameTest {
                                boolean use, boolean walk, double sx, double sz) {
         setSwitch(ctx, on);
         if (on) {
-            ctx.waitFor(mc -> count(mc, Blocks.GLASS) == SLAB.size(), 400);
+            try {
+                ctx.waitFor(mc -> count(mc, Blocks.GLASS) == SLAB.size(), 400);
+            } catch (AssertionError e) {
+                throw new AssertionError("switch ON but the door never turned to glass: " + ctx.computeOnClient(mc -> "glass "
+                        + count(mc, Blocks.GLASS) + " coal " + count(mc, Blocks.COAL_BLOCK) + " swapped "
+                        + ModUnderTest.staticCall(CWD, "swapped") + " inDungeon "
+                        + ModUnderTest.staticCall("com.killer560.hub.secrets.DungeonState", "isInDungeon") + " inBoss "
+                        + ModUnderTest.staticCall("com.killer560.hub.livemap.LiveMapFeature", "isInBoss") + " lockedDoors "
+                        + ModUnderTest.staticCall(SCANNER, "lockedDoors", new Class<?>[]{Minecraft.class}, new Object[]{mc})));
+            }
             int swapped = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(CWD, "swapped"));
             if (swapped != SLAB.size()) {
                 throw new AssertionError("switch ON but the mod shows " + swapped + " swapped blocks, not 12 - the feature did not act");
@@ -152,16 +164,17 @@ public class GrimClearWitherDoorsDig1202Tests implements FabricClientGameTest {
         }));
         WireCapture.start();
         StringBuilder states = new StringBuilder();
+        if (use) {
+            // vanilla sends no use while a block is being dug (startUseItem checks isDestroying), so the right click on
+            // the door goes the tick before the dig starts
+            ctx.getInput().pressKey(o -> o.keyUse);
+        }
         ctx.getInput().holdKey(o -> o.keyAttack);
         if (walk) {
             ctx.getInput().holdKey(o -> o.keyUp);
         }
         for (int t = 0; t < hold; t++) {
-            if (use && t == 10) {
-                ctx.getInput().pressKey(o -> o.keyUse);
-            } else {
-                ctx.waitTick();
-            }
+            ctx.waitTick();
             String st = ctx.computeOnClient(mc -> {
                 var s = mc.level.getBlockState(TARGET);
                 return s.isAir() ? "A" : s.is(Blocks.GLASS) ? "G" : "S";
@@ -211,6 +224,8 @@ public class GrimClearWitherDoorsDig1202Tests implements FabricClientGameTest {
         server.command("tp @p " + sx + " 69 " + sz + " -90 0");
         ctx.waitTicks(15);
         ctx.waitFor(mc -> count(mc, Blocks.COAL_BLOCK) + count(mc, Blocks.GLASS) == SLAB.size(), 200);
+        // a door cell scanned before the console's coal reached the client stays cached as a plain door: scan afresh
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SCANNER, "reset"));
     }
 
     private static int count(Minecraft mc, net.minecraft.world.level.block.Block b) {
