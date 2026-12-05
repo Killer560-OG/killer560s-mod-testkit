@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T11:03:57",
- "modSource": "lane-mazeleft-1202-s5-m2",
- "modGitSha": "3e9328d754cdd0a2cd2262b72721385e03626c33",
+ "generatedAt": "2026-12-05T11:36:34",
+ "modSource": "lane-beamsexit-nowarp-1205",
+ "modGitSha": "3e075d4921a4e8f2c130ec1c6f1e37957a0582c3",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
