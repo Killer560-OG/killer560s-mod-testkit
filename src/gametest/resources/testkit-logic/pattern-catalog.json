@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T13:35:06",
- "modSource": "lane-runb-unstored-1204",
- "modGitSha": "87578cd820ec9376650e5b9244d722e4c347c108",
+ "generatedAt": "2026-12-05T14:40:05",
+ "modSource": "lane-license-1205",
+ "modGitSha": "2a3118c42961e487397ac1dd829b4ed7e653dbf9",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
