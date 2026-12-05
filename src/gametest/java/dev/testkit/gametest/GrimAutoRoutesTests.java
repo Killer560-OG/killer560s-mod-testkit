@@ -174,6 +174,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         Session.run(ctx, SESSION, (server, s) -> setup(ctx, s), s -> {
             session = s;
             s.test("62-argrim-ew-add", GrimAutoRoutesTests::caseEwAdd);
+            // mwgaps-1204: Multi Warp is cheat-only; a legit jar reads these rows as a PASS note.
+            if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+                for (String n : List.of("nbpathjoin", "nbpathjoin-met", "nbewpath", "nbewpath-met", "nbpathjoin-same-use", "nbpathjoin-same-swap", "nbpathjoin-same-tp", "nbewpath-same-swap", "nbewpath-same-tp", "blinkpathjoin", "nbcap", "blinkcap", "capcfg")) {
+                    s.test("62-argrim-1204-" + n, c -> c.note("legit jar: Multi Warp is cheat-only, nothing to judge"));
+                }
+            }
             if (dev.testkit.gametest.mod.Mod.isCheat()) {
                 s.test("62-argrim-1123-standeye", c -> caseStandEye(c, null));
                 s.test("62-argrim-1123-standeye-same-use", c -> caseStandEye(c, dev.testkit.gametest.SameTick.Act.USE));
