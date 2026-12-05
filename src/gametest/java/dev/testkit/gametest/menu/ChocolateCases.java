@@ -114,7 +114,7 @@ final class ChocolateCases {
             List<JsonObject> clicks = c.events("container.click");
             if (!MenuKit.cheat()) {
                 c.check(!on && clicks.isEmpty(), "legit jar: enabled=" + on + ", " + clicks.size() + " click(s)");
-                c.note("legit jar: Auto Chocolate Factory getter false, 0 clicks in 100 ticks");
+                c.skipLegit("legit jar: Auto Chocolate Factory getter false, 0 clicks in 100 ticks");
                 return;
             }
             List<String> seq = new ArrayList<>();

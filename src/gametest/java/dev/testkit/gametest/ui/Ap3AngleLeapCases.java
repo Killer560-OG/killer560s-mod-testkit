@@ -40,7 +40,7 @@ final class Ap3AngleLeapCases {
 
     static void run(UiCase c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: AP3 is cheat-only, skipped");
+            c.skipLegit("legit jar: AP3 is cheat-only, skipped");
             return;
         }
         Object cfg = Mod.cfg("ap3.Ap3Config");

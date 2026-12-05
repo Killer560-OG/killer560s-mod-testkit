@@ -119,7 +119,7 @@ final class Relist1102MenuCases {
                 return a;
             });
             c.check(!active, "the legit jar's Auto Relist is active");
-            c.note("legit jar: Auto Relist never active");
+            c.skipLegit("legit jar: Auto Relist never active");
             return;
         }
         MenuKit.reset(c);

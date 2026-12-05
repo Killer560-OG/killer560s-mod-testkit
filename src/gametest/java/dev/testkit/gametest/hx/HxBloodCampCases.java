@@ -82,6 +82,8 @@ final class HxBloodCampCases {
         s.test("192-hx-bloodcamp-line-of-fire", HxBloodCampCases::lineOfFire);
         // bloodcamp-5-1015: blood mobs recognized by their Hypixel name tags.
         s.test("193-hx-bloodcamp-named-blood-mobs", HxBloodCampCases::namedBloodMobs);
+        // bloodhl-1130: a Livid that walks out of the room stays highlighted, a mob of another room never is.
+        s.test("1130-bloodcamp-livid-outside", HxBloodCampCases::lividOutside);
         // blood-ap3-1018 (doc item 19): the map calling his Blood Room something else must not stop the Trigger Bot.
         s.test("1018-bloodcamp-map-type", HxBloodCampCases::mapType);
         // blood-giant-esp-1022: the F7 Blood Room's reanimated giant, and mob-type icons in a blood mob's tag.
@@ -854,7 +856,7 @@ final class HxBloodCampCases {
 
     private static void mouse(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Aura");
+            c.skipLegit("legit jar: no Aura");
             return;
         }
         try (HxKit.Settings s = base(c)) {
@@ -950,7 +952,7 @@ final class HxBloodCampCases {
 
     private static void freecam(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Aura");
+            c.skipLegit("legit jar: no Aura");
             return;
         }
         try (HxKit.Settings s = base(c)) {
@@ -1344,7 +1346,7 @@ final class HxBloodCampCases {
      */
     private static void outsideFire(Session c, dev.testkit.gametest.SameTick.Act act) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Work Just Outside Blood Room is cheat-only");
+            c.skipLegit("legit jar: Work Just Outside Blood Room is cheat-only");
             return;
         }
         double edge = -409.0 - 16.0;
@@ -1455,7 +1457,7 @@ final class HxBloodCampCases {
 
     private static void humanClicks(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Aura");
+            c.skipLegit("legit jar: no Aura");
             return;
         }
         try (HxKit.Settings s = base(c)) {
@@ -1519,7 +1521,7 @@ final class HxBloodCampCases {
      */
     private static void overlapTrips(Session c) {
         if (!Mod.isCheat()) {
-            c.note("cheat only: the Trigger Bot is not in the legit jar");
+            c.skipLegit("cheat only: the Trigger Bot is not in the legit jar");
             return;
         }
         try (HxKit.Settings s = base(c)) {
@@ -1649,7 +1651,7 @@ final class HxBloodCampCases {
      */
     private static void watcherLine(Session c) {
         if (!Mod.isCheat()) {
-            c.note("cheat only: the line-of-fire check is not in the legit jar");
+            c.skipLegit("cheat only: the line-of-fire check is not in the legit jar");
             return;
         }
         Object realWatcher = c.onClient(mc -> Mod.field(Mod.ROOT + BC, "watcherEntityId"));
@@ -1918,6 +1920,57 @@ final class HxBloodCampCases {
         } finally {
             clearDecoys(c);
             holding(c, "minecraft:air");
+            c.hx().removeStands();
+        }
+    }
+
+    /**
+     * bloodhl-1130 (his 2026-11-30 camp: a Livid was not highlighted and mobs outside the room were). A "Healthy Livid"
+     * in the Blood Room is tagged, then leaves the client's range and walks back in beyond the room's tile: it stays a
+     * highlighted blood mob. A husk of another room that only happens to be the entity just before a blood name tag (ids run
+     * in order across the floor) is never one.
+     */
+    private static void lividOutside(Session c) {
+        try (HxKit.Settings s = base(c)) {
+            boolean was = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(ESP_CFG), "getBloodMobsRaw"));
+            s.custom(() -> Mod.call(Mod.cfg(ESP_CFG), "setBloodMobs", true),
+                    () -> Mod.call(Mod.cfg(ESP_CFG), "setBloodMobs", was));
+            watcher(c, WATCHER_IN);
+            stand(c, AWAY_YAW, 10f);
+            int red = c.onClient(mc -> (Integer) Mod.call(Mod.cfg(ESP_CFG), "getBloodColor"));
+            taggedHusk(c, "bhlivid", "Healthy Livid 16.9M❤", -421.0, -417.5);
+            // A husk of another room tile, then a blood tag in the room: the tag's id is the husk's + 1.
+            c.server().command("summon husk -440.5 151 -417.5 {Tags:[\"bcdecoy\"],NoAI:1b,NoGravity:1b,Silent:1b,"
+                    + "PersistenceRequired:1b,Invulnerable:1b,CustomName:\"bhfar\"}");
+            c.server().command("summon armor_stand -418.5 152.2 -415.5 {Tags:[\"bcdecoy\"],Invisible:1b,NoGravity:1b,"
+                    + "Marker:1b,CustomNameVisible:1b,CustomName:\"Revoker 1M❤\"}");
+            c.ctx().waitTicks(30);
+            Object[] in = c.onClient(mc -> {
+                int id = clientId(mc, "bhlivid");
+                return new Object[]{id >= 0 && bloodIds(mc).contains(id), drawn(mc).get(id)};
+            });
+            // Out of the client's range, then back, one room tile over.
+            c.server().command("tp @e[type=husk,name=bhlivid,limit=1] -421.0 151 -317.5");
+            c.ctx().waitTicks(40);
+            c.server().command("tp @e[type=husk,name=bhlivid,limit=1] -440.5 151 -417.5");
+            c.ctx().waitTicks(40);
+            Object[] out = c.onClient(mc -> {
+                int id = clientId(mc, "bhlivid");
+                int far = clientId(mc, "bhfar");
+                return new Object[]{id >= 0 && bloodIds(mc).contains(id), drawn(mc).get(id),
+                        far >= 0 && bloodIds(mc).contains(far), drawn(mc).get(far)};
+            });
+            c.note(String.format(Locale.ROOT, "Livid in room %s/%s, after leaving and walking out of the tile %s/%s; "
+                    + "other-room husk before a tag %s/%s; red %s", in[0], in[1], out[0], out[1], out[2], out[3],
+                    Integer.toHexString(red)));
+            c.check(Boolean.TRUE.equals(in[0]) && Integer.valueOf(red).equals(in[1]),
+                    "control: the Healthy Livid in the Blood Room was not a highlighted blood mob");
+            c.check(Boolean.TRUE.equals(out[0]) && Integer.valueOf(red).equals(out[1]),
+                    "the Livid that walked out of the room was dropped or no longer highlighted");
+            c.check(Boolean.FALSE.equals(out[2]) && out[3] == null,
+                    "a mob of another room became a blood mob because a blood tag stood in the room");
+        } finally {
+            clearDecoys(c);
             c.hx().removeStands();
         }
     }
@@ -3705,7 +3758,7 @@ final class HxBloodCampCases {
             clearDecoys(c);
             watcher(c, WATCHER_IN);
             if (!cheat) {
-                c.note("legit jar: no Trigger Bot; the stat itself is 1103-bloodcamp-atkspeed-parse");
+                c.skipLegit("legit jar: no Trigger Bot; the stat itself is 1103-bloodcamp-atkspeed-parse");
                 return;
             }
             s.with(BC_CFG, "TriggerBotEnabled", true);
@@ -4340,7 +4393,7 @@ final class HxBloodCampCases {
      */
     private static void neverMissPing(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Trigger Bot");
+            c.skipLegit("legit jar: no Trigger Bot");
             return;
         }
         try (HxKit.Settings s = base(c)) {
@@ -4988,7 +5041,7 @@ final class HxBloodCampCases {
      *  acts while the Trigger Bot does not. */
     private static void auraExclusive(Session c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Aura");
+            c.skipLegit("legit jar: no Aura");
             return;
         }
         java.nio.file.Path file = c.onClient(mc -> (java.nio.file.Path) Mod.field(BC_CFG, "CONFIG_PATH"));
@@ -5063,7 +5116,7 @@ final class HxBloodCampCases {
      *  back, and the click lands on the mob. */
     private static void auraNoRotate(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Aura");
+            c.skipLegit("legit jar: no Aura");
             return;
         }
         try (HxKit.Settings s = base(c)) {
@@ -5109,7 +5162,7 @@ final class HxBloodCampCases {
      *  is finished before it turns to a spot posted meanwhile. */
     private static void auraPreAim(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Aura");
+            c.skipLegit("legit jar: no Aura");
             return;
         }
         try (HxKit.Settings s = base(c)) {
@@ -5212,7 +5265,7 @@ final class HxBloodCampCases {
      */
     private static void moveLoose(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Aura");
+            c.skipLegit("legit jar: no Aura");
             return;
         }
         try (HxKit.Settings s = base(c)) {

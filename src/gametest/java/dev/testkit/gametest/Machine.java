@@ -27,6 +27,21 @@ public final class Machine {
         return v == null || v.isBlank() ? fallback : v.trim();
     }
 
+    /**
+     * A folder for a scenario's own screenshots and dumps: {@code testkit.shotsDir} (or TESTKIT_SHOTS_DIR) when set, else
+     * the run's own report folder, so a run never writes outside its checkout. Nothing here names a machine or a user.
+     */
+    public static Path shotsDir(String name) {
+        String root = prop("testkit.shotsDir", "TESTKIT_SHOTS_DIR", "");
+        return (root.isEmpty() ? Path.of(System.getProperty("testkit.reportDir", "testkit-report")).resolve("shots") : Path.of(root)).resolve(name);
+    }
+
+    /** A file or folder in the dev logs folder ({@code testkit.logsDir} / TESTKIT_LOGS_DIR, default ~/killer560s-mod-logs); read-only inputs and dev dumps. */
+    public static Path logs(String sub) {
+        String root = prop("testkit.logsDir", "TESTKIT_LOGS_DIR", System.getProperty("user.home") + "/killer560s-mod-logs");
+        return Path.of(root).resolve(sub);
+    }
+
     /** The killer560s-mod checkout, or null when none is configured or it does not exist. */
     public static Path modSource() {
         String p = prop("testkit.modSource", "TESTKIT_MOD_SOURCE", "");

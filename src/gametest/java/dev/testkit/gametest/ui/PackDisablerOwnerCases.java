@@ -182,16 +182,6 @@ final class PackDisablerOwnerCases {
             c.check(servedGot.equals("head:4ba74e76b3a99f146db628ede6be2f3c3720daa8f6829ccc1251d9db42bc2d63"),
                     "a head with the server's skin drew " + servedGot);
 
-            // Fruit Digging reads the shovel's mode off the model component, which the look must leave alone.
-            // Carnival is out of the mod until after 2.0 (mod 63395c650): no shovel reader to ask until it is back.
-            for (String[] m : !Mod.has("carnival.AutoShovelSwap") ? new String[0][]
-                    : new String[][]{{"iron", "Mines"}, {"gold", "Treasure"}, {"diamond", "Anchor"}}) {
-                ItemStack s = PackDisablerCases.skyblockStack(Items.IRON_SHOVEL, "CARNIVAL_SHOVEL", SHOVEL_MODEL + m[0]);
-                String mode = c.onClient(mc -> (String) Mod.staticCall("carnival.AutoShovelSwap", "modeOf", s));
-                c.note("shovel " + m[0] + " mode " + mode);
-                c.check(m[1].equals(mode), "with Pack Disabler ON a " + m[0] + " Carnival Shovel reads mode " + mode);
-            }
-
             // The Bazaar browser draws a bundled-head product the same way.
             String bzId = "ENCHANTED_RUBY_VEILSHROOM";
             String src = c.onClient(mc -> String.valueOf(Mod.staticCall("auction.BazaarIcons", "source", bzId)));

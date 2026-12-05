@@ -335,7 +335,7 @@ final class BazaarFlipCustomCases {
 
     static String cheatOnly(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no flipper (761 checks it never starts)");
+            c.skipLegit("legit jar: no flipper (761 checks it never starts)");
             return "legit";
         }
         return null;

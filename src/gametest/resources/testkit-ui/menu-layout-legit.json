@@ -841,6 +841,12 @@
     },
     "Maxor's Crystals": {
       "active crystal counter": "Shows how many of the five crystals are currently active.",
+      "aggro color": "Color of the Aggro Sphere while someone else is closest to Maxor.",
+      "aggro color (you closest)": "Color of the Aggro Sphere while you are the closest, when it shows your margin to the 2nd closest.",
+      "aggro match theme": "Colors the Aggro Sphere with the menu theme's accent. Turn off to use your own color.",
+      "aggro sphere": "In Phase 1, a see-through sphere around Maxor out to the closest player: step inside it and you take his aggro. While you are the closest it reaches the 2nd closest, your margin.",
+      "aggro sphere (p1)": "",
+      "aggro through walls": "Draws the Aggro Sphere through walls instead of hiding it behind them.",
       "crystal highlight": "",
       "crystal timers (p1)": "",
       "filled boxes": "Also fills the crystal boxes instead of drawing only the outline.",
@@ -1044,8 +1050,10 @@
       "secrets hud": "Shows the secrets found in your current dungeon room over its total, as a small movable HUD."
     },
     "Sharp Shooter (i4)": {
-      "aim marker color": "Color of the i4 Solver's aim dots.",
-      "solver": "Highlights the i4 targets you still need to hit and draws dots showing where to aim."
+      "hit color": "Color of the i4 blocks you have already hit.",
+      "prediction color": "Color of the i4 Solver's aim dots.",
+      "show predictions": "Also shows the aim dots between blocks; a spot disappears once a block beside it is hit.",
+      "solver": "Highlights the i4 blocks you have hit, in Hit Color."
     },
     "Sim Keybinds": {
       "dungeon sim only. pick a set in dungeon sim > all rooms (route practice).": "",

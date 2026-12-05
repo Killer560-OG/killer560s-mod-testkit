@@ -125,7 +125,7 @@ final class TermHoldCases {
     static void hoverMelody(Session c, boolean customGui, boolean solverOn) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Hover Terminals is cheat-only");
+            c.skipLegit("legit jar: Hover Terminals is cheat-only");
             return;
         }
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
@@ -240,7 +240,7 @@ final class TermHoldCases {
     static void lookahead(Session c, int n) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Melody is cheat-only");
+            c.skipLegit("legit jar: Auto Melody is cheat-only");
             return;
         }
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
@@ -323,7 +323,7 @@ final class TermHoldCases {
     static void openingStay(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Melody is cheat-only");
+            c.skipLegit("legit jar: Auto Melody is cheat-only");
             return;
         }
         final int delayMs = 300;
@@ -391,7 +391,7 @@ final class TermHoldCases {
     static void fakeCursor(Session c, boolean customGui) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Fake Cursor belongs to Auto Terminals (cheat-only)");
+            c.skipLegit("legit jar: Fake Cursor belongs to Auto Terminals (cheat-only)");
             return;
         }
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {

@@ -34,7 +34,7 @@ final class HxDioriteGlass1103Cases {
 
     private static void glass(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: I Hate Diorite is cheat-only, nothing to check");
+            c.skipLegit("legit jar: I Hate Diorite is cheat-only, nothing to check");
             return;
         }
         String self = self(c);

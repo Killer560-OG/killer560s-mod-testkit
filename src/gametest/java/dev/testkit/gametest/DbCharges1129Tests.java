@@ -26,7 +26,7 @@ import java.util.List;
  *   <li>count 2: a click on a lever is canceled by the guard (nothing sent);</li>
  *   <li>two digs on snow bring the tracked count to 0 while the lore still says 2;</li>
  *   <li>at 0 the guard stands down: the same lever click now goes out;</li>
- *   <li>333 ms of regen later (+2): the lever click is canceled again.</li>
+ *   <li>1000 ms of regen later (+2, two a second): the lever click is canceled again.</li>
  * </ol>
  * The mod's own reading of the item is asserted at each step, so a guard that merely never ran cannot pass.
  */
@@ -106,10 +106,10 @@ public class DbCharges1129Tests implements FabricClientGameTest {
                         // 4. at 0 the guard stands down
                         dug = click(ctx, lever1);
                         need(dug.contains(lever1), "guard still canceled a click at tracked 0 (lore says 2): " + dug);
-                        // 5. 333 ms later +2: canceled again
+                        // 5. 1000 ms later +2: canceled again
                         ctx.runOnClient(mc -> ModUnderTest.staticCall(CHARGES, "setTestClock", new Class<?>[]{long.class},
-                                new Object[]{1333L}));
-                        expect(ctx, scenario, "after 333 ms of regen", 2);
+                                new Object[]{2000L}));
+                        expect(ctx, scenario, "after 1000 ms of regen", 2);
                         dug = click(ctx, lever2);
                         need(!dug.contains(lever2), "guard let a dig out after regen gave charges: " + dug);
                     } finally {
