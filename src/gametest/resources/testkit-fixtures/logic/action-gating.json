@@ -3,10 +3,7 @@
     "id": "logic.party-chat-ranked",
     "kind": "chat",
     "payload": "Party > [MVP+] Killer560: meow",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/automeow/AutoMeowFeature.java",
-      "line": 45
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/automeow/AutoMeowFeature.java", "line": 45, "anchor": "static final Pattern PARTY_LINE"},
     "matches": [
       "partycommands.CommandChatListener#PARTY_REGEX",
       "leapmenu.PartyTracker#PARTY_CHAT",
@@ -35,10 +32,7 @@
     "id": "logic.party-chat-prefix",
     "kind": "chat",
     "payload": "Party > [MVP+] Killer560: meow",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/automeow/AutoMeowFeature.java",
-      "line": 38
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/automeow/AutoMeowFeature.java", "line": 38, "anchor": "private static final Pattern TRIGGER"},
     "matches": [
       "automeow.AutoMeowFeature#TRIGGER"
     ],
@@ -56,10 +50,7 @@
     "id": "logic.guild-chat",
     "kind": "chat",
     "payload": "Guild > Killer560 [Member]: meow",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/automeow/AutoMeowFeature.java",
-      "line": 46
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/automeow/AutoMeowFeature.java", "line": 46, "anchor": "static final Pattern GUILD_LINE"},
     "matches": [
       "partycommands.CommandChatListener#GUILD_REGEX",
       "automeow.AutoMeowFeature#GUILD_LINE"
@@ -82,10 +73,7 @@
     "id": "logic.all-chat",
     "kind": "chat",
     "payload": "[312] [MVP+] Killer560: meow",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/automeow/AutoMeowFeature.java",
-      "line": 56
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/automeow/AutoMeowFeature.java", "line": 56, "anchor": "static final Pattern ALL_LINE"},
     "matches": [
       "partycommands.CommandChatListener#ALL_REGEX",
       "automeow.AutoMeowFeature#ALL_LINE"
@@ -115,10 +103,7 @@
     "id": "logic.puzzle-fail",
     "kind": "chat",
     "payload": "PUZZLE FAIL! Killer560 was fooled by Eveleth! Yikes!",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/architect/ArchitectDraftFeature.java",
-      "line": 20
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/architect/ArchitectDraftFeature.java", "line": 39, "anchor": "private static final List<Pattern> FAIL_PATTERNS"},
     "mode": "find",
     "verifiedBy": "regex",
     "gates": [
@@ -131,10 +116,7 @@
     "id": "logic.oruo-wrong-answer",
     "kind": "chat",
     "payload": "[STATUE] Oruo the Omniscient: Killer560 chose the wrong answer! I shall never forget this moment of misrememberance.",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/architect/ArchitectDraftFeature.java",
-      "line": 25
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/architect/ArchitectDraftFeature.java", "line": 39, "anchor": "private static final List<Pattern> FAIL_PATTERNS"},
     "mode": "find",
     "verifiedBy": "regex",
     "gates": [
@@ -147,10 +129,7 @@
     "id": "logic.wither-key",
     "kind": "chat",
     "payload": "Killer560 has obtained Wither Key!",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/doorhelpers/AutoDoorOpenerFeature.java",
-      "line": 60
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/doorhelpers/AutoDoorOpenerFeature.java", "line": 61, "anchor": "private static final java.util.regex.Pattern KEY_OBTAINED_WITHER"},
     "matches": [
       "doorhelpers.AutoDoorOpenerFeature#KEY_OBTAINED_WITHER",
       "witherdoors.WitherDoorsFeature#KEY_OBTAINED_WITHER"
@@ -167,10 +146,7 @@
     "id": "logic.blood-key",
     "kind": "chat",
     "payload": "Killer560 has obtained Blood Key!",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/doorhelpers/AutoDoorOpenerFeature.java",
-      "line": 64
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/doorhelpers/AutoDoorOpenerFeature.java", "line": 64, "anchor": "private static final java.util.regex.Pattern BLOOD_KEY_PICKED_UP"},
     "matches": [
       "doorhelpers.AutoDoorOpenerFeature#KEY_OBTAINED_BLOOD",
       "witherdoors.WitherDoorsFeature#KEY_OBTAINED_BLOOD"
@@ -186,7 +162,7 @@
     "id": "logic.device-done",
     "kind": "chat",
     "payload": "Killer560 completed a device! (3/7)",
-    "source": {"file": "src/main/java/com/killer560/hub/leveraura/P3SectionTracker.java", "line": 38, "anchor": "private static final Pattern TERM_COMPLETED"},
+    "source": {"file": "src/main/java/com/killer560/hub/leveraura/P3SectionTracker.java", "line": 39, "anchor": "private static final Pattern TERM_COMPLETED"},
     "matches": [
       "fastleap.I4LeapFeature#DEVICE_DONE_REGEX",
       "ap3.Ap3Feature#TERM_COMPLETED",
@@ -243,10 +219,7 @@
     "id": "logic.party-disbanded",
     "kind": "chat",
     "payload": "Killer560 has disbanded the party!",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/dungeonqueue/DungeonQueueFeature.java",
-      "line": 43
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/dungeonqueue/DungeonQueueFeature.java", "line": 43, "anchor": "Pattern.compile(\"^\" + NAME + \" has disbanded the party!$\"),"},
     "matches": [
       "leapmenu.PartyTracker#CLEARED"
     ],
@@ -262,10 +235,7 @@
     "id": "logic.joined-party",
     "kind": "chat",
     "payload": "You have joined Killer560's party!",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/leapmenu/PartyTracker.java",
-      "line": 52
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/leapmenu/PartyTracker.java", "line": 52, "anchor": "private static final Pattern JOINED"},
     "matches": [
       "leapmenu.PartyTracker#YOU_JOINED"
     ],
@@ -278,10 +248,7 @@
     "id": "logic.member-joined",
     "kind": "chat",
     "payload": "Killer560 joined the party.",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/leapmenu/PartyTracker.java",
-      "line": 51
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/leapmenu/PartyTracker.java", "line": 51, "anchor": "private static final Pattern LIST_ENTRY"},
     "matches": [
       "leapmenu.PartyTracker#JOINED"
     ],
@@ -294,10 +261,7 @@
     "id": "logic.transfer-leave",
     "kind": "chat",
     "payload": "The party was transferred to Killer560 because Eveleth left",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/leapmenu/PartyTracker.java",
-      "line": 59
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/leapmenu/PartyTracker.java", "line": 60, "anchor": "private static final Pattern TRANSFER_LEAVE"},
     "matches": [
       "leapmenu.PartyTracker#TRANSFER_LEAVE"
     ],
@@ -313,10 +277,7 @@
     "id": "logic.extra-stats",
     "kind": "chat",
     "payload": "> EXTRA STATS <",
-    "source": {
-      "file": "src/main/java/com/killer560/hub/dungeonqueue/DungeonQueueFeature.java",
-      "line": 20
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/dungeonqueue/DungeonQueueFeature.java", "line": 33, "anchor": "private static final Pattern EXTRA_STATS"},
     "matches": [
       "dungeonqueue.DungeonQueueFeature#EXTRA_STATS",
       "runstats.RunStatsFeature#EXTRA_STATS",
@@ -330,7 +291,7 @@
     "id": "logic.extra-stats-matches",
     "kind": "chat",
     "payload": "> EXTRA STATS <",
-    "source": {"file": "src/main/java/com/killer560/hub/partycommands/PartyCommandsFeature.java", "line": 68, "anchor": "private static final Pattern END_OF_RUN"},
+    "source": {"file": "src/main/java/com/killer560/hub/partycommands/PartyCommandsFeature.java", "line": 67, "anchor": "private static final Pattern END_OF_RUN"},
     "matches": [
       "partycommands.PartyCommandsFeature#END_OF_RUN"
     ],
@@ -342,7 +303,7 @@
     "id": "logic.door-opened",
     "kind": "chat",
     "payload": "Killer560 opened a WITHER door!",
-    "source": {"file": "src/main/java/com/killer560/hub/fastleap/FastLeapFeature.java", "line": 59, "anchor": "private static final Pattern DOOR_OPEN_REGEX"},
+    "source": {"file": "src/main/java/com/killer560/hub/fastleap/FastLeapFeature.java", "line": 45, "anchor": "private static final Pattern DOOR_OPEN_REGEX"},
     "matches": [
       "fastleap.FastLeapFeature#DOOR_OPEN_REGEX"
     ],
@@ -355,7 +316,7 @@
     "id": "logic.npc-line",
     "kind": "chat",
     "payload": "[NPC] Aldous: The reward is in my chest.",
-    "source": {"file": "src/main/java/com/killer560/hub/roomsim/puzzles/SimQuizPuzzle.java", "line": 453, "anchor": "/** {npc stand, click stand} per weirdo, in index order, for moving and removing them. */"},
+    "source": {"file": "src/main/java/com/killer560/hub/roomsim/puzzles/SimQuizPuzzle.java", "line": 454, "anchor": "private static final List<UUID[]> NPC_IDS"},
     "matches": [
       "dungeonextras.AutoDialogueFeature#NPC_LINE",
       "puzzlesolvers.WeirdosSolverFeature#NPC_LINE"
