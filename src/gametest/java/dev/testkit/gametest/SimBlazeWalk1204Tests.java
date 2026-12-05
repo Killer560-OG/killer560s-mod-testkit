@@ -35,12 +35,14 @@ public final class SimBlazeWalk1204Tests {
         /**
          * Each time the auto moves to a standing spot for a shot, until it has walked once, one stone goes into the client's
          * world on the line from that spot to the blaze it is for, where a step of 0.45 block clears it: the spot has no
-         * clean shot and a step sideways has one. The last spot's stone goes when a new spot is chosen or a walk ends.
+         * clean shot and a step sideways has one. The stone goes in on the arrival line (logged before that tick's shot
+         * check): placed earlier, the auto saw it and chose another spot. It goes when a new spot is chosen or a walk ends.
          */
         @Override
         void beforeAutoOn(ClientGameTestContext ctx) {
             java.util.regex.Pattern at = java.util.regex.Pattern.compile("Blaze: (?:moving to standing spot \\d+ (-?\\d+), (-?\\d+), (-?\\d+), which has a shot at '[^']*?(Blaze \\d+/\\d+)"
                     + "|no listed spot has a clean shot at '[^']*?(Blaze \\d+/\\d+)'.*? - moving to (-?\\d+), (-?\\d+), (-?\\d+))");
+            String[] pending = {null, null}; // the "arrived on x, y, z" text awaited, and the blaze it is for
             dev.testkit.gametest.LogTap.onModLine = msg -> {
                 net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                 if (mc.level == null || !mc.isSameThread()) {
@@ -53,14 +55,27 @@ public final class SimBlazeWalk1204Tests {
                     clearStones(mc);
                     return;
                 }
-                java.util.regex.Matcher m = at.matcher(msg);
-                if (walking || !m.find()) {
+                if (walking) {
                     return;
                 }
-                clearStones(mc);
-                boolean listed = m.group(1) != null;
-                String name = listed ? m.group(4) : m.group(5);
-                int g = listed ? 1 : 6;
+                java.util.regex.Matcher m = at.matcher(msg);
+                if (m.find()) {
+                    clearStones(mc);
+                    boolean listed = m.group(1) != null;
+                    int g = listed ? 1 : 6;
+                    pending[0] = "Blaze: arrived on " + m.group(g) + ", " + m.group(g + 1) + ", " + m.group(g + 2) + " (";
+                    pending[1] = listed ? m.group(4) : m.group(5);
+                    return;
+                }
+                if (pending[0] == null || !msg.contains(pending[0])) {
+                    return;
+                }
+                java.util.regex.Matcher a = java.util.regex.Pattern.compile("arrived on (-?\\d+), (-?\\d+), (-?\\d+)").matcher(msg);
+                if (!a.find()) {
+                    return;
+                }
+                String name = pending[1];
+                pending[0] = null;
                 Object list = ModUnderTest.staticCall("com.killer560.hub.puzzlesolvers.BlazeSolverFeature", "getOrderedBlazes");
                 if (!(list instanceof List<?> l)) {
                     return;
@@ -75,7 +90,7 @@ public final class SimBlazeWalk1204Tests {
                 if (e == null) {
                     return;
                 }
-                blocked |= place(mc, Integer.parseInt(m.group(g)), Integer.parseInt(m.group(g + 1)), Integer.parseInt(m.group(g + 2)),
+                blocked |= place(mc, Integer.parseInt(a.group(1)), Integer.parseInt(a.group(2)), Integer.parseInt(a.group(3)),
                         e.getBoundingBox().getCenter());
             };
         }
