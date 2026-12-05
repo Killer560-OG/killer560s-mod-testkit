@@ -217,7 +217,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // ap-item-await-1130: an await by an item secret out of pickup reach goes at once, by one that never appears after 15 ticks
             "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent",
             // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
-            "1203-ar-awaitletgo"};
+            "1203-ar-awaitletgo", "1205-ar-pit-chest-await"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
     private static int F;
@@ -456,6 +456,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1130-ar-item-absent" -> ArMainServerCases.itemAbsent(ctx);
                         case "96-ar-1202-awaitfar" -> ArMainServerCases.awaitFar(ctx);
                         case "1203-ar-awaitletgo" -> ArMainServerCases.awaitLetGo(ctx);
+                        case "1205-ar-pit-chest-await" -> ArMainServerCases.pitChestAwait(ctx);
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
                         case "96-ar-1201-both-hype" -> caseWeaponBoth(ctx, "hype", 18, "Hyperion", "Wither Impact", false);
@@ -10271,6 +10272,47 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 stopRoute(ctx);
                 resetRoutes(ctx);
                 clearItems(ctx);
+            }
+        }
+
+        /**
+         * {@code 1205-ar-pit-chest-await} (his 12-05 Pit #8: the await let go 1 tick after the landing with the chest 3.1
+         * blocks away, so the chest was missed on the first pass). Secret Aura on, Auto Secret driving, a chest 3 blocks from
+         * #2: #2 must stay until Secret Aura clicks the chest, meet its await on it and warp on, with no let-go.
+         */
+        static void pitChestAwait(ClientGameTestContext ctx) {
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            ctx.runOnClient(mc -> {
+                mc.player.getInventory().setSelectedSlot(3);
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraChests", true);
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setSecretAuraEnabled", true);
+            });
+            clearItems(ctx);
+            setBlocks(ctx, Map.of(new int[]{11, F, 6}, Blocks.CHEST.defaultBlockState()));
+            writeChain(ctx);
+            try {
+                driven(ctx, true);
+                check(armChain(ctx), "the route did not start");
+                check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
+                long m = LogTap.mark();
+                boolean warped = waitLanded(ctx, 14, 14, 120) != null;
+                for (String l : LogTap.since(m)) {
+                    if (l.contains("await") || l.contains("secret click") || l.contains("SecretAura")) {
+                        println("  " + l);
+                    }
+                }
+                check(logHas(m, "secret click sent: chest"), "Secret Aura never clicked the chest - the case proves nothing");
+                check(!logHas(m, "await let go"), "#2's await let go with a chest in Secret Aura's reach");
+                check(warped, "#2 never warped on after the chest");
+            } finally {
+                driven(ctx, false);
+                stopRoute(ctx);
+                resetRoutes(ctx);
+                setBlocks(ctx, Map.of(new int[]{11, F, 6}, Blocks.AIR.defaultBlockState()));
+                ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
             }
         }
 
