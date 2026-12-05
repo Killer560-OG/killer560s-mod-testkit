@@ -1,0 +1,300 @@
+package dev.testkit.gametest;
+
+import dev.testkit.compat.McCompat;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
+
+/**
+ * <b>1202-sim-ac-trap-hold</b> (mod ac-stray-traphold-1202; 1129-sim-ac-stray-solved run 1 of candidate eed07f01d held
+ * 'waiting to land before the trip to Museum' for 2337 ticks). Ability use is refused in a trap room and
+ * AutoClearUtils.canPath is always false there, so a clear that starts with him standing in one held forever. On an F7
+ * sim floor he is put on the floor of its Trap room and clearRoom(nearest mob room) runs: asserted that he is out of the
+ * trap room again within 600 ticks Origin never leaves.
+ */
+@dev.testkit.harness.RequiresMod("killer560smod")
+public class SimAcTrapHold1202Tests implements FabricClientGameTest {
+
+    private static final String NAME = "1202-sim-ac-trap-hold";
+    private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
+    private static final String SIM_MOBS = "com.killer560.hub.roomsim.SimMobs";
+    private static final String SIM_ITEMS = "com.killer560.hub.roomsim.SimItems";
+    private static final String SIM_ROOM_STATE = "com.killer560.hub.roomsim.SimRoomState";
+    private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
+    private static final String FLOOR_GEN = "com.killer560.hub.roomsim.SimFloorGen";
+    private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
+    private static final String LIVE_MAP_CONFIG = "com.killer560.hub.livemap.LiveMapConfig";
+    private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
+    private static final String AUTO_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
+    private static final int GRID = 11;
+
+    @Override
+    public void runTest(ClientGameTestContext ctx) {
+        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
+            return;
+        }
+        ModUnderTest.require("killer560smod");
+        if (!Ap3Crystal1109Cases.cheatBuild()) { // Auto Clear is cheat build only
+            if ((Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall(AUTO, "isAvailable"))) {
+                throw new AssertionError("Auto Clear is available on a legit jar");
+            }
+            println("PASS (legit jar: Auto Clear is not available)");
+            return;
+        }
+        LogTap.install();
+        ctx.waitTicks(40);
+        ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
+        if (SimMapTests.copyRoomsForOthers() < 20) {
+            Scenario.skipped(NAME, "needs real room captures and room database");
+            return;
+        }
+        Scenario.ensureRoomDatabase(ctx);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"));
+        ctx.runOnClient(mc -> {
+            ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig"),
+                    "setAutoPuzzlesMasterEnabled", false);
+            Object map = ModUnderTest.config(LIVE_MAP_CONFIG);
+            ModUnderTest.set(map, "setEnabled", true);
+            ModUnderTest.set(map, "setInteractiveMapEnabled", true);
+        });
+        int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
+        ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class},
+                new Object[]{"gametest"}));
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
+                new Object[]{false}));
+        List<String> failures = new ArrayList<>();
+        try {
+            body(ctx, failures);
+        } catch (Throwable t) {
+            failures.add("scenario threw: " + t);
+            t.printStackTrace(System.out);
+        } finally {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
+                    new Object[]{true}));
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setEnabled", false));
+            ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "leave"));
+            ctx.runOnClient(mc -> mc.execute(() -> {
+                if (mc.level != null) {
+                    mc.level.disconnect(net.minecraft.network.chat.Component.literal("scenario over"));
+                    mc.disconnectWithSavingScreen();
+                }
+            }));
+            ctx.waitFor(mc -> mc.level == null && mc.getSingleplayerServer() == null);
+            ctx.waitTicks(40);
+            ctx.runOnClient(mc -> mc.execute(() ->
+                    McCompat.setScreen(mc, new net.minecraft.client.gui.screens.TitleScreen())));
+            ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
+        }
+        if (!failures.isEmpty()) {
+            throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
+        }
+        System.out.println("[" + NAME + "] PASS");
+    }
+
+    private static void body(ClientGameTestContext ctx, List<String> failures) {
+        long before = Scenario.simBuildCount(ctx);
+        ctx.runOnClient(mc -> mc.execute(() -> {
+            Object floor = ModUnderTest.enumValue(FLOOR_GEN + "$Floor", "F7");
+            ModUnderTest.staticCall(FLOOR_GEN, "generate", new Class<?>[]{Minecraft.class, floor.getClass(), int.class,
+                    int.class}, new Object[]{mc, floor, 3, 4});
+        }));
+        ctx.waitFor(mc -> mc.level != null, 2400);
+        Scenario.awaitSimBuild(ctx, before);
+        ctx.waitTicks(80);
+        SimAutoClearTests.awaitFloorChunks(ctx);
+        println("MAP CODE: " + ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(SIM_STATE, "mapCode"))));
+        AtomicReference<Boolean> given = new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            UUID uuid = mc.player.getUUID();
+            server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(uuid);
+                if (sp == null) {
+                    given.set(false);
+                    return;
+                }
+                var inv = sp.getInventory();
+                for (int i = 0; i < 36; i++) {
+                    inv.setItem(i, ItemStack.EMPTY);
+                }
+                String[] ids = {"ASPECT_OF_THE_VOID", "HYPERION"};
+                for (int i = 0; i < ids.length; i++) {
+                    inv.setItem(i, (ItemStack) ModUnderTest.staticCall(SIM_ITEMS, "build", new Class<?>[]{String.class},
+                            new Object[]{ids[i]}));
+                }
+                given.set(true);
+            });
+        });
+        ctx.waitFor(mc -> given.get() != null, 200);
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
+                new Class<?>[]{Minecraft.class, BlockPos.class},
+                new Object[]{mc, ModUnderTest.staticCall("com.killer560.hub.roomsim.SimBuilder", "entranceDoor")}));
+        for (int i = 0; i < 400 && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                "com.killer560.hub.roomsim.SimRun", "isRunning")); i++) {
+            ctx.waitTicks(1);
+        }
+        ctx.waitTicks(20);
+        Vec3 me = ctx.computeOnClient(mc -> mc.player.position());
+        List<SimAutoClearTests.Room> mobRooms = new ArrayList<>();
+        for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
+            if (r.mob()) {
+                mobRooms.add(r);
+            }
+        }
+        mobRooms.sort((a, b) -> Double.compare(SimAutoClearTests.dist(me, a), SimAutoClearTests.dist(me, b)));
+        // Every mob room cleared first; each part un-clears the rooms it uses.
+        for (SimAutoClearTests.Room r : mobRooms) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "markCleared", new Class<?>[]{String.class},
+                    new Object[]{r.name()}));
+        }
+        ctx.waitTicks(5);
+        ctx.runOnClient(mc -> {
+            Object cfg = ModUnderTest.config(AUTO_CONFIG);
+            ModUnderTest.set(cfg, "setEnabled", true);
+            ModUnderTest.set(cfg, "setHyperionHops", true);
+        });
+        SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
+        String standing = SimAutoClear1020Tests.standingIn(ctx);
+        int y = (int) Math.floor(me.y);
+        // The first Trap room and the nearest other mob room that really have a floor spot inside them.
+        SimAutoClearTests.Room trapRoom = null;
+        BlockPos at = null;
+        for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
+            if (trapRoom == null && r.name().contains("Trap") && (at = spotIn(ctx, r, y, true)) != null) {
+                trapRoom = r;
+            }
+        }
+        if (trapRoom == null) {
+            failures.add("setup: no Trap room with a floor spot on this floor");
+            return;
+        }
+        final SimAutoClearTests.Room trapR = trapRoom;
+        List<SimAutoClearTests.Room> cand = new ArrayList<>();
+        for (SimAutoClearTests.Room r : mobRooms) {
+            if (!r.name().contains("Trap") && !r.name().equals(standing)) {
+                cand.add(r);
+            }
+        }
+        cand.sort((m, n) -> Double.compare(Math.hypot(m.x() - trapR.x(), m.z() - trapR.z()),
+                Math.hypot(n.x() - trapR.x(), n.z() - trapR.z())));
+        SimAutoClearTests.Room target = null;
+        BlockPos mobAt = null;
+        for (SimAutoClearTests.Room r : cand) {
+            if (target == null && (mobAt = spotIn(ctx, r, y, false)) != null) {
+                target = r;
+            }
+        }
+        if (target == null) {
+            failures.add("setup: no mob room with a floor spot on this floor");
+            return;
+        }
+        final String targetName = target.name();
+        final BlockPos trapAt = at;
+        final BlockPos zombieAt = mobAt;
+        println("setup: trap room " + trapRoom.name() + " at " + at.toShortString() + ", mob room " + targetName
+                + " at " + mobAt.toShortString());
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            UUID id = mc.player.getUUID();
+            server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(id);
+                if (sp != null) {
+                    sp.teleportTo(trapAt.getX() + 0.5, trapAt.getY(), trapAt.getZ() + 0.5);
+                }
+            });
+        });
+        for (int i = 0; i < 100 && !ctx.computeOnClient(mc -> mc.player.onGround() && trapR.name().equals(
+                SimAutoClear1020Tests.roomNameAt(mc.player.getX(), mc.player.getZ()))); i++) {
+            ctx.waitTicks(1);
+        }
+        String now = SimAutoClear1020Tests.standingIn(ctx);
+        println("standing in " + now + " at " + trapAt.toShortString() + ", clearing " + targetName);
+        if (!trapR.name().equals(now)) {
+            failures.add("setup: he is in " + now + ", not " + trapR.name());
+            return;
+        }
+        ctx.runOnClient(mc -> {
+            Object k = ModUnderTest.enumValue(SIM_MOBS + "$Kind", "ZOMBIE");
+            ModUnderTest.staticCall(SIM_MOBS, "spawnStarred", new Class<?>[]{Minecraft.class, BlockPos.class,
+                    k.getClass()}, new Object[]{mc, zombieAt, k});
+        });
+        ctx.waitTicks(3);
+        final int[] outAt = {-1};
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
+                new Object[]{targetName}));
+        SimAutoClearTests.Result r = SimAutoClear1020Tests.runCaseWith(ctx, "trap hold " + targetName,
+                () -> ModUnderTest.staticCall(AUTO, "clearRoom", new Class<?>[]{String.class, Runnable.class,
+                        Consumer.class}, new Object[]{targetName, (Runnable) () -> { }, (Consumer<String>) s -> { }}), t -> {
+                    if (outAt[0] < 0 && !trapR.name().equals(SimAutoClear1020Tests.standingIn(ctx))) {
+                        outAt[0] = t;
+                    }
+                });
+        println("left the trap room at tick " + outAt[0] + " (case ran " + r.ticks + " ticks, uses " + r.uses + ")");
+        if (outAt[0] < 0 || outAt[0] > 600) {
+            failures.add("he did not leave " + trapR.name() + " within 600 ticks (left at " + outAt[0] + "): Auto Clear held there");
+        }
+    }
+
+    /** A floor spot (solid below, three clear blocks) inside the room's own bounds, nearest its center (a trap room: on the level most of its floor spots share, not in its pit); null if none. */
+    private static BlockPos spotIn(ClientGameTestContext ctx, SimAutoClearTests.Room room, int yHint, boolean top) {
+        AtomicReference<List<BlockPos>> found = new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                var level = server.overworld();
+                List<BlockPos> list = new ArrayList<>();
+                for (int dx = -14; dx <= 14; dx++) {
+                    for (int dz = -14; dz <= 14; dz++) {
+                        for (int yy = yHint - 12; yy <= yHint + 12; yy++) {
+                            BlockPos f = BlockPos.containing(room.x() + 0.5 + dx, yy, room.z() + 0.5 + dz);
+                            if (!level.getBlockState(f.below()).getCollisionShape(level, f.below()).isEmpty()
+                                    && level.getBlockState(f).getCollisionShape(level, f).isEmpty()
+                                    && level.getBlockState(f.above()).getCollisionShape(level, f.above()).isEmpty()
+                                    && level.getBlockState(f.above(2)).getCollisionShape(level, f.above(2)).isEmpty()) {
+                                list.add(f);
+                                break;
+                            }
+                        }
+                    }
+                }
+                java.util.Map<Integer, Integer> ys = new java.util.HashMap<>();
+                for (BlockPos f : list) {
+                    ys.merge(f.getY(), 1, Integer::sum);
+                }
+                list.sort((a, b) -> top && !ys.get(a.getY()).equals(ys.get(b.getY())) ? Integer.compare(ys.get(b.getY()), ys.get(a.getY())) : Double.compare(Math.abs(a.getX() - room.x()) + Math.abs(a.getZ() - room.z())
+                        + Math.abs(a.getY() - yHint) * 0.1, Math.abs(b.getX() - room.x()) + Math.abs(b.getZ() - room.z())
+                        + Math.abs(b.getY() - yHint) * 0.1));
+                found.set(list);
+            });
+        });
+        ctx.waitFor(mc -> found.get() != null, 200);
+        for (BlockPos f : found.get()) {
+            if (room.name().equals(ctx.computeOnClient(mc -> SimAutoClear1020Tests.roomNameAt(f.getX() + 0.5, f.getZ() + 0.5)))) {
+                return f;
+            }
+        }
+        return null;
+    }
+
+    static void println(String s) {
+        System.out.println("[" + NAME + "] " + s);
+    }
+}

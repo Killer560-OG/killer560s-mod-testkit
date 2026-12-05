@@ -3,7 +3,7 @@
     "id": "chat.party-coords",
     "kind": "chat",
     "payload": "§9Party §8> §b[MVP§c+§b] HxMateA§f: !coords",
-    "source": {"file": "src/main/java/com/killer560/hub/partycommands/CommandChatListener.java", "line": 28},
+    "source": {"file": "src/main/java/com/killer560/hub/partycommands/CommandChatListener.java", "line": 28, "anchor": "static final Pattern GUILD_REGEX"},
     "matches": ["partycommands.CommandChatListener#PARTY_REGEX", "interop.InteropChatParser#PARTY_LINE"],
     "mode": "matches",
     "verifiedBy": "regex",
@@ -13,7 +13,7 @@
     "id": "chat.party-warp",
     "kind": "chat",
     "payload": "§9Party §8> §b[MVP§c+§b] HxMateA§f: !warp",
-    "source": {"file": "src/main/java/com/killer560/hub/partycommands/CommandChatListener.java", "line": 28},
+    "source": {"file": "src/main/java/com/killer560/hub/partycommands/CommandChatListener.java", "line": 28, "anchor": "static final Pattern GUILD_REGEX"},
     "matches": ["partycommands.CommandChatListener#PARTY_REGEX"],
     "mode": "matches",
     "verifiedBy": "regex",
@@ -23,7 +23,7 @@
     "id": "chat.party-mimic",
     "kind": "chat",
     "payload": "§9Party §8> §b[MVP§c+§b] HxMateA§f: Mimic Killed!",
-    "source": {"file": "src/main/java/com/killer560/hub/interop/InteropChatParser.java", "line": 68},
+    "source": {"file": "src/main/java/com/killer560/hub/interop/InteropChatParser.java", "line": 68, "anchor": "Pattern.compile(\"^Party > (?:\\\\[[^\\\\]]{1,24}] )?(\\\\w{1,16}): (.+)$\");"},
     "matches": ["interop.InteropChatParser#PARTY_LINE", "scorecalc.ScoreCalculatorFeature#PARTY_MESSAGE"],
     "mode": "matches",
     "verifiedBy": "regex",
@@ -33,7 +33,7 @@
     "id": "chat.party-meow",
     "kind": "chat",
     "payload": "§9Party §8> §b[MVP§c+§b] HxMateA§f: meow",
-    "source": {"file": "src/main/java/com/killer560/hub/automeow/AutoMeowFeature.java", "line": 45},
+    "source": {"file": "src/main/java/com/killer560/hub/automeow/AutoMeowFeature.java", "line": 45, "anchor": "static final Pattern PARTY_LINE"},
     "matches": ["automeow.AutoMeowFeature#TRIGGER"],
     "verifiedBy": "regex"
   },
@@ -41,7 +41,7 @@
     "id": "chat.party-list-header",
     "kind": "chat",
     "payload": "§6Party Members (3)",
-    "source": {"file": "src/main/java/com/killer560/hub/leapmenu/PartyTracker.java", "line": 48},
+    "source": {"file": "src/main/java/com/killer560/hub/leapmenu/PartyTracker.java", "line": 48, "anchor": "private static final Pattern LEAP_HEAD_IGN"},
     "matches": ["leapmenu.PartyTracker#LIST_HEADER"],
     "mode": "matches",
     "verifiedBy": "regex"
@@ -50,7 +50,7 @@
     "id": "chat.party-list-leader",
     "kind": "chat",
     "payload": "§eParty Leader: §b[MVP§c+§b] HxLead §a●",
-    "source": {"file": "src/main/java/com/killer560/hub/leapmenu/PartyTracker.java", "line": 49},
+    "source": {"file": "src/main/java/com/killer560/hub/leapmenu/PartyTracker.java", "line": 49, "anchor": "private static final Pattern LIST_HEADER"},
     "matches": ["leapmenu.PartyTracker#LIST_LINE", "leapmenu.PartyTracker#LIST_ENTRY"],
     "verifiedBy": "regex"
   },
@@ -58,7 +58,7 @@
     "id": "chat.party-list-members",
     "kind": "chat",
     "payload": "§eParty Members: §b[MVP§c+§b] HxMateA§a ● §7HxMateB§a ●",
-    "source": {"file": "src/main/java/com/killer560/hub/leapmenu/PartyTracker.java", "line": 50},
+    "source": {"file": "src/main/java/com/killer560/hub/leapmenu/PartyTracker.java", "line": 50, "anchor": "private static final Pattern LIST_LINE"},
     "matches": ["leapmenu.PartyTracker#LIST_LINE", "leapmenu.PartyTracker#LIST_ENTRY"],
     "verifiedBy": "regex"
   }
