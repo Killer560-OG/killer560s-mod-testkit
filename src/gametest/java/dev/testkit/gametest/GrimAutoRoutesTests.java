@@ -9213,7 +9213,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         dev.testkit.gametest.SameTick st = act == null ? null : ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(
                 // His swap every tick for the whole clear leaves Auto Clear no tick to take the Hyperion back (it never
                 // swaps over his), so it skipped the last mob after 80 ticks (achype6): every third tick, like his USE.
-                act, act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.SWAP ? 3 : 1,
+                // His open-and-click every tick for the whole clear likewise leaves no tick the server hears the sneak a
+                // trip's etherwarp waits for (the mod yields its sneak to his menu click on purpose, MultiActionsC), so a
+                // kill plan that needs one trip after the landing never ran (originfails-1204, acland-openclick): every third.
+                act, act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.SWAP
+                        || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? 3 : 1,
                 p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                         || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
                 .armedBy(() -> logHas(m, landLine)));
