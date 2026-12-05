@@ -99,7 +99,7 @@ public class UiSuite implements FabricClientGameTest {
             "304-ui-smoke-hud-editor", "305-ui-smoke-screens", "306-ui-smoke-commands", "350-ui-termism",
             "360-ui-visuals", "365-ui-overlay-draws", "307-ui-profit", "385-ui-interactive-map", "386-ui-sliders",
             "387-ui-ap3-edit", "1026-ui-ap3-angle-leapcounter", "1026-ui-ap3-blink-nodes", "1102-ui-ap3-crystal-height", "1110-ui-ap3-edit-layout", "1112-ui-ap3-preset", "388-ui-breaker-display", "389-ui-crosshair",
-            "390-ui-wither-doors-fill", "391-ui-cheat-tabs", "392-ui-blood-camp", "393-ui-stat-bars",
+            "390-ui-wither-doors-fill", "391-ui-cheat-tabs", "392-ui-blood-camp", "1127-ui-aimbank-switch", "393-ui-stat-bars",
             "394-ui-hud-boxes", "395-ui-map-heads",
             "399-ui-hud-editor-resize", "399-ui-hud-editor-snap",
             "399-ui-stat-bars-vitality-xp", "407-ui-stat-bars-layout", "401-ui-scoreboard-editor",
@@ -597,6 +597,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "390-ui-wither-doors-fill", WitherDoorFillCases::run);
                     UiCase.run(ctx, "391-ui-cheat-tabs", CheatTabsCases::cheatTabs);
                     UiCase.run(ctx, "392-ui-blood-camp", CheatTabsCases::bloodCamp);
+                    UiCase.run(ctx, "1127-ui-aimbank-switch", CheatTabsCases::aimBankSwitch);
                     UiCase.run(ctx, "393-ui-stat-bars", c -> StatBarsCases.run(c, deny));
                     UiCase.run(ctx, "394-ui-hud-boxes", HudBoxCases::run);
                     UiCase.run(ctx, "399-ui-hud-editor-resize", HudEditorCases::resize);
@@ -1093,6 +1094,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1102-ui-search-commands", EffectsSearchCases::searchCommands);
                     UiCase.run(ctx, "1102-ui-search-readme", EffectsSearchCases::searchReadme);
                     UiCase.run(ctx, "1125-ui-search-switch-fresh", EffectsSearchCases::searchSwitchFresh);
+                    UiCase.run(ctx, "1205-modules-registry", EffectsSearchCases::modulesRegistry);
                     // ---- the Inventory Search bar never covers a slot or panel (mod storagesearch-1102) ----
                     UiCase.run(ctx, "1102-ui-storagesearch-overlay", StorageSearchCases::overlay);
                     UiCase.run(ctx, "1102-ui-storagesearch-screens", StorageSearchCases::screens);

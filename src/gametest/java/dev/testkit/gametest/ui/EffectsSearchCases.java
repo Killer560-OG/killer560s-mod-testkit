@@ -39,7 +39,7 @@ import java.util.Map;
 final class EffectsSearchCases {
 
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
-            "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh"};
+            "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -746,6 +746,103 @@ final class EffectsSearchCases {
             }
         }
         return -1;
+    }
+
+    /** 1205-modules-registry (modsplit-api-1205): a module registered through ModuleContext adds its card, config reload,
+     *  tooltip, blurb, search alias and command, path row, folded keybind, activity and service; unregistering takes them out. */
+    static void modulesRegistry(UiCase c) {
+        if (!Mod.has("modules.Modules")) {
+            c.skipCase("the jar has no module registry (modsplit-api-1205)");
+            return;
+        }
+        final String id = "zz1205test";
+        final String modAlias = "zzmodalias1205";
+        java.util.concurrent.atomic.AtomicInteger loads = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger derived = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicBoolean busy = new java.util.concurrent.atomic.AtomicBoolean(true);
+        java.util.concurrent.atomic.AtomicBoolean key = new java.util.concurrent.atomic.AtomicBoolean();
+        Screen s = c.onClient(mc -> {
+            try {
+                return MenuACases.open(mc);
+            } catch (Exception e) {
+                throw new AssertionError(UiCase.describe(e), e);
+            }
+        });
+        try {
+            int cardsBefore = c.onClient(mc -> (int) MenuACases.leaves().stream()
+                    .filter(t -> t.getClass().getSimpleName().equals("CrosshairTab")).count());
+            c.check(cardsBefore == 1, "expected one Crosshair card before, found " + cardsBefore);
+            boolean aliasBefore = c.onClient(mc -> {
+                setSearch(s, modAlias);
+                return MenuACases.results(s).stream().anyMatch(r -> MenuACases.tabId(r).equals("CrosshairTab"));
+            });
+            c.check(!aliasBefore, "the test alias already finds Crosshair before the module registered");
+            java.util.function.Consumer<Object> body = ctx -> {
+                java.util.function.Supplier<Object> tab = () -> {
+                    try {
+                        return Mod.cls("gui.tab.CrosshairTab").getDeclaredConstructor().newInstance();
+                    } catch (ReflectiveOperationException e) {
+                        throw new AssertionError(e);
+                    }
+                };
+                Mod.call(ctx, "card", "Cosmetics", tab);
+                Mod.call(ctx, "config", (Runnable) loads::incrementAndGet);
+                Mod.call(ctx, "derived", (Runnable) derived::incrementAndGet);
+                Mod.call(ctx, "tooltip", "Zz 1205 Row", "module tooltip text");
+                Mod.call(ctx, "blurb", "ZzTestTab", "module blurb text");
+                Mod.call(ctx, "searchAlias", modAlias, "crosshair");
+                Mod.call(ctx, "searchCommand", "zzmodcmd1205", "CrosshairTab");
+                Mod.call(ctx, "path", "killer560smod-zzmod1205", "misc/zzmod1205");
+                Mod.call(ctx, "keybindExtra", "ZzKey1205", "Zz Key", "Zz Key Toggle",
+                        (java.util.function.BooleanSupplier) key::get, (java.util.function.Consumer<Boolean>) key::set, (Runnable) () -> { });
+                Mod.call(ctx, "activity", "zzact1205", (java.util.function.BooleanSupplier) busy::get, (Runnable) () -> busy.set(false));
+                Mod.call(ctx, "service", Runnable.class, (Runnable) () -> { });
+            };
+            c.check(Boolean.TRUE.equals(c.onClient(mc -> Mod.staticCall("modules.Modules", "add", id, body))), "Modules.add refused the test module");
+            c.check(Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", id)), "present(id) is false after add");
+            c.check(Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", "core")), "present(core) is false");
+            int cardsAfter = c.onClient(mc -> (int) MenuACases.leaves().stream()
+                    .filter(t -> t.getClass().getSimpleName().equals("CrosshairTab")).count());
+            c.check(cardsAfter == 2, "the module's card is not in the menu (Crosshair cards: " + cardsAfter + ")");
+            c.onClient(mc -> {
+                Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
+                return null;
+            });
+            c.check(loads.get() >= 1, "the module's config load did not run on a profile reload");
+            c.check(derived.get() >= 1, "the module's derived refresh did not run on a profile reload");
+            c.check("module tooltip text".equals(Mod.staticCall("gui.SettingTooltips", "describeScoped", null, null, "Zz 1205 Row")),
+                    "the module's tooltip is not found");
+            c.check("module blurb text".equals(Mod.staticCall("modules.Modules", "blurb", "ZzTestTab")), "the module's blurb is not found");
+            boolean aliasAfter = c.onClient(mc -> {
+                setSearch(s, modAlias);
+                return MenuACases.results(s).stream().anyMatch(r -> MenuACases.tabId(r).equals("CrosshairTab"));
+            });
+            c.check(aliasAfter, "searching the module's alias does not list the Crosshair card");
+            c.check("CrosshairTab".equals(Mod.staticCall("gui.SearchCommands", "owner", "zzmodcmd1205", "com.killer560.hub.gui.Zz")),
+                    "the module's command has no owner card");
+            c.check("misc/zzmod1205".equals(Mod.staticCall("util.ModPaths", "folderFor", "killer560smod-zzmod1205-x.json")),
+                    "the module's path row is not used");
+            Object pressed = c.onClient(mc -> Mod.staticCall("gui.ModuleKeybinds", "press", "ZzKey1205"));
+            c.check(Boolean.TRUE.equals(pressed) && key.get(), "the module's keybind extra did not toggle: " + pressed + " " + key.get());
+            c.check(Boolean.TRUE.equals(Mod.staticCall("modules.Activities", "isRunning", "zzact1205")), "the activity is not running");
+            c.check(Boolean.TRUE.equals(Mod.staticCall("modules.Activities", "stop", "zzact1205")) && !busy.get(),
+                    "Activities.stop did not stop the module's activity");
+            c.check(!Boolean.TRUE.equals(Mod.staticCall("modules.Activities", "isRunning", "zzact1205")), "the activity still runs after stop");
+            Object svc = Mod.staticCall("modules.Services", "get", Runnable.class);
+            c.check(svc instanceof java.util.Optional<?> o && o.isPresent(), "the module's service is not provided");
+            c.note("module registry: card, config, derived, tooltip, blurb, alias, command, path, keybind, activity, service all acted");
+        } finally {
+            c.onClient(mc -> Mod.staticCall("modules.Modules", "unregister", id));
+            c.onClient(mc -> Mod.staticCall("gui.ModuleKeybinds", "removeExtra", "ZzKey1205"));
+        }
+        int cardsEnd = c.onClient(mc -> (int) MenuACases.leaves().stream()
+                .filter(t -> t.getClass().getSimpleName().equals("CrosshairTab")).count());
+        c.check(cardsEnd == 1, "the module's card stayed after unregister (" + cardsEnd + ")");
+        c.check(Mod.staticCall("gui.SettingTooltips", "describeScoped", null, null, "Zz 1205 Row") == null, "the tooltip stayed after unregister");
+        c.check(!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", id)), "present(id) stayed true after unregister");
+        c.check(!Boolean.TRUE.equals(Mod.staticCall("modules.Activities", "isRunning", "zzact1205")), "the activity stayed after unregister");
+        c.check(!(Mod.staticCall("modules.Services", "get", Runnable.class) instanceof java.util.Optional<?> o && o.isPresent()),
+                "the service stayed after unregister");
     }
 
     /**
