@@ -40,6 +40,7 @@ final class BossAuraTurnCases {
         }
         s.test("1110-boss-turnfirst-grimreach", BossAuraTurnCases::grimReach);
         HidePlayers1119Cases.register(s);
+        InstaNpcTile1204Cases.register(s);
         LeverBest1112Cases.register(s);
         ViewBack1201Cases.register(s); // viewback-1201
         s.test("421-boss-leveraura-behind", BossAuraTurnCases::leverBehind);
