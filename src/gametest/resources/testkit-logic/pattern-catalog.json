@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T11:36:34",
- "modSource": "lane-beamsexit-nowarp-1205",
- "modGitSha": "3e075d4921a4e8f2c130ec1c6f1e37957a0582c3",
+ "generatedAt": "2026-12-05T11:57:59",
+ "modSource": "lane-hidearmor-1205",
+ "modGitSha": "1eeb4c1d9bddc894827b1d605018802f570ab75d",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
