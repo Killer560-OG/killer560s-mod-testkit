@@ -2880,7 +2880,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         boolean useClick = act == dev.testkit.gametest.SameTick.Act.USE_CLICK;
         dev.testkit.gametest.SameTick st = null;
         long m = LogTap.mark();
-        int steers0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "useSteers"));
+        int steers0 = warpSteers(ctx);
         try {
             if (act != null) {
                 st = ctx.computeOnClient(mc -> {
@@ -2897,7 +2897,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             });
             startSampling(ctx);
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
-                // A zombie in his held view (north) at each landing, so his click there is an attack.
+                // A husk (a zombie burns in daylight) in his held view (north) at each landing, so his click there is an attack.
                 List<double[]> spots = ctx.computeOnClient(mc -> {
                     Object frame = ModUnderTest.staticCall(FRAME, "current");
                     List<double[]> out = new ArrayList<>();
@@ -2909,7 +2909,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     return out;
                 });
                 for (double[] p : spots) {
-                    c.server().command(String.format(Locale.ROOT, "summon zombie %.2f %.2f %.2f {NoAI:1b,Invulnerable:1b,Silent:1b}",
+                    c.server().command(String.format(Locale.ROOT, "summon husk %.2f %.2f %.2f {NoAI:1b,Invulnerable:1b,Silent:1b}",
                             p[0], p[1], p[2]));
                 }
             }
@@ -2938,7 +2938,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     System.out.println("[62-argrim] warpsteer log: " + l);
                 }
             }
-            int steers = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "useSteers")) - steers0;
+            int steers = steers0 < 0 ? -1 : warpSteers(ctx) - steers0;
             long uses = wire.stream().filter(w -> w.text().startsWith("USE")).count();
             List<Float> turns = ZpewLooksTests.useTurns(wire);
             long moved = turns.stream().filter(t -> Math.abs(t - 90f) > 0.005f && Math.abs(t - 90f) < 0.2f).count();
@@ -2947,17 +2947,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 st = null;
                 dev.testkit.gametest.SameTick.judge(c, his, "warpsteer " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
             }
-            c.note("warpsteer: " + uses + " use(s) on the wire, judged turns " + turns + ", aims moved " + steers
+            c.note("warpsteer: " + uses + " use(s) on the wire, judged turns " + turns + ", aims moved "
+                    + (steers < 0 ? "n/a (jar without the counter)" : String.valueOf(steers))
                     + ", landed on the last tile " + landed + ", at " + at);
+            noteFlags(c, s); // before the checks, so a jar without the fix still shows what GrimAC said
             check(steers > 0 && moved > 0, "no use left at a look moved off a repeated turn (nothing tested): counter "
                     + steers + ", turns " + turns);
             String repeat = ZpewLooksTests.repeatedUseTurn(turns);
             check(repeat == null, "a use's turn repeats the one before it: " + repeat + " in " + turns);
             // His own right click with the Aspect of the Void is a warp of his: it takes him off the staircase.
             check(useClick || (landed && uses >= 9), "the route did not finish: " + uses + " use(s), at " + at);
-            noteFlags(c, s);
         } finally {
-            c.server().command("kill @e[type=minecraft:zombie]");
+            c.server().command("kill @e[type=minecraft:husk]");
             ctx.runOnClient(mc -> {
                 dev.testkit.harness.WireCapture.stop();
                 dev.testkit.harness.WireCapture.describe = null;
@@ -2967,6 +2968,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> open.close());
             }
         }
+    }
+
+    /** The mod's count of route uses whose aim was moved off a repeated turn; -1 on a jar without it. */
+    private static int warpSteers(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            try {
+                return (Integer) ModUnderTest.staticCall(EXECUTOR, "useSteers");
+            } catch (Throwable t) {
+                return -1;
+            }
+        });
     }
 
     /**
