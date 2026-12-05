@@ -758,6 +758,11 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         }
         String room = pick.getKey();
         BlockPos c = sealedNode;
+        // A recorded landing names #3's target block; without one a warp into the shell has no target to hold for.
+        JsonArray nodes = pick.getValue().getAsJsonArray("nodes");
+        JsonObject four = nodes.get(3).getAsJsonObject();
+        nodes.get(2).getAsJsonObject().addProperty("landing", String.format(Locale.US, "%.6f %.6f %.6f",
+                four.get("x").getAsDouble(), four.get("y").getAsDouble() + 0.05, four.get("z").getAsDouble()));
         shell(ctx, c, true);
         SimAutoSecretTests.writeRoutes(ctx, Map.of(room, pick.getValue()));
         long mark = LogTap.mark();
