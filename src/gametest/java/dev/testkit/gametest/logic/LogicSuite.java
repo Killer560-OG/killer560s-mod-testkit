@@ -199,6 +199,18 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1201-logic-acplay2-gatebudget", AcPlay1201Part2Cases::gateBudget);
         LogicCase.runOffClient(ctx, "1201-logic-acstall-noland", AcStall1201nCases::noLandRegion);
         LogicCase.runOffClient(ctx, "1201-logic-acstall-missrepeat", AcStall1201nCases::missRepeatSpot);
+        LogicCase.run(ctx, "1202-logic-ap-doorpath", LastRoom1202Cases::doorPath);
+        LogicCase.runOffClient(ctx, "1202-logic-ap-instapick", LastRoom1202Cases::instaPick);
+        LogicCase.runOffClient(ctx, "1202-logic-ap-instaroute", LastRoom1202Cases::instaRoute);
+        LogicCase.runOffClient(ctx, "1202-logic-ap-bloodkey", LastRoom1202Cases::bloodKeyHeld);
+        LogicCase.runOffClient(ctx, "1202-logic-ap-tttpuzzle", LastRoom1202Cases::tttPuzzle);
+        LogicCase.runOffClient(ctx, "1202-logic-acmodes-blood", AcModes1202Cases::blood);
+        LogicCase.runOffClient(ctx, "1202-logic-acmodes-trap", AcModes1202Cases::trap);
+        LogicCase.runOffClient(ctx, "1202-logic-acmodes-saveforlast", AcModes1202Cases::saveForLast);
+        LogicCase.runOffClient(ctx, "1202-logic-acmodes-ttt", AcModes1202Cases::ttt);
+        LogicCase.runOffClient(ctx, "1202-logic-stcback-needed", AcModes1202Cases::stcNeeded);
+        LogicCase.runOffClient(ctx, "1202-logic-stcback-missedinsta", AcModes1202Cases::stcMissedInsta);
+        LogicCase.runOffClient(ctx, "1202-logic-stcback-comeback", AcModes1202Cases::stcComeBack);
         LogicCase.runOffClient(ctx, "1129-logic-partyloop-plan", PartyLoop1129Cases::plan);
         LogicCase.runOffClient(ctx, "1129-logic-partyloop-wire", PartyLoop1129Cases::wire);
         LogicCase.runOffClient(ctx, "1129-logic-partyloop-smallroom", PartyLoop1129Cases::smallRoom);
