@@ -25,7 +25,7 @@ public class SimAcHypeHops1127Tests implements FabricClientGameTest {
 
     private static final String NAME = "1127-sim-ac-hypehops";
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
-    private static final String CODE = "MC2:CxcIRW50cmFuY2UFTWluZXMLU2FyY29waGFndXMETG9ncwVGYWlyeQZUZW1wbGUFQmxvb2QISWNlIFBhdGgFTW9zc3kMSGlnaGVyIEJsYXplB0hhbGx3YXkITmV3IFRyYXAJV2F0ZXJmYWxsBktuaWdodA1DcmVlcGVyIEJlYW1zCkdyYXNzIFJ1aW4FUGVyY2gJT3Zlcmdyb3duBUNhZ2VzDFNpbHZlciBTd29yZAdDYXJwZXRzB0Jhbm5lcnMIUGFpbnRpbmcABAIBAAAABQEBAAAABgAAAAAADgEBAAAADQEBAAAAEAEBAAAAAAAAAAAAAAADAAAAAAABAAAAAAAADQEAAAAAEAEAAwMAAAAACAAAAAAABwEAAAAADwAAAAAADQEAAAAAEAEBAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAADQEAAAABAAAAAgMAAgMAAgMBAAAAFgABAAAAFwAAAAAADQEAAAAAEwEAAgMAAgMAAgMAAAAAAAAAAAAAAAAAAAAADQEAAAAAAAAAAgMAAgMAAgMAAAAACgMAAAAADAIAAAAADQEBAAAAEgAEAAAAAAABAAAAAAABAAAAAAABAAAAAAABAAAAAAABAAAAAQMAAAAACQIACQIACQIACQIACQIACQIACQIAAAAAFAMAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAABAAAAEQIBAAAACwEACwEACwEACwEACwEACwEACwEAAAAAFQE";
+    static final String CODE = "MC2:CxcIRW50cmFuY2UFTWluZXMLU2FyY29waGFndXMETG9ncwVGYWlyeQZUZW1wbGUFQmxvb2QISWNlIFBhdGgFTW9zc3kMSGlnaGVyIEJsYXplB0hhbGx3YXkITmV3IFRyYXAJV2F0ZXJmYWxsBktuaWdodA1DcmVlcGVyIEJlYW1zCkdyYXNzIFJ1aW4FUGVyY2gJT3Zlcmdyb3duBUNhZ2VzDFNpbHZlciBTd29yZAdDYXJwZXRzB0Jhbm5lcnMIUGFpbnRpbmcABAIBAAAABQEBAAAABgAAAAAADgEBAAAADQEBAAAAEAEBAAAAAAAAAAAAAAADAAAAAAABAAAAAAAADQEAAAAAEAEAAwMAAAAACAAAAAAABwEAAAAADwAAAAAADQEAAAAAEAEBAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAADQEAAAABAAAAAgMAAgMAAgMBAAAAFgABAAAAFwAAAAAADQEAAAAAEwEAAgMAAgMAAgMAAAAAAAAAAAAAAAAAAAAADQEAAAAAAAAAAgMAAgMAAgMAAAAACgMAAAAADAIAAAAADQEBAAAAEgAEAAAAAAABAAAAAAABAAAAAAABAAAAAAABAAAAAAABAAAAAQMAAAAACQIACQIACQIACQIACQIACQIACQIAAAAAFAMAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAABAAAAEQIBAAAACwEACwEACwEACwEACwEACwEACwEAAAAAFQE";
     /** The small rooms of the floor (his 11-27 log's congested rooms). */
     private static final Set<String> SMALL = Set.of("Hallway", "Grass Ruin", "Perch", "Cages", "Carpets", "Painting",
             "Silver Sword", "Banners", "Mossy", "Waterfall");
@@ -42,6 +42,18 @@ public class SimAcHypeHops1127Tests implements FabricClientGameTest {
     private static final double PRICE_UNDER_MAX = 0.08;
     private static final java.util.regex.Pattern TRIP = java.util.regex.Pattern.compile(
             "\\[AutoClear\\] trip time: etherwarp .* - (\\d+) tick\\(s\\), \\d+ use\\(s\\) sent, priced ~(\\d+)$");
+
+    /** A legit jar has no Auto Clear: asserts that and prints PASS; true = the case is done (hopclick-merge-1203). */
+    static boolean legitGate(ClientGameTestContext ctx, String name) {
+        if (Ap3Crystal1109Cases.cheatBuild()) {
+            return false;
+        }
+        if ((Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearFeature", "isAvailable"))) {
+            throw new AssertionError("Auto Clear is available on a legit jar");
+        }
+        System.out.println("[" + name + "] PASS (legit jar: Auto Clear is not available)");
+        return true;
+    }
 
     @Override
     public void runTest(ClientGameTestContext ctx) {

@@ -1,0 +1,228 @@
+package dev.testkit.gametest.boss;
+
+import dev.testkit.gametest.LogTap;
+import dev.testkit.gametest.SameTick;
+import dev.testkit.gametest.hx.Session;
+import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.PacketTrace;
+import dev.testkit.harness.WireCapture;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Consumer;
+
+/**
+ * 1203-boss-ap3crouch-* (ap3crouch-1203): AP3's {@code crouch:<n>} node modifier on GrimAC. A straight sprint route on a flat
+ * stone strip fires four RUN nodes that each hold sneak a few server ticks (the sneak goes on and off four times: the feature
+ * runs again and again), then a STOP. GrimAC must stay silent (Session.test) on the default and experimental configs.
+ * <ul>
+ *   <li>1203-boss-ap3crouch-grim: every crouch node fired, the server heard sneak go on at least four times, the route reached
+ *       its STOP.</li>
+ *   <li>1203-boss-ap3crouch-same-&lt;use|swap|dig|attack&gt; (SAME-TICK GRIM CASES): his right click, hotbar swap, dig or attack in
+ *       the route's ticks; a use or swap must share a server tick with AP3's sneak input at least once, a dig or attack must
+ *       reach the wire.</li>
+ * </ul>
+ */
+final class Ap3CrouchGrim1203Cases {
+
+    private static final double Y = 151, Z = 173.5, X0 = 12.5;
+    /** Run nodes along +x (yaw -90) with their crouch ticks, then a STOP. */
+    private static final double[][] RUNS = {{X0, 3}, {X0 + 5, 4}, {X0 + 10, 2}, {X0 + 15, 3}};
+    private static final double STOP_X = X0 + 21;
+
+    private Ap3CrouchGrim1203Cases() {
+    }
+
+    static void register(Session s) {
+        String skip = Mod.isCheat() ? null : "AP3 is cheat-only";
+        add(s, "1203-boss-ap3crouch-grim", skip, c -> run(c, null));
+        add(s, "1203-boss-ap3crouch-same-use", skip, c -> run(c, SameTick.Act.USE));
+        add(s, "1203-boss-ap3crouch-same-swap", skip, c -> run(c, SameTick.Act.SWAP));
+        add(s, "1203-boss-ap3crouch-same-dig", skip, c -> run(c, SameTick.Act.DIG));
+        add(s, "1203-boss-ap3crouch-same-attack", skip, c -> run(c, SameTick.Act.ATTACK));
+    }
+
+    private static void add(Session s, String name, String skip, Session.Case body) {
+        if (skip == null) {
+            s.test(name, body);
+        } else {
+            s.shelved(name, skip, body);
+        }
+    }
+
+    private static String node(String type, double x, double yaw, double pitch, double w, int crouch) {
+        return String.format(Locale.ROOT, "{\"type\":\"%s\",\"x\":%.1f,\"y\":%.1f,\"z\":%.1f,\"yaw\":%.1f,\"pitch\":%.1f,\"width\":%.1f,\"length\":%.1f%s}",
+                type, x, Y, Z, yaw, pitch, w, w, crouch > 0 ? ",\"crouch\":" + crouch : "");
+    }
+
+    private static String route(double pitch) {
+        List<String> n = new ArrayList<>();
+        n.add(node("FAST_ALIGN", X0, -90, pitch, 3.6, 0));
+        for (double[] r : RUNS) {
+            n.add(node("RUN", r[0], -90, pitch, 1.0, (int) r[1]));
+        }
+        n.add(node("STOP", STOP_X, -90, pitch, 1.0, 0));
+        return "{\"version\":2,\"note\":\"ap3crouch-1203 Grim strip\",\"chains\":{\"BOSS\":{\"class\":\"\",\"nodes\":[" + String.join(",", n) + "]}}}";
+    }
+
+    private static void park(Session c) {
+        c.server().command("setblock 62 143 139 minecraft:barrier");
+        TerminalAuraCases.tp(c, 62.5, 144, 139, 72f);
+    }
+
+    private static volatile int shiftOn;
+    private static volatile boolean lastShift;
+    private static volatile Consumer<Packet<?>> prevTap;
+    private static final Consumer<Packet<?>> tap = p -> {
+        if (p instanceof ServerboundPlayerInputPacket i) {
+            boolean sh = i.input().shift();
+            if (sh && !lastShift) {
+                shiftOn++;
+            }
+            lastShift = sh;
+        }
+        Consumer<Packet<?>> n = prevTap;
+        if (n != null) {
+            n.accept(p);
+        }
+    };
+
+    static void run(Session c, SameTick.Act act) throws Exception {
+        List<AutoCloseable> undo = new ArrayList<>();
+        SameTick st = null;
+        // His dig needs a block under the crosshair: the route looks down at the strip a block ahead.
+        double pitch = act == SameTick.Act.DIG ? 50 : 0;
+        try {
+            c.server().command("forceload add 0 160 47 187");
+            c.server().command("forceload add 62 139 62 139");
+            c.server().sync(30);
+            park(c);
+            c.ctx().waitTicks(5);
+            c.server().command(String.format(Locale.ROOT, "fill 8 %d 170 40 %d 177 minecraft:stone", (int) Y - 1, (int) Y - 1));
+            c.server().command(String.format(Locale.ROOT, "fill 8 %d 170 40 %d 177 minecraft:air", (int) Y, (int) Y + 4));
+            c.server().sync(60, () -> c.ctx().waitTick());
+            c.server().command("attribute @p minecraft:movement_speed base set 0.5");
+            c.server().sync(30);
+            if (act != null) {
+                SameTickCases.sticks(c);
+            }
+            c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
+            c.waitUntil("DungeonState F7", mc -> Boolean.TRUE.equals(Mod.staticCall("secrets.DungeonState", "isF7OrM7")), 100);
+            LightsDeviceCases.newRun(c);
+            undo.add(c.onClient(mc -> Mod.with("ap3.Ap3Config", "Enabled", true)));
+            String json = route(pitch);
+            c.onClient(mc -> {
+                try {
+                    Mod.staticCall("ap3.Ap3Executor", "stop", "test lane");
+                    Mod.staticCall("ap3.Ap3Feature", "setForceDungeon", true);
+                    Path dir = (Path) Mod.staticCall("ap3.Ap3Store", "directory");
+                    Files.createDirectories(dir);
+                    Files.writeString(dir.resolve("crouch-grim.json"), json);
+                    Mod.staticCall("ap3.Ap3Store", "select", "crouch-grim.json");
+                    Mod.staticCall("ap3.Ap3Store", "reload");
+                    Mod.set("ap3.Ap3Config", "setEnabled", false);
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+                return null;
+            });
+            // Placed still on the first node with AP3 off, then AP3 on: the Fast Align and the first run node fire from rest.
+            c.hx().call("dungeon.tp", "x", X0, "y", Y, "z", Z, "yaw", -90f, "pitch", (float) pitch);
+            double[] rest = null;
+            for (int w = 0; w < 40; w++) {
+                c.ctx().waitTick();
+                rest = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getZ(), mc.player.onGround() ? 1 : 0,
+                        mc.player.getDeltaMovement().horizontalDistance()});
+                if (w >= 2 && rest[2] > 0 && rest[3] == 0) {
+                    break;
+                }
+            }
+            c.check(rest[2] > 0 && Math.hypot(rest[0] - X0, rest[1] - Z) < 0.01, "not placed on the first node: " + rest[0] + "," + rest[1]);
+            List<String> setupFlags = c.scenario().flags();
+            if (!setupFlags.isEmpty()) {
+                System.out.println("[ap3crouch] setup flags before the run (not judged): " + setupFlags);
+            }
+            c.server().command("testkit grimtrig pin");
+            c.server().mark();
+            long mark = LogTap.mark();
+            shiftOn = 0;
+            lastShift = false;
+            c.onClient(mc -> {
+                prevTap = PacketTrace.tap;
+                PacketTrace.tap = tap;
+                return null;
+            });
+            if (act != null) {
+                st = SameTickCases.start(c, act, p -> p instanceof ServerboundPlayerInputPacket, act == SameTick.Act.SWAP ? 3 : 0);
+                if (act == SameTick.Act.ATTACK) {
+                    st.digAnywhereWhen(() -> true); // nothing to hit on the strip: his click is a swing in the air
+                }
+            }
+            WireCapture.start();
+            c.onClient(mc -> {
+                Mod.set("ap3.Ap3Config", "setEnabled", true);
+                return null;
+            });
+            int crouchedTicks = 0;
+            int stopped = -1;
+            StringBuilder path = new StringBuilder();
+            for (int t = 0; t < 120 && stopped < 0; t++) {
+                c.ctx().waitTick();
+                double[] s = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+                        mc.player.isCrouching() ? 1 : 0, mc.player.getDeltaMovement().horizontalDistance()});
+                crouchedTicks += (int) s[3];
+                path.append(String.format(Locale.ROOT, " %d:%.2f,%.2f%s", t, s[0], s[2], s[3] > 0 ? "C" : ""));
+                if (Math.abs(s[0] - STOP_X) < 0.6 && s[4] < 0.01) {
+                    stopped = t;
+                }
+            }
+            System.out.println("[ap3crouch] path " + (act == null ? "none" : act) + ":" + path);
+            List<String> logs = LogTap.since(mark);
+            long crouchFired = logs.stream().filter(l -> l.contains("[AP3]") && l.contains(": crouch ")).count();
+            c.note(String.format(Locale.ROOT, "crouch fired %d, sneak on at the server %d time(s), crouched ticks %d, stopped t%d",
+                    crouchFired, shiftOn, crouchedTicks, stopped));
+            if (st != null) {
+                SameTick s2 = st;
+                st = null;
+                SameTick.Expect want = act == SameTick.Act.USE || act == SameTick.Act.SWAP ? SameTick.Expect.SHARE : SameTick.Expect.ACTED;
+                SameTick.judge(c, s2, "AP3 crouch sneak input", want);
+            }
+            List<String> stops = logs.stream().filter(l -> l.contains("[AP3] Stopped:") && !l.contains("test over")).toList();
+            // The feature acted: every crouch node fired and the server heard each sneak.
+            c.check(crouchFired >= RUNS.length, "only " + crouchFired + " of " + RUNS.length + " crouch nodes fired (path above)");
+            c.check(shiftOn >= RUNS.length, "sneak went on at the server only " + shiftOn + " time(s), want " + RUNS.length);
+            c.check(crouchedTicks > 0, "the player never crouched");
+            if (act == null) {
+                c.check(stopped >= 0, "the route never reached its STOP (path above)");
+                c.check(stops.isEmpty(), "AP3 stopped on the route: " + stops);
+            }
+        } finally {
+            if (st != null) {
+                SameTick s2 = st;
+                c.onClient(mc -> {
+                    s2.close();
+                    return null;
+                });
+            }
+            WireCapture.stop();
+            c.onClient(mc -> {
+                if (PacketTrace.tap == tap) {
+                    PacketTrace.tap = prevTap;
+                }
+                Mod.staticCall("ap3.Ap3Executor", "stop", "test over");
+                return null;
+            });
+            for (int i = undo.size() - 1; i >= 0; i--) {
+                undo.get(i).close();
+            }
+            c.server().command("attribute @p minecraft:movement_speed base set 0.1");
+            c.server().command("forceload remove 0 160 47 187");
+            c.server().command("forceload remove 62 139 62 139");
+            c.hx().sidebarClear();
+        }
+    }
+}
