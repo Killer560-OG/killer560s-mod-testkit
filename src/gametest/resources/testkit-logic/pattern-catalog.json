@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T06:34:51",
- "modSource": "lane-ac-puzzle-interleave-1129-s5-m3",
- "modGitSha": "58bd4094d9e2906128d5c81800ebb90c3326c55e",
+ "generatedAt": "2026-12-05T07:03:51",
+ "modSource": "lane-mwgaps-1204",
+ "modGitSha": "54cb5693b1a88752c4d954445e9ba5d5a8eda118",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
