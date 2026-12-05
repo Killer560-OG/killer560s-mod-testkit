@@ -1,0 +1,332 @@
+package dev.testkit.gametest;
+
+import dev.testkit.harness.Report;
+import dev.testkit.harness.SuiteVerdict;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Clear Wither Doors (mod clear-wither-doors-1201, cheat build). One generated sim F7 with two shut wither doors D and X near
+ * room A (the plan of 1996-sim-key-door) and the green room's gate. With the switch on:
+ * <ul>
+ *   <li>1201-sim-clearwitherdoors-wither: all 36 blocks (three layers) of D and of X read GLASS on the client while the server still
+ *       holds COAL, and the mod's own count of swapped blocks is at least 72;</li>
+ *   <li>1201-sim-clearwitherdoors-collision: every glass door block has a full-cube collision shape, as the coal had;</li>
+ *   <li>1201-sim-clearwitherdoors-open: D opens on the server (barrier, then air) and its 12 client blocks end as AIR, never
+ *       glass over air, while X stays glass;</li>
+ *   <li>1201-sim-clearwitherdoors-off: with the switch off X's 12 blocks read COAL again on the client and the count is 0;</li>
+ *   <li>1201-sim-clearwitherdoors-entrance: back on, the green room gate's 12 blocks read GLASS on the client (infested bricks
+ *       on the server), and when the gate drops they end as AIR.</li>
+ * </ul>
+ */
+@dev.testkit.harness.RequiresMod("killer560smod")
+public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
+    private static final String NAME = "1201-sim-clearwitherdoors";
+    private static final String R_WITHER = NAME + "-wither";
+    private static final String R_COLLISION = NAME + "-collision";
+    private static final String R_OPEN = NAME + "-open";
+    private static final String R_OFF = NAME + "-off";
+    private static final String R_ENTRANCE = NAME + "-entrance";
+    private static final String CWD = "com.killer560.hub.doorhelpers.ClearWitherDoors";
+    private static final String SIM_DOORS = "com.killer560.hub.roomsim.SimDoors";
+    private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
+    private static final String SIM_BUILDER = "com.killer560.hub.roomsim.SimBuilder";
+    private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
+    private static final String FLOOR_GEN = "com.killer560.hub.roomsim.SimFloorGen";
+
+    private final List<String> all = new ArrayList<>();
+    private int renderBefore;
+
+    @Override
+    public void runTest(ClientGameTestContext ctx) {
+        if (System.getProperty("testkit.scenario", "").isBlank()) {
+            return;
+        }
+        List<String> rows = List.of(R_WITHER, R_COLLISION, R_OPEN, R_OFF, R_ENTRANCE);
+        if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+            rows.forEach(Scenario::skip); // a legit jar: one SKIP row for each selected row
+            return;
+        }
+        if (Scenario.skip(NAME) && rows.stream().noneMatch(Scenario::named)) {
+            return;
+        }
+        ModUnderTest.require("killer560smod");
+        ctx.waitTicks(40);
+        renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
+        if (SimMapTests.copyRoomsForOthers() < 20) {
+            Scenario.skipped(NAME, "needs real room captures and room database");
+            return;
+        }
+        Scenario.ensureRoomDatabase(ctx);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(ROOM_LIBRARY, "forceReload"));
+        ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(ROOM_LIBRARY, "isReady"), 2400);
+        try {
+            body(ctx);
+        } catch (Throwable t) {
+            all.add("scenario threw: " + t);
+            t.printStackTrace(System.out);
+        } finally {
+            ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
+            setSwitch(ctx, false);
+            SimKeyDoorTests.leave(ctx);
+        }
+        if (!all.isEmpty()) {
+            throw new AssertionError(String.join(" | ", all));
+        }
+        System.out.println("[" + NAME + "] PASS - Clear Wither Doors cases passed");
+    }
+
+    private void body(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class}, new Object[]{"gametest"}));
+        long before = Scenario.simBuildCount(ctx);
+        ctx.runOnClient(mc -> mc.execute(() -> {
+            Object floor = ModUnderTest.enumValue(FLOOR_GEN + "$Floor", "F7");
+            ModUnderTest.staticCall(FLOOR_GEN, "generate", new Class<?>[]{Minecraft.class, floor.getClass(), int.class, int.class},
+                    new Object[]{mc, floor, 3, 4});
+        }));
+        Scenario.awaitSimBuild(ctx, before);
+        ctx.waitFor(mc -> dev.testkit.compat.McCompat.screen(mc) == null, 1200);
+        ctx.waitFor(mc -> mc.player.onGround() && !mc.level.getBlockState(mc.player.blockPosition().below()).isAir(), 2400);
+        ctx.waitTicks(40);
+        SimKeyDoorTests.Plan p = ctx.computeOnClient(SimKeyDoorTests::plan);
+        System.out.println("[" + NAME + "] plan: " + p);
+        if (p.problem != null) {
+            row(R_WITHER, false, "premise: " + p.problem);
+            return;
+        }
+        double[] at = ctx.computeOnClient(mc -> SimKeyDoorTests.standPoint(p, p.openDoor));
+        SimKeyDoorTests.place(ctx, at);
+        ctx.waitTicks(40);
+        // Shut wither doors first: the scanner types a door cell once, so they must be coal before the switch goes on.
+        ctx.runOnClient(mc -> {
+            ModUnderTest.staticCall(SIM_DOORS, "makeWitherDoor", new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, p.openDoor});
+            ModUnderTest.staticCall(SIM_DOORS, "makeWitherDoor", new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, p.decoyDoor});
+        });
+        BlockPos dBase = ctx.computeOnClient(mc -> SimKeyDoorTests.doorBlock(p.openDoor));
+        BlockPos xBase = ctx.computeOnClient(mc -> SimKeyDoorTests.doorBlock(p.decoyDoor));
+        List<BlockPos> d = volume(ctx, p.openDoor, dBase, Blocks.COAL_BLOCK);
+        List<BlockPos> x = volume(ctx, p.decoyDoor, xBase, Blocks.COAL_BLOCK);
+        ctx.waitFor(mc -> all(mc, d, Blocks.COAL_BLOCK) && all(mc, x, Blocks.COAL_BLOCK), 600);
+        ctx.waitTicks(20);
+        int swappedBefore = swapped(ctx);
+        setSwitch(ctx, true);
+        boolean glassed = true;
+        try {
+            ctx.waitFor(mc -> all(mc, d, Blocks.GLASS) && all(mc, x, Blocks.GLASS), 400);
+        } catch (Throwable t) {
+            glassed = false;
+        }
+        boolean glassNow = glassed;
+        int dGlass = ctx.computeOnClient(mc -> count(mc, d, Blocks.GLASS));
+        int xGlass = ctx.computeOnClient(mc -> count(mc, x, Blocks.GLASS));
+        boolean serverCoal = serverAll(ctx, d, Blocks.COAL_BLOCK) && serverAll(ctx, x, Blocks.COAL_BLOCK);
+        int swapped = swapped(ctx);
+        row(R_WITHER, glassNow && dGlass == 36 && xGlass == 36 && serverCoal && swappedBefore == 0 && swapped >= 72,
+                "D glass " + dGlass + "/36 (3 layers), X glass " + xGlass + "/36, server still coal " + serverCoal + ", swapped before " + swappedBefore + " after " + swapped);
+        int fullCube = ctx.computeOnClient(mc -> {
+            int n = 0;
+            for (List<BlockPos> list : List.of(d, x)) {
+                for (BlockPos pos : list) {
+                    var shape = mc.level.getBlockState(pos).getCollisionShape(mc.level, pos);
+                    if (!shape.isEmpty() && shape.bounds().equals(new AABB(0, 0, 0, 1, 1, 1))) {
+                        n++;
+                    }
+                }
+            }
+            return n;
+        });
+        row(R_COLLISION, fullCube == 72, "full-cube collision shapes on glass door blocks " + fullCube + "/72");
+
+        // D opens on the server: barrier, then air. The client must end on air, with X left alone.
+        boolean opened = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_DOORS, "openForTest",
+                new Class<?>[]{Minecraft.class, BlockPos.class}, new Object[]{mc, d.get(0)}));
+        openSides(ctx, d);
+        boolean dAir = true;
+        try {
+            ctx.waitFor(mc -> all(mc, d, Blocks.AIR), 400);
+        } catch (Throwable t) {
+            dAir = false;
+        }
+        ctx.waitTicks(20);
+        int dAirNow = ctx.computeOnClient(mc -> count(mc, d, Blocks.AIR));
+        int dGlassAfter = ctx.computeOnClient(mc -> count(mc, d, Blocks.GLASS));
+        int xAfter = ctx.computeOnClient(mc -> count(mc, x, Blocks.GLASS));
+        int swappedOpen = swapped(ctx);
+        row(R_OPEN, opened && dAir && dAirNow == 36 && dGlassAfter == 0 && xAfter == 36,
+                "open started " + opened + ", D air " + dAirNow + "/36, D glass left " + dGlassAfter + ", X glass " + xAfter
+                        + "/36, swapped " + swapped + " -> " + swappedOpen);
+
+        // Switch off: X's real coal comes back and nothing is left swapped.
+        setSwitch(ctx, false);
+        boolean back = true;
+        try {
+            ctx.waitFor(mc -> all(mc, x, Blocks.COAL_BLOCK), 200);
+        } catch (Throwable t) {
+            back = false;
+        }
+        int xCoal = ctx.computeOnClient(mc -> count(mc, x, Blocks.COAL_BLOCK));
+        int dAirOff = ctx.computeOnClient(mc -> count(mc, d, Blocks.AIR));
+        int swappedOff = swapped(ctx);
+        row(R_OFF, back && xCoal == 36 && dAirOff == 36 && swappedOff == 0,
+                "X coal " + xCoal + "/36, D still air " + dAirOff + "/36, swapped " + swappedOff);
+
+        // The green room gate.
+        BlockPos gate = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(SIM_BUILDER, "entranceDoor"));
+        if (gate == null) {
+            row(R_ENTRANCE, false, "the sim built no entrance door");
+            return;
+        }
+        int gIdx = (gate.getZ() + 185) / 16 * 11 + (gate.getX() + 185) / 16;
+        BlockPos gBase = ctx.computeOnClient(mc -> SimKeyDoorTests.doorBlock(gIdx));
+        List<BlockPos> g = new ArrayList<>(slab(gIdx, gBase));
+        boolean thinX = (gIdx % 11) % 2 == 1;
+        SimKeyDoorTests.place(ctx, new double[]{gBase.getX() + 0.5 + (thinX ? 3 : 0), gBase.getY() + 1, gBase.getZ() + 0.5 + (thinX ? 0 : 3)});
+        // The sim drops its gate at GO, before this case can look: stand a fresh one up in the same cell, the way the build makes it.
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            BlockPos centre = (BlockPos) ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "cellCenter",
+                    new Class<?>[]{int.class}, new Object[]{gIdx});
+            server.execute(() -> ModUnderTest.staticCall(SIM_DOORS, "carveDoorway",
+                    new Class<?>[]{net.minecraft.server.level.ServerLevel.class, BlockPos.class, boolean.class, int.class},
+                    new Object[]{server.overworld(), centre, thinX, 4}));
+        });
+        ctx.waitFor(mc -> all(mc, g, Blocks.INFESTED_CHISELED_STONE_BRICKS), 600);
+        g.addAll(layer(gIdx, gBase, -1));
+        g.addAll(layer(gIdx, gBase, 1));
+        serverSet(ctx, g.subList(12, g.size()), Blocks.INFESTED_CHISELED_STONE_BRICKS);
+        ctx.waitTicks(20);
+        setSwitch(ctx, true);
+        boolean gGlass = true;
+        try {
+            ctx.waitFor(mc -> all(mc, g, Blocks.GLASS), 400);
+        } catch (Throwable t) {
+            gGlass = false;
+        }
+        int gGlassN = ctx.computeOnClient(mc -> count(mc, g, Blocks.GLASS));
+        boolean gServer = serverAll(ctx, g, Blocks.INFESTED_CHISELED_STONE_BRICKS);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_DOORS, "openEntranceGate", new Class<?>[]{Minecraft.class, BlockPos.class},
+                new Object[]{mc, null}));
+        boolean gAir = true;
+        openSides(ctx, g);
+        try {
+            ctx.waitFor(mc -> all(mc, g, Blocks.AIR), 400);
+        } catch (Throwable t) {
+            gAir = false;
+        }
+        ctx.waitTicks(20);
+        int gAirN = ctx.computeOnClient(mc -> count(mc, g, Blocks.AIR));
+        int gGlassLeft = ctx.computeOnClient(mc -> count(mc, g, Blocks.GLASS));
+        row(R_ENTRANCE, gGlass && gGlassN == 36 && gServer && gAir && gAirN == 36 && gGlassLeft == 0,
+                "gate cell " + gIdx + ": glass " + gGlassN + "/36, server still infested bricks " + gServer + ", after the drop air "
+                        + gAirN + "/36, glass left " + gGlassLeft);
+    }
+
+    /** The 12 blocks a door of 11x11 cell {@code idx} fills (SimDoors.carveDoorway: 3 wide, 4 tall, 1 thick), from its base block. */
+    private static List<BlockPos> slab(int idx, BlockPos base) {
+        return layer(idx, base, 0);
+    }
+
+    /** One layer of the door (t = 0 the middle, which the sim carves; -1 and 1 the sides nearest each room, as on Hypixel). */
+    private static List<BlockPos> layer(int idx, BlockPos base, int t) {
+        boolean thinX = (idx % 11) % 2 == 1;
+        List<BlockPos> out = new ArrayList<>();
+        for (int w = -1; w <= 1; w++) {
+            for (int y = 0; y < 4; y++) {
+                out.add(new BlockPos(base.getX() + (thinX ? t : w), base.getY() + y, base.getZ() + (thinX ? w : t)));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The whole 3x4x3 door, middle layer first. Hypixel's door is three layers deep (killer560, 2026-12-02: "there are 3 layers");
+     * the sim carves only the middle, so the two side layers are built on the server here, of the door's own block.
+     */
+    private static List<BlockPos> volume(ClientGameTestContext ctx, int idx, BlockPos base, net.minecraft.world.level.block.Block own) {
+        List<BlockPos> out = new ArrayList<>(layer(idx, base, 0));
+        List<BlockPos> sides = new ArrayList<>(layer(idx, base, -1));
+        sides.addAll(layer(idx, base, 1));
+        serverSet(ctx, sides, own);
+        out.addAll(sides);
+        return out;
+    }
+
+    private static void serverSet(ClientGameTestContext ctx, List<BlockPos> list, net.minecraft.world.level.block.Block b) {
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> list.forEach(pos -> server.overworld().setBlockAndUpdate(pos, b.defaultBlockState())));
+        });
+    }
+
+    /** What the server does to the two side layers when a door opens: barrier, then air a few ticks later. */
+    private static void openSides(ClientGameTestContext ctx, List<BlockPos> volume) {
+        List<BlockPos> sides = volume.subList(12, volume.size());
+        serverSet(ctx, sides, Blocks.BARRIER);
+        ctx.waitTicks(14);
+        serverSet(ctx, sides, Blocks.AIR);
+    }
+
+    private static boolean all(Minecraft mc, List<BlockPos> list, net.minecraft.world.level.block.Block b) {
+        return count(mc, list, b) == list.size();
+    }
+
+    private static int count(Minecraft mc, List<BlockPos> list, net.minecraft.world.level.block.Block b) {
+        int n = 0;
+        for (BlockPos pos : list) {
+            if (mc.level.getBlockState(pos).is(b)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** Whether the SERVER holds {@code b} at every position, read on the server's own thread (never from the client thread: it blocks). */
+    private static boolean serverAll(ClientGameTestContext ctx, List<BlockPos> list, net.minecraft.world.level.block.Block b) {
+        java.util.concurrent.atomic.AtomicReference<Boolean> result = new java.util.concurrent.atomic.AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                var level = server.overworld();
+                boolean ok = true;
+                for (BlockPos pos : list) {
+                    ok &= level.getBlockState(pos).is(b);
+                }
+                result.set(ok);
+            });
+        });
+        ctx.waitFor(mc -> result.get() != null, 200);
+        return result.get();
+    }
+
+    private static int swapped(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(CWD, "swapped"));
+    }
+
+    private static void setSwitch(ClientGameTestContext ctx, boolean on) {
+        ctx.runOnClient(mc -> {
+            try {
+                ModUnderTest.set(dev.testkit.gametest.mod.Mod.field(CWD, "CFG"), "setEnabled", on);
+            } catch (Throwable ignored) {
+                // cleanup never replaces a verdict
+            }
+        });
+    }
+
+    private void row(String name, boolean pass, String detail) {
+        System.out.println("[" + name + "] " + (pass ? "PASS" : "FAIL") + " - " + detail);
+        Report.caseStarted(name);
+        Report.caseFinished(name, pass ? "PASS" : "FAIL", "n/a (singleplayer)", detail, List.of(), List.of());
+        SuiteVerdict.finished(name);
+        if (!pass) {
+            all.add(name + ": " + detail);
+        }
+    }
+}
