@@ -3,7 +3,7 @@
     "id": "chat.magic-find-drop",
     "kind": "chat",
     "payload": "§6§lRARE DROP! §r§9HxTestItem §r§b(164% ✯ Magic Find)",
-    "source": {"file": "src/main/java/com/killer560/hub/rngmeter/MagicFindTracker.java", "line": 20},
+    "source": {"file": "src/main/java/com/killer560/hub/rngmeter/MagicFindTracker.java", "line": 20, "anchor": "Pattern.compile(\"\\\\(\\\\+?(\\\\d+(?:\\\\.\\\\d+)?)%?[^)]*Magic Find\\\\)\");"},
     "matches": ["rngmeter.MagicFindTracker#MAGIC_FIND_PATTERN"],
     "verifiedBy": "regex",
     "notes": "Only the trailing '(164% ... Magic Find)' is from the mod (class comment :9-10, the star glyph from the comment at :17-18). 'RARE DROP!' and the item are placeholders around it."
@@ -12,7 +12,7 @@
     "id": "overlay.ability-ender-warp",
     "kind": "overlay",
     "payload": "§c1500/1500❤     §b-50 Mana (§6Ender Warp§b)     §b900/1000✎ Mana",
-    "source": {"file": "src/main/java/com/killer560/hub/abilitycooldown/AbilityCooldownState.java", "line": 72},
+    "source": {"file": "src/main/java/com/killer560/hub/abilitycooldown/AbilityCooldownState.java", "line": 72, "anchor": "Pattern.compile(\"-[\\\\d,]+ Mana \\\\((?:\\u00A7.)*([^\\u00A7()]+?)(?:\\u00A7.)*\\\\)\");"},
     "matches": ["abilitycooldown.AbilityCooldownState#ABILITY_USE", "playerstats.PlayerStatsFeature#HEALTH_REGEX", "playerstats.PlayerStatsFeature#MANA_REGEX"],
     "strip": false,
     "verifiedBy": "regex",
@@ -22,7 +22,7 @@
     "id": "item.quiver-feather",
     "kind": "item",
     "payload": {"stack": "minecraft:feather[custom_name='Quiver',lore=['Arrows Remaining: 1,234']]"},
-    "source": {"file": "src/main/java/com/killer560/hub/quiver/QuiverDisplayFeature.java", "line": 35},
+    "source": {"file": "src/main/java/com/killer560/hub/quiver/QuiverDisplayFeature.java", "line": 35, "anchor": "private static final Pattern ARROWS_REMAINING"},
     "verifiedBy": "regex",
     "notes": "QuiverDisplayFeature finds a FEATHER/ARROW (isQuiverItem, :124) and matches ARROWS_REMAINING (:35, applied at :133) against each lore line."
   }
