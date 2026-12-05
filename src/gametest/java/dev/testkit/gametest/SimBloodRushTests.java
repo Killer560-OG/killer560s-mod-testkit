@@ -409,9 +409,44 @@ public class SimBloodRushTests implements FabricClientGameTest {
         if (before != 0) {
             problems.add("rush room drew " + before + " waypoint(s) before the door opened");
         }
+        // Cleared room (the sim clears a key room on entry) + its wither door opened (door blocks gone): waypoints show again, blood door still shut.
+        int opened = ctx.computeOnClient(mc -> openWitherDoorsOf(mc, room));
+        int unhidden = drawnSoon(ctx, 100);
+        facts.add("rush room cleared, " + opened + " wither door cell(s) opened, blood door shut: " + unhidden + " drawn; " + status(ctx));
+        if (opened == 0) {
+            problems.add("CONTROL FAILED: no wither door beside " + room + " to open");
+        } else if (unhidden == 0) {
+            problems.add("cleared rush room with its wither door open still hides its waypoints");
+        }
         if (after == 0) {
             problems.add("rush room still hides its waypoints after the blood door opened");
         }
+    }
+
+    /** Clears the door blocks of every wither door cell beside the named room on the client level; returns how many. */
+    private static int openWitherDoorsOf(Minecraft mc, String room) {
+        Object layout = ModUnderTest.staticCall(LAYOUT, "current");
+        int n = 0;
+        for (int idx = 0; idx < 121; idx++) {
+            if (!(Boolean) ModUnderTest.staticCall(HELD_MAP, "isDoorCell", new Class<?>[]{int.class}, new Object[]{idx})
+                    || (Integer) ModUnderTest.call(layout, "doorType", new Class<?>[]{int.class}, new Object[]{idx}) != 2) {
+                continue;
+            }
+            int[] sides = (int[]) ModUnderTest.staticCall(HELD_MAP, "sides", new Class<?>[]{int.class}, new Object[]{idx});
+            boolean beside = false;
+            for (int t : new int[]{sides[0], sides[1]}) {
+                int r = (Integer) ModUnderTest.call(layout, "roomOfCell", new Class<?>[]{int.class}, new Object[]{t});
+                beside |= r >= 0 && room.equals(String.valueOf(ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{r})));
+            }
+            if (beside) {
+                BlockPos c = (BlockPos) ModUnderTest.staticCall(LAYOUT, "doorBlock", new Class<?>[]{int.class}, new Object[]{idx});
+                for (int dy = 0; dy < 3; dy++) {
+                    mc.level.setBlock(c.above(dy), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                }
+                n++;
+            }
+        }
+        return n;
     }
 
     /**
