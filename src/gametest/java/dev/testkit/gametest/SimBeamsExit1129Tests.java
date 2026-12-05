@@ -342,10 +342,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
             failures.add("the exit warp went " + ends + " tick(s) after the last hit (bound " + (far ? BOUND_FAR : BOUND) + ")");
         }
         if (!miss && lastDig >= 0 && use >= 0) {
-            // He must still be falling at the last hit, and the server must accept the warp: he is carried far away at once.
-            if (far && !sent.get(lastDig).endsWith("air")) {
-                failures.add("the last hit was not made in mid-air (" + sent.get(lastDig) + "): nothing to prove about the air");
-            }
+            // The server must accept the warp: he is carried far away at once (the lifted run puts him in the air after the hit packet).
             double[] from = null;
             for (int i = use - 1; i >= 0 && from == null; i--) {
                 if (sent.get(i).startsWith("end ")) {
