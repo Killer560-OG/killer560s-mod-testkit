@@ -33,7 +33,7 @@ public final class SimBlazeWalk1204Tests {
 
         /**
          * The first time the auto moves to a standing spot for a shot, one stone goes into the client's world on the line
-         * from that spot to the blaze it is for, where a step of 0.4 block clears it: the spot has no clean shot and a step
+         * from that spot to the blaze it is for, where a step of 0.45 block clears it: the spot has no clean shot and a step
          * sideways has one.
          */
         @Override
@@ -73,14 +73,14 @@ public final class SimBlazeWalk1204Tests {
 
         /**
          * One stone block in the client's world on the shot from the spot's standing and sneaking eyes, placed where a step of
-         * 0.4 block to a neighbor with floor takes the standing eye's shot clear of it (a spot with none gets nothing).
+         * 0.45 block to a neighbor with floor takes the standing eye's shot clear of it (a spot with none gets nothing).
          */
         private boolean place(net.minecraft.client.Minecraft mc, int x, int y, int z, net.minecraft.world.phys.Vec3 aim) {
             net.minecraft.world.phys.Vec3 stand = new net.minecraft.world.phys.Vec3(x + 0.5, y + 1 + 1.62, z + 0.5);
             net.minecraft.world.phys.Vec3 sneak = new net.minecraft.world.phys.Vec3(x + 0.5, y + 1 + 1.27, z + 0.5);
             net.minecraft.world.phys.Vec3 dir = aim.subtract(stand).normalize();
-            int[][] steps = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-            for (double t = 0.6; t < 3.0; t += 0.02) {
+            int[][] steps = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+            for (double t = 0.6; t < 4.0; t += 0.02) {
                 net.minecraft.core.BlockPos c = net.minecraft.core.BlockPos.containing(stand.add(dir.scale(t)));
                 if (!mc.level.getBlockState(c).isAir() || !crosses(stand, aim, c) || !crosses(sneak, aim, c)) {
                     continue;
@@ -91,7 +91,8 @@ public final class SimBlazeWalk1204Tests {
                             || !mc.level.getBlockState(goal.above()).isAir() || c.equals(goal) || c.equals(goal.above())) {
                         continue;
                     }
-                    if (!crosses(stand.add(st[0] * 0.4, 0, st[1] * 0.4), aim, c)) {
+                    double len = Math.sqrt(st[0] * st[0] + st[1] * st[1]);
+                    if (!crosses(stand.add(st[0] * 0.45 / len, 0, st[1] * 0.45 / len), aim, c)) {
                         mc.level.setBlock(c, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
                         stones.add(c);
                         SimPuzzleSpeedTests.say(name, "blocked the shot from spot " + x + ", " + y + ", " + z + " with stone at " + c.toShortString() + " (a step " + st[0] + "," + st[1] + " clears it)");
@@ -99,7 +100,7 @@ public final class SimBlazeWalk1204Tests {
                     }
                 }
             }
-            SimPuzzleSpeedTests.say(name, "no stone could be placed for spot " + x + ", " + y + ", " + z + " (no step of 0.4 clears one)");
+            SimPuzzleSpeedTests.say(name, "no stone could be placed for spot " + x + ", " + y + ", " + z + " (no step of 0.45 clears one)");
             return false;
         }
 
