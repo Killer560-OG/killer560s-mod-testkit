@@ -56,15 +56,16 @@ final class HxMazeWalk1202Cases {
             c.server().command("team modify mazewalk collisionRule never");
             c.server().command("team join mazewalk @p");
             c.server().command(String.format(Locale.ROOT, "summon minecraft:husk %.2f %.2f %.2f {NoAI:1b,Silent:1b,Invulnerable:1b,NoGravity:1b,"
-                    + "PersistenceRequired:1b,attributes:[{id:\"minecraft:scale\",base:16.0d}],Tags:[\"sametick\"]}", (X0 + X1) / 2, Y, Z));
+                    + "PersistenceRequired:1b,attributes:[{id:\"minecraft:scale\",base:16.0d}],Tags:[\"sametick\"]}", (X0 + X1) / 2, Y, Z)); // 9.6 wide: the attack run is the 8 blocks in it
             c.server().command("team join mazewalk @e[type=minecraft:husk,tag=sametick]");
         }
         SameTick st = null;
         try {
-            Vec3 goal = new Vec3(X1, Y, Z);
+            double x0 = act == SameTick.Act.ATTACK ? (X0 + X1) / 2 - 4 : X0;
+            Vec3 goal = new Vec3(act == SameTick.Act.ATTACK ? (X0 + X1) / 2 + 4 : X1, Y, Z);
             for (int trial = 0; trial < 3; trial++) {
                 // standing at the west end facing west: the run east is a 180 degree turn first (his landing, 172 off)
-                c.server().command(String.format(Locale.ROOT, "tp @p %.2f %.2f %.2f 90 0", X0, Y, Z));
+                c.server().command(String.format(Locale.ROOT, "tp @p %.2f %.2f %.2f 90 0", x0, Y, Z));
                 c.ctx().waitTicks(12);
                 c.onClient(mc -> {
                     mc.player.getInventory().setSelectedSlot(4);
