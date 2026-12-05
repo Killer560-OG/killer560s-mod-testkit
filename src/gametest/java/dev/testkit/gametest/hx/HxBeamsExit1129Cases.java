@@ -61,7 +61,9 @@ final class HxBeamsExit1129Cases {
 
     static void register(Session s) {
         for (String a : new String[]{"idle", "use", "dig", "swap", "tp", "twice"}) {
-            s.test("1129-hx-beamsexit-same-" + a, c -> same(c, a));
+            for (int k = 1; k <= Integer.getInteger("testkit.beamsExitRepeat", 1); k++) {
+                s.test("1129-hx-beamsexit-same-" + a + (k == 1 ? "" : "#" + k), c -> same(c, a));
+            }
         }
     }
 
