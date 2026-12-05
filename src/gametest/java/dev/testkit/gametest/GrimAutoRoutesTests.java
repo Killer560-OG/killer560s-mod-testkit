@@ -9765,14 +9765,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     check(s2.done() > 0 && s2.playerWindows() > 0 && s2.featureWindows() > 0, act
                             + ": his action or the node's use never reached the wire - nothing tested (" + rep + ")");
                     // His click takes vanilla's one use of that tick, so the held cast comes in the ticks between: both on the wire.
-                    check(act == dev.testkit.gametest.SameTick.Act.USE_CLICK || s2.both() > 0, act + ": no server tick carried both his " + act + " and the node's use (" + rep + ")");
+                    // DIG: his left click skips the node's wait (takeSkipClick), so the cast ends with it and no dig follows it.
+                    check(act == dev.testkit.gametest.SameTick.Act.USE_CLICK || act == dev.testkit.gametest.SameTick.Act.DIG
+                            || (act == dev.testkit.gametest.SameTick.Act.SWAP ? s2.both() == 0 : s2.both() > 0), act + (act == dev.testkit.gametest.SameTick.Act.SWAP ? ": his swap shared a server tick with the node's use (PacketOrderE) (" : ": no server tick carried both his " + act + " and the node's use (") + rep + ")");
                 }
                 int uses = count(sm, "use_item");
                 println("cryptlever-grim " + block + " " + act + " run " + run + ": acted " + acted + ", use_item " + uses
                         + " " + rep);
                 check(acted, block + ": the crypt node never used its weapon");
-                check(uses >= 3, block + " under the node: only " + uses + " use_item packet(s) went out - the cast was eaten by the block");
-                check(done, block + ": the crypt node did not finish on the prince kill");
+                boolean skipped = act == dev.testkit.gametest.SameTick.Act.DIG;
+                check(uses >= (skipped ? 1 : 3), block + " under the node: only " + uses + " use_item packet(s) went out - the cast was eaten by the block");
+                check(skipped ? logHas(m, "left click skipped the kill wait") : done, block + (skipped
+                        ? ": his left click did not skip the crypt node's wait" : ": the crypt node did not finish on the prince kill"));
                 noteFlags(c, sm);
                 c.note("cryptlever " + block + " " + act + ": use_item " + uses + " " + rep);
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class},
