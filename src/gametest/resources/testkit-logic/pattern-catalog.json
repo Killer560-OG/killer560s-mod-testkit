@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T01:01:13",
- "modSource": "lane-trim-1204-w11",
- "modGitSha": "22fd9e9b38563ea98aadeec4de892929f88b5ab1",
+ "generatedAt": "2026-12-05T01:09:01",
+ "modSource": "lane-bloodrush-unhide-1204",
+ "modGitSha": "e6edd972c48ac2c4aed77583ef724d9285a10c4e",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
