@@ -101,7 +101,7 @@ final class HxGreenStart1122Cases {
 
     private static void same(Session c, String a) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Dungeons Autopilot is cheat-only");
+            c.skipLegit("legit jar: Dungeons Autopilot is cheat-only");
             return;
         }
         SameTick.Act act = switch (a) {
@@ -172,7 +172,7 @@ final class HxGreenStart1122Cases {
 
     private static void rerun(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Dungeons Autopilot is cheat-only");
+            c.skipLegit("legit jar: Dungeons Autopilot is cheat-only");
             return;
         }
         try {

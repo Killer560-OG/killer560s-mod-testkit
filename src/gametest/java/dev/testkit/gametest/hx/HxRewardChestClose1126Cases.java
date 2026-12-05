@@ -68,7 +68,7 @@ final class HxRewardChestClose1126Cases {
 
     private static void same(Session c, SameTick.Act act) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: the auto puzzles are cheat-only");
+            c.skipLegit("legit jar: the auto puzzles are cheat-only");
             return;
         }
         hook();
@@ -158,7 +158,7 @@ final class HxRewardChestClose1126Cases {
      *  inventory key on the window, not back. Proves the chest opened and the step ran (it ends, a use_block reached the server). */
     private static void keepsScreen(Session c, ModScreenOpen.Which which, boolean hisEscape) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: the auto puzzles are cheat-only");
+            c.skipLegit("legit jar: the auto puzzles are cheat-only");
             return;
         }
         hook();

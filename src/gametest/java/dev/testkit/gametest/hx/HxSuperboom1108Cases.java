@@ -37,7 +37,7 @@ final class HxSuperboom1108Cases {
 
     private static void run(Session c, SameTick.Act act, int every) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Superboom is cheat-only");
+            c.skipLegit("legit jar: Auto Superboom is cheat-only");
             return;
         }
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));

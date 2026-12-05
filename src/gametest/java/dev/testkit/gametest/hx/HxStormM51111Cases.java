@@ -75,7 +75,7 @@ final class HxStormM51111Cases {
 
     private static void stormRelease(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Storm Bow is cheat-only");
+            c.skipLegit("legit jar: Storm Bow is cheat-only");
             return;
         }
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
@@ -143,7 +143,7 @@ final class HxStormM51111Cases {
 
     private static void stormSame(Session c, SameTick.Act act) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Storm Bow is cheat-only");
+            c.skipLegit("legit jar: Storm Bow is cheat-only");
             return;
         }
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
@@ -215,7 +215,7 @@ final class HxStormM51111Cases {
 
     private static void m5(Session c, SameTick.Act act) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto M5 is cheat-only");
+            c.skipLegit("legit jar: Auto M5 is cheat-only");
             return;
         }
         String lividCls = HxAlerts1025Cases.LIVID;

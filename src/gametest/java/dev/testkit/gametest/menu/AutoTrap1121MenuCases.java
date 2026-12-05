@@ -68,7 +68,7 @@ final class AutoTrap1121MenuCases {
 
     static void cleared(Session c) throws Exception {
         if (!MenuKit.cheat()) {
-            c.note("Auto Trap is cheat build only");
+            c.skipLegit("Auto Trap is cheat build only");
             return;
         }
         Path file = c.onClient(mc -> (Path) Mod.staticCall(AT, "file"));

@@ -408,6 +408,37 @@ if (-not $ShowWindow -and $env:TESTKIT_SHOW_WINDOW -ne "1") { $gradleArgs += "-P
 # Idle Gradle daemons exit after 10 min (memgate-1123: 10 idle daemons held 9.7 GB).
 $gradleArgs += "-Dorg.gradle.daemon.idletimeout=600000"
 $gradleArgs += $Extra
+# KM_NODAEMON=1 (tknodaemon-1201): Gradle prepares the run as always, then writes the client's command line to a spec file
+# instead of starting it (-PclientLaunchSpec, build.gradle) and exits; this script starts that java itself. The daemon is
+# then idle during the run (the next run reuses it) instead of busy holding ~1.7 GB until the client exits.
+$noDaemon = $env:KM_NODAEMON -eq "1"
+$launchSpec = Join-Path $here "build/client-launch.json"
+$clientDirect = $false
+if ($noDaemon) {
+    Remove-Item -Path $launchSpec -Force -ErrorAction SilentlyContinue
+    $gradleArgs += "-PclientLaunchSpec=$launchSpec"
+}
+
+# Windows command-line quoting for one argument (CommandLineToArgvW rules).
+function ConvertTo-CmdArg([string]$a) {
+    if ($a -ne "" -and $a -notmatch '[\s"]') { return $a }
+    return '"' + (($a -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"'
+}
+
+# The no-daemon handoff: once Gradle has exited with a spec, start the client from it and watch that instead.
+function Start-ClientFromSpec {
+    if (-not $noDaemon -or $script:clientDirect -or -not $script:proc.HasExited) { return $false }
+    $script:clientDirect = $true
+    if ($script:proc.ExitCode -ne 0 -or -not (Test-Path $launchSpec) -or (Get-Item $launchSpec).LastWriteTime -lt $runStart) { return $false }
+    $spec = Get-Content -Raw -Encoding UTF8 -Path $launchSpec | ConvertFrom-Json
+    foreach ($e in $spec.env.PSObject.Properties) { Set-Item -Path "env:$($e.Name)" -Value $e.Value }
+    $cl = @($spec.commandLine)
+    $argLine = (@($cl | Select-Object -Skip 1) | ForEach-Object { ConvertTo-CmdArg $_ }) -join ' '
+    $script:proc = Start-Process -FilePath $cl[0] -ArgumentList $argLine -WorkingDirectory $spec.workingDir -PassThru -NoNewWindow
+    $null = $script:proc.Handle
+    Write-Host "Client started directly (pid $($script:proc.Id), no Gradle daemon held) $([int]((Get-Date) - $runStart).TotalSeconds) s after the run began"
+    return $true
+}
 
 # No ternary: this is Windows PowerShell 5.1, where ?: is a parser error.
 $what = $Scenario
@@ -482,7 +513,7 @@ $startStall = $false
 # Start-Process gives back the cmd.exe wrapping it, and that can exit while the Gradle daemon carries on with
 # the client still to come. The loop then ended, found no client yet because it had not started, and left
 # everything running - "automatic" cleanup that cleaned up nothing.
-while ((-not $proc.HasExited -or (Get-TestClients)) -and (Get-Date) -lt $deadline) {
+while (((Start-ClientFromSpec) -or -not $proc.HasExited -or (Get-TestClients)) -and (Get-Date) -lt $deadline) {
     Start-Sleep -Seconds 2
     Sync-SlotWindow
     $frozen = $false
@@ -629,7 +660,10 @@ foreach ($p in Get-TestClients) {
     Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
 }
 Stop-TestServers "an orphaned"
-Write-Host "Run finished with exit code $($proc.ExitCode)"
+# A client started directly exits with its own code; Gradle turned any non-zero one into 1, and callers expect that.
+$code = $proc.ExitCode
+if ($clientDirect -and $code -ne 0) { $code = 1 }
+Write-Host "Run finished with exit code $code"
 Stop-Backstop
 Release-Slot
-exit $proc.ExitCode
+exit $code

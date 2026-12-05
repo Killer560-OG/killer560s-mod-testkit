@@ -18,7 +18,7 @@ final class Flaghunt1110MenuCases {
         for (String mode : new String[]{"fwd", "sprint", "sneak"}) {
             MenuSuite.test(s, "1110-c-autosell-moving-" + mode, c -> {
                 if (!MenuKit.cheat()) {
-                    c.note("legit jar: Auto Sell does not exist");
+                    c.skipLegit("legit jar: Auto Sell does not exist");
                     return;
                 }
                 moving(c, mode, () -> SameTickMenu1105Cases.autoSell(c));

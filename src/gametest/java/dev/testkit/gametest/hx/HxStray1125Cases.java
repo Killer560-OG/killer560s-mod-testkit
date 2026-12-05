@@ -51,6 +51,7 @@ final class HxStray1125Cases {
         s.test("1125-hx-airborne-start-same-use", c -> airborne(c, "use"));
         s.test("1125-hx-airborne-start-same-swap", c -> airborne(c, "swap"));
         s.test("1125-hx-airborne-start-same-tp", c -> airborne(c, "tp"));
+        s.test("1202-hx-mana-hold", HxStray1125Cases::manaHold);
     }
 
     private static int count(Session c, String getter) {
@@ -213,7 +214,7 @@ final class HxStray1125Cases {
 
     private static void stray(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: the map's warps are cheat-only");
+            c.skipLegit("legit jar: the map's warps are cheat-only");
             return;
         }
         try (AutoCloseable gap = Mod.with("livemap.LiveMapConfig", "EtherwarpTickGap", 3)) {
@@ -242,6 +243,52 @@ final class HxStray1125Cases {
         } catch (Exception e) {
             throw new AssertionError("tick gap restore: " + e, e);
         } finally {
+            cleanup(c);
+        }
+    }
+
+    /**
+     * pipesnoland-1202 (his 12-01 23:00 Pipes log): out of mana, a queued warp waited unsent and the map's stall clock called
+     * it "never landed" nine ticks later, banned the hop and planned again, four times. Mana short for 45 ticks (past the
+     * lost-warp deadline): no warp is sent and the queue stays alive; mana back: the warp goes and lands on its block.
+     */
+    private static void manaHold(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: the map's warps are cheat-only");
+            return;
+        }
+        String stats = "playerstats.PlayerStatsFeature";
+        try {
+            area(c);
+            standAt(c, XA, Y, ZA);
+            int warps0 = warps(c);
+            BlockPos block = floor(XA + 8, ZA);
+            c.onClient(mc -> {
+                Mod.setField(stats, "manaShort", true);
+                run(mc, nodes(mc.player.position(), block));
+                return null;
+            });
+            c.ctx().waitTicks(45);
+            int heldWarps = warps(c) - warps0;
+            c.onClient(mc -> {
+                Mod.setField(stats, "manaShort", false);
+                return null;
+            });
+            for (int i = 0; i < 40 && warps(c) == warps0; i++) {
+                c.ctx().waitTick();
+            }
+            c.ctx().waitTicks(10);
+            Vec3 end = c.onClient(mc -> mc.player.position());
+            c.note(String.format(Locale.ROOT, "warps while out of mana %d, after %d; ended %.2f,%.2f,%.2f", heldWarps,
+                    warps(c) - warps0, end.x, end.y, end.z));
+            c.check(heldWarps == 0, "a warp went out with no mana: " + heldWarps);
+            c.check(Math.abs(end.x - (block.getX() + 0.5)) < 0.1 && Math.abs(end.z - (block.getZ() + 0.5)) < 0.1,
+                    "the held warp did not go on once mana was back (the trip was dropped as never landed)");
+        } finally {
+            c.onClient(mc -> {
+                Mod.setField(stats, "manaShort", false);
+                return null;
+            });
             cleanup(c);
         }
     }
@@ -279,7 +326,7 @@ final class HxStray1125Cases {
 
     private static void airborne(Session c, String act) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: the map's warps are cheat-only");
+            c.skipLegit("legit jar: the map's warps are cheat-only");
             return;
         }
         SameTick.Act a = act == null ? null : switch (act) {

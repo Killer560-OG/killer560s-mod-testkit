@@ -461,6 +461,110 @@ public final class SimPuzzleSpeedTests {
     }
 
     /**
+     * 93-solve-lowerblaze-linger (mod puzzle-audit-1130; killer560 2026-11-30: "Why are some shots not hitting blazers?").
+     * In 5 of 42 kills on 11-30 Hypixel left a dead blaze's name label up 23-26 ticks; Auto Blaze took the label for a
+     * live blaze, fired 2-3 more shots at it, then said "trying another spot" and warped. Here every dead blaze's label
+     * stays 25 server ticks ({@code SimBlazePuzzle.lingerLabelsForTest}). The case proves a label outlived its blaze
+     * (seen on the client: a Blaze label over a dying Blaze mob), then asks for no shot at a label whose blaze is dead (a spot given up on a live blaze is a plain miss, not judged)
+     * and every kill in order. A mod before the fix shoots the dead blazes.
+     */
+    static final class BlazeLinger extends BlazeTimed {
+        boolean lingerSeen;
+        int anotherSpot;
+        int deadShots;
+        final java.util.Set<String> deadNames = new java.util.HashSet<>();
+
+        private static void linger(ClientGameTestContext ctx, int ticks) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimBlazePuzzle",
+                    "lingerLabelsForTest", new Class<?>[]{int.class}, new Object[]{ticks}));
+        }
+
+        @Override
+        void beforeAutoOn(ClientGameTestContext ctx) {
+            linger(ctx, 25);
+        }
+
+        @Override
+        void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+            super.tick(ctx, t, solvedAt, container);
+            // every stand whose blaze is dead: a shot at one of these is a shot at a dead blaze (names are unique: maxHp differs)
+            List<String> names = ctx.computeOnClient(mc -> {
+                List<String> out = new ArrayList<>();
+                if (mc.level == null) return out;
+                for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+                    if (e instanceof net.minecraft.world.entity.decoration.ArmorStand
+                            && e.getName().getString().contains("Blaze")) {
+                        // the label's OWN blaze is the nearest one: blazes sit 5 blocks apart, so a live blaze's label also
+                        // lies inside a dying neighbor's box (acalpha-1202, 12-03: the last blaze's label read as dead)
+                        net.minecraft.world.entity.monster.Blaze own = mc.level.getEntitiesOfClass(
+                                net.minecraft.world.entity.monster.Blaze.class, e.getBoundingBox().inflate(0.8, 3.5, 0.8))
+                                .stream().min(java.util.Comparator.comparingDouble(b -> b.distanceToSqr(e))).orElse(null);
+                        if (own != null && own.isDeadOrDying()) {
+                            out.add(e.getName().getString());
+                        }
+                    }
+                }
+                return out;
+            });
+            if (!names.isEmpty()) {
+                lingerSeen = true;
+                deadNames.addAll(names);
+            }
+        }
+
+        @Override
+        void line(int t, String l) {
+            Matcher q = Pattern.compile("'([^']*)'").matcher(l);
+            boolean atDead = q.find() && deadNames.contains(q.group(1));
+            if (l.contains("trying another spot") && atDead) {
+                anotherSpot++; // a spot given up on a LIVE blaze (a real miss) is not this case's business
+            }
+            if (l.contains("Blaze: shot at") && atDead) {
+                deadShots++;
+            }
+            super.line(t, l);
+        }
+
+        @Override
+        String verdict(ClientGameTestContext ctx, int solvedAt) {
+            linger(ctx, 0);
+            List<String> bad = new ArrayList<>();
+            if (!lingerSeen) {
+                bad.add("no label outlived its blaze - nothing was tested");
+            }
+            if (anotherSpot > 0 || deadShots > 0) {
+                bad.add(deadShots + " shot(s) at a dead blaze, " + anotherSpot + " \"trying another spot\" line(s) for one");
+            }
+            String rest = super.verdict(ctx, solvedAt);
+            if (rest != null) {
+                bad.add(rest);
+            }
+            return bad.isEmpty() ? null : String.join("; ", bad);
+        }
+
+        @Override
+        String summary() {
+            return "linger seen " + lingerSeen + ", another-spot " + anotherSpot + "; " + super.summary();
+        }
+    }
+
+    public static final class LowerBlazeLinger extends BlazeSpeedBase {
+        public LowerBlazeLinger() {
+            super("lowerblaze-linger", "Lower Blaze");
+        }
+
+        @Override
+        int rotation() {
+            return -1;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new BlazeLinger();
+        }
+    }
+
+    /**
      * 93-solve-lowerblaze-restart (mod blazefail-1127pm, Auto Restart Failed Puzzles; killer560 2026-11-27: "if it fails a
      * puzzle on auto puzzle mode it should auto restart it" - "Yes, use the draft"). Lower Blaze with Auto Blaze and the
      * restart switch on; ten ticks into the watch the case kills the blaze due last itself

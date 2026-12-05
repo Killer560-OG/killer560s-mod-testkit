@@ -300,7 +300,7 @@ final class Solver1018Cases {
         c.check(Math.abs(custom[0] - 0x33 / 255f) < 0.01f && Math.abs(custom[2] - 0x99 / 255f) < 0.01f, "a chosen color was not used");
         // The reload below swaps in a new config instance, so Mod.with would restore the old one: put the values back on the
         // live instance and save (until 2026-11-05 the gray test color stayed, and 687's red Blood Key circle drew gray).
-        String[] props = {"CircleThickness", "CircleLift", "TracerColor", "CircleColor", "FillColor"};
+        String[] props = {"CircleThickness", "CircleLift", "TracerColor", "CircleColor"};
         Object[] old = new Object[props.length];
         for (int i = 0; i < props.length; i++) {
             old[i] = Mod.get(cfgClass, "get" + props[i]);
@@ -312,17 +312,15 @@ final class Solver1018Cases {
             Mod.set(cfgClass, "setCircleLift", 1.5f);
             Mod.set(cfgClass, "setTracerColor", 0xFF112233);
             Mod.set(cfgClass, "setCircleColor", 0xFF445566);
-            Mod.set(cfgClass, "setFillColor", 0x80778899);
             Mod.call(Mod.cfg(cfgClass), "save");
             Mod.staticCall(cfgClass, "load");
             c.check((Float) Mod.get(cfgClass, "getCircleThickness") == 6f, "thickness did not survive a reload");
             c.check((Float) Mod.get(cfgClass, "getCircleLift") == 1.5f, "height did not survive a reload");
             c.check((Integer) Mod.get(cfgClass, "getTracerColor") == 0xFF112233, "tracer color did not survive a reload");
             c.check((Integer) Mod.get(cfgClass, "getCircleColor") == 0xFF445566, "circle color did not survive a reload");
-            c.check((Integer) Mod.get(cfgClass, "getFillColor") == 0x80778899, "fill color did not survive a reload");
         } finally {
             for (int i = 0; i < props.length; i++) {
-                Mod.set(cfgClass, "set" + props[i], i < 2 ? old[i] : (Object) 0);   // colors back to Auto, the default
+                Mod.set(cfgClass, "set" + props[i], i < 2 ? old[i] : (Object) 0);   // colors back to Auto, the default (the fill color went with the one-color sphere, 1cd6a7280)
             }
             Mod.call(Mod.cfg(cfgClass), "save");
         }

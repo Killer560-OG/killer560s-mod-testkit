@@ -58,6 +58,17 @@ public final class UiCase {
         return false;
     }
 
+    /** A Remove-for-2.0 feature's case: a SKIP row on a jar that carries none of them. */
+    public static boolean run20(ClientGameTestContext ctx, String name, Body body) {
+        if (!dev.testkit.gametest.mod.Mod.removedFor20()) {
+            return run(ctx, name, body);
+        }
+        if (!Scenario.skip(name)) {
+            Scenario.skipped(name, "Remove for 2.0: this jar has none of Mining, Foraging, Garden");
+        }
+        return false;
+    }
+
     /** Run one case. Returns true if it passed (false if it failed or was not selected). */
     public static boolean run(ClientGameTestContext ctx, String name, Body body) {
         if (Scenario.skip(name)) {
@@ -173,6 +184,11 @@ public final class UiCase {
      */
     public void skipCase(String why) {
         throw new Skipped(why);
+    }
+
+    /** A cheat-only case on a legit jar: a SKIP row (same as {@link #skipCase}); callers follow it with a return. */
+    public void skipLegit(String why) {
+        skipCase(why);
     }
 
     /** Fail now. */

@@ -850,7 +850,7 @@ final class HxDungeonCases {
     private static void autoGfsUnknown(Session s) {
         s.test("115-hx-autogfs-unknown-command", c -> {
             if (!Mod.isCheat()) {
-                c.note("legit jar: Auto GFS is cheat-only, nothing to send");
+                c.skipLegit("legit jar: Auto GFS is cheat-only, nothing to send");
                 return;
             }
             String cfg = "cheatutils.CheatUtilsConfig";

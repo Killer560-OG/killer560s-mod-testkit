@@ -320,7 +320,7 @@ public class AmberAuroraSuite implements FabricClientGameTest {
 
     static void video(UiCase c) throws Exception {
         if (!System.getProperty("testkit.scenario", "").contains("1696")) {
-            c.note("skipped: the video only runs when 1696 is named");
+            c.skipCase("the video only runs when 1696 is named");
             return;
         }
         around(c, true, () -> {

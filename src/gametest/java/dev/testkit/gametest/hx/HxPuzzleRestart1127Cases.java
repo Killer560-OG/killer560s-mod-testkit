@@ -93,7 +93,7 @@ final class HxPuzzleRestart1127Cases {
 
     private static void same(Session c, SameTick.Act act, boolean two) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Restart Failed Puzzles is cheat-only");
+            c.skipLegit("legit jar: Auto Restart Failed Puzzles is cheat-only");
             return;
         }
         if (!hooked) {

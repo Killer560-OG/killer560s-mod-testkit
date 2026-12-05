@@ -210,7 +210,7 @@ final class MenuLayoutCases {
 
     static void structure(UiCase c) throws Exception {
         String variant = Mod.isCheat() ? "cheat" : "legit";
-        boolean testingJar = JarIndex.peek(JarIndex.ROOT + "testing.TestedFeatures") != null;
+        boolean testingJar = dev.testkit.gametest.mod.Mod.removedFor20(); // no Mining, Foraging, Garden Plot Menu (RemoveFor20)
         try (AutoCloseable all = allTested(c)) {
             ModScreenDriver d = driver(c);
             List<ModScreenDriver.Node> tree = c.onClient(mc -> d.tree());
@@ -306,7 +306,7 @@ final class MenuLayoutCases {
             if (testingJar) {
                 newLeaves.entrySet().removeIf(g -> removedForTesting(g.getValue().getAsString()));
                 c.check(top.stream().noneMatch(t -> t.equals("Mining") || t.equals("Foraging")),
-                        "a testing jar still has a Mining or Foraging category: " + top);
+                        "a jar without the 2.0-removed features still has a Mining or Foraging category: " + top);
             }
             // New tabs only the cheat jar builds (Swap To Drill On Pigeon, 2026-11-04): expected on cheat, absent on legit.
             if (merged.has("newCheatLeaves")) {

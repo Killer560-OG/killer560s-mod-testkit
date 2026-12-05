@@ -37,7 +37,7 @@ final class BreakerDisplayCases {
 
     static void run(UiCase c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Breaker Aura is not in it - nothing to draw");
+            c.skipLegit("legit jar: Breaker Aura is not in it - nothing to draw");
             return;
         }
         if (!Mod.has(DISPLAY)) {

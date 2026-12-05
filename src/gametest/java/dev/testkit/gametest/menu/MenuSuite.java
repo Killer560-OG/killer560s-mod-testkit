@@ -188,6 +188,7 @@ public class MenuSuite implements FabricClientGameTest {
                     ClickOrder1116Cases.register(s); // 1116-term-invsync-*: window-0 packets between board updates (clickorder-1116)
                     Doc1101TermCases.register(s); // 1101-menu-term-*: doc-terms-1101
                     TermHumanCases.register(s); // 1027-menu-term-*: Stream Safe human cursor, Rubix repeats (autoterms-human-1027)
+                    TermismHoverCases.register(s); // 1202-menu-termism-hover-*, -hold: Hover Terminals and Hold To Click in Termism (hoverterms-sim-1202)
                     TermismStreamSafeCases.register(s); // 1102-menu-termism-ss-*: Stream Safe in Termism (termismss-1102)
                     ExperimentCases.register(s);
                     DungeonMenuCases.register(s);
@@ -206,7 +207,7 @@ public class MenuSuite implements FabricClientGameTest {
                     PvPanorama1124Cases.register(s); // 1124-menu-pvexact-neupano: NEU Classic's panorama (pv-styles-exact-1124k)
                     HotmTree1118Cases.register(s); // 1118-menu-hotmtree: the HOTM perk tree (hotmtree-1118)
                     AnvilCases.register(s);
-                    InvisibugTracer1125Cases.register(s); // 1125-menu-invisibug-tracer (invibug-tracer-1125)
+                    s.register20(InvisibugTracer1125Cases::register); // 1125-menu-invisibug-tracer (invibug-tracer-1125)
                     EnderNode1128Cases.register(s); // 1128-menu-endernode-switches (endernode-1128)
                     BazaarReskinCases.register(s);
                     PolishMenuCases.register(s); // 472, polish
@@ -291,14 +292,15 @@ public class MenuSuite implements FabricClientGameTest {
                     // ---- 1092-1094 clickguards-1025: Reroll Protection, Kismet Count, Croesus Chests HUD ----
                     CroesusRerollCases.register(s);
                     // ---- 1103-menu-* commissions-1103: Completed Commissions and Highlight Selected Loadout slots ----
-                    Commissions1103MenuCases.register(s);
+                    s.register20(Commissions1103MenuCases::register);
                     CompactorHl1117MenuCases.register(s);
-                    GlaciteCommMenuA1114Cases.register(s);
+                    s.register20(GlaciteCommMenuA1114Cases::register);
                     // ---- 1103-menu-armorhud-*, 1103-menu-wrongarmor armorhud-1103: Armor HUD, Wrong Armor Alert ----
                     ArmorHud1103Cases.register(s);
                     // ---- 1121-menu-autotrap-cleared newtrap-1121: Auto Trap is Just Cleared only out of the box ----
                     AutoTrap1121MenuCases.register(s);
                     Autopilot1126MenuCases.register(s);
+                    HideLow1129MenuCases.register(s);   // 1129-menu-autopilot-hidelow (ac-hide-low-1129)
                     // ---- 1124-menu-gaps-colors-*: the missing color and line-width rows ----
                     GapsColors1124Cases.register(s);
                     P4Style1129Cases.register(s);

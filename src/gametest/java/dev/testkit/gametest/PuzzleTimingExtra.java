@@ -115,6 +115,14 @@ final class PuzzleTimingExtra extends SolveExtra {
 
     private int sneakBound = 1;
 
+    /** The reward chest click after the room's puzzle is Auto Clear's map walk, not the auto's own wait: not judged (blazemiss-lower-timing, acstall-1204). */
+    PuzzleTimingExtra skipReadyClick() {
+        this.readyClickJudged = false;
+        return this;
+    }
+
+    private boolean readyClickJudged = true;
+
     /** Judge the landing and ready gaps only for actions {@code p} accepts (Water Board: the reward chest's click). */
     PuzzleTimingExtra judgeOnly(java.util.function.Predicate<Ev> p) {
         this.judged = p;
@@ -633,7 +641,9 @@ final class PuzzleTimingExtra extends SolveExtra {
         } else {
             judge(bad, Pair.LAND_ACT, landAct);
         }
-        judge(bad, Pair.READY_CLICK, readyClick);
+        if (readyClickJudged) {
+            judge(bad, Pair.READY_CLICK, readyClick);
+        }
         judge(bad, Pair.VOLLEY_NEXT, volleyNext);
         summary = String.format(Locale.US, "TIMING %s | %s | %s | %s | %s | camera-wait %d", clickUse.brief(), sneakUse.brief(),
                 landAct.brief(), readyClick.brief(), volleyNext.brief(), waits);

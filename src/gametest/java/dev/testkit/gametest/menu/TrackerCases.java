@@ -501,7 +501,7 @@ final class TrackerCases {
                 int clicks = c.events("container.click").size();
                 int closes = c.events("container.close").size();
                 c.check(clicks == 0 && closes == 0, "legit jar sent " + clicks + " click(s), " + closes + " close(s)");
-                c.note("legit jar: 0 clicks, 0 closes in 160 ticks on a Superpairs board with Auto E-Table armed");
+                c.skipLegit("legit jar: 0 clicks, 0 closes in 160 ticks on a Superpairs board with Auto E-Table armed");
                 return;
             }
             JsonObject over = MenuKit.awaitEvent(c, "experiment.over", 1200);

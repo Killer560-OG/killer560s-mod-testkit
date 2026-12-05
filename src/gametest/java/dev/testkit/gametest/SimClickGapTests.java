@@ -138,6 +138,14 @@ public class SimClickGapTests implements FabricClientGameTest {
         List<SimAutoClearTests.Room> rooms = null;
         for (int attempt = 1; attempt <= 4 && target == null; attempt++) {
             long before = Scenario.simBuildCount(ctx);
+            // arwarp20-1202: a FIXED floor (attempt n = seed 1202n), so the origin jar and the branch fly the same trips
+            for (String cls : new String[]{"roomsim.SimFloorGen", "roomsim.SimGenerator", "roomsim.SimMimic"}) {
+                try {
+                    ((java.util.Random) dev.testkit.gametest.mod.Mod.field(cls, "RNG")).setSeed(12020L + attempt);
+                } catch (Throwable ignored) {
+                    // a class without an RNG leaves that part unseeded
+                }
+            }
             ctx.runOnClient(mc -> mc.execute(() -> {
                 Object floor = ModUnderTest.enumValue(FLOOR_GEN + "$Floor", "F7");
                 ModUnderTest.staticCall(FLOOR_GEN, "generate",
@@ -194,6 +202,18 @@ public class SimClickGapTests implements FabricClientGameTest {
         // ---- Interactive Map: a press, no clicks (control), then a press with a click after every hop ------------
         imapCase(ctx, failures, false);
         imapCase(ctx, failures, true);
+        // arwarp20-1202: the same trip with 150 ms of round trip, so the hops go while the warps before them are in flight. A
+        // hop judged from the stand it left got a block half there and never happened (his 12-02 run, 13:33:57).
+        ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
+        try {
+            ctx.waitTicks(10);
+            inFlight = true;
+            imapCase(ctx, failures, true);
+        } finally {
+            inFlight = false;
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
+            ctx.waitTicks(20);
+        }
     }
 
     private static void giveSceptre(ClientGameTestContext ctx) {
@@ -252,6 +272,9 @@ public class SimClickGapTests implements FabricClientGameTest {
     private static Vec3 home;
     private static int[] controlRoom;
     private static int controlCorrections;
+    private static int controlExcess;
+    private static final int CLICK_GAP_TICKS = 3;
+    private static boolean inFlight;   // the 150 ms pass: its trip is the control's, but landings are late, so no tick compare
 
     /** A server teleport back to {@link #home}, then a settle: both presses start from the same spot. */
     private static void goHome(ClientGameTestContext ctx) {
@@ -309,7 +332,14 @@ public class SimClickGapTests implements FabricClientGameTest {
                 }
             }
             ctx.waitTicks(5);
-            int hops = ctx.computeOnClient(mc -> SimEtherTicksTests.hopsSince(hops0).size());
+            List<Long> hopTicks = ctx.computeOnClient(mc -> SimEtherTicksTests.hopsSince(hops0));
+            int hops = hopTicks.size();
+            // ticks the hops waited beyond one tick apart (a landing the server must confirm costs the same in both runs)
+            int excess = 0;
+            for (int i = 1; i < hopTicks.size(); i++) {
+                excess += (int) Math.max(0, hopTicks.get(i) - hopTicks.get(i - 1) - 1);
+            }
+            println(label + ": hop gap ticks beyond 1: " + excess + " over " + hops + " hop(s)");
             int uses = ClickPrimer.uses;
             int clicks = ClickPrimer.primed;
             int seen = HypixelUseAfterClick.clicks;
@@ -318,6 +348,9 @@ public class SimClickGapTests implements FabricClientGameTest {
             int corrections = (int) LogTap.since(mark).stream().filter(l -> l.contains("[Path] off the plan:")).count();
             Vec3 to = ctx.computeOnClient(mc -> mc.player.position());
             double moved = from.distanceTo(to);
+            println(label + ": trip lines: block halves sent "
+                    + LogTap.since(mark).stream().filter(l -> l.contains("sent the block half")).count() + ", held for the landing "
+                    + LogTap.since(mark).stream().filter(l -> l.contains("waiting for the landing")).count());
             ctx.runOnClient(mc -> {
                 ClickPrimer.reset();
                 HypixelUseAfterClick.reset();
@@ -332,6 +365,13 @@ public class SimClickGapTests implements FabricClientGameTest {
             if (!primed) {
                 controlRoom = t;
                 controlCorrections = corrections;
+                controlExcess = excess;
+            } else if (!inFlight && controlRoom == t && excess > controlExcess + CLICK_GAP_TICKS * (hops - 1)) {
+                // arwarp20-1202: the click is made with the warp's own item after the tick's end, so the click-gap rule
+                // (RouteExecutor.CLICK_TO_WARP_TICKS) costs 3 ticks a hop; the turn to the hop's look is made inside it
+                failures.add(label + ": hops waited " + excess + " tick(s) beyond one apart with a click after each, against "
+                        + controlExcess + " without clicks on the same trip and " + CLICK_GAP_TICKS + " a hop for the click "
+                        + "gap - a hop was held for the unpaired click");
             } else if (corrections > controlCorrections) {
                 failures.add(label + ": " + corrections + " off-the-plan line(s) against the control's " + controlCorrections
                         + " on the same trip - a held hop landed somewhere the plan did not expect");
