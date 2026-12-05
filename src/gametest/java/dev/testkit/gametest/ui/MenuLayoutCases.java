@@ -92,6 +92,8 @@ final class MenuLayoutCases {
             "gui.tab.ThornTriggerbotTab",
             // Held Item Outline (mod held-outline, killer560 2026-10-09): its own tab in Cosmetics.
             "gui.tab.HeldOutlineTab",
+            // Hide Armor (mod hidearmor-1205): its own legit tab in Cosmetics.
+            "gui.tab.HideArmorTab",
             // Auto Update (mod auto-update, killer560 2026-10-11): its own tab in Home, legit in both builds.
             "gui.tab.AutoUpdateTab",
             // Auto Croesus (mod hud-key-2, killer560 2026-10-12): out of the Croesus tab into its own, in Dungeon's cheat
