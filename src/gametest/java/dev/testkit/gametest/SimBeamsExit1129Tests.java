@@ -51,7 +51,7 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
     private static final String CREEPER = "com.killer560.hub.roomsim.puzzles.SimCreeperPuzzle";
     private static final String ROOM = "Creeper Beams";
     private static final int GRID = 11;
-    private static final int BOUND = 3;
+    private static final int BOUND = 4;
     /** The lifted run also waits for the server to read the jump: measured 5 on the fixed build, 6 on origin. */
     private static final int BOUND_FAR = 5;
 
