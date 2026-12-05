@@ -101,12 +101,19 @@ public class SimKeyRoomTests implements FabricClientGameTest {
             withRetry(ctx, failures, "keyroom", true);
             handover = true;
             withRetry(ctx, failures, "handover", true);
+            // The key lying 6 blocks off (Auto Clear sees it first), against the one above where the sim drops it under him
+            // and the pickup line comes the same tick.
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "dropFarForTest", new Class<?>[]{double.class},
+                    new Object[]{6.0}));
+            withRetry(ctx, failures, "handover-far", true);
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(KEY_ROOMS, "testSetEnabled", new Class<?>[]{boolean.class},
                     new Object[]{true}));
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "dropFarForTest", new Class<?>[]{double.class},
+                    new Object[]{0.0}));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "disarm"));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
                     new Object[]{true}));
