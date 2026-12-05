@@ -32,13 +32,13 @@ public final class SimBlazeWalk1204Tests {
         }
 
         /**
-         * The first time the auto moves to a standing spot, two stone blocks go into the client's world one block from
-         * the eye (sneaking and standing) on the line to the first blaze, so that spot has no clean shot and a step
-         * sideways has one (the sim's server is not told: its arrows are not blocked).
+         * The first time the auto moves to a standing spot for a shot, one stone goes into the client's world on the line
+         * from that spot to the blaze it is for, where a step of 0.4 block clears it: the spot has no clean shot and a step
+         * sideways has one.
          */
         @Override
         void beforeAutoOn(ClientGameTestContext ctx) {
-            java.util.regex.Pattern at = java.util.regex.Pattern.compile("Blaze: (?:moving to standing spot \\d+|moving to) (-?\\d+), (-?\\d+), (-?\\d+)");
+            java.util.regex.Pattern at = java.util.regex.Pattern.compile("Blaze: moving to standing spot \\d+ (-?\\d+), (-?\\d+), (-?\\d+), which has a shot at '[^']*?(Blaze \\d+/\\d+)");
             dev.testkit.gametest.LogTap.onModLine = msg -> {
                 java.util.regex.Matcher m = at.matcher(msg);
                 net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
@@ -53,7 +53,17 @@ public final class SimBlazeWalk1204Tests {
                     return;
                 }
                 Object list = ModUnderTest.staticCall("com.killer560.hub.puzzlesolvers.BlazeSolverFeature", "getOrderedBlazes");
-                if (!(list instanceof List<?> l) || l.isEmpty() || !(l.get(0) instanceof net.minecraft.world.entity.Entity e)) {
+                if (!(list instanceof List<?> l)) {
+                    return;
+                }
+                net.minecraft.world.entity.Entity e = null;
+                for (Object o : l) {
+                    if (o instanceof net.minecraft.world.entity.Entity en && en.getDisplayName().getString().contains(m.group(4))) {
+                        e = en;
+                        break;
+                    }
+                }
+                if (e == null) {
                     return;
                 }
                 blocked = place(mc, Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)),
@@ -84,10 +94,12 @@ public final class SimBlazeWalk1204Tests {
                     if (!crosses(stand.add(st[0] * 0.4, 0, st[1] * 0.4), aim, c)) {
                         mc.level.setBlock(c, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
                         stones.add(c);
+                        SimPuzzleSpeedTests.say(name, "blocked the shot from spot " + x + ", " + y + ", " + z + " with stone at " + c.toShortString() + " (a step " + st[0] + "," + st[1] + " clears it)");
                         return true;
                     }
                 }
             }
+            SimPuzzleSpeedTests.say(name, "no stone could be placed for spot " + x + ", " + y + ", " + z + " (no step of 0.4 clears one)");
             return false;
         }
 
