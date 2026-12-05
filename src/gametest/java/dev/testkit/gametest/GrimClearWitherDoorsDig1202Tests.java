@@ -137,6 +137,19 @@ public class GrimClearWitherDoorsDig1202Tests implements FabricClientGameTest {
             }
             return pkt instanceof ServerboundUseItemPacket ? "USE_ITEM" + t : "";
         };
+        // vanilla keeps a 5 tick destroyDelay after a block breaks (only continueDestroyBlock counts it down), so the second
+        // trial would start 5 ticks late whatever the mod does: both trials start from delay 0.
+        scenario.log((on ? "ON" : "OFF") + " destroyDelay before: " + ctx.computeOnClient(mc -> {
+            try {
+                var f = mc.gameMode.getClass().getDeclaredField("destroyDelay");
+                f.setAccessible(true);
+                int v = f.getInt(mc.gameMode);
+                f.setInt(mc.gameMode, 0);
+                return v;
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        }));
         WireCapture.start();
         StringBuilder states = new StringBuilder();
         ctx.getInput().holdKey(o -> o.keyAttack);
