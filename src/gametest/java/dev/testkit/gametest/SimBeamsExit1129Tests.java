@@ -350,18 +350,18 @@ public class SimBeamsExit1129Tests implements FabricClientGameTest {
                     from = at(sent.get(i));
                 }
             }
-            double far = 0;
+            double carried = 0;
             int seen = 0;
             for (int i = use + 1; from != null && i < sent.size() && seen < 8; i++) {
                 if (sent.get(i).startsWith("end ")) {
                     seen++;
                     double[] q = at(sent.get(i));
-                    far = Math.max(far, Math.hypot(q[0] - from[0], q[2] - from[2]));
+                    carried = Math.max(carried, Math.hypot(q[0] - from[0], q[2] - from[2]));
                 }
             }
-            println(name, String.format(Locale.ROOT, "mid-air warp: %s, carried %.1f blocks within 8 ticks", sent.get(lastDig), far));
-            if (far < 3.0) {
-                failures.add("the mid-air warp was not accepted by the server: carried only " + String.format(Locale.ROOT, "%.1f", far)
+            println(name, String.format(Locale.ROOT, "mid-air warp: %s, carried %.1f blocks within 8 ticks", sent.get(lastDig), carried));
+            if (carried < 3.0) {
+                failures.add("the mid-air warp was not accepted by the server: carried only " + String.format(Locale.ROOT, "%.1f", carried)
                         + " blocks in 8 ticks");
             }
         }
