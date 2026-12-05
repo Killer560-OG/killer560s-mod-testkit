@@ -47,6 +47,18 @@ final class AcRunSecrets1204Cases {
         c.eq("rotation unknown after the visit: no pick", "null", String.valueOf(Mod.staticCall(AP, "secretKind", true, true)));
     }
 
+    /** 1204-logic-acsecrets-gone-item: a pickup whose item entity is already gone is no secret (Flags 7/7 on the run, 6/7 on the map). */
+    static void goneItem(LogicCase c) {
+        Object why = Mod.staticCall("autoroutes.AwaitEvents", "notASecretItem", new Object[]{null});
+        c.check("an item already gone from the world is not counted", why != null, "got " + why);
+    }
+
+    /** 1204-logic-acsecrets-letgo: an await is not let go in the tick it began (Spider #12 gave up its chest at 0 ticks). */
+    static void letGo(LogicCase c) {
+        c.eq("0 ticks: too soon", "true", String.valueOf(Mod.staticCall("autoroutes.RouteExecutor", "letGoTooSoon", 0L)));
+        c.eq("1 tick: may be let go", "false", String.valueOf(Mod.staticCall("autoroutes.RouteExecutor", "letGoTooSoon", 1L)));
+    }
+
     /** 1204-logic-acsecrets-trap: a trap room is one secret for the planners, done once any chest is found (origin: 3 and owed). */
     static void trap(LogicCase c) {
         c.eq("New Trap 0 of 3 found: 1 secret, 1 owed", "[1, 1]", java.util.Arrays.toString((int[]) Mod.staticCall("livemap.RoomStatus", "countFor", "TRAP", 3, 0)));

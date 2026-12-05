@@ -247,6 +247,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1123-walkgap-same-open_click", c -> caseWalkGapWarp(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
             s.test("62-argrim-1123-walkgap-same-tp", c -> caseWalkGapWarp(c, dev.testkit.gametest.SameTick.Act.TP, false));
             s.test("62-argrim-1123-walkgap-same-again", c -> caseWalkGapWarp(c, null, true));
+            // acrun-1204-secrets-rest: the warp lands next to #2 (no room on it) and #2 fires from there.
+            s.test("62-argrim-1204-walkgap-near", c -> caseWalkGapWarp(c, null, false, true));
+            s.test("62-argrim-1204-walkgap-near-same-use", c -> caseWalkGapWarp(c, dev.testkit.gametest.SameTick.Act.USE, false, true));
+            s.test("62-argrim-1204-walkgap-near-same-swap", c -> caseWalkGapWarp(c, dev.testkit.gametest.SameTick.Act.SWAP, false, true));
             // ar-useitem-attack-order-1129: a plain USE_ITEM node (an item's use, an empty-hand block click) and his own
             // attack queued for the node's firing tick; the plain row is the timing control (no tick lost without it).
             if (dev.testkit.gametest.mod.Mod.isCheat()) {
@@ -1851,8 +1855,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * show both went out. {@code again}: a third node after another walk gap, warped onto the same way right after #2.
      */
     private static void caseWalkGapWarp(Session c, dev.testkit.gametest.SameTick.Act act, boolean again) {
+        caseWalkGapWarp(c, act, again, false);
+    }
+
+    /**
+     * {@code near} (acrun-1204-secrets-rest, his Pipes 12-04): a stone block over #2's tile leaves no room to land on it, so
+     * the walk-gap warp can only come down NEXT to it; #2 must still fire from there (origin gave the room up: "Added node
+     * not fired: you left it") and the wire stays as clean as the exact landing's.
+     */
+    private static void caseWalkGapWarp(Session c, dev.testkit.gametest.SameTick.Act act, boolean again, boolean near) {
         ClientGameTestContext ctx = c.ctx();
-        String label = "walkgap" + (act == null ? "" : " " + act) + (again ? " again" : "");
+        String label = "walkgap" + (near ? " near" : "") + (act == null ? "" : " " + act) + (again ? " again" : "");
         resetRoutes(ctx);
         arena(ctx, false);
         dev.testkit.gametest.SameTick st = null;
@@ -1861,6 +1874,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s0.addProperty("start", true);
             writeRoute(ctx, again ? List.of(s0, node("ROTATE", 18, 6, 90f, 0f), node("ROTATE", 18, 18, 0f, 0f))
                     : List.of(s0, node("ROTATE", 18, 6, 90f, 0f)));
+            if (near) {
+                setBlocks(ctx, Map.of(new int[]{18, F + 1, 6}, "minecraft:stone"));
+            }
             JsonObject before = stats();
             long mark = LogTap.mark();
             walkOnto(ctx, 6.5, 4.2, 6, 6);
@@ -1927,6 +1943,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             noteFlags(c, s);
         } finally {
+            // A check that threw before stopSampling left UseRotationWatch's tap in place; closing the SameTick over it then
+            // chained the next case's taps into a loop (StackOverflowError, acrun-1204-secrets-rest): stop it first.
+            ctx.runOnClient(mc -> {
+                sampling = false;
+                PacketTrace.stop();
+                dev.testkit.harness.UseRotationWatch.stop();
+            });
             dev.testkit.gametest.SameTick open = st;
             if (open != null) {
                 ctx.runOnClient(mc -> open.close());
