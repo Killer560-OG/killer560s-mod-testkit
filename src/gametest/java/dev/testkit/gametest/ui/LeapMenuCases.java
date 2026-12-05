@@ -912,7 +912,10 @@ final class LeapMenuCases {
             List<AbstractWidget> modes = new ArrayList<>();
             for (AbstractWidget w : vis) {
                 String l = ModScreenDriver.label(w).trim();
-                byLabel.putIfAbsent(l.contains(":") ? l.substring(0, l.indexOf(':')) : l, w);
+                String key = l.contains(":") ? l.substring(0, l.indexOf(':')) : l;
+                if (w instanceof net.minecraft.client.gui.components.StringWidget || !byLabel.containsKey(key)) {
+                    byLabel.put(key, w); // a row name wins over a cycler of the same words ("I3 Leap")
+                }
                 boolean compact = flag(w, "isCompact");
                 if (l.matches(".+ Leap: (Off|Fast|Auto)")) {
                     leaps.add(w);
