@@ -1,17 +1,17 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T15:37:47",
- "modSource": "lane-aimbank-1205",
- "modGitSha": "b8d50b7316ba6caaf676833a8de3ca6770394733",
+ "generatedAt": "2026-12-05T16:37:51",
+ "modSource": "lane-modsplit-3a-1205",
+ "modGitSha": "8da1add70d20cf860ac9389af81fd0676412a97a",
  "modSourceDirty": false,
- "count": 1013,
+ "count": 1014,
  "byKind": {
-  "dynamic": 11,
+  "dynamic": 12,
   "element": 63,
   "field": 893,
   "local": 46
  },
- "unresolved": 164,
+ "unresolved": 165,
  "patterns": [
   {
    "id": "abilitycooldown.AbilityCooldownState#ABILITY_USE",
@@ -6420,6 +6420,18 @@
    "flags": null,
    "kind": "field",
    "expr": "\"[A-Za-z0-9_]{1,16}\""
+  },
+  {
+   "id": "modules.pack.ModuleSet@241",
+   "cls": "modules.pack.ModuleSet",
+   "field": null,
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/modules/pack/ModuleSet.java",
+   "line": 241,
+   "regex": null,
+   "flags": null,
+   "kind": "dynamic",
+   "expr": "re.toString()"
   },
   {
    "id": "namechanger.ChatNames#LINES[0]",
