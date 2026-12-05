@@ -24,11 +24,17 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * or more carried both the feature's packet and his (SHARE), and GrimAC (default and experimental checkouts) silent.
  * Names: 1202-hx-spawntrip-same-idle, 1202-hx-spawntrip-same-use, 1202-hx-spawntrip-same-attack,
  * 1202-hx-spawntrip-same-swap, 1202-hx-spawntrip-same-click, 1202-hx-spawntrip-same-tp, 1202-hx-spawntrip-same-rerun.
+ *
+ * <p>1202-hx-doorlook-same-&lt;the same seven&gt; (ac-doorpredict-1202): the same stage and player actions round Dungeons
+ * Autopilot's look at a predicted door, sent with the calls AutoSecretFeature.etherPathTo makes (ClearExecutor.etherPath,
+ * then endOnLanding). Names: 1202-hx-doorlook-same-idle, 1202-hx-doorlook-same-use, 1202-hx-doorlook-same-attack,
+ * 1202-hx-doorlook-same-swap, 1202-hx-doorlook-same-click, 1202-hx-doorlook-same-tp, 1202-hx-doorlook-same-rerun.
  */
 final class HxAcSpawnTrip1202Cases {
 
     private static final String AC = "autoclear.AutoClearFeature";
     private static final String CFG = "autoclear.AutoClearConfig";
+    private static final String EXEC = "livemap.autoclear.ClearExecutor";
     private static final String MAP = "livemap.LiveMapFeature";
     private static final String BRD = "bloodrush.BloodRushData";
     private static final String[] ROOMS = {"Testkit Trip A", "Testkit Trip B"};
@@ -43,7 +49,8 @@ final class HxAcSpawnTrip1202Cases {
 
     static void register(Session s) {
         for (String a : new String[]{"idle", "use", "attack", "swap", "click", "tp", "rerun"}) {
-            s.test("1202-hx-spawntrip-same-" + a, c -> same(c, a));
+            s.test("1202-hx-spawntrip-same-" + a, c -> same(c, a, false));
+            s.test("1202-hx-doorlook-same-" + a, c -> same(c, a, true));
         }
     }
 
@@ -60,7 +67,11 @@ final class HxAcSpawnTrip1202Cases {
         int x1 = b.getX() + 14;
         c.server().command("forceload add " + x0 + " " + (z - 8) + " " + x1 + " " + (z + 8));
         c.server().command(String.format("fill %d 67 %d %d 68 %d stone", x0, z - 7, x1, z + 7));
-        c.server().command(String.format("fill %d 69 %d %d 76 %d air", x0, z - 7, x1, z + 7));
+        // The world's terrain differs per run (empty seed): cleared up to y 129 (a fill takes 32768 blocks), so no gravel
+        // falls into the lane afterwards and stops a warp short (trip-arrive-short-1202).
+        for (int y = 129; y >= 69; y -= 31) {
+            c.server().command(String.format("fill %d %d %d %d %d %d air", x0, Math.max(69, y - 30), z - 7, x1, y, z + 7));
+        }
         c.ctx().waitTicks(5);
         c.hx().call("dungeon.tp", "x", a.getX() + 0.5, "y", 69.0, "z", z + 0.5, "yaw", -90f, "pitch", 0f);
         c.hx().give(2, AOTV);
@@ -134,7 +145,8 @@ final class HxAcSpawnTrip1202Cases {
     private static void clean(Session c) {
         c.onClient(mc -> {
             Mod.staticCall(AC, "cancel");
-            Mod.staticCall("livemap.autoclear.ClearExecutor", "cancel");
+            Mod.staticCall(EXEC, "cancel");
+            Mod.staticCall(EXEC, "setExternalOwner", false);
             Mod.staticCall(BRD, "resetForTest");
             Mod.staticCall(MAP, "resetGrid", "testkit");
             return null;
@@ -198,7 +210,7 @@ final class HxAcSpawnTrip1202Cases {
         return p instanceof ServerboundUseItemPacket || p instanceof ServerboundPlayerInputPacket in && in.input().shift();
     }
 
-    private static void same(Session c, String a) {
+    private static void same(Session c, String a, boolean look) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Auto Clear is cheat-only");
             return;
@@ -244,6 +256,10 @@ final class HxAcSpawnTrip1202Cases {
                         want = null;
                     }
                 }
+                if (look && want != null) {
+                    // AutoSecretFeature.tickTravel asks this every tick of its trip.
+                    c.onClient(mc -> Mod.staticCall(EXEC, "finishArrivalEarly", mc));
+                }
                 String now = c.onClient(mc -> here());
                 boolean there = want != null && want.equals(now);
                 if (want != null && (there && ++pause > 4 || ++legTicks > 60)) {
@@ -253,14 +269,14 @@ final class HxAcSpawnTrip1202Cases {
                 if (want == null && now != null) {
                     String next = now.equals(ROOMS[0]) ? ROOMS[1] : ROOMS[0];
                     boolean busy = c.onClient(mc -> {
-                        boolean b = (Boolean) Mod.staticCall(AC, "isBusy");
-                        Mod.staticCall(AC, "cancel");
+                        boolean b = (Boolean) Mod.staticCall(look ? EXEC : AC, "isBusy");
+                        Mod.staticCall(look ? EXEC : AC, "cancel");
                         if (rerun) {
                             // A second run of the feature itself, inside the first one's tick: start, stop, start.
-                            start(next);
-                            Mod.staticCall(AC, "cancel");
+                            start(next, look);
+                            Mod.staticCall(look ? EXEC : AC, "cancel");
                         }
-                        start(next);
+                        start(next, look);
                         return b;
                     });
                     restarts += busy ? 1 : 0;
@@ -278,8 +294,8 @@ final class HxAcSpawnTrip1202Cases {
                     // ... and once more in the middle of the trip.
                     String w = want;
                     c.onClient(mc -> {
-                        Mod.staticCall(AC, "cancel");
-                        start(w);
+                        Mod.staticCall(look ? EXEC : AC, "cancel");
+                        start(w, look);
                         return null;
                     });
                     restarts++;
@@ -291,7 +307,7 @@ final class HxAcSpawnTrip1202Cases {
             }
             int landed = warps(c) - warps0;
             int went = trips(c) - trips0;
-            c.note("spawn trip " + a + ": " + legs + " leg(s), " + arrived + " arrived, " + went + " spawn spot trip(s), "
+            c.note((look ? "door look " : "spawn trip ") + a + ": " + legs + " leg(s), " + arrived + " arrived, " + went + " spawn spot trip(s), "
                     + landed + " warp(s) landed on the server, " + restarts + " restart(s) of a running clear");
             if (act != null) {
                 c.note("uses: " + FEATURE_USES.get() + " the feature's, " + st.done() + " action(s) of his; server: " + landed
@@ -300,13 +316,14 @@ final class HxAcSpawnTrip1202Cases {
             if (menu != null) {
                 menu.report(c);
             }
-            c.check(went >= 3, "only " + went + " spawn spot trip(s) (nothing tested)");
+            c.check(look ? arrived >= 3 : went >= 3, "only " + (look ? arrived + " arrival(s)" : went + " spawn spot trip(s)")
+                    + " (nothing tested)");
             c.check(landed >= 3, "only " + landed + " warp(s) landed (nothing tested)");
             if (rerun) {
                 c.check(restarts >= 3, "only " + restarts + " second run(s) (nothing tested)");
             }
             if (st != null) {
-                SameTick.judge(c, st, "spawn spot trip", SameTick.Expect.SHARE);
+                SameTick.judge(c, st, look ? "door look" : "spawn spot trip", SameTick.Expect.SHARE);
                 st = null;
                 if (act == SameTick.Act.SCREEN_CLICK) {
                     c.check(SameTick.lastBoth() >= 5, "only " + SameTick.lastBoth() + " server tick(s) carried his click and the trip (want 5)");
@@ -473,8 +490,15 @@ final class HxAcSpawnTrip1202Cases {
         }
     }
 
-    /** One clear of {@code room}. Client thread. */
-    private static void start(String room) {
+
+    /** One clear of {@code room}, or one look trip onto its floor. Client thread. */
+    private static void start(String room, boolean look) {
+        if (look) {
+            Mod.staticCall(EXEC, "setExternalOwner", true);
+            Mod.staticCall(EXEC, "etherPath", center(room.equals(ROOMS[0]) ? 0 : 1).below(), null);
+            Mod.staticCall(EXEC, "endOnLanding");
+            return;
+        }
         Runnable done = () -> { };
         java.util.function.Consumer<String> gaveUp = why -> { };
         Mod.staticCall(AC, "clearRoom", room, done, gaveUp);
