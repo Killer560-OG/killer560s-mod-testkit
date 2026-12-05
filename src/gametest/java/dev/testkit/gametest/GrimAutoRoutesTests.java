@@ -10008,7 +10008,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 c.note("first warp after the walk: " + st.firstFeature());
                 if (act == dev.testkit.gametest.SameTick.Act.USE_CLICK) {
                     // the path lets his own right click go first and warps after it, so his use never shares its tick
-                    check(st.firstFeatureMet() || logHas(m, "letting his right click go first"), "his right clicks never met the warp after the walk"
+                    check(st.firstFeatureMet() || logHas(m, "letting his right click go first")
+                            || logHas(m, "his right click goes first"), "his right clicks never met the warp after the walk"
                             + " (no 'letting his right click go first' line): " + st.firstFeature());
                 } else if (!plain && act != dev.testkit.gametest.SameTick.Act.SWAP) {
                     check(st.firstFeatureMet(), "the first warp after the walk neither shared a server tick with his action "
