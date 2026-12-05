@@ -47,6 +47,8 @@ final class HxBeamsExit1129Cases {
     private static final String[] RG = System.getProperty("testkit.beamsExitRepeat", "1").split("@");
     private static final int REPEAT = Integer.parseInt(RG[0]);
     private static final int GAP_MS = RG.length > 1 ? Integer.parseInt(RG[1]) : 0;
+    /** N@G@H: the hop's own block half is followed by its movement packet H ms later (a slow tick under the warp itself). */
+    private static final int HOP_GAP_MS = RG.length > 2 ? Integer.parseInt(RG[2]) : 0;
 
     private static boolean hooked;
     private static volatile int tickNo;
@@ -105,6 +107,21 @@ final class HxBeamsExit1129Cases {
                         new Object[]{new ArrayList<>(path), null});
             }
         });
+    }
+
+    /** The client thread stalls right after the hop's block half, with a flush from another thread, as SameTick's gap does. */
+    private static void hopStall() {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        try {
+            Thread.sleep(HOP_GAP_MS / 2);
+            Thread other = new Thread(() -> mc.getConnection().send(
+                    new net.minecraft.network.protocol.ping.ServerboundPingRequestPacket(0L)), "testkit-offthread");
+            other.start();
+            other.join();
+            Thread.sleep(HOP_GAP_MS - HOP_GAP_MS / 2);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static boolean feature(Packet<?> p) {
@@ -219,6 +236,10 @@ final class HxBeamsExit1129Cases {
                                 && ap.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
                                 && ap.getPos().equals(lantern) && hitting && digTick < 0) {
                             digTick = tickNo;
+                        } else if (HOP_GAP_MS > 0 && p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
+                                && digTick >= 0 && useTick < 0 && net.minecraft.client.Minecraft.getInstance().isSameThread()
+                                && net.minecraft.client.Minecraft.getInstance().player.getInventory().getSelectedSlot() == AOTV_SLOT) {
+                            hopStall();
                         } else if (p instanceof ServerboundUseItemPacket && digTick >= 0) {
                             var pl = net.minecraft.client.Minecraft.getInstance().player;
                             if (pl != null && pl.getInventory().getSelectedSlot() == AOTV_SLOT) {
