@@ -350,10 +350,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java",
-      "line": 96
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java", "line": 94, "anchor": "static final Pattern CATEGORY_TITLE"},
     "verifiedBy": "regex",
     "notes": "Group page 'Farming ➜ Wheat & Seeds', products with 'Buy price: # coins' lore, hypixelskyblock.minecraft.wiki Bazaar/UI/General and /Farming (wikitext, read 2026-10-07). Prices are made up. Mapped: GROUP."
   },
@@ -469,10 +466,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java",
-      "line": 96
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java", "line": 95, "anchor": "static final Pattern BAZAAR_TITLE"},
     "verifiedBy": "regex",
     "notes": "Product page, slots 10/11/13/15/16 and the bottom row from hypixelskyblock.minecraft.wiki Bazaar/UI/General and /Farming (wikitext, read 2026-10-07); slot 10 'Buy Instantly' (SkyHanni), product at 13 (Skyblocker BazaarOrderTracker). The real title is unverified (the wiki shows '<Category> ➜ <Item>'). Mapped: PRODUCT."
   },
@@ -545,7 +539,7 @@
         }
       }
     },
-    "source": {"file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java", "line": 103, "anchor": "* arrow is {@link #instantBuyCut}'s job."},
+    "source": {"file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java", "line": 105, "anchor": "static final Pattern INSTANT_BUY_TITLE"},
     "verifiedBy": "regex",
     "notes": "'<Item> ➜ Instant Buy' from hypixelskyblock.minecraft.wiki Bazaar/UI/General and /Farming (wikitext, read 2026-10-07) (not in SkyHanni's list). Mapped: INSTANT_BUY."
   },
@@ -613,10 +607,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java",
-      "line": 267
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java", "line": 351, "anchor": "case \"How many do you want?\":"},
     "verifiedBy": "regex",
     "notes": "Buy order amount step, hypixelskyblock.minecraft.wiki Bazaar/UI/General and /Farming (wikitext, read 2026-10-07); title in SkyHanni BazaarApi.kt. Item types are guesses. Mapped: ORDER_AMOUNT."
   },
@@ -687,10 +678,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java",
-      "line": 351
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java", "line": 351, "anchor": "case \"How many do you want?\":"},
     "verifiedBy": "regex",
     "notes": "Buy order amount step as killer560's client showed it on 2026-10-20 (names, counts and slots from the flipper's stop line: Buy only one! / Buy 4! x4 / Buy 32! x32 / Custom Amount / Go Back / Close). Lore lines are guesses in the older fixture's shape. Mapped: ORDER_AMOUNT."
   },
@@ -772,10 +760,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java",
-      "line": 270
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java", "line": 270, "anchor": "\"Buy only one!\", \"Buy a stack!\", \"Fill my inventory!\");"},
     "verifiedBy": "regex",
     "notes": "Buy order price step, hypixelskyblock.minecraft.wiki Bazaar/UI/General and /Farming (wikitext, read 2026-10-07); title in SkyHanni BazaarApi.kt. Mapped: ORDER_PRICE."
   },
@@ -816,10 +801,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java",
-      "line": 276
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java", "line": 278, "anchor": "return name != null && (AMOUNT_PRESETS.contains(name) || BUY_N.matcher(name).matches());"},
     "verifiedBy": "regex",
     "notes": "Confirm Buy Order, hypixelskyblock.minecraft.wiki Bazaar/UI/General and /Farming (wikitext, read 2026-10-07). Mapped: CONFIRM_BUY."
   },
@@ -894,10 +876,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java",
-      "line": 273
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java", "line": 243, "anchor": "if (PRICE_LINE.matcher(line).matches()) {"},
     "verifiedBy": "regex",
     "notes": "Sell offer price step, hypixelskyblock.minecraft.wiki Bazaar/UI/General and /Farming (wikitext, read 2026-10-07). Mapped: OFFER_PRICE."
   },
@@ -939,10 +918,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java",
-      "line": 278
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java", "line": 278, "anchor": "return name != null && (AMOUNT_PRESETS.contains(name) || BUY_N.matcher(name).matches());"},
     "verifiedBy": "regex",
     "notes": "Confirm Sell Offer, hypixelskyblock.minecraft.wiki Bazaar/UI/General and /Farming (wikitext, read 2026-10-07). Mapped: CONFIRM_SELL."
   },
@@ -971,7 +947,7 @@
         }
       }
     },
-    "source": {"file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java", "line": 267, "anchor": "* Instant Buy names and the \"Buy N!\" shape ({@link #BUY_N}) are presets on both pages."},
+    "source": {"file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java", "line": 351, "anchor": "case \"How many do you want?\":"},
     "verifiedBy": "regex",
     "notes": "Sell Inventory Now's 'Are you sure?' (3 rows, 11 hopper 'Selling whole inventory', 15 'Cancel'), hypixelskyblock.minecraft.wiki Bazaar/UI/General and /Farming (wikitext, read 2026-10-07). Mapped: CONFIRM_SELL_INVENTORY."
   },
@@ -1002,10 +978,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java",
-      "line": 136
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java", "line": 136, "anchor": "|| switch (t) {"},
     "verifiedBy": "regex",
     "notes": "Order options: only the cancel item is sourced (SkyHanni: slot 11 name contains 'Cancel Order'; lore '... missing items.'); the rest of the layout is unverified. Mapped: ORDER_OPTIONS."
   },
@@ -1044,10 +1017,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java",
-      "line": 94
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java", "line": 94, "anchor": "static final Pattern CATEGORY_TITLE"},
     "verifiedBy": "regex",
     "notes": "'Bazaar ➜ Settings' from hypixelskyblock.minecraft.wiki Bazaar/UI/General and /Farming (wikitext, read 2026-10-07): a Bazaar title with no priced products, so it must stay Hypixel's GUI."
   },
@@ -1075,10 +1045,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java",
-      "line": 36
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java", "line": 56, "anchor": "INSTANT_BUY(false),"},
     "verifiedBy": "regex",
     "notes": "'Confirm Instant Buy' (title from SkyHanni/NEU); its layout is in no source, so it must stay Hypixel's GUI. Items invented."
   },
@@ -1117,10 +1084,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java",
-      "line": 96
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/bazaar/BazaarPages.java", "line": 94, "anchor": "static final Pattern CATEGORY_TITLE"},
     "verifiedBy": "regex",
     "notes": "A non-Bazaar 'A ➜ B' menu (invented): no product actions or prices, so it must stay Hypixel's GUI."
   },
