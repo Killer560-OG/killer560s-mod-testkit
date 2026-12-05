@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T05:10:15",
- "modSource": "lane-ac-hide-low-1129-s5-m2",
- "modGitSha": "be4d213eb219a1f0362ca429fa7189d5237db85d",
+ "generatedAt": "2026-12-05T07:03:51",
+ "modSource": "lane-mwgaps-1204",
+ "modGitSha": "54cb5693b1a88752c4d954445e9ba5d5a8eda118",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
