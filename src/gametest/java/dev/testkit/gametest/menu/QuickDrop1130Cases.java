@@ -26,6 +26,11 @@ import java.util.Map;
  *   <li>1130-menu-quickdrop-zero: delay 0 drops as soon as the inventory opens, and never in a chest-type container.</li>
  *   <li>1130-menu-quickdrop-close: closing the inventory mid-drop stops it at once.</li>
  *   <li>1130-same-quickdrop-click: his container click in every client tick while Quick Drop throws (Grim, both configs).</li>
+ *   <li>1203-menu-quickdrop-books (quickdrop-books-1203): a book is listed by its enchant and tier, so only that book goes.</li>
+ *   <li>1203-menu-quickdrop-key: the select key over a book in his inventory puts ENCHANTMENT_ULTIMATE_WISE_5 on the one Auto Sell
+ *       list (Quick Drop has none of its own), shown as "Ultimate Wise 5", and Quick Drop then throws that book only.</li>
+ *   <li>1203-menu-quickdrop-migrate: an old saved Quick Drop list (dropIdentities) folds into the Auto Sell list on load and is not written back.</li>
+ *   <li>1203-same-quickdrop-books: his click in every tick while a listed book is thrown (Grim, both configs).</li>
  * </ul>
  */
 final class QuickDrop1130Cases {
@@ -40,6 +45,10 @@ final class QuickDrop1130Cases {
         MenuSuite.test(s, "1130-menu-quickdrop-zero", QuickDrop1130Cases::zero);
         MenuSuite.test(s, "1130-menu-quickdrop-close", QuickDrop1130Cases::close);
         MenuSuite.test(s, "1130-same-quickdrop-click", QuickDrop1130Cases::sameTick);
+        MenuSuite.test(s, "1203-menu-quickdrop-books", QuickDrop1130Cases::books);
+        MenuSuite.test(s, "1203-menu-quickdrop-key", QuickDrop1130Cases::key);
+        MenuSuite.test(s, "1203-same-quickdrop-books", QuickDrop1130Cases::sameTickBooks);
+        MenuSuite.test(s, "1203-menu-quickdrop-migrate", QuickDrop1130Cases::migrate);
     }
 
     private static void fill(Session c, int listed) {
@@ -54,15 +63,15 @@ final class QuickDrop1130Cases {
 
     private static void list(Session c, Object cfgObj) {
         c.ctx().runOnClient(mc -> {
-            Mod.call(cfgObj, "addDropIdentity", "DIAMOND");
-            Mod.call(cfgObj, "addDropIdentity", "IRON_INGOT");
+            Mod.call(cfgObj, "addSellIdentity", "DIAMOND");
+            Mod.call(cfgObj, "addSellIdentity", "IRON_INGOT");
         });
     }
 
     private static void unlist(Session c, Object cfgObj) {
         c.ctx().runOnClient(mc -> {
-            Mod.call(cfgObj, "removeDropIdentity", "DIAMOND");
-            Mod.call(cfgObj, "removeDropIdentity", "IRON_INGOT");
+            Mod.call(cfgObj, "removeSellIdentity", "DIAMOND");
+            Mod.call(cfgObj, "removeSellIdentity", "IRON_INGOT");
         });
     }
 
@@ -224,6 +233,146 @@ final class QuickDrop1130Cases {
             unlist(c, cfgObj);
             MenuKit.reset(c);
             InventoryCases.clearInv(c);
+        }
+    }
+
+    private static final String WISE5 = "ENCHANTMENT_ULTIMATE_WISE_5";
+
+    private static String book(String enchants) {
+        return "minecraft:enchanted_book[custom_data={id:\"ENCHANTED_BOOK\",enchantments:{" + enchants + "}}]";
+    }
+
+    /** Slot 0 Ultimate Wise 5 (listed), 1 Ultimate Wise 4, 2 two enchants, 3 Sharpness 5, 4 a plain emerald. */
+    private static void fillBooks(Session c) {
+        InventoryCases.clearInv(c);
+        c.hx().give(0, book("ultimate_wise:5"));
+        c.hx().give(1, book("ultimate_wise:4"));
+        c.hx().give(2, book("ultimate_wise:5,sharpness:5"));
+        c.hx().give(3, book("sharpness:5"));
+        c.hx().give(4, "minecraft:emerald");
+        c.waitUntil("the books arrived", mc -> mc.player.getInventory().getItem(4).is(net.minecraft.world.item.Items.EMERALD), 60);
+    }
+
+    static void books(Session c) throws Exception {
+        MenuKit.reset(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Quick Drop does not exist");
+            return;
+        }
+        Object cfgObj = c.onClient(mc -> Mod.cfg(CFG));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "QuickDropEnabled", true).set(CFG, "QuickDropDelayTenths", 0);
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "addSellIdentity", WISE5));
+            fillBooks(c);
+            openInventory(c);
+            c.waitUntil("the listed book thrown", mc -> !throwsSince(c).isEmpty(), 100);
+            c.ctx().waitTicks(30);
+            c.note("threw " + throwsSince(c).size() + " stack(s)");
+            c.check(throwsSince(c).size() == 1, "expected exactly 1 throw (Ultimate Wise 5), got " + throwsSince(c).size());
+            c.check(count(c, 0, 1) == 0, "the Ultimate Wise 5 book is still in the inventory");
+            c.check(count(c, 1, 5) == 4, "another book (other tier, two enchants, other enchant) or the emerald was dropped: " + count(c, 1, 5) + " of 4 left");
+        } finally {
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "removeSellIdentity", WISE5));
+            MenuKit.reset(c);
+            InventoryCases.clearInv(c);
+        }
+    }
+
+    static void key(Session c) throws Exception {
+        MenuKit.reset(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Quick Drop does not exist");
+            return;
+        }
+        Object cfgObj = c.onClient(mc -> Mod.cfg(CFG));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "QuickDropEnabled", true).set(CFG, "QuickDropDelayTenths", 50).set(CFG, "ToggleKeyCode", 59);
+            fillBooks(c);
+            openInventory(c);
+            // the inventory menu's hotbar slot 0 is menu slot 36
+            double[] g = c.onClient(mc -> {
+                var s = (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) McCompat.screen(mc);
+                var sl = s.getMenu().slots.get(36);
+                return new double[]{((Number) Mod.field(s, "leftPos")).doubleValue() + sl.x + 8,
+                        ((Number) Mod.field(s, "topPos")).doubleValue() + sl.y + 8, mc.getWindow().getGuiScale()};
+            });
+            c.ctx().getInput().setCursorPos(g[0] * g[2], g[1] * g[2]);
+            c.ctx().waitTicks(6);
+            boolean took = c.onClient(mc -> (Boolean) Mod.staticCall("autosell.AutoSellToggleKey", "handle", McCompat.screen(mc), 59));
+            c.check(took, "the toggle key did nothing over the book");
+            boolean onSell = c.onClient(mc -> ((java.util.Set<?>) Mod.call(cfgObj, "getSellIdentities")).contains(WISE5));
+            c.check(onSell, "the book is not on the one list: " + c.onClient(mc -> Mod.call(cfgObj, "getSellIdentities")));
+            c.check("Ultimate Wise 5".equals(c.onClient(mc -> Mod.staticCall("autosell.AutoSellFeature", "label", WISE5))), "label is not 'Ultimate Wise 5'");
+            // Quick Drop throws what Auto Sell would sell: the selected book goes, the other tier does not
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "setQuickDropDelayTenths", 0));
+            c.waitUntil("the selected book thrown", mc -> !throwsSince(c).isEmpty(), 100);
+            c.ctx().waitTicks(20);
+            c.check(throwsSince(c).size() == 1, "expected exactly 1 throw, got " + throwsSince(c).size());
+            c.check(count(c, 0, 1) == 0, "the selected book is still in the inventory");
+            c.check(count(c, 1, 5) == 4, "something else was dropped: " + count(c, 1, 5) + " of 4 left");
+            c.onClient(mc -> Mod.staticCall("autosell.AutoSellToggleKey", "handle", McCompat.screen(mc), 59));
+            c.note("key over an Ultimate Wise 5 book: added to the one list as " + WISE5 + " and thrown by Quick Drop");
+        } finally {
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "removeSellIdentity", WISE5));
+            MenuKit.reset(c);
+            InventoryCases.clearInv(c);
+        }
+    }
+
+    static void sameTickBooks(Session c) throws Exception {
+        MenuKit.reset(c);
+        InventoryCases.clearInv(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Quick Drop does not exist");
+            return;
+        }
+        Object cfgObj = c.onClient(mc -> Mod.cfg(CFG));
+        SameTick st = null;
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "QuickDropEnabled", true).set(CFG, "QuickDropDelayTenths", 0);
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "addSellIdentity", WISE5));
+            fillBooks(c);
+            st = SameTickMenu1105Cases.start(c);
+            openInventory(c);
+            c.waitUntil("the listed book thrown", mc -> !throwsSince(c).isEmpty(), 200);
+            c.ctx().waitTicks(10);
+            c.check(count(c, 0, 1) == 0, "the listed book is still in the inventory");
+            SameTick.judge(c, st, "quick drop books", SameTick.Expect.SHARE);
+            st = null;
+        } finally {
+            SameTickMenu1105Cases.stop(c, st);
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "removeSellIdentity", WISE5));
+            MenuKit.reset(c);
+            InventoryCases.clearInv(c);
+        }
+    }
+
+    static void migrate(Session c) throws Exception {
+        MenuKit.reset(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Quick Drop does not exist");
+            return;
+        }
+        java.nio.file.Path path = (java.nio.file.Path) c.onClient(mc -> Mod.staticCall("util.ModPaths", "config", "killer560smod-autosell.json"));
+        String saved = java.nio.file.Files.exists(path) ? java.nio.file.Files.readString(path) : null;
+        try {
+            java.nio.file.Files.createDirectories(path.getParent());
+            java.nio.file.Files.writeString(path, "{\"enabled\":true,\"sellIdentities\":[\"EMERALD\"],\"quickDropAlsoSell\":false,\"dropIdentities\":[\"DIAMOND\",\"" + WISE5 + "\"]}");
+            c.ctx().runOnClient(mc -> Mod.staticCall("autosell.AutoSellConfig", "load"));
+            Object cfgObj = c.onClient(mc -> Mod.cfg(CFG));
+            java.util.Set<?> sell = c.onClient(mc -> new java.util.HashSet<>((java.util.Set<?>) Mod.call(cfgObj, "getSellIdentities")));
+            c.check(sell.contains("DIAMOND") && sell.contains(WISE5) && sell.contains("EMERALD"), "old drop list not folded into the sell list: " + sell);
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "save"));
+            c.check(!java.nio.file.Files.readString(path).contains("dropIdentities"), "the old drop list is still written back");
+            c.note("migrated: sell list now " + sell);
+        } finally {
+            if (saved == null) {
+                java.nio.file.Files.deleteIfExists(path);
+            } else {
+                java.nio.file.Files.writeString(path, saved);
+            }
+            c.ctx().runOnClient(mc -> Mod.staticCall("autosell.AutoSellConfig", "load"));
+            MenuKit.reset(c);
         }
     }
 }
