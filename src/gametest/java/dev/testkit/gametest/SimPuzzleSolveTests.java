@@ -1290,6 +1290,8 @@ public final class SimPuzzleSolveTests {
             int limit = (spec.seconds() + (iceBreaks != null ? 60 : 0)) * 20;
             int failedAt = -1;
             int chestAt = -1;
+            int windowsBefore = caseExtra != null && caseExtra.countsWindowPackets() ? ctx.computeOnClient(mc ->
+                    (Integer) ModUnderTest.staticCall("com.killer560.hub.util.ChestWindows", "count")) : -1;
             String chestWhat = null;
             int solvedAt = -1;
             // Ticks the mod's AutoPuzzleActivity read "working" (2026-10-14): what Auto Routes / Auto Secret / Auto Clear
@@ -1369,6 +1371,14 @@ public final class SimPuzzleSolveTests {
                     return new Object[]{open, mc.player == null ? null
                             : new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()}};
                 });
+                if (windowsBefore >= 0) {
+                    int now = (Integer) ctx.computeOnClient(mc -> ModUnderTest.staticCall(
+                            "com.killer560.hub.util.ChestWindows", "count"));
+                    if (s[0] == null && now > windowsBefore) {
+                        s[0] = "a chest window packet (closed by Auto Close Chest)";
+                    }
+                    windowsBefore = now;
+                }
                 if (s[0] != null && chestAt < 0) {
                     chestAt = t;
                     chestWhat = (String) s[0];
@@ -2113,7 +2123,7 @@ public final class SimPuzzleSolveTests {
     }
 
     /** The standable spot in this block's column whose feet are nearest the player's own height. */
-    private static double[] floorNear(Minecraft mc, net.minecraft.core.BlockPos column) {
+    static double[] floorNear(Minecraft mc, net.minecraft.core.BlockPos column) {
         double[] best = null;
         for (int dy = -12; dy <= 12; dy++) {
             net.minecraft.core.BlockPos b = column.offset(0, dy, 0);
@@ -3391,7 +3401,7 @@ public final class SimPuzzleSolveTests {
     }
 
     /** A server teleport, which is where the client is told to be - the sim's own /goto does the same. */
-    private static void teleport(ClientGameTestContext ctx, String name, double[] spot, String what) {
+    static void teleport(ClientGameTestContext ctx, String name, double[] spot, String what) {
         if (spot == null) {
             throw new AssertionError("could not find a standable spot " + what + " - the approach the auto "
                     + "needs could not be driven");
