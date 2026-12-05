@@ -11342,7 +11342,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 ctx.waitTicks(1);
                 // The second pick's read waits for the first tomb to be open on the client, so it takes the other one.
-                if (needInit && (!restarted || mob[0] != null)) {
+                if (needInit && (!restarted || java.util.Arrays.stream(mob).anyMatch(java.util.Objects::nonNull))) {
                     needInit = !cryptInit(ctx);
                 }
                 for (int i = 0; i < lids; i++) {
