@@ -49,6 +49,50 @@ import java.util.regex.Pattern;
 public class SimFullClearTests implements FabricClientGameTest {
 
     private static final String NAME = "1016-sim-fullclear";
+    private static SimReveal reveal;
+    private static volatile boolean revealRun;
+    private static boolean revealHooked;
+
+    /**
+     * -PfullclearReveal=N: the mod's map holds only cells within N chunks of where he has been, as on Hypixel where a cell
+     * is read when its chunk comes (the sim publishes the whole floor). -PfullclearPredict=true|false sets Predict Doors.
+     */
+    private static void revealAndPredict(ClientGameTestContext ctx) {
+        String predict = System.getProperty("testkit.fullclearPredict", "");
+        int chunks = Integer.getInteger("testkit.fullclearReveal", 0);
+        ctx.runOnClient(mc -> {
+            if (!predict.isBlank()) {
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"), "setPredictDoors",
+                        Boolean.parseBoolean(predict));
+            }
+            if (chunks <= 0) {
+                return;
+            }
+            revealRun = false;
+            reveal = new SimReveal();
+            for (int i = 0; i < 121; i++) {
+                reveal.hide(i);
+            }
+            reveal.showNear(mc, chunks);
+            println("map revealed within " + chunks + " chunk(s) of him; " + reveal.hidden.size() + " cell(s) hidden at the start");
+            if (!revealHooked) {
+                revealHooked = true;
+                net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(c -> {
+                    if (!revealRun || reveal == null) {
+                        return;
+                    }
+                    if ((Boolean) ModUnderTest.staticCall(AS, "isRunning")) {
+                        reveal.showNear(c, chunks);
+                    } else {
+                        println("map at the run's end: " + reveal.hidden.size() + " cell(s) were still hidden");
+                        reveal.showAll();
+                        reveal = null;
+                    }
+                });
+            }
+        });
+    }
+
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String SIM_WORLD = "com.killer560.hub.roomsim.SimWorld";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
@@ -168,7 +212,13 @@ public class SimFullClearTests implements FabricClientGameTest {
             println("replaying " + codes.size() + " floor(s) from " + codesFile + ", " + runs + " run(s)");
         }
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
-        ctx.runOnClient(mc -> mc.options.renderDistance().set(10));
+        // -PfullclearEntity=0.5: the integrated server tracks mobs to ~64 blocks, nearer Hypixel's than the sim's ~120.
+        double entityBefore = ctx.computeOnClient(mc -> mc.options.entityDistanceScaling().get());
+        double entity = Double.parseDouble(System.getProperty("testkit.fullclearEntity", String.valueOf(entityBefore)));
+        ctx.runOnClient(mc -> {
+            mc.options.renderDistance().set(10);
+            mc.options.entityDistanceScaling().set(entity);
+        });
         List<String> verdicts = new ArrayList<>();
         int failed = 0;
         try {
@@ -197,7 +247,10 @@ public class SimFullClearTests implements FabricClientGameTest {
                 }
             }
         } finally {
-            ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
+            ctx.runOnClient(mc -> {
+                mc.options.renderDistance().set(renderBefore);
+                mc.options.entityDistanceScaling().set(entityBefore);
+            });
         }
         for (String v : verdicts) {
             println(v);
@@ -422,7 +475,9 @@ public class SimFullClearTests implements FabricClientGameTest {
             SimAutopilotTests.setMode(ctx, "SOLO", false);
         }
         long mark = LogTap.mark();
+        revealAndPredict(ctx);
         Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, mode300 ? "startAutopilot" : "start"));
+        revealRun = Boolean.TRUE.equals(started);
         if (!Boolean.TRUE.equals(started)) {
             t.problems.add("Auto Secret refused to start: " + String.join(" | ", LogTap.since(mark)));
             return;
