@@ -36,7 +36,7 @@ final class TourTie1202Cases {
     private TourTie1202Cases() {
     }
 
-    static void sameOrder(LogicCase c) throws Exception {
+    static void sameOrder(LogicCase c, net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext ctx) throws Exception {
         Class<?> gridI = Mod.cls(AC + "EtherSearch$Grid");
         Class<?> ruleI = Mod.cls(AC + "WarpGraph$LandingRule");
         Class<?> tilesI = Mod.cls(AC + "WarpGraph$Tiles");
@@ -97,7 +97,10 @@ final class TourTie1202Cases {
                     return;
                 }
                 real[a][b] = p.isEmpty() ? 0 : 14 + 2 * p.size();
-                double est = (Double) Mod.staticCall(TOUR, "estimate", feet(spots.get(a)), spots.get(b), null);
+                Vec3 ef = feet(spots.get(a));
+                BlockPos et = spots.get(b);
+                // the estimate reads the player's warp settings, which live on the client thread
+                double est = ctx.computeOnClient(mc -> (Double) Mod.staticCall(TOUR, "estimate", ef, et, null));
                 walled += Math.abs(est - real[a][b]) > 1 ? 1 : 0;
             }
         }
