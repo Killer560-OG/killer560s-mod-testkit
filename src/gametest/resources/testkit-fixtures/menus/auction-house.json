@@ -42,10 +42,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java",
-      "line": 97
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java", "line": 97, "anchor": "case \"Auction House\" -> Kind.MAIN;"},
     "verifiedBy": "regex",
     "notes": "Titles and slots: Skyblocker MenuScreensConstructorMixin / AuctionBrowserScreen / AuctionViewScreen, SkyHanni AuctionsHighlighter / AuctionHouseCopyUnderbidPrice, hypixelskyblock.minecraft.wiki Auction House (read 2026-10-07). Lore wording beyond those sources is illustrative, NOT a capture. Mapped: MAIN."
   },
@@ -491,10 +488,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java",
-      "line": 98
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java", "line": 98, "anchor": "case \"Auctions Browser\" -> Kind.BROWSER;"},
     "verifiedBy": "regex",
     "notes": "Titles and slots: Skyblocker MenuScreensConstructorMixin / AuctionBrowserScreen / AuctionViewScreen, SkyHanni AuctionsHighlighter / AuctionHouseCopyUnderbidPrice, hypixelskyblock.minecraft.wiki Auction House (read 2026-10-07). Lore wording beyond those sources is illustrative, NOT a capture. Mapped: BROWSER; slots per Skyblocker AuctionBrowserScreen."
   },
@@ -942,10 +936,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java",
-      "line": 78
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java", "line": 78, "anchor": "private static final Pattern SEARCH_TITLE"},
     "verifiedBy": "regex",
     "notes": "Titles and slots: Skyblocker MenuScreensConstructorMixin / AuctionBrowserScreen / AuctionViewScreen, SkyHanni AuctionsHighlighter / AuctionHouseCopyUnderbidPrice, hypixelskyblock.minecraft.wiki Auction House (read 2026-10-07). Lore wording beyond those sources is illustrative, NOT a capture. Mapped: BROWSER (search title)."
   },
@@ -991,10 +982,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java",
-      "line": 99
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java", "line": 99, "anchor": "case \"Auction View\", \"BIN Auction View\" -> Kind.VIEW;"},
     "verifiedBy": "regex",
     "notes": "Titles and slots: Skyblocker MenuScreensConstructorMixin / AuctionBrowserScreen / AuctionViewScreen, SkyHanni AuctionsHighlighter / AuctionHouseCopyUnderbidPrice, hypixelskyblock.minecraft.wiki Auction House (read 2026-10-07). Lore wording beyond those sources is illustrative, NOT a capture. Mapped: VIEW (BIN)."
   },
@@ -1063,10 +1051,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java",
-      "line": 99
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java", "line": 99, "anchor": "case \"Auction View\", \"BIN Auction View\" -> Kind.VIEW;"},
     "verifiedBy": "regex",
     "notes": "Titles and slots: Skyblocker MenuScreensConstructorMixin / AuctionBrowserScreen / AuctionViewScreen, SkyHanni AuctionsHighlighter / AuctionHouseCopyUnderbidPrice, hypixelskyblock.minecraft.wiki Auction House (read 2026-10-07). Lore wording beyond those sources is illustrative, NOT a capture. Mapped: VIEW (bid auction)."
   },
@@ -1109,10 +1094,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java",
-      "line": 100
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java", "line": 100, "anchor": "case \"Confirm Bid\", \"Confirm Purchase\" -> Kind.CONFIRM;"},
     "verifiedBy": "regex",
     "notes": "Titles and slots: Skyblocker MenuScreensConstructorMixin / AuctionBrowserScreen / AuctionViewScreen, SkyHanni AuctionsHighlighter / AuctionHouseCopyUnderbidPrice, hypixelskyblock.minecraft.wiki Auction House (read 2026-10-07). Lore wording beyond those sources is illustrative, NOT a capture. Mapped: CONFIRM; confirm 11, cancel 15 per Skyblocker."
   },
@@ -1155,10 +1137,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java",
-      "line": 100
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java", "line": 100, "anchor": "case \"Confirm Bid\", \"Confirm Purchase\" -> Kind.CONFIRM;"},
     "verifiedBy": "regex",
     "notes": "Titles and slots: Skyblocker MenuScreensConstructorMixin / AuctionBrowserScreen / AuctionViewScreen, SkyHanni AuctionsHighlighter / AuctionHouseCopyUnderbidPrice, hypixelskyblock.minecraft.wiki Auction House (read 2026-10-07). Lore wording beyond those sources is illustrative, NOT a capture. Mapped: CONFIRM."
   },
@@ -1281,10 +1260,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java",
-      "line": 101
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java", "line": 101, "anchor": "case \"Manage Auctions\" -> Kind.MANAGE;"},
     "verifiedBy": "regex",
     "notes": "Titles and slots: Skyblocker MenuScreensConstructorMixin / AuctionBrowserScreen / AuctionViewScreen, SkyHanni AuctionsHighlighter / AuctionHouseCopyUnderbidPrice, hypixelskyblock.minecraft.wiki Auction House (read 2026-10-07). Lore wording beyond those sources is illustrative, NOT a capture. Mapped: MANAGE; Status lines per SkyHanni AuctionsHighlighter."
   },
@@ -1362,10 +1338,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java",
-      "line": 102
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java", "line": 102, "anchor": "case \"Your Bids\" -> Kind.BIDS;"},
     "verifiedBy": "regex",
     "notes": "Titles and slots: Skyblocker MenuScreensConstructorMixin / AuctionBrowserScreen / AuctionViewScreen, SkyHanni AuctionsHighlighter / AuctionHouseCopyUnderbidPrice, hypixelskyblock.minecraft.wiki Auction House (read 2026-10-07). Lore wording beyond those sources is illustrative, NOT a capture. Mapped: BIDS."
   },
@@ -1430,10 +1403,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java",
-      "line": 103
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java", "line": 103, "anchor": "case \"Create Auction\", \"Create BIN Auction\" -> Kind.CREATE;"},
     "verifiedBy": "regex",
     "notes": "Titles and slots: Skyblocker MenuScreensConstructorMixin / AuctionBrowserScreen / AuctionViewScreen, SkyHanni AuctionsHighlighter / AuctionHouseCopyUnderbidPrice, hypixelskyblock.minecraft.wiki Auction House (read 2026-10-07). Lore wording beyond those sources is illustrative, NOT a capture. Mapped: CREATE (his inventory is drawn clickable)."
   },
@@ -1499,10 +1469,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java",
-      "line": 104
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java", "line": 104, "anchor": "case \"Auction Duration\" -> Kind.DURATION;"},
     "verifiedBy": "regex",
     "notes": "Titles and slots: Skyblocker MenuScreensConstructorMixin / AuctionBrowserScreen / AuctionViewScreen, SkyHanni AuctionsHighlighter / AuctionHouseCopyUnderbidPrice, hypixelskyblock.minecraft.wiki Auction House (read 2026-10-07). Lore wording beyond those sources is illustrative, NOT a capture. Mapped: DURATION."
   },
@@ -1530,10 +1497,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java",
-      "line": 104
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java", "line": 104, "anchor": "case \"Auction Duration\" -> Kind.DURATION;"},
     "verifiedBy": "regex",
     "notes": "Titles and slots: Skyblocker MenuScreensConstructorMixin / AuctionBrowserScreen / AuctionViewScreen, SkyHanni AuctionsHighlighter / AuctionHouseCopyUnderbidPrice, hypixelskyblock.minecraft.wiki Auction House (read 2026-10-07). Lore wording beyond those sources is illustrative, NOT a capture. NOT mapped (Auction Stats is not in AhPages): must stay Hypixel's GUI."
   },
@@ -1972,10 +1936,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java",
-      "line": 148
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/auction/ah/AhPages.java", "line": 148, "anchor": "if (rows != 6 || at[49] == null) {"},
     "verifiedBy": "regex",
     "notes": "Titles and slots: Skyblocker MenuScreensConstructorMixin / AuctionBrowserScreen / AuctionViewScreen, SkyHanni AuctionsHighlighter / AuctionHouseCopyUnderbidPrice, hypixelskyblock.minecraft.wiki Auction House (read 2026-10-07). Lore wording beyond those sources is illustrative, NOT a capture. Auctions Browser without its Go Back (49): AhPages refuses it, so it must stay Hypixel's GUI."
   }
