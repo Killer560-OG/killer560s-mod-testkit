@@ -1140,13 +1140,17 @@ final class SimAp3Trace1112 {
                     ctx.computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "isActive"))), true);
         }
         chargingAtStart = Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "isActive")));
-        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", true));
-        if ("1".equals(opt(p, "enter", "0"))) { // the boxes he starts in count as entered: step out and back in, as his warp chain does
+        boolean enterWarp = "1".equals(opt(p, "enter", "0")); // the boxes he starts in count as entered: he steps out and back in, as his warp chain does
+        if (enterWarp) {
+            // 1204: out BEFORE AP3 goes, back in right after: with AP3 already running its first Fast Align raced the +4 teleport (the
+            // align ended before the step-out landed on a loaded PC, the charge started in the air 4 blocks off and no release fired).
             // his run B had these four walls dug already by the attempt before (zero-ping predicted air), so the first wall the shot meets is at x 60
             SimBossTests.command(ctx, "fill 58 116 51 59 117 51 air");
-            ctx.waitTicks(5);
             SimBossTests.command(ctx, String.format(Locale.ROOT, "tp @p %s %s %s %s %s", at[0], at[1], at[2] + 4, at[3], at[4]));
             ctx.waitTicks(5);
+        }
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(Ap3RuntimeTests.CONFIG), "setEnabled", true));
+        if (enterWarp) {
             SimBossTests.command(ctx, String.format(Locale.ROOT, "tp @p %s %s %s %s %s", at[0], at[1], at[2], at[3], at[4]));
         }
         if (verify && !s4Alone) {
