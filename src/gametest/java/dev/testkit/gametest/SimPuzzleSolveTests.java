@@ -1705,7 +1705,6 @@ public final class SimPuzzleSolveTests {
             ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", on);
             ModUnderTest.set(auto, "setEtherwarpReposition", true);
             ModUnderTest.set(auto, "setAutoPuzzlePathingEnabled", true);
-            ModUnderTest.set(auto, "setShootCooldownMs", 500);
             ModUnderTest.set(auto, "setAutoBlazeSecretEnabled", blaze());
             ModUnderTest.set(auto, "setTicTacToeAuraChestEnabled", false);
             ModUnderTest.set(auto, "setIceFillAdaptive", false);
