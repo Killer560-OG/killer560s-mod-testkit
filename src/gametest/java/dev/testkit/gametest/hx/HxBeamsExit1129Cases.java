@@ -43,6 +43,13 @@ final class HxBeamsExit1129Cases {
     private static final int AOTV_SLOT = 2;
     private static final Identifier PHASE = Identifier.fromNamespaceAndPath("testkit", "beamsexit_hit");
 
+    /** -PbeamsExitRepeat=N or N@G: N runs of each case, and with @G his click's tick is stalled G ms (a slow tick). */
+    private static final String[] RG = System.getProperty("testkit.beamsExitRepeat", "1").split("@");
+    private static final int REPEAT = Integer.parseInt(RG[0]);
+    private static final int GAP_MS = RG.length > 1 ? Integer.parseInt(RG[1]) : 0;
+    /** N@G@H: the hop's own block half is followed by its movement packet H ms later (a slow tick under the warp itself). */
+    private static final int HOP_GAP_MS = RG.length > 2 ? Integer.parseInt(RG[2]) : 0;
+
     private static boolean hooked;
     private static volatile int tickNo;
     /** The leg's path, handed over in the tick the hit goes; null once handed (or between legs). */
@@ -61,7 +68,9 @@ final class HxBeamsExit1129Cases {
 
     static void register(Session s) {
         for (String a : new String[]{"idle", "use", "dig", "swap", "tp", "twice"}) {
-            s.test("1129-hx-beamsexit-same-" + a, c -> same(c, a));
+            for (int k = 1; k <= REPEAT; k++) {
+                s.test("1129-hx-beamsexit-same-" + a + (k == 1 ? "" : "#" + k), c -> same(c, a));
+            }
         }
     }
 
@@ -98,6 +107,21 @@ final class HxBeamsExit1129Cases {
                         new Object[]{new ArrayList<>(path), null});
             }
         });
+    }
+
+    /** The client thread stalls right after the hop's block half, with a flush from another thread, as SameTick's gap does. */
+    private static void hopStall() {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        try {
+            Thread.sleep(HOP_GAP_MS / 2);
+            Thread other = new Thread(() -> mc.getConnection().send(
+                    new net.minecraft.network.protocol.ping.ServerboundPingRequestPacket(0L)), "testkit-offthread");
+            other.start();
+            other.join();
+            Thread.sleep(HOP_GAP_MS - HOP_GAP_MS / 2);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static boolean feature(Packet<?> p) {
@@ -203,7 +227,7 @@ final class HxBeamsExit1129Cases {
                 if (leg == 0) {
                     st = act == null ? null : c.onClient(mc -> SameTick.start(act,
                             act == SameTick.Act.USE_CLICK || act == SameTick.Act.DIG ? 2 : 1, HxBeamsExit1129Cases::feature,
-                            4, 5));
+                            4, 5).gapMs(GAP_MS));
                     prevTap = dev.testkit.harness.PacketTrace.tap;
                     java.util.function.Consumer<Packet<?>> chain = prevTap;
                     dev.testkit.harness.PacketTrace.tap = p -> {
@@ -218,6 +242,9 @@ final class HxBeamsExit1129Cases {
                                 usesAfterDig++;
                                 if (useTick < 0) {
                                     useTick = tickNo;
+                                    if (HOP_GAP_MS > 0 && net.minecraft.client.Minecraft.getInstance().isSameThread()) {
+                                        hopStall();
+                                    }
                                 }
                             }
                         }
