@@ -283,6 +283,86 @@ public final class SimPuzzleSolveTests {
         }
     }
 
+    /**
+     * acstall-1201n (his 12-01 11 PM run: the same aim fired three times from one spot at a blaze that had not
+     * moved). The server refuses every hit for {@link #WINDOW} ticks from the first one and leaves the arrow alive, so
+     * the volley misses without the arrow being removed. After that miss the auto must not fire the same aim from the
+     * same eye again: it moves or re-aims.
+     */
+    public static final class BlazeSilentMiss extends Base {
+        static final int WINDOW = 12;
+        static final java.util.concurrent.atomic.AtomicInteger FIRST = new java.util.concurrent.atomic.AtomicInteger(-1);
+        static final java.util.concurrent.atomic.AtomicInteger DENIED = new java.util.concurrent.atomic.AtomicInteger();
+        static volatile boolean armed;
+        static boolean hooked;
+
+        public BlazeSilentMiss() {
+            super(new Spec("blazesilentmiss", "Lower Blaze", "setAutoBlazeEnabled", "isAutoBlazeEnabled",
+                    "BlazeSolverConfig", "SimBlazePuzzle", TERM_SLOT, false, 75, Approach.NONE,
+                    "BlazeSolverFeature.getOrderedBlazes"));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolveExtra() {
+                @Override
+                void beforeAutoOn(ClientGameTestContext ctx) {
+                    ctx.runOnClient(mc -> {
+                        if (!hooked) {
+                            hooked = true;
+                            net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register(
+                                    (entity, source, amount) -> {
+                                        if (!armed || !(entity instanceof net.minecraft.world.entity.monster.Blaze)) {
+                                            return true;
+                                        }
+                                        int now = ((net.minecraft.server.level.ServerLevel) entity.level()).getServer()
+                                                .getTickCount();
+                                        FIRST.compareAndSet(-1, now);
+                                        if (now - FIRST.get() > WINDOW) {
+                                            armed = false;
+                                            return true;
+                                        }
+                                        DENIED.incrementAndGet();
+                                        return false; // the arrow stays alive: a plain miss
+                                    });
+                        }
+                    });
+                    FIRST.set(-1);
+                    DENIED.set(0);
+                    armed = true;
+                }
+
+                @Override
+                String verdict(ClientGameTestContext ctx, int solvedAt) {
+                    armed = false;
+                    java.util.regex.Pattern shot = java.util.regex.Pattern.compile(
+                            "shot at '.*?' \\(id (\\d+), .*?\\) from (\\S+), yaw (\\S+) pitch (\\S+),");
+                    String prev = null;
+                    int shots = 0;
+                    for (String l : LogTap.since(mark)) {
+                        var m = shot.matcher(l);
+                        if (!m.find()) continue;
+                        shots++;
+                        String key = m.group(1) + "|" + m.group(2) + "|" + m.group(3) + "|" + m.group(4);
+                        if (key.equals(prev)) {
+                            return "the same aim was fired twice in a row from one spot at an unmoved blaze: " + key;
+                        }
+                        prev = key;
+                    }
+                    if (DENIED.get() == 0 || shots < 2) {
+                        return "the miss never happened (" + DENIED.get() + " hits refused, " + shots + " shots)";
+                    }
+                    return null;
+                }
+
+                @Override
+                String summary() {
+                    return DENIED.get() + " hit(s) refused";
+                }
+            };
+        }
+    }
+
     /** The case is named at runtime, "93-solve-creeperbeams"; written out so a ready line's preflight finds it. */
     public static final class CreeperBeams extends Base {
         public CreeperBeams() {
@@ -503,16 +583,42 @@ public final class SimPuzzleSolveTests {
      * reports); with the switch on the mod must use the draft the sim hands over (its counter +1, no draft left), the sim
      * resets the board, and Auto Tic Tac Toe must solve the reset board: the sim's solve comes AFTER the restart.
      */
-    public static final class TicTacToeRestart extends Base {
+    public static class TicTacToeRestart extends Base {
+        /** 93-solve-tictactoe-restart-autooff (mod archrestart-1129, killer560 11-29: "it should work with autos off as
+         *  well"): Auto Tic Tac Toe stays OFF, the room is failed at tick 40 with no mark placed; the draft must still
+         *  be used (counter +1) and nothing solves the reset room (isComplete stays false). */
+        public static final class AutoOff extends TicTacToeRestart {
+            public AutoOff() {
+                super("tictactoe-restart-autooff", true);
+            }
+        }
+
+        private final boolean autoOff;
+
         public TicTacToeRestart() {
-            super(new Spec("tictactoe-restart", "Tic Tac Toe", "setAutoTicTacToeEnabled", "isAutoTicTacToeEnabled",
+            this("tictactoe-restart", false);
+        }
+
+        private TicTacToeRestart(String name, boolean autoOff) {
+            super(new Spec(name, "Tic Tac Toe", "setAutoTicTacToeEnabled", "isAutoTicTacToeEnabled",
                     "TicTacToeSolverConfig", "SimTicTacToePuzzle", AOTV_SLOT, false, 90, Approach.NONE,
                     "TicTacToeSolverFeature.getBestMove"));
+            this.autoOff = autoOff;
         }
 
         @Override
         SolveExtra extra() {
             return new SolveExtra() {
+                @Override
+                boolean autoOff() {
+                    return autoOff;
+                }
+
+                @Override
+                boolean endsWhenSatisfied() {
+                    return autoOff;
+                }
+
                 private static final String RESTART = "com.killer560.hub.autopuzzles.PuzzleRestart";
                 int before = -1;
                 int failAt = -1;
@@ -539,8 +645,9 @@ public final class SimPuzzleSolveTests {
                     if (before < 0) {
                         before = restarts(ctx);
                     }
-                    if (failAt < 0 && solvedAt < 0 && ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(
-                            "com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle", "playerMarksForTest")) >= 1) {
+                    if (failAt < 0 && solvedAt < 0 && (autoOff ? t >= 40 : ctx.computeOnClient(
+                            mc -> (Integer) ModUnderTest.staticCall(
+                            "com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle", "playerMarksForTest")) >= 1)) {
                         failAt = t;
                         ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> ModUnderTest.staticCall(
                                 "com.killer560.hub.roomsim.puzzles.SimPuzzles", "reportFail",
@@ -562,10 +669,14 @@ public final class SimPuzzleSolveTests {
                     if (failAt < 0) {
                         return "the auto never placed a mark, so the case never failed the room - nothing tested";
                     }
+                    if (autoOff && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                            "com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle", "isComplete"))) {
+                        return "the auto was off yet the reset room reads solved - the case is not judging an auto-off restart";
+                    }
                     if (resetAt < 0 || after - before != 1) {
                         return "no restart: failed at tick " + failAt + ", PuzzleRestart's counter went " + before + " -> " + after;
                     }
-                    if (solvedAt < resetAt) {
+                    if (!autoOff && solvedAt < resetAt) {
                         return "the room was solved at tick " + solvedAt + ", not after the restart at tick " + resetAt;
                     }
                     return null;
@@ -1142,7 +1253,7 @@ public final class SimPuzzleSolveTests {
                     ModUnderTest.config(LIVE_MAP_CONFIG), "isInteractiveMapEnabled", new Class<?>[]{},
                     new Object[]{}));
             println(name, "auto on: " + spec.autoGetter() + "=" + effective + ", interactive map=" + map);
-            if (!effective) {
+            if (!effective && !(caseExtra != null && caseExtra.autoOff())) {
                 throw new AssertionError(spec.autoGetter() + "() reads false after being switched on - the cheat "
                         + "build or the Skyblock gate is refusing it, so the auto never ran");
             }
@@ -1179,6 +1290,8 @@ public final class SimPuzzleSolveTests {
             int limit = (spec.seconds() + (iceBreaks != null ? 60 : 0)) * 20;
             int failedAt = -1;
             int chestAt = -1;
+            int windowsBefore = caseExtra != null && caseExtra.countsWindowPackets() ? ctx.computeOnClient(mc ->
+                    (Integer) ModUnderTest.staticCall("com.killer560.hub.util.ChestWindows", "count")) : -1;
             String chestWhat = null;
             int solvedAt = -1;
             // Ticks the mod's AutoPuzzleActivity read "working" (2026-10-14): what Auto Routes / Auto Secret / Auto Clear
@@ -1258,6 +1371,14 @@ public final class SimPuzzleSolveTests {
                     return new Object[]{open, mc.player == null ? null
                             : new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()}};
                 });
+                if (windowsBefore >= 0) {
+                    int now = (Integer) ctx.computeOnClient(mc -> ModUnderTest.staticCall(
+                            "com.killer560.hub.util.ChestWindows", "count"));
+                    if (s[0] == null && now > windowsBefore) {
+                        s[0] = "a chest window packet (closed by Auto Close Chest)";
+                    }
+                    windowsBefore = now;
+                }
                 if (s[0] != null && chestAt < 0) {
                     chestAt = t;
                     chestWhat = (String) s[0];
@@ -1291,8 +1412,10 @@ public final class SimPuzzleSolveTests {
                 if (caseExtra != null) {
                     caseExtra.tick(ctx, t, solvedAt, s[0] != null);
                 }
-                boolean done = spec.chestIsVerdict() ? chestAt > 0 : solvedAt > 0;
-                if (done && caseExtra != null && !caseExtra.satisfied() && t < solvedAt + 20 * 20) {
+                boolean done = caseExtra != null && caseExtra.endsWhenSatisfied() ? caseExtra.satisfied()
+                        : spec.chestIsVerdict() ? chestAt > 0 : solvedAt > 0;
+                if (done && caseExtra != null && !caseExtra.endsWhenSatisfied() && !caseExtra.satisfied()
+                        && t < solvedAt + 20 * 20) {
                     done = false; // the case's own after-solve part (a reward chest, a secret) still to come
                 }
                 if (done && trip != null && !trip.secretTaken() && t < solvedAt + 25 * 20) {
@@ -1371,6 +1494,9 @@ public final class SimPuzzleSolveTests {
             }
             if (expectsHold()) {
                 return "PASS - held: " + caseExtra.summary() + extra;
+            }
+            if (caseExtra != null && caseExtra.endsWhenSatisfied()) {
+                return "PASS - " + caseExtra.summary() + extra;
             }
             if (spec.chestIsVerdict()) {
                 if (chestAt > 0 && bw != null) {
@@ -1589,7 +1715,6 @@ public final class SimPuzzleSolveTests {
             ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", on);
             ModUnderTest.set(auto, "setEtherwarpReposition", true);
             ModUnderTest.set(auto, "setAutoPuzzlePathingEnabled", true);
-            ModUnderTest.set(auto, "setShootCooldownMs", 500);
             ModUnderTest.set(auto, "setAutoBlazeSecretEnabled", blaze());
             ModUnderTest.set(auto, "setTicTacToeAuraChestEnabled", false);
             ModUnderTest.set(auto, "setIceFillAdaptive", false);
@@ -1632,7 +1757,7 @@ public final class SimPuzzleSolveTests {
             if (caseExtra != null) {
                 caseExtra.configure(auto, ModUnderTest.config(CHEAT_CONFIG));
             }
-            if (on) {
+            if (on && !(caseExtra != null && caseExtra.autoOff())) {
                 ModUnderTest.set(auto, spec.autoSetter(), true);
             }
         }
@@ -1997,7 +2122,7 @@ public final class SimPuzzleSolveTests {
     }
 
     /** The standable spot in this block's column whose feet are nearest the player's own height. */
-    private static double[] floorNear(Minecraft mc, net.minecraft.core.BlockPos column) {
+    static double[] floorNear(Minecraft mc, net.minecraft.core.BlockPos column) {
         double[] best = null;
         for (int dy = -12; dy <= 12; dy++) {
             net.minecraft.core.BlockPos b = column.offset(0, dy, 0);
@@ -2689,7 +2814,7 @@ public final class SimPuzzleSolveTests {
                 if (!(aura < resume && resume < solvedTick)) {
                     return "the order was not secret, resume, kill (" + summary + ")";
                 }
-            } else if (resume >= 0) {
+            } else if (resume >= 0 && BlazeSilentMiss.DENIED.get() == 0) {
                 return "a resume shot was fired with no forced miss (" + summary + ")";
             }
             return null;
@@ -2779,6 +2904,8 @@ public final class SimPuzzleSolveTests {
         private double maxDrop = 0;
         private String maxDropAt = "";
         private double leftGroundY = Double.NaN;
+        private double leftGroundX;
+        private double leftGroundZ;
         private boolean wasOnGround = true;
         private float lastYaw = Float.NaN;
         private float lastPitch = Float.NaN;
@@ -3012,9 +3139,12 @@ public final class SimPuzzleSolveTests {
                 minY = Math.min(minY, y);
                 if (!wasOnGround && !Double.isNaN(leftGroundY) && leftGroundY - y > maxDrop) {
                     maxDrop = leftGroundY - y;
-                    maxDropAt = String.format("t=%.1fs landing at y %.2f from %.2f", t / 20.0, y, leftGroundY);
+                    maxDropAt = String.format("t=%.1fs landing at y %.2f from %.2f, left (%.2f, %.2f) landed (%.2f, %.2f)", t / 20.0, y,
+                            leftGroundY, leftGroundX, leftGroundZ, (Double) s[0], (Double) s[2]);
                 }
                 leftGroundY = y;
+                leftGroundX = (Double) s[0];
+                leftGroundZ = (Double) s[2];
             }
             wasOnGround = ground;
             if (!Float.isNaN(lastYaw)) {
@@ -3155,7 +3285,9 @@ public final class SimPuzzleSolveTests {
                 if (pressesOffButton > 0) {
                     bad.add(pressesOffButton + " press(es) without his crosshair on a button");
                 }
-                if (maxDrop > 2.0) {
+                // The walk leaves the roof lip at his sim speed and flies 2.0-2.5 blocks onto the stairs, landing a half block either side
+                // of 2.0 by timing; over 3.0 is a fall that hurts, which is off the stairs.
+                if (maxDrop > 3.0) {
                     bad.add(String.format("dropped %.2f blocks in one fall (%s) - not the stairs", maxDrop, maxDropAt));
                 }
             }
@@ -3275,7 +3407,7 @@ public final class SimPuzzleSolveTests {
     }
 
     /** A server teleport, which is where the client is told to be - the sim's own /goto does the same. */
-    private static void teleport(ClientGameTestContext ctx, String name, double[] spot, String what) {
+    static void teleport(ClientGameTestContext ctx, String name, double[] spot, String what) {
         if (spot == null) {
             throw new AssertionError("could not find a standable spot " + what + " - the approach the auto "
                     + "needs could not be driven");

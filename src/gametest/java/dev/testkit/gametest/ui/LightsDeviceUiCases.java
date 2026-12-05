@@ -86,7 +86,7 @@ final class LightsDeviceUiCases {
             }
             MenuLayoutCases.close(c, d);
             if (!Mod.isCheat()) {
-                c.note("legit jar: Lights Device cards " + cards.size());
+                c.skipLegit("legit jar: Lights Device cards " + cards.size());
                 c.check(cards.isEmpty(), "the legit jar shows a Lights Device card at " + (cards.isEmpty() ? "" : cards.get(0).path()));
                 return;
             }

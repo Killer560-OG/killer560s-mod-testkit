@@ -30,6 +30,9 @@ final class EnchDesc1114Cases {
         MenuSuite.test(s, "1114-enchdesc-compact", EnchDesc1114Cases::compact);
         MenuSuite.test(s, "1114-enchdesc-book", EnchDesc1114Cases::book);
         MenuSuite.test(s, "1114-enchdesc-colors", EnchDesc1114Cases::colors);
+        MenuSuite.test(s, "1130-vitality-max-lore", c -> vitality(c, "Strong Vitality X", 10, true));
+        MenuSuite.test(s, "1130-vitality-max-oldlore", c -> vitality(c, "Strong Mana X", 10, true));
+        MenuSuite.test(s, "1130-vitality-nine-notmax", c -> vitality(c, "Strong Vitality IX", 9, false));
     }
 
     /** kind: n = enchant name line, d = description (must go), o = anything else (must stay). */
@@ -233,6 +236,29 @@ final class EnchDesc1114Cases {
                     "both on still shows a description: " + both);
             c.note("enchdesc colors: both on -> Sharpness VI " + Integer.toHexString(sharp) + ", Ultimate Wise V "
                     + Integer.toHexString(wise) + ", 2 description lines gone");
+        } finally {
+            ItemCases.clear(c, 0);
+        }
+    }
+
+    /** Item NBT strong_mana:level with the given lore line; Perfect (fixed test color) only at the max. */
+    static void vitality(Session c, String loreText, int level, boolean perfect) throws Exception {
+        List<Ln> lines = new ArrayList<>();
+        lines.add(n(loreText, "blue", false));
+        lines.add(blank());
+        lines.add(o("RARE", "blue"));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "Enabled", true).set(CFG, "HideDescriptions", false).set(CFG, "PerfectChroma", false)
+                    .set(CFG, "PerfectColor", 0x123456);
+            ItemStack stack = giveRaw(c, stackOf("HYPERION", "strong_mana:" + level, lines));
+            Map<String, Integer> segs = c.onClient(mc -> {
+                Mod.staticCall("enchantcolors.EnchantColorsFeature", "clearCache");
+                return ItemCases.segments(Screen.getTooltipFromItem(mc, stack));
+            });
+            Integer col = ItemCases.colourOf(segs, loreText.substring(0, loreText.indexOf(' ')));
+            c.check(col != null && (col == 0x123456) == perfect, loreText + " level " + level + ": color "
+                    + (col == null ? "null" : Integer.toHexString(col)) + ", Perfect expected " + perfect);
+            c.note("vitality " + loreText + " -> " + (col == null ? "null" : Integer.toHexString(col)));
         } finally {
             ItemCases.clear(c, 0);
         }

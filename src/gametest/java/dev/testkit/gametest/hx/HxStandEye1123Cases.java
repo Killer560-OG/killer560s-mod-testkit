@@ -58,6 +58,15 @@ final class HxStandEye1123Cases {
         s.test("1125-hx-standeye-twotick-same-dig", c -> run(c, "dig", 2));
         s.test("1125-hx-standeye-twotick-same-swap", c -> run(c, "swap", 2));
         s.test("1125-hx-standeye-twotick-same-tp", c -> run(c, "tp", 2));
+        s.test("1204-hx-standeye-twotick-far", HxStandEye1123Cases::twoTickFar);
+    }
+
+    /** The newest client tick a hop was sent on, -1 for none. */
+    private static long lastHop(Session c) {
+        return c.onClient(mc -> {
+            List<?> l = (List<?>) Mod.staticCall(CE, "hopSendTicks");
+            return l.isEmpty() ? -1L : ((Number) l.get(l.size() - 1)).longValue();
+        });
     }
 
     /** The mod's re-aim counter, 0 on a jar from before it (the origin jar). */
@@ -81,7 +90,8 @@ final class HxStandEye1123Cases {
         c.ctx().getInput().releaseKey(o -> o.keyShift);
         c.server().command(String.format(Locale.ROOT, "tp @p %.2f %.2f %.2f -90 %d", X0, Y, Z0, dig ? 45 : 0));
         c.ctx().waitTicks(8);
-        int sizeBefore = c.onClient(mc -> ((List<?>) Mod.staticCall(CE, "hopSendTicks")).size());
+        // the mod keeps only the newest 200 send ticks, so the size stops growing: compare the newest tick
+        long lastBefore = lastHop(c);
         int reaimsBefore = reaims(c);
         int castBefore = c.hx().call("dungeon.stats").getAsJsonObject().get("standingEyeCast").getAsInt();
         int warpsBefore = c.hx().call("dungeon.stats").getAsJsonObject().get("etherwarps").getAsInt();
@@ -100,8 +110,8 @@ final class HxStandEye1123Cases {
         int ticks = -1;
         for (int i = 1; i <= 20; i++) {
             c.ctx().waitTick();
-            int now = c.onClient(mc -> ((List<?>) Mod.staticCall(CE, "hopSendTicks")).size());
-            if (now > sizeBefore) {
+            long now = lastHop(c);
+            if (now != lastBefore) {
                 ticks = i;
                 break;
             }
@@ -114,6 +124,38 @@ final class HxStandEye1123Cases {
         return new double[]{ticks, end.x, end.z, cast, warps, reaims};
     }
 
+    /**
+     * acrun-1204-pitwarp: two ticks after the sneak (stalled server casts standing), a flat shot at a block 14 away lands
+     * 4 blocks further from the standing eye. The hop must wait a tick for the sneak to age and land on the plan (the
+     * 1125 case above keeps the 6-block hop, 1.65 past, going at once).
+     */
+    private static void twoTickFar(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Clear hops are cheat-only");
+            return;
+        }
+        try {
+            c.server().command("fill -426 150 -424 -400 150 -416 smooth_stone");
+            c.server().command("fill -426 151 -424 -400 154 -416 air");
+            c.server().sync(10);
+            c.hx().give(2, AOTV);
+            c.hx().call("dungeon.abilities", "enabled", true);
+            c.hx().call("dungeon.standingEye", "fresh", true, "ticks", 2);
+            c.ctx().waitTicks(10);
+            double[] far = hop(c, 14.0, 0, false, 2);
+            c.note(String.format(Locale.ROOT, "far 14: use after %.0f tick(s), landed %.2f,%.2f, %.0f standing cast(s), %.0f warp(s)",
+                    far[0], far[1], far[2], far[3], far[4]));
+            c.check(far[0] >= 2 && far[3] == 0 && far[4] == 1 && Math.abs(far[1] - (X0 + 14.0)) < 0.1 && Math.abs(far[2] - Z0) < 0.1,
+                    "two ticks, 14 block far hop: want the use a tick late (>= 2), a crouched cast, landing at x " + (X0 + 14.0)
+                            + ", got " + far[0] + " tick(s), " + far[3] + " standing cast(s), landed " + far[1] + "," + far[2]);
+        } finally {
+            c.ctx().getInput().releaseKey(o -> o.keyShift);
+            c.hx().call("dungeon.standingEye", "fresh", false);
+            c.hx().call("dungeon.abilities", "enabled", false);
+            c.hx().give(2, "minecraft:air");
+        }
+    }
+
     private static void run(Session c, String act) {
         run(c, act, 1);
     }
@@ -121,7 +163,7 @@ final class HxStandEye1123Cases {
     /** @param after ticks between the sneak going out and the hop being queued; also the server's standing window */
     private static void run(Session c, String act, int after) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Clear hops are cheat-only");
+            c.skipLegit("legit jar: Auto Clear hops are cheat-only");
             return;
         }
         SameTick.Act a = act == null ? null : switch (act) {

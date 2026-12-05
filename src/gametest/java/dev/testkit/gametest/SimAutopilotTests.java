@@ -82,7 +82,7 @@ public class SimAutopilotTests implements FabricClientGameTest {
     private static final int CASE_TICKS = 20 * 240;
 
     /** "pick CLEAR Mushroom 4.67/9.0s=0.519" and each "; "-separated ranked entry. */
-    private static final Pattern CAND = Pattern.compile("(SECRET|CLEAR|PUZZLE|EXPLORE|KEY) (.+?) (-?[\\d.]+)/([\\d.]+)s=(-?[\\d.]+)( \\(teammate\\))?$");
+    private static final Pattern CAND = Pattern.compile("(SECRET|CLEAR|PUZZLE|EXPLORE|KEY) (.+?) (-?[\\d.]+)/([\\d.]+)s=(-?[\\d.]+)((?: \\([a-z -]+\\))*)$");   // "(teammate)", "(go-back)"
 
     record Room(String name, String type, boolean mob, boolean cleared, boolean rush, int x, int z) {
         static Room parse(String line) {
@@ -103,7 +103,7 @@ public class SimAutopilotTests implements FabricClientGameTest {
                 return null;
             }
             return new Cand(m.group(1), m.group(2), Double.parseDouble(m.group(3)), Double.parseDouble(m.group(4)),
-                    Double.parseDouble(m.group(5)), m.group(6) != null);
+                    Double.parseDouble(m.group(5)), m.group(6).contains("(teammate)"));
         }
     }
 
@@ -502,8 +502,12 @@ public class SimAutopilotTests implements FabricClientGameTest {
         if (!clicked || !bloodOpen) {
             failures.add("solo: it did not open the blood door (clicked " + clicked + ", air " + bloodOpen + ")");
         }
+        // killer560, 2026-12-02: Solo 300 plans no blood door and no Watcher time, so the door is always the last thing.
+        if (solo.log.stream().anyMatch(l -> l.contains("blood any time") || l.contains("blood key first"))) {
+            failures.add("solo: Solo 300 planned the blood door or its key around the Watcher");
+        }
         if (bloodLine >= 0 && lastPick > bloodLine) {
-            failures.add("solo: it picked more work after going to the blood door - the blood door must be last");
+            failures.add("solo: it picked more work after going to the blood door");
         }
         if (solo.stopReason == null || !solo.stopReason.contains("blood camp")) {
             failures.add("solo: did not hand back for the blood camp (" + solo.stopReason + ")");
@@ -699,6 +703,26 @@ public class SimAutopilotTests implements FabricClientGameTest {
                     "1.0");
             Object c5 = state("F7", 28, 10, 100, 50, 5, 0, 0, 100, 250, 5);
             check(problems, "crypt gain: 5 blown -> 0", String.format(Locale.US, "%.1f", (Double) cryptGain(c5, 3)), "0.0");
+            // acscore-1202: below 300 with the S+'s secrets in hand a crypt is spare work (0 gain); from 300 / while sweeping
+            // every secret left and every crypt counts, and a route is never stopped at "the need".
+            Object met = state("F7", 28, 10, 100, 90, 5, 0, 0, 100, 250);
+            check(problems, "need met: no useful secrets", String.valueOf(score("usefulSecrets", met)), "0");
+            check(problems, "need met: a crypt node is worth nothing", String.format(Locale.US, "%.1f",
+                    (Double) cryptGain(met, 2)), "0.0");
+            Object met300 = state("F7", 28, 28, 100, 90, 5, 0, 0, 100, 300);
+            ModUnderTest.staticCall(SCORE, "setSweep", new Class<?>[]{boolean.class}, new Object[]{true});
+            check(problems, "sweep: every secret left counts", String.valueOf(score("usefulSecrets", met300)), "10");
+            check(problems, "sweep: crypts count", String.format(Locale.US, "%.1f", (Double) cryptGain(met300, 2)), "2.0");
+            check(problems, "sweep: the route is not stopped at 300", String.valueOf(ModUnderTest.staticCall(SCORE,
+                    "routeDoneAtNeed", new Class<?>[]{met300.getClass(), boolean.class, int.class},
+                    new Object[]{met300, false, 0})), "false");
+            ModUnderTest.staticCall(SCORE, "setSweep", new Class<?>[]{boolean.class}, new Object[]{false});
+            check(problems, "no sweep, 300 read: the route is not stopped there either", String.valueOf(ModUnderTest.staticCall(
+                    SCORE, "routeDoneAtNeed", new Class<?>[]{met300.getClass(), boolean.class, int.class},
+                    new Object[]{met300, false, 0})), "false");
+            check(problems, "no sweep, under 300, need met: the route stops", String.valueOf(ModUnderTest.staticCall(SCORE,
+                    "routeDoneAtNeed", new Class<?>[]{met.getClass(), boolean.class, int.class},
+                    new Object[]{met, false, 0})), "true");
             Object key = cand("KEY", "Wither Key#7", 10.0, 3.0, false, -1);
             check(problems, "party: a key beside a slower route", pickOf(choose(true, slow, key, a)), "KEY Wither Key#7");
             check(problems, "party: a key before a clear when no route", pickOf(choose(true, key, aMate, a)),

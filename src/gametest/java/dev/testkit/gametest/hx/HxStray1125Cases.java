@@ -37,9 +37,9 @@ final class HxStray1125Cases {
     private static final String AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,"
             + "tuned_transmission:4},unbreakable={}]";
     /** The floor's top (blocks at y 150) and the area: x -470..-430, z -440..-400. */
-    private static final double Y = 151;
-    private static final double XA = -465.5;
-    private static final double ZA = -420.5;
+    static final double Y = 151;
+    static final double XA = -465.5;
+    static final double ZA = -420.5;
 
     private HxStray1125Cases() {
     }
@@ -51,6 +51,7 @@ final class HxStray1125Cases {
         s.test("1125-hx-airborne-start-same-use", c -> airborne(c, "use"));
         s.test("1125-hx-airborne-start-same-swap", c -> airborne(c, "swap"));
         s.test("1125-hx-airborne-start-same-tp", c -> airborne(c, "tp"));
+        s.test("1202-hx-mana-hold", HxStray1125Cases::manaHold);
     }
 
     private static int count(Session c, String getter) {
@@ -63,7 +64,7 @@ final class HxStray1125Cases {
         });
     }
 
-    private static int warps(Session c) {
+    static int warps(Session c) {
         return c.hx().call("dungeon.stats").getAsJsonObject().get("etherwarps").getAsInt();
     }
 
@@ -72,7 +73,7 @@ final class HxStray1125Cases {
     }
 
     /** The map's etherwarp nodes from {@code from}, one per block (each lands on the block's top + 1.05), client thread. */
-    private static List<Object> nodes(Vec3 from, BlockPos... blocks) {
+    static List<Object> nodes(Vec3 from, BlockPos... blocks) {
         try {
             Class<?> ether = Mod.cls("livemap.autoclear.ClearNode$EtherNode");
             Class<?> tu = Mod.cls("livemap.autoclear.TeleportUtils");
@@ -98,16 +99,16 @@ final class HxStray1125Cases {
     }
 
     /** Runs {@code nodes} through the map's executor as another feature's list (kept alive with Interactive Map off). */
-    private static void run(Minecraft mc, List<Object> nodes) {
+    static void run(Minecraft mc, List<Object> nodes) {
         Mod.staticCall(CE, "clearPath", nodes, (Runnable) () -> { });
         Mod.staticCall(CE, "setExternalOwner", true);
     }
 
-    private static BlockPos floor(double x, double z) {
+    static BlockPos floor(double x, double z) {
         return BlockPos.containing(x, Y - 1, z);
     }
 
-    private static void area(Session c) {
+    static void area(Session c) {
         c.server().command("fill -470 150 -440 -430 150 -400 smooth_stone");
         c.server().command("fill -470 151 -440 -430 156 -400 air");
         c.server().command("fill -470 157 -440 -430 163 -400 air");
@@ -119,7 +120,7 @@ final class HxStray1125Cases {
         c.server().command("kill @e[tag=sametick]");
     }
 
-    private static void standAt(Session c, double x, double y, double z) {
+    static void standAt(Session c, double x, double y, double z) {
         c.server().command(String.format(Locale.ROOT, "tp @p %.2f %.2f %.2f -90 0", x, y, z));
         c.onClient(mc -> {
             mc.player.getInventory().setSelectedSlot(2);
@@ -133,7 +134,7 @@ final class HxStray1125Cases {
         c.ctx().waitTicks(6);
     }
 
-    private static void cleanup(Session c) {
+    static void cleanup(Session c) {
         c.onClient(mc -> {
             try {
                 Mod.staticCall(CE, "cancel");
@@ -213,7 +214,7 @@ final class HxStray1125Cases {
 
     private static void stray(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: the map's warps are cheat-only");
+            c.skipLegit("legit jar: the map's warps are cheat-only");
             return;
         }
         try (AutoCloseable gap = Mod.with("livemap.LiveMapConfig", "EtherwarpTickGap", 3)) {
@@ -242,6 +243,52 @@ final class HxStray1125Cases {
         } catch (Exception e) {
             throw new AssertionError("tick gap restore: " + e, e);
         } finally {
+            cleanup(c);
+        }
+    }
+
+    /**
+     * pipesnoland-1202 (his 12-01 23:00 Pipes log): out of mana, a queued warp waited unsent and the map's stall clock called
+     * it "never landed" nine ticks later, banned the hop and planned again, four times. Mana short for 45 ticks (past the
+     * lost-warp deadline): no warp is sent and the queue stays alive; mana back: the warp goes and lands on its block.
+     */
+    private static void manaHold(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: the map's warps are cheat-only");
+            return;
+        }
+        String stats = "playerstats.PlayerStatsFeature";
+        try {
+            area(c);
+            standAt(c, XA, Y, ZA);
+            int warps0 = warps(c);
+            BlockPos block = floor(XA + 8, ZA);
+            c.onClient(mc -> {
+                Mod.setField(stats, "manaShort", true);
+                run(mc, nodes(mc.player.position(), block));
+                return null;
+            });
+            c.ctx().waitTicks(45);
+            int heldWarps = warps(c) - warps0;
+            c.onClient(mc -> {
+                Mod.setField(stats, "manaShort", false);
+                return null;
+            });
+            for (int i = 0; i < 40 && warps(c) == warps0; i++) {
+                c.ctx().waitTick();
+            }
+            c.ctx().waitTicks(10);
+            Vec3 end = c.onClient(mc -> mc.player.position());
+            c.note(String.format(Locale.ROOT, "warps while out of mana %d, after %d; ended %.2f,%.2f,%.2f", heldWarps,
+                    warps(c) - warps0, end.x, end.y, end.z));
+            c.check(heldWarps == 0, "a warp went out with no mana: " + heldWarps);
+            c.check(Math.abs(end.x - (block.getX() + 0.5)) < 0.1 && Math.abs(end.z - (block.getZ() + 0.5)) < 0.1,
+                    "the held warp did not go on once mana was back (the trip was dropped as never landed)");
+        } finally {
+            c.onClient(mc -> {
+                Mod.setField(stats, "manaShort", false);
+                return null;
+            });
             cleanup(c);
         }
     }
@@ -279,7 +326,7 @@ final class HxStray1125Cases {
 
     private static void airborne(Session c, String act) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: the map's warps are cheat-only");
+            c.skipLegit("legit jar: the map's warps are cheat-only");
             return;
         }
         SameTick.Act a = act == null ? null : switch (act) {

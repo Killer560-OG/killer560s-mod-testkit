@@ -783,7 +783,7 @@ public class PaintedScenesSuite implements FabricClientGameTest {
 
     static void video(UiCase c) throws Exception {
         if (!System.getProperty("testkit.scenario", "").contains("1683")) {
-            c.note("skipped: the video only runs when 1683 is named");
+            c.skipCase("the video only runs when 1683 is named");
             return;
         }
         // -PpaintedScene=<one or a comma list>; default all four new scenes, -PpaintedFps=N (default 60; 120 for the high

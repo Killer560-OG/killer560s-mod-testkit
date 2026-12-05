@@ -2,6 +2,7 @@ package dev.testkit.mixin;
 
 import dev.testkit.harness.BenchCamera;
 import dev.testkit.harness.FrameClock;
+import dev.testkit.harness.KeybindHook;
 
 import net.minecraft.client.Minecraft;
 
@@ -22,6 +23,12 @@ public abstract class MixinFrameClockMinecraft {
     private void testkit$tickHead(CallbackInfo ci) {
         FrameClock.tickHead();
         BenchCamera.tickHead((Minecraft) (Object) this);
+    }
+
+    /** Where vanilla sends his clicks (after {@code gameMode.tick}'s channel flush, before his movement packet); see {@link KeybindHook}. */
+    @Inject(method = "handleKeybinds", at = @At("HEAD"))
+    private void testkit$keybindsHead(CallbackInfo ci) {
+        KeybindHook.run((Minecraft) (Object) this);
     }
 
     @Inject(method = "tick", at = @At("RETURN"))

@@ -24,9 +24,14 @@ import java.util.List;
  */
 public final class LogTap {
 
-    private static final int RING = 4000;
+    private static final int RING = 20000;
     private static final ArrayDeque<String> LINES = new ArrayDeque<>();
     private static volatile boolean installed;
+    /**
+     * Called with each mod line's message ON THE LOGGING THREAD, before the mod's next statement runs (trap-beams-again-1129:
+     * a case acts inside the very tick a line is logged in). Null = none; a case sets it and clears it.
+     */
+    public static volatile java.util.function.Consumer<String> onModLine;
     private static long seq;
 
     private LogTap() {
@@ -46,6 +51,10 @@ public final class LogTap {
                 boolean chat = msg.contains("[CHAT]");
                 if (!mod && !chat) {
                     return;
+                }
+                java.util.function.Consumer<String> hook = onModLine;
+                if (mod && hook != null) {
+                    hook.accept(msg);
                 }
                 String line = String.format("%s %-5s %s %s", time(event.getTimeMillis()), event.getLevel(),
                         mod ? "(" + logger.replace("killer560smod-", "") + ")" : "", msg);

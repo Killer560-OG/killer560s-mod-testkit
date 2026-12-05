@@ -223,7 +223,7 @@ final class InvSortDocCases {
                 Mod.call(cfg, "setInstant", was);
                 return on;
             });
-            c.note("legit jar: start " + started + ", isInstant after setInstant(true) " + instant);
+            c.skipLegit("legit jar: start " + started + ", isInstant after setInstant(true) " + instant);
             c.check(!started && !instant, "the legit jar has the sorter or Instant");
             return;
         }
@@ -271,7 +271,7 @@ final class InvSortDocCases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: no sorter");
+            c.skipLegit("legit jar: no sorter");
             return;
         }
         Path p = cfgPath(c);
@@ -313,7 +313,7 @@ final class InvSortDocCases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: no sorter");
+            c.skipLegit("legit jar: no sorter");
             return;
         }
         Path p = cfgPath(c);
@@ -356,7 +356,7 @@ final class InvSortDocCases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: no sorter");
+            c.skipLegit("legit jar: no sorter");
             return;
         }
         Path p = cfgPath(c);
@@ -423,7 +423,7 @@ final class InvSortDocCases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: no sorter");
+            c.skipLegit("legit jar: no sorter");
             return;
         }
         Path p = cfgPath(c);
@@ -560,7 +560,7 @@ final class InvSortDocCases {
     static void openKey(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: no sorter");
+            c.skipLegit("legit jar: no sorter");
             return;
         }
         Path p = cfgPath(c);
@@ -593,7 +593,7 @@ final class InvSortDocCases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: no sorter");
+            c.skipLegit("legit jar: no sorter");
             return;
         }
         Path p = cfgPath(c);
@@ -680,7 +680,7 @@ final class InvSortDocCases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: no sorter");
+            c.skipLegit("legit jar: no sorter");
             return;
         }
         // On Hypixel the last hotbar slot always holds the Skyblock Menu (or map/arrows) and the sorter never touches it

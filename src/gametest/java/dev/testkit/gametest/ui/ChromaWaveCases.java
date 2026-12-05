@@ -50,7 +50,7 @@ final class ChromaWaveCases {
     private static final String WAVE = "util.ChromaWave";
     private static final String ENCHANT_CFG = "enchantcolors.EnchantColorsConfig";
     private static final long T0 = 1_000_000_000_000L;
-    private static final Path SHOTS = Path.of("C:/Users/Hunter/killer560s-mod-logs/chroma-shots");
+    private static final Path SHOTS = dev.testkit.gametest.Machine.logs("chroma-shots");
 
     private ChromaWaveCases() {
     }

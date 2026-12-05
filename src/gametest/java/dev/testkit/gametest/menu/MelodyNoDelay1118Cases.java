@@ -59,7 +59,7 @@ final class MelodyNoDelay1118Cases {
     static void run(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Terminals is cheat-only");
+            c.skipLegit("legit jar: Auto Terminals is cheat-only");
             return;
         }
         List<String> problems = new ArrayList<>();
