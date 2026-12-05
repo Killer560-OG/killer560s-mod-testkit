@@ -28,9 +28,9 @@ public final class SimBlazeWalk1204Tests {
             if (l.contains("[AutoPuzzles] Blaze: walking to ")) {
                 walks++;
             }
-            if (l.contains("[ShortWalk] Auto Blaze: walk to ") && l.contains(" ended - ")) {
+            if (l.contains("[AutoPuzzles] Blaze: walk ended - ")) {
                 walkEnds++;
-                if (l.contains("ended - stuck") || l.contains("ended - off route")) {
+                if (l.contains("walk ended - stuck") || l.contains("walk ended - off route")) {
                     walkBad++;
                 }
             }
