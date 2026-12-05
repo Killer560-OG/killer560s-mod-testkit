@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T08:13:48",
- "modSource": "lane-covsecrets-1205",
- "modGitSha": "758708e29f8fa47c12320cc397035f7ac9582492",
+ "generatedAt": "2026-12-05T08:30:06",
+ "modSource": "lane-blazewalk-1204-fix",
+ "modGitSha": "227f29d94a5e8ad3672266db9eac8129768f6e17",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
