@@ -230,7 +230,8 @@ public class SimAutoClearPrinceLastTests implements FabricClientGameTest {
                 println("  " + l.replaceAll("^.*?(\\[AutoClear\\])", "$1"));
             }
         }
-        Object later = ctx.computeOnClient(mc -> ModUnderTest.staticCall(AUTO, "princeLater"));
+        Object later = ctx.computeOnClient(mc -> ModUnderTest.staticCall(AUTO, "princeLaterHas",
+                new Class<?>[]{String.class}, new Object[]{ROOM}));
         int tombHeld = princeBlocks(ctx);
         println("part 1: " + r1 + "; onDone=" + done.get() + " onGiveUp=" + gaveUp.get() + "; boomed " + boomed1
                 + ", left for last " + leftForLast + ", princeLater=" + later + ", tomb blocks " + tombBefore + " -> " + tombHeld);
@@ -238,7 +239,7 @@ public class SimAutoClearPrinceLastTests implements FabricClientGameTest {
             failures.add("the prince's tomb was opened while the last-step hold was on (boomed " + boomed1 + ", " + tombHeld
                     + " of " + tombBefore + " block(s) standing)");
         }
-        if (!leftForLast || !ROOM.equals(later)) {
+        if (!leftForLast || !Boolean.TRUE.equals(later)) {
             failures.add("the tomb was not left for last (line " + leftForLast + ", princeLater " + later + ")");
         }
         if (done.get() == null || gaveUp.get() != null) {

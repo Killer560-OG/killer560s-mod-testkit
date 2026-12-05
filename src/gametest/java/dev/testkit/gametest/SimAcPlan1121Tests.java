@@ -969,7 +969,7 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     goesFirst.add(gf.group(1));
                 }
                 Matcher m = PICK.matcher(l);
-                if (m.find()) {
+                if (m.find() && !l.contains("- the last step: ")) { // a tomb visit is not a room pick
                     String kind = m.group(1);
                     String room = m.group(2);
                     if (l.contains("Intentionally Insta Clear Bad Rooms")) {
