@@ -143,7 +143,7 @@ public class GrimBeamsMeleeTests implements FabricClientGameTest {
                     return;
                 }
                 hisTick0 = System.nanoTime();
-                boolean hisUse = "use".equals(r.his());
+                boolean hisUse = "use".equals(r.his()) || "attack".equals(r.his()); // his attack digs after us too: both wait a tick
                 if (r.his() != null) {
                     // His keys go down between frames, before START_CLIENT_TICK; vanilla handles them later in this tick.
                     switch (r.his()) {
@@ -158,8 +158,8 @@ public class GrimBeamsMeleeTests implements FabricClientGameTest {
                 boolean sent = click(mc, p, r.lantern());
                 double d = Math.sqrt(boxSq(p.getEyePosition(), r.lantern()));
                 switch (r.kind()) {
-                    case HIT -> expect(sent, hisUse ? "the hit in the tick his right click goes (must wait a tick, "
-                            + "GrimAC PacketOrderI)" : String.format(Locale.ROOT, "the hit on %s at %.2f eye to box",
+                    case HIT -> expect(sent, hisUse ? "the hit in the tick his right click / attack goes (must wait a tick, "
+                            + "GrimAC PacketOrderI / MultiBreak)" : String.format(Locale.ROOT, "the hit on %s at %.2f eye to box",
                             r.lantern().toShortString(), d), !hisUse);
                     case TURN -> expect(sent, "the hit with the body 90 degrees off (must turn, not send)", false);
                     case FAR -> expect(sent, String.format(Locale.ROOT, "the hit from %.2f eye to box (must be refused)", d),
