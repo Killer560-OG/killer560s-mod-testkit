@@ -152,7 +152,7 @@ final class TourTie1202Cases {
                     price.invoke(null, starts, s, sites.get(s), from);
                 }
             }
-            Object m = Mod.staticCall(TOUR, "matrix", starts.get(0), sites, false, null);
+            Object m = ctx.computeOnClient(mc -> Mod.staticCall(TOUR, "matrix", starts.get(0), sites, false, null));
             double[] fromHere = (double[]) Mod.call(m, "fromHere");
             double[][] between = (double[][]) Mod.call(m, "between");
             for (int a = 0; a < n; a++) {
