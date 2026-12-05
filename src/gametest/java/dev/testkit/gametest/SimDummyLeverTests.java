@@ -89,7 +89,11 @@ public class SimDummyLeverTests implements FabricClientGameTest {
     public void runTest(ClientGameTestContext ctx) {
         List<String> selected = new ArrayList<>();
         for (String c : CASES) {
-            if (!Scenario.skip(c)) {
+            if (c.contains("fullblock") && !FullBlockIgnore1130Tests.cheatJar()) {
+                if (!Scenario.skip(c)) {
+                    Scenario.skipped(c, "cheat jar only (Full Block is cheat-only)");
+                }
+            } else if (!Scenario.skip(c)) {
                 selected.add(c);
             }
         }

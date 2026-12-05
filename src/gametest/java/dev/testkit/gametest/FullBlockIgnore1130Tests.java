@@ -46,6 +46,14 @@ public class FullBlockIgnore1130Tests implements FabricClientGameTest {
     private static final BlockPos LIGHT_EXTRA = new BlockPos(58, 134, 142);
     private static final BlockPos LIGHT_OUTSIDE = new BlockPos(66, 134, 142);
 
+    static boolean cheatJar() {
+        try {
+            return Class.forName("com.killer560.hub.BuildVariant").getField("CHEAT_FEATURES_ENABLED").getBoolean(null);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("no BuildVariant in the mod under test", e);
+        }
+    }
+
     @Override
     public void runTest(ClientGameTestContext ctx) {
         String name = "62-full-block-ignore";
@@ -53,6 +61,10 @@ public class FullBlockIgnore1130Tests implements FabricClientGameTest {
             return;
         }
         ModUnderTest.require("killer560smod");
+        if (!cheatJar()) {
+            Scenario.skipped(name, "cheat jar only (Full Block is cheat-only)");
+            return;
+        }
         Scenario.labelServerAs(DUNGEON_LABEL);
         Scenario.run(ctx, name,
                 (server, scenario) -> TestMap.on(server)
