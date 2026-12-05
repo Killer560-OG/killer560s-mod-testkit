@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-04T19:18:02",
- "modSource": "lane-splitshud-1204",
- "modGitSha": "0c5e3317019e3217c8e42ffe7c4dc8e69ef6660c",
+ "generatedAt": "2026-12-04T19:27:21",
+ "modSource": "lane-acrun-1204-secrets",
+ "modGitSha": "14aeeb1f31b40a8504b50d90893be7ac3da57508",
  "modSourceDirty": false,
  "count": 1013,
  "byKind": {
