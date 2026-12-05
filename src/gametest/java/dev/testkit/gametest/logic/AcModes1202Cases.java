@@ -89,4 +89,52 @@ final class AcModes1202Cases {
         int[] kept = (int[]) Mod.staticCall(P, "tttGapOrder", new int[]{0, 1, 2}, keys, from, far, rooms);
         c.check("a far room is left in place", kept[0] == 0, java.util.Arrays.toString(kept));
     }
+
+    // stcback-1202: Secret Then Clear starts no clear but an insta clear before every needed secret is in.
+    static void stcNeeded(LogicCase c) throws Exception {
+        Object stc = Mod.enumValue(CFG + "$Mode", "SECRET_THEN_CLEAR");
+        Object clearThen = Mod.enumValue(CFG + "$Mode", "CLEAR_THEN_SECRET");
+        List<Object> open = List.of(cand("SECRET", "Mossy", 3.9, 5));
+        List<Object> none = List.of(cand("CLEAR", "Rails", 3.9, 5));
+        c.check("a secret left holds the clears", Boolean.TRUE.equals(Mod.staticCall(A, "secretsLeft", false, stc, open, none)), "");
+        c.check("a secret behind a door still holds them", Boolean.TRUE.equals(Mod.staticCall(A, "secretsLeft", false, stc, none, open)), "");
+        c.check("no secret left: the clears phase", Boolean.FALSE.equals(Mod.staticCall(A, "secretsLeft", false, stc, none, none)), "");
+        c.check("Clear Then Secret is unchanged", Boolean.FALSE.equals(Mod.staticCall(A, "secretsLeft", false, clearThen, open, none)), "");
+        c.check("Party is unchanged", Boolean.FALSE.equals(Mod.staticCall(A, "secretsLeft", true, stc, open, none)), "");
+    }
+
+    static void stcMissedInsta(LogicCase c) throws Exception {
+        Object slime = cand("CLEAR", "Slime", 3.9, 5);
+        Object other = cand("SECRET", "Lava Ravine", 3.9, 5);
+        List<Object> all = List.of(slime, other);
+        Object choice = Mod.cls(P + "$Choice").getConstructor(Mod.cls(P + "$Candidate"), String.class, List.class,
+                List.class).newInstance(other, "test", all, all);
+        Object before = Mod.field(A, "stcSecretsLeft");
+        try {
+            Mod.setField(A, "stcSecretsLeft", true);
+            Mod.setField(A, "instaRouted", "Slime");
+            Object held = Mod.staticCall(A, "unflipped", choice, all);
+            c.check("a missed insta clear is left for the clears phase", held == choice, String.valueOf(Mod.call(Mod.call(held, "pick"), "room")));
+            Mod.setField(A, "stcSecretsLeft", false);
+            Mod.setField(A, "instaRouted", "Slime");
+            Object now = Mod.staticCall(A, "unflipped", choice, all);
+            c.check("in the clears phase it is cleared at once", "Slime".equals(Mod.call(Mod.call(now, "pick"), "room")), "");
+        } finally {
+            Mod.setField(A, "stcSecretsLeft", before);
+            Mod.setField(A, "instaRouted", null);
+        }
+    }
+
+    static void stcComeBack(LogicCase c) {
+        Object before = Mod.field(A, "stcSecretsLeft");
+        try {
+            Mod.setField(A, "stcSecretsLeft", true);
+            c.check("Auto Clear's and the Autopilot's come-back read the hold",
+                    Boolean.TRUE.equals(Mod.staticCall("autosecret.AutoSecretFeature", "stcSecretsLeft")), "");
+            Mod.setField(A, "stcSecretsLeft", false);
+            c.check("the hold ends with the secrets", Boolean.FALSE.equals(Mod.staticCall("autosecret.AutoSecretFeature", "stcSecretsLeft")), "");
+        } finally {
+            Mod.setField(A, "stcSecretsLeft", before);
+        }
+    }
 }
