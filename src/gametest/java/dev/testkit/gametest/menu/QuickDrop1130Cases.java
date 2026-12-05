@@ -49,6 +49,7 @@ final class QuickDrop1130Cases {
         MenuSuite.test(s, "1203-menu-quickdrop-key", QuickDrop1130Cases::key);
         MenuSuite.test(s, "1203-same-quickdrop-books", QuickDrop1130Cases::sameTickBooks);
         MenuSuite.test(s, "1203-menu-quickdrop-migrate", QuickDrop1130Cases::migrate);
+        MenuSuite.test(s, "1204-menu-quickdrop-notyet", QuickDrop1130Cases::notYet);
     }
 
     private static void fill(Session c, int listed) {
@@ -142,6 +143,37 @@ final class QuickDrop1130Cases {
             c.check(perTick.values().stream().allMatch(n -> n == 1), "more than one throw in a server tick: " + perTick);
             c.check(count(c, 0, 4) == 0, "a list stack is still in the hotbar");
             c.check(count(c, 4, 6) == 2, "an unlisted stack was dropped");
+        } finally {
+            unlist(c, cfgObj);
+            MenuKit.reset(c);
+            InventoryCases.clearInv(c);
+        }
+    }
+
+    static void notYet(Session c) throws Exception {
+        MenuKit.reset(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Quick Drop does not exist");
+            return;
+        }
+        Object cfgObj = c.onClient(mc -> Mod.cfg(CFG));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "QuickDropEnabled", true).set(CFG, "QuickDropDelayTenths", 0);
+            list(c, cfgObj);
+            fill(c, 1);
+            openInventory(c);
+            c.waitUntil("the first throw", mc -> throwsSince(c).size() >= 1, 60);
+            c.ctx().runOnClient(mc -> net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.invoker()
+                    .onReceiveGameMessage(net.minecraft.network.chat.Component.literal("You cannot drop items yet!"), false));
+            c.hx().give(0, "minecraft:diamond");
+            int waited = 0;
+            while (throwsSince(c).size() < 2 && waited < 100) {
+                c.ctx().waitTicks(1);
+                waited++;
+            }
+            c.check(throwsSince(c).size() >= 2, "the slot the server said 'cannot drop items yet' for was never thrown again");
+            c.check(waited >= 30, "retry came after only " + waited + " ticks, no hold");
+            c.note("retried after " + waited + " ticks");
         } finally {
             unlist(c, cfgObj);
             MenuKit.reset(c);
