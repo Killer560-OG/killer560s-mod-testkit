@@ -23,9 +23,42 @@ public final class SimBlazeWalk1204Tests {
         int walkBad;
         int stillAlive;
 
+        boolean blocked;
+
+        /**
+         * The first time the auto moves to a standing spot, two stone blocks go into the client's world one block from
+         * the eye (sneaking and standing) on the line to the first blaze, so that spot has no clean shot and a step
+         * sideways has one (the sim's server is not told: its arrows are not blocked).
+         */
+        @Override
+        void beforeAutoOn(ClientGameTestContext ctx) {
+            java.util.regex.Pattern at = java.util.regex.Pattern.compile("Blaze: (?:moving to standing spot \d+|moving to) (-?\d+), (-?\d+), (-?\d+)");
+            dev.testkit.gametest.LogTap.onModLine = msg -> {
+                java.util.regex.Matcher m = at.matcher(msg);
+                net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+                if (blocked || !m.find() || mc.level == null || !mc.isSameThread()) {
+                    return;
+                }
+                Object list = ModUnderTest.staticCall("com.killer560.hub.puzzlesolvers.BlazeSolverFeature", "getOrderedBlazes");
+                if (!(list instanceof List<?> l) || l.isEmpty() || !(l.get(0) instanceof net.minecraft.world.entity.Entity e)) {
+                    return;
+                }
+                blocked = true;
+                net.minecraft.world.phys.Vec3 aim = e.position().add(0, -1.0, 0);
+                for (double eyeY : new double[] {1.27, 1.62}) {
+                    net.minecraft.world.phys.Vec3 eye = new net.minecraft.world.phys.Vec3(Integer.parseInt(m.group(1)) + 0.5,
+                            Integer.parseInt(m.group(2)) + 1 + eyeY, Integer.parseInt(m.group(3)) + 0.5);
+                    net.minecraft.core.BlockPos p = net.minecraft.core.BlockPos.containing(eye.add(aim.subtract(eye).normalize()));
+                    if (mc.level.getBlockState(p).isAir()) {
+                        mc.level.setBlock(p, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+                    }
+                }
+            };
+        }
+
         @Override
         void line(int t, String l) {
-            if (l.contains("[AutoPuzzles] Blaze: walking to ")) {
+            if (l.contains("[AutoPuzzles] Blaze: walking to ") && l.contains("instead of warping")) {
                 walks++;
             }
             if (l.contains("[AutoPuzzles] Blaze: walk ended - ")) {
@@ -46,6 +79,10 @@ public final class SimBlazeWalk1204Tests {
             String base = super.verdict(ctx, solvedAt);
             if (base != null) {
                 bad.add(base);
+            }
+            dev.testkit.gametest.LogTap.onModLine = null;
+            if (!blocked) {
+                bad.add("the auto never moved to a spot, so no line of fire was blocked - nothing was tested");
             }
             if (walks == 0) {
                 bad.add("Auto Blaze never walked to reposition (0 'walking to' lines): the feature did not act");
