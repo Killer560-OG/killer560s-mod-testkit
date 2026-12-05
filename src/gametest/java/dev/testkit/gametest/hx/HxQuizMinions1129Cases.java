@@ -84,7 +84,7 @@ final class HxQuizMinions1129Cases {
             c.hx().chat(ORUO + "One more question!");
             c.ctx().waitTicks(4);
             stashLines(c);
-            c.hx().chat("                  Question #3");
+            c.hx().chat("                  Question #2");
             c.hx().chat("                  " + unknown);
             c.hx().chat("    §6 ⓐ §a1");
             c.hx().chat("    §6 ⓑ §a2");
@@ -101,7 +101,7 @@ final class HxQuizMinions1129Cases {
                 }
                 Mod.staticCall(QUIZ, "shouldBlockClick", new net.minecraft.core.BlockPos(100, 70, 101), false);
             });
-            c.hx().chat(ORUO + "HxPlayer answered Question #3 correctly!");
+            c.hx().chat(ORUO + "HxPlayer answered Question #2 correctly!");
             c.waitUntil("the real question was learned", mc -> "2".equals(((Map<?, ?>) Mod.field(QUIZ, "LEARNED")).get(unknown)), 60);
             c.check(c.onClient(mc -> ((Map<?, ?>) Mod.field(QUIZ, "LEARNED")).keySet().stream().noneMatch(k -> String.valueOf(k).contains("stashed"))),
                     "the stash line was learned as a question");
