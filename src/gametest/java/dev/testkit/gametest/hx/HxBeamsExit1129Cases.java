@@ -219,6 +219,15 @@ final class HxBeamsExit1129Cases {
                         && mc.player.position().distanceTo(start) < 0.05
                         && Math.abs(mc.player.getXRot() - aim[1]) < 0.001f
                         && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-6, 200);
+                // GrimAC's resync of a refused block click of his (the hop's look is the one the server heard) can write the item
+                // the server thread still held, the AOTV, into his stick's slot (1 of 70 runs, 2 legs lost): not the mod's hop,
+                // so the slot is given again and counted.
+                if (c.onClient(mc -> !mc.player.getInventory().getItem(4).is(net.minecraft.world.item.Items.STICK))) {
+                    c.note("leg " + (leg + 1) + ": a server resync put the AOTV into his stick's slot; given again");
+                    c.hx().give(AOTV_SLOT, AOTV);
+                    c.hx().give(4, "minecraft:stick");
+                    c.ctx().waitTicks(3);
+                }
                 c.onClient(mc -> {
                     mc.player.getInventory().setSelectedSlot(4);
                     return null;
