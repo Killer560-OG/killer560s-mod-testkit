@@ -24,6 +24,7 @@ public final class SimBlazeWalk1204Tests {
         int stillAlive;
 
         boolean blocked;
+        boolean walking;
         final List<net.minecraft.core.BlockPos> stones = new ArrayList<>();
         final boolean mustWalk;
 
@@ -32,35 +33,31 @@ public final class SimBlazeWalk1204Tests {
         }
 
         /**
-         * The first time the auto moves to a standing spot for a shot, one stone goes into the client's world on the line
-         * from that spot to the blaze it is for, where a step of 0.45 block clears it: the spot has no clean shot and a step
-         * sideways has one.
+         * Each time the auto moves to a standing spot for a shot, until it has walked once, one stone goes into the client's
+         * world on the line from that spot to the blaze it is for, where a step of 0.45 block clears it: the spot has no
+         * clean shot and a step sideways has one. The last spot's stone goes when a new spot is chosen or a walk ends.
          */
         @Override
         void beforeAutoOn(ClientGameTestContext ctx) {
             java.util.regex.Pattern at = java.util.regex.Pattern.compile("Blaze: (?:moving to standing spot \\d+ (-?\\d+), (-?\\d+), (-?\\d+), which has a shot at '[^']*?(Blaze \\d+/\\d+)"
                     + "|no listed spot has a clean shot at '[^']*?(Blaze \\d+/\\d+)'.*? - moving to (-?\\d+), (-?\\d+), (-?\\d+))");
-            blocked = ctx.computeOnClient(mc -> {
-                if (mc.player == null || mc.level == null || !(ModUnderTest.staticCall("com.killer560.hub.puzzlesolvers.BlazeSolverFeature", "getOrderedBlazes") instanceof List<?> l0)
-                        || l0.isEmpty() || !(l0.get(0) instanceof net.minecraft.world.entity.Entity first)) {
-                    return false;
-                }
-                net.minecraft.core.BlockPos f = mc.player.blockPosition();
-                return place(mc, f.getX(), f.getY() - 1, f.getZ(), first.getBoundingBox().getCenter());
-            });
             dev.testkit.gametest.LogTap.onModLine = msg -> {
-                java.util.regex.Matcher m = at.matcher(msg);
                 net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-                if (!stones.isEmpty() && msg.contains("walk ended - ") && mc.level != null && mc.isSameThread()) {
-                    for (net.minecraft.core.BlockPos p : stones) {
-                        mc.level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
-                    }
-                    stones.clear();
+                if (mc.level == null || !mc.isSameThread()) {
                     return;
                 }
-                if (blocked || !m.find() || mc.level == null || !mc.isSameThread()) {
+                if (msg.contains("Blaze: walking to ")) {
+                    walking = true;
+                }
+                if (msg.contains("walk ended - ")) {
+                    clearStones(mc);
                     return;
                 }
+                java.util.regex.Matcher m = at.matcher(msg);
+                if (walking || !m.find()) {
+                    return;
+                }
+                clearStones(mc);
                 boolean listed = m.group(1) != null;
                 String name = listed ? m.group(4) : m.group(5);
                 int g = listed ? 1 : 6;
@@ -78,9 +75,16 @@ public final class SimBlazeWalk1204Tests {
                 if (e == null) {
                     return;
                 }
-                blocked = place(mc, Integer.parseInt(m.group(g)), Integer.parseInt(m.group(g + 1)), Integer.parseInt(m.group(g + 2)),
+                blocked |= place(mc, Integer.parseInt(m.group(g)), Integer.parseInt(m.group(g + 1)), Integer.parseInt(m.group(g + 2)),
                         e.getBoundingBox().getCenter());
             };
+        }
+
+        private void clearStones(net.minecraft.client.Minecraft mc) {
+            for (net.minecraft.core.BlockPos p : stones) {
+                mc.level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+            }
+            stones.clear();
         }
 
         /**
@@ -92,9 +96,11 @@ public final class SimBlazeWalk1204Tests {
             net.minecraft.world.phys.Vec3 sneak = new net.minecraft.world.phys.Vec3(x + 0.5, y + 1 + 1.27, z + 0.5);
             net.minecraft.world.phys.Vec3 dir = aim.subtract(stand).normalize();
             int[][] steps = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+            net.minecraft.core.BlockPos feet = new net.minecraft.core.BlockPos(x, y + 1, z);
             for (double t = 0.6; t < 4.0; t += 0.02) {
                 net.minecraft.core.BlockPos c = net.minecraft.core.BlockPos.containing(stand.add(dir.scale(t)));
-                if (!mc.level.getBlockState(c).isAir() || !crosses(stand, aim, c) || !crosses(sneak, aim, c)) {
+                if (c.equals(feet) || c.equals(feet.above()) // never inside his own body on the spot
+                        || !mc.level.getBlockState(c).isAir() || !crosses(stand, aim, c) || !crosses(sneak, aim, c)) {
                     continue;
                 }
                 for (int[] st : steps) {
