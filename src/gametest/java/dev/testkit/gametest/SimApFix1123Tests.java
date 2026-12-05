@@ -62,8 +62,10 @@ public class SimApFix1123Tests implements FabricClientGameTest {
      * from the nearest landing, 3+ blocks off.
      */
     private static final String SEALED = "1205-sim-ap-goback-sealed";
+    /** pitwarp-1205: a warp no look can land on (its block shut in before the run) is left after 60 held ticks, not at Route Stall. */
+    private static final String GIVEUP = "1205-sim-ap-aim-giveup";
     private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF, AFTER, UNKROT, WALK_NEAR,
-            SEALED);
+            SEALED, GIVEUP);
     /** The walk node of the last {@link #twoNodeRoute}. */
     private static BlockPos lastWalkNode;
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
@@ -204,6 +206,9 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         }
         if (Scenario.named(SEALED)) {
             sealedCase(ctx, used, 0);
+        }
+        if (Scenario.named(GIVEUP)) {
+            giveUpCase(ctx, used);
         }
         if (Scenario.named(UNKROT)) {
             unknownRotationCase(ctx, used);
@@ -625,30 +630,13 @@ public class SimApFix1123Tests implements FabricClientGameTest {
      * boom of a real route). Passes when #2 and #3 ran again, #4 began on its own block and the route finished twice.
      */
     private static void sealedCase(ClientGameTestContext ctx, Set<String> used, int tries) {
-        String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
-        int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
-                "currentRoom", new Class<?>[]{}, new Object[]{}));
-        String room = null;
-        JsonObject route = null;
-        List<SimAutoSecretTests.Room> rooms = ctx.computeOnClient(SimAutoSecretTests::readRooms);
-        rooms.sort((a, b) -> Integer.compare(b.unfound(), a.unfound()));
-        for (SimAutoSecretTests.Room r : rooms) {
-            if (!r.reachable() || r.id() == here || r.unfound() <= 0 || r.name().equals("Unknown") || r.name().equals(preBlood)
-                    || used.contains(r.name()) || !SimAutoSecretTests.pathsOut(r)
-                    || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(r.type())) {
-                continue;
-            }
-            route = ctx.computeOnClient(mc -> sealedRoute(r));
-            if (route != null) {
-                room = r.name();
-                break;
-            }
-        }
-        if (room == null) {
+        Map.Entry<String, JsonObject> pick = sealedPick(ctx, used);
+        if (pick == null) {
             row(SEALED, "FAIL|no reachable room on this floor fits the six-node route (try " + (tries + 1) + ")");
             return;
         }
-        used.add(room);
+        String room = pick.getKey();
+        JsonObject route = pick.getValue();
         BlockPos c = sealedNode;
         SimAutoSecretTests.writeRoutes(ctx, Map.of(room, route));
         long mark = LogTap.mark();
@@ -733,6 +721,73 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 + " before " + opened + ", go-back fired " + java.util.Arrays.toString(again) + " (want #2, #3, #4 only), #4"
                 + " began on its block " + onSpot + " time(s), off it " + offSpot + " (blocks off:" + began
                 + "), route finished " + finishes + " time(s)");
+    }
+
+    /** A room that fits {@link #sealedRoute} and its route (marked used), or null. */
+    private static Map.Entry<String, JsonObject> sealedPick(ClientGameTestContext ctx, Set<String> used) {
+        String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
+        int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
+                "currentRoom", new Class<?>[]{}, new Object[]{}));
+        List<SimAutoSecretTests.Room> rooms = ctx.computeOnClient(SimAutoSecretTests::readRooms);
+        rooms.sort((a, b) -> Integer.compare(b.unfound(), a.unfound()));
+        for (SimAutoSecretTests.Room r : rooms) {
+            if (!r.reachable() || r.id() == here || r.unfound() <= 0 || r.name().equals("Unknown") || r.name().equals(preBlood)
+                    || used.contains(r.name()) || !SimAutoSecretTests.pathsOut(r)
+                    || List.of("PUZZLE", "TRAP", "BLOOD", "ENTRANCE").contains(r.type())) {
+                continue;
+            }
+            JsonObject route = ctx.computeOnClient(mc -> sealedRoute(r));
+            if (route != null) {
+                used.add(r.name());
+                return Map.entry(r.name(), route);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * {@link #sealedRoute} with #4's block shut in its shell before the run, so #3's warp has no landing look from #2/#3's
+     * block. Passes when the route is left with "cannot aim its warp" 55-90 ticks after the hold began and #4 never fired;
+     * origin held until Route Stall (10 s here) or his click.
+     */
+    private static void giveUpCase(ClientGameTestContext ctx, Set<String> used) {
+        Map.Entry<String, JsonObject> pick = sealedPick(ctx, used);
+        if (pick == null) {
+            row(GIVEUP, "FAIL|no reachable room on this floor fits the six-node route");
+            return;
+        }
+        String room = pick.getKey();
+        BlockPos c = sealedNode;
+        shell(ctx, c, true);
+        SimAutoSecretTests.writeRoutes(ctx, Map.of(room, pick.getValue()));
+        long mark = LogTap.mark();
+        freshRun(ctx);
+        Boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "start"));
+        int held = -1;
+        int left = -1;
+        boolean stalled = false;
+        boolean fourFired = false;
+        for (int t = 0; t < 20 * 60 && left < 0 && !stalled && Boolean.TRUE.equals(started); t++) {
+            ctx.waitTicks(1);
+            for (String l : LogTap.since(mark)) {
+                if (held < 0 && l.contains("[AutoRoutes] Etherwarp (node #3): no look from")) {
+                    held = t;
+                }
+                if (left < 0 && l.contains("[AutoSecret] route " + room + ": a warp has had no landing look")) {
+                    left = t;
+                }
+                stalled |= l.contains("[AutoSecret] route " + room + " stalled");
+                fourFired |= l.contains("[AutoRoutes] Node #4 ROTATE finished");
+            }
+        }
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
+                new Object[]{"test over", true}));
+        shell(ctx, c, false);
+        int after = held >= 0 && left >= 0 ? left - held : -1;
+        boolean pass = Boolean.TRUE.equals(started) && held >= 0 && after >= 55 && after <= 90 && !fourFired && !stalled;
+        row(GIVEUP, (pass ? "PASS" : "FAIL") + "|route in " + room + ", #4 shut in on " + c.toShortString() + ": started "
+                + started + ", #3's warp held at tick " + held + ", route left for no landing look at tick " + left + " ("
+                + after + " ticks after the hold, want 55-90), stalled instead " + stalled + ", #4 fired " + fourFired);
     }
 
     /** {@link #sealedCase}'s route; null when the room's main tile does not fit it. Client thread. */
