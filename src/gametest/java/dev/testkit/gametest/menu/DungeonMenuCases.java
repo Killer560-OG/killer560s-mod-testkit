@@ -22,6 +22,7 @@ final class DungeonMenuCases {
         MenuSuite.test(s, "232-menu-spiritleap-overlay-key", DungeonMenuCases::spiritLeap);
         MenuSuite.test(s, "233-menu-fastleap-leap", DungeonMenuCases::fastLeap);
         FastLeapFix1103Cases.register(s);
+        LeapClassCmd1130Cases.register(s);
         MenuSuite.test(s, "234-menu-dungeonclass-select", DungeonMenuCases::classSelect);
         // 1077-menu-class-overlay-editor removed with the Class Selection Overlay (mod doc-small-1101, 2026-11-01).
         MenuSuite.test(s, "235-menu-partyfinder", DungeonMenuCases::partyFinder);
@@ -104,7 +105,7 @@ final class DungeonMenuCases {
                 long closes = c.events("container.close").stream()
                         .filter(e -> e.get("containerId").getAsInt() == id).count();
                 c.check(closes == 0, "a legit jar closed the secret chest (" + closes + " close event(s))");
-                c.note("legit jar: in F7 the 'Chest' opened and stayed open with Auto Close Chest forced ON");
+                c.skipLegit("legit jar: in F7 the 'Chest' opened and stayed open with Auto Close Chest forced ON");
                 return;
             }
             c.waitUntil("the server to get a close for container " + id, mc -> c.events("container.close").stream()
@@ -125,7 +126,7 @@ final class DungeonMenuCases {
     static void autoCloseChestMoving(Session c, String mode) throws Exception {
         MenuKit.reset(c);
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Close Chest is cheat-only");
+            c.skipLegit("legit jar: Auto Close Chest is cheat-only");
             return;
         }
         var in = c.ctx().getInput();
@@ -196,7 +197,7 @@ final class DungeonMenuCases {
             boolean on = c.onClient(mc -> (Boolean) Mod.get("fastleap.FastLeapConfig", "isEnabled"));
             if (!MenuKit.cheat()) {
                 c.check(!on, "legit jar: FastLeapConfig.isEnabled() is true");
-                c.note("legit jar: Fast Leap getter reads false with the setting on (cheat-only)");
+                c.skipLegit("legit jar: Fast Leap getter reads false with the setting on (cheat-only)");
                 return;
             }
             c.ctx().runOnClient(mc -> Mod.staticCall("fastleap.LeapManager", "leap", "Bob", false, false, false));

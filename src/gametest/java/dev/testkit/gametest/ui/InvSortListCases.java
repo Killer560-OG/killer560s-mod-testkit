@@ -57,7 +57,7 @@ final class InvSortListCases {
                 var d = net.fabricmc.fabric.impl.command.client.ClientCommandInternals.getActiveDispatcher();
                 return d != null && d.getRoot().getChild("invsort") != null;
             });
-            c.note("legit jar: /invsort registered " + root);
+            c.skipLegit("legit jar: /invsort registered " + root);
             c.check(!root, "the legit jar registers /invsort");
             return;
         }

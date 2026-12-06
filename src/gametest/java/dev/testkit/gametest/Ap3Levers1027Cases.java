@@ -19,8 +19,8 @@ import static dev.testkit.gametest.Ap3RuntimeTests.onClient;
  * to make it get levers without actually looking at them?"). RSA's Secret Aura does exactly this (it sends the block
  * click with a hit on the box and never rotates). Each case stands him 2 blocks from a lever at eye height, turns him
  * (server tp) so his look is {@code off} degrees of yaw away from the lever, and sends one block click on the lever's
- * face nearest the eye - the packet a no-turn aura sends - through the game mode, so the lever really toggles. Recorded,
- * not judged (testExpectingFlags): the report's flag lines are the measurement. 0 degrees is the control.
+ * face nearest the eye - the packet a no-turn aura sends - through the game mode, so the lever really toggles. Judged (1201 tkfix): a lever that toggled
+ * with no turn packet on the wire, or a click GrimAC flagged; the report's flag lines are still the measurement. 0 degrees is the control.
  */
 final class Ap3Levers1027Cases {
 
@@ -53,6 +53,7 @@ final class Ap3Levers1027Cases {
         c.server().command(String.format(Locale.ROOT, "tp @p %.2f %d %.2f %.1f 0", LANE_X0 + 0.5, FLOOR + 1, z, yaw));
         c.server().sync(20);
         ctx.waitTicks(20);
+        ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
         Object[] r = onClient(ctx, mc -> {
             Vec3 eye = mc.player.getEyePosition();
             var shape = mc.level.getBlockState(lever).getShape(mc.level, lever);
@@ -73,7 +74,21 @@ final class Ap3Levers1027Cases {
             var st = mc.level.getBlockState(lever);
             return st.getBlock() instanceof LeverBlock && st.getValue(LeverBlock.POWERED);
         });
-        c.note("look " + off + " degrees off the lever: " + r[1] + "; lever powered after the click: " + powered);
+        var wire = ctx.computeOnClient(mc -> dev.testkit.harness.WireCapture.snapshot());
+        ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+        long clicks = wire.stream().filter(w -> w.className().contains("UseItemOnPacket")).count();
+        long turns = wire.stream().filter(w -> w.className().contains("MovePlayerPacket$Rot") || w.className().contains("MovePlayerPacket$PosRot")).count();
+        int flagged = c.scenario().flags().size();
+        c.note("look " + off + " degrees off the lever: " + r[1] + "; lever powered after the click: " + powered
+                + "; block clicks on the wire " + clicks + ", turn packets " + turns + ", flag lines " + flagged);
+        c.check((Boolean) r[0], "the lever had no surface to click: " + r[1]);
+        c.check(clicks == 1, "expected exactly one block click on the wire, saw " + clicks);
+        c.check(turns == 0, "the no-turn click sent " + turns + " rotation packet(s): it turned");
+        // The click is judged one way or the other: the lever toggled, or GrimAC flagged (and may cancel) a click this far off.
+        c.check(powered || flagged > 0, "the lever did not toggle and nothing flagged the click at " + off + " degrees");
+        if (off == 0) {
+            c.check(powered && flagged == 0, "the control (looking at the lever) must toggle it cleanly: powered " + powered + ", flags " + flagged);
+        }
         c.server().command(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", lever.getX(), FLOOR + 1, zc,
                 post.getX(), FLOOR + 3, zc));
         // A click this far off draws RotationPlace on purpose; drain GrimAC's buffer so the cases after it are judged clean.

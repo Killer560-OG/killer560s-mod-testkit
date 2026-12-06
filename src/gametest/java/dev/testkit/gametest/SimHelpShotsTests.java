@@ -28,7 +28,7 @@ public class SimHelpShotsTests implements FabricClientGameTest {
 
     static final String NAME = "1118-sim-help-shots";
     private static final String SCREEN = "com.killer560.hub.roomsim.SimHelpScreen";
-    private static final Path DIR = Path.of(System.getenv().getOrDefault("KM_SHOTS_DIR", "C:/Users/Hunter/killer560s-mod-logs/simhelp-polish-1119"));
+    private static final Path DIR = Path.of(System.getenv().getOrDefault("KM_SHOTS_DIR", dev.testkit.gametest.Machine.logs("simhelp-polish-1119").toString()));
 
     @Override
     public void runTest(ClientGameTestContext ctx) {

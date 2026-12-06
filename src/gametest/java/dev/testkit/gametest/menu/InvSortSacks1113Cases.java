@@ -49,7 +49,7 @@ final class InvSortSacks1113Cases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: the sorter is cheat-only");
+            c.skipLegit("legit jar: the sorter is cheat-only");
             return;
         }
         Path p = c.onClient(mc -> (Path) Mod.field(ISC, "CONFIG_PATH"));

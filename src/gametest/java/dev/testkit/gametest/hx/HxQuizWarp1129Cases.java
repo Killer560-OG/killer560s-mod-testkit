@@ -18,7 +18,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * warp's ticks. GrimAC (default and experimental checkouts) must stay silent, and the warp's use_item must go out (the wire)
  * and land (the server's etherwarp count).
  * <ul>
- *   <li>1129-hx-quizwarp-same-use: his real right click (SameTick USE_CLICK) in the warp's ticks.</li>
+ *   <li>1129-hx-quizwarp-same-use: his real right click (SameTick USE_CLICK) in the warp's ticks; none of his goes with
+ *       the AOTV in hand (etherpath-click-1129).</li>
  *   <li>1129-hx-quizwarp-same-swap: his hotbar scroll in the warp's ticks.</li>
  *   <li>1129-hx-quizwarp-same-again: the warp asked twice in one tick (the retry landing on a warp already going).</li>
  * </ul>
@@ -31,6 +32,8 @@ final class HxQuizWarp1129Cases {
             + "tuned_transmission:4},unbreakable={}]";
     /** use_item packets sent with the AOTV in hand, from the wire tap. */
     private static volatile int aotvUses;
+    /** Of those, the ones on his level look (the warp's hops look down onto the floor): his click rode the warp item. */
+    private static volatile int aotvLevelUses;
     private static java.util.function.Consumer<Packet<?>> prevTap;
 
     private HxQuizWarp1129Cases() {
@@ -48,7 +51,7 @@ final class HxQuizWarp1129Cases {
 
     private static void same(Session c, String a) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: the Dungeons Autopilot is cheat-only");
+            c.skipLegit("legit jar: the Dungeons Autopilot is cheat-only");
             return;
         }
         SameTick.Act act = switch (a) {
@@ -62,12 +65,16 @@ final class HxQuizWarp1129Cases {
             int warps0 = warps(c);
             c.onClient(mc -> {
                 aotvUses = 0;
+                aotvLevelUses = 0;
                 prevTap = dev.testkit.harness.PacketTrace.tap;
                 dev.testkit.harness.PacketTrace.tap = p -> {
                     if (prevTap != null) prevTap.accept(p);
-                    if (p instanceof ServerboundUseItemPacket && mc.player != null
+                    if (p instanceof ServerboundUseItemPacket u && mc.player != null
                             && mc.player.getMainHandItem().is(net.minecraft.world.item.Items.DIAMOND_SHOVEL)) {
                         aotvUses++;
+                        if (dev.testkit.compat.McPackets.useItemXRot(u) == 0f) {
+                            aotvLevelUses++;
+                        }
                     }
                 };
                 return null;
@@ -98,9 +105,14 @@ final class HxQuizWarp1129Cases {
             int landed = warps(c) - warps0;
             int uses = aotvUses;
             c.note(String.format(java.util.Locale.US, "quiz warp %s: %d leg(s) asked, %d AOTV use_item(s) on the wire, %d warp(s)"
-                    + " landed on the server", a, legs, uses, landed));
+                    + " landed on the server, %d on his level look", a, legs, uses, landed, aotvLevelUses));
             c.check(uses >= 3, "only " + uses + " AOTV use_item(s) went out (nothing tested)");
             c.check(landed >= 3, "only " + landed + " warp(s) landed on the server");
+            // His clicks never ride the warp item (etherpath-click-1129: on fe2b96797 115 AOTV uses went for 12 legs and
+            // 27 warps landed, his right clicks as Instant Transmissions with the AOTV left in hand).
+            c.check(aotvLevelUses == 0, aotvLevelUses + " use(s) went with the AOTV in hand on his level look (his click"
+                    + " rode the warp item)");
+            c.check(landed <= legs + 1, landed + " warps landed for " + legs + " leg(s) (his clicks warped him)");
             if (st != null) {
                 SameTick.judge(c, st, "quiz warp", SameTick.Expect.ACTED);
                 st = null;

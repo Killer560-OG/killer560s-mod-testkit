@@ -145,7 +145,7 @@ final class AnvilCases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: covered by 297");
+            c.skipLegit("legit jar: covered by 297");
             return;
         }
         Object protectCfg = c.onClient(mc -> Mod.cfg("itemprotect.ItemProtectConfig"));
@@ -223,7 +223,7 @@ final class AnvilCases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: covered by 297");
+            c.skipLegit("legit jar: covered by 297");
             return;
         }
         try (MenuKit.Cfg cfg = on(c)) {
@@ -270,7 +270,7 @@ final class AnvilCases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: covered by 297");
+            c.skipLegit("legit jar: covered by 297");
             return;
         }
         try (MenuKit.Cfg cfg = on(c)) {
@@ -296,7 +296,7 @@ final class AnvilCases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: covered by 297");
+            c.skipLegit("legit jar: covered by 297");
             return;
         }
         try (MenuKit.Cfg cfg = on(c)) {
@@ -328,7 +328,7 @@ final class AnvilCases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: covered by 297");
+            c.skipLegit("legit jar: covered by 297");
             return;
         }
         try (MenuKit.Cfg cfg = on(c)) {
@@ -363,7 +363,7 @@ final class AnvilCases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: covered by 297");
+            c.skipLegit("legit jar: covered by 297");
             return;
         }
         try (MenuKit.Cfg cfg = on(c)) {
@@ -390,7 +390,7 @@ final class AnvilCases {
     /** 1123: every enchant id in the bundled Bazaar list is in Auto Anvil's table or its NO_COMBINE set. */
     static void tableComplete(Session c) throws Exception {
         if (!MenuKit.cheat()) {
-            c.note("legit jar: covered by 297");
+            c.skipLegit("legit jar: covered by 297");
             return;
         }
         List<String> missing = new ArrayList<>();
@@ -423,7 +423,7 @@ final class AnvilCases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: covered by 297");
+            c.skipLegit("legit jar: covered by 297");
             return;
         }
         try (MenuKit.Cfg cfg = on(c)) {

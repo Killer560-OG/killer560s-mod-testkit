@@ -112,7 +112,7 @@ final class TermFeatACases {
     static void order(Session c, String order) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Terminals is cheat-only");
+            c.skipLegit("legit jar: Auto Terminals is cheat-only");
             return;
         }
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
@@ -168,7 +168,7 @@ final class TermFeatACases {
     static void queue(Session c, TerminalCases.Spec spec, boolean sameTick, boolean solverOn) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Queue Terms is cheat-only");
+            c.skipLegit("legit jar: Queue Terms is cheat-only");
             return;
         }
         WireCapture.describe = p -> p.getClass().getSimpleName();

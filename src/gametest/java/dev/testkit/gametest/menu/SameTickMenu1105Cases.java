@@ -44,11 +44,11 @@ final class SameTickMenu1105Cases {
         MenuSuite.test(s, "1105-same-invsort-click", SameTickMenu1105Cases::invSort);
     }
 
-    private static SameTick start(Session c) {
+    static SameTick start(Session c) {
         return c.onClient(mc -> SameTick.start(SameTick.Act.SCREEN_CLICK, 1, p -> p instanceof ServerboundContainerClickPacket, 4, 5));
     }
 
-    private static void stop(Session c, SameTick st) {
+    static void stop(Session c, SameTick st) {
         if (st != null) {
             c.onClient(mc -> {
                 st.close();
@@ -63,7 +63,7 @@ final class SameTickMenu1105Cases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Sell does not exist");
+            c.skipLegit("legit jar: Auto Sell does not exist");
             return;
         }
         Object cfgObj = c.onClient(mc -> Mod.cfg(SELL));
@@ -101,7 +101,7 @@ final class SameTickMenu1105Cases {
     static void autoTerm(Session c, boolean block, boolean solverOn) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Terminals does not exist");
+            c.skipLegit("legit jar: Auto Terminals does not exist");
             return;
         }
         TerminalCases.Spec spec = TerminalCases.SPECS.get(2); // Numbers
@@ -146,7 +146,7 @@ final class SameTickMenu1105Cases {
         MenuKit.reset(c);
         InventoryCases.clearInv(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: the sorter's start needs the cheat build");
+            c.skipLegit("legit jar: the sorter's start needs the cheat build");
             return;
         }
         SameTick st = null;

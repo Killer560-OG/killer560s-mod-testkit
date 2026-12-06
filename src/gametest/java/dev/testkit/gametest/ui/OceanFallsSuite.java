@@ -308,7 +308,7 @@ public class OceanFallsSuite implements FabricClientGameTest {
 
     static void video(UiCase c) throws Exception {
         if (!System.getProperty("testkit.scenario", "").contains("1693")) {
-            c.note("skipped: the video only runs when 1693 is named");
+            c.skipCase("the video only runs when 1693 is named");
             return;
         }
         around(c, true, () -> {

@@ -130,7 +130,7 @@ final class ExperimentCases {
      */
     static void powerupSecondClick(Session c) throws Exception {
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
+            c.skipLegit("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
             return;
         }
         Played p = play(c, board(book(P6), powerup(), book(S5), book(P6), book(S5), xp(XP), xp(XP)), 20, false, false, false);
@@ -150,7 +150,7 @@ final class ExperimentCases {
      */
     static void clicksFreeSpace(Session c) throws Exception {
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
+            c.skipLegit("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
             return;
         }
         Played p = play(c, board(book(P6), clicksPowerup(3), book(P6), book(S5), book(S5)), 20, false, false, false);
@@ -168,7 +168,7 @@ final class ExperimentCases {
      */
     static void powerupIntoPowerup(Session c) throws Exception {
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
+            c.skipLegit("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
             return;
         }
         Played p = play(c, board(book(P6), clicksPowerup(3), powerup(), book(S5), book(P6), book(S5), book("Growth V"),
@@ -190,7 +190,7 @@ final class ExperimentCases {
      */
     static void instantFindStack(Session c) throws Exception {
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
+            c.skipLegit("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
             return;
         }
         Played one = play(c, board(powerup(), powerup(), book(P6), book(S5), book(P6), book(S5), xp(XP), xp(XP)), 20, false, false, false);
@@ -285,7 +285,7 @@ final class ExperimentCases {
      */
     static void deducePartner(Session c) throws Exception {
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
+            c.skipLegit("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
             return;
         }
         com.google.gson.JsonArray layout = board(xp(XP), book(P6), xp(XP), book(P6));
@@ -309,7 +309,7 @@ final class ExperimentCases {
      */
     static void deducePowerup(Session c) throws Exception {
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
+            c.skipLegit("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
             return;
         }
         Played one = play(c, board(book(P6), book(S5), xp(XP), book(P6), book(S5), xp(XP), powerup()), 10, true, false, false);
@@ -334,7 +334,7 @@ final class ExperimentCases {
      */
     static void t7Search(Session c) throws Exception {
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
+            c.skipLegit("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
             return;
         }
         String p7 = "Power VII";
@@ -370,7 +370,7 @@ final class ExperimentCases {
      */
     static void priority(Session c) throws Exception {
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
+            c.skipLegit("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
             return;
         }
         com.google.gson.JsonArray layout = board(xp(X100), grand(), book(P6), xp(X100), book(S5), grand(), book(P6), book(S5));
@@ -391,7 +391,7 @@ final class ExperimentCases {
      */
     static void endOrder(Session c) throws Exception {
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
+            c.skipLegit("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
             return;
         }
         Played all = play(c, board(xp(X100), grand(), book(P6), xp(X100), book(S5), grand(), book(P6), book(S5)), 30, false, true, false);
@@ -459,7 +459,7 @@ final class ExperimentCases {
     static void superpairsSkips(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto E-Table clicks nothing, so there is nothing to skip (223-225 cover the no-click check)");
+            c.skipLegit("legit jar: Auto E-Table clicks nothing, so there is nothing to skip (223-225 cover the no-click check)");
             return;
         }
         List<String> problems = new ArrayList<>();
@@ -595,7 +595,7 @@ final class ExperimentCases {
     static void serumSkip(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto E-Table clicks nothing, so there is nothing to skip");
+            c.skipLegit("legit jar: Auto E-Table clicks nothing, so there is nothing to skip");
             return;
         }
         List<String> problems = new ArrayList<>();
@@ -829,7 +829,7 @@ final class ExperimentCases {
                 c.ctx().waitTicks(160);
                 int clicks = c.events("container.click").size();
                 c.check(clicks == 0, "legit jar sent " + clicks + " experiment click(s) with Auto E-Table on and armed");
-                c.note("legit jar: Auto E-Table set ON + armed, getter " + on + ", 0 clicks in 160 ticks of " + game);
+                c.skipLegit("legit jar: Auto E-Table set ON + armed, getter " + on + ", 0 clicks in 160 ticks of " + game);
                 return;
             }
             c.check(on, "cheat jar: isAutonomousMode() is false after setAutonomousMode(true)");
@@ -859,7 +859,7 @@ final class ExperimentCases {
         MenuKit.reset(c);
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c); AutoCloseable armed = autoConfig(c, cfg)) {
             if (!MenuKit.cheat()) {
-                c.note("legit jar: Auto E-Table is cheat-only (223/224 cover the no-click check)");
+                c.skipLegit("legit jar: Auto E-Table is cheat-only (223/224 cover the no-click check)");
                 return;
             }
             final int target = 3;
@@ -951,7 +951,7 @@ final class ExperimentCases {
      *  every tier's state written in one log line. */
     static void superpairsStakes(Session c) throws Exception {
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto E-Table's stakes pick is cheat-only");
+            c.skipLegit("legit jar: Auto E-Table's stakes pick is cheat-only");
             return;
         }
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c); AutoCloseable armed = autoConfig(c, cfg)) {
@@ -1025,7 +1025,7 @@ final class ExperimentCases {
             // game; it has its own case (228). Off here, or this loop waits on a Pets menu that never opens.
             cfg.set(CONFIG, "ProfitTrackerEnabled", true).set(CONFIG, "AutoSwapGuardianPet", false);
             if (!MenuKit.cheat()) {
-                c.note("legit jar: the navigate/claim loop is cheat-only (covered by 223-225's no-click check)");
+                c.skipLegit("legit jar: the navigate/claim loop is cheat-only (covered by 223-225's no-click check)");
                 return;
             }
             c.ctx().runOnClient(mc -> Mod.staticCall(PROFIT, "reset"));
@@ -1057,7 +1057,7 @@ final class ExperimentCases {
     static void guardianSwap(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: the Guardian swap is part of Auto E-Table, cheat-only");
+            c.skipLegit("legit jar: the Guardian swap is part of Auto E-Table, cheat-only");
             return;
         }
         JsonObject pets = MenuKit.obj("{\"title\":\"Pets\",\"rows\":6,\"fill\":true,\"slots\":{"

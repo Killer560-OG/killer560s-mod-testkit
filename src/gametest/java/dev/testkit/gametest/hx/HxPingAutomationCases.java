@@ -458,7 +458,7 @@ final class HxPingAutomationCases {
 
     private static void autoDebuff(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Auto Debuff");
+            c.skipLegit("legit jar: no Auto Debuff");
             return;
         }
         try (HxKit.Settings off = allOff(c);
@@ -483,7 +483,7 @@ final class HxPingAutomationCases {
 
     private static void autoRoutes(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no Auto Routes");
+            c.skipLegit("legit jar: no Auto Routes");
             return;
         }
         try (HxKit.Settings off = allOff(c);
@@ -498,7 +498,7 @@ final class HxPingAutomationCases {
 
     private static void ap3(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: no AP3");
+            c.skipLegit("legit jar: no AP3");
             return;
         }
         try (HxKit.Settings off = allOff(c);

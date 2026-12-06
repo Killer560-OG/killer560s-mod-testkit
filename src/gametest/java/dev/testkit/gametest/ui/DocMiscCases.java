@@ -55,7 +55,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 final class DocMiscCases {
 
-    private static final Path SHOTS = Path.of("C:/Users/Hunter/OneDrive/Desktop/Mod Screenshots/Misc (2026-10-13)");
+    private static final Path SHOTS = dev.testkit.gametest.Machine.shotsDir("misc");
     private static final String SB = "scoreboard.CustomScoreboardConfig";
     private static final String ICFG = "inventorytheme.InventoryThemeConfig";
     private static final String PS = "playerstats.PlayerStatsConfig";

@@ -183,8 +183,8 @@ final class ModsScreenCases {
                     return "the title screen has " + mods.size() + " Mods buttons, want 1";
                 }
                 List<AbstractWidget> settings = named(McCompat.screen(mc), "Mod Settings");
-                if (settings.size() == 1 && mods.get(0).getY() <= settings.get(0).getY()) {
-                    return "Mods is not under Mod Settings";
+                if (settings.size() == 1 && mods.get(0).getY() >= settings.get(0).getY()) {
+                    return "Mods is not above Mod Settings";
                 }
                 ModScreenDriver.press(mods.get(0));
                 return isMods(McCompat.screen(mc)) ? null : "pressing Mods opened " + McCompat.screen(mc);

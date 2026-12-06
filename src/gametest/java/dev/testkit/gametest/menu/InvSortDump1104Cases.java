@@ -84,7 +84,7 @@ final class InvSortDump1104Cases {
 
     private static boolean legit(Session c) {
         if (!MenuKit.cheat()) {
-            c.note("legit jar: the sorter is cheat-only (InvSortDump class present " + Mod.has(DUMP) + ")");
+            c.skipLegit("legit jar: the sorter is cheat-only (InvSortDump class present " + Mod.has(DUMP) + ")");
             return true;
         }
         return false;
