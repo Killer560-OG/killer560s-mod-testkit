@@ -5570,7 +5570,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (menu) {
                 ctx.runOnClient(mc -> ModScreenOpen.open(mc, ModScreenOpen.Which.MENU));
             }
-            holder[0] = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, hits ? 3 : 1,
+            holder[0] = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4));
             st = holder[0];
             Vec3 landed = waitLanded(ctx, end[0], end[1], 400);
