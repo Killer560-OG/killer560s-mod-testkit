@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T09:24:48",
- "modSource": "lane-tworest-1203b",
- "modGitSha": "ec252795da3d470d688ddd120005f8b6afbb18db",
+ "generatedAt": "2026-12-06T09:46:34",
+ "modSource": "lane-breakertrigger-1206",
+ "modGitSha": "9d9239b11b9d2d9ae7cdd5f28686f36cdd204389",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
