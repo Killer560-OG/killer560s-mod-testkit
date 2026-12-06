@@ -75,6 +75,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxFlagHuntB1110Cases.register(s);
                     // Secret Aura after a teleport landing (tickledger-1127), own block.
                     HxTickLedger1127Cases.register(s);
+                    LeverReachAuraAct1202Cases.register(s);
                     // Player Cosmetics names: fade, tab, nametag height, own name in F5 (811-818, branch
                     // nt-cosmetic-names), own block.
                     HxCosmeticNameCases.register(s);
@@ -262,6 +263,8 @@ public class HxSuite implements FabricClientGameTest {
                     // 1103-kickrejoin-*: Kick Rejoin Timer (mod kickhub-1103).
                     HxKickRejoin1103Cases.register(s);
                     HxRejoin1111Cases.register(s);
+                    // mod m3splits-1205: the floor holds through the M3 Guardians sidebar (1205-hx-m3-guardians-floor).
+                    HxM3Floor1205Cases.register(s);
                     // mod chport-1104: the Mining features pulled from staging-mining-3 (2026-11-04).
                     s.register20(HxMining3Cases::register);
                     // mod glacitecomm-c-1114: the Glacite Mineshafts card (1114-mineshaft-*).

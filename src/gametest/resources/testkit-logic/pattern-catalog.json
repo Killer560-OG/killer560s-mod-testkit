@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T19:21:37",
- "modSource": "lane-s4termwalk-1205",
- "modGitSha": "73d4a057faab361abfef3a78c6cb8c2ed35833d8",
+ "generatedAt": "2026-12-05T21:13:08",
+ "modSource": "lane-acyellow-1205",
+ "modGitSha": "c72c7ceee748fa766d416154b5d2f20a0df834e5",
  "modSourceDirty": false,
  "count": 1014,
  "byKind": {
@@ -11203,7 +11203,7 @@
    "field": "KEYS_LINE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/secrets/DungeonState.java",
-   "line": 247,
+   "line": 268,
    "regex": "^Keys: \\S ([✗✓]) \\S (\\d{1,2})x$",
    "flags": null,
    "kind": "field",
