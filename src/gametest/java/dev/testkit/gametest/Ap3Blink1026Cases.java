@@ -46,6 +46,9 @@ final class Ap3Blink1026Cases {
     static void register(Session s) {
         s.test("1026-ap3-blink-3", c -> chargeRelease(c, 3, new int[]{3}, false));
         s.test("1026-ap3-blink-max", c -> chargeRelease(c, 0, new int[]{0}, true));
+        // blinkbreak-1205: on Hypixel (forced) a charge node of 20, and one with no number at Charge Ticks 20, bank 18.
+        s.test("1205-ap3-blink-hypcap-20", c -> hypCap(c, 20));
+        s.test("1205-ap3-blink-hypcap-max", c -> hypCap(c, 0));
         s.test("1026-ap3-blink-split", c -> chargeRelease(c, 10, new int[]{4, 6}, true));
         // 1026-ap3-blink-off: Blink off now makes the node invisible (killer560 2026-11-09), see Ap3BlinkOff1109Cases.
         s.test("1026-ap3-blink-off", c -> Ap3BlinkOff1109Cases.run(c));
@@ -312,6 +315,39 @@ final class Ap3Blink1026Cases {
      * @param releases    each release node's number in order, 0 = none (all)
      * @param keyBound    his Charge key bound (to V, never pressed) instead of unbound
      */
+    /** Hypixel's bank limit (mod blinkbreak-1205, BlinkCharge.HYPIXEL_MAX_TICKS), 0 = not forced. */
+    private static int hypLimit;
+
+    private static void hypCap(Session c, int chargeTicks) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: AP3 Blink is cheat-only");
+            return;
+        }
+        Object max = onClient(c.ctx(), mc -> {
+            try {
+                return Mod.field(CHARGE, "HYPIXEL_MAX_TICKS");
+            } catch (Throwable e) {
+                return null;
+            }
+        });
+        c.check(max != null, "the jar has no BlinkCharge.HYPIXEL_MAX_TICKS: a 20-tick charge banks 20 on Hypixel, where "
+                + "it is pulled back (before blinkbreak-1205)");
+        hypLimit = ((Number) max).intValue();
+        onClient(c.ctx(), mc -> {
+            Mod.setField(CHARGE, "hypixelForTest", Boolean.TRUE);
+            return null;
+        });
+        try {
+            chargeRelease(c, chargeTicks, new int[]{0}, true);
+        } finally {
+            hypLimit = 0;
+            onClient(c.ctx(), mc -> {
+                Mod.setField(CHARGE, "hypixelForTest", null);
+                return null;
+            });
+        }
+    }
+
     private static void chargeRelease(Session c, int chargeTicks, int[] releases, boolean keyBound) {
         ClientGameTestContext ctx = c.ctx();
         double z = Ap3RuntimeTests.lane();
@@ -364,6 +400,9 @@ final class Ap3Blink1026Cases {
             Ap3RuntimeTests.walkIntoRun(c, z, run, chain.toArray());
             int t = 0;
             int chargeTarget = chargeTicks > 0 ? chargeTicks : 20;
+            if (hypLimit > 0) {
+                chargeTarget = Math.min(chargeTarget, hypLimit);
+            }
             boolean done = false;
             for (; t < 400 && !done; t++) {
                 ctx.waitTick();
