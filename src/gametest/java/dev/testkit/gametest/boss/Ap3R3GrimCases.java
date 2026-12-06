@@ -37,10 +37,21 @@ import java.util.zip.GZIPInputStream;
  * or attack into the route's ticks ({@link SameTick}, the feature = the Breaker's digs of the route's picks); "twice" runs the
  * whole route again at once. GrimAC must stay silent on default and experimental (Burst's MultiBreak* on experimental is the
  * owner's exception, nothing else).
+ *
+ * <p>1206-boss-ap3r2-*: the same for route 2, Maxor's spawn to the right crystal pad with its 5 Breaker picks
+ * ({@code r2live.route + .picks}, {@code arena-fills-r2.txt.gz}); it must stop on the pad inside 60 ticks.
  */
 final class Ap3R3GrimCases {
 
-    private static final String ROUTE = System.getProperty("testkit.ap3r3.route", "r3live");
+    /** One route: its fixtures, where it starts and must end, and what counts as falling off or as the Breaker acting. */
+    private record Spec(String prefix, String route, String fills, int[] area, double[] start, float yaw, double[] end,
+                        double endR, double endDy, double fellY, int minDigs, int maxTicks, boolean crystalStart) {
+    }
+
+    private static final Spec R3 = new Spec("1203-boss-ap3r3-", System.getProperty("testkit.ap3r3.route", "r3live"), "arena-fills.txt.gz",
+            new int[]{-8, 30, 62, 105}, new double[]{51.8, 224.0, 40.8}, -90f, new double[]{-1.7, 120.0, 77.5}, 1.7, 1.6, 112, 40, 450, true);
+    private static final Spec R2 = new Spec("1206-boss-ap3r2-", "r2live", "arena-fills-r2.txt.gz",
+            new int[]{42, 8, 80, 49}, new double[]{73.5, 221.0, 14.5}, 0f, new double[]{51.8, 224.0, 40.8}, 0.6, 0.3, 219, 4, 60, false);
     private static final String RES = "/testkit-fixtures/sim-ap3r3/";
     private static final String DX = "dungeonextras.DungeonExtrasConfig";
     /** His Breaker Aura runs Burst Multi Break (owner exception: flags newest Grim, the label says so): every run has it on; KM_AP3R3_BURST=0 runs the aimed Breaker with the picks dug beforehand (a control). */
@@ -48,25 +59,25 @@ final class Ap3R3GrimCases {
      *  when the refused dig was the block he stands on: the zero-ping prediction drops him a hair, the server puts the block back). */
     private static final Predicate<String> BURST_FLAG = l -> l.contains("MultiBreak") || l.contains("RotationBreak") || l.contains("Simulation") || l.contains("GroundSpoof");
     private static final boolean EXP_BURST = !"0".equals(System.getenv("KM_AP3R3_BURST"));
-    private static final double[] START = {51.8, 224.0, 40.8};
-    private static final double[] END = {-1.7, 120.0, 77.5};
 
     private Ap3R3GrimCases() {
     }
 
     static void register(Session s) {
-        for (SameTick.Act a : new SameTick.Act[]{null, SameTick.Act.USE, SameTick.Act.SWAP, SameTick.Act.TP}) {
-            String name = "1203-boss-ap3r3-" + (a == null ? "grim" : "same-" + a.name().toLowerCase(Locale.ROOT));
-            add(s, name, c -> run(c, a, 1));
+        for (Spec spec : new Spec[]{R3, R2}) {
+            for (SameTick.Act a : new SameTick.Act[]{null, SameTick.Act.USE, SameTick.Act.SWAP, SameTick.Act.TP}) {
+                String name = spec.prefix + (a == null ? "grim" : "same-" + a.name().toLowerCase(Locale.ROOT));
+                add(s, name, c -> run(c, spec, a, 1));
+            }
+            add(s, spec.prefix + "twice", c -> run(c, spec, null, 2));
         }
-        add(s, "1203-boss-ap3r3-twice", c -> run(c, null, 2));
     }
 
     private static void add(Session s, String name, Session.Case body) {
         if (Mod.isCheat()) {
             s.test(name, body);
         } else {
-            s.shelved(name, "AP3 route 3 with the Breaker Aura is a cheat-build feature", body);
+            s.shelved(name, "an AP3 route with the Breaker Aura is a cheat-build feature", body);
         }
     }
 
@@ -131,9 +142,9 @@ final class Ap3R3GrimCases {
     }
 
     /** One run of the route from the crystal spot; returns the tick it arrived at (-1 = never) and fills the notes. */
-    private static void run(Session c, SameTick.Act act, int times) throws Exception {
+    private static void run(Session c, Spec spec, SameTick.Act act, int times) throws Exception {
         List<AutoCloseable> undo = new ArrayList<>();
-        List<String> pickLines = lines(ROUTE + ".picks");
+        List<String> pickLines = lines(spec.route + ".picks");
         List<BlockPos> picks = new ArrayList<>();
         for (String l : pickLines) {
             picks.add(pos(l));
@@ -143,8 +154,10 @@ final class Ap3R3GrimCases {
         Predicate<Packet<?>> feature = p -> p instanceof ServerboundPlayerActionPacket a
                 && a.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK && pickSet.contains(a.getPos());
         boolean exp = AaFastCases.experimentalChecks();
+        String area = spec.area[0] + " " + spec.area[1] + " " + spec.area[2] + " " + spec.area[3];
+        List<String> fills = lines(spec.fills);
         try {
-            c.server().command("forceload add -8 30 62 105");
+            c.server().command("forceload add " + area);
             c.server().sync(30);
             c.server().command("item replace entity @p hotbar.2 with minecraft:diamond_pickaxe[custom_data={id:\"DUNGEONBREAKER\"},"
                     + "unbreakable={},tool={default_mining_speed:500.0,rules:[{blocks:\"#minecraft:mineable/pickaxe\",speed:500.0,"
@@ -179,7 +192,7 @@ final class Ap3R3GrimCases {
             });
             undo.add(() -> c.onClient(mc -> Mod.call(Mod.staticCall("dungeonextras.BreakerAuraStore", "getInstance"), "clear")));
             Path routeFile = Files.createTempFile("ap3r3-", ".json");
-            try (InputStream in = Ap3R3GrimCases.class.getResourceAsStream(RES + ROUTE + ".route")) {
+            try (InputStream in = Ap3R3GrimCases.class.getResourceAsStream(RES + spec.route + ".route")) {
                 Files.copy(in, routeFile, StandardCopyOption.REPLACE_EXISTING);
             }
             c.onClient(mc -> {
@@ -201,9 +214,8 @@ final class Ap3R3GrimCases {
             // 2026-11-02: BreakerAuraFeature burst comment); nothing else is accepted, and the aimed Breaker (KM_AP3R3_BURST=0) none.
             Scenario.acceptedFlag = l -> exp && EXP_BURST && (BURST_FLAG.test(l));
             c.ctx().waitTicks(5);
-            List<String> fills = lines("arena-fills.txt.gz");
             for (int round = 1; round <= times; round++) {
-                runOnce(c, act, round, picks, digs, feature, exp, fills);
+                runOnce(c, spec, act, round, picks, digs, feature, exp, fills);
             }
         } finally {
             WireCapture.stop();
@@ -222,12 +234,20 @@ final class Ap3R3GrimCases {
             c.server().command("effect clear @p");
             park(c); // out of the arena, on solid ground, so the setbacks of the Burst end and the session positive control sees a quiet player
             c.ctx().waitTicks(60);
-            c.server().command("forceload remove -8 30 62 105");
+            if (spec == R2) { // its spawn side lies outside route 3's own clear
+                for (String l : fills) {
+                    if (l.endsWith(" minecraft:air")) {
+                        c.server().command(l);
+                    }
+                }
+                c.server().sync(30);
+            }
+            c.server().command("forceload remove " + area);
             c.hx().sidebarClear();
         }
     }
 
-    private static void runOnce(Session c, SameTick.Act act, int round, List<BlockPos> picks, Digs digs,
+    private static void runOnce(Session c, Spec spec, SameTick.Act act, int round, List<BlockPos> picks, Digs digs,
                                 Predicate<Packet<?>> feature, boolean exp, List<String> fills) throws Exception {
         SameTick st = null;
         try {
@@ -249,7 +269,7 @@ final class Ap3R3GrimCases {
                 }
             }
             c.server().sync(120, () -> c.ctx().waitTick());
-            TerminalAuraCases.tp(c, START[0], START[1], START[2], -90f); // AP3 is still off: a tp under its walk is a Simulation flag
+            TerminalAuraCases.tp(c, spec.start[0], spec.start[1], spec.start[2], spec.yaw); // AP3 is still off: a tp under its walk is a Simulation flag
             List<String> setupFlags = c.scenario().flags();
             if (!setupFlags.isEmpty()) {
                 System.out.println("[ap3r3] setup flags before the run (not judged): " + setupFlags);
@@ -268,7 +288,7 @@ final class Ap3R3GrimCases {
                     break;
                 }
             }
-            c.check(rest[0] > 0 && rest[1] == 0, "not standing still on the crystal spot at the start");
+            c.check(rest[0] > 0 && rest[1] == 0, "not standing still on the start spot");
             if (act != null) {
                 st = SameTickCases.start(c, act, feature, act == SameTick.Act.SWAP ? 3 : 0);
             }
@@ -276,7 +296,9 @@ final class Ap3R3GrimCases {
             c.onClient(mc -> {
                 // his crystal start: the first node waits for one crystal phase; here it is released as the phase would
                 Mod.set("ap3.Ap3Config", "setEnabled", true); // turning AP3 on clears the release, so the release comes second
-                Mod.setField("ap3.Ap3Executor", "gateCrystalSkipped", true);
+                if (spec.crystalStart) {
+                    Mod.setField("ap3.Ap3Executor", "gateCrystalSkipped", true);
+                }
                 return null;
             });
             int arrive = -1;
@@ -289,7 +311,7 @@ final class Ap3R3GrimCases {
             int tps = 0;
             for (int t = 0; t < 450 && arrive < 0; t++) {
                 c.ctx().waitTick();
-                if (t < 20) {
+                if (spec.crystalStart && t < 20) {
                     c.onClient(mc -> { // the node engages its gate when reached and clears the release: release for the first ticks
                         Mod.setField("ap3.Ap3Executor", "gateCrystalSkipped", true);
                         return null;
@@ -305,18 +327,18 @@ final class Ap3R3GrimCases {
                     tps++;
                 }
                 prev = s;
-                if (t0 < 0 && Math.hypot(s[0] - START[0], s[2] - START[2]) > 0.2) {
+                if (t0 < 0 && Math.hypot(s[0] - spec.start[0], s[2] - spec.start[2]) > 0.2) {
                     t0 = t;
                 }
                 if (t % 5 == 0) {
                     path.append(String.format(Locale.ROOT, " %d:%.1f,%.1f,%.1f", t, s[0], s[1], s[2]));
                 }
-                if (Math.hypot(s[0] - END[0], s[2] - END[2]) < 1.7 && Math.abs(s[1] - END[1]) < 1.6 && s[3] > 0) {
+                if (Math.hypot(s[0] - spec.end[0], s[2] - spec.end[2]) < spec.endR && Math.abs(s[1] - spec.end[1]) < spec.endDy && s[3] > 0) {
                     arrive = t;
                 }
-                if (s[1] < 112) {
+                if (s[1] < spec.fellY) {
                     fell = s;
-                    c.note(String.format(Locale.ROOT, "fell below y 112 at t%d (%.2f %.2f %.2f)", t, s[0], s[1], s[2]));
+                    c.note(String.format(Locale.ROOT, "fell below y %.0f at t%d (%.2f %.2f %.2f)", spec.fellY, t, s[0], s[1], s[2]));
                     park(c);
                     break;
                 }
@@ -330,15 +352,15 @@ final class Ap3R3GrimCases {
             int remaining = solid.size();
             List<String> flags = c.scenario().flags();
             c.note(String.format(Locale.ROOT, "route %s round %d%s: left t%d, arrived t%d (%d ticks), lowest y %.2f, %s, picks still solid %d %s, "
-                            + "stopwatch %s, GrimAC %s", ROUTE, round, act == null ? "" : " with his " + act, t0, arrive,
+                            + "stopwatch %s, GrimAC %s", spec.route, round, act == null ? "" : " with his " + act, t0, arrive,
                     arrive < 0 || t0 < 0 ? -1 : arrive - t0, minY, digs.report(), remaining, solid, stopwatch,
                     flags.isEmpty() ? "silent" : flags.size() + " line(s) " + flags));
             // The feature acted: the Breaker dug the route's picks on the wire and they are gone from the world.
-            c.check(exp && !EXP_BURST || digs.distinct() >= (exp ? 1 : 40), "the Breaker Aura dug only " + digs.distinct() + " of " + picks.size() + " picks (" + digs.report() + ")");
+            c.check(exp && !EXP_BURST || digs.distinct() >= (exp ? 1 : spec.minDigs), "the Breaker Aura dug only " + digs.distinct() + " of " + picks.size() + " picks (" + digs.report() + ")");
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
-                SameTick.judge(c, s2, "ap3r3 route", SameTick.Expect.ACTED);
+                SameTick.judge(c, s2, spec.route + " route", SameTick.Expect.ACTED);
                 c.note("same-tick: " + s2.report());
             }
             List<String> stops = LogTap.since(m1).stream().filter(l -> l.contains("[AP3] Stopped:") && !l.contains("test over")).toList();
@@ -349,7 +371,8 @@ final class Ap3R3GrimCases {
             } else if (act == null) {
                 // Alone the route must run through: arrive, no stop, no lava, every pick gone.
                 c.check(fell == null, "fell off the route (path above)");
-                c.check(arrive >= 0, "the route never reached the predev arrows (lowest y " + minY + ")");
+                c.check(arrive >= 0, "the route never reached its end (lowest y " + minY + ")");
+                c.check(arrive - t0 <= spec.maxTicks, "the route took " + (arrive - t0) + " ticks, over " + spec.maxTicks);
                 c.check(stops.isEmpty(), "AP3 stopped on the route: " + stops);
                 c.check(remaining == 0, remaining + " picks still solid at the end");
             } else if (arrive < 0 || !stops.isEmpty()) {
