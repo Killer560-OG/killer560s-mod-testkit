@@ -34,6 +34,7 @@ final class Ap3WaitRoll1206Cases {
         s.test("1206-ap3-wait-roll-use", c -> roll(c, SameTick.Act.USE_KEY));
         s.test("1206-ap3-wait-roll-swap", c -> roll(c, SameTick.Act.SWAP));
         s.test("1206-ap3-wait-roll-tp", c -> roll(c, SameTick.Act.TP));
+        s.test("1206-ap3-wait-roll-long", c -> roll(c, null, 240)); // a 12 s wait: no position goes out in it
     }
 
     private static void active(Session c, int n) {
@@ -43,6 +44,10 @@ final class Ap3WaitRoll1206Cases {
     }
 
     private static void roll(Session c, SameTick.Act act) {
+        roll(c, act, 60);
+    }
+
+    private static void roll(Session c, SameTick.Act act, int waitTicks) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: AP3 Blink is cheat-only");
             return;
@@ -83,7 +88,7 @@ final class Ap3WaitRoll1206Cases {
             }
             double drift = 0;
             int maxBank = 0;
-            for (int t = 0; t < 60; t++) {
+            for (int t = 0; t < waitTicks; t++) {
                 if (act == SameTick.Act.TP && t % 3 == 0) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~"); // an in-place teleport he answers inside the wait
                 }
