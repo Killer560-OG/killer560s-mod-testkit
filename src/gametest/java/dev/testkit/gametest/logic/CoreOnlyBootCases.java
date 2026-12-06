@@ -22,10 +22,13 @@ import java.util.List;
  * (mod build {@code -Pmodules=core}) boots to the title screen: the jar really has no feature class, its
  * fabric.mod.json lists only mixin configs it carries, and the log shows the mod's start with no missing class and no
  * mixin failure. SKIP on every jar that carries the legacy module, so a normal run shows a SKIP row.
+ * 1206-libdungeon-only-boot (mod libdungeon-1206): the same for core plus the dungeon library ({@code -Pmodules=lib-dungeon}),
+ * whose room and boss questions then answer with nothing known.
  */
 final class CoreOnlyBootCases {
 
     static final String NAME = "1205-core-only-boot";
+    static final String LIB_NAME = "1206-libdungeon-only-boot";
     private static final List<String> BAD = List.of("NoClassDefFoundError", "ClassNotFoundException: com.killer560",
             "MixinApplyError", "InvalidMixinException", "Mixin apply failed", "Could not execute entrypoint");
 
@@ -33,17 +36,33 @@ final class CoreOnlyBootCases {
     }
 
     static void run(ClientGameTestContext ctx) {
-        if (Scenario.skip(NAME)) {
-            return;
-        }
-        if (!Mod.has("modules.pack.ModulePack") || (Boolean) Mod.staticCall("modules.Modules", "installed", "legacy")) {
-            Scenario.skipped(NAME, "needs a jar assembled from the core module alone (mod build -Pmodules=core)");
-            return;
-        }
-        LogicCase.runOffClient(ctx, NAME, c -> boot(ctx, c));
+        one(ctx, NAME, "core", "[core]");
+        one(ctx, LIB_NAME, "lib-dungeon", "[core, lib-dungeon]");
     }
 
-    private static void boot(ClientGameTestContext ctx, LogicCase c) throws Exception {
+    private static void one(ClientGameTestContext ctx, String name, String flag, String modules) {
+        if (Scenario.skip(name)) {
+            return;
+        }
+        if (!Mod.has("modules.pack.ModulePack") || (Boolean) Mod.staticCall("modules.Modules", "installed", "legacy")
+                || !modules.equals(installedModules())) {
+            Scenario.skipped(name, "needs a jar assembled from " + modules + " alone (mod build -Pmodules=" + flag + ")");
+            return;
+        }
+        LogicCase.runOffClient(ctx, name, c -> boot(ctx, c, modules));
+    }
+
+    /** The installed module ids, sorted, or "" when the jar has no list. */
+    private static String installedModules() {
+        try {
+            ModContainer mod = FabricLoader.getInstance().getModContainer("killer560smod").orElseThrow();
+            return String.valueOf(new java.util.TreeSet<>(json(mod, "killer560smod/installed-modules.json").getAsJsonObject("modules").keySet()));
+        } catch (Exception | AssertionError e) {
+            return "";
+        }
+    }
+
+    private static void boot(ClientGameTestContext ctx, LogicCase c, String modules) throws Exception {
         ctx.waitTicks(60);
         String screen = ctx.computeOnClient(mc -> String.valueOf(McCompat.screen(mc)));
         c.check("the title screen is up after 60 ticks", ctx.computeOnClient(mc -> McCompat.screen(mc) instanceof TitleScreen), screen);
@@ -53,7 +72,15 @@ final class CoreOnlyBootCases {
         c.check("the jar has no feature class", mod.findPath("com/killer560/hub/roomsim/RoomLibrary.class").isEmpty()
                 && mod.findPath("com/killer560/hub/livemap/LiveMapFeature.class").isEmpty());
         JsonObject installed = json(mod, "killer560smod/installed-modules.json");
-        c.eq("installed-modules.json lists core alone", "[core]", String.valueOf(installed.getAsJsonObject("modules").keySet()));
+        c.eq("installed-modules.json lists " + modules, modules, String.valueOf(new java.util.TreeSet<>(installed.getAsJsonObject("modules").keySet())));
+        if (modules.contains("lib-dungeon")) {
+            c.check("the jar has the dungeon library", mod.findPath("com/killer560/hub/secrets/DungeonState.class").isPresent()
+                    && mod.findPath("com/killer560/hub/dungeon/DungeonModel.class").isPresent());
+            String q = ctx.computeOnClient(mc -> Mod.staticCall("dungeon.DungeonModel", "isInBoss") + " "
+                    + Mod.staticCall("dungeon.DungeonModel", "currentRoomIndex") + " " + Mod.staticCall("dungeon.DungeonModel", "resetGeneration")
+                    + " " + Mod.staticCall("secrets.DungeonState", "isInDungeon") + " " + Mod.staticCall("dungeonclass.ClassOverrides", "has", "x"));
+            c.eq("the library answers alone (boss, room, generation, in dungeon, a pick)", "false -1 0 false false", q);
+        }
         c.check("installed-modules.json says the jar is not full", !installed.get("full").getAsBoolean());
         c.eq("Modules.present(\"legacy\")", false, Mod.staticCall("modules.Modules", "present", "legacy"));
 
@@ -73,7 +100,7 @@ final class CoreOnlyBootCases {
         List<String> bad = log.stream().filter(l -> BAD.stream().anyMatch(l::contains)).toList();
         c.check("no missing class and no mixin failure in the log", bad.isEmpty(),
                 bad.size() + " line(s), first: " + bad.stream().limit(3).toList());
-        c.note("core-only jar: " + configs + " mixin configs, " + log.size() + " log lines");
+        c.note(modules + " jar: " + configs + " mixin configs, " + log.size() + " log lines");
     }
 
     private static JsonObject json(ModContainer mod, String path) throws Exception {
