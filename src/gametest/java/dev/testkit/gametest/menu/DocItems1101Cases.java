@@ -61,6 +61,7 @@ final class DocItems1101Cases {
         MenuSuite.test(s, "1101-menu-objecthider-witherborn", loud(DocItems1101Cases::witherborn));
         MenuSuite.test(s, "1101-menu-modtag-styles", loud(DocItems1101Cases::modTag));
         MenuSuite.test(s, "1130-menu-itemsearch", loud(DocItems1101Cases::itemSearch));
+        MenuSuite.test(s, "1205-menu-customitems-uuid", loud(DocItems1101Cases::uuidOnly));
     }
 
     /** Prints a failure (and where it came from) BEFORE Session's failure screenshot, so a hang there still leaves it. */
@@ -203,7 +204,7 @@ final class DocItems1101Cases {
             c.check(page != null && page.getClass().getSimpleName().equals("CustomColorScreen"), "the page did not open");
             List<String> pageLabels = c.onClient(mc -> labels(page));
             c.note("Customize Custom Color rows: " + pageLabels);
-            c.check(pageLabels.equals(List.of("Back", "Applies To: Every Copy", "Color: Off", "Reset Color", "Skin: N/A",
+            c.check(pageLabels.equals(List.of("Back", "Applies To: This Item", "Color: Off", "Reset Color", "Skin: N/A",
                     "Clear Skin", "Trim Color: Off", "Clear Trim Color", "Trim Pattern: Off", "Clear Trim Pattern")),
                     "page rows " + pageLabels);
             // Each clear sits on the right of its own row.
@@ -432,6 +433,59 @@ final class DocItems1101Cases {
             close(c);
             Mod.call(Mod.cfg(ADC), "clear");
         }
+    }
+
+    // ---- 1205-menu-customitems-uuid: a look made on one item stays on that item's UUID ------------------------------
+
+    static void uuidOnly(Session c) throws Exception {
+        int base = 0xFF123456;
+        int green = 0xFF00FF00;
+        int red = 0xFFFF0000;
+        try (AutoCloseable on = Mod.with(ADC, "Enabled", true); AutoCloseable gate = gateOff()) {
+            Mod.call(Mod.cfg(ADC), "clear");
+            c.onClient(mc -> {
+                mc.player.getInventory().setItem(9, sbItem(Items.LEATHER_CHESTPLATE, "TK_PLATE5", "1205-a", null));
+                mc.player.getInventory().setItem(10, sbItem(Items.LEATHER_CHESTPLATE, "TK_PLATE5", "1205-b", null));
+                return null;
+            });
+            Screen s = openOn(c, 9);
+            String key = c.onClient(mc -> (String) Mod.call(s, "selectedKey"));
+            c.onClient(mc -> Mod.call(s, "setColour", green));
+            int[] one = slotDyes(c, base);
+            c.note("new look on slot 9 (" + key + "): slot 9 " + Integer.toHexString(one[0]) + ", slot 10 " + Integer.toHexString(one[1]));
+            c.check("UUID:1205-A".equals(key), "a new look on a UUID item was keyed " + key + ", want UUID:1205-A");
+            c.check(one[0] == green && one[1] == base, "the UUID look did not stay on slot 9 only");
+
+            c.onClient(mc -> Mod.call(s, "toggleAppliesTo"));
+            key = c.onClient(mc -> (String) Mod.call(s, "selectedKey"));
+            int[] all = slotDyes(c, base);
+            c.note("Every Copy (" + key + "): slot 9 " + Integer.toHexString(all[0]) + ", slot 10 " + Integer.toHexString(all[1]));
+            c.check("TK_PLATE5".equals(key) && all[0] == green && all[1] == green, "the id look is not on both copies");
+            close(c);
+
+            // An existing id look (an old saved file's kind) stays every copy when another copy is picked.
+            Screen s2 = openOn(c, 10);
+            String key2 = c.onClient(mc -> (String) Mod.call(s2, "selectedKey"));
+            c.onClient(mc -> Mod.call(s2, "setColour", red));
+            int[] both = slotDyes(c, base);
+            c.note("slot 10 picked with an id look (" + key2 + "): " + Integer.toHexString(both[0]) + " / " + Integer.toHexString(both[1]));
+            c.check("TK_PLATE5".equals(key2) && both[0] == red && both[1] == red, "an existing id look did not stay every copy");
+
+            c.onClient(mc -> Mod.call(s2, "toggleAppliesTo"));
+            int[] back = slotDyes(c, base);
+            String key3 = c.onClient(mc -> (String) Mod.call(s2, "selectedKey"));
+            c.note("This Item on slot 10 (" + key3 + "): " + Integer.toHexString(back[0]) + " / " + Integer.toHexString(back[1]));
+            c.check("UUID:1205-B".equals(key3) && back[0] == base && back[1] == red, "This Item did not move the look to slot 10 only");
+        } finally {
+            close(c);
+            Mod.call(Mod.cfg(ADC), "clear");
+        }
+    }
+
+    private static int[] slotDyes(Session c, int base) {
+        return c.onClient(mc -> new int[]{
+                DyedItemColor.getOrDefault(mc.player.getInventory().getItem(9), base),
+                DyedItemColor.getOrDefault(mc.player.getInventory().getItem(10), base)});
     }
 
     // ---- 1101-menu-customitems-picker ------------------------------------------------------------------------------

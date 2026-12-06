@@ -424,9 +424,24 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
         String waitVerdict = null;
         boolean lagged = false;
         boolean pushed = false;
+        boolean holeAtFall = false;
+        double y6 = Double.NaN;
         for (int t = 0; t < 1400 && !done; t++) {
             ctx.waitTicks(1);
-            minY = Math.min(minY, ctx.computeOnClient(mc -> mc.player.getY()));
+            double y = ctx.computeOnClient(mc -> mc.player.getY());
+            minY = Math.min(minY, y);
+            if (n6At >= 0 && Double.isNaN(y6)) {
+                y6 = y;
+            }
+            if (!holeAtFall && !Double.isNaN(y6) && y < y6 - 3) {
+                // the hole grows back while a slow exit runs, so "broken" is read as he drops through it
+                holeAtFall = ctx.computeOnClient(mc -> {
+                    Object frame = newFrame(trap, cr);
+                    Vec3 real = (Vec3) ModUnderTest.staticCall(ROUTE_COORDS, "toReal",
+                            new Class<?>[]{frame.getClass(), Vec3.class}, new Object[]{frame, holeRel});
+                    return mc.level.getBlockState(BlockPos.containing(real.x, real.y, real.z)).isAir();
+                });
+            }
             List<String> lines = LogTap.since(mark);
             for (String l : lines) {
                 landed |= l.contains("Start-node warp landed");
@@ -536,7 +551,7 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
                     n6Spot == null ? "-" : String.format(java.util.Locale.US, "%.3f %.3f %.3f", n6Spot.x, n6Spot.y, n6Spot.z));
             println(tag + " route run: " + run);
             SUMMARY.add(tag + " route: " + run);
-            if (!(Boolean) hole[1]) {
+            if (!(Boolean) hole[1] && !holeAtFall) {
                 failures.add(tag + ": breaker #6 did not break the block under its spot (" + run + ")");
             }
             if (dropTo < 10) {
@@ -747,7 +762,7 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
         }
     }
 
-    private static void giveItems(ClientGameTestContext ctx) {
+    static void giveItems(ClientGameTestContext ctx) {
         AtomicReference<Boolean> given = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
