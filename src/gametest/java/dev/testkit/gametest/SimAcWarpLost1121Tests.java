@@ -38,7 +38,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
      * Multi Warps off is the reference; the first No Blink flight must burst (3+ uses in a tick) and lose warps; the next
      * must send one use a tick, lose none, end where the reference did and take no longer from its first use.
      */
-    private static final String ONE_USE = "1205-sim-mw-oneuse-noblink";
+    static final String ONE_USE = "1205-sim-mw-oneuse-noblink";
     private static final String ZPEW_CONFIG = "com.killer560.hub.zpew.ZeroPingEtherwarpConfig";
     private static String name = NAME;
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
@@ -56,16 +56,15 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
         if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
-        for (String n : new String[]{NAME, ONE_USE}) {
-            if (!Scenario.skip(n)) {
-                name = n;
-                runCase(ctx);
-            }
-        }
+        runCase(ctx, NAME);
     }
 
-    private void runCase(ClientGameTestContext ctx) {
-        final String NAME = name;
+    /** One scenario of this class's sim flight set-up; {@code SimMwOneUse1205Tests} runs {@link #ONE_USE} through it. */
+    static void runCase(ClientGameTestContext ctx, String NAME) {
+        if (Scenario.skip(NAME)) {
+            return;
+        }
+        name = NAME;
         ModUnderTest.require("killer560smod");
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             Scenario.skipped(NAME, "legit jar: no Interactive Map");
