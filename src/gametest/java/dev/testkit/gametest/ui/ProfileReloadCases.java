@@ -62,6 +62,8 @@ final class ProfileReloadCases {
                 ModContainer mod = FabricLoader.getInstance().getModContainer(JarIndex.MOD_ID)
                         .orElseThrow(() -> new AssertionError("killer560smod is not loaded"));
                 String pmBytes = null;
+                // A module's register() names its configs through ctx.config(X::load), which a profile apply runs.
+                StringBuilder moduleBytes = new StringBuilder();
                 // owner (rel name) -> setting files its classes name
                 Map<String, TreeSet<String>> owners = new TreeMap<>();
                 int classes = 0;
@@ -82,6 +84,8 @@ final class ProfileReloadCases {
                         classes++;
                         if (internal.equals("com/killer560/hub/profiles/ProfileManager")) {
                             pmBytes = text;
+                        } else if (top.endsWith("Module") && !top.contains("/modules/")) {
+                            moduleBytes.append(text);
                         }
                         Matcher m = SETTING_NAME.matcher(text);
                         while (m.find()) {
@@ -95,6 +99,7 @@ final class ProfileReloadCases {
                 if (pmBytes == null) {
                     throw new AssertionError("ProfileManager.class not found in the jar");
                 }
+                pmBytes = pmBytes + moduleBytes;
                 List<String> missing = new ArrayList<>();
                 List<String> allowed = new ArrayList<>();
                 int listed = 0;
