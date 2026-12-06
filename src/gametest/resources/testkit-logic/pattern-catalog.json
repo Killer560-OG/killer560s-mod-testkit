@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T19:51:15",
- "modSource": "lane-tkfix-307-ui-profit",
- "modGitSha": "14dfe168cee7cee91a1501a0e0b78906d4b5bd6f",
+ "generatedAt": "2026-12-05T20:02:46",
+ "modSource": "lane-minibossign-1205",
+ "modGitSha": "a0c816ac5ab0238880066b2c7787783801a1845b",
  "modSourceDirty": false,
  "count": 1014,
  "byKind": {
