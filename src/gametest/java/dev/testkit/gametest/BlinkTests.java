@@ -1711,7 +1711,8 @@ public class BlinkTests implements FabricClientGameTest {
                         double[] before = scenario.playerPosition();
                         ctx.getInput().holdKey(o -> o.keyUp);
                         ctx.getInput().holdKey(o -> o.keySprint);
-                        if (round == 1) {
+                        if (round == 1 && !hyp) {
+                            // On Hypixel a key shot never waits for cover, so the forced-stall round is not run there.
                             // blinkhyp-1111: force a round the lag guard holds (a 500 ms link stall sends the held answers
                             // and leaves the bank uncovered), so the stand's hits land while the shot waits - the round
                             // that drew experimental Hitboxes x3 once (fhA2-1111).
@@ -1757,7 +1758,7 @@ public class BlinkTests implements FabricClientGameTest {
                     rounds.append(String.format(Locale.ROOT, " [round %d: bank %d, shot %d tick(s) %.2f blocks; client %s server %s]",
                             round + 1, bank, (long) shot[2], shot[0], fmt(client), fmt(srv)));
                     boolean held = shot.length > 3 && shot[3] == 1;
-                    if (act == SameTick.Act.ATTACK && round == 1) {
+                    if (act == SameTick.Act.ATTACK && round == 1 && !hyp) {
                         check(held, "the forced 500 ms stall did not make the lag guard hold the shot:" + rounds);
                     }
                     if (held) {
