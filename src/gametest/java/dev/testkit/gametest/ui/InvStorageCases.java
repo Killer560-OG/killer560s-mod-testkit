@@ -870,7 +870,7 @@ final class InvStorageCases {
      *  columns and two rows; page 1 is the one the test screen opens (the active page). */
     private static void seedStorages(UiCase c) {
         c.onClient(mc -> {
-            String prefix = (String) Mod.staticCall(SFEAT, "accountProfilePrefix");
+            String prefix = (String) Mod.staticCall(Mod.storagePages(), "accountProfilePrefix");
             Object cache = Mod.staticCall("storageoverlay.StorageOverlayCache", "getInstance");
             for (int page = 2; page <= 3; page++) {
                 List<ItemStack> items = new ArrayList<>();
@@ -935,7 +935,7 @@ final class InvStorageCases {
         int oldGui = c.onClient(mc -> mc.options.guiScale().get());
         try {
             c.onClient(mc -> {
-                String prefix = (String) Mod.staticCall(SFEAT, "accountProfilePrefix");
+                String prefix = (String) Mod.staticCall(Mod.storagePages(), "accountProfilePrefix");
                 Object cache = Mod.staticCall("storageoverlay.StorageOverlayCache", "getInstance");
                 List<ItemStack> items = new ArrayList<>();
                 for (int i = 0; i < 45; i++) {
