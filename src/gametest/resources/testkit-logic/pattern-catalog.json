@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T02:18:11",
- "modSource": "lane-s4broken-1206",
- "modGitSha": "fa9e2da545dc71fe5f2e0ca616bc762e92505164",
+ "generatedAt": "2026-12-06T03:03:30",
+ "modSource": "lane-dupe-rot-warps-1206",
+ "modGitSha": "07c58150a70d8b16fe2ba46589a74dcc78b8ecad",
  "modSourceDirty": false,
  "count": 1014,
  "byKind": {
