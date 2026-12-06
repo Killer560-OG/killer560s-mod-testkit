@@ -32,9 +32,9 @@ final class M7Dragons1204Cases {
     }
 
     static void register(Session s) {
+        s.test("1205-boss-relics-necron-bar", M7Dragons1204Cases::necronBar);
         s.test("1204-boss-relics-prestart", M7Dragons1204Cases::relics);
         s.test("1204-boss-dragon-noburst", M7Dragons1204Cases::noBurst);
-        s.test("1205-boss-relics-necron-bar", M7Dragons1204Cases::necronBar);
     }
 
     private static List<String> plain(List<String> lines) {
