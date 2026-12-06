@@ -217,7 +217,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // ap-item-await-1130: an await by an item secret out of pickup reach goes at once, by one that never appears after 15 ticks
             "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent",
             // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
-            "1203-ar-awaitletgo"};
+            "1203-ar-awaitletgo", "1205-ar-pit-chest-await"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
     private static int F;
@@ -456,6 +456,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1130-ar-item-absent" -> ArMainServerCases.itemAbsent(ctx);
                         case "96-ar-1202-awaitfar" -> ArMainServerCases.awaitFar(ctx);
                         case "1203-ar-awaitletgo" -> ArMainServerCases.awaitLetGo(ctx);
+                        case "1205-ar-pit-chest-await" -> ArMainServerCases.pitChestAwait(ctx);
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
                         case "96-ar-1201-both-hype" -> caseWeaponBoth(ctx, "hype", 18, "Hyperion", "Wither Impact", false);
@@ -10271,6 +10272,79 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 stopRoute(ctx);
                 resetRoutes(ctx);
                 clearItems(ctx);
+            }
+        }
+
+        /**
+         * {@code 1205-ar-pit-chest-await} (his 12-05 Pit #8: the await let go 1 tick after the landing with the chest 3.1
+         * blocks away, so the chest was missed on the first pass: Hypixel spawns a secret chest in once he has been near it a
+         * moment). Secret Aura on, Auto Secret driving, the room database's chest spot 3 blocks from #2 and the chest placed 5
+         * ticks after the landing: #2 must stay until Secret Aura clicks it, meet its await on it and warp on, no let-go.
+         */
+        static void pitChestAwait(ClientGameTestContext ctx) {
+            if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+                caseSkip = "Auto Routes fires nodes only in a cheat build";
+                return;
+            }
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            ctx.runOnClient(mc -> {
+                mc.player.getInventory().setSelectedSlot(3);
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraChests", true);
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setSecretAuraEnabled", true);
+            });
+            clearItems(ctx);
+            writeChain(ctx);
+            try {
+                BlockPos spot = realNow(ctx, 11, F, 6);
+                ctx.runOnClient(mc -> {
+                    try {
+                        ModUnderTest.staticCall("com.killer560.hub.autosecret.AutoSecretFeature", "chestSpotsForTest",
+                                new Class<?>[]{List.class}, new Object[]{List.of(spot)});
+                    } catch (Throwable e) {
+                        println("  (no chestSpotsForTest hook: origin)");
+                    }
+                });
+                driven(ctx, true);
+                check(armChain(ctx), "the route did not start");
+                check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
+                long m = LogTap.mark();
+                ctx.waitTicks(5);
+                setBlocks(ctx, Map.of(new int[]{11, F, 6}, Blocks.CHEST.defaultBlockState()));
+                // The chest's screen opens on the test server and the route waits under it: close it as the player would.
+                for (int i = 0; i < 60 && ctx.computeOnClient(mc -> mc.player.containerMenu == mc.player.inventoryMenu); i++) {
+                    ctx.waitTick();
+                }
+                ctx.runOnClient(mc -> {
+                    if (mc.player.containerMenu != mc.player.inventoryMenu) {
+                        mc.player.closeContainer();
+                    }
+                });
+                boolean warped = waitLanded(ctx, 14, 14, 120) != null;
+                for (String l : LogTap.since(m)) {
+                    if (l.contains("await") || l.contains("secret click") || l.contains("SecretAura")) {
+                        println("  " + l);
+                    }
+                }
+                check(!logHas(m, "await let go"), "#2's await let go with a chest in Secret Aura's reach");
+                check(logHas(m, "secret click sent: chest"), "Secret Aura never clicked the chest - the case proves nothing");
+                check(warped, "#2 never warped on after the chest");
+            } finally {
+                ctx.runOnClient(mc -> {
+                    try {
+                        ModUnderTest.staticCall("com.killer560.hub.autosecret.AutoSecretFeature", "chestSpotsForTest",
+                                new Class<?>[]{List.class}, new Object[]{null});
+                    } catch (Throwable e) {
+                        // origin has no hook
+                    }
+                });
+                driven(ctx, false);
+                stopRoute(ctx);
+                resetRoutes(ctx);
+                setBlocks(ctx, Map.of(new int[]{11, F, 6}, Blocks.AIR.defaultBlockState()));
+                ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
             }
         }
 
