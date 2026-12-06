@@ -1,17 +1,17 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T12:31:27",
- "modSource": "lane-arstall-1202",
- "modGitSha": "053b9d36d43300a9386dcd91a06ea670eb48c076",
+ "generatedAt": "2026-12-05T23:08:52",
+ "modSource": "lane-blinkbreak-1205",
+ "modGitSha": "fbe2fec5dcc5e4aeb6f5f3a0dd098cf05e06ac54",
  "modSourceDirty": false,
- "count": 1013,
+ "count": 1014,
  "byKind": {
-  "dynamic": 11,
+  "dynamic": 12,
   "element": 63,
   "field": 893,
   "local": 46
  },
- "unresolved": 164,
+ "unresolved": 165,
  "patterns": [
   {
    "id": "abilitycooldown.AbilityCooldownState#ABILITY_USE",
@@ -1874,12 +1874,12 @@
    "expr": "\"(?i)(?:[A-Z]:[\\\\\\\\/]+Users[\\\\\\\\/]+|/home/|/Users/)[^\\\\\\\\/\\\\s\\\"':]{1,64}\""
   },
   {
-   "id": "bugreport.BugReportFeature@435",
+   "id": "bugreport.BugReportFeature@472",
    "cls": "bugreport.BugReportFeature",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/bugreport/BugReportFeature.java",
-   "line": 435,
+   "line": 472,
    "regex": null,
    "flags": null,
    "kind": "dynamic",
@@ -6420,6 +6420,18 @@
    "flags": null,
    "kind": "field",
    "expr": "\"[A-Za-z0-9_]{1,16}\""
+  },
+  {
+   "id": "modules.pack.ModuleSet@241",
+   "cls": "modules.pack.ModuleSet",
+   "field": null,
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/modules/pack/ModuleSet.java",
+   "line": 241,
+   "regex": null,
+   "flags": null,
+   "kind": "dynamic",
+   "expr": "re.toString()"
   },
   {
    "id": "namechanger.ChatNames#LINES[0]",
@@ -11191,7 +11203,7 @@
    "field": "KEYS_LINE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/secrets/DungeonState.java",
-   "line": 247,
+   "line": 268,
    "regex": "^Keys: \\S ([✗✓]) \\S (\\d{1,2})x$",
    "flags": null,
    "kind": "field",
