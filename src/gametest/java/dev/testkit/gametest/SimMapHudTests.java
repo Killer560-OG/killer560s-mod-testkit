@@ -165,6 +165,13 @@ public class SimMapHudTests implements FabricClientGameTest {
             Map<Integer, String> placements = new LinkedHashMap<>();
             placements.put(f[1] * ROOM_GRID + f[0], "Entrance");
             placements.put(f[3] * ROOM_GRID + f[2], "New Trap");
+            // Play refuses a floor with a room the Entrance cannot reach: join the corners along the top and right edge.
+            for (int x = f[0] + 1; x <= f[2]; x++) {
+                placements.put(f[1] * ROOM_GRID + x, "Andesite");
+            }
+            for (int z = f[1] + 1; z < f[3]; z++) {
+                placements.put(z * ROOM_GRID + f[2], "Andesite");
+            }
             build(ctx, placements);
             ctx.waitTicks(20);
             String tag = names[i];
