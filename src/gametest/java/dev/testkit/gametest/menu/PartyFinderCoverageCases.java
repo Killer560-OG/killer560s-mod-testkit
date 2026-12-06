@@ -74,22 +74,22 @@ final class PartyFinderCoverageCases {
             new P("nym_xoxo", "e467295f2b8940958b18dfff347ea285", 42, "35.2K", "12.7", "S+ 3:34", "Any 0:59", "Any 3:38"),
             new P("TheAdmin987", "42699e8135a1492d93a5d9fc55ce4a0f", 38, "29.0K", "42.8", "S+ 3:53", "Any 1:32", "S+ 3:17"),
             new P("SmhAuto", "d5ca5bb9ed6c4f0f91bc34214437752b", 50, "49.4K", "14.9", "S+ 3:29", "Any 1:40", "S+ 6:12"),
-            new P("EinfxchDavid", "2c439658cc9c4fe1b3f450f610f6ef3b", 50, "141K", "9.1", "S+ 3:21", "Any 1:59", "S+ 1:56"),
-            new P("kittycatlizzy", "dc0bddb23dde4fe9917e2d253fcd941d", 50, "75.5K", "12.7", "S+ 3:37", "Any 0:54", "S+ 2:06"),
+            new P("EinfxchDavid", "2c439658cc9c4fe1b3f450f610f6ef3b", 81, "141K", "9.1", "S+ 3:21", "Any 1:59", "S+ 1:56"),
+            new P("kittycatlizzy", "dc0bddb23dde4fe9917e2d253fcd941d", 51, "75.5K", "12.7", "S+ 3:37", "Any 0:54", "S+ 2:06"),
             new P("LovePeaceUnity", "4ac1e9dab6c14aca9c7f5319cf54d1a1", 47, "51.0K", "11.9", "S+ 3:15", "Any 1:17", "Any 2:44"),
             new P("kwyt", "c3946f9e0fe843b08953064a6aeeac8c", 48, "30.8K", "6.3", "S+ 3:00", "Any 1:41", "S+ 5:19"),
-            new P("corpral", "ff017bc7b9b54732bc4160838e8c8008", 50, "51.6K", "7.3", "S+ 3:43", "Any 0:52", "S+ 2:02"),
-            new P("LividLaughs", "9c27dfa3624347598a6b0705944587a9", 50, "97.5K", "11.9", "S+ 3:46", "Any 2:39", "S 2:20"),
+            new P("corpral", "ff017bc7b9b54732bc4160838e8c8008", 61, "51.6K", "7.3", "S+ 3:43", "Any 0:52", "S+ 2:02"),
+            new P("LividLaughs", "9c27dfa3624347598a6b0705944587a9", 57, "97.5K", "11.9", "S+ 3:46", "Any 2:39", "S 2:20"),
             new P("manilike5", "75c0a076d6d44509aac5c2255d0f0777", 44, "32.5K", "11.2", "S+ 3:18", "Any 1:10", "S+ 2:36"),
             new P("Bubbleh", "885a5460f2e0444dae2c255c7e539be0", 50, "47.4K", "13.0", "S+ 3:43", "S 7:09", "S+ 3:48"),
-            new P("JulienSpieltz", "3eb6fd767cb84384b9c64bb81019f366", 50, "103K", "11.0", "S+ 3:21", "Any 1:24", "S+ 1:56"),
+            new P("JulienSpieltz", "3eb6fd767cb84384b9c64bb81019f366", 60, "103K", "11.0", "S+ 3:21", "Any 1:24", "S+ 1:56"),
             new P("SmallBaldingg", "073f4dda72e2471088f54f1bb280a016", 49, "12.9K", "12.5", "S+ 3:40", "Any 3:17", "S+ 2:02"),
-            new P("Zwiebler3000", "d2c8570a0571405787a478f079a4df8e", 50, "47.4K", "4.4", "S+ 3:19", "Any 1:10", "S+ 2:44"),
-            new P("dmif", "56f54c25766c45f0b4371d70a04ba5ac", 50, "102K", "11.0", "S+ 3:21", "Any 1:04", "S+ 1:53"),
+            new P("Zwiebler3000", "d2c8570a0571405787a478f079a4df8e", 54, "47.4K", "4.4", "S+ 3:19", "Any 1:10", "S+ 2:44"),
+            new P("dmif", "56f54c25766c45f0b4371d70a04ba5ac", 52, "102K", "11.0", "S+ 3:21", "Any 1:04", "S+ 1:53"),
             new P("tvue", "24325a5e18084674ab4a1d41c43315e0", 50, "213K", "25.9", "S+ 3:05", "Any 1:04", "S+ 2:01"),
             new P("meowinging", "df90f38fcc6648829070ac46b232d4ba", -1, "?", "?", null, null, null),
             new P("NoSelectedPlr", "40000000000040000000000000000406", 48, "85.7K", "15.6", "S+ 3:09", "Any 1:10", "S+ 2:11"),
-            new P("SideProfilePlr", "40000000000040000000000000000407", 50, "338K", "23.8", "S+ 3:09", "Any 0:56", "S+ 1:54"));
+            new P("SideProfilePlr", "40000000000040000000000000000407", 60, "338K", "23.8", "S+ 3:09", "Any 0:56", "S+ 1:54"));
 
     static P player(String name) {
         for (P p : PLAYERS) {
