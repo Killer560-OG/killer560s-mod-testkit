@@ -2945,7 +2945,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (st != null) {
                 final dev.testkit.gametest.SameTick his = st;
                 st = null;
-                dev.testkit.gametest.SameTick.judge(c, his, "warpsteer " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+                // a left click while the route warps him is the route's skip click: taken, never sent
+                dev.testkit.gametest.SameTick.judge(c, his, "warpsteer " + act, act == dev.testkit.gametest.SameTick.Act.ATTACK
+                        ? dev.testkit.gametest.SameTick.Expect.HELD : dev.testkit.gametest.SameTick.Expect.ACTED);
             }
             c.note("warpsteer: " + uses + " use(s) on the wire, judged turns " + turns + ", aims moved "
                     + (steers < 0 ? "n/a (jar without the counter)" : String.valueOf(steers))
