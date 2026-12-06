@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T20:53:40",
- "modSource": "lane-pitmiss-1205",
- "modGitSha": "68dbb3e746235857eda4897cf4f51a2d5d00b063",
+ "generatedAt": "2026-12-05T21:07:23",
+ "modSource": "lane-newtrap-1205-fix",
+ "modGitSha": "37657e33c45d1c0a61fcbb3cb9c7943c7854d35f",
  "modSourceDirty": false,
  "count": 1014,
  "byKind": {
