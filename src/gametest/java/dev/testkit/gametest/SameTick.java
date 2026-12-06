@@ -52,7 +52,7 @@ import java.util.function.Predicate;
  */
 public final class SameTick implements AutoCloseable {
 
-    public enum Act { USE, ATTACK, DIG, SWAP, CLICK, SCREEN_CLICK, TP, DIG_HELD, USE_KEY, OPEN_CLICK, CLOSE, USE_CLICK, KEY_OPEN_CLICK }
+    public enum Act { USE, ATTACK, DIG, SWAP, CLICK, SCREEN_CLICK, TP, DIG_HELD, USE_KEY, OPEN_CLICK, CLOSE, USE_CLICK, KEY_OPEN_CLICK, MOVE }
 
     private static final Identifier LATE = Identifier.parse("testkit:sametick_late");
     private static boolean hooked;
@@ -82,9 +82,14 @@ public final class SameTick implements AutoCloseable {
     private boolean winPlayer;
     private boolean winPlayerAfter;
     private final List<String> both = new ArrayList<>();
+    /** Every server tick that carried a feature packet, as "n:his?" with the tick's index among all (a diagnostic, capped). */
+    private final StringBuilder featureTicks = new StringBuilder();
+    private int tickNo;
+    private final StringBuilder playerTicks = new StringBuilder();
     /** The first three server ticks that carried his action without a feature packet, for the report when none was shared. */
     private final List<String> hisOnly = new ArrayList<>();
     private int featureWindows;
+    private volatile int featurePackets;
     private int playerWindows;
     /** Server ticks in which a packet of his went out AFTER the feature's (a swap after a use is PacketOrderE). */
     private int playerAfterFeature;
@@ -143,7 +148,7 @@ public final class SameTick implements AutoCloseable {
     }
 
     private void inject(Minecraft mc) {
-        if (act == Act.TP || mc.player == null || mc.gameMode == null) return;
+        if (act == Act.TP || act == Act.MOVE || mc.player == null || mc.gameMode == null) return;
         if (act == Act.KEY_OPEN_CLICK) { // armed and counted by pressInventory, not by every / left
             if (inventoryKeyDown) { injecting = true; try { keyOpenClick(mc); } finally { injecting = false; } }
             return;
@@ -371,7 +376,10 @@ public final class SameTick implements AutoCloseable {
             // 26.2: a use the feature sends is followed at once by its own swing (vanilla's startUseItem), the same packet class as his
             // bare swing; 26.3 sends none, and its attack is a Punch. That swing is the feature's, never his.
             boolean useSwing = afterFeatUse && p.getClass().getSimpleName().contains("Swing");
-            boolean mine = (injecting && !accept && !carried) || (accept && act == Act.TP)
+            // MOVE: his own walking, a position packet that is not the echo of a teleport.
+            boolean walk = act == Act.MOVE && p instanceof ServerboundMovePlayerPacket && !echo;
+            if (walk) done++;
+            boolean mine = walk || (injecting && !accept && !carried) || (accept && act == Act.TP)
                     || (act == Act.SWAP && p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket h
                     && (h.getSlot() == slotA || h.getSlot() == slotB))
                     || (act == Act.ATTACK && "attack".equals(name) && !feature.test(p))
@@ -394,7 +402,10 @@ public final class SameTick implements AutoCloseable {
             }
             if (mine) winPlayer = true;
             if (mine && p instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket) hisInteracts++;
-            if (feat) winFeature = true;
+            if (feat) {
+                winFeature = true;
+                featurePackets++;
+            }
             // USE / USE_CLICK: his packets carry what his crosshair was on ({MISS} / {BLOCK} / {ENTITY}).
             window.add(name + (mine ? "(P)" + (injecting && injectHit != null ? "{" + injectHit + "}" : "") : feat ? "(F)" : accept ? "(T)" : ""));
             boolean tickPacket = (p instanceof ServerboundMovePlayerPacket && !echo)
@@ -459,14 +470,35 @@ public final class SameTick implements AutoCloseable {
         prevFeature2 = prevFeature;
         prevFeature = winFeature;
         prevPlayer = winPlayer;
-        if (winFeature) featureWindows++;
-        if (winPlayer) playerWindows++;
+        tickNo++;
+        if (winFeature) {
+            featureWindows++;
+            if (featureTicks.length() < 400) featureTicks.append(' ').append(tickNo).append(winPlayer ? "+P" : "");
+        }
         if (winPlayer && !winFeature && hisOnly.size() < 3) hisOnly.add(String.join(" ", window));
+        if (winPlayer) {
+            playerWindows++;
+            if (playerTicks.length() < 500) playerTicks.append(' ').append(tickNo);
+        }
         if (winFeature && winPlayer && both.size() < 400) both.add(String.join(" ", window));
         window.clear();
         winFeature = false;
         winPlayer = false;
         winPlayerAfter = false;
+    }
+
+    /** The feature's server ticks (numbered from the start; "+P" = his action was in it too), for a note. */
+    public String featureTickList() {
+        synchronized (window) {
+            return featureTicks.toString();
+        }
+    }
+
+    /** His action's server ticks (same numbering as {@link #featureTickList}), for a note. */
+    public String playerTickList() {
+        synchronized (window) {
+            return playerTicks.toString();
+        }
     }
 
     /** Server ticks that carried both the feature's packet and his. */
@@ -494,6 +526,11 @@ public final class SameTick implements AutoCloseable {
         synchronized (window) {
             return featureWindows;
         }
+    }
+
+    /** Feature packets sent, counted as they go out (a window may close after the client tick's end). */
+    public int featurePackets() {
+        return featurePackets;
     }
 
     public Act act() {

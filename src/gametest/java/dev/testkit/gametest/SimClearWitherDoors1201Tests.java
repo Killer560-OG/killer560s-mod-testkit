@@ -21,6 +21,8 @@ import java.util.List;
  *   <li>1201-sim-clearwitherdoors-collision: every glass door block has a full-cube collision shape, as the coal had;</li>
  *   <li>1201-sim-clearwitherdoors-open: D opens on the server (barrier, then air) and its 12 client blocks end as AIR, never
  *       glass over air, while X stays glass;</li>
+ *   <li>1201-sim-clearwitherdoors-click (doorclick-1205): a left click (dig start and continue) and a right click on a glassed
+ *       door block leave it GLASS on the client for 2 s after, the server block unchanged, and the mod still holds its real state;</li>
  *   <li>1201-sim-clearwitherdoors-off: with the switch off X's 12 blocks read COAL again on the client and the count is 0;</li>
  *   <li>1201-sim-clearwitherdoors-entrance: back on, the green room gate's 12 blocks read GLASS on the client (infested bricks
  *       on the server), and when the gate drops they end as AIR.</li>
@@ -34,6 +36,7 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
     private static final String R_OPEN = NAME + "-open";
     private static final String R_OFF = NAME + "-off";
     private static final String R_ENTRANCE = NAME + "-entrance";
+    private static final String R_CLICK = NAME + "-click";
     private static final String CWD = "com.killer560.hub.doorhelpers.ClearWitherDoors";
     private static final String SIM_DOORS = "com.killer560.hub.roomsim.SimDoors";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
@@ -49,7 +52,7 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
-        List<String> rows = List.of(R_WITHER, R_COLLISION, R_OPEN, R_OFF, R_ENTRANCE);
+        List<String> rows = List.of(R_WITHER, R_COLLISION, R_OPEN, R_OFF, R_ENTRANCE, R_CLICK);
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             rows.forEach(Scenario::skip); // a legit jar: one SKIP row for each selected row
             return;
@@ -144,6 +147,34 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
             return n;
         });
         row(R_COLLISION, fullCube == 72, "full-cube collision shapes on glass door blocks " + fullCube + "/72");
+
+        // A left and a right click on a glassed block of X must not bring the real block back on screen.
+        BlockPos click = x.get(5);
+        net.minecraft.world.level.block.state.BlockState serverBefore = serverState(ctx, click);
+        int[] seenReal = {0};
+        ctx.runOnClient(mc -> {
+            mc.gameMode.startDestroyBlock(click, net.minecraft.core.Direction.UP);
+            net.minecraft.world.phys.Vec3 c = net.minecraft.world.phys.Vec3.atCenterOf(click);
+            mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                    new net.minecraft.world.phys.BlockHitResult(c, net.minecraft.core.Direction.UP, click, false));
+        });
+        for (int i = 0; i < 40; i++) {
+            ctx.runOnClient(mc -> {
+                mc.gameMode.continueDestroyBlock(click, net.minecraft.core.Direction.UP);
+                if (!mc.level.getBlockState(click).is(Blocks.GLASS)) {
+                    seenReal[0]++;
+                }
+            });
+            ctx.waitTicks(1);
+        }
+        ctx.runOnClient(mc -> mc.gameMode.stopDestroyBlock());
+        ctx.waitTicks(10);
+        boolean stillGlass = ctx.computeOnClient(mc -> mc.level.getBlockState(click).is(Blocks.GLASS));
+        boolean serverSame = serverState(ctx, click) == serverBefore && serverBefore.is(Blocks.COAL_BLOCK);
+        int swappedClick = swapped(ctx);
+        row(R_CLICK, stillGlass && serverSame && seenReal[0] == 0 && swappedClick >= 72,
+                "after left+right click and 40 dig ticks: glass " + stillGlass + ", ticks not glass " + seenReal[0]
+                        + ", server unchanged coal " + serverSame + ", swapped " + swappedClick);
 
         // D opens on the server: barrier, then air. The client must end on air, with X left alone.
         boolean opened = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_DOORS, "openForTest",
@@ -304,6 +335,16 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         });
         ctx.waitFor(mc -> result.get() != null, 200);
         return result.get();
+    }
+
+    private static net.minecraft.world.level.block.state.BlockState serverState(ClientGameTestContext ctx, BlockPos pos) {
+        java.util.concurrent.atomic.AtomicReference<net.minecraft.world.level.block.state.BlockState> r = new java.util.concurrent.atomic.AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> r.set(server.overworld().getBlockState(pos)));
+        });
+        ctx.waitFor(mc -> r.get() != null, 200);
+        return r.get();
     }
 
     private static int swapped(ClientGameTestContext ctx) {
