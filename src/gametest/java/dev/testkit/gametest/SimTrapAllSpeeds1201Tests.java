@@ -400,6 +400,10 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
                 ctx.waitTicks(1);
             }
             ctx.waitTicks(10);
+            // Auto Routes reads the room only while on: switched on with the route running it would see the room the
+            // last play walked out into change to the trap and stop the route ("left the room"). He stands on no start node.
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoroutes.AutoRoutesConfig"), "setEnabled", true));
+            ctx.waitTicks(3);
             mark = LogTap.mark();
             started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(ROUTE_EXEC, "start",
                     new Class<?>[]{route.getClass(), frame.getClass(), node.getClass()}, new Object[]{route, frame, node}));
