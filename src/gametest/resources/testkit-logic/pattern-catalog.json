@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T17:11:51",
- "modSource": "lane-wayout-1205",
- "modGitSha": "5f0b1dffbbd959eed422e0afed9b638302bb1ea2",
+ "generatedAt": "2026-12-05T23:08:52",
+ "modSource": "lane-blinkbreak-1205",
+ "modGitSha": "fbe2fec5dcc5e4aeb6f5f3a0dd098cf05e06ac54",
  "modSourceDirty": false,
  "count": 1014,
  "byKind": {
@@ -1874,12 +1874,12 @@
    "expr": "\"(?i)(?:[A-Z]:[\\\\\\\\/]+Users[\\\\\\\\/]+|/home/|/Users/)[^\\\\\\\\/\\\\s\\\"':]{1,64}\""
   },
   {
-   "id": "bugreport.BugReportFeature@435",
+   "id": "bugreport.BugReportFeature@472",
    "cls": "bugreport.BugReportFeature",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/bugreport/BugReportFeature.java",
-   "line": 435,
+   "line": 472,
    "regex": null,
    "flags": null,
    "kind": "dynamic",
@@ -11203,7 +11203,7 @@
    "field": "KEYS_LINE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/secrets/DungeonState.java",
-   "line": 247,
+   "line": 268,
    "regex": "^Keys: \\S ([✗✓]) \\S (\\d{1,2})x$",
    "flags": null,
    "kind": "field",
