@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T08:20:23",
- "modSource": "lane-nr-reinv-1206b",
- "modGitSha": "9ee92b4fdd0596707d5d9f484beccb3a2bf37465",
+ "generatedAt": "2026-12-06T08:49:56",
+ "modSource": "lane-nr-imap-1206b",
+ "modGitSha": "87aa31eb3aa77f08e4a86d929daf8e1a6f278e67",
  "modSourceDirty": false,
  "count": 1015,
  "byKind": {
