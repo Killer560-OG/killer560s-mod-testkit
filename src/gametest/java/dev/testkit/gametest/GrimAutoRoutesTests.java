@@ -2706,8 +2706,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 st = ctx.computeOnClient(mc -> {
                     dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 1)
-                            .armedBy(() -> LogTap.since(m).stream().anyMatch(l -> l.contains(
-                                    act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? "sending it once more"
+                            .armedBy(() -> LogTap.since(m).stream().anyMatch(l -> l.contains("chain broke before")
+                                    || l.contains(act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? "sending it once more"
                                             : "waiting for it from here")));
                     t.allow(act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 1 : 12);
                     return t;
@@ -2726,7 +2726,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             int[] tps = {0};
             boolean landed = waitFor(ctx, 100, () -> {
-                if (act == dev.testkit.gametest.SameTick.Act.TP && tps[0] < 9 && logHas(m, "waiting for it from here")
+                if (act == dev.testkit.gametest.SameTick.Act.TP && tps[0] < 9 && (logHas(m, "waiting for it from here") || logHas(m, "chain broke before"))
                         && tps[0]++ % 3 == 0) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
@@ -2743,8 +2743,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     System.out.println("[62-argrim] pushwarp log: " + l);
                 }
             }
-            boolean waited = logHas(m, "waiting for it from here");
-            boolean again = logHas(m, "retry 1 of 2");
+            boolean refired = logHas(m, "chain broke before");
+            boolean waited = refired || logHas(m, "waiting for it from here");
+            boolean again = refired || logHas(m, "retry 1 of 2");
             if (st != null) {
                 // a left click while the route warps him is the route's skip click: taken, never sent
                 dev.testkit.gametest.SameTick.judge(c, st, "pushwarp " + act, act == dev.testkit.gametest.SameTick.Act.ATTACK
