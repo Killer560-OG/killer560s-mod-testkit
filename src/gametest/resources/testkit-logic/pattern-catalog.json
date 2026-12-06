@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T19:15:13",
- "modSource": "lane-tourtie-1205",
- "modGitSha": "c8b31d93c045a73abaf553f509d8aa68781dd9bb",
+ "generatedAt": "2026-12-05T19:28:08",
+ "modSource": "lane-leverreach-rest-1205",
+ "modGitSha": "bcca09943be7386758ce3359d675f8886f07c0d6",
  "modSourceDirty": false,
  "count": 1014,
  "byKind": {
