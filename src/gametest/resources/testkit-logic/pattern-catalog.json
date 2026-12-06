@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T03:34:21",
- "modSource": "lane-menusearch-fuzzy-1206",
- "modGitSha": "d92907d04caa9ee040dade4dc246ed30ae72d083",
+ "generatedAt": "2026-12-06T04:29:14",
+ "modSource": "lane-nr-bct-1206",
+ "modGitSha": "7f0cb96316b8bedeff998661766a92ac8ff899b9",
  "modSourceDirty": false,
  "count": 1014,
  "byKind": {
