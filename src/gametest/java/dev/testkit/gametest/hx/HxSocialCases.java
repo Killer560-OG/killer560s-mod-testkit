@@ -67,6 +67,24 @@ final class HxSocialCases {
                     "Discord reply: " + reply);
             c.note("5 triggers -> DISCORD; reply: " + reply);
         });
+        // catfact-1130: !catfact is an INFO command, ON by default, and answers a one-line plain-ASCII cat fact.
+        s.test("1130-pc-catfact", c -> {
+            Object cmd = c.onClient(mc -> Mod.staticCall("partycommands.PartyCommandsFeature", "commandFor", "catfact"));
+            c.check(cmd != null && cmd.toString().equals("CAT_FACT"), "!catfact -> " + cmd);
+            Object catFact = c.onClient(mc -> Mod.enumValue("partycommands.PartyCommandsConfig$Command", "CAT_FACT"));
+            Object cfg = c.onClient(mc -> Mod.cfg("partycommands.PartyCommandsConfig"));
+            boolean on = c.onClient(mc -> (Boolean) Mod.call(cfg, "isOn", catFact));
+            c.check(on, "Cat Fact is not on by default");
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (int i = 0; i < 40; i++) {
+                String r = (String) c.onClient(mc -> Mod.staticCall("partycommands.InfoReplies", "reply", catFact));
+                c.check(r != null && !r.isBlank() && r.length() < 200 && r.chars().allMatch(ch -> ch >= 32 && ch < 127),
+                        "bad cat fact: " + r);
+                seen.add(r);
+            }
+            c.check(seen.size() > 5, "only " + seen.size() + " distinct facts in 40 replies");
+            c.note("!catfact -> CAT_FACT, on by default, " + seen.size() + " distinct: " + seen.iterator().next());
+        });
         // The informational replies are Party Commands' since mod modchat-party (2026-10-08): one config, one list.
         s.test("120-hx-chatcommands-coords", c -> {
             Object coords = c.onClient(mc -> Mod.enumValue("partycommands.PartyCommandsConfig$Command", "COORDS"));
