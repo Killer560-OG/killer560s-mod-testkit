@@ -253,6 +253,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1126-trapplan-same-swap", c -> caseTrapPlan(c, dev.testkit.gametest.SameTick.Act.SWAP));
             // apfix-1123: Auto Secret's warp onto a path-less route's walk-gap node, his own actions in the trip's ticks.
             s.test("62-argrim-1123-walkgap", c -> caseWalkGapWarp(c, null, false));
+            // A refused etherwarp of a node with no recorded landing goes again with the same look; his own actions in
+            // the resend's tick, and a second refusal so it goes a third time.
+            s.test("62-argrim-1129-refusednl", c -> caseRefusedNoLanding(c, null, false));
+            s.test("62-argrim-1129-refusednl-same-use", c -> caseRefusedNoLanding(c, dev.testkit.gametest.SameTick.Act.USE, false));
+            s.test("62-argrim-1129-refusednl-same-click", c -> caseRefusedNoLanding(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+            s.test("62-argrim-1129-refusednl-same-attack", c -> caseRefusedNoLanding(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+            s.test("62-argrim-1129-refusednl-same-swap", c -> caseRefusedNoLanding(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+            s.test("62-argrim-1129-refusednl-same-tp", c -> caseRefusedNoLanding(c, dev.testkit.gametest.SameTick.Act.TP, false));
+            s.test("62-argrim-1129-refusednl-same-again", c -> caseRefusedNoLanding(c, null, true));
             // Each name written out in full: the merge train finds a case by its literal name.
             s.test("62-argrim-1123-walkgap-same-use", c -> caseWalkGapWarp(c, dev.testkit.gametest.SameTick.Act.USE, false));
             s.test("62-argrim-1123-walkgap-same-swap", c -> caseWalkGapWarp(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
@@ -2448,6 +2457,139 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
     }
 
+    /**
+     * 62-argrim-1129-refusednl*: an ETHERWARP node with NO recorded landing whose warp the server refuses (a stone wall
+     * at x 10 across the line that only the server has; five wide, the node fires anywhere in its ring) is sent again with
+     * the same look once the wall is gone, and lands in column 14. With {@code act}: his action is armed by the resend's log line and goes into
+     * the resend's tick; the wire must show the resend and his packet. {@code again}: the column stays for the first resend
+     * too, so the second resend is the one that lands.
+     */
+    private static void caseRefusedNoLanding(Session c, dev.testkit.gametest.SameTick.Act act, boolean again) {
+        ClientGameTestContext ctx = c.ctx();
+        String label = "refusednl" + (act == null ? "" : " " + act) + (again ? " again" : "");
+        String resend = "no recorded landing, so the same look";
+        resetRoutes(ctx);
+        arena(ctx, false);
+        JsonObject n = ew(6, 6, 14, 6, true);
+        n.remove("landing");
+        writeRoute(ctx, List.of(n));
+        dev.testkit.gametest.SameTick st = null;
+        List<String> ghost = new ArrayList<>();
+        List<String> clear = new ArrayList<>();
+        List<BlockPos> ghostReal = new ArrayList<>();
+        ctx.runOnClient(mc -> {
+            Object frame = ModUnderTest.staticCall(FRAME, "current");
+            for (int z = 4; z <= 8; z++) {
+                for (int y = F; y <= F + 2; y++) {
+                    BlockPos r = real(frame, 10, y, z);
+                    ghostReal.add(r);
+                    ghost.add(spec(r, "minecraft:stone"));
+                    clear.add(spec(r, "minecraft:air"));
+                }
+            }
+        });
+        try {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"}));
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+            ensureInRoom(ctx);
+            tpRel(ctx, 6.5, 4.4, 0f, 0f);
+            session.hx().call("dungeon.blocks", "blocks", ghost);
+            ctx.waitTicks(5);
+            ctx.runOnClient(mc -> ghostReal.forEach(r -> mc.level.setBlock(r, net.minecraft.world.level.block.Blocks.AIR
+                    .defaultBlockState(), 3)));
+            ctx.waitTicks(1);
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                // His target across the warp's line past the node, wide enough for anywhere the node fires in its ring.
+                Vec3 at = ctx.computeOnClient(mc -> {
+                    Object frame = ModUnderTest.staticCall(FRAME, "current");
+                    return (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                            double.class, double.class}, new Object[]{frame, 8.4, (double) F, 6.5});
+                });
+                c.server().command(String.format(Locale.ROOT, "summon iron_golem %.3f %.3f %.3f"
+                        + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}", at.x, at.y, at.z));
+                ctx.waitTicks(5);
+            }
+            JsonObject before = stats();
+            long m = LogTap.mark();
+            if (act != null) {
+                st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4)
+                        .armedBy(() -> logHas(m, resend)));
+                if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                    // The golem is under his crosshair only once the route has turned him; a click in the air counts too.
+                    st.digAnywhereWhen(() -> true);
+                }
+                if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+                    // Only behind the resend's own use: a click every tick before it holds the keys up and the use never goes.
+                    st.behindFeature();
+                }
+            }
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            walkOnto(ctx, 6.5, 4.4, 6, 6);
+            boolean acted = waitFor(ctx, 60, () -> logHas(m, "ETHERWARP acted"));
+            if (again) {
+                // The first resend goes against the column as well; it is taken away once the server has had it.
+                waitFor(ctx, 60, () -> logHas(m, resend));
+                ctx.waitTicks(4);
+            }
+            if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                // A teleport accept in the resend's ticks: the server puts him where he stands, looking as he does.
+                waitFor(ctx, 60, () -> logHas(m, resend));
+                session.hx().call("dungeon.tp", "x", (double) ctx.computeOnClient(mc -> mc.player.getX()), "y",
+                        (double) ctx.computeOnClient(mc -> mc.player.getY()), "z", (double) ctx.computeOnClient(mc -> mc.player.getZ()),
+                        "yaw", lookYaw, "pitch", lookPitch);
+            }
+            session.hx().call("dungeon.blocks", "blocks", clear);
+            Vec3 landed = null;
+            for (int i = 0; i <= 80 && landed == null; i++) {
+                Vec3 p = relPos(ctx);
+                landed = Math.floor(p.x) == 14 && Math.abs(p.z - 6.5) < 1.5 && Math.abs(p.y - F) < 0.2 ? p : null;
+                if (landed == null) {
+                    ctx.waitTicks(1);
+                }
+            }
+            ctx.waitTicks(6);
+            List<dev.testkit.harness.WireCapture.Sent> wire = ctx.computeOnClient(mc -> {
+                List<dev.testkit.harness.WireCapture.Sent> l = dev.testkit.harness.WireCapture.snapshot();
+                dev.testkit.harness.WireCapture.stop();
+                return l;
+            });
+            long uses = wire.stream().filter(x -> x.type().equals("minecraft:use_item")).count();
+            long resends = LogTap.since(m).stream().filter(l -> l.contains(resend)).count();
+            boolean timedOut = logHas(m, "no landing after");
+            int warps = delta(before, "etherwarps");
+            int refused = delta(before, "etherwarpMisses");
+            c.note(String.format(Locale.ROOT, "%s: acted %s, server refused %d, resends %d, use_item on the wire %d, server warps %d,"
+                    + " landed %s at %s, timed out %s", label, acted, refused, resends, uses, warps, landed != null, relPos(ctx), timedOut));
+            check(acted, label + ": the etherwarp node never sent its warp");
+            check(refused >= (again ? 2 : 1), label + ": the server refused " + refused + " warp(s) - the wall was not in its way (nothing tested)");
+            check(resends >= (again ? 2 : 1), label + ": the refused warp was resent " + resends + " time(s)");
+            check(uses >= resends + 1, label + ": the wire shows " + uses + " use_item for " + (resends + 1) + " warp(s)");
+            check(!timedOut, label + ": it waited out the landing timeout");
+            // His own right click is a warp of its own: only where the route's landing is judged does it not count.
+            check(landed != null || act == dev.testkit.gametest.SameTick.Act.USE, label + ": never landed in column 14, at "
+                    + relPos(ctx));
+            check(warps >= 1, label + ": the server made no etherwarp");
+            if (act != null) {
+                dev.testkit.gametest.SameTick.judge(c, st, label, dev.testkit.gametest.SameTick.Expect.ACTED);
+                st = null;
+            }
+            noteFlags(c, List.of());
+        } finally {
+            dev.testkit.gametest.SameTick open = st;
+            if (open != null) {
+                ctx.runOnClient(mc -> open.close());
+            }
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+            session.hx().call("dungeon.blocks", "blocks", clear);
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                c.server().command("kill @e[tag=sametick]");
+            }
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"}));
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            resetRoutes(ctx);
+        }
+    }
     /**
      * The control for 62-argrim-1122-trapwalkalign-same-click: a trap-room WALK followed by a WALK (no align runs) with his
      * inventory click in the walk's ticks. Returns whether GrimAC drew MultiActionsC from it; checks the walk ran, no align
