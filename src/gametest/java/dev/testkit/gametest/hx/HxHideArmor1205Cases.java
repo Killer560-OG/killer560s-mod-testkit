@@ -23,6 +23,7 @@ final class HxHideArmor1205Cases {
         s.test("1205-hx-hidearmor-self", HxHideArmor1205Cases::self);
         s.test("1205-hx-hidearmor-others", HxHideArmor1205Cases::others);
         s.test("1205-hx-hidearmor-slots", HxHideArmor1205Cases::slots);
+        s.test("1206-hx-hidearmor-skull", HxHideArmor1205Cases::skull);
     }
 
     private static int skipped(Session c) {
@@ -110,5 +111,43 @@ final class HxHideArmor1205Cases {
                 }
             }
         }
+    }
+
+    /** A player skull worn as the helmet: its own layer is skipped under Self + Helmet, and only then. */
+    private static void skull(Session c) throws Exception {
+        try (Settings s = new Settings(c).with(HA, "Enabled", false).with(HA, "Helmet", true).with(HA, "Target", Mod.enumValue(TARGET, "SELF"))) {
+            c.onClient(mc -> {
+                for (EquipmentSlot slot : new EquipmentSlot[] {EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+                    mc.player.setItemSlot(slot, ItemStack.EMPTY);
+                }
+                mc.player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.PLAYER_HEAD));
+                mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+                return null;
+            });
+            c.ctx().waitTicks(10);
+            int off0 = skipped(c);
+            c.ctx().waitTicks(10);
+            c.check(skipped(c) == off0, "the skull was skipped while Hide Armor is off");
+            int on = skullGain(c, "setEnabled", true);
+            c.note("skull draws skipped in 10 ticks: " + on);
+            c.check(on >= 1, "the worn player skull was still drawn under Self + Helmet (skipped " + on + ")");
+            c.check(skullGain(c, "setHelmet", false) == 0, "the skull was skipped with the Helmet switch off");
+            Mod.set(HA, "setHelmet", true);
+            c.check(skullGain(c, "setTarget", Mod.enumValue(TARGET, "OTHERS")) == 0, "the own skull was skipped in Other Players mode");
+        } finally {
+            restoreView(c);
+        }
+    }
+
+    /** Applies one setting, lets its frames pass, and returns the pieces skipped in the next 10 ticks. */
+    private static int skullGain(Session c, String setter, Object value) {
+        c.onClient(mc -> {
+            Mod.set(HA, setter, value);
+            return null;
+        });
+        c.ctx().waitTicks(3);
+        int a = skipped(c);
+        c.ctx().waitTicks(10);
+        return skipped(c) - a;
     }
 }
