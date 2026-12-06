@@ -10898,9 +10898,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         if (plan) {
             // The trip prices Auto Clear learned in the rows before (a 3-tick 2-warp trip after the plain row) price the old
             // choice under the plan's margin, so no later row took the plan (2026-11-22 run 2): every plan row starts fresh.
+            // The per-distance table too: its cells, learned in the first two rows, priced the old choice at ~29 against
+            // ~32 and every later row kept it ("no sequence beats it by 3"), so his action was never armed.
             ctx.runOnClient(mc -> {
-                java.util.Arrays.fill((double[]) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", "tripMean"), acTripPrice);
-                java.util.Arrays.fill((int[]) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", "tripSeen"), acTripPrice > 0 ? 1 : 0);
+                for (String f : new String[]{"tripMean", "tripMeanAt"}) {
+                    java.util.Arrays.fill((double[]) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", f), acTripPrice);
+                }
+                for (String f : new String[]{"tripSeen", "tripSeenAt"}) {
+                    java.util.Arrays.fill((int[]) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", f), acTripPrice > 0 ? 1 : 0);
+                }
             });
         }
         int planMoves0 = plan && tripArm == null   // an origin jar has no killPlanMoves (trip row)
