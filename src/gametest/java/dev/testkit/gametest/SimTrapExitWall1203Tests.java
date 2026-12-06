@@ -24,6 +24,10 @@ public class SimTrapExitWall1203Tests implements FabricClientGameTest {
     static final int MAX_STAND = Integer.getInteger("tk.trapwall.maxStand", 2);
     static final int MAX_REPLANS = Integer.getInteger("tk.trapwall.maxReplans", 0);
 
+    /** A walk that would not carry from where he stands aligns onto its start first: at most once a case, this many ticks. */
+    static final int LEAD_TICKS = Integer.getInteger("tk.trapwall.leadTicks", 12);
+    private static final String LEAD = "aligning onto it, then playing it";
+
     private static boolean armed;
     private static boolean inLeg;
     private static int wall, stand, replans;
@@ -60,6 +64,10 @@ public class SimTrapExitWall1203Tests implements FabricClientGameTest {
             } else {
                 for (int rot = 0; rot < 360; rot += 90) {
                     all.addAll(legRun(ctx, failures, name, rot, maxLeg));
+                }
+                long leads = all.stream().filter(l -> l.contains(PAIR) && l.contains(LEAD)).count();
+                if (leads > 1) {
+                    failures.add("aligned onto the saved walk's start in " + leads + " rotations (the walk planned from where he stands was not kept)");
                 }
                 for (String want : mustLog) {
                     if (all.stream().noneMatch(l -> l.contains(want))) {
@@ -138,10 +146,11 @@ public class SimTrapExitWall1203Tests implements FabricClientGameTest {
             }
         }
         long ranOut = lines.stream().filter(l -> l.contains(PAIR) && l.contains("the plan ran out")).count();
+        int lead = lines.stream().anyMatch(l -> l.contains(PAIR) && l.contains(LEAD)) ? LEAD_TICKS : 0;
         String res = "New Trap r" + rot + " exit leg: " + leg + " ticks, on a wall " + wall + ", standing " + stand
-                + ", ran out " + ranOut + ", live re-plans " + replans;
+                + ", ran out " + ranOut + ", live re-plans " + replans + (lead > 0 ? ", aligned onto the walk's start first" : "");
         System.out.println("[" + name + "] " + res);
-        if (failures.size() == before && (leg < 0 || leg > maxLeg || wall > MAX_WALL || stand > MAX_STAND || replans > MAX_REPLANS
+        if (failures.size() == before && (leg < 0 || leg > maxLeg + lead || wall > MAX_WALL || stand > MAX_STAND + lead || replans > MAX_REPLANS
                 || ranOut > 0)) {
             failures.add(res);
         }
