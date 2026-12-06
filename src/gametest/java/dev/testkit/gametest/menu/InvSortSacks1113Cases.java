@@ -126,7 +126,7 @@ final class InvSortSacks1113Cases {
                     opened = true;
                 }
                 if (mode.equals("split") && !answeredPearl && cmds.stream().anyMatch(x -> x.startsWith("gfs ender_pearl "))) {
-                    c.hx().give(20, PEARL);
+                    c.hx().call("give", "slot", 20, "stack", PEARL, "count", 16);
                     c.ctx().waitTicks(2);
                     c.hx().chat("Moved 16 Ender Pearl from your Sacks to your inventory.");
                     answeredPearl = true;
