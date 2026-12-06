@@ -131,6 +131,8 @@ final class CoreMenuCases {
         }
 
         // The real screen: open it, then every Home page (with legacy only Mod & HUD: the others are other cases' job), then Profiles.
+        // build() above re-keyed the category map to its own tabs: drop the screen's older list so it builds a matching one.
+        ctx.runOnClient(mc -> Mod.staticCall("gui.ModScreen", "reloadTabs"));
         Screen before = ctx.computeOnClient(McCompat::screen);
         String opened = ctx.computeOnClient(mc -> threw(() -> McCompat.setScreen(mc,
                 (Screen) Mod.cls("gui.ModScreen").getConstructor(Screen.class).newInstance((Object) null))));
