@@ -89,7 +89,7 @@ final class CoreOnlyBootCases {
 
         ModContainer mod = FabricLoader.getInstance().getModContainer("killer560smod").orElseThrow();
         c.check("the jar has core's classes", mod.findPath("com/killer560/hub/util/ActionGate.class").isPresent());
-        c.check("the jar has no feature class", mod.findPath("com/killer560/hub/roomsim/RoomLibrary.class").isEmpty()
+        c.check("the jar has no feature class", mod.findPath("com/killer560/hub/roomsim/SimState.class").isEmpty()
                 && mod.findPath("com/killer560/hub/livemap/MapPainter.class").isEmpty());
         JsonObject installed = json(mod, "killer560smod/installed-modules.json");
         c.eq("installed-modules.json lists " + modules, modules, String.valueOf(new java.util.TreeSet<>(installed.getAsJsonObject("modules").keySet())));
