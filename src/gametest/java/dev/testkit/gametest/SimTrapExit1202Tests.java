@@ -73,7 +73,7 @@ public class SimTrapExit1202Tests implements FabricClientGameTest {
         String tag = trap + " r" + rot;
         long walked = lines.stream().filter(l -> l.contains("[TrapWalk] " + pair + " in " + trap + ": walk ends")).count();
         long aligned = lines.stream().filter(l -> l.contains("[TrapWalk] " + pair + " in " + trap)
-                && l.contains("align") && !l.contains("no align")).count();
+                && l.contains("align") && !l.contains("no align") && !l.contains("saved walk's start")).count();
         long ranOut = lines.stream().filter(l -> l.contains("[TrapWalk] " + pair + " in " + trap) && l.contains("no align")).count();
         long exitFired = lines.stream().filter(l -> l.contains("[AutoRoutes] trap exit: ran on out")).count();
         boolean left = lines.stream().anyMatch(l -> l.contains("[AutoTrap] left " + trap));
