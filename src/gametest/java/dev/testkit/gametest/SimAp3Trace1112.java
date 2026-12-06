@@ -132,30 +132,9 @@ final class SimAp3Trace1112 {
             }
         }
         if (nodesOnly) {
-            // Charge Only On Charge Nodes: his own charge banks nothing while he stands still with it ON, and banks with it OFF;
-            // the route below then runs with it ON (its charge node must still bank).
-            int[] b = new int[2];
-            for (int i = 0; i < 2; i++) {
-                boolean on = i == 0;
-                ctx.runOnClient(mc -> {
-                    Object cfg = ModUnderTest.config("com.killer560.hub.blink.BlinkConfig");
-                    ModUnderTest.set(cfg, "setEnabled", true);
-                    ModUnderTest.set(cfg, "setChargeNodesOnly", on);
-                    ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "reset", new Class<?>[]{String.class}, new Object[]{"test"});
-                    ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "turnOn", new Class<?>[]{net.minecraft.network.Connection.class},
-                            new Object[]{mc.getConnection().getConnection()});
-                });
-                ctx.waitTicks(60);
-                int at = i;
-                ctx.runOnClient(mc -> {
-                    b[at] = ((Number) ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "banked")).intValue();
-                    ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "reset", new Class<?>[]{String.class}, new Object[]{"test"});
-                });
-            }
-            System.out.println("[" + name + "] standing still 60 ticks with his own charge on: banked " + b[0] + " with the setting ON, " + b[1] + " with it OFF");
-            SimBossTests.expect(f, "setting ON: his own charge banked nothing off a charge node (banked " + b[0] + ")", b[0] == 0, true);
-            SimBossTests.expect(f, "setting OFF: his own charge banked while he stood still (the case acted, banked " + b[1] + ")", b[1] > 0, true);
-            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.blink.BlinkConfig"), "setChargeNodesOnly", true));
+            ctx.runOnClient(mc -> {
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.blink.BlinkConfig"), "setChargeNodesOnly", true);
+            });
         }
         long mark = LogTap.mark();
         if (phase) {
@@ -216,7 +195,7 @@ final class SimAp3Trace1112 {
             breakerOff(ctx);
             phaseTicks = -1;
             if (nodesOnly) {
-                ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.blink.BlinkConfig"), "setChargeNodesOnly", false));
+                ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.blink.BlinkConfig"), "setChargeNodesOnly", false)); // also after the standing check: its last pass is OFF
             }
             verifyTrace = null;
             realBreaker = realBurst = verify = s4Alone = s4Ping = false;
@@ -267,6 +246,34 @@ final class SimAp3Trace1112 {
             // s4broken-1205 (killer560: "it should keep me frozen at that node till the phase ends"; "it charges then i move forward
             // a bit then it waits"): charge, release and the phase Run share the wall spot. He stops, the bank fills while the wait
             // holds, he does not move between the charge and the release, and the full shot goes only once the phase ends.
+            if (nodesOnly) {
+                // Charge Only On Charge Nodes (the route above ran with it ON): his own charge banks nothing while he stands still with it ON,
+                // and banks with it OFF.
+                int[] b = new int[2];
+                for (int i = 0; i < 2; i++) {
+                    boolean on = i == 0;
+                    ctx.runOnClient(mc -> {
+                        Object cfg = ModUnderTest.config("com.killer560.hub.blink.BlinkConfig");
+                        if (mc.getConnection() == null) {
+                            return;
+                        }
+                        ModUnderTest.set(cfg, "setEnabled", true);
+                        ModUnderTest.set(cfg, "setChargeNodesOnly", on);
+                        ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "reset", new Class<?>[]{String.class}, new Object[]{"test"});
+                        ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "turnOn", new Class<?>[]{net.minecraft.network.Connection.class},
+                                new Object[]{mc.getConnection().getConnection()});
+                    });
+                    ctx.waitTicks(60);
+                    int at = i;
+                    ctx.runOnClient(mc -> {
+                        b[at] = mc.getConnection() == null ? -1 : ((Number) ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "banked")).intValue();
+                        ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "reset", new Class<?>[]{String.class}, new Object[]{"test"});
+                    });
+                }
+                System.out.println("[" + name + "] standing still 60 ticks with his own charge on: banked " + b[0] + " with the setting ON, " + b[1] + " with it OFF");
+                SimBossTests.expect(f, "setting ON: his own charge banked nothing off a charge node (banked " + b[0] + ")", b[0] == 0, true);
+                SimBossTests.expect(f, "setting OFF: his own charge banked while he stood still (the case acted, banked " + b[1] + ")", b[1] > 0, true);
+            }
             int hold = -1, rel = -1, charge = -1, asked = -1, fired = -1;
             double[] at = null, from = null;
             for (int i = 0; i < log.size(); i++) {
