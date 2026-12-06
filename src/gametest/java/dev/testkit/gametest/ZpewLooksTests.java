@@ -246,8 +246,8 @@ public class ZpewLooksTests implements FabricClientGameTest {
 
     /**
      * The yaw turns GrimAC's DuplicateRotPlace judges item uses by, from a wire written with {@link #describe}: for each
-     * move carrying a look that follows a use, its turn from the look before it, when over 2 degrees (one per move, as
-     * GrimAC judges only the first place after a rotation).
+     * move carrying a look that follows a use, its turn from the look before it (one per move, as GrimAC judges only the
+     * first place after a rotation). Small turns stay in: GrimAC compares a click with the click before it, whatever its turn.
      */
     static List<Float> useTurns(List<dev.testkit.harness.WireCapture.Sent> wire) {
         List<Float> out = new ArrayList<>();
@@ -260,7 +260,7 @@ public class ZpewLooksTests implements FabricClientGameTest {
             } else if (t.startsWith("move-") && t.contains("/")) {
                 float yaw = Float.parseFloat(t.substring(t.indexOf(' ') + 1).split("/")[0]);
                 float turn = Math.abs(yaw - last);
-                if (used && turn > 2f) {
+                if (used && !Float.isNaN(turn)) {
                     out.add(turn);
                 }
                 used = false;
@@ -270,10 +270,10 @@ public class ZpewLooksTests implements FabricClientGameTest {
         return out;
     }
 
-    /** The first of {@link #useTurns} that equals the one before it (what DuplicateRotPlace flags), or null. */
+    /** The first of {@link #useTurns} over 2 degrees that equals the one before it (what DuplicateRotPlace flags), or null. */
     static String repeatedUseTurn(List<Float> turns) {
         for (int i = 1; i < turns.size(); i++) {
-            if (Math.abs(turns.get(i) - turns.get(i - 1)) < 0.0005f) {
+            if (turns.get(i) > 2f && Math.abs(turns.get(i) - turns.get(i - 1)) < 0.0005f) {
                 return "#" + (i + 1) + " " + turns.get(i);
             }
         }
