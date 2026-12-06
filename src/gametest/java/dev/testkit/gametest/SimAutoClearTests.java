@@ -740,7 +740,7 @@ public class SimAutoClearTests implements FabricClientGameTest {
                     r.finished = true;
                     break;
                 }
-                door = LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoClear] a wither door"));
+                door = LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoClear] a wither door") || l.contains("[AutoClear] at wither door"));
             }
             if (!r.finished) {
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
