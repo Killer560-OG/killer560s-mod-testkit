@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T15:21:54",
- "modSource": "lane-invsort-slotbinds-1206",
- "modGitSha": "cc3811a57119a92cca2e9b42477e0e5ecbb8d6fd",
+ "generatedAt": "2026-12-06T15:34:13",
+ "modSource": "lane-sim-insta-passthrough-1127-rb",
+ "modGitSha": "2c02361f2d571389788e8361aa26a97461e22abf",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
