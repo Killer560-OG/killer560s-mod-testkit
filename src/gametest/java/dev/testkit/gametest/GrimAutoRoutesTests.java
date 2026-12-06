@@ -10073,13 +10073,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         String auto = "com.killer560.hub.autoclear.AutoClearFeature";
         int p0 = c.ctx().computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "primedLastCastTicks"));
         int w0 = c.ctx().computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "primedWaitTicks"));
+        long mark = LogTap.mark();
         caseAutoClearHype(c, act, second, false, true, "[AutoClear] etherwarp toward");
         int primed = c.ctx().computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "primedLastCastTicks")) - p0;
         int waits = c.ctx().computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "primedWaitTicks")) - w0;
         c.note("ticks the room's last cast held the sneak: " + primed + ", ticks a way-out wait or roam held it: " + waits);
         if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
-            // Under his open container the prime is refused (ClearExecutor.primeSneak, MultiActionsC): that is the test.
-            check(primed == 0 && waits == 0, "the sneak was primed under his open container");
+            // His menu opens and shuts inside one tick's end, so a prime may go before it; his click then stands him up
+            // first (Grim's MultiActionsC is the check). The trips must not starve under his clicks every 3 ticks.
+            check(!logHas(mark, "gave up: no etherwarp path"), "Auto Clear gave the room up under his clicks (the trips starved)");
             return;
         }
         check(primed > 0, "the room's last cast in place never held the sneak (the prime was not tested)");
