@@ -46,7 +46,7 @@ final class SimAp3Trace1112 {
      * nothing more to drive"), and it is no start he has. killer560 12-02 8 PM: the S4 sim start stands on the ground, not in
      * the air (s4start-ground-1202); S3-BRIEF S4: "start 54.5,115.0625,50.5 on the ground".
      */
-    static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot", S4ALIGNIN = "1204-sim-s4-alignin", S4PHASE = "1204-sim-s4-phasewait", S4NODESONLY = "1205-sim-s4-nodesonly", S4TERMWALK = "1205-sim-s4-termwalk", S4BEGUN = "1205-sim-s4-phase-begun";
+    static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot", S4ALIGNIN = "1204-sim-s4-alignin", S4PHASE = "1204-sim-s4-phasewait", S4NODESONLY = "1205-sim-s4-nodesonly", S4TERMWALK = "1205-sim-s4-termwalk", S4BEGUN = "1205-sim-s4-phase-begun", S4NOWAIT = "1206-sim-s4-nowait";
     private static final java.util.regex.Pattern PAUSED = java.util.regex.Pattern.compile("charge SHOT paused ([0-9]+) ms");
 
     private static volatile int phaseTicks, phaseAfter = 50;
@@ -120,10 +120,10 @@ final class SimAp3Trace1112 {
         boolean alignIn = name.equals(S4ALIGNIN); // s4lava-1204: he warps in at his live landing; its Fast Align crosses the jump node's box
         // zeeks's sim (ping 0): his wall Run holds for the phase, so the first shot lands him on the terminal and a slow Melody opens there.
         // begun: S4 has begun when he starts (as the sim does it), so the phase Run on his live 12-05 route must not hold at all.
-        boolean termWalk = name.equals(S4TERMWALK), begun = name.equals(S4BEGUN), nodesOnly = name.equals(S4NODESONLY), wall = name.equals(S4PHASE) || nodesOnly, phase = wall || termWalk;
+        boolean termWalk = name.equals(S4TERMWALK), begun = name.equals(S4BEGUN), nodesOnly = name.equals(S4NODESONLY), wall = name.equals(S4PHASE) || nodesOnly, nowait = name.equals(S4NOWAIT), phase = wall || termWalk || nowait;
         Files.createDirectories(DIR);
         for (String e : new String[]{"json", "picks"}) {
-            try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-s4/" + (begun && e.equals("json") ? "s4now." : phase || begun ? "s4phase." : "s4blink.") + (e.equals("json") ? "route.txt" : e))) {
+            try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-s4/" + (nowait && e.equals("json") ? "s4nowait." : begun && e.equals("json") ? "s4now." : phase || begun ? "s4phase." : "s4blink.") + (e.equals("json") ? "route.txt" : e))) {
                 if (in == null) {
                     f.add("fixture s4blink." + e + " is missing from the testkit jar");
                     return;
@@ -229,6 +229,22 @@ final class SimAp3Trace1112 {
                     + ", walk-on line " + log.stream().anyMatch(l -> l.contains("walks on after terminal")));
             SimBossTests.expect(f, "the S4 T4 Melody was solved (the case acted)", solved, true);
             SimBossTests.expect(f, "after the terminal he walked on and the second release fired", walked, true);
+            SimBossTests.expect(f, "his leap landed (the S4 stopwatch stopped)", log.stream().anyMatch(l -> l.contains("Stopwatch s4:")), true);
+            return;
+        }
+        if (nowait) {
+            // His 12-06 rule: nothing in S4 waits. S3 is not finished for him yet, and the wall charge still goes at once.
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("blinkrelease #[0-9]+: fired ([0-9]+) tick.s., moved [0-9.]+ blocks from .([0-9.]+), 11[0-9.]+, [0-9.]+. to .([0-9.]+),").matcher(String.join(" | ", log));
+            boolean wallShot = false;
+            while (m.find()) {
+                wallShot |= Double.parseDouble(m.group(2)) > 58.5 && Double.parseDouble(m.group(2)) < 62.0 && Double.parseDouble(m.group(3)) > 62.0;
+            }
+            long held = log.stream().filter(l -> l.contains("phase gate:") && l.contains("holds for")).count();
+            System.out.println("[" + name + "] wall shot " + wallShot + ", phase holds " + held);
+            SimBossTests.expect(f, "the tracker still had S3 open through S4 (the case acted)", ModUnderTest.staticCall("com.killer560.hub.leveraura.P3SectionTracker", "section"), 3);
+            SimBossTests.expect(f, "no phase gate held in S4", held, 0L);
+            SimBossTests.expect(f, "the wall charge was released from the wall and crossed it", wallShot, true);
+            SimBossTests.expect(f, "no long charge: nothing rolled at the wall", ((Number) ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "rolledTicks")).longValue(), 0L);
             SimBossTests.expect(f, "his leap landed (the S4 stopwatch stopped)", log.stream().anyMatch(l -> l.contains("Stopwatch s4:")), true);
             return;
         }
