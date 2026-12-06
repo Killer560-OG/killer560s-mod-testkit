@@ -865,7 +865,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // Names written out whole: the train's preflight looks each listed case up by its literal name.
                 // His right click is USE_CLICK (pressed between ticks, sent on the tick's own pick): the bare USE before the pick
                 // followed by Auto Clear's block click was a PacketOrderN no vanilla client sends (argrim-planuse-exp-1125).
-                s.test("62-argrim-1122-same-plan-use", c -> caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, false, true));
+                s.test("62-argrim-1122-same-plan-use", GrimAutoRoutesTests::planUseRow);
                 s.test("62-argrim-1122-same-plan-openclick", c -> caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, false, true));
                 s.test("62-argrim-1122-same-plan-attack", c -> caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, false, true));
                 s.test("62-argrim-1122-same-plan-swap", c -> caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.SWAP, false, false, true));
@@ -10005,6 +10005,31 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         caseAutoClearHype(c, act, second, chain, false);
     }
 
+    /** The last plan row's room took a kill plan (its "step(s)" line came): false = his click was never armed. */
+    private static volatile boolean planTaken;
+
+    /**
+     * 62-argrim-1122-same-plan-use: his click is armed by the plan's own line. Auto Clear asks for a plan once per state and
+     * never waits for it (KillPlanner), so when the planner thread answers after the first cheap Hyperion hop (6-core second
+     * PC, floor graph warming beside it: hop1202-f11x3-def "kill plan: the old choice (~11 ticks) kept", a pass shows
+     * "5 step(s) ~23 vs ~27") the room is cleared by hops with no plan and nothing of his click is tested. Such a row is
+     * staged again (up to 4 tries); a row whose plan came is judged as before, a fourth miss still fails.
+     */
+    private static void planUseRow(Session c) {
+        for (int attempt = 1; ; attempt++) {
+            planTaken = true;
+            try {
+                caseAutoClearHype(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, false, true);
+                return;
+            } catch (AssertionError e) {
+                if (planTaken || attempt >= 4 || !String.valueOf(e.getMessage()).contains("his action never went in")) {
+                    throw e;
+                }
+                c.note("try " + attempt + ": Auto Clear took no kill plan (hops cleared the room first), staged again");
+            }
+        }
+    }
+
     /** {@code plan}: PLAN_LAYOUTS[4], where the room kill plan acts (ackilllogic-1122); handled like the chain layout. */
     private static void caseAutoClearHype(Session c, dev.testkit.gametest.SameTick.Act act, boolean second, boolean chain,
             boolean plan) {
@@ -11037,6 +11062,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         if (lag) {
             ZpewCampaignTests.latency(ctx, 0);
         }
+        planTaken = !plan || logHas(m, armLine);
         if (st != null) {
             // His USE never shares a tick (Auto Clear yields to a use of his), so USE and ATTACK are ACTED; a TP answer meets the cast's tick in most runs but not all (the note quotes SHARED), so TP is ACTED too. Chain layout: his action is armed by the chain line, so the ticks that carry both ARE the chained cast's.
             dev.testkit.gametest.SameTick.judge(c, st, (plan ? "plan " : "achype ") + act, armed
