@@ -25,12 +25,14 @@ import java.util.List;
  * 1206-libdungeon-only-boot (mod libdungeon-1206): the same for core plus the dungeon library ({@code -Pmodules=lib-dungeon}),
  * whose room and boss questions then answer with nothing known.
  * 1206-libitems-only-boot (mod libitems-1206): the same with the item library added ({@code -Pmodules=lib-items}).
+ * 1206-libsocial-only-boot (mod libsocial-1206): the same with the social library added ({@code -Pmodules=lib-social}).
  */
 final class CoreOnlyBootCases {
 
     static final String NAME = "1205-core-only-boot";
     static final String LIB_NAME = "1206-libdungeon-only-boot";
     static final String ITEMS_NAME = "1206-libitems-only-boot";
+    static final String SOCIAL_NAME = "1206-libsocial-only-boot";
     private static final List<String> BAD = List.of("NoClassDefFoundError", "ClassNotFoundException: com.killer560",
             "MixinApplyError", "InvalidMixinException", "Mixin apply failed", "Could not execute entrypoint");
 
@@ -41,6 +43,7 @@ final class CoreOnlyBootCases {
         one(ctx, NAME, "core", "[core]");
         one(ctx, LIB_NAME, "lib-dungeon", "[core, lib-dungeon]");
         one(ctx, ITEMS_NAME, "lib-items", "[core, lib-dungeon, lib-items]");
+        one(ctx, SOCIAL_NAME, "lib-social", "[core, lib-dungeon, lib-items, lib-social]");
     }
 
     private static void one(ClientGameTestContext ctx, String name, String flag, String modules) {
@@ -91,6 +94,21 @@ final class CoreOnlyBootCases {
             String q = ctx.computeOnClient(mc -> ((java.util.function.BooleanSupplier) Mod.field("itembrowser.SkyblockItemStackFactory", "packsOff")).getAsBoolean()
                     + " " + (Mod.staticCall("pricetooltip.PriceTooltipConfig", "stamp") instanceof Long));
             c.eq("the item library answers alone (packs off, settings stamp)", "false true", q);
+        }
+        if (modules.contains("lib-social")) {
+            c.check("the jar has the social library and none of its features",
+                    mod.findPath("com/killer560/hub/relay/RelayClient.class").isPresent()
+                    && mod.findPath("com/killer560/hub/modchat/ModChatFeature.class").isPresent()
+                    && mod.findPath("com/killer560/hub/accadvisor/AccessoryCatalog.class").isPresent()
+                    && mod.findPath("com/killer560/hub/enchantcolors/EnchantNames.class").isPresent()
+                    && mod.findPath("com/killer560/hub/modusers/ModUsers.class").isEmpty()
+                    && mod.findPath("com/killer560/hub/accadvisor/AccessoryAdvisor.class").isEmpty()
+                    && mod.findPath("com/killer560/hub/enchantcolors/EnchantColorsFeature.class").isEmpty());
+            String q = ctx.computeOnClient(mc -> ((java.util.function.BooleanSupplier) Mod.field("modchat.ModChatFeature", "songs")).getAsBoolean()
+                    + " " + ((java.util.function.Supplier<?>) Mod.field("relay.RelayTap", "hello")).get()
+                    + " " + Mod.staticCall("enchantcolors.EnchantNames", "loreName", "syphon")
+                    + " " + ((java.util.Map<?, ?>) Mod.staticCall("accadvisor.AccessoryCatalog", "families")).size());
+            c.eq("the social library answers alone (songs, lobby hello, an enchant name, families)", "false null drain 0", q);
         }
         c.check("installed-modules.json says the jar is not full", !installed.get("full").getAsBoolean());
         c.eq("Modules.present(\"legacy\")", false, Mod.staticCall("modules.Modules", "present", "legacy"));

@@ -75,7 +75,8 @@ public class HypBreaks1129LogicTests implements FabricClientGameTest {
     @SuppressWarnings("unchecked")
     private static List<String> ench() {
         List<String> p = new ArrayList<>();
-        String lore = (String) Mod.staticCall("enchantcolors.EnchantColorsFeature", "loreName", "looting_new");
+        String lore = (String) Mod.staticCall(Mod.has("enchantcolors.EnchantNames") ? "enchantcolors.EnchantNames"
+                : "enchantcolors.EnchantColorsFeature", "loreName", "looting_new");
         if (!"looting".equals(lore)) p.add("loreName(looting_new) = " + lore + ", expected looting");
         Map<String, int[]> tiers = (Map<String, int[]>) Mod.field("enchantcolors.EnchantColorsDefaults", "TIERS");
         int[] looting = tiers.get("looting");
