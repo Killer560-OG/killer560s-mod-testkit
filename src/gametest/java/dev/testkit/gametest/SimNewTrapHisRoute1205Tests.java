@@ -26,6 +26,11 @@ public class SimNewTrapHisRoute1205Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        // Not selected: no sim call (a core-only jar has no sim, and its boot case reads the log for missing classes).
+        if (dev.testkit.harness.ScenarioList.active() || !(System.getProperty("testkit.scenario", "").isBlank() || Scenario.named(NAME))) {
+            Scenario.skip(NAME);
+            return;
+        }
         speed(ctx, HIS_SPEED);
         try {
             SimTrapExitWall1203Tests.runCase(ctx, NAME, SimNewTrapHisRoute1205Tests::install, MAX_LEG,
