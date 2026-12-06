@@ -215,8 +215,7 @@ final class SimAp3Trace1112 {
             return;
         }
         if (begun) {
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("blinkrelease #20: fired ([0-9]+) tick\(s\), moved [0-9.]+ blocks from \([^)]*\) to \(([0-9.]+),").matcher(String.join("
-", log));
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("blinkrelease #20: fired ([0-9]+) tick.s., moved [0-9.]+ blocks from .[^)]*. to .([0-9.]+),").matcher(String.join(" | ", log));
             boolean shot = m.find();
             System.out.println("[" + name + "] first release " + (shot ? m.group(1) + " tick(s) to x " + m.group(2) : "never fired"));
             SimBossTests.expect(f, "no phase gate held (S4 had begun)", log.stream().noneMatch(l -> l.contains("phase gate:") && l.contains("holds for")), true);
