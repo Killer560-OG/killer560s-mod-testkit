@@ -637,7 +637,7 @@
     {
       "owner": "(unscoped)",
       "key": "slot binds",
-      "text": "Links inventory slots to a hotbar slot so shift-clicking one swaps them; several slots can share one hotbar slot (shift-clicking the shared slot swaps with the one it swapped with last). Setup: hold the bind key and click a slot, then click each slot to link with it; click a linked slot to unlink it. Without a click, holding the key over a slot and releasing over a hotbar slot swaps the two. If Protect Item uses the same key, a quick tap protects the item and a drag is only a swap.",
+      "text": "Links inventory slots to a hotbar slot so shift-clicking one swaps them; several slots can share one hotbar slot (shift-clicking the shared slot swaps with the one it swapped with last). Setup: hold the bind key and click a slot, then click each slot to link with it; click a linked slot to unlink it. Without a click, holding the key over a slot and releasing over a hotbar slot swaps the two. If Protect Item uses the same key, a quick tap protects the item and a drag is only a swap. With the Inventory Sorter, binds belong to the layout you last selected, saved or applied: each layout keeps its own, and switching layouts switches them.",
       "why": "hover rewritten: slotbinds-multi-1128 (killer560 2026-11-28) several slots on one slot, held-key click setup"
     },
     {
@@ -841,7 +841,7 @@
     {
       "owner": "Slot Binds",
       "key": "slot binds",
-      "text": "Links inventory slots to a hotbar slot so shift-clicking one swaps them; several slots can share one hotbar slot (shift-clicking the shared slot swaps with the one it swapped with last). Setup: hold the bind key and click a slot, then click each slot to link with it; click a linked slot to unlink it. Without a click, holding the key over a slot and releasing over a hotbar slot swaps the two. If Protect Item uses the same key, a quick tap protects the item and a drag is only a swap.",
+      "text": "Links inventory slots to a hotbar slot so shift-clicking one swaps them; several slots can share one hotbar slot (shift-clicking the shared slot swaps with the one it swapped with last). Setup: hold the bind key and click a slot, then click each slot to link with it; click a linked slot to unlink it. Without a click, holding the key over a slot and releasing over a hotbar slot swaps the two. If Protect Item uses the same key, a quick tap protects the item and a drag is only a swap. With the Inventory Sorter, binds belong to the layout you last selected, saved or applied: each layout keeps its own, and switching layouts switches them.",
       "why": "hover rewritten: slotbinds-multi-1128 (killer560 2026-11-28) several slots on one slot, held-key click setup"
     },
     {
