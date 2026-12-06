@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T13:59:08",
- "modSource": "lane-landcast-s5c-t6",
- "modGitSha": "ebc50d075b6dc0070972d797a6ddf4827a3d8b6a",
+ "generatedAt": "2026-12-06T14:18:26",
+ "modSource": "lane-revA-acplan-1206",
+ "modGitSha": "10e05b4dbf92c6feae8a1c52a2970a0f18b46306",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
