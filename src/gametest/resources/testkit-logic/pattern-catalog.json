@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T18:01:59",
- "modSource": "lane-pitwarp-1205",
- "modGitSha": "df55bf9be81c65062803f6320b72bd3f2008d6d1",
+ "generatedAt": "2026-12-05T19:21:37",
+ "modSource": "lane-s4termwalk-1205",
+ "modGitSha": "73d4a057faab361abfef3a78c6cb8c2ed35833d8",
  "modSourceDirty": false,
  "count": 1014,
  "byKind": {
