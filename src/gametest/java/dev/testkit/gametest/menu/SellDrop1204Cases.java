@@ -125,7 +125,9 @@ final class SellDrop1204Cases {
                     .set(SELL, "Enabled", true);
             c.ctx().runOnClient(mc -> {
                 Mod.call(sellCfg, "setScreenTitlePattern", "(?i).*sell.*");
-                Mod.call(sellCfg, "addDropIdentity", protect ? "HYPERION" : "DIAMOND");
+                if (!mode.equals("sell")) {
+                    Mod.call(sellCfg, "addSellIdentity", protect ? "HYPERION" : "DIAMOND");
+                }
                 if (sell) {
                     Mod.call(sellCfg, "addSellIdentity", "ENCHANTED_DIAMOND");
                 }
@@ -184,11 +186,12 @@ final class SellDrop1204Cases {
                 c.check(c.onClient(mc -> mc.player.getInventory().getItem(6).is(Items.DIAMOND_SWORD)), "the protected Hyperion is gone");
                 return;
             }
-            c.check(throwsOut.size() == 1, "want exactly one throw (the listed diamond), got " + throwsOut.size());
-            c.check(c.onClient(mc -> !mc.player.getInventory().getItem(6).is(Items.DIAMOND)), "the listed diamond is still in slot 6");
+            int want = mode.equals("sell") ? 0 : mode.equals("nosell") ? 2 : 1; // one list: with no Trades menu the sell-listed Enchanted Diamond is thrown too
+            c.check(throwsOut.size() == want, "want " + want + " throw(s), got " + throwsOut.size());
+            c.check(mode.equals("sell") || c.onClient(mc -> !mc.player.getInventory().getItem(6).is(Items.DIAMOND)), "the listed diamond is still in slot 6");
             c.check(firstSort > lastThrow, "a sort click went out before the last throw: " + cl.stream().map(e -> input(e)).toList());
             if (mode.equals("drop")) {
-                c.check(!trades, "nothing is sell-listed but /trades was sent: " + cmds);
+                c.check(trades, "one list: the listed diamond is sell-listed, so the sorter tries /trades first: " + cmds);
             }
             if (mode.equals("sell")) {
                 c.check(trades, "the sorter never sent /trades: " + cmds);
@@ -207,7 +210,7 @@ final class SellDrop1204Cases {
             }
             c.ctx().runOnClient(mc -> {
                 for (String id : new String[] {"DIAMOND", "HYPERION"}) {
-                    Mod.call(sellCfg, "removeDropIdentity", id);
+                    Mod.call(sellCfg, "removeSellIdentity", id);
                 }
                 Mod.call(sellCfg, "removeSellIdentity", "ENCHANTED_DIAMOND");
                 Mod.call(sellCfg, "removeNeverSellIdentity", "ENCHANTED_DIAMOND");
@@ -249,7 +252,7 @@ final class SellDrop1204Cases {
             c.ctx().runOnClient(mc -> {
                 Mod.call(sellCfg, "setScreenTitlePattern", "(?i).*sell.*");
                 Mod.call(sellCfg, "addSellIdentity", "ENCHANTED_DIAMOND");
-                Mod.call(sellCfg, "addDropIdentity", "DIAMOND");
+                Mod.call(sellCfg, "addSellIdentity", "DIAMOND");
             });
             c.hx().call("menu.onCommand", Hx.args("name", "trades", "menu", MenuKit.menu("menus.sell")));
             for (int i = 0; i < 6; i++) {
@@ -273,7 +276,6 @@ final class SellDrop1204Cases {
             c.waitUntil("the sorter to finish", mc -> !(Boolean) Mod.staticCall(EXEC, "isRunning"), 800);
             c.ctx().waitTicks(10);
             c.check(c.events("sell.sold").size() >= 6, "sold only " + c.events("sell.sold").size() + " of 6 stacks");
-            c.check(c.events("container.click").stream().anyMatch(e -> input(e).equals("THROW")), "the diamond was never thrown");
             c.check(c.onClient(mc -> mc.player.getInventory().getItem(2).is(Items.EMERALD)), "the layout was not reached");
             SameTick.judge(c, st, "sorter sell/drop", SameTick.Expect.SHARE);
             st = null;
@@ -282,7 +284,7 @@ final class SellDrop1204Cases {
             c.ctx().runOnClient(mc -> {
                 Mod.staticCall(EXEC, "requestStop");
                 Mod.call(sellCfg, "removeSellIdentity", "ENCHANTED_DIAMOND");
-                Mod.call(sellCfg, "removeDropIdentity", "DIAMOND");
+                Mod.call(sellCfg, "removeSellIdentity", "DIAMOND");
             });
             c.hx().call("menu.onCommand", Hx.args("name", "trades", "menu", JsonNull.INSTANCE));
             MenuKit.reset(c);

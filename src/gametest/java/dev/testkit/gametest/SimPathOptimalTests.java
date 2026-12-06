@@ -90,13 +90,15 @@ public class SimPathOptimalTests implements FabricClientGameTest {
     static final String HIGH = "1016-sim-pathopt-high";
     // rlf1127-swallow: a trip's first warp, planned 0.05 up, clips the chest in his own block from where he stands
     static final String FIRSTHOP = "1127-sim-pathopt-firsthop-clip";
+    // acstall-1201n: a held hop's replan inside the room he stands in is the room's own exact search, not the floor graph first
+    static final String HOLDROOM = "1201-sim-pathopt-holdsameroom";
     // The map trip (636) goes after every path-pair flight: after a map warp only a START node may arm until he has
     // been through one (the map-arrival interlock), and these pairs have none.
     private static final String[] CASES = {LIP, SLAB, SLAB_NODE, CHEST, BREAKER, RW, REFIRE,
             ALTAR,
             UNREACHABLE,
             HIGH,
-            MAP_SLAB, REPLAN, FIRSTHOP, SWEEP};
+            MAP_SLAB, REPLAN, FIRSTHOP, HOLDROOM, SWEEP};
 
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
@@ -192,6 +194,7 @@ public class SimPathOptimalTests implements FabricClientGameTest {
                         case HIGH -> caseHighStart(ctx, f);
                         case REPLAN -> caseReplan(ctx, f);
                         case FIRSTHOP -> caseFirstHopClip(ctx, f);
+                        case HOLDROOM -> caseHoldSameRoom(ctx, f);
                         case SWEEP -> caseSweep(ctx, f);
                         default -> { }
                     }
@@ -471,6 +474,52 @@ public class SimPathOptimalTests implements FabricClientGameTest {
     }
 
     // ============================================================================================ 1127 first hop clip
+
+    private static void caseHoldSameRoom(ClientGameTestContext ctx, List<String> f) {
+        clearArena(ctx, 12);
+        settle(ctx);
+        Vec3 s = rel(ctx, 12.5, F, 15.5);
+        BlockPos goal = relBlock(ctx, 25, F - 1, 15);
+        if (!place(ctx, s)) {
+            f.add("he could not be put on the floor (" + fmt(ctx.computeOnClient(mc -> mc.player.position())) + ")");
+            return;
+        }
+        long mark = LogTap.mark();
+        List<?> path;
+        try {
+            path = ctx.computeOnClient(mc -> {
+                Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+                Object cfg = ModUnderTest.staticCall(CLEAR, "pathConfig");
+                double range = (Double) ModUnderTest.staticCall(CLEAR, "hopRange");
+                long hold = (Long) field(PATHFINDER, "HOLD_EXACT_NANOS");
+                return (List<?>) ModUnderTest.staticCall(PATHFINDER, "findOptimalPath",
+                        new Class<?>[]{Vec3.class, BlockPos.class, cfg.getClass(), double.class, layout.getClass(), long.class},
+                        new Object[]{s, goal, cfg, range, layout, hold});
+            });
+        } catch (Throwable t) {
+            // Off the planner thread the floor graph refuses to run: that IS the floor graph being searched first.
+            for (Throwable c = t; c != null; c = c.getCause()) {
+                if (String.valueOf(c.getMessage()).contains("planner-thread only")) {
+                    f.add("the floor graph was searched before the room's own exact search");
+                    return;
+                }
+            }
+            throw t;
+        }
+        List<String> log = LogTap.since(mark);
+        for (String l : log) {
+            println(HOLDROOM, "  " + l.replaceAll("^.*?\\[Path\\]", "[Path]"));
+        }
+        if (path == null || path.isEmpty()) {
+            f.add("a held hop's replan found no plan across the room");
+        }
+        if (log.stream().noneMatch(l -> l.contains("[Path] same room: exact"))) {
+            f.add("the replan did not use the room's own exact search first (no \"[Path] same room: exact\" line)");
+        }
+        if (log.stream().anyMatch(l -> l.contains("warp(s) (exact), total") && l.contains("on the full graph"))) {
+            f.add("the floor graph was searched before the room's own exact search");
+        }
+    }
 
     /**
      * rlf1127-swallow (his 26.3 log 11-27 23:20:22, the trip from Slime to Pipes, 30 dead ticks): the trip was planned on
