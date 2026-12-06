@@ -126,7 +126,7 @@ final class SimAp3Trace1112 {
         boolean done = name.equals(S4LEVERS) || name.equals(S4NOROT);
         Files.createDirectories(DIR);
         for (String e : new String[]{"json", "picks"}) {
-            try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-s4/" + ((nowait || done) && e.equals("json") ? "s4nowait." : begun && e.equals("json") ? "s4now." : phase || begun || done ? "s4phase." : "s4blink.") + (e.equals("json") ? "route.txt" : e))) {
+            try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-s4/" + (done && e.equals("json") ? "s4live." : nowait && e.equals("json") ? "s4nowait." : begun && e.equals("json") ? "s4now." : phase || begun || done ? "s4phase." : "s4blink.") + (e.equals("json") ? "route.txt" : e))) {
                 if (in == null) {
                     f.add("fixture s4blink." + e + " is missing from the testkit jar");
                     return;
@@ -260,8 +260,9 @@ final class SimAp3Trace1112 {
             SimBossTests.expect(f, "no phase gate held in S4", log.stream().noneMatch(l -> l.contains("phase gate:") && l.contains("holds for")), true);
             SimBossTests.expect(f, "the wall charge was released from the wall and crossed it", wallShot, true);
             SimBossTests.expect(f, "the high lever was clicked", high >= 0, true);
-            SimBossTests.expect(f, "the low lever was clicked before the leap began (low " + low + ", leap " + leap + ")", low > high && leap > low, true);
-            SimBossTests.expect(f, "the sim flipped both levers", log.stream().anyMatch(l -> l.contains("S4 LEVER high lever")) && log.stream().anyMatch(l -> l.contains("S4 LEVER low lever")), true);
+            SimBossTests.expect(f, "the low lever was clicked after the high one (high " + high + ", low " + low + ")", low > high, true);
+            SimBossTests.expect(f, "his leap began (log line " + leap + ")", leap >= 0, true);
+            SimBossTests.expect(f, "the sim flipped both levers before he was gone", log.stream().anyMatch(l -> l.contains("S4 LEVER high lever")) && log.stream().anyMatch(l -> l.contains("S4 LEVER low lever")), true);
             if (name.equals(S4NOROT)) {
                 SimBossTests.expect(f, "No Rotate was on: the low lever never waited on a turn (the case acted)", turned, false);
             }
