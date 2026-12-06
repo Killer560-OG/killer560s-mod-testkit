@@ -636,15 +636,15 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                         given.set(false);
                         return;
                     }
-                    int slot = 8;
-                    for (int i = 0; i < 9; i++) {
-                        if (sp.getInventory().getItem(i).isEmpty()) {
-                            slot = i;
-                            break;
+                    // Auto Clear gives up a room without a Hyperion in the hotbar: give it and the Superboom in free slots.
+                    int slot = 2;
+                    for (String id : new String[]{"HYPERION", "SUPERBOOM_TNT"}) {
+                        while (slot < 8 && !sp.getInventory().getItem(slot).isEmpty()) {
+                            slot++;
                         }
+                        sp.getInventory().setItem(slot, (net.minecraft.world.item.ItemStack) ModUnderTest.staticCall(
+                                "com.killer560.hub.roomsim.SimItems", "build", new Class<?>[]{String.class}, new Object[]{id}));
                     }
-                    sp.getInventory().setItem(slot, (net.minecraft.world.item.ItemStack) ModUnderTest.staticCall(
-                            "com.killer560.hub.roomsim.SimItems", "build", new Class<?>[]{String.class}, new Object[]{"SUPERBOOM_TNT"}));
                     given.set(true);
                 });
             });
@@ -824,7 +824,8 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         int tick = 0;
         int minutes = Integer.getInteger("testkit.acplanMinutes", cryptCase ? 11 : 7);   // crypt trips come last
         boolean started = false;
-        for (; tick < minutes * 1200; tick++) {
+        long deadline = System.nanoTime() + (minutes + 4L) * 60_000_000_000L;
+        for (; tick < minutes * 1200 && System.nanoTime() < deadline; tick++) {
             ctx.waitTicks(1);
             if (ctx.computeOnClient(mc -> mc.level == null || mc.player == null)) {
                 break;
