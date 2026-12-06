@@ -183,6 +183,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1016-farstart",
             // fullclear-1016: a warp the server refused is aimed again and sent once more, not waited 61 ticks
             "96-ar-1016-refused",
+            // ac-tick-audit-1129pm: a refused warp of a node with NO recorded landing goes again (his Water #2, 198 ticks)
+            "96-ar-1129-refused-nolanding",
             // aura-skull-place-1016: the Redstone Key counts for an await on its PLACING, by hand or by Secret Aura
             "96-ar-1016-keyawait", "96-ar-1016-keyaura", "96-ar-1016-keyreach",
             "96-ar-1016-auranoawait", "96-ar-1016-auraawait",
@@ -378,7 +380,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1126-arstuck-spendloop" -> caseSpendLoop(ctx);
                         case "96-ar-1016-carry" -> ArMainServerCases.carryPastAwaitless(ctx);
                         case "96-ar-1016-farstart" -> ArMainServerCases.farBeforeStart(ctx);
-                        case "96-ar-1016-refused" -> ArMainServerCases.refusedWarp(ctx);
+                        case "96-ar-1016-refused" -> ArMainServerCases.refusedWarp(ctx, true);
+                        case "96-ar-1129-refused-nolanding" -> ArMainServerCases.refusedWarp(ctx, false);
                         case "96-ar-398-offnode" -> caseOffNode(ctx);
                         case "96-ar-398-regrow" -> caseRegrow(ctx);
                         case "96-ar-398-startawait" -> caseStartAwait(ctx);
@@ -10497,7 +10500,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * here: a stone on the warp's line that only the SERVER has (the client's copy is set back to air), taken away a
          * tick after the use. Main: no landing for 61 ticks. Fixed: aimed again and sent once more a round trip later.
          */
-        static void refusedWarp(ClientGameTestContext ctx) {
+        static void refusedWarp(ClientGameTestContext ctx, boolean recorded) {
             ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
             resetRoutes(ctx);
             forgetRunMemory(ctx);
@@ -10505,7 +10508,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             giveHotbar(ctx);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
             long w = LogTap.mark();
-            writeRoute(ctx, List.of(ew(6, 20, 14, 20, true)));
+            // 96-ar-1129-refused-nolanding: the node keeps no landing (his 11-29 Water #2), so there is nothing to aim at
+            // again; until ac-tick-audit-1129pm such a warp was never retried and waited the landing timeout.
+            JsonObject node = ew(6, 20, 14, 20, true);
+            if (!recorded) {
+                node.remove("landing");
+            }
+            writeRoute(ctx, List.of(node));
             waitFor(ctx, 100, () -> logHas(w, "Loaded 1 route"));
             BlockPos ghost = realNow(ctx, 10, F, 20);
             try {
@@ -10531,7 +10540,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     }
                 });
                 boolean landed = waitLanded(ctx, 14, 20, 40) != null;
-                boolean retried = logHas(m, "refused it; aimed again");
+                boolean retried = logHas(m, recorded ? "refused it; aimed again" : "no recorded landing, so the same look");
                 boolean refused = logHas(m, "etherwarp refused");
                 boolean timedOut = logHas(m, "no landing after");
                 stopRoute(ctx);
