@@ -154,6 +154,7 @@ final class M7Dragons1204Cases {
         try (HxKit.Settings set = new HxKit.Settings(c).with(CFG, "Enabled", true).with(CFG, "DragonTitle", true)
                 .with(CFG, "TitleMode", priorityMode).with(CFG, "DragonPriority", false).with(CFG, "SendTime", true)
                 .with(CFG, "SendArrows", true)) {
+            c.onClient(mc -> Mod.staticCall("witherdragons.WitherDragon", "resetAll"));  // an earlier case may have left Red ALIVE
             bossPhase(c);
             c.hx().chat("[BOSS] Wither King: You... again?");
             c.ctx().waitTicks(3);
