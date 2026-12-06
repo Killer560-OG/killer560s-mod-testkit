@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * what rooms there are. Funnymap the toggle should be in cheat version only and that means it scans for rooms." Also
  * "Darken Unexplored does not work" and "by default ... it uses hypixels sprites" for the checkmarks.
  *
- * <p>A six-room sim floor - Entrance (1,1), New Trap (2,1), Andesite (3,1), Cell (1,2), Fairy (2,2), Blood (3,2) - all of it built
+ * <p>A six-room sim floor - Entrance (1,1), New Trap (2,1), Andesite (3,1), Cell (1,2), Banners (2,2), Blood (3,2) - all of it built
  * and loaded in the world, and published to the map. Then the player is given a Hypixel-style dungeon map in hotbar slot
  * 9 (a filled map whose pixels the case paints itself, the way NoammAddons and the mod read Hypixel's: room squares of
  * 16 at a 20-pixel pitch, the entrance's 16-pixel run of color 30 for calibration) showing the Entrance opened, New Trap
@@ -92,7 +92,8 @@ public class SimMapItemTests implements FabricClientGameTest {
         List<AutoCloseable> restore = new ArrayList<>();
         List<String> failures = new ArrayList<>();
         boolean cheat = Mod.isCheat();
-        try {
+        // Labeled: a setup failure leaves through the verdict below, a plain return skipped it.
+        run: try {
             ctx.runOnClient(mc -> {
                 restore.add(0, Mod.with("hud.HudConfig", "AutoScale", false));
                 restore.add(0, Mod.with(MAP, "Enabled", true));
@@ -115,7 +116,7 @@ public class SimMapItemTests implements FabricClientGameTest {
             placements.put(1 * ROOM_GRID + 3, "Andesite");
             placements.put(2 * ROOM_GRID + 1, "Cell");
             // A trap has one door, so Andesite and Blood need their own way round it or Play refuses the floor.
-            placements.put(2 * ROOM_GRID + 2, "Fairy");
+            placements.put(2 * ROOM_GRID + 2, "Banners");
             placements.put(2 * ROOM_GRID + 3, "Blood");
             build(ctx, placements);
             ctx.waitTicks(20);
@@ -126,8 +127,9 @@ public class SimMapItemTests implements FabricClientGameTest {
             println("floor " + ctx.computeOnClient(mc -> String.valueOf(Mod.staticCall("secrets.DungeonState", "getFloor")))
                     + ", " + groups + " room group(s); without a map item the HUD draws " + noItem.size() + " room(s)");
             if (groups != 6) {
-                failures.add("the sim published " + groups + " rooms, not 6 - nothing below would mean anything");
-                return;
+                failures.add("the sim published " + groups + " rooms, not 6 - nothing below would mean anything: "
+                        + noItem.stream().map(java.util.Arrays::toString).toList());
+                break run;
             }
 
             // ---- the map item ----
@@ -146,7 +148,7 @@ public class SimMapItemTests implements FabricClientGameTest {
             println("dungeon map item in slot 9, calibrated: " + (calibrated == null ? "no hook (old jar)" : calibrated));
             if (Boolean.FALSE.equals(calibrated)) {
                 failures.add("the painted dungeon map in slot 9 was never read (calibrated) - the case cannot judge the map");
-                return;
+                break run;
             }
             ctx.waitTicks(10);
             judgeItemOnly(ctx, failures, cheat ? "cheat, Funny Map OFF" : "legit");
