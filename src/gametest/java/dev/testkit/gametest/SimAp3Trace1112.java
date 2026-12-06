@@ -46,7 +46,7 @@ final class SimAp3Trace1112 {
      * nothing more to drive"), and it is no start he has. killer560 12-02 8 PM: the S4 sim start stands on the ground, not in
      * the air (s4start-ground-1202); S3-BRIEF S4: "start 54.5,115.0625,50.5 on the ground".
      */
-    static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot", S4ALIGNIN = "1204-sim-s4-alignin", S4PHASE = "1204-sim-s4-phasewait", S4TERMWALK = "1205-sim-s4-termwalk";
+    static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot", S4ALIGNIN = "1204-sim-s4-alignin", S4PHASE = "1204-sim-s4-phasewait", S4TERMWALK = "1205-sim-s4-termwalk", S4BEGUN = "1205-sim-s4-phase-begun";
     private static final java.util.regex.Pattern PAUSED = java.util.regex.Pattern.compile("charge SHOT paused ([0-9]+) ms");
 
     private static volatile int phaseTicks, phaseAfter = 50;
@@ -102,13 +102,18 @@ final class SimAp3Trace1112 {
         SimBossTests.expect(f, "Fast Align #35 does not walk him off before the crystal wait", early, false);
     }
 
+    private static void section(int s) {
+        ModUnderTest.staticCall("com.killer560.hub.leveraura.P3SectionTracker", "setSection", new Class<?>[]{int.class}, new Object[]{s});
+    }
+
     static void runS4Blink(ClientGameTestContext ctx, List<String> f, String name, String start) throws Exception {
         boolean alignIn = name.equals(S4ALIGNIN); // s4lava-1204: he warps in at his live landing; its Fast Align crosses the jump node's box
         // zeeks's sim (ping 0): his wall Run holds for the phase, so the first shot lands him on the terminal and a slow Melody opens there.
-        boolean termWalk = name.equals(S4TERMWALK), phase = name.equals(S4PHASE) || termWalk;
+        // begun: S4 has begun when he starts (as the sim does it), so the phase Run on his live 12-05 route must not hold at all.
+        boolean termWalk = name.equals(S4TERMWALK), begun = name.equals(S4BEGUN), phase = name.equals(S4PHASE) || termWalk;
         Files.createDirectories(DIR);
         for (String e : new String[]{"json", "picks"}) {
-            try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-s4/" + (phase ? "s4phase." : "s4blink.") + (e.equals("json") ? "route.txt" : e))) {
+            try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-s4/" + (begun && e.equals("json") ? "s4now." : phase || begun ? "s4phase." : "s4blink.") + (e.equals("json") ? "route.txt" : e))) {
                 if (in == null) {
                     f.add("fixture s4blink." + e + " is missing from the testkit jar");
                     return;
@@ -118,8 +123,8 @@ final class SimAp3Trace1112 {
         }
         long mark = LogTap.mark();
         if (phase) {
-            // The sim finishes no earlier section while he stands on the wall Run, so a phase is finished for him two seconds
-            // after the gate holds: Maxor's "2/2 Energy Crystals are now active!" line (any phase counts).
+            // The sim starts with S4 begun, where the phase Run does not wait: the tracker is held at S3 until the gate has
+            // held its time, then S3 is finished for him.
             phaseMark = mark;
             phaseTicks = 0;
             phaseAfter = termWalk ? 20 : 50; // his gate held about a second
@@ -130,12 +135,13 @@ final class SimAp3Trace1112 {
                         if (phaseTicks < 0) {
                             return;
                         }
+                        if (phaseTicks == 0 && Integer.valueOf(4).equals(ModUnderTest.staticCall("com.killer560.hub.leveraura.P3SectionTracker", "section"))) {
+                            section(3);
+                        }
                         if (phaseTicks > 0 || LogTap.since(phaseMark).stream().anyMatch(l -> l.contains("phase gate:") && l.contains("holds for"))) {
                             if (++phaseTicks > phaseAfter) {
                                 phaseTicks = -1;
-                                ModUnderTest.staticCall("com.killer560.hub.util.ChatObserver", "onChatComponentAdd",
-                                        new Class<?>[]{net.minecraft.network.chat.Component.class},
-                                        new Object[]{net.minecraft.network.chat.Component.literal("2/2 Energy Crystals are now active!")});
+                                section(4);
                             }
                         }
                     });
@@ -172,6 +178,7 @@ final class SimAp3Trace1112 {
         } finally {
             ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
             breakerOff(ctx);
+            phaseTicks = -1;
             verifyTrace = null;
             realBreaker = realBurst = verify = s4Alone = s4Ping = false;
             boolean held = sneakPhase == 2;
@@ -204,6 +211,17 @@ final class SimAp3Trace1112 {
                     + ", walk-on line " + log.stream().anyMatch(l -> l.contains("walks on after terminal")));
             SimBossTests.expect(f, "the S4 T4 Melody was solved (the case acted)", solved, true);
             SimBossTests.expect(f, "after the terminal he walked on and the second release fired", walked, true);
+            SimBossTests.expect(f, "his leap landed (the S4 stopwatch stopped)", log.stream().anyMatch(l -> l.contains("Stopwatch s4:")), true);
+            return;
+        }
+        if (begun) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("blinkrelease #20: fired ([0-9]+) tick\(s\), moved [0-9.]+ blocks from \([^)]*\) to \(([0-9.]+),").matcher(String.join("
+", log));
+            boolean shot = m.find();
+            System.out.println("[" + name + "] first release " + (shot ? m.group(1) + " tick(s) to x " + m.group(2) : "never fired"));
+            SimBossTests.expect(f, "no phase gate held (S4 had begun)", log.stream().noneMatch(l -> l.contains("phase gate:") && l.contains("holds for")), true);
+            SimBossTests.expect(f, "the first shot crossed the phase Run's box (the case acted)", shot && Double.parseDouble(m.group(2)) > 62.0, true);
+            SimBossTests.expect(f, "the shot was not ended by a wait", log.stream().noneMatch(l -> l.contains("the shot ended early: #") && l.contains("waits for")), true);
             SimBossTests.expect(f, "his leap landed (the S4 stopwatch stopped)", log.stream().anyMatch(l -> l.contains("Stopwatch s4:")), true);
             return;
         }
