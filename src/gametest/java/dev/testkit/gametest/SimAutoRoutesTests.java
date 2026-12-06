@@ -10282,6 +10282,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * ticks after the landing: #2 must stay until Secret Aura clicks it, meet its await on it and warp on, no let-go.
          */
         static void pitChestAwait(ClientGameTestContext ctx) {
+            if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+                caseSkip = "Auto Routes fires nodes only in a cheat build";
+                return;
+            }
             resetRoutes(ctx);
             forgetRunMemory(ctx);
             arena(ctx, false);
