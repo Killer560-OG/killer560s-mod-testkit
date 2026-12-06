@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T21:51:02",
- "modSource": "lane-bugrepfiles-1205",
- "modGitSha": "62dbad1959714381280c0f489fe178acf9f1266a",
+ "generatedAt": "2026-12-05T22:07:20",
+ "modSource": "lane-customitems-uuid-1205",
+ "modGitSha": "0e5269e75166e6c578e35cfd2195ee9bf228b028",
  "modSourceDirty": false,
  "count": 1014,
  "byKind": {
