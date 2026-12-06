@@ -226,6 +226,25 @@ final class SimAp3Trace1112 {
         }
         System.out.println("[" + name + "] releases fired " + released + ", longest shot pause " + worst + " ms");
         SimBossTests.expect(f, "both S4 Blink releases fired", released >= (wall ? 1 : 2), true);
+        if (done) {
+            // s4termbank-1206: the charge begun under the terminal must run its node the tick the terminal is done, standing;
+            // a tick later the Run had carried him 0.4 blocks, at times out of the charge's box, and the bank was dropped.
+            boolean under = false, kept = true;
+            double carried = -1;
+            for (String l : log) {
+                under |= l.contains("[AP3] blinkcharge #") && l.contains("charge started under terminal");
+                kept &= !l.contains("it charged under");
+                int v = l.indexOf("velocity (");
+                if (under && carried < 0 && v >= 0 && l.contains(": charge started - banking")) {
+                    String[] xyz = l.substring(v + 10, l.indexOf(')', v)).split(", ");
+                    carried = Math.hypot(Double.parseDouble(xyz[0]), Double.parseDouble(xyz[2]));
+                }
+            }
+            System.out.println("[" + name + "] terminal charge: begun under the terminal " + under + ", bank kept " + kept + ", speed when its node ran " + carried);
+            SimBossTests.expect(f, "a charge was begun under the terminal (the case acted)", under, true);
+            SimBossTests.expect(f, "the bank charged under the terminal was not thrown away", kept, true);
+            SimBossTests.expect(f, "the terminal charge's node ran standing, the tick the terminal was done (speed " + carried + ")", carried >= 0 && carried < 0.05, true);
+        }
         if (termWalk) {
             // s4termwalk-1205 (zeeks): after the Melody and the charge behind it he stood at the terminal for good.
             boolean solved = log.stream().anyMatch(l -> l.contains("terminal S4 T4 solved (MELODY"));
