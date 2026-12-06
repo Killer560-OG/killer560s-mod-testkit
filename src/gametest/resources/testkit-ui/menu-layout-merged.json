@@ -23,7 +23,8 @@
     "gui.tab.AutoSuperboomTab": "Dungeons > Auto Superboom",
     "gui.tab.TerminatorClickerTab": "Dungeons > Shortbow Auto Clicker",
     "gui.tab.AutoClearTab": "Dungeons > Dungeons Autopilot",
-    "gui.tab.MapCyclerTab": "Dungeons > Map Cycler"
+    "gui.tab.MapCyclerTab": "Dungeons > Map Cycler",
+    "gui.tab.ClearWitherDoorsTab": "Dungeons > Clear Wither Doors"
   },
   "newLeaves": {
     "gui.tab.RoomNameTab": "Dungeons > Current Room Name",
@@ -1081,12 +1082,6 @@
       "owner": "Auto Clear",
       "key": "autopilot key",
       "gone": "apmenu-1121 (killer560 2026-11-21): Dungeon Autopilot, Auto Secret, Auto Clear and Auto Blood Rush are one cheat card, Dungeons Autopilot: its start key / button is the card's one switch and Toggle Keybind"
-    },
-    {
-      "owner": "Auto Clear",
-      "key": "blood first",
-      "text": "First clear the Blood Rush path and open its doors (wither doors with a key, then the blood door), then the rest of the floor by the Mode. Without the key it does the rest meanwhile.",
-      "why": "apmenu-1121 (killer560 2026-11-21): Dungeon Autopilot, Auto Secret, Auto Clear and Auto Blood Rush are one cheat card, Dungeons Autopilot"
     },
     {
       "owner": "Auto Clear",

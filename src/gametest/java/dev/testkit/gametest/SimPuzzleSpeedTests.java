@@ -99,6 +99,14 @@ public final class SimPuzzleSpeedTests {
         String gaveUp = null;
         String exitPlan = null;
 
+        /** A room rebuilt where the last case's stood keeps the solver's old answer (it rescans only on a new room entry): the
+         *  next case's buttons were never there (boulder-speed-buttons after boulder-speed-aura, mazeleft-1202 round 4). */
+        @Override
+        void beforeAutoOn(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.puzzlesolvers.BoulderSolverFeature", "reset", new Class<?>[0], new Object[0]));
+            ctx.waitTicks(30);
+        }
+
         /** Every tick from the start to finished (at most 400): where he was and what he did - the
          *  evidence of how a walk went wrong. */
         final List<String> trace = new ArrayList<>();
@@ -493,11 +501,15 @@ public final class SimPuzzleSpeedTests {
                 if (mc.level == null) return out;
                 for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
                     if (e instanceof net.minecraft.world.entity.decoration.ArmorStand
-                            && e.getName().getString().contains("Blaze")
-                            && !mc.level.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class,
-                            e.getBoundingBox().inflate(0.8, 3.5, 0.8),
-                            net.minecraft.world.entity.LivingEntity::isDeadOrDying).isEmpty()) {
-                        out.add(e.getName().getString());
+                            && e.getName().getString().contains("Blaze")) {
+                        // the label's OWN blaze is the nearest one: blazes sit 5 blocks apart, so a live blaze's label also
+                        // lies inside a dying neighbor's box (acalpha-1202, 12-03: the last blaze's label read as dead)
+                        net.minecraft.world.entity.monster.Blaze own = mc.level.getEntitiesOfClass(
+                                net.minecraft.world.entity.monster.Blaze.class, e.getBoundingBox().inflate(0.8, 3.5, 0.8))
+                                .stream().min(java.util.Comparator.comparingDouble(b -> b.distanceToSqr(e))).orElse(null);
+                        if (own != null && own.isDeadOrDying()) {
+                            out.add(e.getName().getString());
+                        }
                     }
                 }
                 return out;
@@ -697,6 +709,194 @@ public final class SimPuzzleSpeedTests {
         @Override
         SolveExtra extra() {
             return new BlazeRestart();
+        }
+    }
+
+    /**
+     * 93-solve-{lower,higher}blaze-failx3[-autooff] (mod blazereset-1203; killer560 12-03: "I just tried failing a puzzle and it
+     * didn't reset it for higher or lower blaze ... I failed it 2 or 3 times and now it doesn't show the solver for them
+     * anymore"). The room is failed three times in a row. Auto Restart is ON for all three (plain), or OFF for the first fail
+     * only (-autooff: the auto is off and the first fail is reset by hand, then the switch goes on): on origin the first fail
+     * latched the room as failed, so the second and third were dropped without a word, no draft was used and the blazes
+     * stayed gone. Every fail must move PuzzleRestart's counter (the first of -autooff must not), the room must read failed
+     * to the mod before a reset, and after every reset the solver's RENDER list ({@code visibleCountForTest}) must hold the
+     * blazes again.
+     */
+    abstract static class BlazeFailX3Base extends BlazeSpeedBase {
+        private final String room;
+        private final boolean handFirst;
+
+        BlazeFailX3Base(String slug, String room, boolean handFirst) {
+            super(slug, room);
+            this.room = room;
+            this.handFirst = handFirst;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new FailX3(room, handFirst);
+        }
+    }
+
+    static final class FailX3 extends SolveExtra {
+        private static final String RESTART = "com.killer560.hub.autopuzzles.PuzzleRestart";
+        private static final String ARCHITECT = "com.killer560.hub.architect.ArchitectDraftConfig";
+        private static final String ACTIVITY = "com.killer560.hub.autopuzzles.AutoPuzzleActivity";
+        private static final String SOLVER = "com.killer560.hub.puzzlesolvers.BlazeSolverFeature";
+        private final String room;
+        private final boolean handFirst;
+        private int round = 1;
+        /** 0 fail now, 1 waiting for the restart (or the quiet of a switched-off one), 2 waiting for the render list. */
+        private int phase;
+        private int phaseAt;
+        private int before = -1;
+        private int doneAt = -1;
+        private boolean judged;
+        private final List<String> bad = new ArrayList<>();
+        private final List<String> log = new ArrayList<>();
+
+        FailX3(String room, boolean handFirst) {
+            this.room = room;
+            this.handFirst = handFirst;
+        }
+
+        private int restarts(ClientGameTestContext ctx) {
+            return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(RESTART, "restartsForTest"));
+        }
+
+        private int visible(ClientGameTestContext ctx) {
+            try {
+                return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SOLVER, "visibleCountForTest"));
+            } catch (AssertionError | RuntimeException e) {
+                return -2; // a jar without the hook
+            }
+        }
+
+        private void restartSwitch(ClientGameTestContext ctx, boolean on) {
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(ARCHITECT), "setAutoRestart", on));
+        }
+
+        @Override
+        boolean failExpected() {
+            return true;
+        }
+
+        @Override
+        boolean autoOff() {
+            return handFirst;
+        }
+
+        @Override
+        boolean endsWhenSatisfied() {
+            return true;
+        }
+
+        @Override
+        void configure(Object auto, Object cheat) {
+            Object cfg = ModUnderTest.config(ARCHITECT);
+            ModUnderTest.set(cfg, "setAutoGet", false);
+            ModUnderTest.set(cfg, "setClickMessage", false);
+            ModUnderTest.set(cfg, "setAutoRestart", !judged && !(handFirst && round == 1));
+        }
+
+        @Override
+        void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+            if (doneAt >= 0 || t < 10) {
+                return;
+            }
+            if (phase == 0) {
+                before = restarts(ctx);
+                ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimBlazePuzzle",
+                        "killLastDueForTest"));
+                phase = 1;
+                phaseAt = t;
+            } else if (phase == 1) {
+                boolean restartOn = !(handFirst && round == 1);
+                if (restartOn ? restarts(ctx) > before : t - phaseAt >= 40) {
+                    if (!restartOn) {
+                        boolean failed = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(ACTIVITY,
+                                "failedByHim", new Class<?>[]{String.class}, new Object[]{room}));
+                        if (restarts(ctx) != before || !failed) {
+                            bad.add("round 1: with Auto Restart off the counter moved or the room did not read failed ("
+                                    + restarts(ctx) + " vs " + before + ", failed " + failed + ") - nothing tested");
+                        }
+                        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimPuzzles",
+                                "resetForPlayer"));
+                        restartSwitch(ctx, true);
+                    }
+                    log.add("round " + round + " reset at t=" + t);
+                    phase = 2;
+                    phaseAt = t;
+                } else if (t - phaseAt > 300) {
+                    bad.add("round " + round + ": no restart in 15 s (counter " + before + " -> " + restarts(ctx)
+                            + ") - the fail was dropped");
+                    doneAt = t;
+                }
+            } else if (phase == 2) {
+                int v = visible(ctx);
+                if (v >= 1) {
+                    if (t - phaseAt >= 12) {
+                        next(t);
+                    }
+                } else if (t - phaseAt > 100) {
+                    bad.add("round " + round + ": the solver draws " + v + " blazes 5 s after the reset (kill order "
+                            + (v == -2 ? "hook missing" : "empty") + ")");
+                    doneAt = t;
+                } else {
+                }
+            }
+        }
+
+        private void next(int t) {
+            if (round >= 3) {
+                doneAt = t;
+            } else {
+                round++;
+                phase = 0;
+            }
+        }
+
+        @Override
+        boolean satisfied() {
+            return doneAt >= 0;
+        }
+
+        @Override
+        String verdict(ClientGameTestContext ctx, int solvedAt) {
+            judged = true;
+            if (round < 3 || phase != 2 || doneAt < 0) {
+                bad.add("only reached round " + round + " phase " + phase);
+            }
+            return bad.isEmpty() ? null : String.join("; ", bad);
+        }
+
+        @Override
+        String summary() {
+            return "three fails, restart counter +" + (handFirst ? "2 (first by hand)" : "3") + ": " + String.join(", ", log);
+        }
+    }
+
+    public static final class LowerBlazeFailX3 extends BlazeFailX3Base {
+        public LowerBlazeFailX3() {
+            super("lowerblaze-failx3", "Lower Blaze", false);
+        }
+    }
+
+    public static final class LowerBlazeFailX3AutoOff extends BlazeFailX3Base {
+        public LowerBlazeFailX3AutoOff() {
+            super("lowerblaze-failx3-autooff", "Lower Blaze", true);
+        }
+    }
+
+    public static final class HigherBlazeFailX3 extends BlazeFailX3Base {
+        public HigherBlazeFailX3() {
+            super("higherblaze-failx3", "Higher Blaze", false);
+        }
+    }
+
+    public static final class HigherBlazeFailX3AutoOff extends BlazeFailX3Base {
+        public HigherBlazeFailX3AutoOff() {
+            super("higherblaze-failx3-autooff", "Higher Blaze", true);
         }
     }
 
