@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T18:01:59",
- "modSource": "lane-pitwarp-1205",
- "modGitSha": "df55bf9be81c65062803f6320b72bd3f2008d6d1",
+ "generatedAt": "2026-12-05T18:18:45",
+ "modSource": "lane-craftcost-recipeonly-1202",
+ "modGitSha": "1ba21b98066dd00626da393c97994a6cb864c78d",
  "modSourceDirty": false,
  "count": 1014,
  "byKind": {
