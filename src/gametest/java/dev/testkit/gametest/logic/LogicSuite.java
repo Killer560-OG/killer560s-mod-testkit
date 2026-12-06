@@ -282,6 +282,7 @@ public class LogicSuite implements FabricClientGameTest {
                 }
                 LogicCase.run(ctx, "362-logic-boss-timers", BossTimerCases::bossTimers);
                 LogicCase.run(ctx, "1201-logic-i4-solver", I4Solver1201Cases::solver);
+                LogicCase.run(ctx, "1205-logic-i4-popup", I4Popup1205Cases::popup);
                 LogicCase.run(ctx, "1101-logic-bloodcamp-clock", BossTimerCases::bloodCampClock);
                 LogicCase.run(ctx, "1121-logic-stall-keeps-trust", BossTimerCases::stallKeepsTrust);
                 LogicCase.run(ctx, "1102-logic-goldor-tick", BossTimerCases::goldorTick);
