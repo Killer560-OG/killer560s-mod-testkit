@@ -245,7 +245,9 @@ final class SimAp3Trace1112 {
             SimBossTests.expect(f, "no phase gate held in S4", held, 0L);
             SimBossTests.expect(f, "the wall charge was released from the wall and crossed it", wallShot, true);
             SimBossTests.expect(f, "no long charge: nothing rolled at the wall", ((Number) ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "rolledTicks")).longValue(), 0L);
-            SimBossTests.expect(f, "his leap landed (the S4 stopwatch stopped)", log.stream().anyMatch(l -> l.contains("Stopwatch s4:")), true);
+            // He reaches the terminal at once and the leap waits there for S3 to end.
+            SimBossTests.expect(f, "the S4 terminal was done", log.stream().anyMatch(l -> l.contains("terminal S4 T4 solved")), true);
+            SimBossTests.expect(f, "no leap while S3 is still open", log.stream().anyMatch(l -> l.contains("Stopwatch s4:") || l.contains("Leap started")), false);
             return;
         }
         if (begun) {
