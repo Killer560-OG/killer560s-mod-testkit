@@ -224,7 +224,7 @@ final class InvSortGfs1116Cases {
                 default -> {
                     c.check(cmds.stream().anyMatch(x -> x.startsWith("enderchest 1")), "storage was never visited: " + cmds);
                     c.check(gfs.equals(List.of("gfs superboom_tnt 13")), "want exactly /gfs superboom_tnt 13 (40 - 12 - 15): " + gfs);
-                    c.check(tntAtFirstGfs == 27, "both storage stacks must be in the inventory before /gfs: " + tntAtFirstGfs);
+                    c.check(tntAtFirstGfs == 0, "the /gfs is the very first action, before the storage stacks arrive (invsort-gfs-1202): " + tntAtFirstGfs);
                     c.check(count(c, Items.TNT) == 40, "inventory TNT " + count(c, Items.TNT) + ", want exactly 40");
                 }
             }
