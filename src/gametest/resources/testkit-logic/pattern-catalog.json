@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T08:55:12",
- "modSource": "lane-s3blink-slower-1203b",
- "modGitSha": "3c70c870fb4bff6522a743c61761446ec1a894d0",
+ "generatedAt": "2026-12-06T09:43:37",
+ "modSource": "lane-ruleslessons-1206",
+ "modGitSha": "7cb7fca73f3233dfc7be0d1791cb03decd27822e",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
