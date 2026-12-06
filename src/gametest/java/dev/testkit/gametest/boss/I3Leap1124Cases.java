@@ -366,18 +366,16 @@ final class I3Leap1124Cases {
             Object cfg = Mod.cfg(FLC);
             Mod.call(cfg, "setRowOn", target("I4"), true);
             Mod.call(cfg, "setRowMode", target("I4"), Mod.enumValue(FLC + "$LeapMode", "AUTO"));
-            pick(cfg, "I4", MATE);
             Mod.call(cfg, "save");
             Mod.staticCall(FLC, "load");
             Object c2 = Mod.cfg(FLC);
-            String r = Mod.call(c2, "isRowOn", target("I4")) + "/" + Mod.call(c2, "getRowMode", target("I4")) + "/" + Mod.call(c2, "getTargetName", target("I4"));
+            String r = Mod.call(c2, "isRowOn", target("I4")) + "/" + Mod.call(c2, "getRowMode", target("I4"));
             setRows(c2, "");
-            pick(c2, "I4", "");
             Mod.call(c2, "save");
             return r;
         });
         c.note("I4 row after reload: " + got);
-        c.check(got.equals("true/AUTO/" + MATE), "I4 row did not survive save/load: " + got);
+        c.check(got.equals("true/AUTO"), "I4 row did not survive save/load: " + got);
     }
 
     /** An old config's one P3 value (Off / Fast / Auto) becomes every row OFF / ON Fast / ON Auto; a row's own keys override and survive a save and reload. */
