@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T15:57:37",
- "modSource": "lane-sim-insta-passthrough-1127-rb",
- "modGitSha": "3453352028bb2b2b0d8d208626bd10a34c558246",
+ "generatedAt": "2026-12-06T16:27:17",
+ "modSource": "lane-inv-equipment-1130",
+ "modGitSha": "84c58e8872f3ce4abb0d818d49c81c98c9b89768",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
