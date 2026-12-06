@@ -2491,13 +2491,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     .defaultBlockState(), 3)));
             ctx.waitTicks(1);
             if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
-                // His target on the warp's line, 1.6 blocks past the node: under his crosshair once the route turns him.
+                // His target across the warp's line past the node, wide enough for anywhere the node fires in its ring.
                 Vec3 at = ctx.computeOnClient(mc -> {
                     Object frame = ModUnderTest.staticCall(FRAME, "current");
                     return (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
-                            double.class, double.class}, new Object[]{frame, 8.1, (double) F, 6.5});
+                            double.class, double.class}, new Object[]{frame, 8.4, (double) F, 6.5});
                 });
-                c.server().command(String.format(Locale.ROOT, "summon zombie %.3f %.3f %.3f"
+                c.server().command(String.format(Locale.ROOT, "summon iron_golem %.3f %.3f %.3f"
                         + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}", at.x, at.y, at.z));
                 ctx.waitTicks(5);
             }
@@ -2507,6 +2507,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4)
                         .armedBy(() -> logHas(m, resend)));
+                if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+                    // Only behind the resend's own use: a click every tick before it holds the keys up and the use never goes.
+                    st.behindFeature();
+                }
             }
             ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
             walkOnto(ctx, 6.5, 4.4, 6, 6);
