@@ -119,11 +119,12 @@ final class Ap3WaitRoll1206Cases {
             c.check(lines.stream().anyMatch(l -> l.contains("charge started") && l.contains("momentum frozen")
                     || l.contains("charge started under the wait")), "the charge did not keep his momentum");
             c.check(a[2] > 0.15, "his speed was not kept into the wait (" + a[2] + ")");
-            c.check(act != null || drift < 0.05, "he moved " + drift + " during the wait");
+            c.check(act != null && act != SameTick.Act.TP || drift < 0.05, "he moved " + drift + " during the wait");
             c.check(rolled > 0, "the bank never rolled (the case did not act)");
             c.check(maxBank > 0 && maxBank <= 12, "the bank went past the node's 12 (max " + maxBank + ")");
-            c.check(ticks == 12, "the shot did not fire the 12 banked ticks: " + fire);
-            c.check(act != null || moved / Math.max(1, ticks) >= a[2] * 0.95, "the shot did not start at his kept speed");
+            // a teleport answer sends the bank first, so after his last TP it holds only the ticks since
+            c.check(act == SameTick.Act.TP ? ticks > 0 && ticks <= 12 : ticks == 12, "the shot did not fire the 12 banked ticks: " + fire);
+            c.check(act != null && act != SameTick.Act.TP || moved / Math.max(1, ticks) >= a[2] * 0.95, "the shot did not start at his kept speed");
         } finally {
             if (st != null) {
                 SameTick s2 = st;
