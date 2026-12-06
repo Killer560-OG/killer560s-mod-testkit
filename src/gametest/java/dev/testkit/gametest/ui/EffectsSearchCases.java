@@ -41,7 +41,7 @@ final class EffectsSearchCases {
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
             "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry",
             "1205-modules-activities", "1205-modules-autohooks", "1206-modules-libdungeon", "1206-modules-libitems",
-            "1206-modules-libsocial", "1206-modules-libscanner"};
+            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-libmovement"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -864,6 +864,58 @@ final class EffectsSearchCases {
         });
         c.check(r.startsWith("ok"), "a room scanner hook does not answer as its feature does: " + r);
         c.note("libscanner: " + r);
+    }
+
+    /** 1206-modules-libmovement (mod libmovement-1206): the movement library's hooks are set by legacy and answer as the
+     *  features they replaced: who owns and drives movement (AP3, Auto Routes, the walker, Short Walk), the map's client
+     *  tick, Blink's hold, the last leap, the sim's act and guest tests; the moved helpers answer as their old homes. */
+    static void modulesLibMovement(UiCase c) {
+        final String h = "pathfinding.MoveHooks";
+        if (!Mod.has(h)) {
+            c.skipCase("the jar has no movement library (before libmovement-1206)");
+            return;
+        }
+        String r = c.onClient(mc -> {
+            StringBuilder bad = new StringBuilder();
+            for (String hook : List.of("ownsMovement", "driving", "clientTick", "refusedLandings", "tripJobWaiting", "plannerRan",
+                    "blocksChanged", "blinkHolding", "lastLeapMs", "startUseItem", "simCanAct", "simGuest")) {
+                if (!Mod.field(h, hook).getClass().getName().contains("LegacyMovementHooks")) bad.append(" ").append(hook).append("-not-legacy");
+            }
+            boolean owns = Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3FreezeState", "isFrozen"))
+                    || Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3Executor", "isSessionActive"))
+                    || Boolean.TRUE.equals(Mod.staticCall("autoroutes.RouteExecutor", "isSessionActive"))
+                    || Boolean.TRUE.equals(Mod.staticCall("pathfinding.AutoWalker", "isSessionActive"))
+                    || Boolean.TRUE.equals(Mod.staticCall("pathfinding.ShortWalk", "isActive"));
+            if (((java.util.function.BooleanSupplier) Mod.field(h, "ownsMovement")).getAsBoolean() != owns) bad.append(" owns");
+            if (!Mod.staticCall("autosprint.AutoSprintFeature", "modOwnsMovement").equals(owns)) bad.append(" sprint-owns");
+            if (!Mod.staticCall("autosprint.AutoSprintFeature", "modDriving").equals(
+                    ((java.util.function.BooleanSupplier) Mod.field(h, "driving")).getAsBoolean())) bad.append(" sprint-driving");
+            if (((java.util.function.LongSupplier) Mod.field(h, "clientTick")).getAsLong()
+                    != (Long) Mod.staticCall("livemap.autoclear.ClearExecutor", "clientTick")) bad.append(" tick");
+            if (((java.util.function.BooleanSupplier) Mod.field(h, "blinkHolding")).getAsBoolean()
+                    != Boolean.TRUE.equals(Mod.staticCall("blink.BlinkFeature", "isHolding"))) bad.append(" blink");
+            if (((java.util.function.LongSupplier) Mod.field(h, "lastLeapMs")).getAsLong()
+                    != (Long) Mod.staticCall("fastleap.LeapManager", "lastLeapMs")) bad.append(" leap");
+            @SuppressWarnings("unchecked")
+            java.util.function.Predicate<Object> act = (java.util.function.Predicate<Object>) Mod.field(h, "simCanAct");
+            @SuppressWarnings("unchecked")
+            java.util.function.Predicate<Object> guest = (java.util.function.Predicate<Object>) Mod.field(h, "simGuest");
+            if (act.test(mc) != Boolean.TRUE.equals(Mod.staticCall("roomsim.SimState", "canAct", mc))) bad.append(" act");
+            if (guest.test(mc) != Boolean.TRUE.equals(Mod.staticCall("roomsim.SimState", "isGuest", mc))) bad.append(" guest");
+            if (!Mod.staticCall("pathfinding.EtherwarpHopper", "range").equals(Mod.staticCall("livemap.autoclear.TeleportUtils", "etherRange"))
+                    || !Mod.staticCall("livemap.autoclear.ClearExecutor", "hopRange").equals(Mod.staticCall("livemap.autoclear.TeleportUtils", "hopRange"))) {
+                bad.append(" range");
+            }
+            if (mc.level != null && mc.player != null) {
+                net.minecraft.core.BlockPos pos = mc.player.blockPosition().below();
+                if (!Mod.staticCall("etherwarpoverlay.EtherwarpOverlayFeature", "standYOn", mc.level, pos)
+                        .equals(Mod.staticCall("livemap.autoclear.TeleportUtils", "standYOn", mc.level, pos))) bad.append(" standY");
+            }
+            if (!Mod.has("cheatutils.CheatUtilsFeatures")) bad.append(" no-cheatutils-features");
+            return bad.length() == 0 ? "ok owns=" + owns + " range=" + Mod.staticCall("livemap.autoclear.TeleportUtils", "hopRange") : "BAD" + bad;
+        });
+        c.check(r.startsWith("ok"), "a movement library hook does not answer as its feature does: " + r);
+        c.note("libmovement: " + r);
     }
 
     /** 1206-modules-libsocial (mod libsocial-1206): the social library's hooks answer as their features do: the relay's
