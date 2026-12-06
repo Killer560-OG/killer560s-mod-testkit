@@ -41,7 +41,7 @@ final class EffectsSearchCases {
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
             "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry",
             "1205-modules-activities", "1205-modules-autohooks", "1206-modules-libdungeon", "1206-modules-libitems",
-            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim", "1206-modules-libmovement"};
+            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim", "1206-modules-libmovement", "1206-modules-mainmenu"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -866,6 +866,42 @@ final class EffectsSearchCases {
         });
         c.check(r.startsWith("ok"), "a room scanner hook does not answer as its feature does: " + r);
         c.note("libscanner: " + r);
+    }
+
+    /** 1206-modules-mainmenu (mod menumisc-1206): the main menu, menu themes and fonts are one module; what the menu,
+     *  the intro, accounts, Home and the Profile Viewer ask of it comes through UiHooks, the three Menu Theme sections and
+     *  the main menu's tooltips come from the module, and the hooks answer as the classes do. */
+    static void modulesMainMenu(UiCase c) {
+        if (!Mod.has("mainmenu.MainMenuModule")) {
+            c.skipCase("the main menu is not its own module (before menumisc-1206)");
+            return;
+        }
+        String r = c.onClient(mc -> {
+            StringBuilder bad = new StringBuilder();
+            if (!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", "mainmenu"))) bad.append(" not-present");
+            Object hook = Mod.field("gui.UiHooks", "mainMenu");
+            if (!Boolean.TRUE.equals(Mod.call(hook, "installed"))) bad.append(" hook-not-installed");
+            Object cfg = Mod.staticCall("mainmenu.MainMenuThemeConfig", "getInstance");
+            if (!Mod.call(hook, "hidePauseIcons").equals(Mod.call(cfg, "isHidePauseIcons"))) bad.append(" pauseIcons");
+            String[] styles = (String[]) Mod.call(hook, "styles");
+            if (styles.length < 2) bad.append(" styles:").append(styles.length);
+            int style = (Integer) Mod.call(hook, "style");
+            boolean on = Boolean.TRUE.equals(Mod.call(cfg, "isEnabled"));
+            if (on != (style >= 0)) bad.append(" style:").append(style).append("/").append(on);
+            if (Mod.call(hook, "themedSwitch", 0, 0, 200) == null) bad.append(" themedSwitch");
+            if (((List<?>) Mod.field("gui.UiHooks", "themeSections")).size() != 3) bad.append(" sections");
+            Object assets = Mod.field("gui.UiHooks", "assets");
+            if (assets == null || Mod.field("util.aimbank.TurnBank", "assets") != assets) bad.append(" assets");
+            for (String f : new String[]{"fontVersion", "titleColours", "sceneChip"}) {
+                if (!Mod.field("gui.UiHooks", f).getClass().getName().contains("MainMenuModule")) bad.append(" ").append(f);
+            }
+            String tip = String.valueOf(Mod.staticCall("modules.Modules", "tooltip", "menu theme/font"));
+            if (!tip.startsWith("The font text is drawn in")) bad.append(" tooltip:").append(tip);
+            if (Mod.staticCall("modules.Modules", "tooltip", "themed main menu") == null) bad.append(" tooltip2");
+            return bad.length() == 0 ? "ok mainmenu module styles=" + styles.length : "BAD" + bad;
+        });
+        c.check(r.startsWith("ok"), "the main menu module does not answer as the main menu did: " + r);
+        c.note("mainmenu: " + r);
     }
 
     /** 1206-modules-sim (mod sim-1206): the Dungeon Sim is its own module, loaded at its old boot place: present, its
