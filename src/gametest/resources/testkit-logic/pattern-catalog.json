@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T19:28:08",
- "modSource": "lane-leverreach-rest-1205",
- "modGitSha": "bcca09943be7386758ce3359d675f8886f07c0d6",
+ "generatedAt": "2026-12-05T19:39:14",
+ "modSource": "lane-beamsresync-1205",
+ "modGitSha": "9338829943a67968acaabfc4c61f30d02f318828",
  "modSourceDirty": false,
  "count": 1014,
  "byKind": {
