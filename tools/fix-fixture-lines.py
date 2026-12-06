@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "src/gametest/resources/testkit-fixtures"
-SRC_RE = re.compile(r'"source"\s*:\s*\{[^{}]*\}')
+SRC_RE = re.compile(r'"source"\s*:\s*\{(?:[^{}"]|"(?:[^"\\]|\\.)*")*\}')  # braces inside strings (an anchor) do not end it
 
 
 def texts(f):
@@ -52,7 +52,7 @@ def words(f):
 
 
 def substantive(t):
-    return len(t) > 3 and not re.fullmatch(r"[{}();,\s]*", t)
+    return len(t) > 3 and not re.fullmatch(r"[{}();,\s]*", t) and not t.startswith(("/*", "*", "//"))  # a comment may be trimmed away
 
 
 def relates(t, f):
@@ -89,9 +89,11 @@ def best(f, lines, old):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--mod-source", required=True)
     ap.add_argument("--write", action="store_true")
+    ap.add_argument("--pin-all", action="store_true", help="also anchor passing fixtures that have none (line drift then cannot rot them)")
     a = ap.parse_args()
     mod = Path(a.mod_source)
     changed = bad = 0
@@ -117,17 +119,26 @@ def main():
             if "anchor" in s:
                 hit = [i for i, l in enumerate(lines, 1) if s["anchor"] in l]
                 line = hit[0] if hit else -1
+                if not hit:
+                    print("ANCHOR GONE", f["id"], s["file"], s["anchor"])
             ok = 1 <= line <= len(lines) and substantive(lines[line - 1].strip()) and relates(lines[line - 1].strip(), f)
             if ok and "anchor" in s and line == s["line"]:
                 continue
-            if ok and "anchor" not in s:
+            if ok and "anchor" not in s and not a.pin_all:
                 continue
             new = line if ok else best(f, lines, s["line"])
             if new is None:
                 print("NO CANDIDATE", f["id"], s["file"], s["line"])
                 bad += 1
                 continue
-            anchor = re.split(r"\s=(?:\s|$)", lines[new - 1].strip())[0][:90]  # the declaration head, not a regex that gets tuned
+            full = lines[new - 1].strip()
+            head = re.split(r"\s=(?:\s|$)", full)[0][:90]  # the declaration head, not a regex that gets tuned
+            first = lambda t: next((i for i, l in enumerate(lines, 1) if t in l), -1)
+            anchor = next((t for t in (head, full) if first(t) == new), head)  # the check takes the FIRST line holding the anchor
+            if first(anchor) != new:
+                print("AMBIGUOUS ANCHOR", f["id"], s["file"], new, anchor)
+                bad += 1
+                continue
             src = {"file": s["file"], "line": new, "anchor": anchor}
             print("%s %s:%d -> %d  %s" % (f["id"], s["file"].rsplit("/", 1)[-1], s["line"], new, anchor))
             out.append(text[pos:m.start()])

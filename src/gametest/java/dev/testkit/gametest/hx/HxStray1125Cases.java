@@ -37,9 +37,9 @@ final class HxStray1125Cases {
     private static final String AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,"
             + "tuned_transmission:4},unbreakable={}]";
     /** The floor's top (blocks at y 150) and the area: x -470..-430, z -440..-400. */
-    private static final double Y = 151;
-    private static final double XA = -465.5;
-    private static final double ZA = -420.5;
+    static final double Y = 151;
+    static final double XA = -465.5;
+    static final double ZA = -420.5;
 
     private HxStray1125Cases() {
     }
@@ -64,7 +64,7 @@ final class HxStray1125Cases {
         });
     }
 
-    private static int warps(Session c) {
+    static int warps(Session c) {
         return c.hx().call("dungeon.stats").getAsJsonObject().get("etherwarps").getAsInt();
     }
 
@@ -73,7 +73,7 @@ final class HxStray1125Cases {
     }
 
     /** The map's etherwarp nodes from {@code from}, one per block (each lands on the block's top + 1.05), client thread. */
-    private static List<Object> nodes(Vec3 from, BlockPos... blocks) {
+    static List<Object> nodes(Vec3 from, BlockPos... blocks) {
         try {
             Class<?> ether = Mod.cls("livemap.autoclear.ClearNode$EtherNode");
             Class<?> tu = Mod.cls("livemap.autoclear.TeleportUtils");
@@ -99,16 +99,16 @@ final class HxStray1125Cases {
     }
 
     /** Runs {@code nodes} through the map's executor as another feature's list (kept alive with Interactive Map off). */
-    private static void run(Minecraft mc, List<Object> nodes) {
+    static void run(Minecraft mc, List<Object> nodes) {
         Mod.staticCall(CE, "clearPath", nodes, (Runnable) () -> { });
         Mod.staticCall(CE, "setExternalOwner", true);
     }
 
-    private static BlockPos floor(double x, double z) {
+    static BlockPos floor(double x, double z) {
         return BlockPos.containing(x, Y - 1, z);
     }
 
-    private static void area(Session c) {
+    static void area(Session c) {
         c.server().command("fill -470 150 -440 -430 150 -400 smooth_stone");
         c.server().command("fill -470 151 -440 -430 156 -400 air");
         c.server().command("fill -470 157 -440 -430 163 -400 air");
@@ -120,7 +120,7 @@ final class HxStray1125Cases {
         c.server().command("kill @e[tag=sametick]");
     }
 
-    private static void standAt(Session c, double x, double y, double z) {
+    static void standAt(Session c, double x, double y, double z) {
         c.server().command(String.format(Locale.ROOT, "tp @p %.2f %.2f %.2f -90 0", x, y, z));
         c.onClient(mc -> {
             mc.player.getInventory().setSelectedSlot(2);
@@ -134,7 +134,7 @@ final class HxStray1125Cases {
         c.ctx().waitTicks(6);
     }
 
-    private static void cleanup(Session c) {
+    static void cleanup(Session c) {
         c.onClient(mc -> {
             try {
                 Mod.staticCall(CE, "cancel");
