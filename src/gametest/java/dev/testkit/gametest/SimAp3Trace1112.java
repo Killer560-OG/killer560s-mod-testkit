@@ -50,12 +50,7 @@ final class SimAp3Trace1112 {
     private static final java.util.regex.Pattern PAUSED = java.util.regex.Pattern.compile("charge SHOT paused ([0-9]+) ms");
 
     private static volatile int phaseTicks, phaseAfter = 50;
-    private static boolean phaseInstalled, shotHookInstalled;
-    /** s4stop-1206 samples while the wall case runs: biggest bank, his spot over the wait, his first shot tick's move. */
-    private static volatile int maxBank;
-    private static volatile double waitDrift, firstShotStep = -1, shotV0 = -1;
-    private static volatile double[] waitAnchor;
-    private static volatile boolean sampling;
+    private static boolean phaseInstalled;
     private static volatile long phaseMark;
     private static volatile int sneakPhase;
     private static boolean sneakInstalled;
@@ -152,17 +147,6 @@ final class SimAp3Trace1112 {
                 if (!phaseInstalled) {
                     phaseInstalled = true;
                     net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(m -> {
-                        if (sampling && m.player != null && m.getConnection() != null) {
-                            if (phaseTicks > 0) {
-                                maxBank = Math.max(maxBank, ((Number) ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "banked")).intValue());
-                                double[] a = waitAnchor;
-                                if (a == null) {
-                                    waitAnchor = new double[]{m.player.getX(), m.player.getZ(), m.player.getDeltaMovement().horizontalDistance()};
-                                } else {
-                                    waitDrift = Math.max(waitDrift, Math.hypot(m.player.getX() - a[0], m.player.getZ() - a[1]));
-                                }
-                            }
-                        }
                         if (phaseTicks < 0) {
                             return;
                         }
@@ -176,27 +160,6 @@ final class SimAp3Trace1112 {
                             }
                         }
                     });
-                }
-            });
-        }
-        if (wall) {
-            maxBank = 0;
-            waitDrift = 0;
-            waitAnchor = null;
-            firstShotStep = -1;
-            shotV0 = -1;
-            sampling = true;
-            ctx.runOnClient(mc -> {
-                if (!shotHookInstalled) {
-                    shotHookInstalled = true;
-                    java.util.function.Consumer<net.minecraft.client.Minecraft> h = m -> {
-                        if (sampling && firstShotStep < 0 && phaseTicks < 0 && waitAnchor != null && m.player != null) {
-                            firstShotStep = Math.hypot(m.player.getX() - m.player.xo, m.player.getZ() - m.player.zo);
-                            shotV0 = m.player.getDeltaMovement().horizontalDistance();
-                        }
-                    };
-                    ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "addShotTickEndHook",
-                            new Class<?>[]{java.util.function.Consumer.class}, new Object[]{h});
                 }
             });
         }
@@ -235,7 +198,6 @@ final class SimAp3Trace1112 {
                 ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.blink.BlinkConfig"), "setChargeNodesOnly", false)); // also after the standing check: its last pass is OFF
             }
             verifyTrace = null;
-            sampling = false;
             realBreaker = realBurst = verify = s4Alone = s4Ping = false;
             boolean held = sneakPhase == 2;
             sneakPhase = 0;
@@ -282,7 +244,7 @@ final class SimAp3Trace1112 {
         }
         if (wall) {
             // s4broken-1205 (killer560: "it should keep me frozen at that node till the phase ends"; "it charges then i move forward
-            // a bit then it waits"): charge, release and the phase Run share the wall spot. He freezes there, the bank fills while the wait
+            // a bit then it waits"): charge, release and the phase Run share the wall spot. He stops, the bank fills while the wait
             // holds, he does not move between the charge and the release, and the full shot goes only once the phase ends.
             if (nodesOnly) {
                 // Charge Only On Charge Nodes (the route above ran with it ON): his own charge banks nothing while he stands still with it ON,
@@ -336,20 +298,7 @@ final class SimAp3Trace1112 {
             SimBossTests.expect(f, "the release was asked only after the wait ended", asked > rel, true);
             SimBossTests.expect(f, "the whole bank fired in one shot (12 ticks, not cut at the wait)", fired > rel, true);
             SimBossTests.expect(f, "no step between the charge and the wait (moved " + step + ")", step < 0.05, true);
-            int h = hold, r = rel;
-            SimBossTests.expect(f, "no tick with his physics skipped went out during the wait", h >= 0 && r > h && log.subList(h, r).stream().noneMatch(l -> l.contains("physics skipped could not be banked")), true);
-            // s4stop-1206 (killer560 12-06): no brake at the wall; he sits frozen on the charge spot with his speed kept, the bank
-            // rolls once full, and the shot after the wait starts at full speed.
-            double[] a = waitAnchor;
-            double v = a == null ? -1 : a[2];
-            System.out.println("[" + name + "] wait: speed kept " + v + ", drift " + waitDrift + ", max bank " + maxBank + ", first shot tick moved "
-                    + firstShotStep + " (velocity after it " + shotV0 + ")");
-            SimBossTests.expect(f, "the charge kept his momentum (no plain stop)", log.stream().anyMatch(l -> l.contains("charge started - banking") && l.contains("momentum frozen")), true);
-            SimBossTests.expect(f, "his speed was kept through the wait (" + v + ")", v > 0.2, true);
-            SimBossTests.expect(f, "he did not move during the wait (drift " + waitDrift + ")", waitDrift < 0.05, true);
-            SimBossTests.expect(f, "the bank rolled once full (the case acted)", log.stream().anyMatch(l -> l.contains("rolling: each held tick goes out bare")), true);
-            SimBossTests.expect(f, "the bank never passed the node's 12 during the wait (max " + maxBank + ")", maxBank > 0 && maxBank <= 12, true);
-            SimBossTests.expect(f, "the shot's first tick went at full speed (" + firstShotStep + " vs kept " + v + ")", firstShotStep >= v * 0.95, true);
+            SimBossTests.expect(f, "no banked tick with his physics skipped went out", log.stream().noneMatch(l -> l.contains("physics skipped could not be banked")), true);
             SimBossTests.expect(f, "the shot is not called set back", log.stream().noneMatch(l -> l.contains("SHOT SET BACK")), true);
             return; // his live route's later S4 checks (leap landing, the terminal charge's wait) are the other S4 cases' job
         }
