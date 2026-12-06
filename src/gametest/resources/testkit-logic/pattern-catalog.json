@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T17:11:51",
- "modSource": "lane-wayout-1205",
- "modGitSha": "5f0b1dffbbd959eed422e0afed9b638302bb1ea2",
+ "generatedAt": "2026-12-05T18:04:11",
+ "modSource": "lane-minibossign-1205",
+ "modGitSha": "e2814f3c6585446dcf278d4b3c28d13e9da5898b",
  "modSourceDirty": false,
  "count": 1014,
  "byKind": {
