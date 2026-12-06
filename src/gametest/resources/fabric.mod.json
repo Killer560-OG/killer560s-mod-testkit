@@ -57,6 +57,7 @@
 			"dev.testkit.gametest.AuraSweepTests",
 			"dev.testkit.gametest.InventoryAutomationTests",
 			"dev.testkit.gametest.FullBlockTests",
+			"dev.testkit.gametest.FullBlockIgnore1130Tests",
 			"dev.testkit.gametest.AimSnapTests",
 			"dev.testkit.gametest.CameraRotationTests",
 			"dev.testkit.gametest.ReachTests",
