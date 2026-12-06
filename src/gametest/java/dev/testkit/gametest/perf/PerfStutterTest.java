@@ -31,7 +31,7 @@ public class PerfStutterTest implements FabricClientGameTest {
     private static final String NAME = "95-perf-stutter";
     private static final String CFG = "lagdisplay.LagDisplayConfig";
     private static final String STATS = "lagdisplay.FrameStats";
-    private static final String CALLBACKS = "lagdisplay.ModCallbackTimes";
+    private static final String CALLBACKS = "util.ModCallbackTimes";
     /** ON - OFF render-thread bytes per frame allowed: a CallbackInfo the JIT did not scalar-replace is 24 B a hook. */
     private static final int ALLOC_BUDGET = Integer.getInteger("testkit.perf.stutterAlloc", 64);
 
