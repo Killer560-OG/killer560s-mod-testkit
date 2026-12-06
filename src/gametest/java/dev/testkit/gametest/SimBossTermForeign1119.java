@@ -34,6 +34,8 @@ final class SimBossTermForeign1119 {
     static final String ODIN = "1119-boss-term-odin-filter";
     static final String NF_ORDER = "1119-boss-term-nofrills-order";
     static final String NF_ALL = "1119-boss-term-nofrills-all";
+    /** autoterms-othermods-1205 (zeeks): a mod cancels every slotClicked; Auto Terminals must still solve all six types. */
+    static final String CANCEL = "1205-boss-term-cancel-all";
     private static final String TERMS = "com.killer560.hub.bosssim.BossTerminals";
     private static final String STATIONS = "com.killer560.hub.bosssim.BossStations";
     private static final String TERM_CFG = "com.killer560.hub.terminals.TerminalSolverConfig";
@@ -69,7 +71,9 @@ final class SimBossTermForeign1119 {
         ctx.waitTicks(5);
         ForeignTermFilter.nofrillsOn = name.equals(NF_ORDER) ? Set.of("InOrder")
                 : Set.of("Panes", "InOrder", "StartsWith", "Select", "Colors");
-        ForeignTermFilter.enable(name.equals(ODIN) ? ForeignTermFilter.Mode.ODIN : ForeignTermFilter.Mode.NOFRILLS);
+        ForeignTermFilter.enable(name.equals(ODIN) ? ForeignTermFilter.Mode.ODIN
+                : name.equals(CANCEL) ? ForeignTermFilter.Mode.CANCEL : ForeignTermFilter.Mode.NOFRILLS);
+        int canceledAll = 0;
         List<String> failed = new ArrayList<>();
         try {
             for (String type : TYPES) {
@@ -93,6 +97,7 @@ final class SimBossTermForeign1119 {
                 long ms = System.currentTimeMillis() - openedAt;
                 println(name, String.format(Locale.ROOT, "%s solved=%s in %d ms, sim received %d click(s), filter %s",
                         type, solved, ms, sim[0], ForeignTermFilter.counts()));
+                canceledAll += ForeignTermFilter.canceled;
                 if (!solved) {
                     failed.add(type);
                     ctx.runOnClient(mc -> {
@@ -108,6 +113,9 @@ final class SimBossTermForeign1119 {
             ForeignTermFilter.mode = ForeignTermFilter.Mode.OFF;
         }
         println(name, "unsolved types: " + (failed.isEmpty() ? "none" : String.join(", ", failed)));
+        if (name.equals(CANCEL)) {
+            expect(f, "the filter canceled Auto Terminals clicks (the case acted)", canceledAll > 0, true);
+        }
         expect(f, "terminal types Auto Terminals could not solve through the filter", failed.isEmpty() ? "none" : String.join(", ", failed), "none");
     }
 

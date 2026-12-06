@@ -36,12 +36,20 @@ final class LeverPlace1117Cases {
     }
 
     static void register(Session s) {
-        s.testExpectingFlags("1117-leverplace-pitch", c -> pitchOnly(c, null));
+        s.testExpectingFlags("1117-leverplace-pitch", c -> pitchOnly(c, null, 0));
         // No OPEN_CLICK while walking: his own inventory click with W held draws MultiActionsC with the aura off too
         // (Ap3AuraLook1116Cases leaves it out for the same reason); the held case below covers it standing still.
         // Cases 1117-leverplace-pitch-use, -attack, -swap and 1117-leverplace-pitch-tp (the train gate names each in full).
         for (SameTick.Act a : new SameTick.Act[]{SameTick.Act.USE, SameTick.Act.ATTACK, SameTick.Act.SWAP, SameTick.Act.TP}) {
-            s.testExpectingFlags("1117-leverplace-pitch-" + a.name().toLowerCase(Locale.ROOT), c -> pitchOnly(c, a));
+            s.testExpectingFlags("1117-leverplace-pitch-" + a.name().toLowerCase(Locale.ROOT), c -> {
+                try {
+                    pitchOnly(c, a, 0);
+                } catch (AssertionError e) {
+                    // His action goes in every 2nd tick: the flick can land on the other one, so once more a tick later.
+                    if (e.getMessage() == null || !e.getMessage().contains("no server tick carried both")) throw e;
+                    pitchOnly(c, a, 1);
+                }
+            });
         }
         s.testExpectingFlags("1117-leverplace-held", c -> heldThenStill(c, null));
         s.testExpectingFlags("1117-leverplace-held-open_click", c -> heldThenStill(c, SameTick.Act.OPEN_CLICK));
@@ -113,7 +121,7 @@ final class LeverPlace1117Cases {
      * click would be canceled; the aura must click after a pitch-only packet look through the cube, with no flag and no
      * change to his yaw on any keys tick. With {@code act} his own action lands in the same ticks.
      */
-    private static void pitchOnly(Session c, SameTick.Act act) throws Exception {
+    private static void pitchOnly(Session c, SameTick.Act act, int shift) throws Exception {
         List<AutoCloseable> undo = new ArrayList<>();
         SameTick st = null;
         try {
@@ -139,6 +147,7 @@ final class LeverPlace1117Cases {
                 // its pitch-only look may ride (a use carries a look, an attack takes no turn under it).
                 st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.ATTACK ? 3 : 2,
                         p -> p instanceof ServerboundUseItemOnPacket, 4, 5));
+                if (shift > 0) c.ctx().waitTicks(shift);
             }
             undo.add(c.onClient(mc -> Mod.with(BossAuraTurnCases.LEVER_CONFIG, "Enabled", true)));
             boolean flicked = false;
