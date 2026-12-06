@@ -39,7 +39,8 @@ import java.util.Map;
 final class EffectsSearchCases {
 
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
-            "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry"};
+            "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry",
+            "1205-modules-activities"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -746,6 +747,47 @@ final class EffectsSearchCases {
             }
         }
         return -1;
+    }
+
+    /** 1205-modules-activities (mod modsplit-3b-1205): every feature other code asks about answers the core activity
+     *  registry under its id, and an auto puzzle marked as working reads as running for the group and for itself only. */
+    static void modulesActivities(UiCase c) {
+        final String act = "modules.Activities";
+        final String puz = "autopuzzles.AutoPuzzleActivity";
+        boolean hasLabel = false;
+        if (Mod.has(act)) {
+            for (java.lang.reflect.Method m : Mod.cls(act).getMethods()) {
+                hasLabel |= m.getName().equals("label");
+            }
+        }
+        if (!hasLabel || !Mod.has(puz)) {
+            c.skipCase(!hasLabel ? "the jar's activity registry has no feature ids (before modsplit-3b-1205)"
+                    : "the jar has no auto puzzles (a core-only jar)");
+            return;
+        }
+        for (String id : new String[] {"ap3", "autoroutes", "autoroutes.rotation", "autoroutes.mimic", "autoclear",
+                "autosecret", "mapwarps", "blinkcharge", "shortwalk", "bazaarflip", "autosell", "storagescan",
+                "loadoutswap", "maskswap", "leap", "autopuzzles", "autopuzzles.icefill", "autopuzzles.water"}) {
+            c.check(!"".equals(Mod.staticCall(act, "label", id)), "no activity is registered as '" + id + "'");
+            c.check(!Boolean.TRUE.equals(c.onClient(mc -> Mod.staticCall(act, "isRunning", id))),
+                    "'" + id + "' reads as running at the menu");
+        }
+        c.check("".equals(Mod.staticCall(act, "label", "zz-not-there")), "an absent activity has a label");
+        String got = c.onClient(mc -> {
+            Mod.staticCall(puz, "release", "testkit");
+            String before = "" + Mod.staticCall(act, "isRunning", "autopuzzles");
+            Mod.staticCall(puz, "note", "Water");
+            String during = Mod.staticCall(puz, "isWorking") + "/" + Mod.staticCall(act, "isRunning", "autopuzzles")
+                    + "/" + Mod.staticCall(act, "isRunning", "autopuzzles.water")
+                    + "/" + Mod.staticCall(act, "isRunning", "autopuzzles.icefill")
+                    + "/" + Mod.staticCall(act, "label", "autopuzzles") + "/" + Mod.staticCall(puz, "what");
+            Mod.staticCall(puz, "release", "testkit");
+            String after = Mod.staticCall(act, "isRunning", "autopuzzles") + "/" + Mod.staticCall(act, "isRunning", "autopuzzles.water");
+            return before + " | " + during + " | " + after;
+        });
+        c.check("false | true/true/true/false/Auto Water/Auto Water | false/false".equals(got),
+                "a marked auto puzzle did not read through the registry as itself: " + got);
+        c.note("activities: 18 ids registered and idle; a Water mark read as autopuzzles + autopuzzles.water only (" + got + ")");
     }
 
     /** 1205-modules-registry (modsplit-api-1205): a module registered through ModuleContext adds its card, config reload,
