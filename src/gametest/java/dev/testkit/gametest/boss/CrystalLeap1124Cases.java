@@ -141,7 +141,7 @@ final class CrystalLeap1124Cases {
     /** Trigger by a real server line; read arrival, swap, use, menu seen and click ticks. */
     private static void trace(Session c, boolean swap, String open) throws Exception {
         if (!CrystalLeap1112Cases.cheat()) {
-            c.note("legit jar: Fast Leap is cheat-only");
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
             return;
         }
         AutoCloseable on = CrystalLeap1112Cases.setUp(c, "AUTO", false);
@@ -209,7 +209,7 @@ final class CrystalLeap1124Cases {
     /** A non-leap container open at the trigger: the leap waits (queued), never closes his screen, goes once it is closed. */
     private static void otherContainer(Session c) throws Exception {
         if (!CrystalLeap1112Cases.cheat()) {
-            c.note("legit jar: Fast Leap is cheat-only");
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
             return;
         }
         AutoCloseable on = CrystalLeap1112Cases.setUp(c, "AUTO", false);
@@ -240,7 +240,7 @@ final class CrystalLeap1124Cases {
     /** The server answers the auto's use late and HE has the leap menu open meanwhile (his own use): one leap, one click. */
     private static void hisMenu(Session c) throws Exception {
         if (!CrystalLeap1112Cases.cheat()) {
-            c.note("legit jar: Fast Leap is cheat-only");
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
             return;
         }
         AutoCloseable on = CrystalLeap1112Cases.setUp(c, "AUTO", false);
@@ -267,7 +267,7 @@ final class CrystalLeap1124Cases {
     /** The menu already open (visible) AND his own action in the tick the line arrives: both on the wire. */
     private static void sameOpen(Session c, String act) throws Exception {
         if (!CrystalLeap1112Cases.cheat()) {
-            c.note("legit jar: Fast Leap is cheat-only");
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
             return;
         }
         AutoCloseable on = CrystalLeap1112Cases.setUp(c, "AUTO", act.equals("attack"));
@@ -324,7 +324,7 @@ final class CrystalLeap1124Cases {
      */
     private static void swapFlow(Session c, String act) throws Exception {
         if (!CrystalLeap1112Cases.cheat()) {
-            c.note("legit jar: Fast Leap is cheat-only");
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
             return;
         }
         AutoCloseable on = CrystalLeap1112Cases.setUp(c, "AUTO", act.equals("attack"));

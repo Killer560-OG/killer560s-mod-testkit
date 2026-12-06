@@ -56,6 +56,8 @@ final class Ap3LeverTurn1115Cases {
         // ap3auralook-1116: the same boss lever clicked by Secret Aura (its In Boss half) instead of Lever Aura.
         s.testExpectingFlags("1116-ap3aura-secret-bosslever", c -> runSecret(c, null));
         s.testExpectingFlags("1116-ap3aura-secret-bosslever-same-use", c -> runSecret(c, SameTick.Act.USE));
+        s.testExpectingFlags("1202-ap3aura-secret-bosslever-same-swap", c -> runSecret(c, SameTick.Act.SWAP));
+        s.testExpectingFlags("1202-ap3aura-secret-bosslever-same-useclick", c -> runSecret(c, SameTick.Act.USE_CLICK));
     }
 
     /** True while a case runs the lever through Secret Aura (Lever Aura's Section Levers off, so it does not own it). */

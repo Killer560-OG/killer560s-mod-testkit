@@ -135,7 +135,7 @@ final class MelodyProgressNow1124Cases {
 
     private static void sameTick(Session c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Melody is cheat-only");
+            c.skipLegit("legit jar: Auto Melody is cheat-only");
             return;
         }
         SameTick st = null;

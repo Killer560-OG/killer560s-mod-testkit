@@ -88,7 +88,7 @@ final class HxSameTick1105Cases {
      *  still happen and the server must see the drill slot, with no flag. Asserts the use went out as a block use. */
     private static void pigeonBlock(Session c) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Swap To Drill On Pigeon is cheat-only");
+            c.skipLegit("legit jar: Swap To Drill On Pigeon is cheat-only");
             return;
         }
         String head = "minecraft:player_head[custom_data={id:\"ROYAL_PIGEON\"},item_name=\"Royal Pigeon\"]";
@@ -129,7 +129,7 @@ final class HxSameTick1105Cases {
 
     private static void pigeon(Session c, SameTick.Act act) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Swap To Drill On Pigeon is cheat-only");
+            c.skipLegit("legit jar: Swap To Drill On Pigeon is cheat-only");
             return;
         }
         SameTick st = null;
@@ -214,7 +214,7 @@ final class HxSameTick1105Cases {
 
     private static void autoUlt(Session c, SameTick.Act act) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Ult is cheat-only");
+            c.skipLegit("legit jar: Auto Ult is cheat-only");
             return;
         }
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));

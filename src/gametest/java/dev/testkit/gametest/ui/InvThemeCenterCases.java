@@ -48,7 +48,7 @@ final class InvThemeCenterCases {
     private static final String RCFG = "itemrarity.ItemRarityConfig";
     /** Item Rarity Background color of a LEGENDARY item (ItemRarity.LEGENDARY), drawn opaque in this case. */
     private static final int GOLD = 0xFFAA00;
-    private static final Path SHOTS = Path.of("C:/Users/Hunter/killer560s-mod-logs/inv-theme-shots");
+    private static final Path SHOTS = dev.testkit.gametest.Machine.logs("inv-theme-shots");
 
     private InvThemeCenterCases() {
     }

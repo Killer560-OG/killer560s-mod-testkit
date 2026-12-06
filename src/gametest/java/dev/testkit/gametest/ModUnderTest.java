@@ -205,6 +205,12 @@ public final class ModUnderTest {
     }
 
     public static void set(Object target, String setter, boolean value) {
+        if ("setBloodFirst".equals(setter)) {
+            // acmodes-1202: the Autopilot's Blood First switch is gone, Blood Rush Clear is what it was (false: None).
+            Object rush = enumValue(target.getClass().getName() + "$BloodRush", value ? "CLEAR" : "NONE");
+            call(target, "setBloodRush", new Class<?>[]{rush.getClass()}, new Object[]{rush});
+            return;
+        }
         invoke(target, setter, boolean.class, value);
     }
 

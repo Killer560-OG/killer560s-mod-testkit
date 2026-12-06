@@ -50,7 +50,7 @@ final class HxDoorPrime1122Cases {
 
     private static void same(Session c, String a, int asks) {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Secret is cheat-only");
+            c.skipLegit("legit jar: Auto Secret is cheat-only");
             return;
         }
         SameTick.Act act = switch (a) {

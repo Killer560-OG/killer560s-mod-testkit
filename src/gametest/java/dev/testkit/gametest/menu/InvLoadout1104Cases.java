@@ -87,7 +87,7 @@ final class InvLoadout1104Cases {
 
     private static boolean legit(Session c) {
         if (!MenuKit.cheat()) {
-            c.note("legit jar: the sorter is cheat-only");
+            c.skipLegit("legit jar: the sorter is cheat-only");
             return true;
         }
         return false;

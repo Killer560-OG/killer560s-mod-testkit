@@ -83,6 +83,8 @@ final class AutoMaskCases {
         MenuSuite.test(s, "1126-menu-automask-modscreen", AutoMaskCases::underModScreens);
         MenuSuite.test(s, "1126-menu-automask-modscreen-same-swap", AutoMaskCases::sameSwapUnderMenu);
         MenuSuite.test(s, "1126-menu-automask-modscreen-same-second", AutoMaskCases::secondUnderMenu);
+        // menuclose-1129: his own inventory key on the swap's menu closes it for good (the mod screen does not come back)
+        MenuSuite.test(s, "1129-menu-menuclose-mask-escape", AutoMaskCases::escapeUnderMenu);
         // Auto Mask is cheat-only (compiled out of legit); on a legit jar these eight read as failures in the legit menu
         // suite (preexisting-1026). Its absence from the legit menu is 511/512's job, as for every cheat tab.
         if (!Mod.isCheat()) {
@@ -98,18 +100,21 @@ final class AutoMaskCases {
         MenuSuite.test(s, "1887-menu-automask-rod", AutoMaskCases::rod);
     }
 
+    /** The mod screen a case opened and expects back once the swap's menu closes (menuclose-1129); null: none expected. */
+    private static net.minecraft.client.gui.screens.Screen held;
+
     private static void openModScreen(Session c, dev.testkit.gametest.ModScreenOpen.Which which) {
-        c.ctx().runOnClient(mc -> dev.testkit.gametest.ModScreenOpen.open(mc, which));
+        held = c.onClient(mc -> dev.testkit.gametest.ModScreenOpen.open(mc, which));
         c.ctx().waitTicks(3);
         c.check(c.onClient(mc -> dev.testkit.gametest.ModScreenOpen.stillOpen(mc, which)), "premise: the " + which
                 + " did not open (" + c.onClient(dev.testkit.gametest.ModScreenOpen::shown) + ")");
     }
 
     /** Full Auto under the settings menu, then under the Interactive Map: a proc swaps the mask (the server's /stats and
-     *  equip prove it), and the equipment menu took the mod screen's place, so no screen is left at the end. */
+     *  equip prove it), and the equipment menu took the mod screen's place, then his mod screen is back (menuclose-1129). */
     static void underModScreens(Session c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Mask is cheat-only");
+            c.skipLegit("legit jar: Auto Mask is cheat-only");
             return;
         }
         with(c, "FULL_AUTO", "MASK_FIRST", true, s -> {
@@ -131,7 +136,7 @@ final class AutoMaskCases {
      *  happens and his swap reaches the wire (the session's GrimAC judges the ticks; run on default and experimental). */
     static void sameSwapUnderMenu(Session c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Mask is cheat-only");
+            c.skipLegit("legit jar: Auto Mask is cheat-only");
             return;
         }
         with(c, "FULL_AUTO", "MASK_FIRST", true, s -> {
@@ -155,10 +160,33 @@ final class AutoMaskCases {
         });
     }
 
+    /** His own inventory key on the equipment menu the swap opened over the settings menu: the mod screen stays closed. */
+    static void escapeUnderMenu(Session c) throws Exception {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Mask is cheat-only");
+            return;
+        }
+        with(c, "FULL_AUTO", "MASK_FIRST", true, s -> {
+            wear(c, SPIRIT, "minecraft:air", BONZO);
+            openModScreen(c, dev.testkit.gametest.ModScreenOpen.Which.MENU);
+            net.minecraft.client.gui.screens.Screen mine = held;
+            proc(c, SPIRIT_PROC);
+            c.waitUntil("the swap's menu over the settings menu", mc ->
+                    McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>, 100);
+            c.ctx().getInput().pressKey(o -> o.keyInventory);
+            c.ctx().waitTicks(5);
+            c.waitUntil("swapper idle", mc -> !(Boolean) Mod.staticCall(SW, "isBusy"), 200);
+            c.ctx().waitTicks(10);
+            String shown = c.onClient(dev.testkit.gametest.ModScreenOpen::shown);
+            c.check(c.onClient(mc -> McCompat.screen(mc) != mine), "his own close brought the settings menu back (screen " + shown + ")");
+            held = null;
+        });
+    }
+
     /** A second proc line right behind the first (the server sends both back to back), the settings menu open: one swap, one /stats. */
     static void secondUnderMenu(Session c) throws Exception {
         if (!Mod.isCheat()) {
-            c.note("legit jar: Auto Mask is cheat-only");
+            c.skipLegit("legit jar: Auto Mask is cheat-only");
             return;
         }
         with(c, "FULL_AUTO", "MASK_FIRST", true, s -> {
@@ -234,6 +262,7 @@ final class AutoMaskCases {
         } else {
             DungeonMenuCases.leaveDungeon(c);
         }
+        held = null;
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
             cfg.set(CFG, "Enabled", true).set(CFG, "ShowSpirit", true).set(CFG, "ShowBonzo", true)
                     .set(CFG, "ShowPhoenix", true).set(CFG, "AnnounceToParty", false)
@@ -333,7 +362,9 @@ final class AutoMaskCases {
                                          String wasWorn) {
         c.waitUntil(label + ": helmet " + want, mc -> want.equals(helmet(mc)), 200);
         c.waitUntil(label + ": swapper idle", mc -> !(Boolean) Mod.staticCall(SW, "isBusy"), 100);
-        c.waitUntil(label + ": no screen left", mc -> McCompat.screen(mc) == null, 60);
+        // menuclose-1129: the swap's menu takes his mod screen's place, and the same screen is back when it closes
+        net.minecraft.client.gui.screens.Screen back = held;
+        c.waitUntil(label + ": no screen left", mc -> back == null ? McCompat.screen(mc) == null : McCompat.screen(mc) == back, 60);
         List<JsonObject> equips = c.events("menu.equip");
         c.check(count(c, "stats") == statsBefore + 1, label + ": want one /stats, server saw " + c.commands());
         c.check(equips.size() == equipsBefore + 1, label + ": want one equip, got " + equips);

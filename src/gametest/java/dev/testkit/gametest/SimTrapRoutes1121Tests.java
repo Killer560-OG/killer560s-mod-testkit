@@ -75,6 +75,8 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
     private static final int[][] SPOTS ={{0, 0}, {-9, -9}, {9, -9}, {-9, 9}, {9, 9}};
 
     private static final List<String> SUMMARY = new ArrayList<>();
+    /** newtrap-corner-1129: most ticks from breaker #4 to #6 firing in the chest corner. */
+    private static final int CORNER_TICKS = 60;
     private static final long LAG_MS = System.getenv("TESTKIT_TRAP_LAG_MS") == null ? 0
             : Long.parseLong(System.getenv("TESTKIT_TRAP_LAG_MS").trim());
     /** acflakes-1126: TESTKIT_TRAP_PUSH=1 (with TESTKIT_TRAP_ONLY="Old Trap:90") forces the block-held #2 -> #3 align. */
@@ -288,7 +290,7 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
         }
     }
 
-    private static void body(ClientGameTestContext ctx, List<String> failures, String trap, int rot, String tag,
+    static void body(ClientGameTestContext ctx, List<String> failures, String trap, int rot, String tag,
                              String north) {
         // ---- where the bundled route starts in this pasted trap ----------------------------------------------------------
         String placed = standOnTile(ctx, NX, NZ, 0, 0);
@@ -416,13 +418,30 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
         double minY = Double.MAX_VALUE;
         Vec3 holeRel = new Vec3(27.5, 89.0, 14.5);
         int n6At = -1;
+        int n4At = -1;
+        Vec3 n6Spot = null;   // newtrap-corner-1129: where he stands (room frame) as #6 begins
         int awaitNode = newTrap ? 6 : 4;   // oldtrap-default-1123: Old Trap's #4 (PATH, await 1 secret) holds the same way
         String waitVerdict = null;
         boolean lagged = false;
         boolean pushed = false;
+        boolean holeAtFall = false;
+        double y6 = Double.NaN;
         for (int t = 0; t < 1400 && !done; t++) {
             ctx.waitTicks(1);
-            minY = Math.min(minY, ctx.computeOnClient(mc -> mc.player.getY()));
+            double y = ctx.computeOnClient(mc -> mc.player.getY());
+            minY = Math.min(minY, y);
+            if (n6At >= 0 && Double.isNaN(y6)) {
+                y6 = y;
+            }
+            if (!holeAtFall && !Double.isNaN(y6) && y < y6 - 3) {
+                // the hole grows back while a slow exit runs, so "broken" is read as he drops through it
+                holeAtFall = ctx.computeOnClient(mc -> {
+                    Object frame = newFrame(trap, cr);
+                    Vec3 real = (Vec3) ModUnderTest.staticCall(ROUTE_COORDS, "toReal",
+                            new Class<?>[]{frame.getClass(), Vec3.class}, new Object[]{frame, holeRel});
+                    return mc.level.getBlockState(BlockPos.containing(real.x, real.y, real.z)).isAir();
+                });
+            }
             List<String> lines = LogTap.since(mark);
             for (String l : lines) {
                 landed |= l.contains("Start-node warp landed");
@@ -431,6 +450,9 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
                 }
                 if (beganAt < 0 && l.contains("Node #1 ") && l.contains(" begins: player (")) {
                     beganAt = t;
+                }
+                if (newTrap && n4At < 0 && l.contains("Node #4 ") && l.contains(" begins: player (")) {
+                    n4At = t;
                 }
                 if (!lagged && LAG_MS > 0 && l.contains("Node #2 ") && l.contains(" begins: player (")) {
                     // acflakes-1126: the server hears nothing for LAG_MS as the walk starts (a server seconds behind)
@@ -459,7 +481,14 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             // there (block under its spot unbroken, node #7 not begun) until the test counts one through AwaitEvents' own
             // click path (a lever clicked by us), and only then dig and go on.
             if (waitVerdict == null && lines.stream().anyMatch(l -> l.contains("Node #" + awaitNode + " ") && l.contains(" begins: player ("))) {
-                n6At = n6At < 0 ? t : n6At;
+                if (n6At < 0) {
+                    n6At = t;
+                    if (newTrap) {
+                        n6Spot = ctx.computeOnClient(mc -> (Vec3) ModUnderTest.staticCall(ROUTE_COORDS, "toRelative",
+                                new Class<?>[]{newFrame(trap, cr).getClass(), Vec3.class},
+                                new Object[]{newFrame(trap, cr), mc.player.position()}));
+                    }
+                }
                 if (t >= n6At + 80) {
                     boolean seven = lines.stream().anyMatch(l -> l.contains("Node #" + (awaitNode + 1) + " ") && l.contains(" begins: player ("));
                     Object[] st = ctx.computeOnClient(mc -> {
@@ -517,10 +546,12 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             int aligns = walkAligns(ctx) - alignsBefore;
             double dropTo = (Double) hole[2] - minY;
             String run = String.format("node #6 block %s broken %s, lowest %.1f (%.1f under #6), last node began %s,"
-                    + " walk aligns %d", hole[0], hole[1], minY, dropTo, lastBegan, aligns);
+                    + " walk aligns %d, ticks #1->#6 %d, #4->#6 %d, #6 fired at %s", hole[0], hole[1], minY, dropTo,
+                    lastBegan, aligns, n6At < 0 || beganAt < 0 ? -1 : n6At - beganAt, n6At < 0 || n4At < 0 ? -1 : n6At - n4At,
+                    n6Spot == null ? "-" : String.format(java.util.Locale.US, "%.3f %.3f %.3f", n6Spot.x, n6Spot.y, n6Spot.z));
             println(tag + " route run: " + run);
             SUMMARY.add(tag + " route: " + run);
-            if (!(Boolean) hole[1]) {
+            if (!(Boolean) hole[1] && !holeAtFall) {
                 failures.add(tag + ": breaker #6 did not break the block under its spot (" + run + ")");
             }
             if (dropTo < 10) {
@@ -532,8 +563,17 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             if (!lastBegan) {
                 failures.add(tag + ": the route never reached its last node #" + nodeCount + " (" + run + ")");
             }
-            if (aligns < 1) {
-                failures.add(tag + ": no trap-room walk aligned onto its next node (" + run + ")");
+            // newtrap-corner-1129 (killer560 2026-11-29: "instead of having it align up high can it just run fully into
+            // the corner by the chest? that way it isnt as slow"): #6 lies against the north wall of the pocket by the
+            // chest, so the walk runs into that wall and #6 fires where it stops him (z 14.3, his whole box over the 1x1
+            // hole: x 27.3 to 27.7), with no align onto it, within the bound. (Until then the walk aligned onto #6.)
+            long n6Aligns = lines.stream().filter(l -> l.contains("Walk onto #6 in New Trap: align starts")).count();
+            if (n6Spot == null || Math.abs(n6Spot.z - 14.3) > 0.03 || n6Spot.x < 27.29 || n6Spot.x > 27.71 || n6Aligns > 0) {
+                failures.add(tag + ": #6 did not fire where the pocket's wall stopped the walk, over the hole, with no"
+                        + " align (aligns onto #6 " + n6Aligns + ", " + run + ")");
+            }
+            if (n4At < 0 || n6At - n4At > CORNER_TICKS) {
+                failures.add(tag + ": #4 -> #6 took over " + CORNER_TICKS + " ticks (" + run + ")");
             }
         }
         // All four rotations (oldtrap-r0-1123): at r0 the walk #2 -> #3 used to be refused ("couldn't align", 0.09 off after
@@ -722,7 +762,7 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
         }
     }
 
-    private static void giveItems(ClientGameTestContext ctx) {
+    static void giveItems(ClientGameTestContext ctx) {
         AtomicReference<Boolean> given = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();

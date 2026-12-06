@@ -527,7 +527,7 @@ final class InvBatchCases {
                 }
             });
             boolean started = c.onClient(mc -> (Boolean) Mod.staticCall("invsort.InventorySorterExecutor", "start", layout));
-            c.note("legit jar: /invsort registered " + root + ", executor start " + started);
+            c.skipLegit("legit jar: /invsort registered " + root + ", executor start " + started);
             c.check(!root, "the legit jar registers /invsort");
             c.check(!started, "the legit jar's sorter started");
             return;
@@ -754,14 +754,14 @@ final class InvBatchCases {
             int[] cell11 = (int[]) c.onClient(mc -> Mod.call(s, "cellPos", 6));  // inventory slot 11
             click(c, s, cell9[0] + 9, cell9[1] + 9);
             String key = c.onClient(mc -> (String) Mod.call(s, "selectedKey"));
-            c.check("IB_CHEST".equals(key), "clicking the chestplate selected " + key + ", want IB_CHEST (every copy)");
+            c.check("UUID:CI-1".equals(key), "clicking the chestplate selected " + key + ", want UUID:CI-1 (this item)");
             c.onClient(mc -> {
                 Mod.call(s, "setColour", 0xFF00FF00);
                 return null;
             });
-            int[] dyeAll = dyes(c);
-            c.note("every copy, green: slot 9 " + Integer.toHexString(dyeAll[0]) + ", slot 10 " + Integer.toHexString(dyeAll[1]));
-            c.check(dyeAll[0] == 0xFF00FF00 && dyeAll[1] == 0xFF00FF00, "every-copy color not on both copies");
+            int[] dyeNew = dyes(c);
+            c.note("new look, green: slot 9 " + Integer.toHexString(dyeNew[0]) + ", slot 10 " + Integer.toHexString(dyeNew[1]));
+            c.check(dyeNew[0] == 0xFF00FF00 && dyeNew[1] == 0xFF123456, "a new look did not stay on this item only");
 
             // Mod 998c9f96 (2026-10-18, Custom Items redesign) moved Applies To, Use Color and Skin onto the Custom Color
             // page, gave Look its own Custom Item page (the free-text Look box, Set and Clear Look are gone), made Copy
@@ -771,6 +771,12 @@ final class InvBatchCases {
             clickWidget(c, s, widget(c, s, "Customize Custom Color"));
             awaitScreen(c, "CustomColorScreen");
             Screen colour = screen(c); // rebuilds its widgets on every change; widget() reads them live
+            clickWidget(c, colour, widget(c, colour, "Applies To"));
+            key = c.onClient(mc -> (String) Mod.call(s, "selectedKey"));
+            int[] dyeAll = dyes(c);
+            c.note("every copy (" + key + "): slot 9 " + Integer.toHexString(dyeAll[0]) + ", slot 10 " + Integer.toHexString(dyeAll[1]));
+            c.check("IB_CHEST".equals(key) && dyeAll[0] == 0xFF00FF00 && dyeAll[1] == 0xFF00FF00,
+                    "every-copy color not on both copies (" + key + ")");
             clickWidget(c, colour, widget(c, colour, "Applies To"));
             key = c.onClient(mc -> (String) Mod.call(s, "selectedKey"));
             int[] dyeOne = dyes(c);

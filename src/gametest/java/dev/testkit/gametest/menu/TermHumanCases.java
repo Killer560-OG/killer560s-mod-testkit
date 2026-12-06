@@ -71,7 +71,7 @@ final class TermHumanCases {
     static void human(Session c, TerminalCases.Spec spec) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Terminals is cheat-only");
+            c.skipLegit("legit jar: Auto Terminals is cheat-only");
             return;
         }
         boolean melody = spec.type().equals("MELODY");
@@ -86,6 +86,7 @@ final class TermHumanCases {
             cfg.set(CONFIG, "Enabled", true).set(CONFIG, "AutoTerminalsEnabled", true).set(CONFIG, spec.auto(), true)
                     .set(CONFIG, "CustomGuiEnabled", true).set(CONFIG, "HoverTerminalsEnabled", false)
                     .set(CONFIG, "HoldToClickEnabled", false).set(CONFIG, "MelodyLookaheadClicks", 0)
+                    .set(CONFIG, "BurstFinish", false).set(CONFIG, "BurstMode", false) // a boss term case before it may leave Burst on
                     .set(CONFIG, "CursorMissChance", MISS).set(CONFIG, "CursorOvershootChance", OVERSHOOT)
                     .set(CONFIG, "CursorReactionMs", 130).set(CONFIG, "FakeCursorSpeed", 100)
                     .set(CONFIG, "AutoClickMinDelayMs", 120).set(CONFIG, "AutoClickMaxDelayMs", 200)
@@ -252,7 +253,7 @@ final class TermHumanCases {
 
     static void rates(Session c) {
         if (!MenuKit.cheat()) {
-            c.note("legit jar: nothing to count");
+            c.skipLegit("legit jar: nothing to count");
             return;
         }
         double miss = movesSum == 0 ? 0 : 100.0 * missSum / movesSum;
@@ -271,7 +272,7 @@ final class TermHumanCases {
     static void normalHide(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
-            c.note("legit jar: Auto Terminals is cheat-only");
+            c.skipLegit("legit jar: Auto Terminals is cheat-only");
             return;
         }
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {

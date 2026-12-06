@@ -62,6 +62,12 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
 
     /** ptam-wayout-budget: the Dragon pocket clear at full speed; no trip waits more than 2 ticks for a way-out verdict. */
     private static final String NOWAIT = "1127-sim-ac-wayout-nowait";
+    /**
+     * The same floor, judged on the refusals: a way-out search that finds none refuses every block it reached, so the
+     * whole clear refuses at most {@link #BATCH_MAX_REFUSALS} blocks one verdict at a time (17 before, 2 ticks each).
+     */
+    private static final String BATCH = "1203-sim-ac-wayout-batch";
+    private static final int BATCH_MAX_REFUSALS = 4;
     /** autopilot-menu-1126 (killer560 2026-11-26: "it should always open quiz before icefill if both are on"): two F7s with
      *  Ice Fill pinned next to the Entrance and the Quiz in the far corner (Quiz First off with Fastest Time, then on with
      *  Edges In; Ice Fill First on in both): Oruo's first question opened before he first stood in Ice Fill, and both
@@ -121,9 +127,10 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         boolean pocket = !Scenario.skip(POCKET);
         boolean early = !Scenario.skip(EARLY);
         boolean noWait = !Scenario.skip(NOWAIT);
+        boolean batch = !Scenario.skip(BATCH);
         boolean quizIce = !Scenario.skip(QUIZ_ICE);
         boolean offSpot = !Scenario.skip(OFFSPOT);
-        if (!gap && !wait && !secret && !routes && !ret && !retParty && !pinParty && !pinRet && !pocket && !early && !noWait && !quizIce
+        if (!gap && !wait && !secret && !routes && !ret && !retParty && !pinParty && !pinRet && !pocket && !early && !noWait && !batch && !quizIce
                 && !offSpot) {
             return;
         }
@@ -140,6 +147,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (early) Scenario.skipped(EARLY, "Auto Clear is cheat build only");
 
             if (noWait) Scenario.skipped(NOWAIT, "Auto Clear is cheat build only");
+            if (batch) Scenario.skipped(BATCH, "Auto Clear is cheat build only");
             if (quizIce) Scenario.skipped(QUIZ_ICE, "Auto Clear is cheat build only");
             if (offSpot) Scenario.skipped(OFFSPOT, "Auto Clear is cheat build only");
             return;
@@ -161,6 +169,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (early) Scenario.skipped(EARLY, "needs real room captures and room database");
 
             if (noWait) Scenario.skipped(NOWAIT, "needs real room captures and room database");
+            if (batch) Scenario.skipped(BATCH, "needs real room captures and room database");
             if (quizIce) Scenario.skipped(QUIZ_ICE, "needs real room captures and room database");
             if (offSpot) Scenario.skipped(OFFSPOT, "needs real room captures and room database");
             return;
@@ -204,6 +213,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (noWait) {
                 one(ctx, NOWAIT, true);
             }
+            if (batch) {
+                one(ctx, BATCH, true);
+            }
             if (quizIce) {
                 quizIce(ctx);
             }
@@ -218,7 +230,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     private static void one(ClientGameTestContext ctx, String name, boolean withMobs) {
         List<String> failures = new ArrayList<>();
         String before = System.getProperty("testkit.mobfloorCode", "");
-        String pin = name.equals(EARLY) ? EARLY_PIN : PINS.get(name.equals(POCKET) || name.equals(NOWAIT) ? PIN_PARTY : name);
+        String pin = name.equals(EARLY) ? EARLY_PIN : PINS.get(name.equals(POCKET) || name.equals(NOWAIT) || name.equals(BATCH) ? PIN_PARTY : name);
         boolean pinned = pin != null && before.isBlank();
         if (pinned) {
             System.setProperty("testkit.mobfloorCode", pin);
@@ -472,7 +484,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             }
             return;
         }
-        if (name.equals(POCKET) || name.equals(NOWAIT)) {
+        if (name.equals(POCKET) || name.equals(NOWAIT) || name.equals(BATCH)) {
             pocket(ctx, name, failures);
             return;
         }
@@ -496,6 +508,20 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 return;
             }
             println(name, "removed " + gone + " mob(s) on the server, every starred mob counted dead: nothing else to clear");
+            // A mob room the plan gave no starred mob never clears by a death: mark every mob room cleared, or Auto Clear
+            // rightly goes to one in the countdown (acwait-1203b, 12-03: Cages on a random floor).
+            int marked = 0;
+            for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
+                if (r.mob() && !r.cleared()) {
+                    ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState", "markCleared",
+                            new Class<?>[]{String.class}, new Object[]{r.name()}));
+                    marked++;
+                }
+            }
+            if (marked > 0) {
+                println(name, marked + " mob room(s) with no starred mob marked cleared");
+                ctx.waitTicks(5);
+            }
             // With no mobs no Wither Key drops, so a Quiz behind a wither door is never reached: start inside it (walking in
             // starts Oruo, as on Hypixel) and let Auto Clear take it from there.
             int[] area = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimQuizPuzzle",
@@ -509,8 +535,14 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             ctx.waitTicks(30);
             java.util.concurrent.atomic.AtomicReference<double[]> found = new java.util.concurrent.atomic.AtomicReference<>();
             java.util.concurrent.atomic.AtomicBoolean searched = new java.util.concurrent.atomic.AtomicBoolean();
-            ctx.runOnClient(mc -> standIn(mc, (area[0] + area[2]) / 2, (area[1] + area[3]) / 2, found, searched));
-            ctx.waitFor(mc -> searched.get(), 400);
+            for (int tries = 0; tries < 5 && found.get() == null; tries++) {
+                if (tries > 0) {
+                    ctx.waitTicks(40);
+                }
+                searched.set(false);
+                ctx.runOnClient(mc -> standIn(mc, (area[0] + area[2]) / 2, (area[1] + area[3]) / 2, found, searched));
+                ctx.waitFor(mc -> searched.get(), 400);
+            }
             double[] spot = found.get();
             if (spot == null) {
                 failures.add("no standable block in the Quiz around " + (area[0] + area[2]) / 2 + "," + (area[1] + area[3]) / 2);
@@ -890,6 +922,18 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         }
     }
 
+    /** The sim's starred mob ids (a copy). */
+    @SuppressWarnings("unchecked")
+    private static java.util.Set<java.util.UUID> starredIds() {
+        try {
+            java.lang.reflect.Field s = Class.forName("com.killer560.hub.roomsim.SimMobs").getDeclaredField("STARRED");
+            s.setAccessible(true);
+            return new java.util.HashSet<>((java.util.Collection<java.util.UUID>) s.get(null));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("no STARRED in SimMobs", e);
+        }
+    }
+
     /** Every starred mob the sim placed is in its dead set (SimMobs.STARRED / STARRED_DEAD). */
     @SuppressWarnings("unchecked")
     private static boolean allStarredDead() {
@@ -912,8 +956,11 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             int n = 0;
             for (var level : server.getAllLevels()) {
                 List<net.minecraft.world.entity.Entity> list = new ArrayList<>();
+                java.util.Set<java.util.UUID> starred = starredIds();
                 for (net.minecraft.world.entity.Entity e : level.getAllEntities()) {
-                    if (e instanceof net.minecraft.world.entity.Mob) {
+                    boolean realPlayer = e instanceof net.minecraft.server.level.ServerPlayer sp
+                            && server.getPlayerList().getPlayer(sp.getUUID()) == sp;
+                    if (e instanceof net.minecraft.world.entity.Mob || !realPlayer && starred.contains(e.getUUID())) {
                         list.add(e);
                     }
                 }
@@ -1086,7 +1133,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
     }
 
     private static void pocket(ClientGameTestContext ctx, String name, List<String> failures) {
-        boolean noWait = name.equals(NOWAIT);
+        boolean noWait = name.equals(NOWAIT) || name.equals(BATCH);
         SimMobFloorTests.teleport(ctx, -69.5, -23, -180.5);
         ctx.waitTicks(40);
         // The Hyperion alone (sim bats blast through walls, and whether one lands near enough is chance) with hops off: the
@@ -1140,6 +1187,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         int longestWait = 0;
         String longestAt = "none";
         int seen = 0;
+        int refusals = 0;
         for (; t < 1200 && end.get() == null && !in; t += step) {
             ctx.waitTicks(step);
             in = inPocket(ctx);
@@ -1147,6 +1195,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 List<String> now = LogTap.since(mark);
                 for (; seen < now.size(); seen++) {
                     String l = now.get(seen);
+                    if (l.contains("[AutoClear] no way out of")) {
+                        refusals++;
+                    }
                     java.util.regex.Matcher w = WAITS.matcher(l);
                     if (w.find()) {
                         waitingSince.putIfAbsent(w.group(1), t);
@@ -1219,6 +1270,15 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             if (longestWait > 2) {
                 failures.add("a trip stood " + longestWait + " ticks waiting for the way-out verdict of " + longestAt
                         + " (allowed 2): the search must not hold him idle");
+            }
+        }
+        if (name.equals(BATCH)) {
+            println(name, refusals + " block(s) refused one verdict at a time");
+            if (refusals == 0) {
+                failures.add("no block was refused (the pocket was never weighed: the batch case proves nothing)");
+            } else if (refusals > BATCH_MAX_REFUSALS) {
+                failures.add(refusals + " blocks were refused one verdict at a time (allowed " + BATCH_MAX_REFUSALS
+                        + "): the plan must not ask a pocket's blocks one by one");
             }
         }
         if (sliceHook && log.stream().noneMatch(l -> l.contains("waits for its way-out check"))) {

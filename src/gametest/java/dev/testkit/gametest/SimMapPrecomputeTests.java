@@ -53,8 +53,8 @@ public class SimMapPrecomputeTests implements FabricClientGameTest {
     private static final String NAME = "147-sim-map-precompute";
     private static final int FLOORS = Integer.getInteger("testkit.precomputeFloors", 3);
     private static final int PRESSES = 4;
-    /** A precomputed press: the tick after the press puts the sneak down, the next sends the warp. */
-    private static final int MAX_CACHED_PRESS_TICKS = 2;
+    /** A precomputed press: the tick after the press puts the sneak down, the next sends the warp; a spot with no look from both the standing and the crouched eye waits one more tick for the sneak to age (mod fd183aef1; the uncached search waits the same). */
+    private static final int MAX_CACHED_PRESS_TICKS = 3;
     private static final long PHASE1_MAX_MS = 5000;
 
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
@@ -85,6 +85,10 @@ public class SimMapPrecomputeTests implements FabricClientGameTest {
             return;
         }
         ModUnderTest.require("killer560smod");
+        if (!Ap3Crystal1109Cases.cheatBuild()) {   // Auto Routes and the precomputed trips are cheat-only
+            Scenario.skipped(NAME, "cheat feature, not in a legit jar");
+            return;
+        }
         LogTap.install();
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));

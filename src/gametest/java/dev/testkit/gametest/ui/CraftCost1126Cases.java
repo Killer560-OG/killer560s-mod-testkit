@@ -162,7 +162,7 @@ final class CraftCost1126Cases {
         }
         try {
             java.nio.file.Path shot = c.ctx().takeScreenshot("craftcost-layout-1126");
-            java.nio.file.Files.copy(shot, java.nio.file.Path.of("C:/Users/Hunter/killer560s-mod-logs/craftcost-layout-1126.png"),
+            java.nio.file.Files.copy(shot, dev.testkit.gametest.Machine.logs("craftcost-layout-1126.png"),
                     java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } catch (Exception e) {
             c.note("no screenshot: " + e);
@@ -245,7 +245,7 @@ final class CraftCost1126Cases {
         c.check(got.get(3).equals("Instant Buy  " + fmt(c, 4 * 4100 + 1100) + " (" + fmt(c, 300 * 4100 + 8 * 1100) + ")"), "instant buy: " + got);
         try {
             java.nio.file.Path shot = c.ctx().takeScreenshot("craftcost-supercraft-1126");
-            java.nio.file.Files.copy(shot, java.nio.file.Path.of("C:/Users/Hunter/killer560s-mod-logs/craftcost-supercraft-1126.png"),
+            java.nio.file.Files.copy(shot, dev.testkit.gametest.Machine.logs("craftcost-supercraft-1126.png"),
                     java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } catch (Exception e) {
             c.note("no screenshot: " + e);
@@ -566,8 +566,19 @@ final class CraftCost1126Cases {
             close(c);
             c.check(lines(c).isEmpty(), "the panel stayed after closing the menu: " + lines(c));
 
-            open(c, "Craft Item");
-            c.check(!lines(c).isEmpty(), "the Craft Item menu showed no panel");
+            // 12-02: the normal crafting table ("Craft Item", craftable items in the grid, result in 23) shows no panel.
+            open(c, "Craft Item", 1);
+            Object tableOpen = c.onClient(mc -> McCompat.screen(mc) instanceof ContainerScreen cs
+                    && cs.getTitle().getString().equals("Craft Item") && !cs.getMenu().getSlot(10).getItem().isEmpty()
+                    && !cs.getMenu().getSlot(25).getItem().isEmpty());
+            c.check(Boolean.TRUE.equals(tableOpen), "the Craft Item menu with a craftable item is not open");
+            c.check(lines(c).isEmpty(), "the Craft Item crafting table showed a panel: " + lines(c));
+            close(c);
+            // A recipe view opened from the crafting table still shows the priced panel.
+            open(c, "Craft Item", 1);
+            open(c, "Omega Recipe");
+            got = lines(c);
+            c.check(got.size() > 2 && got.get(0).startsWith("Craft Cost"), "a recipe view opened from the crafting table shows no panel: " + got);
             close(c);
 
             layout(c, price);

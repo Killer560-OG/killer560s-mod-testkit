@@ -208,6 +208,13 @@ public class BreakerAuraTests implements FabricClientGameTest {
                 firstBreaker = firstBreaker == null ? e : firstBreaker;
             }
         }
+        // s4wall-east-1203: he charges with the whole wall inside Breaker reach (his S4 charge moved into the out-core
+        // tunnel), so the aura breaks it while he banks and the shot goes through with no pause.
+        try {
+            blinkBreakerHypixel(ctx, "1027-blink-breaker-inreach", false, true);
+        } catch (AssertionError e) {
+            firstBreaker = firstBreaker == null ? e : firstBreaker;
+        }
         // simbreakdelay-1112: his own break shows at once while Charge banks (alone, with his use / swap / attack in every
         // tick, and a Burst pair), he walks into the gap the next tick and the kept bank fires after.
         String[] ownBreak = {"walk", "use", "swap", "attack", "burst", "use-nocharge"};
@@ -217,6 +224,16 @@ public class BreakerAuraTests implements FabricClientGameTest {
         for (int k = 0; k < ownBreak.length; k++) {
             try {
                 blinkOwnBreak(ctx, "1112-blink-ownbreak-" + ownBreak[k], ownAct[k], k == 4, k, k != 5);
+            } catch (AssertionError e) {
+                firstBreaker = firstBreaker == null ? e : firstBreaker;
+            }
+        }
+        // The aura's aim turn lands in a tick Charge would bank (the bank still filling): the turn must reach the wire
+        // before the dig that rides it. Alone, and with his right click / swap in the same ticks.
+        String[] aimBank = {"1205-blink-aimbank", "1205-blink-aimbank-use", "1205-blink-aimbank-swap"};
+        for (int k = 0; k < aimBank.length; k++) {
+            try {
+                blinkOwnBreak(ctx, aimBank[k], ownAct[k], false, 6 + k, true, true);
             } catch (AssertionError e) {
                 firstBreaker = firstBreaker == null ? e : firstBreaker;
             }
@@ -721,6 +738,10 @@ public class BreakerAuraTests implements FabricClientGameTest {
         Scenario.run(ctx, name,
                 (server, scenario) -> TestMap.on(server)
                         .platform(cx + 4, fy, cz, 26)
+                        // gapstand-1203: a stand shot plus 20 live ticks ends him ~31 blocks on, at the pad's far edge
+                        // (cx + 30): reps that held 2 paused ticks instead of 4 walked off it and read as a trench fall.
+                        .floor(cx + 31, fy, cz - 3, cx + 50, cz + 3)
+                        .fill(cx + 31, fy + 1, cz - 3, cx + 50, fy + 4, cz + 3, "air")
                         .catchFloor(120)
                         .survival()
                         .clearInventory()
@@ -760,16 +781,30 @@ public class BreakerAuraTests implements FabricClientGameTest {
                         for (int rep = 0; rep < 3; rep++) {
                             final int r = rep;
                             server.command("fill " + fill + " minecraft:stone_bricks");
-                            double startX = cx + 0.5;
+                            boolean inreach = name.endsWith("-inreach");
+                            double startX = cx + (inreach ? 4.0 : 0.5); // -inreach: the far face (x cx+9) 5 from the eye, every block of it in 4.5
                             double chargeX = leap ? cx - 18.5 : startX;
                             server.command(String.format(Locale.ROOT, "tp %s %.2f %d %.2f -90 0", player, chargeX, SURFACE_Y,
                                     cz + 0.5));
+                            if (inreach) { // the aura sleeps until he banks, so it breaks the wall DURING the charge, as in his S4
+                                ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(CONFIG), "setBreakerAuraEnabled", false));
+                            }
                             ctx.waitTicks(10 + ms / 25);
+                            boolean wallAtStart = !isAir(ctx, wall.get(0)) && !isAir(ctx, wall.get(wall.size() - 1));
                             if (blink) {
                                 ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "keyHeldForTest", Boolean.TRUE));
                                 ctx.waitTicks(1);
                                 ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "keyHeldForTest", Boolean.FALSE));
-                                ctx.waitTicks(40);
+                                if (inreach) {
+                                    ctx.waitTicks(5);
+                                    ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(CONFIG), "setBreakerAuraEnabled", true));
+                                    // each break that comes back sends the held answers, so the bank refills once the wall is down
+                                    for (int i = 0; i < 120 && ctx.computeOnClient(mc -> ((Number) dev.testkit.gametest.mod.Mod.staticCall("blink.BlinkCharge", "banked")).longValue()) < 20; i++) {
+                                        ctx.waitTicks(1);
+                                    }
+                                } else {
+                                    ctx.waitTicks(40);
+                                }
                             }
                             long bank = blink ? ctx.computeOnClient(mc -> ((Number) dev.testkit.gametest.mod.Mod.staticCall("blink.BlinkCharge", "banked")).longValue()) : 20;
                             if (leap) {
@@ -811,7 +846,10 @@ public class BreakerAuraTests implements FabricClientGameTest {
                             scenario.log(String.format(Locale.ROOT, "rep %d: bank %d, wall there before %s, %d shot part(s), wall "
                                     + "gone (server) %s, client x %.2f (wall ends at %d)", r, bank, wallBefore, shots, wallGone,
                                     clientX, cx + 9));
-                            if (bank < 20 || !wallBefore) {
+                            if (inreach && wallBefore) {
+                                throw new AssertionError("rep " + r + ": the aura did not break the in-reach wall while he banked");
+                            }
+                            if (bank < 20 || !(inreach ? wallAtStart : wallBefore)) {
                                 throw new AssertionError("nothing was tested on rep " + r + ": bank " + bank + ", wall before "
                                         + wallBefore);
                             }
@@ -822,8 +860,16 @@ public class BreakerAuraTests implements FabricClientGameTest {
                                 scenario.log(String.format(Locale.ROOT, "rep %d gap: client y %.2f (floor %d), shot pauses %d, "
                                         + "paused ticks held %d", r, clientY, SURFACE_Y, pauses, held));
                                 if (clientY < SURFACE_Y - 0.1) {
-                                    throw new AssertionError("rep " + r + ": he fell into the trench before the wall (y " + clientY
+                                    throw new AssertionError("rep " + r + ": he fell " + (clientX < cx + 6.3
+                                            ? "into the trench before the wall" : "off the floor past the wall") + " (y " + clientY
                                             + ", x " + clientX + ")");
+                                }
+                            }
+                            if (inreach) {
+                                long pauses = gapCount(ctx, "shotPauses") - pauses0;
+                                scenario.log("rep " + r + " in reach: shot pauses " + pauses + ", wall gone before the shot " + !wallBefore);
+                                if (pauses != 0) {
+                                    throw new AssertionError("rep " + r + ": the wall was in reach the whole charge, yet the shot paused " + pauses + " time(s)");
                                 }
                             }
                             if (!wallGone || clientX < cx + 9.5) {
@@ -870,6 +916,12 @@ public class BreakerAuraTests implements FabricClientGameTest {
 
     /** {@code charge} false: the same without Blink Charge (the control: what the aura and his action do on their own). */
     private void blinkOwnBreak(ClientGameTestContext ctx, String name, SameTick.Act act, boolean burst, int k, boolean charge) {
+        blinkOwnBreak(ctx, name, act, burst, k, charge, false);
+    }
+
+    /** {@code banking}: the picks are set 5 ticks into the charge, so the aura aims and digs while the bank still fills. */
+    private void blinkOwnBreak(ClientGameTestContext ctx, String name, SameTick.Act act, boolean burst, int k, boolean charge,
+            boolean banking) {
         if (Scenario.skip(name)) {
             return;
         }
@@ -923,6 +975,7 @@ public class BreakerAuraTests implements FabricClientGameTest {
                     // Wire: client tick of each dig on a pick, the answers sent, the furthest x his moves told the server.
                     java.util.Map<BlockPos, Integer> digTick = new java.util.concurrent.ConcurrentHashMap<>();
                     java.util.Map<BlockPos, Integer> digFirst = new java.util.concurrent.ConcurrentHashMap<>();
+                    java.util.Map<BlockPos, Long> digBank = new java.util.concurrent.ConcurrentHashMap<>();
                     java.util.List<Integer> pongTicks = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
                     double[] sentX = {Double.NEGATIVE_INFINITY};
                     java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>>[] prevTap = new java.util.function.Consumer[1];
@@ -939,7 +992,9 @@ public class BreakerAuraTests implements FabricClientGameTest {
                                 if (p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket a
                                         && picks.contains(a.getPos())) {
                                     digTick.put(a.getPos(), t); // the last dig: a dig the server never answered is dug again
-                                    digFirst.putIfAbsent(a.getPos(), t);
+                                    if (digFirst.putIfAbsent(a.getPos(), t) == null && banking) {
+                                        digBank.put(a.getPos(), ((Number) dev.testkit.gametest.mod.Mod.staticCall("blink.BlinkCharge", "banked")).longValue());
+                                    }
                                 } else if (p instanceof net.minecraft.network.protocol.common.ServerboundPongPacket) {
                                     pongTicks.add(t);
                                 } else if (p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket mp
@@ -956,12 +1011,25 @@ public class BreakerAuraTests implements FabricClientGameTest {
                             ctx.waitTicks(1);
                             ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "keyHeldForTest", Boolean.FALSE));
                         }
-                        ctx.waitTicks(45);
+                        ctx.waitTicks(banking ? 5 : 45);
                         long bank0 = blinkLong(ctx, "banked");
                         long held0 = blinkLong(ctx, "answersHeld");
                         long ups0 = gapCount(ctx, "ownBreakCatchUps");
                         scenario.log(String.format(Locale.ROOT, "charged: bank %d, answers held %d", bank0, held0));
-                        if (charge && (bank0 < 20 || held0 < 10)) {
+                        if (banking && (bank0 < 1 || bank0 > 12)) {
+                            throw new AssertionError("Charge is not in the middle of banking - nothing tested (bank " + bank0 + ")");
+                        }
+                        long aimMark = LogTap.mark();
+                        if (banking) {
+                            ctx.runOnClient(mc -> {
+                                dev.testkit.harness.WireCapture.describe = o -> o instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket mp
+                                        ? (mp.hasRotation() ? "rot " + mp.getYRot(0f) : "move")
+                                        : o instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket a
+                                        ? "dig " + a.getPos().asLong() : "other";
+                                dev.testkit.harness.WireCapture.start();
+                            });
+                        }
+                        if (charge && !banking && (bank0 < 20 || held0 < 10)) {
                             throw new AssertionError("Charge did not bank and hold - nothing tested (bank " + bank0
                                     + ", answers held " + held0 + ")");
                         }
@@ -1045,7 +1113,33 @@ public class BreakerAuraTests implements FabricClientGameTest {
                         if (bothAt - lastDig > 2) {
                             throw new AssertionError("the gap took more than 2 ticks after the last dig to open: " + per);
                         }
-                        if (charge && (ups < 1 || pongsBurst < 10)) {
+                        if (banking) {
+                            // On the wire: the last look sent before each pick's first dig is the aura's turn to it (the
+                            // picks are due east, yaw -90; he faces south), sent in a tick the bank was still filling.
+                            long aims = LogTap.since(aimMark).stream().filter(l -> l.contains("[BreakerAura] aim:")).count();
+                            java.util.Set<Long> seen = new java.util.HashSet<>();
+                            float yaw = Float.NaN;
+                            StringBuilder wire = new StringBuilder();
+                            boolean bad = false;
+                            for (dev.testkit.harness.WireCapture.Sent w : dev.testkit.harness.WireCapture.snapshot()) {
+                                if (w.text().startsWith("rot ")) {
+                                    yaw = Float.parseFloat(w.text().substring(4));
+                                } else if (w.text().startsWith("dig ") && seen.add(Long.parseLong(w.text().substring(4)))
+                                        && picks.contains(BlockPos.of(Long.parseLong(w.text().substring(4))))) {
+                                    wire.append(xyz(BlockPos.of(Long.parseLong(w.text().substring(4))))).append(" dug on wire look yaw ").append(yaw).append("; ");
+                                    bad |= Float.isNaN(yaw) || Math.abs(net.minecraft.util.Mth.wrapDegrees(yaw + 90f)) > 30f;
+                                }
+                            }
+                            scenario.log(name + ": " + aims + " aim turn(s); " + wire + "bank at each first dig " + digBank.values());
+                            if (aims < 1 || digBank.size() < picks.size() || digBank.values().stream().anyMatch(b -> b >= 20)) {
+                                throw new AssertionError("no aim turn while the bank was filling - nothing tested (aims " + aims
+                                        + ", bank at the digs " + digBank.values() + ")");
+                            }
+                            if (bad || seen.size() < picks.size()) {
+                                throw new AssertionError("a dig went out before the aura's turn to it reached the wire: " + wire);
+                            }
+                        }
+                        if (charge && !banking && (ups < 1 || pongsBurst < 10)) {
                             throw new AssertionError("the break did not send the held answers (catch-ups " + ups
                                     + ", answers on the wire " + pongsBurst + ")");
                         }
@@ -1053,8 +1147,21 @@ public class BreakerAuraTests implements FabricClientGameTest {
                             throw new AssertionError(String.format(Locale.ROOT, "he did not walk into the gap (x %.2f -> %.2f -> "
                                     + "%.2f, sent %.2f)", x0, x2, x15, sx));
                         }
-                        if (charge && bankEdge[1] < 20) {
+                        if (charge && !banking && bankEdge[1] < 20) {
                             throw new AssertionError("the break cut the bank: " + bankEdge[0] + " -> " + bankEdge[1]);
+                        }
+                        if (banking) { // the bank fills standing in the gap, then he walks on and fires it
+                            ctx.getInput().releaseKey(o -> o.keyLeft);
+                            for (int i = 0; i < 200 && blinkLong(ctx, "banked") < 20; i++) {
+                                ctx.waitTicks(1);
+                            }
+                            if (blinkLong(ctx, "banked") < 20) {
+                                throw new AssertionError("the bank did not fill after the digs (bank " + blinkLong(ctx, "banked") + ")");
+                            }
+                            ctx.waitTicks(25); // the answers a full bank needs are held again
+                            ctx.getInput().holdKey(o -> o.keyLeft);
+                            ctx.waitTicks(2);
+                            x15 = ctx.computeOnClient(mc -> mc.player.getX());
                         }
                         // The bank is his to spend: fire it.
                         long shots0 = blinkLong(ctx, "shots");
@@ -1103,6 +1210,10 @@ public class BreakerAuraTests implements FabricClientGameTest {
                         }
                         ctx.runOnClient(mc -> {
                             PacketTrace.tap = prevTap[0];
+                            if (banking) {
+                                dev.testkit.harness.WireCapture.stop();
+                                dev.testkit.harness.WireCapture.describe = null;
+                            }
                             dev.testkit.gametest.mod.Mod.setField("blink.BlinkFeature", "keyHeldForTest", null);
                             dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "keyHeldForTest", null);
                             dev.testkit.gametest.mod.Mod.staticCall("blink.BlinkCharge", "reset", "test teardown");
