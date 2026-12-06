@@ -194,7 +194,7 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
                     if (!mc.level.getBlockState(pos).is(Blocks.GLASS)) {
                         bad[0]++;
                     }
-                    conn.handleBlockChangedAck(new net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket(mc.level.getBlockStatePredictionHandler().currentSequence()));
+                    conn.handleBlockChangedAck(new net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket(ackSequence(mc)));
                     if (!mc.level.getBlockState(pos).is(Blocks.GLASS)) {
                         bad[1]++;
                     }
@@ -399,6 +399,19 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         SuiteVerdict.finished(name);
         if (!pass) {
             all.add(name + ": " + detail);
+        }
+    }
+    /** The client's current block-prediction sequence (the handler getter is package-private). */
+    private static int ackSequence(Minecraft mc) {
+        try {
+            java.lang.reflect.Method g = mc.level.getClass().getDeclaredMethod("getBlockStatePredictionHandler");
+            g.setAccessible(true);
+            Object h = g.invoke(mc.level);
+            java.lang.reflect.Method c = h.getClass().getDeclaredMethod("currentSequence");
+            c.setAccessible(true);
+            return (Integer) c.invoke(h);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
         }
     }
 }
