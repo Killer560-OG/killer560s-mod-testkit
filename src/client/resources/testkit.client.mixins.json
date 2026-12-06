@@ -11,6 +11,7 @@
 		"MixinConnection",
 		"MixinEnderpearlSpread",
 		"MixinForeignTermMenu",
+		"MixinInventoryWriter",
 		"MixinForeignTermPackets",
 		"MixinForeignTermPing",
 		"MixinForeignTermScreen",
