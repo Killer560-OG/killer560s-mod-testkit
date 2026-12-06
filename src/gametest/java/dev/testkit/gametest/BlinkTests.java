@@ -1253,14 +1253,14 @@ public class BlinkTests implements FabricClientGameTest {
         }
     }
 
-    /** Forces Hypixel's rules and returns its bank limit; a jar before blinkbreak-1205 has none and banks 20. */
+    /** Forces Hypixel's rules and returns its bank limit, 0 from a jar before blinkbreak-1205 (it has none and banks 20). */
     private static int forceHypixel(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> {
             Mod.setField(CHARGE, "hypixelForTest", Boolean.TRUE);
             try {
                 return ((Number) Mod.field(CHARGE, "HYPIXEL_MAX_TICKS")).intValue();
             } catch (Throwable e) {
-                return 18;
+                return 0;
             }
         });
     }
@@ -1536,6 +1536,8 @@ public class BlinkTests implements FabricClientGameTest {
             // them; fhA2-1111 found the earlier "150 ms" runs of them were unlagged (their ping gaps were PC load).
             int lag = dev.testkit.gametest.hx.Session.LAG_MS;
             try {
+                check(full > 0, "the jar has no BlinkCharge.HYPIXEL_MAX_TICKS: Charge Ticks 20 banks 20 on Hypixel, where it "
+                        + "is pulled back (before blinkbreak-1205)");
                 if (lag > 0) {
                     ctx.runOnClient(mc -> Latency.install(lag));
                     ctx.waitTicks(20);
