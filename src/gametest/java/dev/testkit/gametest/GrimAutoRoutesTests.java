@@ -11735,7 +11735,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ClientGameTestContext ctx = c.ctx();
         boolean again = a.equals("again");
         dev.testkit.gametest.SameTick.Act act = switch (a) {
-            case "use" -> dev.testkit.gametest.SameTick.Act.USE;
+            // A press the step can see queued, as a real click is: a bare USE gives the tap nothing to yield to.
+            case "use" -> dev.testkit.gametest.SameTick.Act.USE_CLICK;
             case "click" -> dev.testkit.gametest.SameTick.Act.OPEN_CLICK;
             case "attack" -> dev.testkit.gametest.SameTick.Act.ATTACK;
             case "swap" -> dev.testkit.gametest.SameTick.Act.SWAP;
@@ -11783,7 +11784,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (act != null) {
                 // every 2nd tick for his use, every 3rd for the rest (the step's own slot, turn and tap need the ticks between)
                 st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act,
-                        act == dev.testkit.gametest.SameTick.Act.USE ? 2 : 3,
+                        act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 2 : 3,
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                                 || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
