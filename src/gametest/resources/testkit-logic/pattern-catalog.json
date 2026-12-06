@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T21:21:12",
- "modSource": "lane-s4termwalk-1205",
- "modGitSha": "f8759441f7b7dde526f3702dcd560012bb5e82dc",
+ "generatedAt": "2026-12-05T21:51:02",
+ "modSource": "lane-bugrepfiles-1205",
+ "modGitSha": "62dbad1959714381280c0f489fe178acf9f1266a",
  "modSourceDirty": false,
  "count": 1014,
  "byKind": {
@@ -1874,12 +1874,12 @@
    "expr": "\"(?i)(?:[A-Z]:[\\\\\\\\/]+Users[\\\\\\\\/]+|/home/|/Users/)[^\\\\\\\\/\\\\s\\\"':]{1,64}\""
   },
   {
-   "id": "bugreport.BugReportFeature@435",
+   "id": "bugreport.BugReportFeature@472",
    "cls": "bugreport.BugReportFeature",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/bugreport/BugReportFeature.java",
-   "line": 435,
+   "line": 472,
    "regex": null,
    "flags": null,
    "kind": "dynamic",
