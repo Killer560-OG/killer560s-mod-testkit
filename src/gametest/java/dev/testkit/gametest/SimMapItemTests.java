@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * what rooms there are. Funnymap the toggle should be in cheat version only and that means it scans for rooms." Also
  * "Darken Unexplored does not work" and "by default ... it uses hypixels sprites" for the checkmarks.
  *
- * <p>A five-room sim floor - Entrance (1,1), New Trap (2,1), Andesite (3,1), Cell (1,2), Blood (3,2) - all of it built
+ * <p>A six-room sim floor - Entrance (1,1), New Trap (2,1), Andesite (3,1), Cell (1,2), Fairy (2,2), Blood (3,2) - all of it built
  * and loaded in the world, and published to the map. Then the player is given a Hypixel-style dungeon map in hotbar slot
  * 9 (a filled map whose pixels the case paints itself, the way NoammAddons and the mod read Hypixel's: room squares of
  * 16 at a 20-pixel pitch, the entrance's 16-pixel run of color 30 for calibration) showing the Entrance opened, New Trap
@@ -42,14 +42,14 @@ import java.util.concurrent.atomic.AtomicReference;
  * <ul>
  *   <li>legit, and cheat with Funny Map OFF: exactly the three rooms the item shows are drawn; no Blood red and no Cell
  *       brown anywhere, though the world has both loaded;</li>
- *   <li>cheat with Funny Map ON: all five, Cell and Blood in their own colors darkened by Darken Unexplored;</li>
+ *   <li>cheat with Funny Map ON: all six, Cell and Blood in their own colors darkened by Darken Unexplored;</li>
  *   <li>Darken Unexplored changes the drawn Andesite (and, with Funny Map, Cell) fill: 0 against 0.6 differ by exactly
  *       the multiply;</li>
  *   <li>Checkmarks: New Trap's mark is Hypixel's own, copied off the item (white pixels inside New Trap's square, the
  *       painter reports "hypixel-item"); with Custom Checkmark Sprite ON it is the mod's sprite ("mod", with its black
  *       outline).</li>
  * </ul>
- * Without the item (the sim's own case) all five are drawn, as before.
+ * Without the item (the sim's own case) all six are drawn, as before.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimMapItemTests implements FabricClientGameTest {
@@ -114,6 +114,8 @@ public class SimMapItemTests implements FabricClientGameTest {
             placements.put(1 * ROOM_GRID + 2, "New Trap");
             placements.put(1 * ROOM_GRID + 3, "Andesite");
             placements.put(2 * ROOM_GRID + 1, "Cell");
+            // A trap has one door, so Andesite and Blood need their own way round it or Play refuses the floor.
+            placements.put(2 * ROOM_GRID + 2, "Fairy");
             placements.put(2 * ROOM_GRID + 3, "Blood");
             build(ctx, placements);
             ctx.waitTicks(20);
@@ -123,8 +125,8 @@ public class SimMapItemTests implements FabricClientGameTest {
             int groups = noItem.size();
             println("floor " + ctx.computeOnClient(mc -> String.valueOf(Mod.staticCall("secrets.DungeonState", "getFloor")))
                     + ", " + groups + " room group(s); without a map item the HUD draws " + noItem.size() + " room(s)");
-            if (groups != 5) {
-                failures.add("the sim published " + groups + " rooms, not 5 - nothing below would mean anything");
+            if (groups != 6) {
+                failures.add("the sim published " + groups + " rooms, not 6 - nothing below would mean anything");
                 return;
             }
 
@@ -203,8 +205,8 @@ public class SimMapItemTests implements FabricClientGameTest {
                 boolean itemOnly = Boolean.TRUE.equals(hook(ctx, PAINTER, "mapItemOnly"));
                 println(String.format(Locale.ROOT, "cheat, Funny Map ON: %d room(s) drawn, map-item-only %s, Cell %s, "
                         + "Blood %s", fills.size(), itemOnly, hexOrNone(cell), hexOrNone(blood)));
-                if (fills.size() != 5 || itemOnly) {
-                    failures.add("Funny Map ON drew " + fills.size() + " room(s) (map-item-only " + itemOnly + "), want all 5");
+                if (fills.size() != 6 || itemOnly) {
+                    failures.add("Funny Map ON drew " + fills.size() + " room(s) (map-item-only " + itemOnly + "), want all 6");
                 }
                 if (cell == null || cell != multiply(NORMAL, 0.6f) || blood == null || blood != multiply(BLOOD, 0.6f)) {
                     failures.add("Funny Map's unexplored rooms are not drawn in their own color darkened by Darken "
