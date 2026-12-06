@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T19:39:14",
- "modSource": "lane-beamsresync-1205",
- "modGitSha": "9338829943a67968acaabfc4c61f30d02f318828",
+ "generatedAt": "2026-12-05T19:53:44",
+ "modSource": "lane-pitmiss-1205",
+ "modGitSha": "87bed12b6594d6777bb2d27e84554cd6190f8dcf",
  "modSourceDirty": false,
  "count": 1014,
  "byKind": {
