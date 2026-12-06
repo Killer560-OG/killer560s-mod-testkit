@@ -2507,6 +2507,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
                         p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4)
                         .armedBy(() -> logHas(m, resend)));
+                if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                    // The golem is under his crosshair only once the route has turned him; a click in the air counts too.
+                    st.digAnywhereWhen(() -> true);
+                }
                 if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
                     // Only behind the resend's own use: a click every tick before it holds the keys up and the use never goes.
                     st.behindFeature();
