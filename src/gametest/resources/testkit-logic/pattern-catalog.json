@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T15:45:26",
- "modSource": "lane-relics-1205",
- "modGitSha": "be187eec40ef12a09d59c5de87622d4933b6d392",
+ "generatedAt": "2026-12-06T16:03:52",
+ "modSource": "lane-revc-acaudit-1206",
+ "modGitSha": "8dd08c04918951524f71dbcb272bdfb59c948476",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
