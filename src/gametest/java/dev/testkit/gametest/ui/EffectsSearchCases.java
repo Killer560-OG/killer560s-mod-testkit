@@ -41,7 +41,7 @@ final class EffectsSearchCases {
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
             "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry",
             "1205-modules-activities", "1205-modules-autohooks", "1206-modules-libdungeon", "1206-modules-libitems",
-            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim", "1206-modules-libmovement", "1206-modules-mainmenu", "1206-modules-hiders"};
+            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim", "1206-modules-libmovement", "1206-modules-mainmenu", "1206-modules-hiders", "1206-modules-libinventory"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -902,6 +902,79 @@ final class EffectsSearchCases {
         });
         c.check(r.startsWith("ok"), "the Pack Disabler / Object Hider modules do not answer as before: " + r);
         c.note("hiders: " + r);
+    }
+
+    /** 1206-modules-libinventory (mod libinv-1206): the storage page readers, cache and settings are the inventory library
+     *  and the Storage Overlay is its own module on it; the readers answer as before, the overlay's card comes from the
+     *  module once, and the library's hooks are answered by the overlay, Storage Item Search and legacy and act. */
+    static void modulesLibInventory(UiCase c) {
+        if (!Mod.has("storageoverlay.StoragePages") || !Mod.has("storageoverlay.StorageOverlayModule")) {
+            c.skipCase("the jar has no inventory library (before mod libinv-1206)");
+            return;
+        }
+        final String pages = "storageoverlay.StoragePages";
+        final String feat = "storageoverlay.StorageOverlayFeature";
+        String r = c.onClient(mc -> {
+            StringBuilder bad = new StringBuilder();
+            for (String id : new String[]{"lib-inventory", "storageoverlay"}) {
+                if (!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", id))) bad.append(" not-present:").append(id);
+            }
+            int leaves = 0;
+            for (Object t : (List<?>) Mod.staticCall("gui.ModScreen", "allLeaves")) {
+                if (t.getClass().getSimpleName().equals("StorageOverlayTab")) leaves++;
+            }
+            if (leaves != 1) bad.append(" leaves:StorageOverlayTab=").append(leaves);
+            // the readers
+            String prefix = (String) Mod.staticCall(pages, "accountProfilePrefix");
+            if (prefix == null || prefix.indexOf('|') < 0) bad.append(" prefix:").append(prefix);
+            if (!(prefix + "|enderchest_3").equals(Mod.staticCall(pages, "storageKeyForTitle", "Ender Chest (3/9)"))) bad.append(" key-ec");
+            if (!(prefix + "|backpack_5").equals(Mod.staticCall(pages, "storageKeyForTitle", "Jumbo Backpack (Slot #5)"))) bad.append(" key-bp");
+            if (Mod.staticCall(pages, "storageKeyForTitle", "Large Chest") != null) bad.append(" key-chest");
+            if (!Boolean.TRUE.equals(Mod.staticCall(pages, "isStoragePageTitle", "Ender Chest (1/9)"))
+                    || Boolean.TRUE.equals(Mod.staticCall(pages, "isStoragePageTitle", "Storage"))) bad.append(" page-title");
+            if (!"Backpack #5".equals(Mod.staticCall(pages, "defaultLabelFor", prefix + "|backpack_5", prefix))) bad.append(" label");
+            if (!Integer.valueOf(9).equals(Mod.staticCall("storageoverlay.StoragePageSlots", "enderChestSlot", 1))) bad.append(" slot");
+            // the overlay's answers, and that they reach the overlay
+            Object overlay = Mod.staticCall(pages, "overlay");
+            if (!overlay.getClass().getName().contains("StorageOverlayModule")) bad.append(" overlay:").append(overlay.getClass().getName());
+            Object focusWas = Mod.field(feat, "focusKey");
+            Mod.call(overlay, "setFocus", "libinv-case");
+            if (!"libinv-case".equals(Mod.field(feat, "focusKey"))) bad.append(" focus-not-set");
+            Mod.setField(feat, "focusKey", focusWas);
+            Mod.call(overlay, "highlightItem", "libinv-case", 4, 1L);
+            if (!"libinv-case".equals(Mod.field(feat, "highlightKey")) || !Integer.valueOf(4).equals(Mod.field(feat, "highlightIndex"))) bad.append(" highlight-not-set");
+            Mod.setField(feat, "highlightKey", null);
+            Mod.setField(feat, "highlightIndex", -1);
+            Mod.setField(feat, "pendingScrollKey", null);
+            // the overlay owns a storage title exactly while its switch is on
+            Object cfg = Mod.cfg("storageoverlay.StorageOverlayConfig");
+            boolean was = Boolean.TRUE.equals(Mod.field(cfg, "enabled"));
+            for (boolean on : new boolean[]{true, false}) {
+                Mod.call(cfg, "setEnabled", on);
+                boolean enabled = Boolean.TRUE.equals(Mod.call(cfg, "isEnabled"));
+                if (!Boolean.valueOf(enabled).equals(Mod.staticCall(pages, "overlayOn"))) bad.append(" overlayOn@").append(on);
+                if (!Boolean.valueOf(enabled).equals(Mod.staticCall(pages, "overlayHides", "Ender Chest (2/9)"))) bad.append(" hides@").append(on);
+                if (Boolean.TRUE.equals(Mod.staticCall(pages, "overlayHides", "Large Chest"))) bad.append(" hides-chest@").append(on);
+            }
+            Mod.call(cfg, "setEnabled", was);
+            // the hooks the other features answer
+            if (Mod.field(pages, "scan") == null) bad.append(" no-scan");
+            if (Mod.field(pages, "searchOpener") == null) bad.append(" no-search-opener");
+            for (String hook : new String[]{"itemTooltip", "searchBarRect", "gridMarks"}) {
+                String by = Mod.field(pages, hook).getClass().getName();
+                if (!by.contains("LegacyInventoryHooks")) bad.append(" ").append(hook).append(":").append(by);
+            }
+            if (!"Scan All".equals(Mod.staticCall(feat, "scanButtonLabel"))) bad.append(" scan-label");
+            // the click invoker is core's now and still on every container screen
+            if (!Mod.cls("util.mixin.SlotClickInvoker").isAssignableFrom(
+                    net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class)) bad.append(" invoker");
+            if (Mod.has("storageoverlay.mixin.SlotClickInvoker")) bad.append(" old-invoker");
+            if (!"How many storage panels sit side by side.".equals(Mod.staticCall("modules.Modules", "tooltip", "storage overlay/columns"))) bad.append(" tooltip");
+            if (!"Ender Chests in a grid.".equals(Mod.staticCall("modules.Modules", "blurb", "StorageOverlayTab"))) bad.append(" blurb");
+            return bad.length() == 0 ? "ok inventory library, prefix parts " + prefix.split("\\|").length : "BAD" + bad;
+        });
+        c.check(r.startsWith("ok"), "the inventory library / Storage Overlay module do not answer as before: " + r);
+        c.note("libinventory: " + r);
     }
 
     /** 1206-modules-mainmenu (mod menumisc-1206): the main menu, menu themes and fonts are one module; what the menu,
