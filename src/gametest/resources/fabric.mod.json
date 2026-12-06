@@ -239,6 +239,7 @@
 			"dev.testkit.gametest.SimAcPlan1121Tests",
 			"dev.testkit.gametest.SimAcGaps21121Tests",
 			"dev.testkit.gametest.SimAcWarpLost1121Tests",
+			"dev.testkit.gametest.SimMwOneUse1205Tests",
 			"dev.testkit.gametest.SimMobP4Tests",
 			"dev.testkit.gametest.SimBloodRushTests",
 			"dev.testkit.gametest.SimBloodCampTests",
