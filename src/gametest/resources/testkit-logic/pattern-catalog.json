@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T15:21:54",
- "modSource": "lane-invsort-slotbinds-1206",
- "modGitSha": "cc3811a57119a92cca2e9b42477e0e5ecbb8d6fd",
+ "generatedAt": "2026-12-06T15:45:26",
+ "modSource": "lane-relics-1205",
+ "modGitSha": "be187eec40ef12a09d59c5de87622d4933b6d392",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
@@ -12187,7 +12187,7 @@
    "field": "PICKUP",
    "index": null,
    "file": "src/main/java/com/killer560/hub/witherdragons/KingRelicsFeature.java",
-   "line": 66,
+   "line": 67,
    "regex": "^(\\w{3,16}) picked the Corrupted (\\w{3,6}) Relic!$",
    "flags": null,
    "kind": "field",
