@@ -27,6 +27,7 @@
     "gui.tab.ClearWitherDoorsTab": "Dungeons > Clear Wither Doors"
   },
   "newLeaves": {
+    "gui.tab.RelicHelpersTab": "Dungeons > Relics",
     "gui.tab.RoomNameTab": "Dungeons > Current Room Name",
     "gui.tab.ItemQualityTab": "Dungeons > Item Quality",
     "gui.tab.AutoReclaimTab": "Items > Auto Reclaim",
@@ -104,6 +105,13 @@
     "gui.tab.HarpHelperTab": "Items > Melody's Harp Helper"
   },
   "tooltips": [
+    {
+      "owner": "Wither Dragons",
+      "key": "king relics",
+      "to": "Relics",
+      "text": "Helpers for the M7 Phase 5 relics: spawn countdown, cauldron highlight and placement times.",
+      "why": "relics-1205 (killer560 2026-12-05: relics in their own tab from Wither Dragons): King Relics, Relic Triggerbot and Relic Look are the Relics card"
+    },
     {
       "owner": "Auto Close Chest",
       "key": "auto close chest",
