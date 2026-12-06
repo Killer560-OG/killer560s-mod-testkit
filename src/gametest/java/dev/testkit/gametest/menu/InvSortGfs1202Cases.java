@@ -176,6 +176,7 @@ final class InvSortGfs1202Cases {
             c.check(c.onClient(mc -> (Boolean) Mod.staticCall(EXEC, "start", layout)), "start returned false");
             boolean opened = false;
             int handled = mode.equals("player") ? 1 : 0; // the first /gfs of the list is his own
+            final long playerGfsAtF = playerGfsAt;
             long lastGfsAt = playerGfsAt;
             List<Long> times = new ArrayList<>();
             String pageNo = dump ? "2" : "1";
@@ -263,8 +264,8 @@ final class InvSortGfs1202Cases {
                             "pearls " + count(c, Items.ENDER_PEARL) + " tnt " + count(c, Items.TNT) + ", want 5 and 5");
                 }
                 default -> {
-                    c.check(g.size() >= 2 && g.get(0).equals("gfs ender_pearl 5") && g.get(1).equals("gfs ender_pearl 5"),
-                            "his /gfs right before: the sorter's first is refused and goes again: " + sent);
+                    c.check(g.size() >= 1 && g.get(0).equals("gfs ender_pearl 5") && times.get(0) - playerGfsAtF >= 950,
+                            "his /gfs right before: the sorter's first waits a second behind it: " + sent + " " + times + " his " + playerGfsAtF);
                     c.check(count(c, Items.ENDER_PEARL) == 5, "pearls " + count(c, Items.ENDER_PEARL) + ", want 5");
                 }
             }

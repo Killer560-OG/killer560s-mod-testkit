@@ -91,6 +91,9 @@ final class InvSortGfs1202GrimCases {
                 default -> SameTick.Act.ATTACK;
             };
             st = c.onClient(mc -> SameTick.start(a, 1, pk -> pk.type().id().getPath().startsWith("chat_command"), 0, 2));
+            if (act.equals("open_click")) {
+                st.behindFeature();
+            }
             st.allow(10);
             c.check(c.onClient(mc -> (Boolean) Mod.staticCall(EXEC, "start", layout)), "start returned false");
             c.waitUntil("the sorter's /gfs", mc -> c.hx().commands(since).stream().anyMatch(x -> x.startsWith("gfs ender_pearl 5")), 120);
