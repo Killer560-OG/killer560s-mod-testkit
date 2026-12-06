@@ -2451,7 +2451,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /**
      * 62-argrim-1129-refusednl*: an ETHERWARP node with NO recorded landing whose warp the server refuses (a stone wall
-     * at x 10 across the line that only the server has; three wide, the node fires anywhere in its ring) is sent again with
+     * at x 10 across the line that only the server has; five wide, the node fires anywhere in its ring) is sent again with
      * the same look once the wall is gone, and lands in column 14. With {@code act}: his action is armed by the resend's log line and goes into
      * the resend's tick; the wire must show the resend and his packet. {@code again}: the column stays for the first resend
      * too, so the second resend is the one that lands.
@@ -2471,7 +2471,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         List<BlockPos> ghostReal = new ArrayList<>();
         ctx.runOnClient(mc -> {
             Object frame = ModUnderTest.staticCall(FRAME, "current");
-            for (int z = 5; z <= 7; z++) {
+            for (int z = 4; z <= 8; z++) {
                 for (int y = F; y <= F + 2; y++) {
                     BlockPos r = real(frame, 10, y, z);
                     ghostReal.add(r);
