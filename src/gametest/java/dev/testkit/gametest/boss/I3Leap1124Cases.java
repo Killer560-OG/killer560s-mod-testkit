@@ -75,6 +75,18 @@ final class I3Leap1124Cases {
         s.test("1124-rowsw-auto-i3-auto-s3-fast", c -> rowAuto(c, "I3:AUTO,S3:FAST", true));
         s.test("1124-rowsw-auto-i3-fast-s3-auto", c -> rowAuto(c, "I3:FAST,S3:AUTO", false));
         s.test("1124-rowsw-auto-all-off", c -> rowAuto(c, "", false));
+        // i4leap-p3-1205: I4 Leap at the Simon Says device while section 1 or 2 is active (SS stands near 108 120 94)
+        s.test("1205-i4leap-fast-ss-s1", c -> rowFast(c, "I4:FAST", 108, 94, ACTIVE, "I4", true));
+        s.test("1205-i4leap-fast-ss-s2", c -> rowFast(c, "I4:FAST", 108, 94, DONE, "I4", true));
+        s.test("1205-i4leap-fast-away-from-ss", c -> rowFast(c, "I4:FAST", 100, 60, ACTIVE, "I4", false));
+        s.test("1205-i4leap-fast-before-p3", c -> rowFast(c, "I4:FAST", 108, 94, BEFORE, "I4", false));
+        s.test("1205-i4leap-fast-row-off", c -> rowFast(c, "S1:FAST", 108, 94, ACTIVE, "I4", false));
+        s.test("1205-i4leap-fast-no-pick-uses-s1", c -> rowFast(c, "I4:FAST", 108, 94, ACTIVE, "S1-noi4", true));
+        s.test("1205-i4leap-s1-row-unchanged", c -> rowFast(c, "S1:FAST", 100, 60, ACTIVE, "S1", true));
+        s.test("1205-i4leap-auto-own-device", c -> rowAutoAt(c, "I4:AUTO", 108, 94, true));
+        s.test("1205-i4leap-auto-away-from-ss", c -> rowAutoAt(c, "I4:AUTO", 100, 60, false));
+        s.test("1205-i4leap-auto-fast-mode", c -> rowAutoAt(c, "I4:FAST", 108, 94, false));
+        s.test("1205-i4leap-config-keeps-row", I3Leap1124Cases::i4Persist);
         s.test("1124-rowsw-migrate-old-p3", I3Leap1124Cases::migrate);
         for (String act : new String[] {"use-key", "attack", "swap", "click"}) {
             s.test("1124-same-i3leap-" + act, c -> sameTick(c, act));
@@ -201,9 +213,9 @@ final class I3Leap1124Cases {
         Object cfg = c.onClient(mc -> Mod.cfg(FLC));
         c.onClient(mc -> {
             Mod.call(cfg, "setUseClassTargets", false);
-            for (String t : new String[] {"I3", "S1", "S2", "S3", "S4"}) {
+            for (String t : new String[] {"I3", "I4", "S1", "S2", "S3", "S4"}) {
                 Mod.call(cfg, "setTargetMode", target(t), Mod.enumValue(FLC + "$TargetMode", "PER_LEAP"));
-                pick(cfg, t, t.equals(mate.substring(0, 2)) ? MATE : mate.endsWith("-noi3") && t.equals("I3") ? "" : NOBODY);
+                pick(cfg, t, t.equals(mate.substring(0, 2)) ? MATE : mate.endsWith("-no" + t.toLowerCase(Locale.ROOT)) ? "" : NOBODY);
             }
             setRows(cfg, rows);
             Mod.staticCall(TRACKER, "resetRun");
@@ -224,7 +236,7 @@ final class I3Leap1124Cases {
     }
 
     private static void setRows(Object cfg, String rows) {
-        for (String t : new String[] {"I3", "S1", "S2", "S3", "S4"}) {
+        for (String t : new String[] {"I3", "I4", "S1", "S2", "S3", "S4"}) {
             String mode = null;
             for (String r : rows.split(",")) {
                 if (r.startsWith(t + ":")) {
@@ -320,6 +332,52 @@ final class I3Leap1124Cases {
             WireCapture.stop();
             tearDown(c, on);
         }
+    }
+
+    /** His own device line (Simon Says, section 1) with {@code rows} ON, standing at x/z. */
+    private static void rowAutoAt(Session c, String rows, double x, double z, boolean expectLeap) throws Exception {
+        if (!cheat()) {
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
+            return;
+        }
+        AutoCloseable on = setUp(c, rows, x, z, ACTIVE, false, "I4");
+        try {
+            String me = self(c);
+            WireCapture.start();
+            c.ctx().runOnClient(mc -> Mod.staticCall(TRACKER, "onChat", device(me)));
+            c.ctx().waitTicks(expectLeap ? 40 : 60);
+            WireCapture.stop();
+            c.note("rows [" + rows + "] at " + x + "," + z + " wire: " + ticks());
+            c.check(expectLeap ? count("UseItem") == 1 && count("ContainerClick") == 1 : count("UseItem") == 0 && count("ContainerClick") == 0,
+                    "rows [" + rows + "]: " + count("UseItem") + " uses, " + count("ContainerClick") + " clicks, expectLeap " + expectLeap + ": " + ticks());
+        } finally {
+            WireCapture.stop();
+            tearDown(c, on);
+        }
+    }
+
+    /** I4's row switch, mode and pick survive a save and reload. */
+    private static void i4Persist(Session c) {
+        if (!cheat()) {
+            c.skipLegit("legit jar: Fast Leap is cheat-only");
+            return;
+        }
+        String got = c.onClient(mc -> {
+            Object cfg = Mod.cfg(FLC);
+            Mod.call(cfg, "setRowOn", target("I4"), true);
+            Mod.call(cfg, "setRowMode", target("I4"), Mod.enumValue(FLC + "$LeapMode", "AUTO"));
+            pick(cfg, "I4", MATE);
+            Mod.call(cfg, "save");
+            Mod.staticCall(FLC, "load");
+            Object c2 = Mod.cfg(FLC);
+            String r = Mod.call(c2, "isRowOn", target("I4")) + "/" + Mod.call(c2, "getRowMode", target("I4")) + "/" + Mod.call(c2, "getTargetName", target("I4"));
+            setRows(c2, "");
+            pick(c2, "I4", "");
+            Mod.call(c2, "save");
+            return r;
+        });
+        c.note("I4 row after reload: " + got);
+        c.check(got.equals("true/AUTO/" + MATE), "I4 row did not survive save/load: " + got);
     }
 
     /** An old config's one P3 value (Off / Fast / Auto) becomes every row OFF / ON Fast / ON Auto; a row's own keys override and survive a save and reload. */
