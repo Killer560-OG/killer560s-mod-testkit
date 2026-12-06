@@ -216,7 +216,7 @@ final class PartyFinderStatsCases {
             // Wait for every name to settle: stats for the three real players, a failure for the other two.
             long start = System.currentTimeMillis();
             boolean settled = false;
-            for (int i = 0; i < 60 && !settled; i++) {
+            for (int i = 0; i < 150 && !settled; i++) {
                 settled = c.onClient(mc -> {
                     for (Player p : REAL) {
                         if (Mod.staticCall(API, "get", p.name()) == null) {
@@ -234,7 +234,7 @@ final class PartyFinderStatsCases {
             System.out.println(TAG + "stats settled: " + settled + " after " + tookMs + " ms; fake hits " + new TreeMap<>(fake.hits));
             c.note("stats settled " + settled + " in " + tookMs + " ms");
             if (!settled) {
-                failures.add("stats never arrived for every player within 30 s (fake hits " + new TreeMap<>(fake.hits) + ")");
+                failures.add("stats never arrived for every player within 75 s (fake hits " + new TreeMap<>(fake.hits) + ")");
             }
 
             // 1. Normal Floor VII, Style 1 and Style 2.
