@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T15:14:52",
- "modSource": "lane-tkfix-acwait-1206h",
- "modGitSha": "1d2e401d9973298de3a0806263182afddd6dbb16",
+ "generatedAt": "2026-12-06T15:21:54",
+ "modSource": "lane-invsort-slotbinds-1206",
+ "modGitSha": "cc3811a57119a92cca2e9b42477e0e5ecbb8d6fd",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
@@ -4555,7 +4555,7 @@
    "field": "DUMP_PAGE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/invsort/InventoryLayoutStore.java",
-   "line": 305,
+   "line": 316,
    "regex": "^(?:enderchest_[1-9]|backpack_(?:[1-9]|1[0-8]))$",
    "flags": null,
    "kind": "field",
