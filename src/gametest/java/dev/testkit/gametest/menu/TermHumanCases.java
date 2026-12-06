@@ -86,6 +86,7 @@ final class TermHumanCases {
             cfg.set(CONFIG, "Enabled", true).set(CONFIG, "AutoTerminalsEnabled", true).set(CONFIG, spec.auto(), true)
                     .set(CONFIG, "CustomGuiEnabled", true).set(CONFIG, "HoverTerminalsEnabled", false)
                     .set(CONFIG, "HoldToClickEnabled", false).set(CONFIG, "MelodyLookaheadClicks", 0)
+                    .set(CONFIG, "BurstFinish", false).set(CONFIG, "BurstMode", false) // a boss term case before it may leave Burst on
                     .set(CONFIG, "CursorMissChance", MISS).set(CONFIG, "CursorOvershootChance", OVERSHOOT)
                     .set(CONFIG, "CursorReactionMs", 130).set(CONFIG, "FakeCursorSpeed", 100)
                     .set(CONFIG, "AutoClickMinDelayMs", 120).set(CONFIG, "AutoClickMaxDelayMs", 200)

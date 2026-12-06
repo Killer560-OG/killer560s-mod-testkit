@@ -1,17 +1,17 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T09:34:18",
- "modSource": "lane-doorclick-1205",
- "modGitSha": "533d2a5ed68ef59e6a7176ddde414c49fda995ac",
+ "generatedAt": "2026-12-05T22:34:48",
+ "modSource": "lane-customitems-uuid-1205",
+ "modGitSha": "044208dd5d74593075b062f1e0519b84e6fb6ced",
  "modSourceDirty": false,
- "count": 1013,
+ "count": 1014,
  "byKind": {
-  "dynamic": 11,
+  "dynamic": 12,
   "element": 63,
   "field": 893,
   "local": 46
  },
- "unresolved": 164,
+ "unresolved": 165,
  "patterns": [
   {
    "id": "abilitycooldown.AbilityCooldownState#ABILITY_USE",
@@ -787,7 +787,7 @@
    "field": "SOLVED",
    "index": null,
    "file": "src/main/java/com/killer560/hub/autopuzzles/AutoPuzzleActivity.java",
-   "line": 121,
+   "line": 122,
    "regex": "^PUZZLE SOLVED! (?:\\[[^\\]]{1,20}\\] )?([A-Za-z0-9_]{1,16}) [^!]{1,80}! Good job!$",
    "flags": null,
    "kind": "field",
@@ -1874,12 +1874,12 @@
    "expr": "\"(?i)(?:[A-Z]:[\\\\\\\\/]+Users[\\\\\\\\/]+|/home/|/Users/)[^\\\\\\\\/\\\\s\\\"':]{1,64}\""
   },
   {
-   "id": "bugreport.BugReportFeature@435",
+   "id": "bugreport.BugReportFeature@472",
    "cls": "bugreport.BugReportFeature",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/bugreport/BugReportFeature.java",
-   "line": 435,
+   "line": 472,
    "regex": null,
    "flags": null,
    "kind": "dynamic",
@@ -6420,6 +6420,18 @@
    "flags": null,
    "kind": "field",
    "expr": "\"[A-Za-z0-9_]{1,16}\""
+  },
+  {
+   "id": "modules.pack.ModuleSet@241",
+   "cls": "modules.pack.ModuleSet",
+   "field": null,
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/modules/pack/ModuleSet.java",
+   "line": 241,
+   "regex": null,
+   "flags": null,
+   "kind": "dynamic",
+   "expr": "re.toString()"
   },
   {
    "id": "namechanger.ChatNames#LINES[0]",
@@ -11191,7 +11203,7 @@
    "field": "KEYS_LINE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/secrets/DungeonState.java",
-   "line": 247,
+   "line": 268,
    "regex": "^Keys: \\S ([✗✓]) \\S (\\d{1,2})x$",
    "flags": null,
    "kind": "field",
@@ -12031,7 +12043,7 @@
    "field": "TAB",
    "index": null,
    "file": "src/main/java/com/killer560/hub/util/AttackCooldown.java",
-   "line": 45,
+   "line": 48,
    "regex": "^\\s*Attack Speed: [^\\d\\s]{0,2}\\s?(\\d{1,3})(?:\\.\\d{1,2})?%?(?:\\s.{0,24})?$",
    "flags": null,
    "kind": "field",
