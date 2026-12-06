@@ -320,6 +320,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1203-pushwarp-hidden", c -> casePushWarp(c, null, true));
             s.test("62-argrim-1203-pushwarp-hidden-same-use", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, true));
             s.test("62-argrim-1203-pushwarp-hidden-same-swap", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.SWAP, true));
+            // A push that breaks a chain in flight: the warp that never landed fires again from where he was put.
+            s.test("62-argrim-1206-chainrefire", c -> casePushWarp(c, null, false, true));
+            s.test("62-argrim-1206-chainrefire-same-use", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, true));
+            s.test("62-argrim-1206-chainrefire-same-attack", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, true));
+            s.test("62-argrim-1206-chainrefire-same-swap", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.SWAP, false, true));
+            s.test("62-argrim-1206-chainrefire-same-tp", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.TP, false, true));
             // rcrypt-1203: Secret Aura puts the Redstone Key on its block from the Dungeon Breaker, never the AOTV in hand.
             s.test("62-argrim-1203-keyplace-breaker", c -> caseKeyPlace(c, null));
             for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{
@@ -3149,12 +3155,27 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * warp's block. The node was let go there and the route stood 60+ ticks; it must step back onto its spot and land.
      */
     private static void casePushWarp(Session c, dev.testkit.gametest.SameTick.Act act, boolean hidden) {
+        casePushWarp(c, act, hidden, false);
+    }
+
+    /**
+     * chain: at 150 ms the three warps go out before the first landing, so the push on the 2nd breaks a chain in flight.
+     * The warp whose landing never came must fire again from where the server put him ("chain broke before"), once, and
+     * the route must end on its last tile.
+     */
+    private static void casePushWarp(Session c, dev.testkit.gametest.SameTick.Act act, boolean hidden, boolean chain) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
         writeRoute(ctx, List.of(ew(6, 14, 10, 14, true), ew(10, 14, 10, 8, false), ew(10, 8, 20, 8, false)));
         c.hx().call("dungeon.reset");
         String retried = hidden ? "sending it from there" : "sending it once more";
+        String armed = chain ? "during an etherwarp chain" : "waiting for it from here";
+        if (chain) {
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
+            ctx.waitTicks(40);
+        }
+        JsonObject before = stats();
         if (hidden) {
             Map<int[], String> pillar = new LinkedHashMap<>();
             pillar.put(new int[]{7, F, 15}, "minecraft:stone");
@@ -3169,8 +3190,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 1)
                             .armedBy(() -> LogTap.since(m).stream().anyMatch(l -> l.contains(
-                                    act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? retried
-                                            : "waiting for it from here")));
+                                    act == dev.testkit.gametest.SameTick.Act.USE_CLICK && !chain ? retried : armed)));
                     t.allow(act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 1 : 12);
                     return t;
                 });
@@ -3198,8 +3218,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
             }
             int[] tps = {0};
-            boolean landed = waitFor(ctx, 100, () -> {
-                if (act == dev.testkit.gametest.SameTick.Act.TP && tps[0] < 9 && (logHas(m, "waiting for it from here") || logHas(m, "chain broke before"))
+            boolean landed = waitFor(ctx, chain ? 200 : 100, () -> {
+                if (act == dev.testkit.gametest.SameTick.Act.TP && tps[0] < 9 && (logHas(m, armed) || logHas(m, "chain broke before"))
                         && tps[0]++ % 3 == 0) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
@@ -3227,6 +3247,28 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             c.note("pushwarp" + (hidden ? " hidden" : "") + ": waited from there " + waited + ", sent again " + again
                     + ", let go " + letGo + ", landed on the last tile " + landed + ", at " + at);
+            if (chain) {
+                int broke = 0;
+                int refired = 0;
+                int acted = 0;
+                for (String l : LogTap.since(m)) {
+                    broke += l.contains("during an etherwarp chain") ? 1 : 0;
+                    refired += l.contains("chain broke before") && l.contains("fires again") ? 1 : 0;
+                    acted += l.contains("ETHERWARP acted") ? 1 : 0;
+                    if (l.contains("chain") || l.contains("Chain")) {
+                        System.out.println("[62-argrim] chainrefire log: " + l);
+                    }
+                }
+                int serverWarps = delta(before, "etherwarps");
+                c.note("chainrefire: chain broken " + broke + ", fired again " + refired + ", warps acted " + acted
+                        + ", server etherwarps " + serverWarps + ", landed on the last tile " + landed + ", at " + at);
+                check(broke >= 1, "the push broke no chain in flight (the case did not act): broken " + broke);
+                check(refired == 1, "the warp of the broken chain fired again " + refired + " time(s), expected once");
+                check(landed, "the route never reached its last tile after the chain broke: " + at);
+                check(acted == 4, acted + " route warps acted, expected the three of the route and one fired again");
+                noteFlags(c, s);
+                return;
+            }
             check(!hidden || !letGo, "the node was let go after the push");
             check(act == dev.testkit.gametest.SameTick.Act.USE_CLICK || landed, "the route never went on after the push: " + at);
             check(waited && again, "waited " + waited + ", sent again " + again);
@@ -3234,6 +3276,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         } finally {
             c.server().command("kill @e[type=minecraft:zombie]");
             c.hx().call("dungeon.warpPush", new JsonObject());
+            if (chain) {
+                ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
+            }
             if (hidden) {
                 Map<int[], String> clear = new LinkedHashMap<>();
                 clear.put(new int[]{7, F, 15}, "minecraft:air");
