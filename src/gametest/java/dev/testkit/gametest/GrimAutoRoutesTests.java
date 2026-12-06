@@ -5300,7 +5300,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (menu) {
                 ctx.runOnClient(mc -> ModScreenOpen.open(mc, ModScreenOpen.Which.MENU));
             }
-            holder[0] = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+            holder[0] = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, hits ? 3 : 1,
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4));
             st = holder[0];
             Vec3 landed = waitLanded(ctx, end[0], end[1], 400);
@@ -5996,7 +5996,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,Tags:[\"chainhit\"]}");
                 ctx.waitTicks(2);
             }
-            dev.testkit.gametest.SameTick st = act == null ? null : ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+            dev.testkit.gametest.SameTick st = act == null ? null : ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, hits ? 3 : 1,
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4));
             if (act == dev.testkit.gametest.SameTick.Act.USE) {
                 st.allow(4); // his use with the AOTV in hand is his own Instant Transmission
