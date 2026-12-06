@@ -54,6 +54,7 @@ final class DungeonFixCases {
     private static final String SPLITS = "splittimers.SplitTimersConfig";
     private static final String SF = "splittimers.SplitTimersFeature";
     private static final String LAG = "splittimers.SplitLagClock";
+    private static final String STALL = "util.StallLag";
     private static final String BC_CFG = "bloodcamp.BloodCampConfig";
     private static final String BC = "bloodcamp.BloodCampFeature";
 
@@ -118,7 +119,7 @@ final class DungeonFixCases {
 
     static void splitsLayout(UiCase c) throws Exception {
         Map<Path, byte[]> saved = snapshotConfig(c, SPLITS);
-        long savedLag = c.onClient(mc -> (Long) R.getStatic(R.cls(LAG), "accumulatedLagMs"));
+        long savedLag = c.onClient(mc -> (Long) Mod.staticCall(LAG, "accumulatedLagMs"));
         boolean savedSeen = c.onClient(mc -> (Boolean) R.getStatic(R.cls(LAG), "pingClockSeen"));
         int gui = c.onClient(mc -> mc.options.guiScale().get());
         try {
@@ -254,7 +255,7 @@ final class DungeonFixCases {
             compare(c, "F3 with an old config's toggles all off", drawn(c), F3_ROWS);
         } finally {
             c.onClient(mc -> {
-                R.setStatic(R.cls(LAG), "accumulatedLagMs", savedLag);
+                setLag(savedLag);
                 R.setStatic(R.cls(LAG), "pingClockSeen", savedSeen);
                 Mod.staticCall("secrets.DungeonState", "setRoomSim", false);
                 mc.options.guiScale().set(gui);
@@ -264,6 +265,12 @@ final class DungeonFixCases {
             clearRun(c);
             restoreConfig(c, saved, SPLITS);
         }
+    }
+
+    /** Pins the mod's lag count at {@code ms}: with no tick since a reset it reads its carried base alone. */
+    private static void setLag(long ms) {
+        Mod.staticCall(STALL, "reset");
+        R.setStatic(R.cls(STALL), "baseMs", ms);
     }
 
     /** A fresh armed run for {@code floor}, as "Starting in 1 second." makes one, at {@code base}. */
@@ -283,7 +290,7 @@ final class DungeonFixCases {
                 R.set(run, "armedAtMs", base);
                 R.set(run, "armedLagMs", 0L);
                 R.setStatic(f, "run", run);
-                R.setStatic(R.cls(LAG), "accumulatedLagMs", 0L);
+                setLag(0L);
                 return null;
             } catch (ReflectiveOperationException e) {
                 throw new AssertionError(UiCase.describe(e), e);
@@ -295,7 +302,7 @@ final class DungeonFixCases {
     private static void feed(UiCase c, long base, Step s) {
         c.onClient(mc -> {
             try {
-                R.setStatic(R.cls(LAG), "accumulatedLagMs", s.lagMs());
+                setLag(s.lagMs());
                 Method m = R.cls(SF).getDeclaredMethod("onLine", String.class, long.class);
                 m.setAccessible(true);
                 m.invoke(null, s.line(), base + Math.round(s.at() * 1000.0));
@@ -329,9 +336,7 @@ final class DungeonFixCases {
             } catch (ReflectiveOperationException ex) {
                 throw new AssertionError(UiCase.describe(ex), ex);
             }
-            List<String> out = new ArrayList<>();
-            state.forEachText(t -> out.add(dev.testkit.gametest.TextRuns.string(t)));
-            return out;
+            return dev.testkit.gametest.TextRuns.rows(state);
         });
     }
 
