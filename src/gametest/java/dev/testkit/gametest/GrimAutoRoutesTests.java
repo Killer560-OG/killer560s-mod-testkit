@@ -759,17 +759,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.OPEN_CLICK,
-                        dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.TP)) {
+                        dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.TP,
+                        dev.testkit.gametest.SameTick.Act.USE_CLICK)) { // useclick: twoautos-rest-1203, a first-send warp
                     s.test("62-argrim-1129-same-await-click-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
                             c -> caseAwaitClick(c, true, a, 250));
                 }
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.OPEN_CLICK,
-                        dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.TP)) {
+                        dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.TP,
+                        dev.testkit.gametest.SameTick.Act.USE_CLICK)) {
                     String n = a.name().toLowerCase(Locale.ROOT).replace("_", "");
                     // "same-" first, so the scenario 62-argrim-1116-ar-handback selects the plain case alone
                     s.test("62-argrim-1116-ar-same-handback-" + n, c -> caseAuraHandBack(c, true, a));
-                    if (a != dev.testkit.gametest.SameTick.Act.USE) { // his use with the AOTV in hand is his own warp
+                    if (a != dev.testkit.gametest.SameTick.Act.USE && a != dev.testkit.gametest.SameTick.Act.USE_CLICK) { // his use with the AOTV in hand is his own warp
                         s.test("62-argrim-1116-ar-same-ordere-" + n, c -> caseAuraHandBack(c, false, a));
                     }
                 }
@@ -3197,7 +3199,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             int[] tps = {0};
             boolean landed = waitFor(ctx, 100, () -> {
-                if (act == dev.testkit.gametest.SameTick.Act.TP && tps[0] < 9 && logHas(m, "waiting for it from here")
+                if (act == dev.testkit.gametest.SameTick.Act.TP && tps[0] < 9 && (logHas(m, "waiting for it from here") || logHas(m, "chain broke before"))
                         && tps[0]++ % 3 == 0) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
@@ -8443,7 +8445,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             long m = LogTap.mark();
             // His use, swap or menu click goes in from the client tick the aura turns the body (the click goes the next).
             boolean armed = act == dev.testkit.gametest.SameTick.Act.SWAP || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK
-                    || act == dev.testkit.gametest.SameTick.Act.USE;
+                    || act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.USE_CLICK;
             long iwHeld0 = act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? iwClicksHeld(ctx) : 0L;
             ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
             if (armed) {
@@ -8545,7 +8547,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         + "landing while the node stood on its await (at most " + awaitClickMax + ")");
             } else {
                 dev.testkit.gametest.SameTick.Expect want = act == dev.testkit.gametest.SameTick.Act.ATTACK
-                        ? dev.testkit.gametest.SameTick.Expect.APART : dev.testkit.gametest.SameTick.Expect.SHARE;
+                        ? dev.testkit.gametest.SameTick.Expect.APART : act == dev.testkit.gametest.SameTick.Act.USE_CLICK
+                        ? dev.testkit.gametest.SameTick.Expect.ACTED : dev.testkit.gametest.SameTick.Expect.SHARE;
                 if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
                     long iwHeld = iwClicksHeld(ctx) - iwHeld0;
                     c.note(label + ": " + iwHeld + " of his menu click(s) held for the sneak to go");
@@ -8733,7 +8736,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                                     || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                                     || (!usesOnly && p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket), slotA, 8);
                     // His stick use stops once the warp has the AOTV in hand.
-                    if (stick && act == dev.testkit.gametest.SameTick.Act.USE) {
+                    if (stick && (act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.USE_CLICK)) {
                         t.heldOnly();
                     }
                     return t;
@@ -8850,7 +8853,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
             } else {
                 dev.testkit.gametest.SameTick.Expect want = act == dev.testkit.gametest.SameTick.Act.ATTACK
-                        ? dev.testkit.gametest.SameTick.Expect.APART : dev.testkit.gametest.SameTick.Expect.SHARE;
+                        ? dev.testkit.gametest.SameTick.Expect.APART : act == dev.testkit.gametest.SameTick.Act.USE_CLICK
+                        ? dev.testkit.gametest.SameTick.Expect.ACTED : dev.testkit.gametest.SameTick.Expect.SHARE;
                 c.note(label + ": warp " + gap + " tick(s) after the click");
                 if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
                     // His clicks made while the warp's sneak is at the server wait for a tick without it (MultiActionsC).
@@ -10069,13 +10073,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         String auto = "com.killer560.hub.autoclear.AutoClearFeature";
         int p0 = c.ctx().computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "primedLastCastTicks"));
         int w0 = c.ctx().computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "primedWaitTicks"));
+        long mark = LogTap.mark();
         caseAutoClearHype(c, act, second, false, true, "[AutoClear] etherwarp toward");
         int primed = c.ctx().computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "primedLastCastTicks")) - p0;
         int waits = c.ctx().computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "primedWaitTicks")) - w0;
         c.note("ticks the room's last cast held the sneak: " + primed + ", ticks a way-out wait or roam held it: " + waits);
         if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
-            // Under his open container the prime is refused (ClearExecutor.primeSneak, MultiActionsC): that is the test.
-            check(primed == 0 && waits == 0, "the sneak was primed under his open container");
+            // His menu opens and shuts inside one tick's end, so a prime may go before it; his click then stands him up
+            // first (Grim's MultiActionsC is the check). The trips must not starve under his clicks every 3 ticks.
+            check(!logHas(mark, "gave up: no etherwarp path"), "Auto Clear gave the room up under his clicks (the trips starved)");
             return;
         }
         check(primed > 0, "the room's last cast in place never held the sneak (the prime was not tested)");

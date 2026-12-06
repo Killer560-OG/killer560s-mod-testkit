@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T09:41:18",
- "modSource": "lane-fbi-1205",
- "modGitSha": "a6e285ce2a7e35fe6d58c0f8606ec941c74e5bed",
+ "generatedAt": "2026-12-06T10:29:15",
+ "modSource": "lane-acsameplan-1206",
+ "modGitSha": "889b4eeffffdf81f56aae0d17b98f64515e6736f",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
