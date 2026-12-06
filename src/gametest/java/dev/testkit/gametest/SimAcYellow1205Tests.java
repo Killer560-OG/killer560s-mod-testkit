@@ -95,16 +95,56 @@ public class SimAcYellow1205Tests implements FabricClientGameTest {
         System.out.println("[" + CASE + "] PASS " + facts);
     }
 
+    @SuppressWarnings("unchecked")
     private static void body(ClientGameTestContext ctx, List<String> problems, List<String> facts) {
+        try {
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setClearYellowRoom", false));
+        } catch (Throwable t) {
+            problems.add("AutoClearConfig.setClearYellowRoom missing (a jar without Clear Yellow Room): " + t);
+            return;
+        }
+        // A floor generated at random has no yellow room about half the time: pin a one-cell one.
+        List<String> champions = ctx.computeOnClient(mc -> {
+            List<String> out = new ArrayList<>();
+            for (String n : (List<String>) ModUnderTest.staticCall(LIB, "names")) {
+                if ("CHAMPION".equalsIgnoreCase((String) ModUnderTest.staticCall(FLOOR_GEN, "typeOf", new Class<?>[]{String.class},
+                        new Object[]{n})) && (Boolean) ModUnderTest.staticCall(LIB, "isUsable", new Class<?>[]{String.class}, new Object[]{n})
+                        && (Integer) ModUnderTest.staticCall(LIB, "cellFootprint", new Class<?>[]{String.class}, new Object[]{n}) == 1) {
+                    out.add(n);
+                }
+            }
+            return out;
+        });
+        if (champions.isEmpty()) {
+            problems.add("no usable one-cell yellow room in the room library");
+            return;
+        }
         List<SimAutoClearTests.Room> rooms = null;
         SimAutoClearTests.Room rush = null;
         SimAutoClearTests.Room yellow = null;
         for (int attempt = 1; attempt <= 8 && (rush == null || yellow == null); attempt++) {
+            String pin = champions.get((attempt - 1) % champions.size());
+            int cell = new int[]{14, 15, 20, 9, 21, 8, 16, 26}[attempt - 1];
+            String code = ctx.computeOnClient(mc -> {
+                Object floor = ModUnderTest.enumValue(FLOOR_GEN + "$Floor", "F7");
+                Object planned = ModUnderTest.staticCall(FLOOR_GEN, "plan", new Class<?>[]{floor.getClass(), int.class, int.class,
+                        Map.class}, new Object[]{floor, 3, 4, Map.of(cell, pin)});
+                if (planned == null || ((List<String>) ModUnderTest.call(planned, "keptPins", new Class<?>[0], new Object[0])).isEmpty()) {
+                    return null;
+                }
+                return (String) ModUnderTest.call(planned, "code", new Class<?>[0], new Object[0]);
+            });
+            if (code == null) {
+                SimAutoClearTests.println("floor " + attempt + ": " + pin + " could not be pinned at cell " + cell);
+                continue;
+            }
             long before = Scenario.simBuildCount(ctx);
             ctx.runOnClient(mc -> mc.execute(() -> {
-                Object floor = ModUnderTest.enumValue(FLOOR_GEN + "$Floor", "F7");
-                ModUnderTest.staticCall(FLOOR_GEN, "generate", new Class<?>[]{Minecraft.class, floor.getClass(), int.class, int.class},
-                        new Object[]{mc, floor, 3, 4});
+                ModUnderTest.staticCall(SIM_STATE, "setFloorLabel", new Class<?>[]{String.class}, new Object[]{"F7"});
+                java.util.function.Consumer<Minecraft> build = c -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimBuilder",
+                        "build", new Class<?>[]{Minecraft.class, String.class}, new Object[]{c, code});
+                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimWorld", "open", new Class<?>[]{Minecraft.class, String.class,
+                        java.util.function.Consumer.class, String.class}, new Object[]{mc, code, build, "Generating Floor 7"});
             }));
             ctx.waitFor(mc -> mc.level != null);
             Scenario.awaitSimBuild(ctx, before);
@@ -180,12 +220,6 @@ public class SimAcYellow1205Tests implements FabricClientGameTest {
             ModUnderTest.set(cfg, "setEnabled", true);
             ModUnderTest.set(cfg, "setHyperionHops", true);
         });
-        try {
-            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setClearYellowRoom", false));
-        } catch (Throwable t) {
-            problems.add("AutoClearConfig.setClearYellowRoom missing (a jar without Clear Yellow Room): " + t);
-            return;
-        }
 
         // OFF: the rush run clears the rush room and leaves the yellow room alone.
         SimAutoClearTests.setMode(ctx, "BLOOD_RUSH_SPLIT", "HYPERION");
