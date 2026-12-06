@@ -622,7 +622,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         pathWhole = false;
                     }
                 }));
-                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.TP)) { // no ATTACK: the arena has no mob to hit
+                // ATTACK: the chain case keeps an interaction entity around him for his click to hit.
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.SWAP,
+                        dev.testkit.gametest.SameTick.Act.TP, dev.testkit.gametest.SameTick.Act.ATTACK)) {
                     s.testExpectingFlags("62-argrim-1203-nbpath-whole-same-" + a.name().toLowerCase(Locale.ROOT),
                             c -> noBlinkMw(c, () -> {
                                 pathWhole = true;
@@ -5568,7 +5570,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (menu) {
                 ctx.runOnClient(mc -> ModScreenOpen.open(mc, ModScreenOpen.Which.MENU));
             }
-            holder[0] = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+            holder[0] = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, hits ? 3 : 1,
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4));
             st = holder[0];
             Vec3 landed = waitLanded(ctx, end[0], end[1], 400);
@@ -6258,7 +6260,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             startSampling(ctx);
             ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
             dev.testkit.gametest.SameTick.Act act = chainAct;
-            dev.testkit.gametest.SameTick st = act == null ? null : ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+            boolean hits = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+            if (hits) {
+                // Something for his left click to hit, kept around him through the chain (as 62-argrim-1128-same-noway-attack does).
+                c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,Tags:[\"chainhit\"]}");
+                ctx.waitTicks(2);
+            }
+            dev.testkit.gametest.SameTick st = act == null ? null : ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, hits ? 3 : 1,
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4));
             if (act == dev.testkit.gametest.SameTick.Act.USE) {
                 st.allow(4); // his use with the AOTV in hand is his own Instant Transmission
@@ -6274,7 +6282,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (act == dev.testkit.gametest.SameTick.Act.TP) {
                 c.server().command("execute as " + mcName(ctx) + " at @s run tp @s ~ ~ ~");
             }
-            Vec3 landed = waitLanded(ctx, end[0], end[1], 600);
+            Vec3 landed = null;
+            if (hits) {
+                for (int i = 0; i < 600 && landed == null; i++) {
+                    c.server().command("execute as @e[tag=chainhit] at @a[limit=1] run tp @s ~ ~-1.5 ~");
+                    landed = waitLanded(ctx, end[0], end[1], 1);
+                }
+            } else {
+                landed = waitLanded(ctx, end[0], end[1], 600);
+            }
             boolean own = act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.TP;
             ctx.waitTicks(20);
             if (st != null) {
@@ -6347,6 +6363,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + " broken");
             check(own || corrections == 0, corrections + " correction line(s)");
         } finally {
+            if (chainAct == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                c.server().command("kill @e[type=interaction,tag=chainhit]");
+            }
             ctx.runOnClient(mc -> {
                 dev.testkit.compat.McCompat.setScreen(mc, null);
                 dev.testkit.harness.Latency.remove();
