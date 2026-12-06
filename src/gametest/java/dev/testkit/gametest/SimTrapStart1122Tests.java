@@ -219,6 +219,9 @@ public class SimTrapStart1122Tests implements FabricClientGameTest {
                     r.pearlTicks = t - node3;
                 }
                 r.lastBegan |= l.contains(lastTag) && l.contains(" begins");
+                // trap-preplan-1130: New Trap's last node is a way out past the door; the route ends as he leaves the
+                // room on the walk to it, so #8 never begins
+                r.lastBegan |= l.contains("reason=left the trap room") && l.contains("node=#" + (nodeCount - 1) + " PATH");
             }
             // trapstart-1126: node #6 awaits 1 secret (4a639361c) and the sim's trap room places none: count one through
             // AwaitEvents' own click path (a lever clicked by us), as 1121-sim-trap-routes does, so the route goes on to #8.
