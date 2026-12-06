@@ -40,7 +40,7 @@ final class EffectsSearchCases {
 
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
             "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry",
-            "1205-modules-activities", "1205-modules-autohooks", "1206-modules-libdungeon"};
+            "1205-modules-activities", "1205-modules-autohooks", "1206-modules-libdungeon", "1206-modules-libitems"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -788,6 +788,27 @@ final class EffectsSearchCases {
         c.check("false | true/true/true/false/Auto Water/Auto Water | false/false".equals(got),
                 "a marked auto puzzle did not read through the registry as itself: " + got);
         c.note("activities: 18 ids registered and idle; a Water mark read as autopuzzles + autopuzzles.water only (" + got + ")");
+    }
+
+    /** 1206-modules-libitems (mod libitems-1206): the item library's hooks answer as their features do: the item browser's
+     *  pack check is Pack Disabler's, and a Price Tooltip invalidate bumps the stamp the library keeps. */
+    static void modulesLibItems(UiCase c) {
+        final String fac = "itembrowser.SkyblockItemStackFactory";
+        if (!Mod.has("LegacyItemHooks")) {
+            c.skipCase("the jar has no item library (before libitems-1206)");
+            return;
+        }
+        String r = c.onClient(mc -> {
+            boolean hook = ((java.util.function.BooleanSupplier) Mod.field(fac, "packsOff")).getAsBoolean();
+            boolean want = Boolean.TRUE.equals(Mod.staticCall("interop.DetectedMods", "isPackDisablerActive"))
+                    || Boolean.TRUE.equals(Mod.staticCall("packdisabler.PackDisabler", "isActive"));
+            long before = (Long) Mod.staticCall("pricetooltip.PriceTooltipConfig", "stamp");
+            Mod.staticCall("pricetooltip.PriceTooltipFeature", "invalidate");
+            long after = (Long) Mod.staticCall("pricetooltip.PriceTooltipConfig", "stamp");
+            return (hook == want ? "packs ok" : "packs " + hook + "/" + want) + (after == before + 1 ? " | stamp ok" : " | stamp " + before + "->" + after);
+        });
+        c.check("packs ok | stamp ok".equals(r), "an item library hook does not answer as its feature does: " + r);
+        c.note("libitems: " + r);
     }
 
     /** 1206-modules-libdungeon (mod libdungeon-1206): the dungeon library's hooks are answered by the features the way
