@@ -116,7 +116,9 @@ public class SimTrapExitWall1203Tests implements FabricClientGameTest {
             if (!inLeg || p == null) {
                 return;
             }
-            if (p.horizontalCollision) {
+            // A plan may run flush along a wall: the same walk reads 0 or 4 such ticks by rotation with the same end. Count
+            // only the ticks a block really stops him.
+            if (p.horizontalCollision && !p.minorHorizontalCollision) {
                 wall++;
             }
             if (!Double.isNaN(lx) && p.onGround() && Math.hypot(p.getX() - lx, p.getZ() - lz) < 0.03 && Math.abs(p.getY() - ly) < 0.01) {
