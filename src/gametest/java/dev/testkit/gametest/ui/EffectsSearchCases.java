@@ -39,7 +39,8 @@ import java.util.Map;
 final class EffectsSearchCases {
 
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
-            "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry"};
+            "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry",
+            "1205-modules-activities", "1205-modules-autohooks"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -529,6 +530,27 @@ final class EffectsSearchCases {
             // killer560 2026-11-02: "i search invsort and the inventory sorter doesnt show up even tho it is the command"
             {"invsort", "!", "InventorySorterTab"},
             {"/invsort", "!", "InventorySorterTab"},
+            // killer560 2026-12-06: spacing variants and typos find the card (menusearch-fuzzy-1206)
+            {"auto pilot", "", "AutoClearTab"},
+            {"auto-pilot", "", "AutoClearTab"},
+            {"autopilot", "", "AutoClearTab"},
+            {"autopliot", "", "AutoClearTab"},
+            {"autopilto", "", "AutoClearTab"},
+            {"blood rush", "", "BloodRushHelperTab"},
+            {"bloodrush", "", "BloodRushHelperTab"},
+            {"bloodrsh", "", "BloodRushHelperTab"},
+            {"fast leap", "", "FastLeapTab"},
+            {"fastleap", "", "FastLeapTab"},
+            {"fast lepa", "", "FastLeapTab"},
+            {"fast_leap", "", "FastLeapTab"},
+            {"inv sorter", "!", "InventorySorterTab"},
+            {"inventorysorter", "!", "InventorySorterTab"},
+            {"inventroy sorter", "!", "InventorySorterTab"},
+            {"inventory sorer", "!", "InventorySorterTab"},
+            {"terminl solver", "!", "TerminalSolverTab"},
+            {"secrt waypoints", "!", "SecretWaypointsTab"},
+            {"bloodcamp", "!", "BloodCampTab"},
+            {"simon sayz", "!", "SimonSaysTab"},
     };
 
     private record Found(int index, String line) {
@@ -746,6 +768,127 @@ final class EffectsSearchCases {
             }
         }
         return -1;
+    }
+
+    /** 1205-modules-activities (mod modsplit-3b-1205): every feature other code asks about answers the core activity
+     *  registry under its id, and an auto puzzle marked as working reads as running for the group and for itself only. */
+    static void modulesActivities(UiCase c) {
+        final String act = "modules.Activities";
+        final String puz = "autopuzzles.AutoPuzzleActivity";
+        boolean hasLabel = false;
+        if (Mod.has(act)) {
+            for (java.lang.reflect.Method m : Mod.cls(act).getMethods()) {
+                hasLabel |= m.getName().equals("label");
+            }
+        }
+        if (!hasLabel || !Mod.has(puz)) {
+            c.skipCase(!hasLabel ? "the jar's activity registry has no feature ids (before modsplit-3b-1205)"
+                    : "the jar has no auto puzzles (a core-only jar)");
+            return;
+        }
+        for (String id : new String[] {"ap3", "autoroutes", "autoroutes.rotation", "autoroutes.mimic", "autoclear",
+                "autosecret", "mapwarps", "blinkcharge", "shortwalk", "bazaarflip", "autosell", "storagescan",
+                "loadoutswap", "maskswap", "leap", "autopuzzles", "autopuzzles.icefill", "autopuzzles.water"}) {
+            c.check(!"".equals(Mod.staticCall(act, "label", id)), "no activity is registered as '" + id + "'");
+            c.check(!Boolean.TRUE.equals(c.onClient(mc -> Mod.staticCall(act, "isRunning", id))),
+                    "'" + id + "' reads as running at the menu");
+        }
+        c.check("".equals(Mod.staticCall(act, "label", "zz-not-there")), "an absent activity has a label");
+        String got = c.onClient(mc -> {
+            Mod.staticCall(puz, "release", "testkit");
+            String before = "" + Mod.staticCall(act, "isRunning", "autopuzzles");
+            Mod.staticCall(puz, "note", "Water");
+            String during = Mod.staticCall(puz, "isWorking") + "/" + Mod.staticCall(act, "isRunning", "autopuzzles")
+                    + "/" + Mod.staticCall(act, "isRunning", "autopuzzles.water")
+                    + "/" + Mod.staticCall(act, "isRunning", "autopuzzles.icefill")
+                    + "/" + Mod.staticCall(act, "label", "autopuzzles") + "/" + Mod.staticCall(puz, "what");
+            Mod.staticCall(puz, "release", "testkit");
+            String after = Mod.staticCall(act, "isRunning", "autopuzzles") + "/" + Mod.staticCall(act, "isRunning", "autopuzzles.water");
+            return before + " | " + during + " | " + after;
+        });
+        c.check("false | true/true/true/false/Auto Water/Auto Water | false/false".equals(got),
+                "a marked auto puzzle did not read through the registry as itself: " + got);
+        c.note("activities: 18 ids registered and idle; a Water mark read as autopuzzles + autopuzzles.water only (" + got + ")");
+    }
+
+    /** 1205-modules-autohooks (mod modsplit-3c-1205): core's automation hooks are answered by the features (etherwarp rays,
+     *  the aim engine, server input, Blink, Streamer Mode), a mod-sent command asks its blockers, the bug report's
+     *  automation lines keep their order, and the folded toggle keys and the blank profile's extra switch are registered. */
+    static void modulesAutoHooks(UiCase c) {
+        final String hooks = "util.AutoHooks";
+        if (!Mod.has(hooks) || !Mod.has("autoroutes.RouteRotation")) {
+            c.skipCase(!Mod.has(hooks) ? "the jar has no automation hooks (before modsplit-3c-1205)"
+                    : "the jar has no features (a core-only jar)");
+            return;
+        }
+        final String tp = "livemap.autoclear.TeleportUtils";
+        Object rays = Mod.field(hooks, "etherRays");
+        Object engine = Mod.field("util.ViewAim", "engine");
+        c.check(rays != null, "AutoHooks.etherRays is not set");
+        c.check(engine != null, "ViewAim.engine is not set");
+        if (rays == null || engine == null) {
+            return;
+        }
+        String got = c.onClient(mc -> {
+            net.minecraft.world.phys.Vec3 eye = new net.minecraft.world.phys.Vec3(0.5, 70.0, 0.5);
+            net.minecraft.world.phys.Vec3 point = new net.minecraft.world.phys.Vec3(3.5, 68.0, 4.5);
+            float[] d = (float[]) Mod.call(rays, "direction", eye, point);
+            Object r = Mod.staticCall(tp, "getDirection", eye, point);
+            Object still = ((java.util.function.BooleanSupplier) Mod.field(hooks, "serverStill")).getAsBoolean();
+            Object off = ((java.util.function.BooleanSupplier) Mod.field(hooks, "cheatsDisabled")).getAsBoolean();
+            Object blink = Mod.field(hooks, "blink");
+            return (Mod.call(rays, "sneakEyeHeight").equals(Mod.staticCall(tp, "eyeHeight", true)) ? "eye ok" : "eye differs")
+                    + " | " + (d != null && r != null && Float.valueOf(d[0]).equals(Mod.call(r, "yaw"))
+                    && Float.valueOf(d[1]).equals(Mod.call(r, "pitch")) && Math.abs(d[1]) > 1f ? "direction ok" : "direction differs")
+                    + " | engine " + Mod.call(engine, "isActive") + "/" + Mod.staticCall("autoroutes.RouteRotation", "isActive")
+                    + " | still " + still + "/" + Mod.staticCall("invwalk.InventoryWalkFeature", "serverHasStillInput")
+                    + " | off " + off + "/" + Mod.staticCall("streamer.StreamerMode", "disablesCheats")
+                    + " | paused " + Mod.call(blink, "shotPaused") + "/" + Mod.staticCall("blink.BlinkCharge", "shotPaused")
+                    + " | owed " + Mod.call(blink, "lookOwed") + "/" + Mod.staticCall("blink.BlinkCharge", "lookOwed");
+        });
+        c.check("eye ok | direction ok | engine false/false | still true/true | off false/false | paused false/false | owed false/false"
+                .equals(got), "a hook does not answer as its feature does: " + got);
+
+        // A mod-sent command asks every blocker before anything else, and a blocked one does not go.
+        java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.function.Predicate<String> blocker = cmd -> cmd.equals("zz1205hook") && asked.incrementAndGet() > 0;
+        Object sent = c.onClient(mc -> {
+            Mod.staticCall("util.ServerCommands", "blocker", blocker);
+            try {
+                return Mod.staticCall("util.ServerCommands", "toServer", "zz1205hook");
+            } finally {
+                ((List<?>) Mod.field("util.ServerCommands", "BLOCKERS")).remove(blocker);
+            }
+        });
+        c.check(asked.get() == 1 && Boolean.FALSE.equals(sent), "a blocker was asked " + asked.get() + " time(s), toServer said " + sent);
+
+        @SuppressWarnings("unchecked")
+        Map<String, String> report = c.onClient(mc -> (Map<String, String>) Mod.staticCall("bugreport.ReportSnapshot", "take", "t", "d"));
+        String auto = report.getOrDefault("automation.txt", "<missing>");
+        List<String> labels = new ArrayList<>();
+        for (String line : auto.split("\n")) {
+            int at = line.indexOf(": ");
+            labels.add(at < 0 ? line : line.substring(0, at));
+        }
+        List<String> want = new ArrayList<>(List.of("In a dungeon", "Dungeon floor", "F7/M7 boss phase", "Dungeon run", "Ping measured (ms)",
+                "Server TPS estimate (-1 = unknown)", "Server corrections this session", "Last server correction",
+                "Last server move (blocks)", "Sim active", "Sim run running", "Sim co-op host"));
+        if (Mod.isCheat()) {
+            want.addAll(List.of("Auto Routes running", "Auto Routes room", "Auto Routes last stop", "Auto Routes last completed room",
+                    "AP3 running", "AP3 active node", "AP3 last stop", "Auto Clear", "Blink holding", "Blink Charge active"));
+        }
+        c.check(labels.equals(want), "automation.txt's lines changed: " + labels);
+        c.check(!auto.contains("error reading it"), "an automation.txt line could not be read: " + auto);
+
+        Map<?, ?> switches = (Map<?, ?>) Mod.field("profiles.BlankProfile", "EXTRA_SWITCHES");
+        c.check(switches.containsKey("Auto Trap"), "the blank profile's Auto Trap switch is not registered: " + switches.keySet());
+        if (Mod.isCheat()) {
+            List<Object> keys = new ArrayList<>(((Map<?, ?>) Mod.field("gui.ModuleKeybinds", "EXTRAS")).keySet());
+            keys.remove("StructureScannerTab");
+            c.check(keys.size() >= 3 && keys.subList(0, 3).equals(List.of("ThornTriggerbotTab", "SecretTriggerbotTab", "MapCyclerRun")),
+                    "the folded toggle keys are not registered in their order: " + keys);
+        }
+        c.note("auto hooks: " + got + "; a blocker stopped a mod-sent command; automation.txt " + labels.size() + " lines in order");
     }
 
     /** 1205-modules-registry (modsplit-api-1205): a module registered through ModuleContext adds its card, config reload,
