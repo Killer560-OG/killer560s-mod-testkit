@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-05T22:06:08",
- "modSource": "lane-newtrap-1205-fix",
- "modGitSha": "68ac833b3b2860919aa11d4bfedfecd819734a0d",
+ "generatedAt": "2026-12-05T22:34:48",
+ "modSource": "lane-customitems-uuid-1205",
+ "modGitSha": "044208dd5d74593075b062f1e0519b84e6fb6ced",
  "modSourceDirty": false,
  "count": 1014,
  "byKind": {
