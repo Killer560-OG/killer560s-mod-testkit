@@ -94,7 +94,7 @@ public final class LogTap {
         for (String line : since(mark)) {
             // "HH:MM:SS.fff ERROR (logger) message" - see the format in install().
             String[] parts = line.split(" ", 4);
-            if (parts.length >= 3 && parts[1].equals("ERROR") && parts[2].startsWith("(")) {
+            if (parts.length >= 3 && parts[1].equals("ERROR") && parts[2].startsWith("(") && !line.contains(") planted ")) {
                 out.add(line);
             }
         }
