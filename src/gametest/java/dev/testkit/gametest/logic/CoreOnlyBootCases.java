@@ -26,6 +26,8 @@ import java.util.List;
  * whose room and boss questions then answer with nothing known.
  * 1206-libitems-only-boot (mod libitems-1206): the same with the item library added ({@code -Pmodules=lib-items}).
  * 1206-libsocial-only-boot (mod libsocial-1206): the same with the social library added ({@code -Pmodules=lib-social}).
+ * 1206-libscanner-only-boot (mod libscanner-1206): the {@code -Pmodules=lib-dungeon} jar carries the room scanner without the
+ * map's drawing, and the scanner works alone: a floor loaded as text is grouped into its rooms, with no scan consumer.
  */
 final class CoreOnlyBootCases {
 
@@ -33,6 +35,7 @@ final class CoreOnlyBootCases {
     static final String LIB_NAME = "1206-libdungeon-only-boot";
     static final String ITEMS_NAME = "1206-libitems-only-boot";
     static final String SOCIAL_NAME = "1206-libsocial-only-boot";
+    static final String SCANNER_NAME = "1206-libscanner-only-boot";
     private static final List<String> BAD = List.of("NoClassDefFoundError", "ClassNotFoundException: com.killer560",
             "MixinApplyError", "InvalidMixinException", "Mixin apply failed", "Could not execute entrypoint");
 
@@ -44,6 +47,7 @@ final class CoreOnlyBootCases {
         one(ctx, LIB_NAME, "lib-dungeon", "[core, lib-dungeon]");
         one(ctx, ITEMS_NAME, "lib-items", "[core, lib-dungeon, lib-items]");
         one(ctx, SOCIAL_NAME, "lib-social", "[core, lib-dungeon, lib-items, lib-social]");
+        one(ctx, SCANNER_NAME, "lib-dungeon", "[core, lib-dungeon]");
     }
 
     private static void one(ClientGameTestContext ctx, String name, String flag, String modules) {
@@ -55,7 +59,17 @@ final class CoreOnlyBootCases {
             Scenario.skipped(name, "needs a jar assembled from " + modules + " alone (mod build -Pmodules=" + flag + ")");
             return;
         }
-        LogicCase.runOffClient(ctx, name, c -> boot(ctx, c, modules));
+        if (name.equals(SCANNER_NAME) && FabricLoader.getInstance().getModContainer("killer560smod").orElseThrow()
+                .findPath("com/killer560/hub/livemap/LiveMapFeature.class").isEmpty()) {
+            Scenario.skipped(name, "the dungeon library has no room scanner (before libscanner-1206)");
+            return;
+        }
+        LogicCase.runOffClient(ctx, name, c -> {
+            boot(ctx, c, modules);
+            if (name.equals(SCANNER_NAME)) {
+                scanner(ctx, c);
+            }
+        });
     }
 
     /** The installed module ids, sorted, or "" when the jar has no list. */
@@ -76,7 +90,7 @@ final class CoreOnlyBootCases {
         ModContainer mod = FabricLoader.getInstance().getModContainer("killer560smod").orElseThrow();
         c.check("the jar has core's classes", mod.findPath("com/killer560/hub/util/ActionGate.class").isPresent());
         c.check("the jar has no feature class", mod.findPath("com/killer560/hub/roomsim/RoomLibrary.class").isEmpty()
-                && mod.findPath("com/killer560/hub/livemap/LiveMapFeature.class").isEmpty());
+                && mod.findPath("com/killer560/hub/livemap/MapPainter.class").isEmpty());
         JsonObject installed = json(mod, "killer560smod/installed-modules.json");
         c.eq("installed-modules.json lists " + modules, modules, String.valueOf(new java.util.TreeSet<>(installed.getAsJsonObject("modules").keySet())));
         if (modules.contains("lib-dungeon")) {
@@ -130,6 +144,32 @@ final class CoreOnlyBootCases {
         c.check("no missing class and no mixin failure in the log", bad.isEmpty(),
                 bad.size() + " line(s), first: " + bad.stream().limit(3).toList());
         c.note(modules + " jar: " + configs + " mixin configs, " + log.size() + " log lines");
+    }
+
+    /** The scanner alone: its classes are in, the map's drawing is not, and a text floor is grouped into rooms. */
+    private static void scanner(ClientGameTestContext ctx, LogicCase c) {
+        ModContainer mod = FabricLoader.getInstance().getModContainer("killer560smod").orElseThrow();
+        for (String cls : List.of("livemap/LiveMapFeature", "livemap/DungeonLayout", "livemap/DungeonMapScanner",
+                "livemap/PartyMapIntel", "secrets/DummyLevers", "partydata/PartyRoomIntel", "chunkcache/ChunkCacheManager")) {
+            c.check("the jar has " + cls, mod.findPath("com/killer560/hub/" + cls + ".class").isPresent());
+        }
+        for (String cls : List.of("livemap/LiveMapHudElement", "livemap/MapHooks", "livemap/InteractiveMapFeature", "roomsim/SimState")) {
+            c.check("the jar has no " + cls, mod.findPath("com/killer560/hub/" + cls + ".class").isEmpty());
+        }
+        String got = ctx.computeOnClient(mc -> {
+            String lm = "livemap.LiveMapFeature";
+            Object before = Mod.staticCall(lm, "resetGeneration");
+            Mod.staticCall(lm, "testLoadFloor", new String[]{"a=a.b", "=....", "a...c"},
+                    new String[]{"Scan Room|L|NORMAL", "Scan One|1x1|PUZZLE", "Scan Two|1x1|TRAP"});
+            float[] label = (float[]) Mod.staticCall(lm, "testLabel", "Scan Room");
+            int groups = ((List<?>) Mod.staticCall(lm, "groupsView")).size();
+            String out = "consumers=[" + Mod.staticCall(lm, "scanConsumers") + "] groups=" + groups + " label=" + (label != null)
+                    + " generation+" + ((Integer) Mod.staticCall(lm, "resetGeneration") - (Integer) before)
+                    + " puzzles=" + Mod.staticCall(lm, "identifiedPuzzleNames") + " sim=" + Mod.staticCall("secrets.DungeonState", "simActive");
+            Mod.staticCall(lm, "resetGrid", "testkit");
+            return out;
+        });
+        c.eq("the scanner groups a text floor alone, with no consumer and no sim", "consumers=[] groups=3 label=true generation+1 puzzles=[Scan One] sim=false", got);
     }
 
     private static JsonObject json(ModContainer mod, String path) throws Exception {
