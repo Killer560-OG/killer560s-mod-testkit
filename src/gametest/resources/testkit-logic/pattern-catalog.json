@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T11:44:04",
- "modSource": "lane-breakertrigger-1206",
- "modGitSha": "e13bc8d19525471dde8576e47a5ed630adf7a242",
+ "generatedAt": "2026-12-06T11:57:58",
+ "modSource": "lane-tkfix-strandedH-1206",
+ "modGitSha": "4445d816c82274084584644e32069243bf139996",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
