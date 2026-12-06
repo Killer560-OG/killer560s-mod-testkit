@@ -62,6 +62,8 @@ final class HxBeamsExit1129Cases {
     private static volatile int digTick;
     private static volatile int useTick;
     private static volatile int usesAfterDig;
+    /** Every use on the wire since the leg's dig, with the slot it went from (a hop sent with the wrong item shows here). */
+    private static final StringBuffer USES = new StringBuffer();
 
     private HxBeamsExit1129Cases() {
     }
@@ -71,6 +73,9 @@ final class HxBeamsExit1129Cases {
             for (int k = 1; k <= REPEAT; k++) {
                 s.test("1129-hx-beamsexit-same-" + a + (k == 1 ? "" : "#" + k), c -> same(c, a));
             }
+        }
+        for (int k = 1; k <= REPEAT; k++) {
+            s.test("1205-hx-beamsexit-resync" + (k == 1 ? "" : "#" + k), c -> same(c, "resync"));
         }
     }
 
@@ -222,7 +227,7 @@ final class HxBeamsExit1129Cases {
                 // GrimAC's resync of a refused block click of his (the hop's look is the one the server heard) can write the item
                 // the server thread still held, the AOTV, into his stick's slot (1 of 70 runs, 2 legs lost): not the mod's hop,
                 // so the slot is given again and counted.
-                if (c.onClient(mc -> !mc.player.getInventory().getItem(4).is(net.minecraft.world.item.Items.STICK))) {
+                if (!"resync".equals(a) && c.onClient(mc -> !mc.player.getInventory().getItem(4).is(net.minecraft.world.item.Items.STICK))) {
                     c.note("leg " + (leg + 1) + ": a server resync put the AOTV into his stick's slot; given again");
                     c.hx().give(AOTV_SLOT, AOTV);
                     c.hx().give(4, "minecraft:stick");
@@ -233,6 +238,18 @@ final class HxBeamsExit1129Cases {
                     return null;
                 });
                 c.ctx().waitTicks(3);
+                if ("resync".equals(a)) {
+                    // The server's resync of a refused click of his, as GrimAC sends it: the AOTV (the server thread's last held
+                    // item) written into the stick's slot on the client only. The hop must still go from the real item.
+                    boolean wrote = c.onClient(mc -> {
+                        var aotv = mc.player.getInventory().getItem(AOTV_SLOT).copy();
+                        mc.getConnection().handleContainerSetSlot(new net.minecraft.network.protocol.game
+                                .ClientboundContainerSetSlotPacket(0, mc.player.inventoryMenu.getStateId(), 36 + 4, aotv));
+                        return mc.player.getInventory().getItem(4).is(aotv.getItem());
+                    });
+                    c.check(wrote, "leg " + (leg + 1) + ": the resync did not put the AOTV into his stick's slot (nothing tested)");
+                    c.ctx().waitTicks(2);
+                }
                 if (leg == 0) {
                     st = act == null ? null : c.onClient(mc -> SameTick.start(act,
                             act == SameTick.Act.USE_CLICK || act == SameTick.Act.DIG ? 2 : 1, HxBeamsExit1129Cases::feature,
@@ -247,6 +264,7 @@ final class HxBeamsExit1129Cases {
                             digTick = tickNo;
                         } else if (p instanceof ServerboundUseItemPacket && digTick >= 0) {
                             var pl = net.minecraft.client.Minecraft.getInstance().player;
+                            USES.append(" t").append(tickNo).append("/slot").append(pl == null ? -1 : pl.getInventory().getSelectedSlot());
                             if (pl != null && pl.getInventory().getSelectedSlot() == AOTV_SLOT) {
                                 usesAfterDig++;
                                 if (useTick < 0) {
@@ -265,6 +283,7 @@ final class HxBeamsExit1129Cases {
                 useTick = -1;
                 hitTick = -1;
                 usesAfterDig = 0;
+                USES.setLength(0);
                 lantern = lamp;
                 pending = nodes;
                 legs++;
@@ -283,8 +302,8 @@ final class HxBeamsExit1129Cases {
                 // warp then waits out his use's cooldown: up to 4 ticks there, 1-2 otherwise.
                 int maxGap = act == SameTick.Act.USE_CLICK ? 4 : 2;
                 int gap = digTick < 0 || useTick < 0 ? -1 : useTick - digTick;
-                gaps.add(String.format(Locale.ROOT, "leg %d: hit t%d dig t%d use t%d (+%d) uses %d landed %s", leg + 1,
-                        hitTick, digTick, useTick, gap, usesAfterDig, landed));
+                gaps.add(String.format(Locale.ROOT, "leg %d: hit t%d dig t%d use t%d (+%d) uses %d landed %s, uses after the dig:%s", leg + 1,
+                        hitTick, digTick, useTick, gap, usesAfterDig, landed, USES));
                 if (digTick < 0) {
                     bad.add("leg " + (leg + 1) + ": the hit's dig never went out");
                 } else if (useTick < 0) {

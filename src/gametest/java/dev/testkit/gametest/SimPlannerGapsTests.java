@@ -292,7 +292,14 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
         println(name, "quick graph: " + quick);
         println(name, "full graph: " + (warm == null ? "NOT warm after 90 s" : warm));
         if (warm == null) {
-            throw new AssertionError("the floor graph never reported warm (3,000+ nodes) in 90 s");
+            StringBuilder seen = new StringBuilder();
+            for (String l : LogTap.since(markGo)) {
+                if (l.contains("floor graph") || l.contains("warm-up")) {
+                    seen.append(" | ").append(l.replaceAll("^.*\\[Path\\]", "[Path]"));
+                }
+            }
+            throw new AssertionError("the floor graph never reported warm (3,000+ nodes) in 90 s; graph lines since the build:"
+                    + (seen.length() == 0 ? " none" : seen));
         }
     }
 
