@@ -16,7 +16,9 @@ import java.util.List;
  *   BEFORE the Wither King's first line. The case sends the five "X picked the Corrupted Y Relic!" lines, summons five relic
  *   head armor stands on the five cauldron spots, then the Wither King's line, and asserts the placed summary printed once
  *   with every carrier's name and times counted from the first pickup (not negative, not from the King line), and that the
- *   relic spawn countdown started at the 100-tick default.</li>
+ *   King's line neither starts the relic countdown nor calls the cauldron heads a relic spawn.</li>
+ *   <li>{@code 1205-boss-relics-necron-bar}: M7 has no Necron death line. Necron's boss bar going (after reading under 10%)
+ *   starts the relic countdown at the Relic Spawn Ticks setting, and a relic head off the cauldrons is the spawn line.</li>
  *   <li>{@code 1204-boss-dragon-noburst}: a dragon entity that appears with no flame burst (0.27.2 immediate spawn) gets its
  *   title and the priority, and a death seen only through the King's line prints its "alive for ... arrows hit" line.</li>
  * </ul>
@@ -32,6 +34,7 @@ final class M7Dragons1204Cases {
     static void register(Session s) {
         s.test("1204-boss-relics-prestart", M7Dragons1204Cases::relics);
         s.test("1204-boss-dragon-noburst", M7Dragons1204Cases::noBurst);
+        s.test("1205-boss-relics-necron-bar", M7Dragons1204Cases::necronBar);
     }
 
     private static List<String> plain(List<String> lines) {
@@ -92,13 +95,54 @@ final class M7Dragons1204Cases {
                 double v = Double.parseDouble(t);
                 return v >= 0.3 && v < 15;
             }), "a placed time is not counted from the first pickup");
-            int cfgTicks = (Integer) c.onClient(mc -> Mod.call(Mod.staticCall(CFG, "getInstance"), "getRelicSpawnTicks"));
             int left = (Integer) c.onClient(mc -> Mod.field(RELICS, "relicTicksToSpawn"));
-            c.note("relic spawn ticks setting " + cfgTicks + ", countdown left " + left);
-            c.check(cfgTicks == 100, "the relic spawn ticks default is " + cfgTicks + ", wanted 100");
-            c.check(left > 70 && left <= 100, "the relic countdown did not start from 100: " + left);
+            c.note("countdown left after the King's line " + left);
+            c.check(left == 0, "the Wither King's line started the relic countdown: " + left);
+            c.check(chat.stream().noneMatch(s -> s.contains("relic spawned")), "a cauldron head or the King's line was called a relic spawn");
         } finally {
             c.server().command("kill @e[type=minecraft:armor_stand,tag=tk1204relic]");
+            c.hx().sidebarClear();
+            c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", 0f, "pitch", 0f);
+            c.ctx().waitTicks(5);
+        }
+    }
+
+    private static int ticksLeft(Session c) {
+        return (Integer) c.onClient(mc -> Mod.field(RELICS, "relicTicksToSpawn"));
+    }
+
+    private static void necronBar(Session c) throws Exception {
+        try (HxKit.Settings set = new HxKit.Settings(c).with(CFG, "RelicsEnabled", true).with(CFG, "RelicSpawnTimer", true)
+                .with(CFG, "RelicSpawnTicks", 60)) {
+            bossPhase(c);
+            int before = chatSize(c);
+            c.server().command("bossbar add tk1205:necron \"Necron\"");
+            c.server().command("bossbar set tk1205:necron players @a");
+            c.server().command("bossbar set tk1205:necron value 40");
+            c.ctx().waitTicks(10);
+            c.check(ticksLeft(c) == 0, "the relic countdown started while Necron's bar read 40%");
+            c.server().command("bossbar set tk1205:necron value 5");
+            c.ctx().waitTicks(5);
+            c.server().command("bossbar remove tk1205:necron");
+            c.waitUntil("the relic countdown", mc -> (Integer) Mod.field(RELICS, "relicTicksToSpawn") > 0, 40);
+            int left = ticksLeft(c);
+            c.note("countdown left after Necron's bar went " + left);
+            c.check(left > 40 && left <= 60, "the relic countdown did not start from the 60-tick setting: " + left);
+            c.server().command("summon minecraft:armor_stand 53.5 8 51.5 {NoGravity:1b,Invulnerable:1b,Tags:[\"tk1205relic\"]}");
+            c.ctx().waitTicks(2);
+            c.server().command("item replace entity @e[type=minecraft:armor_stand,tag=tk1205relic] armor.head with "
+                    + "minecraft:player_head[custom_name=\"Corrupted Green Relic\"]");
+            c.ctx().waitTicks(10);
+            c.hx().chat("[BOSS] Wither King: You... again?");
+            c.ctx().waitTicks(5);
+            List<String> chat = plain(WitherDragonsP5Cases.chatSince(c, before));
+            c.note("chat: " + chat);
+            c.check(chat.stream().filter(s -> s.startsWith("[King Relics]") && s.contains("Green relic spawned in")).count() == 1,
+                    "no single 'Green relic spawned in' line for the relic head off the cauldrons");
+            c.check(ticksLeft(c) == 0, "the countdown still runs after the relics spawned, or the King's line restarted it");
+        } finally {
+            c.server().command("kill @e[type=minecraft:armor_stand,tag=tk1205relic]");
+            c.server().command("bossbar remove tk1205:necron");
             c.hx().sidebarClear();
             c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", 0f, "pitch", 0f);
             c.ctx().waitTicks(5);
