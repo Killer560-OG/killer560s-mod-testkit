@@ -23,8 +23,30 @@ public final class WarpDrop {
         dropAt = at;
     }
 
+    /** 1205-sim-mw-oneuse-*: only the first sneaking use of a client tick is run, the rest get no answer (Hypixel main,
+     *  his 12-05 7:02 PM wire: 3 or 10 uses in one tick, one teleport). */
+    public static volatile boolean onePerTick;
+    private static boolean usedThisTick;
+
+    /** The client's tick end reached the server. */
+    public static void tickEnd() {
+        usedThisTick = false;
+    }
+
     public static boolean drop(ServerPlayer sp) {
-        if (dropAt < 0 || sp == null || !sp.isShiftKeyDown()) {
+        if (sp == null || !sp.isShiftKeyDown()) {
+            return false;
+        }
+        if (onePerTick) {
+            seen++;
+            if (usedThisTick) {
+                dropped++;
+                return true;
+            }
+            usedThisTick = true;
+            return false;
+        }
+        if (dropAt < 0) {
             return false;
         }
         if (++seen == dropAt) {
