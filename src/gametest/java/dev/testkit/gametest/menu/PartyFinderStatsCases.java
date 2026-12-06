@@ -245,7 +245,7 @@ final class PartyFinderStatsCases {
             // 2. Master Mode Floor VII, with BrokenBackend failing at the backend.
             List<String> mm = tooltipText(c, 11);
             compare(c, "M7 Style 1", memberText(mm, 4), M7_STYLE1, failures);
-            footer(c, "M7 (BrokenBackend)", mm, "no stats for brokenbackend - SkyBlockPV backend", failures);
+            footer(c, "M7 (BrokenBackend)", mm, "SkyBlockPV backend: HTTP 500", failures);
             // 3. A name Mojang does not know.
             List<String> unknown = tooltipText(c, 12);
             compare(c, "F5 unknown name", memberText(unknown, 1), List.of("[A] NoSuchPlayerX [30 | ?] [? | ?] [?]"), failures);
