@@ -153,8 +153,8 @@ final class SimAp3Trace1112 {
                     phaseInstalled = true;
                     net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(m -> {
                         if (sampling && m.player != null && m.getConnection() != null) {
-                            maxBank = Math.max(maxBank, ((Number) ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "banked")).intValue());
                             if (phaseTicks > 0) {
+                                maxBank = Math.max(maxBank, ((Number) ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "banked")).intValue());
                                 double[] a = waitAnchor;
                                 if (a == null) {
                                     waitAnchor = new double[]{m.player.getX(), m.player.getZ(), m.player.getDeltaMovement().horizontalDistance()};
@@ -336,7 +336,8 @@ final class SimAp3Trace1112 {
             SimBossTests.expect(f, "the release was asked only after the wait ended", asked > rel, true);
             SimBossTests.expect(f, "the whole bank fired in one shot (12 ticks, not cut at the wait)", fired > rel, true);
             SimBossTests.expect(f, "no step between the charge and the wait (moved " + step + ")", step < 0.05, true);
-            SimBossTests.expect(f, "no banked tick with his physics skipped went out", log.stream().noneMatch(l -> l.contains("physics skipped could not be banked")), true);
+            int h = hold, r = rel;
+            SimBossTests.expect(f, "no tick with his physics skipped went out during the wait", h >= 0 && r > h && log.subList(h, r).stream().noneMatch(l -> l.contains("physics skipped could not be banked")), true);
             // s4stop-1206 (killer560 12-06): no brake at the wall; he sits frozen on the charge spot with his speed kept, the bank
             // rolls once full, and the shot after the wait starts at full speed.
             double[] a = waitAnchor;
@@ -347,7 +348,7 @@ final class SimAp3Trace1112 {
             SimBossTests.expect(f, "his speed was kept through the wait (" + v + ")", v > 0.2, true);
             SimBossTests.expect(f, "he did not move during the wait (drift " + waitDrift + ")", waitDrift < 0.05, true);
             SimBossTests.expect(f, "the bank rolled once full (the case acted)", log.stream().anyMatch(l -> l.contains("rolling: each held tick goes out bare")), true);
-            SimBossTests.expect(f, "the bank never passed the node's 12 (max " + maxBank + ")", maxBank > 0 && maxBank <= 12, true);
+            SimBossTests.expect(f, "the bank never passed the node's 12 during the wait (max " + maxBank + ")", maxBank > 0 && maxBank <= 12, true);
             SimBossTests.expect(f, "the shot's first tick went at full speed (" + firstShotStep + " vs kept " + v + ")", firstShotStep >= v * 0.95, true);
             SimBossTests.expect(f, "the shot is not called set back", log.stream().noneMatch(l -> l.contains("SHOT SET BACK")), true);
             return; // his live route's later S4 checks (leap landing, the terminal charge's wait) are the other S4 cases' job

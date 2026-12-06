@@ -84,6 +84,9 @@ final class Ap3WaitRoll1206Cases {
             double drift = 0;
             int maxBank = 0;
             for (int t = 0; t < 60; t++) {
+                if (act == SameTick.Act.TP && t % 3 == 0) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~"); // an in-place teleport he answers inside the wait
+                }
                 ctx.waitTick();
                 double[] p = onClient(ctx, mc -> new double[]{mc.player.getX(), mc.player.getZ(),
                         ((Number) Mod.staticCall("blink.BlinkCharge", "banked")).intValue()});
