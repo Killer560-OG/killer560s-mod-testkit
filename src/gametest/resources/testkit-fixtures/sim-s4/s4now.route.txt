@@ -1,0 +1,228 @@
+{
+  "version": 2,
+  "note": "s4live | s4now1205: his live S4 nodes (12-05): Blink charge and release back at 54.5,115.063,50.5, phaseWait on RUN 60.1,116,50.6",
+  "chains": {
+    "BOSS": {
+      "class": "",
+      "nodes": [
+        {
+          "type": "STOPWATCH",
+          "x": 54.5,
+          "y": 115.063,
+          "z": 50.5,
+          "width": 3.2,
+          "length": 5.0,
+          "name": "s4"
+        },
+        {
+          "type": "FAST_ALIGN",
+          "x": 54.5,
+          "y": 115.063,
+          "z": 50.5,
+          "width": 5.0,
+          "length": 5.0
+        },
+        {
+          "type": "RUN",
+          "x": 54.5,
+          "y": 115.063,
+          "z": 50.5,
+          "yaw": 273.5,
+          "width": 1.0,
+          "length": 1.0
+        },
+        {
+          "type": "RUN",
+          "x": 55.6,
+          "y": 115.063,
+          "z": 50.7,
+          "yaw": 273.5,
+          "width": 2.0,
+          "length": 1.0,
+          "jump": "JUMP"
+        },
+        {
+          "type": "RUN",
+          "x": 59.0,
+          "y": 116.0,
+          "z": 51.0,
+          "yaw": 215.0,
+          "width": 4.0,
+          "length": 2.0
+        },
+        {
+          "type": "RUN",
+          "x": 60.1,
+          "y": 116.0,
+          "z": 50.6,
+          "yaw": 254.0,
+          "width": 3.0,
+          "length": 1.2,
+          "phaseWait": true
+        },
+        {
+          "type": "RUN",
+          "x": 63.4,
+          "y": 116.0,
+          "z": 50.2,
+          "yaw": 245.0,
+          "width": 3.0,
+          "length": 1.2
+        },
+        {
+          "type": "RUN",
+          "x": 65.4,
+          "y": 115.4,
+          "z": 48.0,
+          "yaw": 285.0,
+          "width": 6.0,
+          "length": 1.5
+        },
+        {
+          "type": "RUN",
+          "x": 72.6,
+          "y": 113.6,
+          "z": 47.0,
+          "yaw": 35.0,
+          "width": 4.0,
+          "length": 0.6
+        },
+        {
+          "type": "TERM_AURA",
+          "x": 72.0,
+          "y": 113.0,
+          "z": 47.38,
+          "width": 1.0,
+          "length": 0.6
+        },
+        {
+          "type": "TERMINAL",
+          "x": 72.0,
+          "y": 113.0,
+          "z": 47.38,
+          "width": 1.0,
+          "length": 0.6
+        },
+        {
+          "type": "RUN",
+          "x": 72.0,
+          "y": 113.0,
+          "z": 47.9,
+          "yaw": 264.0,
+          "width": 1.0,
+          "length": 4.0
+        },
+        {
+          "type": "RUN",
+          "x": 86.6,
+          "y": 112.25,
+          "z": 47.0,
+          "yaw": 170.0,
+          "width": 5.0,
+          "length": 4.0
+        },
+        {
+          "type": "RUN",
+          "x": 86.6,
+          "y": 119.0,
+          "z": 47.0,
+          "yaw": 265.0,
+          "width": 5.0,
+          "length": 4.0
+        },
+        {
+          "type": "USE",
+          "x": 86.6,
+          "y": 124.1,
+          "z": 47.0,
+          "yaw": -15.0,
+          "pitch": -35.0,
+          "width": 5.0,
+          "length": 4.0,
+          "useItemId": "BONZO_STAFF"
+        },
+        {
+          "type": "RUN",
+          "x": 86.6,
+          "y": 124.7,
+          "z": 47.0,
+          "yaw": 200.0,
+          "width": 5.0,
+          "length": 4.0
+        },
+        {
+          "type": "LEAP",
+          "x": 82.5,
+          "y": 121.05,
+          "z": 37.1,
+          "width": 5.0,
+          "length": 1.7,
+          "leapMode": "DEFAULT",
+          "leapClass": "",
+          "leapIgn": ""
+        },
+        {
+          "type": "STOPWATCH",
+          "x": 82.5,
+          "y": 121.05,
+          "z": 37.1,
+          "width": 5.0,
+          "length": 1.7,
+          "name": "s4"
+        },
+        {
+          "type": "BLINK_CHARGE",
+          "x": 54.5,
+          "y": 115.063,
+          "z": 50.5,
+          "width": 1.0,
+          "length": 1.0
+        },
+        {
+          "type": "BLINK_RELEASE",
+          "x": 54.5,
+          "y": 115.063,
+          "z": 50.5,
+          "width": 1.0,
+          "length": 1.0
+        },
+        {
+          "type": "BLINK_CHARGE",
+          "x": 72.0,
+          "y": 113.0,
+          "z": 47.38,
+          "width": 1.0,
+          "length": 0.6
+        },
+        {
+          "type": "BLINK_RELEASE",
+          "x": 75.0,
+          "y": 113.0,
+          "z": 47.5,
+          "width": 3.0,
+          "length": 3.0
+        },
+        {
+          "type": "STOPWATCH",
+          "x": 82.5,
+          "y": 123.95,
+          "z": 33.75,
+          "width": 5.0,
+          "length": 3.5,
+          "name": "s4"
+        },
+        {
+          "type": "LEAP",
+          "x": 82.5,
+          "y": 123.95,
+          "z": 33.75,
+          "width": 5.0,
+          "length": 3.5,
+          "leapMode": "DEFAULT",
+          "leapClass": "",
+          "leapIgn": ""
+        }
+      ]
+    }
+  }
+}
