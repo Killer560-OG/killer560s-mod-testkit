@@ -1116,6 +1116,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1206-modules-sim", EffectsSearchCases::modulesSim);
                     UiCase.run(ctx, "1202-ui-search-split", SearchSplit1202Cases::split);
                     UiCase.run(ctx, "1206-modules-mainmenu", EffectsSearchCases::modulesMainMenu);
+                    UiCase.run(ctx, "1206-modules-hiders", EffectsSearchCases::modulesHiders);
                     // ---- the Inventory Search bar never covers a slot or panel (mod storagesearch-1102) ----
                     UiCase.run(ctx, "1102-ui-storagesearch-overlay", StorageSearchCases::overlay);
                     UiCase.run(ctx, "1102-ui-storagesearch-screens", StorageSearchCases::screens);

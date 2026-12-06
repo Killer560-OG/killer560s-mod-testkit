@@ -41,7 +41,7 @@ final class EffectsSearchCases {
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
             "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry",
             "1205-modules-activities", "1205-modules-autohooks", "1206-modules-libdungeon", "1206-modules-libitems",
-            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim", "1206-modules-libmovement", "1206-modules-mainmenu"};
+            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim", "1206-modules-libmovement", "1206-modules-mainmenu", "1206-modules-hiders"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -866,6 +866,42 @@ final class EffectsSearchCases {
         });
         c.check(r.startsWith("ok"), "a room scanner hook does not answer as its feature does: " + r);
         c.note("libscanner: " + r);
+    }
+
+    /** 1206-modules-hiders (mod menumisc2-1206): Pack Disabler and Object Hider (with Hide Players) are their own modules;
+     *  their cards come from them once each, the pack switch the item library reads and the entity hider Teammates asks are
+     *  set by them and answer as the classes do, and their tooltips and blurbs come from the modules. */
+    static void modulesHiders(UiCase c) {
+        if (!Mod.has("packdisabler.PackDisablerModule") || !Mod.has("objecthider.ObjectHiderModule")) {
+            c.skipCase("Pack Disabler and Object Hider are not their own modules (before menumisc2-1206)");
+            return;
+        }
+        String r = c.onClient(mc -> {
+            StringBuilder bad = new StringBuilder();
+            for (String id : new String[]{"packdisabler", "objecthider"}) {
+                if (!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", id))) bad.append(" not-present:").append(id);
+            }
+            java.util.Map<String, Integer> want = new java.util.LinkedHashMap<>();
+            want.put("PackDisablerTab", 0);
+            want.put("ObjectHiderTab", 0);
+            want.put("HidePlayersTab", 0);
+            for (Object t : (List<?>) Mod.staticCall("gui.ModScreen", "allLeaves")) {
+                want.computeIfPresent(t.getClass().getSimpleName(), (k, v) -> v + 1);
+            }
+            want.forEach((k, v) -> {
+                if (v != 1) bad.append(" leaves:").append(k).append("=").append(v);
+            });
+            Object hidden = Mod.field("objecthider.ObjectHiderConfig", "hidesEntity");
+            if (!hidden.getClass().getName().contains("ObjectHiderModule")) bad.append(" hidesEntity:").append(hidden.getClass().getName());
+            boolean packs = Boolean.TRUE.equals(Mod.staticCall("interop.DetectedMods", "isPackDisablerActive"))
+                    || Boolean.TRUE.equals(Mod.staticCall("packdisabler.PackDisabler", "isActive"));
+            if (!Boolean.valueOf(packs).equals(Mod.staticCall("itembrowser.SkyblockItemStackFactory", "packsOff"))) bad.append(" packsOff");
+            if (!"How close an orb must be to stay visible, 1-20 blocks.".equals(Mod.staticCall("modules.Modules", "tooltip", "keep radius"))) bad.append(" tooltip");
+            if (!"Hides other players by rule.".equals(Mod.staticCall("modules.Modules", "blurb", "HidePlayersTab"))) bad.append(" blurb");
+            return bad.length() == 0 ? "ok hider modules" : "BAD" + bad;
+        });
+        c.check(r.startsWith("ok"), "the Pack Disabler / Object Hider modules do not answer as before: " + r);
+        c.note("hiders: " + r);
     }
 
     /** 1206-modules-mainmenu (mod menumisc-1206): the main menu, menu themes and fonts are one module; what the menu,
