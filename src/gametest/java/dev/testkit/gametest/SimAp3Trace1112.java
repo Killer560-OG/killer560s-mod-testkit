@@ -46,7 +46,8 @@ final class SimAp3Trace1112 {
      * nothing more to drive"), and it is no start he has. killer560 12-02 8 PM: the S4 sim start stands on the ground, not in
      * the air (s4start-ground-1202); S3-BRIEF S4: "start 54.5,115.0625,50.5 on the ground".
      */
-    static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot", S4ALIGNIN = "1204-sim-s4-alignin", S4PHASE = "1204-sim-s4-phasewait", S4NODESONLY = "1205-sim-s4-nodesonly", S4TERMWALK = "1205-sim-s4-termwalk", S4BEGUN = "1205-sim-s4-phase-begun";
+    static final String S4BLINK = "1203-sim-s4-blink", S4BLINKSPOT = "1203-sim-s4-blink-spot", S4ALIGNIN = "1204-sim-s4-alignin", S4PHASE = "1204-sim-s4-phasewait", S4NODESONLY = "1205-sim-s4-nodesonly", S4TERMWALK = "1205-sim-s4-termwalk", S4BEGUN = "1205-sim-s4-phase-begun", S4NOWAIT = "1206-sim-s4-nowait", S4LEVERS = "1206-sim-s4-nowait-levers", S4NOROT = "1206-sim-s4-nowait-norotate";
+    static boolean noRotate;
     private static final java.util.regex.Pattern PAUSED = java.util.regex.Pattern.compile("charge SHOT paused ([0-9]+) ms");
 
     private static volatile int phaseTicks, phaseAfter = 50;
@@ -120,10 +121,12 @@ final class SimAp3Trace1112 {
         boolean alignIn = name.equals(S4ALIGNIN); // s4lava-1204: he warps in at his live landing; its Fast Align crosses the jump node's box
         // zeeks's sim (ping 0): his wall Run holds for the phase, so the first shot lands him on the terminal and a slow Melody opens there.
         // begun: S4 has begun when he starts (as the sim does it), so the phase Run on his live 12-05 route must not hold at all.
-        boolean termWalk = name.equals(S4TERMWALK), begun = name.equals(S4BEGUN), nodesOnly = name.equals(S4NODESONLY), wall = name.equals(S4PHASE) || nodesOnly, phase = wall || termWalk;
+        boolean termWalk = name.equals(S4TERMWALK), begun = name.equals(S4BEGUN), nodesOnly = name.equals(S4NODESONLY), wall = name.equals(S4PHASE) || nodesOnly, nowait = name.equals(S4NOWAIT), phase = wall || termWalk || nowait;
+        // His no-wait S4 nodes with S3 already done (his own arrival): both levers go before the leap, with the aura turning and with No Rotate.
+        boolean done = name.equals(S4LEVERS) || name.equals(S4NOROT);
         Files.createDirectories(DIR);
         for (String e : new String[]{"json", "picks"}) {
-            try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-s4/" + (begun && e.equals("json") ? "s4now." : phase || begun ? "s4phase." : "s4blink.") + (e.equals("json") ? "route.txt" : e))) {
+            try (java.io.InputStream in = SimAp3Trace1112.class.getResourceAsStream("/testkit-fixtures/sim-s4/" + (done && e.equals("json") ? "s4live." : nowait && e.equals("json") ? "s4nowait." : begun && e.equals("json") ? "s4now." : phase || begun || done ? "s4phase." : "s4blink.") + (e.equals("json") ? "route.txt" : e))) {
                 if (in == null) {
                     f.add("fixture s4blink." + e + " is missing from the testkit jar");
                     return;
@@ -164,6 +167,7 @@ final class SimAp3Trace1112 {
             });
         }
         realBreaker = realBurst = verify = s4Alone = true;
+        noRotate = name.equals(S4NOROT);
         verifyTrace = "s4blink1203";
         s4Ping = !termWalk; // his 40 ms ping, put on in route() once begin() has the connection
         if (alignIn) {
@@ -199,6 +203,11 @@ final class SimAp3Trace1112 {
             }
             verifyTrace = null;
             realBreaker = realBurst = verify = s4Alone = s4Ping = false;
+            if (noRotate) {
+                noRotate = false;
+                ctx.runOnClient(mc -> ModUnderTest.call(ModUnderTest.staticCall("com.killer560.hub.cheatutils.CheatUtilsConfig", "getInstance"),
+                        "setAuraNoRotate", new Class<?>[]{boolean.class}, new Object[]{false}));
+            }
             boolean held = sneakPhase == 2;
             sneakPhase = 0;
             ctx.runOnClient(mc -> mc.options.keyShift.setDown(false));
@@ -217,6 +226,25 @@ final class SimAp3Trace1112 {
         }
         System.out.println("[" + name + "] releases fired " + released + ", longest shot pause " + worst + " ms");
         SimBossTests.expect(f, "both S4 Blink releases fired", released >= (wall ? 1 : 2), true);
+        if (done) {
+            // s4termbank-1206: the charge begun under the terminal must run its node the tick the terminal is done, standing;
+            // a tick later the Run had carried him 0.4 blocks, at times out of the charge's box, and the bank was dropped.
+            boolean under = false, kept = true;
+            double carried = -1;
+            for (String l : log) {
+                under |= l.contains("[AP3] blinkcharge #") && l.contains("charge started under terminal");
+                kept &= !l.contains("it charged under");
+                int v = l.indexOf("velocity (");
+                if (under && carried < 0 && v >= 0 && l.contains(": charge started - banking")) {
+                    String[] xyz = l.substring(v + 10, l.indexOf(')', v)).split(", ");
+                    carried = Math.hypot(Double.parseDouble(xyz[0]), Double.parseDouble(xyz[2]));
+                }
+            }
+            System.out.println("[" + name + "] terminal charge: begun under the terminal " + under + ", bank kept " + kept + ", speed when its node ran " + carried);
+            SimBossTests.expect(f, "a charge was begun under the terminal (the case acted)", under, true);
+            SimBossTests.expect(f, "the bank charged under the terminal was not thrown away", kept, true);
+            SimBossTests.expect(f, "the terminal charge's node ran standing, the tick the terminal was done (speed " + carried + ")", carried >= 0 && carried < 0.05, true);
+        }
         if (termWalk) {
             // s4termwalk-1205 (zeeks): after the Melody and the charge behind it he stood at the terminal for good.
             boolean solved = log.stream().anyMatch(l -> l.contains("terminal S4 T4 solved (MELODY"));
@@ -230,6 +258,53 @@ final class SimAp3Trace1112 {
             SimBossTests.expect(f, "the S4 T4 Melody was solved (the case acted)", solved, true);
             SimBossTests.expect(f, "after the terminal he walked on and the second release fired", walked, true);
             SimBossTests.expect(f, "his leap landed (the S4 stopwatch stopped)", log.stream().anyMatch(l -> l.contains("Stopwatch s4:")), true);
+            return;
+        }
+        if (done) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("blinkrelease #[0-9]+: fired ([0-9]+) tick.s., moved [0-9.]+ blocks from .([0-9.]+), 11[0-9.]+, [0-9.]+. to .([0-9.]+),").matcher(String.join(" | ", log));
+            boolean wallShot = false;
+            while (m.find()) {
+                wallShot |= Double.parseDouble(m.group(2)) > 58.5 && Double.parseDouble(m.group(2)) < 62.0 && Double.parseDouble(m.group(3)) > 62.0;
+            }
+            // Client lines only for the order: the sim's own lever line comes a ping later.
+            int high = -1, low = -1, leap = -1;
+            for (int i = 0; i < log.size(); i++) {
+                String l = log.get(i);
+                if (high < 0 && l.contains("[SecretAura] click sent: kind=bossLever pos=86,128,46")) high = i;
+                if (low < 0 && l.contains("[SecretAura] click sent: kind=bossLever pos=84,121,34")) low = i;
+                if (leap < 0 && l.contains("[FastLeap] Leap started")) leap = i;
+            }
+            boolean turned = log.stream().anyMatch(l -> l.contains("[SecretAura] click held: body turning first") && l.contains("bossLever@84,121,34"));
+            System.out.println("[" + name + "] wall shot " + wallShot + ", high lever click at log line " + high + ", low " + low + ", leap " + leap + ", low lever waited on a turn " + turned);
+            SimBossTests.expect(f, "no phase gate held in S4", log.stream().noneMatch(l -> l.contains("phase gate:") && l.contains("holds for")), true);
+            SimBossTests.expect(f, "the wall charge was released from the wall and crossed it", wallShot, true);
+            SimBossTests.expect(f, "the high lever was clicked", high >= 0, true);
+            SimBossTests.expect(f, "his leap began (log line " + leap + ")", leap >= 0, true);
+            // AP3 routes assume Secret Aura No Rotate: with the aura turning, the leap can take the tick the held low lever click needed.
+            if (name.equals(S4NOROT)) {
+                SimBossTests.expect(f, "the low lever was clicked after the high one (high " + high + ", low " + low + ")", low > high, true);
+                SimBossTests.expect(f, "the sim flipped both levers before he was gone", log.stream().anyMatch(l -> l.contains("S4 LEVER high lever")) && log.stream().anyMatch(l -> l.contains("S4 LEVER low lever")), true);
+                SimBossTests.expect(f, "No Rotate was on: the low lever never waited on a turn (the case acted)", turned, false);
+            }
+            SimBossTests.expect(f, "his leap landed (the S4 stopwatch stopped)", log.stream().anyMatch(l -> l.contains("Stopwatch s4:")), true);
+            return;
+        }
+        if (nowait) {
+            // His 12-06 rule: nothing in S4 waits. S3 is not finished for him yet, and the wall charge still goes at once.
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("blinkrelease #[0-9]+: fired ([0-9]+) tick.s., moved [0-9.]+ blocks from .([0-9.]+), 11[0-9.]+, [0-9.]+. to .([0-9.]+),").matcher(String.join(" | ", log));
+            boolean wallShot = false;
+            while (m.find()) {
+                wallShot |= Double.parseDouble(m.group(2)) > 58.5 && Double.parseDouble(m.group(2)) < 62.0 && Double.parseDouble(m.group(3)) > 62.0;
+            }
+            long held = log.stream().filter(l -> l.contains("phase gate:") && l.contains("holds for")).count();
+            System.out.println("[" + name + "] wall shot " + wallShot + ", phase holds " + held);
+            SimBossTests.expect(f, "the tracker still had S3 open through S4 (the case acted)", ModUnderTest.staticCall("com.killer560.hub.leveraura.P3SectionTracker", "section"), 3);
+            SimBossTests.expect(f, "no phase gate held in S4", held, 0L);
+            SimBossTests.expect(f, "the wall charge was released from the wall and crossed it", wallShot, true);
+            SimBossTests.expect(f, "no long charge: nothing rolled at the wall", ((Number) ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "rolledTicks")).longValue(), 0L);
+            // He reaches the terminal at once and the leap waits there for S3 to end.
+            SimBossTests.expect(f, "the S4 terminal was done", log.stream().anyMatch(l -> l.contains("terminal S4 T4 solved")), true);
+            SimBossTests.expect(f, "no leap while S3 is still open", log.stream().anyMatch(l -> l.contains("Stopwatch s4:") || l.contains("Leap started")), false);
             return;
         }
         if (begun) {
@@ -1147,7 +1222,7 @@ final class SimAp3Trace1112 {
                     // the S3 levers (2,122,55 / 14,122,55) are Secret Aura's boss levers, not Lever Aura's
                     ModUnderTest.call(cu, "setSecretAuraEnabled", new Class<?>[]{boolean.class}, new Object[]{!"0".equals(System.getenv("KM_SECRET_AURA"))}); // s4-use-vs-sim-1201: KM_SECRET_AURA=0 leaves the levers to Lever Aura
                     ModUnderTest.call(cu, "setAuraLevers", new Class<?>[]{boolean.class}, new Object[]{true});
-                    if ("1".equals(System.getenv("KM_NO_ROTATE"))) { // s4-use-vs-sim-1201: Secret Aura No Rotate (aura-rotate-modes-1130 jar only)
+                    if (noRotate || "1".equals(System.getenv("KM_NO_ROTATE"))) { // s4-use-vs-sim-1201: Secret Aura No Rotate (aura-rotate-modes-1130 jar only)
                         ModUnderTest.call(cu, "setAuraNoRotate", new Class<?>[]{boolean.class}, new Object[]{true});
                     }
                     ModUnderTest.call(cu, "setAuraChests", new Class<?>[]{boolean.class}, new Object[]{false});
