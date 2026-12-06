@@ -62,6 +62,8 @@ final class HxBeamsExit1129Cases {
     private static volatile int digTick;
     private static volatile int useTick;
     private static volatile int usesAfterDig;
+    /** Every use on the wire since the leg's dig, with the slot it went from (a hop sent with the wrong item shows here). */
+    private static final StringBuffer USES = new StringBuffer();
 
     private HxBeamsExit1129Cases() {
     }
@@ -262,6 +264,7 @@ final class HxBeamsExit1129Cases {
                             digTick = tickNo;
                         } else if (p instanceof ServerboundUseItemPacket && digTick >= 0) {
                             var pl = net.minecraft.client.Minecraft.getInstance().player;
+                            USES.append(" t").append(tickNo).append("/slot").append(pl == null ? -1 : pl.getInventory().getSelectedSlot());
                             if (pl != null && pl.getInventory().getSelectedSlot() == AOTV_SLOT) {
                                 usesAfterDig++;
                                 if (useTick < 0) {
@@ -280,6 +283,7 @@ final class HxBeamsExit1129Cases {
                 useTick = -1;
                 hitTick = -1;
                 usesAfterDig = 0;
+                USES.setLength(0);
                 lantern = lamp;
                 pending = nodes;
                 legs++;
@@ -298,8 +302,8 @@ final class HxBeamsExit1129Cases {
                 // warp then waits out his use's cooldown: up to 4 ticks there, 1-2 otherwise.
                 int maxGap = act == SameTick.Act.USE_CLICK ? 4 : 2;
                 int gap = digTick < 0 || useTick < 0 ? -1 : useTick - digTick;
-                gaps.add(String.format(Locale.ROOT, "leg %d: hit t%d dig t%d use t%d (+%d) uses %d landed %s", leg + 1,
-                        hitTick, digTick, useTick, gap, usesAfterDig, landed));
+                gaps.add(String.format(Locale.ROOT, "leg %d: hit t%d dig t%d use t%d (+%d) uses %d landed %s, uses after the dig:%s", leg + 1,
+                        hitTick, digTick, useTick, gap, usesAfterDig, landed, USES));
                 if (digTick < 0) {
                     bad.add("leg " + (leg + 1) + ": the hit's dig never went out");
                 } else if (useTick < 0) {
