@@ -63,6 +63,8 @@ public class BlinkTests implements FabricClientGameTest {
                 BlinkTests::holdRapid, BlinkTests::chargeRapid, BlinkTests::chargeArmedMenu,
                 BlinkTests::clicks, BlinkTests::chargeFar, BlinkTests::chargeLong, BlinkTests::shotLever,
                 BlinkTests::worldChange, BlinkTests::bow, BlinkTests::chargeSameUse, BlinkTests::chargeSameSwap,
+                BlinkTests::hypCapSameUse, BlinkTests::hypCapSameSwap, BlinkTests::hypCapSameAttack,
+                BlinkTests::hypCapSameClick, BlinkTests::hypCapSameTp,
                 BlinkTests::oneShot, BlinkTests::predictStep, BlinkTests::oneShotSameUse, BlinkTests::oneShotSameSwap,
                 BlinkTests::oneShotSameAttack, BlinkTests::oneShotSameClick, BlinkTests::oneShotSameTp,
                 BlinkTests::tpSingle, BlinkTests::tpWalkIn, BlinkTests::tpChain, BlinkTests::tpHold,
@@ -1217,6 +1219,52 @@ public class BlinkTests implements FabricClientGameTest {
         chargeSame(ctx, SameTick.Act.SWAP, -6400, -3600, false);
     }
 
+    // blinkbreak-1205 (1205-blink-hypcap-same-*): Hypixel's rules forced, so Charge Ticks 20 banks 18 and each shot is
+    // one burst of 18 ticks.
+    private static void hypCapSameUse(ClientGameTestContext ctx) {
+        hypCapSame(ctx, SameTick.Act.USE, -5000);
+    }
+
+    private static void hypCapSameSwap(ClientGameTestContext ctx) {
+        hypCapSame(ctx, SameTick.Act.SWAP, -5200);
+    }
+
+    private static void hypCapSameAttack(ClientGameTestContext ctx) {
+        hypCapSame(ctx, SameTick.Act.ATTACK, -5400);
+    }
+
+    private static void hypCapSameClick(ClientGameTestContext ctx) {
+        hypCapSame(ctx, SameTick.Act.CLICK, -5600);
+    }
+
+    private static void hypCapSameTp(ClientGameTestContext ctx) {
+        hypCapSame(ctx, SameTick.Act.TP, -5800);
+    }
+
+    /** Set while {@link #hypCapSame} runs {@link #chargeSame}. */
+    private static boolean sameHyp;
+
+    private static void hypCapSame(ClientGameTestContext ctx, SameTick.Act act, int z) {
+        sameHyp = true;
+        try {
+            chargeSame(ctx, act, -7600, z, true, false, "1205-blink-hypcap-same-" + act.name().toLowerCase(Locale.ROOT));
+        } finally {
+            sameHyp = false;
+        }
+    }
+
+    /** Forces Hypixel's rules and returns its bank limit; a jar before blinkbreak-1205 has none and banks 20. */
+    private static int forceHypixel(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            Mod.setField(CHARGE, "hypixelForTest", Boolean.TRUE);
+            try {
+                return ((Number) Mod.field(CHARGE, "HYPIXEL_MAX_TICKS")).intValue();
+            } catch (Throwable e) {
+                return 18;
+            }
+        });
+    }
+
     private static void oneShotSameUse(ClientGameTestContext ctx) {
         chargeSame(ctx, SameTick.Act.USE, -6800, -3800, true);
     }
@@ -1461,10 +1509,15 @@ public class BlinkTests implements FabricClientGameTest {
 
     /** {@code afterTp} (blinktp-1111, 1111-blinktp-same-*): a moving server teleport lands right before every shot. */
     private static void chargeSame(ClientGameTestContext ctx, SameTick.Act act, int x, int z, boolean oneTick, boolean afterTp) {
+        chargeSame(ctx, act, x, z, oneTick, afterTp, (afterTp ? "1111-blinktp-same-" : oneTick ? "1105-blink-oneshot-same-"
+                : "1105-blink-charge-same-") + act.name().toLowerCase(Locale.ROOT));
+    }
+
+    private static void chargeSame(ClientGameTestContext ctx, SameTick.Act act, int x, int z, boolean oneTick, boolean afterTp,
+            String name) {
         // oneTick (blinkone-1105, 1105-blink-oneshot-same-*): Hypixel's per-packet rule and Speed IV, so each shot is one
         // burst of over 10 blocks.
-        String name = (afterTp ? "1111-blinktp-same-" : oneTick ? "1105-blink-oneshot-same-" : "1105-blink-charge-same-")
-                + act.name().toLowerCase(Locale.ROOT);
+        boolean hyp = sameHyp;
         if (!Mod.isCheat()) {
             if (!Scenario.skip(name)) {
                 Scenario.skipped(name, "Blink is cheat-build only");
@@ -1473,6 +1526,7 @@ public class BlinkTests implements FabricClientGameTest {
         }
         Scenario.run(ctx, name, (server, scenario) -> arena(server, x, z), (server, scenario) -> {
             boolean gate = setUp(ctx, 20);
+            int full = hyp ? forceHypixel(ctx) : 20;
             SameTick[] st = {null};
             String who = playerName(ctx);
             if (afterTp) {
@@ -1539,7 +1593,7 @@ public class BlinkTests implements FabricClientGameTest {
                 int good = 0;
                 for (int round = 0; round < 3; round++) {
                     ctx.waitTicks(40);
-                    for (int i = 0; i < 60 && cnum(ctx, "banked") < 20; i++) {
+                    for (int i = 0; i < 60 && cnum(ctx, "banked") < full; i++) {
                         ctx.waitTicks(1);
                     }
                     long bank = cnum(ctx, "banked");
@@ -1707,7 +1761,8 @@ public class BlinkTests implements FabricClientGameTest {
                     if (held) {
                         rounds.append(" [the mod held this shot past 10 ticks (lag guard)]");
                     }
-                    if (bank == 20 && shot[1] == 1 && shot[2] == 20 && (held || (lag > 0 && act == SameTick.Act.CLICK) || shot[0] > (oneTick ? 9.6 : 4.5)) && flat(client, srv) < 0.5) {
+                    if (bank == full && shot[1] == 1 && shot[2] == full && (held || (lag > 0 && act == SameTick.Act.CLICK)
+                            || shot[0] > (oneTick ? 9.6 * full / 20 : 4.5)) && flat(client, srv) < 0.5) {
                         good++;
                     }
                 }
@@ -1715,7 +1770,7 @@ public class BlinkTests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> done.close());
                 st[0] = null;
                 scenario.log(name + ":" + rounds + "; " + done.report());
-                check(good == 3, good + " of 3 charge shots ran 20 ticks with the server agreeing:" + rounds);
+                check(good == 3, good + " of 3 charge shots ran " + full + " ticks with the server agreeing:" + rounds);
                 // Since blinktp-1111 a shot right after a teleport no longer waits: his accept and the shot may share a
                 // server tick or go in the next; either way both must have gone out.
                 String why = act == SameTick.Act.TP ? (done.verdict("charge shot", false) == null ? null
@@ -1735,6 +1790,9 @@ public class BlinkTests implements FabricClientGameTest {
                     ctx.runOnClient(mc -> open.close());
                 }
                 chargeOff(ctx);
+                if (hyp) {
+                    ctx.runOnClient(mc -> Mod.setField(CHARGE, "hypixelForTest", null));
+                }
                 tearDown(ctx, gate);
                 server.command("clear @a minecraft:blaze_rod");
                 if (oneTick) {
