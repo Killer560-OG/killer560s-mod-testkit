@@ -599,8 +599,10 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         Set<String> keyRooms = new HashSet<>();
         Set<Integer> keyClears = new HashSet<>();   // CLEAR picks it said go first for want of a Wither Key
         boolean keyNote = false;
-        // Picks from here on are Solo's sweep or its last crypt step, not the plan the per-room order is about.
+        // Picks from here on are Solo's sweep, not the plan the per-room order is about.
         int planEnd = -1;
+        // A room first cleared after "the plan is used up": every clear is in the plan, so the sweep was latched early.
+        String planResumed = null;
         readKeyRooms(LogTap.between(-1, mark), keyRooms);   // the floor line came before the start
         planDoneTick = -1;
         bloodOpenTick = -1;
@@ -743,13 +745,17 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     goesFirst.add(gf.group(1));
                 }
                 Matcher m = PICK.matcher(l);
-                if (planEnd < 0 && (l.contains("[Autopilot] the plan is used up short of 300")
-                        || l.contains("| pick CLEAR") && l.contains(" - the last step: "))) {
+                if (planEnd < 0 && l.contains("[Autopilot] the plan is used up short of 300")) {
                     planEnd = picks.size();
                 }
-                if (m.find()) {
+                // The last step's crypt trips are logged as CLEAR picks of rooms already cleared: not room clears.
+                if (!l.contains(" - the last step: ") && m.find()) {
                     String kind = m.group(1);
                     String room = m.group(2);
+                    if (planEnd >= 0 && planResumed == null && kind.equals("CLEAR")
+                            && picks.stream().noneMatch(p -> p[0].equals("CLEAR") && p[1].equals(room))) {
+                        planResumed = room;
+                    }
                     if (l.contains("Intentionally Insta Clear Bad Rooms")) {
                         badFirst.putIfAbsent(room, picks.size());
                     }
@@ -943,7 +949,9 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     }
                 }
                 row(name, acted && simCleared.size() >= 6 && routesDone.size() >= 3 && perRoom >= 3 && broken.isEmpty()
-                        && planTwice.isEmpty(), perRoom + " room(s) cleared then secreted, out of order " + broken
+                        && planTwice.isEmpty() && planResumed == null, (planResumed == null ? "" : "the plan was called used up"
+                        + " short of 300 after " + plan.size() + " pick(s) with " + planResumed + " still to clear; ")
+                        + perRoom + " room(s) cleared then secreted, out of order " + broken
                         + ", rooms visited twice " + planTwice + " (saved for last: " + savedLast + "; " + plan.size() + " pick(s) in the plan, "
                         + (picks.size() - plan.size()) + " after it), sim cleared " + simCleared.size() + ", routes run "
                         + routesDone.size() + "; " + did);
