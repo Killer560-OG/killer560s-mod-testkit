@@ -210,14 +210,8 @@ final class HxInvisibug1122Cases {
     private static void switchesInCategory(Session c) {
         java.util.List<String> missing = c.onClient(mc -> {
             java.util.Set<Object> inTab = new java.util.HashSet<>();
-            Object foraging = Mod.cls("gui.tab.ForagingTab");
-            try {
-                Object tab = ((Class<?>) foraging).getDeclaredConstructor().newInstance();
-                for (Object t : (java.util.List<?>) Mod.call(tab, "subTabs")) {
-                    inTab.add(Mod.field(t, "cfg"));
-                }
-            } catch (ReflectiveOperationException e) {
-                throw new AssertionError(e);
+            for (Object card : (java.util.List<?>) Mod.staticCall("gui.tab.ForagingTab", "cards")) {
+                inTab.add(Mod.field(((java.util.function.Supplier<?>) card).get(), "cfg"));
             }
             java.util.List<String> out = new java.util.ArrayList<>();
             int seen = 0;
