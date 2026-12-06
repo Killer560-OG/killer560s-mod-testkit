@@ -529,6 +529,27 @@ final class EffectsSearchCases {
             // killer560 2026-11-02: "i search invsort and the inventory sorter doesnt show up even tho it is the command"
             {"invsort", "!", "InventorySorterTab"},
             {"/invsort", "!", "InventorySorterTab"},
+            // killer560 2026-12-06: spacing variants and typos find the card (menusearch-fuzzy-1206)
+            {"auto pilot", "", "AutoClearTab"},
+            {"auto-pilot", "", "AutoClearTab"},
+            {"autopilot", "", "AutoClearTab"},
+            {"autopliot", "", "AutoClearTab"},
+            {"autopilto", "", "AutoClearTab"},
+            {"blood rush", "", "BloodRushHelperTab"},
+            {"bloodrush", "", "BloodRushHelperTab"},
+            {"bloodrsh", "", "BloodRushHelperTab"},
+            {"fast leap", "", "FastLeapTab"},
+            {"fastleap", "", "FastLeapTab"},
+            {"fast lepa", "", "FastLeapTab"},
+            {"fast_leap", "", "FastLeapTab"},
+            {"inv sorter", "!", "InventorySorterTab"},
+            {"inventorysorter", "!", "InventorySorterTab"},
+            {"inventroy sorter", "!", "InventorySorterTab"},
+            {"inventory sorer", "!", "InventorySorterTab"},
+            {"terminl solver", "!", "TerminalSolverTab"},
+            {"secrt waypoints", "!", "SecretWaypointsTab"},
+            {"bloodcamp", "!", "BloodCampTab"},
+            {"simon sayz", "!", "SimonSaysTab"},
     };
 
     private record Found(int index, String line) {
