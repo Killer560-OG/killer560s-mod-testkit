@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import static dev.testkit.gametest.SimKit.logHas;
 
 /**
  * 1446-sim-door-height: the sim never joins two rooms through an opening that is not a doorway, and every door of the rooms
@@ -782,15 +783,6 @@ public class SimDoorHeightTests implements FabricClientGameTest {
             s = s.substring("minecraft:".length());
         }
         return s.equals("cave_air") || s.equals("void_air") ? "air" : s;
-    }
-
-    private static boolean logHas(long mark, String text) {
-        for (String l : LogTap.since(mark)) {
-            if (l.contains(text)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static void teardown(ClientGameTestContext ctx) {

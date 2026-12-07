@@ -33,6 +33,9 @@ import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
+import static dev.testkit.gametest.SimKit.cmd;
+import static dev.testkit.gametest.SimKit.logHas;
+import static dev.testkit.gametest.SimKit.waitFor;
 
 /**
  * The fewest-warps planner and the bottom-slab rule (mod branch path-optimal, 2026-10-11). killer560 (2026-10-09): "I
@@ -2101,18 +2104,6 @@ public class SimPathOptimalTests implements FabricClientGameTest {
         ctx.waitTicks(2);
     }
 
-    private static void cmd(ClientGameTestContext ctx, String line) {
-        ctx.runOnClient(mc -> {
-            net.minecraft.client.gui.screens.ChatScreen screen = new net.minecraft.client.gui.screens.ChatScreen("", false);
-            McCompat.setScreen(mc, screen);
-            screen.handleChatInput(line, true);
-            if (McCompat.screen(mc) == screen) {
-                McCompat.setScreen(mc, null);
-            }
-        });
-        ctx.waitTicks(2);
-    }
-
     // ============================================================================================ the ground truth
 
     private static Method lookM;
@@ -2655,25 +2646,6 @@ public class SimPathOptimalTests implements FabricClientGameTest {
     }
 
     // ============================================================================================ small things
-
-    private static boolean waitFor(ClientGameTestContext ctx, int ticks, Supplier<Boolean> cond) {
-        for (int i = 0; i < ticks; i++) {
-            if (cond.get()) {
-                return true;
-            }
-            ctx.waitTicks(1);
-        }
-        return cond.get();
-    }
-
-    private static boolean logHas(long mark, String text) {
-        for (String l : LogTap.since(mark)) {
-            if (l.contains(text)) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     private static Object field(String className, String name) {
         try {

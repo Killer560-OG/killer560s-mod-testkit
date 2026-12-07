@@ -16,6 +16,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import static dev.testkit.gametest.SimKit.direction;
 
 /**
  * {@code 1015-grim-puzzle-nowait} (mod branch puzzles-nowait-1015): the packet orders the no-wait auto puzzles send after a
@@ -450,12 +451,4 @@ public class GrimPuzzleNoWaitTests implements FabricClientGameTest {
                 new Object[]{p, d[0], d[1]});
     }
 
-    private static float[] direction(LocalPlayer p, Vec3 to, double eyeHeight) {
-        double dx = to.x - p.getX();
-        double dy = to.y - (p.getY() + eyeHeight);
-        double dz = to.z - p.getZ();
-        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-        float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
-        return new float[]{yaw, pitch};
-    }
 }
