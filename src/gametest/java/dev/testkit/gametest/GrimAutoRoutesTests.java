@@ -11795,6 +11795,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ctx.waitTicks(2);
             }
             var ends = startClear(ctx);
+            int hisEntity = 0;
             boolean needInit = true;
             boolean restarted = false;
             boolean finished = false;
@@ -11860,6 +11861,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (st != null) {
                 dev.testkit.gametest.SameTick stx = st;
                 st = null;
+                hisEntity = stx.hisEntityPackets();
                 dev.testkit.gametest.SameTick.judge(c, stx, "crypt step " + a, dev.testkit.gametest.SameTick.Expect.ACTED);
             }
             s = stopSampling(ctx);
@@ -11888,8 +11890,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             check(delta(before, "witherImpacts") >= 1, "no Wither Impact reached the server: the kill was not Auto Clear's");
             check(sawGone, "the step never saw its crypt's undead dead");
-            check(act == dev.testkit.gametest.SameTick.Act.ATTACK || interacts == 0, interacts
-                    + " entity packet(s): a melee hit or an entity click");
+            check(act == dev.testkit.gametest.SameTick.Act.ATTACK || interacts - hisEntity == 0, interacts - hisEntity
+                    + " entity packet(s): a melee hit or an entity click (his own right clicks on the mob left out)");
             check(finished && ends.get(0).get() != null && ends.get(1).get() == null, "clearRoom ended onDone="
                     + ends.get(0).get() + " onGiveUp=" + ends.get(1).get());
             c.note(c.name() + ": " + booms + " crypt(s) tapped open (wire ticks " + tapTicks + "), undead killed by "
