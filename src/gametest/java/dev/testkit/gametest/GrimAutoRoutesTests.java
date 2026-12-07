@@ -4030,7 +4030,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 if (apart) {
                     long held = ctx.computeOnClient(mc -> ((Number) ModUnderTest.staticCall(
                             "com.killer560.hub.invwalk.InventoryWalkFeature", "clicksHeld")).longValue()) - heldBefore;
-                    if (st.done() < 3 || held < 1 || st.both() != 0 || st.playerRightAfterFeature() < 1) {
+                    // Experimental Grim refuses the burst and the node digs again every other tick, so his flushed click can share one of those
+                    // ticks (only MultiBreak/RotationBreak flag, the One Tick exception); the single default burst must stay apart.
+                    if (st.done() < 3 || held < 1 || (!exp && st.both() != 0) || st.playerRightAfterFeature() < 1) {
                         bad.add("run " + run + ": want 3 or more clicks of his, each held by the mod (held " + held
                                 + ") and none in the dig's tick, one in the tick right after it (" + st.report() + ")");
                     }
