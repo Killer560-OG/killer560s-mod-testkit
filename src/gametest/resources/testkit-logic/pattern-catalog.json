@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T21:46:39",
- "modSource": "lane-tkfix-breaker-legit-1206",
- "modGitSha": "0f4113827890e8d6d35b5748292ce13a2c1becbc",
+ "generatedAt": "2026-12-06T22:08:32",
+ "modSource": "lane-blink-farblock-1206",
+ "modGitSha": "699e96f0a5f574a29cf32351b95f411de6ffa66d",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
