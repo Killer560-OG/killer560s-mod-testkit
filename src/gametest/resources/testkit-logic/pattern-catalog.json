@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T20:04:45",
- "modSource": "lane-ac-telemaze-landing-1206",
- "modGitSha": "0e4f1fe74e8443e014923b80bed46f8ec3aca340",
+ "generatedAt": "2026-12-06T20:03:37",
+ "modSource": "lane-simmap-reach-1206f",
+ "modGitSha": "71f64e6247d8c8276eb4b1010141a84caae9ba0a",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
