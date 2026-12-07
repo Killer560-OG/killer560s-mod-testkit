@@ -165,7 +165,7 @@ final class SearchCaret1119Cases {
         int hi = Integer.MIN_VALUE;
         for (int y = (int) (box[1] * k); y < (int) ((box[1] + box[3]) * k); y++) {
             for (int x = (int) (box[0] * k); x < (int) ((box[0] + box[2]) * k); x++) {
-                if (a.getRGB(x, y) != b.getRGB(x, y)) {
+                if (far(a.getRGB(x, y), b.getRGB(x, y))) {
                     int gx = (int) (x / k - box[0]);
                     lo = Math.min(lo, gx);
                     hi = Math.max(hi, gx);
@@ -173,6 +173,19 @@ final class SearchCaret1119Cases {
             }
         }
         return lo == Integer.MAX_VALUE ? null : new int[]{lo, hi};
+    }
+
+    /**
+     * The bar's fill is translucent, so the world's light behind the screen drifts it a few steps between frames (5 measured);
+     * a caret or text pixel is a step of 100 or more.
+     */
+    private static boolean far(int p, int q) {
+        for (int sh = 16; sh >= 0; sh -= 8) {
+            if (Math.abs((p >> sh & 0xFF) - (q >> sh & 0xFF)) > 24) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void realKey(UiCase c, int key, int mods) {

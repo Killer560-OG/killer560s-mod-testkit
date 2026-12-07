@@ -26,7 +26,7 @@ import java.util.Locale;
  *   <li>killer560 2026-10-14, "I should never be able to drag the map around inside of interactive map it should be
  *       fixed": a RIGHT drag (bound to Locked Door, as on his instance) and a MIDDLE drag (bound to Go + Secret) do not
  *       pan either, and their release acts as a click does; a right click runs Locked Door ("No locked doors found.");
- *       the legend has no Pan row; scroll zoom still works and the legend's Reset view row puts the view back;
+ *       the legend has no Pan row; scroll does nothing and the legend has no Reset view row;
  *       the Controls header toggles the full list;</li>
  *   <li>the legend's text/swatch boxes never overlap each other, stay inside the legend panel and the screen, and
  *       the panel does not overlap the map - collapsed and expanded, at 854x480 GUI 2 and 1920x1080 GUI 3 with
@@ -188,11 +188,11 @@ final class InteractiveMapCases {
     }
 
     private static float[] view(UiCase c, Screen s) {
-        return c.onClient(mc -> (float[]) Mod.call(s, "viewState"));
+        return c.onClient(mc -> new float[]{(Float) Mod.call(s, "ppu"), (Float) Mod.call(s, "originX"), (Float) Mod.call(s, "originY")});
     }
 
     private static String fmt(float[] v) {
-        return String.format(Locale.ROOT, "zoom %.3f pan %.1f,%.1f", v[0], v[1], v[2]);
+        return String.format(Locale.ROOT, "scale %.3f origin %.1f,%.1f", v[0], v[1], v[2]);
     }
 
     /** Screen (layout) coordinates -> window coordinates, through the factor the screen was laid out with. */
@@ -303,7 +303,7 @@ final class InteractiveMapCases {
             c.problem("the legend still lists a Pan control");
         }
 
-        // Scroll zoom moves the view (the control that the drags above could not), then the legend's Reset view row.
+        // Scroll changes nothing: the map is a fixed size, and the legend has no Reset view row.
         double[] at = toWindow(c, s, cx + dx / 2, cy);
         c.ctx().getInput().setCursorPos(at[0], at[1]);
         c.ticks(2);
@@ -311,23 +311,11 @@ final class InteractiveMapCases {
         c.ticks(3);
         float[] vz = view(c, s);
         c.note("scroll up: " + fmt(v4) + " -> " + fmt(vz));
-        if (vz[0] <= v4[0]) {
-            c.problem("scrolling did not zoom the map - the no-pan checks above may be reading a dead screen");
+        if (vz[0] != v4[0] || vz[1] != v4[1] || vz[2] != v4[2]) {
+            c.problem("scrolling changed the map's size or place: " + fmt(v4) + " -> " + fmt(vz));
         }
-        int[] reset = boxOf(c, s, "Reset view");
-        if (reset == null) {
-            c.problem("the view is moved (" + fmt(view(c, s)) + ") but the legend shows no Reset view row");
-        } else {
-            m = LogTap.mark();
-            click(c, s, 0, (reset[0] + reset[2]) / 2.0, (reset[1] + reset[3]) / 2.0);
-            float[] v5 = view(c, s);
-            c.note("Reset view clicked: " + fmt(v5));
-            if (v5[0] != 1f || v5[1] != 0f || v5[2] != 0f) {
-                c.problem("Reset view left the view at " + fmt(v5));
-            }
-            if (said(m, NOT_IN_DUNGEON)) {
-                c.problem("a left click on the legend ALSO dispatched a map Go press");
-            }
+        if (boxOf(c, s, "Reset view") != null) {
+            c.problem("the legend still lists a Reset view control");
         }
 
         // Controls header toggles the full list.

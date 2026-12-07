@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import static dev.testkit.gametest.SimKit.starred;
 
 /**
  * 1204-sim-ac-crypt: Auto Clear opens and kills a plain crypt in the room it is clearing while the tab's Crypts count is
@@ -260,11 +261,6 @@ public class SimAutoClearCryptTests implements FabricClientGameTest {
             }
         }
         return null;
-    }
-
-    private static int starred(ClientGameTestContext ctx) {
-        return ctx.computeOnClient(mc -> ((List<?>) ModUnderTest.staticCall("com.killer560.hub.mobesp.MobEspFeature",
-                "starredMobs", new Class<?>[]{Minecraft.class}, new Object[]{mc})).size());
     }
 
     /** Blocks of every prince tomb the mod's own CryptScanner reads within 40 blocks of him. */

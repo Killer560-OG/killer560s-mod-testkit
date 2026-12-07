@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import static dev.testkit.gametest.SimKit.logHas;
 
 /**
  * 855-sim-seal: no generated sim floor can be walked out of.
@@ -371,15 +372,6 @@ public class SimSealTests implements FabricClientGameTest {
     private static boolean ceiling(java.util.function.LongPredicate pass, int x, int y, int z) {
         for (int yy = y + 2; yy <= y + 40; yy++) {
             if (!pass.test(BlockPos.asLong(x, yy, z))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean logHas(long mark, String text) {
-        for (String l : LogTap.since(mark)) {
-            if (l.contains(text)) {
                 return true;
             }
         }

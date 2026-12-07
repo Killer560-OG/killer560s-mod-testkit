@@ -27,6 +27,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import static dev.testkit.gametest.SimKit.strip;
 
 /**
  * 97: the sim room picker's filters (Your routes, Size), and that a room loaded by itself has no next-room action.
@@ -376,11 +377,6 @@ public class SimRoomPickTests implements FabricClientGameTest {
             return new ArrayList<>((List<String>) ModUnderTest.call(s, "listedRooms", new Class<?>[]{},
                     new Object[]{}));
         });
-    }
-
-    private static String strip(String s) {
-        String t = net.minecraft.ChatFormatting.stripFormatting(s);
-        return t == null ? s : t;
     }
 
     // =========================================================================================== data
