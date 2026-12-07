@@ -56,6 +56,7 @@ final class InventoryCases {
         InvSort1103Cases.register(s);
         InvSortSacks1113Cases.register(s);
         InvSortGfs1116Cases.register(s);
+        InvSortGfs1202Cases.register(s);
         InvSortDump1104Cases.register(s);
         InvLoadout1104Cases.register(s);
         InvSortLook1117Cases.register(s);
