@@ -324,7 +324,8 @@ final class SoundDescCases {
     }
 
     static void presets(UiCase c) throws Exception {
-        try (AutoCloseable a = Mod.with(CLICK_CFG, "Choice", "default")) {
+        try (AutoCloseable en = Mod.with(CLICK_CFG, "Enabled", true);
+             AutoCloseable a = Mod.with(CLICK_CFG, "Choice", "default")) {
             List<?> presets = (List<?>) Mod.staticCall(CLICKS, "presets");
             c.check(presets.size() >= 4, "only " + presets.size() + " click presets");
             // Control: Default leaves vanilla's own click alone, on a mod screen.
@@ -389,7 +390,8 @@ final class SoundDescCases {
         Path source = Files.createTempFile("k560-click-", ".ogg");
         Path bad = Files.createTempFile("k560-notogg-", ".ogg");
         Path copy = null;
-        try (AutoCloseable a = Mod.with(CLICK_CFG, "Choice", "default")) {
+        try (AutoCloseable en = Mod.with(CLICK_CFG, "Enabled", true);
+             AutoCloseable a = Mod.with(CLICK_CFG, "Choice", "default")) {
             // A real bundled preset is the one valid .ogg we have: take it out of the running jar.
             try (var in = Mod.cls("clicksound.ClickSounds").getResourceAsStream("/assets/killer560smod/sounds/click_pop.ogg")) {
                 c.check(in != null, "the bundled click_pop.ogg is not in the jar");
