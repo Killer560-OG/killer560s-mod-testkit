@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.LeverBlock;
 
 import java.util.List;
 import java.util.Locale;
+import static dev.testkit.gametest.SimKit.cheat;
 
 /**
  * 419/420: Secret Aura clicking a lever BEHIND the player (killer560s-mod, cheat build). The aura picks the nearest
@@ -46,14 +47,6 @@ public class BehindAuraTests implements FabricClientGameTest {
 
     private interface Runner {
         void run(ClientGameTestContext ctx, String name, java.util.function.BiConsumer<TestServer, Scenario> build, java.util.function.BiConsumer<TestServer, Scenario> body);
-    }
-
-    private static boolean cheat() {
-        try {
-            return Class.forName("com.killer560.hub.BuildVariant").getField("CHEAT_FEATURES_ENABLED").getBoolean(null);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("no BuildVariant in the mod under test", e);
-        }
     }
 
     private void secretAuraLever(ClientGameTestContext ctx, String name, int baseX, boolean behind, Boolean noRotate) {

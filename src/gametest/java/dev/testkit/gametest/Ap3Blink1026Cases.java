@@ -12,6 +12,7 @@ import static dev.testkit.gametest.Ap3RuntimeTests.LANE_X0;
 import static dev.testkit.gametest.Ap3RuntimeTests.node;
 import static dev.testkit.gametest.Ap3RuntimeTests.onClient;
 import static dev.testkit.gametest.Ap3RuntimeTests.set;
+import static dev.testkit.gametest.SimKit.logSince;
 
 /**
  * mod ap3-blink-1026 - AP3's Blink Charge and Blink Release nodes, in the 63-ap3 session's lanes (cheat jar, GrimAC on;
@@ -333,6 +334,8 @@ final class Ap3Blink1026Cases {
         c.check(max != null, "the jar has no BlinkCharge.HYPIXEL_MAX_TICKS: a 20-tick charge banks 20 on Hypixel, where "
                 + "it is pulled back (before blinkbreak-1205)");
         hypLimit = ((Number) max).intValue();
+        c.check(hypLimit == 19, "Hypixel banks " + hypLimit + ": a full shot there is " + (hypLimit + 1)
+                + " move packets, not 20 (before blink20b-1206 it banked 18)");
         onClient(c.ctx(), mc -> {
             Mod.setField(CHARGE, "hypixelForTest", Boolean.TRUE);
             return null;
@@ -740,13 +743,4 @@ final class Ap3Blink1026Cases {
         return n == null ? "none" : String.valueOf(Ap3RuntimeTests.field(n, "type"));
     }
 
-    private static List<String> logSince(long mark, String needle) {
-        List<String> out = new ArrayList<>();
-        for (String l : LogTap.since(mark)) {
-            if (l.contains(needle)) {
-                out.add(l);
-            }
-        }
-        return out;
-    }
 }

@@ -57,7 +57,9 @@ final class ModuleAloneCases {
         }
         List<String> ids = new ArrayList<>(installed.getAsJsonObject("modules").keySet());
         ids.removeAll(List.of("core", "legacy"));
-        if (installed.get("full").getAsBoolean() || installed.getAsJsonObject("modules").size() < 2) {
+        ids.removeIf(id -> id.startsWith("lib-")); // libraries have no entry class
+        var mods = installed.getAsJsonObject("modules");
+        if (installed.get("full").getAsBoolean() || mods.size() < 2 || ids.isEmpty() && !mods.has("legacy")) {
             Scenario.skipped(NAME, "needs a jar built with -Pmodules=<ids> that is more than core");
             return;
         }

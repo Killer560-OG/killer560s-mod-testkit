@@ -154,7 +154,8 @@ final class AhPriceButtonsCases {
         c.ctx().runOnClient(mc -> Mod.call(Mod.cfg(CFG), "setPriceButtonsEnabled", on));
     }
 
-    static void setup(Session c, MenuKit.Cfg cfg, boolean reskin) {
+    /** False when this machine's OS clipboard cannot be written: the case then has nothing to read. */
+    static boolean setup(Session c, MenuKit.Cfg cfg, boolean reskin) {
         setButtons(c, true);
         cfg.set(CFG, "CopierUndercut", 1L).set("auction.AuctionConfig", "AhEnabled", reskin);
         c.ctx().runOnClient(mc -> {
@@ -163,6 +164,15 @@ final class AhPriceButtonsCases {
             Mod.staticCall(BUTTONS, "resetForTest");
             mc.keyboardHandler.setClipboard("before");
         });
+        for (int i = 0; i < 10 && !"before".equals(clip(c)); i++) {
+            c.ctx().waitTicks(2);
+            c.ctx().runOnClient(mc -> mc.keyboardHandler.setClipboard("before"));
+        }
+        if ("before".equals(clip(c))) {
+            return true;
+        }
+        c.note("the OS clipboard cannot be written on this machine (read back \"" + clip(c) + "\"): nothing checked");
+        return false;
     }
 
     static void restore(Session c, boolean gate, String oldClip, boolean buttons) {
@@ -192,7 +202,9 @@ final class AhPriceButtonsCases {
         String oldClip = clip(c);
         boolean buttons = buttonsRaw(c);
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c); PriceTooltipCases.Fake fake = PriceTooltipCases.loadPrices(c, cfg)) {
-            setup(c, cfg, false);
+            if (!setup(c, cfg, false)) {
+                return;
+            }
             Object[] m = Flip1101MenuCases.seedMarket(c, 1, true);
             c.check(m != null, "no plain item with a BIN in the fixture");
             if (m == null) {
@@ -279,7 +291,9 @@ final class AhPriceButtonsCases {
         String oldClip = clip(c);
         boolean buttons = buttonsRaw(c);
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c); PriceTooltipCases.Fake fake = PriceTooltipCases.loadPrices(c, cfg)) {
-            setup(c, cfg, true);
+            if (!setup(c, cfg, true)) {
+                return;
+            }
             Flip1101MenuCases.seedMarket(c, 1, true);
             AuctionHouseCases.show(c, createMenu(PriceTooltipCases.HYPERION_BUILT, "§dHyperion", 1), "CREATE");
             c.ctx().waitTicks(10);
@@ -363,7 +377,9 @@ final class AhPriceButtonsCases {
         String oldClip = clip(c);
         boolean buttons = buttonsRaw(c);
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c); PriceTooltipCases.Fake fake = PriceTooltipCases.loadPrices(c, cfg)) {
-            setup(c, cfg, false);
+            if (!setup(c, cfg, false)) {
+                return;
+            }
             Object[] m = Flip1101MenuCases.seedMarket(c, 1, true);
             c.check(m != null, "no plain item with a BIN in the fixture");
             if (m == null) {
@@ -451,7 +467,9 @@ final class AhPriceButtonsCases {
         String oldClip = clip(c);
         boolean buttons = buttonsRaw(c);
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
-            setup(c, cfg, false);
+            if (!setup(c, cfg, false)) {
+                return;
+            }
             setButtons(c, false);
             show(c, createMenu(UNLISTED, "§fUnlisted Thing", 1));
             c.check(vanillaRects(c).isEmpty(), "buttons drawn with the switch off: " + vanillaRects(c));

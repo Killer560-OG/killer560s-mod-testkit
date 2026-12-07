@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import static dev.testkit.gametest.SimKit.inv;
 
 /**
  * 531-538 sim-fairy-door: Wither Doors' Fairy Door (mod fairy-door, 2026-10-07). killer560: "For wither doors it should
@@ -924,20 +925,6 @@ public class SimFairyDoorTests implements FabricClientGameTest {
             sb.append(i == 0 ? "" : ",").append(String.format(Locale.US, "%.1f", b[i]));
         }
         return sb.append(")").toString();
-    }
-
-    private static Object inv(Object target, String method, Object... args) {
-        try {
-            for (Method m : target.getClass().getDeclaredMethods()) {
-                if (m.getName().equals(method) && m.getParameterCount() == args.length) {
-                    m.setAccessible(true);
-                    return m.invoke(target, args);
-                }
-            }
-            throw new AssertionError("no method " + method + "/" + args.length + " on " + target.getClass().getName());
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("could not call " + method, e);
-        }
     }
 
     private static boolean staticBool(String cls, String field) {
