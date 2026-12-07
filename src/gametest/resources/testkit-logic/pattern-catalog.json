@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T20:03:37",
- "modSource": "lane-simmap-reach-1206f",
- "modGitSha": "71f64e6247d8c8276eb4b1010141a84caae9ba0a",
+ "generatedAt": "2026-12-06T20:14:59",
+ "modSource": "lane-awaitclick-useclick-1206",
+ "modGitSha": "b56f9596dba0e41f03620c656a460fb611c00ae2",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
