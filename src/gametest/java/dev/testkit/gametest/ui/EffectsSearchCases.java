@@ -40,7 +40,7 @@ final class EffectsSearchCases {
 
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
             "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry",
-            "1205-modules-activities", "1205-modules-autohooks"};
+            "1205-modules-activities", "1205-modules-autohooks", "1206-modules-libdungeon"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -809,6 +809,85 @@ final class EffectsSearchCases {
         c.check("false | true/true/true/false/Auto Water/Auto Water | false/false".equals(got),
                 "a marked auto puzzle did not read through the registry as itself: " + got);
         c.note("activities: 18 ids registered and idle; a Water mark read as autopuzzles + autopuzzles.water only (" + got + ")");
+    }
+
+    /** 1206-modules-libdungeon (mod libdungeon-1206): the dungeon library's hooks are answered by the features the way
+     *  they answer themselves: the map's rooms through DungeonModel, the Leap Order's class picks (a pick set through
+     *  ClassOverrides lands in its file), the sim's floor height, the Chunk Cache and Wither Dragons' settings. */
+    static void modulesLibDungeon(UiCase c) {
+        final String model = "dungeon.DungeonModel";
+        if (!Mod.has(model) || !Mod.has("livemap.LiveMapRooms")) {
+            c.skipCase(!Mod.has(model) ? "the jar has no dungeon library (before libdungeon-1206)"
+                    : "the jar has no features (a library-only jar)");
+            return;
+        }
+        Object rooms = Mod.field(model, "rooms");
+        c.check(rooms != null && rooms.getClass().getName().endsWith("livemap.LiveMapRooms"), "DungeonModel's rooms are not the map's: " + rooms);
+        final String lm = "livemap.LiveMapFeature";
+        String differs = c.onClient(mc -> {
+            StringBuilder sb = new StringBuilder();
+            for (String q : List.of("isInBoss", "currentRoomIndex", "currentRoomEntry", "currentRoomClayAndRotation",
+                    "resetGeneration", "hasRoomStates", "currentRoomType", "identifiedRoomsWithRotation")) {
+                Object a = Mod.staticCall(model, q);
+                Object b = Mod.staticCall(lm, q);
+                boolean same = a instanceof List<?> la && b instanceof List<?> lb ? la.size() == lb.size() : java.util.Objects.deepEquals(a, b);
+                if (!same) {
+                    sb.append(q).append(' ').append(a).append('/').append(b).append("; ");
+                }
+            }
+            for (int idx : new int[]{0, 12, 60, 120}) {
+                if (!java.util.Arrays.equals((int[]) Mod.staticCall(model, "roomWorldBounds", idx), (int[]) Mod.staticCall(lm, "roomWorldBounds", idx))
+                        || !java.util.Objects.equals(Mod.staticCall(model, "roomEntryAt", idx), Mod.staticCall(lm, "roomEntryAt", idx))
+                        || !java.util.Objects.equals(Mod.staticCall(model, "isRoomCleared", idx), Mod.staticCall(lm, "isRoomCleared", idx))) {
+                    sb.append("cell ").append(idx).append("; ");
+                }
+            }
+            if (mc.player != null && !java.util.Objects.equals(Mod.staticCall(model, "roomNameAt", mc.player.getX(), mc.player.getZ()),
+                    Mod.staticCall(lm, "roomNameAt", mc.player.getX(), mc.player.getZ()))) {
+                sb.append("roomNameAt; ");
+            }
+            return sb.toString();
+        });
+        c.check(differs.isEmpty(), "DungeonModel answers differently from the map: " + differs);
+
+        // A class pick goes through the library's store into the Leap Order's data, and back out.
+        final String ign = "Zz1206Lib";
+        String picks = c.onClient(mc -> {
+            Object cfg = Mod.staticCall("leapmenu.LeapMenuConfig", "getInstance");
+            Object mage = Mod.enumValue("dungeonclass.DungeonClass", "MAGE");
+            Object stored = Mod.staticCall("dungeonclass.ClassOverrides", "set", ign, mage);
+            Object inFile = Mod.call(cfg, "pickOf", ign);
+            Object seen = Mod.staticCall("leapmenu.PartyTracker", "classOf", ign);
+            Object cleared = Mod.staticCall("dungeonclass.ClassOverrides", "clear", ign);
+            return stored + " " + inFile + " " + seen + " " + cleared + " " + Mod.call(cfg, "hasPick", ign)
+                    + " " + Mod.staticCall("dungeonclass.ClassOverrides", "store").getClass().getSimpleName();
+        });
+        c.check("true MAGE MAGE true false LeapPartyStore".equals(picks), "a class pick did not go through the Leap Order's data: " + picks);
+
+        String rest = c.onClient(mc -> {
+            StringBuilder sb = new StringBuilder();
+            Object off = Mod.staticCall("roomsim.SimAltitude", "offset");
+            Object lib = Mod.staticCall("secrets.DungeonState", "simYOffset");
+            sb.append(off.equals(lib) ? "height ok" : "height " + off + "/" + lib);
+            net.minecraft.core.BlockPos near = mc.player == null ? net.minecraft.core.BlockPos.ZERO : mc.player.blockPosition();
+            net.minecraft.core.BlockPos far = near.offset(100000, 0, 100000);
+            boolean chunks = mc.level != null
+                    && Mod.staticCall("util.CachedChunks", "isLoadedOrCached", mc.level, near).equals(Mod.staticCall("chunkcache.ChunkCacheManager", "isLoadedOrCached", mc.level, near))
+                    && Mod.staticCall("util.CachedChunks", "isLoadedOrCached", mc.level, far).equals(Mod.staticCall("chunkcache.ChunkCacheManager", "isLoadedOrCached", mc.level, far))
+                    && Boolean.TRUE.equals(Mod.staticCall("util.CachedChunks", "isLoadedOrCached", mc.level, near));
+            sb.append(chunks ? " | chunks ok" : " | chunks differ");
+            Object dcfg = Mod.staticCall("witherdragons.WitherDragonsConfig", "getInstance");
+            Object override = ((java.util.function.Supplier<?>) Mod.field("witherdragons.P5State", "classOverride")).get();
+            Object want = Mod.field(Mod.call(dcfg, "getClassOverride"), "clazz");
+            boolean type = ((java.util.function.BooleanSupplier) Mod.field("witherdragons.WitherDragon", "typeNames")).getAsBoolean();
+            sb.append(java.util.Objects.equals(override, want) && type == "TYPE".equals(String.valueOf(Mod.call(dcfg, "getNameStyle")))
+                    ? " | dragons ok" : " | dragons " + override + "/" + want + " " + type);
+            Object sim = ((java.util.function.Function<String, ?>) Mod.field("leapmenu.PartyTracker", "simClass")).apply(ign);
+            sb.append(sim == null ? " | sim ok" : " | sim " + sim);
+            return sb.toString();
+        });
+        c.check("height ok | chunks ok | dragons ok | sim ok".equals(rest), "a library hook does not answer as its feature does: " + rest);
+        c.note("libdungeon: " + picks + " | " + rest);
     }
 
     /** 1205-modules-autohooks (mod modsplit-3c-1205): core's automation hooks are answered by the features (etherwarp rays,
