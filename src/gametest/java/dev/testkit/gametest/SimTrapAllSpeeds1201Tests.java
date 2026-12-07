@@ -354,6 +354,19 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
                              Object frame, List<Object> ns, boolean outside) {
         String id = tag + " " + p.key() + " speed " + speed;
         SimTrapPrePlan1130Tests.setSpeed(ctx, speed);
+        // A Just Cleared route runs in a cleared room: a sim mob standing on the path pushes him off the planned walk.
+        int mobs = ctx.computeOnClient(mc -> {
+            int n = (Integer) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimMobs", "spawnedCount");
+            if (n > 0) {
+                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimMobs", "clear",
+                        new Class<?>[]{net.minecraft.client.Minecraft.class}, new Object[]{mc});
+            }
+            return n;
+        });
+        if (mobs > 0) {
+            System.out.println("[" + NAME + "] " + id + ": removed " + mobs + " sim mob(s) from the cleared room");
+            ctx.waitTicks(3);
+        }
         boolean started;
         long mark;
         if (p.warp) {
