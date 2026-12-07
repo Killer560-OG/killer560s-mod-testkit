@@ -3542,12 +3542,12 @@
    "expr": "\"^(?:\\\\[[A-Za-z+]{1,12}] )?([A-Za-z0-9_]{1,16}) joined the party\\\\.$\""
   },
   {
-   "id": "enchantcolors.EnchantColorsFeature#WHITESPACE_RUN",
-   "cls": "enchantcolors.EnchantColorsFeature",
+   "id": "enchantcolors.EnchantNames#WHITESPACE_RUN",
+   "cls": "enchantcolors.EnchantNames",
    "field": "WHITESPACE_RUN",
    "index": null,
-   "file": "src/main/java/com/killer560/hub/enchantcolors/EnchantColorsFeature.java",
-   "line": 32,
+   "file": "src/main/java/com/killer560/hub/enchantcolors/EnchantNames.java",
+   "line": 12,
    "regex": "\\s+",
    "flags": null,
    "kind": "field",

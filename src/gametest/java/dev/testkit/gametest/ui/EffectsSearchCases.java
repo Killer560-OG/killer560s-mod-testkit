@@ -40,7 +40,8 @@ final class EffectsSearchCases {
 
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
             "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry",
-            "1205-modules-activities", "1205-modules-autohooks", "1206-modules-libdungeon", "1206-modules-libitems"};
+            "1205-modules-activities", "1205-modules-autohooks", "1206-modules-libdungeon", "1206-modules-libitems",
+            "1206-modules-libsocial"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -809,6 +810,57 @@ final class EffectsSearchCases {
         c.check("false | true/true/true/false/Auto Water/Auto Water | false/false".equals(got),
                 "a marked auto puzzle did not read through the registry as itself: " + got);
         c.note("activities: 18 ids registered and idle; a Water mark read as autopuzzles + autopuzzles.water only (" + got + ")");
+    }
+
+    /** 1206-modules-libsocial (mod libsocial-1206): the social library's hooks answer as their features do: the relay's
+     *  room wishes (Song Tag, Team Melody / Party Inner Loop, Crystal Hollows sharing), the sim guest test, the lobby hello
+     *  (Mod Tag's variant and sharing), a relay data packet for another key left to the listeners, and a Mod Chat line
+     *  reaching Party Commands' and Auto Meow's readers. */
+    static void modulesLibSocial(UiCase c) {
+        if (!Mod.has("LegacySocialHooks")) {
+            c.skipCase("the jar has no social library (before libsocial-1206)");
+            return;
+        }
+        String r = c.onClient(mc -> {
+            StringBuilder bad = new StringBuilder();
+            Object tag = Mod.cfg("spotify.SongShareConfig");
+            boolean songs = Boolean.TRUE.equals(Mod.call(tag, "isShareSong")) || Boolean.TRUE.equals(Mod.call(tag, "isShowOthers"));
+            if (((java.util.function.BooleanSupplier) Mod.field("modchat.ModChatFeature", "songs")).getAsBoolean() != songs) bad.append(" songs");
+            boolean party = Boolean.TRUE.equals(Mod.call(Mod.cfg("melody.MelodyHudConfig"), "isShareProgress"))
+                    || Boolean.TRUE.equals(Mod.staticCall("autosecret.PartyLoop", "on"));
+            if (((java.util.function.BooleanSupplier) Mod.field("modchat.ModChatFeature", "partyRoomData")).getAsBoolean() != party) bad.append(" party");
+            boolean lobby = Boolean.TRUE.equals(Mod.staticCall("mining.chmap.ChShare", "wantsLobbyRoom"));
+            if (((java.util.function.BooleanSupplier) Mod.field("util.MiningHooks", "wantsLobbyRoom")).getAsBoolean() != lobby) bad.append(" lobby");
+            @SuppressWarnings("unchecked")
+            java.util.function.Predicate<Object> guest = (java.util.function.Predicate<Object>) Mod.field("relay.HypixelLocation", "simGuest");
+            if (guest.test(mc) != Boolean.TRUE.equals(Mod.staticCall("roomsim.SimState", "isGuest", mc))) bad.append(" guest");
+            Object hello = ((java.util.function.Supplier<?>) Mod.field("relay.RelayTap", "hello")).get();
+            String want = "hello/" + Mod.staticCall("modusers.ModUserConfig", "ownVariant");
+            String got = hello == null ? "null" : String.valueOf(Mod.call(Mod.call(hello, "get", "type"), "getAsString")) + "/"
+                    + Mod.call(Mod.call(hello, "get", "variant"), "getAsString");
+            if (!want.equals(got)) bad.append(" hello ").append(got);
+            if (takeData("dg.v1.test")) bad.append(" data-taken");
+            return bad.length() == 0 ? "ok songs=" + songs + " party=" + party + " lobby=" + lobby + " hello=" + got : "BAD" + bad;
+        });
+        c.check(r.startsWith("ok"), "a social library hook does not answer as its feature does: " + r);
+        // A Mod Chat line goes to Auto Meow's reader: a meow from a party member is answered (or not) as before.
+        String meow = c.onClient(mc -> {
+            java.util.function.BiConsumer<String, String> lines = (java.util.function.BiConsumer<String, String>) Mod.field("modchat.ModChatFeature", "lineListeners");
+            return lines.getClass().getName().contains("LegacySocialHooks") ? "legacy" : lines.getClass().getName();
+        });
+        c.check("legacy".equals(meow), "the Mod Chat line readers are not set by legacy: " + meow);
+        c.note("libsocial: " + r);
+    }
+
+    /** RelayClient.uuidData.take for a packet of {@code key} with no value, through its public interface (the hook is a lambda). */
+    static boolean takeData(String key) {
+        try {
+            Object hook = Mod.field("relay.RelayClient", "uuidData");
+            return (Boolean) Mod.cls("relay.RelayClient$UuidData").getMethod("take", String.class, String.class, String.class,
+                    com.google.gson.JsonElement.class).invoke(hook, "Someone", "uuid", key, null);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("RelayClient.uuidData.take: " + e, e);
+        }
     }
 
     /** 1206-modules-libitems (mod libitems-1206): the item library's hooks answer as their features do: the item browser's
