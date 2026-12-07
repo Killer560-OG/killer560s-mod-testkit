@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-07T10:33:53",
- "modSource": "lane-quiz-1tick-1206",
- "modGitSha": "4e85ad4cbe1b66d3aef661c7cbb98166b91c6543",
+ "generatedAt": "2026-12-07T10:47:11",
+ "modSource": "lane-leapcore-1202",
+ "modGitSha": "582c4fbf53eca4f29883696141a910bdda8239be",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
