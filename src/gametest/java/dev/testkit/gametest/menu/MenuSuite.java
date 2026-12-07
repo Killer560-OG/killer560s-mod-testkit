@@ -228,6 +228,7 @@ public class MenuSuite implements FabricClientGameTest {
                     LeapTickCases.register(s); // 1106-leaptick-*: tick timers over the leap menu
                     LeapHudCases.register(s); // 1108-leaphud-lag: Performance HUD over the leap menu
                     LeapBatchMenuCases.register(s); // 821-825: leap-menu batch 2026-10-11 (heads, map, delay, carried, freeze)
+                    LeapCoreMenuCases.register(s); // 1202-menu-leap-core: Show Who Is In Core (leapcore-1202)
                     LeapRunMemoryCases.register(s); // 829-834: how long class picks and pins last, 2026-10-12
                     LeapPartyChangeCases.register(s); // 1102-menu-leaporder-*: party change slots + own class, 2026-11-02
                     LeapOwnClass1118Cases.register(s); // 1118-menu-leaporder-ownclass-*: own class sticks until you leave the party
