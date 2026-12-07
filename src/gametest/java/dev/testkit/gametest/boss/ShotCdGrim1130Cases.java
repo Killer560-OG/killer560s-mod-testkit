@@ -34,11 +34,12 @@ final class ShotCdGrim1130Cases {
     }
 
     static void register(Session s) {
-        if (!Mod.isCheat()) {
-            return; // the puzzle autos are cheat build only
-        }
         for (String act : new String[]{"use", "swap", "tp", "move", "again"}) {
-            s.test("1130-same-shotcd-" + act, c -> run(c, act)); // 1130-same-shotcd-use, 1130-same-shotcd-swap, 1130-same-shotcd-tp, 1130-same-shotcd-move, 1130-same-shotcd-again
+            if (Mod.isCheat()) {
+                s.test("1130-same-shotcd-" + act, c -> run(c, act)); // 1130-same-shotcd-use, 1130-same-shotcd-swap, 1130-same-shotcd-tp, 1130-same-shotcd-move, 1130-same-shotcd-again
+            } else {
+                s.shelved("1130-same-shotcd-" + act, "the puzzle autos are cheat build only", c -> run(c, act));
+            }
         }
     }
 
