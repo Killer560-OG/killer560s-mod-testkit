@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T21:43:47",
- "modSource": "lane-tkfix-searchcaret-1206",
- "modGitSha": "1d580ac475b62ae877c13c8b3c58fcc8d28cc7f6",
+ "generatedAt": "2026-12-06T21:50:19",
+ "modSource": "lane-autocrypt-redo-1206",
+ "modGitSha": "723901f93b1b81c3655fd88dd77bc408d7ca1e18",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
