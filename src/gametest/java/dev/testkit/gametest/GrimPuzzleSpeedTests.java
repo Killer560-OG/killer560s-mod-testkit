@@ -13,6 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import static dev.testkit.gametest.SimKit.direction;
 
 /**
  * {@code 1016-grim-puzzle-speed} (mod branch puzzles-speed-1016): the two packet patterns the speed round added, against
@@ -274,12 +275,4 @@ public class GrimPuzzleSpeedTests implements FabricClientGameTest {
                 });
     }
 
-    private static float[] direction(LocalPlayer p, Vec3 to, double eyeHeight) {
-        double dx = to.x - p.getX();
-        double dy = to.y - (p.getY() + eyeHeight);
-        double dz = to.z - p.getZ();
-        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-        float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
-        return new float[]{yaw, pitch};
-    }
 }

@@ -38,6 +38,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
+import static dev.testkit.gametest.SimKit.strip;
+import static dev.testkit.gametest.SimKit.waitFor;
 
 /**
  * 96-ar-*: Auto Routes in the dungeon sim, judged on what HAPPENED - where he ended up, the packets that went out on
@@ -151,6 +153,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1015-batpresent", "96-ar-1015-batseek",
             // batnode-nobat-1129: a secret bat Hypixel removes alive after our hit is the kill; a counted, gone bat is no wait
             "96-ar-1129-batvanish", "96-ar-1129-batgone",
+            // awaitbat-1202: a bat meeting an await does not leave a chest Secret Aura picked; no wait when none is pending
+            "96-ar-1202-awaitbat-race", "96-ar-1202-awaitbat-batonly", "96-ar-1202-awaitbat-nopending",
             // crypt-aim (2026-10-15): a Spirit Sceptre crypt node aims at each crypt mob, two uses each
             "96-ar-1015-cryptaim",
             // arweapon-both-1201: Crypt Weapon Both picks the Hyperion in its blast, the sceptre outside it or at low mana
@@ -439,6 +443,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1015-batseek" -> caseBatSeek(ctx);
                         case "96-ar-1129-batvanish" -> caseBatVanish(ctx, true);
                         case "96-ar-1129-batgone" -> caseBatVanish(ctx, false);
+                        case "96-ar-1202-awaitbat-race" -> caseAwaitBat(ctx, true);
+                        case "96-ar-1202-awaitbat-batonly", "96-ar-1202-awaitbat-nopending" -> caseAwaitBat(ctx, false);
                         case "96-ar-1017-bridges" -> caseBridges(ctx);
                         case "1018-ar-keyspot-empty" -> caseKeySpotEmpty(ctx);
                         case "1122-ar-steporder" -> caseStepOrder(ctx);
@@ -4846,6 +4852,111 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         println("recorded: " + use);
     }
 
+    /**
+     * awaitbat-1202 (his Pipes #13, 2026-12-02): an await:1 on a node whose secret Secret Aura has picked (its click held
+     * while the body turns) was met by a bat spawning the tick after, and the route warped off before the click went.
+     * race: the aura has the chest picked but sneak-paused when the bat meets the await; the chest's click must be
+     * counted BEFORE the await is met. Otherwise (bat only / nothing pending): no chest in the room, the bat meets the
+     * await within 3 ticks - no wait is added when nothing is pending.
+     */
+    private void caseAwaitBat(ClientGameTestContext ctx, boolean race) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        clearSecretBats(ctx);
+        try {
+            writeRoute(ctx, List.of(handUse(12, 12, 0f, 80f, true, 1)));
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            check(arm(ctx, 12, 12, 0f, 80f), "the route did not start");
+            ctx.waitTicks(5);
+            // The aura goes on and the chest appears only now, behind the stand, so its click is not answered before the
+            // route starts and has to turn the body first (the aura's "click held" line).
+            long m = LogTap.mark();
+            ctx.runOnClient(mc -> {
+                Object cfg = ModUnderTest.config(CHEAT_CFG);
+                ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
+                ModUnderTest.set(cfg, "setAuraChests", true);
+                ModUnderTest.set(cfg, "setAuraCooldownMs", 100);
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig"), "setEnabled", true);
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig"), "setAuto", true);
+            });
+            boolean spawned = false;
+            if (race) {
+                // Sneak-paused (not seen before 'active': a gated aura logs nothing): the aura keeps the chest picked and in
+                // reach while its click waits, so the bat always meets the await first. No tick race in the test.
+                for (int i = 0; i < 60 && !logHas(m, "[SecretAura] active"); i++) {
+                    ctx.waitTicks(1);
+                }
+                check(logHas(m, "[SecretAura] active"), "premise: Secret Aura never became active");
+                ctx.runOnClient(mc -> {
+                    Object cfg = ModUnderTest.config(CHEAT_CFG);
+                    ModUnderTest.set(cfg, "setAuraPauseWhileSneaking", true);
+                    ModUnderTest.set(cfg, "setAuraNoRotate", true);
+                });
+                ctx.getInput().holdKey(o -> o.keyShift);
+                ctx.waitTicks(3);
+                setBlocks(ctx, Map.of(new int[]{12, F, 11}, Blocks.CHEST.defaultBlockState()));
+                ctx.waitTicks(3);
+                check(!logHas(m, "secret signal: chest"), "premise: the sneak-paused aura clicked the chest");
+                check(!logHas(m, "secrets met"), "premise: the await was met before the bat");
+                Object taking = ctx.computeOnClient(mc -> ModUnderTest.staticCall(
+                        "com.killer560.hub.cheatutils.SecretAuraFeature", "takingInReach",
+                        new Class<?>[]{Minecraft.class, boolean.class}, new Object[]{mc, false}));
+                check(taking != null, "premise: Secret Aura has no secret picked in reach while sneak-paused");
+                spawnBatAt(ctx, 12, F - 1, 17);
+                spawned = true;
+            }
+            boolean sneaking = race;
+            int sinceBat = -1;
+            for (int i = 0; i < 80 && !logHas(m, "secrets met"); i++) {
+                if (sneaking && logHas(m, "holding up to")) {
+                    // The hold began: let the aura's click go inside it.
+                    ctx.getInput().releaseKey(o -> o.keyShift);
+                    sneaking = false;
+                }
+                if (!spawned && (race || i >= 6)) {
+                    spawnBatAt(ctx, 12, F - 1, 17);
+                    spawned = true;
+                }
+                if (spawned) {
+                    sinceBat++;
+                }
+                ctx.waitTicks(1);
+            }
+            ctx.waitTicks(3);
+            for (String l : LogTap.since(m)) {
+                if (l.contains("[AutoRoutes]") || l.contains("[SecretAura]") || l.contains("click held")) {
+                    println("awaitbat log: " + l);
+                }
+            }
+            check(spawned, race ? "premise: Secret Aura never held a click on the chest (no 'click held' line)"
+                    : "the bat was never spawned");
+            int met = logIndex(m, "secrets met");
+            check(met >= 0, "the await was never met");
+            if (race) {
+                int chest = logIndex(m, "secret signal: chest");
+                check(chest >= 0 && chest < met, "the await was met before the aura's chest click was counted (chest line "
+                        + chest + ", met line " + met + ") - the route would have left the chest");
+            } else {
+                println("awaitbat: met " + sinceBat + " tick(s) after the bat spawned");
+                check(sinceBat <= 3, "a bat-only await with nothing pending took " + sinceBat + " ticks to be met");
+                check(!logHas(m, "holding up to"), "the await held with no secret pending");
+            }
+        } finally {
+            ctx.runOnClient(mc -> {
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraCooldownMs", 150);
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraPauseWhileSneaking", true);
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraNoRotate", false);
+                ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled");
+                ModUnderTest.turnOff("com.killer560.hub.autoclosechest.AutoCloseChestConfig", "setEnabled");
+            });
+            ctx.getInput().releaseKey(o -> o.keyShift);
+            stopRoute(ctx);
+            clearSecretBats(ctx);
+            setBlocks(ctx, Map.of(new int[]{12, F, 11}, Blocks.AIR.defaultBlockState()));
+        }
+    }
+
     /** One await sub-run: arm the start node at (12,12), fire {@code event}, and say whether its await:1 was met. */
     private static String awaitRun(ClientGameTestContext ctx, String label, boolean expect, Runnable event) {
         ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
@@ -7947,16 +8058,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
     // ============================================================================================ helpers
 
-    private static boolean waitFor(ClientGameTestContext ctx, int ticks, Supplier<Boolean> cond) {
-        for (int i = 0; i < ticks; i++) {
-            if (cond.get()) {
-                return true;
-            }
-            ctx.waitTicks(1);
-        }
-        return cond.get();
-    }
-
     private static boolean logHas(long mark, String text) {
         return logIndex(mark, text) >= 0;
     }
@@ -7993,11 +8094,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         if (!ok) {
             throw new AssertionError(what);
         }
-    }
-
-    private static String strip(String s) {
-        String t = net.minecraft.ChatFormatting.stripFormatting(s);
-        return t == null ? s : t;
     }
 
     private static void println(String s) {
