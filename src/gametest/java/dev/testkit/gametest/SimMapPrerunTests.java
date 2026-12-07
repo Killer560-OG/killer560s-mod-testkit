@@ -528,7 +528,7 @@ public class SimMapPrerunTests implements FabricClientGameTest {
     private static List<Object[]> hudTexts(Minecraft mc) {
         Object element = Mod.staticCall("hud.HudElementRegistry", "byId", "live_map");
         try {
-            Mod.staticCall("livemap.LiveMapFeature$LiveMapHudElement", "invalidateDrawCache");
+            Mod.staticCall((Mod.has("livemap.LiveMapHudElement") ? "livemap.LiveMapHudElement" : "livemap.LiveMapFeature$LiveMapHudElement"), "invalidateDrawCache");
         } catch (AssertionError old) {
             // no cache on this jar
         }
