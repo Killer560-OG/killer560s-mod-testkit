@@ -823,6 +823,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1115-armaster-mimic-skip", GrimAutoRoutesTests::caseArmasterMimicSkip); // armaster-1115
             s.test("62-argrim-1115-armaster-save", GrimAutoRoutesTests::caseArmasterSave); // armaster-1115
             s.test("62-argrim-1017-mimicaim", GrimAutoRoutesTests::caseMimicAim); // ar-bridges-bat-1017
+            s.test("62-argrim-1206-mimic-noroutes", GrimAutoRoutesTests::caseMimicNoRoutes); // archmimic-1206
             s.test("62-argrim-autoclear", GrimAutoRoutesTests::caseAutoClear);
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
             s.test("62-argrim-1020-acbat", GrimAutoRoutesTests::caseAutoClearBat); // ac-1020
@@ -9847,6 +9848,69 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setKillMimic", new Class<?>[]{enumClass("KillMimic")},
                         new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$KillMimic", "OFF")});
                 ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setMimicTimeoutTicks", timeout0);
+            });
+        }
+    }
+
+    /** archmimic-1206: Auto Clear on, Auto Routes OFF, his click on a trapped chest: Kill Mimic still uses the Hyperion. */
+    private static void caseMimicNoRoutes(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        String acCfg = "com.killer560.hub.autoclear.AutoClearConfig";
+        ctx.runOnClient(mc -> {
+            ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setKillMimic", new Class<?>[]{enumClass("KillMimic")},
+                    new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$KillMimic", "HYPERION")});
+            ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setEnabled", false);
+            ModUnderTest.set(ModUnderTest.config(acCfg), "setEnabled", true);
+        });
+        try {
+            setBlocks(ctx, Map.of(new int[]{13, F, 22}, "minecraft:trapped_chest"));
+            tpRel(ctx, 14.5, 20.5, 0f, 0f);
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> {
+                BlockPos chest = real(ModUnderTest.staticCall(FRAME, "current"), 13, F, 22);
+                Vec3 eye = mc.player.getEyePosition();
+                Vec3 at = new Vec3(chest.getX() + 0.5, chest.getY() + 0.5, chest.getZ() + 0.5);
+                double dx = at.x - eye.x;
+                double dy = at.y - eye.y;
+                double dz = at.z - eye.z;
+                mc.player.setYRot((float) -Math.toDegrees(Math.atan2(dx, dz)));
+                mc.player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
+            });
+            ctx.waitTicks(3);
+            long m = LogTap.mark();
+            startSampling(ctx);
+            ctx.runOnClient(mc -> {
+                BlockPos chest = real(ModUnderTest.staticCall(FRAME, "current"), 13, F, 22);
+                mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(
+                        new Vec3(chest.getX() + 0.5, chest.getY() + 1, chest.getZ() + 0.5), Direction.UP, chest, false));
+                dev.testkit.compat.McCompat.swingArm(mc.player);
+            });
+            BlockPos top = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 13, F + 1, 22));
+            c.server().command(String.format(Locale.ROOT, "summon minecraft:zombie %d %d %d {IsBaby:1b,NoAI:1b,"
+                    + "Invulnerable:1b,PersistenceRequired:1b}", top.getX(), top.getY(), top.getZ()));
+            waitFor(ctx, 20, () -> ctx.computeOnClient(mc -> McCompat.screen(mc) != null));
+            ctx.runOnClient(mc -> {
+                if (mc.player.containerMenu != mc.player.inventoryMenu) {
+                    mc.player.closeContainer();
+                }
+            });
+            boolean done = waitFor(ctx, 120, () -> logHas(m, "Kill Mimic done"));
+            ctx.waitTicks(5);
+            List<Sample> s = stopSampling(ctx);
+            printTrace("mimic-noroutes", s);
+            check(logHas(m, "watching for its mimic"), "the trapped-chest click was not seen");
+            check(logHas(m, "used straight down"), "Kill Mimic never used the Hyperion with Auto Routes off");
+            check(done, "Kill Mimic did not finish");
+            c.note("mimic-noroutes: Auto Routes off, Auto Clear on, " + count(s, "use_item") + " use_item");
+            noteFlags(c, s);
+        } finally {
+            c.server().command("kill @e[type=minecraft:zombie]");
+            ctx.runOnClient(mc -> {
+                ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setKillMimic", new Class<?>[]{enumClass("KillMimic")},
+                        new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$KillMimic", "OFF")});
+                ModUnderTest.set(ModUnderTest.config(acCfg), "setEnabled", false);
             });
         }
     }
