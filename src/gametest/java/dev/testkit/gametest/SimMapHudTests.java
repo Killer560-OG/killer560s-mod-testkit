@@ -223,7 +223,7 @@ public class SimMapHudTests implements FabricClientGameTest {
     /** LiveMapHudElement.MAP_MARGIN: units of background between the room grid and the map's edge on each side. */
     private static int mapMargin() {
         try {
-            return (Integer) Mod.field("livemap.LiveMapFeature$LiveMapHudElement", "MAP_MARGIN");
+            return (Integer) Mod.field((Mod.has("livemap.LiveMapHudElement") ? "livemap.LiveMapHudElement" : "livemap.LiveMapFeature$LiveMapHudElement"), "MAP_MARGIN");
         } catch (AssertionError e) {
             return 2; // a jar from before the field: the old 2-unit margin
         }
