@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T21:50:19",
- "modSource": "lane-autocrypt-redo-1206",
- "modGitSha": "723901f93b1b81c3655fd88dd77bc408d7ca1e18",
+ "generatedAt": "2026-12-06T22:08:32",
+ "modSource": "lane-blink-farblock-1206",
+ "modGitSha": "699e96f0a5f574a29cf32351b95f411de6ffa66d",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
