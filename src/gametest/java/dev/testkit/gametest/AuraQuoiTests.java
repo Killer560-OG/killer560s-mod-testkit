@@ -12,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import static dev.testkit.gametest.SimKit.cheat;
 
 /**
  * Two things killer560 took from QUOI's Secret Aura (mod aura-quoi, 2026-10-12), on a real GrimAC. Cheat jar; a legit
@@ -48,14 +49,6 @@ public class AuraQuoiTests implements FabricClientGameTest {
         skullRange(ctx);
         redstoneKey(ctx);
         keyPlace(ctx);
-    }
-
-    private static boolean cheat() {
-        try {
-            return Class.forName("com.killer560.hub.BuildVariant").getField("CHEAT_FEATURES_ENABLED").getBoolean(null);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("no BuildVariant in the mod under test", e);
-        }
     }
 
     /** A wall lever at (x, y+1, z+3) on stone behind it, facing a player who stands at (x+0.5, z+0.5) with yaw 0. */

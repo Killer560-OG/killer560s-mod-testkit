@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import static dev.testkit.gametest.SimKit.solid;
 
 /**
  * Auto Clear (mod 2026-10-06, cheat build) on a generated sim F7: it must travel to the starred mobs of the rooms it is
@@ -740,7 +741,7 @@ public class SimAutoClearTests implements FabricClientGameTest {
                     r.finished = true;
                     break;
                 }
-                door = LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoClear] a wither door"));
+                door = LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoClear] a wither door") || l.contains("[AutoClear] at wither door"));
             }
             if (!r.finished) {
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
@@ -753,7 +754,9 @@ public class SimAutoClearTests implements FabricClientGameTest {
                 each.append(name).append(" (behind a wither door, skipped) ");
                 continue;
             }
-            boolean trip = LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoClear] trip to room " + name + " (tile"));
+            // Either form is a trip to a room with no mob in sight: its nearest tile, or a block by its spawn spots.
+            boolean trip = LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoClear] trip to room " + name + " (tile")
+                    || l.contains("[AutoClear] trip to room " + name + ": ") && l.contains("no mob in sight"));
             trips += trip ? 1 : 0;
             ended += (int) LogTap.since(mark).stream().filter(l -> l.contains("[Path] arrived: the server confirmed")).count();
             each.append(name).append(trip ? " (room trip, " : " (no room trip, ").append(settle[0] - before)
@@ -2215,10 +2218,6 @@ public class SimAutoClearTests implements FabricClientGameTest {
             println("spawnIn: no floor spot in " + room.name() + " at y hint " + yHint);
         }
         return placed;
-    }
-
-    private static boolean solid(ServerLevel level, BlockPos p) {
-        return !level.getBlockState(p).getCollisionShape(level, p).isEmpty();
     }
 
     /** Standable floor spots (solid below, two air) around the room tile's center, spread out. */
