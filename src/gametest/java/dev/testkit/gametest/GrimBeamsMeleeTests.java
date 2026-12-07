@@ -69,6 +69,7 @@ public class GrimBeamsMeleeTests implements FabricClientGameTest {
     private static long landTick;
     private static boolean hooked;
     private static int sneakWaits;
+    private static int act2Tries;
     private static int breaksBefore;
     private static final List<String> STEPS = new ArrayList<>();
     private static final List<String> BAD = new ArrayList<>();
@@ -115,6 +116,7 @@ public class GrimBeamsMeleeTests implements FabricClientGameTest {
                     return;
                 }
                 landTick = tick;
+                act2Tries = 0;
                 try {
                     Class<?> actor = Class.forName("com.killer560.hub.util.ActionGate$Actor");
                     ModUnderTest.staticCall("com.killer560.hub.util.ActionGate", "expectSelfTeleport",
@@ -143,7 +145,7 @@ public class GrimBeamsMeleeTests implements FabricClientGameTest {
                     return;
                 }
                 hisTick0 = System.nanoTime();
-                boolean hisUse = "use".equals(r.his());
+                boolean hisUse = "use".equals(r.his()) || "attack".equals(r.his()); // his attack digs after us too: both wait a tick
                 if (r.his() != null) {
                     // His keys go down between frames, before START_CLIENT_TICK; vanilla handles them later in this tick.
                     switch (r.his()) {
@@ -158,8 +160,8 @@ public class GrimBeamsMeleeTests implements FabricClientGameTest {
                 boolean sent = click(mc, p, r.lantern());
                 double d = Math.sqrt(boxSq(p.getEyePosition(), r.lantern()));
                 switch (r.kind()) {
-                    case HIT -> expect(sent, hisUse ? "the hit in the tick his right click goes (must wait a tick, "
-                            + "GrimAC PacketOrderI)" : String.format(Locale.ROOT, "the hit on %s at %.2f eye to box",
+                    case HIT -> expect(sent, hisUse ? "the hit in the tick his right click / attack goes (must wait a tick, "
+                            + "GrimAC PacketOrderI / MultiBreak)" : String.format(Locale.ROOT, "the hit on %s at %.2f eye to box",
                             r.lantern().toShortString(), d), !hisUse);
                     case TURN -> expect(sent, "the hit with the body 90 degrees off (must turn, not send)", false);
                     case FAR -> expect(sent, String.format(Locale.ROOT, "the hit from %.2f eye to box (must be refused)", d),
@@ -174,6 +176,10 @@ public class GrimBeamsMeleeTests implements FabricClientGameTest {
             }
             case ACT2 -> {
                 boolean sent = click(mc, p, r.lantern());
+                if (!sent && "attack".equals(r.his()) && ++act2Tries <= 4) {
+                    step("his dig turned the body back to his view - the hit turns it again and goes a tick later");
+                    return;
+                }
                 expect(sent, "the hit on " + r.lantern().toShortString() + " the tick after the turn / his right click", true);
                 callCam("release", p);
                 stage = Stage.DONE;

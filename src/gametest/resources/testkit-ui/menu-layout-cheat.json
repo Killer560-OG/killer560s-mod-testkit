@@ -570,7 +570,6 @@
       "auto secret key": "Starts or stops Auto Secret (Esc clears it). Works only in a dungeon, outside the boss.",
       "start autopilot": "Cheat build: Dungeon Autopilot - Auto Secret, Auto Clear and Auto Puzzles under one planner. Each step it re-reads the map and score and picks the next route, clear, puzzle or door. Any movement key takes over; a server correction only warns you.",
       "autopilot key": "Starts or stops Dungeon Autopilot (Esc clears it). Works only in a dungeon, outside the boss.",
-      "blood first": "First clear the Blood Rush Split path and open its doors (wither doors with a key, then the blood door), then the rest of the floor by the Run Mode. Without the key it does the rest meanwhile.",
       "chat feedback": "Chat lines for each room Auto Secret goes to or skips. Stops and server corrections are always said.",
       "do puzzles": "Treat puzzles like rooms: go to one and let its Auto Puzzles auto do it. Only puzzles whose auto is switched on.",
       "dungeon autopilot": "",

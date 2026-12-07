@@ -85,6 +85,10 @@ public class SimMapPrecomputeTests implements FabricClientGameTest {
             return;
         }
         ModUnderTest.require("killer560smod");
+        if (!Ap3Crystal1109Cases.cheatBuild()) {   // Auto Routes and the precomputed trips are cheat-only
+            Scenario.skipped(NAME, "cheat feature, not in a legit jar");
+            return;
+        }
         LogTap.install();
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));

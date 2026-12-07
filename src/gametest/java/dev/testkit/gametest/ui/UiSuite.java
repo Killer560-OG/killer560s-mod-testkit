@@ -99,12 +99,12 @@ public class UiSuite implements FabricClientGameTest {
             "304-ui-smoke-hud-editor", "305-ui-smoke-screens", "306-ui-smoke-commands", "350-ui-termism",
             "360-ui-visuals", "365-ui-overlay-draws", "307-ui-profit", "385-ui-interactive-map", "386-ui-sliders",
             "387-ui-ap3-edit", "1026-ui-ap3-angle-leapcounter", "1026-ui-ap3-blink-nodes", "1102-ui-ap3-crystal-height", "1110-ui-ap3-edit-layout", "1112-ui-ap3-preset", "388-ui-breaker-display", "389-ui-crosshair",
-            "390-ui-wither-doors-fill", "391-ui-cheat-tabs", "392-ui-blood-camp", "393-ui-stat-bars",
+            "390-ui-wither-doors-fill", "391-ui-cheat-tabs", "392-ui-blood-camp", "1127-ui-aimbank-switch", "393-ui-stat-bars",
             "394-ui-hud-boxes", "395-ui-map-heads",
             "399-ui-hud-editor-resize", "399-ui-hud-editor-snap",
             "399-ui-stat-bars-vitality-xp", "407-ui-stat-bars-layout", "401-ui-scoreboard-editor",
             "1104-ui-mining-pulled-jar", "1104-ui-mining-pulled-menu", "1104-ui-mining-pulled-tabs",
-            "1118-ui-sounddisabler-tab", "1118-ui-sounddisabler-screen", "1104-ui-mining-pulled-profit", "1104-ui-mining-chmap", "1105-ui-chmap-tab", "1104-ui-themematch-pixels", "1104-ui-themematch-audit", "1108-ui-lightcontrast", "1108-ui-salvage-highlight", "1113-ui-accadvisor", "1114-ui-accadv-drag", "1114-ui-accadv-mode", "1114-ui-accadv-copy", "1115-ui-bugcmd", "1124-ui-gardencopper", "1124-ui-gaps-rows", "1122-ui-bugreport-menu", "1122-ui-bugreport-parts", "1122-ui-bugreport-text", "1122-ui-bugreport-bg", "1118-ui-ttt-walkout-gone", "412-ui-no-new-tab", "413-ui-testing-variant",
+            "1118-ui-sounddisabler-tab", "1118-ui-sounddisabler-screen", "1104-ui-mining-pulled-profit", "1104-ui-mining-chmap", "1105-ui-chmap-tab", "1104-ui-themematch-pixels", "1104-ui-themematch-audit", "1108-ui-lightcontrast", "1108-ui-salvage-highlight", "1113-ui-accadvisor", "1114-ui-accadv-drag", "1114-ui-accadv-mode", "1114-ui-accadv-copy", "1115-ui-bugcmd", "1124-ui-gardencopper", "1124-ui-gaps-rows", "1122-ui-bugreport-menu", "1122-ui-bugreport-parts", "1205-ui-bugreport-content", "1122-ui-bugreport-text", "1122-ui-bugreport-bg", "1118-ui-ttt-walkout-gone", "412-ui-no-new-tab", "413-ui-testing-variant",
             "1126-ui-testjar-no-mining-foraging", "1126-ui-craftcost", "1126-ui-craftcost-real", "1126-ui-screenshot-edit", "1119-ui-chestvalue", "1125-ui-chestvalue-scroll", "1125-ui-chestvalue-minion", "1108-ui-itemquality", "1108-ui-chestclick", "1108-ui-icedmobs", "1108-ui-roomname",
             "425-ui-bazaar-icons", "427-ui-pack-disabler-models",
             "428-ui-pack-disabler-pack-push", "430-ui-pack-disabler-screens",
@@ -157,7 +157,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-11 item / inventory UI list ({@link ItemUiCases}); 708 is in the menu suite. Own block. */
     static final String[] ITEM_UI_CASES = {"701-ui-invsearch-red-fill", "702-ui-invsearch-calculator",
             "703-ui-slotbinds-key-toggle", "1128-ui-slotbinds-many-to-one", "1128-ui-slotbinds-old-file",
-            "1128-ui-slotbinds-invsort-editor", "704-ui-petwheel-no-slices-text-scale", "705-ui-itemprotect-hover-star-drops",
+            "1128-ui-slotbinds-invsort-editor", "1206-ui-slotbinds-per-layout", "704-ui-petwheel-no-slices-text-scale", "705-ui-itemprotect-hover-star-drops",
             "706-ui-gif-dvd-hidden-in-containers", "707-ui-storagesearch-equipment-wardrobe", "709-ui-itembrowser-tooltip",
             "710-ui-itembrowser-minion-tiers", "711-ui-itembrowser-neu-recipe", "712-ui-itembrowser-sort-and-bar"};
     /** killer560's 2026-10-15 small dungeon list ({@link SmallDungeonCases}): Thorn through-walls switches, one ESP wither color + legit tracer, Secrets HUD color. Own block. */
@@ -175,7 +175,7 @@ public class UiSuite implements FabricClientGameTest {
     static final String[] PARTY_FINDER_1018_CASES = {"1018-pf-leader-accept", "1018-pf-joiner-accept", "1018-pf-dual-list",
             "1018-pf-requirements", "1018-pf-settings", "1018-pf-nokuudra", "1022-pf-dropdown", "1022-pf-no-label"};
     /** 2026-11-01: the mod never opens or signs into NoammAddons' socket ({@link NoammNever1101Cases}). Own block for merges. */
-    static final String[] NOAMM_NEVER_CASES = {"1101-noamm-never", "1112-mojang-budget", "1112-mojang-relay"};
+    static final String[] NOAMM_NEVER_CASES = {"1101-noamm-never", "1112-mojang-budget", "1112-mojang-relay", "1204-ac-nodraw"};
     /** killer560's 2026-10-11 "left click forward, right click backward" for every cycling setting ({@link CycleButtonCases}). Own block. */
     static final String[] CYCLE_BACK_CASES = {"806-ui-cycle-buttons-both-ways"};
     /** killer560's 2026-11-01 "press enter should save that value" for every mod text box ({@link TextBoxEnterCases}). Own block. */
@@ -504,6 +504,9 @@ public class UiSuite implements FabricClientGameTest {
             for (String n : EffectsSearchCases.CASES) {
                 dev.testkit.gametest.Scenario.skip(n);
             }
+            for (String n : SearchSplit1202Cases.CASES) {
+                dev.testkit.gametest.Scenario.skip(n);
+            }
             for (String n : PvJoinCases.CASES) {
                 dev.testkit.gametest.Scenario.skip(n);
             }
@@ -529,7 +532,7 @@ public class UiSuite implements FabricClientGameTest {
                 || any(TRAIL_SHARE_CASES) || any(MENU_ORDER_CASES) || any(AURA_THEME_CASES) || any(TRAIL_HUD_CASES)
                 || any(LIGHTS_DEVICE_CASES) || any(NAMES_PROFILES_CASES) || any(SOUND_DESC_CASES) || any(MAP_OVERHAUL_CASES)
                 || any(TRAJECTORY_CASES) || any(MOB_SKIN_CASES) || any(PREDICT_IN_MAP_CASES)
-                || any(DocMenu1101Cases.CASES) || any(KeybindMouseCases.CASES) || any(EffectsSearchCases.CASES) || any(StorageSearchCases.CASES) || any(PvJoinCases.CASES) || any(ProtectStarCases.CASES);
+                || any(DocMenu1101Cases.CASES) || any(KeybindMouseCases.CASES) || any(EffectsSearchCases.CASES) || any(SearchSplit1202Cases.CASES) || any(StorageSearchCases.CASES) || any(PvJoinCases.CASES) || any(ProtectStarCases.CASES);
         if (!anyTitle && !anyWorld && !UiCase.selected(DENY_CASE)) {
             return;
         }
@@ -597,6 +600,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "390-ui-wither-doors-fill", WitherDoorFillCases::run);
                     UiCase.run(ctx, "391-ui-cheat-tabs", CheatTabsCases::cheatTabs);
                     UiCase.run(ctx, "392-ui-blood-camp", CheatTabsCases::bloodCamp);
+                    UiCase.run(ctx, "1127-ui-aimbank-switch", CheatTabsCases::aimBankSwitch);
                     UiCase.run(ctx, "393-ui-stat-bars", c -> StatBarsCases.run(c, deny));
                     UiCase.run(ctx, "394-ui-hud-boxes", HudBoxCases::run);
                     UiCase.run(ctx, "399-ui-hud-editor-resize", HudEditorCases::resize);
@@ -735,6 +739,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1102-ui-leapmenu-search", LeapMenuCases::search);
                     UiCase.run(ctx, "1102-ui-leapmenu-shots", LeapMenuCases::shots);
                     UiCase.run(ctx, "1110-ui-leaprow", LeapMenuCases::leapRow);
+                    UiCase.run(ctx, "1204-ui-p3leap-cycle", LeapMenuCases::p3Cycle);
                     // ---- /class + /leaporder, overrides folded in, editor layout, Party Finder styles (1071-1075) ----
                     UiCase.run(ctx, "1071-ui-class-commands", LeapQueueCases::commands);
                     UiCase.run(ctx, "1072-ui-class-overrides-migrated", LeapQueueCases::overridesGoneAndMigrated);
@@ -749,6 +754,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1128-ui-slotbinds-many-to-one", SlotBindsMulti1128Cases::manyToOne);
                     UiCase.run(ctx, "1128-ui-slotbinds-old-file", SlotBindsMulti1128Cases::oldFile);
                     UiCase.run(ctx, "1128-ui-slotbinds-invsort-editor", SlotBindsMulti1128Cases::sorterEditor);
+                    UiCase.run(ctx, "1206-ui-slotbinds-per-layout", SlotBindsLayout1206Cases::perLayout);
                     UiCase.run(ctx, "704-ui-petwheel-no-slices-text-scale", ItemUiCases::petWheel);
                     UiCase.run(ctx, "705-ui-itemprotect-hover-star-drops", ItemUiCases::protectHoverAndDrops);
                     UiCase.run(ctx, "706-ui-gif-dvd-hidden-in-containers", ItemUiCases::overlaysHidden);
@@ -804,6 +810,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1101-noamm-never", NoammNever1101Cases::noammNever);
                     UiCase.run(ctx, "1112-mojang-budget", Mojang4291112Cases::budget);
                     UiCase.run(ctx, "1112-mojang-relay", Mojang4291112Cases::relay);
+                    UiCase.run(ctx, "1204-ac-nodraw", AcNoDraw1204Cases::noDraw);
                     // ---- cycle-back (806) ----
                     UiCase.run(ctx, "806-ui-cycle-buttons-both-ways", c -> CycleButtonCases.cycleButtons(c, deny));
                     // ---- every mod text box: type + Enter saves (1101) ----
@@ -848,6 +855,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1124-ui-gardencopper", GardenCopper1124Cases::copper);
                     UiCase.run(ctx, "1122-ui-bugreport-menu", BugReportMenu1122Cases::menu);
                     UiCase.run(ctx, "1122-ui-bugreport-parts", BugReportParts1122Cases::parts);
+                    UiCase.run(ctx, "1205-ui-bugreport-content", BugRepContent1205Cases::content);
                     UiCase.run(ctx, "1122-ui-bugreport-text", BugReportBackground1122Cases::text);
                     UiCase.run(ctx, "1122-ui-bugreport-bg", BugReportBackground1122Cases::background);
                     UiCase.run(ctx, "1118-ui-ttt-walkout-gone", TttWalkOut1118Cases::gone);
@@ -1091,6 +1099,10 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1102-ui-search-commands", EffectsSearchCases::searchCommands);
                     UiCase.run(ctx, "1102-ui-search-readme", EffectsSearchCases::searchReadme);
                     UiCase.run(ctx, "1125-ui-search-switch-fresh", EffectsSearchCases::searchSwitchFresh);
+                    UiCase.run(ctx, "1205-modules-registry", EffectsSearchCases::modulesRegistry);
+                    UiCase.run(ctx, "1205-modules-activities", EffectsSearchCases::modulesActivities);
+                    UiCase.run(ctx, "1205-modules-autohooks", EffectsSearchCases::modulesAutoHooks);
+                    UiCase.run(ctx, "1202-ui-search-split", SearchSplit1202Cases::split);
                     // ---- the Inventory Search bar never covers a slot or panel (mod storagesearch-1102) ----
                     UiCase.run(ctx, "1102-ui-storagesearch-overlay", StorageSearchCases::overlay);
                     UiCase.run(ctx, "1102-ui-storagesearch-screens", StorageSearchCases::screens);

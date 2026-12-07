@@ -101,16 +101,7 @@ public class SimMinibossIgnored1129Tests implements FabricClientGameTest {
                 return -1;
             }
             ctx.waitTicks(30);
-            return ctx.computeOnClient(mc -> {
-                int n = 0;
-                for (Object e : (List<Object>) ModUnderTest.staticCall("com.killer560.hub.mobesp.MobEspFeature", "starredMobs",
-                        new Class<?>[]{net.minecraft.client.Minecraft.class}, new Object[]{mc})) {
-                    if (e instanceof net.minecraft.world.entity.player.Player p && NAMES.contains(p.getName().getString())) {
-                        n++;
-                    }
-                }
-                return n;
-            });
+            return ctx.computeOnClient(mc -> minis(mc));
         }
         return -2;
     }
@@ -158,7 +149,7 @@ public class SimMinibossIgnored1129Tests implements FabricClientGameTest {
     }
 
     /** Builds the F7 {@code code} with starred mobs (no Real Mob Looks) and waits for GO plus a second's settle. */
-    private static void buildFloor(ClientGameTestContext ctx, String fcode) {
+    static void buildFloor(ClientGameTestContext ctx, String fcode) {
         ctx.runOnClient(mc -> {
             ModUnderTest.staticCall(SimBloodRushTests.LOOKS, "resetForTest", new Class<?>[]{boolean.class}, new Object[]{false});
             SimBloodCampTests.prefs(true, false, false);
@@ -325,11 +316,13 @@ public class SimMinibossIgnored1129Tests implements FabricClientGameTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static int minis(net.minecraft.client.Minecraft mc) {
+    static int minis(net.minecraft.client.Minecraft mc) {
         int n = 0;
         for (Object e : (List<Object>) ModUnderTest.staticCall("com.killer560.hub.mobesp.MobEspFeature", "starredMobs",
                 new Class<?>[]{net.minecraft.client.Minecraft.class}, new Object[]{mc})) {
-            if (e instanceof net.minecraft.world.entity.player.Player p && NAMES.contains(p.getName().getString())) {
+            // only the one beside the player: the sim floor's own minibosses in other champion rooms are listed too
+            if (e instanceof net.minecraft.world.entity.player.Player p && NAMES.contains(p.getName().getString())
+                    && Math.hypot(p.getX() - mc.player.getX(), p.getZ() - mc.player.getZ()) <= 12) {
                 n++;
             }
         }

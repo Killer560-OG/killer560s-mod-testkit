@@ -110,6 +110,8 @@ public class StreamSafeMapTests implements FabricClientGameTest {
             placements.put(1 * ROOM_GRID + 1, "Entrance");
             placements.put(1 * ROOM_GRID + 2, "New Trap");
             placements.put(1 * ROOM_GRID + 3, "Andesite");
+            // The trap's one door goes to Andesite, so the Entrance needs this room to reach the rest.
+            placements.put(2 * ROOM_GRID + 1, "Andesite");
             placements.put(2 * ROOM_GRID + 2, "Fairy");
             placements.put(2 * ROOM_GRID + 3, "Cell");
             SimMapItemTests.lastOrigin = null;
