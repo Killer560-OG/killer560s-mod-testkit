@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-07T01:48:55",
- "modSource": "lane-vacfix-A-1206",
- "modGitSha": "aa74754ce67688cc8c36a304e93149d3d5721f1d",
+ "generatedAt": "2026-12-07T02:53:45",
+ "modSource": "lane-vacfix-B-1206",
+ "modGitSha": "b5d868eb344dd3c0969955de8ace629569f52486",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
@@ -1886,12 +1886,12 @@
    "expr": "\"(?i)(?:[A-Z]:[\\\\\\\\/]+Users[\\\\\\\\/]+|/home/|/Users/)[^\\\\\\\\/\\\\s\\\"':]{1,64}\""
   },
   {
-   "id": "bugreport.BugReportFeature@472",
+   "id": "bugreport.BugReportFeature@474",
    "cls": "bugreport.BugReportFeature",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/bugreport/BugReportFeature.java",
-   "line": 472,
+   "line": 474,
    "regex": null,
    "flags": null,
    "kind": "dynamic",
