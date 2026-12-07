@@ -138,6 +138,8 @@ final class HxBloodCampCases {
         s.test("1105-esp-scan", HxBloodCampCases::espScan);
         // untestbugs-1109 (16b): Work Just Outside Blood Room, and his own use / attack / swap / container click in the same tick.
         s.test("1109-bloodcamp-outside", HxBloodCampCases::outsideRoom);
+        s.test("1204-bloodtrigger-holditems", HxBloodCampCases::holdItems);
+        s.test("1206-bloodtrigger-bestweapon", HxBloodCampCases::bestWeaponKeeps);
         for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE,
                 dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK}) {
             s.test("1109-same-bloodcamp-" + a.name().toLowerCase(Locale.ROOT), c -> sameTickOutside(c, a, 0));
@@ -4599,6 +4601,95 @@ final class HxBloodCampCases {
                     + far.clicks + " (the margin is 6)");
         } finally {
             outsidePlatform(c, "minecraft:air");
+            c.hx().removeStands();
+        }
+    }
+
+    /**
+     * bctrigger-holditems-1204 (killer560: "will not attack the things if I am holding things like Ice Spray, Last Breath,
+     * Ragnarok Axe, a gyro"): the Trigger Bot runs with his shortbow (it acts), then sends nothing while an ability item or a
+     * plain bow is held, then acts again with the shortbow. Cheat build only.
+     */
+    private static void holdItems(Session c) {
+        if (!Mod.isCheat()) {
+            return;
+        }
+        String[] ids = {"ICE_SPRAY_WAND", "STARRED_LAST_BREATH", "RAGNAROCK_AXE", "GYROKINETIC_WAND", "BONZO_STAFF"};
+        try (HxKit.Settings s = base(c)) {
+            s.with(BC_CFG, "TriggerBotEnabled", true).with(BC_CFG, "WorkOutside", true);
+            outsidePlatform(c, "minecraft:stone");
+            watcher(c, WATCHER_IN);
+            holding(c, SHORTBOW);
+            standAt(c, NEAR_OUT_X, PZ, 0f, 0f);
+            Trip base = trip(c, Mob.HURTABLE, true, 20, null);
+            c.check(base.inRoom && base.clicks >= 1, "shortbow: the Trigger Bot did not act (in room " + base.inRoom + ", clicks " + base.clicks + ") - nothing tested");
+            for (int i = 0; i <= ids.length; i++) {
+                String id = i < ids.length ? ids[i] : "";
+                holding(c, i < ids.length ? "minecraft:stick[minecraft:custom_data={id:\"" + id + "\"}]" : "minecraft:bow");
+                standAt(c, NEAR_OUT_X, PZ, 0f, 0f);
+                long s0 = c.hx().head();
+                Trip t = trip(c, Mob.HURTABLE, true, 20, null);
+                String what = i < ids.length ? id : "a plain bow";
+                c.note(what + ": " + fmt(t));
+                c.check(t.inRoom && t.clicks == 0 && t.attacks == 0 && useItemsSince(c, s0).isEmpty(),
+                        "holding " + what + ": the Trigger Bot clicked " + t.clicks + " time(s), " + useItemsSince(c, s0).size() + " use_item on the wire");
+            }
+            holding(c, SHORTBOW);
+            standAt(c, NEAR_OUT_X, PZ, 0f, 0f);
+            Trip again = trip(c, Mob.HURTABLE, true, 20, null);
+            c.check(again.clicks >= 1, "back on the shortbow the Trigger Bot did not act again (clicks " + again.clicks + ")");
+        } finally {
+            outsidePlatform(c, "minecraft:air");
+            c.hx().removeStands();
+        }
+    }
+
+    /**
+     * 1206-bloodtrigger-bestweapon: Best Weapon with a better bow in hotbar 3. From a sword it swaps (the control: one
+     * swap, slot 3 on the wire); with each ability item or a plain bow in hand it never swaps away, through the yield
+     * his own slot change starts and a whole mob trip with the Aura and the Trigger Bot on. Cheat build only.
+     */
+    private static void bestWeaponKeeps(Session c) {
+        if (!Mod.isCheat()) {
+            return;
+        }
+        String[] ids = {"ICE_SPRAY_WAND", "STARRED_LAST_BREATH", "RAGNAROCK_AXE", "GYROKINETIC_WAND", "BONZO_STAFF",
+                "JERRY_STAFF", "FIRE_VEIL_WAND", "FIRE_FREEZE_STAFF"};
+        try (HxKit.Settings s = base(c)) {
+            s.with(BC_CFG, "TriggerBotEnabled", true).with(BC_CFG, "AuraEnabled", true).with(BC_CFG, "AuraRotate", true)
+                    .with(BC_CFG, "NeverMiss", true).with(BC_CFG, "WorkOutside", true).with(BC_CFG, "BestWeapon", true);
+            outsidePlatform(c, "minecraft:stone");
+            watcher(c, WATCHER_IN);
+            c.server().command("item replace entity @a hotbar.3 with " + BEST_BOW);
+            for (int i = -1; i <= ids.length; i++) {
+                String what = i < 0 ? "a sword (control)" : i < ids.length ? ids[i] : "a plain bow";
+                int sw0 = intStat(c, "weaponSwaps");
+                long h0 = c.hx().head();
+                holding(c, i < 0 ? "minecraft:diamond_sword[lore=[\"Damage: +100\"]]"
+                        : i < ids.length ? "minecraft:stick[minecraft:custom_data={id:\"" + ids[i] + "\"}]" : "minecraft:bow");
+                c.ctx().waitTicks(45); // past the 2 s Best Weapon yields to his own slot change
+                standAt(c, NEAR_OUT_X, PZ, 90f, 0f);
+                Trip t = trip(c, Mob.HURTABLE, false, 20, null);
+                int held = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
+                int sw = intStat(c, "weaponSwaps") - sw0;
+                List<Integer> wire = new ArrayList<>();
+                for (JsonObject e : c.hx().events(h0, "held")) {
+                    wire.add(e.get("slot").getAsInt());
+                }
+                c.note(what + ": " + fmt(t) + ", held " + held + ", swaps " + sw + ", server held-slot changes " + wire);
+                c.check(t.inRoom(), what + ": the mob trip never counted him in the room - nothing tested");
+                if (i < 0) {
+                    c.check(sw == 1 && held == 3 && wire.contains(3), "control: from a sword Best Weapon made " + sw
+                            + " swap(s), held " + held + ", wire " + wire + " (want one swap to hotbar 3) - nothing tested");
+                } else {
+                    c.check(sw == 0 && held == 0 && !wire.contains(3), "holding " + what + ": Best Weapon swapped away ("
+                            + sw + " swap(s), held " + held + ", wire " + wire + ")");
+                }
+            }
+        } finally {
+            outsidePlatform(c, "minecraft:air");
+            c.server().command("clear @a");
+            c.server().command("kill @e[tag=bc1015]");
             c.hx().removeStands();
         }
     }

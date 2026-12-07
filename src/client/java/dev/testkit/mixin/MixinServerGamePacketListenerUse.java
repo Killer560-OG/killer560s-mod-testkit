@@ -52,12 +52,15 @@ public abstract class MixinServerGamePacketListenerUse {
         if (FreshSneakEye.enabled && self.player != null && self.player.level().getServer().isSameThread()) {
             FreshSneakEye.onTickEnd(self.player);
         }
+        if (dev.testkit.harness.WarpDrop.onePerTick && self.player != null && self.player.level().getServer().isSameThread()) {
+            dev.testkit.harness.WarpDrop.tickEnd();
+        }
     }
 
     @Inject(method = "handleUseItem", at = @At("HEAD"), cancellable = true)
     private void testkit$dropUse(ServerboundUseItemPacket packet, CallbackInfo ci) {
         ServerGamePacketListenerImpl self = (ServerGamePacketListenerImpl) (Object) this;
-        if (dev.testkit.harness.WarpDrop.dropAt >= 0 && self.player != null && self.player.level().getServer().isSameThread()
+        if ((dev.testkit.harness.WarpDrop.dropAt >= 0 || dev.testkit.harness.WarpDrop.onePerTick) && self.player != null && self.player.level().getServer().isSameThread()
                 && dev.testkit.harness.WarpDrop.drop(self.player)) {
             self.ackBlockChangesUpTo(dev.testkit.compat.McPackets.useItemSequence(packet));
             ci.cancel();
