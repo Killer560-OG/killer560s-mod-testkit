@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T21:00:47",
- "modSource": "lane-strandedE-B-1206b",
- "modGitSha": "24e1f70a9880c033c5362e13fbf8580a63e99a70",
+ "generatedAt": "2026-12-06T21:12:01",
+ "modSource": "lane-autocrypt-redo-1206",
+ "modGitSha": "f2b2a63c7694f126b41b86d46d86ea974d02957b",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
