@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T19:00:43",
- "modSource": "lane-s4stop-1206r",
- "modGitSha": "ad3686ea156ff4a5a6dfb742c168f612d2f6d669",
+ "generatedAt": "2026-12-06T19:19:32",
+ "modSource": "lane-duprot-tpjump-1206",
+ "modGitSha": "d38018cbc785b72cd0e01c94c83ab437046b7df6",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
