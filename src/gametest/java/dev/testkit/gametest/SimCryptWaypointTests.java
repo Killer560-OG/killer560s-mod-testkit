@@ -13,6 +13,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import static dev.testkit.gametest.SimKit.copyDir;
+import static dev.testkit.gametest.SimKit.enumClass;
 
 /**
  * 98-crypt-waypoints: Secret Waypoints' Show Crypts and Show Princes (mod, 2026-10-05).
@@ -278,14 +280,6 @@ public class SimCryptWaypointTests implements FabricClientGameTest {
         System.out.println("[" + NAME + "] " + s);
     }
 
-    private static Class<?> enumClass(String name) {
-        try {
-            return Class.forName(name);
-        } catch (ClassNotFoundException e) {
-            throw new AssertionError("no class " + name, e);
-        }
-    }
-
     @SuppressWarnings("unchecked")
     private static List<BlockPos> positions(ClientGameTestContext ctx, String kind) {
         return ctx.computeOnClient(mc -> new ArrayList<>((List<BlockPos>) ModUnderTest.staticCall(FEATURE,
@@ -461,26 +455,4 @@ public class SimCryptWaypointTests implements FabricClientGameTest {
         ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen, 400);
     }
 
-    private static int copyDir(String from, String into, String suffix) {
-        try {
-            Path source = Path.of(from);
-            if (!Files.isDirectory(source)) {
-                return 0;
-            }
-            Path target = ModUnderTest.modConfig(into);
-            Files.createDirectories(target);
-            int n = 0;
-            try (var s = Files.list(source)) {
-                for (Path f : s.toList()) {
-                    if (Files.isRegularFile(f) && f.toString().endsWith(suffix)) {
-                        Files.copy(f, target.resolve(f.getFileName()), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                        n++;
-                    }
-                }
-            }
-            return n;
-        } catch (Exception e) {
-            return 0;
-        }
-    }
 }
