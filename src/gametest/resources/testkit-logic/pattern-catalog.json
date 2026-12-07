@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T21:26:40",
- "modSource": "lane-awaitclick-useclick-1206",
- "modGitSha": "7b8cf2899f5efc81207512720c59bb4798050969",
+ "generatedAt": "2026-12-06T21:43:47",
+ "modSource": "lane-tkfix-searchcaret-1206",
+ "modGitSha": "1d580ac475b62ae877c13c8b3c58fcc8d28cc7f6",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
