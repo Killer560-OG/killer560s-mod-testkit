@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicReference;
+import static dev.testkit.gametest.SimKit.logHas;
 
 /**
  * 1433-sim-deuces-doorway: the sim's Deuces doorway looks like Hypixel's (mod sim-deuces-1015, 2026-10-15).
@@ -670,15 +671,6 @@ public class SimDeucesDoorwayTests implements FabricClientGameTest {
         } catch (java.io.IOException e) {
             println("could not copy the screenshot: " + e);
         }
-    }
-
-    private static boolean logHas(long mark, String text) {
-        for (String l : LogTap.since(mark)) {
-            if (l.contains(text)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static void teardown(ClientGameTestContext ctx) {

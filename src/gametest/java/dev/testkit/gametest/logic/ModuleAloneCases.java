@@ -50,6 +50,7 @@ final class ModuleAloneCases {
         }
         List<String> ids = new ArrayList<>(installed.getAsJsonObject("modules").keySet());
         ids.removeAll(List.of("core", "legacy"));
+        ids.removeIf(id -> id.startsWith("lib-")); // libraries have no entry class
         if (installed.get("full").getAsBoolean() || ids.isEmpty()) {
             Scenario.skipped(NAME, "needs a jar built with -Pmodules=core,<feature module ids>");
             return;

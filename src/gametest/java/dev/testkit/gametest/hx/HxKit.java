@@ -286,6 +286,14 @@ public final class HxKit {
         }, 100);
     }
 
+    /**
+     * Between a stage's forceload/fill commands and its teleport. Console commands are queued and a teleport is answered
+     * at once, so under load he arrived first, in the raw terrain, and the floor built around him drew GrimAC AntiKB.
+     */
+    public static void built(Session c) {
+        c.server().sync(20, () -> c.ctx().waitTick());
+    }
+
     /** Leave the dungeon: the hub sidebar and an Area tab (floor null). */
     public static void hub(Session c) {
         sidebar(c, "template", "hub");
