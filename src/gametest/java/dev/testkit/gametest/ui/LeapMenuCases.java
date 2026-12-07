@@ -71,7 +71,7 @@ final class LeapMenuCases {
                         Mod.enumValue("dungeonclass.DungeonClass", "HEALER"));
                 Mod.call(cfg, "setTargetPickName", Mod.enumValue(FLC + "$LeapTarget", "STORM_DEATH"), "LeapMate");
                 Mod.call(cfg, "setLeapFast", Mod.enumValue(FLC + "$LeapGroup", "P1"), true);
-                for (String row : new String[]{"I3", "S1", "S2", "S3", "S4"}) {
+                for (String row : new String[]{"I3", "I4", "S1", "S2", "S3", "S4"}) {
                     Object t = Mod.enumValue(FLC + "$LeapTarget", row);
                     Mod.call(cfg, "setRowOn", t, true);
                     Mod.call(cfg, "setRowMode", t, Mod.enumValue(FLC + "$LeapMode", "AUTO"));
@@ -425,7 +425,7 @@ final class LeapMenuCases {
                     "the Universal page starts " + ls.subList(0, Math.min(3, ls.size())));
             c.check(ls.stream().anyMatch(l -> l.startsWith("Universal Targets (in use)")), "the Universal page's title is not 'in use'");
             c.check(ls.contains("Crystal Target: Healer") && ls.stream().anyMatch(l -> l.startsWith("Storm Death Target: "))
-                            && ls.stream().filter(l -> l.matches("(I3 Leap|S[1-4] to (S[2-4]|Core)) Target: .*")).count() == 5,
+                            && ls.stream().filter(l -> l.matches("(I[34] Leap|S[1-4] to (S[2-4]|Core)) Target: .*")).count() == 6,
                     "the Universal page's targets: " + ls);
             cardSwitch(c, d, "Universal");
             press(c, d, find(ws, "< Back"));
@@ -457,8 +457,8 @@ final class LeapMenuCases {
                     "the Set Class page starts " + ls.subList(0, Math.min(3, ls.size())));
             AbstractWidget play = find(ws, "When You Play:");
             c.check(play != null, "no When You Play row on the Set Class page");
-            c.check(ls.stream().filter(l -> l.endsWith(" Target: Universal")).count() == 15,
-                    "want 15 'Universal' targets (10 leaps + P3 I3 Leap, S1 to S2 .. S4 to Core): " + ls);
+            c.check(ls.stream().filter(l -> l.endsWith(" Target: Universal")).count() == 16,
+                    "want 16 'Universal' targets (10 leaps + P3 I3 Leap, I4 Leap, S1 to S2 .. S4 to Core): " + ls);
             String before = ModScreenDriver.label(play);
             press(c, d, play);
             String after = ModScreenDriver.label(find(rows(c, d), "When You Play:"));
@@ -728,7 +728,7 @@ final class LeapMenuCases {
                 Object tab = d.leaf(TAB);
                 List<String> out = new ArrayList<>();
                 for (String l : new String[]{"Crystal", "Predev", "Green Pad", "Yellow Pad", "Purple Pad", "PY Healer",
-                        "Storm Death", "Middle", "P4", "Relic", "I3 Leap", "S1 to S2", "S2 to S3", "S3 to S4", "S4 to Core", "When You Play", "S1 to S2 Keywords",
+                        "Storm Death", "Middle", "P4", "Relic", "I3 Leap", "I4 Leap", "S1 to S2", "S2 to S3", "S3 to S4", "S4 to Core", "When You Play", "S1 to S2 Keywords",
                         "Click Delay", "Fast Mode", "Crystal Target", "Crystal Mode", "S4 to Core Mode", "Relic Leap"}) {
                     @SuppressWarnings("unchecked")
                     List<String> hits = (List<String>) Mod.call(tab, "searchHits", l);
@@ -764,9 +764,9 @@ final class LeapMenuCases {
             }
             press(c, d, find(rows(c, d), "Universal Targets"));
             String[] want = {"Off", "Fast", "Auto"};
-            String[] rowsN = {"I3", "S1", "S2", "S3", "S4"};
-            String[] lbl = {"I3 Leap", "S1 to S2 Leap", "S2 to S3 Leap", "S3 to S4 Leap", "S4 to Core Leap"};
-            for (int i = 0; i < 5; i++) {
+            String[] rowsN = {"I3", "I4", "S1", "S2", "S3", "S4"};
+            String[] lbl = {"I3 Leap", "I4 Leap", "S1 to S2 Leap", "S2 to S3 Leap", "S3 to S4 Leap", "S4 to Core Leap"};
+            for (int i = 0; i < 6; i++) {
                 AbstractWidget w0 = find(rows(c, d), lbl[i] + ":");
                 c.check(w0 != null, "no '" + lbl[i] + "' Off/Fast/Auto cycler in the grid: " + labels(rows(c, d)));
                 if (w0 == null) {
@@ -778,7 +778,7 @@ final class LeapMenuCases {
                     JsonObject saved = JsonParser.parseString(Files.readString(st.file)).getAsJsonObject()
                             .getAsJsonObject("targets");
                     StringBuilder others = new StringBuilder();
-                    for (int j = 0; j < 5; j++) {
+                    for (int j = 0; j < 6; j++) {
                         JsonObject o = saved.getAsJsonObject(rowsN[j]);
                         if (j != i && !(o.get("leapOn").getAsBoolean() && "AUTO".equals(o.get("leapMode").getAsString()))) {
                             others.append(rowsN[j]).append(' ');
@@ -936,9 +936,9 @@ final class LeapMenuCases {
                     out.add("'" + l + "' value cut: " + mc.font.width(value) + " px in a " + cb[2] + " px pill");
                 }
             }
-            if (leaps.size() != 16 || targets.size() != 15 || modes.size() != 15) {
-                out.add(leaps.size() + " Off/Fast/Auto (11 leaps + 5 P3 rows), " + targets.size() + " target and " + modes.size()
-                        + " mode cyclers; want 16, 15 and 15");
+            if (leaps.size() != 17 || targets.size() != 16 || modes.size() != 16) {
+                out.add(leaps.size() + " Off/Fast/Auto (11 leaps + 6 P3 rows), " + targets.size() + " target and " + modes.size()
+                        + " mode cyclers; want 17, 16 and 16");
             }
             for (List<AbstractWidget> col : List.of(leaps, targets, modes)) {
                 for (AbstractWidget w : col) {
@@ -968,7 +968,7 @@ final class LeapMenuCases {
                         || (!leaps.isEmpty() && n.getX() + n.getWidth() > leaps.get(0).getX())) {
                     out.add(name + ": no name on the row, or it is cut or runs into the cyclers");
                 }
-                boolean p3 = java.util.List.of("I3 Leap", "S1 to S2", "S2 to S3", "S3 to S4", "S4 to Core").contains(name);
+                boolean p3 = java.util.List.of("I3 Leap", "I4 Leap", "S1 to S2", "S2 to S3", "S3 to S4", "S4 to Core").contains(name);
                 String group = p3 ? "P3" : name;
                 if (p3) {
                     String own = name.endsWith("Leap") ? name : name + " Leap";
