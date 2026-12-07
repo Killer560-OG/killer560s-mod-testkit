@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-07T09:01:34",
- "modSource": "lane-enchantchroma-1205-t6",
- "modGitSha": "6cda72d1da071e84bdd605b8eb338e8a04098046",
+ "generatedAt": "2026-12-07T09:37:25",
+ "modSource": "lane-quiz-1tick-1206",
+ "modGitSha": "e838555fdbab3ad9e29748edfa177cc939b8e3c1",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
