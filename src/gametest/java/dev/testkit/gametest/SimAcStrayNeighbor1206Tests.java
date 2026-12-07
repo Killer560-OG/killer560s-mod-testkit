@@ -1,0 +1,170 @@
+package dev.testkit.gametest;
+
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+
+/**
+ * <b>1206-sim-ac-stray-neighbor</b>: a room B is left at its last death only after its starred mob standing in a done
+ * neighbor A is killed. B holds one starred zombie; a second stands 20 blocks into A, cleared on the map. The first is
+ * kept alive until B's spawn spots are spent and the second is seen, so the leave-at-last-death check is the first
+ * thing that runs when it dies. Asserted: the hold line "a starred mob of the room stands in a neighbor", the stray
+ * counted as B's and dead, and B done only after it. A jar that leaves at the last death ends B with the stray alive.
+ */
+@dev.testkit.harness.RequiresMod("killer560smod")
+public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
+
+    private static final String NAME = "1206-sim-ac-stray-neighbor";
+    private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
+    private static final String HOLD = "not left at a death yet - a starred mob of the room stands in a neighbor";
+    private static final int RELEASE_BY = 300;
+
+    @Override
+    public void runTest(ClientGameTestContext ctx) {
+        SimAcStraySolved1129Tests.runCase(ctx, NAME, (failures, p) -> part(ctx, failures, p));
+    }
+
+    private static void part(ClientGameTestContext ctx, List<String> failures, SimAcStraySolved1129Tests.Pair p) {
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState", "markCleared",
+                new Class<?>[]{String.class}, new Object[]{p.a()}));
+        UUID[] own = SimAcStraySolved1129Tests.spawn(ctx, p.b(), p.in());
+        UUID[] stray = SimAcStraySolved1129Tests.spawn(ctx, p.b(), p.in());
+        if (own == null || stray == null) {
+            failures.add("setup: could not spawn the two zombies in " + p.b());
+            return;
+        }
+        SimAutoClear1020Tests.moveMob(ctx, stray, Vec3.atBottomCenterOf(p.deep()));
+        int strayId = invulnerable(ctx, own[0], true, stray[0]);
+        ctx.waitTicks(10);
+        if (!SimAcStraySolved1129Tests.isCleared(ctx, p.a())) {
+            failures.add("setup: " + p.a() + " does not read done on the map, so the case proves nothing");
+        }
+        println("zombie of " + p.b() + " at " + p.in().toShortString() + " (held alive), stray " + strayId + " at "
+                + p.deep().toShortString() + " in the done " + p.a());
+        int[] released = {-1};
+        String[] why = {"never"};
+        long mark = LogTap.mark();
+        SimAcStraySolved1129Tests.Outcome o = SimAcStraySolved1129Tests.clear(ctx, p.b(), t -> {
+            // premise: every tile of B counts as seen, or a long room is held on sight before the stray check
+            ctx.runOnClient(mc -> allTilesSeen());
+            if (released[0] >= 0) {
+                return;
+            }
+            String wait = t < 10 ? "first ticks" : ctx.computeOnClient(mc -> notReady(strayId));
+            if (wait == null || t >= RELEASE_BY) {
+                released[0] = t;
+                why[0] = wait == null ? "ready" : "gave up waiting: " + wait;
+                invulnerable(ctx, own[0], false, null);
+            }
+        });
+        Map<UUID, String> alive = SimAutoClearTests.aliveReport(ctx, List.of(
+                new SimAutoClearTests.Placed(p.b(), false, own[0], p.in()),
+                new SimAutoClearTests.Placed(p.b(), false, stray[0], p.deep())));
+        int hold = -1;
+        int done = -1;
+        int otherHold = -1;
+        List<String> log = LogTap.since(mark);
+        for (int i = 0; i < log.size(); i++) {
+            String l = log.get(i);
+            if (l.contains(HOLD)) {
+                hold = hold < 0 ? i : hold;
+            } else if (l.contains("not left at a death yet") && otherHold < 0) {
+                otherHold = i;
+            }
+            if (l.contains("every starred mob seen here is dead") && done < 0) {
+                done = i;
+            }
+        }
+        String line = "own zombie " + alive.get(own[0]) + ", stray " + alive.get(stray[0]) + ", released at tick "
+                + released[0] + " (" + why[0] + "), hold line " + hold + ", another hold first " + otherHold
+                + ", done line " + done + ", " + o;
+        println(line);
+        if (!"ready".equals(why[0])) {
+            failures.add("setup: the room's own zombie was let die before the premise held (" + why[0] + "): " + line);
+        }
+        if (!"dead".equals(alive.get(own[0])) || o.r.uses == 0) {
+            failures.add("Auto Clear did not kill the room's own zombie (the case did not act): " + line);
+        }
+        if (hold < 0) {
+            failures.add("no '" + HOLD + "' line: the room was not held at its last death for the stray: " + line);
+        }
+        if (!o.took) {
+            failures.add("no 'counts as " + p.b() + "'s mob (wandered out)' line: " + line);
+        }
+        if (!"dead".equals(alive.get(stray[0])) || o.done == null) {
+            failures.add("the stray in the done " + p.a() + " was not killed before " + p.b() + " ended: " + line);
+        }
+        if (hold >= 0 && done >= 0 && done < hold) {
+            failures.add(p.b() + " was called done before the hold for its stray: " + line);
+        }
+    }
+
+    /** Sets the server zombie (in)vulnerable; returns the entity id of {@code idOf} (or -1). */
+    private static int invulnerable(ClientGameTestContext ctx, UUID mob, boolean on, UUID idOf) {
+        AtomicReference<Integer> id = new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                        "data merge entity " + mob + " {Invulnerable:" + (on ? "1b" : "0b") + "}");
+                Entity other = idOf == null ? null : server.overworld().getEntity(idOf);
+                id.set(other == null ? -1 : other.getId());
+            });
+        });
+        ctx.waitFor(mc -> id.get() != null, 200);
+        return id.get();
+    }
+
+    /** Null once the leave-at-last-death check has nothing else to hold on: the room's spawn spots are spent and the
+     *  stray is seen (not lost). Reads Auto Clear's own state. Client thread. */
+    private static String notReady(int strayId) {
+        try {
+            Class<?> ac = Class.forName(AUTO);
+            Map<?, ?> timing = (Map<?, ?>) field(ac, "spotEmptySince");
+            Collection<?> spots = (Collection<?>) field(ac, "roomSpots");
+            Collection<?> spent = (Collection<?>) field(ac, "spotsSeen");
+            Object seen = ((Map<?, ?>) field(ac, "seenMobs")).get(strayId);
+            if (!timing.isEmpty()) {
+                return timing.size() + " spawn spot(s) still being timed";
+            }
+            if (!spent.containsAll(spots)) {
+                return "a spawn spot is not spent yet (" + spent.size() + " of " + spots.size() + ")";
+            }
+            if (seen == null) {
+                return "the stray is not seen";
+            }
+            var lost = seen.getClass().getDeclaredMethod("lost");
+            lost.setAccessible(true);
+            return (Boolean) lost.invoke(seen) ? "the stray is lost from view" : null;
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Auto Clear's state could not be read: " + e, e);
+        }
+    }
+
+    private static void allTilesSeen() {
+        try {
+            var f = Class.forName(AUTO).getDeclaredField("roomSightMask");
+            f.setAccessible(true);
+            f.setInt(null, -1);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Auto Clear's sight mask could not be set: " + e, e);
+        }
+    }
+
+    private static Object field(Class<?> c, String name) throws ReflectiveOperationException {
+        var f = c.getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(null);
+    }
+
+    private static void println(String s) {
+        System.out.println("[" + NAME + "] " + s);
+    }
+}
