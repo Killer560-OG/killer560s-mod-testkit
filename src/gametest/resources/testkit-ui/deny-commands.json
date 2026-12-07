@@ -111,6 +111,7 @@
     {"root": "fcc", "why": "Fabric API's own, not the mod's"},
     {"root": "ah", "why": "auction browser: network (AuctionHouseFeature.java:45)"},
     {"root": "bz", "why": "bazaar browser: network (BazaarFeature.java:45)"},
+    {"root": "fullblock", "why": "ignore list edits write secretsignore.json (FullBlockIgnore)"},
     {"root": "ap3", "why": "AP3 route editing/recording writes route files and drives automation (Ap3Commands.java:229)"},
     {"root": "autokick", "why": "populate sends party kicks (AutoKickCommands.java:31)"},
     {"root": "autosell", "why": "on/start drive selling; only 'autosell list' is executed"},
