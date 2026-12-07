@@ -46,7 +46,6 @@ final class HxHideLow1129Cases {
         c.server().command(String.format("fill %d 67 %d %d 68 %d stone", x - 6, z - 6, x + 6, z + 6));
         c.server().command(String.format("fill %d 69 %d %d 75 %d air", x - 6, z - 6, x + 6, z + 6));
         c.ctx().waitTicks(5);
-        built(c);
         c.hx().call("dungeon.tp", "x", x + 0.5, "y", 69.0, "z", z + 0.5, "yaw", 90f, "pitch", 0f);
         c.hx().give(2, BLADE);
         c.hx().give(4, "minecraft:stick");
