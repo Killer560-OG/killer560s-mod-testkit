@@ -939,7 +939,9 @@ final class HudMenuProfilesCases {
                 for (Field f : k.getDeclaredFields()) {
                     int mod = f.getModifiers();
                     if (Modifier.isStatic(mod) || Modifier.isTransient(mod) || f.getType() != boolean.class
-                            || STATE_FIELD.matcher(f.getName()).matches()) {
+                            || STATE_FIELD.matcher(f.getName()).matches()
+                            // Share To Website's owed delete: import-locked state, true after any earlier switch-off.
+                            || f.getName().equals("pendingDelete")) {
                         continue;
                     }
                     try {

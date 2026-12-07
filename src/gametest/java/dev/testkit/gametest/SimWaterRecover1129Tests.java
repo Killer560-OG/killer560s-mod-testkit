@@ -16,6 +16,8 @@ import java.util.List;
  *       (the clock 30+ ticks behind the client 60 ticks later).</li>
  *   <li>93-solve-waterboard-recover1129: the first timed click of the first run is not counted (as an early one is not,
  *       {@code spoilRunsForTest(1)}): the solver must call the board failed, the auto reset it and the board solve.</li>
+ *   <li>93-solve-waterboard-otherset1205: as recover on board 1, and the retry must use the other bundled set (live
+ *       12-05: board 2 / 234 failed three runs on the same clicks); the sim follows the mod's set.</li>
  *   <li>93-solve-waterboard-giveup1129: every run spoiled ({@code spoilRunsForTest(3)}): after two resets the auto must
  *       give up (its "stopping for this room" line), click nothing more, and the room stays unsolved.</li>
  * </ul>
@@ -94,6 +96,25 @@ public final class SimWaterRecover1129Tests {
                     }
                     if (!logged("recovery: water drained")) return "the solver never loaded the board again after the reset";
                     if (solvedAt < 0) return "not solved after the reset";
+                    return null;
+                }
+            };
+        }
+    }
+
+    public static final class OtherSet extends SimPuzzleSolveTests.Base {
+        public OtherSet() {
+            super(spec("waterboard-otherset1205", 120));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new Extra(1, 1) {
+                @Override
+                String check(ClientGameTestContext ctx, int solvedAt, int resets) {
+                    if (resets < 1) return "the solver never called the spoiled board failed";
+                    if (!logged("failed with its times - trying the")) return "the failed board did not move to the other bundled set";
+                    if (solvedAt < 0) return "not solved with the other set's clicks";
                     return null;
                 }
             };
