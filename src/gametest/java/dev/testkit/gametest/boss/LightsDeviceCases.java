@@ -22,7 +22,7 @@ import java.util.Map;
  *   <li>1476 Lights Aura with Secret Aura and In Boss both OFF: before S2 it flicks exactly the three unlit levers (never a
  *       lit one); once S2 opens with all six lit it makes exactly one activation flick; no other feature sends anything.
  *       The camera never moves and the body is given back.</li>
- *   <li>1477 Lights Aura AND Lights Triggerbot with Secret Aura ON (In Rooms, In Boss, S2 Section Levers on): all six
+ *   <li>1477 Lights Aura AND Lights Triggerbot with Secret Aura ON (In Rooms, In Boss, P3 Levers on): all six
  *       unlit levers are lit, each flicked exactly once (six uses, never two in one tick), every flick by the Lights
  *       Device, none ever attempted by Secret Aura.</li>
  *   <li>1478 Lights Triggerbot alone (Aura off, 100 ms delay): only the lever under the crosshair is flicked, not before

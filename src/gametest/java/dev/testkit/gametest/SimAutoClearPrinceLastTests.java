@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import static dev.testkit.gametest.SimKit.princeBlocks;
+import static dev.testkit.gametest.SimKit.starred;
 
 /**
  * 1203-sim-ac-prince-last (cryptlast-1203; killer560 12-03: the crypt and prince step "should only work after it has done
@@ -230,7 +232,8 @@ public class SimAutoClearPrinceLastTests implements FabricClientGameTest {
                 println("  " + l.replaceAll("^.*?(\\[AutoClear\\])", "$1"));
             }
         }
-        Object later = ctx.computeOnClient(mc -> ModUnderTest.staticCall(AUTO, "princeLater"));
+        Object later = ctx.computeOnClient(mc -> ModUnderTest.staticCall(AUTO, "princeLaterHas",
+                new Class<?>[]{String.class}, new Object[]{ROOM}));
         int tombHeld = princeBlocks(ctx);
         println("part 1: " + r1 + "; onDone=" + done.get() + " onGiveUp=" + gaveUp.get() + "; boomed " + boomed1
                 + ", left for last " + leftForLast + ", princeLater=" + later + ", tomb blocks " + tombBefore + " -> " + tombHeld);
@@ -238,7 +241,7 @@ public class SimAutoClearPrinceLastTests implements FabricClientGameTest {
             failures.add("the prince's tomb was opened while the last-step hold was on (boomed " + boomed1 + ", " + tombHeld
                     + " of " + tombBefore + " block(s) standing)");
         }
-        if (!leftForLast || !ROOM.equals(later)) {
+        if (!leftForLast || !Boolean.TRUE.equals(later)) {
             failures.add("the tomb was not left for last (line " + leftForLast + ", princeLater " + later + ")");
         }
         if (done.get() == null || gaveUp.get() != null) {
@@ -316,29 +319,7 @@ public class SimAutoClearPrinceLastTests implements FabricClientGameTest {
         return null;
     }
 
-    private static int starred(ClientGameTestContext ctx) {
-        return ctx.computeOnClient(mc -> ((List<?>) ModUnderTest.staticCall("com.killer560.hub.mobesp.MobEspFeature",
-                "starredMobs", new Class<?>[]{Minecraft.class}, new Object[]{mc})).size());
-    }
-
     /** Blocks of every prince tomb the mod's own CryptScanner reads within 40 blocks of him. */
-    private static int princeBlocks(ClientGameTestContext ctx) {
-        return ctx.computeOnClient(mc -> {
-            int x = mc.player.getBlockX();
-            int z = mc.player.getBlockZ();
-            List<?> found = (List<?>) ModUnderTest.staticCall("com.killer560.hub.secretwaypoints.CryptScanner", "scan",
-                    new Class<?>[]{net.minecraft.world.level.Level.class, int[].class},
-                    new Object[]{mc.level, new int[]{x - 40, z - 40, x + 40, z + 40}});
-            int n = 0;
-            for (Object f : found) {
-                if ("PRINCE".equals(String.valueOf(ModUnderTest.call(f, "type", new Class<?>[]{}, new Object[]{})))) {
-                    n += ((List<?>) ModUnderTest.call(f, "blocks", new Class<?>[]{}, new Object[]{})).size();
-                }
-            }
-            return n;
-        });
-    }
-
     static void println(String s) {
         System.out.println("[" + NAME + "] " + s);
     }

@@ -884,7 +884,7 @@ final class EffectsSearchCases {
                     || Boolean.TRUE.equals(Mod.staticCall("autosecret.PartyLoop", "on"));
             if (((java.util.function.BooleanSupplier) Mod.field("modchat.ModChatFeature", "partyRoomData")).getAsBoolean() != party) bad.append(" party");
             boolean lobby = Boolean.TRUE.equals(Mod.staticCall("mining.chmap.ChShare", "wantsLobbyRoom"));
-            if (((java.util.function.BooleanSupplier) Mod.field("modchat.ModChatFeature", "lobbyRoomData")).getAsBoolean() != lobby) bad.append(" lobby");
+            if (((java.util.function.BooleanSupplier) Mod.field("util.MiningHooks", "wantsLobbyRoom")).getAsBoolean() != lobby) bad.append(" lobby");
             @SuppressWarnings("unchecked")
             java.util.function.Predicate<Object> guest = (java.util.function.Predicate<Object>) Mod.field("relay.HypixelLocation", "simGuest");
             if (guest.test(mc) != Boolean.TRUE.equals(Mod.staticCall("roomsim.SimState", "isGuest", mc))) bad.append(" guest");

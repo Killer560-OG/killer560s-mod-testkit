@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import static dev.testkit.gametest.SimKit.strip;
 
 /**
  * 97-sim-pages: the Dungeon Sim menu's pages (killer560, 2026-10-15).
@@ -411,11 +412,6 @@ public class SimPagesTests implements FabricClientGameTest {
             }
         }
         throw new AssertionError("no field " + name + " on " + target.getClass().getName());
-    }
-
-    private static String strip(String s) {
-        String t = net.minecraft.ChatFormatting.stripFormatting(s);
-        return t == null ? s : t;
     }
 
     private static String shapeKey(ClientGameTestContext ctx, String name) {

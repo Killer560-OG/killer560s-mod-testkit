@@ -62,6 +62,7 @@ final class HxGreenWarp1126Cases {
         c.server().command(String.format("fill %d 67 %d %d 68 %d stone", x - 12, z - 12, x + 12, z + 12));
         c.server().command(String.format("fill %d 69 %d %d 75 %d air", x - 12, z - 12, x + 12, z + 12));
         c.ctx().waitTicks(5);
+        built(c);
         c.hx().call("dungeon.tp", "x", x + 0.5, "y", 69.0, "z", z - 4.5, "yaw", 90f, "pitch", 0f);
         c.hx().give(2, AOTV);
         c.hx().give(4, "minecraft:stick");
