@@ -138,6 +138,7 @@ final class HxBloodCampCases {
         s.test("1105-esp-scan", HxBloodCampCases::espScan);
         // untestbugs-1109 (16b): Work Just Outside Blood Room, and his own use / attack / swap / container click in the same tick.
         s.test("1109-bloodcamp-outside", HxBloodCampCases::outsideRoom);
+        s.test("1204-bloodtrigger-holditems", HxBloodCampCases::holdItems);
         for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE,
                 dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK}) {
             s.test("1109-same-bloodcamp-" + a.name().toLowerCase(Locale.ROOT), c -> sameTickOutside(c, a, 0));
@@ -163,6 +164,20 @@ final class HxBloodCampCases {
                 s.test("1118-same-bloodaura-" + (who == 1 ? "rotate-" : "norotate-") + a.name().toLowerCase(Locale.ROOT),
                         c -> sameTickOutside(c, a, w));
             }
+        }
+        // aimbank-player-1127: Human Turn Paths. A/B against the formula turn, and the same-tick cases with a bank turn running.
+        s.test("1127-hx-bloodcamp-aimbank-ab", HxBloodCampCases::aimBankAb);
+        for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE,
+                dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK,
+                dev.testkit.gametest.SameTick.Act.TP}) {
+            s.test("1127-same-bloodaura-aimbank-" + a.name().toLowerCase(Locale.ROOT), c -> {
+                sameBank = true;
+                try {
+                    sameTickOutside(c, a, 1);
+                } finally {
+                    sameBank = false;
+                }
+            });
         }
         s.test("1118-bloodaura-exclusive", HxBloodCampCases::auraExclusive);
         s.test("1118-bloodaura-norotate", HxBloodCampCases::auraNoRotate);
@@ -194,8 +209,8 @@ final class HxBloodCampCases {
         s.test("1129-bloodmove-flick", HxBloodCampCases::moveFlick);
         s.test("1129-bloodmove-idle", HxBloodCampCases::moveIdle);
         s.test("1129-bloodmove-miss", HxBloodCampCases::moveMiss);
-        // Miss Percent 100: the early click with his own action in its tick; who 0 = Trigger Bot, 1 = Aura / Rotate. No TP rows: the
-        // 1118 TP rows never share a tick on the base jar either (bloodcamp-move-1129, origin 741c4e5a8, both PCs), so one here proves nothing.
+        // Miss Percent 100: the early click with his own action in its tick; who 0 = Trigger Bot, 1 = Aura / Rotate. No TP rows:
+        // the gate's quiet tick after a server position holds every Blood Camp click, and the 1118 TP rows prove that hold.
         for (int who = 0; who <= 1; who++) {
             for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK}) {
                 final int w = who;
@@ -216,7 +231,7 @@ final class HxBloodCampCases {
         s.test("1129-bloodportal-wait", c -> portalWalk(c, false));
         s.test("1129-bloodportal-300", c -> portalWalk(c, true));
         for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.CLICK}) {
-            // No TP rows: every Blood Camp TP row fails on the origin jar too (WORKQUEUE bloodcamp-tp-rows-1129).
+            // No TP rows: the 1118 ones prove the gate's hold of a click in an accept's tick, for every Blood Camp click.
             s.test("1129-same-bloodcorner-" + a.name().toLowerCase(Locale.ROOT), c -> sameTickOutside(c, a, 1, 3));
             s.test("1129-same-bloodportal-" + a.name().toLowerCase(Locale.ROOT), c -> samePortal(c, a));
         }
@@ -4589,12 +4604,194 @@ final class HxBloodCampCases {
         }
     }
 
+    /**
+     * bctrigger-holditems-1204 (killer560: "will not attack the things if I am holding things like Ice Spray, Last Breath,
+     * Ragnarok Axe, a gyro"): the Trigger Bot runs with his shortbow (it acts), then sends nothing while an ability item or a
+     * plain bow is held, then acts again with the shortbow. Cheat build only.
+     */
+    private static void holdItems(Session c) {
+        if (!Mod.isCheat()) {
+            return;
+        }
+        String[] ids = {"ICE_SPRAY_WAND", "STARRED_LAST_BREATH", "RAGNAROCK_AXE", "GYROKINETIC_WAND", "BONZO_STAFF"};
+        try (HxKit.Settings s = base(c)) {
+            s.with(BC_CFG, "TriggerBotEnabled", true).with(BC_CFG, "WorkOutside", true);
+            outsidePlatform(c, "minecraft:stone");
+            watcher(c, WATCHER_IN);
+            holding(c, SHORTBOW);
+            standAt(c, NEAR_OUT_X, PZ, 0f, 0f);
+            Trip base = trip(c, Mob.HURTABLE, true, 20, null);
+            c.check(base.inRoom && base.clicks >= 1, "shortbow: the Trigger Bot did not act (in room " + base.inRoom + ", clicks " + base.clicks + ") - nothing tested");
+            for (int i = 0; i <= ids.length; i++) {
+                String id = i < ids.length ? ids[i] : "";
+                holding(c, i < ids.length ? "minecraft:stick[minecraft:custom_data={id:\"" + id + "\"}]" : "minecraft:bow");
+                standAt(c, NEAR_OUT_X, PZ, 0f, 0f);
+                long s0 = c.hx().head();
+                Trip t = trip(c, Mob.HURTABLE, true, 20, null);
+                String what = i < ids.length ? id : "a plain bow";
+                c.note(what + ": " + fmt(t));
+                c.check(t.inRoom && t.clicks == 0 && t.attacks == 0 && useItemsSince(c, s0).isEmpty(),
+                        "holding " + what + ": the Trigger Bot clicked " + t.clicks + " time(s), " + useItemsSince(c, s0).size() + " use_item on the wire");
+            }
+            holding(c, SHORTBOW);
+            standAt(c, NEAR_OUT_X, PZ, 0f, 0f);
+            Trip again = trip(c, Mob.HURTABLE, true, 20, null);
+            c.check(again.clicks >= 1, "back on the shortbow the Trigger Bot did not act again (clicks " + again.clicks + ")");
+        } finally {
+            outsidePlatform(c, "minecraft:air");
+            c.hx().removeStands();
+        }
+    }
+
     /** The 1125-same-bloodcamp-nevermiss cases: the Trigger Bot run of {@link #sameTickOutside} with Never Miss on. */
     private static boolean sameNeverMiss;
     /** The 1129-same-bloodmiss cases: Miss Percent 100, and the early click must have gone out. */
     private static boolean sameMiss;
     /** The 1129-same-bloodbest cases: Best Weapon on, a harder shortbow in hotbar 3, and its swap must have gone out. */
     private static boolean sameBest;
+    /** The 1127-same-bloodaura-aimbank cases: the Aura (Rotate) run of {@link #sameTickOutside} with Human Turn Paths on. */
+    private static boolean sameBank;
+
+    // ---- 1127 Human Turn Paths ---------------------------------------------------------------------------------------
+
+    /** One Aura turn of {@link #aimBankAb}: what it measured. */
+    private record AbRun(String mode, double total, int firstMove, int onTarget, int moving, Double attack, long[] bank,
+                         int offGrid, double minErr) {
+        String text() {
+            return String.format(Locale.ROOT, "%s: turned %.1f deg, first move tick %d, on target from tick %d (%s), %d moving"
+                            + " ticks, first server attack %s ticks before the mob was due, closest %.2f deg, %d tick step(s) off the grid,"
+                            + " bank %d path(s) / %d frames / %d off-grid frames / %d fallback(s)", mode, total, firstMove, onTarget,
+                    onTarget < 0 ? "never" : (onTarget - firstMove) * 50 + " ms after the first move", moving,
+                    attack == null ? "none" : String.valueOf(attack), minErr, offGrid, bank[0], bank[1], bank[2], bank[3]);
+        }
+    }
+
+    /**
+     * Human Turn Paths A/B (mod aimbank-player-1127): the 180 turn (the landing spot ~70 degrees to his right, a husk that
+     * dies to one hit) three times: switch OFF (the formula turn, untouched: no bank path played), switch ON with no bank
+     * on disk (falls back to the formula, silently), switch ON with the subset bank loaded (the turn follows a bank path:
+     * it moved, every frame and tick step is a whole number of mouse counts, it lands inside the target and the Aura
+     * clicks). Reports each turn's on-target and click times. Legit jar: nothing turns with the switch on.
+     */
+    private static void aimBankAb(Session c) {
+        boolean cheat = Mod.isCheat();
+        try (HxKit.Settings s = base(c)) {
+            if (cheat) {
+                s.with(BC_CFG, "AuraEnabled", true);
+            }
+            s.with(BC_CFG, "HumanTurnPaths", false);
+            boolean freshOff = c.onClient(mc -> {
+                try {
+                    java.lang.reflect.Constructor<?> k = Mod.cls(BC_CFG).getDeclaredConstructor();
+                    k.setAccessible(true); // BloodCampConfig's constructor is private (a singleton)
+                    Object fresh = k.newInstance();
+                    return !(Boolean) Mod.call(fresh, "isHumanTurnPaths");
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+            });
+            c.check(freshOff, "a fresh Blood Camp config has Human Turn Paths ON (must default OFF)");
+            watcher(c, WATCHER_IN);
+            double g = c.onClient(HxBloodCampCases::gcd);
+            List<AbRun> runs = new ArrayList<>();
+            for (int mode = 0; mode < 3; mode++) {
+                boolean on = mode > 0;
+                final int m = mode;
+                c.onClient(mc -> {
+                    Mod.call(Mod.cfg(BC_CFG), "setHumanTurnPaths", on);
+                    if (m == 2) {
+                        try {
+                            dev.testkit.gametest.AimBankFixture.load();
+                        } catch (Exception e) {
+                            throw new AssertionError(e);
+                        }
+                    } else {
+                        dev.testkit.gametest.AimBankFixture.unload();
+                    }
+                    return null;
+                });
+                stand(c, AWAY_YAW, 10f);
+                Vec3 eye = c.onClient(mc -> mc.player.getEyePosition());
+                Trip t = trip(c, Mob.FRAGILE, false, 10, null);
+                long[] bank = cheat ? c.onClient(mc -> (long[]) Mod.staticCall(BC, "auraBankStats")) : new long[4];
+                List<float[]> st = steps(t.looks);
+                double total = 0;
+                int moving = 0;
+                int firstMove = -1;
+                int offGrid = 0;
+                for (int i = 0; i < st.size(); i++) {
+                    float[] d = st.get(i);
+                    double mv = Math.hypot(d[0], d[1]);
+                    total += mv;
+                    if (mv > 1e-4) {
+                        moving++;
+                        if (firstMove < 0) {
+                            firstMove = i + 1;
+                        }
+                        for (float v : d) {
+                            double counts = v / g;
+                            if (Math.abs(counts - Math.round(counts)) > 0.02) {
+                                offGrid++;
+                            }
+                        }
+                    }
+                }
+                // On target: the body look within the husk's angular half width (0.4 blocks) of its upper chest.
+                Vec3 chest = t.end == null ? null : t.end.add(0, 1.4, 0);
+                int onTarget = -1;
+                double minErr = Double.NaN;
+                if (chest != null) {
+                    Vec3 to = chest.subtract(eye);
+                    double half = Math.toDegrees(Math.atan2(0.4, to.length()));
+                    minErr = 999;
+                    for (int i = 0; i < t.looks.size(); i++) {
+                        Vec3 dir = Vec3.directionFromRotation(t.looks.get(i)[1], t.looks.get(i)[0]);
+                        double err = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, dir.dot(to.normalize())))));
+                        minErr = Math.min(minErr, err);
+                        if (onTarget < 0 && err < half) {
+                            onTarget = i;
+                        }
+                    }
+                }
+                Double attack = t.serverLead(); // the Aura clicks on the kill timer: lead of its first server attack before due
+                AbRun r = new AbRun(mode == 0 ? "switch OFF" : mode == 1 ? "switch ON, no bank" : "switch ON, bank", total, firstMove,
+                        onTarget, moving, attack, bank, offGrid, minErr);
+                c.note(r.text());
+                runs.add(r);
+                if (!cheat) {
+                    c.check(total < 0.01, "legit jar (" + r.mode + "): he was turned " + total + " degrees");
+                }
+            }
+            if (!cheat) {
+                return;
+            }
+            AbRun off = runs.get(0);
+            AbRun none = runs.get(1);
+            AbRun bank = runs.get(2);
+            c.check(off.bank[0] == 0 && off.bank[3] == 0, "switch OFF still asked the bank (" + off.bank[0] + " paths, "
+                    + off.bank[3] + " fallbacks): OFF must be the formula untouched");
+            c.check(off.total >= 40 && off.attack != null, "switch OFF: the formula turn did not run or click - nothing to compare");
+            c.check(none.bank[0] == 0 && none.bank[3] >= 1 && none.total >= 40 && none.attack != null,
+                    "switch ON with no bank: want the formula turn (0 paths, a fallback) and a click: " + none.text());
+            c.check(bank.bank[0] >= 1, "switch ON with the bank: no bank path was played - the feature did not act");
+            c.check(bank.bank[1] >= 5, "switch ON with the bank: only " + bank.bank[1] + " frames moved the look on a bank path");
+            c.check(bank.bank[2] == 0, bank.bank[2] + " bank frame step(s) are not whole mouse counts");
+            c.check(bank.offGrid == 0, bank.offGrid + " tick step(s) of the bank turn are not whole mouse counts");
+            c.check(bank.total >= 40, "switch ON with the bank: turned only " + bank.total + " degrees");
+            c.check(bank.onTarget >= 0, "switch ON with the bank: the look never came inside the target (closest "
+                    + bank.minErr + " deg)");
+            c.check(bank.attack != null, "switch ON with the bank: the Aura never clicked");
+            c.note(String.format(Locale.ROOT, "A/B first server attack before due: formula %s ticks, bank %s ticks;"
+                            + " on target after the first move: formula %d ms, bank %d ms", off.attack, bank.attack,
+                    off.onTarget < 0 ? -1 : (off.onTarget - off.firstMove) * 50, bank.onTarget < 0 ? -1 : (bank.onTarget - bank.firstMove) * 50));
+        } finally {
+            c.onClient(mc -> {
+                dev.testkit.gametest.AimBankFixture.unload();
+                return null;
+            });
+            c.hx().removeStands();
+        }
+    }
 
     private static void sameTickOutside(Session c, dev.testkit.gametest.SameTick.Act act, int who) {
         sameTickOutside(c, act, who, 0);
@@ -4610,6 +4807,7 @@ final class HxBloodCampCases {
             return;
         }
         dev.testkit.gametest.SameTick st = null;
+        dev.testkit.gametest.TeleportHold hold = null;
         try (HxKit.Settings s = base(c)) {
             // who: 0 = Trigger Bot, 1 = Aura / Rotate, 2 = Aura / No Rotate (killer560, 2026-11-18: the two are exclusive, the
             // aura ones at their fastest: Never Miss, 100 Attack Speed, the between-hits clicks on).
@@ -4623,6 +4821,15 @@ final class HxBloodCampCases {
                         .with(BC_CFG, "NeverMiss", true).with(BC_CFG, "WorkOutside", mode == 0).with(BC_CFG, "MoveAround", mode != 0).with(BC_CFG, "WallCorner", mode == 3)
                         .custom(() -> Mod.staticCall(BC, "setHumanClicks", true), () -> Mod.staticCall(BC, "setHumanClicks", false));
                 rememberAs(100);
+                if (sameBank) {
+                    s.with(BC_CFG, "HumanTurnPaths", true).custom(() -> {
+                        try {
+                            dev.testkit.gametest.AimBankFixture.load();
+                        } catch (Exception e) {
+                            throw new AssertionError(e);
+                        }
+                    }, dev.testkit.gametest.AimBankFixture::unload);
+                }
             }
             if (sameMiss) {
                 s.with(BC_CFG, "MissPercent", 100);
@@ -4654,44 +4861,69 @@ final class HxBloodCampCases {
             }
             int aura0 = who == 0 ? 0 : intStat(c, "auraAttacks");
             int[] keyAt = {-1, -1};
-            if (act == dev.testkit.gametest.SameTick.Act.TP) {
-                nextServerStep = i -> {
-                    // a teleport packet every other tick round both runs' click moments (78.8 / 38.8): his accept goes out beside the feature's click
-                    if (who == 0 ? i >= 10 && i % 3 == 0 : i >= 30 && i <= 90 && i % 2 == 0) {
-                        c.server().command("execute at @p run tp @p ~ ~ ~");
-                    }
-                };
-            }
+            boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
             // ATTACK needs his crosshair on an entity within his reach (3 blocks; the husk is 9 away): an INVISIBLE NoAI zombie 1.6
             // blocks ahead on his look (an invisible thing never holds the Trigger Bot's line of fire; a visible one would).
-            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
-                nextServerStep = i -> {
-                    if (i == 0) {
-                        Vec3 end = c.onClient(mc -> endVector());
-                        Vec3 eye = c.onClient(mc -> mc.player.getEyePosition());
-                        // No Rotate never turns the camera: the crosshair target is on his own look, not toward the mob.
-                        Vec3 dir = who == 2 ? c.onClient(mc -> mc.player.getLookAngle()) : end.add(0, 1.4, 0).subtract(eye).normalize();
-                        Vec3 at = eye.add(dir.scale(1.6));
-                        c.server().command(String.format(Locale.ROOT, "summon zombie %.3f %.3f %.3f {Tags:[\"bc1015\"],NoAI:1b,"
-                                + "NoGravity:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,active_effects:[{id:\"minecraft:invisibility\",duration:99999,show_particles:0b}]}", at.x, at.y - 1.0, at.z));
-                    } else if (mode == 3) {
-                        // he walks out of the corner and back: the mob stays in his crosshair
-                        c.server().command("execute as @p at @s anchored eyes positioned ^ ^ ^1.6 run tp @e[type=zombie,tag=bc1015,limit=1] ~ ~-1 ~");
-                    }
-                };
-            }
+            java.util.function.IntConsumer attackStep = act != dev.testkit.gametest.SameTick.Act.ATTACK ? null : i -> {
+                if (i == 0) {
+                    Vec3 end = c.onClient(mc -> endVector());
+                    Vec3 eye = c.onClient(mc -> mc.player.getEyePosition());
+                    // No Rotate never turns the camera: the crosshair target is on his own look, not toward the mob.
+                    Vec3 dir = who == 2 ? c.onClient(mc -> mc.player.getLookAngle()) : end.add(0, 1.4, 0).subtract(eye).normalize();
+                    Vec3 at = eye.add(dir.scale(1.6));
+                    c.server().command(String.format(Locale.ROOT, "summon zombie %.3f %.3f %.3f {Tags:[\"bc1015\"],NoAI:1b,"
+                            + "NoGravity:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,active_effects:[{id:\"minecraft:invisibility\",duration:99999,show_particles:0b}]}", at.x, at.y - 1.0, at.z));
+                } else if (mode == 3) {
+                    // he walks out of the corner and back: the mob stays in his crosshair
+                    c.server().command("execute as @p at @s anchored eyes positioned ^ ^ ^1.6 run tp @e[type=zombie,tag=bc1015,limit=1] ~ ~-1 ~");
+                }
+            };
             boolean firstWave = c.onClient(mc -> (Boolean) Mod.staticCall("bloodcamp.BloodCampMoveTimer", "isFirstSpawns"));
             int closeAt = (firstWave ? 40 : 0) + 30;
             st = c.onClient(mc -> dev.testkit.gametest.SameTick.start(act,
                     act == dev.testkit.gametest.SameTick.Act.ATTACK ? (who == 2 ? 6 : 2) : 1, // No Rotate yields its turn to his hand while he attacks every other tick
-                    p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 5));
+                    // SWAP: his hand alternates the bow and a stick every tick and the Trigger Bot clicks every 10, so tick parity decides
+                    // which he holds at all of a run's clicks; with the stick its click is a swing (26.3 punch, 26.2 swing), not a use.
+                    p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket || who == 0
+                            && act == dev.testkit.gametest.SameTick.Act.SWAP && (p.getClass().getSimpleName().equals("ServerboundPunchPacket")
+                            || p.getClass().getSimpleName().equals("ServerboundSwingPacket")), 0, 5));
             int clicks = 0;
-            for (int run = 0; run < 2; run++) { // the second run of the feature right after the first
+            // TP: ActionGate keeps the Aura quiet for the tick of a server position packet (flaghunt-1110 B, 35c61b6b9, after these
+            // rows were written), so his accept and its click can never share one. Both runs prove the hold (it was ready in an
+            // accept's tick, sent nothing, clicked later); run 3 is the control with the quiet lifted, where they must share.
+            dev.testkit.gametest.SameTick tpTick = st;
+            hold = tp ? c.onClient(mc -> dev.testkit.gametest.TeleportHold.start(tpTick, "BLOOD_CAMP")) : null;
+            dev.testkit.gametest.TeleportHold h = hold;
+            String heldReport = null;
+            // The Trigger Bot's early miss goes only with no entity in his crosshair, his attack only with one: they can never share
+            // a tick. Runs 1 and 2 prove it is withheld while he attacks; run 3, with no target for him, is the control that sends it.
+            boolean missHeld = sameMiss && who == 0 && attackStep != null;
+            for (int run = 0; run < (tp || missHeld ? 3 : 2); run++) { // the second run of the feature right after the first
                 final int runNo = run;
+                int done0 = tpTick.done();
+                boolean noTarget = missHeld && run == 2;
+                nextServerStep = noTarget ? null : attackStep; // per run: trip() clears it and kills its target (run 2 had none until 12-02)
+                if (tp) {
+                    c.onClient(mc -> {
+                        h.reset();
+                        if (runNo == 2) {
+                            h.lift();
+                        }
+                        return null;
+                    });
+                    // Two ticks in three. No Rotate turns in one tick and clicks in the next, so a fixed pattern can
+                    // lock onto it and never meet a click: every tick until three met (held, or shared in the control), then two in
+                    // five, over a longer stay.
+                    nextServerStep = i -> {
+                        if (i >= 30 && (who != 2 ? i % 3 != 0 : (runNo == 2 ? h.shared() : h.held()) < 3 || i % 5 < 2)) {
+                            c.server().command("execute at @p run tp @p ~ ~ ~");
+                        }
+                    };
+                }
                 if (sameMiss && who == 0 || mode == 3) {
                     nextSummonDelay = 3; // the mob at its due tick: the Trigger Bot's early click is at a crosshair with no mob in it yet
                 }
-                Trip t = trip(c, Mob.HURTABLE, who == 0, mode != 0 ? 40 : 20,act != dev.testkit.gametest.SameTick.Act.CLICK && mode != 2 ? null : (tick, mc) -> {
+                Trip t = trip(c, Mob.HURTABLE, who == 0, (mode != 0 ? 40 : 20) + (tp && who == 2 ? 80 : 0), act != dev.testkit.gametest.SameTick.Act.CLICK && mode != 2 ? null : (tick, mc) -> {
                     if (act == dev.testkit.gametest.SameTick.Act.CLICK) {
                         // A container open holds the Trigger Bot and the Aura (ActionGate): his clicks go, then it closes and they act.
                         if (tick == 0) {
@@ -4705,6 +4937,16 @@ final class HxBloodCampCases {
                     }
                 });
                 c.note(act + " run " + (run + 1) + ": " + fmt(t));
+                if (sameBank) {
+                    long[] bs = c.onClient(mc -> (long[]) Mod.staticCall(BC, "auraBankStats"));
+                    c.note(String.format(Locale.ROOT, "run %d bank: %d turn path(s), %d frames moved, %d off the count grid, %d formula fallback(s)",
+                            run + 1, bs[0], bs[1], bs[2], bs[3]));
+                    // Run 2 starts already on the mob: its approach is a sub-degree correction, below the bank's smallest path,
+                    // so the formula takes it (a fallback, counted) - the bank-on path still plans and runs beside his action.
+                    c.check(bs[0] >= 1 && bs[1] >= 5 || run >= 1 && bs[3] >= 1, act + " run " + (run + 1) + ": no bank turn ran (" + bs[0] + " paths, " + bs[1]
+                            + " frames) - the same-tick case did not test Human Turn Paths");
+                    c.check(bs[2] == 0, bs[2] + " bank frame(s) were not whole mouse counts");
+                }
                 int acted = who == 0 ? t.clicks : intStat(c, "auraAttacks") - aura0 - clicks;
                 c.check(t.inRoom && acted >= 1, act + " run " + (run + 1) + ": the " + (who == 0 ? "Trigger Bot" : "Aura") + " did not act (inRoom "
                         + t.inRoom + ", clicks " + acted + ") - nothing tested");
@@ -4716,6 +4958,28 @@ final class HxBloodCampCases {
                     c.check(keyAt[0] >= 0 && keyAt[1] == keyAt[0], "his keys were held but Move Around still pressed keys (" + keyAt[0] + " -> " + keyAt[1] + ")");
                 }
                 clicks += acted;
+                c.note(act + " run " + (run + 1) + ": his own action went in " + (tpTick.done() - done0) + " time(s)");
+                c.check(attackStep == null || noTarget || tpTick.done() > done0, "ATTACK run " + (run + 1) + ": he never had an entity in his crosshair (nothing tested)");
+                if (missHeld && run == 1) {
+                    int[] m = c.onClient(mc -> (int[]) Mod.staticCall(BC, "missStats"));
+                    c.check(m[1] >= 2 && m[2] == 0, "ATTACK: want both early misses planned and withheld while he attacks the mob in his crosshair: " + java.util.Arrays.toString(m));
+                }
+                if (tp) {
+                    String r = c.onClient(mc -> h.report());
+                    c.note("TP run " + (run + 1) + (run == 2 ? " (control, the gate's quiet tick lifted): " : ": ") + r);
+                    if (run < 2) {
+                        heldReport = tpTick.report();
+                        c.check(h.held() > 0 && h.actedAfter() > 0 && h.shared() == 0 && h.odd() == 0, "TP run " + (run + 1)
+                                + ": want the ready Aura held in accept ticks and clicking afterwards, never in one (" + r + ")");
+                        c.check(tpTick.both() == 0, "TP: the Aura's packet shared a server tick with his accept (" + heldReport + ")");
+                    } else {
+                        c.check(h.shared() > 0 && tpTick.both() > 0, "TP control: with the quiet lifted the Aura still never clicked in an"
+                                + " accept's tick - the teleports do not meet its clicks, so the held ticks prove nothing (" + r + ")");
+                    }
+                }
+            }
+            if (tp) {
+                c.note("Blood Camp TP, the two held runs: " + heldReport);
             }
             dev.testkit.gametest.SameTick done = st;
             st = null;
@@ -4724,6 +4988,9 @@ final class HxBloodCampCases {
                 return null;
             });
             c.note("Blood Camp " + act + ": " + done.report());
+            c.note("Blood Camp " + act + ": the feature's first server tick was " + done.firstFeature());
+            c.note("Blood Camp " + act + ": the feature's server ticks:" + done.featureTickList());
+            c.note("Blood Camp " + act + ": his action's server ticks:" + done.playerTickList());
             if (mode != 0) {
                 int kt = (Integer) c.onClient(mc -> Mod.staticCall(WALK, "keyTicks"));
                 double tr = (Double) c.onClient(mc -> Mod.staticCall(WALK, "travelled"));
@@ -4760,6 +5027,9 @@ final class HxBloodCampCases {
                 c.check(why == null, why);
             }
         } finally {
+            if (hold != null) {
+                hold.close();
+            }
             if (st != null) {
                 dev.testkit.gametest.SameTick left = st;
                 c.onClient(mc -> {
