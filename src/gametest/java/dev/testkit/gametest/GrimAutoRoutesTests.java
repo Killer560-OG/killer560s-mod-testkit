@@ -3265,7 +3265,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(broke >= 1, "the push broke no chain in flight (the case did not act): broken " + broke);
                 check(refired == 1, "the warp of the broken chain fired again " + refired + " time(s), expected once");
                 check(landed, "the route never reached its last tile after the chain broke: " + at);
-                check(acted == 4, acted + " route warps acted, expected the three of the route and one fired again");
+                check(acted == 6, acted + " route warps acted, expected the route's three and the three again from the first");
                 noteFlags(c, s);
                 return;
             }

@@ -52,6 +52,8 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
         String[] why = {"never"};
         long mark = LogTap.mark();
         SimAcStraySolved1129Tests.Outcome o = SimAcStraySolved1129Tests.clear(ctx, p.b(), t -> {
+            // premise: every tile of B counts as seen, or a long room is held on sight before the stray check
+            ctx.runOnClient(mc -> allTilesSeen());
             if (released[0] >= 0) {
                 return;
             }
@@ -143,6 +145,16 @@ public class SimAcStrayNeighbor1206Tests implements FabricClientGameTest {
             return (Boolean) lost.invoke(seen) ? "the stray is lost from view" : null;
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("Auto Clear's state could not be read: " + e, e);
+        }
+    }
+
+    private static void allTilesSeen() {
+        try {
+            var f = Class.forName(AUTO).getDeclaredField("roomSightMask");
+            f.setAccessible(true);
+            f.setInt(null, -1);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Auto Clear's sight mask could not be set: " + e, e);
         }
     }
 
