@@ -18,6 +18,7 @@ import static dev.testkit.gametest.Ap3RuntimeTests.LANE_X0;
 import static dev.testkit.gametest.Ap3RuntimeTests.node;
 import static dev.testkit.gametest.Ap3RuntimeTests.onClient;
 import static dev.testkit.gametest.Ap3RuntimeTests.set;
+import static dev.testkit.gametest.SimKit.logSince;
 
 /**
  * mod ap3-s2ee3-1027, the {@code close} suffix (killer560, 2026-10-27: "ap3 needs a close suffix to only go after a
@@ -39,16 +40,6 @@ final class Ap3Close1027Cases {
     static void register(Session s) {
         s.test("1027-ap3-close-terminal", c -> run(c, true));
         s.test("1027-ap3-close-click", c -> run(c, false));
-    }
-
-    private static List<String> logSince(long mark, String needle) {
-        List<String> out = new ArrayList<>();
-        for (String l : LogTap.since(mark)) {
-            if (l.contains(needle)) {
-                out.add(l);
-            }
-        }
-        return out;
     }
 
     private static void run(Session c, boolean terminal) {

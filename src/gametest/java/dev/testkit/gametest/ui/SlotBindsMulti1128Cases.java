@@ -44,7 +44,7 @@ final class SlotBindsMulti1128Cases {
     }
 
     /** The binds in memory as sorted "low-high" strings. */
-    private static TreeSet<String> pairs(UiCase c) {
+    static TreeSet<String> pairs(UiCase c) {
         return c.onClient(mc -> {
             TreeSet<String> out = new TreeSet<>();
             for (Object o : (List<?>) Mod.call(Mod.cfg(SBC), "pairs")) {
@@ -56,7 +56,7 @@ final class SlotBindsMulti1128Cases {
     }
 
     /** The binds in the file on disk as sorted "low-high" strings; "NO-PAIRS-KEY" when the file has no "pairs". */
-    private static TreeSet<String> diskPairs(Path p) throws Exception {
+    static TreeSet<String> diskPairs(Path p) throws Exception {
         TreeSet<String> out = new TreeSet<>();
         JsonObject obj = JsonParser.parseString(Files.readString(p, StandardCharsets.UTF_8)).getAsJsonObject();
         if (!obj.has("pairs")) {
@@ -70,11 +70,11 @@ final class SlotBindsMulti1128Cases {
         return out;
     }
 
-    private static TreeSet<String> set(String... s) {
+    static TreeSet<String> set(String... s) {
         return new TreeSet<>(List.of(s));
     }
 
-    private static void fresh(UiCase c) {
+    static void fresh(UiCase c) {
         c.onClient(mc -> {
             Object cfg = Mod.cfg(SBC);
             Mod.call(cfg, "setEnabled", true);
