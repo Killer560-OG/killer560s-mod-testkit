@@ -22,6 +22,8 @@ import static dev.testkit.gametest.Ap3RuntimeTests.node;
 import static dev.testkit.gametest.Ap3RuntimeTests.onClient;
 import static dev.testkit.gametest.Ap3RuntimeTests.set;
 import static dev.testkit.gametest.Ap3RuntimeTests.setChain;
+import static dev.testkit.gametest.SimKit.logSince;
+import static dev.testkit.gametest.SimKit.speed;
 
 /**
  * mod ap3-backwards-1026 - killer560's 2026-10-26 AP3 reports, in the 63-ap3 session's lanes (cheat jar, GrimAC on;
@@ -67,11 +69,6 @@ final class Ap3Fix1026Cases {
 
     // ------------------------------------------------------------------------------------------------- shared
 
-    private static void speed(Session c, double v) {
-        c.server().command(String.format(Locale.ROOT, "attribute @p minecraft:movement_speed base set %.2f", v));
-        c.server().sync(20);
-    }
-
     /** {@link Ap3RuntimeTests#walkIntoRun} at a standing height of {@code y}. */
     private static void walkIntoRunAt(Session c, double z, double y, Object run, Object... rest) {
         ClientGameTestContext ctx = c.ctx();
@@ -112,16 +109,6 @@ final class Ap3Fix1026Cases {
 
     private static boolean running() {
         return (Boolean) dev.testkit.gametest.ModUnderTest.staticCall(EXEC, "isRunning");
-    }
-
-    private static List<String> logSince(long mark, String needle) {
-        List<String> out = new ArrayList<>();
-        for (String l : LogTap.since(mark)) {
-            if (l.contains(needle)) {
-                out.add(l);
-            }
-        }
-        return out;
     }
 
     // ------------------------------------------------------------------------------------------------- ledge

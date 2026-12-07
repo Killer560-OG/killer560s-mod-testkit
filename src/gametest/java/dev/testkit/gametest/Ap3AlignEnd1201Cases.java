@@ -9,6 +9,7 @@ import java.util.Locale;
 import static dev.testkit.gametest.Ap3RuntimeTests.LANE_X0;
 import static dev.testkit.gametest.Ap3RuntimeTests.node;
 import static dev.testkit.gametest.Ap3RuntimeTests.onClient;
+import static dev.testkit.gametest.SimKit.speed;
 
 /**
  * mod ap3-eeend-jitter-1201 - killer560's 2026-12-01 EE3 end (14:57:24 and 14:59:41): his RUN stretch ended in RUN #116,
@@ -35,11 +36,6 @@ final class Ap3AlignEnd1201Cases {
 
     private static Object execField(String name) {
         return dev.testkit.gametest.mod.Mod.field("ap3.Ap3Executor", name);
-    }
-
-    private static void speed(Session c, double v) {
-        c.server().command(String.format(Locale.ROOT, "attribute @p minecraft:movement_speed base set %.2f", v));
-        c.server().sync(20);
     }
 
     private static Object named(Object n, String name) {
