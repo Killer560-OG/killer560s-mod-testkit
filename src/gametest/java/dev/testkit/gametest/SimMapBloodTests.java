@@ -84,11 +84,10 @@ public class SimMapBloodTests implements FabricClientGameTest {
             });
             Map<Integer, String> placements = new LinkedHashMap<>();
             placements.put(1 * ROOM_GRID + 1, "Entrance");
-            placements.put(1 * ROOM_GRID + 2, "New Trap");
+            // Not a trap (one door): Andesite and Blood must stay reachable, and Blood a dead end behind the red door.
+            placements.put(1 * ROOM_GRID + 2, "Banners");
             placements.put(1 * ROOM_GRID + 3, "Andesite");
             placements.put(2 * ROOM_GRID + 1, "Cell");
-            // A trap has one door, so Andesite and Blood need their own way round it or Play refuses the floor.
-            placements.put(2 * ROOM_GRID + 2, "Banners");
             placements.put(2 * ROOM_GRID + 3, "Blood");
             SimMapItemTests.build(ctx, placements);
             ctx.waitTicks(20);
