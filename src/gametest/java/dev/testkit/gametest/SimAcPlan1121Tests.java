@@ -774,6 +774,10 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
         Set<String> keyRooms = new HashSet<>();
         Set<Integer> keyClears = new HashSet<>();   // CLEAR picks it said go first for want of a Wither Key
         boolean keyNote = false;
+        // Picks from here on are Solo's sweep, not the plan the per-room order is about.
+        int planEnd = -1;
+        // A room first cleared after "the plan is used up": every clear is in the plan, so the sweep was latched early.
+        String planResumed = null;
         readKeyRooms(LogTap.between(-1, mark), keyRooms);   // the floor line came before the start
         planDoneTick = -1;
         bloodOpenTick = -1;
@@ -970,9 +974,17 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     goesFirst.add(gf.group(1));
                 }
                 Matcher m = PICK.matcher(l);
-                if (m.find() && !l.contains("- the last step: ")) { // a tomb visit is not a room pick
+                if (planEnd < 0 && l.contains("[Autopilot] the plan is used up short of 300")) {
+                    planEnd = picks.size();
+                }
+                // The last step's crypt trips are logged as CLEAR picks of rooms already cleared: not room clears.
+                if (!l.contains(" - the last step: ") && m.find()) {
                     String kind = m.group(1);
                     String room = m.group(2);
+                    if (planEnd >= 0 && planResumed == null && kind.equals("CLEAR")
+                            && picks.stream().noneMatch(p -> p[0].equals("CLEAR") && p[1].equals(room))) {
+                        planResumed = room;
+                    }
                     if (l.contains("Intentionally Insta Clear Bad Rooms")) {
                         badFirst.putIfAbsent(room, picks.size());
                     }
@@ -1148,18 +1160,36 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                             + score + " (must be under 300: the 300 finish is not what stopped it); " + needLine);
             case SOLO -> {
                 // Per room (killer560 2026-11-26): a room's clear, then its secrets, then the next room's clear.
+                List<String[]> plan = planEnd < 0 ? picks : picks.subList(0, planEnd);
+                List<String> planTwice = new ArrayList<>();
+                Set<String> planSeen = new HashSet<>();
+                String before = null;
+                // Secret Room Before Blood, Save For Last (the default): that room's secrets are the plan's last route.
+                String savedLast = null;
+                for (String[] p : plan) {
+                    savedLast = p[0].equals("SECRET") ? p[1] : savedLast;
+                }
+                for (String[] p : plan) {
+                    if (!p[1].equals(before) && !planSeen.add(p[1]) && !p[1].equals(savedLast)) {
+                        planTwice.add(p[1] + "@" + p[2]);
+                    }
+                    before = p[1];
+                }
                 List<String> broken = new ArrayList<>();
                 int perRoom = 0;
-                for (int i = 0; i < picks.size(); i++) {
-                    if (!picks.get(i)[0].equals("CLEAR") || keyClears.contains(i)) {
+                for (int i = 0; i < plan.size(); i++) {
+                    if (!plan.get(i)[0].equals("CLEAR") || keyClears.contains(i)) {
                         continue;
                     }
-                    String room = picks.get(i)[1];
-                    if (picks.stream().noneMatch(p -> p[0].equals("SECRET") && p[1].equals(room))) {
+                    String room = plan.get(i)[1];
+                    if (room.equals(savedLast)) {
                         continue;
                     }
-                    for (int j = i + 1; j < picks.size(); j++) {
-                        String[] p = picks.get(j);
+                    if (plan.stream().noneMatch(p -> p[0].equals("SECRET") && p[1].equals(room))) {
+                        continue;
+                    }
+                    for (int j = i + 1; j < plan.size(); j++) {
+                        String[] p = plan.get(j);
                         if (p[0].equals("SECRET") && p[1].equals(room)) {
                             perRoom++;
                             break;
@@ -1171,9 +1201,12 @@ public class SimAcPlan1121Tests implements FabricClientGameTest {
                     }
                 }
                 row(name, acted && simCleared.size() >= 6 && routesDone.size() >= 3 && perRoom >= 3 && broken.isEmpty()
-                        && twice.isEmpty() && armsInClear.isEmpty(), "route nodes armed during a clear " + armsInClear + "; "
+                        && planTwice.isEmpty() && planResumed == null && armsInClear.isEmpty(), "route nodes armed during a clear "
+                        + armsInClear + "; " + (planResumed == null ? "" : "the plan was called used up"
+                        + " short of 300 after " + plan.size() + " pick(s) with " + planResumed + " still to clear; ")
                         + perRoom + " room(s) cleared then secreted, out of order " + broken
-                        + ", rooms visited twice " + twice + ", sim cleared " + simCleared.size() + ", routes run "
+                        + ", rooms visited twice " + planTwice + " (saved for last: " + savedLast + "; " + plan.size() + " pick(s) in the plan, "
+                        + (picks.size() - plan.size()) + " after it), sim cleared " + simCleared.size() + ", routes run "
                         + routesDone.size() + "; " + did);
             }
             case CLEAR_THEN -> {
