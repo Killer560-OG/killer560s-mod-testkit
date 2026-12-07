@@ -41,7 +41,7 @@ final class EffectsSearchCases {
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
             "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry",
             "1205-modules-activities", "1205-modules-autohooks", "1206-modules-libdungeon", "1206-modules-libitems",
-            "1206-modules-libsocial"};
+            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -810,6 +810,60 @@ final class EffectsSearchCases {
         c.check("false | true/true/true/false/Auto Water/Auto Water | false/false".equals(got),
                 "a marked auto puzzle did not read through the registry as itself: " + got);
         c.note("activities: 18 ids registered and idle; a Water mark read as autopuzzles + autopuzzles.water only (" + got + ")");
+    }
+
+    /** 1206-modules-libscanner (mod libscanner-1206): the room scanner's hooks in the dungeon library are answered by the
+     *  features the way they answered inside the map: the scan consumers (a solver switched on joins the list), the sim's
+     *  state, rooms and dummy levers, Clear Wither Doors' real blocks, the map's Keep Chunks Loaded, and the reset / tick /
+     *  sim floor hooks set by legacy; the HUD and the map-click cells left the scanner class. */
+    static void modulesLibScanner(UiCase c) {
+        final String lm = "livemap.LiveMapFeature";
+        if (!Mod.has("livemap.MapHooks")) {
+            c.skipCase("the room scanner is not in the dungeon library (before libscanner-1206)");
+            return;
+        }
+        String r = c.onClient(mc -> {
+            StringBuilder bad = new StringBuilder();
+            String before = (String) Mod.staticCall(lm, "scanConsumers");
+            String with;
+            try (AutoCloseable on = Mod.with("puzzlesolvers.BoulderSolverConfig", "Enabled", true)) {
+                with = (String) Mod.staticCall(lm, "scanConsumers");
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+            if (!java.util.Arrays.asList(with.split(",")).contains("Boulder")) bad.append(" boulder-not-listed:").append(with);
+            boolean live = Boolean.TRUE.equals(Mod.get("livemap.LiveMapConfig", "isEnabled"));
+            if (java.util.Arrays.asList(before.split(",")).contains("LiveMap") != live) bad.append(" livemap:").append(before);
+            if (!Mod.staticCall("secrets.DungeonState", "simActive").equals(Mod.staticCall("roomsim.SimState", "isActive"))) bad.append(" sim");
+            if (((java.util.function.IntSupplier) Mod.field("secrets.DummyLevers", "simVersion")).getAsInt()
+                    != (Integer) Mod.staticCall("roomsim.SimRoomIndex", "version")) bad.append(" simVersion");
+            @SuppressWarnings("unchecked")
+            java.util.function.ToIntFunction<String> state = (java.util.function.ToIntFunction<String>) Mod.field(lm, "simRoomState");
+            if (state.applyAsInt("Zz Room") != (Integer) Mod.staticCall("roomsim.SimRoomState", "stateFor", "Zz Room")) bad.append(" roomState");
+            if (mc.level != null && mc.player != null) {
+                @SuppressWarnings("unchecked")
+                java.util.function.BiFunction<Object, Object, Object> real = (java.util.function.BiFunction<Object, Object, Object>) Mod.field(lm, "realBlock");
+                net.minecraft.core.BlockPos pos = mc.player.blockPosition().below();
+                if (!real.apply(mc.level, pos).equals(Mod.staticCall("doorhelpers.ClearWitherDoors", "real", mc.level, pos))) bad.append(" realBlock");
+            }
+            Object live2 = Mod.cfg("livemap.LiveMapConfig");
+            boolean keep = ((java.util.function.BooleanSupplier) Mod.field("chunkcache.ChunkCacheManager", "mapKeepsChunks")).getAsBoolean();
+            boolean keepRaw = ((java.util.function.BooleanSupplier) Mod.field("chunkcache.ChunkCacheManager", "mapKeepsChunksRaw")).getAsBoolean();
+            if (keep != Boolean.TRUE.equals(Mod.call(live2, "isKeepChunksLoaded"))
+                    || keepRaw != (Boolean.TRUE.equals(Mod.call(live2, "isKeepChunksLoadedRaw")) && Boolean.TRUE.equals(Mod.call(live2, "isInteractiveMapEnabledRaw")))) {
+                bad.append(" keepChunks");
+            }
+            for (String hook : List.of("onReset", "dungeonTick", "simFloor", "simRoomState", "realBlock")) {
+                if (!Mod.field(lm, hook).getClass().getName().contains("MapHooks")) bad.append(" ").append(hook).append("-not-legacy");
+            }
+            if (!Mod.field("secrets.DummyLevers", "simRooms").getClass().getName().contains("MapHooks")) bad.append(" simRooms-not-legacy");
+            if (Mod.has("livemap.LiveMapFeature$LiveMapHudElement") || !Mod.has("livemap.LiveMapHudElement")) bad.append(" hud-class");
+            Object hud = Mod.staticCall("hud.HudElementRegistry", "byId", "live_map");
+            if (hud == null || !hud.getClass().getName().endsWith("livemap.LiveMapHudElement")) bad.append(" hud-registered:").append(hud);
+            return bad.length() == 0 ? "ok consumers=" + before + " boulder=" + with : "BAD" + bad;
+        });
+        c.check(r.startsWith("ok"), "a room scanner hook does not answer as its feature does: " + r);
+        c.note("libscanner: " + r);
     }
 
     /** 1206-modules-libsocial (mod libsocial-1206): the social library's hooks answer as their features do: the relay's
