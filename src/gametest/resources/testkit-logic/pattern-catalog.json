@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T21:00:47",
- "modSource": "lane-strandedE-B-1206b",
- "modGitSha": "24e1f70a9880c033c5362e13fbf8580a63e99a70",
+ "generatedAt": "2026-12-06T21:21:09",
+ "modSource": "lane-blink-farblock-1206",
+ "modGitSha": "342add1af43beb33cac7915e0b1488b7098e35e6",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
