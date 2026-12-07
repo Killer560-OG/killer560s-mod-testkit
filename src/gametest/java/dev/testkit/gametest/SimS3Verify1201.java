@@ -158,8 +158,6 @@ final class SimS3Verify1201 {
 
     /** ap3-s2s3-1201: the core checks on his merged Breaker Aura picks (49, Brute Combined) with the S3 LEVER JUMP route. */
     static final String MERGED = "1201-sim-s3-mergedpicks";
-    /** ap3-s2s3-1201: his merged Brute Combined route's S3 part (from its S3 stopwatch, Blink nodes kept) with the merged picks. */
-    static final String HIS = "1201-sim-s3-hisroute";
     /** brp2-1202: his 12-02 S3 without / with the terminal Blink pair (route from his Brute Combined.json copy). */
     /** s3blink-slower-1203: his S3 with Blink on and the terminal done after 8 ticks (before the charge is full): the charge ends with what it holds and the release goes behind the terminal at once, and no shot pause holds him long. */
     static final String TERMREL = "1203-sim-s3-terminal-release";
