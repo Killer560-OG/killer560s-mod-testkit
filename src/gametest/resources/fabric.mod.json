@@ -220,6 +220,7 @@
 			"dev.testkit.gametest.InteropCheck1202LogicTests",
 			"dev.testkit.gametest.OdinMapSync1202LogicTests",
 			"dev.testkit.gametest.SimAcStraySolved1129Tests",
+			"dev.testkit.gametest.SimAcStrayNeighbor1206Tests",
 			"dev.testkit.gametest.SimAcTrapHold1202Tests",
 			"dev.testkit.gametest.ArPathEdit1129LogicTests",
 			"dev.testkit.gametest.SimSearchWait1128Tests",
