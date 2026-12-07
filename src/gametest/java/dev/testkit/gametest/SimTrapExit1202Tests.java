@@ -114,6 +114,7 @@ public class SimTrapExit1202Tests implements FabricClientGameTest {
             n8.remove("length");
         }
         JsonObject n9 = n8.deepCopy();
+        n9.addProperty("type", "WALK");
         n7.addProperty("type", "PATH");
         n8.addProperty("type", "PATH");
         nodes.add(n9);
