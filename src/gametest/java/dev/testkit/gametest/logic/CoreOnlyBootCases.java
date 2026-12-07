@@ -24,11 +24,13 @@ import java.util.List;
  * mixin failure. SKIP on every jar that carries the legacy module, so a normal run shows a SKIP row.
  * 1206-libdungeon-only-boot (mod libdungeon-1206): the same for core plus the dungeon library ({@code -Pmodules=lib-dungeon}),
  * whose room and boss questions then answer with nothing known.
+ * 1206-libitems-only-boot (mod libitems-1206): the same with the item library added ({@code -Pmodules=lib-items}).
  */
 final class CoreOnlyBootCases {
 
     static final String NAME = "1205-core-only-boot";
     static final String LIB_NAME = "1206-libdungeon-only-boot";
+    static final String ITEMS_NAME = "1206-libitems-only-boot";
     private static final List<String> BAD = List.of("NoClassDefFoundError", "ClassNotFoundException: com.killer560",
             "MixinApplyError", "InvalidMixinException", "Mixin apply failed", "Could not execute entrypoint");
 
@@ -38,6 +40,7 @@ final class CoreOnlyBootCases {
     static void run(ClientGameTestContext ctx) {
         one(ctx, NAME, "core", "[core]");
         one(ctx, LIB_NAME, "lib-dungeon", "[core, lib-dungeon]");
+        one(ctx, ITEMS_NAME, "lib-items", "[core, lib-dungeon, lib-items]");
     }
 
     private static void one(ClientGameTestContext ctx, String name, String flag, String modules) {
@@ -80,6 +83,14 @@ final class CoreOnlyBootCases {
                     + Mod.staticCall("dungeon.DungeonModel", "currentRoomIndex") + " " + Mod.staticCall("dungeon.DungeonModel", "resetGeneration")
                     + " " + Mod.staticCall("secrets.DungeonState", "isInDungeon") + " " + Mod.staticCall("dungeonclass.ClassOverrides", "has", "x"));
             c.eq("the library answers alone (boss, room, generation, in dungeon, a pick)", "false -1 0 false false", q);
+        }
+        if (modules.contains("lib-items")) {
+            c.check("the jar has the item library", mod.findPath("com/killer560/hub/itemrarity/ItemRarity.class").isPresent()
+                    && mod.findPath("com/killer560/hub/pricetooltip/PriceTooltipConfig.class").isPresent()
+                    && mod.findPath("com/killer560/hub/pricetooltip/PriceTooltipFeature.class").isEmpty());
+            String q = ctx.computeOnClient(mc -> ((java.util.function.BooleanSupplier) Mod.field("itembrowser.SkyblockItemStackFactory", "packsOff")).getAsBoolean()
+                    + " " + (Mod.staticCall("pricetooltip.PriceTooltipConfig", "stamp") instanceof Long));
+            c.eq("the item library answers alone (packs off, settings stamp)", "false true", q);
         }
         c.check("installed-modules.json says the jar is not full", !installed.get("full").getAsBoolean());
         c.eq("Modules.present(\"legacy\")", false, Mod.staticCall("modules.Modules", "present", "legacy"));
