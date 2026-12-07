@@ -102,6 +102,8 @@ public class SimNoammMapTests implements FabricClientGameTest {
             placements.put(1 * ROOM_GRID + 2, "New Trap");
             placements.put(1 * ROOM_GRID + 3, "Andesite");
             placements.put(2 * ROOM_GRID + 1, "Cell");
+            // A trap has one door, so Andesite and Blood need their own way round it or Play refuses the floor.
+            placements.put(2 * ROOM_GRID + 2, "Banners");
             placements.put(2 * ROOM_GRID + 3, "Blood");
 
             // ================================================================ a clean map first
