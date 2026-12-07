@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import static dev.testkit.gametest.SimKit.solid;
 
 /**
  * <b>131e-sim-ac-1020</b> (mod ac-1020, killer560 2026-10-20) - Auto Clear's four asks and the wither door, each measured
@@ -787,10 +788,6 @@ public class SimAutoClear1020Tests implements FabricClientGameTest {
             }
         }
         return !other.isEmpty() ? String.join(", ", other) : normal == 0 ? "no door" : "ok " + normal;
-    }
-
-    private static boolean solid(ServerLevel level, BlockPos p) {
-        return !level.getBlockState(p).getCollisionShape(level, p).isEmpty();
     }
 
     @SuppressWarnings("unchecked")

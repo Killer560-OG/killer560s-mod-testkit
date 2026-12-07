@@ -27,6 +27,7 @@
     "gui.tab.ClearWitherDoorsTab": "Dungeons > Clear Wither Doors"
   },
   "newLeaves": {
+    "gui.tab.RelicHelpersTab": "Dungeons > Relics",
     "gui.tab.RoomNameTab": "Dungeons > Current Room Name",
     "gui.tab.ItemQualityTab": "Dungeons > Item Quality",
     "gui.tab.AutoReclaimTab": "Items > Auto Reclaim",
@@ -94,6 +95,7 @@
     "gui.tab.MiningTitaniumTab": "Mining > Commissions and Mithril > Titanium Highlight",
     "gui.tab.MiningWrongArmorTab": "Mining > General > Wrong Armor Alert",
     "gui.tab.ArmorHudTab": "Items > Armor HUD",
+    "gui.tab.InventoryEquipmentTab": "Items > Inventory Equipment",
     "gui.tab.SecretTab": "Dungeons > Secrets > Secret",
     "gui.tab.MaskKeybindsTab": "Dungeons > Mask Keybinds",
     "gui.tab.LuckTab": "Misc > How Lucky Are You",
@@ -104,6 +106,13 @@
     "gui.tab.HarpHelperTab": "Items > Melody's Harp Helper"
   },
   "tooltips": [
+    {
+      "owner": "Wither Dragons",
+      "key": "king relics",
+      "to": "Relics",
+      "text": "Helpers for the M7 Phase 5 relics: spawn countdown, cauldron highlight and placement times.",
+      "why": "relics-1205 (killer560 2026-12-05: relics in their own tab from Wither Dragons): King Relics, Relic Triggerbot and Relic Look are the Relics card"
+    },
     {
       "owner": "Auto Close Chest",
       "key": "auto close chest",
@@ -637,7 +646,7 @@
     {
       "owner": "(unscoped)",
       "key": "slot binds",
-      "text": "Links inventory slots to a hotbar slot so shift-clicking one swaps them; several slots can share one hotbar slot (shift-clicking the shared slot swaps with the one it swapped with last). Setup: hold the bind key and click a slot, then click each slot to link with it; click a linked slot to unlink it. Without a click, holding the key over a slot and releasing over a hotbar slot swaps the two. If Protect Item uses the same key, a quick tap protects the item and a drag is only a swap.",
+      "text": "Links inventory slots to a hotbar slot so shift-clicking one swaps them; several slots can share one hotbar slot (shift-clicking the shared slot swaps with the one it swapped with last). Setup: hold the bind key and click a slot, then click each slot to link with it; click a linked slot to unlink it. Without a click, holding the key over a slot and releasing over a hotbar slot swaps the two. If Protect Item uses the same key, a quick tap protects the item and a drag is only a swap. With the Inventory Sorter, binds belong to the layout you last selected, saved or applied: each layout keeps its own, and switching layouts switches them.",
       "why": "hover rewritten: slotbinds-multi-1128 (killer560 2026-11-28) several slots on one slot, held-key click setup"
     },
     {
@@ -841,7 +850,7 @@
     {
       "owner": "Slot Binds",
       "key": "slot binds",
-      "text": "Links inventory slots to a hotbar slot so shift-clicking one swaps them; several slots can share one hotbar slot (shift-clicking the shared slot swaps with the one it swapped with last). Setup: hold the bind key and click a slot, then click each slot to link with it; click a linked slot to unlink it. Without a click, holding the key over a slot and releasing over a hotbar slot swaps the two. If Protect Item uses the same key, a quick tap protects the item and a drag is only a swap.",
+      "text": "Links inventory slots to a hotbar slot so shift-clicking one swaps them; several slots can share one hotbar slot (shift-clicking the shared slot swaps with the one it swapped with last). Setup: hold the bind key and click a slot, then click each slot to link with it; click a linked slot to unlink it. Without a click, holding the key over a slot and releasing over a hotbar slot swaps the two. If Protect Item uses the same key, a quick tap protects the item and a drag is only a swap. With the Inventory Sorter, binds belong to the layout you last selected, saved or applied: each layout keeps its own, and switching layouts switches them.",
       "why": "hover rewritten: slotbinds-multi-1128 (killer560 2026-11-28) several slots on one slot, held-key click setup"
     },
     {

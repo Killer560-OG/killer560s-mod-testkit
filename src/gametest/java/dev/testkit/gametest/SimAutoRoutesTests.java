@@ -38,6 +38,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
+import static dev.testkit.gametest.SimKit.strip;
+import static dev.testkit.gametest.SimKit.waitFor;
 
 /**
  * 96-ar-*: Auto Routes in the dungeon sim, judged on what HAPPENED - where he ended up, the packets that went out on
@@ -151,6 +153,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1015-batpresent", "96-ar-1015-batseek",
             // batnode-nobat-1129: a secret bat Hypixel removes alive after our hit is the kill; a counted, gone bat is no wait
             "96-ar-1129-batvanish", "96-ar-1129-batgone",
+            // awaitbat-1202: a bat meeting an await does not leave a chest Secret Aura picked; no wait when none is pending
+            "96-ar-1202-awaitbat-race", "96-ar-1202-awaitbat-batonly", "96-ar-1202-awaitbat-nopending",
             // crypt-aim (2026-10-15): a Spirit Sceptre crypt node aims at each crypt mob, two uses each
             "96-ar-1015-cryptaim",
             // arweapon-both-1201: Crypt Weapon Both picks the Hyperion in its blast, the sceptre outside it or at low mana
@@ -183,6 +187,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1016-farstart",
             // fullclear-1016: a warp the server refused is aimed again and sent once more, not waited 61 ticks
             "96-ar-1016-refused",
+            // ac-tick-audit-1129pm: a refused warp of a node with NO recorded landing goes again (his Water #2, 198 ticks)
+            "96-ar-1129-refused-nolanding",
             // aura-skull-place-1016: the Redstone Key counts for an await on its PLACING, by hand or by Secret Aura
             "96-ar-1016-keyawait", "96-ar-1016-keyaura", "96-ar-1016-keyreach",
             "96-ar-1016-auranoawait", "96-ar-1016-auraawait",
@@ -378,7 +384,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1126-arstuck-spendloop" -> caseSpendLoop(ctx);
                         case "96-ar-1016-carry" -> ArMainServerCases.carryPastAwaitless(ctx);
                         case "96-ar-1016-farstart" -> ArMainServerCases.farBeforeStart(ctx);
-                        case "96-ar-1016-refused" -> ArMainServerCases.refusedWarp(ctx);
+                        case "96-ar-1016-refused" -> ArMainServerCases.refusedWarp(ctx, true);
+                        case "96-ar-1129-refused-nolanding" -> ArMainServerCases.refusedWarp(ctx, false);
                         case "96-ar-398-offnode" -> caseOffNode(ctx);
                         case "96-ar-398-regrow" -> caseRegrow(ctx);
                         case "96-ar-398-startawait" -> caseStartAwait(ctx);
@@ -436,6 +443,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1015-batseek" -> caseBatSeek(ctx);
                         case "96-ar-1129-batvanish" -> caseBatVanish(ctx, true);
                         case "96-ar-1129-batgone" -> caseBatVanish(ctx, false);
+                        case "96-ar-1202-awaitbat-race" -> caseAwaitBat(ctx, true);
+                        case "96-ar-1202-awaitbat-batonly", "96-ar-1202-awaitbat-nopending" -> caseAwaitBat(ctx, false);
                         case "96-ar-1017-bridges" -> caseBridges(ctx);
                         case "1018-ar-keyspot-empty" -> caseKeySpotEmpty(ctx);
                         case "1122-ar-steporder" -> caseStepOrder(ctx);
@@ -2815,7 +2824,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     if (acted < 0 && logHas(m, "Node #1 ETHERWARP acted")) {
                         acted = i;
                     }
-                    if (logHas(m, "Landed in node #2")) {
+                    if (logHas(m, "trace #2 ETHERWARP landed")) {
                         landed2 = i;
                         break;
                     }
@@ -2832,7 +2841,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 for (String l : LogTap.since(m)) {
                     if (l.contains("[Path] running") || l.contains("Arming: armed") || l.contains("Node #1 ")
                             || l.contains("Kill Mimic") || l.contains("Correction") || l.contains("Mimic of")
-                            || l.contains("no ray from") || l.contains("Landed in node #2") || l.contains("Stopped")
+                            || l.contains("no ray from") || l.contains("trace #2 ETHERWARP landed") || l.contains("Stopped")
                             || l.contains("await secret")) {
                         lines.add(strip(l));
                     }
@@ -2920,15 +2929,15 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 Vec3 before = ctx.computeOnClient(mc -> mc.player.position());
                 serverRun(ctx, (server, sp) -> sp.teleportTo(server.overworld(), before.x, before.y, before.z + 1.0,
                         java.util.Set.<net.minecraft.world.entity.Relative>of(), sp.getYRot(), sp.getXRot(), false));
-                boolean landed = waitFor(ctx, 120, () -> logHas(m, "Landed in node #2") || logHas(m, "carrying on from here")
+                boolean landed = waitFor(ctx, 120, () -> logHas(m, "trace #2 ETHERWARP landed") || logHas(m, "carrying on from here")
                         || logHas(m, "Stopped"));
-                boolean ok = armedOk && waiting && logHas(m, "Landed in node #2") && !logHas(m, "carrying on from here");
+                boolean ok = armedOk && waiting && logHas(m, "trace #2 ETHERWARP landed") && !logHas(m, "carrying on from here");
                 if (ok) {
                     shiftedGood++;
                 }
                 println(String.format(Locale.US, "startwarp %s: armed %s, #1 still waiting when moved %s, moved from (%.2f, %.2f, "
                                 + "%.2f), landed in #2 %s, let go after a correction %s -> %s", label, armedOk, waiting,
-                        before.x, before.y, before.z, logHas(m, "Landed in node #2"), logHas(m, "carrying on from here"),
+                        before.x, before.y, before.z, logHas(m, "trace #2 ETHERWARP landed"), logHas(m, "carrying on from here"),
                         ok ? "OK" : "BAD"));
                 if (!ok) {
                     for (String l : LogTap.since(m)) {
@@ -4841,6 +4850,111 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         check(use != null, "recording an empty-hand lever click made no use node: " + nodes);
         check(!use.has("item") || use.get("item").getAsString().isEmpty(), "the recorded use node has an item: " + use);
         println("recorded: " + use);
+    }
+
+    /**
+     * awaitbat-1202 (his Pipes #13, 2026-12-02): an await:1 on a node whose secret Secret Aura has picked (its click held
+     * while the body turns) was met by a bat spawning the tick after, and the route warped off before the click went.
+     * race: the aura has the chest picked but sneak-paused when the bat meets the await; the chest's click must be
+     * counted BEFORE the await is met. Otherwise (bat only / nothing pending): no chest in the room, the bat meets the
+     * await within 3 ticks - no wait is added when nothing is pending.
+     */
+    private void caseAwaitBat(ClientGameTestContext ctx, boolean race) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        clearSecretBats(ctx);
+        try {
+            writeRoute(ctx, List.of(handUse(12, 12, 0f, 80f, true, 1)));
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            check(arm(ctx, 12, 12, 0f, 80f), "the route did not start");
+            ctx.waitTicks(5);
+            // The aura goes on and the chest appears only now, behind the stand, so its click is not answered before the
+            // route starts and has to turn the body first (the aura's "click held" line).
+            long m = LogTap.mark();
+            ctx.runOnClient(mc -> {
+                Object cfg = ModUnderTest.config(CHEAT_CFG);
+                ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
+                ModUnderTest.set(cfg, "setAuraChests", true);
+                ModUnderTest.set(cfg, "setAuraCooldownMs", 100);
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig"), "setEnabled", true);
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig"), "setAuto", true);
+            });
+            boolean spawned = false;
+            if (race) {
+                // Sneak-paused (not seen before 'active': a gated aura logs nothing): the aura keeps the chest picked and in
+                // reach while its click waits, so the bat always meets the await first. No tick race in the test.
+                for (int i = 0; i < 60 && !logHas(m, "[SecretAura] active"); i++) {
+                    ctx.waitTicks(1);
+                }
+                check(logHas(m, "[SecretAura] active"), "premise: Secret Aura never became active");
+                ctx.runOnClient(mc -> {
+                    Object cfg = ModUnderTest.config(CHEAT_CFG);
+                    ModUnderTest.set(cfg, "setAuraPauseWhileSneaking", true);
+                    ModUnderTest.set(cfg, "setAuraNoRotate", true);
+                });
+                ctx.getInput().holdKey(o -> o.keyShift);
+                ctx.waitTicks(3);
+                setBlocks(ctx, Map.of(new int[]{12, F, 11}, Blocks.CHEST.defaultBlockState()));
+                ctx.waitTicks(3);
+                check(!logHas(m, "secret signal: chest"), "premise: the sneak-paused aura clicked the chest");
+                check(!logHas(m, "secrets met"), "premise: the await was met before the bat");
+                Object taking = ctx.computeOnClient(mc -> ModUnderTest.staticCall(
+                        "com.killer560.hub.cheatutils.SecretAuraFeature", "takingInReach",
+                        new Class<?>[]{Minecraft.class, boolean.class}, new Object[]{mc, false}));
+                check(taking != null, "premise: Secret Aura has no secret picked in reach while sneak-paused");
+                spawnBatAt(ctx, 12, F - 1, 17);
+                spawned = true;
+            }
+            boolean sneaking = race;
+            int sinceBat = -1;
+            for (int i = 0; i < 80 && !logHas(m, "secrets met"); i++) {
+                if (sneaking && logHas(m, "holding up to")) {
+                    // The hold began: let the aura's click go inside it.
+                    ctx.getInput().releaseKey(o -> o.keyShift);
+                    sneaking = false;
+                }
+                if (!spawned && (race || i >= 6)) {
+                    spawnBatAt(ctx, 12, F - 1, 17);
+                    spawned = true;
+                }
+                if (spawned) {
+                    sinceBat++;
+                }
+                ctx.waitTicks(1);
+            }
+            ctx.waitTicks(3);
+            for (String l : LogTap.since(m)) {
+                if (l.contains("[AutoRoutes]") || l.contains("[SecretAura]") || l.contains("click held")) {
+                    println("awaitbat log: " + l);
+                }
+            }
+            check(spawned, race ? "premise: Secret Aura never held a click on the chest (no 'click held' line)"
+                    : "the bat was never spawned");
+            int met = logIndex(m, "secrets met");
+            check(met >= 0, "the await was never met");
+            if (race) {
+                int chest = logIndex(m, "secret signal: chest");
+                check(chest >= 0 && chest < met, "the await was met before the aura's chest click was counted (chest line "
+                        + chest + ", met line " + met + ") - the route would have left the chest");
+            } else {
+                println("awaitbat: met " + sinceBat + " tick(s) after the bat spawned");
+                check(sinceBat <= 3, "a bat-only await with nothing pending took " + sinceBat + " ticks to be met");
+                check(!logHas(m, "holding up to"), "the await held with no secret pending");
+            }
+        } finally {
+            ctx.runOnClient(mc -> {
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraCooldownMs", 150);
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraPauseWhileSneaking", true);
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraNoRotate", false);
+                ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled");
+                ModUnderTest.turnOff("com.killer560.hub.autoclosechest.AutoCloseChestConfig", "setEnabled");
+            });
+            ctx.getInput().releaseKey(o -> o.keyShift);
+            stopRoute(ctx);
+            clearSecretBats(ctx);
+            setBlocks(ctx, Map.of(new int[]{12, F, 11}, Blocks.AIR.defaultBlockState()));
+        }
     }
 
     /** One await sub-run: arm the start node at (12,12), fire {@code event}, and say whether its await:1 was met. */
@@ -7944,16 +8058,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
     // ============================================================================================ helpers
 
-    private static boolean waitFor(ClientGameTestContext ctx, int ticks, Supplier<Boolean> cond) {
-        for (int i = 0; i < ticks; i++) {
-            if (cond.get()) {
-                return true;
-            }
-            ctx.waitTicks(1);
-        }
-        return cond.get();
-    }
-
     private static boolean logHas(long mark, String text) {
         return logIndex(mark, text) >= 0;
     }
@@ -7990,11 +8094,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         if (!ok) {
             throw new AssertionError(what);
         }
-    }
-
-    private static String strip(String s) {
-        String t = net.minecraft.ChatFormatting.stripFormatting(s);
-        return t == null ? s : t;
     }
 
     private static void println(String s) {
@@ -10497,7 +10596,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * here: a stone on the warp's line that only the SERVER has (the client's copy is set back to air), taken away a
          * tick after the use. Main: no landing for 61 ticks. Fixed: aimed again and sent once more a round trip later.
          */
-        static void refusedWarp(ClientGameTestContext ctx) {
+        static void refusedWarp(ClientGameTestContext ctx, boolean recorded) {
             ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
             resetRoutes(ctx);
             forgetRunMemory(ctx);
@@ -10505,7 +10604,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             giveHotbar(ctx);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
             long w = LogTap.mark();
-            writeRoute(ctx, List.of(ew(6, 20, 14, 20, true)));
+            // 96-ar-1129-refused-nolanding: the node keeps no landing (his 11-29 Water #2), so there is nothing to aim at
+            // again; until ac-tick-audit-1129pm such a warp was never retried and waited the landing timeout.
+            JsonObject node = ew(6, 20, 14, 20, true);
+            if (!recorded) {
+                node.remove("landing");
+            }
+            writeRoute(ctx, List.of(node));
             waitFor(ctx, 100, () -> logHas(w, "Loaded 1 route"));
             BlockPos ghost = realNow(ctx, 10, F, 20);
             try {
@@ -10531,7 +10636,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     }
                 });
                 boolean landed = waitLanded(ctx, 14, 20, 40) != null;
-                boolean retried = logHas(m, "refused it; aimed again");
+                boolean retried = logHas(m, recorded ? "refused it; aimed again" : "no recorded landing, so the same look");
                 boolean refused = logHas(m, "etherwarp refused");
                 boolean timedOut = logHas(m, "no landing after");
                 stopRoute(ctx);
@@ -11656,7 +11761,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         }
 
         private record Run(boolean met, boolean landed, int acted, int dropped, boolean reaimed, boolean noLanding,
-                           List<String> off, boolean window, int clickGap, boolean tickHold) {
+                           List<String> off, boolean window, int clickGap, boolean tickHold, int freshHolds) {
         }
 
         /** Runs per side before giving up on one the chest's window did not land in. */
@@ -11705,7 +11810,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // (control 2 / mismatch 3 with both held). Judge each side's ticks minus its own hold; the re-aim still costs
             // exactly one more, overlapping only the click-gap hold.
             int base = control.acted() - control.clickGap() - (control.tickHold() ? 1 : 0);
-            int want = base + Math.max(1, control.clickGap()) + (mismatch.tickHold() ? 1 : 0);
+            // No look lands on the block from both eye heights, so the warp also waits for its fresh sneak to age
+            // (standeye-ar-1123, 814beef0a): the re-aim's turn overlaps the first of those held ticks, each further one adds.
+            int want = base + Math.max(1, control.clickGap()) + (mismatch.tickHold() ? 1 : 0)
+                    + Math.max(0, mismatch.freshHolds() - 1);
             check(mismatch.acted() == want, "mismatch: the warp went " + mismatch.acted() + " tick(s) after firing, the "
                     + "control " + control.acted() + " (click-gap hold " + control.clickGap() + ") - the re-aim must cost "
                     + "exactly one tick, overlapping any click-gap hold (want " + want + ")");
@@ -11827,7 +11935,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
             return new Run(met, landed, acted, dropped, logHas(m, "re-aimed"), logHas(m, "no landing after"), off,
                     logHas(m, "window arrived after the await was met"), clickGap,
-                    logHas(m, "a use_item_on already went out this server tick"));
+                    logHas(m, "a use_item_on already went out this server tick"),
+                    (int) LogTap.since(m).stream().filter(l -> l.contains("waiting a tick for the sneak to reach the server")).count());
         }
     }
 
