@@ -916,9 +916,9 @@ final class EffectsSearchCases {
         final String feat = "storageoverlay.StorageOverlayFeature";
         String r = c.onClient(mc -> {
             StringBuilder bad = new StringBuilder();
-            for (String id : new String[]{"lib-inventory", "storageoverlay"}) {
-                if (!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", id))) bad.append(" not-present:").append(id);
-            }
+            // A library registers nothing; it is only in the jar or not.
+            if (!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "installed", "lib-inventory"))) bad.append(" not-installed:lib-inventory");
+            if (!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", "storageoverlay"))) bad.append(" not-present:storageoverlay");
             int leaves = 0;
             for (Object t : (List<?>) Mod.staticCall("gui.ModScreen", "allLeaves")) {
                 if (t.getClass().getSimpleName().equals("StorageOverlayTab")) leaves++;
