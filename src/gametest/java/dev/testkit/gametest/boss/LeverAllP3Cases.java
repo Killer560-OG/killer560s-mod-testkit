@@ -37,6 +37,10 @@ final class LeverAllP3Cases {
 
     static void register(Session s) {
         if (!Mod.isCheat()) {
+            for (String n : new String[] {"1130-leverall-grim", "1202-leverall-storm-early", "1202-leverall-s2-open",
+                    "1130-leverall-same-use", "1130-leverall-same-open_click", "1130-leverall-same-attack", "1130-leverall-same-swap"}) {
+                s.test(n, c -> dev.testkit.gametest.Scenario.skipped(n, "legit jar (Lever Aura is cheat-only)"));
+            }
             return;
         }
         s.test("1130-leverall-grim", LeverAllP3Cases::all);
