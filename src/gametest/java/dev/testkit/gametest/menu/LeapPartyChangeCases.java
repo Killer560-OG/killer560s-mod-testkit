@@ -312,6 +312,8 @@ final class LeapPartyChangeCases {
             String self = selfName(c);
             c.onClient(mc -> {
                 Mod.call(Mod.cfg(LEAPCFG), "setLastEditedClass", LeapRunMemoryCases.archer());
+                // An earlier case in the same client (a sim run names you a Mage) must not be the class this one starts with.
+                Mod.call(Mod.cfg(LEAPCFG), "setLastSelectedClass", LeapRunMemoryCases.archer());
                 return null;
             });
             LeapRunMemoryCases.run(c, P); // you are Archer on the tab list
