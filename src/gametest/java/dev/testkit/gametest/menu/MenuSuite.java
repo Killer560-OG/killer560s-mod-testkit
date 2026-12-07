@@ -297,6 +297,8 @@ public class MenuSuite implements FabricClientGameTest {
                     s.register20(GlaciteCommMenuA1114Cases::register);
                     // ---- 1103-menu-armorhud-*, 1103-menu-wrongarmor armorhud-1103: Armor HUD, Wrong Armor Alert ----
                     ArmorHud1103Cases.register(s);
+                    // ---- 1130-menu-inveq-* inv-equipment-1130: Inventory Equipment slots beside the inventory armor ----
+                    InvEquipment1130Cases.register(s);
                     // ---- 1121-menu-autotrap-cleared newtrap-1121: Auto Trap is Just Cleared only out of the box ----
                     AutoTrap1121MenuCases.register(s);
                     Autopilot1126MenuCases.register(s);

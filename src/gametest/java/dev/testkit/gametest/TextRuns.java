@@ -67,6 +67,15 @@ public final class TextRuns {
                 Math.max(a.y, c.y) / scale};
     }
 
+    /**
+     * The drawn runs as rows, top to bottom: runs on one line (a name column and a time column) read "name: time".
+     */
+    public static java.util.List<String> rows(net.minecraft.client.renderer.state.gui.GuiRenderState state) {
+        java.util.Map<Integer, String> byY = new java.util.LinkedHashMap<>();
+        state.forEachText(t -> byY.merge((Integer) get(t, "y"), string(t), (name, time) -> name + ": " + time));
+        return new java.util.ArrayList<>(byY.values());
+    }
+
     private static Object get(GuiTextRenderState t, String name) {
         try {
             Field f = GuiTextRenderState.class.getDeclaredField(name);

@@ -105,6 +105,7 @@ public class BreakerAuraTests implements FabricClientGameTest {
             burstRun(ctx, "1110-breaker-aura-burst-offlook" + r, -135, true);
         }
         multiBreakMigrate(ctx);
+        triggerbotRun(ctx);
         // automation-in-mod-screens-1126: the same Multi Break run with the mod's settings menu open over it.
         multiBreakRun(ctx, "1126-breaker-aura-modscreen", true, 120, true);
         // SAME-TICK GRIM CASES (grimgapB-1105): his own held dig / click dig / attack / use / hotbar swap while the aura
@@ -2602,6 +2603,120 @@ public class BreakerAuraTests implements FabricClientGameTest {
                     } finally {
                         ctx.runOnClient(mc -> ModUnderTest.setIfPresent(ModUnderTest.config(CONFIG),
                                 "setBreakerAuraBurstMultiBreak", false));
+                        unconfigure(ctx);
+                    }
+                });
+    }
+
+    /**
+     * 1206-breaker-triggerbot: Triggerbot ON breaks a picked block only while the crosshair is on it. One pick on the look ray,
+     * one in reach beside him: only the first goes, the look never turns, the other stays; OFF, the other breaks as before.
+     * The switch also survives a save and a load.
+     */
+    private void triggerbotRun(ClientGameTestContext ctx) {
+        String name = "1206-breaker-triggerbot";
+        if (Scenario.skip(name)) {
+            return;
+        }
+        if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+            Scenario.skipped(name, "legit jar (Triggerbot is cheat-only)");
+            return;
+        }
+        ModUnderTest.require(MOD_ID);
+        int cx = -60;
+        int cz = 150;
+        double dx = -Math.sin(Math.toRadians(MB_YAW));
+        double dz = Math.cos(Math.toRadians(MB_YAW));
+        BlockPos looked = null;
+        for (double t = 1.5; t <= 4.4 && looked == null; t += 0.01) {
+            BlockPos b = BlockPos.containing(cx + 0.5 + dx * t, SURFACE_Y + 1.62, cz + 0.5 + dz * t);
+            if (b.getX() != cx || b.getZ() != cz) {
+                looked = b;
+            }
+        }
+        BlockPos beside = new BlockPos(cx - 2, SURFACE_Y, cz);
+        BlockPos pickLooked = looked;
+        List<BlockPos> picks = List.of(pickLooked, beside);
+        Scenario.run(ctx, name,
+                (server, scenario) -> {
+                    TestMap m = TestMap.on(server)
+                            .platform(cx, SURFACE_Y - 1, cz, 6)
+                            .catchFloor(120)
+                            .survival()
+                            .clearInventory()
+                            .command("give @p minecraft:diamond_shovel[custom_data={id:\"DUNGEONBREAKER\"},"
+                                    + "unbreakable={},lore=[{text:\"Charges: 5000/5000\",italic:false}]] 1")
+                            .command("enchant @p minecraft:efficiency 5")
+                            .command("effect give @p minecraft:haste 99999 4 true")
+                            .command("effect clear @p minecraft:speed");
+                    for (BlockPos b : picks) {
+                        m = m.fill(b.getX(), b.getY(), b.getZ(), b.getX(), b.getY(), b.getZ(), "snow_block");
+                    }
+                    m.spawn(cx + 0.5, cz + 0.5, MB_YAW, 0f).build();
+                },
+                (server, scenario) -> {
+                    scenario.assertDetectorWorks();
+                    PacketWatch.start();
+                    configure(ctx, scenario, false, List.of());
+                    float[] look0 = ctx.computeOnClient(mc -> new float[]{mc.player.getYRot(), mc.player.getXRot()});
+                    ctx.runOnClient(mc -> {
+                        ModUnderTest.set(ModUnderTest.config(CONFIG), "setBreakerAuraTriggerbot", true);
+                        setPicks(picks);
+                    });
+                    try {
+                        float turned = 0f;
+                        boolean gone = false;
+                        for (int i = 0; i < 120 && !gone; i++) {
+                            stampBreaker(ctx);
+                            ctx.waitTicks(1);
+                            float[] l = ctx.computeOnClient(mc -> new float[]{mc.player.getYRot(), mc.player.getXRot()});
+                            turned = Math.max(turned, Math.max(Math.abs(l[0] - look0[0]), Math.abs(l[1] - look0[1])));
+                            gone = isAir(ctx, pickLooked);
+                        }
+                        for (int i = 0; i < 40; i++) {
+                            stampBreaker(ctx);
+                            ctx.waitTicks(1);
+                        }
+                        boolean besideKept = !isAir(ctx, beside);
+                        scenario.log(name + ": ON: looked pick gone " + gone + ", side pick kept " + besideKept
+                                + ", body turned at most " + turned + " deg");
+                        if (!gone) {
+                            throw new AssertionError("the pick under the crosshair was not broken");
+                        }
+                        if (!besideKept) {
+                            throw new AssertionError("Triggerbot broke a pick the crosshair was not on");
+                        }
+                        if (turned > 0.01f) {
+                            throw new AssertionError("Triggerbot turned the body " + turned + " deg");
+                        }
+                        String saved = ctx.computeOnClient(mc -> {
+                            try {
+                                Object cfg = ModUnderTest.config(CONFIG);
+                                cfg.getClass().getMethod("save").invoke(cfg);
+                                Class.forName(CONFIG).getMethod("load").invoke(null);
+                                return ModUnderTest.getBoolean(ModUnderTest.config(CONFIG), "isBreakerAuraTriggerbotRaw")
+                                        ? "" : "Triggerbot did not survive save + load";
+                            } catch (ReflectiveOperationException e) {
+                                return "reflection failed: " + e;
+                            }
+                        });
+                        if (!saved.isEmpty()) {
+                            throw new AssertionError(saved);
+                        }
+                        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(CONFIG), "setBreakerAuraTriggerbot", false));
+                        boolean offGone = false;
+                        for (int i = 0; i < 200 && !offGone; i++) {
+                            stampBreaker(ctx);
+                            ctx.waitTicks(1);
+                            offGone = isAir(ctx, beside);
+                        }
+                        PacketWatch.stop();
+                        if (!offGone) {
+                            throw new AssertionError("Triggerbot OFF: the side pick was never broken (old behavior lost)");
+                        }
+                    } finally {
+                        ctx.runOnClient(mc -> ModUnderTest.setIfPresent(ModUnderTest.config(CONFIG),
+                                "setBreakerAuraTriggerbot", false));
                         unconfigure(ctx);
                     }
                 });

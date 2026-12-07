@@ -60,7 +60,7 @@ final class SimFastLeap1120 {
 
     /** Every P3 row ON in Auto, or OFF (each row has its own switch since leap-p3-rowswitch-1124). */
     private static void rows(Object cfg, boolean on) {
-        for (String t : new String[]{"I3", "S1", "S2", "S3", "S4"}) {
+        for (String t : new String[]{"I3", "I4", "S1", "S2", "S3", "S4"}) {
             ModUnderTest.call(cfg, "setRowOn", new Class<?>[]{classOf(TARGET), boolean.class}, new Object[]{ModUnderTest.enumValue(TARGET, t), on});
             ModUnderTest.call(cfg, "setRowMode", new Class<?>[]{classOf(TARGET), classOf(CFG + "$LeapMode")},
                     new Object[]{ModUnderTest.enumValue(TARGET, t), ModUnderTest.enumValue(CFG + "$LeapMode", "AUTO")});
