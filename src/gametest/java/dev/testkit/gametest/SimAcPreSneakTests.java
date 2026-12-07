@@ -141,6 +141,8 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
     private static final int MIN_SEARCHED = 5;
     /** Same-tick trips with the searched ones in the tick too (presneak's floor: 11 before). */
     private static final int MIN_SAME_TICK_SEARCH = 14;
+    /** Plan blocks whose way out was asked before their trip chose them (origin: no counter, -1). */
+    private static final int MIN_ASKED_AHEAD = 5;
 
     private static boolean registered;
     private static Field killsF;
@@ -197,6 +199,7 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
         int primedBefore = primed(ctx);
         int searchedBefore = searched(ctx);
+        int aheadBefore = counter(ctx, "exitAskedAhead");
         int settleBefore = counter(ctx, "settlingTrips");
         int preturnBefore = counter(ctx, "preTurns");
         int sightBefore = counter(ctx, "sightSeenLeaves");
@@ -236,6 +239,7 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
         }
         int primedAfter = primed(ctx);
         int searchedAfter = searched(ctx);
+        int aheadAfter = counter(ctx, "exitAskedAhead");
         int settleAfter = counter(ctx, "settlingTrips");
         int preturnAfter = counter(ctx, "preTurns");
         int sightAfter = counter(ctx, "sightSeenLeaves");
@@ -254,6 +258,7 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
             return GAPS.clone();
         });
         int total = rooms.stream().mapToInt(SimAutoClearSpeedTests.RoomTime::ticks).sum();
+        println("RESULT way-out checks asked ahead of their trip " + aheadBefore + " -> " + aheadAfter);
         println("RESULT room ticks " + total + " over " + rooms.size() + " rooms; kill-to-first-warp gaps 0:" + gaps[0]
                 + " 1:" + gaps[1] + " 2:" + gaps[2] + " 3:" + gaps[3] + " 4:" + gaps[4] + " 5+:" + gaps[5]
                 + "; primed sneak ticks " + primedBefore + " -> " + primedAfter + "; searched trips taken in the tick "
@@ -327,6 +332,10 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
         } else if (gaps[0] < want) {
             problems.add(gaps[0] + " trip(s) left on the kill's own tick, want at least " + want
                     + " (gaps 1:" + gaps[1] + " 2:" + gaps[2] + " 3+:" + (gaps[3] + gaps[4] + gaps[5]) + ")");
+        }
+        if (searchTick && (aheadBefore < 0 || aheadAfter - aheadBefore < MIN_ASKED_AHEAD)) {
+            problems.add("way-out checks asked ahead of their trip " + aheadBefore + " -> " + aheadAfter + ", want at least "
+                    + MIN_ASKED_AHEAD + " more");
         }
         if (searchTick && (searchedBefore < 0 || searchedAfter - searchedBefore < MIN_SEARCHED)) {
             problems.add("searched trips taken in the tick " + searchedBefore + " -> " + searchedAfter + ", want at least "
