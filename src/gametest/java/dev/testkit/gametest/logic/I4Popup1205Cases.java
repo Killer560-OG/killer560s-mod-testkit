@@ -52,12 +52,15 @@ final class I4Popup1205Cases {
     }
 
     /** The device line as a received system chat packet (the real listener path) with the player at (x, z); returns what the HUD then shows. */
+    /** Each line differs: the mod drops a line repeated within a moment as the second copy of one delivery. */
+    private static int lineNo;
+
     private static String chat(double x, double z, boolean overlay) throws Exception {
         Minecraft mc = Minecraft.getInstance();
         Mod.staticCall("dungeonalerts.DungeonAlertsFeature", "showTitle", "sentinel", "", 0, 30, 5);
         mc.player.setPos(x, 127, z);
         mc.getConnection().handleSystemChat(new net.minecraft.network.protocol.game.ClientboundSystemChatPacket(
-                net.minecraft.network.chat.Component.literal("§a" + mc.player.getGameProfile().name() + "§a completed a device! §7(§c3§7/7)"), overlay));
+                net.minecraft.network.chat.Component.literal("§a" + mc.player.getGameProfile().name() + "§a completed a device! §7(§c" + ++lineNo + "§7/7)"), overlay));
         return shown(mc);
     }
 
