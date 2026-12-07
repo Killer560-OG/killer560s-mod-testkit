@@ -353,6 +353,10 @@ public class BreakerAuraTests implements FabricClientGameTest {
         if (Scenario.skip(name)) {
             return;
         }
+        if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+            Scenario.skipped(name, "legit jar (Breaker Aura is cheat-only)");
+            return;
+        }
         ModUnderTest.require(MOD_ID);
         if (multiBreak && !ctx.computeOnClient(mc -> ModUnderTest.hasMultiBreak())) {
             Scenario.skipped(name, "the mod has no Multi Break since gridexp-1102 (GrimAC MultiBreak): one break a tick only");
