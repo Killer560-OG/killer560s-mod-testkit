@@ -29,6 +29,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import static dev.testkit.gametest.SimKit.solid;
 
 /**
  * 141-sim-autopilot: Dungeon Autopilot (mod 2026-10-06, cheat build) on a generated sim F7, judged on what it did.
@@ -1280,10 +1281,6 @@ public class SimAutopilotTests implements FabricClientGameTest {
                 new Object[]{room.name()}));
         ctx.waitTicks(30);
         return id;
-    }
-
-    private static boolean solid(ServerLevel level, BlockPos p) {
-        return !level.getBlockState(p).getCollisionShape(level, p).isEmpty();
     }
 
     /** Every non-air block in the blood door's 5x5x5 box around its lock block, to put the door back later. */
