@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import static dev.testkit.gametest.SimKit.call;
 
 /**
  * 75-sim-map-editor-filters: the map designer's room filters (killer560, 2026-10-06: "in the generate a map thing
@@ -541,10 +542,6 @@ public class SimMapFilterTests implements FabricClientGameTest {
 
     private static Object generated(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> McCompat.screen(mc) == null ? null : reflect(McCompat.screen(mc), "generated"));
-    }
-
-    private static Object call(ClientGameTestContext ctx, Object target, String method) {
-        return ctx.computeOnClient(mc -> ModUnderTest.call(target, method, new Class<?>[]{}, new Object[]{}));
     }
 
     private static String[] names(ClientGameTestContext ctx, Object plan) {

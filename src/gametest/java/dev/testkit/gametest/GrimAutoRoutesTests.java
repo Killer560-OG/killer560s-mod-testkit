@@ -31,6 +31,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
+import static dev.testkit.gametest.SimKit.strip;
+import static dev.testkit.gametest.SimKit.waitFor;
 
 /**
  * 62-argrim-*: Auto Routes on the DEDICATED server with GrimAC - every node type and the timing behaviors, judged on
@@ -631,7 +633,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         pathWhole = false;
                     }
                 }));
-                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.TP)) { // no ATTACK: the arena has no mob to hit
+                // ATTACK: the chain case keeps an interaction entity around him for his click to hit.
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.SWAP,
+                        dev.testkit.gametest.SameTick.Act.TP, dev.testkit.gametest.SameTick.Act.ATTACK)) {
                     s.testExpectingFlags("62-argrim-1203-nbpath-whole-same-" + a.name().toLowerCase(Locale.ROOT),
                             c -> noBlinkMw(c, () -> {
                                 pathWhole = true;
@@ -785,6 +789,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     }
                 }
                 s.test("62-argrim-1116-ar-same-ordere-second", GrimAutoRoutesTests::caseAuraHandBackSecond); // arsneak-1116
+                s.test("62-argrim-1202-awaitbat", GrimAutoRoutesTests::caseAwaitBatRace); // awaitbat-1202
             }
             // grimgapB-1105: his use / attack / hotbar swap in the same server tick as Secret Aura's lever clicks.
             for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{
@@ -819,6 +824,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1115-armaster-mimic-skip", GrimAutoRoutesTests::caseArmasterMimicSkip); // armaster-1115
             s.test("62-argrim-1115-armaster-save", GrimAutoRoutesTests::caseArmasterSave); // armaster-1115
             s.test("62-argrim-1017-mimicaim", GrimAutoRoutesTests::caseMimicAim); // ar-bridges-bat-1017
+            s.test("62-argrim-1206-mimic-noroutes", GrimAutoRoutesTests::caseMimicNoRoutes); // archmimic-1206
             s.test("62-argrim-autoclear", GrimAutoRoutesTests::caseAutoClear);
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
             s.test("62-argrim-1020-acbat", GrimAutoRoutesTests::caseAutoClearBat); // ac-1020
@@ -1047,6 +1053,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.testExpectingFlags("62-argrim-1125-tp-walk-control", GrimAutoRoutesTests::caseTpWalkControl);
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1027-zpew-routes", GrimAutoRoutesTests::caseZpewRoutes);
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1027-zpew-secret", GrimAutoRoutesTests::caseZpewSecret);
+            // autocrypt-grim-1205: the tomb step an Auto Crypt pick hands over to, with his own action in its ticks.
+            for (String a : new String[]{"idle", "use", "click", "attack", "swap", "tp", "again"}) {
+                s.test("62-argrim-1205-accrypt-same-" + a, c -> caseAcCrypt(c, a));
+            }
             // midas-1020: pastes King Midas over the session's room, so it goes last.
             s.test("62-argrim-1020-midas", GrimAutoRoutesTests::caseMidas);
             teardown(ctx);
@@ -6406,7 +6416,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             startSampling(ctx);
             ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
             dev.testkit.gametest.SameTick.Act act = chainAct;
-            dev.testkit.gametest.SameTick st = act == null ? null : ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+            boolean hits = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+            if (hits) {
+                // Something for his left click to hit, kept around him through the chain (as 62-argrim-1128-same-noway-attack does).
+                c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,Tags:[\"chainhit\"]}");
+                ctx.waitTicks(2);
+            }
+            dev.testkit.gametest.SameTick st = act == null ? null : ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act, hits ? 3 : 1,
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4));
             if (act == dev.testkit.gametest.SameTick.Act.USE) {
                 st.allow(4); // his use with the AOTV in hand is his own Instant Transmission
@@ -6422,7 +6438,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (act == dev.testkit.gametest.SameTick.Act.TP) {
                 c.server().command("execute as " + mcName(ctx) + " at @s run tp @s ~ ~ ~");
             }
-            Vec3 landed = waitLanded(ctx, end[0], end[1], 600);
+            Vec3 landed = null;
+            if (hits) {
+                for (int i = 0; i < 600 && landed == null; i++) {
+                    c.server().command("execute as @e[tag=chainhit] at @a[limit=1] run tp @s ~ ~-1.5 ~");
+                    landed = waitLanded(ctx, end[0], end[1], 1);
+                }
+            } else {
+                landed = waitLanded(ctx, end[0], end[1], 600);
+            }
             boolean own = act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.TP;
             ctx.waitTicks(20);
             if (st != null) {
@@ -6495,6 +6519,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + " broken");
             check(own || corrections == 0, corrections + " correction line(s)");
         } finally {
+            if (chainAct == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                c.server().command("kill @e[type=interaction,tag=chainhit]");
+            }
             ctx.runOnClient(mc -> {
                 dev.testkit.compat.McCompat.setScreen(mc, null);
                 dev.testkit.harness.Latency.remove();
@@ -9042,6 +9069,115 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
     }
 
+    /**
+     * awaitbat-1202, on the wire: an await etherwarp met first by a secret bat while Secret Aura has a lever in reach it
+     * has not clicked yet (held back by his sneak, let up once the await holds). The route must wait for that click: the
+     * await logs its hold, the lever flips, the warp lands, its use goes within 3 ticks after the click on the wire (both
+     * in order, none lost), and GrimAC stays silent (default and experimental).
+     */
+    private static void caseAwaitBatRace(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        String label = "awaitbat";
+        String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
+        resetRoutes(ctx);
+        arena(ctx, false);
+        ctx.runOnClient(mc -> {
+            ModUnderTest.turnOff(cheat, "setSecretAuraEnabled");
+            ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteRunMemory", "reset", new Class<?>[]{}, new Object[]{});
+            ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "reset",
+                    new Class<?>[]{String.class}, new Object[]{"testkit awaitbat"});
+        });
+        Map<int[], String> blocks = new java.util.LinkedHashMap<>();
+        blocks.put(new int[]{10, F, 9}, "minecraft:stone");
+        blocks.put(new int[]{10, F + 1, 9}, "minecraft:lever[face=floor,facing=north,powered=false]");
+        setBlocks(ctx, blocks);
+        tpRel(ctx, 6.5, 10.5, 180f, 0f);
+        JsonObject w1 = ew(6, 6, 14, 6, true);
+        w1.addProperty("awaitEnabled", true);
+        w1.addProperty("await", "SECRET");
+        w1.addProperty("amount", 1);
+        long mark = LogTap.mark();
+        writeRoute(ctx, List.of(w1));
+        warpOnto(ctx, 6.5, 10.5, 6, 6);
+        check(waitFor(ctx, 60, () -> logHas(mark, "Node #1 ETHERWARP begins")), label + ": the await node never began");
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> {
+            mc.player.getInventory().setSelectedSlot(0);
+            mc.player.setYRot(mc.player.getYRot() + net.minecraft.util.Mth.wrapDegrees(180f - mc.player.getYRot()));
+            mc.player.setXRot(55f);
+        });
+        ctx.waitTicks(3);
+        double[] bat = ctx.computeOnClient(mc -> {
+            Object frame = ModUnderTest.staticCall(FRAME, "current");
+            Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                    double.class, double.class}, new Object[]{frame, 6.5, (double) F + 1, 12.5});
+            return new double[]{v.x, v.y, v.z};
+        });
+        try {
+            startSampling(ctx);
+            long m = LogTap.mark();
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.WireCapture.start();
+                Object cfg = ModUnderTest.config(cheat);
+                ModUnderTest.set(cfg, "setAuraLevers", true);
+                ModUnderTest.set(cfg, "setAuraPauseWhileSneaking", true);
+                ModUnderTest.call(cfg, "setAuraPauseHolding", new Class<?>[]{String.class}, new Object[]{""});
+            });
+            ctx.getInput().holdKey(o -> o.keyShift);
+            ctx.waitTicks(3);
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(cheat), "setSecretAuraEnabled", true));
+            ctx.waitTicks(4);
+            check(!logHas(m, "secret signal: lever"), label + ": premise: the sneak-paused aura clicked the lever");
+            c.server().command("summon bat " + bat[0] + " " + bat[1] + " " + bat[2]
+                    + " {NoAI:1b,Silent:1b,Health:100f,attributes:[{id:\"minecraft:max_health\",base:100}]}");
+            boolean spawned = true;
+            boolean held = false;
+            for (int i = 0; i < 40 && !held; i++) {
+                held = logHas(m, "holding up to");
+                if (!held) {
+                    ctx.waitTicks(1);
+                }
+            }
+            ctx.getInput().releaseKey(o -> o.keyShift);
+            Vec3 landed = waitLanded(ctx, 14, 6, 160);
+            ctx.waitTicks(5);
+            List<Sample> s = stopSampling(ctx);
+            printTrace(label, s);
+            List<Integer> clicks = new ArrayList<>();
+            List<Integer> uses = new ArrayList<>();
+            for (Sample x : s) {
+                for (String p : x.out()) {
+                    if (p.equals("use_item_on")) clicks.add(x.tick());
+                    if (p.equals("use_item")) uses.add(x.tick());
+                }
+            }
+            boolean lever = String.valueOf(blockState(ctx, 10, F + 1, 9)).contains("powered=true");
+            for (String l : LogTap.since(m)) {
+                if (l.contains("ETHERWARP") || l.contains("secret signal") || l.contains("holding up to") || l.contains("click held")) {
+                    println("  " + l);
+                }
+            }
+            String line = label + ": lever " + lever + ", bat spawned " + spawned + ", clicks t" + clicks + ", uses t" + uses + ", landed " + landed;
+            c.note(line);
+            check(held, label + ": premise: the await never held for the aura's click, so the hold was not on the wire (" + line + ")");
+            check(lever, label + ": the route left before Secret Aura's lever click (" + line + ")");
+            check(landed != null, label + ": the warp did not land (at " + relPos(ctx) + ")");
+            check(!clicks.isEmpty() && !uses.isEmpty(), label + ": the click and the warp must both reach the wire (" + line + ")");
+            int ci = clicks.get(0);
+            int ui = uses.stream().filter(u -> u >= ci).findFirst().orElse(-1);
+            check(ui >= 0 && ui - ci <= 3, label + ": the warp went " + (ui - ci) + " tick(s) after the click (at most 3) - " + line);
+            noteFlags(c, s);
+        } finally {
+            ctx.getInput().releaseKey(o -> o.keyShift);
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.WireCapture.stop();
+                ModUnderTest.turnOff(cheat, "setSecretAuraEnabled");
+            });
+            c.server().command("kill @e[type=bat]");
+            resetRoutes(ctx);
+        }
+    }
+
     private static long iwClicksHeld(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> ((Number) ModUnderTest.staticCall("com.killer560.hub.invwalk.InventoryWalkFeature",
                 "clicksHeld")).longValue());
@@ -9169,6 +9305,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
+        // The aura remembers clicked blocks for the run, and the 1105 and 1117 rows of one act share their lever blocks.
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "reset",
+                new Class<?>[]{String.class}, new Object[]{"testkit same-tick levers"}));
         String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
         int cz = 8 + 6 * act.ordinal();
         Map<int[], String> levers = new java.util.LinkedHashMap<>();
@@ -9819,6 +9958,69 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setKillMimic", new Class<?>[]{enumClass("KillMimic")},
                         new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$KillMimic", "OFF")});
                 ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setMimicTimeoutTicks", timeout0);
+            });
+        }
+    }
+
+    /** archmimic-1206: Auto Clear on, Auto Routes OFF, his click on a trapped chest: Kill Mimic still uses the Hyperion. */
+    private static void caseMimicNoRoutes(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        String acCfg = "com.killer560.hub.autoclear.AutoClearConfig";
+        ctx.runOnClient(mc -> {
+            ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setKillMimic", new Class<?>[]{enumClass("KillMimic")},
+                    new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$KillMimic", "HYPERION")});
+            ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setEnabled", false);
+            ModUnderTest.set(ModUnderTest.config(acCfg), "setEnabled", true);
+        });
+        try {
+            setBlocks(ctx, Map.of(new int[]{13, F, 22}, "minecraft:trapped_chest"));
+            tpRel(ctx, 14.5, 20.5, 0f, 0f);
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> {
+                BlockPos chest = real(ModUnderTest.staticCall(FRAME, "current"), 13, F, 22);
+                Vec3 eye = mc.player.getEyePosition();
+                Vec3 at = new Vec3(chest.getX() + 0.5, chest.getY() + 0.5, chest.getZ() + 0.5);
+                double dx = at.x - eye.x;
+                double dy = at.y - eye.y;
+                double dz = at.z - eye.z;
+                mc.player.setYRot((float) -Math.toDegrees(Math.atan2(dx, dz)));
+                mc.player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
+            });
+            ctx.waitTicks(3);
+            long m = LogTap.mark();
+            startSampling(ctx);
+            ctx.runOnClient(mc -> {
+                BlockPos chest = real(ModUnderTest.staticCall(FRAME, "current"), 13, F, 22);
+                mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(
+                        new Vec3(chest.getX() + 0.5, chest.getY() + 1, chest.getZ() + 0.5), Direction.UP, chest, false));
+                dev.testkit.compat.McCompat.swingArm(mc.player);
+            });
+            BlockPos top = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 13, F + 1, 22));
+            c.server().command(String.format(Locale.ROOT, "summon minecraft:zombie %d %d %d {IsBaby:1b,NoAI:1b,"
+                    + "Invulnerable:1b,PersistenceRequired:1b}", top.getX(), top.getY(), top.getZ()));
+            waitFor(ctx, 20, () -> ctx.computeOnClient(mc -> McCompat.screen(mc) != null));
+            ctx.runOnClient(mc -> {
+                if (mc.player.containerMenu != mc.player.inventoryMenu) {
+                    mc.player.closeContainer();
+                }
+            });
+            boolean done = waitFor(ctx, 120, () -> logHas(m, "Kill Mimic done"));
+            ctx.waitTicks(5);
+            List<Sample> s = stopSampling(ctx);
+            printTrace("mimic-noroutes", s);
+            check(logHas(m, "watching for its mimic"), "the trapped-chest click was not seen");
+            check(logHas(m, "used straight down"), "Kill Mimic never used the Hyperion with Auto Routes off");
+            check(done, "Kill Mimic did not finish");
+            c.note("mimic-noroutes: Auto Routes off, Auto Clear on, " + count(s, "use_item") + " use_item");
+            noteFlags(c, s);
+        } finally {
+            c.server().command("kill @e[type=minecraft:zombie]");
+            ctx.runOnClient(mc -> {
+                ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setKillMimic", new Class<?>[]{enumClass("KillMimic")},
+                        new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$KillMimic", "OFF")});
+                ModUnderTest.set(ModUnderTest.config(acCfg), "setEnabled", false);
             });
         }
     }
@@ -11863,6 +12065,261 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         noteFlags(c, s);
     }
 
+    /** Rel x/z of each crypt lid's low corner (3 x 2 bottom slabs on a brick base): one 3 blocks in front of him, one 4 behind. */
+    private static final int[][] CRYPT_LIDS = {{13, 20}, {13, 11}};
+
+    /** The lid's slabs in the world. */
+    private static List<BlockPos> cryptLid(ClientGameTestContext ctx, int[] at) {
+        return ctx.computeOnClient(mc -> {
+            Object frame = ModUnderTest.staticCall(FRAME, "current");
+            List<BlockPos> out = new ArrayList<>();
+            for (int dx = 0; dx < 3; dx++) {
+                for (int dz = 0; dz < 2; dz++) {
+                    out.add(real(frame, at[0] + dx, F + 1, at[1] + dz));
+                }
+            }
+            return out;
+        });
+    }
+
+    private static int slabsStanding(ClientGameTestContext ctx, List<BlockPos> lid) {
+        return ctx.computeOnClient(mc -> (int) lid.stream().filter(p -> mc.level.getBlockState(p)
+                .is(net.minecraft.world.level.block.Blocks.SMOOTH_STONE_SLAB)).count());
+    }
+
+    /**
+     * Has Auto Clear read the room's tombs, as its cleared-room check does on Hypixel. The Grim server has no dungeon map,
+     * so no room ever reads cleared there and that check never runs by itself. False until the clear has its room.
+     */
+    private static boolean cryptInit(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            try {
+                Class<?> ac = Class.forName(AC);
+                java.lang.reflect.Field rn = ac.getDeclaredField("roomName");
+                rn.setAccessible(true);
+                String name = (String) rn.get(null);
+                if (name == null) {
+                    return false;
+                }
+                Class<?> lay = Class.forName("com.killer560.hub.livemap.DungeonLayout");
+                java.lang.reflect.Method cap = lay.getDeclaredMethod("capture");
+                cap.setAccessible(true);
+                Object layout = cap.invoke(null);
+                java.lang.reflect.Method by = Class.forName("com.killer560.hub.autoclear.AutoClearTargets")
+                        .getDeclaredMethod("roomByName", lay, String.class);
+                by.setAccessible(true);
+                int r = (Integer) by.invoke(null, layout, name);
+                if (r < 0) {
+                    return false;
+                }
+                java.lang.reflect.Method init = ac.getDeclaredMethod("princeInit", net.minecraft.client.Minecraft.class,
+                        lay, int.class);
+                init.setAccessible(true);
+                init.invoke(null, mc, layout, r);
+                return true;
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("could not start Auto Clear's tomb step: " + e, e);
+            }
+        });
+    }
+
+    /**
+     * SAME-TICK GRIM CASES for Auto Clear's crypt step, the only code an Auto Crypt pick runs that clicks (the pick itself is
+     * {@code princeNow(room)} and a clear order; the planner needs a score and a floor the Grim server does not have). A
+     * crypt lid stands 3 blocks in front of him in the arena, the tab reads "Crypts: 0". The step must take the Superboom,
+     * turn, tap the lid (the server blows it), and kill the Crypt Undead the test puts in the tomb once it is open, as
+     * Hypixel does; the tab then counts the crypt. {@code a}: idle, or HIS use / inventory click / attack / hotbar scroll /
+     * teleport answer in the step's ticks, both required on the wire ({@link dev.testkit.gametest.SameTick}).
+     * {@code again}: a second pick for the same room in the tick after the first one's tap, while that Superboom is still
+     * unanswered; it must open the second crypt (4 blocks behind him) and both mobs must die.
+     */
+    private static void caseAcCrypt(Session c, String a) {
+        if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Clear is cheat-only");
+            return;
+        }
+        ClientGameTestContext ctx = c.ctx();
+        boolean again = a.equals("again");
+        dev.testkit.gametest.SameTick.Act act = switch (a) {
+            // A press the step can see queued, as a real click is: a bare USE gives the tap nothing to yield to.
+            case "use" -> dev.testkit.gametest.SameTick.Act.USE_CLICK;
+            case "click" -> dev.testkit.gametest.SameTick.Act.OPEN_CLICK;
+            case "attack" -> dev.testkit.gametest.SameTick.Act.ATTACK;
+            case "swap" -> dev.testkit.gametest.SameTick.Act.SWAP;
+            case "tp" -> dev.testkit.gametest.SameTick.Act.TP;
+            default -> null;
+        };
+        resetRoutes(ctx);
+        arena(ctx, false);
+        c.hx().call("dungeon.felKeyReset");
+        clearLeftoverMobs(c);
+        autoClearHyperion(ctx);
+        int lids = again ? 2 : 1;
+        Map<int[], String> blocks = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < lids; i++) {
+            for (int dx = 0; dx < 3; dx++) {
+                for (int dz = 0; dz < 2; dz++) {
+                    blocks.put(new int[]{CRYPT_LIDS[i][0] + dx, F, CRYPT_LIDS[i][1] + dz}, "minecraft:stone_bricks");
+                    blocks.put(new int[]{CRYPT_LIDS[i][0] + dx, F + 1, CRYPT_LIDS[i][1] + dz},
+                            "minecraft:smooth_stone_slab[type=bottom]");
+                }
+            }
+        }
+        setBlocks(ctx, blocks);
+        List<List<BlockPos>> lid = new ArrayList<>();
+        for (int i = 0; i < lids; i++) {
+            lid.add(cryptLid(ctx, CRYPT_LIDS[i]));
+        }
+        tpRel(ctx, 14.5, 17.0, 0f, 0f);
+        c.hx().tab(List.of(" Crypts: §r§60"), null, null);
+        dev.testkit.gametest.SameTick st = null;
+        List<Sample> s = List.of();
+        try {
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
+            String score = "com.killer560.hub.scorecalc.ScoreCalculatorFeature";
+            check(waitFor(ctx, 100, () -> ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(score, "tabCrypts",
+                    new Class<?>[]{net.minecraft.client.Minecraft.class}, new Object[]{mc}) == 0)),
+                    "the mod never read \"Crypts: 0\" off the tab");
+            for (int i = 0; i < lids; i++) {
+                int up = slabsStanding(ctx, lid.get(i));
+                check(up == 6, "crypt " + i + " has " + up + " of 6 lid slabs on the client");
+            }
+            JsonObject before = stats();
+            long m = LogTap.mark();
+            startSampling(ctx);
+            if (act != null) {
+                // every 2nd tick for his use, every 3rd for the rest (the step's own slot, turn and tap need the ticks between)
+                st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act,
+                        act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 2 : 3,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
+                                || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
+                                || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
+                        .armedBy(() -> logHas(m, "[AutoClear] Prince: crypt of")));
+            }
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                c.server().command(hitTarget());   // his attack lands on something, so it goes out
+                ctx.waitTicks(2);
+            }
+            var ends = startClear(ctx);
+            int hisEntity = 0;
+            boolean needInit = true;
+            boolean restarted = false;
+            boolean finished = false;
+            boolean sawInit = false;
+            boolean sawGone = false;
+            int booms = 0;
+            boolean opened = false;
+            int crypts = 0;
+            long boomMark = m;
+            JsonObject[] mob = new JsonObject[lids];
+            String[] state = new String[lids];
+            for (int t = 0; t < 900; t++) {
+                if (act == dev.testkit.gametest.SameTick.Act.TP && t % 2 == 0) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+                ctx.waitTicks(1);
+                // The second pick's read waits for the first tomb to be open on the client, so it takes the other one.
+                if (needInit && (!restarted || java.util.Arrays.stream(mob).anyMatch(java.util.Objects::nonNull))) {
+                    needInit = !cryptInit(ctx);
+                }
+                for (int i = 0; i < lids; i++) {
+                    if (mob[i] == null && slabsStanding(ctx, lid.get(i)) < 6) {
+                        // Hypixel's part: the crypt's undead stands in the open tomb.
+                        Vec3 at = relFeet(ctx, CRYPT_LIDS[i][0] + 1.5, CRYPT_LIDS[i][1] + 1.0);
+                        mob[i] = c.hx().call("dungeon.starred", "x", at.x, "y", at.y + 1, "z", at.z, "name",
+                                "⚔ Crypt Undead 45k❤").getAsJsonObject();
+                        println(c.name() + ": crypt " + i + " open at t" + t + ", its undead placed");
+                    } else if (mob[i] != null && !"dead".equals(state[i]) && !"missing".equals(state[i])) {
+                        state[i] = c.hx().call("dungeon.alive", "id", mob[i].get("mob").getAsString(), "stand",
+                                mob[i].get("stand").getAsString()).getAsString();
+                        if (!"alive".equals(state[i])) {
+                            c.hx().tab(List.of(" Crypts: §r§6" + ++crypts), null, null);
+                        }
+                    }
+                }
+                sawInit |= logHas(m, "[AutoClear] Prince: crypt of");
+                sawGone |= logHas(m, "[AutoClear] Prince: killed or gone");
+                opened |= logHas(m, "[AutoClear] Prince: tomb at");
+                if (logHas(boomMark, "[AutoClear] Prince: Superboom 1 on the tomb")) {
+                    booms++;
+                    boomMark = LogTap.mark();
+                    if (again && !restarted) {
+                        restarted = true;
+                        needInit = true;
+                        ctx.runOnClient(mc -> {
+                            ModUnderTest.staticCall(AC, "princeNow", new Class<?>[]{String.class}, new Object[]{room});
+                            ModUnderTest.staticCall(AC, "clearRoom", new Class<?>[]{String.class, Runnable.class,
+                                    java.util.function.Consumer.class}, new Object[]{room,
+                                    (Runnable) () -> ends.get(0).set("done"),
+                                    (java.util.function.Consumer<String>) ends.get(1)::set});
+                        });
+                    }
+                }
+                if (!ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AC, "isBusy"))) {
+                    finished = true;
+                    break;
+                }
+            }
+            if (!finished) {
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(AC, "cancel"));
+            }
+            ctx.waitTicks(5);
+            if (st != null) {
+                dev.testkit.gametest.SameTick stx = st;
+                st = null;
+                hisEntity = stx.hisEntityPackets();
+                dev.testkit.gametest.SameTick.judge(c, stx, "crypt step " + a, dev.testkit.gametest.SameTick.Expect.ACTED);
+            }
+            s = stopSampling(ctx);
+            printAutoClear(m);
+            printTrace(c.name(), s);
+            List<Integer> tapTicks = new ArrayList<>();
+            for (Sample x : s) {
+                if (x.out().contains("player_action")) {
+                    tapTicks.add(x.tick());
+                }
+            }
+            int interacts = entityPackets(s);
+            println(c.name() + ": " + (finished ? "finished" : "STILL RUNNING") + ", onDone=" + ends.get(0).get()
+                    + " onGiveUp=" + ends.get(1).get() + ", read " + sawInit + ", Superboom taps logged " + booms + " (wire ticks "
+                    + tapTicks + "), server superbooms " + delta(before, "superbooms") + " (blocks " + delta(before, "boomBlocks")
+                    + "), opened " + opened + ", undead " + java.util.Arrays.toString(state) + ", Wither Impacts "
+                    + delta(before, "witherImpacts") + ", killed-or-gone " + sawGone + ", tab crypts " + crypts
+                    + ", entity packets " + interacts);
+            check(sawInit, "Auto Clear never took the crypt for its tomb step (CryptScanner or the tab count)");
+            check(booms >= lids && tapTicks.size() >= lids, "the step tapped " + booms + " crypt(s) of " + lids + " (wire ticks "
+                    + tapTicks + ")");
+            check(delta(before, "superbooms") >= lids, "the server ran " + delta(before, "superbooms") + " Superboom(s) of " + lids);
+            for (int i = 0; i < lids; i++) {
+                check(mob[i] != null, "crypt " + i + " never opened in the client's world");
+                check("dead".equals(state[i]) || "missing".equals(state[i]), "the undead of crypt " + i + " is " + state[i]);
+            }
+            check(delta(before, "witherImpacts") >= 1, "no Wither Impact reached the server: the kill was not Auto Clear's");
+            check(sawGone, "the step never saw its crypt's undead dead");
+            check(act == dev.testkit.gametest.SameTick.Act.ATTACK || interacts - hisEntity == 0, interacts - hisEntity
+                    + " entity packet(s): a melee hit or an entity click (his own right clicks on the mob left out)");
+            check(finished && ends.get(0).get() != null && ends.get(1).get() == null, "clearRoom ended onDone="
+                    + ends.get(0).get() + " onGiveUp=" + ends.get(1).get());
+            c.note(c.name() + ": " + booms + " crypt(s) tapped open (wire ticks " + tapTicks + "), undead killed by "
+                    + delta(before, "witherImpacts") + " Wither Impact(s), tab crypts " + crypts);
+            noteFlags(c, s);
+        } finally {
+            if (st != null) {
+                dev.testkit.gametest.SameTick open = st;
+                ctx.runOnClient(mc -> open.close());
+            }
+            ctx.runOnClient(mc -> {
+                if ((Boolean) ModUnderTest.staticCall(AC, "isBusy")) {
+                    ModUnderTest.staticCall(AC, "cancel");
+                }
+                ModUnderTest.set(ModUnderTest.config(AC_CFG), "setEnabled", false);
+            });
+            c.server().command("kill @e[tag=achypehit]");
+            clearLeftoverMobs(c);
+            c.hx().tabClear();
+        }
+    }
+
     /**
      * 62-argrim-1020-autoclearaura (killer560, 2026-10-20: Auto Clear "grabs a secret (a chest, lever or skull) while
      * killing. Then when Auto Routes comes through the same room, it is missing that secret and waits for it").
@@ -13461,11 +13918,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.waitTicks(1);
     }
 
-    private static String strip(String s) {
-        String t = net.minecraft.ChatFormatting.stripFormatting(s);
-        return t == null ? s : t;
-    }
-
     private static Class<?> enumClass(String inner) {
         return ModUnderTest.enumValue(AR_CONFIG + "$" + inner, "HYPERION").getClass();
     }
@@ -14268,16 +14720,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             println("    " + f);
         }
         printTrace(c.name() + " (flagged)", s);
-    }
-
-    private static boolean waitFor(ClientGameTestContext ctx, int ticks, Supplier<Boolean> cond) {
-        for (int i = 0; i < ticks; i++) {
-            if (cond.get()) {
-                return true;
-            }
-            ctx.waitTicks(1);
-        }
-        return cond.get();
     }
 
     private static boolean logHas(long mark, String text) {

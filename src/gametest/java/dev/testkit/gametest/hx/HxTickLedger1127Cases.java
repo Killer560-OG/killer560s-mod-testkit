@@ -55,14 +55,22 @@ final class HxTickLedger1127Cases {
             c.waitUntil("the client to have the platform's chunks", mc -> mc.level.hasChunk(-432 >> 4, -425 >> 4)
                     && mc.level.hasChunk(-394 >> 4, -425 >> 4) && mc.level.hasChunk(-432 >> 4, -395 >> 4)
                     && mc.level.hasChunk(-394 >> 4, -395 >> 4), 100);
-            c.server().command(PLATFORM + "minecraft:stone replace minecraft:air");
-            for (int x : xs) {
-                c.server().command("setblock " + x + " 151 " + (Z + 3) + " chest");
-            }
             c.server().command("item replace entity @a hotbar.4 with stick");
             c.server().command("item replace entity @a hotbar.5 with stick");
-            c.waitUntil("the client to have the last chest", mc -> mc.level.getBlockState(new BlockPos(xs[N - 1], 151, Z + 3))
-                    .is(net.minecraft.world.level.block.Blocks.CHEST), 100);
+            // The server can still answer "That position is not loaded" after the client has the chunks: place again until seen.
+            boolean placed = false;
+            for (int attempt = 0; attempt < 6 && !placed; attempt++) {
+                c.server().command(PLATFORM + "minecraft:stone replace minecraft:air");
+                for (int x : xs) {
+                    c.server().command("setblock " + x + " 151 " + (Z + 3) + " chest");
+                }
+                for (int t = 0; t < 30 && !placed; t++) {
+                    c.ctx().waitTicks(1);
+                    placed = c.onClient(mc -> mc.level.getBlockState(new BlockPos(xs[N - 1], 151, Z + 3))
+                            .is(net.minecraft.world.level.block.Blocks.CHEST));
+                }
+            }
+            c.check(placed, "the server never placed the chests (setup, nothing tested)");
             c.onClient(mc -> {
                 mc.player.getInventory().setSelectedSlot(4);
                 return null;

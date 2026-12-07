@@ -15,6 +15,7 @@ import static dev.testkit.gametest.Ap3RuntimeTests.LANE_X0;
 import static dev.testkit.gametest.Ap3RuntimeTests.node;
 import static dev.testkit.gametest.Ap3RuntimeTests.onClient;
 import static dev.testkit.gametest.Ap3RuntimeTests.set;
+import static dev.testkit.gametest.SimKit.logSince;
 
 /**
  * mod ap3-s2ee3-1027: the {@code sectiondone:<n>} suffix and the left click on every wait.
@@ -111,16 +112,6 @@ final class Ap3Gates1027Cases {
         String t = l.trim();
         return ((Long.parseLong(t.substring(0, 2)) * 60 + Long.parseLong(t.substring(3, 5))) * 60
                 + Long.parseLong(t.substring(6, 8))) * 1000 + Long.parseLong(t.substring(9, 12));
-    }
-
-    private static List<String> logSince(long mark, String needle) {
-        List<String> out = new ArrayList<>();
-        for (String l : LogTap.since(mark)) {
-            if (l.contains(needle)) {
-                out.add(l);
-            }
-        }
-        return out;
     }
 
     // ------------------------------------------------------------------------------------------------- sections
