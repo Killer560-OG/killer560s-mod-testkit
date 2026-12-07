@@ -181,7 +181,7 @@ final class EventLog1202Cases {
             c.check("a chat-quoting logger's line is not in the mod log", !log.contains("planted party chat words"), "found");
             c.check("the exception is in the mod log with its class, message and frames",
                     log.contains("IllegalStateException: kaboom-planted") && log.contains(" <- "), log.substring(Math.max(0, log.length() - 700)));
-            String scrubbed = (String) Mod.staticCall("banreport.BanReportFeature", "scrub", "x " + OTHER, self, uuid, java.util.Set.of(OTHER));
+            String scrubbed = (String) Mod.staticCall("banreport.BanReportFeature", "scrub", "x " + OTHER, self, uuid, Mod.staticCall("banreport.BanReportFeature", "otherNames", self));
             c.check("the report scrubber replaces the planted name (the one events.txt uses)", !scrubbed.contains(OTHER), scrubbed);
             c.note("events.txt " + ev.length() + " chars, mod-log.txt " + log.length() + " chars");
             // a very small limit drops the oldest events and says so
