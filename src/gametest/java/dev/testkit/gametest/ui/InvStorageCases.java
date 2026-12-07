@@ -896,6 +896,8 @@ final class InvStorageCases {
             box.setItem(10, new ItemStack(Items.EMERALD));
             ContainerScreen screen = new ContainerScreen(ChestMenu.sixRows(0, mc.player.getInventory(), box),
                     mc.player.getInventory(), Component.literal("Ender Chest (1/9)"));
+            // An earlier case in this client (the dump cases) can leave one page focused: show the whole grid.
+            Mod.staticCall(SFEAT, "setFocus", (Object) null);
             Mod.setField(SFEAT, "lastPos", null);
             McCompat.setScreen(mc, screen);
             return null;
