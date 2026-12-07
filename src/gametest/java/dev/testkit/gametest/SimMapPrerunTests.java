@@ -23,6 +23,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import static dev.testkit.gametest.SimKit.creativeFlying;
+import static dev.testkit.gametest.SimKit.inv;
 
 /**
  * 1101-map-prerun (mod doc-map-1101): killer560's to-do Doc, 2026-11-01, "PREDICTIVE MAP MODE": "If you dig the door in
@@ -701,23 +703,6 @@ public class SimMapPrerunTests implements FabricClientGameTest {
 
     // ------------------------------------------------------------------------------------------------- acting
 
-    private static void creativeFlying(ClientGameTestContext ctx) {
-        ctx.runOnClient(mc -> {
-            var server = mc.getSingleplayerServer();
-            var uuid = mc.player.getUUID();
-            server.execute(() -> {
-                ServerPlayer sp = server.getPlayerList().getPlayer(uuid);
-                if (sp != null) {
-                    sp.setGameMode(GameType.CREATIVE);
-                    sp.getAbilities().mayfly = true;
-                    sp.getAbilities().flying = true;
-                    sp.onUpdateAbilities();
-                }
-            });
-        });
-        ctx.waitFor(mc -> mc.player.getAbilities().flying, 200);
-    }
-
     /** Server teleport to {@code at}, facing the exact point {@code look}. */
     private static void place(ClientGameTestContext ctx, double[] at, double[] look) {
         ctx.runOnClient(mc -> {
@@ -750,20 +735,6 @@ public class SimMapPrerunTests implements FabricClientGameTest {
         SuiteVerdict.finished(name);
         if (!pass) {
             all.add(name + ": " + detail);
-        }
-    }
-
-    private static Object inv(Object target, String method, Object... args) {
-        try {
-            for (Method m : target.getClass().getDeclaredMethods()) {
-                if (m.getName().equals(method) && m.getParameterCount() == args.length) {
-                    m.setAccessible(true);
-                    return m.invoke(target, args);
-                }
-            }
-            throw new AssertionError("no method " + method + "/" + args.length + " on " + target.getClass().getName());
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("could not call " + method, e);
         }
     }
 
