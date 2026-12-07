@@ -67,7 +67,7 @@ public class SimMapItemTests implements FabricClientGameTest {
     private static final int MAP_ID = 31337;
 
     private static final int BLOOD = 0xFFFF0000;
-    private static final int NORMAL = 0xFF724318;
+    private static final int NORMAL = 0xFF794600;
     private static final int UNOPENED = 0xFF414141;
 
     @Override
