@@ -10,6 +10,7 @@ import java.util.Locale;
 import static dev.testkit.gametest.Ap3RuntimeTests.LANE_X0;
 import static dev.testkit.gametest.Ap3RuntimeTests.node;
 import static dev.testkit.gametest.Ap3RuntimeTests.onClient;
+import static dev.testkit.gametest.SimKit.speed;
 
 /**
  * mod ap3setback-1116 - killer560's 2026-11-16 "it put me backwards" AP3 run at 11:03:07: a Fast Align crossed the WALK
@@ -29,11 +30,6 @@ final class Ap3QueuedMover1116Cases {
 
     private static Object execField(String name) {
         return dev.testkit.gametest.mod.Mod.field("ap3.Ap3Executor", name);
-    }
-
-    private static void speed(Session c, double v) {
-        c.server().command(String.format(Locale.ROOT, "attribute @p minecraft:movement_speed base set %.2f", v));
-        c.server().sync(20);
     }
 
     private static void queuedInAlign(Session c) {

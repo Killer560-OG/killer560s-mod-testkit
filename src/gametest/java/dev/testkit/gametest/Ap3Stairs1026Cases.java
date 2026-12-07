@@ -16,6 +16,7 @@ import static dev.testkit.gametest.Ap3RuntimeTests.node;
 import static dev.testkit.gametest.Ap3RuntimeTests.onClient;
 import static dev.testkit.gametest.Ap3RuntimeTests.set;
 import static dev.testkit.gametest.Ap3RuntimeTests.setChain;
+import static dev.testkit.gametest.SimKit.logSince;
 
 /**
  * mod ap3-stairs-1026 - killer560, 2026-10-26: "sometimes fastalign still goes off of stairs" and "if an align walks into
@@ -151,16 +152,6 @@ final class Ap3Stairs1026Cases {
 
     private static boolean running() {
         return (Boolean) ModUnderTest.staticCall(EXEC, "isRunning");
-    }
-
-    private static List<String> logSince(long mark, String needle) {
-        List<String> out = new ArrayList<>();
-        for (String l : LogTap.since(mark)) {
-            if (l.contains(needle)) {
-                out.add(l);
-            }
-        }
-        return out;
     }
 
     /** Ap3Fix1026Cases' walk-in at a standing height of {@code y}: stop, tp, set the chain, W into the RUN, let go. */

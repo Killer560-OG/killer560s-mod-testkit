@@ -31,6 +31,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
+import static dev.testkit.gametest.SimKit.strip;
+import static dev.testkit.gametest.SimKit.waitFor;
 
 /**
  * 62-argrim-*: Auto Routes on the DEDICATED server with GrimAC - every node type and the timing behaviors, judged on
@@ -13483,11 +13485,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.waitTicks(1);
     }
 
-    private static String strip(String s) {
-        String t = net.minecraft.ChatFormatting.stripFormatting(s);
-        return t == null ? s : t;
-    }
-
     private static Class<?> enumClass(String inner) {
         return ModUnderTest.enumValue(AR_CONFIG + "$" + inner, "HYPERION").getClass();
     }
@@ -14290,16 +14287,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             println("    " + f);
         }
         printTrace(c.name() + " (flagged)", s);
-    }
-
-    private static boolean waitFor(ClientGameTestContext ctx, int ticks, Supplier<Boolean> cond) {
-        for (int i = 0; i < ticks; i++) {
-            if (cond.get()) {
-                return true;
-            }
-            ctx.waitTicks(1);
-        }
-        return cond.get();
     }
 
     private static boolean logHas(long mark, String text) {

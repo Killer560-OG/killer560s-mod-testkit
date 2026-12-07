@@ -12,6 +12,7 @@ import static dev.testkit.gametest.Ap3RuntimeTests.LANE_X0;
 import static dev.testkit.gametest.Ap3RuntimeTests.node;
 import static dev.testkit.gametest.Ap3RuntimeTests.onClient;
 import static dev.testkit.gametest.Ap3RuntimeTests.set;
+import static dev.testkit.gametest.SimKit.logSince;
 
 /**
  * mod ap3-blink-1026 - AP3's Blink Charge and Blink Release nodes, in the 63-ap3 session's lanes (cheat jar, GrimAC on;
@@ -742,13 +743,4 @@ final class Ap3Blink1026Cases {
         return n == null ? "none" : String.valueOf(Ap3RuntimeTests.field(n, "type"));
     }
 
-    private static List<String> logSince(long mark, String needle) {
-        List<String> out = new ArrayList<>();
-        for (String l : LogTap.since(mark)) {
-            if (l.contains(needle)) {
-                out.add(l);
-            }
-        }
-        return out;
-    }
 }

@@ -38,6 +38,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
+import static dev.testkit.gametest.SimKit.strip;
+import static dev.testkit.gametest.SimKit.waitFor;
 
 /**
  * 96-ar-*: Auto Routes in the dungeon sim, judged on what HAPPENED - where he ended up, the packets that went out on
@@ -7947,16 +7949,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
     // ============================================================================================ helpers
 
-    private static boolean waitFor(ClientGameTestContext ctx, int ticks, Supplier<Boolean> cond) {
-        for (int i = 0; i < ticks; i++) {
-            if (cond.get()) {
-                return true;
-            }
-            ctx.waitTicks(1);
-        }
-        return cond.get();
-    }
-
     private static boolean logHas(long mark, String text) {
         return logIndex(mark, text) >= 0;
     }
@@ -7993,11 +7985,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         if (!ok) {
             throw new AssertionError(what);
         }
-    }
-
-    private static String strip(String s) {
-        String t = net.minecraft.ChatFormatting.stripFormatting(s);
-        return t == null ? s : t;
     }
 
     private static void println(String s) {
