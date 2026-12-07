@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import static dev.testkit.gametest.SimKit.cmd;
 
 /**
  * 1123-sim-trap-addnodes (newtrap-pathnodes-1123, killer560 2026-11-23: "I am adding path nodes in new trap but they arent
@@ -200,18 +201,6 @@ public class SimTrapAddNodes1123Tests implements FabricClientGameTest {
     }
 
     /** His chat line, typed into a real chat screen. */
-    private static void cmd(ClientGameTestContext ctx, String line) {
-        ctx.runOnClient(mc -> {
-            net.minecraft.client.gui.screens.ChatScreen screen = new net.minecraft.client.gui.screens.ChatScreen("", false);
-            McCompat.setScreen(mc, screen);
-            screen.handleChatInput(line, true);
-            if (McCompat.screen(mc) == screen) {
-                McCompat.setScreen(mc, null);
-            }
-        });
-        ctx.waitTicks(2);
-    }
-
     private static void tp(ClientGameTestContext ctx, double x, double y, double z) {
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();

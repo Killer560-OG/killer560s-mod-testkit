@@ -58,7 +58,7 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                 BlinkCampaign1027Tests::interleave, BlinkCampaign1027Tests::interleaveNow, BlinkCampaign1027Tests::order,
                 BlinkCampaign1027Tests::terrain, BlinkCampaign1027Tests::air, BlinkCampaign1027Tests::split,
                 BlinkCampaign1027Tests::slowServer, BlinkCampaign1027Tests::jitter, BlinkCampaign1027Tests::p3simAlerts, BlinkCampaign1027Tests::menus, BlinkCampaign1027Tests::keepDelay, BlinkCampaign1027Tests::tpSprint,
-                BlinkCampaign1027Tests::mixed)) {
+                BlinkCampaign1027Tests::mixed, BlinkCampaign1027Tests::farBlock)) {
             try {
                 c.accept(ctx);
             } catch (AssertionError e) {
@@ -710,6 +710,73 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                 }
             } finally {
                 server.command("effect clear " + player);
+                removeLatency(ctx);
+                releaseKeys(ctx);
+                chargeOff(ctx);
+                tearDown(ctx, gate);
+            }
+            rows.finish(scenario, name);
+        });
+    }
+
+    /**
+     * 1027-blink-c-farblock: a wall 4 blocks from his box that the server opens while Charge holds the answers. GrimAC has
+     * the gap only when the held answer goes, so the client must not show it sooner (a shot through it runs into blocks
+     * GrimAC still has). Each row proves the change was held and applied after the shot.
+     */
+    private static void farBlock(ClientGameTestContext ctx) {
+        int x = -12700;
+        int z = -6000;
+        String name = "1027-blink-c-farblock";
+        Scenario.runExpectingFlags(ctx, name, (server, scenario) -> arena(server, x, z), (server, scenario) -> {
+            int x0 = x - 30;
+            ctx.waitTicks(20);
+            installLatency(ctx, scenario);
+            boolean gate = setUp(ctx, 20);
+            Rows rows = new Rows();
+            String player = playerName(ctx);
+            net.minecraft.core.BlockPos wall = new net.minecraft.core.BlockPos(x0 + 5, SURFACE_Y, z);
+            String box = String.format(Locale.ROOT, "%d %d %d %d %d %d", x0 + 5, SURFACE_Y, z - 1, x0 + 5, SURFACE_Y + 3, z + 1);
+            try {
+                for (int amp : new int[]{-1, 1}) {
+                    server.command("fill " + box + " minecraft:stone");
+                    if (amp >= 0) {
+                        server.command("effect give " + player + " minecraft:speed 600 " + amp + " true");
+                    }
+                    tp(server, ctx, x0 + 0.5, SURFACE_Y, z + 0.5, -90f);
+                    boolean built = ctx.computeOnClient(mc -> !mc.level.getBlockState(wall).isAir());
+                    server.mark();
+                    chargeOn(ctx);
+                    long bank = waitBank(ctx, 20, 50);
+                    long held0 = cnum(ctx, "heldBlocksApplied");
+                    server.command("fill " + box + " minecraft:air");
+                    boolean early = false;
+                    for (int i = 0; i < 5 && !early; i++) {
+                        ctx.waitTicks(1);
+                        early = ctx.computeOnClient(mc -> mc.level.getBlockState(wall).isAir());
+                    }
+                    double[] a = here(ctx);
+                    double[] s = shoot(ctx, true, false);
+                    ctx.waitTicks(3);
+                    double moved = dist3(a, here(ctx));
+                    ctx.waitTicks(40);
+                    chargeOff(ctx);
+                    boolean open = ctx.computeOnClient(mc -> mc.level.getBlockState(wall).isAir());
+                    long held = cnum(ctx, "heldBlocksApplied") - held0;
+                    double g = gap(server, ctx);
+                    rows.add(server, scenario, "wall opens / sprint" + (amp >= 0 ? " speed " + (amp + 1) : ""),
+                            built && bank == 20 && s[2] == 20 && !early && held > 0 && open && g < 0.6,
+                            String.format(Locale.ROOT, "wall built %s, bank %d, %d tick(s) shot, moved %.2f, shown before its answer"
+                                    + " %s, held changes applied %d, open after %s, gap %.2f", built, bank, (long) s[2], moved, early,
+                                    held, open, g));
+                    if (amp >= 0) {
+                        server.command("effect clear " + player);
+                        ctx.waitTicks(5);
+                    }
+                }
+            } finally {
+                server.command("effect clear " + player);
+                server.command("fill " + box + " minecraft:air");
                 removeLatency(ctx);
                 releaseKeys(ctx);
                 chargeOff(ctx);
