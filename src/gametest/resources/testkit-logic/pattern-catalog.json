@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-06T19:37:16",
- "modSource": "lane-revA-ethergap-1206",
- "modGitSha": "89d90d34baa15c1b15de88b5f8ff16912d48896c",
+ "generatedAt": "2026-12-06T20:04:45",
+ "modSource": "lane-ac-telemaze-landing-1206",
+ "modGitSha": "0e4f1fe74e8443e014923b80bed46f8ec3aca340",
  "modSourceDirty": false,
  "count": 1016,
  "byKind": {
