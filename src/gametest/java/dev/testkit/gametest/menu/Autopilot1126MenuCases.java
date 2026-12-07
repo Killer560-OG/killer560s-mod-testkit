@@ -126,7 +126,7 @@ final class Autopilot1126MenuCases {
             List<String> l = labels(c, false);
             c.note("tab: " + l);
             String[] order = {"Clear Room Before Secreting", "Allow Insta Clearing", "Do Puzzles",
-                    "Ice Fill First", "Quiz First", "Skip Unnecessary Secrets", "Face Door on Arrival"};
+                    "Ice Fill First", "Quiz First", "Skip Unnecessary Secrets", "Face Door on Arrival", "Auto Crypt"};
             int last = -1;
             for (String o : order) {
                 int i = at(l, o);
