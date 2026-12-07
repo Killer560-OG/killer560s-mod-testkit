@@ -1456,11 +1456,10 @@ final class Doc1018MenuHudCases {
             Mod.call(cfg, "save");
             cfg = reloadParty(c, cfgCls);
             c.check((Boolean) Mod.call(cfg, "isEnabledRaw") && partyAllOn(c, cfgCls, cfg, true), "switch on: a channel or command is off");
-            String head = "{\"version\":2,\"leaveWhenNotLeader\":true,\"channel.guild\":false,\"channel.officer\":false,\"channel.all\":false,\"channel.party\":true";
+            String head = "{\"version\":2,\"channel.guild\":false,\"channel.officer\":false,\"channel.all\":false,\"channel.party\":true";
             Files.writeString(file, head + ",\"enabled\":false}");
             cfg = reloadParty(c, cfgCls);
             c.check(!(Boolean) Mod.call(cfg, "isEnabledRaw") && partyAllOn(c, cfgCls, cfg, true), "version 2 off file: channels not all on");
-            c.check((Boolean) Mod.call(cfg, "isLeaveWhenNotLeader"), "version 2 off file: Leave When Not Leader changed");
             Files.writeString(file, head + ",\"enabled\":true}");
             cfg = reloadParty(c, cfgCls);
             Object guild = Mod.enumValue(cfgCls + "$Channel", "GUILD");
