@@ -25,7 +25,7 @@ import java.util.List;
  * flown again while the sim server drops the H-th (last) use unanswered ({@link WarpDrop}). Measured on the wire: the
  * client ticks from the dropped use to the next use (the retry). It must be at most twice the clean flight's last landing + 6 (at least {@code testkit.warpLostMax}, 12) and
  * never 21 or more (the old 20-tick stall deadline),
- * the drop must have happened, a retry must have gone out, and he must end where the clean flight ended.
+ * the drop must have happened, a retry must have gone out, and he must end in the tile the clean flight ended in.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcWarpLost1121Tests implements FabricClientGameTest {
@@ -204,7 +204,12 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
             } else if (retry > limit) {
                 failures.add("the retry of the unanswered warp waited " + retry + " tick(s), over " + limit + ": " + facts);
             }
-            if (offEnd > 3) {
+            // A warp that never landed is not planned again from that spot, so the retry may land on another block of the tile.
+            BlockPos cell = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(LAYOUT, "cellCenter",
+                    new Class<?>[]{int.class}, new Object[]{t[0]}));
+            boolean sameTile = lost != null && Math.round((lost.end.x - cell.getX()) / 32.0) == Math.round((clean.end.x - cell.getX()) / 32.0)
+                    && Math.round((lost.end.z - cell.getZ()) / 32.0) == Math.round((clean.end.z - cell.getZ()) / 32.0);
+            if (!sameTile) {
                 failures.add("the flight with the lost warp did not get where the clean one did: " + facts);
             }
             return facts;
