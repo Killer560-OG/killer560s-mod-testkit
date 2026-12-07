@@ -9169,6 +9169,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
+        // The aura remembers clicked blocks for the run, and the 1105 and 1117 rows of one act share their lever blocks.
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "reset",
+                new Class<?>[]{String.class}, new Object[]{"testkit same-tick levers"}));
         String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
         int cz = 8 + 6 * act.ordinal();
         Map<int[], String> levers = new java.util.LinkedHashMap<>();
