@@ -157,7 +157,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-11 item / inventory UI list ({@link ItemUiCases}); 708 is in the menu suite. Own block. */
     static final String[] ITEM_UI_CASES = {"701-ui-invsearch-red-fill", "702-ui-invsearch-calculator",
             "703-ui-slotbinds-key-toggle", "1128-ui-slotbinds-many-to-one", "1128-ui-slotbinds-old-file",
-            "1128-ui-slotbinds-invsort-editor", "704-ui-petwheel-no-slices-text-scale", "705-ui-itemprotect-hover-star-drops",
+            "1128-ui-slotbinds-invsort-editor", "1206-ui-slotbinds-per-layout", "704-ui-petwheel-no-slices-text-scale", "705-ui-itemprotect-hover-star-drops",
             "706-ui-gif-dvd-hidden-in-containers", "707-ui-storagesearch-equipment-wardrobe", "709-ui-itembrowser-tooltip",
             "710-ui-itembrowser-minion-tiers", "711-ui-itembrowser-neu-recipe", "712-ui-itembrowser-sort-and-bar"};
     /** killer560's 2026-10-15 small dungeon list ({@link SmallDungeonCases}): Thorn through-walls switches, one ESP wither color + legit tracer, Secrets HUD color. Own block. */
@@ -504,6 +504,9 @@ public class UiSuite implements FabricClientGameTest {
             for (String n : EffectsSearchCases.CASES) {
                 dev.testkit.gametest.Scenario.skip(n);
             }
+            for (String n : SearchSplit1202Cases.CASES) {
+                dev.testkit.gametest.Scenario.skip(n);
+            }
             for (String n : PvJoinCases.CASES) {
                 dev.testkit.gametest.Scenario.skip(n);
             }
@@ -529,7 +532,7 @@ public class UiSuite implements FabricClientGameTest {
                 || any(TRAIL_SHARE_CASES) || any(MENU_ORDER_CASES) || any(AURA_THEME_CASES) || any(TRAIL_HUD_CASES)
                 || any(LIGHTS_DEVICE_CASES) || any(NAMES_PROFILES_CASES) || any(SOUND_DESC_CASES) || any(MAP_OVERHAUL_CASES)
                 || any(TRAJECTORY_CASES) || any(MOB_SKIN_CASES) || any(PREDICT_IN_MAP_CASES)
-                || any(DocMenu1101Cases.CASES) || any(KeybindMouseCases.CASES) || any(EffectsSearchCases.CASES) || any(StorageSearchCases.CASES) || any(PvJoinCases.CASES) || any(ProtectStarCases.CASES);
+                || any(DocMenu1101Cases.CASES) || any(KeybindMouseCases.CASES) || any(EffectsSearchCases.CASES) || any(SearchSplit1202Cases.CASES) || any(StorageSearchCases.CASES) || any(PvJoinCases.CASES) || any(ProtectStarCases.CASES);
         if (!anyTitle && !anyWorld && !UiCase.selected(DENY_CASE)) {
             return;
         }
@@ -751,6 +754,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1128-ui-slotbinds-many-to-one", SlotBindsMulti1128Cases::manyToOne);
                     UiCase.run(ctx, "1128-ui-slotbinds-old-file", SlotBindsMulti1128Cases::oldFile);
                     UiCase.run(ctx, "1128-ui-slotbinds-invsort-editor", SlotBindsMulti1128Cases::sorterEditor);
+                    UiCase.run(ctx, "1206-ui-slotbinds-per-layout", SlotBindsLayout1206Cases::perLayout);
                     UiCase.run(ctx, "704-ui-petwheel-no-slices-text-scale", ItemUiCases::petWheel);
                     UiCase.run(ctx, "705-ui-itemprotect-hover-star-drops", ItemUiCases::protectHoverAndDrops);
                     UiCase.run(ctx, "706-ui-gif-dvd-hidden-in-containers", ItemUiCases::overlaysHidden);
@@ -1099,6 +1103,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1205-modules-activities", EffectsSearchCases::modulesActivities);
                     UiCase.run(ctx, "1205-modules-autohooks", EffectsSearchCases::modulesAutoHooks);
                     UiCase.run(ctx, "1206-modules-libdungeon", EffectsSearchCases::modulesLibDungeon);
+                    UiCase.run(ctx, "1202-ui-search-split", SearchSplit1202Cases::split);
                     // ---- the Inventory Search bar never covers a slot or panel (mod storagesearch-1102) ----
                     UiCase.run(ctx, "1102-ui-storagesearch-overlay", StorageSearchCases::overlay);
                     UiCase.run(ctx, "1102-ui-storagesearch-screens", StorageSearchCases::screens);

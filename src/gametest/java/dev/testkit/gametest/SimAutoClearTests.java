@@ -740,7 +740,7 @@ public class SimAutoClearTests implements FabricClientGameTest {
                     r.finished = true;
                     break;
                 }
-                door = LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoClear] a wither door"));
+                door = LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoClear] a wither door") || l.contains("[AutoClear] at wither door"));
             }
             if (!r.finished) {
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
@@ -753,7 +753,9 @@ public class SimAutoClearTests implements FabricClientGameTest {
                 each.append(name).append(" (behind a wither door, skipped) ");
                 continue;
             }
-            boolean trip = LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoClear] trip to room " + name + " (tile"));
+            // Either form is a trip to a room with no mob in sight: its nearest tile, or a block by its spawn spots.
+            boolean trip = LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoClear] trip to room " + name + " (tile")
+                    || l.contains("[AutoClear] trip to room " + name + ": ") && l.contains("no mob in sight"));
             trips += trip ? 1 : 0;
             ended += (int) LogTap.since(mark).stream().filter(l -> l.contains("[Path] arrived: the server confirmed")).count();
             each.append(name).append(trip ? " (room trip, " : " (no room trip, ").append(settle[0] - before)
