@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-07T01:01:23",
- "modSource": "lane-leveraura-allp3-1206b",
- "modGitSha": "7dc69147b2bbe57d71e43e102aa647db5fa4983e",
+ "generatedAt": "2026-12-07T01:10:22",
+ "modSource": "lane-archheld-1206",
+ "modGitSha": "d255632c0361efea84aad36f90a70e1dbe6105d2",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
