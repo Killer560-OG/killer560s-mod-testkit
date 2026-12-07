@@ -789,6 +789,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     }
                 }
                 s.test("62-argrim-1116-ar-same-ordere-second", GrimAutoRoutesTests::caseAuraHandBackSecond); // arsneak-1116
+                s.test("62-argrim-1202-awaitbat", GrimAutoRoutesTests::caseAwaitBatRace); // awaitbat-1202
             }
             // grimgapB-1105: his use / attack / hotbar swap in the same server tick as Secret Aura's lever clicks.
             for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{
@@ -9064,6 +9065,115 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 setBlocks(ctx, fill);
             }
+            resetRoutes(ctx);
+        }
+    }
+
+    /**
+     * awaitbat-1202, on the wire: an await etherwarp met first by a secret bat while Secret Aura has a lever in reach it
+     * has not clicked yet (held back by his sneak, let up once the await holds). The route must wait for that click: the
+     * await logs its hold, the lever flips, the warp lands, its use goes within 3 ticks after the click on the wire (both
+     * in order, none lost), and GrimAC stays silent (default and experimental).
+     */
+    private static void caseAwaitBatRace(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        String label = "awaitbat";
+        String cheat = "com.killer560.hub.cheatutils.CheatUtilsConfig";
+        resetRoutes(ctx);
+        arena(ctx, false);
+        ctx.runOnClient(mc -> {
+            ModUnderTest.turnOff(cheat, "setSecretAuraEnabled");
+            ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteRunMemory", "reset", new Class<?>[]{}, new Object[]{});
+            ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "reset",
+                    new Class<?>[]{String.class}, new Object[]{"testkit awaitbat"});
+        });
+        Map<int[], String> blocks = new java.util.LinkedHashMap<>();
+        blocks.put(new int[]{10, F, 9}, "minecraft:stone");
+        blocks.put(new int[]{10, F + 1, 9}, "minecraft:lever[face=floor,facing=north,powered=false]");
+        setBlocks(ctx, blocks);
+        tpRel(ctx, 6.5, 10.5, 180f, 0f);
+        JsonObject w1 = ew(6, 6, 14, 6, true);
+        w1.addProperty("awaitEnabled", true);
+        w1.addProperty("await", "SECRET");
+        w1.addProperty("amount", 1);
+        long mark = LogTap.mark();
+        writeRoute(ctx, List.of(w1));
+        warpOnto(ctx, 6.5, 10.5, 6, 6);
+        check(waitFor(ctx, 60, () -> logHas(mark, "Node #1 ETHERWARP begins")), label + ": the await node never began");
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> {
+            mc.player.getInventory().setSelectedSlot(0);
+            mc.player.setYRot(mc.player.getYRot() + net.minecraft.util.Mth.wrapDegrees(180f - mc.player.getYRot()));
+            mc.player.setXRot(55f);
+        });
+        ctx.waitTicks(3);
+        double[] bat = ctx.computeOnClient(mc -> {
+            Object frame = ModUnderTest.staticCall(FRAME, "current");
+            Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                    double.class, double.class}, new Object[]{frame, 6.5, (double) F + 1, 12.5});
+            return new double[]{v.x, v.y, v.z};
+        });
+        try {
+            startSampling(ctx);
+            long m = LogTap.mark();
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.WireCapture.start();
+                Object cfg = ModUnderTest.config(cheat);
+                ModUnderTest.set(cfg, "setAuraLevers", true);
+                ModUnderTest.set(cfg, "setAuraPauseWhileSneaking", true);
+                ModUnderTest.call(cfg, "setAuraPauseHolding", new Class<?>[]{String.class}, new Object[]{""});
+            });
+            ctx.getInput().holdKey(o -> o.keyShift);
+            ctx.waitTicks(3);
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(cheat), "setSecretAuraEnabled", true));
+            ctx.waitTicks(4);
+            check(!logHas(m, "secret signal: lever"), label + ": premise: the sneak-paused aura clicked the lever");
+            c.server().command("summon bat " + bat[0] + " " + bat[1] + " " + bat[2]
+                    + " {NoAI:1b,Silent:1b,Health:100f,attributes:[{id:\"minecraft:max_health\",base:100}]}");
+            boolean spawned = true;
+            boolean held = false;
+            for (int i = 0; i < 40 && !held; i++) {
+                held = logHas(m, "holding up to");
+                if (!held) {
+                    ctx.waitTicks(1);
+                }
+            }
+            ctx.getInput().releaseKey(o -> o.keyShift);
+            Vec3 landed = waitLanded(ctx, 14, 6, 160);
+            ctx.waitTicks(5);
+            List<Sample> s = stopSampling(ctx);
+            printTrace(label, s);
+            List<Integer> clicks = new ArrayList<>();
+            List<Integer> uses = new ArrayList<>();
+            for (Sample x : s) {
+                for (String p : x.out()) {
+                    if (p.equals("use_item_on")) clicks.add(x.tick());
+                    if (p.equals("use_item")) uses.add(x.tick());
+                }
+            }
+            boolean lever = String.valueOf(blockState(ctx, 10, F + 1, 9)).contains("powered=true");
+            for (String l : LogTap.since(m)) {
+                if (l.contains("ETHERWARP") || l.contains("secret signal") || l.contains("holding up to") || l.contains("click held")) {
+                    println("  " + l);
+                }
+            }
+            String line = label + ": lever " + lever + ", bat spawned " + spawned + ", clicks t" + clicks + ", uses t" + uses + ", landed " + landed;
+            c.note(line);
+            check(held, label + ": premise: the await never held for the aura's click, so the hold was not on the wire (" + line + ")");
+            check(lever, label + ": the route left before Secret Aura's lever click (" + line + ")");
+            check(landed != null, label + ": the warp did not land (at " + relPos(ctx) + ")");
+            check(!clicks.isEmpty() && !uses.isEmpty(), label + ": the click and the warp must both reach the wire (" + line + ")");
+            int ci = clicks.get(0);
+            int ui = uses.stream().filter(u -> u >= ci).findFirst().orElse(-1);
+            check(ui >= 0 && ui - ci <= 3, label + ": the warp went " + (ui - ci) + " tick(s) after the click (at most 3) - " + line);
+            noteFlags(c, s);
+        } finally {
+            ctx.getInput().releaseKey(o -> o.keyShift);
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.WireCapture.stop();
+                ModUnderTest.turnOff(cheat, "setSecretAuraEnabled");
+            });
+            c.server().command("kill @e[type=bat]");
             resetRoutes(ctx);
         }
     }
