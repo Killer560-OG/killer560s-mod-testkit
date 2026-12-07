@@ -33,6 +33,8 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
     private static final String ROUTE_COORDS = "com.killer560.hub.autoroutes.RouteCoords";
     private static final String AR_FEATURE = "com.killer560.hub.autoroutes.AutoRoutesFeature";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
+    private static java.util.Set<Integer> only;
+    private static boolean allRot;
     private static final String[] BAD = {"the plan ran out", "re-planning", "planning afresh", "pinned at", "first plan:",
             "re-plan:", "planned ahead", "server correction", "refused after", "walk stopped after"};
     private static final int MAX_TICKS = 700;
@@ -88,6 +90,10 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
         int hi = env("TESTKIT_ALLSPEEDS_HI", 700);
         int pass = env("TESTKIT_ALLSPEEDS_PASS", 0);
         boolean edge = env("TESTKIT_ALLSPEEDS_EDGE", 1) != 0;
+        String onlyEnv = System.getenv("TESTKIT_ALLSPEEDS_ONLY");   // "101,400": just these speeds
+        only = onlyEnv == null || onlyEnv.isBlank() ? null
+                : Arrays.stream(onlyEnv.split(",")).map(v -> Integer.parseInt(v.trim())).collect(java.util.stream.Collectors.toSet());
+        allRot = env("TESTKIT_ALLSPEEDS_ALLROT", 0) != 0;   // every speed in all four rotations
         String pairsEnv = System.getenv("TESTKIT_ALLSPEEDS_PAIRS");
         String trapsEnv = System.getenv("TESTKIT_ALLSPEEDS_TRAPS");
         List<String> failures = new ArrayList<>();
@@ -278,7 +284,7 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
                 continue;
             }
             for (int s = lo; s <= hi; s++) {
-                if ((s + pass) % 4 != k) {
+                if (only != null && !only.contains(s) || !allRot && (s + pass) % 4 != k) {
                     continue;
                 }
                 play(ctx, p, tag, s, trapRoom, route, frame, ns, false);

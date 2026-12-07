@@ -579,7 +579,7 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             }
             println(tag + " pit exit ticks " + exitTicks);
             SUMMARY.add(tag + " pit exit ticks " + exitTicks);
-            if (exitTicks < 0 || exitTicks > PIT_EXIT_TICKS) {
+            if (exitTicks > PIT_EXIT_TICKS || exitTicks < 0 && completeAt < 0) { // a route may end inside the room
                 failures.add(tag + ": the pit exit took " + exitTicks + " ticks from the fall to leaving the room (at most "
                         + PIT_EXIT_TICKS + ")");
             }
