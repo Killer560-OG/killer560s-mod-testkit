@@ -464,7 +464,7 @@ final class MenuACases {
                 int palX = (Integer) Mod.field(s, "palX");
                 int palW = (Integer) Mod.field(s, "palW");
                 int rowsY = (Integer) Mod.field(s, "palRowsY");
-                int idx = results(s).indexOf(q) - (Integer) Mod.field(s, "paletteScroll");
+                int idx = (Integer) Mod.call(s, "palRowOf", results(s).indexOf(q)) - (Integer) Mod.field(s, "paletteScroll");
                 press(s, palX + palW - 8 - 10, rowsY + idx * 16 + 8);
                 boolean after = (Boolean) Mod.get("quiver.QuiverDisplayConfig", "isEnabled");
                 if (after == before) {
