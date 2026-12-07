@@ -400,6 +400,9 @@ public class SimMapItemTests implements FabricClientGameTest {
                 out.add(f);
             }
         }
+        // His head's black frame is room-sized on a floor fitted this large: a fill inside another is no room.
+        List<int[]> all = List.copyOf(out);
+        out.removeIf(f -> all.stream().anyMatch(g -> g != f && g[0] <= f[0] && g[1] <= f[1] && g[2] >= f[2] && g[3] >= f[3]));
         return out;
     }
 
