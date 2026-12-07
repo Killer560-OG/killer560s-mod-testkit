@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * what rooms there are. Funnymap the toggle should be in cheat version only and that means it scans for rooms." Also
  * "Darken Unexplored does not work" and "by default ... it uses hypixels sprites" for the checkmarks.
  *
- * <p>A five-room sim floor - Entrance (1,1), New Trap (2,1), Andesite (3,1), Cell (1,2), Blood (3,2) - all of it built
+ * <p>A six-room sim floor - Entrance (1,1), New Trap (2,1), Andesite (3,1), Cell (1,2), Banners (2,2), Blood (3,2) - all of it built
  * and loaded in the world, and published to the map. Then the player is given a Hypixel-style dungeon map in hotbar slot
  * 9 (a filled map whose pixels the case paints itself, the way NoammAddons and the mod read Hypixel's: room squares of
  * 16 at a 20-pixel pitch, the entrance's 16-pixel run of color 30 for calibration) showing the Entrance opened, New Trap
@@ -42,14 +42,14 @@ import java.util.concurrent.atomic.AtomicReference;
  * <ul>
  *   <li>legit, and cheat with Funny Map OFF: exactly the three rooms the item shows are drawn; no Blood red and no Cell
  *       brown anywhere, though the world has both loaded;</li>
- *   <li>cheat with Funny Map ON: all five, Cell and Blood in their own colors darkened by Darken Unexplored;</li>
+ *   <li>cheat with Funny Map ON: all six, Cell and Blood in their own colors darkened by Darken Unexplored;</li>
  *   <li>Darken Unexplored changes the drawn Andesite (and, with Funny Map, Cell) fill: 0 against 0.6 differ by exactly
  *       the multiply;</li>
  *   <li>Checkmarks: New Trap's mark is Hypixel's own, copied off the item (white pixels inside New Trap's square, the
  *       painter reports "hypixel-item"); with Custom Checkmark Sprite ON it is the mod's sprite ("mod", with its black
  *       outline).</li>
  * </ul>
- * Without the item (the sim's own case) all five are drawn, as before.
+ * Without the item (the sim's own case) all six are drawn, as before.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimMapItemTests implements FabricClientGameTest {
@@ -67,7 +67,7 @@ public class SimMapItemTests implements FabricClientGameTest {
     private static final int MAP_ID = 31337;
 
     private static final int BLOOD = 0xFFFF0000;
-    private static final int NORMAL = 0xFF724318;
+    private static final int NORMAL = 0xFF794600;
     private static final int UNOPENED = 0xFF414141;
 
     @Override
@@ -92,7 +92,8 @@ public class SimMapItemTests implements FabricClientGameTest {
         List<AutoCloseable> restore = new ArrayList<>();
         List<String> failures = new ArrayList<>();
         boolean cheat = Mod.isCheat();
-        try {
+        // Labeled: a setup failure leaves through the verdict below, a plain return skipped it.
+        run: try {
             ctx.runOnClient(mc -> {
                 restore.add(0, Mod.with("hud.HudConfig", "AutoScale", false));
                 restore.add(0, Mod.with(MAP, "Enabled", true));
@@ -114,6 +115,8 @@ public class SimMapItemTests implements FabricClientGameTest {
             placements.put(1 * ROOM_GRID + 2, "New Trap");
             placements.put(1 * ROOM_GRID + 3, "Andesite");
             placements.put(2 * ROOM_GRID + 1, "Cell");
+            // A trap has one door, so Andesite and Blood need their own way round it or Play refuses the floor.
+            placements.put(2 * ROOM_GRID + 2, "Banners");
             placements.put(2 * ROOM_GRID + 3, "Blood");
             build(ctx, placements);
             ctx.waitTicks(20);
@@ -123,9 +126,10 @@ public class SimMapItemTests implements FabricClientGameTest {
             int groups = noItem.size();
             println("floor " + ctx.computeOnClient(mc -> String.valueOf(Mod.staticCall("secrets.DungeonState", "getFloor")))
                     + ", " + groups + " room group(s); without a map item the HUD draws " + noItem.size() + " room(s)");
-            if (groups != 5) {
-                failures.add("the sim published " + groups + " rooms, not 5 - nothing below would mean anything");
-                return;
+            if (groups != 6) {
+                failures.add("the sim published " + groups + " rooms, not 6 - nothing below would mean anything: "
+                        + noItem.stream().map(java.util.Arrays::toString).toList());
+                break run;
             }
 
             // ---- the map item ----
@@ -144,7 +148,7 @@ public class SimMapItemTests implements FabricClientGameTest {
             println("dungeon map item in slot 9, calibrated: " + (calibrated == null ? "no hook (old jar)" : calibrated));
             if (Boolean.FALSE.equals(calibrated)) {
                 failures.add("the painted dungeon map in slot 9 was never read (calibrated) - the case cannot judge the map");
-                return;
+                break run;
             }
             ctx.waitTicks(10);
             judgeItemOnly(ctx, failures, cheat ? "cheat, Funny Map OFF" : "legit");
@@ -203,8 +207,8 @@ public class SimMapItemTests implements FabricClientGameTest {
                 boolean itemOnly = Boolean.TRUE.equals(hook(ctx, PAINTER, "mapItemOnly"));
                 println(String.format(Locale.ROOT, "cheat, Funny Map ON: %d room(s) drawn, map-item-only %s, Cell %s, "
                         + "Blood %s", fills.size(), itemOnly, hexOrNone(cell), hexOrNone(blood)));
-                if (fills.size() != 5 || itemOnly) {
-                    failures.add("Funny Map ON drew " + fills.size() + " room(s) (map-item-only " + itemOnly + "), want all 5");
+                if (fills.size() != 6 || itemOnly) {
+                    failures.add("Funny Map ON drew " + fills.size() + " room(s) (map-item-only " + itemOnly + "), want all 6");
                 }
                 if (cell == null || cell != multiply(NORMAL, 0.6f) || blood == null || blood != multiply(BLOOD, 0.6f)) {
                     failures.add("Funny Map's unexplored rooms are not drawn in their own color darkened by Darken "
@@ -396,6 +400,9 @@ public class SimMapItemTests implements FabricClientGameTest {
                 out.add(f);
             }
         }
+        // His head's black frame is room-sized on a floor fitted this large: a fill inside another is no room.
+        List<int[]> all = List.copyOf(out);
+        out.removeIf(f -> all.stream().anyMatch(g -> g != f && g[0] <= f[0] && g[1] <= f[1] && g[2] >= f[2] && g[3] >= f[3]));
         return out;
     }
 

@@ -30,6 +30,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import static dev.testkit.gametest.SimKit.chatSeen;
+import static dev.testkit.gametest.SimKit.expect;
+import static dev.testkit.gametest.SimKit.logSeen;
+import static dev.testkit.gametest.SimKit.paceUntil;
 
 /**
  * Co-op boss sim harness (coopsim-1109). Only when named.
@@ -536,15 +540,6 @@ public class CoopSimTests implements FabricClientGameTest {
         return header && a && b;
     }
 
-    private static boolean logSeen(long mark, String text) {
-        for (String l : LogTap.since(mark)) {
-            if (l.contains(text)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     // ========================================================================================= 1109-coop-two
 
     private static void twoHost(ClientGameTestContext ctx, List<String> f, List<String> facts) {
@@ -842,34 +837,6 @@ public class CoopSimTests implements FabricClientGameTest {
     }
 
     /** Polls {@code p} while ticking at about 20 a second (real time matters once a second client is connected). */
-    private static boolean paceUntil(ClientGameTestContext ctx, java.util.function.BooleanSupplier p, int ms) {
-        long end = System.currentTimeMillis() + ms;
-        while (System.currentTimeMillis() < end) {
-            if (p.getAsBoolean()) {
-                return true;
-            }
-            CoopSync.pace(ctx, 50);
-        }
-        return p.getAsBoolean();
-    }
-
-    private static boolean chatSeen(long mark, String text) {
-        for (String l : LogTap.since(mark)) {
-            if (l.contains("[CHAT]") && l.contains(text)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static void expect(List<String> f, List<String> facts, String what, Object got, Object want) {
-        boolean ok = String.valueOf(want).equals(String.valueOf(got));
-        facts.add(what + ": " + got + (ok ? "" : " (want " + want + ")"));
-        if (!ok) {
-            f.add(what + ": " + got + ", want " + want);
-        }
-    }
-
     private static String fmt(Vec3 v) {
         return v == null ? "null" : String.format(Locale.ROOT, "(%.1f, %.1f, %.1f)", v.x, v.y, v.z);
     }
