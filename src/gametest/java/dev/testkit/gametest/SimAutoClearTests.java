@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import static dev.testkit.gametest.SimKit.solid;
 
 /**
  * Auto Clear (mod 2026-10-06, cheat build) on a generated sim F7: it must travel to the starred mobs of the rooms it is
@@ -2217,10 +2218,6 @@ public class SimAutoClearTests implements FabricClientGameTest {
             println("spawnIn: no floor spot in " + room.name() + " at y hint " + yHint);
         }
         return placed;
-    }
-
-    private static boolean solid(ServerLevel level, BlockPos p) {
-        return !level.getBlockState(p).getCollisionShape(level, p).isEmpty();
     }
 
     /** Standable floor spots (solid below, two air) around the room tile's center, spread out. */

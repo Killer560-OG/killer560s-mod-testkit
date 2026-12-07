@@ -23,6 +23,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
+import static dev.testkit.gametest.SimKit.chatSeen;
+import static dev.testkit.gametest.SimKit.logSeen;
 
 /**
  * The F7/M7 boss in the dungeon sim (mod doc-adm-boss-1101; killer560, 2026-11-01: "We have built the sim clear but not
@@ -2353,15 +2355,6 @@ public class SimBossTests implements FabricClientGameTest {
         }
     }
 
-    private static boolean logSeen(long mark, String text) {
-        for (String l : LogTap.since(mark)) {
-            if (l.contains(text)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private static void lava(ClientGameTestContext ctx, List<String> f) {
         long mark = start(ctx, "S1", true);
         if (!waitChat(ctx, mark, "[BOSS] Goldor: Who dares trespass into my domain?", 40)) {
@@ -3143,15 +3136,6 @@ public class SimBossTests implements FabricClientGameTest {
     /** The integrated server's tick count, -1 with none. */
     private static int serverTick(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> mc.getSingleplayerServer() == null ? -1 : mc.getSingleplayerServer().getTickCount());
-    }
-
-    private static boolean chatSeen(long mark, String text) {
-        for (String l : LogTap.since(mark)) {
-            if (l.contains("[CHAT]") && l.contains(text)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static int count(long mark, String text) {
