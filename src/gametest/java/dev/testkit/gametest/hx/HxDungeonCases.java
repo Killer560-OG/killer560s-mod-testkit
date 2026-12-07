@@ -879,13 +879,15 @@ final class HxDungeonCases {
                     .with(cfg, "GfsLeaps", false).with(cfg, "GfsSuperbooms", false).with(cfg, "GfsJerries", false)
                     .with(cfg, "GfsSkipIfNone", false).with(cfg, "GfsDungeonKuudraOnly", false)
                     .with(cfg, "GfsIntervalSec", 5)) {
-                dungeon(c);
+                // Reset before dungeon(c) opens the gate: the feature's own first check then is the one counted, never an earlier
+                // send whose unknown answer a later reset would undo.
                 resetSackCommands(c); // 115-hx-architect-draft's /gfs got the same answer a moment ago
-                long mark = LogTap.mark();
                 run(c, () -> {
                     Mod.setField("cheatutils.AutoGfsFeature", "lastCheckMs", 0L);
                     Mod.setField("cheatutils.AutoGfsFeature", "lastCommandMs", 0L);
                 });
+                long mark = LogTap.mark();
+                dungeon(c);
                 String cmd = awaitCommand(c, "gfs", 200);
                 c.check(cmd.equals("gfs ender_pearl 16"), "first command /" + cmd);
                 c.ctx().waitTicks(400); // 20 s = four 5 s check intervals; main sent one per interval
