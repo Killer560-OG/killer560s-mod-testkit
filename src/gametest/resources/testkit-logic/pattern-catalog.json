@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-07T10:08:57",
- "modSource": "lane-arsave-clobber-1205-t6",
- "modGitSha": "a9a366bf3f7d7571198a1fbf08e7d99147d036a0",
+ "generatedAt": "2026-12-07T10:33:53",
+ "modSource": "lane-quiz-1tick-1206",
+ "modGitSha": "4e85ad4cbe1b66d3aef661c7cbb98166b91c6543",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
