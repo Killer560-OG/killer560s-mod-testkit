@@ -724,7 +724,7 @@ final class HxPvNickCases {
         try {
             c.onClient(mc -> {
                 Mod.call(Mod.cfg(pvc), "setNetworthPricing", Mod.enumValue("pricetooltip.PriceData$Pricing", "ITEM_VALUE"));
-                Mod.call(Mod.cfg(pvc), "setNetworthView", Mod.enumValue("profileviewer.data.Networth$View", "ALL"));
+                Mod.call(Mod.cfg(pvc), "setNetworthView", Mod.enumValue((Mod.has("profileviewer.data.NetworthView") ? "profileviewer.data.NetworthView" : "profileviewer.data.Networth$View"), "ALL"));
                 return null;
             });
             Screen s = openPv(c, 0);
