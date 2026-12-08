@@ -114,16 +114,19 @@ final class SearchSplit1202Cases {
             final int nfeat = nf;
             final int nset = ns;
             c.onClient(mc -> {
-                c.check((Integer) Mod.call(s, "palRowCount") == nfeat + nset + 2, "display rows are not hits + 2 headers");
+                c.check((Integer) Mod.call(s, "palRowCount") == nfeat + nset + 3, "display rows are not hits + 2 headers + a gap row");
                 c.check((Integer) Mod.call(s, "palResultAt", 0) == -1, "row 0 is not the Features header");
                 c.check((Integer) Mod.call(s, "palResultAt", 1) == 0, "row 1 is not the first feature");
-                c.check((Integer) Mod.call(s, "palResultAt", 1 + nfeat) == -2, "no Settings header after the features");
-                c.check((Integer) Mod.call(s, "palResultAt", 2 + nfeat) == nfeat, "the first setting does not follow its header");
-                c.check((Integer) Mod.call(s, "palResultAt", nfeat + nset + 1) == nfeat + nset - 1, "the last row is not the last hit");
+                c.check((Integer) Mod.call(s, "palResultAt", 1 + nfeat) == -3, "no gap row between the features and the Settings header");
+                c.check((Integer) Mod.call(s, "palResultAt", 2 + nfeat) == -2, "no Settings header after the gap");
+                c.check((Integer) Mod.call(s, "palResultAt", 3 + nfeat) == nfeat, "the first setting does not follow its header");
+                c.check((Integer) Mod.call(s, "palResultAt", nfeat + nset + 2) == nfeat + nset - 1, "the last row is not the last hit");
                 Object open0 = Mod.call(s, "openFeature");
                 clickRow(s, 0);
                 c.check(paletteOpen(s) && Mod.call(s, "openFeature") == open0, "a click on the Features header did something");
                 clickRow(s, 1 + nfeat);
+                c.check(paletteOpen(s) && Mod.call(s, "openFeature") == open0, "a click on the gap row did something");
+                clickRow(s, 2 + nfeat);
                 c.check(paletteOpen(s) && Mod.call(s, "openFeature") == open0, "a click on the Settings header did something");
                 c.check(MenuACases.results(s).size() == nfeat + nset, "a header click changed the results");
                 showRow(s, 0);
@@ -156,7 +159,7 @@ final class SearchSplit1202Cases {
                 c.ticks(3);
                 shot(c, theme.toLowerCase());
                 c.onClient(mc -> {
-                    showRow(s, nfeat + nset + 1);
+                    showRow(s, nfeat + nset + 2);
                     for (int i = 0; i < 400 && num(s, "paletteScroll") < nfeat; i++) {
                         s.mouseScrolled(num(s, "palX") + 10, num(s, "palRowsY") + 4, 0, -1);
                         Mod.call(s, "layoutPalette");
@@ -170,7 +173,7 @@ final class SearchSplit1202Cases {
             Object lastTab = c.onClient(mc -> {
                 List<Object> res = MenuACases.results(s);
                 Object last = res.get(res.size() - 1);
-                clickRow(s, nfeat + nset + 1);
+                clickRow(s, nfeat + nset + 2);
                 c.check(!paletteOpen(s), "a click on the last setting row left the search open");
                 return Mod.call(last, "tab");
             });
