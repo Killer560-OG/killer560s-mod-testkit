@@ -55,12 +55,21 @@ public class FingerprintScrambleTests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        try {
-            join(ctx);
-        } finally {
-            for (String act : List.of("none", "use", "attack", "swap", "click", "tp")) {
-                look(ctx, act);
+        // each case runs whatever an earlier one did; the first failure is thrown at the end
+        AssertionError first = null;
+        for (String act : List.of("join", "none", "use", "attack", "swap", "click", "tp")) {
+            try {
+                if (act.equals("join")) {
+                    join(ctx);
+                } else {
+                    look(ctx, act);
+                }
+            } catch (AssertionError e) {
+                first = first == null ? e : first;
             }
+        }
+        if (first != null) {
+            throw first;
         }
     }
 
@@ -398,8 +407,6 @@ public class FingerprintScrambleTests implements FabricClientGameTest {
         try {
             ctx.runOnClient(m -> {
                 Mod.staticCall(FP, "setForTest", true);
-                m.player.setYRot(180f);
-                m.player.setXRot(10f);
             });
             ctx.waitTicks(2);
             if (a != null) {
