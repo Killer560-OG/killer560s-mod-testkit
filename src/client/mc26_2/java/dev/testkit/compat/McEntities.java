@@ -14,6 +14,8 @@ public final class McEntities {
 
     public static final EntityType<net.minecraft.world.entity.animal.pig.Pig> PIG = EntityTypes.PIG;
     public static final EntityType<net.minecraft.world.entity.monster.zombie.Zombie> ZOMBIE = EntityTypes.ZOMBIE;
+    public static final EntityType<?> ARROW = EntityTypes.ARROW;
+    public static final EntityType<?> ENDER_PEARL = EntityTypes.ENDER_PEARL;
 
     // ---- added 2026-11-01 for the 26.3 port ----
 
