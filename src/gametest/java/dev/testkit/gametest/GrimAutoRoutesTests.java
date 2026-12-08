@@ -474,6 +474,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     s.test("62-argrim-1127-chainalways-path-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
                             c -> caseChainAlways(c, true, 150, a, null));
                 }
+                // evestalls-1202: a 2 s server stall, then the server puts him back mid-chain: the broken chain's hold counts the
+                // stall since the BREAK, not the one the step already waited out
+                s.test("62-argrim-1202-chainstall-path", c -> caseChainAlways(c, true, 150, null, "stall"));
+                for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
+                        dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.TP)) {
+                    s.test("62-argrim-1202-chainstall-path-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
+                            c -> caseChainAlways(c, true, 150, a, "stall"));
+                }
+                // evestalls-1202: the server DID make the warp but its teleport answer is late; the mod resends the "lost" hop.
+                // The answer is let in one tick before the resend, at the start of the resend's tick (before the use), right
+                // after the resend's use in the same tick, and one tick after.
+                for (String when : List.of("before", "samefirst", "sameafter", "after")) {
+                    s.test("62-argrim-1202-lateanswer-" + when, c -> caseLateAnswer(c, when));
+                }
                 // mod arwarp20-1202: the same path chain with a chest click unpaired (Secret Aura's click, the AOTV in hand).
                 // 62-argrim-1202-unpaired-same-use, 62-argrim-1202-unpaired-same-openclick, 62-argrim-1202-unpaired-same-attack,
                 // 62-argrim-1202-unpaired-same-swap, 62-argrim-1202-unpaired-same-tp
@@ -5962,6 +5976,141 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
+     * 62-argrim-1202-lateanswer-{before,samefirst,sameafter,after} (evestalls-1202): a one-hop path whose teleport answer
+     * the test holds back (dev.testkit.harness.AnswerGate; the server made the warp). Run 1 never lets it in until the
+     * mod's resend has gone out and measures the tick D of that resend after the first use. Run 2 lets the answer in
+     * at D-2 ("before": one tick before the resend's tick), at the start of tick D ("samefirst": before the resend's
+     * use), on the resend's own use ("sameafter": the answer is processed right after it, one tick) or at D+1 ("after").
+     * Asserted: the server made exactly the one warp, he ends on the hop's block, no GrimAC flag; where the answer came
+     * first the mod sent no second use; where the resend and the answer share the tick both are on the wire in it
+     * (WireCapture: use_item, then the teleport accept within 30 ms).
+     */
+    private static void caseLateAnswer(Session c, String when) {
+        ClientGameTestContext ctx = c.ctx();
+        int[][] pts = ArChainMeasure.CHAIN;
+        int[] to = pts[1];
+        try {
+            int d = lateRun(c, ctx, pts, to, "calibrate", -1, -1);
+            c.scenario().clearFlags();
+            c.note(when + ": calibration measured the resend " + d + " tick(s) after the first use");
+            check(d >= 2, when + ": premise: the mod never resent the held-back hop (resend after " + d + " tick(s))");
+            switch (when) {
+                case "before" -> lateRun(c, ctx, pts, to, when, d - 2, -1);
+                case "samefirst" -> lateRun(c, ctx, pts, to, when, d, -1);
+                case "sameafter" -> lateRun(c, ctx, pts, to, when, -1, 2);
+                default -> lateRun(c, ctx, pts, to, when, d, -1);
+            }
+        } finally {
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.AnswerGate.remove();
+                ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+                McCompat.setScreen(mc, null);
+                dev.testkit.harness.WireCapture.stop();
+                mc.player.getInventory().setSelectedSlot(3);
+            });
+            ensureInRoom(ctx);
+            ctx.waitTicks(5);
+        }
+    }
+
+    /**
+     * One run. {@code releaseAfterTick} >= 0: the answer is let in after that many ticks past the first use (it lands
+     * in the tick after); {@code releaseOnUse} > 0: when that use goes out. Both -1 (calibrate): held until the resend
+     * went out, then let in. @return the ticks from the first use to the second.
+     */
+    private static int lateRun(Session c, ClientGameTestContext ctx, int[][] pts, int[] to, String tag,
+                               int releaseAfterTick, int releaseOnUse) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        List<JsonObject> n = new ArrayList<>();
+        n.add(pathSource(pts, 0, to, 1, true));
+        n.add(node("PATH", to[0], to[1], 0f, 0f));
+        writeRoute(ctx, n);
+        ctx.runOnClient(mc -> arChain(false, false));
+        ctx.waitTicks(40);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"}));
+        JsonObject before = stats();
+        long m = LogTap.mark();
+        boolean calibrate = "calibrate".equals(tag);
+        startSampling(ctx);
+        // The route fires in the tick his hand warp lands, so the gate and the wire go up before the hand's use: the hand's own
+        // answer passes, everything after it (the route's hop) is held and counted.
+        warpOnto(ctx, 6.5, 10.5, 6, 6, () -> {
+            dev.testkit.harness.WireCapture.start();
+            dev.testkit.harness.AnswerGate.install(1);
+            if (releaseOnUse > 0) {
+                dev.testkit.harness.AnswerGate.releaseOnUse(releaseOnUse);
+            }
+            if (releaseAfterTick >= 0) {
+                if (tag.equals("samefirst")) {
+                    dev.testkit.harness.AnswerGate.releaseAtStartAfterFirstUse(releaseAfterTick);
+                } else {
+                    dev.testkit.harness.AnswerGate.releaseAfterFirstUse(releaseAfterTick);
+                }
+            }
+        });
+        int released = -1;
+        int secondAt = -1;
+        for (int t = 0; t < 120 && (secondAt < 0 || t < secondAt + 12); t++) {
+            ctx.waitTicks(1);
+            if (secondAt < 0 && ctx.computeOnClient(mc -> dev.testkit.harness.AnswerGate.useTick(1)) >= 0) {
+                secondAt = t;
+                if (calibrate) {
+                    released = t;
+                    ctx.runOnClient(mc -> dev.testkit.harness.AnswerGate.release());
+                }
+            }
+        }
+        int first = ctx.computeOnClient(mc -> dev.testkit.harness.AnswerGate.useTick(0));
+        int second = ctx.computeOnClient(mc -> dev.testkit.harness.AnswerGate.useTick(1));
+        ctx.runOnClient(mc -> dev.testkit.harness.AnswerGate.release());
+        Vec3 landed = waitLanded(ctx, to[0], to[1], 60);
+        ctx.waitTicks(15);
+        List<dev.testkit.harness.WireCapture.Sent> wire = ctx.computeOnClient(mc -> {
+            List<dev.testkit.harness.WireCapture.Sent> l = dev.testkit.harness.WireCapture.snapshot();
+            dev.testkit.harness.WireCapture.stop();
+            return l;
+        });
+        List<Sample> smp = stopSampling(ctx);
+        long gateAt = dev.testkit.harness.AnswerGate.passedNanos();
+        List<dev.testkit.harness.WireCapture.Sent> routeUses = wire.stream()
+                .filter(x -> x.type().equals("minecraft:use_item") && x.nanos() >= gateAt).toList();
+        int uses = routeUses.size();
+        int serverWarps = delta(before, "etherwarps") - 1;
+        long useNs = routeUses.stream().skip(1).mapToLong(dev.testkit.harness.WireCapture.Sent::nanos).findFirst().orElse(0L);
+        long acceptMs = wire.stream().filter(x -> x.type().equals("minecraft:accept_teleportation") && x.nanos() >= useNs)
+                .mapToLong(x -> (x.nanos() - useNs) / 1_000_000L).findFirst().orElse(-1L);
+        String line = String.format(Locale.ROOT, "late answer %s: first use tick %d, resend tick %d, released %d; %d use(s) on the "
+                + "wire, accept %d ms after the 2nd use; server made %d etherwarp(s); landed %s at %s", tag, first, second,
+                released, uses, acceptMs, serverWarps, landed != null, relPos(ctx));
+        println(line);
+        c.note(line);
+        if (calibrate) {
+            check(first >= 0 && second > first, tag + ": the mod never resent the held-back hop (uses at " + first + ", "
+                    + second + ")");
+            return second - first;
+        }
+        check(first >= 0, tag + ": the route never warped");
+        if (tag.equals("before")) {
+            check(landed != null, tag + ": he did not end on the hop's block (at " + relPos(ctx) + ")");
+            check(serverWarps == 1, tag + ": the route made " + serverWarps + " etherwarps, expected exactly 1 (a double warp)");
+            check(uses == 1, tag + ": the mod resent a warp although its answer had come in (" + uses + " uses)");
+        } else {
+            // The resend is out before the answer is known: the server warps from where it has him (that race is the server's),
+            // so only the resend itself and a clean anticheat are asked.
+            // samefirst: the mod commits the resend the tick before a start-of-tick landing can reach it, so it is the same race.
+            check(tag.equals("samefirst") || uses >= 2, tag + ": the mod never resent the held-back hop (" + uses + " uses on the wire)");
+        }
+        if (tag.equals("sameafter")) {
+            check(acceptMs >= 0 && acceptMs <= 30, tag + ": the teleport accept did not follow the resend in its tick ("
+                    + acceptMs + " ms)");
+        }
+        noteFlags(c, smp);
+        check(c.scenario().flags().isEmpty(), tag + ": GrimAC flagged: " + c.scenario().flags());
+        return second - first;
+    }
+
+    /**
      * 62-argrim-1127-chainalways-* (mod routes-chain-always-1127pm; killer560 2026-11-27: "the etherwarp shoudnt rely on
      * zero ping it should always be 1 tick"). Zero Ping Etherwarp is OFF and so is its Auto Routes switch. The twelve warps
      * round the arena under {@code ms} of added latency, as twelve etherwarp nodes or ({@code path}) as two PATH pairs of
@@ -6088,10 +6237,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         tag + ": no block click was unpaired - nothing tested");
             }
             String third = path ? "(path warp " : "ETHERWARP acted";
+            long tpNanos = 0L;
             if (tp || twist != null) {
                 check(waitFor(ctx, 200, () -> LogTap.since(m).stream().filter(l -> l.contains(third)).count() >= 3),
                         tag + ": premise: the route never sent its third warp");
-                if ("spike".equals(twist)) {
+                if ("stall".equals(twist)) {
+                    // The 2 s freeze hands the server 40 queued client ticks at once: that burst draws TimerLimit whatever the mod
+                    // does (a real stall delivers the same burst). Only a TimerLimit or GroundSpoof stamped within 2 s of the release is accepted.
+                    Scenario.acceptedFlag = l -> (l.contains("TimerLimit") || l.contains("GroundSpoof")) && stampNearSpikeRelease(l);
+                    ctx.runOnClient(mc -> dev.testkit.harness.LagSpike.start(2000L));
+                    ctx.waitTicks(46);
+                    Vec3 to = relFeet(ctx, pts[1][0] + 0.5, pts[1][1] + 0.5);
+                    tpNanos = System.nanoTime();
+                    session.hx().call("dungeon.tp", "x", to.x, "y", to.y, "z", to.z, "yaw", lookYaw, "pitch", lookPitch);
+                } else if ("spike".equals(twist)) {
                     ctx.runOnClient(mc -> dev.testkit.harness.LagSpike.start(400L));
                 } else {
                     // TP: where the client has him (the server is warps ahead); correction: back on the second point.
@@ -6172,7 +6331,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         tag + ": the lag spike never ran");
                 check(serverWarps >= pts.length + 1, tag + ": the server made " + serverWarps + " etherwarps");
             }
-            if ("correction".equals(twist)) {
+            if ("stall".equals(twist)) {
+                final long tpAt = tpNanos;
+                long next = java.util.Arrays.stream(useAt).filter(u -> u > tpAt).findFirst().orElse(0L);
+                long ms1 = next == 0L ? -1L : (next - tpAt) / 1_000_000L;
+                println(tag + ": first warp use " + ms1 + " ms after the server put him back");
+                check(ms1 >= 0 && ms1 <= 1500, tag + ": the first warp after the broken chain went " + ms1 + " ms after the "
+                        + "server put him back (the stall was waited out twice)");
+            }
+            if ("correction".equals(twist) || "stall".equals(twist)) {
                 check(broken >= 1 && reports >= 1 && corrections >= 1 && alarms >= 1, tag + ": the server's teleport mid-chain "
                         + "was not reported (broken " + broken + ", reports " + reports + ", lines " + corrections + ", alarms "
                         + alarms + ")");
@@ -14546,6 +14713,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * exactly where it was written - walking in fires it from the ring's edge, which on a long warp is a block short.
      */
     private static void warpOnto(ClientGameTestContext ctx, double sx, double sz, int tx, int tz) {
+        warpOnto(ctx, sx, sz, tx, tz, null);
+    }
+
+    /** {@code beforeUse} runs on the client right before the use key is pressed. */
+    private static void warpOnto(ClientGameTestContext ctx, double sx, double sz, int tx, int tz, Runnable beforeUse) {
         int fx = (int) Math.floor(sx);
         int fz = (int) Math.floor(sz);
         tpRel(ctx, sx, sz, relYawTo(fx, fz, tx, tz), pitchTo(fx, fz, tx, tz));
@@ -14553,10 +14725,28 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.getInput().holdKey(o -> o.keyShift);
         try {
             ctx.waitTicks(4);
+            if (beforeUse != null) {
+                ctx.runOnClient(mc -> beforeUse.run());
+            }
             ctx.getInput().pressKey(o -> o.keyUse);
             waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
         } finally {
             ctx.getInput().releaseKey(o -> o.keyShift);
+        }
+    }
+
+    private static boolean stampNearSpikeRelease(String line) {
+        int open = line.indexOf('[');
+        long rel = dev.testkit.harness.LagSpike.releasedAt();
+        if (open < 0 || line.length() < open + 9 || rel <= 0) {
+            return false;
+        }
+        try {
+            java.time.LocalTime at = java.time.LocalTime.parse(line.substring(open + 1, open + 9));
+            java.time.LocalTime released = java.time.Instant.ofEpochMilli(rel).atZone(java.time.ZoneId.systemDefault()).toLocalTime();
+            return Math.abs(java.time.Duration.between(released, at).toSeconds()) <= 2;
+        } catch (java.time.format.DateTimeParseException e) {
+            return false;
         }
     }
 
