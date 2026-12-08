@@ -34,6 +34,7 @@ final class HxDocExtras1101Cases {
         s.test("1101-extras-creation", HxDocExtras1101Cases::creation);
         s.test("1109-extras-creation-gui", HxDocExtras1101Cases::creationOverGui);
         s.test("1101-extras-instaclear", HxDocExtras1101Cases::instaClear);
+        s.test("1208-extras-instaclear-races", HxDocExtras1101Cases::instaClearRaces);
         s.test("1101-extras-gyro", HxDocExtras1101Cases::gyro);
         s.test("1101-extras-chattabs", HxDocExtras1101Cases::chatTabs);
     }
@@ -219,6 +220,62 @@ final class HxDocExtras1101Cases {
                 Mod.staticCall(ICW, "testUseFake", false);
                 Mod.staticCall(CC, "testReset");
             });
+        }
+    }
+
+    // ---- 1208-extras-instaclear-races ---------------------------------------------------------------------------------
+
+    @SuppressWarnings("unchecked")
+    private static void instaClearRaces(Session c) {
+        try (Settings set = new Settings(c).with(ICW_CFG, "Enabled", true).with(ICW_CFG, "HudPopup", false)
+                .with(ICW_CFG, "PartyMessage", false).with(ICW_CFG, "Requeue", false)) {
+            dungeon(c);
+            // 1. The key is picked up a moment before its room shows on the map: that key is the room's, no warning.
+            run(c, () -> {
+                Mod.staticCall(ICW, "testUseFake", true);
+                Mod.staticCall(ICW, "testKeys", 0, 0, false, true);
+            });
+            c.ctx().waitTicks(12);
+            int w0 = warnings(c);
+            run(c, () -> {
+                Mod.staticCall(ICW, "testKeys", 1, 0, false, true);
+                Mod.staticCall(ICW, "testGuard", "Melon", 95, false);
+            });
+            c.ctx().waitTicks(12);
+            run(c, () -> Mod.staticCall(ICW, "testClear", "Melon"));
+            c.waitUntil("Melon ends quietly (its key was picked up)", mc -> ((List<String>) Mod.staticCall(ICW, "quietEnds")).stream().anyMatch(q -> q.startsWith("Melon: its key was picked up")), 40);
+            c.ctx().waitTicks(80);
+            c.check(warnings(c) == w0, "warned although the key was picked up just before the room showed");
+            // 2. The blood door opened (chat) while the map still shows it locked: no warning for the blood room.
+            run(c, () -> {
+                Mod.staticCall(ICW, "testUseFake", true);
+                Mod.staticCall(ICW, "testKeys", 0, 0, false, true);
+                Mod.staticCall(ICW, "testGuard", "Balcony", 1, true);
+            });
+            c.ctx().waitTicks(12);
+            run(c, () -> {
+                Mod.staticCall(ICW, "testBloodDoorOpened", true);
+                Mod.staticCall(ICW, "testClear", "Balcony");
+            });
+            c.waitUntil("Balcony ends quietly (blood door opened)", mc -> ((List<String>) Mod.staticCall(ICW, "quietEnds")).stream().anyMatch(q -> q.startsWith("Balcony: its door opened")), 100);
+            c.check(warnings(c) == w0, "warned about a blood room whose door had opened");
+            // 3. A key in hand drops the room off the key-room list; the room then clears keyless: it still warns.
+            run(c, () -> {
+                Mod.staticCall(ICW, "testUseFake", true);
+                Mod.staticCall(ICW, "testKeys", 1, 0, false, true);
+                Mod.staticCall(ICW, "testGuard", "Market", 25, false);
+            });
+            c.ctx().waitTicks(12);
+            run(c, () -> Mod.staticCall(ICW, "testUnguard", "Market"));
+            c.ctx().waitTicks(12);
+            run(c, () -> Mod.staticCall(ICW, "testKeys", 0, 0, false, true));
+            c.ctx().waitTicks(12);
+            run(c, () -> Mod.staticCall(ICW, "testClear", "Market"));
+            c.waitUntil("Market warns", mc -> "Market".equals(Mod.staticCall(ICW, "lastWarnedRoom")), 100);
+            c.check(warnings(c) == w0 + 1, "warnings after the held-key room: " + warnings(c) + " (expected " + (w0 + 1) + ")");
+            c.note("key just before the room -> quiet; blood door opened -> quiet; key-covered room cleared keyless -> warned");
+        } finally {
+            run(c, () -> Mod.staticCall(ICW, "testUseFake", false));
         }
     }
 
