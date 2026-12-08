@@ -35,6 +35,7 @@ final class HxAlerts1025Cases {
         s.test("1025-alerts-secretsound-locked", HxAlerts1025Cases::secretSoundLocked);
         s.test("1108-alerts-secretsound-every-click", HxAlerts1025Cases::secretSoundEveryClick);
         s.test("1118-alerts-lockedsound-repeat", HxAlerts1025Cases::lockedSoundRepeat);
+        s.test("1208-alerts-lockedsound-stale", HxAlerts1025Cases::lockedSoundStale);
         s.test("1109-alerts-secretsound-timing", HxAlerts1025Cases::secretSoundTiming);
         // doc-auto-1101: Auto Ult's Wish On Clear (cheat jar only)
         s.test("1025-alerts-autoult-wish-clear", HxAlerts1025Cases::wishOnClear);
@@ -277,6 +278,45 @@ final class HxAlerts1025Cases {
                 dev.testkit.compat.McCompat.setScreen(mc, null);
                 return setSound(cfg, soundWas);
             });
+            c.server().command("setblock -417 151 -422 minecraft:air");
+        }
+    }
+
+    // ---- 1208-alerts-lockedsound-stale ------------------------------------------------------------------------------
+
+    /** killer560, 2026-12-08: a chest that once sounded locked sounded locked again on a click Hypixel did not answer with the
+     *  locked line (it had been unlocked). A locked line sounds; the next click with no line and no menu is silent; a later
+     *  locked line sounds again. */
+    private static void lockedSoundStale(Session c) {
+        net.minecraft.core.BlockPos chest = new net.minecraft.core.BlockPos(-417, 151, -422);
+        c.server().command("setblock -417 151 -422 minecraft:chest");
+        Object cfg = c.onClient(mc -> Mod.cfg(ALERTS_CFG));
+        boolean soundWas = c.onClient(mc -> (Boolean) Mod.field(cfg, "secretSoundEnabled"));
+        try (Settings set = new Settings(c).with(ALERTS_CFG, "SecretClickedEnabled", true)
+                .with(ALERTS_CFG, "SecretClickedLockedSound", true)) {
+            c.onClient(mc -> setSound(cfg, true));
+            dungeon(c);
+            c.waitUntil("the client sees the chest", mc -> mc.level.getBlockState(chest).getBlock() == net.minecraft.world.level.block.Blocks.CHEST, 60);
+            run(c, () -> Mod.staticCall(CLICKED, "onWorldChange"));
+            run(c, () -> Mod.staticCall("dungeonalerts.SecretSound", "onWorldChange"));
+            int l0 = c.onClient(mc -> (Integer) Mod.staticCall(CLICKED, "lockedSounds"));
+            clickChest(c, chest);
+            c.hx().chat("§cThat chest is locked!");
+            c.waitUntil("the locked line sounds", mc -> (Integer) Mod.staticCall(CLICKED, "lockedSounds") == l0 + 1, 60);
+            long until = System.currentTimeMillis() + 600;
+            while (System.currentTimeMillis() < until) {
+                c.ctx().waitTicks(1);
+            }
+            clickChest(c, chest); // unlocked now: no line, no menu
+            c.ctx().waitTicks(40);
+            int stale = c.onClient(mc -> (Integer) Mod.staticCall(CLICKED, "lockedSounds")) - l0;
+            c.check(stale == 1, "a click with no locked line sounded locked, total " + stale);
+            clickChest(c, chest);
+            c.hx().chat("§cThat chest is locked!");
+            c.waitUntil("a second locked line sounds", mc -> (Integer) Mod.staticCall(CLICKED, "lockedSounds") == l0 + 2, 60);
+            c.note("locked stale: line sounds, no-line click silent, next line sounds");
+        } finally {
+            c.onClient(mc -> setSound(cfg, soundWas));
             c.server().command("setblock -417 151 -422 minecraft:air");
         }
     }
