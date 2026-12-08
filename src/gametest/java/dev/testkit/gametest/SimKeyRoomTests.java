@@ -100,11 +100,17 @@ public class SimKeyRoomTests implements FabricClientGameTest {
             withRetry(ctx, failures, "control", false);
             withRetry(ctx, failures, "keyroom", true);
             handover = true;
+            // The key drops under him (the pickup line comes at once) and the map's clear trails it by 5 ticks, as on Hypixel.
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "dropFarForTest", new Class<?>[]{double.class},
+                    new Object[]{-1.0}));
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "clearLagForTest", new Class<?>[]{int.class},
+                    new Object[]{5}));
             withRetry(ctx, failures, "handover", true);
-            // The key lying 6 blocks off (Auto Clear sees it first), against the one above where the sim drops it under him
-            // and the pickup line comes the same tick.
+            // The key lying 6 blocks off (Auto Clear sees it first and walks to it); the clear trails by 40 ticks.
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "dropFarForTest", new Class<?>[]{double.class},
                     new Object[]{6.0}));
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "clearLagForTest", new Class<?>[]{int.class},
+                    new Object[]{40}));
             withRetry(ctx, failures, "handover-far", true);
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
@@ -114,6 +120,8 @@ public class SimKeyRoomTests implements FabricClientGameTest {
                     new Object[]{true}));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "dropFarForTest", new Class<?>[]{double.class},
                     new Object[]{0.0}));
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "clearLagForTest", new Class<?>[]{int.class},
+                    new Object[]{0}));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "disarm"));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
                     new Object[]{true}));
@@ -296,10 +304,12 @@ public class SimKeyRoomTests implements FabricClientGameTest {
             ticks = t + 1;
             if (handover) {
                 for (String l : LogTap.since(mark)) {
-                    if (pickedAt < 0 && l.contains("[AutoClear] key: Wither Key #") && l.contains("picked up")) {
+                    if (pickedAt < 0 && (l.contains("[AutoClear] key: Wither Key #") && l.contains("picked up")
+                            || l.contains("[AutoClear] key: a key was picked up in "))) {
                         pickedAt = t;
                     }
-                    if (leftAt < 0 && l.contains("[AutoClear] " + setup.key() + ": every starred mob seen here is dead")) {
+                    if (leftAt < 0 && (l.contains("[AutoClear] " + setup.key() + ": every starred mob seen here is dead")
+                            || l.contains("[AutoClear] done: " + setup.key() + " cleared"))) {
                         leftAt = t;
                     }
                 }
