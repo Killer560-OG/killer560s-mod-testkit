@@ -345,6 +345,10 @@ final class LeapV2MenuCases {
             c.ctx().waitTicks(12);
             String view = c.onClient(mc -> String.valueOf(Mod.staticCall("spiritleap.SpiritLeapOverlayFeature", "lastView")));
             c.check("EMPTY".equals(view), "an empty leap menu drew view '" + view + "', want the EMPTY notice");
+            cfg.set("inventorytheme.InventoryThemeConfig", "Enabled", true);
+            cfg.set("inventorytheme.InventoryThemeConfig", "HypixelOnly", false);
+            boolean themed = c.onClient(mc -> (Boolean) Mod.staticCall("inventorytheme.InventoryThemeFeature", "shouldTheme", dev.testkit.compat.McCompat.screen(mc)));
+            c.check(!themed, "Inventory Theme still draws its chest panel and title behind the empty leap notice");
             MenuKit.reset(c);
             MenuKit.show(c, MenuKit.menu("menus.spirit-leap"));
             MenuKit.awaitScreen(c, "Spirit Leap", 100);
