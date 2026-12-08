@@ -23,6 +23,8 @@ final class TabSpacingCases {
     private static final int HOLE = 15;
     private static final int TEXT_MIN = 6;
     /** Maxor's Reset box sits apart on purpose. */
+    /** Tabs killer560 reported as unevenly spaced (12-08): their rows must stay on one pitch. Other tabs only note it. */
+    private static final java.util.Set<String> EVEN = java.util.Set.of("InteropTab", "TrajectoriesTab", "CreationCooldownTab");
     private static final java.util.Set<String> HOLE_OK = java.util.Set.of("MaxorTab");
 
     static void spacing(UiCase c) throws Exception {
@@ -44,6 +46,13 @@ final class TabSpacingCases {
         } catch (Throwable t) {
             throw new AssertionError(t);
         }
+        problems.removeIf(p -> {
+            if (p.startsWith("NOTE ")) {
+                c.note(p.substring(5));
+                return true;
+            }
+            return false;
+        });
         c.note(tabs[0] + " tabs checked");
         c.check(tabs[0] >= 50, "the sweep did not run over the menu: " + tabs[0] + " tabs");
         c.check(problems.isEmpty(), problems.size() + " spacing problem(s): " + String.join(" | ", problems));
@@ -77,18 +86,42 @@ final class TabSpacingCases {
             }
         }
         int prevBottom = Integer.MIN_VALUE;
+        boolean prevHeader = true;
+        int bandNo = 0;
+        List<Integer> seg = new ArrayList<>();
         for (Map.Entry<Integer, int[]> e : bands.entrySet()) {
             int y = e.getKey();
+            boolean header = e.getValue()[2] == 1;
             if (prevBottom != Integer.MIN_VALUE) {
                 int gap = y - prevBottom;
-                if (gap >= HOLE && e.getValue()[2] == 0 && !HOLE_OK.contains(name)) {
+                if (gap >= HOLE && !header && !HOLE_OK.contains(name)) {
                     out.add(name + " y=" + y + ": hole of " + gap + " px");
                 } else if (e.getValue()[1] == 1 && gap < TEXT_MIN) {
                     out.add(name + " y=" + y + ": text only " + gap + " px under the row above (" + kinds.get(y) + ")");
                 }
+                // The gap under the card switch (band 0) is its own; a header starts a new group of rows.
+                if (!header && !prevHeader && bandNo > 1 && gap >= 0) {
+                    seg.add(gap);
+                }
             }
+            if (header) {
+                flush(name, y, seg, out);
+            }
+            bandNo++;
+            prevHeader = header;
             prevBottom = Math.max(prevBottom == Integer.MIN_VALUE ? 0 : prevBottom, e.getValue()[0]);
         }
+        flush(name, -1, seg, out);
         return out;
+    }
+
+    /** Rows between two headers sit on one pitch: gaps may differ by at most 2 px. */
+    private static void flush(String name, int y, List<Integer> seg, List<String> out) {
+        if (!seg.isEmpty() && !HOLE_OK.contains(name)
+                && java.util.Collections.max(seg) - java.util.Collections.min(seg) > 2) {
+            out.add((EVEN.contains(name) ? "" : "NOTE ") + name + " before y=" + y + ": rows are spaced unevenly "
+                    + new java.util.TreeSet<>(seg));
+        }
+        seg.clear();
     }
 }
