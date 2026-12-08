@@ -179,8 +179,8 @@ public class SimNoammMapTests implements FabricClientGameTest {
             SimMapItemTests.build(ctx, placements);
             ctx.waitTicks(20);
             byte[] stray = SimMapItemTests.paintMap();
-            for (int x = 16; x < 32; x++) {
-                SimMapItemTests.set(stray, x, 5, 30);   // a green run 11 pixels into slot (0,0)'s top edge
+            for (int x = 11; x < 27; x++) {
+                SimMapItemTests.set(stray, x, 5, 30);   // a green run 6 pixels into slot (0,0)'s top edge: not a centered corner (16 and 26 now are)
             }
             SimMapItemTests.giveMap(ctx, stray);
             awaitCalibration(ctx);
