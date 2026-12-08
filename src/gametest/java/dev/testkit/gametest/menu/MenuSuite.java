@@ -228,6 +228,7 @@ public class MenuSuite implements FabricClientGameTest {
                     LeapTickCases.register(s); // 1106-leaptick-*: tick timers over the leap menu
                     LeapHudCases.register(s); // 1108-leaphud-lag: Performance HUD over the leap menu
                     LeapBatchMenuCases.register(s); // 821-825: leap-menu batch 2026-10-11 (heads, map, delay, carried, freeze)
+                    LeapCoreMenuCases.register(s); // 1202-menu-leap-core: Show Who Is In Core (leapcore-1202)
                     LeapRunMemoryCases.register(s); // 829-834: how long class picks and pins last, 2026-10-12
                     LeapPartyChangeCases.register(s); // 1102-menu-leaporder-*: party change slots + own class, 2026-11-02
                     LeapOwnClass1118Cases.register(s); // 1118-menu-leaporder-ownclass-*: own class sticks until you leave the party
@@ -297,6 +298,8 @@ public class MenuSuite implements FabricClientGameTest {
                     s.register20(GlaciteCommMenuA1114Cases::register);
                     // ---- 1103-menu-armorhud-*, 1103-menu-wrongarmor armorhud-1103: Armor HUD, Wrong Armor Alert ----
                     ArmorHud1103Cases.register(s);
+                    // ---- 1130-menu-inveq-* inv-equipment-1130: Inventory Equipment slots beside the inventory armor ----
+                    InvEquipment1130Cases.register(s);
                     // ---- 1121-menu-autotrap-cleared newtrap-1121: Auto Trap is Just Cleared only out of the box ----
                     AutoTrap1121MenuCases.register(s);
                     Autopilot1126MenuCases.register(s);

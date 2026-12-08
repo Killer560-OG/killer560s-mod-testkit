@@ -18,6 +18,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import static dev.testkit.gametest.SimKit.enumClass;
 
 /**
  * 1101-wp-*: Secret Waypoints' lever, crypt and prince waypoints against his to-do Doc of 2026-11-01 (mod branch
@@ -947,14 +948,6 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
             throw new AssertionError("server task threw", (Throwable) box.get()[1]);
         }
         return (T) box.get()[0];
-    }
-
-    private static Class<?> enumClass(String name) {
-        try {
-            return Class.forName(name);
-        } catch (ClassNotFoundException e) {
-            throw new AssertionError("no class " + name, e);
-        }
     }
 
     private static void teardown(ClientGameTestContext ctx) {

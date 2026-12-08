@@ -17,6 +17,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import static dev.testkit.gametest.SimKit.copyDir;
+import static dev.testkit.gametest.SimKit.creativeFlying;
+import static dev.testkit.gametest.SimKit.enumClass;
 
 /**
  * 98-prince-box: the Secret Waypoints prince box is drawn whole (killer560, 2026-11-02, F7 on 26.3: "this prince isnt
@@ -454,23 +457,6 @@ public class SimPrinceBoxTests implements FabricClientGameTest {
 
     // ---- moving -------------------------------------------------------------------------------------------------
 
-    private static void creativeFlying(ClientGameTestContext ctx) {
-        ctx.runOnClient(mc -> {
-            var server = mc.getSingleplayerServer();
-            var uuid = mc.player.getUUID();
-            server.execute(() -> {
-                ServerPlayer sp = server.getPlayerList().getPlayer(uuid);
-                if (sp != null) {
-                    sp.setGameMode(GameType.CREATIVE);
-                    sp.getAbilities().mayfly = true;
-                    sp.getAbilities().flying = true;
-                    sp.onUpdateAbilities();
-                }
-            });
-        });
-        ctx.waitFor(mc -> mc.player.getAbilities().flying, 200);
-    }
-
     /** Server teleport to {@code at}, then the camera faces {@code look} exactly. */
     private static void place(ClientGameTestContext ctx, double[] at, double[] look) {
         ctx.runOnClient(mc -> {
@@ -519,14 +505,6 @@ public class SimPrinceBoxTests implements FabricClientGameTest {
         System.out.println("[" + NAME + "] " + s);
     }
 
-    private static Class<?> enumClass(String name) {
-        try {
-            return Class.forName(name);
-        } catch (ClassNotFoundException e) {
-            throw new AssertionError("no class " + name, e);
-        }
-    }
-
     private static void teardown(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> {
             try {
@@ -548,26 +526,4 @@ public class SimPrinceBoxTests implements FabricClientGameTest {
         ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen, 400);
     }
 
-    private static int copyDir(String from, String into, String suffix) {
-        try {
-            Path source = Path.of(from);
-            if (!Files.isDirectory(source)) {
-                return 0;
-            }
-            Path target = ModUnderTest.modConfig(into);
-            Files.createDirectories(target);
-            int n = 0;
-            try (var s = Files.list(source)) {
-                for (Path f : s.toList()) {
-                    if (Files.isRegularFile(f) && f.toString().endsWith(suffix)) {
-                        Files.copy(f, target.resolve(f.getFileName()), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                        n++;
-                    }
-                }
-            }
-            return n;
-        } catch (Exception e) {
-            return 0;
-        }
-    }
 }

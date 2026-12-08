@@ -24,6 +24,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import static dev.testkit.gametest.SimKit.expect;
+import static dev.testkit.gametest.SimKit.logSeen;
+import static dev.testkit.gametest.SimKit.paceUntil;
 
 /**
  * Co-op sim phase 5 (coopsim-p5): the whole sim in co-op, on a generated F7 floor.
@@ -1058,34 +1061,6 @@ public class CoopFloorTests implements FabricClientGameTest {
             ctx.waitTick();
         }
         return false;
-    }
-
-    private static boolean paceUntil(ClientGameTestContext ctx, java.util.function.BooleanSupplier p, int ms) {
-        long end = System.currentTimeMillis() + ms;
-        while (System.currentTimeMillis() < end) {
-            if (p.getAsBoolean()) {
-                return true;
-            }
-            CoopSync.pace(ctx, 50);
-        }
-        return p.getAsBoolean();
-    }
-
-    private static boolean logSeen(long mark, String text) {
-        for (String l : LogTap.since(mark)) {
-            if (l.contains(text)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static void expect(List<String> f, List<String> facts, String what, Object got, Object want) {
-        boolean ok = String.valueOf(want).equals(String.valueOf(got));
-        facts.add(what + ": " + got + (ok ? "" : " (want " + want + ")"));
-        if (!ok) {
-            f.add(what + ": " + got + ", want " + want);
-        }
     }
 
     private static String fmt(Vec3 v) {
