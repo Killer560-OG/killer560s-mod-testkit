@@ -241,8 +241,10 @@ public final class SimWaterRecover1129Tests {
                             at = t;
                         }
                         case 1 -> {
-                            if (t < at + 15 || !click(ctx, lever)) return;
-                            base = counted(ctx);
+                            if (t < at + 15) return;
+                            int before = counted(ctx);
+                            if (!click(ctx, lever)) return;
+                            base = before;
                             step = 2;
                             at = t;
                         }
