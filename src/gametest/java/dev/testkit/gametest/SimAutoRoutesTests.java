@@ -168,7 +168,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // path-wait (2026-10-11): legit warps land exactly where obvious ones do
             "96-ar-639-legit-warp-exact",
             // hype-down (2026-10-11)
-            "96-ar-653-crypt-straight-down", "96-ar-1013-bat", "96-ar-1013-breakerfall", "96-ar-1201-spider-burst", "96-ar-1201-breaker-regrow", "96-ar-1202-burst-looks",
+            "96-ar-653-crypt-straight-down", "96-ar-1013-bat", "96-ar-1013-breakerfall", "96-ar-1201-spider-burst", "96-ar-1201-breaker-regrow", "96-ar-1202-burst-looks", "96-ar-1202-onetick",
             // arnoback-1115: a bat node the route gave up on is never fired again; a bat killed in time is not given up
             "96-ar-1115-arnoback-giveup", "96-ar-1115-arnoback-control",
             // ar-obvious-only (2026-10-11): legit mode exists only in -PtestingBuild jars
@@ -474,6 +474,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1201-spider-burst" -> caseBreakerSpiderBurst(ctx);
                         case "96-ar-1201-breaker-regrow" -> caseBreakerRegrow(ctx);
                         case "96-ar-1202-burst-looks" -> caseBurstLooks(ctx);
+                        case "96-ar-1202-onetick" -> caseOneTickBreaker(ctx);
                         case "96-ar-786-obvious-only" -> caseObviousOnly(ctx);
                         case "96-ar-920-nostart-mapwarp" -> caseNoStartMapWarp(ctx);
                         case "96-ar-960-redo-restore" -> caseRedoRestore(ctx);
@@ -7184,6 +7185,189 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 return 0;
             }
         });
+    }
+
+    /** killer560's 38 breaker nodes that dug in his 12-02 run: log line | feet inside the block x,z | sneaking | the blocks the
+     *  node itself dug, from the feet block (what the log holds: a listed block the node never dug is not in it). */
+    private static final String[] HIS_BREAKER_NODES = {
+            "5267|0.50,0.50|false|0,-1,0;0,-2,0;0,-3,0;4,1,2;4,2,2",
+            "5715|0.50,0.50|true|-1,1,0;-1,0,0;-2,0,0;-3,-1,0;-2,-1,0;-3,-2,0;-2,-2,0",
+            "6433|0.50,0.50|true|0,2,-1;0,3,-1;0,4,-1;0,5,-1;0,5,-2;-1,4,-1;-2,3,-1;-2,4,-1",
+            "7317|0.50,0.50|false|0,-1,0;0,-2,0;0,-3,0",
+            "10252|0.50,0.50|true|-2,1,-2;-1,1,-1;-1,1,-2;-2,1,-1;-1,0,-1;-2,0,-2;-2,0,-1;0,1,-2;2,1,-2;3,1,-2;3,1,-3;4,1,-2;1,1,-2;3,0,-3;3,-1,-3",
+            "10559|0.50,0.50|true|1,0,0;2,-1,0;1,-1,0;2,-2,0;2,-3,0",
+            "14040|0.50,0.50|true|0,1,1;0,0,2;0,1,2;0,0,1",
+            "14438|0.37,0.77|false|2,1,0;2,0,0;2,0,1;2,1,1",
+            "14476|0.70,0.70|false|0,-1,0",
+            "16566|0.50,0.50|true|-1,1,0;-1,0,0;-1,1,-1;-1,0,-1",
+            "16695|0.50,0.50|true|0,-1,1;0,-2,1;0,-3,2;0,-2,2;0,-3,1",
+            "16912|0.50,0.50|true|0,0,-1;0,-1,-1",
+            "17421|0.50,0.50|false|0,0,-1;0,-1,-1",
+            "19695|0.50,0.50|true|0,-1,-1;0,-2,-1;0,-2,-2",
+            "20675|0.35,0.31|false|-1,1,2;0,1,2;0,0,2;-1,0,2",
+            "20711|0.30,0.70|false|0,-1,0",
+            "21015|0.50,0.50|false|1,0,0;1,1,0;1,0,-1;1,1,-1;2,0,-1",
+            "21245|0.50,0.50|true|-1,-1,-1;-1,-2,-1;-1,-2,-2;-1,-1,-2;-1,-3,-2",
+            "22989|0.50,0.50|true|-1,1,0;-2,1,0;-1,0,0;-2,0,0;-3,0,0",
+            "24202|0.50,0.50|true|0,-1,1;-1,-1,1;-2,-1,1;-1,-1,0;-2,-1,0;-2,-1,-1;-1,-1,-1;0,-1,-1",
+            "25016|0.50,0.50|false|0,-1,1;0,-2,1;0,-2,2;0,-3,2;0,-3,1",
+            "25074|0.50,0.50|true|0,0,1;-1,0,1;-2,0,2;-2,0,1;-1,1,1;-2,1,2;-2,1,1;-1,1,2;-2,1,3;-2,0,3;-1,0,2",
+            "26669|0.50,0.50|false|3,0,-1;4,0,-1;4,1,-1;3,1,-1;4,0,-2;4,1,-2",
+            "27203|0.50,0.50|true|-1,2,0;-1,3,0;-1,4,0;-1,5,0;-2,5,0;-1,4,1;-1,3,2;-1,4,2",
+            "29173|0.50,0.50|false|1,0,0;1,1,0;1,0,-1;1,1,-1;2,0,-1",
+            "29412|0.50,0.50|true|-1,-1,-1;-1,-2,-1;-1,-1,-2;-1,-2,-2;-1,-3,-2",
+            "30598|0.50,0.50|true|-1,1,0;-1,0,0;-1,1,-1;-1,0,-1",
+            "30727|0.50,0.50|true|0,-1,1;0,-2,1;0,-3,2;0,-2,2;0,-3,1",
+            "30951|0.50,0.50|true|0,0,-1;0,-1,-1",
+            "32113|0.50,0.50|true|-1,-1,-1;-1,0,-1;-1,-1,-2",
+            "32902|0.50,0.50|false|0,-1,1;0,-2,1;0,-2,2;0,-3,2;0,-3,1",
+            "32958|0.50,0.50|true|0,0,1;-1,0,1;-2,0,2;-2,0,1;-1,0,2;-1,1,1;-1,1,2;-2,1,2;-2,1,3;-2,1,1;-2,0,3",
+            "34760|0.50,0.50|true|1,1,0;2,1,0;2,0,0;1,0,0",
+            "35500|0.57,0.55|false|0,1,-2;0,0,-2;1,0,-2;1,1,-2",
+            "35539|0.64,0.30|false|0,-1,0",
+            "35828|0.50,0.50|false|1,1,0;2,1,-1;2,2,-1",
+            "36443|0.50,0.50|true|0,0,-1;0,-1,-1",
+            "36622|0.50,0.50|true|1,1,-1;0,1,-2;0,1,-3;0,1,-4;1,0,-1;0,0,-2;0,0,-3;1,1,-2;1,1,-3;1,0,-2;1,0,-3;0,0,-4"
+    };
+    /** The eight whose blocks no single look strikes (breakerburst-1202). */
+    private static final java.util.Set<String> SLOW_BREAKER_NODES = java.util.Set.of("5267", "6433", "10252", "24202", "25074", "27203", "32958", "36622");
+
+    /**
+     * 96-ar-1202-onetick (killer560, 2026-12-02: "why cant dungeon breaker 1 tick everything all the time just like dungeon
+     * breaker aura does?"): his 38 nodes with One Tick Breaker ON, each in one tick from fire to last dig; the eight slow ones
+     * again with it OFF (Burst style), each in more. A node with a block out of reach or more blocks than charges is named.
+     */
+    private void caseOneTickBreaker(ClientGameTestContext ctx) {
+        List<String> bad = new ArrayList<>();
+        List<String> named = new ArrayList<>();
+        int onOne = 0;
+        int onRan = 0;
+        Object cfg = ModUnderTest.config(AR_CONFIG);
+        try {
+            for (int pass = 0; pass < 2; pass++) {
+                boolean on = pass == 0;
+                for (String row : HIS_BREAKER_NODES) {
+                    String[] f = row.split("\\|");
+                    if (!on && !SLOW_BREAKER_NODES.contains(f[0])) {
+                        continue;
+                    }
+                    double fx = Double.parseDouble(f[1].split(",")[0]);
+                    double fz = Double.parseDouble(f[1].split(",")[1]);
+                    boolean sneak = Boolean.parseBoolean(f[2]);
+                    String tag = "node " + f[0] + (on ? " ON" : " OFF");
+                    resetRoutes(ctx);
+                    // Off the last row's ring before this row's start node exists, or it fires before the mark.
+                    tpRel(ctx, 15 + fx, 8.5, 0f, 0f);
+                    ctx.waitTicks(5);
+                    arena(ctx, false);
+                    tpRel(ctx, 15 + fx, 8.5, 0f, 0f);
+                    ctx.waitTicks(5);
+                    giveHotbar(ctx);
+                    setArEnum(ctx, "setBreakStyle", "BreakStyle", "BURST");
+                    ctx.runOnClient(mc -> ModUnderTest.setIfPresent(cfg, "setBreakOneTick", on));
+                    Map<int[], BlockState> put = new LinkedHashMap<>();
+                    // A floor under any shaft, so he never falls out of the arena.
+                    for (int x = -5; x <= 5; x++) {
+                        for (int z = -5; z <= 5; z++) {
+                            put.put(new int[]{15 + x, F - 5, 15 + z}, Blocks.STONE.defaultBlockState());
+                        }
+                    }
+                    JsonArray blocks = new JsonArray();
+                    List<int[]> cells = new ArrayList<>();
+                    for (String b : f[3].split(";")) {
+                        String[] p = b.split(",");
+                        int[] c = {15 + Integer.parseInt(p[0]), F + Integer.parseInt(p[1]), 15 + Integer.parseInt(p[2])};
+                        cells.add(c);
+                        put.put(c, Blocks.STONE.defaultBlockState());
+                        blocks.add(c[0] + " " + c[1] + " " + c[2]);
+                    }
+                    setBlocks(ctx, put);
+                    JsonObject br = node("DUNGEON_BREAKER", 15, 15, 0f, 0f);
+                    br.add("blocks", blocks);
+                    br.addProperty("start", true);
+                    writeRoute(ctx, List.of(br));
+                    if (sneak) {
+                        ctx.getInput().holdKey(o -> o.keyShift);
+                    }
+                    int need = cells.size();
+                    boolean charged = waitFor(ctx, 260, () -> breakerCharges(ctx) >= Math.min(need, 20));
+                    int charges = breakerCharges(ctx);
+                    ctx.waitTicks(5);
+                    long m = LogTap.mark();
+                    tpRel(ctx, 15 + fx, 15 + fz, 0f, 0f);
+                    waitFor(ctx, 80, () -> logHas(m, "DUNGEON_BREAKER finished"));
+                    ctx.waitTicks(5);
+                    ctx.getInput().releaseKey(o -> o.keyShift);
+                    // Reach as the mod measures it: the eye he stands with to the block's box.
+                    double eye = sneak ? 1.27 : 1.62;
+                    java.util.Set<String> far = new java.util.LinkedHashSet<>();
+                    for (int[] c : cells) {
+                        double dx = Math.max(Math.max(c[0] - (15 + fx), 15 + fx - c[0] - 1), 0);
+                        double dy = Math.max(Math.max(c[1] - (F + eye), F + eye - c[1] - 1), 0);
+                        double dz = Math.max(Math.max(c[2] - (15 + fz), 15 + fz - c[2] - 1), 0);
+                        if (dx * dx + dy * dy + dz * dz > 4.5 * 4.5) {
+                            far.add("(" + (c[0] - 15) + "," + (c[1] - F) + "," + (c[2] - 15) + ")");
+                        }
+                    }
+                    if (!far.isEmpty()) {
+                        named.add(tag + ": " + far.size() + " block(s) out of reach " + far);
+                    }
+                    if (!charged || need > charges) {
+                        named.add(tag + ": " + need + " block(s), " + charges + " charge(s)");
+                    }
+                    int fired = -1;
+                    java.util.TreeMap<Integer, Integer> ticks = new java.util.TreeMap<>();
+                    java.util.Set<String> dug = new java.util.HashSet<>();
+                    for (String l : LogTap.since(m)) {
+                        java.util.regex.Matcher a = java.util.regex.Pattern.compile("DUNGEON_BREAKER begins.*run tick (\\d+)").matcher(l);
+                        if (a.find()) {
+                            fired = Integer.parseInt(a.group(1));
+                        }
+                        java.util.regex.Matcher d = java.util.regex.Pattern.compile("Breaker dig sent: START_DESTROY_BLOCK (-?\\d+, -?\\d+, -?\\d+).*at tick (\\d+)").matcher(l);
+                        if (d.find()) {
+                            dug.add(d.group(1));
+                            ticks.merge(Integer.parseInt(d.group(2)), 1, Integer::sum);
+                        }
+                    }
+                    int standing = 0;
+                    for (int[] c : cells) {
+                        standing += blockAir(ctx, c[0], c[1], c[2]) ? 0 : 1;
+                    }
+                    int took = fired < 0 || ticks.isEmpty() ? -1 : ticks.lastKey() - fired + 1;
+                    println("onetick " + tag + ": " + need + " block(s), " + charges + " charge(s), " + dug.size() + " dug, digs per tick "
+                            + ticks + ", fired at " + fired + ", ticks from fire to last dig " + took + ", out of reach " + far
+                            + ", standing " + standing);
+                    if (took < 0) {
+                        bad.add(tag + ": the node never fired or never dug");
+                    } else if (on) {
+                        onRan++;
+                        onOne += took == 1 ? 1 : 0;
+                        int reachable = Math.min(need - far.size(), charges);
+                        if (took != 1 || dug.size() < reachable) {
+                            bad.add(tag + ": " + dug.size() + " of " + reachable + " block(s) in reach dug in " + took + " tick(s), want 1");
+                        }
+                        if (far.isEmpty() && need <= charges && standing > 0) {
+                            bad.add(tag + ": " + standing + " block(s) still standing");
+                        }
+                    } else if (took < 2) {
+                        bad.add(tag + ": took " + took + " tick, the slow nodes take more with the switch off");
+                    }
+                    stopRoute(ctx);
+                }
+            }
+            println("onetick: ON " + onOne + " of " + onRan + " node(s) in one tick; named: " + (named.isEmpty() ? "none" : String.join("; ", named)));
+            check(onRan == HIS_BREAKER_NODES.length, "only " + onRan + " of " + HIS_BREAKER_NODES.length + " nodes ran with the switch ON: " + bad);
+            check(bad.isEmpty(), String.join("; ", bad));
+        } finally {
+            ctx.getInput().releaseKey(o -> o.keyShift);
+            ctx.runOnClient(mc -> ModUnderTest.setIfPresent(cfg, "setBreakOneTick", false));
+            stopRoute(ctx);
+        }
+    }
+
+    private static int breakerCharges(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall("com.killer560.hub.dungeonbreaker.BreakerCharges", "charges",
+                new Class<?>[]{ItemStack.class}, new Object[]{mc.player.getInventory().getItem(2)}));
     }
 
     /**

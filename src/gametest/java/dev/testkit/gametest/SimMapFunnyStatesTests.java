@@ -95,6 +95,8 @@ public class SimMapFunnyStatesTests implements FabricClientGameTest {
             placements.put(1 * ROOM_GRID + 1, "Entrance");
             placements.put(1 * ROOM_GRID + 2, "New Trap");
             placements.put(1 * ROOM_GRID + 3, "Andesite");
+            // A trap has one door, so Andesite and Blood need their own way round it or Play refuses the floor.
+            placements.put(2 * ROOM_GRID + 1, "Banners");
             placements.put(2 * ROOM_GRID + 2, "Fairy");
             placements.put(2 * ROOM_GRID + 3, "Cell");
             SimMapItemTests.lastOrigin = null;
