@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T16:13:35",
- "modSource": "lane-pispacing-1208",
- "modGitSha": "40b902f645e5db3fd6f71588c1621af898f56584",
+ "generatedAt": "2026-12-08T16:26:21",
+ "modSource": "lane-wbfail-1208",
+ "modGitSha": "b61889c1c43961074cfe627aee2397a23927e556",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
