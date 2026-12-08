@@ -38,6 +38,8 @@ final class HxBlazeChest1202Cases {
     private static volatile int hisDelay = -1;
     /** The mod's secret click is retried every tick until it goes out (the first try may only turn the body, as in the real flow). */
     private static volatile boolean pendingClick;
+    /** Starts his action once the chest window is on screen: his attack, teleport or window click every tick would otherwise hold the mod's own click back at the gate (or have no window to hit). */
+    private static volatile Runnable lateStart;
     private static volatile int hisAfter = -1;
     private static volatile BlockPos hisPos;
     private static java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prevTap;
@@ -170,6 +172,11 @@ final class HxBlazeChest1202Cases {
             c.ctx().waitTick();
             boolean open = c.onClient(HxBlazeChest1202Cases::windowOpen);
             opened[0] |= open;
+            if (open && lateStart != null) {
+                Runnable r = lateStart;
+                lateStart = null;
+                r.run();
+            }
             if (opened[0] && !open && !again) {
                 break;
             }
@@ -228,7 +235,10 @@ final class HxBlazeChest1202Cases {
             });
             c.ctx().waitTicks(3);
             tap(c);
-            if (act != null) {
+            SameTick[] started = new SameTick[1];
+            if (act == SameTick.Act.CLICK || act == SameTick.Act.ATTACK || act == SameTick.Act.TP) {
+                lateStart = () -> started[0] = c.onClient(mc -> SameTick.start(act, 1, p -> p instanceof ServerboundContainerClosePacket, 4, 5));
+            } else if (act != null) {
                 st = c.onClient(mc -> SameTick.start(act, 1, p -> p instanceof ServerboundContainerClosePacket, 4, 5));
             }
             for (int trial = 0; trial < 1; trial++) {
@@ -239,6 +249,9 @@ final class HxBlazeChest1202Cases {
                 c.check(opened[0], "trial " + trial + ": the chest window never opened (nothing tested)");
                 c.check(closed, "trial " + trial + ": the secret chest's window is still open");
                 c.ctx().waitTicks(20); // the lid shuts before the next click
+            }
+            if (started[0] != null) {
+                st = started[0];
             }
             if (twice) {
                 c.check(sameWireTick(), "the second chest click and the close never shared a client tick on the wire");
@@ -256,6 +269,7 @@ final class HxBlazeChest1202Cases {
         } finally {
             driving = false;
             pendingClick = false;
+            lateStart = null;
             again = false;
             tpAct = false;
             SameTick s2 = st;
@@ -338,6 +352,11 @@ final class HxBlazeChest1202Cases {
             }
             c.waitUntil("his chest on the client", mc -> mc.level.getBlockState(hisPos)
                     .getBlock() instanceof net.minecraft.world.level.block.ChestBlock, 100);
+            c.onClient(mc -> {
+                mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(hisPos));
+                return null;
+            });
+            c.ctx().waitTicks(5); // he is already facing his chest, as a player is when he clicks it
             tap(c);
             c.onClient(mc -> {
                 dev.testkit.harness.Latency.install(150);
