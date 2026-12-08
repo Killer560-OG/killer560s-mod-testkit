@@ -273,7 +273,10 @@ public final class SimWaterRecover1129Tests {
                         case 4 -> {
                             if (t < at + 6) return;
                             if (counted(ctx) != base + 2) fail("the click back was not counted (" + counted(ctx) + ")");
-                            else {
+                            else if (Boolean.TRUE.equals(ModUnderTest.call(lever, "water", new Class<?>[0], new Object[0]))) {
+                                step = 6;
+                                at = t;
+                            } else {
                                 water = ctx.computeOnClient(mc -> {
                                     for (Object c : (java.util.List<?>) ModUnderTest.staticCall(SOLVER, "upcomingClicks")) {
                                         if (Boolean.TRUE.equals(ModUnderTest.call(c, "water", new Class<?>[0], new Object[0]))) return c;
