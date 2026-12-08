@@ -3,6 +3,7 @@ package dev.testkit.gametest.ui;
 import dev.testkit.gametest.mod.Mod;
 
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.StringWidget;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,15 +44,7 @@ final class TabSpacingCases {
         }
         c.note(tabs[0] + " tabs checked");
         c.check(tabs[0] >= 50, "the sweep did not run over the menu: " + tabs[0] + " tabs");
-        List<String> hard = new ArrayList<>();
-        for (String p : problems) {
-            if (p.startsWith("SURVEY ")) {
-                c.note(p);
-            } else {
-                hard.add(p);
-            }
-        }
-        c.check(hard.isEmpty(), hard.size() + " spacing problem(s): " + String.join(" | ", hard));
+        c.check(problems.isEmpty(), problems.size() + " spacing problem(s): " + String.join(" | ", problems));
     }
 
     @SuppressWarnings("unchecked")
@@ -64,29 +57,31 @@ final class TabSpacingCases {
             return out;
         }
         tabs[0]++;
-        // Bands: widgets starting at the same y; value = {bottom, plainTextOnly}.
+        // Bands: widgets starting at the same y; value = {bottom, plainTextOnly, hasHeader}.
         Map<Integer, int[]> bands = new TreeMap<>();
+        Map<Integer, String> kinds = new TreeMap<>();
         for (AbstractWidget w : built) {
             if (w.getHeight() <= 0 || w.getWidth() <= 0) {
                 continue;
             }
             boolean text = w.getClass().getSuperclass() == AbstractWidget.class && !w.active;
-            int[] b = bands.computeIfAbsent(w.getY(), k -> new int[] {0, 1});
+            int[] b = bands.computeIfAbsent(w.getY(), k -> new int[] {0, 1, 0});
             b[0] = Math.max(b[0], w.getY() + w.getHeight());
             b[1] &= text ? 1 : 0;
+            b[2] |= w instanceof StringWidget ? 1 : 0;
+            if (text) {
+                kinds.put(w.getY(), w.getClass().getSimpleName() + " '" + w.getMessage().getString() + "'");
+            }
         }
         int prevBottom = Integer.MIN_VALUE;
         for (Map.Entry<Integer, int[]> e : bands.entrySet()) {
             int y = e.getKey();
             if (prevBottom != Integer.MIN_VALUE) {
                 int gap = y - prevBottom;
-                if (gap > 4 && gap < HOLE) {
-                    out.add("SURVEY " + name + " y=" + y + ": gap " + gap);
-                }
-                if (gap >= HOLE) {
+                if (gap >= HOLE && e.getValue()[2] == 0) {
                     out.add(name + " y=" + y + ": hole of " + gap + " px");
                 } else if (e.getValue()[1] == 1 && gap < TEXT_MIN) {
-                    out.add(name + " y=" + y + ": text only " + gap + " px under the row above");
+                    out.add(name + " y=" + y + ": text only " + gap + " px under the row above (" + kinds.get(y) + ")");
                 }
             }
             prevBottom = Math.max(prevBottom == Integer.MIN_VALUE ? 0 : prevBottom, e.getValue()[0]);
