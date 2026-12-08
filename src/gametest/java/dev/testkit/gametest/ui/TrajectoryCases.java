@@ -509,7 +509,8 @@ final class TrajectoryCases {
      *  ended on (removed, or for an arrow it stopped moving). */
     private record Flight(List<Vec3> track, int endTick) { }
 
-    private static Flight fly(net.minecraft.client.Minecraft mc, boolean pearl, Vec3 start, Vec3 dir, double speed) {
+    private static java.util.concurrent.CompletableFuture<Flight> fly(net.minecraft.client.Minecraft mc, boolean pearl,
+                                                                      Vec3 start, Vec3 dir, double speed) {
         var server = mc.getSingleplayerServer();
         java.util.concurrent.CompletableFuture<Flight> done = new java.util.concurrent.CompletableFuture<>();
         server.execute(() -> {
@@ -542,11 +543,7 @@ final class TrajectoryCases {
                 done.completeExceptionally(t);
             }
         });
-        try {
-            return done.get(10, java.util.concurrent.TimeUnit.SECONDS);
-        } catch (Exception ex) {
-            throw new AssertionError("vanilla projectile run failed: " + ex, ex);
-        }
+        return done;
     }
 
     private static Vec3 dirOf(float yaw, float pitch) {
@@ -579,12 +576,18 @@ final class TrajectoryCases {
                 Object[] res = c.onClient(mc -> {
                     Vec3 start = mc.player.getEyePosition().subtract(0, 0.1, 0);
                     Object sim = Mod.staticCall(FEATURE, "simulate", mc.level, mc.player, start, yaw, pitch, pearl, sh[2], 40);
-                    Flight f = fly(mc, pearl, start, dirOf(yaw, pitch), sh[2]);
-                    return new Object[]{Mod.call(sim, "points"), Mod.call(sim, "impact"), f};
+                    return new Object[]{Mod.call(sim, "points"), Mod.call(sim, "impact"),
+                            fly(mc, pearl, start, dirOf(yaw, pitch), sh[2])};
                 });
+                c.ticks(3);
                 List<Vec3> pts = (List<Vec3>) res[0];
                 Vec3 impact = (Vec3) res[1];
-                Flight f = (Flight) res[2];
+                Flight f;
+                try {
+                    f = ((java.util.concurrent.CompletableFuture<Flight>) res[2]).get(5, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (Exception ex) {
+                    throw new AssertionError(tag + ": vanilla projectile run failed: " + ex, ex);
+                }
                 int free = impact == null ? pts.size() : pts.size() - 1;
                 for (int k = 0; k < Math.min(free, f.track().size()); k++) {
                     double d = pts.get(k).distanceTo(f.track().get(k));
