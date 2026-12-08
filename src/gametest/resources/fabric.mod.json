@@ -331,6 +331,7 @@
 			"dev.testkit.gametest.SimWaterRecover1129Tests$Recover",
 			"dev.testkit.gametest.SimWaterRecover1129Tests$GiveUp",
 			"dev.testkit.gametest.SimWaterRecover1129Tests$OtherSet",
+			"dev.testkit.gametest.SimWaterRecover1129Tests$Stray",
 			"dev.testkit.gametest.SimNoWaitTimingTests$IcePathTiming",
 			"dev.testkit.gametest.SimNoWaitTimingTests$IceFillTiming",
 			"dev.testkit.gametest.SimNoWaitTimingTests$HigherBlazeTiming",
