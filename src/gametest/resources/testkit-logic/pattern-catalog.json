@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T17:33:56",
- "modSource": "lane-icepath-hitbox-1208",
- "modGitSha": "15a3900f73081289a9a9b538e6f80577f5c087ca",
+ "generatedAt": "2026-12-08T17:56:50",
+ "modSource": "lane-threeweirdos-hide-until-talked",
+ "modGitSha": "e5ea8684616d1fcf4310682bffd32c290ba0c86c",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
