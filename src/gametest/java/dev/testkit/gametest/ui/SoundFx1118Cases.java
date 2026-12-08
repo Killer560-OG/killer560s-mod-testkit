@@ -78,7 +78,7 @@ final class SoundFx1118Cases {
     static void options(UiCase c) throws Exception {
         Object cfg = c.onClient(mc -> Mod.cfg(CFG));
         Object arrow = effect("arrow_hit");
-        Object on0 = Mod.call(cfg, "isOn", arrow);
+        Object on0 = Mod.call(cfg, "isEnabled");
         Object choice0 = Mod.call(cfg, "getChoice", arrow);
         List<Object> presets = (List<Object>) Mod.staticCall(CLICKS, "presets");
         Set<String> ids = new LinkedHashSet<>();
@@ -93,6 +93,7 @@ final class SoundFx1118Cases {
                 }
             }
             c.check(ids.size() >= 12, "only " + ids.size() + " presets");
+            Mod.call(cfg, "setEnabled", true);
             Mod.call(cfg, "setChoice", arrow, "default");
             openTab(c);
             // A real selector: left clicks step forward through the list, every new preset must come up and be chosen.
@@ -100,7 +101,8 @@ final class SoundFx1118Cases {
             c.onClient(mc -> {
                 AbstractWidget sel = null;
                 for (AbstractWidget w : MenuACases.paneRows(McCompat.screen(mc))) {
-                    if (w.getClass().getSimpleName().equals("SettingsButtonWidget") && (Boolean) Mod.call(w, "isCycling")) {
+                    if (w.getClass().getSimpleName().equals("SettingsButtonWidget") && (Boolean) Mod.call(w, "isCycling")
+                            && w.getMessage().getString().startsWith("Arrow Hit:")) {
                         sel = w;
                         break;
                     }
@@ -117,7 +119,7 @@ final class SoundFx1118Cases {
             });
             c.check(seen.containsAll(List.of(NEW)), "the selector reached only " + seen);
             // Each new preset replaces the arrow sound, and survives save + load.
-            Mod.call(cfg, "setOn", arrow, true);
+            Mod.call(cfg, "setEnabled", true);
             for (String n : NEW) {
                 Mod.call(cfg, "setChoice", arrow, n);
                 Mod.call(cfg, "save");
@@ -138,7 +140,7 @@ final class SoundFx1118Cases {
             c.note("new presets reached by the selector: " + seen);
         } finally {
             cfg = Mod.cfg(CFG);
-            Mod.call(cfg, "setOn", arrow, on0);
+            Mod.call(cfg, "setEnabled", on0);
             Mod.call(cfg, "setChoice", arrow, choice0);
             Mod.call(cfg, "save");
         }
@@ -148,14 +150,14 @@ final class SoundFx1118Cases {
     static void volume(UiCase c) throws Exception {
         Object cfg = c.onClient(mc -> Mod.cfg(CFG));
         Object arrow = effect("arrow_hit");
-        Object on0 = Mod.call(cfg, "isOn", arrow);
+        Object on0 = Mod.call(cfg, "isEnabled");
         Object choice0 = Mod.call(cfg, "getChoice", arrow);
         Object vol0 = Mod.call(cfg, "getVolume", arrow);
         Path file = (Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-sound-effects.json");
         byte[] disk = Files.exists(file) ? Files.readAllBytes(file) : null;
         List<String> problems = new ArrayList<>();
         try {
-            Mod.call(cfg, "setOn", arrow, true);
+            Mod.call(cfg, "setEnabled", true);
             Mod.call(cfg, "setChoice", arrow, "pop");
             // 100%: the game's volume (1.0) unchanged.
             Mod.call(cfg, "setVolume", arrow, 1.0f);
@@ -237,7 +239,7 @@ final class SoundFx1118Cases {
             }
             Mod.staticCall(CFG, "load");
             Object fresh = Mod.cfg(CFG);
-            Mod.call(fresh, "setOn", arrow, on0);
+            Mod.call(fresh, "setEnabled", on0);
             Mod.call(fresh, "setChoice", arrow, choice0);
             Mod.call(fresh, "setVolume", arrow, vol0);
         }
