@@ -27,6 +27,7 @@ final class HxKitCheck1124Cases {
 
     static void register(Session s) {
         s.test("1124-kitcheck", HxKitCheck1124Cases::kitCheck);
+        s.test("1208-kitcheck-late-data", HxKitCheck1124Cases::lateData);
     }
 
     private static int checks(Session c) {
@@ -87,7 +88,8 @@ final class HxKitCheck1124Cases {
             c.check(checks(c) == base, "the same countdown checked twice (" + checks(c) + " vs " + base + ")");
             // A footer that has not loaded never reports a God Potion.
             kit(c, 4, 2, "");
-            countdown(c, 5, true, "the empty-footer check");
+            countdown(c, 5, false, "the empty-footer first line (waits for the footer)");
+            countdown(c, 1, true, "the empty-footer last line");
             c.check(report(c) == null, "an empty footer reported '" + report(c) + "'");
             // A Booster Cookie that is not active.
             try (Settings cookie = new Settings(c).with(CFG, "Cookie", true)) {
@@ -102,6 +104,41 @@ final class HxKitCheck1124Cases {
             // Outside a dungeon nothing runs.
             HxKit.hub(c);
             countdown(c, 5, false, "the hub countdown");
+        }
+    }
+
+    /** The switch is on at the first run and the floor is unknown at the first lines: no silent skip, one warning once it is known. */
+    private static void lateData(Session c) {
+        try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "Leaps", 4).with(CFG, "Boom", 0)
+                .with(CFG, "Decoys", 0).with(CFG, "Arrows", 0).with(CFG, "GodPotion", false).with(CFG, "Cookie", false)) {
+            HxKit.hub(c);
+            countdown(c, 5, false, "a countdown line with no floor yet");
+            HxKit.dungeon(c);
+            kit(c, 2, 0, NO_GOD);
+            int base = checks(c);
+            c.onClient(mc -> {
+                mc.player.sendSystemMessage(Component.literal("Starting in 4 seconds."));
+                return null;
+            });
+            c.waitUntil("the check once the floor is known", mc -> (Integer) Mod.staticCall(F, "checks") == base + 1, 20);
+            String r = report(c);
+            c.check(r != null && r.contains("Spirit Leap 2/4"), "late-floor report was '" + r + "'");
+            c.onClient(mc -> {
+                mc.player.sendSystemMessage(Component.literal("Starting in 3 seconds."));
+                mc.player.sendSystemMessage(Component.literal("Starting in 1 second."));
+                return null;
+            });
+            c.ctx().waitTicks(15);
+            c.check(checks(c) == base + 1, "the same countdown checked twice (" + checks(c) + " vs " + (base + 1) + ")");
+            // Floor still unknown through the whole countdown: the last line checks anyway.
+            HxKit.hub(c);
+            int base2 = checks(c);
+            c.onClient(mc -> {
+                Mod.staticCall(F, "resetForTest");
+                mc.player.sendSystemMessage(Component.literal("Starting in 1 second."));
+                return null;
+            });
+            c.waitUntil("the last-line check with no floor", mc -> (Integer) Mod.staticCall(F, "checks") == base2 + 1, 20);
         }
     }
 }
