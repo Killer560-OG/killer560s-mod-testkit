@@ -69,6 +69,13 @@ final class Mojang4291112Cases {
         request();
         c.ticks(100);
         c.check(joins() == control, "a join was spent right after a server connect started: " + attempts());
+        c.check((Long) Mod.staticCall("util.MojangBudget", "waitMs") > 20_000L, "waitMs does not report the connect quiet time");
+        @SuppressWarnings("unchecked")
+        CompletableFuture<Object> postponed = (CompletableFuture<Object>) Mod.staticCall("profileviewer.api.ProfileViewerApi", "fetchProfiles", UUID.randomUUID(), true);
+        c.ticks(100);
+        c.check(postponed.isCompletedExceptionally(), "the postponed sign-in did not fail");
+        String why = postponed.handle((v, t) -> t == null ? "" : String.valueOf(t.getCause() != null ? t.getCause() : t)).get();
+        c.check(why.contains("RateLimitedException") && why.contains("sign-in postponed"), "a postponed sign-in is not a timed wait (the Party Finder would burn its retries): " + why);
 
         Mod.staticCall("util.MojangBudget", "resetForTest");
         Mod.staticCall("util.MojangBudget", "note429", 0L);
