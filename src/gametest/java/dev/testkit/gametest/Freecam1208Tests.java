@@ -54,7 +54,7 @@ public class Freecam1208Tests implements FabricClientGameTest {
         if (wall) {
             for (int dx = -3; dx <= 3; dx++) {
                 for (int dy = 0; dy <= 3; dy++) {
-                    m.command("setblock " + (x + dx) + " " + (SURFACE_Y + dy) + " " + (z + 3) + " minecraft:stone");
+                    m.command("setblock " + (x + dx) + " " + (SURFACE_Y + dy) + " " + (z + 7) + " minecraft:stone");
                 }
             }
         }
@@ -132,7 +132,7 @@ public class Freecam1208Tests implements FabricClientGameTest {
                 // Back down to the floor so the wall is in the way.
                 ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", new Input(false, false, false, false, false, true, false)));
                 ctx.waitTicks(14);
-                // Wall: fly forward 25 ticks (about 12 blocks) with Pass Through off, stopped by the wall at z+3.
+                // Wall: fly forward 25 ticks (about 12 blocks) with Pass Through off, stopped by the wall at z+7.
                 ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", new Input(true, false, false, false, false, false, false)));
                 ctx.getInput().moveCursor(-120, 0);
                 ctx.waitTicks(25);
@@ -159,7 +159,7 @@ public class Freecam1208Tests implements FabricClientGameTest {
                 check(same(p0, pMid) && same(p0, pAfterMouse), "the player moved or turned while Freecam flew the camera");
                 check(Math.abs(yawAfter - yawBefore) > 5f, "the mouse did not turn the camera");
                 // The wall test: by now the camera has been turned by -120 and +120 mouse units, so it faces +z again.
-                check(cw[2] < BASE_Z + 3 - 0.0 + 0.0 && cw[2] > BASE_Z + 1.5, "the wall did not stop the camera (z " + cw[2] + ", wall at " + (BASE_Z + 3) + ")");
+                check(cw[2] < BASE_Z + 7 && cw[2] > BASE_Z + 5, "the wall did not stop the camera (z " + cw[2] + ", wall at " + (BASE_Z + 7) + ")");
                 ctx.runOnClient(mc -> {
                     Mod.set(CFG, "setPassThroughBlocks", true);
                     Mod.setField(FEATURE, "inputForTest", new Input(true, false, false, false, false, false, false));
@@ -167,8 +167,8 @@ public class Freecam1208Tests implements FabricClientGameTest {
                 ctx.waitTicks(30);
                 double[] cp = freecam(ctx);
                 ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", null));
-                scenario.log(String.format(Locale.ROOT, "pass through: camera z %.2f (wall z %d)", cp[2], BASE_Z + 3));
-                check(cp[2] > BASE_Z + 4.5, "Pass Through Blocks did not let the camera through the wall: " + cp[2]);
+                scenario.log(String.format(Locale.ROOT, "pass through: camera z %.2f (wall z %d)", cp[2], BASE_Z + 7));
+                check(cp[2] > BASE_Z + 8.5, "Pass Through Blocks did not let the camera through the wall: " + cp[2]);
                 ctx.runOnClient(mc -> Mod.set(CFG, "setEnabled", false));
                 ctx.waitTicks(4);
                 boolean off = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(FEATURE, "isActive"));
