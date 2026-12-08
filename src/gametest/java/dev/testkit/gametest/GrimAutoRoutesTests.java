@@ -8960,7 +8960,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 rep = s2.report();
                 check(s2.done() > 0 && s2.playerWindows() > 0 && s2.featureWindows() > 0, act
                         + ": his action or the feature's use never reached the wire - nothing tested (" + rep + ")");
-                if (act != dev.testkit.gametest.SameTick.Act.ATTACK) {
+                // his attack or right click goes first and the feature's use the tick after (PacketOrderI / N): no shared tick
+                if (act == dev.testkit.gametest.SameTick.Act.SWAP || act == dev.testkit.gametest.SameTick.Act.TP) {
                     check(s2.both() > 0, act + ": no server tick carried both his action and a Kill Mimic use (" + rep + ")");
                 }
             }
