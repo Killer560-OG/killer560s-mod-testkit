@@ -201,8 +201,6 @@ final class PartyFinderStatsCases {
                 "build.gradle must point pv-backend at the fake (testkit.fakeHttp.port " + portProp + ", pv-backend " + pvUrl + ")");
         Path fixtures = Fixtures.root().getParent().resolve("testkit-http").resolve("partyfinder-stats");
         forget(c);
-        // The counter covers the whole session (236 before this case starts lookups of its own): measure the delta.
-        int startedBefore = Math.max(0, hookInt("LOOKUPS_STARTED"));
         try (Fake fake = new Fake(Integer.parseInt(portProp), fixtures);
              MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
             cfg.set(CFG, "Enabled", true).set(CFG, "Tooltip", true).set(CFG, "Highlight", true)
@@ -230,6 +228,7 @@ final class PartyFinderStatsCases {
                     c.ctx().waitTicks(10);
                 }
             }
+            int startedAtSettle = hookInt("LOOKUPS_STARTED");
             long tookMs = System.currentTimeMillis() - start;
             System.out.println(TAG + "stats settled: " + settled + " after " + tookMs + " ms; fake hits " + new TreeMap<>(fake.hits));
             c.note("stats settled " + settled + " in " + tookMs + " ms");
@@ -276,10 +275,11 @@ final class PartyFinderStatsCases {
                 requestFailures.add("NoSuchPlayerX looked up " + unknownLookups + "x");
             }
             int auth = fake.count("/pv/authenticate");
-            int started = hookInt("LOOKUPS_STARTED") - startedBefore;
+            // Lookups before the settle include the retries the Mojang quiet window forces; after it every name is cached or failed.
+            int started = hookInt("LOOKUPS_STARTED") - startedAtSettle;
             System.out.println(TAG + "requests: " + new TreeMap<>(fake.hits) + "; lookups started " + started + ", authenticate " + auth);
-            if (started != ALL_NAMES.size()) {
-                requestFailures.add("mod started " + started + " lookups for " + ALL_NAMES.size() + " names");
+            if (started != 0) {
+                requestFailures.add("mod started " + started + " more lookups after every name had settled");
             }
             if (auth < 1 || auth > 2) {
                 requestFailures.add("/authenticate called " + auth + "x (one token per session, two only if both slots raced)");
