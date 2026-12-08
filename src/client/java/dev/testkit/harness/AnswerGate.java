@@ -6,11 +6,14 @@ import io.netty.channel.Channel;
 import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandlerContext;
 
+import net.fabricmc.fabric.api.event.Event;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.resources.Identifier;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 
@@ -36,6 +39,8 @@ public final class AnswerGate {
     private static volatile int tick;
     private static volatile int pass;
     private static volatile int releaseAfter = -1;
+    private static volatile int startAfter = -1;
+    private static final Identifier EARLY = Identifier.fromNamespaceAndPath("testkit", "answergate_early");
     private static volatile long passedNanos;
     private static final int[] USE_TICK = {-1, -1};
     private static boolean ticking;
@@ -58,6 +63,7 @@ public final class AnswerGate {
         held = 0;
         releaseOnUse = -1;
         releaseAfter = -1;
+        startAfter = -1;
         pass = passFirst;
         passedNanos = 0L;
         USE_TICK[0] = -1;
@@ -65,6 +71,15 @@ public final class AnswerGate {
         holding = true;
         if (!ticking) {
             ticking = true;
+            ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(EARLY, Event.DEFAULT_PHASE);
+            ClientTickEvents.START_CLIENT_TICK.register(EARLY, mc -> {
+                int f = USE_TICK[0];
+                ChannelHandlerContext c = ctxRef;
+                if (holding && startAfter >= 0 && f >= 0 && tick == f + startAfter && c != null) {
+                    holding = false;
+                    ((Gate) c.handler()).flushQueue(c);
+                }
+            });
             ClientTickEvents.END_CLIENT_TICK.register(mc -> {
                 int f = USE_TICK[0];
                 if (holding && releaseAfter >= 0 && f >= 0 && tick == f + releaseAfter) {
@@ -99,6 +114,14 @@ public final class AnswerGate {
     /** Lets the held answers in at the end of the client tick {@code n} ticks after the first use (processed at the start of the next). */
     public static void releaseAfterFirstUse(int n) {
         releaseAfter = n;
+    }
+
+    /**
+     * Lets the held answers in on the client thread at the very start of the client tick {@code n} ticks after the first use,
+     * ahead of every mod's tick handler: the answer is known to the mod before anything it does in that tick.
+     */
+    public static void releaseAtStartAfterFirstUse(int n) {
+        startAfter = n;
     }
 
     /** Client tick numbers of the first and second use_item since the gate started, -1 until they go out. */
@@ -154,6 +177,12 @@ public final class AnswerGate {
     private static final class Gate extends ChannelDuplexHandler {
         private final ArrayDeque<Object> queue = new ArrayDeque<>();
 
+        private Object next() {
+            synchronized (queue) {
+                return queue.pollFirst();
+            }
+        }
+
         @Override
         public void handlerAdded(ChannelHandlerContext ctx) {
             ctxRef = ctx;
@@ -172,10 +201,12 @@ public final class AnswerGate {
                 return;
             }
             boolean position = holding && msg instanceof ClientboundPlayerPositionPacket;
-            if (position || !queue.isEmpty()) {
+            if (position || queued()) {
                 // Everything behind a held answer waits behind it, in order, as on a real connection: the pings after it too, so
                 // GrimAC sees the client's moves before the answer as moves before the teleport.
-                queue.addLast(msg);
+                synchronized (queue) {
+                    queue.addLast(msg);
+                }
                 if (position) {
                     held++;
                 }
@@ -184,9 +215,15 @@ public final class AnswerGate {
             ctx.fireChannelRead(msg);
         }
 
+        private boolean queued() {
+            synchronized (queue) {
+                return !queue.isEmpty();
+            }
+        }
+
         void flushQueue(ChannelHandlerContext ctx) {
-            while (!queue.isEmpty()) {
-                ctx.fireChannelRead(queue.pollFirst());
+            for (Object m = next(); m != null; m = next()) {
+                ctx.fireChannelRead(m);
             }
         }
     }
