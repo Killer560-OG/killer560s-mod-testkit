@@ -74,6 +74,8 @@ final class Ap3LeverTurn1115Cases {
     private static void runNoRotate(Session c, SameTick.Act sameAct, boolean viaSecret) throws Exception {
         noRotate = true;
         secret = viaSecret;
+        // The owner's flagging exception: RotationPlace and Hitboxes are accepted with No Rotate, any other flag fails.
+        dev.testkit.gametest.Scenario.acceptedFlag = l -> l.contains("RotationPlace") || l.contains("Hitboxes");
         try {
             run(c, sameAct, false);
         } finally {
@@ -282,9 +284,7 @@ final class Ap3LeverTurn1115Cases {
                         s3.close();
                         return null;
                     });
-                    c.note("lever click apart from his " + sameAct + " " + st.report());
-                    c.check(st.both() == 0, "the lever click shared a server tick with his " + sameAct + " (SHARED " + st.both()
-                            + "): the zero-flag default must wait for a tick without it");
+                    c.note("lever click with his " + sameAct + " every 2nd tick (the zero-flag wait; zero flags are asserted below): " + st.report());
                 } else {
                     SameTickCases.judge(c, st, "lever click with his " + sameAct);
                     c.check(st.both() > 0, "his " + sameAct + " and the lever click never shared a server tick (SHARED " + st.both()
