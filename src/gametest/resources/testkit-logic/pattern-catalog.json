@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T09:07:52",
- "modSource": "lane-scorecalc-bat-cases-1208",
- "modGitSha": "99fd9fe341cc347bee43ab50d02701e8c9ca2c0e",
+ "generatedAt": "2026-12-08T11:04:37",
+ "modSource": "lane-patchfix-6179435",
+ "modGitSha": "c9f76fbffbad6aba475f7fbbc22c6c7ebf08e655",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
@@ -9263,7 +9263,7 @@
    "regex": null,
    "flags": null,
    "kind": "field",
-   "expr": "currency(\"Copper\", \"copper\")"
+   "expr": "currency(\"(?:Copper|Brass)\", \"copper\")"
   },
   {
    "id": "scoreboard.ScoreboardPattern#SOWDUST",
@@ -10847,7 +10847,7 @@
    "regex": null,
    "flags": null,
    "kind": "field",
-   "expr": "currency(\"Copper\", \"copper\")"
+   "expr": "currency(\"(?:Copper|Brass)\", \"copper\")"
   },
   {
    "id": "scoreboard.ScoreboardPattern#TAB_SOWDUST",
