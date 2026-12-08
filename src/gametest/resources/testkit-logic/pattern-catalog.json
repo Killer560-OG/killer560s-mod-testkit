@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T15:42:03",
- "modSource": "lane-map-second-marker-spins",
- "modGitSha": "663b21f1bfcf00c286ebb0b3ee67663f01322e78",
+ "generatedAt": "2026-12-08T16:13:35",
+ "modSource": "lane-pispacing-1208",
+ "modGitSha": "40b902f645e5db3fd6f71588c1621af898f56584",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
