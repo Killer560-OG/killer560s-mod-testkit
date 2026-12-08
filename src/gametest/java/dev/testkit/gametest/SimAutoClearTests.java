@@ -2306,6 +2306,24 @@ public class SimAutoClearTests implements FabricClientGameTest {
         return out.get();
     }
 
+    /** Opens every shut door but the blood door, with no key; returns how many. For cases that measure a trip or a kill, not the keys. */
+    static int openShutDoors(ClientGameTestContext ctx) {
+        int opened = ctx.computeOnClient(mc -> {
+            int blood = (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "current"), "bloodDoor", new Class<?>[0],
+                    new Object[0]);
+            int n = 0;
+            for (int i = 0; i < 121; i++) {
+                if (i != blood && (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimDoors", "openDoorAtCell",
+                        new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, i})) {
+                    n++;
+                }
+            }
+            return n;
+        });
+        ctx.waitTicks(80);
+        return opened;
+    }
+
     static void awaitFloorChunks(ClientGameTestContext ctx) {
         int missing = -1;
         int waited = 0;
