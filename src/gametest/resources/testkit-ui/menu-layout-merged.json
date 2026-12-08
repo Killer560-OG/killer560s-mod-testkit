@@ -24,7 +24,8 @@
     "gui.tab.TerminatorClickerTab": "Dungeons > Shortbow Auto Clicker",
     "gui.tab.AutoClearTab": "Dungeons > Dungeons Autopilot",
     "gui.tab.MapCyclerTab": "Dungeons > Map Cycler",
-    "gui.tab.ClearWitherDoorsTab": "Dungeons > Clear Wither Doors"
+    "gui.tab.ClearWitherDoorsTab": "Dungeons > Clear Wither Doors",
+    "gui.tab.AutoI4Tab": "Dungeons > Auto i4"
   },
   "newLeaves": {
     "gui.tab.RelicHelpersTab": "Dungeons > Relics",
@@ -1162,6 +1163,28 @@
       "renamed": "route stall timeout",
       "text": "A route with no node fired for this long is waiting for a walk nobody will make: stopped, and the next room taken.",
       "why": "autopilot-menu-1126 (killer560 2026-11-26): Dungeons Autopilot rows renamed, reordered or removed"
+    },
+    {
+      "owner": "Sharp Shooter (i4)",
+      "key": "auto i4",
+      "variant": "cheat",
+      "to": "Auto i4",
+      "text": "Cheat build: aims at and shoots each target on the i4 device while you hold your bow.",
+      "why": "i4split-1202 (killer560 2026-12-02): Auto i4 and I4 Leap moved out of Sharp Shooter (i4) into the cheat-only Auto i4 tab"
+    },
+    {
+      "owner": "Sharp Shooter (i4)",
+      "key": "i4 leap",
+      "variant": "cheat",
+      "to": "Auto i4",
+      "text": "Leaps you out from the i4 spot to your chosen target (cheat build only).",
+      "why": "i4split-1202 (killer560 2026-12-02): Auto i4 and I4 Leap moved out of Sharp Shooter (i4) into the cheat-only Auto i4 tab"
+    },
+    {
+      "owner": "Sharp Shooter (i4)",
+      "key": "cheat build - automation",
+      "variant": "cheat",
+      "gone": "i4split-1202: the Cheat Build - Automation header is gone, the cheat rows have their own tab"
     }
   ]
 }
