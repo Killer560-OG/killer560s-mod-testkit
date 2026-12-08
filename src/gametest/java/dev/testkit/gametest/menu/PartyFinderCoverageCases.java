@@ -378,7 +378,7 @@ final class PartyFinderCoverageCases {
                         members(c, party), want, failures);
             }
             List<String> tip13 = PartyFinderStatsCases.tooltipText(c, 13);
-            PartyFinderStatsCases.footer(c, "slot 13 (meowinging)", tip13, "no stats for meowinging - SkyBlockPV backend: no Catacombs data", failures);
+            PartyFinderStatsCases.footer(c, "slot 13 (meowinging)", tip13, "no stats for meowinging", failures);
 
             // 4. Entrance and Master Mode Floor III in the None style, which labels the PB it shows.
             try (AutoCloseable m = c.onClient(mc -> Mod.with(CFG, "CompactMode", Mod.enumValue(CFG + "$CompactMode", "NONE")))) {
