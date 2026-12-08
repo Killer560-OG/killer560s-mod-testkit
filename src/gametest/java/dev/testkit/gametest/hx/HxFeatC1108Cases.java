@@ -36,6 +36,8 @@ final class HxFeatC1108Cases {
         s.test("1127-puzzlehud-blaze-alias", HxFeatC1108Cases::puzzleBlazeAlias);
         s.test("1126-puzzlehud-tabnames", HxFeatC1108Cases::puzzleTabNames);
         s.test("1201-puzzlehud-boss-hide", HxFeatC1108Cases::puzzleBossHide);
+        s.test("1208-puzzlehud-blaze-lastkill", c -> blazeLastKill(c, false));
+        s.test("1208-puzzlehud-blaze-who", c -> blazeLastKill(c, true));
         s.test("1108-reparty-run", HxFeatC1108Cases::repartyRun);
         s.test("1108-reparty-notleader", HxFeatC1108Cases::repartyNotLeader);
         s.test("1109-reparty-delay", HxFeatC1108Cases::repartyDelay);
@@ -138,6 +140,58 @@ final class HxFeatC1108Cases {
             c.waitUntil("blaze done", mc -> rowOf(c, "Higher Blaze").contains(DONE), 80);
             c.check(rows(c).size() == 3 && header(c).equals("Puzzles 1/3"), "after solve: " + rows(c) + " " + header(c));
         } finally {
+            hub(c);
+        }
+    }
+
+    /**
+     * puzzlehud-1208: the last blaze dies while the tab list still reads open: the row finishes that tick (timer frozen), a stale
+     * open poll right after does not restart it, and with {@code who} the nearest player (here the test player, standing at the
+     * blaze) is named though Hypixel sends no solved line for this puzzle.
+     */
+    private static void blazeLastKill(Session c, boolean who) {
+        String solver = "puzzlesolvers.BlazeSolverFeature";
+        try (Settings set = new Settings(c).with(PUZZLE_CFG, "Enabled", true)) {
+            List<Map<String, String>> open = List.of(Map.of("name", "Higher Or Lower", "state", "§r§e" + OPEN));
+            dungeon(c, "puzzles", open);
+            c.waitUntil("blaze row open", mc -> ((List<?>) Mod.staticCall(PUZZLE, "rowsForTest")).size() == 1, 80);
+            c.check(rowOf(c, "Higher Or Lower").contains(OPEN), "row not open: " + rows(c));
+            c.ctx().waitTicks(25);
+            String name = c.onClient(mc -> {
+                var stand = new net.minecraft.world.entity.decoration.ArmorStand(net.minecraft.world.entity.EntityType.ARMOR_STAND, mc.level);
+                stand.setPos(mc.player.position());
+                Mod.setField(solver, "orderedBlazes", new java.util.ArrayList<>(List.of(stand)));
+                Mod.setField(solver, "settled", true);
+                Mod.setField(solver, "sawList", false);
+                Mod.setField(solver, "lastKillSent", false);
+                Mod.staticCall(solver, "checkLastKill");
+                Object stillOpen = Mod.field(solver, "lastKillSent");
+                stand.discard();
+                Mod.staticCall(solver, "checkLastKill");
+                Object sent = Mod.field(solver, "lastKillSent");
+                return stillOpen + "/" + sent + "/" + mc.player.getName().getString();
+            });
+            String[] parts = name.split("/");
+            c.check(parts[0].equals("false") && parts[1].equals("true"), "last-kill hook did not act: " + name);
+            String row = rowOf(c, "Higher Or Lower");
+            c.check(row.contains(DONE), "row not finished by the kill while the tab says open: " + rows(c));
+            c.check(!who || row.contains(parts[2]), "completer " + parts[2] + " not shown: " + row);
+            // A stale open tab poll right after the kill must not restart the clock.
+            dungeon(c, "puzzles", open);
+            c.ctx().waitTicks(30);
+            String later = rowOf(c, "Higher Or Lower");
+            c.check(later.contains(DONE) && later.equals(row), "stale open poll changed the row: " + row + " -> " + later);
+        } finally {
+            run(c, () -> {
+                Mod.setField("puzzlesolvers.BlazeSolverFeature", "orderedBlazes", new java.util.ArrayList<>());
+                Mod.setField("puzzlesolvers.BlazeSolverFeature", "settled", false);
+                Mod.setField("puzzlesolvers.BlazeSolverFeature", "sawList", false);
+                try {
+                    Mod.setField("puzzlesolvers.BlazeSolverFeature", "lastAlive", null);
+                } catch (AssertionError ignored) {
+                    // a jar without the completer name has no such field
+                }
+            });
             hub(c);
         }
     }
