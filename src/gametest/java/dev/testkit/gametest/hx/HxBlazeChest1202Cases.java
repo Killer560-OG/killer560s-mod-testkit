@@ -179,7 +179,7 @@ final class HxBlazeChest1202Cases {
             c.ctx().waitTick();
             boolean open = c.onClient(HxBlazeChest1202Cases::windowOpen);
             opened[0] |= open;
-            if (opened[0] && !open && !again) {
+            if (opened[0] && !open && !again && !(tpAct && tpTicks < 12)) {
                 break;
             }
         }
@@ -239,7 +239,10 @@ final class HxBlazeChest1202Cases {
             tap(c);
             java.util.concurrent.atomic.AtomicReference<SameTick> started = new java.util.concurrent.atomic.AtomicReference<>();
             if (act == SameTick.Act.CLICK || act == SameTick.Act.ATTACK || act == SameTick.Act.TP) {
-                lateStart = () -> started.set(SameTick.start(act, 1, p -> p instanceof ServerboundContainerClosePacket, 4, 5));
+                lateStart = () -> {
+                    SameTick t = SameTick.start(act, 1, p -> p instanceof ServerboundContainerClosePacket, 4, 5);
+                    started.set(act == SameTick.Act.ATTACK ? t.behindFeature() : t);
+                };
             } else if (act != null) {
                 st = c.onClient(mc -> SameTick.start(act, 1, p -> p instanceof ServerboundContainerClosePacket, 4, 5));
             }
