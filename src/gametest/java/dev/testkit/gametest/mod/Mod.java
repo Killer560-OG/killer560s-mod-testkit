@@ -246,7 +246,7 @@ public final class Mod {
 
     // ---- internals --------------------------------------------------------------------------------------------
 
-    private static Object staticField(String className, String field) {
+    public static Object staticField(String className, String field) {
         try {
             return findField(cls(className), field).get(null);
         } catch (IllegalAccessException e) {
