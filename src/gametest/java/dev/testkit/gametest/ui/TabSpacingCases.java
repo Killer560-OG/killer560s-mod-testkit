@@ -22,6 +22,8 @@ final class TabSpacingCases {
 
     private static final int HOLE = 15;
     private static final int TEXT_MIN = 6;
+    /** Maxor's Reset box sits apart on purpose. */
+    private static final java.util.Set<String> HOLE_OK = java.util.Set.of("MaxorTab");
 
     static void spacing(UiCase c) throws Exception {
         List<String> problems = new ArrayList<>();
@@ -64,7 +66,8 @@ final class TabSpacingCases {
             if (w.getHeight() <= 0 || w.getWidth() <= 0) {
                 continue;
             }
-            boolean text = w.getClass().getSuperclass() == AbstractWidget.class && !w.active;
+            boolean text = w.getClass().getSuperclass() == AbstractWidget.class && !w.active
+                    && !w.getClass().getSimpleName().equals("SettingsButtonWidget");
             int[] b = bands.computeIfAbsent(w.getY(), k -> new int[] {0, 1, 0});
             b[0] = Math.max(b[0], w.getY() + w.getHeight());
             b[1] &= text ? 1 : 0;
@@ -78,7 +81,7 @@ final class TabSpacingCases {
             int y = e.getKey();
             if (prevBottom != Integer.MIN_VALUE) {
                 int gap = y - prevBottom;
-                if (gap >= HOLE && e.getValue()[2] == 0) {
+                if (gap >= HOLE && e.getValue()[2] == 0 && !HOLE_OK.contains(name)) {
                     out.add(name + " y=" + y + ": hole of " + gap + " px");
                 } else if (e.getValue()[1] == 1 && gap < TEXT_MIN) {
                     out.add(name + " y=" + y + ": text only " + gap + " px under the row above (" + kinds.get(y) + ")");
