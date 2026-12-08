@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T17:04:47",
- "modSource": "lane-icepath-hitbox-1208",
- "modGitSha": "7e7517318be911bcb768bc5b2c16a6a281065a02",
+ "generatedAt": "2026-12-08T17:26:01",
+ "modSource": "lane-search-results-section-gap",
+ "modGitSha": "88ce0b315700bf8e4b69c5a76a9e1efa63113111",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
