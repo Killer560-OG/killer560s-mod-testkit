@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T17:33:56",
- "modSource": "lane-icepath-hitbox-1208",
- "modGitSha": "15a3900f73081289a9a9b538e6f80577f5c087ca",
+ "generatedAt": "2026-12-08T17:42:32",
+ "modSource": "lane-doorkeys-no-auto-color",
+ "modGitSha": "94dc5a5cb19030185f028d5c7e8879aa183017db",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
