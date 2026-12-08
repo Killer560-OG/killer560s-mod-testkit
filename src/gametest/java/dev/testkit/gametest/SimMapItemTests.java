@@ -153,6 +153,24 @@ public class SimMapItemTests implements FabricClientGameTest {
             ctx.waitTicks(10);
             judgeItemOnly(ctx, failures, cheat ? "cheat, Funny Map OFF" : "legit");
 
+            // ---- map-death-1208: a picture that is not a dungeon map in slot 9 (the end card) leaves the HUD as it was ----
+            List<int[]> goodFills = roomFills(ctx);
+            byte[] noise = new byte[128 * 128];
+            java.util.Random rnd = new java.util.Random(1208);
+            for (int i = 0; i < noise.length; i++) {
+                noise[i] = rnd.nextInt(10) < 6 ? (byte) (1 + rnd.nextInt(60)) : 0;
+            }
+            giveMap(ctx, noise);
+            ctx.waitTicks(30);
+            List<int[]> afterFills = roomFills(ctx);
+            println("after a foreign picture in slot 9 the HUD draws " + afterFills.size() + " room(s), before " + goodFills.size());
+            if (goodFills.isEmpty() || afterFills.size() != goodFills.size()
+                    || !java.util.Arrays.deepEquals(goodFills.toArray(), afterFills.toArray())) {
+                failures.add("a foreign picture in slot 9 changed the Dungeon Map: " + goodFills.size() + " rooms before, " + afterFills.size() + " after");
+            }
+            giveMap(ctx, paintMap());
+            ctx.waitTicks(30);
+
             // ---- Darken Unexplored reaches the drawn unopened room ----
             int[] dark = new int[2];
             for (int k = 0; k < 2; k++) {
