@@ -676,21 +676,19 @@ final class HxDocDhud1101Cases {
 
     private static void doorKeys(Session c) {
         String keys = "doorkeys.DoorKeysConfig";
-        try (Settings set = new Settings(c).with(keys, "Radius", 0f).with(keys, "CircleColor", 0).with(keys, "TracerColor", 0)) {
+        try (Settings set = new Settings(c).with(keys, "Radius", 0f)) {
             double pickup = c.onClient(mc -> (Double) Mod.call(Mod.cfg("autosecret.AutoSecretConfig"), "keyPickupRange"));
             double drawnAuto = c.onClient(mc -> (Double) Mod.call(Mod.cfg(keys), "drawnRadius"));
             run(c, () -> Mod.set(keys, "setRadius", 8.5f));
             double drawn8 = c.onClient(mc -> (Double) Mod.call(Mod.cfg(keys), "drawnRadius"));
-            float[] wither = c.onClient(mc -> (float[]) Mod.staticCall("doorkeys.DoorKeysFeature", "resolveColor", 0,
-                    new float[]{0f, 0f, 0f}, (Float) Mod.field("doorkeys.DoorKeysFeature", "AUTO_ALPHA")));
+            int[] dflt = c.onClient(mc -> new int[]{(Integer) Mod.field(keys, "WITHER_DEFAULT"), (Integer) Mod.field(keys, "BLOOD_DEFAULT")});
             String[] styles = c.onClient(mc -> (String[]) Mod.field(keys, "RANGE_STYLE_NAMES"));
             c.check(Math.abs(drawnAuto - pickup) < 1e-9, "Radius on Pickup Range drew " + drawnAuto + ", pickup " + pickup);
             c.check(Math.abs(drawn8 - 8.5) < 1e-9, "Radius 8.5 drew " + drawn8);
-            c.check(wither[0] == 0f && wither[1] == 0f && wither[2] == 0f && Math.abs(wither[3] - 0.5f) < 1e-6,
-                    "Auto wither color " + java.util.Arrays.toString(wither));
+            c.check(dflt[0] == 0x80000000 && dflt[1] == 0x80CC0D0D, "default key colors " + java.util.Arrays.toString(dflt));
             c.check("Circle".equals(styles[0]) && "Sphere".equals(styles[1]), "styles " + java.util.Arrays.toString(styles));
-            c.note("radius auto " + drawnAuto + " (pickup " + pickup + "), set 8.5 -> " + drawn8 + "; Auto wither "
-                    + java.util.Arrays.toString(wither) + "; styles " + java.util.Arrays.toString(styles));
+            c.note("radius auto " + drawnAuto + " (pickup " + pickup + "), set 8.5 -> " + drawn8 + "; defaults "
+                    + java.util.Arrays.toString(dflt) + "; styles " + java.util.Arrays.toString(styles));
         }
     }
 }
