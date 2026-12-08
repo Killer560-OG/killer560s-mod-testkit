@@ -283,6 +283,7 @@ public class UiSuite implements FabricClientGameTest {
             "1018-ui-performance-colors",
             "1018-ui-chat-hider-ban",
             "1018-ui-party-command-defaults",
+            "1202-ui-party-defaults-v3",
             "1018-ui-inventory-theme-settings",
             "1018-ui-ribbon-in-cosmetics"};
     static final String[] EW_NEARFACE_CASES = {"1321-ui-etherwarp-box-faces", "1322-ui-etherwarp-walk",
