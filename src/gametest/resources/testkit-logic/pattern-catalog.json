@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T04:23:00",
- "modSource": "lane-zeroflag-aura-default-open-1208",
- "modGitSha": "c0c76ceb821c4b9ac04501cf7078b17ca0e898ea",
+ "generatedAt": "2026-12-08T07:20:32",
+ "modSource": "lane-partycmds-all-on-when-enabled",
+ "modGitSha": "9f04e6fba8a2762c8ceb9be9f96549c37eccc21b",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
