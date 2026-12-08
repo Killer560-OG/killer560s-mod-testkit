@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-07T20:13:11",
- "modSource": "lane-keyroom-262-1207",
- "modGitSha": "5a1b0dbd262d0678bb5915202d950984cdec85b0",
+ "generatedAt": "2026-12-08T00:13:00",
+ "modSource": "lane-dropped-arthree-1204",
+ "modGitSha": "6eaa588389c41b7a531e3e604abaa9cabdd5000f",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
