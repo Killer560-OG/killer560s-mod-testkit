@@ -50,6 +50,7 @@ final class QuickDrop1130Cases {
         MenuSuite.test(s, "1203-same-quickdrop-books", QuickDrop1130Cases::sameTickBooks);
         MenuSuite.test(s, "1203-menu-quickdrop-migrate", QuickDrop1130Cases::migrate);
         MenuSuite.test(s, "1204-menu-quickdrop-notyet", QuickDrop1130Cases::notYet);
+        MenuSuite.test(s, "1208-menu-quickdrop-restore", QuickDrop1130Cases::restored);
     }
 
     private static void fill(Session c, int listed) {
@@ -143,6 +144,32 @@ final class QuickDrop1130Cases {
             c.check(perTick.values().stream().allMatch(n -> n == 1), "more than one throw in a server tick: " + perTick);
             c.check(count(c, 0, 4) == 0, "a list stack is still in the hotbar");
             c.check(count(c, 4, 6) == 2, "an unlisted stack was dropped");
+        } finally {
+            unlist(c, cfgObj);
+            MenuKit.reset(c);
+            InventoryCases.clearInv(c);
+        }
+    }
+
+    /** The server silently refuses a throw (no chat line) and puts the stack back: it must be thrown again, once, with no click of his. */
+    static void restored(Session c) throws Exception {
+        MenuKit.reset(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Quick Drop does not exist");
+            return;
+        }
+        Object cfgObj = c.onClient(mc -> Mod.cfg(CFG));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "QuickDropEnabled", true).set(CFG, "QuickDropDelayTenths", 0);
+            list(c, cfgObj);
+            fill(c, 1);
+            openInventory(c);
+            c.waitUntil("the first throw", mc -> throwsSince(c).size() >= 1, 60);
+            c.hx().give(0, "minecraft:diamond");
+            c.waitUntil("the refused stack thrown again", mc -> throwsSince(c).size() >= 2, 100);
+            c.ctx().waitTicks(40);
+            c.check(throwsSince(c).size() == 2, "expected exactly 2 throws of slot 0, got " + throwsSince(c).size());
+            c.check(count(c, 0, 1) == 0, "the stack is still in slot 0");
         } finally {
             unlist(c, cfgObj);
             MenuKit.reset(c);
