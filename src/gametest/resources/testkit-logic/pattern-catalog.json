@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T08:10:12",
- "modSource": "lane-zeroping-lateanswer-samefirst-1207",
- "modGitSha": "7d3315c7b6da871d2072594377ed8dea2a44d835",
+ "generatedAt": "2026-12-08T09:07:52",
+ "modSource": "lane-scorecalc-bat-cases-1208",
+ "modGitSha": "99fd9fe341cc347bee43ab50d02701e8c9ca2c0e",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
