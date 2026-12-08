@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T07:46:58",
- "modSource": "lane-partycmds-all-on-when-enabled",
- "modGitSha": "cb52a7b4fcb3821dad171ea26aff08619fc0693f",
+ "generatedAt": "2026-12-08T08:10:12",
+ "modSource": "lane-zeroping-lateanswer-samefirst-1207",
+ "modGitSha": "7d3315c7b6da871d2072594377ed8dea2a44d835",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
