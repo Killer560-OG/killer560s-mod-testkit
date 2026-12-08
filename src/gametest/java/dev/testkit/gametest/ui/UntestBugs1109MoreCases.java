@@ -209,7 +209,14 @@ final class UntestBugs1109MoreCases {
                 int stone = ((List<?>) Mod.staticCall("etherwarpoverlay.EtherwarpOverlayFeature", "realBoxesFor", level, p)).size();
                 level.setBlock(p, Blocks.AIR.defaultBlockState(), 0);
                 int air = ((List<?>) Mod.staticCall("etherwarpoverlay.EtherwarpOverlayFeature", "realBoxesFor", level, p)).size();
-                return List.of(stairs, stone, air);
+                var multi = new net.minecraft.world.level.block.state.BlockState[]{Blocks.CAULDRON.defaultBlockState(), Blocks.HOPPER.defaultBlockState(),
+                        Blocks.ANVIL.defaultBlockState(), Blocks.BREWING_STAND.defaultBlockState(), Blocks.LECTERN.defaultBlockState(), Blocks.OAK_FENCE.defaultBlockState()};
+                int worst = 0;
+                for (var st : multi) {
+                    level.setBlock(p, st, 0);
+                    worst = Math.max(worst, ((List<?>) Mod.staticCall("etherwarpoverlay.EtherwarpOverlayFeature", "realBoxesFor", level, p)).size());
+                }
+                return List.of(stairs, stone, air, worst);
             } finally {
                 level.setBlock(p, old, 0);
             }
@@ -217,6 +224,7 @@ final class UntestBugs1109MoreCases {
         c.check(counts.get(0) >= 2, "a stair gave " + counts.get(0) + " boxes, want its real shape (2+)");
         c.check(counts.get(1) == 1, "a stone block gave " + counts.get(1) + " boxes, want 1");
         c.check(counts.get(2) == 1, "air gave " + counts.get(2) + " boxes, want the one full cube");
+        c.check(counts.get(3) == 1, "a cauldron/hopper/anvil/brewing stand/lectern/fence gave up to " + counts.get(3) + " boxes, want one");
     }
 
     /** Chat Tabs under command suggestions: with suggestions open the feature sees their rectangle, a point in it counts as
