@@ -373,6 +373,7 @@
 			"dev.testkit.gametest.SimMazeLeft1202Tests$TakeOverBoulder",
 			"dev.testkit.gametest.SimMazeLeft1202Tests$TakeOverWeirdos",
 			"dev.testkit.gametest.SimMazeLeft1202Tests$TakeOverTicTacToe",
+			"dev.testkit.gametest.SimBoulderStrand1202Tests$BoulderStrand",
 			"dev.testkit.gametest.SimAcPuzzles1121Tests$TeleportMaze",
 			"dev.testkit.gametest.SimIceFill1118Tests$Recovery",
 			"dev.testkit.gametest.SimIceFill1118Tests$Sweep",
