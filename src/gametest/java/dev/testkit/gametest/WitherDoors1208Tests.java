@@ -11,7 +11,8 @@ import java.nio.file.Path;
 /**
  * 1208-witherdoors-setting: the Render Distance slider is gone (no getter or setter, an old saved "renderDistance" is
  * ignored and not written back) and Show Through Walls exists in both builds, defaults OFF, saves, loads, and is what
- * turns the no-depth drawing on while Show All Doors is off.
+ * turns the no-depth drawing on while Show All Doors is off. The door box is a pure function of the door (fixed growth,
+ * nothing from the player's spot), so every frame draws the same vertices at any distance.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class WitherDoors1208Tests implements FabricClientGameTest {
@@ -31,6 +32,15 @@ public class WitherDoors1208Tests implements FabricClientGameTest {
                                 return gone + " still exists";
                             }
                         }
+                    }
+                    Object b1 = Mod.staticCall("witherdoors.WitherDoorsFeature", "doorBox", 100, 200, 69.0, true);
+                    Object b2 = Mod.staticCall("witherdoors.WitherDoorsFeature", "doorBox", 100, 200, 69.0, true);
+                    net.minecraft.world.phys.AABB bb = (net.minecraft.world.phys.AABB) b1;
+                    if (!b1.equals(b2)) {
+                        return "the same door gave two different boxes: " + b1 + " vs " + b2;
+                    }
+                    if (Math.abs(bb.getZsize() - 3.12) > 1e-6 || Math.abs(bb.getXsize() - 3.22) > 1e-6) {
+                        return "door box is not the fixed 0.06 growth over the door's 3.0 x 3.1 wall: " + bb;
                     }
                     Mod.set(CFG, "setShowAllDoors", false);
                     Mod.set(CFG, "setShowThroughWalls", false);
