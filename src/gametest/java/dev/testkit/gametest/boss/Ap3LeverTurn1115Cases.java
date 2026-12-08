@@ -72,6 +72,10 @@ final class Ap3LeverTurn1115Cases {
     private static boolean noRotate;
 
     private static void runNoRotate(Session c, SameTick.Act sameAct, boolean viaSecret) throws Exception {
+        if (!Mod.isCheat()) {
+            c.skipLegit("No Rotate is cheat-only");
+            return;
+        }
         noRotate = true;
         secret = viaSecret;
         // The owner's flagging exception: RotationPlace and Hitboxes are accepted with No Rotate, any other flag fails.
