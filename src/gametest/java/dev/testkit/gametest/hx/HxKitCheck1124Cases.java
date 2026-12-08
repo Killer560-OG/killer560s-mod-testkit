@@ -28,6 +28,7 @@ final class HxKitCheck1124Cases {
     static void register(Session s) {
         s.test("1124-kitcheck", HxKitCheck1124Cases::kitCheck);
         s.test("1208-kitcheck-late-data", HxKitCheck1124Cases::lateData);
+        s.test("1208-kitcheck-class-warn", HxKitCheck1124Cases::classWarn);
     }
 
     private static int checks(Session c) {
@@ -139,6 +140,70 @@ final class HxKitCheck1124Cases {
                 return null;
             });
             c.waitUntil("the last-line check with no floor", mc -> (Integer) Mod.staticCall(F, "checks") == base2 + 1, 20);
+        }
+    }
+
+    private static void party(Session c, String a, String b) {
+        HxKit.sidebar(c, "template", "dungeon", "floor", "F7");
+        HxKit.tab(c, "template", "dungeon", "players", List.of(HxKit.player("HxMateA", a, "[MVP+]"),
+                HxKit.player("HxMateB", b, null), HxKit.player(HxKit.self(c), "Archer", null)));
+        c.waitUntil("in F7", mc -> "F7".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
+        c.waitUntil("the tab classes " + a + "/" + b, mc -> {
+            String ca = String.valueOf(Mod.staticCall("leapmenu.PartyTracker", "classOf", "HxMateA"));
+            String cb = String.valueOf(Mod.staticCall("leapmenu.PartyTracker", "classOf", "HxMateB"));
+            return ca.equalsIgnoreCase(a.startsWith("Bers") ? "BERSERKER" : a) && cb.equalsIgnoreCase(b.startsWith("Bers") ? "BERSERKER" : b);
+        }, 100);
+        c.ctx().waitTicks(5);
+    }
+
+    private static String notes(Session c) {
+        return c.onClient(mc -> (String) Mod.staticCall(F, "lastNotes"));
+    }
+
+    /** A two-run sequence: a duplicate warns once and not again for the same players, a class change is named, a new duplicate warns, a custom Leap Order says nothing. */
+    private static void classWarn(Session c) {
+        try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "Leaps", 0).with(CFG, "Boom", 0)
+                .with(CFG, "Decoys", 0).with(CFG, "Arrows", 0).with(CFG, "GodPotion", false).with(CFG, "Cookie", false)
+                .with(CFG, "ClassChange", true).with(CFG, "DupeClass", true)) {
+            c.onClient(mc -> {
+                Mod.staticCall(F, "resetPartyForTest");
+                return null;
+            });
+            party(c, "Mage", "Mage");
+            countdown(c, 5, true, "run 1");
+            String n = notes(c);
+            c.check(n != null && n.contains("Mage is a duplicate: HxMateA and HxMateB") && !n.contains("changed"), "run 1 notes were '" + n + "'");
+            party(c, "Mage", "Mage");
+            countdown(c, 5, true, "run 2 (same duplicate)");
+            c.check(notes(c) == null, "the same duplicate warned again: '" + notes(c) + "'");
+            party(c, "Healer", "Mage");
+            countdown(c, 5, true, "run 3 (class change)");
+            n = notes(c);
+            c.check(n != null && n.contains("HxMateA changed class: Mage -> Healer") && !n.contains("duplicate"), "run 3 notes were '" + n + "'");
+            party(c, "Mage", "Mage");
+            countdown(c, 5, true, "run 4 (a new duplicate)");
+            n = notes(c);
+            c.check(n != null && n.contains("HxMateA changed class: Healer -> Mage") && n.contains("Mage is a duplicate"), "run 4 notes were '" + n + "'");
+            // A custom Leap Order: duplicates are expected, nothing is said; a class change still is.
+            c.onClient(mc -> {
+                Mod.call(Mod.staticCall("leapmenu.LeapMenuConfig", "getInstance"), "setDefaultOrder", Mod.enumValue("leapmenu.LeapOrderMode", "CLASS_AZ"));
+                Mod.staticCall(F, "resetPartyForTest");
+                return null;
+            });
+            try {
+                party(c, "Berserk", "Berserk");
+                countdown(c, 5, true, "run 5 (custom order, duplicate)");
+                c.check(notes(c) == null, "a duplicate was reported under a custom Leap Order: '" + notes(c) + "'");
+                party(c, "Healer", "Berserk");
+                countdown(c, 5, true, "run 6 (custom order, class change)");
+                n = notes(c);
+                c.check(n != null && n.contains("HxMateA changed class: Berserker -> Healer"), "run 6 notes were '" + n + "'");
+            } finally {
+                c.onClient(mc -> {
+                    Mod.call(Mod.staticCall("leapmenu.LeapMenuConfig", "getInstance"), "setDefaultOrder", Mod.enumValue("leapmenu.LeapOrderMode", "ODIN"));
+                    return null;
+                });
+            }
         }
     }
 }
