@@ -5959,6 +5959,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         int[] to = pts[1];
         try {
             int d = lateRun(c, ctx, pts, to, "calibrate", -1, -1);
+            c.scenario().clearFlags();
             c.note(when + ": calibration measured the resend " + d + " tick(s) after the first use");
             check(d >= 2, when + ": premise: the mod never resent the held-back hop (resend after " + d + " tick(s))");
             switch (when) {

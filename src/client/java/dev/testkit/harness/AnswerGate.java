@@ -17,8 +17,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import java.util.ArrayDeque;
 
 /**
- * Holds the server's teleport answers (ClientboundPlayerPositionPacket) back from the client while everything else
- * flows, then lets them in at a chosen moment: between two client ticks ({@link #release()}, processed at the start of
+ * Holds the server's teleport answers (ClientboundPlayerPositionPacket) back from the client, and with them every packet
+ * behind them, then lets them in at a chosen moment: between two client ticks ({@link #release()}, processed at the start of
  * the next tick, before the mod's START handlers) or the moment the client sends its Nth use_item since
  * {@link #install()} ({@link #releaseOnUse(int)}, from the outbound tap: the answer is processed right after that use
  * went out, in the same tick). A late answer to a warp the server DID make, landing at an exact tick
@@ -171,9 +171,14 @@ public final class AnswerGate {
                 ctx.fireChannelRead(msg);
                 return;
             }
-            if (holding && msg instanceof ClientboundPlayerPositionPacket) {
+            boolean position = holding && msg instanceof ClientboundPlayerPositionPacket;
+            if (position || !queue.isEmpty()) {
+                // Everything behind a held answer waits behind it, in order, as on a real connection: the pings after it too, so
+                // GrimAC sees the client's moves before the answer as moves before the teleport.
                 queue.addLast(msg);
-                held++;
+                if (position) {
+                    held++;
+                }
                 return;
             }
             ctx.fireChannelRead(msg);
