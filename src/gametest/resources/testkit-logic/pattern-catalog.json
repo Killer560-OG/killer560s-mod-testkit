@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-07T18:17:37",
- "modSource": "lane-onetick-1205-t6",
- "modGitSha": "304d850d8b6db42f99691cf030d9f218f2d20f21",
+ "generatedAt": "2026-12-07T18:31:56",
+ "modSource": "lane-blood-guess-1207",
+ "modGitSha": "129040c5988a84a59a319f57215b9520a51c9273",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
