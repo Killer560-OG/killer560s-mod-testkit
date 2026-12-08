@@ -78,6 +78,7 @@ public final class AnswerGate {
                 if (holding && startAfter >= 0 && f >= 0 && tick == f + startAfter && c != null) {
                     holding = false;
                     ((Gate) c.handler()).flushQueue(c);
+                    mc.packetProcessor().processQueuedPackets();
                 }
             });
             ClientTickEvents.END_CLIENT_TICK.register(mc -> {
