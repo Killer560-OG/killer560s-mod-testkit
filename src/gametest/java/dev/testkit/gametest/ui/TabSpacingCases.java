@@ -20,6 +20,8 @@ final class TabSpacingCases {
     private TabSpacingCases() {
     }
 
+    private static final String[] SWITCHED = {"interop.InteropConfig", "trajectories.TrajectoriesConfig",
+            "creationcooldown.CreationCooldownConfig"};
     private static final int HOLE = 15;
     private static final int TEXT_MIN = 6;
     /** Maxor's Reset box sits apart on purpose. */
@@ -30,6 +32,19 @@ final class TabSpacingCases {
     static void spacing(UiCase c) throws Exception {
         List<String> problems = new ArrayList<>();
         int[] tabs = new int[1];
+        // The reported tabs hide their rows while their switch is off (or outside Skyblock): put both on, restore after.
+        Object[] was = new Object[4];
+        Object[] cfgs = new Object[3];
+        c.onClient(mc -> {
+            was[3] = Mod.staticCall("util.SkyblockGate", "isEnabled");
+            Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+            for (int i = 0; i < 3; i++) {
+                cfgs[i] = Mod.cfg(SWITCHED[i]);
+                was[i] = Mod.field(cfgs[i], "enabled");
+                Mod.call(cfgs[i], "setEnabled", true);
+            }
+            return null;
+        });
         try (AutoCloseable on = DefaultsOff1104Cases.allOn(c)) {
             List<String> names = c.onClient(mc -> {
                 List<String> out = new ArrayList<>();
@@ -45,6 +60,14 @@ final class TabSpacingCases {
             throw e;
         } catch (Throwable t) {
             throw new AssertionError(t);
+        } finally {
+            c.onClient(mc -> {
+                for (int i = 0; i < 3; i++) {
+                    Mod.call(cfgs[i], "setEnabled", was[i]);
+                }
+                Mod.staticCall("util.SkyblockGate", "setEnabled", was[3]);
+                return null;
+            });
         }
         problems.removeIf(p -> {
             if (p.startsWith("NOTE ")) {
