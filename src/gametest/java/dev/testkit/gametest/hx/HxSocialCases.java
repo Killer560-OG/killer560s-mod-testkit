@@ -67,6 +67,50 @@ final class HxSocialCases {
                     "Discord reply: " + reply);
             c.note("5 triggers -> DISCORD; reply: " + reply);
         });
+        // catfact-1130: !catfact is an INFO command, ON by default, and answers a one-line plain-ASCII cat fact.
+        s.test("1130-pc-catfact", c -> {
+            Object cmd = c.onClient(mc -> Mod.staticCall("partycommands.PartyCommandsFeature", "commandFor", "catfact"));
+            c.check(cmd != null && cmd.toString().equals("CAT_FACT"), "!catfact -> " + cmd);
+            Object catFact = c.onClient(mc -> Mod.enumValue("partycommands.PartyCommandsConfig$Command", "CAT_FACT"));
+            Object cfg = c.onClient(mc -> Mod.cfg("partycommands.PartyCommandsConfig"));
+            boolean on = c.onClient(mc -> (Boolean) Mod.call(cfg, "isOn", catFact));
+            c.check(on, "Cat Fact is not on by default");
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (int i = 0; i < 40; i++) {
+                String r = (String) c.onClient(mc -> Mod.staticCall("partycommands.InfoReplies", "reply", catFact));
+                c.check(r != null && !r.isBlank() && r.length() < 200 && r.chars().allMatch(ch -> ch >= 32 && ch < 127),
+                        "bad cat fact: " + r);
+                seen.add(r);
+            }
+            c.check(seen.size() > 5, "only " + seen.size() + " distinct facts in 40 replies");
+            c.note("!catfact -> CAT_FACT, on by default, " + seen.size() + " distinct: " + seen.iterator().next());
+        });
+        // vacuous-catfact-send: "!catfact" in party chat sends one /pc line holding a built-in fact; with the command off, none.
+        s.test("1206-hx-pc-catfact-send", c -> {
+            Object catFact = c.onClient(mc -> Mod.enumValue("partycommands.PartyCommandsConfig$Command", "CAT_FACT"));
+            Object partyCh = c.onClient(mc -> Mod.enumValue("partycommands.PartyCommandsConfig$Channel", "PARTY"));
+            Object cfg = c.onClient(mc -> Mod.cfg("partycommands.PartyCommandsConfig"));
+            boolean wasOn = c.onClient(mc -> (Boolean) Mod.call(cfg, "isOn", catFact));
+            boolean wasCh = c.onClient(mc -> (Boolean) Mod.call(cfg, "isChannelOn", partyCh));
+            java.util.List<String> facts = java.util.List.of((String[]) c.onClient(mc -> Mod.field("partycommands.InfoReplies", "CAT_FACTS")));
+            String line = "§9Party §8> §b[MVP§c+§b] HxMateA§f: !catfact";
+            try (Settings set = new Settings(c).with("partycommands.PartyCommandsConfig", "Enabled", true)
+                    .custom(() -> Mod.call(cfg, "setChannelOn", partyCh, true), () -> Mod.call(cfg, "setChannelOn", partyCh, wasCh))
+                    .custom(() -> Mod.call(cfg, "setOn", catFact, false), () -> Mod.call(cfg, "setOn", catFact, wasOn))) {
+                dungeon(c);
+                c.hx().chat(line);
+                assertNoCommand(c, 40, "pc ");
+                c.onClient(mc -> Mod.call(cfg, "setOn", catFact, true));
+                c.hx().chat("§7[VIP] HxEvil§f: Party > HxMateA: !catfact");
+                assertNoCommand(c, 30, "pc ");
+                c.hx().chat(line);
+                String cmd = awaitCommand(c, "pc ", 60);
+                c.check(facts.contains(cmd.substring(3)), "/" + cmd + " is not one of the " + facts.size() + " built-in cat facts");
+                c.ctx().waitTicks(30);
+                c.check(commandsStarting(c, "pc ").size() == 1, "one !catfact drew " + commandsStarting(c, "pc "));
+                c.note("off: nothing; an all-chat quote: nothing; party !catfact -> /" + cmd);
+            }
+        });
         // The informational replies are Party Commands' since mod modchat-party (2026-10-08): one config, one list.
         s.test("120-hx-chatcommands-coords", c -> {
             Object coords = c.onClient(mc -> Mod.enumValue("partycommands.PartyCommandsConfig$Command", "COORDS"));

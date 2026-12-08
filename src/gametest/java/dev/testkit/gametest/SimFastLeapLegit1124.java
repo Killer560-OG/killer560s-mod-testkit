@@ -28,7 +28,7 @@ final class SimFastLeapLegit1124 {
     private static final String STAGE = "com.killer560.hub.fastleap.Floor7Tracker$Stage";
     private static final String CLASS = "com.killer560.hub.dungeonclass.DungeonClass";
     private static final String LEAP = "com.killer560.hub.roomsim.SimLeap";
-    private static final String[] ROWS = {"I3", "S1", "S2", "S3", "S4"};
+    private static final String[] ROWS = {"I3", "I4", "S1", "S2", "S3", "S4"};
 
     private SimFastLeapLegit1124() {
     }

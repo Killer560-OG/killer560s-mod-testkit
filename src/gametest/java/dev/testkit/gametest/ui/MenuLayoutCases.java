@@ -87,11 +87,15 @@ final class MenuLayoutCases {
             "gui.tab.ReforgeHelperTab",
             // Armor HUD (Items) and Wrong Armor Alert (Mining), mod armorhud-1103 (killer560 2026-11-03); legit in both builds.
             "gui.tab.ArmorHudTab", "gui.tab.MiningWrongArmorTab",
+            // Inventory Equipment (mod inv-equipment-1130, killer560 2026-11-30): its own Items card, legit in both builds.
+            "gui.tab.InventoryEquipmentTab",
             // Thorn Triggerbot (mod doc-auto-1101, killer560 2026-11-01): its own card in Dungeons' cheat block; cheat jar only.
             // Folded into the Thorn tab's cheat section by mod menufix2-1102, 2026-11-02: no longer a card.
             "gui.tab.ThornTriggerbotTab",
             // Held Item Outline (mod held-outline, killer560 2026-10-09): its own tab in Cosmetics.
             "gui.tab.HeldOutlineTab",
+            // Hide Armor (mod hidearmor-1205): its own legit tab in Cosmetics.
+            "gui.tab.HideArmorTab",
             // Auto Update (mod auto-update, killer560 2026-10-11): its own tab in Home, legit in both builds.
             "gui.tab.AutoUpdateTab",
             // Auto Croesus (mod hud-key-2, killer560 2026-10-12): out of the Croesus tab into its own, in Dungeon's cheat

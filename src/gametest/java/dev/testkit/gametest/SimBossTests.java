@@ -23,6 +23,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
+import static dev.testkit.gametest.SimKit.chatSeen;
+import static dev.testkit.gametest.SimKit.logSeen;
 
 /**
  * The F7/M7 boss in the dungeon sim (mod doc-adm-boss-1101; killer560, 2026-11-01: "We have built the sim clear but not
@@ -103,6 +105,7 @@ public class SimBossTests implements FabricClientGameTest {
     private static final String LIGHTS1109 = "1109-boss-lights";
     private static final String RULES = "1103-boss-rules";
     private static final String CAPTURE = "1104-boss-capture";
+    private static final String MAXOR_MIDDLE = "1204-boss-maxor-middle";
     private static final String FRESH = "1108-boss-fresh";
     private static final String HYPE = "1109-boss-hype";
     private static final String DRAGONS = "1105-boss-dragons";
@@ -137,7 +140,7 @@ public class SimBossTests implements FabricClientGameTest {
         if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
-        String[] all = {P1P2, P3, P4P5, LAVA, AP3, PORTAL, MAXOR_CRYS, MOVES, RULES, CAPTURE, DRAGONS, ONEHIT, NOSTRAY, FIX3, GATES, CRYS_WALK, FRESH, BREAKER, BREAKER_CHARGE, SimBossTpto1109.NAME, NOWITHER, SimBossStartStay1112.NAME, SimBossStart1116.NAME, SimBossEe3Route1109.NAME, SimAp3Trace1112.NAME, SimAp3Trace1112.VIDEO, SimS3Verify1201.NAME, SimS3Verify1201.CORE, SimS3Verify1201.BLINK, SimS3Verify1201.BLINK3, SimS3Verify1201.BLINK4, SimS3Verify1201.BLINK5, SimS3Verify1201.BLINK6, SimS3Verify1201.MERGED, SimS3Verify1201.HIS, SimS3Verify1201.LOW_CASE, SimS3Verify1201.REAL, SimS2LightsBreaker1201.NAME, LIGHTS1109, SimBossNecron1111.PULL, SimBossNecron1111.DRAGON_HP, HYPE, SimBossPersist1112.NAME, SimBossBreakerRefill1113.NAME, SimBossLeftClick1114.NAME, SimArmor1115.NAME, SimBlazeHydra1202.NAME, SimWardrobe1115.NAME, SimWardrobeKeep1120.NAME, SimMenus1118.NAME, SimI4Terror1116.NAME, SimLeap1116.NAME, SimClasses1116.NAME, SimMasks1116.NAME, SimBossEtherwarp1116.NAME, SimCmdKeys1117.NAME, SimLeapSpots1117.NAME, SimLeapSpots1117.ORDER_NAME, SimLeapSpots1117.F7_END, SimBossTermFriend1119.NAME, SimBossTermNumbers1119.NAME, SimBossTermForeign1119.ODIN, SimBossTermForeign1119.NF_ORDER, SimBossTermForeign1119.NF_ALL, SimMelodyLost1118.NAME, SimBossTermFriend1119.BURST_NAME, SimBossTermZeeks1120.SEQ, SimBossTermZeeks1120.SEQ_NF, SimBossTermZeeks1120.SEQ_ODIN, SimFastLeap1120.NAME, SimFastLeapLegit1124.NAME, SimDevPractice1118.NAME, SimBossBoomGate1124.DOWN, SimBossBoomGate1124.DIG, SimBossBoomGate1124.UP, SimBossMelodyRowStep1128.NAME, SimBossMaxorAggro1201.NAME, SimS4LeverReset1202.RESTART, SimS4LeverReset1202.LATE};
+        String[] all = {P1P2, P3, P4P5, LAVA, AP3, PORTAL, MAXOR_CRYS, MOVES, RULES, CAPTURE, DRAGONS, ONEHIT, NOSTRAY, FIX3, GATES, CRYS_WALK, FRESH, BREAKER, BREAKER_CHARGE, SimBossTpto1109.NAME, SimBossTpto1109.MENUSTART, NOWITHER, SimBossStartStay1112.NAME, SimBossStart1116.NAME, SimBossEe3Route1109.NAME, SimAp3Trace1112.NAME, SimAp3Trace1112.VIDEO, SimAp3Trace1112.S4BLINK, SimAp3Trace1112.S4BLINKSPOT, SimAp3Trace1112.S4ALIGNIN, SimAp3Trace1112.S4PHASE, SimAp3Trace1112.S4TERMWALK, SimAp3Trace1112.S4BEGUN, SimAp3Trace1112.S4NOWAIT, SimAp3Trace1112.S4LEVERS, SimAp3Trace1112.S4NOROT, SimAp3Trace1112.S4NODESONLY, SimAp3Trace1112.MAXORALIGN, SimS3Verify1201.NAME, SimS3Verify1201.CORE, SimS3Verify1201.BLINK, SimS3Verify1201.BLINK3, SimS3Verify1201.BLINK4, SimS3Verify1201.BLINK5, SimS3Verify1201.BLINK6, SimS3Verify1201.MERGED, SimS3Verify1201.HISNOW, SimS3Verify1201.WALLPAUSE, SimS3Verify1201.HISPAIR, SimS3Verify1201.LOW_CASE, SimS3Verify1201.REAL, SimS3Verify1201.HISOFF, SimS2LightsBreaker1201.NAME, LIGHTS1109, SimBossNecron1111.PULL, SimBossNecron1111.DRAGON_HP, HYPE, SimBossPersist1112.NAME, SimBossBreakerRefill1113.NAME, SimBossLeftClick1114.NAME, SimArmor1115.NAME, SimWardrobe1115.NAME, SimWardrobeKeep1120.NAME, SimMenus1118.NAME, SimI4Terror1116.NAME, SimLeap1116.NAME, SimClasses1116.NAME, SimMasks1116.NAME, SimBossEtherwarp1116.NAME, SimCmdKeys1117.NAME, SimLeapSpots1117.NAME, SimLeapSpots1117.ORDER_NAME, SimLeapSpots1117.F7_END, SimBossTermFriend1119.NAME, SimBossTermNumbers1119.NAME, SimBossTermForeign1119.ODIN, SimBossTermForeign1119.NF_ORDER, SimBossTermForeign1119.NF_ALL, SimBossTermForeign1119.CANCEL, SimMelodyLost1118.NAME, SimBossTermFriend1119.BURST_NAME, SimBossTermZeeks1120.SEQ, SimBossTermZeeks1120.SEQ_NF, SimBossTermZeeks1120.SEQ_ODIN, SimFastLeap1120.NAME, SimFastLeapLegit1124.NAME, SimDevPractice1118.NAME, SimBossBoomGate1124.DOWN, SimBossBoomGate1124.DIG, SimBossBoomGate1124.UP, SimBossMelodyRowStep1128.NAME, SimBossMaxorAggro1201.NAME, SimBlazeHydra1202.NAME, SimS4LeverReset1202.RESTART, SimS4LeverReset1202.LATE, MAXOR_MIDDLE, SimS3Verify1201.TERMREL, SimBossLeverAll1130.NAME, SimBossLeverAll1130.SECRET};
         List<String> chosen = new ArrayList<>();
         for (String n : all) {
             if (!Scenario.skip(n)) {
@@ -153,7 +156,7 @@ public class SimBossTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
         for (String name : chosen) {
             // P3 waits on Auto Terminal and AP3 on AP3; both are compiled out of a legit jar.
-            if ((name.equals(P3) || name.equals(AP3) || name.equals(GATES) || name.equals(BREAKER) || name.equals(BREAKER_CHARGE) || name.equals(SimBossEe3Route1109.NAME) || name.startsWith("1124-boss-ee3boom-") || name.equals(SimAp3Trace1112.NAME) || name.equals(SimAp3Trace1112.VIDEO) || name.equals(SimS3Verify1201.NAME) || name.equals(SimS3Verify1201.CORE) || name.equals(SimS3Verify1201.LOW_CASE) || name.startsWith("1201-sim-s3-blink") || name.equals(SimS3Verify1201.MERGED) || name.equals(SimS3Verify1201.HIS) || name.equals(SimS3Verify1201.REAL) || name.equals(SimS3Verify1201.REAL_CHARGE) || name.equals(SimS2LightsBreaker1201.NAME) || name.equals(SimI4Terror1116.NAME) || name.equals(SimBossTermFriend1119.NAME) || name.equals(SimBossTermNumbers1119.NAME) || name.startsWith("1119-boss-term-") || name.startsWith("1120-boss-term-") || name.startsWith("1202-boss-leverreset-")) &&!dev.testkit.gametest.mod.Mod.isCheat()) {
+            if ((name.equals(P3) || name.equals(SimS3Verify1201.TERMREL) || name.equals(AP3) || name.equals(SimBossTpto1109.MENUSTART) || name.equals(GATES) || name.equals(BREAKER) || name.equals(BREAKER_CHARGE) || name.equals(SimBossEe3Route1109.NAME) || name.startsWith("1124-boss-ee3boom-") || name.equals(SimAp3Trace1112.NAME) || name.equals(SimAp3Trace1112.MAXORALIGN) || name.equals(SimAp3Trace1112.VIDEO) || name.equals(SimAp3Trace1112.S4PHASE) || name.equals(SimAp3Trace1112.S4TERMWALK) || name.equals(SimAp3Trace1112.S4BEGUN) || name.equals(SimAp3Trace1112.S4NOWAIT) || name.startsWith(SimAp3Trace1112.S4NOWAIT + "-") || name.equals(SimAp3Trace1112.S4NODESONLY) || name.equals(SimS3Verify1201.NAME) || name.equals(SimS3Verify1201.CORE) || name.equals(SimS3Verify1201.LOW_CASE) || name.startsWith("1201-sim-s3-blink") || name.equals(SimS3Verify1201.MERGED) || name.equals(SimS3Verify1201.REAL) || name.equals(SimAp3Trace1112.S4BLINK) || name.equals(SimAp3Trace1112.S4BLINKSPOT) || name.equals(SimAp3Trace1112.S4ALIGNIN) || name.equals(SimS3Verify1201.HISNOW) || name.equals(SimS3Verify1201.WALLPAUSE) || name.equals(SimS3Verify1201.HISPAIR) || name.equals(SimS3Verify1201.HISOFF) || name.equals(SimS2LightsBreaker1201.NAME) || name.equals(SimI4Terror1116.NAME) || name.equals(SimBossTermFriend1119.NAME) || name.equals(SimBossTermNumbers1119.NAME) || name.startsWith("1119-boss-term-") || name.equals(SimBossTermForeign1119.CANCEL) || name.startsWith("1120-boss-term-") || name.startsWith("1202-boss-leverreset-") || name.startsWith("1130-boss-leverall")) &&!dev.testkit.gametest.mod.Mod.isCheat()) {
                 println(name, "SKIPPED: legit jar (Auto Terminal / AP3 / Secret Aura are cheat-only)");
                 continue;
             }
@@ -170,6 +173,7 @@ public class SimBossTests implements FabricClientGameTest {
                     case LIGHTS1109 -> lights1109(ctx, f);
                     case RULES -> rules(ctx, f);
                     case CAPTURE -> capture(ctx, f);
+                    case MAXOR_MIDDLE -> maxorMiddle(ctx, f);
                     case FRESH -> fresh(ctx, f);
                     case HYPE -> hype(ctx, f);
                     case DRAGONS -> dragons(ctx, f);
@@ -179,6 +183,7 @@ public class SimBossTests implements FabricClientGameTest {
                     case GATES -> simGates(ctx, f);
                     case CRYS_WALK -> crystalWalk(ctx, f);
                     case SimBossTpto1109.NAME -> SimBossTpto1109.run(ctx, f);
+                    case SimBossTpto1109.MENUSTART -> SimBossTpto1109.menuStart(ctx, f);
                     case NOWITHER -> SimBossNoWither1109.run(ctx, f);
                     case SimBossPersist1112.NAME -> SimBossPersist1112.run(ctx, f);
                     case SimBossNecron1111.PULL -> SimBossNecron1111.pull(ctx, f);
@@ -187,11 +192,13 @@ public class SimBossTests implements FabricClientGameTest {
                     case SimMelodyLost1118.NAME -> SimMelodyLost1118.run(ctx, f);
                     case SimBossStart1116.NAME -> SimBossStart1116.run(ctx, f);
                     case SimBossLeftClick1114.NAME -> SimBossLeftClick1114.run(ctx, f);
+                    case SimBossLeverAll1130.NAME -> SimBossLeverAll1130.run(ctx, f, false);
+                    case SimBossLeverAll1130.SECRET -> SimBossLeverAll1130.run(ctx, f, true);
                     case SimBossTermFriend1119.NAME -> SimBossTermFriend1119.run(ctx, f, false);
                     case SimBossTermFriend1119.BURST_NAME -> SimBossTermFriend1119.run(ctx, f, true);
                     case SimBossTermNumbers1119.NAME -> SimBossTermNumbers1119.run(ctx, f);
                     case SimBossMelodyRowStep1128.NAME -> SimBossMelodyRowStep1128.run(ctx, f);
-                    case SimBossTermForeign1119.ODIN, SimBossTermForeign1119.NF_ORDER, SimBossTermForeign1119.NF_ALL -> SimBossTermForeign1119.run(ctx, f, name);
+                    case SimBossTermForeign1119.ODIN, SimBossTermForeign1119.NF_ORDER, SimBossTermForeign1119.NF_ALL, SimBossTermForeign1119.CANCEL -> SimBossTermForeign1119.run(ctx, f, name);
                     case SimBossTermZeeks1120.SEQ, SimBossTermZeeks1120.SEQ_NF, SimBossTermZeeks1120.SEQ_ODIN -> SimBossTermZeeks1120.run(ctx, f, name);
                     case SimArmor1115.NAME -> SimArmor1115.run(ctx, f);
                     case SimBlazeHydra1202.NAME -> SimBlazeHydra1202.run(ctx, f);
@@ -215,11 +222,20 @@ public class SimBossTests implements FabricClientGameTest {
                     case BREAKER_CHARGE -> SimBossBreaker1108.run(ctx, f, true);
                     case SimAp3Trace1112.NAME -> SimAp3Trace1112.run(ctx, f);
                     case SimAp3Trace1112.VIDEO -> SimAp3Trace1112.runVideo(ctx, f);
+                    case SimAp3Trace1112.S4BLINK -> SimAp3Trace1112.runS4Blink(ctx, f, name, "54.5,115.0625,50.5,-90,0");
+                    case SimAp3Trace1112.S4BLINKSPOT -> SimAp3Trace1112.runS4Blink(ctx, f, name, "spot");
+                    case SimAp3Trace1112.S4ALIGNIN -> SimAp3Trace1112.runS4Blink(ctx, f, name, "55.5,115.05,52.5,4.5,33.39");
+                    case SimAp3Trace1112.MAXORALIGN -> SimAp3Trace1112.runMaxorAlign(ctx, f);
+                    case SimAp3Trace1112.S4PHASE, SimAp3Trace1112.S4TERMWALK, SimAp3Trace1112.S4BEGUN, SimAp3Trace1112.S4NOWAIT, SimAp3Trace1112.S4LEVERS, SimAp3Trace1112.S4NOROT, SimAp3Trace1112.S4NODESONLY -> SimAp3Trace1112.runS4Blink(ctx, f, name, "54.5,115.0625,50.5,-90,0");
                     case SimS3Verify1201.NAME -> SimS3Verify1201.run(ctx, f, true);
                     case SimS3Verify1201.CORE -> SimS3Verify1201.run(ctx, f, false);
                     case SimS3Verify1201.MERGED -> SimS3Verify1201.run(ctx, f, false, "s3-lever-jump.route.txt", "s3-merged-1201.picks.txt");
                     case SimS3Verify1201.LOW_CASE -> SimS3Verify1201.runLow(ctx, f);
-                    case SimS3Verify1201.HIS -> SimS3Verify1201.run(ctx, f, false, "s3-his-1201.route.txt", "s3-merged-1201.picks.txt");
+                    case SimS3Verify1201.WALLPAUSE -> SimS3Verify1201.runWallPause(ctx, f);
+                    case SimS3Verify1201.HISNOW -> SimS3Verify1201.runPair(ctx, f, "s3-hisnow.route.txt");
+                    case SimS3Verify1201.HISPAIR -> SimS3Verify1201.runPair(ctx, f, "s3-hispair.route.txt");
+                    case SimS3Verify1201.HISOFF -> SimS3Verify1201.runPair(ctx, f, "s3-hisnow.route.txt", false);
+                    case SimS3Verify1201.TERMREL -> SimS3Verify1201.runTerminalRelease(ctx, f);
                     case SimS3Verify1201.REAL -> SimS3Verify1201.runReal(ctx, f, false);
                     case SimS2LightsBreaker1201.NAME -> SimS2LightsBreaker1201.run(ctx, f);
                     case SimS3Verify1201.BLINK -> SimS3Verify1201.run(ctx, f, false, "s3-blink");
@@ -1086,6 +1102,41 @@ public class SimBossTests implements FabricClientGameTest {
     /** Runs {@code body} on his capture: since coopnet-1110 it is bundled in the jar and always used, nothing to install. */
     static void withCapture(List<String> f, Runnable body) throws Exception {
         body.run();
+    }
+
+    /**
+     * overnight-maxor-middle (killer560 12-03 8:53 PM): Maxor's middle section is ONE block thick with nothing below its top
+     * block (x 68-78, z 32-49: stone only at y 220, air 213-219), the ring around it thick, then bedrock. The sim's P1 is his
+     * capture, so the world must show exactly that; the built-in plan (no bedrock, no thick ring) must never be what he walks on.
+     */
+    private static void maxorMiddle(ClientGameTestContext ctx, List<String> f) {
+        start(ctx, "P1", false);
+        expect(f, "arena source", call(ARENA, "source"), "capture");
+        int[][] middle = {{68, 32}, {73, 40}, {78, 49}, {70, 45}, {76, 35}};
+        for (int[] m : middle) {
+            boolean top = !serverBlockId(ctx, new BlockPos(m[0], 220, m[1])).equals("minecraft:air");
+            int below = 0;
+            for (int y = 213; y <= 219; y++) {
+                below += serverBlockId(ctx, new BlockPos(m[0], y, m[1])).equals("minecraft:air") ? 0 : 1;
+            }
+            expect(f, "middle section " + m[0] + "," + m[1] + ": single top block at y 220", top, true);
+            expect(f, "middle section " + m[0] + "," + m[1] + ": solid blocks below it (y 213-219)", below, 0);
+        }
+        int[][] around = {{67, 40}, {79, 40}, {73, 31}, {73, 50}, {60, 40}, {90, 38}, {73, 60}};
+        for (int[] a : around) {
+            int solid = 0;
+            boolean bedrock = false;
+            for (int y = 213; y <= 220; y++) {
+                String id = serverBlockId(ctx, new BlockPos(a[0], y, a[1]));
+                solid += id.equals("minecraft:air") ? 0 : 1;
+                bedrock |= id.equals("minecraft:bedrock");
+            }
+            println(MAXOR_MIDDLE, "around " + a[0] + "," + a[1] + ": " + solid + " solid of y 213-220, bedrock " + bedrock);
+            expect(f, "ring/around " + a[0] + "," + a[1] + " is thick (y 213-220)", solid >= 7, true);
+            if (a[0] != 67 && a[0] != 79 && a[1] != 31 && a[1] != 50) {
+                expect(f, "around " + a[0] + "," + a[1] + " has bedrock under the floor", bedrock, true);
+            }
+        }
     }
 
     private static void captureCase(ClientGameTestContext ctx, List<String> f) {
@@ -2306,15 +2357,6 @@ public class SimBossTests implements FabricClientGameTest {
         }
     }
 
-    private static boolean logSeen(long mark, String text) {
-        for (String l : LogTap.since(mark)) {
-            if (l.contains(text)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private static void lava(ClientGameTestContext ctx, List<String> f) {
         long mark = start(ctx, "S1", true);
         if (!waitChat(ctx, mark, "[BOSS] Goldor: Who dares trespass into my domain?", 40)) {
@@ -2969,7 +3011,7 @@ public class SimBossTests implements FabricClientGameTest {
         return true;
     }
 
-    private static Object ap3Node(String type, double x, double y, double z, float yaw, float pitch) {
+    static Object ap3Node(String type, double x, double y, double z, float yaw, float pitch) {
         try {
             Class<?> cls = Class.forName("com.killer560.hub.ap3.Ap3Node");
             return cls.getConstructor(Class.forName("com.killer560.hub.ap3.Ap3Node$Type"), double.class, double.class,
@@ -3096,15 +3138,6 @@ public class SimBossTests implements FabricClientGameTest {
     /** The integrated server's tick count, -1 with none. */
     private static int serverTick(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> mc.getSingleplayerServer() == null ? -1 : mc.getSingleplayerServer().getTickCount());
-    }
-
-    private static boolean chatSeen(long mark, String text) {
-        for (String l : LogTap.since(mark)) {
-            if (l.contains("[CHAT]") && l.contains(text)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static int count(long mark, String text) {

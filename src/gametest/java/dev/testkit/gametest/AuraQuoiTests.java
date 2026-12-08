@@ -12,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import static dev.testkit.gametest.SimKit.cheat;
 
 /**
  * Two things killer560 took from QUOI's Secret Aura (mod aura-quoi, 2026-10-12), on a real GrimAC. Cheat jar; a legit
@@ -21,9 +22,9 @@ import java.util.Locale;
  *       clicks. Two controls in the same run say the 20 is the world change's: the first lever, with the aura switched on
  *       beside it, and a same-world teleport onto a second lever, are both clicked well inside 20 ticks. The world change
  *       is timed by the client's own level object being replaced, the click by the use packet's tick.</li>
- *   <li>842-aura-skull-range: a Wither Essence skull (Hypixel's profile id) 4.8 blocks from the eye to its center is
- *       not clicked; at 4.6 it is. Skull Range is set to 4.7 first and must read back 4.7 (until aura-quoi it clamped to
- *       4.5, measured to the box, which clicked both).</li>
+ *   <li>842-aura-skull-range: a Wither Essence skull (Hypixel's profile id) 4.6 blocks from the eye to its EDGE (the block's
+ *       full cube, as every aura range since auraedge-1202) is not clicked; at 4.4 it is. Skull Range is set to 4.5 and
+ *       must read back 4.5.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -48,14 +49,6 @@ public class AuraQuoiTests implements FabricClientGameTest {
         skullRange(ctx);
         redstoneKey(ctx);
         keyPlace(ctx);
-    }
-
-    private static boolean cheat() {
-        try {
-            return Class.forName("com.killer560.hub.BuildVariant").getField("CHEAT_FEATURES_ENABLED").getBoolean(null);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("no BuildVariant in the mod under test", e);
-        }
     }
 
     /** A wall lever at (x, y+1, z+3) on stone behind it, facing a player who stands at (x+0.5, z+0.5) with yaw 0. */
@@ -269,9 +262,9 @@ public class AuraQuoiTests implements FabricClientGameTest {
                         throw new AssertionError("premise - the client does not read the skull as Wither Essence");
                     }
                     List<String> facts = new ArrayList<>();
-                    double[] want = {4.8, 4.6};
+                    double[] want = {4.6, 4.4}; // eye to the skull block's EDGE (auraedge-1202: Skull Range is measured to the edge, as every aura slider)
                     int[] uses = new int[want.length];
-                    ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraSkullRange", 4.7));
+                    ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraSkullRange", 4.5));
                     double readBack = ctx.computeOnClient(mc -> {
                         try {
                             Object cfg = ModUnderTest.config(CHEAT_CFG);
@@ -280,12 +273,11 @@ public class AuraQuoiTests implements FabricClientGameTest {
                             throw new AssertionError(e);
                         }
                     });
-                    facts.add("Skull Range set to 4.7, reads back " + readBack);
+                    facts.add("Skull Range set to 4.5, reads back " + readBack);
                     PacketWatch.start();
                     for (int i = 0; i < want.length; i++) {
-                        // Eye 1.62 over the feet, the skull block's center 1.5 over them: solve the horizontal leg.
-                        double h = Math.sqrt(want[i] * want[i] - 0.12 * 0.12);
-                        double z = sz + 0.5 - h;
+                        // Eye 1.62 over the feet, inside the skull cell's height: the box distance is the horizontal leg to the cell's face.
+                        double z = sz - want[i];
                         ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
                         server.command(String.format(Locale.ROOT, "tp @p %.4f %d %.4f 0 0", sx + 0.5, SURFACE_Y, z));
                         ctx.waitFor(mc -> Math.abs(mc.player.getZ() - z) < 0.01 && mc.player.onGround(), 200);
@@ -303,8 +295,8 @@ public class AuraQuoiTests implements FabricClientGameTest {
                         uses[i] = PacketWatch.totalUses() - before;
                         facts.add(String.format(Locale.ROOT, "eye to center %.3f (box %.3f): %d use(s) in 60 ticks",
                                 d[0], d[1], uses[i]));
-                        if (Math.abs(d[0] - want[i]) > 0.02) {
-                            throw new AssertionError("premise - stood " + d[0] + " from the center, wanted " + want[i]);
+                        if (Math.abs(d[1] - want[i]) > 0.02) {
+                            throw new AssertionError("premise - stood " + d[1] + " from the box, wanted " + want[i]);
                         }
                     }
                     PacketWatch.stop();
@@ -319,14 +311,14 @@ public class AuraQuoiTests implements FabricClientGameTest {
                         }
                         return;
                     }
-                    if (Math.abs(readBack - 4.7) > 1e-9) {
-                        throw new AssertionError("Skull Range reads back " + readBack + ", not 4.7");
+                    if (Math.abs(readBack - 4.5) > 1e-9) {
+                        throw new AssertionError("Skull Range reads back " + readBack + ", not 4.5");
                     }
                     if (uses[0] != 0) {
-                        throw new AssertionError("the skull 4.8 from the eye was clicked (" + uses[0] + " use(s))");
+                        throw new AssertionError("the skull 4.6 from the eye to its edge was clicked (" + uses[0] + " use(s))");
                     }
                     if (uses[1] == 0) {
-                        throw new AssertionError("the skull 4.6 from the eye was never clicked");
+                        throw new AssertionError("the skull 4.4 from the eye to its edge was never clicked");
                     }
                 });
     }

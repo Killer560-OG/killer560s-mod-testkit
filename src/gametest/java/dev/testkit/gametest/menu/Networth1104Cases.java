@@ -180,7 +180,7 @@ final class Networth1104Cases {
     // ---- 1118-networth-pricing-soulbound ------------------------------------------------------------------------
 
     static final String PRICING = "pricetooltip.PriceData$Pricing";
-    static final String VIEW = "profileviewer.data.Networth$View";
+    static final String VIEW = (Mod.has("profileviewer.data.NetworthView") ? "profileviewer.data.NetworthView" : "profileviewer.data.Networth$View");
     static final String LORE_SB = "minecraft:iron_sword[custom_data={id:\"HYPERION\",timestamp:1777032000000L},"
             + "lore=['\"* Soulbound *\"']]";
     static final String COOP_SB = "minecraft:iron_sword[custom_data={id:\"HYPERION\",timestamp:1777032000000L},"

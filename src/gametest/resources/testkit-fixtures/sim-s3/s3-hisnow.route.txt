@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "note": "S3 LEVER JUMP (s3-leverjump-1130): S3 TEST unchanged through the landing after the Neo, then off the quartz edge in one jump: both levers and the boom midair, LEAP on the done tick (sim t105, S3 TEST t114)",
+  "note": "his Brute Combined S3 (nodes 117-187) at 12-02 4:07 AM, no new pair (termClose removed on the first run node: the sim never closes a terminal after the start, so the gate would hold forever)",
   "chains": {
     "BOSS": {
       "nodes": [
@@ -27,7 +27,9 @@
           "y": 109.0,
           "z": 105.5,
           "width": 1.0,
-          "length": 1.0
+          "length": 1.0,
+          "yaw": -180.0,
+          "pitch": 0.0
         },
         {
           "type": "BLINK_RELEASE",
@@ -35,7 +37,9 @@
           "y": 109.0,
           "z": 105.5,
           "width": 1.0,
-          "length": 1.0
+          "length": 1.0,
+          "yaw": -180.0,
+          "pitch": 0.0
         },
         {
           "type": "RUN",
@@ -319,10 +323,10 @@
         },
         {
           "type": "RUN",
-          "x": -1.3289,
-          "y": 117.55,
-          "z": 91.2342,
-          "yaw": 0.0,
+          "x": -1.7,
+          "y": 119.0,
+          "z": 91.2008,
+          "yaw": 150.0,
           "width": 0.6,
           "length": 0.6
         },
@@ -330,80 +334,17 @@
           "type": "RUN",
           "x": -1.7,
           "y": 119.0,
-          "z": 91.1748,
-          "yaw": -112.5,
-          "width": 0.6,
-          "length": 0.6
-        },
-        {
-          "type": "RUN",
-          "x": -0.9794,
-          "y": 119.0,
-          "z": 90.858,
-          "yaw": 168.75,
-          "width": 0.6,
-          "length": 0.6
-        },
-        {
-          "type": "RUN",
-          "x": -0.7381,
-          "y": 119.0,
-          "z": 89.92,
-          "yaw": 45.0,
-          "width": 0.6,
-          "length": 0.6
-        },
-        {
-          "type": "RUN",
-          "x": -1.1579,
-          "y": 119.0,
-          "z": 89.9594,
-          "yaw": 90.0,
+          "z": 90.6812,
+          "yaw": 30.0,
           "width": 0.6,
           "length": 0.6,
           "jump": "JUMP"
         },
         {
-          "type": "RUN",
-          "x": -1.7,
-          "y": 119.0,
-          "z": 89.9809,
-          "yaw": -90.0,
-          "width": 0.6,
-          "length": 0.6
-        },
-        {
-          "type": "RUN",
-          "x": -1.674,
-          "y": 117.672,
-          "z": 89.9926,
-          "yaw": -146.25,
-          "width": 0.6,
-          "length": 0.6
-        },
-        {
-          "type": "RUN",
-          "x": -1.6389,
-          "y": 117.55,
-          "z": 89.9987,
-          "yaw": -22.5,
-          "width": 0.6,
-          "length": 0.6
-        },
-        {
-          "type": "RUN",
-          "x": -1.5472,
-          "y": 119.0,
-          "z": 90.7252,
-          "yaw": 112.5,
-          "width": 0.6,
-          "length": 0.6
-        },
-        {
           "type": "TERM_AURA",
           "x": -1.7,
           "y": 119.0,
-          "z": 90.821,
+          "z": 90.9068,
           "width": 0.5,
           "length": 0.5
         },
@@ -411,7 +352,7 @@
           "type": "TERMINAL",
           "x": -1.7,
           "y": 119.0,
-          "z": 90.821,
+          "z": 90.9068,
           "width": 0.5,
           "length": 0.5
         },

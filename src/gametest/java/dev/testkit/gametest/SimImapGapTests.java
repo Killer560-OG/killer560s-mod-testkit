@@ -300,12 +300,15 @@ public class SimImapGapTests implements FabricClientGameTest {
 
     /** "after" on a jar whose map presses a room's strip as a spot (mod imap-gap-2), "before" otherwise. */
     private static String jarTag() {
-        try {
-            Class.forName(LIVE).getDeclaredMethod("onRoomStrip", double.class, double.class);
-            return "after";
-        } catch (ReflectiveOperationException e) {
-            return "before";
+        for (String owner : new String[]{LIVE, "com.killer560.hub.livemap.InteractiveMapFeature"}) {
+            try {
+                Class.forName(owner).getDeclaredMethod("onRoomStrip", double.class, double.class);
+                return "after";
+            } catch (ReflectiveOperationException e) {
+                // not on this class (moved to InteractiveMapFeature in libscanner-1206)
+            }
         }
+        return "before";
     }
 
     /**
@@ -444,25 +447,6 @@ public class SimImapGapTests implements FabricClientGameTest {
         double uz0 = cellPos(tz);
         double ux1 = ux0 + cellSize(tx);
         double uz1 = uz0 + cellSize(tz);
-        // Zoomed in on the corner tile first (scroll zoom, centered on it): the room tooltip opens 12 GUI px right of
-        // and above the cursor and is ~55 GUI px tall, and at zoom 1 (a tile ~20 GUI px) it lay over both notch edges,
-        // so the samples read its background (262320 / 27221D, hsA4f 2026-11-04). At zoom 4 the notch is ~60 GUI px
-        // below the cursor, under the tooltip's bottom.
-        ctx.runOnClient(mc -> {
-            Object screen = McCompat.screen(mc);
-            float ox = (Float) ModUnderTest.call(screen, "originX", new Class<?>[]{}, new Object[]{});
-            float oy = (Float) ModUnderTest.call(screen, "originY", new Class<?>[]{}, new Object[]{});
-            float ppu = (Float) ModUnderTest.call(screen, "ppu", new Class<?>[]{}, new Object[]{});
-            double mx = ox + (ux0 + ux1) / 2 * ppu;
-            double my = oy + (uz0 + uz1) / 2 * ppu;
-            for (int i = 0; i < 12; i++) {
-                ((net.minecraft.client.gui.screens.Screen) screen).mouseScrolled(mx, my, 0, 1);
-            }
-        });
-        ctx.waitTicks(2);
-        float zoomNow = ctx.computeOnClient(mc -> ((float[]) ModUnderTest.call(McCompat.screen(mc), "viewState",
-                new Class<?>[]{}, new Object[]{}))[0]);
-        System.out.println(String.format(Locale.US, "[%s] inner corner: map zoom %.2f", HOVER, zoomNow));
         double[] px = ctx.computeOnClient(mc -> {
             Object screen = McCompat.screen(mc);
             float ox = (Float) ModUnderTest.call(screen, "originX", new Class<?>[]{}, new Object[]{});
@@ -471,8 +455,10 @@ public class SimImapGapTests implements FabricClientGameTest {
             double scale = mc.getWindow().getWidth() / (double) ((net.minecraft.client.gui.screens.Screen) screen).width;
             return new double[]{ox, oy, ppu, scale};
         });
-        // Cursor near the tile's middle, off the room's label.
-        double cux = (ux0 + ux1) / 2 - dx * cellSize(tx) * 0.25;
+        // Cursor off the room's label. The room tooltip opens 12 GUI px right of the cursor and would lie over a notch on
+        // the tile's right (the map is a fixed size, a tile ~20 GUI px): there the cursor sits 2.5 GUI px inside the right
+        // edge, so the tooltip starts past both sampled edges. A notch on the left is never under it.
+        double cux = dx > 0 ? ux1 - 2.5 / px[2] : (ux0 + ux1) / 2 - dx * cellSize(tx) * 0.25;
         double cuz = (uz0 + uz1) / 2 - dz * cellSize(tz) * 0.25;
         ctx.getInput().setCursorPos((px[0] + cux * px[2]) * px[3], (px[1] + cuz * px[2]) * px[3]);
         ctx.waitTicks(4);

@@ -56,10 +56,12 @@ final class InventoryCases {
         InvSort1103Cases.register(s);
         InvSortSacks1113Cases.register(s);
         InvSortGfs1116Cases.register(s);
+        InvSortGfs1202Cases.register(s);
         InvSortDump1104Cases.register(s);
         InvLoadout1104Cases.register(s);
         InvSortLook1117Cases.register(s);
         SameTickMenu1105Cases.register(s); // 1105-same-autosell/autoterm/invsort-click (grimgapC-1105)
+        SellDrop1204Cases.register(s); // 1204-invsort-selldrop-*, 1204-same-invsort-selldrop-click (invsort-selldrop-1204)
         QuickDrop1130Cases.register(s); // 1130-menu-quickdrop-*, 1130-same-quickdrop-click (quickdrop-1130)
         Flaghunt1110MenuCases.register(s); // 1110-c-*-moving-* (flaghunt-1110 group C)
         ItemUiMenuCases.register(s);

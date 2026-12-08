@@ -902,6 +902,17 @@ final class HudMenuProfilesCases {
         return out;
     }
 
+    /** An option that is true in a freshly made config: the blank profile is meant to hold it (its feature switch is the getter checked above). */
+    private static boolean defaultOn(Class<?> cls, Field f) {
+        try {
+            var ctor = cls.getDeclaredConstructor();
+            ctor.setAccessible(true);
+            return f.getBoolean(ctor.newInstance());
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+    }
+
     private static Map<String, Object> walkAllOff(List<ConfigSweep.Singleton> configs) {
         Map<String, Object> out = new LinkedHashMap<>();
         List<String> on = new ArrayList<>();
@@ -939,13 +950,15 @@ final class HudMenuProfilesCases {
                 for (Field f : k.getDeclaredFields()) {
                     int mod = f.getModifiers();
                     if (Modifier.isStatic(mod) || Modifier.isTransient(mod) || f.getType() != boolean.class
-                            || STATE_FIELD.matcher(f.getName()).matches()) {
+                            || STATE_FIELD.matcher(f.getName()).matches()
+                            // Share To Website's owed delete: import-locked state, true after any earlier switch-off.
+                            || f.getName().equals("pendingDelete")) {
                         continue;
                     }
                     try {
                         f.setAccessible(true);
                         fields++;
-                        if (f.getBoolean(inst)) {
+                        if (f.getBoolean(inst) && !defaultOn(s.cls(), f)) {
                             on.add(s.rel() + "." + f.getName() + " (field)");
                         }
                     } catch (ReflectiveOperationException | RuntimeException e) {

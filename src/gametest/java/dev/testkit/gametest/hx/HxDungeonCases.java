@@ -33,6 +33,7 @@ final class HxDungeonCases {
         dungeonInfo(s);
         runStats(s);
         runSummary(s);
+        runSummaryStartSwap(s);
         runSummaryPb(s);
         runSummaryStart(s);
         shareSite(s);
@@ -262,6 +263,26 @@ final class HxDungeonCases {
                 c.ctx().waitTicks(10);
                 int after = c.onClient(mc -> ((Number) Mod.field("runsummary.RunSummaryFeature", "hypixelScore")).intValue());
                 c.note("forged start ignored; real start tracked; Team Score 300 (S+) read; 20-digit score -> " + after);
+                run(c, () -> Mod.staticCall("runsummary.RunSummaryFeature", "resetRun"));
+                run(c, () -> Mod.setField("runsummary.RunSummaryFeature", "finishDelayTicks", -1));
+            }
+        });
+    }
+
+    /** runb-unstored-1204: the world swap / DungeonRun generation bump that lands right after "Starting in 1 second." must not discard the run. */
+    private static void runSummaryStartSwap(Session s) {
+        s.test("1204-hx-runsummary-start-swap", c -> {
+            try (Settings set = new Settings(c).with("runsummary.RunSummaryConfig", "Enabled", true)) {
+                dungeon(c);
+                run(c, () -> Mod.staticCall("runsummary.RunSummaryFeature", "resetRun"));
+                send(c, "chat.run-start");
+                c.waitUntil("a run is tracked", mc -> (Boolean) Mod.staticCall("runsummary.RunSummaryFeature", "isTrackingRun"), 40);
+                int gen = c.onClient(mc -> ((Number) Mod.staticCall("secrets.DungeonRun", "generation")).intValue());
+                run(c, () -> Mod.setField("secrets.DungeonRun", "generation", gen + 1));
+                c.ctx().waitTicks(10);
+                c.check(c.onClient(mc -> (Boolean) Mod.staticCall("runsummary.RunSummaryFeature", "isTrackingRun")),
+                        "the run was discarded by the world swap right after its start line");
+                c.note("run kept across a generation bump " + 0 + " s after its start");
                 run(c, () -> Mod.staticCall("runsummary.RunSummaryFeature", "resetRun"));
                 run(c, () -> Mod.setField("runsummary.RunSummaryFeature", "finishDelayTicks", -1));
             }
@@ -858,13 +879,15 @@ final class HxDungeonCases {
                     .with(cfg, "GfsLeaps", false).with(cfg, "GfsSuperbooms", false).with(cfg, "GfsJerries", false)
                     .with(cfg, "GfsSkipIfNone", false).with(cfg, "GfsDungeonKuudraOnly", false)
                     .with(cfg, "GfsIntervalSec", 5)) {
-                dungeon(c);
+                // Reset before dungeon(c) opens the gate: the feature's own first check then is the one counted, never an earlier
+                // send whose unknown answer a later reset would undo.
                 resetSackCommands(c); // 115-hx-architect-draft's /gfs got the same answer a moment ago
-                long mark = LogTap.mark();
                 run(c, () -> {
                     Mod.setField("cheatutils.AutoGfsFeature", "lastCheckMs", 0L);
                     Mod.setField("cheatutils.AutoGfsFeature", "lastCommandMs", 0L);
                 });
+                long mark = LogTap.mark();
+                dungeon(c);
                 String cmd = awaitCommand(c, "gfs", 200);
                 c.check(cmd.equals("gfs ender_pearl 16"), "first command /" + cmd);
                 c.ctx().waitTicks(400); // 20 s = four 5 s check intervals; main sent one per interval

@@ -39,7 +39,9 @@ import java.util.Map;
 final class EffectsSearchCases {
 
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
-            "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh"};
+            "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry",
+            "1205-modules-activities", "1205-modules-autohooks", "1206-modules-libdungeon", "1206-modules-libitems",
+            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -529,6 +531,27 @@ final class EffectsSearchCases {
             // killer560 2026-11-02: "i search invsort and the inventory sorter doesnt show up even tho it is the command"
             {"invsort", "!", "InventorySorterTab"},
             {"/invsort", "!", "InventorySorterTab"},
+            // killer560 2026-12-06: spacing variants and typos find the card (menusearch-fuzzy-1206)
+            {"auto pilot", "", "AutoClearTab"},
+            {"auto-pilot", "", "AutoClearTab"},
+            {"autopilot", "", "AutoClearTab"},
+            {"autopliot", "", "AutoClearTab"},
+            {"autopilto", "", "AutoClearTab"},
+            {"blood rush", "", "BloodRushHelperTab"},
+            {"bloodrush", "", "BloodRushHelperTab"},
+            {"bloodrsh", "", "BloodRushHelperTab"},
+            {"fast leap", "", "FastLeapTab"},
+            {"fastleap", "", "FastLeapTab"},
+            {"fast lepa", "", "FastLeapTab"},
+            {"fast_leap", "", "FastLeapTab"},
+            {"inv sorter", "!", "InventorySorterTab"},
+            {"inventorysorter", "!", "InventorySorterTab"},
+            {"inventroy sorter", "!", "InventorySorterTab"},
+            {"inventory sorer", "!", "InventorySorterTab"},
+            {"terminl solver", "!", "TerminalSolverTab"},
+            {"secrt waypoints", "!", "SecretWaypointsTab"},
+            {"bloodcamp", "!", "BloodCampTab"},
+            {"simon sayz", "!", "SimonSaysTab"},
     };
 
     private record Found(int index, String line) {
@@ -746,6 +769,429 @@ final class EffectsSearchCases {
             }
         }
         return -1;
+    }
+
+    /** 1205-modules-activities (mod modsplit-3b-1205): every feature other code asks about answers the core activity
+     *  registry under its id, and an auto puzzle marked as working reads as running for the group and for itself only. */
+    static void modulesActivities(UiCase c) {
+        final String act = "modules.Activities";
+        final String puz = "autopuzzles.AutoPuzzleActivity";
+        boolean hasLabel = false;
+        if (Mod.has(act)) {
+            for (java.lang.reflect.Method m : Mod.cls(act).getMethods()) {
+                hasLabel |= m.getName().equals("label");
+            }
+        }
+        if (!hasLabel || !Mod.has(puz)) {
+            c.skipCase(!hasLabel ? "the jar's activity registry has no feature ids (before modsplit-3b-1205)"
+                    : "the jar has no auto puzzles (a core-only jar)");
+            return;
+        }
+        for (String id : new String[] {"ap3", "autoroutes", "autoroutes.rotation", "autoroutes.mimic", "autoclear",
+                "autosecret", "mapwarps", "blinkcharge", "shortwalk", "bazaarflip", "autosell", "storagescan",
+                "loadoutswap", "maskswap", "leap", "autopuzzles", "autopuzzles.icefill", "autopuzzles.water"}) {
+            c.check(!"".equals(Mod.staticCall(act, "label", id)), "no activity is registered as '" + id + "'");
+            c.check(!Boolean.TRUE.equals(c.onClient(mc -> Mod.staticCall(act, "isRunning", id))),
+                    "'" + id + "' reads as running at the menu");
+        }
+        c.check("".equals(Mod.staticCall(act, "label", "zz-not-there")), "an absent activity has a label");
+        String got = c.onClient(mc -> {
+            Mod.staticCall(puz, "release", "testkit");
+            String before = "" + Mod.staticCall(act, "isRunning", "autopuzzles");
+            Mod.staticCall(puz, "note", "Water");
+            String during = Mod.staticCall(puz, "isWorking") + "/" + Mod.staticCall(act, "isRunning", "autopuzzles")
+                    + "/" + Mod.staticCall(act, "isRunning", "autopuzzles.water")
+                    + "/" + Mod.staticCall(act, "isRunning", "autopuzzles.icefill")
+                    + "/" + Mod.staticCall(act, "label", "autopuzzles") + "/" + Mod.staticCall(puz, "what");
+            Mod.staticCall(puz, "release", "testkit");
+            String after = Mod.staticCall(act, "isRunning", "autopuzzles") + "/" + Mod.staticCall(act, "isRunning", "autopuzzles.water");
+            return before + " | " + during + " | " + after;
+        });
+        c.check("false | true/true/true/false/Auto Water/Auto Water | false/false".equals(got),
+                "a marked auto puzzle did not read through the registry as itself: " + got);
+        c.note("activities: 18 ids registered and idle; a Water mark read as autopuzzles + autopuzzles.water only (" + got + ")");
+    }
+
+    /** 1206-modules-libscanner (mod libscanner-1206): the room scanner's hooks in the dungeon library are answered by the
+     *  features the way they answered inside the map: the scan consumers (a solver switched on joins the list), the sim's
+     *  state, rooms and dummy levers, Clear Wither Doors' real blocks, the map's Keep Chunks Loaded, and the reset / tick /
+     *  sim floor hooks set by legacy; the HUD and the map-click cells left the scanner class. */
+    static void modulesLibScanner(UiCase c) {
+        final String lm = "livemap.LiveMapFeature";
+        if (!Mod.has("livemap.MapHooks")) {
+            c.skipCase("the room scanner is not in the dungeon library (before libscanner-1206)");
+            return;
+        }
+        String r = c.onClient(mc -> {
+            StringBuilder bad = new StringBuilder();
+            String before = (String) Mod.staticCall(lm, "scanConsumers");
+            String with;
+            try (AutoCloseable on = Mod.with("puzzlesolvers.BoulderSolverConfig", "Enabled", true)) {
+                with = (String) Mod.staticCall(lm, "scanConsumers");
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+            if (!java.util.Arrays.asList(with.split(",")).contains("Boulder")) bad.append(" boulder-not-listed:").append(with);
+            boolean live = Boolean.TRUE.equals(Mod.get("livemap.LiveMapConfig", "isEnabled"));
+            if (java.util.Arrays.asList(before.split(",")).contains("LiveMap") != live) bad.append(" livemap:").append(before);
+            if (!Mod.staticCall("secrets.DungeonState", "simActive").equals(Mod.staticCall("roomsim.SimState", "isActive"))) bad.append(" sim");
+            if (((java.util.function.IntSupplier) Mod.field("secrets.DummyLevers", "simVersion")).getAsInt()
+                    != (Integer) Mod.staticCall("roomsim.SimRoomIndex", "version")) bad.append(" simVersion");
+            @SuppressWarnings("unchecked")
+            java.util.function.ToIntFunction<String> state = (java.util.function.ToIntFunction<String>) Mod.field(lm, "simRoomState");
+            if (state.applyAsInt("Zz Room") != (Integer) Mod.staticCall("roomsim.SimRoomState", "stateFor", "Zz Room")) bad.append(" roomState");
+            if (mc.level != null && mc.player != null) {
+                @SuppressWarnings("unchecked")
+                java.util.function.BiFunction<Object, Object, Object> real = (java.util.function.BiFunction<Object, Object, Object>) Mod.field(lm, "realBlock");
+                net.minecraft.core.BlockPos pos = mc.player.blockPosition().below();
+                if (!real.apply(mc.level, pos).equals(Mod.staticCall("doorhelpers.ClearWitherDoors", "real", mc.level, pos))) bad.append(" realBlock");
+            }
+            Object live2 = Mod.cfg("livemap.LiveMapConfig");
+            boolean keep = ((java.util.function.BooleanSupplier) Mod.field("chunkcache.ChunkCacheManager", "mapKeepsChunks")).getAsBoolean();
+            boolean keepRaw = ((java.util.function.BooleanSupplier) Mod.field("chunkcache.ChunkCacheManager", "mapKeepsChunksRaw")).getAsBoolean();
+            if (keep != Boolean.TRUE.equals(Mod.call(live2, "isKeepChunksLoaded"))
+                    || keepRaw != (Boolean.TRUE.equals(Mod.call(live2, "isKeepChunksLoadedRaw")) && Boolean.TRUE.equals(Mod.call(live2, "isInteractiveMapEnabledRaw")))) {
+                bad.append(" keepChunks");
+            }
+            for (String hook : List.of("onReset", "dungeonTick", "simFloor", "simRoomState", "realBlock")) {
+                if (!Mod.field(lm, hook).getClass().getName().contains("MapHooks")) bad.append(" ").append(hook).append("-not-legacy");
+            }
+            if (!Mod.field("secrets.DummyLevers", "simRooms").getClass().getName().contains("MapHooks")) bad.append(" simRooms-not-legacy");
+            if (Mod.has("livemap.LiveMapFeature$LiveMapHudElement") || !Mod.has("livemap.LiveMapHudElement")) bad.append(" hud-class");
+            Object hud = Mod.staticCall("hud.HudElementRegistry", "byId", "live_map");
+            if (hud == null || !hud.getClass().getName().endsWith("livemap.LiveMapHudElement")) bad.append(" hud-registered:").append(hud);
+            return bad.length() == 0 ? "ok consumers=" + before + " boulder=" + with : "BAD" + bad;
+        });
+        c.check(r.startsWith("ok"), "a room scanner hook does not answer as its feature does: " + r);
+        c.note("libscanner: " + r);
+    }
+
+    /** 1206-modules-libsocial (mod libsocial-1206): the social library's hooks answer as their features do: the relay's
+     *  room wishes (Song Tag, Team Melody / Party Inner Loop, Crystal Hollows sharing), the sim guest test, the lobby hello
+     *  (Mod Tag's variant and sharing), a relay data packet for another key left to the listeners, and a Mod Chat line
+     *  reaching Party Commands' and Auto Meow's readers. */
+    static void modulesLibSocial(UiCase c) {
+        if (!Mod.has("LegacySocialHooks")) {
+            c.skipCase("the jar has no social library (before libsocial-1206)");
+            return;
+        }
+        String r = c.onClient(mc -> {
+            StringBuilder bad = new StringBuilder();
+            Object tag = Mod.cfg("spotify.SongShareConfig");
+            boolean songs = Boolean.TRUE.equals(Mod.call(tag, "isShareSong")) || Boolean.TRUE.equals(Mod.call(tag, "isShowOthers"));
+            if (((java.util.function.BooleanSupplier) Mod.field("modchat.ModChatFeature", "songs")).getAsBoolean() != songs) bad.append(" songs");
+            boolean party = Boolean.TRUE.equals(Mod.call(Mod.cfg("melody.MelodyHudConfig"), "isShareProgress"))
+                    || Boolean.TRUE.equals(Mod.staticCall("autosecret.PartyLoop", "on"));
+            if (((java.util.function.BooleanSupplier) Mod.field("modchat.ModChatFeature", "partyRoomData")).getAsBoolean() != party) bad.append(" party");
+            boolean lobby = Boolean.TRUE.equals(Mod.staticCall("mining.chmap.ChShare", "wantsLobbyRoom"));
+            if (((java.util.function.BooleanSupplier) Mod.field("util.MiningHooks", "wantsLobbyRoom")).getAsBoolean() != lobby) bad.append(" lobby");
+            @SuppressWarnings("unchecked")
+            java.util.function.Predicate<Object> guest = (java.util.function.Predicate<Object>) Mod.field("relay.HypixelLocation", "simGuest");
+            if (guest.test(mc) != Boolean.TRUE.equals(Mod.staticCall("roomsim.SimState", "isGuest", mc))) bad.append(" guest");
+            Object hello = ((java.util.function.Supplier<?>) Mod.field("relay.RelayTap", "hello")).get();
+            String want = "hello/" + Mod.staticCall("modusers.ModUserConfig", "ownVariant");
+            String got = hello == null ? "null" : String.valueOf(Mod.call(Mod.call(hello, "get", "type"), "getAsString")) + "/"
+                    + Mod.call(Mod.call(hello, "get", "variant"), "getAsString");
+            if (!want.equals(got)) bad.append(" hello ").append(got);
+            if (takeData("dg.v1.test")) bad.append(" data-taken");
+            return bad.length() == 0 ? "ok songs=" + songs + " party=" + party + " lobby=" + lobby + " hello=" + got : "BAD" + bad;
+        });
+        c.check(r.startsWith("ok"), "a social library hook does not answer as its feature does: " + r);
+        // A Mod Chat line goes to Auto Meow's reader: a meow from a party member is answered (or not) as before.
+        String meow = c.onClient(mc -> {
+            java.util.function.BiConsumer<String, String> lines = (java.util.function.BiConsumer<String, String>) Mod.field("modchat.ModChatFeature", "lineListeners");
+            return lines.getClass().getName().contains("LegacySocialHooks") ? "legacy" : lines.getClass().getName();
+        });
+        c.check("legacy".equals(meow), "the Mod Chat line readers are not set by legacy: " + meow);
+        c.note("libsocial: " + r);
+    }
+
+    /** RelayClient.uuidData.take for a packet of {@code key} with no value, through its public interface (the hook is a lambda). */
+    static boolean takeData(String key) {
+        try {
+            Object hook = Mod.field("relay.RelayClient", "uuidData");
+            return (Boolean) Mod.cls("relay.RelayClient$UuidData").getMethod("take", String.class, String.class, String.class,
+                    com.google.gson.JsonElement.class).invoke(hook, "Someone", "uuid", key, null);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("RelayClient.uuidData.take: " + e, e);
+        }
+    }
+
+    /** 1206-modules-libitems (mod libitems-1206): the item library's hooks answer as their features do: the item browser's
+     *  pack check is Pack Disabler's, and a Price Tooltip invalidate bumps the stamp the library keeps. */
+    static void modulesLibItems(UiCase c) {
+        final String fac = "itembrowser.SkyblockItemStackFactory";
+        if (!Mod.has("LegacyItemHooks")) {
+            c.skipCase("the jar has no item library (before libitems-1206)");
+            return;
+        }
+        String r = c.onClient(mc -> {
+            boolean hook = ((java.util.function.BooleanSupplier) Mod.field(fac, "packsOff")).getAsBoolean();
+            boolean want = Boolean.TRUE.equals(Mod.staticCall("interop.DetectedMods", "isPackDisablerActive"))
+                    || Boolean.TRUE.equals(Mod.staticCall("packdisabler.PackDisabler", "isActive"));
+            long before = (Long) Mod.staticCall("pricetooltip.PriceTooltipConfig", "stamp");
+            Mod.staticCall("pricetooltip.PriceTooltipFeature", "invalidate");
+            long after = (Long) Mod.staticCall("pricetooltip.PriceTooltipConfig", "stamp");
+            return (hook == want ? "packs ok" : "packs " + hook + "/" + want) + (after == before + 1 ? " | stamp ok" : " | stamp " + before + "->" + after);
+        });
+        c.check("packs ok | stamp ok".equals(r), "an item library hook does not answer as its feature does: " + r);
+        c.note("libitems: " + r);
+    }
+
+    /** 1206-modules-libdungeon (mod libdungeon-1206): the dungeon library's hooks are answered by the features the way
+     *  they answer themselves: the map's rooms through DungeonModel, the Leap Order's class picks (a pick set through
+     *  ClassOverrides lands in its file), the sim's floor height, the Chunk Cache and Wither Dragons' settings. */
+    static void modulesLibDungeon(UiCase c) {
+        final String model = "dungeon.DungeonModel";
+        if (!Mod.has(model) || !Mod.has("livemap.LiveMapRooms")) {
+            c.skipCase(!Mod.has(model) ? "the jar has no dungeon library (before libdungeon-1206)"
+                    : "the jar has no features (a library-only jar)");
+            return;
+        }
+        Object rooms = Mod.field(model, "rooms");
+        c.check(rooms != null && rooms.getClass().getName().endsWith("livemap.LiveMapRooms"), "DungeonModel's rooms are not the map's: " + rooms);
+        final String lm = "livemap.LiveMapFeature";
+        String differs = c.onClient(mc -> {
+            StringBuilder sb = new StringBuilder();
+            for (String q : List.of("isInBoss", "currentRoomIndex", "currentRoomEntry", "currentRoomClayAndRotation",
+                    "resetGeneration", "hasRoomStates", "currentRoomType", "identifiedRoomsWithRotation")) {
+                Object a = Mod.staticCall(model, q);
+                Object b = Mod.staticCall(lm, q);
+                boolean same = a instanceof List<?> la && b instanceof List<?> lb ? la.size() == lb.size() : java.util.Objects.deepEquals(a, b);
+                if (!same) {
+                    sb.append(q).append(' ').append(a).append('/').append(b).append("; ");
+                }
+            }
+            for (int idx : new int[]{0, 12, 60, 120}) {
+                if (!java.util.Arrays.equals((int[]) Mod.staticCall(model, "roomWorldBounds", idx), (int[]) Mod.staticCall(lm, "roomWorldBounds", idx))
+                        || !java.util.Objects.equals(Mod.staticCall(model, "roomEntryAt", idx), Mod.staticCall(lm, "roomEntryAt", idx))
+                        || !java.util.Objects.equals(Mod.staticCall(model, "isRoomCleared", idx), Mod.staticCall(lm, "isRoomCleared", idx))) {
+                    sb.append("cell ").append(idx).append("; ");
+                }
+            }
+            if (mc.player != null && !java.util.Objects.equals(Mod.staticCall(model, "roomNameAt", mc.player.getX(), mc.player.getZ()),
+                    Mod.staticCall(lm, "roomNameAt", mc.player.getX(), mc.player.getZ()))) {
+                sb.append("roomNameAt; ");
+            }
+            return sb.toString();
+        });
+        c.check(differs.isEmpty(), "DungeonModel answers differently from the map: " + differs);
+
+        // A class pick goes through the library's store into the Leap Order's data, and back out.
+        final String ign = "Zz1206Lib";
+        String picks = c.onClient(mc -> {
+            Object cfg = Mod.staticCall("leapmenu.LeapMenuConfig", "getInstance");
+            Object mage = Mod.enumValue("dungeonclass.DungeonClass", "MAGE");
+            Object stored = Mod.staticCall("dungeonclass.ClassOverrides", "set", ign, mage);
+            Object inFile = Mod.call(cfg, "pickOf", ign);
+            Object seen = Mod.staticCall("leapmenu.PartyTracker", "classOf", ign);
+            Object cleared = Mod.staticCall("dungeonclass.ClassOverrides", "clear", ign);
+            return stored + " " + inFile + " " + seen + " " + cleared + " " + Mod.call(cfg, "hasPick", ign)
+                    + " " + Mod.staticCall("dungeonclass.ClassOverrides", "store").getClass().getSimpleName();
+        });
+        c.check("true MAGE MAGE true false LeapPartyStore".equals(picks), "a class pick did not go through the Leap Order's data: " + picks);
+
+        String rest = c.onClient(mc -> {
+            StringBuilder sb = new StringBuilder();
+            Object off = Mod.staticCall("roomsim.SimAltitude", "offset");
+            Object lib = Mod.staticCall("secrets.DungeonState", "simYOffset");
+            sb.append(off.equals(lib) ? "height ok" : "height " + off + "/" + lib);
+            net.minecraft.core.BlockPos near = mc.player == null ? net.minecraft.core.BlockPos.ZERO : mc.player.blockPosition();
+            net.minecraft.core.BlockPos far = near.offset(100000, 0, 100000);
+            boolean chunks = mc.level != null
+                    && Mod.staticCall("util.CachedChunks", "isLoadedOrCached", mc.level, near).equals(Mod.staticCall("chunkcache.ChunkCacheManager", "isLoadedOrCached", mc.level, near))
+                    && Mod.staticCall("util.CachedChunks", "isLoadedOrCached", mc.level, far).equals(Mod.staticCall("chunkcache.ChunkCacheManager", "isLoadedOrCached", mc.level, far))
+                    && Boolean.TRUE.equals(Mod.staticCall("util.CachedChunks", "isLoadedOrCached", mc.level, near));
+            sb.append(chunks ? " | chunks ok" : " | chunks differ");
+            Object dcfg = Mod.staticCall("witherdragons.WitherDragonsConfig", "getInstance");
+            Object override = ((java.util.function.Supplier<?>) Mod.field("witherdragons.P5State", "classOverride")).get();
+            Object want = Mod.field(Mod.call(dcfg, "getClassOverride"), "clazz");
+            boolean type = ((java.util.function.BooleanSupplier) Mod.field("witherdragons.WitherDragon", "typeNames")).getAsBoolean();
+            sb.append(java.util.Objects.equals(override, want) && type == "TYPE".equals(String.valueOf(Mod.call(dcfg, "getNameStyle")))
+                    ? " | dragons ok" : " | dragons " + override + "/" + want + " " + type);
+            Object sim = ((java.util.function.Function<String, ?>) Mod.field("leapmenu.PartyTracker", "simClass")).apply(ign);
+            sb.append(sim == null ? " | sim ok" : " | sim " + sim);
+            return sb.toString();
+        });
+        c.check("height ok | chunks ok | dragons ok | sim ok".equals(rest), "a library hook does not answer as its feature does: " + rest);
+        c.note("libdungeon: " + picks + " | " + rest);
+    }
+
+    /** 1205-modules-autohooks (mod modsplit-3c-1205): core's automation hooks are answered by the features (etherwarp rays,
+     *  the aim engine, server input, Blink, Streamer Mode), a mod-sent command asks its blockers, the bug report's
+     *  automation lines keep their order, and the folded toggle keys and the blank profile's extra switch are registered. */
+    static void modulesAutoHooks(UiCase c) {
+        final String hooks = "util.AutoHooks";
+        if (!Mod.has(hooks) || !Mod.has("autoroutes.RouteRotation")) {
+            c.skipCase(!Mod.has(hooks) ? "the jar has no automation hooks (before modsplit-3c-1205)"
+                    : "the jar has no features (a core-only jar)");
+            return;
+        }
+        final String tp = "livemap.autoclear.TeleportUtils";
+        Object rays = Mod.field(hooks, "etherRays");
+        Object engine = Mod.field("util.ViewAim", "engine");
+        c.check(rays != null, "AutoHooks.etherRays is not set");
+        c.check(engine != null, "ViewAim.engine is not set");
+        if (rays == null || engine == null) {
+            return;
+        }
+        String got = c.onClient(mc -> {
+            net.minecraft.world.phys.Vec3 eye = new net.minecraft.world.phys.Vec3(0.5, 70.0, 0.5);
+            net.minecraft.world.phys.Vec3 point = new net.minecraft.world.phys.Vec3(3.5, 68.0, 4.5);
+            float[] d = (float[]) Mod.call(rays, "direction", eye, point);
+            Object r = Mod.staticCall(tp, "getDirection", eye, point);
+            Object still = ((java.util.function.BooleanSupplier) Mod.field(hooks, "serverStill")).getAsBoolean();
+            Object off = ((java.util.function.BooleanSupplier) Mod.field(hooks, "cheatsDisabled")).getAsBoolean();
+            Object blink = Mod.field(hooks, "blink");
+            return (Mod.call(rays, "sneakEyeHeight").equals(Mod.staticCall(tp, "eyeHeight", true)) ? "eye ok" : "eye differs")
+                    + " | " + (d != null && r != null && Float.valueOf(d[0]).equals(Mod.call(r, "yaw"))
+                    && Float.valueOf(d[1]).equals(Mod.call(r, "pitch")) && Math.abs(d[1]) > 1f ? "direction ok" : "direction differs")
+                    + " | engine " + Mod.call(engine, "isActive") + "/" + Mod.staticCall("autoroutes.RouteRotation", "isActive")
+                    + " | still " + still + "/" + Mod.staticCall("invwalk.InventoryWalkFeature", "serverHasStillInput")
+                    + " | off " + off + "/" + Mod.staticCall("streamer.StreamerMode", "disablesCheats")
+                    + " | paused " + Mod.call(blink, "shotPaused") + "/" + Mod.staticCall("blink.BlinkCharge", "shotPaused")
+                    + " | owed " + Mod.call(blink, "lookOwed") + "/" + Mod.staticCall("blink.BlinkCharge", "lookOwed");
+        });
+        c.check("eye ok | direction ok | engine false/false | still true/true | off false/false | paused false/false | owed false/false"
+                .equals(got), "a hook does not answer as its feature does: " + got);
+
+        // A mod-sent command asks every blocker before anything else, and a blocked one does not go.
+        java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.function.Predicate<String> blocker = cmd -> cmd.equals("zz1205hook") && asked.incrementAndGet() > 0;
+        Object sent = c.onClient(mc -> {
+            Mod.staticCall("util.ServerCommands", "blocker", blocker);
+            try {
+                return Mod.staticCall("util.ServerCommands", "toServer", "zz1205hook");
+            } finally {
+                ((List<?>) Mod.field("util.ServerCommands", "BLOCKERS")).remove(blocker);
+            }
+        });
+        c.check(asked.get() == 1 && Boolean.FALSE.equals(sent), "a blocker was asked " + asked.get() + " time(s), toServer said " + sent);
+
+        @SuppressWarnings("unchecked")
+        Map<String, String> report = c.onClient(mc -> (Map<String, String>) Mod.staticCall("bugreport.ReportSnapshot", "take", "t", "d"));
+        String auto = report.getOrDefault("automation.txt", "<missing>");
+        List<String> labels = new ArrayList<>();
+        for (String line : auto.split("\n")) {
+            int at = line.indexOf(": ");
+            labels.add(at < 0 ? line : line.substring(0, at));
+        }
+        List<String> want = new ArrayList<>(List.of("In a dungeon", "Dungeon floor", "F7/M7 boss phase", "Dungeon run", "Ping measured (ms)",
+                "Server TPS estimate (-1 = unknown)", "Server corrections this session", "Last server correction",
+                "Last server move (blocks)", "Sim active", "Sim run running", "Sim co-op host"));
+        if (Mod.isCheat()) {
+            want.addAll(List.of("Auto Routes running", "Auto Routes room", "Auto Routes last stop", "Auto Routes last completed room",
+                    "AP3 running", "AP3 active node", "AP3 last stop", "Auto Clear", "Blink holding", "Blink Charge active"));
+        }
+        c.check(labels.equals(want), "automation.txt's lines changed: " + labels);
+        c.check(!auto.contains("error reading it"), "an automation.txt line could not be read: " + auto);
+
+        Map<?, ?> switches = (Map<?, ?>) Mod.field("profiles.BlankProfile", "EXTRA_SWITCHES");
+        c.check(switches.containsKey("Auto Trap"), "the blank profile's Auto Trap switch is not registered: " + switches.keySet());
+        if (Mod.isCheat()) {
+            List<Object> keys = new ArrayList<>(((Map<?, ?>) Mod.field("gui.ModuleKeybinds", "EXTRAS")).keySet());
+            keys.remove("StructureScannerTab");
+            c.check(keys.size() >= 3 && keys.subList(0, 3).equals(List.of("ThornTriggerbotTab", "SecretTriggerbotTab", "MapCyclerRun")),
+                    "the folded toggle keys are not registered in their order: " + keys);
+        }
+        c.note("auto hooks: " + got + "; a blocker stopped a mod-sent command; automation.txt " + labels.size() + " lines in order");
+    }
+
+    /** 1205-modules-registry (modsplit-api-1205): a module registered through ModuleContext adds its card, config reload,
+     *  tooltip, blurb, search alias and command, path row, folded keybind, activity and service; unregistering takes them out. */
+    static void modulesRegistry(UiCase c) {
+        if (!Mod.has("modules.Modules")) {
+            c.skipCase("the jar has no module registry (modsplit-api-1205)");
+            return;
+        }
+        final String id = "zz1205test";
+        final String modAlias = "zzmodalias1205";
+        java.util.concurrent.atomic.AtomicInteger loads = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger derived = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicBoolean busy = new java.util.concurrent.atomic.AtomicBoolean(true);
+        java.util.concurrent.atomic.AtomicBoolean key = new java.util.concurrent.atomic.AtomicBoolean();
+        Screen s = c.onClient(mc -> {
+            try {
+                return MenuACases.open(mc);
+            } catch (Exception e) {
+                throw new AssertionError(UiCase.describe(e), e);
+            }
+        });
+        try {
+            int cardsBefore = c.onClient(mc -> (int) MenuACases.leaves().stream()
+                    .filter(t -> t.getClass().getSimpleName().equals("CrosshairTab")).count());
+            c.check(cardsBefore == 1, "expected one Crosshair card before, found " + cardsBefore);
+            boolean aliasBefore = c.onClient(mc -> {
+                setSearch(s, modAlias);
+                return MenuACases.results(s).stream().anyMatch(r -> MenuACases.tabId(r).equals("CrosshairTab"));
+            });
+            c.check(!aliasBefore, "the test alias already finds Crosshair before the module registered");
+            java.util.function.Consumer<Object> body = ctx -> {
+                java.util.function.Supplier<Object> tab = () -> {
+                    try {
+                        return Mod.cls("gui.tab.CrosshairTab").getDeclaredConstructor().newInstance();
+                    } catch (ReflectiveOperationException e) {
+                        throw new AssertionError(e);
+                    }
+                };
+                Mod.call(ctx, "card", "Cosmetics", tab);
+                Mod.call(ctx, "config", (Runnable) loads::incrementAndGet);
+                Mod.call(ctx, "derived", (Runnable) derived::incrementAndGet);
+                Mod.call(ctx, "tooltip", "Zz 1205 Row", "module tooltip text");
+                Mod.call(ctx, "blurb", "ZzTestTab", "module blurb text");
+                Mod.call(ctx, "searchAlias", modAlias, "crosshair");
+                Mod.call(ctx, "searchCommand", "zzmodcmd1205", "CrosshairTab");
+                Mod.call(ctx, "path", "killer560smod-zzmod1205", "misc/zzmod1205");
+                Mod.call(ctx, "keybindExtra", "ZzKey1205", "Zz Key", "Zz Key Toggle",
+                        (java.util.function.BooleanSupplier) key::get, (java.util.function.Consumer<Boolean>) key::set, (Runnable) () -> { });
+                Mod.call(ctx, "activity", "zzact1205", (java.util.function.BooleanSupplier) busy::get, (Runnable) () -> busy.set(false));
+                Mod.call(ctx, "service", Runnable.class, (Runnable) () -> { });
+            };
+            c.check(Boolean.TRUE.equals(c.onClient(mc -> Mod.staticCall("modules.Modules", "add", id, body))), "Modules.add refused the test module");
+            c.check(Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", id)), "present(id) is false after add");
+            c.check(Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", "core")), "present(core) is false");
+            int cardsAfter = c.onClient(mc -> (int) MenuACases.leaves().stream()
+                    .filter(t -> t.getClass().getSimpleName().equals("CrosshairTab")).count());
+            c.check(cardsAfter == 2, "the module's card is not in the menu (Crosshair cards: " + cardsAfter + ")");
+            c.onClient(mc -> {
+                Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
+                return null;
+            });
+            c.check(loads.get() >= 1, "the module's config load did not run on a profile reload");
+            c.check(derived.get() >= 1, "the module's derived refresh did not run on a profile reload");
+            c.check("module tooltip text".equals(Mod.staticCall("gui.SettingTooltips", "describeScoped", null, null, "Zz 1205 Row")),
+                    "the module's tooltip is not found");
+            c.check("module blurb text".equals(Mod.staticCall("modules.Modules", "blurb", "ZzTestTab")), "the module's blurb is not found");
+            boolean aliasAfter = c.onClient(mc -> {
+                setSearch(s, modAlias);
+                return MenuACases.results(s).stream().anyMatch(r -> MenuACases.tabId(r).equals("CrosshairTab"));
+            });
+            c.check(aliasAfter, "searching the module's alias does not list the Crosshair card");
+            c.check("CrosshairTab".equals(Mod.staticCall("gui.SearchCommands", "owner", "zzmodcmd1205", "com.killer560.hub.gui.Zz")),
+                    "the module's command has no owner card");
+            c.check("misc/zzmod1205".equals(Mod.staticCall("util.ModPaths", "folderFor", "killer560smod-zzmod1205-x.json")),
+                    "the module's path row is not used");
+            Object pressed = c.onClient(mc -> Mod.staticCall("gui.ModuleKeybinds", "press", "ZzKey1205"));
+            c.check(Boolean.TRUE.equals(pressed) && key.get(), "the module's keybind extra did not toggle: " + pressed + " " + key.get());
+            c.check(Boolean.TRUE.equals(Mod.staticCall("modules.Activities", "isRunning", "zzact1205")), "the activity is not running");
+            c.check(Boolean.TRUE.equals(Mod.staticCall("modules.Activities", "stop", "zzact1205")) && !busy.get(),
+                    "Activities.stop did not stop the module's activity");
+            c.check(!Boolean.TRUE.equals(Mod.staticCall("modules.Activities", "isRunning", "zzact1205")), "the activity still runs after stop");
+            Object svc = Mod.staticCall("modules.Services", "get", Runnable.class);
+            c.check(svc instanceof java.util.Optional<?> o && o.isPresent(), "the module's service is not provided");
+            c.note("module registry: card, config, derived, tooltip, blurb, alias, command, path, keybind, activity, service all acted");
+        } finally {
+            c.onClient(mc -> Mod.staticCall("modules.Modules", "unregister", id));
+            c.onClient(mc -> Mod.staticCall("gui.ModuleKeybinds", "removeExtra", "ZzKey1205"));
+        }
+        int cardsEnd = c.onClient(mc -> (int) MenuACases.leaves().stream()
+                .filter(t -> t.getClass().getSimpleName().equals("CrosshairTab")).count());
+        c.check(cardsEnd == 1, "the module's card stayed after unregister (" + cardsEnd + ")");
+        c.check(Mod.staticCall("gui.SettingTooltips", "describeScoped", null, null, "Zz 1205 Row") == null, "the tooltip stayed after unregister");
+        c.check(!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", id)), "present(id) stayed true after unregister");
+        c.check(!Boolean.TRUE.equals(Mod.staticCall("modules.Activities", "isRunning", "zzact1205")), "the activity stayed after unregister");
+        c.check(!(Mod.staticCall("modules.Services", "get", Runnable.class) instanceof java.util.Optional<?> o && o.isPresent()),
+                "the service stayed after unregister");
     }
 
     /**
