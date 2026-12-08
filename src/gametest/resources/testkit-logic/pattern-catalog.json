@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T16:52:14",
- "modSource": "lane-magebeam-fragments",
- "modGitSha": "27ed02dff69329dd237fdabbab8e0a821b4b08a0",
+ "generatedAt": "2026-12-08T16:44:13",
+ "modSource": "lane-autom5-1208",
+ "modGitSha": "d61bf04f949585e6fc6753a8fed1c91cbb714425",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
