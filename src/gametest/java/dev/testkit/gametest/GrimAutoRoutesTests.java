@@ -409,13 +409,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             // breakerburst-1202: one look for the whole list, already in the landing's teleport answer; his likely actions too.
             // His right click has its own name: RotationPlace on origin too, owned by heldclick-1202 (as 1201-heldclick-fall-useclick).
-            s.testExpectingFlags("62-argrim-1202-burstlooks", c -> caseBurstLooks(c, null, false));
-            s.testExpectingFlags("62-argrim-1202-heldclick-burst-useclick", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
-            s.testExpectingFlags("62-argrim-1202-burstlooks-same-attack", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
-            s.testExpectingFlags("62-argrim-1202-burstlooks-same-swap", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
-            s.testExpectingFlags("62-argrim-1202-burstlooks-same-open_click", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
-            s.testExpectingFlags("62-argrim-1202-burstlooks-same-tp", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.TP, false));
-            s.testExpectingFlags("62-argrim-1202-burstlooks-same-again", c -> caseBurstLooks(c, null, true));
+            s.testExpectingFlags("62-argrim-1202-burstlooks", c -> caseBurstLooks(c, null, false, false));
+            s.testExpectingFlags("62-argrim-1202-heldclick-burst-useclick", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, false));
+            s.testExpectingFlags("62-argrim-1202-burstlooks-same-attack", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, false));
+            s.testExpectingFlags("62-argrim-1202-burstlooks-same-swap", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.SWAP, false, false));
+            s.testExpectingFlags("62-argrim-1202-burstlooks-same-open_click", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, false));
+            s.testExpectingFlags("62-argrim-1202-burstlooks-same-tp", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.TP, false, false));
+            s.testExpectingFlags("62-argrim-1202-burstlooks-same-again", c -> caseBurstLooks(c, null, true, false));
+            // breakerburst-onetick-1202: One Tick Breaker ON (killer560 12-02): default Grim silent, experimental MultiBreak* and
+            // RotationBreak only; the printed line says how many blocks the server left standing.
+            s.testExpectingFlags("62-argrim-1202-onetick", c -> caseBurstLooks(c, null, false, true));
+            s.testExpectingFlags("62-argrim-1202-onetick-same-use", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, true));
+            s.testExpectingFlags("62-argrim-1202-onetick-same-attack", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, true));
+            s.testExpectingFlags("62-argrim-1202-onetick-same-swap", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.SWAP, false, true));
+            s.testExpectingFlags("62-argrim-1202-onetick-same-open_click", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, true));
+            s.testExpectingFlags("62-argrim-1202-onetick-same-tp", c -> caseBurstLooks(c, dev.testkit.gametest.SameTick.Act.TP, false, true));
+            s.testExpectingFlags("62-argrim-1202-onetick-same-again", c -> caseBurstLooks(c, null, true, true));
             // la-digwindow-1126: DigWindow on a breaker node; with Burst the second block a tick is the owner's burst, no WARN.
             s.test("62-argrim-1126-digwindow", c -> caseDigWindow(c, false));
             s.testExpectingFlags("62-argrim-1126-digwindow-burst", c -> caseDigWindow(c, true));
@@ -3895,17 +3904,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /**
      * 62-argrim-1202-burstlooks* (breakerburst-1202): a route etherwarp lands on a Burst breaker node of eleven snow blocks
      * (killer560's own list) and the landing's teleport answer carries the look that strikes nine of them, the most any
-     * look does (an exact 45 degree ray only grazes the other two); on the wire those nine digs go in one server tick. {@code act} puts his own action into every tick from the node's fire on; {@code again} runs
+     * look does (an exact 45 degree ray only grazes the other two); on the wire those nine digs go in one server tick. {@code oneTick}: One Tick Breaker ON (no look, no turn). {@code act} puts his own action into every tick from the node's fire on; {@code again} runs
      * the route a second time straight after. Default GrimAC must stay silent; experimental may say MultiBreak* only.
      */
-    private static void caseBurstLooks(Session c, dev.testkit.gametest.SameTick.Act act, boolean again) {
+    private static void caseBurstLooks(Session c, dev.testkit.gametest.SameTick.Act act, boolean again, boolean oneTick) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
         Object ar = ModUnderTest.config(AR_CONFIG);
         String styleClass = AR_CONFIG + "$BreakStyle";
-        // ATTACK: a list over him (his #6), which leaves his crosshair open.
-        boolean over = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+        // One Tick Breaker: a list no single look strikes (his #6, two looks), so it digs blocks his look never meets.
+        // ATTACK: a list over him, which leaves his crosshair open.
+        boolean over = oneTick || act == dev.testkit.gametest.SameTick.Act.ATTACK;
         int[][] list = over ? new int[][]{{0, 2, -1}, {0, 3, -1}, {0, 4, -1}, {0, 5, -1}, {0, 5, -2}, {-1, 4, -1}, {-2, 3, -1}, {-2, 4, -1}}
                 : new int[][]{{0, 0, 1}, {-1, 0, 1}, {-2, 0, 2}, {-2, 0, 1}, {-1, 1, 1}, {-2, 1, 2}, {-2, 1, 1}, {-1, 1, 2},
                 {-2, 1, 3}, {-2, 0, 3}, {-1, 0, 2}};
@@ -3923,6 +3933,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         try {
             ctx.runOnClient(mc -> ModUnderTest.call(ar, "setBreakStyle", new Class<?>[]{ModUnderTest.enumValue(styleClass, "BURST").getClass()},
                     new Object[]{ModUnderTest.enumValue(styleClass, "BURST")}));
+            ctx.runOnClient(mc -> ModUnderTest.setIfPresent(ar, "setBreakOneTick", oneTick));
             warmDig(ctx);
             ctx.runOnClient(mc -> {
                 Object frame = ModUnderTest.staticCall(FRAME, "current");
@@ -3933,9 +3944,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             JsonObject br = node("DUNGEON_BREAKER", 12, 14, 0f, 0f);
             br.add("blocks", blocks);
             // USE / SWAP / OPEN_CLICK / TP: run again (another swap phase) until one server tick carried his action AND a dig.
-            boolean share = act != null && act != dev.testkit.gametest.SameTick.Act.ATTACK;
+            // One Tick + his menu click: the click is HELD while the route's etherwarp sneak is at the server (InventoryWalkFeature.holdsMenuPackets,
+            // GrimAC MultiActionsC/D), so it never shares a tick with the dig; it must go out held, in the tick right after the feature's.
+            boolean apart = oneTick && act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK;
+            boolean share = act != null && act != dev.testkit.gametest.SameTick.Act.ATTACK && !apart;
             boolean shared = false;
-            for (int run = 1; run <= (share ? 6 : again ? 2 : 1) && !shared; run++) {
+            for (int run = 1; run <= (share ? 6 : apart ? 3 : again ? 2 : 1) && !shared; run++) {
+                long heldBefore = apart ? ctx.computeOnClient(mc -> ((Number) ModUnderTest.staticCall(
+                        "com.killer560.hub.invwalk.InventoryWalkFeature", "clicksHeld")).longValue()) : 0;
                 setBlocks(ctx, put);
                 writeRoute(ctx, List.of(ew(12, fromZ, 12, 14, true), br));
                 int answers = burstAnswerTurns(ctx);
@@ -3966,6 +3982,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         ctx.waitTick();
                     }
                 }
+                // Whether the server took the digs: what still stands 8 ticks after the first one, before any re-dig settles.
+                boolean first = waitFor(ctx, 60, () -> logHas(m, "Breaker dig sent"));
+                ctx.waitTicks(8);
+                long early = put.keySet().stream().filter(b -> !blockAir(ctx, b[0], b[1], b[2])).count();
                 boolean gone = waitFor(ctx, 120, () -> {
                     for (int[] b : put.keySet()) {
                         if (!blockAir(ctx, b[0], b[1], b[2])) {
@@ -3992,7 +4012,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 int most = per.values().stream().mapToInt(java.util.Set::size).max().orElse(0);
                 int turns = burstAnswerTurns(ctx) - answers;
                 println(c.name() + " run " + run + ": act " + act + ", " + dug.size() + " block(s) dug, most in one server tick " + most
-                        + ", server ticks " + per.keySet() + ", looks inside the landing's answer " + turns + ", gone " + gone
+                        + ", first dig " + first + ", standing 8 ticks after it " + early + ", at the end "
+                        + put.keySet().stream().filter(b -> !blockAir(ctx, b[0], b[1], b[2])).count() + ", server ticks " + per.keySet() + ", looks inside the landing's answer " + turns + ", gone " + gone
                         + ", experimental " + exp + (st == null ? "" : ", same-tick " + st.report()));
                 if (dug.isEmpty()) {
                     bad.add("run " + run + ": the breaker node never dug");
@@ -4001,13 +4022,23 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     bad.add("run " + run + ": not all blocks broke");
                 }
                 // His own actions may move the look; the plain runs must be the one-tick burst.
-                if (act == null && (most < 9 || turns != 1)) {
+                if (act == null && (most < (oneTick ? list.length : 9) || turns != (oneTick ? 0 : 1))) {
                     bad.add("run " + run + ": " + most + " of " + list.length + " blocks in one server tick, " + turns
-                            + " landing answer look(s), want 9 and 1");
+                            + " landing answer look(s), want " + (oneTick ? list.length : 9) + " and " + (oneTick ? 0 : 1));
                 }
                 shared = share && st.both() > 0;
+                if (apart) {
+                    long held = ctx.computeOnClient(mc -> ((Number) ModUnderTest.staticCall(
+                            "com.killer560.hub.invwalk.InventoryWalkFeature", "clicksHeld")).longValue()) - heldBefore;
+                    // Experimental Grim refuses the burst and the node digs again every other tick, so his flushed click can share one of those
+                    // ticks (only MultiBreak/RotationBreak flag, the One Tick exception); the single default burst must stay apart.
+                    if (st.done() < 3 || held < 1 || (!exp && st.both() != 0) || st.playerRightAfterFeature() < 1) {
+                        bad.add("run " + run + ": want 3 or more clicks of his, each held by the mod (held " + held
+                                + ") and none in the dig's tick, one in the tick right after it (" + st.report() + ")");
+                    }
+                }
                 // An attack and a dig never share a tick: the dig waits for his click (One Tick: all gone on the landing tick).
-                if (act == dev.testkit.gametest.SameTick.Act.ATTACK && !logHas(m, "DUNGEON_BREAKER: his left click goes this tick")) {
+                if (act == dev.testkit.gametest.SameTick.Act.ATTACK && !oneTick && !logHas(m, "DUNGEON_BREAKER: his left click goes this tick")) {
                     bad.add("run " + run + ": his click never met a pending dig (nothing tested)");
                 }
                 if (st != null && st.done() == 0) {
@@ -4024,7 +4055,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             for (String f : flags) {
                 println("    " + f);
             }
-            if (exp ? !flags.stream().allMatch(f -> f.contains("MultiBreak")) : !flags.isEmpty()) {
+            if (exp ? !flags.stream().allMatch(f -> f.contains("MultiBreak") || oneTick && f.contains("RotationBreak")) : !flags.isEmpty()) {
                 bad.add("GrimAC drew " + flags);
             }
             check(bad.isEmpty(), String.join("; ", bad));
@@ -4033,6 +4064,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 dev.testkit.gametest.SameTick s3 = st;
                 ctx.runOnClient(mc -> s3.close());
             }
+            ctx.runOnClient(mc -> ModUnderTest.setIfPresent(ar, "setBreakOneTick", false));
             ctx.runOnClient(mc -> ModUnderTest.call(ar, "setBreakStyle", new Class<?>[]{ModUnderTest.enumValue(styleClass, "BURST").getClass()},
                     new Object[]{ModUnderTest.enumValue(styleClass, "BREAKER_AURA")}));
             c.server().command("kill @e[tag=sametick]");
