@@ -6000,37 +6000,32 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         long m = LogTap.mark();
         boolean calibrate = "calibrate".equals(tag);
         startSampling(ctx);
-        warpOnto(ctx, 6.5, 10.5, 6, 6);
-        // His own hand warp onto the start node is over; the gate and the wire start with the route.
-        ctx.runOnClient(mc -> {
+        // The route fires in the tick his hand warp lands, so the gate and the wire go up before the hand's use: the hand's own
+        // answer passes, everything after it (the route's hop) is held and counted.
+        warpOnto(ctx, 6.5, 10.5, 6, 6, () -> {
             dev.testkit.harness.WireCapture.start();
-            dev.testkit.harness.AnswerGate.install();
+            dev.testkit.harness.AnswerGate.install(1);
             if (releaseOnUse > 0) {
                 dev.testkit.harness.AnswerGate.releaseOnUse(releaseOnUse);
             }
+            if (releaseAfterTick >= 0) {
+                dev.testkit.harness.AnswerGate.releaseAfterFirstUse(releaseAfterTick);
+            }
         });
-        int first = -1;
-        int second = -1;
         int released = -1;
-        for (int t = 0; t < 120 && (second < 0 || t < second + 12); t++) {
+        int secondAt = -1;
+        for (int t = 0; t < 120 && (secondAt < 0 || t < secondAt + 12); t++) {
             ctx.waitTicks(1);
-            int uses = ctx.computeOnClient(mc -> dev.testkit.harness.AnswerGate.uses());
-            if (first < 0 && uses >= 1) {
-                first = t;
-            }
-            if (second < 0 && uses >= 2) {
-                second = t;
-            }
-            if (calibrate) {
-                if (second >= 0 && released < 0) {
+            if (secondAt < 0 && ctx.computeOnClient(mc -> dev.testkit.harness.AnswerGate.useTick(1)) >= 0) {
+                secondAt = t;
+                if (calibrate) {
                     released = t;
                     ctx.runOnClient(mc -> dev.testkit.harness.AnswerGate.release());
                 }
-            } else if (releaseAfterTick >= 0 && first >= 0 && released < 0 && t == first + releaseAfterTick) {
-                released = t;
-                ctx.runOnClient(mc -> dev.testkit.harness.AnswerGate.release());
             }
         }
+        int first = ctx.computeOnClient(mc -> dev.testkit.harness.AnswerGate.useTick(0));
+        int second = ctx.computeOnClient(mc -> dev.testkit.harness.AnswerGate.useTick(1));
         ctx.runOnClient(mc -> dev.testkit.harness.AnswerGate.release());
         Vec3 landed = waitLanded(ctx, to[0], to[1], 60);
         ctx.waitTicks(15);
@@ -6040,10 +6035,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             return l;
         });
         List<Sample> smp = stopSampling(ctx);
-        int uses = (int) wire.stream().filter(x -> x.type().equals("minecraft:use_item")).count();
-        int serverWarps = delta(before, "etherwarps");
-        long useNs = wire.stream().filter(x -> x.type().equals("minecraft:use_item")).skip(1).mapToLong(
-                dev.testkit.harness.WireCapture.Sent::nanos).findFirst().orElse(0L);
+        long gateAt = dev.testkit.harness.AnswerGate.passedNanos();
+        List<dev.testkit.harness.WireCapture.Sent> routeUses = wire.stream()
+                .filter(x -> x.type().equals("minecraft:use_item") && x.nanos() >= gateAt).toList();
+        int uses = routeUses.size();
+        int serverWarps = delta(before, "etherwarps") - 1;
+        long useNs = routeUses.stream().skip(1).mapToLong(dev.testkit.harness.WireCapture.Sent::nanos).findFirst().orElse(0L);
         long acceptMs = wire.stream().filter(x -> x.type().equals("minecraft:accept_teleportation") && x.nanos() >= useNs)
                 .mapToLong(x -> (x.nanos() - useNs) / 1_000_000L).findFirst().orElse(-1L);
         String line = String.format(Locale.ROOT, "late answer %s: first use tick %d, resend tick %d, released %d; %d use(s) on the "
@@ -6058,7 +6055,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         check(first >= 0, tag + ": the route never warped");
         check(landed != null, tag + ": he did not end on the hop's block (at " + relPos(ctx) + ")");
-        check(serverWarps == 1, tag + ": the server made " + serverWarps + " etherwarps, expected exactly 1 (a double warp)");
+        check(serverWarps == 1, tag + ": the route made " + serverWarps + " etherwarps, expected exactly 1 (a double warp)");
         if (tag.equals("before") || tag.equals("samefirst")) {
             check(uses == 1, tag + ": the mod resent a warp although its answer had come in (" + uses + " uses)");
         } else {
@@ -6205,6 +6202,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(waitFor(ctx, 200, () -> LogTap.since(m).stream().filter(l -> l.contains(third)).count() >= 3),
                         tag + ": premise: the route never sent its third warp");
                 if ("stall".equals(twist)) {
+                    // The 2 s freeze hands the server 40 queued client ticks at once: that burst draws TimerLimit whatever the mod
+                    // does (a real stall delivers the same burst). Only a TimerLimit stamped within 2 s of the release is accepted.
+                    Scenario.acceptedFlag = l -> l.contains("TimerLimit") && stampNearSpikeRelease(l);
                     ctx.runOnClient(mc -> dev.testkit.harness.LagSpike.start(2000L));
                     ctx.waitTicks(46);
                     Vec3 to = relFeet(ctx, pts[1][0] + 0.5, pts[1][1] + 0.5);
@@ -14673,6 +14673,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * exactly where it was written - walking in fires it from the ring's edge, which on a long warp is a block short.
      */
     private static void warpOnto(ClientGameTestContext ctx, double sx, double sz, int tx, int tz) {
+        warpOnto(ctx, sx, sz, tx, tz, null);
+    }
+
+    /** {@code beforeUse} runs on the client right before the use key is pressed. */
+    private static void warpOnto(ClientGameTestContext ctx, double sx, double sz, int tx, int tz, Runnable beforeUse) {
         int fx = (int) Math.floor(sx);
         int fz = (int) Math.floor(sz);
         tpRel(ctx, sx, sz, relYawTo(fx, fz, tx, tz), pitchTo(fx, fz, tx, tz));
@@ -14680,10 +14685,28 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.getInput().holdKey(o -> o.keyShift);
         try {
             ctx.waitTicks(4);
+            if (beforeUse != null) {
+                ctx.runOnClient(mc -> beforeUse.run());
+            }
             ctx.getInput().pressKey(o -> o.keyUse);
             waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
         } finally {
             ctx.getInput().releaseKey(o -> o.keyShift);
+        }
+    }
+
+    private static boolean stampNearSpikeRelease(String line) {
+        int open = line.indexOf('[');
+        long rel = dev.testkit.harness.LagSpike.releasedAt();
+        if (open < 0 || line.length() < open + 9 || rel <= 0) {
+            return false;
+        }
+        try {
+            java.time.LocalTime at = java.time.LocalTime.parse(line.substring(open + 1, open + 9));
+            java.time.LocalTime released = java.time.Instant.ofEpochMilli(rel).atZone(java.time.ZoneId.systemDefault()).toLocalTime();
+            return Math.abs(java.time.Duration.between(released, at).toSeconds()) <= 2;
+        } catch (java.time.format.DateTimeParseException e) {
+            return false;
         }
     }
 

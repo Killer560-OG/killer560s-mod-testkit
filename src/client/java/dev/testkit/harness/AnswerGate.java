@@ -12,6 +12,8 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+
 import java.util.ArrayDeque;
 
 /**
@@ -31,16 +33,46 @@ public final class AnswerGate {
     private static volatile int held;
     private static volatile boolean holding;
     private static volatile ChannelHandlerContext ctxRef;
+    private static volatile int tick;
+    private static volatile int pass;
+    private static volatile int releaseAfter = -1;
+    private static volatile long passedNanos;
+    private static final int[] USE_TICK = {-1, -1};
+    private static boolean ticking;
 
     private AnswerGate() {
     }
 
     /** Starts holding teleport answers and counting uses from zero. */
     public static void install() {
+        install(0);
+    }
+
+    /**
+     * Like {@link #install()}, but the first {@code passFirst} answers go through (a hand warp's own landing) and the
+     * use count, use ticks and {@link #passedNanos()} start from the moment the last of them passes, so the route that
+     * fires on that landing is gated from its first use.
+     */
+    public static void install(int passFirst) {
         uses = 0;
         held = 0;
         releaseOnUse = -1;
+        releaseAfter = -1;
+        pass = passFirst;
+        passedNanos = 0L;
+        USE_TICK[0] = -1;
+        USE_TICK[1] = -1;
         holding = true;
+        if (!ticking) {
+            ticking = true;
+            ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+                int f = USE_TICK[0];
+                if (holding && releaseAfter >= 0 && f >= 0 && tick == f + releaseAfter) {
+                    release();
+                }
+                tick++;
+            });
+        }
         Channel ch = channel();
         if (ch != null && ch.pipeline().get(NAME) == null) {
             ch.pipeline().addBefore(BEFORE, NAME, new Gate());
@@ -62,6 +94,20 @@ public final class AnswerGate {
     /** Releases when the client sends its {@code n}th use_item since {@link #install()}. */
     public static void releaseOnUse(int n) {
         releaseOnUse = n;
+    }
+
+    /** Lets the held answers in at the end of the client tick {@code n} ticks after the first use (processed at the start of the next). */
+    public static void releaseAfterFirstUse(int n) {
+        releaseAfter = n;
+    }
+
+    /** Client tick numbers of the first and second use_item since the gate started, -1 until they go out. */
+    public static int useTick(int index) {
+        return USE_TICK[index];
+    }
+
+    public static long passedNanos() {
+        return passedNanos;
     }
 
     public static int uses() {
@@ -91,6 +137,9 @@ public final class AnswerGate {
     public static void onOutbound(Packet<?> packet) {
         if (packet instanceof ServerboundUseItemPacket && holding) {
             int n = ++uses;
+            if (n <= 2) {
+                USE_TICK[n - 1] = tick;
+            }
             if (n == releaseOnUse) {
                 release();
             }
@@ -112,6 +161,16 @@ public final class AnswerGate {
 
         @Override
         public void channelRead(ChannelHandlerContext ctx, Object msg) {
+            if (holding && msg instanceof ClientboundPlayerPositionPacket && pass > 0) {
+                if (--pass == 0) {
+                    uses = 0;
+                    USE_TICK[0] = -1;
+                    USE_TICK[1] = -1;
+                    passedNanos = System.nanoTime();
+                }
+                ctx.fireChannelRead(msg);
+                return;
+            }
             if (holding && msg instanceof ClientboundPlayerPositionPacket) {
                 queue.addLast(msg);
                 held++;
