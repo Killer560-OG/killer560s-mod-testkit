@@ -30,6 +30,20 @@ public class ZpewUncrouch1208Tests implements FabricClientGameTest {
             Scenario.skipped("1208-zpew-uncrouch-camera", "Zero Ping Etherwarp is cheat-only");
             return;
         }
+        AssertionError first = null;
+        for (Runnable r : new Runnable[]{() -> camera(ctx), () -> sameTick(ctx)}) {
+            try {
+                r.run();
+            } catch (AssertionError e) {
+                first = first == null ? e : first;
+            }
+        }
+        if (first != null) {
+            throw first;
+        }
+    }
+
+    private static void camera(ClientGameTestContext ctx) {
         Scenario.run(ctx, "1208-zpew-uncrouch-camera", (server, scenario) -> buildStations(server,
                 List.of(new Station("zpuc", 4, List.of(sb(X0 + 12, Y, Z0, "stone")), null, 0, 0, true, ""))), (server, scenario) -> {
             Hx hx = null;
@@ -103,6 +117,59 @@ public class ZpewUncrouch1208Tests implements FabricClientGameTest {
                 tearDown(ctx, hx);
             }
             check(problems.isEmpty(), "uncrouch camera: " + problems);
+        });
+    }
+
+    /**
+     * 1208-zpew-uncrouch-sametick: the use, the crouch release and a hotbar swap to a second etherwarp item all land in
+     * one client tick. The wire must carry the use_item, the crouch change and the set_carried_item in that tick, the warp
+     * must still be predicted and answered, and the anticheat summary must show no flag (default and experimental Grim).
+     */
+    private static void sameTick(ClientGameTestContext ctx) {
+        Scenario.run(ctx, "1208-zpew-uncrouch-sametick", (server, scenario) -> buildStations(server,
+                List.of(new Station("zpus", 4, List.of(sb(X0 + 12, Y, Z0, "stone")), null, 0, 0, true, ""))), (server, scenario) -> {
+            Hx hx = null;
+            try {
+                hx = setUp(ctx, 4);
+                hx.give(1, aotv(4));
+                String who = name(ctx);
+                latency(ctx, 0);
+                java.util.Map<Long, java.util.List<String>> byTick = java.util.Collections.synchronizedMap(new java.util.TreeMap<>());
+                long p0 = num(ctx, "predictions");
+                int pos0 = POSITIONS.get();
+                ctx.getInput().holdKey(o -> o.keyShift);
+                tpTo(ctx, server, who, X0 + 0.5, Y, Z0 + 0.5, true);
+                ctx.waitTicks(10);
+                ctx.runOnClient(mc -> dev.testkit.harness.PacketTrace.tap = p -> {
+                    if (mc.level != null) {
+                        byTick.computeIfAbsent(mc.level.getGameTime(), k -> new java.util.ArrayList<>())
+                                .add(p.type().id().getPath());
+                    }
+                });
+                Runnable fire = pressAt(ctx, new Vec3(X0 + 12.5, Y + 1, Z0 + 0.5));
+                ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(1));
+                ctx.getInput().releaseKey(o -> o.keyShift);
+                fire.run();
+                ctx.waitTicks(25);
+                ctx.runOnClient(mc -> dev.testkit.harness.PacketTrace.tap = null);
+                long preds = num(ctx, "predictions") - p0;
+                int positions = POSITIONS.get() - pos0;
+                String all = byTick.toString();
+                scenario.log("uncrouch sametick predictions=" + preds + " serverPositions=" + positions + " wire=" + all);
+                boolean sameTick = false;
+                for (java.util.List<String> ids : byTick.values()) {
+                    boolean use = ids.contains("use_item");
+                    boolean carried = ids.contains("set_carried_item");
+                    boolean crouch = ids.contains("player_input") || ids.contains("player_command");
+                    sameTick |= use && carried && crouch;
+                }
+                check(sameTick, "use_item, set_carried_item and the crouch change never went out in one tick: " + all);
+                check(preds >= 1, "no warp was predicted (nothing tested): " + all);
+                check(positions >= 1, "the server never teleported him (nothing tested): " + all);
+            } finally {
+                ctx.runOnClient(mc -> dev.testkit.harness.PacketTrace.tap = null);
+                tearDown(ctx, hx);
+            }
         });
     }
 }
