@@ -59,6 +59,8 @@ public class SimKeyRoomTests implements FabricClientGameTest {
     private static final String AUTO_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
     private static final String KEY_ROOMS = "com.killer560.hub.autoclear.KeyRooms";
     private static final int CASE_TICKS = 3600;
+    /** The last phase: the key room handed over (clearRoom, as Auto Secret and Autopilot do) instead of a whole clear. */
+    private static boolean handover;
 
     /** The rooms of one case: the leaf behind the wither door, the key room in front of it, an unguarded one. */
     record Setup(String leaf, String key, String other, int door) {
@@ -97,12 +99,21 @@ public class SimKeyRoomTests implements FabricClientGameTest {
         try {
             withRetry(ctx, failures, "control", false);
             withRetry(ctx, failures, "keyroom", true);
+            handover = true;
+            withRetry(ctx, failures, "handover", true);
+            // The key lying 6 blocks off (Auto Clear sees it first), against the one above where the sim drops it under him
+            // and the pickup line comes the same tick.
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "dropFarForTest", new Class<?>[]{double.class},
+                    new Object[]{6.0}));
+            withRetry(ctx, failures, "handover-far", true);
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(KEY_ROOMS, "testSetEnabled", new Class<?>[]{boolean.class},
                     new Object[]{true}));
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "dropFarForTest", new Class<?>[]{double.class},
+                    new Object[]{0.0}));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "disarm"));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
                     new Object[]{true}));
@@ -268,13 +279,34 @@ public class SimKeyRoomTests implements FabricClientGameTest {
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
         long mark = LogTap.mark();
         PacketWatch.start();
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "start"));
+        if (handover) {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "clearRoom", new Class<?>[]{String.class, Runnable.class,
+                    java.util.function.Consumer.class}, new Object[]{setup.key(), (Runnable) () -> { },
+                    (java.util.function.Consumer<String>) why -> { }}));
+        } else {
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "start"));
+        }
+        int pickedAt = -1;
+        int leftAt = -1;
         boolean finished = false;
         int ticks = 0;
         int waitingSince = -1;
         for (int t = 0; t < CASE_TICKS; t++) {
             ctx.waitTicks(1);
             ticks = t + 1;
+            if (handover) {
+                for (String l : LogTap.since(mark)) {
+                    if (pickedAt < 0 && l.contains("[AutoClear] key: Wither Key #") && l.contains("picked up")) {
+                        pickedAt = t;
+                    }
+                    if (leftAt < 0 && l.contains("[AutoClear] " + setup.key() + ": every starred mob seen here is dead")) {
+                        leftAt = t;
+                    }
+                }
+                if (leftAt >= 0) {
+                    break;
+                }
+            }
             if (!(Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall(AUTO, "isBusy"))) {
                 finished = true;
                 break;
@@ -298,6 +330,16 @@ public class SimKeyRoomTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
         }
         PacketWatch.stop();
+        if (handover) {
+            println("handover: key picked up at tick " + pickedAt + ", room left at tick " + leftAt);
+            if (pickedAt < 0) {
+                failures.add("handover: Auto Clear never logged the Wither Key pickup (nothing ran)");
+            } else if (leftAt < 0 || leftAt - pickedAt > 1) {
+                failures.add("handover: the key room was not left on the pickup tick or the next (pickup " + pickedAt
+                        + ", left " + leftAt + ") - it waited for the map's clear");
+            }
+            return;
+        }
         int uses = PacketWatch.itemUses();
         int interacts = PacketWatch.entityInteracts();
         int walkIns = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(AUTO, "keyRoomWalkIns")) - walkIns0;
