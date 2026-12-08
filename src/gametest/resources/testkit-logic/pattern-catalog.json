@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-07T19:18:30",
- "modSource": "lane-zeroping-1205-t6",
- "modGitSha": "e88953c4051260bc60c9a74df155aa44c60c639a",
+ "generatedAt": "2026-12-07T20:13:11",
+ "modSource": "lane-keyroom-262-1207",
+ "modGitSha": "5a1b0dbd262d0678bb5915202d950984cdec85b0",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
