@@ -161,6 +161,162 @@ public final class SimWaterRecover1129Tests {
         }
     }
 
+    /**
+     * 93-solve-waterboard-stray1208 (mod wbfail-1208): the case plays the player (auto off) on board 1 / 014. It clicks
+     * the first planned lever (counted), clicks it again at once (an extra click: not counted, the plan must ask for that
+     * lever back first), clicks it back (counted, plan goes on), opens the water and then clicks nothing: the soonest timed
+     * click goes overdue, and the solver must call the board lost and start the reset instead of sitting on "CLICK ME".
+     */
+    public static final class Stray extends SimPuzzleSolveTests.Base {
+        public Stray() {
+            super(spec("waterboard-stray1208", 90));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new Extra(1, 0) {
+                private static final String AUTO = "com.killer560.hub.autopuzzles.AutoWater";
+                int step;
+                int at;
+                int base;
+                int serial0;
+                Object lever;
+                Object water;
+                String bad;
+                boolean done;
+
+                @Override
+                boolean autoOff() {
+                    return true;
+                }
+
+                @Override
+                boolean failExpected() {
+                    return true;
+                }
+
+                @Override
+                boolean endsWhenSatisfied() {
+                    return true;
+                }
+
+                @Override
+                boolean satisfied() {
+                    return done;
+                }
+
+                private Object next(ClientGameTestContext ctx) {
+                    return ctx.computeOnClient(mc -> ModUnderTest.staticCall(SOLVER, "nextClick"));
+                }
+
+                private void goTo(ClientGameTestContext ctx, Object click) {
+                    Object pos = ModUnderTest.call(click, "pos", new Class<?>[0], new Object[0]);
+                    var p = (net.minecraft.core.BlockPos) pos;
+                    SimPuzzleRoundTests.serverTeleport(ctx, p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+                }
+
+                /** One click as the player makes it; false while the click gate holds it. */
+                private boolean click(ClientGameTestContext ctx, Object click) {
+                    Object pos = ModUnderTest.call(click, "pos", new Class<?>[0], new Object[0]);
+                    return ctx.computeOnClient(mc -> Boolean.TRUE.equals(ModUnderTest.staticCall(AUTO, "leverClickForTest",
+                            new Class<?>[]{net.minecraft.core.BlockPos.class}, new Object[]{pos})));
+                }
+
+                private void fail(String why) {
+                    if (bad == null) bad = why;
+                    done = true;
+                }
+
+                @Override
+                void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+                    if (done) return;
+                    switch (step) {
+                        case 0 -> {
+                            Object first = t >= 40 ? next(ctx) : null;
+                            if (first == null) return;
+                            lever = first;
+                            serial0 = (Integer) ctx.computeOnClient(mc -> ModUnderTest.staticCall(SOLVER, "recoverySerial"));
+                            goTo(ctx, first);
+                            step = 1;
+                            at = t;
+                        }
+                        case 1 -> {
+                            if (t < at + 15) return;
+                            int before = counted(ctx);
+                            if (!click(ctx, lever)) return;
+                            base = before;
+                            step = 2;
+                            at = t;
+                        }
+                        case 2 -> {
+                            if (t < at + 6) return;
+                            if (counted(ctx) != base + 1) fail("the planned first click was not counted (" + counted(ctx) + ")");
+                            else if (click(ctx, lever)) {
+                                step = 3;
+                                at = t;
+                            }
+                        }
+                        case 3 -> {
+                            if (t < at + 6) return;
+                            Object n = next(ctx);
+                            Object pos = ModUnderTest.call(lever, "pos", new Class<?>[0], new Object[0]);
+                            if (counted(ctx) != base + 1) fail("the extra click was counted as a planned one");
+                            else if (!logged("off the plan")) fail("the solver never named the extra click");
+                            else if (n == null || !pos.equals(ModUnderTest.call(n, "pos", new Class<?>[0], new Object[0]))
+                                    || !Double.valueOf(0.0).equals(ModUnderTest.call(n, "time", new Class<?>[0], new Object[0]))) {
+                                fail("the next step is not the lever to click back (" + n + ")");
+                            } else if (click(ctx, lever)) {
+                                step = 4;
+                                at = t;
+                            }
+                        }
+                        case 4 -> {
+                            if (t < at + 6) return;
+                            if (counted(ctx) != base + 2) fail("the click back was not counted (" + counted(ctx) + ")");
+                            else if (Boolean.TRUE.equals(ModUnderTest.call(lever, "water", new Class<?>[0], new Object[0]))) {
+                                step = 6;
+                                at = t;
+                            } else {
+                                water = ctx.computeOnClient(mc -> {
+                                    for (Object c : (java.util.List<?>) ModUnderTest.staticCall(SOLVER, "upcomingClicks")) {
+                                        if (Boolean.TRUE.equals(ModUnderTest.call(c, "water", new Class<?>[0], new Object[0]))) return c;
+                                    }
+                                    return null;
+                                });
+                                if (water == null) fail("no water lever left to open");
+                                else {
+                                    goTo(ctx, water);
+                                    step = 5;
+                                    at = t;
+                                }
+                            }
+                        }
+                        case 5 -> {
+                            if (t < at + 15 || !click(ctx, water)) return;
+                            step = 6;
+                            at = t;
+                        }
+                        case 6 -> {
+                            int serial = (Integer) ctx.computeOnClient(mc -> ModUnderTest.staticCall(SOLVER, "recoverySerial"));
+                            if (serial > serial0) {
+                                if (!logged("lever was") || !logged("late")) fail("the reset did not name the late click");
+                                done = true;
+                            } else if (t > at + 700) {
+                                fail("no timed click was called late in 700 ticks: the board sat on its old plan");
+                            }
+                        }
+                        default -> { }
+                    }
+                }
+
+                @Override
+                String check(ClientGameTestContext ctx, int solvedAt, int resets) {
+                    return bad;
+                }
+            };
+        }
+    }
+
     /** Forces board 1 / 014 and spoils the first {@code spoil} runs; {@link #check} judges with the resets seen. */
     private abstract static class Extra extends SolveExtra {
         private final int board;
