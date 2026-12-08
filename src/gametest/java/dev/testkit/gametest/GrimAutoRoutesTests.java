@@ -6010,7 +6010,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(d >= 2, when + ": premise: the mod never resent the held-back hop (resend after " + d + " tick(s))");
             switch (when) {
                 case "before" -> lateRun(c, ctx, pts, to, when, d - 2, -1);
-                case "samefirst" -> lateRun(c, ctx, pts, to, when, d, -1);
+                case "samefirst" -> lateRun(c, ctx, pts, to, when, d - 1, -1);
                 case "sameafter" -> lateRun(c, ctx, pts, to, when, -1, 2);
                 default -> lateRun(c, ctx, pts, to, when, d, -1);
             }
@@ -6056,11 +6056,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 dev.testkit.harness.AnswerGate.releaseOnUse(releaseOnUse);
             }
             if (releaseAfterTick >= 0) {
-                if (tag.equals("samefirst")) {
-                    dev.testkit.harness.AnswerGate.releaseAtStartAfterFirstUse(releaseAfterTick);
-                } else {
-                    dev.testkit.harness.AnswerGate.releaseAfterFirstUse(releaseAfterTick);
-                }
+                dev.testkit.harness.AnswerGate.releaseAfterFirstUse(releaseAfterTick);
             }
         });
         int released = -1;
@@ -6105,15 +6101,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             return second - first;
         }
         check(first >= 0, tag + ": the route never warped");
-        if (tag.equals("before")) {
+        if (tag.equals("before") || tag.equals("samefirst")) {
             check(landed != null, tag + ": he did not end on the hop's block (at " + relPos(ctx) + ")");
             check(serverWarps == 1, tag + ": the route made " + serverWarps + " etherwarps, expected exactly 1 (a double warp)");
             check(uses == 1, tag + ": the mod resent a warp although its answer had come in (" + uses + " uses)");
         } else {
             // The resend is out before the answer is known: the server warps from where it has him (that race is the server's),
             // so only the resend itself and a clean anticheat are asked.
-            // samefirst: the answer is processed after the executor in its tick (the resend is out), so it is the same race.
-            check(tag.equals("samefirst") || uses >= 2, tag + ": the mod never resent the held-back hop (" + uses + " uses on the wire)");
+            check(uses >= 2, tag + ": the mod never resent the held-back hop (" + uses + " uses on the wire)");
         }
         if (tag.equals("sameafter")) {
             check(acceptMs >= 0 && acceptMs <= 30, tag + ": the teleport accept did not follow the resend in its tick ("
