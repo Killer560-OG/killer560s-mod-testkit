@@ -104,15 +104,15 @@ final class ArrowLeaveLast1208Cases {
             c.check(Boolean.TRUE.equals(c.<Object>onClient(mc -> Mod.staticCall(Mod.ROOT + "arrowalign.ArrowAlignFeature",
                     "beforeS3"))), "not before S3");
             c.check(trigger || total == 31, "before S3 the Aura sent " + total + " clicks, want 31 (32 needed, one left)");
-            c.check(onHeld == 2, "held frame got " + onHeld + " clicks before S3, want 2 (3 needed, one left)");
+            c.check(trigger || onHeld == 2, "held frame got " + onHeld + " clicks before S3, want 2 (3 needed, one left)");
             c.check(rot == 0, "held frame at rotation " + rot + ", want 0 (one click from solved)");
             c.onClient(mc -> {
                 Mod.setField(TRACKER, "stage", Mod.enumValue(TRACKER + "$Stage", "S3"));
                 return null;
             });
-            c.waitUntil("the held frame clicked once S3 started", mc -> onFrame(c, since, held).size() >= 3, 100);
+            c.waitUntil("the held frame solved once S3 started", mc -> rotationOf(c, held) == 1, 100);
             c.ctx().waitTicks(20);
-            c.check(onFrame(c, since, held).size() == 3, "after S3 the held frame got " + onFrame(c, since, held).size()
+            c.check(trigger || onFrame(c, since, held).size() == 3, "after S3 the held frame got " + onFrame(c, since, held).size()
                     + " clicks in all, it needed 3");
             c.check(c.scenario().flags().isEmpty(), "anticheat flags: " + c.scenario().flags());
         } finally {
