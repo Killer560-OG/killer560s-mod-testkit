@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T00:13:00",
- "modSource": "lane-dropped-arthree-1204",
- "modGitSha": "6eaa588389c41b7a531e3e604abaa9cabdd5000f",
+ "generatedAt": "2026-12-08T11:56:10",
+ "modSource": "lane-flake1020-1208",
+ "modGitSha": "9c33eefa67701cb062ca158b2276138c66b15a3a",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
@@ -9263,7 +9263,7 @@
    "regex": null,
    "flags": null,
    "kind": "field",
-   "expr": "currency(\"Copper\", \"copper\")"
+   "expr": "currency(\"(?:Copper|Brass)\", \"copper\")"
   },
   {
    "id": "scoreboard.ScoreboardPattern#SOWDUST",
@@ -10847,7 +10847,7 @@
    "regex": null,
    "flags": null,
    "kind": "field",
-   "expr": "currency(\"Copper\", \"copper\")"
+   "expr": "currency(\"(?:Copper|Brass)\", \"copper\")"
   },
   {
    "id": "scoreboard.ScoreboardPattern#TAB_SOWDUST",
