@@ -881,6 +881,7 @@ final class DocPuzzleCases {
             });
             c.ctx().waitTicks(3);
             c.ctx().waitTicks(10);
+            StringBuilder each = new StringBuilder();
             String w2 = where(c);
             Object[] r = c.onClient(mc -> {
                 int blocked0 = (Integer) Mod.staticCall(ICE, "blockedWarps");
@@ -891,6 +892,7 @@ final class DocPuzzleCases {
                     m.setAccessible(true);
                     for (int i = 0; i < 5; i++) {
                         m.invoke(mc);
+                        each.append(i).append('=').append(Mod.staticCall(ICE, "lastVerdict")).append(" | ");
                     }
                 } catch (ReflectiveOperationException e) {
                     throw new AssertionError(e);
@@ -906,7 +908,7 @@ final class DocPuzzleCases {
             ClickGuardCases.sneak(c, false);
             long lines = ClickGuardCases.chatLines(mark, "Etherwarp blocked");
             String report = "touching tile beside him: " + str(own) + "; used tile: " + str(used) + "; cut off: " + str(cutOff)
-                    + "; at used " + w1 + "; at burst " + w2 + "; five clicks in one task: " + burst[0] + " sent, " + burst[1] + " blocked (" + burst[2] + "); chat lines " + lines;
+                    + "; at used " + w1 + "; at burst " + w2 + "; five clicks in one task: " + burst[0] + " sent, " + burst[1] + " blocked (" + each + "); chat lines " + lines;
             c.note(report);
             System.out.println("[1208-pz-icefill-route] " + report);
             c.check((Integer) own[0] >= 1 && (Integer) own[2] == 0, "his own route onto the touching tile was dropped");
