@@ -70,7 +70,7 @@ public final class SimIceFillChain1202Tests {
                         return;
                     }
                     ahead = Math.max(ahead, (Integer) ctx.computeOnClient(mc -> ModUnderTest.staticCall(
-                            "com.killer560.hub.autopuzzles.AutoIceFill", "aheadForTest")));
+                            "com.killer560.hub.autopuzzles.AutoIceFill", "aheadForTest", new Class<?>[0], new Object[0])));
                 }
 
                 @Override
