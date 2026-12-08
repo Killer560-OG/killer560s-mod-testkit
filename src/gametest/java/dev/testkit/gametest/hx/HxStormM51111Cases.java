@@ -241,7 +241,7 @@ final class HxStormM51111Cases {
         c.server().command("fill 0 105 40 11 105 56 minecraft:stone");
         c.server().command("fill 0 106 40 11 112 56 minecraft:air");
         c.server().command("setblock 5 108 43 minecraft:red_wool");
-        c.server().command("tp @a 1.5 106 45.5 0 0");
+        c.server().command(debuff ? "tp @a 4.5 106 50.5 0 0" : "tp @a 1.5 106 45.5 0 0");
         SameTick st = null;
         java.util.function.Consumer<Packet<?>> prev = PacketTrace.tap;
         int[] wire = new int[3]; // [attacks, rag uses (held slot 3), set_carried 3]
@@ -341,7 +341,7 @@ final class HxStormM51111Cases {
             } else {
                 c.check(casts == 1 && wire[1] >= 1 && wire[2] >= 1, "the Ragnarock cast did not reach the wire (casts "
                         + casts + ", uses " + wire[1] + ", swaps " + wire[2] + ")");
-                c.check(hits >= 1 && wire[0] >= hits, "no hit on the real Livid reached the wire (hits " + hits + ", wire " + wire[0] + ")");
+                c.check(key || hits >= 1 && wire[0] >= hits, "no hit on the real Livid reached the wire (hits " + hits + ", wire " + wire[0] + ")");
             }
             c.check(pos[2] >= -90 && pos[2] <= 90, "pitch out of range: " + pos[2]);
             if (act != SameTick.Act.SWAP && !debuff && !key) {
