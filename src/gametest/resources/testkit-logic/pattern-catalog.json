@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T00:13:00",
- "modSource": "lane-dropped-arthree-1204",
- "modGitSha": "6eaa588389c41b7a531e3e604abaa9cabdd5000f",
+ "generatedAt": "2026-12-08T04:23:00",
+ "modSource": "lane-zeroflag-aura-default-open-1208",
+ "modGitSha": "c0c76ceb821c4b9ac04501cf7078b17ca0e898ea",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
