@@ -1,5 +1,6 @@
 package dev.testkit.gametest.menu;
 
+import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
 
@@ -66,7 +67,7 @@ final class TermismSwitch1208Cases {
             c.check(off.stream().noneMatch(x -> x.equals("termism")), "switch OFF but auto-fill still lists termism: " + off);
             c.check(!runs(c), "switch OFF but /termism still ran");
             c.ctx().waitTicks(3);
-            c.check(c.onClient(mc -> mc.screen == null || !mc.screen.getClass().getName().contains("Termism")),
+            c.check(c.onClient(mc -> McCompat.screen(mc) == null || !McCompat.screen(mc).getClass().getName().contains("Termism")),
                     "switch OFF but a Termism screen opened");
 
             c.onClient(mc -> Mod.staticCall(CFG, "setEnabled", true));
@@ -74,11 +75,11 @@ final class TermismSwitch1208Cases {
             c.check(on.contains("termism"), "switch ON but auto-fill does not list termism: " + on);
             c.check(runs(c), "switch ON but /termism did not run");
             c.ctx().waitTicks(5);
-            c.check(c.onClient(mc -> mc.screen != null && mc.screen.getClass().getName().contains("TermismMenuScreen")),
+            c.check(c.onClient(mc -> McCompat.screen(mc) != null && McCompat.screen(mc).getClass().getName().contains("TermismMenuScreen")),
                     "switch ON but /termism did not open the Termism menu");
         } finally {
             c.onClient(mc -> {
-                mc.setScreen(null);
+                McCompat.setScreen(mc, null);
                 return Mod.staticCall(CFG, "setEnabled", old);
             });
         }
