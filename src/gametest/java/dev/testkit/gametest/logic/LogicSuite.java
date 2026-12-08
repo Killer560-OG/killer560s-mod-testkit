@@ -74,6 +74,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1120-logic-magicfind-plus", MagicFindCases::plus);
         LogicCase.run(ctx, "1120-logic-maxor-respawn", MagicFindCases::maxorRespawn);
         LogicCase.run(ctx, "1118-logic-patchprep-6172091", PatchPrep6172091Cases::run);
+        LogicCase.run(ctx, "1208-logic-patchfix-6179435", PatchFix6179435Cases::run);
         DeadListenerCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1118-logic-deadlisteners-bar", DeadListenerCases::bar);
         // ---- Auto Report Bans (mod doc-ban-1101) - own block
