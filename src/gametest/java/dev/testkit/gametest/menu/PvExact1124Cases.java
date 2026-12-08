@@ -770,7 +770,7 @@ final class PvExact1124Cases {
         PvStyle1104Cases.look(bad, infoTips[5] != null && text(infoTips[5]).contains("§7Gold Medal: §20§a/§216§7 (§30%§7)"),
                 style + ": Farming Level Cap hover " + (infoTips[5] == null ? "none" : text(infoTips[5])));
         String vis = String.join(" | ", (String[]) Mod.field(f, "visitors"));
-        PvStyle1104Cases.look(bad, vis.startsWith("§8Unique Served: §a1§8/§a146 | §8Total§8: §a2§8/§a3 | §aUncommon§8: §a2§8/§a3")
+        PvStyle1104Cases.look(bad, vis.startsWith("§8Unique Served: §a1§8/§a147 | §8Total§8: §a2§8/§a3 | §aUncommon§8: §a2§8/§a3")
                 && vis.contains("§8Max Occupancy: §a1§2/§a5"), style + ": Visitors " + vis);
         Object[] queue = (Object[]) Mod.field(f, "queue");
         List<?>[] qTips = (List<?>[]) Mod.field(f, "queueTips");
@@ -780,7 +780,7 @@ final class PvExact1124Cases {
         String[][] cropText = (String[][]) Mod.field(f, "cropText");
         List<?>[][] cropTips = (List<?>[][]) Mod.field(f, "cropTips");
         String up = text(cropTips[0][0]), ms = text(cropTips[0][1]);
-        PvStyle1104Cases.look(bad, cropText[0][0].equals("§a9") && cropText[5][0].equals("§c2") && up.contains("Copper paid: §c7,685§6/§c7,685") && !up.contains("("),
+        PvStyle1104Cases.look(bad, cropText[0][0].equals("§a9") && cropText[5][0].equals("§c2") && up.contains("Brass paid: §c7,685§6/§c7,685") && !up.contains("("),
                 style + ": Wheat crop upgrade " + cropText[0][0] + " " + up);
         PvStyle1104Cases.look(bad, cropText[0][1].equals("§c5") && ms.startsWith("§lWheat Milestone|§7Progress: §c5§7/46|§7Progress to 6: §e"),
                 style + ": Wheat milestone " + ms);
@@ -799,7 +799,7 @@ final class PvExact1124Cases {
         PvStyle1104Cases.look(bad, ci.startsWith("Organic Matter Stored: §a1,000 | Fuel Stored: §22,000 | Compost Stored: §c3 | Last Update: §8")
                 && gh.startsWith("Spaces: §a14§2/§a100 | §8"), style + ": Composter Information " + ci + " / Greenhouse " + gh);
         String speed = text(((List<?>[]) Mod.field(f, "compUpTips"))[0]);
-        PvStyle1104Cases.look(bad, speed.startsWith("§lComposter Speed|§7Increases composter production|speed by §a40%§7.||§7Level §a2§2/§a25||§7Copper needed|")
+        PvStyle1104Cases.look(bad, speed.startsWith("§lComposter Speed|§7Increases composter production|speed by §a40%§7.||§7Level §a2§2/§a25||§7Brass needed|")
                 && speed.contains("Crops needed") && speed.contains("Rare Crops needed") && "2".equals(((String[]) Mod.field(f, "compUpText"))[0]),
                 style + ": Composter Speed hover " + speed);
         List<?>[] plotTips = (List<?>[]) Mod.field(f, "plotTips");
