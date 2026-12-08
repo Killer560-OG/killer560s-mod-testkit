@@ -55,9 +55,12 @@ public class FingerprintScrambleTests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        join(ctx);
-        for (String act : List.of("none", "use", "attack", "swap", "click", "tp")) {
-            look(ctx, act);
+        try {
+            join(ctx);
+        } finally {
+            for (String act : List.of("none", "use", "attack", "swap", "click", "tp")) {
+                look(ctx, act);
+            }
         }
     }
 
