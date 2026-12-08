@@ -31,7 +31,7 @@ public class ZpewUncrouch1208Tests implements FabricClientGameTest {
             return;
         }
         AssertionError first = null;
-        for (Runnable r : new Runnable[]{() -> camera(ctx), () -> sameTick(ctx)}) {
+        for (Runnable r : new Runnable[]{() -> uncrouchCamera(ctx), () -> sameTick(ctx)}) {
             try {
                 r.run();
             } catch (AssertionError e) {
@@ -43,7 +43,7 @@ public class ZpewUncrouch1208Tests implements FabricClientGameTest {
         }
     }
 
-    private static void camera(ClientGameTestContext ctx) {
+    private static void uncrouchCamera(ClientGameTestContext ctx) {
         Scenario.run(ctx, "1208-zpew-uncrouch-camera", (server, scenario) -> buildStations(server,
                 List.of(new Station("zpuc", 4, List.of(sb(X0 + 12, Y, Z0, "stone")), null, 0, 0, true, ""))), (server, scenario) -> {
             Hx hx = null;
