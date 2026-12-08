@@ -885,6 +885,38 @@ final class DocSmall1101Cases {
                 return bad.toString();
             });
             c.check(geo.isEmpty(), "beam geometry:" + geo);
+            // One layer (FILLED_SHELL culls back faces): every drawn quad must wind counter-clockwise as seen from the camera.
+            String wind = c.onClient(mc -> {
+                StringBuilder bad = new StringBuilder();
+                Vec3 start = new Vec3(10, 70, 10);
+                Vec3 end = new Vec3(18, 74, 22);
+                Vec3[] cams = {new Vec3(0, 72, 0), new Vec3(30, 70, 30), new Vec3(14, 90, 16), new Vec3(14, 60, 16), new Vec3(14, 72.3, 16.4),
+                        new Vec3(10, 70, -5), new Vec3(30, 76, 40), new Vec3(14.2, 72.1, 16.3)};
+                int quads = 0;
+                for (Vec3 cam : cams) {
+                    for (int shape = 0; shape < 3; shape++) {
+                        double[] v = (double[]) Mod.staticCall(f, "bodyForTest", cam, start, end, shape, 0.6f, 0xC0FF6000, 0.75f);
+                        for (int i = 0; i + 15 < v.length; i += 16) {
+                            Vec3 a0 = new Vec3(v[i], v[i + 1], v[i + 2]);
+                            Vec3 a1 = new Vec3(v[i + 4], v[i + 5], v[i + 6]);
+                            Vec3 a2 = new Vec3(v[i + 8], v[i + 9], v[i + 10]);
+                            Vec3 a3 = new Vec3(v[i + 12], v[i + 13], v[i + 14]);
+                            if (!Double.isFinite(a0.x + a1.y + a2.z + a3.x)) {
+                                bad.append(" non-finite;");
+                            }
+                            Vec3 n = a1.subtract(a0).cross(a2.equals(a1) ? a3.subtract(a0) : a2.subtract(a0));
+                            if (n.lengthSqr() > 1e-9) {
+                                quads++;
+                                if (n.dot(cam.subtract(a0)) < -1e-6) {
+                                    bad.append(String.format(java.util.Locale.ROOT, " cam %s shape %d: quad winds away;", cam, shape));
+                                }
+                            }
+                        }
+                    }
+                }
+                return quads < 20 ? " only " + quads + " quads checked;" : bad.toString();
+            });
+            c.check(wind.isEmpty(), "beam winding:" + wind);
             // Fade: over a 2 s beam, the alpha the real draws used must only fall, evenly, to nothing.
             c.onClient(mc -> {
                 Object cfg = Mod.cfg(cls);
