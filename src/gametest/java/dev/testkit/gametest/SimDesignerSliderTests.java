@@ -9,6 +9,7 @@ import net.minecraft.client.gui.screens.Screen;
 
 import java.util.ArrayList;
 import java.util.List;
+import static dev.testkit.gametest.SimKit.call;
 
 /**
  * 75-sim-designer-sliders: Design a Map's Rooms to blood and Puzzles sliders stop at what the floor can hold (mod
@@ -230,10 +231,6 @@ public class SimDesignerSliderTests implements FabricClientGameTest {
         if (value(ctx, prefix) != v) {
             check(false, "clicking '" + prefix + "' for " + v + " set " + value(ctx, prefix));
         }
-    }
-
-    private static Object call(ClientGameTestContext ctx, Object target, String method) {
-        return ctx.computeOnClient(mc -> ModUnderTest.call(target, method, new Class<?>[]{}, new Object[]{}));
     }
 
     private void check(boolean ok, String problem) {

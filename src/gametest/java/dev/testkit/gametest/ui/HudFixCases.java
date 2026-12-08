@@ -805,9 +805,7 @@ final class HudFixCases {
             } catch (ReflectiveOperationException ex) {
                 throw new AssertionError(UiCase.describe(ex), ex);
             }
-            List<String> out = new ArrayList<>();
-            state.forEachText(t -> out.add(dev.testkit.gametest.TextRuns.string(t)));
-            return out;
+            return dev.testkit.gametest.TextRuns.rows(state);
         });
     }
 

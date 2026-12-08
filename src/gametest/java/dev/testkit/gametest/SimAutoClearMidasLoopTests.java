@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import static dev.testkit.gametest.SimKit.starred;
 
 /**
  * 1202-sim-ac-midas-loop (prince-loop-1202): the King Midas step never repeats an etherwarp trip that gets it nowhere. A sim
@@ -239,11 +240,6 @@ public class SimAutoClearMidasLoopTests implements FabricClientGameTest {
             }
         }
         return null;
-    }
-
-    private static int starred(ClientGameTestContext ctx) {
-        return ctx.computeOnClient(mc -> ((List<?>) ModUnderTest.staticCall("com.killer560.hub.mobesp.MobEspFeature",
-                "starredMobs", new Class<?>[]{Minecraft.class}, new Object[]{mc})).size());
     }
 
     /** Smooth stone slabs within 16 blocks of the room's center cell and 30 of his feet's height (the lid is 35). */
