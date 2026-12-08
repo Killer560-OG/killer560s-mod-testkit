@@ -401,8 +401,10 @@ public class SimAcWandered1126Tests implements FabricClientGameTest {
                         deep.getZ() + 0.5));
                 String b = ctx.computeOnClient(mc -> SimAutoClear1020Tests.roomNameAt(in.getX() + 0.5, in.getZ() + 0.5));
                 boolean aMob = mobRooms.stream().anyMatch(m -> m.name().equals(a));
+                // Never the Teleport Maze: the sim refuses every ability in it ("No abilities in the Teleport Maze"), so no
+                // weapon cast from its doorway can kill the mob and the part proves nothing about wandering.
                 if (a == null || a.equals(room.name()) || !a.equals(aDeep) || !room.name().equals(b) || used.contains(a)
-                        || aMustBeMob && !aMob) {
+                        || aMustBeMob && !aMob || a.equals("Teleport Maze")) {
                     continue;
                 }
                 used.add(room.name());

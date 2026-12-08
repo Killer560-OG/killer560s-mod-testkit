@@ -26,7 +26,7 @@ import java.util.Locale;
  *   <li>killer560 2026-10-14, "I should never be able to drag the map around inside of interactive map it should be
  *       fixed": a RIGHT drag (bound to Locked Door, as on his instance) and a MIDDLE drag (bound to Go + Secret) do not
  *       pan either, and their release acts as a click does; a right click runs Locked Door ("No locked doors found.");
- *       the legend has no Pan row; scroll zoom still works and the legend's Reset view row puts the view back;
+ *       the legend has no Pan row; scroll does nothing and the legend has no Reset view row;
  *       the Controls header toggles the full list;</li>
  *   <li>the legend's text/swatch boxes never overlap each other, stay inside the legend panel and the screen, and
  *       the panel does not overlap the map - collapsed and expanded, at 854x480 GUI 2 and 1920x1080 GUI 3 with
@@ -188,11 +188,11 @@ final class InteractiveMapCases {
     }
 
     private static float[] view(UiCase c, Screen s) {
-        return c.onClient(mc -> (float[]) Mod.call(s, "viewState"));
+        return c.onClient(mc -> new float[]{(Float) Mod.call(s, "ppu"), (Float) Mod.call(s, "originX"), (Float) Mod.call(s, "originY")});
     }
 
     private static String fmt(float[] v) {
-        return String.format(Locale.ROOT, "zoom %.3f pan %.1f,%.1f", v[0], v[1], v[2]);
+        return String.format(Locale.ROOT, "scale %.3f origin %.1f,%.1f", v[0], v[1], v[2]);
     }
 
     /** Screen (layout) coordinates -> window coordinates, through the factor the screen was laid out with. */
@@ -303,7 +303,7 @@ final class InteractiveMapCases {
             c.problem("the legend still lists a Pan control");
         }
 
-        // Scroll zoom moves the view (the control that the drags above could not), then the legend's Reset view row.
+        // Scroll changes nothing: the map is a fixed size, and the legend has no Reset view row.
         double[] at = toWindow(c, s, cx + dx / 2, cy);
         c.ctx().getInput().setCursorPos(at[0], at[1]);
         c.ticks(2);
@@ -311,23 +311,11 @@ final class InteractiveMapCases {
         c.ticks(3);
         float[] vz = view(c, s);
         c.note("scroll up: " + fmt(v4) + " -> " + fmt(vz));
-        if (vz[0] <= v4[0]) {
-            c.problem("scrolling did not zoom the map - the no-pan checks above may be reading a dead screen");
+        if (vz[0] != v4[0] || vz[1] != v4[1] || vz[2] != v4[2]) {
+            c.problem("scrolling changed the map's size or place: " + fmt(v4) + " -> " + fmt(vz));
         }
-        int[] reset = boxOf(c, s, "Reset view");
-        if (reset == null) {
-            c.problem("the view is moved (" + fmt(view(c, s)) + ") but the legend shows no Reset view row");
-        } else {
-            m = LogTap.mark();
-            click(c, s, 0, (reset[0] + reset[2]) / 2.0, (reset[1] + reset[3]) / 2.0);
-            float[] v5 = view(c, s);
-            c.note("Reset view clicked: " + fmt(v5));
-            if (v5[0] != 1f || v5[1] != 0f || v5[2] != 0f) {
-                c.problem("Reset view left the view at " + fmt(v5));
-            }
-            if (said(m, NOT_IN_DUNGEON)) {
-                c.problem("a left click on the legend ALSO dispatched a map Go press");
-            }
+        if (boxOf(c, s, "Reset view") != null) {
+            c.problem("the legend still lists a Reset view control");
         }
 
         // Controls header toggles the full list.
@@ -343,6 +331,174 @@ final class InteractiveMapCases {
                 c.problem("clicking the Controls header did not toggle it");
             }
         }
+    }
+
+    // ---- 1206: legend rows ------------------------------------------------------------------------------------
+
+    /**
+     * 1206-ui-imap-legend: the legend's Player header with the "You" icon row, the Controls rows in plain words that
+     * follow a rebind while the screen is open, and the S+ Secrets value beside its label. A left click on the map
+     * must be taken first (a dead screen would pass nothing).
+     */
+    static void legend(UiCase c) throws Exception {
+        Object cfg = Mod.cfg(CFG);
+        int oldStart = (Integer) Mod.call(cfg, "getStartKeyCode");
+        int oldDoor = (Integer) Mod.call(cfg, "getLockedDoorKeyCode");
+        int oldSecret = (Integer) Mod.call(cfg, "getGoSecretKeyCode");
+        boolean oldExpanded = (Boolean) Mod.call(cfg, "isMapControlsExpanded");
+        boolean oldDouble = (Boolean) Mod.call(cfg, "isMapDoublePressStartNode");
+        boolean oldExtra = (Boolean) Mod.call(cfg, "isShowExtraInfo");
+        Class<?> score = Mod.cls("scorecalc.ScoreCalculatorFeature");
+        java.lang.reflect.Field last = score.getDeclaredField("lastResult");
+        java.lang.reflect.Field found = score.getDeclaredField("secretsFound");
+        last.setAccessible(true);
+        found.setAccessible(true);
+        Object oldResult = last.get(null);
+        int oldFound = found.getInt(null);
+        boolean[] toggled = {false};
+        try {
+            c.onClient(mc -> {
+                Mod.call(cfg, "setStartKeyCode", -1);
+                Mod.call(cfg, "setLockedDoorKeyCode", (Integer) Mod.staticCall("util.KeyUtil", "codeForMouseButton", 1));
+                Mod.call(cfg, "setGoSecretKeyCode", (Integer) Mod.staticCall("util.KeyUtil", "codeForMouseButton", 2));
+                Mod.call(cfg, "setMapControlsExpanded", true);
+                Mod.call(cfg, "setMapDoublePressStartNode", true);
+                Mod.call(cfg, "setShowExtraInfo", true);
+                return null;
+            });
+            Screen s = open(c);
+            int[] p = c.onClient(mc -> (int[]) Mod.call(s, "panel"));
+            long m = LogTap.mark();
+            click(c, s, 0, (p[0] + p[2]) / 2.0, (p[1] + p[3]) / 2.0);
+            c.check(said(m, NOT_IN_DUNGEON), "a left click on the map was not taken (no '" + NOT_IN_DUNGEON
+                    + "' line): the screen is dead and the legend checks would prove nothing");
+
+            int[] header = boxOf(c, s, "Player");
+            int[] icon = boxOf(c, s, "swatch You");
+            int[] you = boxOf(c, s, "You");
+            c.note("Player header " + java.util.Arrays.toString(header) + ", You icon " + java.util.Arrays.toString(icon)
+                    + ", You text " + java.util.Arrays.toString(you));
+            c.check(header != null, "the legend has no Player header");
+            c.check(icon != null && you != null, "the legend has no You row (icon " + (icon != null) + ", text "
+                    + (you != null) + ")");
+            if (header != null && icon != null && you != null) {
+                c.check(icon[1] > header[1] && icon[1] - header[1] <= 14 && you[1] == icon[1] && you[0] > icon[2],
+                        "the You row is not the row under the Player header: header " + java.util.Arrays.toString(header)
+                                + ", icon " + java.util.Arrays.toString(icon) + ", text " + java.util.Arrays.toString(you));
+            }
+
+            row(c, s, "unset Go", "Go / r", "Left Click");
+            row(c, s, "unset Go", "Start ", "Double Click");
+            row(c, s, "middle button", "Go + s", "Middle Click");
+            row(c, s, "right button", "Locked", "Right Click");
+            // Rebinds while the screen stays open: the rows must follow.
+            String g = (String) Mod.staticCall("util.KeyUtil", "keyName", 71);
+            c.check(g != null && !g.isBlank(), "KeyUtil.keyName(71) gave no name");
+            bind(c, cfg, "setStartKeyCode", 71);
+            row(c, s, "Go on a key", "Go / r", g + " / Left");
+            row(c, s, "Go on a key", "Start ", g + " twice");
+            bind(c, cfg, "setStartKeyCode", (Integer) Mod.staticCall("util.KeyUtil", "codeForMouseButton", 3));
+            row(c, s, "Go on mouse button 4", "Go / r", "Mouse 4");
+            row(c, s, "Go on mouse button 4", "Start ", "Mouse 4 twice");
+            bind(c, cfg, "setGoSecretKeyCode", -1);
+            row(c, s, "Go + secret unset", "Go + s", "Not set");
+
+            // S+ Secrets: with a run's estimate in, the value sits beside the label, not on a row of its own.
+            Object result = score.getClassLoader().loadClass(score.getPackageName() + ".ScoreCalculator$Result")
+                    .getDeclaredConstructors()[0].newInstance(250, 80, 70, 40, 30, 100, 0, 30, 40, 40, 37, "A");
+            String summary = "";
+            for (int i = 0; i < 10 && !summary.contains("more"); i++) {
+                c.onClient(mc -> {
+                    try {
+                        if (!(Boolean) Mod.staticCall("secrets.DungeonState", "isInDungeon")) {
+                            Mod.staticCall("secrets.DungeonState", "toggleSimOverride");
+                            toggled[0] = true;
+                        }
+                        last.set(null, result);
+                        found.setInt(null, 3);
+                    } catch (IllegalAccessException e) {
+                        throw new AssertionError(e);
+                    }
+                    return null;
+                });
+                c.ticks(3);
+                summary = c.onClient(mc -> (String) Mod.staticCall("scorecalc.ScoreCalculatorFeature", "secretsNeededSummary"));
+            }
+            String want = net.minecraft.ChatFormatting.stripFormatting(summary);
+            c.check(want.contains("more"), "setup: no S+ estimate to show (summary '" + want + "')");
+            List<String> texts = new ArrayList<>();
+            List<int[]> b = boxes(c, s, texts);
+            int[] label = null;
+            int[] value = null;
+            String labelText = null;
+            for (int i = 0; i < b.size(); i++) {
+                String t = net.minecraft.ChatFormatting.stripFormatting(texts.get(i));
+                if (t.equals("S+") || t.equals("S+ Secrets")) {
+                    label = b.get(i);
+                    labelText = t;
+                } else if (t.equals(want)) {
+                    value = b.get(i);
+                }
+            }
+            c.note("S+ row: label '" + labelText + "' " + java.util.Arrays.toString(label) + ", value '" + want + "' "
+                    + java.util.Arrays.toString(value));
+            c.check(label != null && value != null, "the legend has no S+ Secrets row with '" + want + "': " + texts);
+            if (label != null && value != null) {
+                c.check(label[1] == value[1] && value[0] > label[2], "the S+ secrets value is not beside its label: label '"
+                        + labelText + "' " + java.util.Arrays.toString(label) + ", value " + java.util.Arrays.toString(value));
+            }
+        } finally {
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                try {
+                    last.set(null, oldResult);
+                    found.setInt(null, oldFound);
+                } catch (IllegalAccessException e) {
+                    throw new AssertionError(e);
+                }
+                if (toggled[0] && (Boolean) Mod.staticCall("secrets.DungeonState", "isInDungeon")) {
+                    Mod.staticCall("secrets.DungeonState", "toggleSimOverride");
+                }
+                Mod.call(cfg, "setStartKeyCode", oldStart);
+                Mod.call(cfg, "setLockedDoorKeyCode", oldDoor);
+                Mod.call(cfg, "setGoSecretKeyCode", oldSecret);
+                Mod.call(cfg, "setMapControlsExpanded", oldExpanded);
+                Mod.call(cfg, "setMapDoublePressStartNode", oldDouble);
+                Mod.call(cfg, "setShowExtraInfo", oldExtra);
+                return null;
+            });
+        }
+    }
+
+    private static void bind(UiCase c, Object cfg, String setter, int code) {
+        c.onClient(mc -> {
+            Mod.call(cfg, setter, code);
+            return null;
+        });
+        c.ticks(3);
+    }
+
+    /** The Controls row whose action starts with {@code action} must name its bind starting with {@code key}. */
+    private static void row(UiCase c, Screen s, String when, String action, String key) {
+        List<String> texts = new ArrayList<>();
+        List<int[]> b = boxes(c, s, texts);
+        String got = null;
+        boolean seen = false;
+        for (int i = 0; i < b.size(); i++) {
+            if (!texts.get(i).startsWith(action)) {
+                continue;
+            }
+            seen = true;
+            for (int j = 0; j < b.size(); j++) {
+                if (j != i && b.get(j)[1] == b.get(i)[1] && b.get(j)[0] < b.get(i)[0]) {
+                    got = texts.get(j);
+                }
+            }
+        }
+        c.note(when + ": row '" + action + "..' reads '" + got + "'");
+        c.check(seen, when + ": the legend has no '" + action + "..' row: " + texts);
+        c.check(!seen || got != null && got.startsWith(key), when + ": the '" + action + "..' row reads '" + got
+                + "', expected '" + key + "'");
     }
 
     @SuppressWarnings("unchecked")

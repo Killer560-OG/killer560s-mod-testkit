@@ -15,6 +15,7 @@ import static dev.testkit.gametest.Ap3RuntimeTests.LANE_X0;
 import static dev.testkit.gametest.Ap3RuntimeTests.node;
 import static dev.testkit.gametest.Ap3RuntimeTests.onClient;
 import static dev.testkit.gametest.Ap3RuntimeTests.set;
+import static dev.testkit.gametest.SimKit.logSince;
 
 /**
  * mod ap3-s2ee3-1027: the {@code sectiondone:<n>} suffix and the left click on every wait.
@@ -63,7 +64,7 @@ final class Ap3Gates1027Cases {
         c.server().command("tellraw @a \"" + text + "\"");
     }
 
-    private static void f7(ClientGameTestContext ctx, boolean on) {
+    static void f7(ClientGameTestContext ctx, boolean on) {
         onClient(ctx, mc -> {
             ModUnderTest.staticCall("com.killer560.hub.secrets.DungeonState", "setRoomSim", new Class<?>[]{boolean.class},
                     new Object[]{on}); // isF7OrM7, which the P3 tracker asks before it reads a line
@@ -81,7 +82,7 @@ final class Ap3Gates1027Cases {
     }
 
     /** Goldor's line (a new run), then sections 1..upTo complete: every objective line and the gate line. */
-    private static void completeThrough(Session c, int upTo) {
+    static void completeThrough(Session c, int upTo) {
         // Lanes 7..17 lie inside the S3 box, so in the 1027-ap3- group these are a teammate's S1 lines while he stands in S3:
         // section 1 must complete all the same (ap3flake-1202).
         line(c, "[BOSS] Goldor: Who dares trespass into my domain?");
@@ -111,16 +112,6 @@ final class Ap3Gates1027Cases {
         String t = l.trim();
         return ((Long.parseLong(t.substring(0, 2)) * 60 + Long.parseLong(t.substring(3, 5))) * 60
                 + Long.parseLong(t.substring(6, 8))) * 1000 + Long.parseLong(t.substring(9, 12));
-    }
-
-    private static List<String> logSince(long mark, String needle) {
-        List<String> out = new ArrayList<>();
-        for (String l : LogTap.since(mark)) {
-            if (l.contains(needle)) {
-                out.add(l);
-            }
-        }
-        return out;
     }
 
     // ------------------------------------------------------------------------------------------------- sections

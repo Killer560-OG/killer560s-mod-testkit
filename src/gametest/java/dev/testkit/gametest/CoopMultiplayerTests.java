@@ -36,6 +36,10 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
+import static dev.testkit.gametest.SimKit.chatSeen;
+import static dev.testkit.gametest.SimKit.expect;
+import static dev.testkit.gametest.SimKit.logSeen;
+import static dev.testkit.gametest.SimKit.paceUntil;
 
 /**
  * Co-op sim phase 2, Sim Multiplayer (coopsim-1109): the menu entry, Create / Join / Session pages, the relay room list
@@ -1818,24 +1822,6 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
         }
     }
 
-    private static boolean logSeen(long mark, String text) {
-        for (String l : LogTap.since(mark)) {
-            if (l.contains(text)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean chatSeen(long mark, String text) {
-        for (String l : LogTap.since(mark)) {
-            if (l.contains("[CHAT]") && l.contains(text)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /** Polls {@code p} on the test thread once a client tick, up to {@code ticks}. */
     private static boolean until(ClientGameTestContext ctx, java.util.function.BooleanSupplier p, int ticks) {
         for (int i = 0; i < ticks; i++) {
@@ -1845,25 +1831,6 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
             ctx.waitTick();
         }
         return false;
-    }
-
-    private static boolean paceUntil(ClientGameTestContext ctx, java.util.function.BooleanSupplier p, int ms) {
-        long end = System.currentTimeMillis() + ms;
-        while (System.currentTimeMillis() < end) {
-            if (p.getAsBoolean()) {
-                return true;
-            }
-            CoopSync.pace(ctx, 50);
-        }
-        return p.getAsBoolean();
-    }
-
-    private static void expect(List<String> f, List<String> facts, String what, Object got, Object want) {
-        boolean ok = String.valueOf(want).equals(String.valueOf(got));
-        facts.add(what + ": " + got + (ok ? "" : " (want " + want + ")"));
-        if (!ok) {
-            f.add(what + ": " + got + ", want " + want);
-        }
     }
 
     private static void println(String name, String line) {

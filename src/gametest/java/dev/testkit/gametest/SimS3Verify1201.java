@@ -102,6 +102,12 @@ final class SimS3Verify1201 {
         armed = true;
     }
 
+    static void disarm() {
+        armed = false;
+        WireCapture.stop();
+        WireCapture.describe = null;
+    }
+
     /** One sample after every route tick (SimAp3Trace1112.tick). */
     static void sample(ClientGameTestContext ctx) {
         if (!armed) {
@@ -152,13 +158,146 @@ final class SimS3Verify1201 {
 
     /** ap3-s2s3-1201: the core checks on his merged Breaker Aura picks (49, Brute Combined) with the S3 LEVER JUMP route. */
     static final String MERGED = "1201-sim-s3-mergedpicks";
-    /** ap3-s2s3-1201: his merged Brute Combined route's S3 part (from its S3 stopwatch, Blink nodes kept) with the merged picks. */
-    static final String HIS = "1201-sim-s3-hisroute";
+    /** brp2-1202: his 12-02 S3 without / with the terminal Blink pair (route from his Brute Combined.json copy). */
+    /** s3blink-slower-1203: his S3 with Blink on and the terminal done after 8 ticks (before the charge is full): the charge ends with what it holds and the release goes behind the terminal at once, and no shot pause holds him long. */
+    static final String TERMREL = "1203-sim-s3-terminal-release";
 
-    /** ap3-s2s3-1201: his S3 with the REAL Breaker Aura on the merged picks, without and with Multi Warps' Auto Charge live
+    static void runTerminalRelease(ClientGameTestContext ctx, List<String> f) throws Exception {
+        long held0 = (Long) ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "pauseHeldTicks");
+        System.setProperty("km.term.ticks", "8");
+        try {
+            runPair(ctx, f, "s3-hispair.route.txt");
+        } finally {
+            System.clearProperty("km.term.ticks");
+        }
+        long held = (Long) ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge", "pauseHeldTicks") - held0;
+        java.util.regex.Pattern charged = java.util.regex.Pattern.compile("blinkcharge #\\d+: charged - (\\d+) tick");
+        List<Integer> banks = new ArrayList<>();
+        for (String l : LogTap.since(mark)) {
+            java.util.regex.Matcher m = charged.matcher(l);
+            if (m.find()) {
+                banks.add(Integer.parseInt(m.group(1)));
+            }
+        }
+        System.out.println("[" + NAME + "] terminal-release: banks at charge end " + banks + ", ticks held by shot pauses " + held);
+        SimBossTests.expect(f, "two charges ended (start pair, terminal pair) " + banks, banks.size() >= 2, true);
+        SimBossTests.expect(f, "the terminal pair's charge ended before a full bank (terminal done first) " + banks, banks.size() >= 2 && banks.get(banks.size() - 1) < 20, true);
+        SimBossTests.expect(f, "ticks held by shot pauses over the whole run (a 1 s pause is 20) " + held, held <= 16, true);
+        // The bank under 20 must come from the terminal, not from a cap: the node asked for the Charge Ticks setting (20), the
+        // first pair banked all of it, and the terminal pair's charge ended on the terminal's own tick with the release firing that bank.
+        List<String> log = LogTap.since(mark);
+        int start = -1, done = -1, end = -1, want = -1, banksAfterDone = 0, asked = -1, fired = -1;
+        java.util.regex.Pattern started = java.util.regex.Pattern.compile("blinkcharge #\\d+: charge started - banking (\\d+) tick\\(s\\) \\(the Charge Ticks setting\\)");
+        for (int i = 0; i < log.size(); i++) {
+            java.util.regex.Matcher m = started.matcher(log.get(i));
+            if (m.find()) {
+                start = i;
+                want = Integer.parseInt(m.group(1));
+            }
+        }
+        java.util.regex.Pattern ask = java.util.regex.Pattern.compile("blinkrelease #\\d+: release asked for everything - (\\d+) banked");
+        java.util.regex.Pattern shot = java.util.regex.Pattern.compile("blinkrelease #\\d+: fired (\\d+) tick");
+        for (int i = Math.max(start, 0); i < log.size(); i++) {
+            String l = log.get(i);
+            java.util.regex.Matcher a = ask.matcher(l), s = shot.matcher(l);
+            if (done < 0 && l.contains("[CHAT]") && l.contains("activated a terminal!")) {
+                done = i;
+            } else if (end < 0 && charged.matcher(l).find()) {
+                end = i;
+            } else if (done >= 0 && end < 0 && l.contains("blinkcharge #") && l.contains(": bank ")) {
+                banksAfterDone++;
+            } else if (end >= 0 && asked < 0 && a.find()) {
+                asked = Integer.parseInt(a.group(1));
+            } else if (end >= 0 && fired < 0 && s.find()) {
+                fired = Integer.parseInt(s.group(1));
+            }
+        }
+        int cfgTicks = (Integer) ctx.computeOnClient(mc -> dev.testkit.gametest.mod.Mod.get("blink.BlinkConfig", "getChargeTicks"));
+        int last = banks.isEmpty() ? -1 : banks.get(banks.size() - 1);
+        System.out.println("[" + NAME + "] terminal-release: Charge Ticks " + cfgTicks + ", node asked " + want + ", log lines start " + start
+                + " terminal done " + done + " charged " + end + ", bank lines after the terminal " + banksAfterDone + ", release asked " + asked + " fired " + fired);
+        SimBossTests.expect(f, "Charge Ticks is 20 and the terminal charge asked for it (asked " + want + ", setting " + cfgTicks + ")", want == 20 && cfgTicks == 20, true);
+        SimBossTests.expect(f, "a charge with no terminal done banks the whole Charge Ticks (no lower cap) " + banks, banks.contains(20), true);
+        SimBossTests.expect(f, "the terminal was done while the charge ran, before it ended (lines " + start + " < " + done + " < " + end + ")",
+                start >= 0 && start < done && done < end, true);
+        SimBossTests.expect(f, "the charge ended within a tick of the terminal (bank lines after it: " + banksAfterDone + ")", banksAfterDone <= 1, true);
+        SimBossTests.expect(f, "the release behind the terminal fired that bank (bank " + last + ", asked " + asked + ", fired " + fired + ")",
+                last > 0 && asked == last && fired == last, true);
+    }
+
+    static final String HISNOW = "1202-sim-s3-hisnow", HISPAIR = "1202-sim-s3-hispair", HISOFF = "1202-sim-s3-hisnow-off", WALLPAUSE = "1204-sim-s3-wallpause"; // -off: the same route with Blink off (control)
+
+    /**
+     * s4lava-1204 (killer560 12-04 2:19 AM: "it freezes for a long time"): the S3 entry shot's wall break came back between ticks
+     * after a packet sent there had marked the tick open; it was refused and waited a whole answer delay (~1050 ms). A wall
+     * pause is about one ping: no pause over 150 ms, and a pause did happen.
+     */
+    private static volatile boolean between;
+    private static boolean betweenInstalled;
+    private static volatile int betweenSent;
+
+    static void runWallPause(ClientGameTestContext ctx, List<String> f) throws Exception {
+        // What his game sends BETWEEN ticks while the shot is paused (his logger, 12-04 02:19:31): the chunk batch ack after the
+        // shot crossed into new chunks, and the mod's ping request each second. Each marks Blink's tick open until the next
+        // tick end, and the break that came back then was refused and waited for its ping (1029 ms).
+        ctx.runOnClient(mc -> {
+            if (!betweenInstalled) {
+                betweenInstalled = true;
+                net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(m -> {
+                    if (between && m.getConnection() != null && Boolean.TRUE.equals(dev.testkit.gametest.mod.Mod.staticCall(
+                            "com.killer560.hub.blink.BlinkCharge", "shotPaused"))) {
+                        m.getConnection().send(new net.minecraft.network.protocol.game.ServerboundChunkBatchReceivedPacket(9.0f));
+                        betweenSent++;
+                    }
+                });
+            }
+        });
+        betweenSent = 0;
+        between = true;
+        try {
+            runPair(ctx, f, "s3-hisnow.route.txt", true);
+        } finally {
+            between = false;
+        }
+        System.out.println("[" + WALLPAUSE + "] " + betweenSent + " packet(s) sent between paused ticks");
+        SimBossTests.expect(f, "a packet went between ticks while a shot was paused (the case acted)", betweenSent >= 1, true);
+        java.util.regex.Pattern pat = java.util.regex.Pattern.compile("charge SHOT paused ([0-9]+) ms");
+        int worst = -1;
+        int n = 0;
+        for (String l : LogTap.since(mark)) {
+            java.util.regex.Matcher m = pat.matcher(l);
+            if (m.find()) {
+                n++;
+                worst = Math.max(worst, Integer.parseInt(m.group(1)));
+            }
+        }
+        System.out.println("[" + WALLPAUSE + "] " + n + " wall pause(s), longest " + worst + " ms");
+        SimBossTests.expect(f, "a shot paused at a wall at least once (the case acted)", n >= 1, true);
+        SimBossTests.expect(f, "no wall pause over 150 ms (longest " + worst + ")", worst <= 150, true);
+    }
+
+    static void runPair(ClientGameTestContext ctx, List<String> f, String route) throws Exception {
+        runPair(ctx, f, route, true);
+    }
+
+    /** His S3 route with the REAL Breaker Aura on his live settings (the test breaker removes -2,111,93 and he slides into the lava), Blink on or off. */
+    static void runPair(ClientGameTestContext ctx, List<String> f, String route, boolean blink) throws Exception {
+        SimAp3Trace1112.realBreaker = true;
+        SimAp3Trace1112.realBurst = true;
+        boolean gate = blink && Ap3ShotSteer1027Cases.blinkOn(ctx);
+        try {
+            run(ctx, f, false, route, "s3-merged-1201.picks.txt");
+        } finally {
+            if (blink) {
+                Ap3ShotSteer1027Cases.blinkOff(ctx, gate);
+            }
+        }
+    }
+
+
+    /** ap3-s2s3-1201: his S3 with the REAL Breaker Aura on the merged picks, without and with Blink Charge on (his Charge key; Auto Charge is forbidden in the boss)
      *  (his 12-01 setup): he must come up out of the lava shaft onto the terminal ledge (y 118+) with AP3 still running. */
     static final String REAL = "1201-sim-s3-realbreaker";
-    static final String REAL_CHARGE = "1201-sim-s3-realbreaker-autocharge";
 
     static void runReal(ClientGameTestContext ctx, List<String> f, boolean charge) throws Exception {
         SimAp3Trace1112.realBreaker = true;
@@ -215,7 +354,9 @@ final class SimS3Verify1201 {
             run(ctx, f, strict, fixture + ".route.txt", "s3-lever-jump.picks.txt");
         } finally {
             if (blink) {
+                if (blink) {
                 Ap3ShotSteer1027Cases.blinkOff(ctx, gate);
+            }
             }
         }
     }

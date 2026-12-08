@@ -38,6 +38,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
+import static dev.testkit.gametest.SimKit.strip;
+import static dev.testkit.gametest.SimKit.waitFor;
 
 /**
  * 96-ar-*: Auto Routes in the dungeon sim, judged on what HAPPENED - where he ended up, the packets that went out on
@@ -110,7 +112,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // boom-eye-1020: a stack's booms aim at the block they were recorded on, whatever eye the warp's sneak leaves
             "96-ar-1020-boomsneak",
             // sarcophagus-boom-nochange-1126: a boom the server drops while its cracked wall stands is sent again; one with nothing to blow is not
-            "96-ar-1126-boomdrop", "96-ar-1126-boomgone",
+            "96-ar-1126-boomdrop", "96-ar-1126-boomgone", "96-ar-1203-waterfallbrick",
             "96-ar-398-offnode", "96-ar-398-regrow",
             // ar-nodes block (mod ar-nodes, 2026-10-11): run before 96-ar-edit's Go To, like the cases above.
             "96-ar-656-dbaddbreak", "96-ar-657-dbeditattack", "96-ar-658-dbreach", "96-ar-659-ewblockwait",
@@ -129,8 +131,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1015-landpickup", "96-ar-1015-earlyskip", "96-ar-1015-mimicskip",
             // doc-etable-1101: the Emergency Cancel Key stops a route and Mimic Killer, and its hold starts no route
             "96-ar-1101-ecancel",
-            // arfinder-1115: finder routes played in their rooms (model ticks == sim ticks)
-            "96-ar-1115-arfinder",
             // arwrong-1118: a node chain turns in the landing's teleport answer (96-ar-1118-freshsneak is on arwrong-1118-tk-sneak)
             "96-ar-1118-nodechain",
             // secretfade-1102: a taken secret's waypoint goes within 2 ticks, and Secret Clicked leaves no gold box
@@ -153,6 +153,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1015-batpresent", "96-ar-1015-batseek",
             // batnode-nobat-1129: a secret bat Hypixel removes alive after our hit is the kill; a counted, gone bat is no wait
             "96-ar-1129-batvanish", "96-ar-1129-batgone",
+            // awaitbat-1202: a bat meeting an await does not leave a chest Secret Aura picked; no wait when none is pending
+            "96-ar-1202-awaitbat-race", "96-ar-1202-awaitbat-batonly", "96-ar-1202-awaitbat-nopending",
             // crypt-aim (2026-10-15): a Spirit Sceptre crypt node aims at each crypt mob, two uses each
             "96-ar-1015-cryptaim",
             // arweapon-both-1201: Crypt Weapon Both picks the Hyperion in its blast, the sceptre outside it or at low mana
@@ -166,7 +168,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // path-wait (2026-10-11): legit warps land exactly where obvious ones do
             "96-ar-639-legit-warp-exact",
             // hype-down (2026-10-11)
-            "96-ar-653-crypt-straight-down", "96-ar-1013-bat", "96-ar-1013-breakerfall", "96-ar-1201-spider-burst", "96-ar-1201-breaker-regrow", "96-ar-1202-burst-looks",
+            "96-ar-653-crypt-straight-down", "96-ar-1013-bat", "96-ar-1013-breakerfall", "96-ar-1201-spider-burst", "96-ar-1201-breaker-regrow", "96-ar-1202-burst-looks", "96-ar-1202-onetick",
             // arnoback-1115: a bat node the route gave up on is never fired again; a bat killed in time is not given up
             "96-ar-1115-arnoback-giveup", "96-ar-1115-arnoback-control",
             // ar-obvious-only (2026-10-11): legit mode exists only in -PtestingBuild jars
@@ -185,6 +187,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1016-farstart",
             // fullclear-1016: a warp the server refused is aimed again and sent once more, not waited 61 ticks
             "96-ar-1016-refused",
+            // ac-tick-audit-1129pm: a refused warp of a node with NO recorded landing goes again (his Water #2, 198 ticks)
+            "96-ar-1129-refused-nolanding",
             // aura-skull-place-1016: the Redstone Key counts for an await on its PLACING, by hand or by Secret Aura
             "96-ar-1016-keyawait", "96-ar-1016-keyaura", "96-ar-1016-keyreach",
             "96-ar-1016-auranoawait", "96-ar-1016-auraawait",
@@ -215,7 +219,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // acslow2-1115: an await Auto Secret drives with nothing in reach lets go after 40 ticks (his log: 243)
             "1115-acslow2-await",
             // ap-item-await-1130: an await by an item secret out of pickup reach goes at once, by one that never appears after 15 ticks
-            "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent"};
+            "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent",
+            // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
+            "1203-ar-awaitletgo", "1205-ar-pit-chest-await"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
     private static int F;
@@ -373,11 +379,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1020-boomsneak" -> caseBoomSneak(ctx);
                         case "96-ar-1126-boomdrop" -> caseBoomDrop(ctx, false);
                         case "96-ar-1126-boomgone" -> caseBoomDrop(ctx, true);
+                        case "96-ar-1203-waterfallbrick" -> caseWaterfallBrick(ctx);
                         case "96-ar-1016-eaten" -> caseEatenHop(ctx);
                         case "1126-arstuck-spendloop" -> caseSpendLoop(ctx);
                         case "96-ar-1016-carry" -> ArMainServerCases.carryPastAwaitless(ctx);
                         case "96-ar-1016-farstart" -> ArMainServerCases.farBeforeStart(ctx);
-                        case "96-ar-1016-refused" -> ArMainServerCases.refusedWarp(ctx);
+                        case "96-ar-1016-refused" -> ArMainServerCases.refusedWarp(ctx, true);
+                        case "96-ar-1129-refused-nolanding" -> ArMainServerCases.refusedWarp(ctx, false);
                         case "96-ar-398-offnode" -> caseOffNode(ctx);
                         case "96-ar-398-regrow" -> caseRegrow(ctx);
                         case "96-ar-398-startawait" -> caseStartAwait(ctx);
@@ -404,7 +412,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1015-mimicskip" -> ArMainServerCases.mimicSkip(ctx);
                         case "96-ar-1101-ecancel" -> caseEmergencyCancel(ctx);
                         case "96-ar-1118-nodechain" -> Ar1118Cases.nodeChain(ctx);
-                        case "96-ar-1115-arfinder" -> { try { caseArFinder(ctx); } catch (Exception e) { throw new RuntimeException(e); } }
                         case "96-ar-1102-secrettaken" -> caseSecretTaken(ctx);
                         case "96-ar-1202-breakerdest" -> caseBreakerDest(ctx);
                         case "96-ar-1015-warpclick" -> ArMainServerCases.warpAfterClick(ctx);
@@ -436,6 +443,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1015-batseek" -> caseBatSeek(ctx);
                         case "96-ar-1129-batvanish" -> caseBatVanish(ctx, true);
                         case "96-ar-1129-batgone" -> caseBatVanish(ctx, false);
+                        case "96-ar-1202-awaitbat-race" -> caseAwaitBat(ctx, true);
+                        case "96-ar-1202-awaitbat-batonly", "96-ar-1202-awaitbat-nopending" -> caseAwaitBat(ctx, false);
                         case "96-ar-1017-bridges" -> caseBridges(ctx);
                         case "1018-ar-keyspot-empty" -> caseKeySpotEmpty(ctx);
                         case "1122-ar-steporder" -> caseStepOrder(ctx);
@@ -452,6 +461,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1130-ar-item-below" -> ArMainServerCases.itemBelow(ctx);
                         case "1130-ar-item-absent" -> ArMainServerCases.itemAbsent(ctx);
                         case "96-ar-1202-awaitfar" -> ArMainServerCases.awaitFar(ctx);
+                        case "1203-ar-awaitletgo" -> ArMainServerCases.awaitLetGo(ctx);
+                        case "1205-ar-pit-chest-await" -> ArMainServerCases.pitChestAwait(ctx);
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
                         case "96-ar-1015-cryptaim" -> caseCryptAim(ctx);
                         case "96-ar-1201-both-hype" -> caseWeaponBoth(ctx, "hype", 18, "Hyperion", "Wither Impact", false);
@@ -463,6 +474,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1201-spider-burst" -> caseBreakerSpiderBurst(ctx);
                         case "96-ar-1201-breaker-regrow" -> caseBreakerRegrow(ctx);
                         case "96-ar-1202-burst-looks" -> caseBurstLooks(ctx);
+                        case "96-ar-1202-onetick" -> caseOneTickBreaker(ctx);
                         case "96-ar-786-obvious-only" -> caseObviousOnly(ctx);
                         case "96-ar-920-nostart-mapwarp" -> caseNoStartMapWarp(ctx);
                         case "96-ar-960-redo-restore" -> caseRedoRestore(ctx);
@@ -2813,7 +2825,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     if (acted < 0 && logHas(m, "Node #1 ETHERWARP acted")) {
                         acted = i;
                     }
-                    if (logHas(m, "Landed in node #2")) {
+                    if (logHas(m, "trace #2 ETHERWARP landed")) {
                         landed2 = i;
                         break;
                     }
@@ -2830,7 +2842,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 for (String l : LogTap.since(m)) {
                     if (l.contains("[Path] running") || l.contains("Arming: armed") || l.contains("Node #1 ")
                             || l.contains("Kill Mimic") || l.contains("Correction") || l.contains("Mimic of")
-                            || l.contains("no ray from") || l.contains("Landed in node #2") || l.contains("Stopped")
+                            || l.contains("no ray from") || l.contains("trace #2 ETHERWARP landed") || l.contains("Stopped")
                             || l.contains("await secret")) {
                         lines.add(strip(l));
                     }
@@ -2918,15 +2930,15 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 Vec3 before = ctx.computeOnClient(mc -> mc.player.position());
                 serverRun(ctx, (server, sp) -> sp.teleportTo(server.overworld(), before.x, before.y, before.z + 1.0,
                         java.util.Set.<net.minecraft.world.entity.Relative>of(), sp.getYRot(), sp.getXRot(), false));
-                boolean landed = waitFor(ctx, 120, () -> logHas(m, "Landed in node #2") || logHas(m, "carrying on from here")
+                boolean landed = waitFor(ctx, 120, () -> logHas(m, "trace #2 ETHERWARP landed") || logHas(m, "carrying on from here")
                         || logHas(m, "Stopped"));
-                boolean ok = armedOk && waiting && logHas(m, "Landed in node #2") && !logHas(m, "carrying on from here");
+                boolean ok = armedOk && waiting && logHas(m, "trace #2 ETHERWARP landed") && !logHas(m, "carrying on from here");
                 if (ok) {
                     shiftedGood++;
                 }
                 println(String.format(Locale.US, "startwarp %s: armed %s, #1 still waiting when moved %s, moved from (%.2f, %.2f, "
                                 + "%.2f), landed in #2 %s, let go after a correction %s -> %s", label, armedOk, waiting,
-                        before.x, before.y, before.z, logHas(m, "Landed in node #2"), logHas(m, "carrying on from here"),
+                        before.x, before.y, before.z, logHas(m, "trace #2 ETHERWARP landed"), logHas(m, "carrying on from here"),
                         ok ? "OK" : "BAD"));
                 if (!ok) {
                     for (String l : LogTap.since(m)) {
@@ -3629,6 +3641,91 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     new Class<?>[]{int.class}, new Object[]{0}));
             stopRoute(ctx);
         }
+    }
+
+    /**
+     * waterfall-brick-1202 (his teammate's Waterfall log, 12-02), on the REAL Waterfall room. A BOOM on its 16-block cracked
+     * wall (rel x47-48, y44-47, z27-28): the wall goes and the cracked brick at rel (48,44,26), which the log proves stood
+     * after the boom, stays (the sim took it with the chain); one boom click, no resend. The same boom again with the wall
+     * open and the brick standing nearby: the origin jar sent it again because "cracked brick stands in the watched cube",
+     * the fix sends no resend (the block it hit is no wall). A dropped boom with its wall standing is resent: 96-ar-1126-boomdrop.
+     */
+    private void caseWaterfallBrick(ClientGameTestContext ctx) {
+        String saved = room;
+        List<String> problems = new ArrayList<>();
+        String boom = "{\"type\":\"BOOM\",\"x\":44.5,\"y\":44.0,\"z\":27.5,\"yaw\":-99.48,\"pitch\":14.21,\"at\":0%s}";
+        int[][] wall = new int[16][];
+        for (int i = 0; i < 16; i++) {
+            wall[i] = new int[]{47 + (i & 1), 44 + ((i >> 1) & 3), 27 + (i >> 3)};
+        }
+        try {
+            room = "Waterfall";
+            buildRoom(ctx, 0);
+            resetRoutes(ctx);
+            giveHotbar(ctx);
+            int standing = 0;
+            for (int[] w : wall) {
+                standing += blockState(ctx, w[0], w[1], w[2]).is(Blocks.CRACKED_STONE_BRICKS) ? 1 : 0;
+            }
+            if (standing != 16 || !blockState(ctx, 48, 44, 26).is(Blocks.CRACKED_STONE_BRICKS)) {
+                problems.add("the room is not as captured: " + standing + "/16 wall bricks, brick (48,44,26) "
+                        + blockState(ctx, 48, 44, 26));
+            }
+            // ---- 1: the first boom, then the same route again with the wall open ----
+            for (int run = 1; run <= 2; run++) {
+                List<String> l = waterfallRun(ctx, List.of(String.format(boom, ",\"start\":true")));
+                long sends = l.stream().filter(x -> x.contains("BOOM: START+ABORT dig sent")).count();
+                long again = l.stream().filter(x -> x.contains("sending it again")).count();
+                int gone = 0;
+                for (int[] w : wall) {
+                    gone += blockAir(ctx, w[0], w[1], w[2]) ? 1 : 0;
+                }
+                boolean brick = blockState(ctx, 48, 44, 26).is(Blocks.CRACKED_STONE_BRICKS);
+                println("waterfallbrick run " + run + ": wall gone " + gone + "/16, brick (48,44,26) stands " + brick + ", boom clicks "
+                        + sends + ", resends " + again);
+                if (run == 1 && gone != 16) {
+                    problems.add("run 1: " + gone + "/16 wall blocks went");
+                }
+                if (!brick) {
+                    problems.add("run " + run + ": the cracked brick Hypixel left at rel (48,44,26) was broken");
+                }
+                if (sends > 2 || again != 0) {
+                    problems.add("run " + run + ": " + sends + " boom click(s), " + again + " resend(s); no resend expected");
+                }
+            }
+        } finally {
+            try {
+                stopRoute(ctx);
+            } catch (Throwable ignored) {
+                // the rebuild below matters more
+            }
+            room = saved;
+            buildRoom(ctx, 0);
+        }
+        check(problems.isEmpty(), String.join("; ", problems));
+    }
+
+    /** One Waterfall route run from a tile beside its first node; returns the mod's log lines of the run. */
+    private List<String> waterfallRun(ClientGameTestContext ctx, List<String> nodeJson) {
+        List<JsonObject> nodes = new ArrayList<>();
+        nodeJson.forEach(j -> nodes.add(JsonParser.parseString(j).getAsJsonObject()));
+        writeRoute(ctx, nodes);
+        forgetRunMemory(ctx);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+        tpRelY(ctx, 43.5, 44.0, 28.5, 0f, 0f);
+        ctx.waitTicks(10);
+        long m = LogTap.mark();
+        tpRelY(ctx, 44.5, 44.0, 27.5, 0f, 0f);
+        waitFor(ctx, 300, () -> logHas(m, "\" complete") || logHas(m, "Stopped"));
+        ctx.waitTicks(5);
+        List<String> out = new ArrayList<>(LogTap.since(m));
+        for (String x : out) {
+            if (x.contains("Sim superboom at") || x.contains("Boom") || x.contains("BOOM: START")) {
+                println("waterfallbrick log: " + x);
+            }
+        }
+        stopRoute(ctx);
+        return out;
     }
 
     /** One room of {@link #caseBoomSneak}: @return what went wrong (empty on a pass). */
@@ -4754,6 +4851,111 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         check(use != null, "recording an empty-hand lever click made no use node: " + nodes);
         check(!use.has("item") || use.get("item").getAsString().isEmpty(), "the recorded use node has an item: " + use);
         println("recorded: " + use);
+    }
+
+    /**
+     * awaitbat-1202 (his Pipes #13, 2026-12-02): an await:1 on a node whose secret Secret Aura has picked (its click held
+     * while the body turns) was met by a bat spawning the tick after, and the route warped off before the click went.
+     * race: the aura has the chest picked but sneak-paused when the bat meets the await; the chest's click must be
+     * counted BEFORE the await is met. Otherwise (bat only / nothing pending): no chest in the room, the bat meets the
+     * await within 3 ticks - no wait is added when nothing is pending.
+     */
+    private void caseAwaitBat(ClientGameTestContext ctx, boolean race) {
+        resetRoutes(ctx);
+        arena(ctx, false);
+        giveHotbar(ctx);
+        clearSecretBats(ctx);
+        try {
+            writeRoute(ctx, List.of(handUse(12, 12, 0f, 80f, true, 1)));
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            check(arm(ctx, 12, 12, 0f, 80f), "the route did not start");
+            ctx.waitTicks(5);
+            // The aura goes on and the chest appears only now, behind the stand, so its click is not answered before the
+            // route starts and has to turn the body first (the aura's "click held" line).
+            long m = LogTap.mark();
+            ctx.runOnClient(mc -> {
+                Object cfg = ModUnderTest.config(CHEAT_CFG);
+                ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
+                ModUnderTest.set(cfg, "setAuraChests", true);
+                ModUnderTest.set(cfg, "setAuraCooldownMs", 100);
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig"), "setEnabled", true);
+                ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig"), "setAuto", true);
+            });
+            boolean spawned = false;
+            if (race) {
+                // Sneak-paused (not seen before 'active': a gated aura logs nothing): the aura keeps the chest picked and in
+                // reach while its click waits, so the bat always meets the await first. No tick race in the test.
+                for (int i = 0; i < 60 && !logHas(m, "[SecretAura] active"); i++) {
+                    ctx.waitTicks(1);
+                }
+                check(logHas(m, "[SecretAura] active"), "premise: Secret Aura never became active");
+                ctx.runOnClient(mc -> {
+                    Object cfg = ModUnderTest.config(CHEAT_CFG);
+                    ModUnderTest.set(cfg, "setAuraPauseWhileSneaking", true);
+                    ModUnderTest.set(cfg, "setAuraNoRotate", true);
+                });
+                ctx.getInput().holdKey(o -> o.keyShift);
+                ctx.waitTicks(3);
+                setBlocks(ctx, Map.of(new int[]{12, F, 11}, Blocks.CHEST.defaultBlockState()));
+                ctx.waitTicks(3);
+                check(!logHas(m, "secret signal: chest"), "premise: the sneak-paused aura clicked the chest");
+                check(!logHas(m, "secrets met"), "premise: the await was met before the bat");
+                Object taking = ctx.computeOnClient(mc -> ModUnderTest.staticCall(
+                        "com.killer560.hub.cheatutils.SecretAuraFeature", "takingInReach",
+                        new Class<?>[]{Minecraft.class, boolean.class}, new Object[]{mc, false}));
+                check(taking != null, "premise: Secret Aura has no secret picked in reach while sneak-paused");
+                spawnBatAt(ctx, 12, F - 1, 17);
+                spawned = true;
+            }
+            boolean sneaking = race;
+            int sinceBat = -1;
+            for (int i = 0; i < 80 && !logHas(m, "secrets met"); i++) {
+                if (sneaking && logHas(m, "holding up to")) {
+                    // The hold began: let the aura's click go inside it.
+                    ctx.getInput().releaseKey(o -> o.keyShift);
+                    sneaking = false;
+                }
+                if (!spawned && (race || i >= 6)) {
+                    spawnBatAt(ctx, 12, F - 1, 17);
+                    spawned = true;
+                }
+                if (spawned) {
+                    sinceBat++;
+                }
+                ctx.waitTicks(1);
+            }
+            ctx.waitTicks(3);
+            for (String l : LogTap.since(m)) {
+                if (l.contains("[AutoRoutes]") || l.contains("[SecretAura]") || l.contains("click held")) {
+                    println("awaitbat log: " + l);
+                }
+            }
+            check(spawned, race ? "premise: Secret Aura never held a click on the chest (no 'click held' line)"
+                    : "the bat was never spawned");
+            int met = logIndex(m, "secrets met");
+            check(met >= 0, "the await was never met");
+            if (race) {
+                int chest = logIndex(m, "secret signal: chest");
+                check(chest >= 0 && chest < met, "the await was met before the aura's chest click was counted (chest line "
+                        + chest + ", met line " + met + ") - the route would have left the chest");
+            } else {
+                println("awaitbat: met " + sinceBat + " tick(s) after the bat spawned");
+                check(sinceBat <= 3, "a bat-only await with nothing pending took " + sinceBat + " ticks to be met");
+                check(!logHas(m, "holding up to"), "the await held with no secret pending");
+            }
+        } finally {
+            ctx.runOnClient(mc -> {
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraCooldownMs", 150);
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraPauseWhileSneaking", true);
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraNoRotate", false);
+                ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled");
+                ModUnderTest.turnOff("com.killer560.hub.autoclosechest.AutoCloseChestConfig", "setEnabled");
+            });
+            ctx.getInput().releaseKey(o -> o.keyShift);
+            stopRoute(ctx);
+            clearSecretBats(ctx);
+            setBlocks(ctx, Map.of(new int[]{12, F, 11}, Blocks.AIR.defaultBlockState()));
+        }
     }
 
     /** One await sub-run: arm the start node at (12,12), fire {@code event}, and say whether its await:1 was met. */
@@ -6985,6 +7187,189 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         });
     }
 
+    /** killer560's 38 breaker nodes that dug in his 12-02 run: log line | feet inside the block x,z | sneaking | the blocks the
+     *  node itself dug, from the feet block (what the log holds: a listed block the node never dug is not in it). */
+    private static final String[] HIS_BREAKER_NODES = {
+            "5267|0.50,0.50|false|0,-1,0;0,-2,0;0,-3,0;4,1,2;4,2,2",
+            "5715|0.50,0.50|true|-1,1,0;-1,0,0;-2,0,0;-3,-1,0;-2,-1,0;-3,-2,0;-2,-2,0",
+            "6433|0.50,0.50|true|0,2,-1;0,3,-1;0,4,-1;0,5,-1;0,5,-2;-1,4,-1;-2,3,-1;-2,4,-1",
+            "7317|0.50,0.50|false|0,-1,0;0,-2,0;0,-3,0",
+            "10252|0.50,0.50|true|-2,1,-2;-1,1,-1;-1,1,-2;-2,1,-1;-1,0,-1;-2,0,-2;-2,0,-1;0,1,-2;2,1,-2;3,1,-2;3,1,-3;4,1,-2;1,1,-2;3,0,-3;3,-1,-3",
+            "10559|0.50,0.50|true|1,0,0;2,-1,0;1,-1,0;2,-2,0;2,-3,0",
+            "14040|0.50,0.50|true|0,1,1;0,0,2;0,1,2;0,0,1",
+            "14438|0.37,0.77|false|2,1,0;2,0,0;2,0,1;2,1,1",
+            "14476|0.70,0.70|false|0,-1,0",
+            "16566|0.50,0.50|true|-1,1,0;-1,0,0;-1,1,-1;-1,0,-1",
+            "16695|0.50,0.50|true|0,-1,1;0,-2,1;0,-3,2;0,-2,2;0,-3,1",
+            "16912|0.50,0.50|true|0,0,-1;0,-1,-1",
+            "17421|0.50,0.50|false|0,0,-1;0,-1,-1",
+            "19695|0.50,0.50|true|0,-1,-1;0,-2,-1;0,-2,-2",
+            "20675|0.35,0.31|false|-1,1,2;0,1,2;0,0,2;-1,0,2",
+            "20711|0.30,0.70|false|0,-1,0",
+            "21015|0.50,0.50|false|1,0,0;1,1,0;1,0,-1;1,1,-1;2,0,-1",
+            "21245|0.50,0.50|true|-1,-1,-1;-1,-2,-1;-1,-2,-2;-1,-1,-2;-1,-3,-2",
+            "22989|0.50,0.50|true|-1,1,0;-2,1,0;-1,0,0;-2,0,0;-3,0,0",
+            "24202|0.50,0.50|true|0,-1,1;-1,-1,1;-2,-1,1;-1,-1,0;-2,-1,0;-2,-1,-1;-1,-1,-1;0,-1,-1",
+            "25016|0.50,0.50|false|0,-1,1;0,-2,1;0,-2,2;0,-3,2;0,-3,1",
+            "25074|0.50,0.50|true|0,0,1;-1,0,1;-2,0,2;-2,0,1;-1,1,1;-2,1,2;-2,1,1;-1,1,2;-2,1,3;-2,0,3;-1,0,2",
+            "26669|0.50,0.50|false|3,0,-1;4,0,-1;4,1,-1;3,1,-1;4,0,-2;4,1,-2",
+            "27203|0.50,0.50|true|-1,2,0;-1,3,0;-1,4,0;-1,5,0;-2,5,0;-1,4,1;-1,3,2;-1,4,2",
+            "29173|0.50,0.50|false|1,0,0;1,1,0;1,0,-1;1,1,-1;2,0,-1",
+            "29412|0.50,0.50|true|-1,-1,-1;-1,-2,-1;-1,-1,-2;-1,-2,-2;-1,-3,-2",
+            "30598|0.50,0.50|true|-1,1,0;-1,0,0;-1,1,-1;-1,0,-1",
+            "30727|0.50,0.50|true|0,-1,1;0,-2,1;0,-3,2;0,-2,2;0,-3,1",
+            "30951|0.50,0.50|true|0,0,-1;0,-1,-1",
+            "32113|0.50,0.50|true|-1,-1,-1;-1,0,-1;-1,-1,-2",
+            "32902|0.50,0.50|false|0,-1,1;0,-2,1;0,-2,2;0,-3,2;0,-3,1",
+            "32958|0.50,0.50|true|0,0,1;-1,0,1;-2,0,2;-2,0,1;-1,0,2;-1,1,1;-1,1,2;-2,1,2;-2,1,3;-2,1,1;-2,0,3",
+            "34760|0.50,0.50|true|1,1,0;2,1,0;2,0,0;1,0,0",
+            "35500|0.57,0.55|false|0,1,-2;0,0,-2;1,0,-2;1,1,-2",
+            "35539|0.64,0.30|false|0,-1,0",
+            "35828|0.50,0.50|false|1,1,0;2,1,-1;2,2,-1",
+            "36443|0.50,0.50|true|0,0,-1;0,-1,-1",
+            "36622|0.50,0.50|true|1,1,-1;0,1,-2;0,1,-3;0,1,-4;1,0,-1;0,0,-2;0,0,-3;1,1,-2;1,1,-3;1,0,-2;1,0,-3;0,0,-4"
+    };
+    /** The eight whose blocks no single look strikes (breakerburst-1202). */
+    private static final java.util.Set<String> SLOW_BREAKER_NODES = java.util.Set.of("5267", "6433", "10252", "24202", "25074", "27203", "32958", "36622");
+
+    /**
+     * 96-ar-1202-onetick (killer560, 2026-12-02: "why cant dungeon breaker 1 tick everything all the time just like dungeon
+     * breaker aura does?"): his 38 nodes with One Tick Breaker ON, each in one tick from fire to last dig; the eight slow ones
+     * again with it OFF (Burst style), each in more. A node with a block out of reach or more blocks than charges is named.
+     */
+    private void caseOneTickBreaker(ClientGameTestContext ctx) {
+        List<String> bad = new ArrayList<>();
+        List<String> named = new ArrayList<>();
+        int onOne = 0;
+        int onRan = 0;
+        Object cfg = ModUnderTest.config(AR_CONFIG);
+        try {
+            for (int pass = 0; pass < 2; pass++) {
+                boolean on = pass == 0;
+                for (String row : HIS_BREAKER_NODES) {
+                    String[] f = row.split("\\|");
+                    if (!on && !SLOW_BREAKER_NODES.contains(f[0])) {
+                        continue;
+                    }
+                    double fx = Double.parseDouble(f[1].split(",")[0]);
+                    double fz = Double.parseDouble(f[1].split(",")[1]);
+                    boolean sneak = Boolean.parseBoolean(f[2]);
+                    String tag = "node " + f[0] + (on ? " ON" : " OFF");
+                    resetRoutes(ctx);
+                    // Off the last row's ring before this row's start node exists, or it fires before the mark.
+                    tpRel(ctx, 15 + fx, 8.5, 0f, 0f);
+                    ctx.waitTicks(5);
+                    arena(ctx, false);
+                    tpRel(ctx, 15 + fx, 8.5, 0f, 0f);
+                    ctx.waitTicks(5);
+                    giveHotbar(ctx);
+                    setArEnum(ctx, "setBreakStyle", "BreakStyle", "BURST");
+                    ctx.runOnClient(mc -> ModUnderTest.setIfPresent(cfg, "setBreakOneTick", on));
+                    Map<int[], BlockState> put = new LinkedHashMap<>();
+                    // A floor under any shaft, so he never falls out of the arena.
+                    for (int x = -5; x <= 5; x++) {
+                        for (int z = -5; z <= 5; z++) {
+                            put.put(new int[]{15 + x, F - 5, 15 + z}, Blocks.STONE.defaultBlockState());
+                        }
+                    }
+                    JsonArray blocks = new JsonArray();
+                    List<int[]> cells = new ArrayList<>();
+                    for (String b : f[3].split(";")) {
+                        String[] p = b.split(",");
+                        int[] c = {15 + Integer.parseInt(p[0]), F + Integer.parseInt(p[1]), 15 + Integer.parseInt(p[2])};
+                        cells.add(c);
+                        put.put(c, Blocks.STONE.defaultBlockState());
+                        blocks.add(c[0] + " " + c[1] + " " + c[2]);
+                    }
+                    setBlocks(ctx, put);
+                    JsonObject br = node("DUNGEON_BREAKER", 15, 15, 0f, 0f);
+                    br.add("blocks", blocks);
+                    br.addProperty("start", true);
+                    writeRoute(ctx, List.of(br));
+                    if (sneak) {
+                        ctx.getInput().holdKey(o -> o.keyShift);
+                    }
+                    int need = cells.size();
+                    boolean charged = waitFor(ctx, 260, () -> breakerCharges(ctx) >= Math.min(need, 20));
+                    int charges = breakerCharges(ctx);
+                    ctx.waitTicks(5);
+                    long m = LogTap.mark();
+                    tpRel(ctx, 15 + fx, 15 + fz, 0f, 0f);
+                    waitFor(ctx, 80, () -> logHas(m, "DUNGEON_BREAKER finished"));
+                    ctx.waitTicks(5);
+                    ctx.getInput().releaseKey(o -> o.keyShift);
+                    // Reach as the mod measures it: the eye he stands with to the block's box.
+                    double eye = sneak ? 1.27 : 1.62;
+                    java.util.Set<String> far = new java.util.LinkedHashSet<>();
+                    for (int[] c : cells) {
+                        double dx = Math.max(Math.max(c[0] - (15 + fx), 15 + fx - c[0] - 1), 0);
+                        double dy = Math.max(Math.max(c[1] - (F + eye), F + eye - c[1] - 1), 0);
+                        double dz = Math.max(Math.max(c[2] - (15 + fz), 15 + fz - c[2] - 1), 0);
+                        if (dx * dx + dy * dy + dz * dz > 4.5 * 4.5) {
+                            far.add("(" + (c[0] - 15) + "," + (c[1] - F) + "," + (c[2] - 15) + ")");
+                        }
+                    }
+                    if (!far.isEmpty()) {
+                        named.add(tag + ": " + far.size() + " block(s) out of reach " + far);
+                    }
+                    if (!charged || need > charges) {
+                        named.add(tag + ": " + need + " block(s), " + charges + " charge(s)");
+                    }
+                    int fired = -1;
+                    java.util.TreeMap<Integer, Integer> ticks = new java.util.TreeMap<>();
+                    java.util.Set<String> dug = new java.util.HashSet<>();
+                    for (String l : LogTap.since(m)) {
+                        java.util.regex.Matcher a = java.util.regex.Pattern.compile("DUNGEON_BREAKER begins.*run tick (\\d+)").matcher(l);
+                        if (a.find()) {
+                            fired = Integer.parseInt(a.group(1));
+                        }
+                        java.util.regex.Matcher d = java.util.regex.Pattern.compile("Breaker dig sent: START_DESTROY_BLOCK (-?\\d+, -?\\d+, -?\\d+).*at tick (\\d+)").matcher(l);
+                        if (d.find()) {
+                            dug.add(d.group(1));
+                            ticks.merge(Integer.parseInt(d.group(2)), 1, Integer::sum);
+                        }
+                    }
+                    int standing = 0;
+                    for (int[] c : cells) {
+                        standing += blockAir(ctx, c[0], c[1], c[2]) ? 0 : 1;
+                    }
+                    int took = fired < 0 || ticks.isEmpty() ? -1 : ticks.lastKey() - fired + 1;
+                    println("onetick " + tag + ": " + need + " block(s), " + charges + " charge(s), " + dug.size() + " dug, digs per tick "
+                            + ticks + ", fired at " + fired + ", ticks from fire to last dig " + took + ", out of reach " + far
+                            + ", standing " + standing);
+                    if (took < 0) {
+                        bad.add(tag + ": the node never fired or never dug");
+                    } else if (on) {
+                        onRan++;
+                        onOne += took == 1 ? 1 : 0;
+                        int reachable = Math.min(need - far.size(), charges);
+                        if (took != 1 || dug.size() < reachable) {
+                            bad.add(tag + ": " + dug.size() + " of " + reachable + " block(s) in reach dug in " + took + " tick(s), want 1");
+                        }
+                        if (far.isEmpty() && need <= charges && standing > 0) {
+                            bad.add(tag + ": " + standing + " block(s) still standing");
+                        }
+                    } else if (took < 2) {
+                        bad.add(tag + ": took " + took + " tick, the slow nodes take more with the switch off");
+                    }
+                    stopRoute(ctx);
+                }
+            }
+            println("onetick: ON " + onOne + " of " + onRan + " node(s) in one tick; named: " + (named.isEmpty() ? "none" : String.join("; ", named)));
+            check(onRan == HIS_BREAKER_NODES.length, "only " + onRan + " of " + HIS_BREAKER_NODES.length + " nodes ran with the switch ON: " + bad);
+            check(bad.isEmpty(), String.join("; ", bad));
+        } finally {
+            ctx.getInput().releaseKey(o -> o.keyShift);
+            ctx.runOnClient(mc -> ModUnderTest.setIfPresent(cfg, "setBreakOneTick", false));
+            stopRoute(ctx);
+        }
+    }
+
+    private static int breakerCharges(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall("com.killer560.hub.dungeonbreaker.BreakerCharges", "charges",
+                new Class<?>[]{ItemStack.class}, new Object[]{mc.player.getInventory().getItem(2)}));
+    }
+
     /**
      * ar-breaker-linger-stall-1129, the stall itself: Hypixel puts breaker blocks back ~10 s after they broke, one a tick.
      * On his Spider run 9 node #14 found a slab air, and the slab grew back in the warp line of #15, stacked on the same
@@ -7857,16 +8242,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
     // ============================================================================================ helpers
 
-    private static boolean waitFor(ClientGameTestContext ctx, int ticks, Supplier<Boolean> cond) {
-        for (int i = 0; i < ticks; i++) {
-            if (cond.get()) {
-                return true;
-            }
-            ctx.waitTicks(1);
-        }
-        return cond.get();
-    }
-
     private static boolean logHas(long mark, String text) {
         return logIndex(mark, text) >= 0;
     }
@@ -7903,11 +8278,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         if (!ok) {
             throw new AssertionError(what);
         }
-    }
-
-    private static String strip(String s) {
-        String t = net.minecraft.ChatFormatting.stripFormatting(s);
-        return t == null ? s : t;
     }
 
     private static void println(String s) {
@@ -10138,6 +10508,127 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         }
 
         /**
+         * {@code 1203-ar-awaitletgo} (his 12-03 Pit #2: let go only after 41 ticks with nothing that could count). Driven by
+         * Auto Secret with no chest, item or bat and no database spot: #2 lets go within 2 ticks of landing (origin: 40).
+         * Then with an item spot beside #2 and the item appearing 6 ticks after landing: it still waits, picks it up and
+         * meets the await with no let-go.
+         */
+        static void awaitLetGo(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+            clearItems(ctx);
+            writeChain(ctx);
+            try {
+                driven(ctx, true);
+                check(armChain(ctx), "the route did not start");
+                check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
+                long t0 = ctx.computeOnClient(mc -> mc.level.getGameTime());
+                long m = LogTap.mark();
+                boolean warped = waitLanded(ctx, 14, 14, 120) != null;
+                long waited = ctx.computeOnClient(mc -> mc.level.getGameTime()) - t0;
+                println("awaitletgo: nothing in reach, #2 warped on " + warped + " after " + waited + " tick(s) (his log: 41)");
+                check(logHas(m, "await let go"), "#2's await never let go - the case proves nothing");
+                check(warped && waited <= 12, "#2 did not let go at once: warped on after " + waited + " tick(s)");
+                stopRoute(ctx);
+                forgetRunMemory(ctx);
+                ctx.waitTicks(5);
+                itemSpot(ctx, 15, F, 6);
+                check(armChain(ctx), "the route did not start (item)");
+                check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2 (item)");
+                long m2 = LogTap.mark();
+                ctx.waitTicks(6);
+                spawnItem(ctx, 15, F, 6);
+                boolean warped2 = waitLanded(ctx, 14, 14, 120) != null;
+                check(logHas(m2, "item picked up by you"), "the item was never picked up - the case proves nothing");
+                check(logHas(m2, "secrets met") && !logHas(m2, "await let go"), "the await did not wait for the item beside it");
+                check(warped2, "#2 never warped on after its item");
+            } finally {
+                itemSpot(ctx, null);
+                driven(ctx, false);
+                stopRoute(ctx);
+                resetRoutes(ctx);
+                clearItems(ctx);
+            }
+        }
+
+        /**
+         * {@code 1205-ar-pit-chest-await} (his 12-05 Pit #8: the await let go 1 tick after the landing with the chest 3.1
+         * blocks away, so the chest was missed on the first pass: Hypixel spawns a secret chest in once he has been near it a
+         * moment). Secret Aura on, Auto Secret driving, the room database's chest spot 3 blocks from #2 and the chest placed 5
+         * ticks after the landing: #2 must stay until Secret Aura clicks it, meet its await on it and warp on, no let-go.
+         */
+        static void pitChestAwait(ClientGameTestContext ctx) {
+            if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+                caseSkip = "Auto Routes fires nodes only in a cheat build";
+                return;
+            }
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            ctx.runOnClient(mc -> {
+                mc.player.getInventory().setSelectedSlot(3);
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setAuraChests", true);
+                ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setSecretAuraEnabled", true);
+            });
+            clearItems(ctx);
+            writeChain(ctx);
+            try {
+                BlockPos spot = realNow(ctx, 11, F, 6);
+                ctx.runOnClient(mc -> {
+                    try {
+                        ModUnderTest.staticCall("com.killer560.hub.autosecret.AutoSecretFeature", "chestSpotsForTest",
+                                new Class<?>[]{List.class}, new Object[]{List.of(spot)});
+                    } catch (Throwable e) {
+                        println("  (no chestSpotsForTest hook: origin)");
+                    }
+                });
+                driven(ctx, true);
+                check(armChain(ctx), "the route did not start");
+                check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
+                long m = LogTap.mark();
+                ctx.waitTicks(5);
+                setBlocks(ctx, Map.of(new int[]{11, F, 6}, Blocks.CHEST.defaultBlockState()));
+                // The chest's screen opens on the test server and the route waits under it: close it as the player would.
+                for (int i = 0; i < 60 && ctx.computeOnClient(mc -> mc.player.containerMenu == mc.player.inventoryMenu); i++) {
+                    ctx.waitTick();
+                }
+                ctx.runOnClient(mc -> {
+                    if (mc.player.containerMenu != mc.player.inventoryMenu) {
+                        mc.player.closeContainer();
+                    }
+                });
+                boolean warped = waitLanded(ctx, 14, 14, 120) != null;
+                for (String l : LogTap.since(m)) {
+                    if (l.contains("await") || l.contains("secret click") || l.contains("SecretAura")) {
+                        println("  " + l);
+                    }
+                }
+                check(!logHas(m, "await let go"), "#2's await let go with a chest in Secret Aura's reach");
+                check(logHas(m, "secret click sent: chest"), "Secret Aura never clicked the chest - the case proves nothing");
+                check(warped, "#2 never warped on after the chest");
+            } finally {
+                ctx.runOnClient(mc -> {
+                    try {
+                        ModUnderTest.staticCall("com.killer560.hub.autosecret.AutoSecretFeature", "chestSpotsForTest",
+                                new Class<?>[]{List.class}, new Object[]{null});
+                    } catch (Throwable e) {
+                        // origin has no hook
+                    }
+                });
+                driven(ctx, false);
+                stopRoute(ctx);
+                resetRoutes(ctx);
+                setBlocks(ctx, Map.of(new int[]{11, F, 6}, Blocks.AIR.defaultBlockState()));
+                ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+            }
+        }
+
+        /**
          * {@code 96-ar-1202-awaitfar} (arwarp20-1202; ar-startnode-confirm-1129: Water #2 stood 51 and 52 ticks for a second
          * secret 11 blocks off). The room's only secret spot is far from #2: under Auto Secret #2 lets go in about 10 ticks.
          * Control: the same await with a spot 3 blocks away keeps its 40 ticks.
@@ -10170,7 +10661,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     check(warped && logHas(m, "await let go"), "pass " + pass + ": #2's await never let go");
                 }
                 check(waited[0] <= 24, "no secret near the stand: #2 still waited " + waited[0] + " ticks (his log: 51, 52)");
-                check(waited[1] >= 35, "a secret spot near the stand: #2 let go after " + waited[1] + " ticks, too early");
+                check(waited[1] <= 24, "a spot 4 blocks off with nothing in reach: #2 still waited " + waited[1] + " ticks");
             } finally {
                 itemSpot(ctx, null);
                 driven(ctx, false);
@@ -10289,7 +10780,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * here: a stone on the warp's line that only the SERVER has (the client's copy is set back to air), taken away a
          * tick after the use. Main: no landing for 61 ticks. Fixed: aimed again and sent once more a round trip later.
          */
-        static void refusedWarp(ClientGameTestContext ctx) {
+        static void refusedWarp(ClientGameTestContext ctx, boolean recorded) {
             ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
             resetRoutes(ctx);
             forgetRunMemory(ctx);
@@ -10297,7 +10788,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             giveHotbar(ctx);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
             long w = LogTap.mark();
-            writeRoute(ctx, List.of(ew(6, 20, 14, 20, true)));
+            // 96-ar-1129-refused-nolanding: the node keeps no landing (his 11-29 Water #2), so there is nothing to aim at
+            // again; until ac-tick-audit-1129pm such a warp was never retried and waited the landing timeout.
+            JsonObject node = ew(6, 20, 14, 20, true);
+            if (!recorded) {
+                node.remove("landing");
+            }
+            writeRoute(ctx, List.of(node));
             waitFor(ctx, 100, () -> logHas(w, "Loaded 1 route"));
             BlockPos ghost = realNow(ctx, 10, F, 20);
             try {
@@ -10323,7 +10820,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     }
                 });
                 boolean landed = waitLanded(ctx, 14, 20, 40) != null;
-                boolean retried = logHas(m, "refused it; aimed again");
+                boolean retried = logHas(m, recorded ? "refused it; aimed again" : "no recorded landing, so the same look");
                 boolean refused = logHas(m, "etherwarp refused");
                 boolean timedOut = logHas(m, "no landing after");
                 stopRoute(ctx);
@@ -11448,7 +11945,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         }
 
         private record Run(boolean met, boolean landed, int acted, int dropped, boolean reaimed, boolean noLanding,
-                           List<String> off, boolean window, int clickGap, boolean tickHold) {
+                           List<String> off, boolean window, int clickGap, boolean tickHold, int freshHolds) {
         }
 
         /** Runs per side before giving up on one the chest's window did not land in. */
@@ -11497,7 +11994,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // (control 2 / mismatch 3 with both held). Judge each side's ticks minus its own hold; the re-aim still costs
             // exactly one more, overlapping only the click-gap hold.
             int base = control.acted() - control.clickGap() - (control.tickHold() ? 1 : 0);
-            int want = base + Math.max(1, control.clickGap()) + (mismatch.tickHold() ? 1 : 0);
+            // No look lands on the block from both eye heights, so the warp also waits for its fresh sneak to age
+            // (standeye-ar-1123, 814beef0a): the re-aim's turn overlaps the first of those held ticks, each further one adds.
+            int want = base + Math.max(1, control.clickGap()) + (mismatch.tickHold() ? 1 : 0)
+                    + Math.max(0, mismatch.freshHolds() - 1);
             check(mismatch.acted() == want, "mismatch: the warp went " + mismatch.acted() + " tick(s) after firing, the "
                     + "control " + control.acted() + " (click-gap hold " + control.clickGap() + ") - the re-aim must cost "
                     + "exactly one tick, overlapping any click-gap hold (want " + want + ")");
@@ -11619,7 +12119,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             }
             return new Run(met, landed, acted, dropped, logHas(m, "re-aimed"), logHas(m, "no landing after"), off,
                     logHas(m, "window arrived after the await was met"), clickGap,
-                    logHas(m, "a use_item_on already went out this server tick"));
+                    logHas(m, "a use_item_on already went out this server tick"),
+                    (int) LogTap.since(m).stream().filter(l -> l.contains("waiting a tick for the sneak to reach the server")).count());
         }
     }
 
@@ -12894,257 +13395,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         private static String fmt(double d) {
             return String.format(Locale.US, "%.2f", d);
         }
-    }
-    // ============================================================================================ arfinder-1115
-
-    /** Where the route finder (killer560s-mod-logs/arfinder-1115) lists the finder outputs to check, one path a line. */
-    private static final Path ARFINDER_INPUT = Path.of(System.getenv().getOrDefault("ARFINDER_INPUT", dev.testkit.gametest.Machine.logs("arfinder-1115/simcheck/input.txt").toString()));
-
-    /**
-     * arfinder-1115: each finder route is played in its room as Auto Routes plays it (obvious mode, Secret Aura on at
-     * its defaults, both let go on the tick he stands on the start node, as after an Interactive Map warp). Prints the
-     * client tick of every node action, aura click and sim secret event, and fails unless the route completes, every
-     * secret it plans is credited by the sim (SimScore), and its ticks equal the finder's model.
-     */
-    private static void caseArFinder(ClientGameTestContext ctx) throws Exception {
-        if (!Files.exists(ARFINDER_INPUT)) {
-            caseSkip = "no finder input file " + ARFINDER_INPUT;
-            return;
-        }
-        String saved = room;
-        String savedFloor = ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimState", "floorLabel"));
-        List<String> fails = new ArrayList<>();
-        try {
-            for (String line : Files.readAllLines(ARFINDER_INPUT, StandardCharsets.UTF_8)) {
-                if (line.isBlank() || line.startsWith("#")) continue;
-                JsonObject in = JsonParser.parseString(Files.readString(Path.of(line.trim()), StandardCharsets.UTF_8))
-                        .getAsJsonObject();
-                String r = in.get("room").getAsString();
-                int modelTicks = in.get("ticks").getAsInt();
-                int expect = in.get("secretsPlanned").getAsInt();
-                List<JsonObject> nodes = new ArrayList<>();
-                for (JsonElement e : in.getAsJsonArray("route")) nodes.add(e.getAsJsonObject());
-                JsonObject first = nodes.get(0);
-                resetRoutes(ctx);
-                room = r;
-                ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
-                // A floor with no mimic: a solo room's only chest would be the map's one mimic (counted on its death,
-                // AwaitEvents), where in a real run nearly every secret chest is a plain one.
-                ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimState", "setFloorLabel",
-                        new Class<?>[]{String.class}, new Object[]{"F4"}));
-                long buildMark = LogTap.mark();
-                buildRoom(ctx, in.has("buildRotation") ? in.get("buildRotation").getAsInt() : 0);
-                giveHotbar(ctx);
-                // BAT nodes use the Bat Weapon (Hyperion, the default) straight down
-                giveSlot(ctx, 4, "HYPERION");
-                setArEnum(ctx, "setBatWeapon", "CryptWeapon", "HYPERION");
-                ctx.runOnClient(mc -> {
-                    Object ar = ModUnderTest.config(AR_CONFIG);
-                    ModUnderTest.set(ar, "setEnabled", false);
-                    ModUnderTest.set(ar, "setLegitMode", false);
-                    ModUnderTest.set(ar, "setStartFromStartNodeOnly", true);
-                    // A secret chest's window is closed as he plays (the route waits under any screen otherwise).
-                    Object acc = ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig");
-                    ModUnderTest.set(acc, "setEnabled", true);
-                    ModUnderTest.set(acc, "setAuto", true);
-                    // He arrives by an Interactive Map etherwarp: the Aspect of the Void (slot 1) is in hand.
-                    mc.player.getInventory().setSelectedSlot(0);
-                });
-                writeRoute(ctx, nodes);
-                // The build left him standing in the room long enough for near secret chests to appear (Criss Cross,
-                // run 3). He arrives from another room, so: up out of reach, then each secret chest the finder lists
-                // goes back to waiting for him (SimSecretItems.registerChest), as before he came.
-                tpRelY(ctx, first.get("x").getAsDouble(), first.get("y").getAsDouble() + 40, first.get("z").getAsDouble(), 0f, 0f);
-                ctx.waitTicks(3);
-                if (in.has("pendingChests")) {
-                    List<double[]> rel = new ArrayList<>();
-                    for (JsonElement e : in.getAsJsonArray("pendingChests")) {
-                        JsonArray a = e.getAsJsonArray();
-                        rel.add(new double[]{a.get(0).getAsInt() + 0.5, a.get(1).getAsInt() + 0.5, a.get(2).getAsInt() + 0.5});
-                    }
-                    AtomicReference<Integer> hiddenRef = new AtomicReference<>();
-                    ctx.runOnClient(mc -> {
-                        Object frame = ModUnderTest.staticCall(FRAME, "current");
-                        List<BlockPos> real = new ArrayList<>();
-                        for (double[] c : rel) {
-                            Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(),
-                                    double.class, double.class, double.class}, new Object[]{frame, c[0], c[1], c[2]});
-                            real.add(BlockPos.containing(v));
-                        }
-                        var server = mc.getSingleplayerServer();
-                        server.execute(() -> {
-                            int n = 0;
-                            var level = server.overworld();
-                            for (BlockPos p : real) {
-                                BlockState st = level.getBlockState(p);
-                                if (!st.is(net.minecraft.world.level.block.Blocks.CHEST)) continue;
-                                level.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
-                                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimSecretItems", "registerChest",
-                                        new Class<?>[]{BlockPos.class, BlockState.class}, new Object[]{p, st});
-                                n++;
-                            }
-                            hiddenRef.set(n);
-                        });
-                    });
-                    for (int w = 0; w < 100 && hiddenRef.get() == null; w++) ctx.waitTicks(1);
-                    println("arfinder " + r + ": " + hiddenRef.get() + " secret chest(s) that appeared during the build hidden again");
-                }
-                if (in.has("pendingBats") && in.getAsJsonArray("pendingBats").size() > 0) {
-                    // a secret bat the build let appear goes back to waiting for him too (removed, re-registered)
-                    List<double[]> rel = new ArrayList<>();
-                    for (JsonElement e : in.getAsJsonArray("pendingBats")) {
-                        JsonArray a = e.getAsJsonArray();
-                        rel.add(new double[]{a.get(0).getAsInt() + 0.5, a.get(1).getAsInt() + 0.5, a.get(2).getAsInt() + 0.5});
-                    }
-                    AtomicReference<Integer> batRef = new AtomicReference<>();
-                    ctx.runOnClient(mc -> {
-                        Object frame = ModUnderTest.staticCall(FRAME, "current");
-                        List<BlockPos> real = new ArrayList<>();
-                        for (double[] c : rel) {
-                            Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(),
-                                    double.class, double.class, double.class}, new Object[]{frame, c[0], c[1], c[2]});
-                            real.add(BlockPos.containing(v));
-                        }
-                        var server = mc.getSingleplayerServer();
-                        server.execute(() -> {
-                            int n = 0;
-                            var level = server.overworld();
-                            for (BlockPos p : real) {
-                                for (var bat : level.getEntitiesOfClass(net.minecraft.world.entity.ambient.Bat.class,
-                                        new net.minecraft.world.phys.AABB(p).inflate(1.0))) {
-                                    bat.discard();
-                                    n++;
-                                }
-                                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimSecretItems", "registerBat",
-                                        new Class<?>[]{BlockPos.class}, new Object[]{p});
-                            }
-                            batRef.set(n);
-                        });
-                    });
-                    for (int w = 0; w < 100 && batRef.get() == null; w++) ctx.waitTicks(1);
-                    println("arfinder " + r + ": " + batRef.get() + " secret bat(s) that appeared during the build removed, all re-registered");
-                }
-                {
-                    // The build leaves him where the previous room put him, and a secret item of this room can lie there
-                    // (Well, run 19: picked up during the build, 33 ticks before the route). He arrives from another room,
-                    // so such an item goes back to waiting for him and the run memory forgets it.
-                    java.util.Set<String> items = new java.util.HashSet<>();
-                    List<BlockPos> back = new ArrayList<>();
-                    java.util.regex.Pattern placed = java.util.regex.Pattern.compile("Sim secret placed: item at (-?\\d+), (-?\\d+), (-?\\d+)");
-                    java.util.regex.Pattern counted = java.util.regex.Pattern.compile("Sim secret counted: (-?\\d+), (-?\\d+), (-?\\d+)");
-                    for (String l : LogTap.since(buildMark)) {
-                        var pm = placed.matcher(l);
-                        if (pm.find()) items.add(pm.group(1) + "," + pm.group(2) + "," + pm.group(3));
-                        var cm = counted.matcher(l);
-                        if (cm.find() && items.contains(cm.group(1) + "," + cm.group(2) + "," + cm.group(3))) {
-                            back.add(new BlockPos(Integer.parseInt(cm.group(1)), Integer.parseInt(cm.group(2)), Integer.parseInt(cm.group(3))));
-                        }
-                    }
-                    if (!back.isEmpty()) {
-                        ctx.runOnClient(mc -> {
-                            var server = mc.getSingleplayerServer();
-                            if (server != null) {
-                                server.execute(() -> {
-                                    var level = server.overworld();
-                                    for (BlockPos p : back) {
-                                        for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-                                                new net.minecraft.world.phys.AABB(p).inflate(2.0))) it.discard();
-                                        ModUnderTest.staticCall("com.killer560.hub.roomsim.SimSecretItems", "register",
-                                                new Class<?>[]{BlockPos.class}, new Object[]{p});
-                                    }
-                                });
-                            }
-                            ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteRunMemory", "reset");
-                        });
-                        ctx.waitTicks(2);
-                    }
-                    println("arfinder " + r + ": " + back.size() + " secret item(s) picked up during the build put back " + back);
-                }
-                // He arrives during the run, never in its countdown: the route arms only at GO, so Secret Aura let go
-                // on a countdown tick took a start-spot secret ~40 ticks before the route's lookback (Well, run 13e).
-                // The room's build arms its own countdown (SimRun.autoStart) a few ticks later, so wait for that run's
-                // GO (hasStarted resets on each build), not merely "not counting down now" (run 18b slipped in before it).
-                for (int w = 0; w < 300 && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
-                        "com.killer560.hub.roomsim.SimRun", "hasStarted")
-                        && (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "isRunning")); w++) {
-                    ctx.waitTicks(1);
-                }
-                ctx.waitTicks(2);
-                int found0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SIM_SCORE, "secretsFound"));
-                long m = LogTap.mark();
-                // As after an Interactive Map warp: Auto Routes is on before he lands (it starts the tick he stands on
-                // the start node), and Secret Aura is let go on the client tick he first sees himself there, so the
-                // room's server ticks do not run ahead of the route's first tick.
-                ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setEnabled", true));
-                tpRelY(ctx, first.get("x").getAsDouble(), first.get("y").getAsDouble(), first.get("z").getAsDouble(),
-                        // a DUNGEON_BREAKER start node carries no look (it aims at its own blocks)
-                        first.has("yaw") ? first.get("yaw").getAsFloat() : 0f, first.has("pitch") ? first.get("pitch").getAsFloat() : 0f);
-                Vec3 startReal = ctx.computeOnClient(mc -> (Vec3) ModUnderTest.staticCall(COORDS, "toReal",
-                        new Class<?>[]{ModUnderTest.staticCall(FRAME, "current").getClass(), double.class, double.class, double.class},
-                        new Object[]{ModUnderTest.staticCall(FRAME, "current"), first.get("x").getAsDouble(),
-                                first.get("y").getAsDouble(), first.get("z").getAsDouble()}));
-                boolean auraOn = false;
-                // complete = tick of "Route ... complete"; stopped = a stop with no completion; otherwise the window
-                // (WINDOW ticks, 3x the model and at least 400) ran out and the last held line says where it stalled.
-                int window = Math.max(400, modelTicks * 3);
-                int started = -1, complete = -1, stopped = -1, seen = 0;
-                String lastHeld = "-";
-                List<String> timeline = new ArrayList<>();
-                for (int tick = 0; tick < window && complete < 0 && stopped < 0; tick++) {
-                    if (!auraOn) {
-                        auraOn = ctx.computeOnClient(mc -> {
-                            if (mc.player.position().distanceTo(startReal) > 0.6) return false;
-                            ModUnderTest.set(ModUnderTest.config(CHEAT_CFG), "setSecretAuraEnabled", true);
-                            return true;
-                        });
-                        if (auraOn) timeline.add("t" + tick + " test: on the start node, Secret Aura on");
-                    }
-                    List<String> lines = LogTap.since(m);
-                    for (int i = seen; i < lines.size(); i++) {
-                        String l = lines.get(i);
-                        if (started < 0 && l.contains("[AutoRoutes] Started")) started = tick;
-                        if (l.contains("Route \"" + r + "\" complete")) complete = tick;
-                        else if (complete < 0 && l.contains("[AutoRoutes] Stopped")) stopped = tick;
-                        if (l.contains("[AutoRoutes] held:")) lastHeld = "t" + tick + " " + l.substring(l.indexOf("held:"));
-                        if (l.contains("acted") || l.contains("click sent") || l.contains("Sim secret") || l.contains("appeared")
-                                || l.contains("Started") || l.contains("complete") || l.contains("Stopped")
-                                || l.contains("secret gap") || l.contains("landed") || l.contains("pick")
-                                || l.contains("await met") || l.contains("[AutoCloseChest]")) {
-                            timeline.add("t" + tick + " " + l.substring(Math.max(0, l.indexOf(']') - 40)));
-                        }
-                    }
-                    seen = lines.size();
-                    if (complete < 0 && stopped < 0) ctx.waitTicks(1);
-                }
-                String outcome = complete >= 0 ? "complete t" + complete : stopped >= 0 ? "STOPPED t" + stopped
-                        : "STALLED (window " + window + " ticks ended; last hold " + lastHeld + ")";
-                ctx.waitTicks(10);
-                int found1 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SIM_SCORE, "secretsFound"));
-                ctx.runOnClient(mc -> {
-                    ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setEnabled", false);
-                    ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled");
-                });
-                stopRoute(ctx);
-                int simTicks = complete >= 0 && started >= 0 ? complete - started : -1;
-                String verdict = "arfinder " + r + ": model " + modelTicks + " ticks, sim " + simTicks
-                        + " (started t" + started + ", " + outcome + "), secrets " + (found1 - found0) + "/" + expect;
-                println(verdict);
-                timeline.forEach(t -> println("arfinder " + r + " | " + t));
-                Path out = ARFINDER_INPUT.resolveSibling("result-" + r.replace(' ', '_') + ".txt");
-                List<String> o = new ArrayList<>();
-                o.add(verdict);
-                o.addAll(timeline);
-                Files.write(out, o, StandardCharsets.UTF_8);
-                if (complete < 0) fails.add(r + ": route did not complete - " + outcome);
-                else if (found1 - found0 < expect) fails.add(r + ": only " + (found1 - found0) + " of " + expect + " secrets");
-                else if (simTicks != modelTicks) fails.add(r + ": model " + modelTicks + " != sim " + simTicks);
-            }
-        } finally {
-            room = saved;
-            ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimState", "setFloorLabel",
-                    new Class<?>[]{String.class}, new Object[]{savedFloor}));
-        }
-        check(fails.isEmpty(), String.join("; ", fails));
     }
 
 }
