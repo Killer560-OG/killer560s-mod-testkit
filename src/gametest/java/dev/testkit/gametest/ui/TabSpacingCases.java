@@ -21,7 +21,7 @@ final class TabSpacingCases {
     }
 
     private static final String[] SWITCHED = {"interop.InteropConfig", "trajectories.TrajectoriesConfig",
-            "creationcooldown.CreationCooldownConfig"};
+            "creationcooldown.CreationCooldownConfig", "bridge.BridgeConfig"};
     private static final int HOLE = 15;
     private static final int TEXT_MIN = 6;
     /** Maxor's Reset box sits apart on purpose. */
@@ -33,12 +33,12 @@ final class TabSpacingCases {
         List<String> problems = new ArrayList<>();
         int[] tabs = new int[1];
         // The reported tabs hide their rows while their switch is off (or outside Skyblock): put both on, restore after.
-        Object[] was = new Object[4];
-        Object[] cfgs = new Object[3];
+        Object[] was = new Object[5];
+        Object[] cfgs = new Object[4];
         c.onClient(mc -> {
-            was[3] = Mod.staticCall("util.SkyblockGate", "isEnabled");
+            was[4] = Mod.staticCall("util.SkyblockGate", "isEnabled");
             Mod.staticCall("util.SkyblockGate", "setEnabled", false);
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 4; i++) {
                 cfgs[i] = Mod.cfg(SWITCHED[i]);
                 was[i] = Mod.field(cfgs[i], "enabled");
                 Mod.call(cfgs[i], "setEnabled", true);
@@ -62,10 +62,10 @@ final class TabSpacingCases {
             throw new AssertionError(t);
         } finally {
             c.onClient(mc -> {
-                for (int i = 0; i < 3; i++) {
+                for (int i = 0; i < 4; i++) {
                     Mod.call(cfgs[i], "setEnabled", was[i]);
                 }
-                Mod.staticCall("util.SkyblockGate", "setEnabled", was[3]);
+                Mod.staticCall("util.SkyblockGate", "setEnabled", was[4]);
                 return null;
             });
         }
@@ -123,7 +123,7 @@ final class TabSpacingCases {
                     out.add(name + " y=" + y + ": text only " + gap + " px under the row above (" + kinds.get(y) + ")");
                 }
                 // The gap under the card switch (band 0) is its own; a header starts a new group of rows.
-                if (!header && !prevHeader && bandNo > 1 && gap >= 0) {
+                if (!header && !prevHeader && bandNo > 1 && gap >= 0 && e.getValue()[1] == 0) {
                     seg.add(gap);
                 }
             }
