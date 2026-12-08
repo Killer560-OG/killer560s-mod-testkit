@@ -5,6 +5,7 @@ import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.mod.Mod;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.world.phys.Vec3;
@@ -35,11 +36,19 @@ final class HxBlazeChest1202Cases {
     private static volatile boolean driving;
     private static volatile boolean again;
     private static volatile boolean tpAct;
+    private static volatile boolean sawOpen;
+    /** CLICK / ATTACK: his action, injected in the START tick the window is open in, ahead of the mod's close. */
+    private static volatile SameTick his;
+    private static volatile boolean forceHis;
+    private static volatile int tpLeft;
+    private static volatile Session tpSession;
+    /** ATTACK: ticks left that carry his left click (vanilla drops it in the tick a screen closes, so it lands in the next one). */
+    private static volatile int attackTail;
+    private static volatile boolean tailDone;
+    private static volatile boolean attacking;
     private static volatile int hisDelay = -1;
     /** The mod's secret click is retried every tick until it goes out (the first try may only turn the body, as in the real flow). */
     private static volatile boolean pendingClick;
-    /** Starts his action (client thread) the tick the mod's click has gone out: from the first tick it would hold that click back at the gate. */
-    private static volatile Runnable lateStart;
     private static volatile int hisAfter = -1;
     private static volatile BlockPos hisPos;
     private static java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prevTap;
@@ -71,6 +80,27 @@ final class HxBlazeChest1202Cases {
             return;
         }
         hooked = true;
+        Identifier early = Identifier.parse("testkit:blazechest_early");
+        ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(early, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
+        ClientTickEvents.START_CLIENT_TICK.register(early, mc -> {
+            if (!driving || mc.player == null) {
+                return;
+            }
+            SameTick h = his;
+            if (windowOpen(mc)) {
+                sawOpen = true;
+                if (h != null && attackTail == 0 && !tailDone) {
+                    attackTail = attacking ? 3 : 1;
+                    tailDone = true;
+                }
+            }
+            if (h != null && attackTail > 0) {
+                attackTail--;
+                forceHis = true;
+                h.injectNow(mc); // his click comes before the autos run: the mod's close then goes out in his tick (an attack: vanilla drops it there, so it goes in the next two)
+                forceHis = false;
+            }
+        });
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
             tickNo++;
             if (driving && mc.player != null) {
@@ -80,14 +110,13 @@ final class HxBlazeChest1202Cases {
                 }
                 if (pendingClick && Boolean.TRUE.equals(Mod.staticCall(BLAZE, "secretClickForTest", chestPos))) {
                     pendingClick = false;
-                    Runnable r = lateStart;
-                    lateStart = null;
-                    if (r != null) {
-                        r.run();
-                    }
                     if (hisAfter > 0) {
                         hisDelay = hisAfter;
                     }
+                }
+                if (tpAct && !pendingClick && tpLeft > 0 && tpSession != null) {
+                    tpLeft--; // from the tick the click went out, one a tick: his teleport accept lands in the close's tick
+                    tpSession.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
                 boolean open = windowOpen(mc);
                 Mod.staticCall(BLAZE, "closeTickForTest");
@@ -171,15 +200,11 @@ final class HxBlazeChest1202Cases {
     private static boolean clickAndClose(Session c, boolean[] opened) {
         pendingClick = true;
         driving = true;
-        int tpTicks = 0;
         for (int t = 0; t < 60; t++) {
-            if (tpAct && !pendingClick && tpTicks++ < 12) {
-                c.server().command("execute as @a at @s run tp @s ~ ~ ~"); // a teleport accept in the close's ticks
-            }
             c.ctx().waitTick();
             boolean open = c.onClient(HxBlazeChest1202Cases::windowOpen);
-            opened[0] |= open;
-            if (opened[0] && !open && !again && !(tpAct && tpTicks < 12)) {
+            opened[0] |= open | sawOpen;
+            if (opened[0] && !open && !again && !(tpAct && tpLeft > 0)) {
                 break;
             }
         }
@@ -223,6 +248,12 @@ final class HxBlazeChest1202Cases {
         hook();
         SameTick st = null;
         tpAct = act == SameTick.Act.TP;
+        sawOpen = false;
+        tpSession = c;
+        tpLeft = 40;
+        attackTail = 0;
+        tailDone = false;
+        attacking = act == SameTick.Act.ATTACK;
         try {
             setup(c, true);
             if (act == SameTick.Act.ATTACK) {
@@ -237,14 +268,13 @@ final class HxBlazeChest1202Cases {
             });
             c.ctx().waitTicks(3);
             tap(c);
-            java.util.concurrent.atomic.AtomicReference<SameTick> started = new java.util.concurrent.atomic.AtomicReference<>();
-            if (act == SameTick.Act.CLICK || act == SameTick.Act.ATTACK || act == SameTick.Act.TP) {
-                lateStart = () -> {
-                    SameTick t = SameTick.start(act, 1, p -> p instanceof ServerboundContainerClosePacket, 4, 5);
-                    started.set(act == SameTick.Act.ATTACK ? t.behindFeature() : t);
-                };
-            } else if (act != null) {
-                st = c.onClient(mc -> SameTick.start(act, 1, p -> p instanceof ServerboundContainerClosePacket, 4, 5));
+            if (act != null) {
+                boolean now = act == SameTick.Act.CLICK || act == SameTick.Act.ATTACK; // his action only in the tick the window is open: one every tick holds the mod's click back at the gate
+                st = c.onClient(mc -> SameTick.start(act, now ? Integer.MAX_VALUE : 1,
+                        p -> p instanceof ServerboundContainerClosePacket, 4, 5).forceWhen(() -> forceHis));
+                if (now) {
+                    his = st;
+                }
             }
             for (int trial = 0; trial < 1; trial++) {
                 boolean[] opened = {false};
@@ -255,15 +285,15 @@ final class HxBlazeChest1202Cases {
                 c.check(closed, "trial " + trial + ": the secret chest's window is still open");
                 c.ctx().waitTicks(20); // the lid shuts before the next click
             }
-            if (started.get() != null) {
-                st = started.get();
-            }
             if (twice) {
                 c.check(sameWireTick(), "the second chest click and the close never shared a client tick on the wire");
             }
             if (st != null) {
-                SameTick.judge(c, st, "blaze chest close",
-                        SameTick.Expect.SHARE);
+                boolean atk = act == SameTick.Act.ATTACK;
+                SameTick.judge(c, st, "blaze chest close", atk ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
+                if (atk) {
+                    c.check(st.playerWithinTwoAfterFeature() > 0, "his left click never went out in the two ticks after the close");
+                }
                 st.close();
                 st = null;
             }
@@ -274,7 +304,7 @@ final class HxBlazeChest1202Cases {
         } finally {
             driving = false;
             pendingClick = false;
-            lateStart = null;
+            his = null;
             again = false;
             tpAct = false;
             SameTick s2 = st;

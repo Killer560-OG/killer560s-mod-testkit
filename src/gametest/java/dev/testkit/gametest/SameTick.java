@@ -147,6 +147,11 @@ public final class SameTick implements AutoCloseable {
         return this;
     }
 
+    /** One injection now (client thread), for a case that puts his action before the feature's packet in the tick (a window the feature closes at START). */
+    public void injectNow(Minecraft mc) {
+        inject(mc);
+    }
+
     private void inject(Minecraft mc) {
         if (act == Act.TP || act == Act.MOVE || mc.player == null || mc.gameMode == null) return;
         if (act == Act.KEY_OPEN_CLICK) { // armed and counted by pressInventory, not by every / left
