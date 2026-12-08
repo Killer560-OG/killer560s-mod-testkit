@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
  "generatedAt": "2026-12-08T07:20:32",
- "modSource": "lane-partycmds-all-on-when-enabled",
- "modGitSha": "9f04e6fba8a2762c8ceb9be9f96549c37eccc21b",
+ "modSource": "lane-i4-split-tabs",
+ "modGitSha": "c44a0c9b0600bb4f82a31e1b32a0c7e055259e36",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
