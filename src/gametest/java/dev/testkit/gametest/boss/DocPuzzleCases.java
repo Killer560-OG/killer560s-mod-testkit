@@ -863,6 +863,7 @@ final class DocPuzzleCases {
             c.waitUntil("back on the packed tile", mc -> mc.player.position().distanceToSqr(-619.5, 151.0, -619.5) < 0.1, 60);
             c.server().command("setblock -619 " + y + " " + z + " minecraft:packed_ice");
             c.waitUntil("the used tile on the client", mc -> mc.level.getBlockState(next).is(Blocks.PACKED_ICE), 60);
+            String w1 = where(c);
             Object[] used = warp(c, next);
             c.server().command("setblock -619 " + y + " " + (z + 1) + " minecraft:stone");
             c.waitUntil("the wall on the client", mc -> mc.level.getBlockState(new BlockPos(-619, y, z + 1)).is(Blocks.STONE), 60);
@@ -879,6 +880,7 @@ final class DocPuzzleCases {
                 mc.player.setXRot((float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));
             });
             c.ctx().waitTicks(3);
+            String w2 = where(c);
             Object[] r = c.onClient(mc -> {
                 int blocked0 = (Integer) Mod.staticCall(ICE, "blockedWarps");
                 PacketTrace.start();
@@ -903,7 +905,7 @@ final class DocPuzzleCases {
             ClickGuardCases.sneak(c, false);
             long lines = ClickGuardCases.chatLines(mark, "Etherwarp blocked");
             String report = "touching tile beside him: " + str(own) + "; used tile: " + str(used) + "; cut off: " + str(cutOff)
-                    + "; five clicks in one task: " + burst[0] + " sent, " + burst[1] + " blocked; chat lines " + lines;
+                    + "; at used " + w1 + "; at burst " + w2 + "; five clicks in one task: " + burst[0] + " sent, " + burst[1] + " blocked; chat lines " + lines;
             c.note(report);
             System.out.println("[1208-pz-icefill-route] " + report);
             c.check((Integer) own[0] >= 1 && (Integer) own[2] == 0, "his own route onto the touching tile was dropped");
@@ -927,6 +929,11 @@ final class DocPuzzleCases {
             c.server().command("clear @p minecraft:diamond_shovel");
             c.hx().sidebarClear();
         }
+    }
+
+    private static String where(Session c) throws Exception {
+        return c.onClient(mc -> mc.player.position() + " on " + mc.level.getBlockState(net.minecraft.core.BlockPos.containing(
+                mc.player.position().x, mc.player.position().y + 0.01, mc.player.position().z).below()).getBlock());
     }
 
     private static float[] lookAt(Minecraft mc, BlockPos tile) {
