@@ -102,6 +102,8 @@ public class SimNoammMapTests implements FabricClientGameTest {
             placements.put(1 * ROOM_GRID + 2, "New Trap");
             placements.put(1 * ROOM_GRID + 3, "Andesite");
             placements.put(2 * ROOM_GRID + 1, "Cell");
+            // A trap has one door, so Andesite and Blood need their own way round it or Play refuses the floor.
+            placements.put(2 * ROOM_GRID + 2, "Banners");
             placements.put(2 * ROOM_GRID + 3, "Blood");
 
             // ================================================================ a clean map first
@@ -177,8 +179,8 @@ public class SimNoammMapTests implements FabricClientGameTest {
             SimMapItemTests.build(ctx, placements);
             ctx.waitTicks(20);
             byte[] stray = SimMapItemTests.paintMap();
-            for (int x = 16; x < 32; x++) {
-                SimMapItemTests.set(stray, x, 5, 30);   // a green run 11 pixels into slot (0,0)'s top edge
+            for (int x = 11; x < 27; x++) {
+                SimMapItemTests.set(stray, x, 5, 30);   // a green run 6 pixels into slot (0,0)'s top edge: not a centered corner (16 and 26 now are)
             }
             SimMapItemTests.giveMap(ctx, stray);
             awaitCalibration(ctx);

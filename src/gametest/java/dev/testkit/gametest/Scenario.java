@@ -576,6 +576,11 @@ public final class Scenario {
         server.mark();
     }
 
+    /** Forgets the server lines so far: what flags() reports starts again from here. */
+    public void clearFlags() {
+        server.mark();
+    }
+
     /** Check output produced since the last {@link TestServer#mark()}, read from the server console. */
     public List<String> flags() {
         List<String> out = new ArrayList<>();
