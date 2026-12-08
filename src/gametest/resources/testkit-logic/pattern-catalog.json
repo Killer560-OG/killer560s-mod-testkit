@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T15:13:21",
- "modSource": "lane-client-fingerprint-scramble",
- "modGitSha": "a88355ab54152a3e3716e7380b485584675c2bf3",
+ "generatedAt": "2026-12-08T15:42:03",
+ "modSource": "lane-map-second-marker-spins",
+ "modGitSha": "663b21f1bfcf00c286ebb0b3ee67663f01322e78",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
