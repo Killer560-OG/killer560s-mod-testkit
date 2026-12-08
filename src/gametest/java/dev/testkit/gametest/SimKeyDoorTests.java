@@ -112,7 +112,7 @@ public class SimKeyDoorTests implements FabricClientGameTest {
             ModUnderTest.set(cfg, "setCustomFillColor", false);
             ModUnderTest.set(cfg, "setWitherReadyColor", GREEN);
             ModUnderTest.set(cfg, "setWitherLockedColor", RED);
-            ModUnderTest.set(cfg, "setRenderDistance", 256);
+            try { ModUnderTest.set(cfg, "setRenderDistance", 256); } catch (Throwable removed) { /* slider removed */ }
         });
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class},
                 new Object[]{"gametest"}));
