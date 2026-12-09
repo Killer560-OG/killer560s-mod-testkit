@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T13:54:42",
- "modSource": "lane-drillfuel-1209",
- "modGitSha": "d5c6b23b264e1601b273841d6c33df537a54ee7f",
+ "generatedAt": "2026-12-09T14:20:17",
+ "modSource": "lane-all-settings-uniform-spacing",
+ "modGitSha": "7945201cec8eaeec6784570777606dfd8185cf0c",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
