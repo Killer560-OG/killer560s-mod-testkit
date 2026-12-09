@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T22:01:28",
- "modSource": "lane-crossplatform-1208",
- "modGitSha": "969af3d92d2e8abc0aa1757264e2a378045bbdd3",
+ "generatedAt": "2026-12-08T22:11:23",
+ "modSource": "lane-insta-clear-warning-races",
+ "modGitSha": "d8df348b38f21cb44d85d9595b8a67834ce95fc3",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
