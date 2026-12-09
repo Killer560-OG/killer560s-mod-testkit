@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T07:50:20",
- "modSource": "lane-autodrop-needs-two-clicks",
- "modGitSha": "bbed8700de45f2ebff435cbfa3dfa0aef8b5ab10",
+ "generatedAt": "2026-12-09T08:07:58",
+ "modSource": "lane-higherlower-restart-solver",
+ "modGitSha": "ea471abd24bbcd20162154b56c56d9b25ac61f8a",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
