@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T14:39:03",
- "modSource": "lane-p4block-1209",
- "modGitSha": "639b5dd82cd4d4e130915a8891366c7b3e543f7b",
+ "generatedAt": "2026-12-09T15:08:29",
+ "modSource": "lane-all-settings-uniform-spacing",
+ "modGitSha": "37ca4c06ca1fc953653bbf475ccbe86985b422f9",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
