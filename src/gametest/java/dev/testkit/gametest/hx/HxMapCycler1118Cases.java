@@ -87,8 +87,12 @@ final class HxMapCycler1118Cases {
     }
 
     private static void start(Session c) {
-        run(c, () -> Mod.staticCall(FEAT, "setRunning", true));
-        c.check(running(c), "setRunning(true) did not start it");
+        Object cfg = c.onClient(mc -> Mod.cfg(CFG));
+        run(c, () -> {
+            Mod.call(cfg, "setEnabled", true);
+            Mod.staticCall(FEAT, "setRunning", true);
+        });
+        c.check(running(c), "turning the switch on did not start it");
     }
 
     private static void awaitStop(Session c, String saidPart, int ticks) {
@@ -546,6 +550,15 @@ final class HxMapCycler1118Cases {
         });
     }
 
+    /** The fake menu has no server to undo the client-side pickup of the clicked stack: put it back. */
+    private static void refill(Session c) {
+        c.onClient(mc -> {
+            mc.player.containerMenu.getSlot(11).set(lored(Items.EMERALD, "Undersized party!", "Click to play anyway!"));
+            mc.player.containerMenu.setCarried(net.minecraft.world.item.ItemStack.EMPTY);
+            return null;
+        });
+    }
+
     private static void closeMenu(Session c) {
         c.onClient(mc -> {
             McCompat.setScreen(mc, null);
@@ -596,6 +609,7 @@ final class HxMapCycler1118Cases {
             start(c);
             openMenu(c, "\u00a7aUndersized party!", 6);
             c.waitUntil("the play anyway click", mc -> !clicks().isEmpty(), 40);
+            refill(c);
             c.ctx().waitTicks(30);
             c.check(clicks().equals(List.of("click:11")), "want exactly one click on slot 11, got " + clicks());
             c.check(said(c) != null, "no state");
