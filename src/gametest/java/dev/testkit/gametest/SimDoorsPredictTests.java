@@ -177,7 +177,7 @@ public class SimDoorsPredictTests implements FabricClientGameTest {
             } catch (Throwable missing) {
                 println("this jar has no Door Labels");
             }
-            ModUnderTest.set(cfg, "setRenderDistance", 256);
+            try { ModUnderTest.set(cfg, "setRenderDistance", 256); } catch (Throwable removed) { /* slider removed */ }
             try {
                 Object p = ModUnderTest.config(PCFG);
                 ModUnderTest.set(p, "setEnabled", true);
