@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T06:57:29",
- "modSource": "lane-cheatauto-1206",
- "modGitSha": "16a49bca583ec094f984e14e92c0c887cae52d96",
+ "generatedAt": "2026-12-09T07:33:30",
+ "modSource": "lane-mapdeath-1208",
+ "modGitSha": "0f1e82fbaadab6c9e91a7d977f2bd5935a3a03f2",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
