@@ -260,7 +260,7 @@ final class HxStormM51111Cases {
             c.server().command("fill 0 105 60 11 105 71 minecraft:air");
         }
         c.server().command("setblock 5 108 43 minecraft:red_wool");
-        c.server().command(far > 0 ? "tp @a 4.5 106 85.5 180 0" : debuff ? "tp @a 4.5 106 50.5 0 0" : "tp @a 1.5 106 45.5 0 0");
+        c.server().command(far > 0 ? "tp @a 4.5 106 50.5 180 0" : debuff ? "tp @a 4.5 106 50.5 0 0" : "tp @a 1.5 106 45.5 0 0");
         SameTick st = null;
         java.util.function.Consumer<Packet<?>> prev = PacketTrace.tap;
         int[] wire = new int[3]; // [attacks, rag uses (held slot 3), set_carried 3]
@@ -290,6 +290,13 @@ final class HxStormM51111Cases {
                 }
                 return null;
             });
+            if (far > 0) {
+                // The far end is only sent to the client once he is near; teleporting there first made him fall client-side (Simulation).
+                c.waitUntil("the client sees the far floor", mc -> mc.level != null
+                        && !mc.level.getBlockState(new BlockPos(4, 105, 88)).isAir(), 200);
+                c.server().command("tp @a 4.5 106 85.5 180 0");
+                c.ctx().waitTicks(10);
+            }
             if (far == 2) {
                 c.waitUntil("the client sees the gap", mc -> mc.level != null
                         && mc.level.getBlockState(new BlockPos(5, 105, 65)).isAir(), 200);
