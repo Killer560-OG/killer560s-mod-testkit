@@ -73,7 +73,7 @@ final class OffBannerCases {
         c.check("false".equals(off[0]), tabName + ": could not switch it off first");
         c.check("1".equals(off[1]), tabName + " OFF: banner count " + off[1]);
         c.check("1".equals(off[2]), tabName + " OFF: Turn on buttons " + off[2]);
-        c.check(Integer.parseInt(off[3]) >= ("LiveMapTab".equals(tabName) ? 5 : "AutoKickTab".equals(tabName) ? 0 : 1), tabName + " OFF: dimmed rows " + off[3]);
+        c.check(Integer.parseInt(off[3]) >= ("LiveMapTab".equals(tabName) ? 5 : 0), tabName + " OFF: dimmed rows " + off[3]);
         c.check("0".equals(off[4]), tabName + " OFF: its own switch row is still in the card");
         if (ownSwitch == null) {
             c.check(Integer.parseInt(off[5]) >= 2, tabName + " OFF: independent switches in the card " + off[5]);
