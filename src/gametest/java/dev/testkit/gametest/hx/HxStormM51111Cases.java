@@ -290,6 +290,10 @@ final class HxStormM51111Cases {
                 }
                 return null;
             });
+            if (far == 2) {
+                c.waitUntil("the client sees the gap", mc -> mc.level != null
+                        && mc.level.getBlockState(new BlockPos(5, 105, 65)).isAir(), 200);
+            }
             c.waitUntil("the solver names Hockey Livid", mc -> "Hockey Livid".equals(Mod.staticCall(lividCls, "currentLividName")), 100);
             // The previous case ends with a far teleport out of the arena; let him land and stand before the run
             // starts, as he would on entering the boss room (a walk begun in the tick after a teleport read as a
