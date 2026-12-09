@@ -41,7 +41,7 @@ final class EffectsSearchCases {
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
             "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry",
             "1205-modules-activities", "1205-modules-autohooks", "1206-modules-libdungeon", "1206-modules-libitems",
-            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim", "1206-modules-libmovement", "1206-modules-mainmenu", "1206-modules-hiders", "1206-modules-libinventory"};
+            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim", "1206-modules-libmovement", "1206-modules-mainmenu", "1206-modules-hiders", "1206-modules-libinventory", "1206-modules-libmarket"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -1073,6 +1073,47 @@ final class EffectsSearchCases {
         });
         c.check(r.startsWith("ok"), "the sim module does not answer as the sim did: " + r);
         c.note("sim: " + r);
+    }
+
+    /** 1206-modules-libmarket (mod libmarket-1206): the market library's hooks are set by legacy and answer as the features
+     *  they replaced (Croesus's essence and price mode, the scoreboard's Mayor line, bits and powder), a Croesus setting
+     *  flipped is seen through the hook at once, and the RNG Meter's price feed is the library's one shared feed. */
+    static void modulesLibMarket(UiCase c) {
+        final String h = "auction.MarketHooks";
+        if (!Mod.has(h)) {
+            c.skipCase("the jar has no market library (before libmarket-1206)");
+            return;
+        }
+        String r = c.onClient(mc -> {
+            StringBuilder bad = new StringBuilder();
+            for (String hook : List.of("pricesChanged", "chestEssence", "chestSellOffer", "mayorShown", "bitsRaw", "powder", "profileChanged")) {
+                if (!Mod.field(h, hook).getClass().getName().contains("LegacyMarketHooks")) bad.append(" ").append(hook).append("-not-legacy");
+            }
+            java.util.function.BooleanSupplier essence = (java.util.function.BooleanSupplier) Mod.field(h, "chestEssence");
+            boolean was = Boolean.TRUE.equals(Mod.get("croesus.CroesusConfig", "isIncludeEssence"));
+            if (essence.getAsBoolean() != was) bad.append(" essence");
+            try (AutoCloseable ignored = Mod.with("croesus.CroesusConfig", "IncludeEssence", !was)) {
+                if (essence.getAsBoolean() == was) bad.append(" essence-not-live");
+            } catch (Exception e) {
+                bad.append(" essence-flip-").append(e);
+            }
+            Object mode = Mod.get("croesus.CroesusConfig", "getPriceMode");
+            if (((java.util.function.BooleanSupplier) Mod.field(h, "chestSellOffer")).getAsBoolean() != Boolean.TRUE.equals(Mod.call(mode, "sellOffer"))) {
+                bad.append(" sell-offer");
+            }
+            Object mayor = Mod.enumValue("scoreboard.ScoreboardEntry", "MAYOR");
+            if (((java.util.function.BooleanSupplier) Mod.field(h, "mayorShown")).getAsBoolean()
+                    != Boolean.TRUE.equals(Mod.call(Mod.cfg("scoreboard.CustomScoreboardConfig"), "isEntryEnabled", mayor))) bad.append(" mayor");
+            if (!java.util.Objects.equals(((java.util.function.Supplier<?>) Mod.field(h, "bitsRaw")).get(),
+                    Mod.staticCall("scoreboard.ChunkedStat", "bitsRaw"))) bad.append(" bits");
+            if (!java.util.Arrays.equals((long[]) ((java.util.function.Supplier<?>) Mod.field(h, "powder")).get(),
+                    (long[]) Mod.staticCall("scoreboard.ScoreboardEntry", "powderAmounts"))) bad.append(" powder");
+            Object feed = Mod.field("rngmeter.HypixelMarketPrices", "SHARED");
+            if (feed == null || feed != Mod.field("rngmeter.RngMeterEngine", "PRICES")) bad.append(" feed-not-shared");
+            return bad.length() == 0 ? "ok essence=" + was + " mayor=" + Mod.field(h, "mayorShown").getClass().getSimpleName() : "BAD" + bad;
+        });
+        c.check(r.startsWith("ok"), "a market library hook does not answer as its feature does: " + r);
+        c.note("libmarket: " + r);
     }
 
     /** 1206-modules-libmovement (mod libmovement-1206): the movement library's hooks are set by legacy and answer as the
