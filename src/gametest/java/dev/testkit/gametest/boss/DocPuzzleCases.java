@@ -13,6 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -469,6 +470,8 @@ final class DocPuzzleCases {
             c.check(drawnAll.size() == 4 && colors.size() == 4, "four lit pairs should draw in four colors: " + colors);
             c.check(minDist >= 0.5, "two pair colors are only " + minDist + " apart");
 
+            // No creeper in this room: the solver waits 40 scans for one (untestbugs-1109), so give up the wait before One/Next.
+            c.ctx().runOnClient(mc -> Mod.setField(BEAMS, "openingUsed", true));
             Object[] one = c.onClient(mc -> scanAndDraw(mc, cr, "ONE"));
             Object[] next = c.onClient(mc -> scanAndDraw(mc, cr, "NEXT"));
             @SuppressWarnings("unchecked")
@@ -511,12 +514,47 @@ final class DocPuzzleCases {
                     + drawnAfterAll.size() + " pairs left, colors kept " + kept);
             c.check(drawnAfter.size() == 1 && !drawnAfter.get(0)[0].equals(shownA), "One At A Time did not move on");
             c.check(drawnAfterAll.size() == 3 && kept, "the remaining pairs changed color or count");
+            // cbeams-1208: no candidate repeats (a repeat filled both Next slots with one line), Next shows two after two are done.
+            List<?> candList = (List<?>) c.onClient(mc -> Mod.field(BEAMS, "CANDIDATES"));
+            c.check(new HashSet<>(candList.stream().map(Object::toString).toList()).size() == candList.size(),
+                    "the candidate list holds the same pair twice");
+            BlockPos[] second = null;
+            for (Object[] d : drawnAfterAll) {
+                if (second == null) {
+                    for (BlockPos[] p : pairs) {
+                        if (p[0].equals(d[0]) || p[1].equals(d[0])) second = p;
+                    }
+                }
+            }
+            c.check(second != null, "no second pair to finish");
+            for (BlockPos q : second) {
+                c.server().command("setblock " + q.getX() + " " + q.getY() + " " + q.getZ() + " minecraft:prismarine");
+            }
+            final BlockPos[] second2 = second;
+            c.waitUntil("the second finished pair on the client", mc -> mc.level.getBlockState(second2[0]).is(Blocks.PRISMARINE), 60);
+            @SuppressWarnings("unchecked")
+            List<Object[]> nextTwoLeft = (List<Object[]>) c.onClient(mc -> scanAndDraw(mc, cr, "NEXT"))[0];
+            c.check(nextTwoLeft.size() == 2 && !nextTwoLeft.get(0)[0].equals(nextTwoLeft.get(1)[0]),
+                    "Next with two pairs left drew " + nextTwoLeft.size() + " sets");
+            // The tab list says Creeper Beams is done: nothing is drawn in any mode that same scan.
+            Object oldStates = c.onClient(mc -> Mod.field("scorecalc.ScoreCalculatorFeature", "puzzleStates"));
+            c.ctx().runOnClient(mc -> Mod.setField("scorecalc.ScoreCalculatorFeature", "puzzleStates", Map.of("creeper beams", '✔')));
+            try {
+                for (String mode : new String[]{"ALL", "ONE", "NEXT"}) {
+                    @SuppressWarnings("unchecked")
+                    List<Object[]> hidden = (List<Object[]>) c.onClient(mc -> scanAndDraw(mc, cr, mode))[0];
+                    c.check(hidden.isEmpty(), mode + " still drew " + hidden.size() + " sets after the puzzle was done");
+                }
+            } finally {
+                c.ctx().runOnClient(mc -> Mod.setField("scorecalc.ScoreCalculatorFeature", "puzzleStates", oldStates));
+            }
         } finally {
             for (BlockPos[] p : pairs) {
                 for (BlockPos q : p) {
                     c.server().command("setblock " + q.getX() + " " + q.getY() + " " + q.getZ() + " minecraft:air");
                 }
             }
+            c.ctx().runOnClient(mc -> resetBeamsVisit());
             restore(c, undo);
             c.hx().sidebarClear();
         }
