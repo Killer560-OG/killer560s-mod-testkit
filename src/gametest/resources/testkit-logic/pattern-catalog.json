@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T13:54:42",
- "modSource": "lane-drillfuel-1209",
- "modGitSha": "d5c6b23b264e1601b273841d6c33df537a54ee7f",
+ "generatedAt": "2026-12-09T14:10:36",
+ "modSource": "lane-milestone-1209",
+ "modGitSha": "eace44b26e74f32d9919efad158d97796bd05335",
  "modSourceDirty": false,
- "count": 1018,
+ "count": 1020,
  "byKind": {
   "dynamic": 12,
   "element": 63,
-  "field": 897,
+  "field": 899,
   "local": 46
  },
  "unresolved": 167,
@@ -5791,11 +5791,35 @@
    "field": "MILESTONE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/milestone/MilestoneFeature.java",
-   "line": 24,
-   "regex": "^(?:(?:Mage|Archer|Berserk|Healer|Tank) )?Milestone .: You have (?:tanked and )?(?:dealt|healed) .*so far! .*$",
+   "line": 30,
+   "regex": "^\\[?(?:[A-Za-z]+ )?Milestone ([^\\s:\\]]+)\\]?:? You have (?:tanked and |done a total of )?(?:dealt |healed )?(.*?) ?(?:healing and damage|damage|healing)? so far!(?: (\\S.*))?$",
    "flags": null,
    "kind": "field",
-   "expr": "\"^(?:(?:Mage|Archer|Berserk|Healer|Tank) )?Milestone .: You have (?:tanked and )?(?:dealt|healed) .*so far! .*$\""
+   "expr": "\"^\\\\[?(?:[A-Za-z]+ )?Milestone ([^\\\\s:\\\\]]+)\\\\]?:? You have (?:tanked and |done a total of )?(?:dealt |healed )?(.*?) ?(?:healing and damage|damage|healing)? so far!(?: (\\\\S.*))?$\""
+  },
+  {
+   "id": "milestone.MilestoneFeature#TAB_LEVEL",
+   "cls": "milestone.MilestoneFeature",
+   "field": "TAB_LEVEL",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/milestone/MilestoneFeature.java",
+   "line": 31,
+   "regex": "^\\s*Your Milestone:\\s*\\S*?([\\d①-⑳❶-❾➊-➒⓪⓿]+)\\s*(?:\\(([\\d.]+)% to .*\\))?\\s*$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^\\\\s*Your Milestone:\\\\s*\\\\S*?([\\\\d\\u2460-\\u2473\\u2776-\\u277E\\u278A-\\u2792\\u24EA\\u24FF]+)\\\\s*(?:\\\\(([\\\\d.]+)% to .*\\\\))?\\\\s*$\""
+  },
+  {
+   "id": "milestone.MilestoneFeature#TAB_PERCENT",
+   "cls": "milestone.MilestoneFeature",
+   "field": "TAB_PERCENT",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/milestone/MilestoneFeature.java",
+   "line": 32,
+   "regex": "^\\s*\\(([\\d.]+)% to .+\\)\\s*$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^\\\\s*\\\\(([\\\\d.]+)% to .+\\\\)\\\\s*$\""
   },
   {
    "id": "mineshaft.Mineshaft#CODE",
