@@ -1315,6 +1315,8 @@ final class DocPuzzleCases {
                         net.minecraft.world.entity.boss.wither.WitherBoss.class,
                         mc.player.getBoundingBox().inflate(20)).get(0);
                 w.setHealth(1f);
+                c.note("wither: removed=" + w.isRemoved() + " invisible=" + w.isInvisible() + " invul=" + w.getInvulnerableTicks()
+                        + " hp=" + w.getHealth() + " dying=" + w.isDeadOrDying() + " deathTime=" + w.deathTime + " line=" + line);
                 return (Boolean) Mod.staticCall(esp, "isRealWither", w);
             });
             boolean midFight = real.apply("[BOSS] Maxor: THIS IS NOT FAIR.");
