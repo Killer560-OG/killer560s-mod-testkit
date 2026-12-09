@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T17:42:32",
- "modSource": "lane-doorkeys-no-auto-color",
- "modGitSha": "94dc5a5cb19030185f028d5c7e8879aa183017db",
+ "generatedAt": "2026-12-08T18:14:00",
+ "modSource": "lane-sim-1206",
+ "modGitSha": "52fa2e7846e42c4d44a008b9d137d4ed3a4635a5",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
