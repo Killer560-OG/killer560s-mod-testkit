@@ -76,7 +76,7 @@ final class SolverPattern1209Cases {
             c.check(l.stream().noneMatch(x -> x.startsWith("ERROR")), t[0] + " did not build: " + l);
             int sw = idx(l, "Solver Highlight:");
             c.check(sw >= 0, t[0] + " has no Solver Highlight switch: " + l);
-            for (String r : t[2].split("\|")) {
+            for (String r : t[2].split("[|]")) {
                 int i = idx(l, r);
                 c.check(i > sw && sw >= 0, t[0] + ": '" + r + "' is not after the Solver Highlight switch (row " + i + ", switch " + sw + "): " + l);
             }
