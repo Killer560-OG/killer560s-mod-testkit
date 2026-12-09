@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T08:09:20",
- "modSource": "lane-termismreal-1209",
- "modGitSha": "8b53380c6fada8942b27ca3910a59afa626035dd",
+ "generatedAt": "2026-12-09T08:37:05",
+ "modSource": "lane-freecam-1208",
+ "modGitSha": "3fa111a40ffd2ba95df661fdcd6e43eaa1fa1be5",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
