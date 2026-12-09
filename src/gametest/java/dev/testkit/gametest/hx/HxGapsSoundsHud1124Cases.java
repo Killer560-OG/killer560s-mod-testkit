@@ -291,6 +291,9 @@ final class HxGapsSoundsHud1124Cases {
                 Mod.call(Mod.cfg(MASK_CFG), "setProcSoundId", "PLING");
                 Mod.call(Mod.cfg(MASK_CFG), "setProcSoundVolume", 1.0f);
                 Mod.call(Mod.cfg(MASK_CFG), "setProcSoundPitch", 0.8f);
+                // load() replaced the singleton, so Settings would restore the stale one
+                Mod.call(Mod.cfg(MASK_CFG), "setProcSound", false);
+                Mod.call(Mod.cfg(MASK_CFG), "setEnabled", false);
                 Mod.call(Mod.cfg(MASK_CFG), "save");
             });
         }
@@ -315,6 +318,7 @@ final class HxGapsSoundsHud1124Cases {
         String hurt = "minecraft:entity.player.hurt";
         try (Settings set = new Settings(c).with(MASK_CFG, "Enabled", true)) {
             Object cfg = c.onClient(mc -> Mod.cfg(MASK_CFG));
+            c.ctx().runOnClient(mc -> Mod.call(cfg, "setProcSound", false));
             // Proc Sound OFF: the game's sound is untouched.
             int g0 = c.onClient(mc -> SoundProbe.count(ghast));
             c.hx().chat("\u00a7aYour Bonzo's Mask saved your life!");
