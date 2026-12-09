@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T10:27:20",
- "modSource": "lane-patchcalls-1208",
- "modGitSha": "38620a4af2ffa751b7e9cc62f0277e1b3ff8c7a2",
+ "generatedAt": "2026-12-09T12:09:51",
+ "modSource": "lane-doorkeys-tracer-1209",
+ "modGitSha": "1465e374d7d28057432656576b440b9346dc6acd",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
