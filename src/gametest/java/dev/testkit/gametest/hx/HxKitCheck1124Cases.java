@@ -62,7 +62,7 @@ final class HxKitCheck1124Cases {
     }
 
     private static void kitCheck(Session c) {
-        try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "MinFloor", 7).with(CFG, "Leaps", 4)
+        try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "Leaps", 4)
                 .with(CFG, "Boom", 2).with(CFG, "Decoys", 0).with(CFG, "Arrows", 0).with(CFG, "GodPotion", true)
                 .with(CFG, "Cookie", false)) {
             HxKit.dungeon(c);
