@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T08:39:43",
- "modSource": "lane-kitcheck-rec-1209",
- "modGitSha": "789408e00e9f2e6a5c80ec95671c0e293aea36b4",
+ "generatedAt": "2026-12-09T08:43:27",
+ "modSource": "lane-termismreal-1209",
+ "modGitSha": "308c9609b92fd9aa4d8db12c705e9f716f04c393",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
@@ -4735,11 +4735,11 @@
    "field": "COUNTDOWN",
    "index": null,
    "file": "src/main/java/com/killer560/hub/kitcheck/KitCheckFeature.java",
-   "line": 29,
-   "regex": "Starting in ([1-5]) seconds?\\.",
+   "line": 27,
+   "regex": "Starting in [1-5] seconds?\\.",
    "flags": null,
    "kind": "field",
-   "expr": "\"Starting in ([1-5]) seconds?\\\\.\""
+   "expr": "\"Starting in [1-5] seconds?\\\\.\""
   },
   {
    "id": "leapcounter.LeapTracker#SELF_LEAP",
