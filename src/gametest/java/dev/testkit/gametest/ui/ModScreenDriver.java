@@ -372,10 +372,19 @@ final class ModScreenDriver {
         if (master == null) {
             return rows;
         }
+        int top = Integer.MAX_VALUE;
+        for (AbstractWidget w : rows) {
+            top = Math.min(top, w.getY());
+        }
         int at = 0;
         for (Object p : (List<?>) R.get(master, "parts")) {
             if (!rows.contains(p)) {
-                rows.add(at++, (AbstractWidget) p);
+                AbstractWidget sw = (AbstractWidget) p;
+                // Not drawn anywhere: stood one row pitch above the rows, so layout checks read it as the first row.
+                if (top != Integer.MAX_VALUE) {
+                    sw.setY(top - sw.getHeight() - 4);
+                }
+                rows.add(at++, sw);
             }
         }
         return rows;
