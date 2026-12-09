@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T08:11:07",
- "modSource": "lane-arrowalign-p3-gate-1208",
- "modGitSha": "a606f2485d4a6dcee51a5526ea7cbe660cbc8ccb",
+ "generatedAt": "2026-12-09T08:19:32",
+ "modSource": "lane-ghost-leap-menu-looks-weird",
+ "modGitSha": "4761d9de47d527617f0d57203cec8dc024dfebe4",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
