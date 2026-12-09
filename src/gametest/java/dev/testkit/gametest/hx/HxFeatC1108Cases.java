@@ -20,6 +20,7 @@ final class HxFeatC1108Cases {
     private static final String RP_CFG = "reparty.RepartyConfig";
     private static final String WH = "splittimers.WatcherHelper";
     private static final String WH_CFG = "splittimers.WatcherHelperConfig";
+    private static final String BC_CFG = "bloodcamp.BloodCampConfig";
     private static final String TIDY = "chattidy.ChatTidy";
     private static final String DONE = "\u2714";
     private static final String FAIL = "\u2716";
@@ -538,7 +539,7 @@ final class HxFeatC1108Cases {
         long speak = 16_000L;
         long[] kills = {18000, 20300, 22900, 25100, 27800, 30000, 32600, 35100, 37300, 40100, 42400, 44900, 47600, 50000, 52700};
         long done = 53_900L;
-        try (Settings set = new Settings(c).with(WH_CFG, "Enabled", true).with(WH_CFG, "PredictEnd", true)) {
+        try (Settings set = new Settings(c).with(BC_CFG, "Enabled", true).with(BC_CFG, "PredictEnd", true)) {
             run(c, () -> {
                 Mod.staticCall(WH, "onLine", "Starting in 1 second.", t0 - 1000L);
                 Mod.staticCall(WH, "onLine", "[BOSS] The Watcher: Ah, you've finally arrived.", t0);
@@ -571,6 +572,6 @@ final class HxFeatC1108Cases {
             c.check(after.isEmpty(), "prediction still shown after the camp ended: " + after);
         }
         // OFF (default): the HUD is not enabled in settings.
-        c.check(!((Boolean) c.onClient(mc -> Mod.call(Mod.cfg(WH_CFG), "isPredictEnd"))), "Predict End Camp Time is on by default");
+        c.check(!((Boolean) c.onClient(mc -> Mod.call(Mod.cfg(BC_CFG), "isPredictEnd"))), "Predict End Camp Time is on by default");
     }
 }

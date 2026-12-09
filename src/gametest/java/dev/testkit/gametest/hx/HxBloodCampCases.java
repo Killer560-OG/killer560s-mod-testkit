@@ -102,6 +102,7 @@ final class HxBloodCampCases {
         s.test("1125-bloodcamp-nevermiss-ping", HxBloodCampCases::neverMissPing);
         s.test("1102-bloodcamp-npc-deaths", HxBloodCampCases::npcDeaths);
         s.test("1102-bloodcamp-hud-boss", HxBloodCampCases::hudBoss);
+        s.test("1209-bloodcamp-predict-end-hud", HxBloodCampCases::predictEndHud);
         // bloodcamp2-1102 (owner's F7 camp 2026-11-02): a missed wall spawn, slow Trigger Bot clicks, a Watchful Eye drawn.
         s.test("1102-bloodcamp-wall-spawn", HxBloodCampCases::wallSpawn);
         s.test("1102-bloodcamp-tag-latency", HxBloodCampCases::tagLatency);
@@ -2778,6 +2779,30 @@ final class HxBloodCampCases {
                 if ((Boolean) Mod.staticCall("secrets.DungeonState", "isSimOverrideActive")) {
                     Mod.staticCall("secrets.DungeonState", "toggleSimOverride");
                 }
+                Mod.staticCall(BC_MT, "reset");
+                return null;
+            });
+            c.hx().removeStands();
+        }
+    }
+
+    /** Predict End Camp Time lives in the Blood Camp card as a Camp Ends line of the camp HUD (Watcher Helper stays off): present with the switch on, absent off. */
+    @SuppressWarnings("unchecked")
+    private static void predictEndHud(Session c) {
+        try (HxKit.Settings s = base(c)) {
+            s.with(BC_CFG, "HudMobsLeft", true).with(BC_CFG, "PartyMessage", false).with(BC_CFG, "PredictEnd", true);
+            c.check(!((Boolean) c.onClient(mc -> Mod.call(Mod.cfg("splittimers.WatcherHelperConfig"), "isEnabled"))), "Watcher Helper is on, so the case proves nothing");
+            watcher(c, WATCHER_IN);
+            stand(c, 0f, 0f);
+            greet(c);
+            List<String> on = c.onClient(mc -> (List<String>) Mod.staticCall(BC_STATS, "hudLinesForTest"));
+            c.note("camp HUD with Predict End Camp Time on: " + on);
+            c.check(on.stream().anyMatch(l -> l.startsWith("Camp Ends: ~") && l.contains("est.")), "no Camp Ends line in the camp HUD: " + on);
+            s.with(BC_CFG, "PredictEnd", false);
+            List<String> off = c.onClient(mc -> (List<String>) Mod.staticCall(BC_STATS, "hudLinesForTest"));
+            c.check(off.stream().noneMatch(l -> l.startsWith("Camp Ends")), "Camp Ends line with the switch off: " + off);
+        } finally {
+            c.onClient(mc -> {
                 Mod.staticCall(BC_MT, "reset");
                 return null;
             });
