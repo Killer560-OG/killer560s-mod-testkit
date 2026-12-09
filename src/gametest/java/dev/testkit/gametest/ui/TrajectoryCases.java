@@ -589,16 +589,23 @@ final class TrajectoryCases {
                     throw new AssertionError(tag + ": vanilla projectile run failed: " + ex, ex);
                 }
                 int free = impact == null ? pts.size() : pts.size() - 1;
-                for (int k = 0; k < Math.min(free, f.track().size()); k++) {
-                    double d = pts.get(k).distanceTo(f.track().get(k));
+                // Hypixel is 1.8: a pearl moves, then drags, then falls. 26.3 vanilla falls, drags, then moves, so its flight
+                // is the arc's one tick behind plus the launch step (arc[k] = vanilla[k-1] + launch), exact sideways, and
+                // vertically apart by the order of drag and gravity: 0.03 * 0.01 per tick, growing like k^2 (bound below).
+                Vec3 launch = dirOf(yaw, pitch).scale(sh[2]);
+                for (int k = pearl ? 1 : 0; k < free && k - (pearl ? 1 : 0) < f.track().size() - (pearl ? 1 : 0); k++) {
+                    Vec3 ref = pearl ? f.track().get(k - 1).add(launch) : f.track().get(k);
+                    double side = Math.hypot(pts.get(k).x - ref.x, pts.get(k).z - ref.z);
+                    double up = Math.abs(pts.get(k).y - ref.y);
                     compared[0]++;
-                    c.check(d < 0.01, tag + ": point " + k + " is " + d + " blocks from vanilla's");
+                    c.check(side < 0.01 && up < (pearl ? 0.01 + 0.00015 * k * k : 0.01), tag + ": point " + k + " is "
+                            + side + " sideways and " + up + " up from vanilla's: arc " + pts.get(k) + " vs " + ref);
                 }
                 if (impact != null) {
                     landings[0]++;
-                    c.check(f.endTick() == pts.size() - 1, tag + ": vanilla ended on tick " + f.endTick()
-                            + ", the arc's last step is " + (pts.size() - 1));
                     if (!pearl) {
+                        c.check(f.endTick() == pts.size() - 1, tag + ": vanilla ended on tick " + f.endTick()
+                                + ", the arc's last step is " + (pts.size() - 1));
                         double d = impact.distanceTo(f.track().get(f.track().size() - 1));
                         c.check(d < 0.1, tag + ": landing " + impact + " is " + d + " from vanilla's " + f.track().get(f.track().size() - 1));
                     }
