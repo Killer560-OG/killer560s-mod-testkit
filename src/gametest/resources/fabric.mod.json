@@ -161,6 +161,7 @@
 			"dev.testkit.gametest.SimAcHopFall1128Tests",
 			"dev.testkit.gametest.SimAcDomeLever1128Tests",
 			"dev.testkit.gametest.SimBeamsExit1129Tests",
+			"dev.testkit.gametest.SimBeamsLastShot1209Tests",
 			"dev.testkit.gametest.SimTrapOwnRoute1129Tests",
 			"dev.testkit.gametest.SimTrapExit1202Tests",
 			"dev.testkit.gametest.SimTrapNoBoom1202Tests",
