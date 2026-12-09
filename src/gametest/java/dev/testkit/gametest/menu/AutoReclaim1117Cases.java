@@ -196,7 +196,7 @@ final class AutoReclaim1117Cases {
             c.skipLegit("legit jar: Pull And Reclaim does not exist");
             return;
         }
-        String key = c.onClient(mc -> (String) Mod.staticCall("storageoverlay.StorageOverlayFeature", "storageKeyForTitle",
+        String key = c.onClient(mc -> (String) Mod.staticCall(Mod.storagePages(), "storageKeyForTitle",
                 "Ender Chest (1/9)"));
         Object cache = c.onClient(mc -> Mod.staticCall("storageoverlay.StorageOverlayCache", "getInstance"));
         SameTick tick = null;
