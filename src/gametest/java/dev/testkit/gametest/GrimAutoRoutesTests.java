@@ -866,6 +866,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1115-armaster-mimic-skip", GrimAutoRoutesTests::caseArmasterMimicSkip); // armaster-1115
             s.test("62-argrim-1115-armaster-save", GrimAutoRoutesTests::caseArmasterSave); // armaster-1115
             s.test("62-argrim-1017-mimicaim", GrimAutoRoutesTests::caseMimicAim); // ar-bridges-bat-1017
+            // killmimic-both-1203: Kill Mimic "Both" (Hyperion, then the Spirit Sceptre on a mimic the Hyperion did not kill)
+            for (Object[] kb : new Object[][]{{"", null}, {"-same-use", dev.testkit.gametest.SameTick.Act.USE},
+                    {"-same-attack", dev.testkit.gametest.SameTick.Act.ATTACK}, {"-same-swap", dev.testkit.gametest.SameTick.Act.SWAP},
+                    {"-same-tp", dev.testkit.gametest.SameTick.Act.TP}}) {
+                dev.testkit.gametest.SameTick.Act kact = (dev.testkit.gametest.SameTick.Act) kb[1];
+                s.test("62-argrim-1203-mimicboth" + kb[0], c -> caseMimicBoth(c, true, kact));
+            }
+            s.test("62-argrim-1203-mimicboth-sceptreonly", c -> caseMimicBoth(c, false, null));
             s.test("62-argrim-1206-mimic-noroutes", GrimAutoRoutesTests::caseMimicNoRoutes); // archmimic-1206
             s.test("62-argrim-autoclear", GrimAutoRoutesTests::caseAutoClear);
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
@@ -10304,6 +10312,173 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             noteFlags(c, s);
         } finally {
             c.server().command("kill @e[type=minecraft:zombie]");
+            ctx.runOnClient(mc -> {
+                ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setKillMimic", new Class<?>[]{enumClass("KillMimic")},
+                        new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$KillMimic", "OFF")});
+                ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setMimicTimeoutTicks", timeout0);
+            });
+        }
+    }
+
+    /**
+     * killmimic-both-1203 (killer560, 2026-12-03: "the both option ... is still missing" on Kill Mimic). Kill Mimic = Both: a
+     * trapped chest five blocks up is clicked by hand and an invulnerable NoAI baby zombie stands on it as the mimic, so it
+     * survives the Hyperion: the wire must show the swap to the Hyperion and its use, then the swap to the Spirit Sceptre and
+     * its uses (the Mimic Timeout ends it). {@code hype} false: only the sceptre is in the hotbar, and it is used alone with no
+     * Hyperion swap. {@code act}: his own action in the same ticks (right click, left click on an entity, hotbar scroll,
+     * server teleport) on default and experimental GrimAC; nothing may flag.
+     */
+    private static void caseMimicBoth(Session c, boolean hype, dev.testkit.gametest.SameTick.Act actIn) {
+        final dev.testkit.gametest.SameTick.Act act = actIn == dev.testkit.gametest.SameTick.Act.USE
+                ? dev.testkit.gametest.SameTick.Act.USE_CLICK : actIn;
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        c.hx().give(5, "minecraft:iron_sword[custom_data={id:\"BAT_WAND\"},unbreakable={}]");
+        c.hx().give(4, "minecraft:iron_sword[custom_data={id:\"HYPERION\"},unbreakable={}]");
+        if (!hype) {
+            c.server().command("clear @a minecraft:iron_sword[custom_data~{id:\"HYPERION\"}]");
+        }
+        c.server().command("item replace entity @a hotbar.6 with stick");
+        c.server().command("item replace entity @a hotbar.7 with stick");
+        ctx.waitTicks(10);
+        int timeout0 = ctx.computeOnClient(mc -> ModUnderTest.getInt(ModUnderTest.config(AR_CONFIG), "getMimicTimeoutTicks"));
+        ctx.runOnClient(mc -> {
+            ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setKillMimic", new Class<?>[]{enumClass("KillMimic")},
+                    new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$KillMimic", "BOTH")});
+            ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setMimicTimeoutTicks", 40);
+        });
+        int[] slots = ctx.computeOnClient(mc -> new int[]{
+                (Integer) ModUnderTest.staticCall("com.killer560.hub.autoroutes.ItemIdentity", "findHotbarSlot",
+                        new Class<?>[]{net.minecraft.client.player.LocalPlayer.class, String.class}, new Object[]{mc.player, "HYPERION"}),
+                (Integer) ModUnderTest.staticCall("com.killer560.hub.autoroutes.ItemIdentity", "findHotbarSlot",
+                        new Class<?>[]{net.minecraft.client.player.LocalPlayer.class, String.class}, new Object[]{mc.player, "BAT_WAND"})});
+        check((slots[0] >= 0) == hype && slots[1] >= 0, "the hotbar is not as the case wants it (hype " + hype + "): "
+                + java.util.Arrays.toString(slots));
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            setBlocks(ctx, Map.of(new int[]{13, F + 5, 22}, "minecraft:trapped_chest"));
+            tpRel(ctx, 14.5, 23.5, 0f, -50f);
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> {
+                mc.player.getInventory().setSelectedSlot(6);
+                BlockPos chest = real(ModUnderTest.staticCall(FRAME, "current"), 13, F + 5, 22);
+                Vec3 eye = mc.player.getEyePosition();
+                Vec3 at = new Vec3(chest.getX() + 0.5, chest.getY() + 0.05, chest.getZ() + 0.5);
+                double dx = at.x - eye.x;
+                double dy = at.y - eye.y;
+                double dz = at.z - eye.z;
+                float ly = (float) -Math.toDegrees(Math.atan2(dx, dz));
+                mc.player.setYRot(mc.player.getYRot() + net.minecraft.util.Mth.wrapDegrees(ly - mc.player.getYRot()));
+                mc.player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
+            });
+            ctx.waitTicks(3);
+            long m = LogTap.mark();
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            startSampling(ctx);
+            ctx.runOnClient(mc -> {
+                BlockPos chest = real(ModUnderTest.staticCall(FRAME, "current"), 13, F + 5, 22);
+                mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(
+                        new Vec3(chest.getX() + 0.5, chest.getY(), chest.getZ() + 0.5), Direction.DOWN, chest, false));
+                dev.testkit.compat.McCompat.swingArm(mc.player);
+            });
+            BlockPos top = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 13, F + 6, 22));
+            c.server().command(String.format(Locale.ROOT, "summon minecraft:zombie %d %d %d {IsBaby:1b,NoAI:1b,NoGravity:1b,"
+                    + "Invulnerable:1b,PersistenceRequired:1b}", top.getX(), top.getY(), top.getZ()));
+            waitFor(ctx, 20, () -> ctx.computeOnClient(mc -> McCompat.screen(mc) != null));
+            ctx.runOnClient(mc -> {
+                if (mc.player.containerMenu != mc.player.inventoryMenu) {
+                    mc.player.closeContainer();
+                }
+            });
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                // one box around him: his crosshair is on it whichever way Kill Mimic turns
+                c.server().command("execute at @a[limit=1] run summon interaction ~ ~-3 ~ {width:9f,height:9f,"
+                        + "Tags:[\"bbothhit\"]}");
+                ctx.waitTicks(2);
+            }
+            if (act != null) {
+                st = ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(act,
+                        act == dev.testkit.gametest.SameTick.Act.USE_CLICK || act == dev.testkit.gametest.SameTick.Act.ATTACK ? 3 : 1,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 6, 7));
+            }
+            boolean done = false;
+            for (int t = 0; t < 160 && !done; t++) {
+                if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+                ctx.waitTicks(1);
+                done = logHas(m, "Kill Mimic done");
+            }
+            ctx.waitTicks(10);
+            List<Sample> s = stopSampling(ctx);
+            List<dev.testkit.harness.WireCapture.Sent> wire = ctx.computeOnClient(mc -> {
+                List<dev.testkit.harness.WireCapture.Sent> l = dev.testkit.harness.WireCapture.snapshot();
+                dev.testkit.harness.WireCapture.stop();
+                return l;
+            });
+            // swap to a weapon slot, then a use_item before the next swap: the feature's uses (his ride slots 6 and 7)
+            int hypeUses = 0;
+            int batUses = 0;
+            int cur = -1;
+            for (dev.testkit.harness.WireCapture.Sent x : wire) {
+                if (x.type().contains("set_carried_item") && x.bytes().length > 0) {
+                    cur = x.bytes()[x.bytes().length - 1];
+                } else if (x.type().contains("use_item") && !x.type().contains("use_item_on")) {
+                    if (cur == slots[0]) {
+                        hypeUses++;
+                    } else if (cur == slots[1]) {
+                        batUses++;
+                    }
+                }
+            }
+            if (act == dev.testkit.gametest.SameTick.Act.SWAP) {
+                // his swaps scramble the slot the wire shows; the feature's own log lines count its uses
+                hypeUses = (int) LogTap.since(m).stream().filter(l -> l.contains("Hyperion used straight down")).count();
+                batUses = (int) LogTap.since(m).stream().filter(l -> l.contains("Spirit Sceptre used")).count();
+            }
+            String rep = "";
+            if (st != null) {
+                dev.testkit.gametest.SameTick s2 = st;
+                ctx.runOnClient(mc -> s2.close());
+                st = null;
+                rep = s2.report();
+                check(s2.done() > 0 && s2.playerWindows() > 0 && s2.featureWindows() > 0, act
+                        + ": his action or the feature's use never reached the wire - nothing tested (" + rep + ")");
+                // his attack or right click goes first and the feature's use the tick after (PacketOrderI / N): no shared tick
+                if (act == dev.testkit.gametest.SameTick.Act.SWAP || act == dev.testkit.gametest.SameTick.Act.TP) {
+                    check(s2.both() > 0, act + ": no server tick carried both his action and a Kill Mimic use (" + rep + ")");
+                }
+            }
+            // his repeated chest clicks can start another cycle: with his clicks stopped it times out and hands the slot back
+            for (int t = 0; t < 100 && ctx.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot()) < 6; t++) {
+                ctx.waitTicks(1);
+            }
+            boolean hypeLogged = logHas(m, "Hyperion used straight down (use 1");
+            boolean batDown = logHas(m, "Spirit Sceptre used straight down");
+            boolean batAimed = logHas(m, "Spirit Sceptre used at the mimic");
+            int sel = ctx.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot());
+            c.note(String.format(Locale.ROOT, "mimicboth hype=%s %s: wire uses Hyperion %d, sceptre %d, logged hype %s, sceptre down %s aimed %s, done %s, ends on slot %d %s",
+                    hype, act, hypeUses, batUses, hypeLogged, batDown, batAimed, done, sel + 1, rep));
+            check(logHas(m, "watching for its mimic"), "the trapped-chest click was not seen");
+            if (hype) {
+                check(hypeLogged && hypeUses >= 1, "the Hyperion was not used first (logged " + hypeLogged + ", wire " + hypeUses + ")");
+                check(logHas(m, "Spirit Sceptre from slot"), "the sceptre did not follow the Hyperion on a mimic that survived it");
+            } else {
+                check(!logHas(m, "Hyperion used") && hypeUses == 0, "a Hyperion use went out with no Hyperion in the hotbar");
+            }
+            check(batUses >= 2 && batDown && batAimed, "the sceptre's uses (wire " + batUses + ", straight down " + batDown
+                    + ", at the mimic " + batAimed + ") did not follow");
+            check(done, "Kill Mimic did not finish (Mimic Timeout)");
+            check(sel == 6 || sel == 7, "Kill Mimic did not put his slot back (holding slot " + (sel + 1) + ")");
+            noteFlags(c, s);
+        } finally {
+            if (st != null) {
+                dev.testkit.gametest.SameTick s3 = st;
+                ctx.runOnClient(mc -> s3.close());
+            }
+            c.server().command("kill @e[type=minecraft:zombie]");
+            c.server().command("kill @e[tag=bbothhit]");
             ctx.runOnClient(mc -> {
                 ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "setKillMimic", new Class<?>[]{enumClass("KillMimic")},
                         new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$KillMimic", "OFF")});
