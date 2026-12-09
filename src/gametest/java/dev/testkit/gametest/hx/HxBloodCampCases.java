@@ -522,7 +522,7 @@ final class HxBloodCampCases {
         double scale = firstWave ? 16.1 : 11.9;
         double due = (firstWave ? 40 : 0) + 38 + 0.8;
         double x0 = -420.5 - scale - 1.0;
-        String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "MOB_SKULL_TEXTURES")));
+        String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "MOB_SKULL_TEXTURES")));
         c.onClient(mc -> {
             Mod.setField(BC, "lastKillableAt", Double.NaN);
             Mod.setField(BC, "lastTriggerAt", Double.NaN);
@@ -1549,7 +1549,7 @@ final class HxBloodCampCases {
             stand(c, 0f, 0f);
             boolean firstWave = c.onClient(mc -> (Boolean) Mod.staticCall("bloodcamp.BloodCampMoveTimer", "isFirstSpawns"));
             double x0 = -420.5 - (firstWave ? 16.1 : 11.9) - 1.0;
-            String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "MOB_SKULL_TEXTURES")));
+            String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "MOB_SKULL_TEXTURES")));
             String uA = c.hx().stand(x0, 151.0, -417.5, null, "marker", false, "invisible", false, "helmet", head(mobTex));
             String uB = c.hx().stand(x0 + 0.75, 151.0, -417.5, null, "marker", false, "invisible", false, "helmet", head(mobTex));
             long since = c.hx().head();
@@ -3232,7 +3232,7 @@ final class HxBloodCampCases {
      * whether Blood Camp tracked the trip (a predicted landing spot) within 40 ticks. The stand is removed after.
      */
     private static boolean skullTrip(Session c, double x, double z) {
-        String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "MOB_SKULL_TEXTURES")));
+        String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "MOB_SKULL_TEXTURES")));
         String uuid = c.hx().stand(x, 151.0, z, null, "marker", false, "invisible", false, "helmet", head(mobTex));
         try {
             c.ctx().waitTicks(10);
@@ -3532,7 +3532,7 @@ final class HxBloodCampCases {
      */
     private static void missedBox(Session c) {
         try (HxKit.Settings s = base(c)) {
-            String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "MOB_SKULL_TEXTURES")));
+            String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "MOB_SKULL_TEXTURES")));
             watcher(c, WATCHER_IN);
             stand(c, 0f, 0f);
             boolean known = skullTripAt(c, -421.5, 151.75, -417.5, mobTex);
@@ -5530,7 +5530,7 @@ final class HxBloodCampCases {
             boolean firstWave = c.onClient(mc -> (Boolean) Mod.staticCall("bloodcamp.BloodCampMoveTimer", "isFirstSpawns"));
             int dueTick = (int) Math.ceil((firstWave ? 40 : 0) + 38 + 0.8);
             stand(c, AWAY_YAW, 10f);
-            String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "MOB_SKULL_TEXTURES")));
+            String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "MOB_SKULL_TEXTURES")));
             String[] second = {null};
             double x0 = -420.5 - (firstWave ? 16.1 : 11.9) - 1.0;
             nextServerStep = i -> {
