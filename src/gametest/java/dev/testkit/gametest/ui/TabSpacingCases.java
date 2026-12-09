@@ -172,7 +172,7 @@ final class TabSpacingCases {
         Class<?> k;
         try {
             k = Mod.cls("gui.RowLayout");
-        } catch (RuntimeException e) {
+        } catch (AssertionError e) {
             return (List<AbstractWidget>) Mod.call(tab, "buildWidgets", 0, 0, 400, noop);
         }
         return (List<AbstractWidget>) k.getMethod("build", Mod.cls("gui.tab.BaseTab"), int.class, int.class, int.class,
