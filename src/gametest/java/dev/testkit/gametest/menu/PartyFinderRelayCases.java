@@ -279,6 +279,11 @@ final class PartyFinderRelayCases {
                     PartyFinderStatsCases.F7_STYLE1, failures);
             String meowRelayReason = c.onClient(mc -> (String) Mod.staticCall(API, "failureReason", "meowinging"));
             Map<String, String> viaRelay = snapshot(c);
+            // Catacombs past 50 overflows (200M XP a level), as the Profile Viewer counts it: corpral 2,786,086,997 XP = 61.
+            String corpral = viaRelay.get("corpral");
+            if (corpral == null || !corpral.startsWith("level 61.")) {
+                failures.add("overflow: corpral should read Catacombs 61.x from the relay's cataXp, got " + corpral);
+            }
             MenuKit.closeClient(c);
             MenuKit.awaitNoScreen(c, 100);
 

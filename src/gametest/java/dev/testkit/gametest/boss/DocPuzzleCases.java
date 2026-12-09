@@ -70,6 +70,7 @@ final class DocPuzzleCases {
         s.test("1104-pz-beams-opening", DocPuzzleCases::beamsOpening);
         s.test("1101-pz-icefill", DocPuzzleCases::iceFill);
         s.test("1102-pz-icefill-flick", DocPuzzleCases::iceFillFlick);
+        s.test("1208-pz-icefill-route", DocPuzzleCases::iceFillRoute);
         s.test("1101-pz-tpmaze", DocPuzzleCases::teleportMaze);
         s.test("1101-ss-skip-relight", DocPuzzleCases::ssRelight);
         s.test("1101-ss-skip-second", DocPuzzleCases::ssSecond);
@@ -849,6 +850,102 @@ final class DocPuzzleCases {
         }
     }
 
+    /**
+     * 1208-pz-icefill-route. Etherwarp Protection on a 5x2 slab, the drawn path along z -620: his own route onto the touching
+     * tile beside him is sent, a tile already used and a tile that cuts him off from the exit are dropped, no chat line is
+     * written, and five clicks in one client task send ONE warp (the rest are judged from where the first puts him).
+     */
+    static void iceFillRoute(Session c) throws Exception {
+        List<AutoCloseable> undo = new ArrayList<>();
+        int y = 150;
+        int z = -620;
+        int[] xs = {-620, -619, -618, -617, -616};
+        try {
+            for (int x : xs) {
+                c.server().command("setblock " + x + " " + y + " " + z + " minecraft:ice");
+                c.server().command("setblock " + x + " " + y + " " + (z + 1) + " minecraft:ice");
+            }
+            c.server().command("setblock -620 " + y + " " + z + " minecraft:packed_ice");
+            c.server().command("give @p minecraft:diamond_shovel[minecraft:custom_data={ethermerge:1}]");
+            c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", -90f, "pitch", 30f);
+            c.waitUntil("the tiles on the client", mc -> mc.level.getBlockState(new BlockPos(-616, y, z + 1)).is(Blocks.ICE)
+                    && mc.level.getBlockState(new BlockPos(-620, y, z)).is(Blocks.PACKED_ICE), 100);
+            inDungeon(c);
+            c.ctx().runOnClient(mc -> {
+                for (int i = 0; i < 9; i++) {
+                    if (mc.player.getInventory().getItem(i).is(net.minecraft.world.item.Items.DIAMOND_SHOVEL)) {
+                        mc.player.getInventory().setSelectedSlot(i);
+                    }
+                }
+            });
+            c.waitUntil("the shovel in hand", mc -> mc.player.getMainHandItem().is(net.minecraft.world.item.Items.DIAMOND_SHOVEL), 40);
+            undo.add(c.onClient(mc -> Mod.with(ICE_CFG, "Enabled", true)));
+            undo.add(c.onClient(mc -> Mod.with(ICE_CFG, "EtherwarpProtection", true)));
+            c.ctx().runOnClient(mc -> {
+                @SuppressWarnings("unchecked")
+                List<Vec3> path = (List<Vec3>) Mod.field(ICE, "currentPath");
+                path.clear();
+                path.add(new Vec3(-619.5, 151.1, -619.5));
+                path.add(new Vec3(-615.5, 151.1, -619.5));
+            });
+            ClickGuardCases.sneak(c, true);
+            long mark = dev.testkit.gametest.LogTap.mark();
+            BlockPos beside = new BlockPos(-620, y, z + 1);
+            BlockPos next = new BlockPos(-619, y, z);
+
+            Object[] own = warp(c, beside);
+            c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", -90f, "pitch", 30f);
+            c.waitUntil("back on the packed tile", mc -> mc.player.position().distanceToSqr(-619.5, 151.0, -619.5) < 0.1, 60);
+            c.server().command("setblock -619 " + y + " " + z + " minecraft:packed_ice");
+            c.waitUntil("the used tile on the client", mc -> mc.level.getBlockState(next).is(Blocks.PACKED_ICE), 60);
+            String w1 = where(c);
+            Object[] used = warp(c, next);
+            c.server().command("setblock -619 " + y + " " + (z + 1) + " minecraft:stone");
+            c.waitUntil("the wall on the client", mc -> mc.level.getBlockState(new BlockPos(-619, y, z + 1)).is(Blocks.STONE), 60);
+            Object[] cutOff = warp(c, beside);
+            c.server().command("setblock -619 " + y + " " + z + " minecraft:ice");
+            c.server().command("setblock -619 " + y + " " + (z + 1) + " minecraft:ice");
+            c.waitUntil("the tiles restored", mc -> mc.level.getBlockState(next).is(Blocks.ICE)
+                    && mc.level.getBlockState(new BlockPos(-619, y, z + 1)).is(Blocks.ICE), 60);
+            c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", -90f, "pitch", 30f);
+            c.waitUntil("standing again", mc -> mc.player.position().distanceToSqr(-619.5, 151.0, -619.5) < 0.1, 60);
+            c.ctx().waitTicks(10);
+            Object[] burst = warp(c, next, 5);
+            String w2 = where(c);
+            ClickGuardCases.sneak(c, false);
+            long lines = ClickGuardCases.chatLines(mark, "Etherwarp blocked");
+            String report = "touching tile beside him: " + str(own) + "; used tile: " + str(used) + "; cut off: " + str(cutOff)
+                    + "; at used " + w1 + "; at burst " + w2 + "; five clicks in one task: " + burst[0] + " sent, " + burst[2] + " blocked (" + burst[1] + "); chat lines " + lines;
+            c.note(report);
+            System.out.println("[1208-pz-icefill-route] " + report);
+            c.check((Integer) own[0] >= 1 && (Integer) own[2] == 0, "his own route onto the touching tile was dropped");
+            c.check((Integer) used[0] == 0 && (Integer) used[2] == 1, "a warp onto a used tile was sent");
+            c.check((Integer) cutOff[0] == 0 && (Integer) cutOff[2] == 1, "a warp that cuts him off from the exit was sent");
+            c.check((Integer) burst[0] >= 1 && (Integer) burst[0] <= 3 && (Integer) burst[2] == 4, "five clicks in one task did not send exactly one warp");
+            c.check(lines == 0, "a blocked warp wrote a chat line");
+        } finally {
+            ClickGuardCases.sneak(c, false);
+            c.ctx().runOnClient(mc -> {
+                @SuppressWarnings("unchecked")
+                List<Vec3> path = (List<Vec3>) Mod.field(ICE, "currentPath");
+                path.clear();
+                Mod.setField(ICE, "inIceFill", false);
+            });
+            restore(c, undo);
+            for (int x : xs) {
+                c.server().command("setblock " + x + " " + y + " " + z + " minecraft:stone");
+                c.server().command("setblock " + x + " " + y + " " + (z + 1) + " minecraft:stone");
+            }
+            c.server().command("clear @p minecraft:diamond_shovel");
+            c.hx().sidebarClear();
+        }
+    }
+
+    private static String where(Session c) throws Exception {
+        return c.onClient(mc -> mc.player.position() + " on " + mc.level.getBlockState(net.minecraft.core.BlockPos.containing(
+                mc.player.position().x, mc.player.position().y + 0.01, mc.player.position().z).below()).getBlock());
+    }
+
     private static float[] lookAt(Minecraft mc, BlockPos tile) {
         Vec3 d = Vec3.atCenterOf(tile).add(0, 0.5, 0).subtract(mc.player.getEyePosition());
         float want = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
@@ -908,6 +1005,11 @@ final class DocPuzzleCases {
      * Returns {use + use_item_on packets sent, the protection's verdict, warps it blocked}.
      */
     private static Object[] warp(Session c, BlockPos tile) throws Exception {
+        return warp(c, tile, 1);
+    }
+
+    /** As {@link #warp(Session, BlockPos)} with {@code clicks} right clicks in the one client task. */
+    private static Object[] warp(Session c, BlockPos tile, int clicks) throws Exception {
         c.ctx().runOnClient(mc -> {
             Vec3 d = Vec3.atCenterOf(tile).add(0, 0.5, 0).subtract(mc.player.getEyePosition());
             float want = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
@@ -924,7 +1026,9 @@ final class DocPuzzleCases {
             try {
                 Method m = Minecraft.class.getDeclaredMethod("startUseItem");
                 m.setAccessible(true);
-                m.invoke(mc);
+                for (int k = 0; k < clicks; k++) {
+                    m.invoke(mc);
+                }
             } catch (ReflectiveOperationException e) {
                 throw new AssertionError(e);
             }

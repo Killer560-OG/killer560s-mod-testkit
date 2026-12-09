@@ -49,6 +49,8 @@ final class InvSortDump1104Cases {
         MenuSuite.test(s, "1105-invsort-dump-below-scan", InvSortDump1104Cases::belowScan);
         MenuSuite.test(s, "1104-invsort-dump-full", InvSortDump1104Cases::full);
         MenuSuite.test(s, "1104-invsort-dump-refuse", InvSortDump1104Cases::refuse);
+        MenuSuite.test(s, "1208-invsort-take-basic", c -> take(c, false));
+        MenuSuite.test(s, "1208-invsort-take-full", c -> take(c, true));
     }
 
     private static Path cfgPath(Session c) {
@@ -284,7 +286,7 @@ final class InvSortDump1104Cases {
                 Mod.setField(sf, "lastPos", null);
                 return null;
             });
-            String focus = c.onClient(mc -> Mod.staticCall(sf, "accountProfilePrefix") + "|enderchest_1");
+            String focus = c.onClient(mc -> Mod.staticCall(Mod.storagePages(), "accountProfilePrefix") + "|enderchest_1");
             c.onClient(mc -> {
                 Object cache = Mod.staticCall("storageoverlay.StorageOverlayCache", "getInstance");
                 if (!(Boolean) Mod.call(cache, "hasContents", focus)) {
@@ -399,6 +401,67 @@ final class InvSortDump1104Cases {
                     mc.player.closeContainer();
                 }
             });
+            restore(c, p, old);
+            InventoryCases.clearInv(c);
+            MenuKit.reset(c);
+        }
+    }
+
+    /** Take All From Chest: three stacks go chest -> inventory by QUICK_MOVE (full: the inventory has room for one only). */
+    private static void take(Session c, boolean full) throws Exception {
+        MenuKit.reset(c);
+        if (legit(c)) {
+            return;
+        }
+        Path p = cfgPath(c);
+        byte[] old = read(p);
+        BlockPos pos = chestPos(c);
+        try {
+            cfg(c, "setEnabled", true);
+            cfg(c, "setTicksBetweenMoves", 2);
+            cfg(c, "setRandomExtraTicks", 0);
+            InventoryCases.clearInv(c);
+            c.hx().give(8, "minecraft:nether_star[custom_data={id:\"SKYBLOCK_MENU\"}]");
+            if (full) {
+                for (int i = 0; i < 35; i++) {
+                    if (i != 8) {
+                        c.hx().call("give", "slot", i, "stack", "minecraft:stone", "count", 1);
+                    }
+                }
+            }
+            c.waitUntil("the items", mc -> mc.player.getInventory().getItem(8).is(Items.NETHER_STAR)
+                    && (!full || mc.player.getInventory().getItem(34).is(Items.STONE)), 120);
+            openChest(c, pos, 0);
+            String[] items = {"emerald 3", "gold_ingot 4", "diamond 2"};
+            for (int i = 0; i < items.length; i++) {
+                c.server().command(String.format("item replace block %d %d %d container.%d with minecraft:%s",
+                        pos.getX(), pos.getY(), pos.getZ(), i * 4, items[i]));
+            }
+            c.server().sync(10);
+            c.waitUntil("the chest items", mc -> mc.player.containerMenu.getSlot(8).getItem().is(Items.DIAMOND), 100);
+            int before = c.events("container.click").size();
+            Object why = c.onClient(mc -> Mod.staticCall(DUMP, "startTake", (AbstractContainerScreen<?>) McCompat.screen(mc)));
+            c.check(why == null, "take all did not start: " + why);
+            c.check(dumping(c), "take all is not running after start");
+            c.waitUntil("take all to finish", mc -> !(Boolean) Mod.staticCall(DUMP, "isRunning"), 300);
+            c.ctx().waitTicks(10);
+            List<JsonObject> clicks = quickMoves(c, before);
+            int expected = full ? 1 : 3;
+            c.note((full ? "full" : "basic") + ": clicks " + clicks);
+            c.check(clicks.size() == expected && clicks.stream().allMatch(e -> e.get("input").getAsString().equals("QUICK_MOVE")
+                    && e.get("slot").getAsInt() < 27), "want " + expected + " QUICK_MOVE clicks on chest slots, got " + clicks);
+            c.check(c.onClient(mc -> mc.player.getInventory().getItem(8).is(Items.NETHER_STAR)), "slot 8 (the star) changed");
+            int emerald = c.onClient(mc -> mc.player.containerMenu.getSlot(0).getItem().getCount());
+            c.check(emerald == 0, "the first stack is still in the chest");
+            if (!full) {
+                c.check(chestHolds(c, Items.DIAMOND) + chestHolds(c, Items.GOLD_INGOT) + chestHolds(c, Items.EMERALD) == 0,
+                        "the chest still holds items");
+            } else {
+                c.check(chestHolds(c, Items.DIAMOND) == 2 && chestHolds(c, Items.GOLD_INGOT) == 4, "a stack left a full inventory");
+            }
+            c.check(c.onClient(mc -> McCompat.screen(mc) != null) && !dumping(c), "it should end by itself with the chest open");
+        } finally {
+            closeChest(c, pos);
             restore(c, p, old);
             InventoryCases.clearInv(c);
             MenuKit.reset(c);
