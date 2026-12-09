@@ -26,6 +26,7 @@ final class ArrowDevP3Only1124Cases {
     static void register(Session s) {
         s.test("1124-boss-arrowdev-p3only-trigger", ArrowDevP3Only1124Cases::trigger);
         s.test("1124-boss-arrowdev-p3only-aura", ArrowDevP3Only1124Cases::aura);
+        s.test("1208-boss-arrowalign-p3gate-p1", ArrowDevP3Only1124Cases::p1Gate);
     }
 
     /** F7 sidebar, the wall (which puts the player in the boss area), then Necron's line: phase P4, which the tracker never turns into P3 by standing in the band (the line only counts with the player inside the boss area). */
@@ -141,6 +142,58 @@ final class ArrowDevP3Only1124Cases {
             int onInside = clicksIn(c, 60);
             c.note("aura ON inside P3: " + onInside + " clicks");
             c.check(onInside > 0, "option ON: the Aura sent nothing inside P3");
+            c.check(c.scenario().flags().isEmpty(), "anticheat flags: " + c.scenario().flags());
+        } finally {
+            BossTriggerDelayCases.clearWall(c);
+        }
+    }
+
+    /**
+     * arrowalign-p3-gate-1208 (killer560 2026-12-08: "i turned on only during p3 and it is still working even though it
+     * is still p1 active"): Maxor's line heard (chat phase P1) with the player at the device never turns into P3 by
+     * standing there, so neither the Aura nor the Trigger Bot clicks; Goldor's line then makes both act.
+     */
+    private static void p1Gate(Session c) throws Exception {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: no automation to gate");
+            return;
+        }
+        String cfg = BossTriggerDelayCases.AA_CFG;
+        try (HxKit.Settings off = BossTriggerDelayCases.gateOff(c);
+             HxKit.Settings on = new HxKit.Settings(c).with(cfg, "SolverEnabled", true)
+                     .with(cfg, "PreventMisclicksEnabled", false).with(cfg, "TriggerBotEnabled", false)
+                     .with(cfg, "AuraEnabled", true).with(cfg, "AuraOnlyP3", true).with(cfg, "TriggerBotOnlyP3", true)
+                     .with(cfg, "AuraLeaveLastArrow", false).with(cfg, "AuraCooldownMs", 50)) {
+            c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
+            c.waitUntil("DungeonState F7", mc -> Boolean.TRUE.equals(Mod.staticCall("secrets.DungeonState", "isF7OrM7")), 100);
+            BossTriggerDelayCases.buildWall(c);
+            c.hx().chat("[BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!");
+            c.waitUntil("Floor7Tracker phase P1",
+                    mc -> "P1".equals(String.valueOf(Mod.staticCall(TerminalAuraCases.TRACKER, "getPhase"))), 100);
+            int inP1 = clicksIn(c, 80);
+            String phase = c.onClient(mc -> String.valueOf(Mod.staticCall(TerminalAuraCases.TRACKER, "getPhase")));
+            c.note("aura ON in P1 at the device: " + inP1 + " clicks, phase " + phase);
+            c.check(solverActive(c), "solver not showing in P1");
+            c.check("P1".equals(phase), "standing at the device changed the phase to " + phase);
+            c.check(inP1 == 0, "Aura Only During P3 ON still sent " + inP1 + " clicks in P1");
+            c.onClient(mc -> {
+                Mod.set(cfg, "setAuraEnabled", false);
+                Mod.set(cfg, "setTriggerBotEnabled", true);
+                return null;
+            });
+            long trig = fire(c, 7);
+            c.note("trigger ON in P1: " + trig + " (-1 = never fired)");
+            c.check(trig < 0, "Trigger Bot Only During P3 ON still clicked in P1");
+            c.onClient(mc -> {
+                Mod.set(cfg, "setTriggerBotEnabled", false);
+                Mod.set(cfg, "setAuraEnabled", true);
+                return null;
+            });
+            resetFrames(c);
+            BossTriggerDelayCases.p3(c);
+            int inP3 = clicksIn(c, 60);
+            c.note("aura ON in P3: " + inP3 + " clicks");
+            c.check(inP3 > 0, "the Aura sent nothing once Goldor's line came");
             c.check(c.scenario().flags().isEmpty(), "anticheat flags: " + c.scenario().flags());
         } finally {
             BossTriggerDelayCases.clearWall(c);
