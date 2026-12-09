@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T01:59:26",
- "modSource": "lane-libmovement-1206",
- "modGitSha": "2875339e0696e0c87f4683aed67856e37b4e56ac",
+ "generatedAt": "2026-12-09T03:17:26",
+ "modSource": "lane-class-level-over-50-1209",
+ "modGitSha": "9c5b861461a012223449552176eba8b32ec0cace",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
