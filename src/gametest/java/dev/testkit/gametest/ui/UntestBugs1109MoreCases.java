@@ -245,7 +245,7 @@ final class UntestBugs1109MoreCases {
                         for (var b : level.getBlockState(p).getShape(level, p).toAabbs()) {
                             solid.add(b.move(p));
                         }
-                        double[][] cams = {{.5, 9, .5}, {.5, -8, .5}, {9, 2, .5}, {-8, 2, .5}, {.5, 2, 9}, {.5, 2, -8}, {7, 7, 7}};
+                        double[][] cams = {{.3, 9, .2}, {.3, -8, .2}, {9, 2, .2}, {-8, 2, .2}, {.2, 2, 9}, {.2, 2, -8}, {7, 7, 7}}; // off the .5 planes where a stair splits
                         for (double[] cm : cams) {
                             var cam = new net.minecraft.world.phys.Vec3(p.getX() + cm[0], p.getY() + cm[1], p.getZ() + cm[2]);
                             List<double[]> segs = segments(level, p, cam);
