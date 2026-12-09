@@ -59,6 +59,7 @@ final class HxStormM51111Cases {
         s.testExpectingFlags("1208-autolivid-f5-fight", c -> m5(c, null, "F5", false, false));
         s.testExpectingFlags("1208-autolivid-key-keeps-fight", c -> m5(c, null, "M5", false, true));
         s.testExpectingFlags("1208-autolivid-debuff-only", c -> m5(c, null, "M5", true, false));
+        s.testExpectingFlags("1209-autolivid-livid-respawn", c -> m5(c, null, "M5", false, false, true));
         s.testExpectingFlags("1208-autolivid-debuff-f5", c -> m5(c, null, "F5", true, false));
         s.testExpectingFlags("1208-same-autolivid-debuff-use", c -> m5(c, SameTick.Act.USE, "M5", true, false));
         s.testExpectingFlags("1208-same-autolivid-debuff-swap", c -> m5(c, SameTick.Act.SWAP, "M5", true, false));
@@ -227,6 +228,11 @@ final class HxStormM51111Cases {
 
     /** {@code debuff}: Debuff Only, the Ice Spray Wand in slot 2 is all it may use; {@code key}: his W press at the welcome line. */
     private static void m5(Session c, SameTick.Act act, String floor, boolean debuff, boolean key) {
+        m5(c, act, floor, debuff, key, false);
+    }
+
+    /** {@code respawn}: the real Livid entity is replaced by a new one (same name, new id) mid-fight; the run must go on. */
+    private static void m5(Session c, SameTick.Act act, String floor, boolean debuff, boolean key, boolean respawn) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Auto M5 is cheat-only");
             return;
@@ -307,6 +313,25 @@ final class HxStormM51111Cases {
                         && !"DONE".equals(c.onClient(mc -> (String) Mod.staticCall(M5, "phaseName"))),
                         "his movement key ended the whole run");
             }
+            if (respawn) {
+                c.waitUntil("the first hit", mc -> intOf(M5, "hits") > hits0, 400);
+                c.onClient(mc -> {
+                    mc.level.removeEntity(base, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+                    return null;
+                });
+                c.ctx().waitTicks(3);
+                c.onClient(mc -> {
+                    net.minecraft.client.player.RemotePlayer p = new net.minecraft.client.player.RemotePlayer(mc.level,
+                            new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), names[0]));
+                    p.setId(base + 10);
+                    p.setPos(spots[0][0], 106, spots[0][1]);
+                    mc.level.addEntity(p);
+                    return null;
+                });
+                c.ctx().waitTicks(15);
+                c.check(!"DONE".equals(c.onClient(mc -> (String) Mod.staticCall(M5, "phaseName"))),
+                        "Auto Livid ended (Livid gone) when the real Livid entity was replaced");
+            }
             if (act == SameTick.Act.ATTACK) {
                 // His sprinting hit on a Livid the server never sent slows him on the client only (Simulation); on
                 // Hypixel the server knows the Livid and slows him too. So his clicks start once the walk is over.
@@ -373,6 +398,9 @@ final class HxStormM51111Cases {
                     if (mc.level != null && mc.level.getEntity(base + i) != null) {
                         mc.level.removeEntity(base + i, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
                     }
+                }
+                if (mc.level != null && mc.level.getEntity(base + 10) != null) {
+                    mc.level.removeEntity(base + 10, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
                 }
                 return null;
             });
