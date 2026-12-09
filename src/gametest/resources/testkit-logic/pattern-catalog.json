@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T17:01:09",
- "modSource": "lane-autojoin-skyblock-once-per-connect",
- "modGitSha": "6e0d159b73f2d4425c2c52819dffa7ccab6650ef",
+ "generatedAt": "2026-12-09T16:59:59",
+ "modSource": "lane-blaze-solver-highlight-section-consisten",
+ "modGitSha": "bada82393a33b3828a26defcb2ccbceb1d61008c",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
