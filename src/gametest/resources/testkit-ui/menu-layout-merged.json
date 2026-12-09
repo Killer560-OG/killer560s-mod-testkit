@@ -57,6 +57,7 @@
     "gui.tab.KickRejoinTab": "Misc > Kick Rejoin Timer",
     "gui.tab.CalculatorTab": "Misc > Calculator",
     "gui.tab.RemindersTab": "Misc > Reminders",
+    "gui.tab.ScreenshotCopyTab": "Misc > Screenshots",
     "gui.tab.WikiLookupTab": "Items > Wiki Lookup",
     "gui.tab.MentionAlertTab": "Chat > Chat Mention Alert",
     "gui.tab.PickupLogTab": "HUD > Item Pickup Log",
@@ -110,6 +111,11 @@
     "gui.tab.HarpHelperTab": "Items > Melody's Harp Helper"
   },
   "tooltips": [
+    {
+      "owner": "Screenshot Copy",
+      "key": "copy screenshots to clipboard",
+      "gone": "screenshot-own-setting-tab-1208: the card is Screenshots (Misc) with Screenshot Editor and Auto Copy Screenshots, each its own switch (killer560 2026-12-02)"
+    },
     {
       "owner": "Wither Dragons",
       "key": "king relics",
