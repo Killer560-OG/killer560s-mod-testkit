@@ -263,6 +263,7 @@ final class HxStormM51111Cases {
         c.server().command(far > 0 ? "tp @a 4.5 106 50.5 180 0" : debuff ? "tp @a 4.5 106 50.5 0 0" : "tp @a 1.5 106 45.5 0 0");
         SameTick st = null;
         java.util.function.Consumer<Packet<?>> prev = PacketTrace.tap;
+        java.util.List<String> trace = new java.util.ArrayList<>();
         int[] wire = new int[3]; // [attacks, rag uses (held slot 3), set_carried 3]
         try (Settings set = new Settings(c).with(cfg, "Enabled", true).with(cfg, "AutoM5", true)
                 .with(cfg, "M5Mid", true).with(cfg, "M5ArmorSwap", false).with(cfg, "M5Buff", true)
@@ -322,6 +323,7 @@ final class HxStormM51111Cases {
                 PacketTrace.tap = p -> {
                     if (prev != null) prev.accept(p);
                     if (attack(p)) wire[0]++;
+                    if (trace.size() < 120 && !(p instanceof net.minecraft.network.protocol.common.ServerboundKeepAlivePacket)) trace.add(mc.player.tickCount + " > " + p.getClass().getSimpleName() + (p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket m ? String.format(java.util.Locale.ROOT, " %.3f %.3f %.3f g=%b", m.getX(0), m.getY(0), m.getZ(0), m.isOnGround()) : p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket ? " " + p : ""));
                     if (p instanceof ServerboundUseItemPacket && mc.player.getInventory().getSelectedSlot() == castSlot) wire[1]++;
                     if (p instanceof ServerboundSetCarriedItemPacket h && h.getSlot() == castSlot) wire[2]++;
                 };
@@ -419,7 +421,7 @@ final class HxStormM51111Cases {
             // InvalidInteractTarget; any other flag fails the case.
             c.ctx().waitTicks(10);
             for (String f : c.scenario().flags()) {
-                c.check(f.contains("InvalidInteractTarget") && f.contains("entityId=7725"), "anticheat flagged: " + f);
+                c.check(f.contains("InvalidInteractTarget") && f.contains("entityId=7725"), "anticheat flagged: " + f + " | trace " + String.join(" ; ", trace.subList(0, Math.min(70, trace.size()))));
             }
             if (st != null) {
                 SameTick cur = st;
