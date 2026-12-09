@@ -28,6 +28,8 @@ import java.util.List;
  * 1206-libsocial-only-boot (mod libsocial-1206): the same with the social library added ({@code -Pmodules=lib-social}).
  * 1206-libscanner-only-boot (mod libscanner-1206): the {@code -Pmodules=lib-dungeon} jar carries the room scanner without the
  * map's drawing, and the scanner works alone: a floor loaded as text is grouped into its rooms, with no scan consumer.
+ * 1206-libmovement-only-boot (mod libmovement-1206): core, the dungeon library and the movement library
+ * ({@code -Pmodules=lib-movement}) boot with none of the features that drive it, and its hooks answer with nothing running.
  */
 final class CoreOnlyBootCases {
 
@@ -36,6 +38,7 @@ final class CoreOnlyBootCases {
     static final String ITEMS_NAME = "1206-libitems-only-boot";
     static final String SOCIAL_NAME = "1206-libsocial-only-boot";
     static final String SCANNER_NAME = "1206-libscanner-only-boot";
+    static final String MOVE_NAME = "1206-libmovement-only-boot";
     private static final List<String> BAD = List.of("NoClassDefFoundError", "ClassNotFoundException: com.killer560",
             "MixinApplyError", "InvalidMixinException", "Mixin apply failed", "Could not execute entrypoint");
 
@@ -48,6 +51,7 @@ final class CoreOnlyBootCases {
         one(ctx, ITEMS_NAME, "lib-items", "[core, lib-dungeon, lib-items]");
         one(ctx, SOCIAL_NAME, "lib-social", "[core, lib-dungeon, lib-items, lib-social]");
         one(ctx, SCANNER_NAME, "lib-dungeon", "[core, lib-dungeon]");
+        one(ctx, MOVE_NAME, "lib-movement", "[core, lib-dungeon, lib-movement]");
     }
 
     private static void one(ClientGameTestContext ctx, String name, String flag, String modules) {
@@ -123,6 +127,22 @@ final class CoreOnlyBootCases {
                     + " " + Mod.staticCall("enchantcolors.EnchantNames", "loreName", "syphon")
                     + " " + ((java.util.Map<?, ?>) Mod.staticCall("accadvisor.AccessoryCatalog", "families")).size());
             c.eq("the social library answers alone (songs, lobby hello, an enchant name, families)", "false null drain 0", q);
+        }
+        if (modules.contains("lib-movement")) {
+            for (String cls : List.of("livemap/autoclear/TeleportUtils", "livemap/autoclear/EtherwarpPathfinder", "pathfinding/ShortWalk",
+                    "pathfinding/MoveHooks", "zpew/ZeroPingEtherwarp", "blink/BlinkCharge", "cheatutils/CheatUtils")) {
+                c.check("the jar has " + cls, mod.findPath("com/killer560/hub/" + cls + ".class").isPresent());
+            }
+            for (String cls : List.of("livemap/autoclear/ClearExecutor", "livemap/autoclear/TripCache", "blink/BlinkFeature",
+                    "cheatutils/CheatUtilsFeatures", "autosprint/AutoSprintFeature", "LegacyMovementHooks")) {
+                c.check("the jar has no " + cls, mod.findPath("com/killer560/hub/" + cls + ".class").isEmpty());
+            }
+            String q = ctx.computeOnClient(mc -> ((java.util.function.BooleanSupplier) Mod.field("pathfinding.MoveHooks", "ownsMovement")).getAsBoolean()
+                    + " " + ((java.util.function.BooleanSupplier) Mod.field("pathfinding.MoveHooks", "driving")).getAsBoolean()
+                    + " " + Mod.staticCall("cheatutils.CheatUtils", "isOnDungeonServer", mc)
+                    + " " + Mod.staticCall("livemap.autoclear.TeleportUtils", "hopRange")
+                    + " " + Mod.staticCall("blink.BlinkCharge", "isActive"));
+            c.eq("the movement library answers alone (owns, drives, dungeon server, hop range, charge)", "false false false 56.0 false", q);
         }
         c.check("installed-modules.json says the jar is not full", !installed.get("full").getAsBoolean());
         c.eq("Modules.present(\"legacy\")", false, Mod.staticCall("modules.Modules", "present", "legacy"));
