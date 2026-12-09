@@ -297,12 +297,17 @@ final class Solver1018Cases {
             Object cfg = Mod.cfg(cfgClass);
             c.check((Integer) Mod.call(cfg, "getCircleColor", false) == 0xFF00FF00 && (Integer) Mod.call(cfg, "getCircleColor", true) == 0xFF00FF00,
                     "an old custom circle color was not kept for both keys");
-            c.check((Integer) Mod.call(cfg, "getTracerColor", false) == 0xFF00FF00 && (Integer) Mod.call(cfg, "getTracerColor", true) == 0xFF00FF00,
-                    "an old Auto tracer did not follow the old circle color");
+            java.nio.file.Files.writeString(path, "{\"witherTracerColor\":-65536,\"bloodTracerColor\":-16776961,\"tracerColor\":-256,\"circleColor\":-16711936}");
+            Mod.staticCall(cfgClass, "load");
+            cfg = Mod.cfg(cfgClass);
+            c.check((Integer) Mod.call(cfg, "getCircleColor", true) == 0xFF00FF00, "an old file with tracer colors did not load its circle color");
+            Mod.call(cfg, "save");
+            String saved = java.nio.file.Files.readString(path);
+            c.check(!saved.toLowerCase().contains("tracercolor"), "the saved file still holds a tracer color: " + saved);
             java.nio.file.Files.writeString(path, "{\"tracerColor\":0,\"circleColor\":0}");
             Mod.staticCall(cfgClass, "load");
             cfg = Mod.cfg(cfgClass);
-            c.check((Integer) Mod.call(cfg, "getCircleColor", false) == 0x80000000 && (Integer) Mod.call(cfg, "getTracerColor", true) == 0x80CC0D0D,
+            c.check((Integer) Mod.call(cfg, "getCircleColor", false) == 0x80000000 && (Integer) Mod.call(cfg, "getCircleColor", true) == 0x80CC0D0D,
                     "old Auto did not load as each key's default color");
         } finally {
             if (before == null) {
@@ -337,19 +342,18 @@ final class Solver1018Cases {
             Mod.set(cfgClass, "setCircleThickness", 6f);
             Mod.set(cfgClass, "setCircleLift", 1.5f);
             Object cfg = Mod.cfg(cfgClass);
-            Mod.call(cfg, "setTracerColor", true, 0xFF112233);
+            Mod.call(cfg, "setCircleColor", true, 0xFF112233);
             Mod.call(cfg, "setCircleColor", false, 0xFF445566);
             Mod.call(Mod.cfg(cfgClass), "save");
             Mod.staticCall(cfgClass, "load");
             c.check((Float) Mod.get(cfgClass, "getCircleThickness") == 6f, "thickness did not survive a reload");
             c.check((Float) Mod.get(cfgClass, "getCircleLift") == 1.5f, "height did not survive a reload");
             cfg = Mod.cfg(cfgClass);
-            c.check((Integer) Mod.call(cfg, "getTracerColor", true) == 0xFF112233, "blood tracer color did not survive a reload");
+            c.check((Integer) Mod.call(cfg, "getCircleColor", true) == 0xFF112233, "blood circle color did not survive a reload");
             c.check((Integer) Mod.call(cfg, "getCircleColor", false) == 0xFF445566, "wither circle color did not survive a reload");
-            c.check((Integer) Mod.call(cfg, "getCircleColor", true) == 0x80CC0D0D, "blood circle color is not its default red");
             Mod.call(cfg, "resetColors");
             c.check((Integer) Mod.call(cfg, "getCircleColor", false) == 0x80000000
-                    && (Integer) Mod.call(cfg, "getTracerColor", true) == 0x80CC0D0D, "Reset Key Colors did not restore the defaults");
+                    && (Integer) Mod.call(cfg, "getCircleColor", true) == 0x80CC0D0D, "Reset Key Colors did not restore the defaults");
         } finally {
             for (int i = 0; i < props.length; i++) {
                 Mod.set(cfgClass, "set" + props[i], old[i]);
@@ -362,7 +366,8 @@ final class Solver1018Cases {
             // 2026-11-01 (doc-dhud-1101): the sphere is one color (Sphere Color), no line, so no thickness and no fill row;
             // the Radius row applies to both styles.
             c.check(!anyStarts(texts, "Circle Thickness:"), "the Sphere style shows a Circle Thickness slider: " + texts);
-            c.check(anyStarts(texts, "Wither Sphere Color:") && anyStarts(texts, "Blood Tracer Color:") && anyStarts(texts, "Reset Key Colors"), "no sphere/tracer color rows: " + texts);
+            c.check(anyStarts(texts, "Wither Sphere Color:") && anyStarts(texts, "Reset Key Colors"), "no sphere color rows: " + texts);
+            c.check(!anyStarts(texts, "Wither Tracer Color:") && !anyStarts(texts, "Blood Tracer Color:"), "Door Keys still has a Tracer Color row: " + texts);
             c.check(!anyStarts(texts, "Sphere Fill:"), "the Sphere style still has a separate fill row: " + texts);
             c.check(anyStarts(texts, "Radius:"), "the Sphere style has no Radius row: " + texts);
         }
