@@ -116,7 +116,7 @@ final class AutoReclaimBtn1118Cases {
             c.skipLegit("legit jar: the Reclaim Menu buttons do not exist");
             return;
         }
-        String key = c.onClient(mc -> (String) Mod.staticCall("storageoverlay.StorageOverlayFeature", "storageKeyForTitle",
+        String key = c.onClient(mc -> (String) Mod.staticCall(Mod.storagePages(), "storageKeyForTitle",
                 "Ender Chest (1/9)"));
         Object cache = c.onClient(mc -> Mod.staticCall("storageoverlay.StorageOverlayCache", "getInstance"));
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
@@ -166,7 +166,7 @@ final class AutoReclaimBtn1118Cases {
             c.skipLegit("legit jar: the Reclaim Menu buttons do not exist");
             return;
         }
-        String key = c.onClient(mc -> (String) Mod.staticCall("storageoverlay.StorageOverlayFeature", "storageKeyForTitle",
+        String key = c.onClient(mc -> (String) Mod.staticCall(Mod.storagePages(), "storageKeyForTitle",
                 "Ender Chest (1/9)"));
         Object cache = c.onClient(mc -> Mod.staticCall("storageoverlay.StorageOverlayCache", "getInstance"));
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
@@ -192,7 +192,7 @@ final class AutoReclaimBtn1118Cases {
             c.skipLegit("legit jar: the Reclaim Menu buttons do not exist");
             return;
         }
-        String key = c.onClient(mc -> (String) Mod.staticCall("storageoverlay.StorageOverlayFeature", "storageKeyForTitle",
+        String key = c.onClient(mc -> (String) Mod.staticCall(Mod.storagePages(), "storageKeyForTitle",
                 "Ender Chest (1/9)"));
         Object cache = c.onClient(mc -> Mod.staticCall("storageoverlay.StorageOverlayCache", "getInstance"));
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {

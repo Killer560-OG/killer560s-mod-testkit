@@ -167,12 +167,14 @@ final class ScreenshotEdit1126Cases {
     static void edit(UiCase c) throws Exception {
         Object cfg = Mod.cfg(CFG);
         boolean was = (Boolean) Mod.call(cfg, "isEnabled");
+        boolean wasEditor = (Boolean) Mod.call(cfg, "isEditorEnabled");
         Path clip = Files.createTempFile("k560-clip-1126-", ".png");
         Files.deleteIfExists(clip);
         List<Path> made = new ArrayList<>();
         try {
             System.setProperty(CLIP, clip.toString());
             Mod.call(cfg, "setEnabled", true);
+            Mod.call(cfg, "setEditorEnabled", true);
             Path dir = c.onClient(ScreenshotEdit1126Cases::shots);
             Files.createDirectories(dir);
 
@@ -247,10 +249,16 @@ final class ScreenshotEdit1126Cases {
             c.check(c.onClient(mc -> all(mc).stream().limit(Math.max(0, all(mc).size() - chatBefore)).anyMatch(m -> m.content().getString().contains("No screenshot called"))),
                     "a refused name gave no chat line");
 
-            // feature off: vanilla's line is left exactly as it was
+            // Screenshot Editor off: vanilla's line is left exactly as it was, Auto Copy or not
+            Component plain = Component.literal("Saved screenshot as x.png")
+                    .withStyle(st -> st.withClickEvent(new ClickEvent.OpenFile(new java.io.File("x.png"))));
+            Mod.call(cfg, "setEditorEnabled", false);
+            c.check(c.onClient(mc -> Mod.staticCall(FEATURE, "withEdit", plain)) == plain, "withEdit changed a line while Screenshot Editor is off (Auto Copy on)");
+            // Editor on with Auto Copy off: the line is still made clickable (own switches, screenshot-own-setting-tab-1208)
+            Mod.call(cfg, "setEditorEnabled", true);
             Mod.call(cfg, "setEnabled", false);
-            Component plain = Component.literal("Saved screenshot as x.png");
-            c.check(c.onClient(mc -> Mod.staticCall(FEATURE, "withEdit", plain)) == plain, "withEdit changed a line while Auto Copy Screenshot is off");
+            Object edited = c.onClient(mc -> Mod.staticCall(FEATURE, "withEdit", plain));
+            c.check(edited != plain, "withEdit left the line alone with Screenshot Editor on and Auto Copy off");
             Mod.call(cfg, "setEnabled", true);
 
             // ---- part 2: a synthetic picture, exact pixels -----------------------------------------------------------------
@@ -574,6 +582,7 @@ final class ScreenshotEdit1126Cases {
         } finally {
             System.clearProperty(CLIP);
             Mod.call(cfg, "setEnabled", was);
+            Mod.call(cfg, "setEditorEnabled", wasEditor);
             Files.deleteIfExists(clip);
             for (Path p : made) {
                 Files.deleteIfExists(p);
