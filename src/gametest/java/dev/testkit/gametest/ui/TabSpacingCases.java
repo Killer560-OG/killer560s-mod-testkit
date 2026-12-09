@@ -147,4 +147,49 @@ final class TabSpacingCases {
         }
         seg.clear();
     }
+
+    /** 1209-ui-spacing-dump: raw widget geometry of every tab, one tab per line group, to a TSV file. */
+    @SuppressWarnings("unchecked")
+    static void dump(UiCase c) throws Exception {
+        StringBuilder sb = new StringBuilder();
+        try (AutoCloseable on = DefaultsOff1104Cases.allOn(c)) {
+            List<String> names = c.onClient(mc -> {
+                List<String> out = new ArrayList<>();
+                for (Object t : MenuACases.leaves()) {
+                    out.add(t.getClass().getSimpleName());
+                }
+                return out;
+            });
+            for (String name : names) {
+                sb.append(c.<String>onClient(mc -> {
+                    StringBuilder b = new StringBuilder();
+                    try {
+                        List<AbstractWidget> built = (List<AbstractWidget>) Mod.call(MenuACases.leaf(name), "buildWidgets", 0, 0, 400, (Runnable) () -> { });
+                        for (AbstractWidget w : built) {
+                            b.append(name).append('\t').append(w.getX()).append('\t').append(w.getY()).append('\t')
+                                    .append(w.getWidth()).append('\t').append(w.getHeight()).append('\t')
+                                    .append(w.getClass().getSimpleName()).append('\t').append(w.active ? 1 : 0).append('\t')
+                                    .append(ModScreenDriver.label(w).replace('\t', ' ').replace('\n', ' ')).append('\n');
+                        }
+                    } catch (Throwable t) {
+                        b.append(name).append("\tERR ").append(t).append('\n');
+                    }
+                    return b.toString();
+                }));
+            }
+        } catch (Exception e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new AssertionError(t);
+        }
+        for (String line : sb.toString().split("
+")) {
+            System.out.println("SPCDUMP|" + line);
+        }
+        try {
+            java.nio.file.Files.writeString(java.nio.file.Path.of("C:/kmtest/jars/spacing-all-1209/raw.tsv"), sb.toString());
+        } catch (java.io.IOException ignored) {
+        }
+        c.check(sb.length() > 1000, "dump empty");
+    }
 }
