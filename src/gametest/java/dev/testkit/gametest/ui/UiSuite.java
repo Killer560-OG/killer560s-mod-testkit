@@ -302,7 +302,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-14 menu order + independent masters list ({@link MenuOrderCases}). Own block for merges. */
     static final String[] MENU_ORDER_CASES = {"515-ui-menu-order", "516-ui-menu-order-settings",
             "517-ui-menu-queue-masters", "518-ui-menu-independent-masters",
-            "519-ui-home-cleanup", "525-ui-menu-every-master", "526-ui-ban-report-text",
+            "519-ui-home-cleanup", "525-ui-menu-every-master", "526-ui-ban-report-text", "1208-ui-tab-spacing",
             "527-ui-thorn-triggerbot-fold", "528-ui-split-counting-legit", "529-ui-sidebar-scroll-spy",
             "530-ui-menu-real-switch", "539-ui-chat-history-switch", "540-ui-cape-switch"};
     /** Predictive Rooms inside the Dungeon Map tab (mod todo-predict-ui-1018, {@link PredictInMapCases}). Own block for merges. */
@@ -314,10 +314,11 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-15 click sounds and short descriptions ({@link SoundDescCases}). Own block for merges. */
     static final String[] SOUND_DESC_CASES = {"1060-ui-card-descriptions", "1061-ui-descriptions-toggle",
             "1062-ui-editor-hint-narrow", "1063-ui-click-presets", "1064-ui-click-import", "1109-ui-soundfx", "1109-ui-soundfx-layout",
-            "1118-ui-soundfx-options", "1118-ui-soundfx-volume", "1208-ui-cards-compact"};
+            "1118-ui-soundfx-options", "1118-ui-soundfx-volume", "1208-ui-soundfx-setall", "1208-ui-cards-compact"};
     /** killer560's 2026-10-15 Trajectories for shortbows (mod shortbow-traj-1015, {@link TrajectoryCases}). Own block. */
     static final String[] TRAJECTORY_CASES = {"1080-ui-traj-shortbow", "1081-ui-traj-terminator-spread",
-            "1082-ui-traj-normal-bow-drawn-only", "1083-ui-traj-shortbows-setting"};
+            "1082-ui-traj-normal-bow-drawn-only", "1083-ui-traj-shortbows-setting", "1208-ui-traj-accuracy",
+            "1208-ui-traj-entity-stop"};
     /** World-block cases that were in no list, so a run naming only them opened no world and ran 0 (lane-missing-leaprow-1120).
      *  Keep every {@code UiCase.run} name of the world block in some array. */
     static final String[] UNLISTED_1120 = {"1118-ui-imap-hudclick-gone", "1108-ui-map-border-theme", "1108-ui-splittimers-columns", "1117-ui-pack-disabler-owner-looks", "1110-ui-leaprow", "1117-ui-reclaim-highlight", "1117-ui-reclaim-report", "1117-ui-reclaim-legit-no-cheat", "1109-ui-autokick-joined-other-party", "1109-ui-cmdprefix-names", "1109-ui-cmdprefix-alt", "1109-ui-cmdprefix-persist", "1118-ui-prefixopen", "1109-ui-autoclose-migrate", "1109-ui-ub-menumerges", "1109-ui-ub-darkchat", "1109-ui-ub-switches", "1109-ui-ub-cards", "1109-ui-ub-shortbows", "1109-ui-ub-friends", "1109-ui-ub-leapmodes", "1109-ui-ub-itemquality", "1109-ui-ub-ethershape", "1109-ui-ub-chatsuggest", "1109-ui-ub-salvagebg", "1117-accbag-owned-missing", "1119-ui-search-caret", "955-ui-colour-copy-paste"};
@@ -712,6 +713,8 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1081-ui-traj-terminator-spread", TrajectoryCases::terminatorSpread);
                     UiCase.run(ctx, "1082-ui-traj-normal-bow-drawn-only", TrajectoryCases::normalBow);
                     UiCase.run(ctx, "1083-ui-traj-shortbows-setting", TrajectoryCases::settings);
+                    UiCase.run(ctx, "1208-ui-traj-accuracy", TrajectoryCases::accuracy);
+                    UiCase.run(ctx, "1208-ui-traj-entity-stop", TrajectoryCases::entityStop);
                     // ---- held item outline (671-675) ----
                     UiCase.run(ctx, "671-ui-held-outline-off", HeldOutlineCases::controls);
                     UiCase.run(ctx, "672-ui-held-outline-styles", HeldOutlineCases::styles);
@@ -1060,6 +1063,7 @@ public class UiSuite implements FabricClientGameTest {
                     // ---- every card's rows switched on alone, Ban Reports text (mod menufix-1102) ----
                     UiCase.run(ctx, "525-ui-menu-every-master", MasterSweepCases::everyMaster);
                     UiCase.run(ctx, "526-ui-ban-report-text", MasterSweepCases::banReportText);
+                    UiCase.run(ctx, "1208-ui-tab-spacing", TabSpacingCases::spacing);
                     // ---- Thorn Triggerbot in the Thorn tab, Split Timers Counting legit, sidebar scroll spy (mod menufix2-1102) ----
                     UiCase.run(ctx, "527-ui-thorn-triggerbot-fold", Menufix2Cases::thornTriggerbotFold);
                     UiCase.run(ctx, "528-ui-split-counting-legit", Menufix2Cases::splitCountingLegit);
@@ -1084,6 +1088,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1208-ui-cards-compact", SoundDescCases::compactCards);
                     UiCase.run(ctx, "1109-ui-soundfx", SoundFx1109Cases::effects);
                     UiCase.run(ctx, "1109-ui-soundfx-layout", SoundFx1109Cases::layout);
+                    UiCase.run(ctx, "1208-ui-soundfx-setall", SoundFx1109Cases::setAll);
                     UiCase.run(ctx, "1118-ui-soundfx-options", SoundFx1118Cases::options);
                     UiCase.run(ctx, "1118-ui-soundfx-volume", SoundFx1118Cases::volume);
                     // ---- killer560's 2026-11-01 to-do Doc menu items (mod doc-menu-1101, DocMenu1101Cases) ----
@@ -1112,7 +1117,13 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1206-modules-libsocial", EffectsSearchCases::modulesLibSocial);
                     UiCase.run(ctx, ModuleCheat2Cases.NAME, ModuleCheat2Cases::run);
                     UiCase.run(ctx, "1206-modules-libscanner", EffectsSearchCases::modulesLibScanner);
+                    UiCase.run(ctx, "1206-modules-libmovement", EffectsSearchCases::modulesLibMovement);
+                    UiCase.run(ctx, "1206-modules-sim", EffectsSearchCases::modulesSim);
                     UiCase.run(ctx, "1202-ui-search-split", SearchSplit1202Cases::split);
+                    UiCase.run(ctx, "1206-modules-mainmenu", EffectsSearchCases::modulesMainMenu);
+                    UiCase.run(ctx, "1206-modules-hiders", EffectsSearchCases::modulesHiders);
+                    UiCase.run(ctx, "1206-modules-libinventory", EffectsSearchCases::modulesLibInventory);
+                    UiCase.run(ctx, "1206-modules-libmarket", EffectsSearchCases::modulesLibMarket);
                     // ---- the Inventory Search bar never covers a slot or panel (mod storagesearch-1102) ----
                     UiCase.run(ctx, "1102-ui-storagesearch-overlay", StorageSearchCases::overlay);
                     UiCase.run(ctx, "1102-ui-storagesearch-screens", StorageSearchCases::screens);

@@ -451,6 +451,10 @@ final class SolverCases {
             }
         }
         c.check("weirdos lines generated", lines >= 18, lines + "");
+        // The third chest is inferred only after all three weirdos were talked to (never from two wrong lines alone).
+        c.check("weirdos no inference after 2 talked", !(boolean) Mod.staticCall(w, "canDeduce", false, 2, 2), "deduced early");
+        c.check("weirdos inference after 3 talked", (boolean) Mod.staticCall(w, "canDeduce", false, 2, 3), "not deduced");
+        c.check("weirdos no inference with an answer", !(boolean) Mod.staticCall(w, "canDeduce", true, 2, 3), "overrode answer");
     }
 
     /** Concrete lines a simple weirdo regex describes: ".+" -> a name, "\\." -> ".", "\\.?" -> both forms. */
