@@ -455,7 +455,7 @@ final class CheatTabsCases {
             });
             server(c, s -> s.setDifficulty(Difficulty.EASY, true));
             command(c, "tp @a 0.5 -60 0.5 0 15");
-            String watcherTex = anyOf(Mod.field(Mod.ROOT + BC, "WATCHER_SKULL_TEXTURES"));
+            String watcherTex = anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "WATCHER_SKULL_TEXTURES"));
             String mobTex = anyOf(Mod.field(Mod.ROOT + BC, "MOB_SKULL_TEXTURES"));
             command(c, "summon zombie 0.5 -60 10.5 {Tags:[\"bctest\"],NoAI:1b,NoGravity:1b,Silent:1b,Invulnerable:1b,"
                     + "PersistenceRequired:1b,equipment:{head:" + head(watcherTex) + "}}");
