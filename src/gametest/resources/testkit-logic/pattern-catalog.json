@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T08:09:19",
- "modSource": "lane-freecam-1208",
- "modGitSha": "98e11efaf8e408e5a841393a42ea87766223c973",
+ "generatedAt": "2026-12-09T08:27:06",
+ "modSource": "lane-higherlower-restart-solver",
+ "modGitSha": "4e3475f010b108b23b08a32dbded26c0a54903da",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
