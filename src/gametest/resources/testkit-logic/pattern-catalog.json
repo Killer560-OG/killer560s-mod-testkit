@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T13:17:39",
- "modSource": "drillfuel-1209",
- "modGitSha": "0a8fecdbef9448d7e4a58a7708dc0d1c52d039a9",
+ "generatedAt": "2026-12-09T13:19:02",
+ "modSource": "lane-drillfuel-1209",
+ "modGitSha": "cc98a0e5bf77f323961e4828660bae372a12622a",
  "modSourceDirty": false,
  "count": 1017,
  "byKind": {
