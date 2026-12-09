@@ -62,7 +62,12 @@ final class TermismSwitch1208Cases {
     private static void run(Session c) throws Exception {
         boolean old = (Boolean) c.onClient(mc -> Mod.staticCall(CFG, "isEnabled"));
         try {
-            c.onClient(mc -> Mod.staticCall(CFG, "setEnabled", false));
+            // An earlier Termism case may have left its screen open; only a screen opened after the flip counts.
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                return Mod.staticCall(CFG, "setEnabled", false);
+            });
+            c.ctx().waitTicks(2);
             List<String> off = suggest(c);
             c.check(off.stream().noneMatch(x -> x.equals("termism")), "switch OFF but auto-fill still lists termism: " + off);
             c.check(!runs(c), "switch OFF but /termism still ran");
