@@ -470,6 +470,8 @@ final class DocPuzzleCases {
             c.check(drawnAll.size() == 4 && colors.size() == 4, "four lit pairs should draw in four colors: " + colors);
             c.check(minDist >= 0.5, "two pair colors are only " + minDist + " apart");
 
+            // No creeper in this room: the solver waits 40 scans for one (untestbugs-1109), so give up the wait before One/Next.
+            c.ctx().runOnClient(mc -> Mod.setField(BEAMS, "openingUsed", true));
             Object[] one = c.onClient(mc -> scanAndDraw(mc, cr, "ONE"));
             Object[] next = c.onClient(mc -> scanAndDraw(mc, cr, "NEXT"));
             @SuppressWarnings("unchecked")
@@ -552,6 +554,7 @@ final class DocPuzzleCases {
                     c.server().command("setblock " + q.getX() + " " + q.getY() + " " + q.getZ() + " minecraft:air");
                 }
             }
+            c.ctx().runOnClient(mc -> resetBeamsVisit());
             restore(c, undo);
             c.hx().sidebarClear();
         }
