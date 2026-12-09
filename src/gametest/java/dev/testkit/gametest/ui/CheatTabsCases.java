@@ -54,7 +54,7 @@ final class CheatTabsCases {
     private static final List<String> LEGIT_ROWS = List.of("Show Overlay", "Kill Popup", "Spawn Line",
             "Kill Sound", "Kill Sound Type", "Sound Volume",
             // Blood Camp Stats (mod doc-blood-1101)
-            "Mobs Left HUD", "Mob Ticks HUD", "Camp Lag HUD", "Party Message");
+            "Mobs Left HUD", "Mob Ticks HUD", "Camp Lag HUD", "Predict End Camp Time", "Party Message");
 
     private CheatTabsCases() {
     }
