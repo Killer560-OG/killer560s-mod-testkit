@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T04:30:51",
- "modSource": "lane-libmarket-1206",
- "modGitSha": "ffad3241e4f114216b8dba1eb691a021fc64d4c6",
+ "generatedAt": "2026-12-09T04:39:08",
+ "modSource": "lane-kill-mimic-both-1209",
+ "modGitSha": "354b36f6a7e73da6af2b40ba7e19375736b5168b",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
