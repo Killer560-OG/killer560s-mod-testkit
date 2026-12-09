@@ -235,7 +235,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-12 Health and Mana Bars styles ({@link BarStyleCases}). Own block for merges. */
     static final String[] BAR_STYLE_CASES = {"891-ui-bars-style-fill", "892-ui-bars-style-overflow",
             "893-ui-bars-style-settings", "894-ui-bars-style-ghost", "895-ui-bars-style-shots",
-            "896-ui-bars-style-editor", "898-ui-bars-menu",
+            "896-ui-bars-style-editor", "898-ui-bars-menu", "1209-ui-hud-sbonly-bars",
             "899-ui-bars-his-icons"};
     /** Inventory Theme: every item centered in its slot frame (mod inv-theme-fix, {@link InvThemeCenterCases}). Own block. */
     static final String[] INV_THEME_CENTRE_CASES = {"897-ui-inventory-theme-item-centred"};
@@ -972,6 +972,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "895-ui-bars-style-shots", BarStyleCases::shots);
                     UiCase.run(ctx, "896-ui-bars-style-editor", BarStyleCases::editor);
                     UiCase.run(ctx, "898-ui-bars-menu", BarStyleCases::menu);
+                    UiCase.run(ctx, "1209-ui-hud-sbonly-bars", BarStyleCases::sbOnly);
                     UiCase.run(ctx, "899-ui-bars-his-icons", BarStyleCases::hisIcons);
                     // ---- Inventory Theme item centering (897) ----
                     UiCase.run(ctx, "897-ui-inventory-theme-item-centred", InvThemeCenterCases::centred);
