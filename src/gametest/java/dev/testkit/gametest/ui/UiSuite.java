@@ -173,7 +173,7 @@ public class UiSuite implements FabricClientGameTest {
             "806-ui-autokick-floor-switch", "807-ui-autokick-populate"};
     /** killer560's 2026-10-18 to-do item 1, the Custom Party Finder ({@link PartyFinder1018Cases}). Own block for merges. */
     static final String[] PARTY_FINDER_1018_CASES = {"1018-pf-leader-accept", "1018-pf-joiner-accept", "1018-pf-dual-list",
-            "1018-pf-requirements", "1018-pf-settings", "1018-pf-nokuudra", "1022-pf-dropdown", "1022-pf-no-label"};
+            "1018-pf-requirements", "1018-pf-settings", "1018-pf-nokuudra", "1022-pf-dropdown", "1022-pf-no-label", "1209-pf-never-full"};
     /** 2026-11-01: the mod never opens or signs into NoammAddons' socket ({@link NoammNever1101Cases}). Own block for merges. */
     static final String[] NOAMM_NEVER_CASES = {"1101-noamm-never", "1112-mojang-budget", "1112-mojang-relay", "1204-ac-nodraw"};
     /** killer560's 2026-10-11 "left click forward, right click backward" for every cycling setting ({@link CycleButtonCases}). Own block. */
@@ -813,6 +813,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1018-pf-nokuudra", PartyFinder1018Cases::noKuudra);
                     UiCase.run(ctx, "1022-pf-dropdown", PartyFinder1018Cases::dropdown);
                     UiCase.run(ctx, "1022-pf-no-label", PartyFinder1018Cases::noLabel);
+                    UiCase.run(ctx, "1209-pf-never-full", PartyFinder1018Cases::neverFull);
                     // ---- noamm-never (1101) ----
                     UiCase.run(ctx, "1101-noamm-never", NoammNever1101Cases::noammNever);
                     UiCase.run(ctx, "1112-mojang-budget", Mojang4291112Cases::budget);
