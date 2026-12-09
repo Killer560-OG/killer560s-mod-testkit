@@ -24,7 +24,7 @@ import java.util.List;
  *       0, a drag to the middle about halfway; the same on a long drawer's bar moves its scroll.</li>
  *   <li>keybind: Dark Mode's drawer ends with "Toggle Keybind: None"; a press on it and a key binds the key (saved, and
  *       back after a reload from disk); with no screen the held key toggles Dark Mode on and off once per press;
- *       Escape cancels (keeps it), Backspace clears it.</li>
+ *       Escape and Backspace both clear it (1129).</li>
  *   <li>etherwarp: one Etherwarp card (no Left Click Etherwarp card), its rows in order with no explanation lines and
  *       a tooltip on each, Works For the last legit rows, the cheat rows under it, Left Click Etherwarp last, the card's
  *       switch standing for both; Multi Warps gates Warps Per Tick and Aimed Warps; Dungeons Only stops ZPEW outside a
@@ -300,7 +300,7 @@ final class DocMenu1101Cases {
                 return (Boolean) Mod.call(cfg, "isEnabled");
             });
             c.check(!withScreen, "the key toggled Dark Mode with the menu open");
-            // Escape cancels and keeps K; Backspace clears it (every key row since mod keybindmouse-1102).
+            // Escape and Backspace clear the bind (every key row; Escape since 1129).
             c.onClient(mc -> {
                 Screen s = screen(mc);
                 Mod.call(s, "openFeature", MenuACases.leaf("DarkModeTab"));
@@ -312,8 +312,9 @@ final class DocMenu1101Cases {
                 MenuACases.key(s, dev.testkit.compat.McKeys.nat(256), 0); // Escape
                 int kept = (Integer) Mod.staticCall(KB, "get", "DarkModeTab");
                 boolean stillListening = (Boolean) Mod.call(s, "isCapturingKey");
-                c.check(kept == KEY_K && !stillListening, "Escape left the bind at " + kept + " (want K kept), listening "
+                c.check(kept == -1 && !stillListening, "Escape left the bind at " + kept + " (want it cleared), listening "
                         + stillListening);
+                Mod.staticCall(KB, "set", "DarkModeTab", KEY_K);
                 for (AbstractWidget w : MenuACases.paneRows(s)) {
                     if (ModScreenDriver.label(w).startsWith("Toggle Keybind")) {
                         Mod.call(w, "press");
