@@ -521,7 +521,7 @@ public class SimDoorsPredictTests implements FabricClientGameTest {
         }
         int made = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SIM_DOORS, "witherDoorsAround",
                 new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, f.names.get(after)}));
-        waitCoal(ctx, f.doorBlock(afd), made);
+        boolean coal = waitCoal(ctx, f.doorBlock(afd), made);
         ctx.runOnClient(mc -> freeze(false));
         ctx.runOnClient(mc -> opt(HELD, "resetSimVisits", null));
         ctx.runOnClient(mc -> resetDoorsRun());
@@ -541,9 +541,9 @@ public class SimDoorsPredictTests implements FabricClientGameTest {
         boolean fdBox = boxAt(ctx.computeOnClient(mc -> boxes()), f.doorCentre(fd)) != null;
         boolean afdBox = boxAt(ctx.computeOnClient(mc -> boxes()), f.doorCentre(afd)) != null;
         ctx.runOnClient(mc -> freeze(false));
-        row(R_SWITCH, made > 0 && preFairy && !preAfter && !fairyMapOpen && kindAt(doors, fd) == -1 && !fdBox
+        row(R_SWITCH, coal && preFairy && !preAfter && !fairyMapOpen && kindAt(doors, fd) == -1 && !fdBox
                         && kindAt(doors, afd) == KIND_WITHER && afdBox,
-                "door " + fd + " into Fairy, door " + afd + " out of it (" + made + " coal); before: Fairy door drawn " + preFairy
+                "door " + fd + " into Fairy, door " + afd + " out of it (coal " + coal + "); before: Fairy door drawn " + preFairy
                         + ", next door drawn " + preAfter + "; 2 ticks inside with the map stale (Fairy unopened " + !fairyMapOpen
                         + "): entry door kind " + kindAt(doors, fd) + " box " + fdBox + ", next door kind " + kindAt(doors, afd)
                         + " (0 wither) box " + afdBox);
