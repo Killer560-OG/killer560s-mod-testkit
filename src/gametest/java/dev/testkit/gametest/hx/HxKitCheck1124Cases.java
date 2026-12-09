@@ -49,6 +49,8 @@ final class HxKitCheck1124Cases {
 
     /** One countdown line through the real chat path; waits for the check (or, when {@code expect} is false, for nothing). */
     private static void countdown(Session c, int secs, boolean expect, String what) {
+        // ChatObserver drops an identical line seen within 250 ms, so two runs back to back need a gap.
+        c.ctx().waitTicks(8);
         int base = checks(c);
         c.onClient(mc -> {
             Mod.staticCall(F, "resetForTest");
