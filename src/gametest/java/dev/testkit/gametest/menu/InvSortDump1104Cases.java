@@ -286,7 +286,7 @@ final class InvSortDump1104Cases {
                 Mod.setField(sf, "lastPos", null);
                 return null;
             });
-            String focus = c.onClient(mc -> Mod.staticCall(sf, "accountProfilePrefix") + "|enderchest_1");
+            String focus = c.onClient(mc -> Mod.staticCall(Mod.storagePages(), "accountProfilePrefix") + "|enderchest_1");
             c.onClient(mc -> {
                 Object cache = Mod.staticCall("storageoverlay.StorageOverlayCache", "getInstance");
                 if (!(Boolean) Mod.call(cache, "hasContents", focus)) {
