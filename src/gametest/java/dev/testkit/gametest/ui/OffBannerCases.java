@@ -13,7 +13,7 @@ import java.util.Set;
 
 /**
  * Mod offbanner-1209 (killer560 12-09: a dimmed style with a banner instead of the switch row inside a card).
- * <p>1209-ui-off-banner: in the real drawer of DVD (long, no early return), Auto Kick (rows hidden while off) and Dungeon
+ * <p>1209-ui-off-banner: in the real drawer of Dungeon Map (long, rows kept while off), Auto Kick (rows hidden while off) and Dungeon
  * Queue (several independent switches), OFF shows the "OFF: these settings do nothing" banner with a Turn on button and
  * draws the card's rows dimmed; the card's own switch row is gone (the drawer's switch is it; Dungeon Queue keeps its
  * three). Turn on switches the feature on and removes banner and dimming; the drawer's switch turns it off (banner back)
@@ -30,7 +30,7 @@ final class OffBannerCases {
     private static final Map<String, String> CARDS = new java.util.LinkedHashMap<>();
 
     static {
-        CARDS.put("DvdTab", "DVD");
+        CARDS.put("LiveMapTab", "Dungeon Map");
         CARDS.put("AutoKickTab", "Auto Kick");
         CARDS.put("DungeonQueueTab", null);
     }
@@ -73,7 +73,7 @@ final class OffBannerCases {
         c.check("false".equals(off[0]), tabName + ": could not switch it off first");
         c.check("1".equals(off[1]), tabName + " OFF: banner count " + off[1]);
         c.check("1".equals(off[2]), tabName + " OFF: Turn on buttons " + off[2]);
-        c.check(Integer.parseInt(off[3]) >= ("DvdTab".equals(tabName) ? 5 : 1), tabName + " OFF: dimmed rows " + off[3]);
+        c.check(Integer.parseInt(off[3]) >= ("LiveMapTab".equals(tabName) ? 5 : 1), tabName + " OFF: dimmed rows " + off[3]);
         c.check("0".equals(off[4]), tabName + " OFF: its own switch row is still in the card");
         if (ownSwitch == null) {
             c.check(Integer.parseInt(off[5]) >= 2, tabName + " OFF: independent switches in the card " + off[5]);
