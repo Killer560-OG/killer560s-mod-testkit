@@ -28,6 +28,7 @@ public class SimDoorPredict1202Tests implements FabricClientGameTest {
     private static final String WRONG = "1202-sim-doorpredict-wrong";
     private static final String WRONG_END = "1202-sim-doorpredict-wrongend";
     private static final String OFF = "1202-sim-doorpredict-off";
+    private static final String MAP = "1208-sim-doorpredict-map";
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
     private static final String AS_CONFIG = "com.killer560.hub.autosecret.AutoSecretConfig";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
@@ -37,7 +38,7 @@ public class SimDoorPredict1202Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        for (String name : new String[]{RIGHT, WRONG, WRONG_END, OFF}) {
+        for (String name : new String[]{RIGHT, WRONG, WRONG_END, OFF, MAP}) {
             if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
                 continue;
             }
@@ -178,6 +179,10 @@ public class SimDoorPredict1202Tests implements FabricClientGameTest {
             failures.add("the predictor should name exactly cell " + gap + ", it named " + sure);
             return;
         }
+        if (name.equals(MAP)) {
+            mapDoor(ctx, name, out[0], gap, failures);
+            return;
+        }
         long mark = LogTap.mark();
         if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
             failures.add("Dungeons Autopilot refused to start");
@@ -247,6 +252,27 @@ public class SimDoorPredict1202Tests implements FabricClientGameTest {
             failures.add("no work was picked after the look (run ended at tick " + end + ")");
         } else if (next - read > 12) {
             failures.add("the next pick came " + (next - read) + " ticks after the gap was read, over the 10-tick settle");
+        }
+    }
+
+    /** 1208: the map draws the proven door although its chunk is hidden, keeps it out of the layout, and drops it once it is read. */
+    private static void mapDoor(ClientGameTestContext ctx, String name, SimReveal reveal, int gap, List<String> failures) {
+        ctx.waitTicks(25);
+        int[] shown = ctx.computeOnClient(mc -> (int[]) Mod.staticCall(PREDICTOR, "shown", ModUnderTest.staticCall(LAYOUT, "capture")));
+        boolean inLayout = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"), "isDoor",
+                new Class<?>[]{int.class}, new Object[]{gap}));
+        println(name, "map doors " + java.util.Arrays.toString(shown) + ", in layout " + inLayout);
+        if (shown.length != 1 || shown[0] != gap) {
+            failures.add("the map should draw exactly the proven door " + gap + ", it has " + java.util.Arrays.toString(shown));
+        }
+        if (inLayout) {
+            failures.add("a predicted door is in the layout the planners read");
+        }
+        ctx.runOnClient(mc -> reveal.show(gap));
+        ctx.waitTicks(25);
+        int[] after = ctx.computeOnClient(mc -> (int[]) Mod.staticCall(PREDICTOR, "shown", ModUnderTest.staticCall(LAYOUT, "capture")));
+        if (after.length != 0) {
+            failures.add("the door was read but the map still draws it as predicted: " + java.util.Arrays.toString(after));
         }
     }
 

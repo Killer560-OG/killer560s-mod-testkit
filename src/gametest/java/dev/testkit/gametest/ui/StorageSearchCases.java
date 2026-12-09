@@ -183,7 +183,7 @@ final class StorageSearchCases {
     /** Ender Chest 2..ec with items, backpacks 1..bp known (placeholders), page 1 is the open one. */
     private static void seed(UiCase c, int ec, int bp) {
         c.onClient(mc -> {
-            String prefix = (String) Mod.staticCall(SFEAT, "accountProfilePrefix");
+            String prefix = (String) Mod.staticCall(Mod.storagePages(), "accountProfilePrefix");
             Object cache = Mod.staticCall("storageoverlay.StorageOverlayCache", "getInstance");
             for (String key : new ArrayList<>((List<String>) Mod.call(cache, "knownKeysFor", prefix))) {
                 try {
