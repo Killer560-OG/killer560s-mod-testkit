@@ -249,7 +249,7 @@ final class UntestBugs1109MoreCases {
                         for (double[] cm : cams) {
                             var cam = new net.minecraft.world.phys.Vec3(p.getX() + cm[0], p.getY() + cm[1], p.getZ() + cm[2]);
                             List<double[]> segs = segments(level, p, cam);
-                            if (segs.size() < 6) {
+                            if (segs.size() < (cm[0] == 7 ? 6 : 4)) { // a flat top or bottom seen head on is one square
                                 out.add(dir + " " + half + " cam " + java.util.Arrays.toString(cm) + ": only " + segs.size() + " segments");
                             }
                             for (double[] s : segs) {
