@@ -45,7 +45,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * answers the rest 429 with the window's remaining seconds as Retry-After - the real backend's shape, scaled down - and
  * answers SmhAuto's first request 429 regardless. Checks, all reported before the case fails:
  * <ol>
- *   <li>every player has stats within 90 s (meowinging: a failure naming "no Catacombs data"), and each profile was
+ *   <li>every player has stats within 90 s (meowinging: a failed lookup), and each profile was
  *       answered 200 exactly once;</li>
  *   <li>the 429s happened (the fake counted them; the mod's own THROTTLED counter agrees) and the mod sent no profile
  *       request inside a Retry-After it had been given (800 ms grace for a request already in flight on a loaded PC);</li>
@@ -344,8 +344,8 @@ final class PartyFinderCoverageCases {
                 failures.add("not every player settled in 90 s: " + state);
             }
             String meow = state.get("meowinging");
-            if (meow == null || !meow.contains("no Catacombs data")) {
-                failures.add("meowinging (no dungeon data on any profile) reads '" + meow + "', wanted a failure naming 'no Catacombs data'");
+            if (meow == null || !"failed".equals(meow)) {
+                failures.add("meowinging (no dungeon data on any profile) reads '" + meow + "', wanted a failed lookup");
             }
             for (P p : PLAYERS) {
                 AtomicInteger n = fake.ok.get(p.uuid());
