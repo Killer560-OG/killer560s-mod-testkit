@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T15:08:29",
- "modSource": "lane-all-settings-uniform-spacing",
- "modGitSha": "37ca4c06ca1fc953653bbf475ccbe86985b422f9",
+ "generatedAt": "2026-12-09T15:26:32",
+ "modSource": "lane-arrowalign-tab-split-sections",
+ "modGitSha": "5b24fe3cb8082a7434d7e32fe308c85ada3a91e7",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
