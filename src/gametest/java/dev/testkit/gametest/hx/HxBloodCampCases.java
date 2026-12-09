@@ -480,7 +480,7 @@ final class HxBloodCampCases {
     private static void watcher(Session c, double[] at) {
         c.hx().removeStands();
         c.ctx().waitTicks(3);
-        String tex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "WATCHER_SKULL_TEXTURES")));
+        String tex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "WATCHER_SKULL_TEXTURES")));
         java.util.function.Predicate<Minecraft> seen = mc -> {
             Object id = Mod.field(Mod.ROOT + BC, "watcherEntityId");
             return id != null && mc.level.getEntity((Integer) id) != null
@@ -2031,7 +2031,7 @@ final class HxBloodCampCases {
             watcher(c, WATCHER_IN);
             stand(c, AWAY_YAW, 10f);
             int red = c.onClient(mc -> (Integer) Mod.call(Mod.cfg(ESP_CFG), "getBloodColor"));
-            String wtex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "WATCHER_SKULL_TEXTURES")));
+            String wtex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "WATCHER_SKULL_TEXTURES")));
             taggedHusk(c, "xrevoker", "Revoker 1.4M❤", -421.0, -417.5);
             taggedMob(c, "silverfish", "xsilver", "Mute 5❤", -417.5, -421.0);
             taggedHusk(c, "xfelsin", "Fels 1.2M❤", -418.5, -415.5);
@@ -3410,7 +3410,7 @@ final class HxBloodCampCases {
             // The Watcher and eye A in one go, as Hypixel spawns them.
             c.hx().removeStands();
             c.ctx().waitTicks(3);
-            String tex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "WATCHER_SKULL_TEXTURES")));
+            String tex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "WATCHER_SKULL_TEXTURES")));
             c.hx().stand(WATCHER_IN[0], WATCHER_IN[1], WATCHER_IN[2], null, "marker", false, "invisible", false, "helmet",
                     head(tex));
             c.server().command(String.format(Locale.ROOT, "summon zombie %.2f 151 %.2f {Tags:[\"bceye\"],NoAI:1b,NoGravity:1b,"
