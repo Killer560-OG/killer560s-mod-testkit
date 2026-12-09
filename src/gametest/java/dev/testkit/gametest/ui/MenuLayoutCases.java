@@ -1070,21 +1070,55 @@ final class MenuLayoutCases {
         try (AutoCloseable all = allTested(c)) {
             ModScreenDriver d = driver(c);
             List<ModScreenDriver.Node> tree = c.onClient(mc -> d.tree());
+            java.util.function.Consumer<Row> check = r -> {
+                if (r.header() || !seen.add(r.owner() + " " + r.key())) {
+                    return;
+                }
+                controls[0]++;
+                String tip = r.tip().strip();
+                String why = tip.isEmpty() ? "no tooltip"
+                        : tip.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "")
+                        .equals(r.key().replaceAll("[^a-z0-9]", "")) ? "tooltip only repeats the label"
+                        : tip.length() < 20 ? "tooltip too short: " + tip : null;
+                if (why != null && !allow.containsKey(r.key()) && !allow.containsKey(r.owner().toLowerCase(java.util.Locale.ROOT) + "/" + r.key())) {
+                    bad.put(r.owner() + " / " + r.key(), why);
+                }
+            };
             try (AutoCloseable on = DefaultsOff1104Cases.allOn(c)) {
-                walk(c, d, tree, deny, new TreeMap<>(), r -> {
-                    if (r.header() || !seen.add(r.owner() + " " + r.key())) {
-                        return;
+                walk(c, d, tree, deny, new TreeMap<>(), check);
+                // The menu search's own scan builds every row of every tab, also the ones a switch hides while it is off.
+                List<ModScreenDriver.Node> flat = new ArrayList<>();
+                ModScreenDriver.flatten(tree, flat);
+                Method describeScoped = R.cls(TIPS).getMethod("describeScoped", String.class, String.class, String.class);
+                Method key = R.cls(TIPS).getMethod("key", String.class);
+                for (ModScreenDriver.Node n : flat) {
+                    if (n.folder()) {
+                        continue;
                     }
-                    controls[0]++;
-                    String tip = r.tip().strip();
-                    String why = tip.isEmpty() ? "no tooltip"
-                            : tip.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "")
-                            .equals(r.key().replaceAll("[^a-z0-9]", "")) ? "tooltip only repeats the label"
-                            : tip.length() < 20 ? "tooltip too short: " + tip : null;
-                    if (why != null && !allow.containsKey(r.key()) && !allow.containsKey(r.owner().toLowerCase(java.util.Locale.ROOT) + "/" + r.key())) {
-                        bad.put(r.owner() + " / " + r.key(), why);
-                    }
-                });
+                    c.onClient(mc -> {
+                        try {
+                            String name = (String) R.get(n.tab(), "name");
+                            String category = (String) Mod.staticCall("gui.tab.MenuCategories", "legacyCategory", n.tab());
+                            @SuppressWarnings("unchecked")
+                            List<AbstractWidget> scan = (List<AbstractWidget>) n.tab().getClass().getMethod("searchScanWidgets").invoke(n.tab());
+                            for (AbstractWidget w : scan) {
+                                String text = w.getMessage().getString();
+                                String plain = net.minecraft.ChatFormatting.stripFormatting(text);
+                                String k = (String) key.invoke(null, text);
+                                int colon = plain == null ? -1 : plain.indexOf(':');
+                                String label = plain == null ? "" : colon > 0 ? plain.substring(0, colon).trim() : plain.trim();
+                                if (k.isEmpty() || label.length() > 48 || label.contains(". ")) {
+                                    continue;
+                                }
+                                String tip = (String) describeScoped.invoke(null, name, category, text);
+                                check.accept(new Row(name, text, plain, k, tip == null ? "" : tip, w instanceof StringWidget, 0, 0));
+                            }
+                        } catch (Throwable t) {
+                            c.problem("scanning " + n.path() + " threw " + UiCase.describe(t));
+                        }
+                        return null;
+                    });
+                }
             }
             close(c, d);
         }
