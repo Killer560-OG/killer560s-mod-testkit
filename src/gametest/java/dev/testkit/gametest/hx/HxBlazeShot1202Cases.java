@@ -56,6 +56,21 @@ final class HxBlazeShot1202Cases {
         s.test("1202-same-blazeshot-tp", c -> same(c, SameTick.Act.TP, false));
         s.test("1202-same-blazeshot-click", c -> same(c, SameTick.Act.OPEN_CLICK, false));
         s.test("1202-same-blazeshot-twice", c -> same(c, SameTick.Act.USE, true));
+        s.test("1208-blaze-reset-draft", HxBlazeShot1202Cases::resetDraft);
+    }
+
+    /** The Architect's First Draft reset line must drop the solver's kill order and settled flag at once. */
+    private static void resetDraft(Session c) {
+        c.onClient(mc -> {
+            var stand = new net.minecraft.world.entity.decoration.ArmorStand(mc.level, 0, 0, 0);
+            Mod.setField(SOLVER, "orderedBlazes", new ArrayList<>(List.of(stand)));
+            Mod.setField(SOLVER, "settled", true);
+            return null;
+        });
+        c.hx().chat("You used the Architect's First Draft to reset the room!");
+        c.ctx().waitTicks(5);
+        String after = c.onClient(mc -> ((List<?>) Mod.field(SOLVER, "orderedBlazes")).size() + "/" + Mod.field(SOLVER, "settled"));
+        c.check(after.equals("0/false"), "reset line left the kill order and settled flag in place: " + after);
     }
 
     /** One tick of the auto in its room. @return whether a volley left the bow */

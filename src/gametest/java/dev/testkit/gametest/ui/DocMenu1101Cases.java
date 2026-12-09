@@ -22,9 +22,9 @@ import java.util.List;
  *       second category gets its own; the category rows are all still there.</li>
  *   <li>scrollbar: a press on the grid's scrollbar track at the bottom scrolls to the end, a drag up to the top back to
  *       0, a drag to the middle about halfway; the same on a long drawer's bar moves its scroll.</li>
- *   <li>keybind: Freelook's drawer ends with "Toggle Keybind: None"; a press on it and a key binds the key (saved, and
- *       back after a reload from disk); with no screen the held key toggles Freelook on and off once per press;
- *       Escape cancels (keeps it), Backspace clears it.</li>
+ *   <li>keybind: Dark Mode's drawer ends with "Toggle Keybind: None"; a press on it and a key binds the key (saved, and
+ *       back after a reload from disk); with no screen the held key toggles Dark Mode on and off once per press;
+ *       Escape and Backspace both clear it (1129).</li>
  *   <li>etherwarp: one Etherwarp card (no Left Click Etherwarp card), its rows in order with no explanation lines and
  *       a tooltip on each, Works For the last legit rows, the cheat rows under it, Left Click Etherwarp last, the card's
  *       switch standing for both; Multi Warps gates Warps Per Tick and Aimed Warps; Dungeons Only stops ZPEW outside a
@@ -219,18 +219,18 @@ final class DocMenu1101Cases {
     // ---- keybind ----------------------------------------------------------------------------------------------------
 
     private static final String KB = "gui.ModuleKeybinds";
-    private static final String FREELOOK = "freelook.FreelookConfig";
+    private static final String DARKMODE = "darkmode.DarkModeConfig";
     private static final int KEY_K = 75; // GLFW_KEY_K
 
     static void keybind(UiCase c) {
-        Object cfg = Mod.cfg(FREELOOK);
+        Object cfg = Mod.cfg(DARKMODE);
         boolean was = (Boolean) Mod.call(cfg, "isEnabled");
         try {
             c.onClient(mc -> {
                 Mod.call(cfg, "setEnabled", false);
-                Mod.staticCall(KB, "set", "FreelookTab", -1);
+                Mod.staticCall(KB, "set", "DarkModeTab", -1);
                 Screen s = open(mc);
-                Mod.call(s, "openFeature", MenuACases.leaf("FreelookTab"));
+                Mod.call(s, "openFeature", MenuACases.leaf("DarkModeTab"));
                 List<AbstractWidget> rows = MenuACases.paneRows(s);
                 AbstractWidget last = null;
                 for (AbstractWidget w : rows) {
@@ -239,17 +239,17 @@ final class DocMenu1101Cases {
                     }
                 }
                 String lastLabel = last == null ? "" : ModScreenDriver.label(last);
-                c.note("Freelook drawer rows: " + labels(s));
+                c.note("Dark Mode drawer rows: " + labels(s));
                 c.check(lastLabel.equals("Toggle Keybind: None"), "the drawer's last row is '" + lastLabel
                         + "', want 'Toggle Keybind: None'");
                 if (last == null) {
                     return null;
                 }
-                String tip = (String) Mod.staticCall("gui.SettingTooltips", "describe", "Freelook", "Toggle Keybind");
+                String tip = (String) Mod.staticCall("gui.SettingTooltips", "describe", "Dark Mode", "Toggle Keybind");
                 c.check(tip != null && !tip.isBlank(), "the Toggle Keybind row has no tooltip");
                 Mod.call(last, "press");
                 MenuACases.key(s, dev.testkit.compat.McKeys.nat(KEY_K), 0);
-                int bound = (Integer) Mod.staticCall(KB, "get", "FreelookTab");
+                int bound = (Integer) Mod.staticCall(KB, "get", "DarkModeTab");
                 c.check(bound == KEY_K, "a press on the row and K bound " + bound + ", want " + KEY_K);
                 String shown = "";
                 for (AbstractWidget w : MenuACases.paneRows(s)) {
@@ -260,7 +260,7 @@ final class DocMenu1101Cases {
                 c.note("row after binding: '" + shown + "'");
                 c.check(shown.equals("Toggle Keybind: K"), "the row reads '" + shown + "' after binding K");
                 Mod.staticCall(KB, "load");
-                c.check((Integer) Mod.staticCall(KB, "get", "FreelookTab") == KEY_K, "the bind did not survive a reload from disk");
+                c.check((Integer) Mod.staticCall(KB, "get", "DarkModeTab") == KEY_K, "the bind did not survive a reload from disk");
                 McCompat.setScreen(mc, null);
                 return null;
             });
@@ -283,10 +283,10 @@ final class DocMenu1101Cases {
             }
             int t1 = c.onClient(mc -> (Integer) Mod.staticCall(KB, "toggles"));
             String overlay = c.onClient(mc -> (String) Mod.staticCall("notify.ModOverlayMessage", "current"));
-            c.note("Freelook after press 1 (held, released): " + states[0] + ", " + states[1] + "; after press 2: "
+            c.note("Dark Mode after press 1 (held, released): " + states[0] + ", " + states[1] + "; after press 2: "
                     + states[2] + ", " + states[3] + "; toggles " + t0 + " -> " + t1 + "; overlay '" + overlay + "'");
-            c.check(states[0] && states[1], "the first press of K did not turn Freelook on");
-            c.check(!states[2] && !states[3], "the second press of K did not turn Freelook off");
+            c.check(states[0] && states[1], "the first press of K did not turn Dark Mode on");
+            c.check(!states[2] && !states[3], "the second press of K did not turn Dark Mode off");
             c.check(t1 - t0 == 2, "two presses toggled " + (t1 - t0) + " times");
             // With a screen open the key does nothing.
             c.onClient(mc -> {
@@ -299,28 +299,29 @@ final class DocMenu1101Cases {
                 Mod.setField(KB, "heldForTest", null);
                 return (Boolean) Mod.call(cfg, "isEnabled");
             });
-            c.check(!withScreen, "the key toggled Freelook with the menu open");
-            // Escape cancels and keeps K; Backspace clears it (every key row since mod keybindmouse-1102).
+            c.check(!withScreen, "the key toggled Dark Mode with the menu open");
+            // Escape and Backspace clear the bind (every key row; Escape since 1129).
             c.onClient(mc -> {
                 Screen s = screen(mc);
-                Mod.call(s, "openFeature", MenuACases.leaf("FreelookTab"));
+                Mod.call(s, "openFeature", MenuACases.leaf("DarkModeTab"));
                 for (AbstractWidget w : MenuACases.paneRows(s)) {
                     if (ModScreenDriver.label(w).startsWith("Toggle Keybind")) {
                         Mod.call(w, "press");
                     }
                 }
                 MenuACases.key(s, dev.testkit.compat.McKeys.nat(256), 0); // Escape
-                int kept = (Integer) Mod.staticCall(KB, "get", "FreelookTab");
+                int kept = (Integer) Mod.staticCall(KB, "get", "DarkModeTab");
                 boolean stillListening = (Boolean) Mod.call(s, "isCapturingKey");
-                c.check(kept == KEY_K && !stillListening, "Escape left the bind at " + kept + " (want K kept), listening "
+                c.check(kept == -1 && !stillListening, "Escape left the bind at " + kept + " (want it cleared), listening "
                         + stillListening);
+                Mod.staticCall(KB, "set", "DarkModeTab", KEY_K);
                 for (AbstractWidget w : MenuACases.paneRows(s)) {
                     if (ModScreenDriver.label(w).startsWith("Toggle Keybind")) {
                         Mod.call(w, "press");
                     }
                 }
                 MenuACases.key(s, dev.testkit.compat.McKeys.nat(259), 0); // Backspace
-                int cleared = (Integer) Mod.staticCall(KB, "get", "FreelookTab");
+                int cleared = (Integer) Mod.staticCall(KB, "get", "DarkModeTab");
                 c.check(cleared == -1, "Backspace left the bind at " + cleared);
                 McCompat.setScreen(mc, null);
                 return null;
@@ -328,7 +329,7 @@ final class DocMenu1101Cases {
         } finally {
             c.onClient(mc -> {
                 Mod.setField(KB, "heldForTest", null);
-                Mod.staticCall(KB, "set", "FreelookTab", -1);
+                Mod.staticCall(KB, "set", "DarkModeTab", -1);
                 Mod.call(cfg, "setEnabled", was);
                 Mod.call(cfg, "save");
                 return null;
