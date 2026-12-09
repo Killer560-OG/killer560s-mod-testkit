@@ -276,8 +276,10 @@ final class BarsEditPanelCases {
             // An old file: removed readouts, the old drill fuel keys and the hide switch.
             Path psFile = c.onClient(mc -> (Path) R.getStatic(R.cls(PS), "CONFIG_PATH"));
             Path mqFile = c.onClient(mc -> (Path) R.getStatic(R.cls(MQ), "CONFIG_PATH"));
+            Files.createDirectories(mqFile.getParent());
+            Files.createDirectories(psFile.getParent());
             Files.writeString(mqFile, "{}", StandardCharsets.UTF_8);
-            Files.writeString(psFile, "{\"enabled\":true,\"hideDrillFuelText\":true,\"readouts\":{"
+            Files.writeString(psFile, "{\"enabled\":true,\"hideHypixelStatText\":false,\"hideDrillFuelText\":true,\"readouts\":{"
                     + "\"health_bar\":{\"on\":true,\"color\":-65536},\"other_bar\":{\"on\":true,\"color\":-1},"
                     + "\"other_text\":{\"on\":true},\"drill_fuel_bar\":{\"on\":true,\"color\":-16711936,\"width\":120}}}",
                     StandardCharsets.UTF_8);
