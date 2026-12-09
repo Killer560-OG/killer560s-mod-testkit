@@ -261,6 +261,18 @@ final class HxStormM51111Cases {
         }
         c.server().command("setblock 5 108 43 minecraft:red_wool");
         c.server().command(far > 0 ? "tp @a 4.5 106 50.5 180 0" : debuff ? "tp @a 4.5 106 50.5 0 0" : "tp @a 1.5 106 45.5 0 0");
+        java.util.List<String> inTrace = new java.util.ArrayList<>();
+        java.util.function.Consumer<Packet<?>> prevIn = PacketTrace.inTap;
+        c.onClient(mc -> {
+            PacketTrace.inTap = p -> {
+                String n = p.getClass().getSimpleName();
+                if ((n.contains("PlayerPosition") || n.contains("LevelChunk") || n.contains("ChunkBatch") || n.contains("BlockUpdate") || n.contains("SectionBlocks") || n.contains("Respawn") || n.contains("Teleport"))) {
+                    if (inTrace.size() >= 400) inTrace.remove(0);
+                    inTrace.add((mc.player == null ? -1 : mc.player.tickCount) + " < " + n);
+                }
+            };
+            return null;
+        });
         SameTick st = null;
         java.util.function.Consumer<Packet<?>> prev = PacketTrace.tap;
         java.util.List<String> trace = new java.util.ArrayList<>();
@@ -421,7 +433,7 @@ final class HxStormM51111Cases {
             // InvalidInteractTarget; any other flag fails the case.
             c.ctx().waitTicks(10);
             for (String f : c.scenario().flags()) {
-                c.check(f.contains("InvalidInteractTarget") && f.contains("entityId=7725"), "anticheat flagged: " + f + " | trace " + String.join(" ; ", trace.subList(0, Math.min(70, trace.size()))));
+                c.check(f.contains("InvalidInteractTarget") && f.contains("entityId=7725"), "anticheat flagged: " + f + " | trace " + String.join(" ; ", trace.subList(0, Math.min(40, trace.size()))) + " | in " + String.join(" ; ", inTrace.subList(Math.max(0, inTrace.size() - 60), inTrace.size())));
             }
             if (st != null) {
                 SameTick cur = st;
@@ -438,6 +450,7 @@ final class HxStormM51111Cases {
             }
             c.onClient(mc -> {
                 PacketTrace.tap = prev;
+                PacketTrace.inTap = prevIn;
                 for (int i = 0; i < names.length; i++) {
                     if (mc.level != null && mc.level.getEntity(base + i) != null) {
                         mc.level.removeEntity(base + i, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
