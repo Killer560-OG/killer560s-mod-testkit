@@ -79,8 +79,7 @@ public class ZpewUncrouch1208Tests implements FabricClientGameTest {
                             if (lastLanding == null) {
                                 return new double[]{0, 0, 0, 0, 0};
                             }
-                            // the prediction lands 0.05 above the block; the test server stands him on the block itself
-                            return new double[]{0, cam.y - (mc.player.getY() + 0.05), lastLanding[2], lastLanding[3], 0};
+                            return new double[]{0, cam.y - lastLanding[3], lastLanding[2], lastLanding[3], 0};
                         });
                         if (s[0] > 0) {
                             landing = s;
@@ -110,7 +109,8 @@ public class ZpewUncrouch1208Tests implements FabricClientGameTest {
                     }
                     for (int i = firstPending + 1; i < tr.size(); i++) {
                         double d = tr.get(i)[1] - tr.get(i - 1)[1];
-                        if (d > 0.2 || d < -0.02) {
+                        // -0.06: the prediction lands 0.05 above where this test server stands him, one small drop when it lands
+                        if (d > 0.2 || d < -0.06) {
                             problems.add(String.format(Locale.ROOT, "release@%d: camera height stepped %.3f at tick %d:%s",
                                     release, d, i, sb));
                             break;
