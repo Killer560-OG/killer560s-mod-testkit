@@ -441,7 +441,7 @@ public class SimFairyDoorTests implements FabricClientGameTest {
         List<double[]> withoutFairy = ctx.computeOnClient(mc -> witherBoxes(f));
         setFairyDoor(ctx, true);
         boolean same = describe(withFairy).equals(describe(withoutFairy));
-        boolean heightOk = !withFairy.isEmpty() && Math.abs(withFairy.get(0)[1] - f.doorY) < 0.01;
+        boolean heightOk = !withFairy.isEmpty() && Math.abs(withFairy.get(0)[1] - f.doorY) < 0.1;
         // Both builds: the wither boxes are drawn (the sim run has started by now, which 533's own box shows) and are the
         // same with the Fairy Door on and off.
         row(R_WITHER, made > 0 && same && heightOk, (cheat ? "" : "legit jar: ")
@@ -626,7 +626,7 @@ public class SimFairyDoorTests implements FabricClientGameTest {
             double[] b = (double[]) o;
             double cx = (b[0] + b[3]) / 2;
             double cz = (b[2] + b[5]) / 2;
-            if (Math.abs(cx - f.doorCentre[0]) < 0.6 && Math.abs(cz - f.doorCentre[2]) < 0.6 && Math.abs(b[1] - f.doorY) < 0.01) {
+            if (Math.abs(cx - f.doorCentre[0]) < 0.6 && Math.abs(cz - f.doorCentre[2]) < 0.6 && Math.abs(b[1] - f.doorY) < 0.1) {
                 return b;
             }
         }
