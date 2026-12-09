@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T18:48:57",
- "modSource": "lane-doorkeys-no-auto-color",
- "modGitSha": "d032dccc2cb11f022c05cecce589cc9d4cd181b4",
+ "generatedAt": "2026-12-08T19:00:07",
+ "modSource": "lane-threeweirdos-hide-until-talked",
+ "modGitSha": "6d721766382be30c36ee1595419c021842006b6a",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
