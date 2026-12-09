@@ -281,7 +281,7 @@ public class SimCryptWaypointTests implements FabricClientGameTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static List<BlockPos> positions(ClientGameTestContext ctx, String kind) {
+    static List<BlockPos> positions(ClientGameTestContext ctx, String kind) {
         return ctx.computeOnClient(mc -> new ArrayList<>((List<BlockPos>) ModUnderTest.staticCall(FEATURE,
                 "cachedPositions", new Class<?>[]{String.class}, new Object[]{kind})));
     }
@@ -300,7 +300,7 @@ public class SimCryptWaypointTests implements FabricClientGameTest {
         return n;
     }
 
-    private static String clientBlock(ClientGameTestContext ctx, BlockPos p) {
+    static String clientBlock(ClientGameTestContext ctx, BlockPos p) {
         return ctx.computeOnClient(mc -> mc.level.getBlockState(p).toString());
     }
 
@@ -434,7 +434,7 @@ public class SimCryptWaypointTests implements FabricClientGameTest {
         return n.get();
     }
 
-    private static void teardown(ClientGameTestContext ctx) {
+    static void teardown(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> {
             try {
                 ModUnderTest.staticCall(SIM_STATE, "leave", new Class<?>[]{}, new Object[]{});
