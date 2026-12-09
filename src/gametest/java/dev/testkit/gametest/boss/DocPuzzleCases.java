@@ -1304,16 +1304,17 @@ final class DocPuzzleCases {
         try {
             c.server().sync(20);
             c.server().command("execute at @p run summon wither ~ ~6 ~ {Tags:[\"wd1208\"],NoAI:1b,Silent:1b,Invul:0,PersistenceRequired:1b}");
+            // The dying wither of 1108-wither-dying can still be on the client: take the live one.
             c.waitUntil("the client to have the wither", mc -> !mc.level.getEntitiesOfClass(
                     net.minecraft.world.entity.boss.wither.WitherBoss.class,
-                    mc.player.getBoundingBox().inflate(20)).isEmpty(), 200);
+                    mc.player.getBoundingBox().inflate(20), w -> w.deathTime == 0 && !w.isRemoved()).isEmpty(), 200);
             java.util.function.Function<String, Boolean> real = line -> c.onClient(mc -> {
                 if (line != null) {
                     Mod.staticCall(esp, "onChat", line);
                 }
                 net.minecraft.world.entity.boss.wither.WitherBoss w = mc.level.getEntitiesOfClass(
                         net.minecraft.world.entity.boss.wither.WitherBoss.class,
-                        mc.player.getBoundingBox().inflate(20)).get(0);
+                        mc.player.getBoundingBox().inflate(20), x -> x.deathTime == 0 && !x.isRemoved()).get(0);
                 w.setHealth(1f);
                 c.note("wither: removed=" + w.isRemoved() + " invisible=" + w.isInvisible() + " invul=" + w.getInvulnerableTicks()
                         + " hp=" + w.getHealth() + " dying=" + w.isDeadOrDying() + " deathTime=" + w.deathTime + " line=" + line);
