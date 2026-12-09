@@ -1093,6 +1093,7 @@ final class MenuLayoutCases {
                 List<ModScreenDriver.Node> flat = new ArrayList<>();
                 ModScreenDriver.flatten(tree, flat);
                 Method describeScoped = R.cls(TIPS).getMethod("describeScoped", String.class, String.class, String.class);
+                Method describeLive = R.cls(TIPS).getMethod("describe", String.class, AbstractWidget.class, String.class);
                 Method key = R.cls(TIPS).getMethod("key", String.class);
                 for (ModScreenDriver.Node n : flat) {
                     if (n.folder()) {
@@ -1114,6 +1115,9 @@ final class MenuLayoutCases {
                                     continue;
                                 }
                                 String tip = (String) describeScoped.invoke(null, name, category, text);
+                                if (tip == null || tip.isBlank()) {
+                                    tip = (String) describeLive.invoke(null, category, w, text); // a hover set on the widget itself
+                                }
                                 check.accept(new Row(name, text, plain, k, tip == null ? "" : tip, w instanceof StringWidget, 0, 0));
                             }
                         } catch (Throwable t) {
