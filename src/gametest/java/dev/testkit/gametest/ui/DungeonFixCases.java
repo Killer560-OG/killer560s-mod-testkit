@@ -429,7 +429,7 @@ final class DungeonFixCases {
             server(c, s -> s.setDifficulty(Difficulty.EASY, true));
             command(c, "tp @a 40.5 -60 40.5 0 15");
             String watcherTex = anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "WATCHER_SKULL_TEXTURES"));
-            String mobTex = anyOf(Mod.field(Mod.ROOT + BC, "MOB_SKULL_TEXTURES"));
+            String mobTex = anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "MOB_SKULL_TEXTURES"));
             command(c, "summon zombie 40.5 -60 50.5 {Tags:[\"bcstall\"],NoAI:1b,NoGravity:1b,Silent:1b,Invulnerable:1b,"
                     + "PersistenceRequired:1b,equipment:{head:" + head(watcherTex) + "}}");
             c.ctx().waitFor(mc -> Mod.field(Mod.ROOT + BC, "watcherEntityId") != null, 200);
