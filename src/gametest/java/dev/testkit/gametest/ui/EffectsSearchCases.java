@@ -41,7 +41,7 @@ final class EffectsSearchCases {
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
             "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry",
             "1205-modules-activities", "1205-modules-autohooks", "1206-modules-libdungeon", "1206-modules-libitems",
-            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim", "1206-modules-libmovement", "1206-modules-libmarket"};
+            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim", "1206-modules-libmovement", "1206-modules-mainmenu", "1206-modules-hiders", "1206-modules-libinventory", "1206-modules-libmarket"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -866,6 +866,151 @@ final class EffectsSearchCases {
         });
         c.check(r.startsWith("ok"), "a room scanner hook does not answer as its feature does: " + r);
         c.note("libscanner: " + r);
+    }
+
+    /** 1206-modules-hiders (mod menumisc2-1206): Pack Disabler and Object Hider (with Hide Players) are their own modules;
+     *  their cards come from them once each, the pack switch the item library reads and the entity hider Teammates asks are
+     *  set by them and answer as the classes do, and their tooltips and blurbs come from the modules. */
+    static void modulesHiders(UiCase c) {
+        if (!Mod.has("packdisabler.PackDisablerModule") || !Mod.has("objecthider.ObjectHiderModule")) {
+            c.skipCase("Pack Disabler and Object Hider are not their own modules (before menumisc2-1206)");
+            return;
+        }
+        String r = c.onClient(mc -> {
+            StringBuilder bad = new StringBuilder();
+            for (String id : new String[]{"packdisabler", "objecthider"}) {
+                if (!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", id))) bad.append(" not-present:").append(id);
+            }
+            java.util.Map<String, Integer> want = new java.util.LinkedHashMap<>();
+            want.put("PackDisablerTab", 0);
+            want.put("ObjectHiderTab", 0);
+            want.put("HidePlayersTab", 0);
+            for (Object t : (List<?>) Mod.staticCall("gui.ModScreen", "allLeaves")) {
+                want.computeIfPresent(t.getClass().getSimpleName(), (k, v) -> v + 1);
+            }
+            want.forEach((k, v) -> {
+                if (v != 1) bad.append(" leaves:").append(k).append("=").append(v);
+            });
+            Object hidden = Mod.field("objecthider.ObjectHiderConfig", "hidesEntity");
+            if (!hidden.getClass().getName().contains("ObjectHiderModule")) bad.append(" hidesEntity:").append(hidden.getClass().getName());
+            boolean packs = Boolean.TRUE.equals(Mod.staticCall("interop.DetectedMods", "isPackDisablerActive"))
+                    || Boolean.TRUE.equals(Mod.staticCall("packdisabler.PackDisabler", "isActive"));
+            if (!Boolean.valueOf(packs).equals(Mod.staticCall("itembrowser.SkyblockItemStackFactory", "packsOff"))) bad.append(" packsOff");
+            if (!"How close an orb must be to stay visible, 1-20 blocks.".equals(Mod.staticCall("modules.Modules", "tooltip", "keep radius"))) bad.append(" tooltip");
+            if (!"Hides other players by rule.".equals(Mod.staticCall("modules.Modules", "blurb", "HidePlayersTab"))) bad.append(" blurb");
+            return bad.length() == 0 ? "ok hider modules" : "BAD" + bad;
+        });
+        c.check(r.startsWith("ok"), "the Pack Disabler / Object Hider modules do not answer as before: " + r);
+        c.note("hiders: " + r);
+    }
+
+    /** 1206-modules-libinventory (mod libinv-1206): the storage page readers, cache and settings are the inventory library
+     *  and the Storage Overlay is its own module on it; the readers answer as before, the overlay's card comes from the
+     *  module once, and the library's hooks are answered by the overlay, Storage Item Search and legacy and act. */
+    static void modulesLibInventory(UiCase c) {
+        if (!Mod.has("storageoverlay.StoragePages") || !Mod.has("storageoverlay.StorageOverlayModule")) {
+            c.skipCase("the jar has no inventory library (before mod libinv-1206)");
+            return;
+        }
+        final String pages = "storageoverlay.StoragePages";
+        final String feat = "storageoverlay.StorageOverlayFeature";
+        String r = c.onClient(mc -> {
+            StringBuilder bad = new StringBuilder();
+            // A library registers nothing; it is only in the jar or not.
+            if (!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "installed", "lib-inventory"))) bad.append(" not-installed:lib-inventory");
+            if (!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", "storageoverlay"))) bad.append(" not-present:storageoverlay");
+            int leaves = 0;
+            for (Object t : (List<?>) Mod.staticCall("gui.ModScreen", "allLeaves")) {
+                if (t.getClass().getSimpleName().equals("StorageOverlayTab")) leaves++;
+            }
+            if (leaves != 1) bad.append(" leaves:StorageOverlayTab=").append(leaves);
+            // the readers
+            String prefix = (String) Mod.staticCall(pages, "accountProfilePrefix");
+            if (prefix == null || prefix.indexOf('|') < 0) bad.append(" prefix:").append(prefix);
+            if (!(prefix + "|enderchest_3").equals(Mod.staticCall(pages, "storageKeyForTitle", "Ender Chest (3/9)"))) bad.append(" key-ec");
+            if (!(prefix + "|backpack_5").equals(Mod.staticCall(pages, "storageKeyForTitle", "Jumbo Backpack (Slot #5)"))) bad.append(" key-bp");
+            if (Mod.staticCall(pages, "storageKeyForTitle", "Large Chest") != null) bad.append(" key-chest");
+            if (!Boolean.TRUE.equals(Mod.staticCall(pages, "isStoragePageTitle", "Ender Chest (1/9)"))
+                    || Boolean.TRUE.equals(Mod.staticCall(pages, "isStoragePageTitle", "Storage"))) bad.append(" page-title");
+            if (!"Backpack #5".equals(Mod.staticCall(pages, "defaultLabelFor", prefix + "|backpack_5", prefix))) bad.append(" label");
+            if (!Integer.valueOf(9).equals(Mod.staticCall("storageoverlay.StoragePageSlots", "enderChestSlot", 1))) bad.append(" slot");
+            // the overlay's answers, and that they reach the overlay
+            Object overlay = Mod.staticCall(pages, "overlay");
+            if (!overlay.getClass().getName().contains("StorageOverlayModule")) bad.append(" overlay:").append(overlay.getClass().getName());
+            Object focusWas = Mod.field(feat, "focusKey");
+            Mod.call(overlay, "setFocus", "libinv-case");
+            if (!"libinv-case".equals(Mod.field(feat, "focusKey"))) bad.append(" focus-not-set");
+            Mod.setField(feat, "focusKey", focusWas);
+            Mod.call(overlay, "highlightItem", "libinv-case", 4, 1L);
+            if (!"libinv-case".equals(Mod.field(feat, "highlightKey")) || !Integer.valueOf(4).equals(Mod.field(feat, "highlightIndex"))) bad.append(" highlight-not-set");
+            Mod.setField(feat, "highlightKey", null);
+            Mod.setField(feat, "highlightIndex", -1);
+            Mod.setField(feat, "pendingScrollKey", null);
+            // the overlay owns a storage title exactly while its switch is on
+            Object cfg = Mod.cfg("storageoverlay.StorageOverlayConfig");
+            boolean was = Boolean.TRUE.equals(Mod.field(cfg, "enabled"));
+            for (boolean on : new boolean[]{true, false}) {
+                Mod.call(cfg, "setEnabled", on);
+                boolean enabled = Boolean.TRUE.equals(Mod.call(cfg, "isEnabled"));
+                if (!Boolean.valueOf(enabled).equals(Mod.staticCall(pages, "overlayOn"))) bad.append(" overlayOn@").append(on);
+                if (!Boolean.valueOf(enabled).equals(Mod.staticCall(pages, "overlayHides", "Ender Chest (2/9)"))) bad.append(" hides@").append(on);
+                if (Boolean.TRUE.equals(Mod.staticCall(pages, "overlayHides", "Large Chest"))) bad.append(" hides-chest@").append(on);
+            }
+            Mod.call(cfg, "setEnabled", was);
+            // the hooks the other features answer
+            if (Mod.field(pages, "scan") == null) bad.append(" no-scan");
+            if (Mod.field(pages, "searchOpener") == null) bad.append(" no-search-opener");
+            for (String hook : new String[]{"itemTooltip", "searchBarRect", "gridMarks"}) {
+                String by = Mod.field(pages, hook).getClass().getName();
+                if (!by.contains("LegacyInventoryHooks")) bad.append(" ").append(hook).append(":").append(by);
+            }
+            if (!"Scan All".equals(Mod.staticCall(feat, "scanButtonLabel"))) bad.append(" scan-label");
+            // the click invoker is core's now and still on every container screen
+            if (!Mod.cls("util.mixin.SlotClickInvoker").isAssignableFrom(
+                    net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class)) bad.append(" invoker");
+            if (Mod.has("storageoverlay.mixin.SlotClickInvoker")) bad.append(" old-invoker");
+            if (!"How many storage panels sit side by side.".equals(Mod.staticCall("modules.Modules", "tooltip", "storage overlay/columns"))) bad.append(" tooltip");
+            if (!"Ender Chests in a grid.".equals(Mod.staticCall("modules.Modules", "blurb", "StorageOverlayTab"))) bad.append(" blurb");
+            return bad.length() == 0 ? "ok inventory library, prefix parts " + prefix.split("\\|").length : "BAD" + bad;
+        });
+        c.check(r.startsWith("ok"), "the inventory library / Storage Overlay module do not answer as before: " + r);
+        c.note("libinventory: " + r);
+    }
+
+    /** 1206-modules-mainmenu (mod menumisc-1206): the main menu, menu themes and fonts are one module; what the menu,
+     *  the intro, accounts, Home and the Profile Viewer ask of it comes through UiHooks, the three Menu Theme sections and
+     *  the main menu's tooltips come from the module, and the hooks answer as the classes do. */
+    static void modulesMainMenu(UiCase c) {
+        if (!Mod.has("mainmenu.MainMenuModule")) {
+            c.skipCase("the main menu is not its own module (before menumisc-1206)");
+            return;
+        }
+        String r = c.onClient(mc -> {
+            StringBuilder bad = new StringBuilder();
+            if (!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", "mainmenu"))) bad.append(" not-present");
+            Object hook = Mod.field("gui.UiHooks", "mainMenu");
+            if (!Boolean.TRUE.equals(Mod.call(hook, "installed"))) bad.append(" hook-not-installed");
+            Object cfg = Mod.staticCall("mainmenu.MainMenuThemeConfig", "getInstance");
+            if (!Mod.call(hook, "hidePauseIcons").equals(Mod.call(cfg, "isHidePauseIcons"))) bad.append(" pauseIcons");
+            String[] styles = (String[]) Mod.call(hook, "styles");
+            if (styles.length < 2) bad.append(" styles:").append(styles.length);
+            int style = (Integer) Mod.call(hook, "style");
+            boolean on = Boolean.TRUE.equals(Mod.call(cfg, "isEnabled"));
+            if (on != (style >= 0)) bad.append(" style:").append(style).append("/").append(on);
+            if (Mod.call(hook, "themedSwitch", 0, 0, 200) == null) bad.append(" themedSwitch");
+            if (((List<?>) Mod.field("gui.UiHooks", "themeSections")).size() != 3) bad.append(" sections");
+            Object assets = Mod.field("gui.UiHooks", "assets");
+            if (assets == null || Mod.field("util.aimbank.TurnBank", "assets") != assets) bad.append(" assets");
+            for (String f : new String[]{"fontVersion", "titleColours", "sceneChip"}) {
+                if (!Mod.field("gui.UiHooks", f).getClass().getName().contains("MainMenuModule")) bad.append(" ").append(f);
+            }
+            String tip = String.valueOf(Mod.staticCall("modules.Modules", "tooltip", "menu theme/font"));
+            if (!tip.startsWith("The font text is drawn in")) bad.append(" tooltip:").append(tip);
+            if (Mod.staticCall("modules.Modules", "tooltip", "themed main menu") == null) bad.append(" tooltip2");
+            return bad.length() == 0 ? "ok mainmenu module styles=" + styles.length : "BAD" + bad;
+        });
+        c.check(r.startsWith("ok"), "the main menu module does not answer as the main menu did: " + r);
+        c.note("mainmenu: " + r);
     }
 
     /** 1206-modules-sim (mod sim-1206): the Dungeon Sim is its own module, loaded at its old boot place: present, its

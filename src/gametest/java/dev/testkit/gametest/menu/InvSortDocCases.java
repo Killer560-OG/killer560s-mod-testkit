@@ -688,7 +688,7 @@ final class InvSortDocCases {
         c.hx().give(8, "minecraft:nether_star[custom_data={id:\"SKYBLOCK_MENU\"}]");
         Path p = cfgPath(c);
         byte[] old = read(p);
-        String key =c.onClient(mc -> (String) Mod.staticCall("storageoverlay.StorageOverlayFeature", "storageKeyForTitle",
+        String key =c.onClient(mc -> (String) Mod.staticCall(Mod.storagePages(), "storageKeyForTitle",
                 "Ender Chest (1/9)"));
         try {
             cfg(c, "setTicksBetweenMoves", 2);
