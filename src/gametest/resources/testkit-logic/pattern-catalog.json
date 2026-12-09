@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T15:49:50",
- "modSource": "lane-tipaudit-1209",
- "modGitSha": "f61a7fb0115bd1e1b441cf74d2313cd9068a73a5",
+ "generatedAt": "2026-12-09T16:08:14",
+ "modSource": "lane-weirdos-ruledout-into-highlight-section",
+ "modGitSha": "87de7d0618dbc9f1b299c44326ccb71fce63ac06",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
