@@ -250,7 +250,8 @@ final class ScreenshotEdit1126Cases {
                     "a refused name gave no chat line");
 
             // Screenshot Editor off: vanilla's line is left exactly as it was, Auto Copy or not
-            Component plain = Component.literal("Saved screenshot as x.png");
+            Component plain = Component.literal("Saved screenshot as x.png")
+                    .withStyle(st -> st.withClickEvent(new ClickEvent.OpenFile(new java.io.File("x.png"))));
             Mod.call(cfg, "setEditorEnabled", false);
             c.check(c.onClient(mc -> Mod.staticCall(FEATURE, "withEdit", plain)) == plain, "withEdit changed a line while Screenshot Editor is off (Auto Copy on)");
             // Editor on with Auto Copy off: the line is still made clickable (own switches, screenshot-own-setting-tab-1208)
