@@ -74,6 +74,7 @@
     "gui.tab.PeekChatTab": "Chat > Peek Chat",
     "gui.tab.PriceTooltipTab": "Items > Price Tooltip",
     "gui.tab.MiningAbilityReadyTab": "Mining > General > Ability Ready Alert",
+    "gui.tab.MiningDrillFuelTab": "Mining > General > Drill Fuel Bar",
     "gui.tab.MiningFiestaFlaskTab": "Mining > General > Fiesta Flask Timer",
     "gui.tab.MiningCarpetTab": "Mining > General > Carpet Highlighter",
     "gui.tab.MiningDarkStoneTab": "Mining > General > Dark Stone",
