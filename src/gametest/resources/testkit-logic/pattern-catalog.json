@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T19:38:30",
- "modSource": "lane-chest-takeall-1208",
- "modGitSha": "2f8ff1e30d2c09fcbf9706f45d4392072fdf34e7",
+ "generatedAt": "2026-12-08T19:52:41",
+ "modSource": "lane-map-duncan-door-missing",
+ "modGitSha": "45dc6bd92a0b1f47d93a8d4653a395f28b7c454a",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
