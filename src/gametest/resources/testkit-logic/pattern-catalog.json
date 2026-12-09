@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T09:09:01",
- "modSource": "lane-termism-on-off-switch",
- "modGitSha": "3b538dd0694b43dd828886365ff84cb4686b17f5",
+ "generatedAt": "2026-12-09T09:26:26",
+ "modSource": "lane-trajectories-line-style-accuracy",
+ "modGitSha": "ef3b89b3e94bd7ab700b32ffaf1c304e2a6c18f9",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
