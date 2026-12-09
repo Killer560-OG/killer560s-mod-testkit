@@ -79,7 +79,8 @@ public class ZpewUncrouch1208Tests implements FabricClientGameTest {
                             if (lastLanding == null) {
                                 return new double[]{0, 0, 0, 0, 0};
                             }
-                            return new double[]{0, cam.y - lastLanding[3], lastLanding[2], lastLanding[3], 0};
+                            // the prediction lands 0.05 above the block; the test server stands him on the block itself
+                            return new double[]{0, cam.y - (mc.player.getY() + 0.05), lastLanding[2], lastLanding[3], 0};
                         });
                         if (s[0] > 0) {
                             landing = s;
@@ -102,6 +103,10 @@ public class ZpewUncrouch1208Tests implements FabricClientGameTest {
                     if (firstPending < 0 || pendingTicks < 3) {
                         problems.add("release@" + release + ": no prediction pending (nothing tested)" + sb);
                         continue;
+                    }
+                    if (tr.get(firstPending)[1] > 1.5) {
+                        problems.add(String.format(Locale.ROOT, "release@%d: eye already %.3f over the landing when the warp went out (vanilla still glides up from 1.27):%s",
+                                release, tr.get(firstPending)[1], sb));
                     }
                     for (int i = firstPending + 1; i < tr.size(); i++) {
                         double d = tr.get(i)[1] - tr.get(i - 1)[1];
