@@ -336,6 +336,16 @@ public final class SimWaterRecover1129Tests {
             ModUnderTest.staticCall(SIM, "forceBoardForTest", new Class<?>[]{int.class, String.class}, new Object[]{board, "014"});
             ModUnderTest.staticCall(SIM, "spoilRunsForTest", new Class<?>[]{int.class}, new Object[]{spoil});
             resetsBefore = (Integer) ModUnderTest.staticCall(SOLVER, "recoverySerial");
+            noReplan(true);
+        }
+
+        /** These cases test the reset itself: a mod with the live replan (waterreplan-1209) is told to reset as before. */
+        static void noReplan(boolean on) {
+            try {
+                ModUnderTest.staticCall(SOLVER, "noReplanForTest", new Class<?>[]{boolean.class}, new Object[]{on});
+            } catch (AssertionError e) {
+                // a jar from before the replan resets anyway
+            }
         }
 
         /**
@@ -372,6 +382,7 @@ public final class SimWaterRecover1129Tests {
         String verdict(ClientGameTestContext ctx, int solvedAt) {
             int resets = (Integer) ModUnderTest.staticCall(SOLVER, "recoverySerial") - resetsBefore;
             ModUnderTest.staticCall(SIM, "clearForTest");
+            noReplan(false);
             List<String> lines = LogTap.since(mark);
             String want = "solution computed: board " + (board < 0 ? 0 : board) + " wool slots 014";
             boolean read = lines.stream().anyMatch(l -> l.contains(want));
