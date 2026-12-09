@@ -478,7 +478,7 @@ final class BarStyleCases {
     /** Labels the main view may show with Stat Bars on and Advanced closed (killer560, 2026-10-12: "simplify the health
      *  and mana bar menu"): the switch, Edit Bars, one on/off per bar, Style, Text Size and the Advanced header. */
     private static final String[] MAIN_ROWS = {"Stat Bars", "Edit Bars", "Health Bar", "Mana Bar", "Defense Bar",
-            "Vitality Bar", "Other Resource Bar", "XP Bar", "Drill Fuel Bar", "Style", "Text Size", "▶ Advanced"};
+            "Vitality Bar", "XP Bar", "Style", "Text Size", "▶ Advanced"};
 
     static void menu(UiCase c) throws Exception {
         boolean has = c.onClient(mc -> {
@@ -661,8 +661,7 @@ final class BarStyleCases {
         HudEditorCases.setWindow(c, 854, 480, 2);
         int gs = c.onClient(mc -> mc.getWindow().getGuiScale());
         for (String style : new String[]{"BOLD", "SLEEK"}) {
-            setup(c, style, new String[]{"HEALTH_BAR", "MANA_BAR", "VITALITY_BAR", "DEFENCE_BAR", "XP_BAR",
-                    "OTHER_BAR"}, true, false, false);
+            setup(c, style, new String[]{"HEALTH_BAR", "MANA_BAR", "VITALITY_BAR", "DEFENCE_BAR", "XP_BAR"}, true, false, false);
             c.onClient(mc -> {
                 Object ps = Mod.cfg(PS);
                 for (Object rr : R.cls(READOUT).getEnumConstants()) {
@@ -674,8 +673,7 @@ final class BarStyleCases {
                 Mod.call(ps, "setBarWidth", 150);
                 Mod.call(ps, "save");
                 Object hud = Mod.cfg(HUD);
-                String[] ids = {"statbar_health", "statbar_mana", "statbar_vitality", "statbar_defence", "statbar_xp",
-                        "statbar_other"};
+                String[] ids = {"statbar_health", "statbar_mana", "statbar_vitality", "statbar_defence", "statbar_xp"};
                 for (int i = 0; i < ids.length; i++) {
                     Mod.call(hud, "setScale", ids[i], 1.5f);
                     Mod.call(hud, "setPosition", ids[i], 20, 12 + i * 26);
@@ -690,8 +688,6 @@ final class BarStyleCases {
                 R.setStatic(f, "vitalityCur", 117L);
                 R.setStatic(f, "vitalityMax", 117L);
                 R.setStatic(f, "defenceValue", 900L);
-                R.setStatic(f, "otherCur", 40L);
-                R.setStatic(f, "otherMax", 100L);
                 return null;
             });
             c.ticks(4);
@@ -853,8 +849,6 @@ final class BarStyleCases {
                     R.setStatic(f, "manaMax", 2344L);
                     R.setStatic(f, "vitalityCur", 117L);
                     R.setStatic(f, "vitalityMax", 117L);
-                    R.setStatic(f, "otherCur", 40L);
-                    R.setStatic(f, "otherMax", 100L);
                     return System.nanoTime();
                 });
                 c.ticks(10);
@@ -865,7 +859,7 @@ final class BarStyleCases {
                 int gw = on.getWidth() / gs;
                 int gh = on.getHeight() / gs;
                 copyCrop(c, "icons-his-" + tag, on, gs, gw / 2 - 200, gh - 80, gw / 2 + 200, gh);
-                String[] bars = {"HEALTH_BAR", "MANA_BAR", "VITALITY_BAR", "XP_BAR", "OTHER_BAR"};
+                String[] bars = {"HEALTH_BAR", "MANA_BAR", "VITALITY_BAR", "XP_BAR"};
                 // Per bar: {drawn, icon units, box x0, y0, x1, y1 (GUI), scale}.
                 List<double[]> info = new ArrayList<>();
                 for (String b : bars) {
@@ -898,8 +892,7 @@ final class BarStyleCases {
                 for (int k = 0; k < bars.length; k++) {
                     double[] v = info.get(k);
                     if (v[0] < 1) {
-                        c.note(tag + " " + bars[k] + ": not drawn (his config has it "
-                                + (bars[k].equals("OTHER_BAR") ? "on, " : "") + "off or with no value)");
+                        c.note(tag + " " + bars[k] + ": not drawn (his config has it off or with no value)");
                         continue;
                     }
                     drawnBars++;
@@ -920,11 +913,11 @@ final class BarStyleCases {
                             + " only " + changed + " px against the bar turned off - nothing was drawn there");
                 }
                 c.check(drawnBars >= 4, tag + ": only " + drawnBars + " of his bars drew (want Health, Mana, Vitality,"
-                        + " XP and Other)");
+                        + " and XP)");
                 c.onClient(mc -> {
                     Class<?> f = R.cls(FEATURE);
                     for (String n : new String[]{"healthCur", "healthMax", "manaCur", "manaMax", "vitalityCur",
-                            "vitalityMax", "otherCur", "otherMax"}) {
+                            "vitalityMax"}) {
                         R.setStatic(f, n, -1L);
                     }
                     return null;
