@@ -158,7 +158,7 @@ final class HxFeatC1108Cases {
             c.check(rowOf(c, "Higher Or Lower").contains(OPEN), "row not open: " + rows(c));
             c.ctx().waitTicks(25);
             String name = c.onClient(mc -> {
-                var stand = new net.minecraft.world.entity.decoration.ArmorStand(net.minecraft.world.entity.EntityType.ARMOR_STAND, mc.level);
+                var stand = new net.minecraft.world.entity.decoration.ArmorStand(mc.level, 0, 0, 0);
                 stand.setPos(mc.player.position());
                 Mod.setField(solver, "orderedBlazes", new java.util.ArrayList<>(List.of(stand)));
                 Mod.setField(solver, "settled", true);
