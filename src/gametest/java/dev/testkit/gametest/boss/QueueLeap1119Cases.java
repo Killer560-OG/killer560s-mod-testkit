@@ -79,6 +79,10 @@ final class QueueLeap1119Cases {
             }
             s.test("1119-queueleap-same-" + id + "-early", c -> run(c, new Opt(3, 0, Pick.EARLY, true, true, a, false, true)));
         }
+        // queueleap-cd-1209: the believed cooldown must last as long as Hypixel's (Spirit Leap 5 s, Infinileap 2 s)
+        s.test("1209-queueleap-cd-spirit", c -> cooldown(c, false, 60, 110));
+        s.test("1209-queueleap-cd-infini", c -> cooldown(c, true, 25, 46));
+        s.test("1209-queueleap-cd-unknown", c -> cooldown(c, false, -1, 0));
         // OFF (and every legit jar): a right click opens nothing of the mod's; Hypixel's own menu shows as always
         s.test("1119-queueleap-off-legit-absent", c -> run(c, new Opt(2, 0, Pick.NONE, true, true, Act.NONE, false, false)));
     }
@@ -153,9 +157,8 @@ final class QueueLeap1119Cases {
         return s != null && s.getClass().getName().endsWith("fastleap.QueueLeapScreen");
     }
 
-    private static void run(Session c, Opt o) throws Exception {
-        boolean cheat = Mod.isCheat();
-        boolean acts = cheat && o.on;
+    /** The shared arena: floor at A and B, him standing at A, the F7 sidebar and the tab list. Returns his name. */
+    private static String arena(Session c) throws Exception {
         // the session starts him elsewhere: a fill or setblock in an unloaded chunk does nothing, and he fell (first case)
         c.server().command(String.format(Locale.ROOT, "forceload add %d %d %d %d", AX - 10, AZ - 10, BX + 2, AZ + 25));
         ClickGuardCases.fill(c, AX - 10, Y - 1, AZ - 10, AX + 10, Y - 1, AZ + 25, "minecraft:stone");
@@ -171,6 +174,103 @@ final class QueueLeap1119Cases {
         c.hx().call("sidebar.set", Fixtures.byId("core.sidebar-catacombs-f7").payload().getAsJsonObject().deepCopy());
         c.hx().tab(List.of("[120] " + self + " (Archer L)", "[110] " + MATE + " (Mage XL)", "[100] " + MATE2 + " (Tank XX)"),
                 null, null);
+        return self;
+    }
+
+    /**
+     * Queue Leap on a leap's cooldown (killer560 12-09: "sometimes opening the menu even though it is on cooldown"). A leap
+     * of his own ({@code afterLeap} >= 0: Hypixel's "You have teleported" line) starts the believed cooldown; {@code afterLeap}
+     * ticks later, still inside Hypixel's real one, his right click gets no menu from the server and Queue Leap must open
+     * nothing. -1 = the mod never saw the leap: the right click opens the boxes, Hypixel's "on cooldown" line must close them.
+     * {@code readyAfter} ticks after the leap the item is ready and the same click must open the boxes.
+     */
+    private static void cooldown(Session c, boolean infinite, int afterLeap, int readyAfter) throws Exception {
+        if (!Mod.isCheat()) {
+            c.note("cheat-only feature: nothing to do on a legit jar");
+            return;
+        }
+        arena(c);
+        String id = infinite ? "INFINITE_SPIRIT_LEAP" : "SPIRIT_LEAP";
+        c.hx().give(0, Fixtures.byId("items.spirit-leap").payload().getAsJsonObject().get("stack").getAsString().replace("\"SPIRIT_LEAP\"", "\"" + id + "\""));
+        c.hx().call("menu.onUse", "id", id, "menu", null); // on cooldown Hypixel opens no menu
+        try (AutoCloseable cfg = c.onClient(mc -> Mod.with(CFG, "QueueLeap", true))) {
+            c.waitUntil("F7, the leap in slot 0 and two teammates", mc -> "F7".equals(Mod.staticCall("secrets.DungeonState", "getFloor"))
+                    && id.equals(Mod.staticCall("cheatutils.CheatUtils", "skyblockId", mc.player.getInventory().getItem(0)))
+                    && ((List<?>) Mod.staticCall("fastleap.Teammates", "noSelf")).size() >= 2, 200);
+            c.onClient(mc -> {
+                mc.player.getInventory().setSelectedSlot(0);
+                Mod.staticCall(LM, "setCooldownTicksForTest", 0.0);
+                return null;
+            });
+            c.waitUntil("he stands at A", mc -> mc.player.onGround() && mc.player.position().distanceTo(new Vec3(AX + 0.5, Y, AZ + 0.5)) < 1
+                    && ((Number) Mod.field(GATE, "teleportSettleUntilTick")).longValue() < ((Number) Mod.staticCall(GATE, "currentTick")).longValue(), 100);
+            c.ctx().waitTicks(20);
+            long leapAt = c.onClient(mc -> ((Number) Mod.staticCall(GATE, "currentTick")).longValue());
+            if (afterLeap >= 0) {
+                c.server().command("tellraw @p {\"text\":\"You have teleported to " + MATE + "!\"}");
+                c.waitUntil("the leap's cooldown is believed", mc -> ((Number) Mod.staticCall(LM, "cooldownTicks")).doubleValue() > 0, 60);
+                leapAt = c.onClient(mc -> ((Number) Mod.staticCall(GATE, "currentTick")).longValue());
+                final long at = leapAt + afterLeap;
+                c.waitUntil("inside the real cooldown", mc -> ((Number) Mod.staticCall(GATE, "currentTick")).longValue() >= at, afterLeap + 20);
+            }
+            c.ctx().runOnClient(mc -> KeyMapping.click((InputConstants.Key) Mod.field(mc.options.keyUse, "key")));
+            if (afterLeap < 0) {
+                c.waitUntil("his right click opens the boxes (the mod knows no cooldown)", mc -> queueScreen(mc), 20);
+                c.server().command("tellraw @p {\"text\":\"This ability is on cooldown for 3s.\"}");
+            }
+            boolean opened = false;
+            for (int i = 0; i < 12; i++) {
+                c.ctx().waitTicks(1);
+                boolean q = c.onClient(mc -> queueScreen(mc));
+                opened |= afterLeap >= 0 && q;
+                if (afterLeap < 0 && i >= 6) {
+                    c.check(!q, "the boxes stayed open " + i + " ticks after Hypixel said the leap is on cooldown");
+                }
+            }
+            if (afterLeap >= 0) {
+                c.check(!opened, "Queue Leap opened the boxes " + afterLeap + " ticks after a leap, inside Hypixel's cooldown");
+            }
+            c.check(!c.onClient(mc -> (Boolean) Mod.staticCall(LM, "isBusy")), "LeapManager is still busy on a cooldown");
+            if (afterLeap < 0) {
+                c.check(((Number) c.onClient(mc -> Mod.staticCall(LM, "cooldownTicks"))).doubleValue() > 40, "the cooldown line did not set the believed cooldown");
+                return;
+            }
+            // ready again: the menu comes and the same click opens the boxes
+            c.waitUntil("the believed cooldown ends", mc -> ((Number) Mod.staticCall(LM, "cooldownTicks")).doubleValue() <= 0, readyAfter + 100);
+            long gone = c.onClient(mc -> ((Number) Mod.staticCall(GATE, "currentTick")).longValue()) - leapAt;
+            c.note("the believed cooldown lasted " + gone + " ticks");
+            c.check(gone <= readyAfter, "the item's cooldown is believed " + gone + " ticks, Hypixel's is shorter (" + readyAfter + ")");
+            JsonObject spec = Fixtures.byId("menus.spirit-leap").payload().getAsJsonObject().deepCopy();
+            spec.getAsJsonObject("slots").getAsJsonObject("11").addProperty("name", "§a" + MATE);
+            JsonObject use = new JsonObject();
+            use.addProperty("id", id);
+            use.add("menu", spec);
+            use.addProperty("delay", 1);
+            c.hx().call("menu.onUse", use);
+            c.ctx().runOnClient(mc -> KeyMapping.click((InputConstants.Key) Mod.field(mc.options.keyUse, "key")));
+            c.waitUntil("a ready leap opens the boxes", mc -> queueScreen(mc), 20);
+        } finally {
+            c.ctx().runOnClient(mc -> {
+                if (dev.testkit.compat.McCompat.screen(mc) != null) {
+                    dev.testkit.compat.McCompat.setScreen(mc, null);
+                }
+                if (mc.player.containerMenu != mc.player.inventoryMenu) {
+                    mc.player.closeContainer();
+                }
+                Mod.staticCall(LM, "setCooldownTicksForTest", 0.0);
+            });
+            c.hx().call("menu.onUse", "id", id, "menu", null);
+            c.hx().call("give", "slot", 0, "stack", "minecraft:air");
+            c.hx().sidebarClear();
+            c.hx().tabClear();
+            c.ctx().waitTicks(40);
+        }
+    }
+
+    private static void run(Session c, Opt o) throws Exception {
+        boolean cheat = Mod.isCheat();
+        boolean acts = cheat && o.on;
+        String self = arena(c);
         c.hx().give(0, Fixtures.byId("items.spirit-leap").payload().getAsJsonObject().get("stack").getAsString());
         JsonObject spec = Fixtures.byId("menus.spirit-leap").payload().getAsJsonObject().deepCopy();
         spec.getAsJsonObject("slots").getAsJsonObject("11").addProperty("name", "§a" + (o.mateInMenu ? MATE : "SicoKalebQz"));
