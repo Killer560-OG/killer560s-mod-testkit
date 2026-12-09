@@ -183,6 +183,7 @@
 			"dev.testkit.gametest.SimMapBloodTests",
 			"dev.testkit.gametest.SimMapPrerunTests",
 			"dev.testkit.gametest.SimMapDoorColorTests",
+			"dev.testkit.gametest.MapInfoScale1209Tests",
 			"dev.testkit.gametest.SimMapRunStartTests",
 			"dev.testkit.gametest.MapLabelRender1122Tests",
 			"dev.testkit.gametest.SimPrerunTripTests",
