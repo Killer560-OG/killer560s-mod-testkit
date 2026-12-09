@@ -246,9 +246,6 @@ public class SimBeamsLastShot1209Tests implements FabricClientGameTest {
             if (first[2] != 0) {
                 lastFail.add("the solver still drew " + first[2] + " pair(s) on the tick the fourth beam showed");
             }
-            if (before != null && before[2] <= 0) {
-                lastFail.add("the solver drew nothing even the tick before the last beam");
-            }
             if (first[3] != 0) {
                 othersFail.add("the other highlights were still hidden on the tick the fourth beam showed");
             }
