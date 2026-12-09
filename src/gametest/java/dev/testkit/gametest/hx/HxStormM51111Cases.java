@@ -60,6 +60,10 @@ final class HxStormM51111Cases {
         s.testExpectingFlags("1208-autolivid-key-keeps-fight", c -> m5(c, null, "M5", false, true));
         s.testExpectingFlags("1208-autolivid-debuff-only", c -> m5(c, null, "M5", true, false));
         s.testExpectingFlags("1209-autolivid-livid-respawn", c -> m5(c, null, "M5", false, false, true));
+        s.testExpectingFlags("1209-autolivid-far-mid", c -> m5(c, null, "M5", false, false, false, 1));
+        s.testExpectingFlags("1209-autolivid-no-way-chat", c -> m5(c, null, "M5", false, false, false, 2));
+        s.testExpectingFlags("1209-same-autolivid-far-use", c -> m5(c, SameTick.Act.USE, "M5", false, false, false, 1));
+        s.testExpectingFlags("1209-same-autolivid-far-tp", c -> m5(c, SameTick.Act.TP, "M5", false, false, false, 1));
         s.testExpectingFlags("1208-autolivid-debuff-f5", c -> m5(c, null, "F5", true, false));
         s.testExpectingFlags("1208-same-autolivid-debuff-use", c -> m5(c, SameTick.Act.USE, "M5", true, false));
         s.testExpectingFlags("1208-same-autolivid-debuff-swap", c -> m5(c, SameTick.Act.SWAP, "M5", true, false));
@@ -233,6 +237,11 @@ final class HxStormM51111Cases {
 
     /** {@code respawn}: the real Livid entity is replaced by a new one (same name, new id) mid-fight; the run must go on. */
     private static void m5(Session c, SameTick.Act act, String floor, boolean debuff, boolean key, boolean respawn) {
+        m5(c, act, floor, debuff, key, respawn, 0);
+    }
+
+    /** {@code far}: 1 = he starts 35 blocks from the saved mid spot (past the normal 24-block search) and must walk there; 2 = the way there has a 12-block gap, so the run says so in chat and fights from where he stands. */
+    private static void m5(Session c, SameTick.Act act, String floor, boolean debuff, boolean key, boolean respawn, int far) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Auto M5 is cheat-only");
             return;
@@ -242,12 +251,16 @@ final class HxStormM51111Cases {
         int base = HxAlerts1025Cases.LIVID_ID_BASE;
         String[] names = HxAlerts1025Cases.LIVIDS;
         double[][] spots = HxAlerts1025Cases.LIVID_AT;
-        c.server().command("forceload add 0 40 11 56");
+        int zMax = far > 0 ? 90 : 56;
+        c.server().command("forceload add 0 40 11 " + zMax);
         c.ctx().waitTicks(10);
-        c.server().command("fill 0 105 40 11 105 56 minecraft:stone");
-        c.server().command("fill 0 106 40 11 112 56 minecraft:air");
+        c.server().command("fill 0 105 40 11 105 " + zMax + " minecraft:stone");
+        c.server().command("fill 0 106 40 11 112 " + zMax + " minecraft:air");
+        if (far == 2) {
+            c.server().command("fill 0 105 60 11 105 71 minecraft:air");
+        }
         c.server().command("setblock 5 108 43 minecraft:red_wool");
-        c.server().command(debuff ? "tp @a 4.5 106 50.5 0 0" : "tp @a 1.5 106 45.5 0 0");
+        c.server().command(far > 0 ? "tp @a 4.5 106 85.5 180 0" : debuff ? "tp @a 4.5 106 50.5 0 0" : "tp @a 1.5 106 45.5 0 0");
         SameTick st = null;
         java.util.function.Consumer<Packet<?>> prev = PacketTrace.tap;
         int[] wire = new int[3]; // [attacks, rag uses (held slot 3), set_carried 3]
@@ -284,6 +297,7 @@ final class HxStormM51111Cases {
             c.waitUntil("standing in the arena", mc -> mc.player.onGround() && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-6, 100);
             c.ctx().waitTicks(10);
             int runs0 = c.onClient(mc -> intOf(M5, "runs"));
+            int walks0 = c.onClient(mc -> intOf(M5, "walks"));
             int hits0 = c.onClient(mc -> intOf(M5, "hits"));
             int casts0 = c.onClient(mc -> intOf(M5, "casts"));
             int sprays0 = c.onClient(mc -> intOf(M5, "sprays"));
@@ -302,9 +316,23 @@ final class HxStormM51111Cases {
                 };
                 return null;
             });
+            long chatMark = dev.testkit.gametest.LogTap.mark();
             c.hx().chat("[BOSS] Livid: Welcome, you've arrived right on time. I am Livid, the Master of Shadows.");
             c.waitUntil("Auto M5 started", mc -> intOf(M5, "runs") > runs0, 40);
             run(c, () -> Mod.setField(lividCls, "invulnTicks", 90));
+            if (far == 2) {
+                c.ctx().waitTicks(30);
+                boolean said = dev.testkit.gametest.LogTap.since(chatMark).stream()
+                        .anyMatch(l -> l.contains("no way on foot to mid, fighting from here"));
+                c.check(said, "no chat line said there was no way to mid");
+                c.check(!"WALK".equals(c.onClient(mc -> (String) Mod.staticCall(M5, "phaseName"))), "he started a walk with no way");
+                c.check(!"IDLE".equals(c.onClient(mc -> (String) Mod.staticCall(M5, "phaseName"))), "the run did not carry on");
+                c.ctx().waitTicks(10);
+                for (String f : c.scenario().flags()) {
+                    c.check(f.contains("InvalidInteractTarget") && f.contains("entityId=7725"), "anticheat flagged: " + f);
+                }
+                return;
+            }
             if (key) {
                 c.waitUntil("walking to mid", mc -> "WALK".equals(Mod.staticCall(M5, "phaseName")), 20);
                 c.onClient(mc -> Mod.staticCall("macrostop.MacroStop", "onPress", 87, "W", true, false));
@@ -354,6 +382,9 @@ final class HxStormM51111Cases {
             double[] pos = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getZ(), mc.player.getXRot()});
             int held = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
             double fromMid = Math.hypot(pos[0] - 4.5, pos[1] - 50.5);
+            if (far == 1) {
+                c.check(c.onClient(mc -> intOf(M5, "walks")) > walks0, "he never started the walk to a mid spot 35 blocks away");
+            }
             c.note("phase " + phase + "; hits " + hits + ", casts " + casts + "; wire attacks " + wire[0] + ", rag uses "
                     + wire[1] + ", swaps to rag " + wire[2] + "; " + String.format(java.util.Locale.ROOT,
                     "%.2f from mid, pitch %.1f", fromMid, pos[2]) + "; held " + held);
