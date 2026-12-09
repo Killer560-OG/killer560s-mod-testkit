@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T19:00:07",
- "modSource": "lane-threeweirdos-hide-until-talked",
- "modGitSha": "6d721766382be30c36ee1595419c021842006b6a",
+ "generatedAt": "2026-12-08T19:10:20",
+ "modSource": "lane-arrowalign-leave-last-failed",
+ "modGitSha": "a545e4b2b9db59aa8c2329151be596ce9d850918",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
