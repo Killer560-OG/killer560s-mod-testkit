@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T13:46:23",
- "modSource": "lane-unkcmd-1209",
- "modGitSha": "467bd737cd27e6206900aa4b1df506e3d4fa3e20",
+ "generatedAt": "2026-12-09T13:54:45",
+ "modSource": "lane-boxlabels-1209",
+ "modGitSha": "e232db243c54e57a7e7f9ea579a51a873c9eb565",
  "modSourceDirty": false,
  "count": 1019,
  "byKind": {
