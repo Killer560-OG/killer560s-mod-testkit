@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T09:09:01",
- "modSource": "lane-termism-on-off-switch",
- "modGitSha": "3b538dd0694b43dd828886365ff84cb4686b17f5",
+ "generatedAt": "2026-12-09T09:27:36",
+ "modSource": "lane-cbeams-1208",
+ "modGitSha": "e1167191dbe6c4b67232a2d95666f6bd9bc17b9a",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
