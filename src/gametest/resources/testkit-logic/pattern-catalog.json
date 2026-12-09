@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T07:33:30",
- "modSource": "lane-mapdeath-1208",
- "modGitSha": "0f1e82fbaadab6c9e91a7d977f2bd5935a3a03f2",
+ "generatedAt": "2026-12-09T07:48:48",
+ "modSource": "lane-arrowalign-p3-gate-1208",
+ "modGitSha": "22b25bc74cf09eac0e67b940c36ee86e49ab6d91",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
