@@ -59,7 +59,7 @@ public class WitherDoors1208Tests implements FabricClientGameTest {
                     if (saved.contains("renderDistance")) {
                         return "renderDistance still written";
                     }
-                    Files.writeString(file, saved.replace("\"enabled\"", "\"renderDistance\": 40,\n  \"showThroughWalls\": false,\n  \"enabled\""));
+                    Files.writeString(file, saved.replace("\"showThroughWalls\": true", "\"showThroughWalls\": false").replace("\"showThroughWalls\":true", "\"showThroughWalls\":false").replace("\"enabled\"", "\"renderDistance\": 40,\n  \"enabled\""));
                     Mod.staticCall(CFG, "load");
                     if ((Boolean) Mod.call(Mod.cfg(CFG), "isShowThroughWalls")) {
                         return "load did not read showThroughWalls false";
