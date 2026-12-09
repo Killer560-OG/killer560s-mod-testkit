@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T07:33:30",
- "modSource": "lane-mapdeath-1208",
- "modGitSha": "0f1e82fbaadab6c9e91a7d977f2bd5935a3a03f2",
+ "generatedAt": "2026-12-09T07:48:48",
+ "modSource": "lane-icepath-fade-1209",
+ "modGitSha": "5c144eeb3c5117f06bac47c4227d3325b83feb97",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
