@@ -46,7 +46,7 @@ final class TextBoxEnterCases {
     private static final String COMMIT = "com.killer560.hub.gui.CommitEditBox";
     private static final Pattern NUMBER = Pattern.compile("^-?[0-9][0-9,]*(\\.[0-9]+)?$");
     /** Search boxes and live filters: left as they were on purpose (owner, 2026-11-01). Matched on the box's label. */
-    private static final Set<String> SEARCH = Set.of("search", "search zones");
+    private static final Set<String> SEARCH = Set.of("search", "search zones", "search collections");
     /** Boxes whose saved value is a number though they open empty: what to type. */
     private static final Map<String, String> TYPE = Map.of("target purse", "1500000", "custom character", "~");
     /** Switches the walk never turns on: Streamer Mode keeps its state in memory (a config reload does not reset it) and
