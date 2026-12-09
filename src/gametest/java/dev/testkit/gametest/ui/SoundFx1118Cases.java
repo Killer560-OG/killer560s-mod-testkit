@@ -70,7 +70,8 @@ final class SoundFx1118Cases {
     }
 
     private static void press(AbstractWidget w, int button, double fx) {
-        w.mouseClicked(new MouseButtonEvent(w.getX() + w.getWidth() * fx, w.getY() + w.getHeight() / 2.0,
+        int[] cb = (int[]) Mod.call(w, "controlBounds");   // the value pill, right-aligned; the label side does nothing
+        w.mouseClicked(new MouseButtonEvent(cb[0] + cb[2] * fx, cb[1] + cb[3] / 2.0,
                 new MouseButtonInfo(dev.testkit.compat.McKeys.mouse(button), 0)), false);
     }
 

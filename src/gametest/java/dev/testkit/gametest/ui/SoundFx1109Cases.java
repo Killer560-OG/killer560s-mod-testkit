@@ -253,8 +253,9 @@ final class SoundFx1109Cases {
                 if (sel == null) {
                     throw new AssertionError("no Set All Sounds selector");
                 }
-                sel.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(sel.getX() + sel.getWidth() * 0.75,
-                        sel.getY() + sel.getHeight() / 2.0, new net.minecraft.client.input.MouseButtonInfo(
+                int[] cb = (int[]) Mod.call(sel, "controlBounds");
+                sel.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(cb[0] + cb[2] * 0.75,
+                        cb[1] + cb[3] / 2.0, new net.minecraft.client.input.MouseButtonInfo(
                         dev.testkit.compat.McKeys.mouse(0), 0)), false);
                 return null;
             });
