@@ -294,6 +294,114 @@ final class SliderCases {
         c.ticks(3);
     }
 
+    // ---- 1209-ui-infslider: limit sliders run 1..N with the infinity sign at the right end ---------------------------
+
+    static final String[] INF_CASES = {"1209-ui-infslider"};
+    private static final String INF = "\u221E";
+
+    /**
+     * Map Cycler's Max Re-rolls (cheat jar) and Hide Players' Distance: dragged past the left end reads 1 (never 0),
+     * past the right end reads no limit (Integer.MAX_VALUE in the config) and the label shows the infinity sign; a 0
+     * set or loaded from an old file is no limit, never zero re-rolls; a saved n keeps n and a too-large one is clamped.
+     */
+    static void infSliders(UiCase c) throws Exception {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Map Cycler is cheat-only (Hide Players has no legit build of this slider case)");
+            return;
+        }
+        int none = Integer.MAX_VALUE;
+        String mc = "mapcycler.MapCyclerConfig";
+        String oh = "objecthider.ObjectHiderConfig";
+        for (String[] f : new String[][]{{mc, "maxRerolls", "20"}, {oh, "hidePlayersDistance", "0"}}) {
+            boolean map = f[0].equals(mc);
+            String getter = map ? "getMaxRerolls" : "getHidePlayersDistance";
+            String setter = map ? "setMaxRerolls" : "setHidePlayersDistance";
+            int cap = map ? 100 : 128;
+            Object cfg = Mod.cfg(f[0]);
+            int old = (Integer) c.onClient(m -> Mod.call(cfg, getter));
+            boolean oldHide = !map && (Boolean) c.onClient(m -> Mod.call(cfg, "getHidePlayersRaw"));
+            try {
+                c.onClient(m -> {
+                    Mod.call(cfg, setter, 0);
+                    return null;
+                });
+                int zero = c.onClient(m -> (Integer) Mod.call(cfg, getter));
+                c.check(zero == none, f[1] + ": a set 0 reads " + zero + ", want no limit");
+                // old saved files: 0 -> no limit, n -> n, over the cap -> the cap
+                java.nio.file.Path file = (java.nio.file.Path) Mod.field(f[0], "CONFIG_PATH");
+                String keep = java.nio.file.Files.exists(file) ? java.nio.file.Files.readString(file) : null;
+                try {
+                    for (int[] t : new int[][]{{0, none}, {7, 7}, {cap + 400, cap}, {none, none}}) {
+                        c.onClient(m -> {
+                            try {
+                                java.nio.file.Files.createDirectories(file.getParent());
+                                java.nio.file.Files.writeString(file, "{\"" + f[1] + "\":" + t[0] + "}");
+                            } catch (java.io.IOException e) {
+                                throw new java.io.UncheckedIOException(e);
+                            }
+                            Mod.staticCall(f[0], "load");
+                            return null;
+                        });
+                        int got = c.onClient(m -> (Integer) Mod.call(Mod.cfg(f[0]), getter));
+                        c.check(got == t[1], f[1] + ": a saved " + t[0] + " loads as " + got + ", want " + t[1]);
+                    }
+                } finally {
+                    if (keep == null) {
+                        java.nio.file.Files.deleteIfExists(file);
+                    } else {
+                        java.nio.file.Files.writeString(file, keep);
+                    }
+                    c.onClient(m -> {
+                        Mod.staticCall(f[0], "load");
+                        return null;
+                    });
+                }
+                Object cfg2 = Mod.cfg(f[0]);
+                c.onClient(m -> {
+                    Mod.call(cfg2, setter, 7);
+                    if (!map) {
+                        Mod.call(cfg2, "setHidePlayers", true);
+                        Mod.call(cfg2, "setObjectHiderEnabled", true);
+                    }
+                    return null;
+                });
+                tab = map ? "Map Cycler" : "Hide Players";
+                String prefix = map ? "Max Re-rolls" : "Distance";
+                Screen screen = open(c);
+                double[] b = slider(c, screen, prefix);
+                drag(c, screen, b[0] + b[2] / 2, b[1] + b[3] / 2, b[0] - 30);
+                int left = c.onClient(m -> (Integer) Mod.call(Mod.cfg(f[0]), getter));
+                c.check(left == 1, prefix + " dragged past its left end reads " + left + ", want 1");
+                b = slider(c, screen, prefix);
+                drag(c, screen, b[0] + b[2] / 2, b[1] + b[3] / 2, b[0] + b[2] + 30);
+                int right = c.onClient(m -> (Integer) Mod.call(Mod.cfg(f[0]), getter));
+                c.check(right == none, prefix + " dragged past its right end reads " + right + ", want no limit");
+                String shown = c.onClient(m -> {
+                    for (AbstractWidget w : paneChildren((AbstractWidget) R.get(screen, "contentPane"))) {
+                        if (w instanceof AbstractSliderButton && ModScreenDriver.label(w).startsWith(prefix)) {
+                            return ModScreenDriver.label(w);
+                        }
+                    }
+                    return "";
+                });
+                c.check(shown.contains(INF), prefix + " at its right end reads '" + shown + "', want the infinity sign");
+                c.note(prefix + ": left end 1, right end '" + shown + "', file 0 loads as no limit");
+            } finally {
+                c.onClient(m -> {
+                    McCompat.setScreen(m, null);
+                    Object now = Mod.cfg(f[0]);
+                    Mod.call(now, setter, old);
+                    if (!map) {
+                        Mod.call(now, "setHidePlayers", oldHide);
+                    }
+                    Mod.call(now, "save");
+                    return null;
+                });
+                tab = TAB;
+            }
+        }
+    }
+
     // ---- overlap sweep ---------------------------------------------------------------------------------------------
 
     private static void overlaps(UiCase c, Deny deny) {
