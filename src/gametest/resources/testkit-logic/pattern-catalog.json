@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T17:45:32",
- "modSource": "lane-cryptskull-1209",
- "modGitSha": "b0559ba9390ce51bb16745ab5c626392cecc2d2e",
+ "generatedAt": "2026-12-09T17:53:01",
+ "modSource": "lane-predict-end-camp-into-blood-camp",
+ "modGitSha": "ff190be443d09ef49941fdaba40402fb5388061b",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
