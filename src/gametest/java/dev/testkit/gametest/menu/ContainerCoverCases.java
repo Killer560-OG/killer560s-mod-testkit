@@ -265,7 +265,7 @@ final class ContainerCoverCases {
             // The test window is ~180 GUI units tall and earlier cases left many storages known, so the grid would fill
             // every blank pixel. Focus it on Ender Chest page 1 (what Storage Search's "show me" does): one panel, and the
             // blank viewport below it is the space killer560 clicked through.
-            String focus = c.onClient(mc -> Mod.staticCall(SFEAT, "accountProfilePrefix") + "|enderchest_1");
+            String focus = c.onClient(mc -> Mod.staticCall(Mod.storagePages(), "accountProfilePrefix") + "|enderchest_1");
             c.onClient(mc -> {
                 if (!(Boolean) Mod.call(Mod.staticCall("storageoverlay.StorageOverlayCache", "getInstance"), "hasContents", focus)) {
                     List<ItemStack> items = new ArrayList<>();
