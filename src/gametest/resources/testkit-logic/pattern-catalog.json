@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T23:03:04",
- "modSource": "lane-screenshot-own-setting-tab-1208",
- "modGitSha": "4d3c69cb5c84b7ebeca74f44a27b77bff8912d09",
+ "generatedAt": "2026-12-09T01:59:26",
+ "modSource": "lane-libmovement-1206",
+ "modGitSha": "2875339e0696e0c87f4683aed67856e37b4e56ac",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
