@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T18:48:57",
- "modSource": "lane-doorkeys-no-auto-color",
- "modGitSha": "d032dccc2cb11f022c05cecce589cc9d4cd181b4",
+ "generatedAt": "2026-12-08T19:02:32",
+ "modSource": "lane-chest-takeall-1208",
+ "modGitSha": "696d663229b60737cfd3043676726d8ad66c7c78",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
@@ -4483,7 +4483,7 @@
    "field": "STORAGE_TITLE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/invsort/InvSortDump.java",
-   "line": 48,
+   "line": 50,
    "regex": "(?i)(large )?chest|barrel|ender chest.*|.*backpack.*",
    "flags": null,
    "kind": "field",
