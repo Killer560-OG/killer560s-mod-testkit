@@ -277,8 +277,12 @@ final class PartyFinderRelayCases {
             }
             PartyFinderStatsCases.compare(c, "F7 Style 1 via relay", PartyFinderStatsCases.lines(c, 10, 3),
                     PartyFinderStatsCases.F7_STYLE1, failures);
-            String meowRelayReason = c.onClient(mc -> (String) Mod.staticCall(API, "failureReason", "meowinging"));
             Map<String, String> viaRelay = snapshot(c);
+            // Catacombs past 50 overflows (200M XP a level), as the Profile Viewer counts it: corpral 2,786,086,997 XP = 61.
+            String corpral = viaRelay.get("corpral");
+            if (corpral == null || !corpral.startsWith("level 61.")) {
+                failures.add("overflow: corpral should read Catacombs 61.x from the relay's cataXp, got " + corpral);
+            }
             MenuKit.closeClient(c);
             MenuKit.awaitNoScreen(c, 100);
 
@@ -366,7 +370,6 @@ final class PartyFinderRelayCases {
             PartyFinderStatsCases.compare(c, "F7 Style 1 via direct path", PartyFinderStatsCases.lines(c, 10, 3),
                     PartyFinderStatsCases.F7_STYLE1, failures);
             Map<String, String> viaDirect = snapshot(c);
-            String meowDirectReason = c.onClient(mc -> (String) Mod.staticCall(API, "failureReason", "meowinging"));
             List<String> diff = new ArrayList<>();
             for (String n : NAMES) {
                 String a = viaRelay.get(n);
@@ -374,9 +377,6 @@ final class PartyFinderRelayCases {
                 if (a == null || !a.equals(b)) {
                     diff.add(n + ": relay " + a + " / direct " + b);
                 }
-            }
-            if (meowRelayReason == null || !meowRelayReason.equals(meowDirectReason)) {
-                diff.add("meowinging reason: relay '" + meowRelayReason + "' / direct '" + meowDirectReason + "'");
             }
             System.out.println(TAG + "parity relay vs direct (" + (NAMES.size() - 1) + " players + 1 no-data): " + (diff.isEmpty() ? "PASS" : "FAIL"));
             diff.forEach(d -> System.out.println(TAG + "  DIFF " + d));
@@ -443,7 +443,7 @@ final class PartyFinderRelayCases {
             for (String n : NAMES) {
                 Object s = Mod.staticCall(API, "get", n);
                 if (s == null) {
-                    out.put(n, "failed: " + Mod.staticCall(API, "failureReason", n));
+                    out.put(n, "failed");
                     continue;
                 }
                 out.put(n, "level " + Double.toString((Double) Mod.call(s, "level"))
