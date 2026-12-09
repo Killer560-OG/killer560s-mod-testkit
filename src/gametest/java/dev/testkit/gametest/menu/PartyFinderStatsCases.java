@@ -244,11 +244,11 @@ final class PartyFinderStatsCases {
             // 2. Master Mode Floor VII, with BrokenBackend failing at the backend.
             List<String> mm = tooltipText(c, 11);
             compare(c, "M7 Style 1", memberText(mm, 4), M7_STYLE1, failures);
-            footer(c, "M7 (BrokenBackend)", mm, "SkyBlockPV backend: HTTP 500", failures);
+            footer(c, "M7 (BrokenBackend)", mm, "no stats for brokenbackend", failures);
             // 3. A name Mojang does not know.
             List<String> unknown = tooltipText(c, 12);
             compare(c, "F5 unknown name", memberText(unknown, 1), List.of("[A] NoSuchPlayerX [30 | ?] [? | ?] [?]"), failures);
-            footer(c, "F5 (NoSuchPlayerX)", unknown, "no stats for nosuchplayerx - Mojang name lookup", failures);
+            footer(c, "F5 (NoSuchPlayerX)", unknown, "no stats for nosuchplayerx", failures);
 
             // 4. Dedupe and cache: keep the menu open (the overlay re-asks every 20 ticks), close it, open it again.
             c.ctx().waitTicks(100);
@@ -404,7 +404,8 @@ final class PartyFinderStatsCases {
                 found = s;
             }
         }
-        boolean ok = found != null && found.toLowerCase(Locale.ROOT).contains(expected.toLowerCase(Locale.ROOT));
+        boolean ok = found != null && found.toLowerCase(Locale.ROOT).contains(expected.toLowerCase(Locale.ROOT))
+                && (!expected.startsWith("no stats for") || found.length() <= expected.length() + 5);
         System.out.println(TAG + label + " footer: " + (ok ? "PASS" : "FAIL") + " '" + found + "'");
         c.note(label + " footer '" + found + "'");
         if (!ok) {

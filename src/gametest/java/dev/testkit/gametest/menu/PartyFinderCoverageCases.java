@@ -45,7 +45,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * answers the rest 429 with the window's remaining seconds as Retry-After - the real backend's shape, scaled down - and
  * answers SmhAuto's first request 429 regardless. Checks, all reported before the case fails:
  * <ol>
- *   <li>every player has stats within 90 s (meowinging: a failure naming "no Catacombs data"), and each profile was
+ *   <li>every player has stats within 90 s (meowinging: a failed lookup), and each profile was
  *       answered 200 exactly once;</li>
  *   <li>the 429s happened (the fake counted them; the mod's own THROTTLED counter agrees) and the mod sent no profile
  *       request inside a Retry-After it had been given (800 ms grace for a request already in flight on a loaded PC);</li>
@@ -313,7 +313,7 @@ final class PartyFinderCoverageCases {
                     for (P p : PLAYERS) {
                         boolean stats = Mod.staticCall(API, "get", p.name()) != null;
                         boolean failed = (Boolean) Mod.staticCall(API, "hasFailed", p.name());
-                        s.put(p.name(), stats ? "stats" : failed ? "failed: " + Mod.staticCall(API, "failureReason", p.name()) : "pending");
+                        s.put(p.name(), stats ? "stats" : failed ? "failed" : "pending");
                     }
                     return s;
                 });
@@ -344,8 +344,8 @@ final class PartyFinderCoverageCases {
                 failures.add("not every player settled in 90 s: " + state);
             }
             String meow = state.get("meowinging");
-            if (meow == null || !meow.contains("no Catacombs data")) {
-                failures.add("meowinging (no dungeon data on any profile) reads '" + meow + "', wanted a failure naming 'no Catacombs data'");
+            if (meow == null || !"failed".equals(meow)) {
+                failures.add("meowinging (no dungeon data on any profile) reads '" + meow + "', wanted a failed lookup");
             }
             for (P p : PLAYERS) {
                 AtomicInteger n = fake.ok.get(p.uuid());
@@ -378,7 +378,7 @@ final class PartyFinderCoverageCases {
                         members(c, party), want, failures);
             }
             List<String> tip13 = PartyFinderStatsCases.tooltipText(c, 13);
-            PartyFinderStatsCases.footer(c, "slot 13 (meowinging)", tip13, "no stats for meowinging - SkyBlockPV backend: no Catacombs data", failures);
+            PartyFinderStatsCases.footer(c, "slot 13 (meowinging)", tip13, "no stats for meowinging", failures);
 
             // 4. Entrance and Master Mode Floor III in the None style, which labels the PB it shows.
             try (AutoCloseable m = c.onClient(mc -> Mod.with(CFG, "CompactMode", Mod.enumValue(CFG + "$CompactMode", "NONE")))) {
@@ -535,7 +535,7 @@ final class PartyFinderCoverageCases {
                 for (String n : LIVE) {
                     if (c.onClient(mc -> (Boolean) Mod.staticCall(API, "hasFailed", n))) {
                         failed++;
-                        reasons.add(n + ": " + c.onClient(mc -> Mod.staticCall(API, "failureReason", n)));
+                        reasons.add(n);
                     }
                 }
                 System.out.println(String.format("[408-menu-partyfinder-stats-live] after %d s: %d of %d players with stats, %d with a PB, %d failed %s",
