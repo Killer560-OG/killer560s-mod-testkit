@@ -309,6 +309,7 @@ final class HxAlerts1025Cases {
             });
             dungeon(c);
             mates(c, "§a25,000§c❤", "§a30,100§c❤");
+            run(c, () -> Mod.staticCall(LOW_HEALTH, "onWorldChange")); // a low own reading from an earlier case would Wish first
             c.ctx().waitTicks(20);
             int base = wishes(c);
             c.ctx().waitTicks(20);
@@ -900,6 +901,7 @@ final class HxAlerts1025Cases {
             c.note("self: 0 at join none; 25% -> '" + title + "' (Gui '" + shown + "', sound+1); stay low none; recover+drop again; switch off silent;"
                     + " teammate '" + mate + "'; dead none");
         } finally {
+            run(c, () -> Mod.staticCall(LOW_HEALTH, "onWorldChange")); // drop the last low reading for the next case
             dungeon(c);
         }
     }
