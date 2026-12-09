@@ -1387,7 +1387,7 @@ final class EffectsSearchCases {
         if (Mod.isCheat()) {
             List<Object> keys = new ArrayList<>(((Map<?, ?>) Mod.field("gui.ModuleKeybinds", "EXTRAS")).keySet());
             keys.remove("StructureScannerTab");
-            c.check(keys.size() >= 3 && keys.subList(0, 3).equals(List.of("ThornTriggerbotTab", "SecretTriggerbotTab", "MapCyclerRun")),
+            c.check(keys.size() >= 2 && keys.subList(0, 2).equals(List.of("ThornTriggerbotTab", "SecretTriggerbotTab")),
                     "the folded toggle keys are not registered in their order: " + keys);
         }
         c.note("auto hooks: " + got + "; a blocker stopped a mod-sent command; automation.txt " + labels.size() + " lines in order");

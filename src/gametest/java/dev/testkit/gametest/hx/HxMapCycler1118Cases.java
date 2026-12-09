@@ -2,6 +2,16 @@ package dev.testkit.gametest.hx;
 
 import dev.testkit.gametest.mod.Mod;
 
+import dev.testkit.compat.McCompat;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemLore;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -25,7 +35,7 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *   <li>a throttle answer backs off (nothing for 5 s) and retries; Max Re-rolls, the blood door, leaving the dungeon,
  *       the server's "Only the instance creator can re-queue!" and another player's "entered" line each stop it with
  *       nothing sent after;</li>
- *   <li>/roomcycle and the Cycle Keybind toggle the same state.</li>
+ *   <li>/roomcycle and the card's Toggle Keybind flip the one switch (ON is cycling).</li>
  * </ul>
  * Legit: 1118-hx-mapcycler-legit-absent (the switch never reads ON, /roomcycle starts nothing).
  */
@@ -42,6 +52,9 @@ final class HxMapCycler1118Cases {
     static void register(Session s) {
         s.test("1118-hx-mapcycler-loop", HxMapCycler1118Cases::loop);
         s.test("1118-hx-mapcycler-legit-absent", HxMapCycler1118Cases::legitAbsent);
+        s.test("1209-hx-mapcycler-midrun", HxMapCycler1118Cases::midRun);
+        s.test("1209-hx-mapcycler-undersized", HxMapCycler1118Cases::undersized);
+        s.test("1209-hx-mapcycler-oneswitch", HxMapCycler1118Cases::oneSwitch);
     }
 
     private static boolean running(Session c) {
@@ -106,7 +119,6 @@ final class HxMapCycler1118Cases {
                 ? "cmd:" + cp.command() : "-";
         try {
             run(c, () -> {
-                Mod.call(cfg, "setEnabled", true);
                 Mod.call(cfg, "setMaxRooms", 5);
                 Mod.setField(FEAT, "entranceForTest", true);
                 Mod.call(cfg, "setMaxRerolls", 0);
@@ -184,6 +196,7 @@ final class HxMapCycler1118Cases {
                 });
                 c.check(c.onClient(mc -> Mod.cfg(CFG)) != cfg && (Integer) c.onClient(mc -> Mod.call(Mod.cfg(CFG), "getMaxRooms")) == 5,
                         "the old file (delay " + oldDelay + ") did not load");
+                c.check(!(Boolean) c.onClient(mc -> Mod.call(Mod.cfg(CFG), "isEnabledRaw")), "a saved ON loaded ON: it must load OFF");
                 bounds(c, 2, Integer.MAX_VALUE);
                 clearDelay(c);
                 long[] endsNanos = new long[1];
@@ -252,14 +265,14 @@ final class HxMapCycler1118Cases {
             bounds(c, 0, Integer.MAX_VALUE);
             cooldown(c, 60_000L);
 
-            // /roomcycle and the Cycle Keybind toggle the same state.
+            // /roomcycle and the card's one Toggle Keybind flip the same switch.
             newRun(c);
             type(c, "/roomcycle");
             c.waitUntil("/roomcycle started it", mc -> (Boolean) Mod.staticCall(FEAT, "isRunning"), 20);
-            Object off = c.onClient(mc -> Mod.staticCall("gui.ModuleKeybinds", "press", "MapCyclerRun"));
-            c.check(Boolean.FALSE.equals(off) && !running(c), "the Cycle Keybind did not stop it: " + off);
-            Object on = c.onClient(mc -> Mod.staticCall("gui.ModuleKeybinds", "press", "MapCyclerRun"));
-            c.check(Boolean.TRUE.equals(on) && running(c), "the Cycle Keybind did not start it: " + on);
+            Object off = c.onClient(mc -> Mod.staticCall("gui.ModuleKeybinds", "press", "MapCyclerTab"));
+            c.check(Boolean.FALSE.equals(off) && !running(c), "the toggle key did not stop it: " + off);
+            Object on = c.onClient(mc -> Mod.staticCall("gui.ModuleKeybinds", "press", "MapCyclerTab"));
+            c.check(Boolean.TRUE.equals(on) && running(c), "the toggle key did not start it: " + on);
             type(c, "/roomcycle");
             awaitStop(c, "Stopped.", 20);
 
@@ -319,6 +332,298 @@ final class HxMapCycler1118Cases {
                 Mod.setField("creationcooldown.CreationCooldownFeature", "endsAtMs", 0L);
                 Mod.call(cfg, "setEnabled", false);
             });
+            hub(c);
+        }
+    }
+
+    private static boolean enabledRaw(Session c) {
+        return c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(CFG), "isEnabledRaw"));
+    }
+
+    private static boolean savedOff(Session c) {
+        return c.onClient(mc -> {
+            try {
+                return java.nio.file.Files.readString((java.nio.file.Path) Mod.field(CFG, "CONFIG_PATH")).matches("(?s).*\"enabled\"\\s*:\\s*false.*");
+            } catch (java.io.IOException e) {
+                return false;
+            }
+        });
+    }
+
+    /** mapcycler-midrun-1209 (killer560 12-09: "I just started Map Cycler while mid-run, and it didn't instantly start a new run"):
+     *  a start inside a run that is already going is re-rolled, never judged (his log: "Found a map ... after 0 re-roll(s)"). */
+    private static void midRun(Session c) {
+        if (!Mod.isCheat()) {
+            c.note("SKIP: cheat-only feature");
+            return;
+        }
+        Object cfg = c.onClient(mc -> Mod.cfg(CFG));
+        dev.testkit.harness.WireCapture.describe = p -> p instanceof net.minecraft.network.protocol.game.ServerboundChatCommandPacket cp
+                ? "cmd:" + cp.command() : "-";
+        try {
+            run(c, () -> {
+                Mod.call(cfg, "setMaxRooms", 5);
+                Mod.call(cfg, "setMaxRerolls", 0);
+                Mod.setField(FEAT, "entranceForTest", true);
+            });
+            dungeon(c);
+            dev.testkit.harness.WireCapture.start();
+
+            // Mort's line was seen (the run began), a map reset since moved the generation, the map reads 4 rooms: a re-roll, not "Found".
+            c.hx().chat("[NPC] Mort: Here, I found this map when I first entered the dungeon.");
+            c.ctx().waitTicks(5);
+            run(c, () -> Mod.staticCall("livemap.LiveMapFeature", "newRun"));
+            bounds(c, 4, 4);
+            clearDelay(c);
+            cooldown(c, 0L);
+            start(c);
+            c.check(CMD.equals(awaitCommand(c, "joininstance", 60)), "a start in a begun run did not re-roll: " + c.commands());
+            c.check(!said(c).contains("Found a map") && running(c) && enabledRaw(c), "it judged the run it was in: '" + said(c) + "'");
+            run(c, () -> Mod.staticCall(FEAT, "setRunning", false));
+
+            // The sidebar clock reads time elapsed (no Mort line seen): the same.
+            newRun(c);
+            run(c, () -> Mod.setField("scorecalc.ScoreCalculatorFeature", "secondsElapsed", 42));
+            int before = sent(c);
+            clearDelay(c);
+            start(c);
+            c.waitUntil("a re-roll with the clock running", mc -> sent(c) > before, 60);
+            c.check(!said(c).contains("Found a map"), "it judged a run with Time Elapsed 42 s: '" + said(c) + "'");
+            run(c, () -> {
+                Mod.staticCall(FEAT, "setRunning", false);
+                Mod.setField("scorecalc.ScoreCalculatorFeature", "secondsElapsed", -1);
+            });
+
+            // Creation cooldown running: it waits for it, then re-rolls 1 s after, never judging the old map meanwhile.
+            newRun(c);
+            c.hx().chat("[NPC] Mort: Here, I found this map when I first entered the dungeon.");
+            c.ctx().waitTicks(3);
+            long endsAt = System.currentTimeMillis() + 3_000L;
+            run(c, () -> Mod.setField(CC, "endsAtMs", endsAt));
+            int before2 = sent(c);
+            clearDelay(c);
+            start(c);
+            quiet(c, 40, "before the creation cooldown ended");
+            c.check(!said(c).contains("Found a map"), "it judged the old map during the cooldown: '" + said(c) + "'");
+            c.waitUntil("the re-roll after the cooldown", mc -> sent(c) > before2, 100);
+            run(c, () -> Mod.staticCall(FEAT, "setRunning", false));
+
+            // A fresh run (new world, no Mort line, no clock) is still judged as before.
+            newRun(c);
+            cooldown(c, 60_000L);
+            int before3 = sent(c);
+            start(c);
+            awaitStop(c, "Found a map: 4", 40);
+            c.check(sent(c) == before3 && !enabledRaw(c) && savedOff(c), "a fresh map was re-rolled, or the switch stayed ON / unsaved after the find");
+
+            // Not in a dungeon: nothing is sent, it waits for one.
+            hub(c);
+            start(c);
+            quiet(c, 30, "outside a dungeon");
+            c.check(running(c), "it stopped outside a dungeon at once");
+            run(c, () -> Mod.staticCall(FEAT, "setRunning", false));
+        } finally {
+            dev.testkit.harness.WireCapture.stop();
+            dev.testkit.harness.WireCapture.describe = null;
+            run(c, () -> {
+                Mod.staticCall(FEAT, "setRunning", false);
+                Mod.setField(FEAT, "boundsForTest", null);
+                Mod.setField(FEAT, "entranceForTest", null);
+                Mod.setField("scorecalc.ScoreCalculatorFeature", "secondsElapsed", -1);
+                Mod.setField(CC, "endsAtMs", 0L);
+            });
+            hub(c);
+        }
+    }
+
+    /** mapcycler-single-toggle-autooff-1209: ON is cycling, a find turns it OFF and saves, OFF stops, the old run key is gone. */
+    private static void oneSwitch(Session c) {
+        if (!Mod.isCheat()) {
+            c.note("SKIP: cheat-only feature");
+            return;
+        }
+        Object cfg = c.onClient(mc -> Mod.cfg(CFG));
+        java.nio.file.Path binds = (java.nio.file.Path) Mod.field("gui.ModuleKeybinds", "CONFIG_PATH");
+        String oldBinds = null;
+        try {
+            oldBinds = java.nio.file.Files.exists(binds) ? java.nio.file.Files.readString(binds) : null;
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        try {
+            run(c, () -> {
+                Mod.call(cfg, "setMaxRooms", 5);
+                Mod.call(cfg, "setMaxRerolls", 0);
+                Mod.setField(FEAT, "entranceForTest", true);
+            });
+            dungeon(c);
+            // ON starts the cycle: a long map goes out as a re-roll with no run key and no running flag of its own.
+            bounds(c, 7, 9);
+            clearDelay(c);
+            cooldown(c, 0L);
+            int before = sent(c);
+            run(c, () -> Mod.call(cfg, "setEnabled", true));
+            c.check(running(c), "the switch ON did not start cycling");
+            c.waitUntil("a re-roll from the switch", mc -> sent(c) > before, 80);
+            // OFF by hand stops at once.
+            run(c, () -> Mod.call(cfg, "setEnabled", false));
+            c.check(!running(c) && !enabledRaw(c), "the switch OFF did not stop it");
+            quiet(c, 20, "after OFF");
+            // A found map turns the switch OFF and saves it.
+            newRun(c);
+            bounds(c, 3, 3);
+            run(c, () -> Mod.call(cfg, "setEnabled", true));
+            awaitStop(c, "Found a map: 3", 40);
+            c.check(!enabledRaw(c) && savedOff(c), "the find left the switch ON or unsaved");
+            // The old Cycle Keybind: a saved run key moves to the card's toggle key once; an existing toggle key wins.
+            run(c, () -> {
+                try {
+                    java.nio.file.Files.writeString(binds, "{\"binds\":{\"MapCyclerRun\":75}}");
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+                Mod.staticCall("gui.ModuleKeybinds", "load");
+            });
+            c.check((Integer) c.onClient(mc -> Mod.staticCall("gui.ModuleKeybinds", "get", "MapCyclerTab")) == 75
+                    && (Integer) c.onClient(mc -> Mod.staticCall("gui.ModuleKeybinds", "get", "MapCyclerRun"))
+                    == (Integer) c.onClient(mc -> Mod.staticCall("gui.ModuleKeybinds", "get", "NoSuchTab")),
+                    "the old Cycle Keybind did not move to the toggle key");
+            run(c, () -> {
+                try {
+                    java.nio.file.Files.writeString(binds, "{\"binds\":{\"MapCyclerRun\":75,\"MapCyclerTab\":76}}");
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+                Mod.staticCall("gui.ModuleKeybinds", "load");
+            });
+            c.check((Integer) c.onClient(mc -> Mod.staticCall("gui.ModuleKeybinds", "get", "MapCyclerTab")) == 76,
+                    "the old run key replaced an existing toggle key");
+        } finally {
+            String restore = oldBinds;
+            run(c, () -> {
+                try {
+                    if (restore == null) {
+                        java.nio.file.Files.deleteIfExists(binds);
+                    } else {
+                        java.nio.file.Files.writeString(binds, restore);
+                    }
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+                Mod.staticCall("gui.ModuleKeybinds", "load");
+                Mod.call(cfg, "setEnabled", false);
+                Mod.setField(FEAT, "boundsForTest", null);
+                Mod.setField(FEAT, "entranceForTest", null);
+                Mod.setField(CC, "endsAtMs", 0L);
+            });
+            hub(c);
+        }
+    }
+
+    private static ItemStack lored(net.minecraft.world.item.Item item, String name, String... lore) {
+        ItemStack s = new ItemStack(item);
+        s.set(DataComponents.CUSTOM_NAME, Component.literal(name));
+        List<Component> lines = new ArrayList<>();
+        for (String l : lore) {
+            lines.add(Component.literal(l));
+        }
+        s.set(DataComponents.LORE, new ItemLore(lines));
+        return s;
+    }
+
+    private static void openMenu(Session c, String title, int id) {
+        c.onClient(mc -> {
+            SimpleContainer box = new SimpleContainer(27);
+            box.setItem(11, lored(Items.LIME_STAINED_GLASS_PANE, "Undersized party!", "You should party up with 5 players for this instance!",
+                    "Your party: Solo", "", "Click to play anyway!"));
+            box.setItem(15, lored(Items.BARRIER, "Cancel", "Click to cancel"));
+            ChestMenu menu = ChestMenu.threeRows(id, mc.player.getInventory(), box);
+            mc.player.containerMenu = menu;
+            McCompat.setScreen(mc, new ContainerScreen(menu, mc.player.getInventory(), Component.literal(title)));
+            return null;
+        });
+    }
+
+    private static void closeMenu(Session c) {
+        c.onClient(mc -> {
+            McCompat.setScreen(mc, null);
+            return null;
+        });
+        c.ctx().waitTicks(3);
+    }
+
+    private static List<String> clicks() {
+        List<String> out = new ArrayList<>();
+        for (dev.testkit.harness.WireCapture.Sent w : dev.testkit.harness.WireCapture.snapshot()) {
+            if (w.text().startsWith("click:")) {
+                out.add(w.text());
+            }
+        }
+        return out;
+    }
+
+    /** mapcycler-undersized-party-click-1209 (killer560 12-09: "If it ever sees this, it just needs to click that button once"). */
+    private static void undersized(Session c) {
+        if (!Mod.isCheat()) {
+            c.note("SKIP: cheat-only feature");
+            return;
+        }
+        Object cfg = c.onClient(mc -> Mod.cfg(CFG));
+        dev.testkit.harness.WireCapture.describe = p -> p instanceof net.minecraft.network.protocol.game.ServerboundChatCommandPacket cp
+                ? "cmd:" + cp.command()
+                : p instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket k ? "click:" + k.slotNum() : "-";
+        try {
+            run(c, () -> {
+                Mod.call(cfg, "setMaxRooms", 5);
+                Mod.call(cfg, "setMaxRerolls", 0);
+                Mod.setField(FEAT, "entranceForTest", true);
+            });
+            dungeon(c);
+            dev.testkit.harness.WireCapture.start();
+
+            // Not cycling: his own manual join's screen is never clicked.
+            openMenu(c, "Undersized party!", 5);
+            c.ctx().waitTicks(30);
+            c.check(clicks().isEmpty(), "clicked with Map Cycler off: " + clicks());
+            closeMenu(c);
+
+            // Cycling: exactly one click, on the play anyway slot (11), never the barrier (15); no second one within 2 s.
+            bounds(c, 7, 9);
+            clearDelay(c);
+            cooldown(c, 60_000L);
+            start(c);
+            openMenu(c, "\u00a7aUndersized party!", 6);
+            c.waitUntil("the play anyway click", mc -> !clicks().isEmpty(), 40);
+            c.ctx().waitTicks(30);
+            c.check(clicks().equals(List.of("click:11")), "want exactly one click on slot 11, got " + clicks());
+            c.check(said(c) != null, "no state");
+            // The screen stays: one more try after 2 s, then a failure line, then nothing.
+            c.waitUntil("the second try", mc -> clicks().size() >= 2, 80);
+            c.ctx().waitTicks(100);
+            c.check(clicks().equals(List.of("click:11", "click:11")), "want two tries in all, got " + clicks());
+            c.check(said(c).contains("did not close"), "no failure line: '" + said(c) + "'");
+            closeMenu(c);
+
+            // Another title: untouched. A new undersized screen: one click again.
+            openMenu(c, "Sell", 7);
+            c.ctx().waitTicks(30);
+            c.check(clicks().size() == 2, "clicked a menu that is not Undersized party: " + clicks());
+            closeMenu(c);
+            openMenu(c, "Undersized party!", 8);
+            c.waitUntil("a click on the next screen", mc -> clicks().size() == 3, 40);
+            c.ctx().waitTicks(20);
+            c.check(clicks().size() == 3 && !clicks().contains("click:15"), "a second screen clicked wrong: " + clicks());
+            closeMenu(c);
+        } finally {
+            dev.testkit.harness.WireCapture.stop();
+            dev.testkit.harness.WireCapture.describe = null;
+            run(c, () -> {
+                Mod.staticCall(FEAT, "setRunning", false);
+                Mod.setField(FEAT, "boundsForTest", null);
+                Mod.setField(FEAT, "entranceForTest", null);
+                Mod.setField(CC, "endsAtMs", 0L);
+            });
+            closeMenu(c);
             hub(c);
         }
     }
