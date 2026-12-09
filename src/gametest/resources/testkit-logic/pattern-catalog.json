@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T11:19:35",
- "modSource": "lane-pfnostats-1208",
- "modGitSha": "c5986b44ea4d45d2536a0c031bef291ea8b8402a",
+ "generatedAt": "2026-12-09T11:28:20",
+ "modSource": "lane-ap3-s4-197-wait-terminal",
+ "modGitSha": "0b97c57cce66bb57699517f07f84c73bec0f377e",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
