@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T21:29:39",
- "modSource": "lane-show-mimic-room-default-off",
- "modGitSha": "97146949f0001b037e93826f00f1cb8de63cd8f4",
+ "generatedAt": "2026-12-08T21:49:58",
+ "modSource": "lane-zpewjitter-1208",
+ "modGitSha": "7a7e4f0789a05baf52bd4e40da040fd418a53110",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
