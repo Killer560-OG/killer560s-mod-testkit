@@ -519,7 +519,7 @@ public class JoinFingerprintTest implements FabricClientGameTest {
     }
 
     /** sign_update: id VarInt, BlockPos long, then (26.2) boolean front and four strings, or (26.3) four strings and the slot. */
-    private static String[] decodeSignUpdate(byte[] b) {
+    static String[] decodeSignUpdate(byte[] b) {
         int[] p = {0};
         readVarInt(b, p);
         p[0] += dev.testkit.compat.McPackets.signUpdateBytesBeforeLines();

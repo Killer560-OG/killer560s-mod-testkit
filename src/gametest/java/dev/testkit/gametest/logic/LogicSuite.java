@@ -73,6 +73,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1120-logic-magicfind-plus", MagicFindCases::plus);
         LogicCase.run(ctx, "1120-logic-maxor-respawn", MagicFindCases::maxorRespawn);
         LogicCase.run(ctx, "1118-logic-patchprep-6172091", PatchPrep6172091Cases::run);
+        LogicCase.run(ctx, "1208-logic-patchfix-6179435", PatchFix6179435Cases::run);
         DeadListenerCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1118-logic-deadlisteners-bar", DeadListenerCases::bar);
         // ---- Auto Report Bans (mod doc-ban-1101) - own block
@@ -183,6 +184,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1129-logic-trap-room-needed", TrapRoom1129Cases::needed);
         LogicCase.runOffClient(ctx, "1130-logic-ap-frontier", RoomPick1130Cases::frontier);
         LogicCase.runOffClient(ctx, "1130-logic-ap-puzzle-factor", RoomPick1130Cases::puzzleFactor);
+        LogicCase.runOffClient(ctx, "1208-logic-icepath-hitbox-config", IcePathHitbox1208Cases::config);
         LogicCase.runOffClient(ctx, "1129-logic-autopilot-score-overshoot", ScoreOvershoot1129Cases::overshoot);
         LogicCase.runOffClient(ctx, "1130-logic-ap-bloodany", BloodAny1130Cases::bloodAny);
         LogicCase.runOffClient(ctx, "1201-logic-acplay-insta", AcPlay1201Cases::insta);
@@ -240,6 +242,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1105-logic-mapq-infer-noquestion", MapInfer1105Cases::noQuestion);
         LogicCase.run(ctx, "1105-logic-mapq-predict-unsure", MapInfer1105Cases::predictUnsure);
         LogicCase.run(ctx, "1118-logic-mapclick-predicted", MapClick1118Cases::predicted);
+        LogicCase.run(ctx, "1208-logic-map-self-yaw", MapSpin1208Cases::selfYaw);
         LogicCase.run(ctx, "1106-maplabel-recenter", MapLabel1106Cases::recenter);
         LogicCase.run(ctx, "1122-logic-bloodrush-minirot", BloodRushMiniRot1122Cases::noRotation);
         LogicCase.run(ctx, "1202-logic-br-minimap-draw", BrMiniMap1202Cases::draw);
