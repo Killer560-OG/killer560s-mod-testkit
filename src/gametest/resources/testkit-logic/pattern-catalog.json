@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T18:48:57",
- "modSource": "lane-doorkeys-no-auto-color",
- "modGitSha": "d032dccc2cb11f022c05cecce589cc9d4cd181b4",
+ "generatedAt": "2026-12-08T19:08:39",
+ "modSource": "lane-map-duncan-door-missing",
+ "modGitSha": "cce2218e24ab2d78bc0287850761d770a3e72a05",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
