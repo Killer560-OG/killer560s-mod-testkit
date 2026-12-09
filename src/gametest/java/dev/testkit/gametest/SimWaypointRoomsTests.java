@@ -354,7 +354,7 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
         String nodeCls = "com.killer560.hub.autoroutes.RouteNode";
         Object cfg = ModUnderTest.config(CFG);
         Class<?> srcEnum = enumClass(CFG + "$RouteSource");
-        check("MINE_FIRST".equals(String.valueOf(ctx.computeOnClient(mc -> ModUnderTest.call(cfg, "getRouteSource", new Class<?>[0], new Object[0])))),
+        check("MINE_FIRST".equals(String.valueOf(ModUnderTest.call(cfg, "getRouteSource", new Class<?>[0], new Object[0]))),
                 "Route Source default is not Mine First");
         try {
             build(ctx, "Andesite");
