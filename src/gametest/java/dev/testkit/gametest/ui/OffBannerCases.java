@@ -42,6 +42,7 @@ final class OffBannerCases {
             for (Map.Entry<String, String> e : CARDS.entrySet()) {
                 card(c, e.getKey(), e.getValue());
             }
+            census(c);
         } finally {
             MasterSweepCases.restoreTree(root, files);
             c.onClient(mc -> {
@@ -150,6 +151,56 @@ final class OffBannerCases {
         }
         return new String[]{String.valueOf(master), String.valueOf(banners), String.valueOf(turnOn),
                 String.valueOf(dimmed), String.valueOf(own), String.valueOf(switches)};
+    }
+
+    /** Counts every tab by what the drawer does with its switch: one switch alone on its line (row dropped, banner
+     *  while off), one switch sharing its line (row kept), several switches (kept, banner only while all off), none. */
+    @SuppressWarnings("unchecked")
+    private static void census(UiCase c) {
+        String counts = c.onClient(mc -> {
+            ModScreenDriver d;
+            try {
+                MenuACases.open(mc);
+                d = new ModScreenDriver(mc);
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+            java.util.List<ModScreenDriver.Node> flat = new java.util.ArrayList<>();
+            ModScreenDriver.flatten(d.tree(), flat);
+            int dropped = 0, shared = 0, several = 0, none = 0;
+            java.util.List<String> sharedNames = new java.util.ArrayList<>();
+            for (ModScreenDriver.Node n : flat) {
+                try {
+                    java.util.List<AbstractWidget> built = (java.util.List<AbstractWidget>) Mod.call(n.tab(), "searchScanWidgets");
+                    java.util.List<?> parts = (java.util.List<?>) n.tab().getClass().getMethod("masterToggles", java.util.List.class).invoke(n.tab(), built);
+                    if (parts.isEmpty()) {
+                        none++;
+                    } else if (parts.size() > 1) {
+                        several++;
+                    } else {
+                        AbstractWidget m = (AbstractWidget) parts.get(0);
+                        boolean alone = true;
+                        for (AbstractWidget w : built) {
+                            if (w != m && w.getY() < m.getY() + m.getHeight() && m.getY() < w.getY() + w.getHeight()) {
+                                alone = false;
+                            }
+                        }
+                        if (alone) {
+                            dropped++;
+                        } else {
+                            shared++;
+                            sharedNames.add(n.path());
+                        }
+                    }
+                } catch (Throwable t) {
+                    none++;
+                }
+            }
+            return "tabs " + flat.size() + ": one switch dropped " + dropped + ", one switch sharing its line " + shared
+                    + " " + sharedNames + ", several switches kept " + several + ", no switch " + none;
+        });
+        c.note("census " + counts);
+        System.out.println("[1209-ui-off-banner] census " + counts);
     }
 
     private static void shot(UiCase c, String label) {
