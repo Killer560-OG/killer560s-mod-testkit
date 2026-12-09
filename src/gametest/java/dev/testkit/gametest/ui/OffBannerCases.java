@@ -1,0 +1,156 @@
+package dev.testkit.gametest.ui;
+
+import dev.testkit.compat.McCompat;
+import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.Report;
+
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.screens.Screen;
+
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Mod offbanner-1209 (killer560 12-09: a dimmed style with a banner instead of the switch row inside a card).
+ * <p>1209-ui-off-banner: in the real drawer of DVD (long, no early return), Auto Kick (rows hidden while off) and Dungeon
+ * Queue (several independent switches), OFF shows the "OFF: these settings do nothing" banner with a Turn on button and
+ * draws the card's rows dimmed; the card's own switch row is gone (the drawer's switch is it; Dungeon Queue keeps its
+ * three). Turn on switches the feature on and removes banner and dimming; the drawer's switch turns it off (banner back)
+ * and on again. Screenshots of each card off and on. Config files are restored byte for byte.
+ */
+final class OffBannerCases {
+
+    private OffBannerCases() {
+    }
+
+    private static final String BANNER = "OFF: these settings do nothing";
+
+    /** Tab -> its own switch row label (single master) or null (independent switches that stay in the card). */
+    private static final Map<String, String> CARDS = new java.util.LinkedHashMap<>();
+
+    static {
+        CARDS.put("DvdTab", "DVD");
+        CARDS.put("AutoKickTab", "Auto Kick");
+        CARDS.put("DungeonQueueTab", null);
+    }
+
+    static void offBanner(UiCase c) throws Exception {
+        Path root = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "root"));
+        Map<Path, byte[]> files = MasterSweepCases.snapshotTree(root);
+        try {
+            for (Map.Entry<String, String> e : CARDS.entrySet()) {
+                card(c, e.getKey(), e.getValue());
+            }
+        } finally {
+            MasterSweepCases.restoreTree(root, files);
+            c.onClient(mc -> {
+                Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
+                McCompat.setScreen(mc, null);
+                return null;
+            });
+        }
+    }
+
+    private static void card(UiCase c, String tabName, String ownSwitch) throws Exception {
+        String slug = tabName.replace("Tab", "").toLowerCase(java.util.Locale.ROOT);
+        // Start OFF.
+        c.onClient(mc -> {
+            Object tab = MenuACases.leaf(tabName);
+            for (int i = 0; i < 4 && Boolean.TRUE.equals(MenuACases.freshMaster(tab)); i++) {
+                Mod.staticCall("gui.FeatureCards", "toggle", tab, (Runnable) () -> { });
+            }
+            Screen s = MenuACases.open(mc);
+            Mod.call(s, "openFeature", tab);
+            return null;
+        });
+        c.ctx().waitTicks(3);
+        String[] off = c.onClient(mc -> state(mc.screen, ownSwitch));
+        c.note(tabName + " OFF: " + String.join(", ", off));
+        c.check("false".equals(off[0]), tabName + ": could not switch it off first");
+        c.check("1".equals(off[1]), tabName + " OFF: banner count " + off[1]);
+        c.check("1".equals(off[2]), tabName + " OFF: Turn on buttons " + off[2]);
+        c.check(Integer.parseInt(off[3]) >= ("DvdTab".equals(tabName) ? 5 : 1), tabName + " OFF: dimmed rows " + off[3]);
+        c.check("0".equals(off[4]), tabName + " OFF: its own switch row is still in the card");
+        if (ownSwitch == null) {
+            c.check(Integer.parseInt(off[5]) >= 2, tabName + " OFF: independent switches in the card " + off[5]);
+        }
+        shot(c, slug + "-off");
+
+        // Turn on.
+        String pressed = c.onClient(mc -> {
+            for (AbstractWidget w : MenuACases.paneRows(mc.screen)) {
+                if ("Turn on".equals(ModScreenDriver.label(w))) {
+                    Mod.call(w, "press");
+                    return "pressed";
+                }
+            }
+            return "no Turn on button";
+        });
+        c.ctx().waitTicks(3);
+        String[] on = c.onClient(mc -> state(mc.screen, ownSwitch));
+        c.note(tabName + " after Turn on (" + pressed + "): " + String.join(", ", on));
+        c.check("true".equals(on[0]), tabName + ": Turn on did not switch it on");
+        c.check("0".equals(on[1]) && "0".equals(on[2]) && "0".equals(on[3]), tabName + " ON: banner/button/dimmed " + on[1]
+                + "/" + on[2] + "/" + on[3]);
+        c.check("0".equals(on[4]), tabName + " ON: its own switch row is in the card");
+        shot(c, slug + "-on");
+
+        // The drawer's switch: off (banner back), then on (gone).
+        String[] viaDrawerOff = c.onClient(mc -> {
+            Mod.call(mc.screen, "pressDrawerMaster");
+            return state(mc.screen, ownSwitch);
+        });
+        c.check("false".equals(viaDrawerOff[0]) && "1".equals(viaDrawerOff[1]), tabName + " drawer switch OFF: "
+                + String.join(", ", viaDrawerOff));
+        String[] viaDrawerOn = c.onClient(mc -> {
+            Mod.call(mc.screen, "pressDrawerMaster");
+            return state(mc.screen, ownSwitch);
+        });
+        c.check("true".equals(viaDrawerOn[0]) && "0".equals(viaDrawerOn[1]) && "0".equals(viaDrawerOn[3]),
+                tabName + " drawer switch ON: " + String.join(", ", viaDrawerOn));
+        c.onClient(mc -> {
+            McCompat.setScreen(mc, null);
+            return null;
+        });
+    }
+
+    /** {feature on, banners, Turn on buttons, dimmed rows, own switch rows, switch rows}. Client thread. */
+    @SuppressWarnings("unchecked")
+    private static String[] state(Screen s, String ownSwitch) {
+        Object tab = Mod.field(s, "openFeature");
+        Boolean master = MenuACases.freshMaster(tab);
+        int banners = 0, turnOn = 0, own = 0, switches = 0;
+        for (AbstractWidget w : MenuACases.paneRows(s)) {
+            String l = ModScreenDriver.label(w);
+            if (w.getClass().getSimpleName().equals("PaintedPanel") && BANNER.equals(w.getMessage().getString())) {
+                banners++;
+            }
+            if ("Turn on".equals(l)) {
+                turnOn++;
+            }
+            if (w.getClass().getSimpleName().equals("SettingsButtonWidget") && (Boolean) Mod.call(w, "isSwitch")) {
+                switches++;
+                String row = w.getMessage().getString().replaceAll("§.", "");
+                int colon = row.indexOf(':');
+                if (ownSwitch != null && (colon < 0 ? row : row.substring(0, colon)).trim().equalsIgnoreCase(ownSwitch)) {
+                    own++;
+                }
+            }
+        }
+        Object pane = Mod.field(s, "contentPane");
+        int dimmed = 0;
+        try {
+            dimmed = pane == null ? 0 : ((Set<Object>) Mod.field(pane, "dimmed")).size();
+        } catch (Throwable t) {
+            dimmed = 0;
+        }
+        return new String[]{String.valueOf(master), String.valueOf(banners), String.valueOf(turnOn),
+                String.valueOf(dimmed), String.valueOf(own), String.valueOf(switches)};
+    }
+
+    private static void shot(UiCase c, String label) {
+        Path p = c.ctx().takeScreenshot(Report.fileName(c.name() + "-" + label));
+        Report.screenshot(c.name(), p);
+    }
+}
