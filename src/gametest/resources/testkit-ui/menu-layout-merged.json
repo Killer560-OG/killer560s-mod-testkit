@@ -26,7 +26,8 @@
     "gui.tab.MapCyclerTab": "Dungeons > Map Cycler",
     "gui.tab.ClearWitherDoorsTab": "Dungeons > Clear Wither Doors",
     "gui.tab.AutoI4Tab": "Dungeons > Auto i4",
-    "gui.tab.AutoLividTab": "Dungeons > Auto Livid"
+    "gui.tab.AutoLividTab": "Dungeons > Auto Livid",
+    "gui.tab.AutoArrowAlignTab": "Dungeons > Auto Arrow Align"
   },
   "newLeaves": {
     "gui.tab.RelicHelpersTab": "Dungeons > Relics",
@@ -1183,6 +1184,28 @@
     },
     {
       "owner": "Sharp Shooter (i4)",
+      "key": "cheat build - automation",
+      "variant": "cheat",
+      "gone": "i4split-1202: the Cheat Build - Automation header is gone, the cheat rows have their own tab"
+    },
+    {
+      "owner": "Arrow Align",
+      "key": "aura",
+      "variant": "cheat",
+      "to": "Auto Arrow Align",
+      "text": "Cheat build only. Clicks Arrow Align frames in range without you looking at them.",
+      "why": "i4split-1202 (killer560 2026-12-02): Trigger Bot and Aura moved out of Arrow Align into the cheat-only Auto Arrow Align tab"
+    },
+    {
+      "owner": "Arrow Align",
+      "key": "trigger bot",
+      "variant": "cheat",
+      "to": "Auto Arrow Align",
+      "text": "Clicks blood mobs and Arrow Align frames for you once your crosshair is on them (cheat build only).",
+      "why": "i4split-1202 (killer560 2026-12-02): Trigger Bot and Aura moved out of Arrow Align into the cheat-only Auto Arrow Align tab"
+    },
+    {
+      "owner": "Arrow Align",
       "key": "cheat build - automation",
       "variant": "cheat",
       "gone": "i4split-1202: the Cheat Build - Automation header is gone, the cheat rows have their own tab"
