@@ -41,7 +41,7 @@ final class EffectsSearchCases {
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
             "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry",
             "1205-modules-activities", "1205-modules-autohooks", "1206-modules-libdungeon", "1206-modules-libitems",
-            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2"};
+            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -854,9 +854,11 @@ final class EffectsSearchCases {
                 bad.append(" keepChunks");
             }
             for (String hook : List.of("onReset", "dungeonTick", "simFloor", "simRoomState", "realBlock")) {
-                if (!Mod.field(lm, hook).getClass().getName().contains("MapHooks")) bad.append(" ").append(hook).append("-not-legacy");
+                String set = Mod.field(lm, hook).getClass().getName();
+                if (!set.contains("MapHooks") && !set.contains("roomsim.SimModule")) bad.append(" ").append(hook).append("-not-legacy");
             }
-            if (!Mod.field("secrets.DummyLevers", "simRooms").getClass().getName().contains("MapHooks")) bad.append(" simRooms-not-legacy");
+            String levers = Mod.field("secrets.DummyLevers", "simRooms").getClass().getName();
+            if (!levers.contains("MapHooks") && !levers.contains("roomsim.SimModule")) bad.append(" simRooms-not-legacy");
             if (Mod.has("livemap.LiveMapFeature$LiveMapHudElement") || !Mod.has("livemap.LiveMapHudElement")) bad.append(" hud-class");
             Object hud = Mod.staticCall("hud.HudElementRegistry", "byId", "live_map");
             if (hud == null || !hud.getClass().getName().endsWith("livemap.LiveMapHudElement")) bad.append(" hud-registered:").append(hud);
@@ -864,6 +866,68 @@ final class EffectsSearchCases {
         });
         c.check(r.startsWith("ok"), "a room scanner hook does not answer as its feature does: " + r);
         c.note("libscanner: " + r);
+    }
+
+    /** 1206-modules-sim (mod sim-1206): the Dungeon Sim is its own module, loaded at its old boot place: present, its
+     *  hooks answer as the sim classes do (state, room state, run, keys, menu), the models it shares with Auto Clear, Auto
+     *  Superboom and AP3 (dashes, Superboom reach, P3 gates) give the sim's own numbers, the hooks it sets in the libraries
+     *  and core come from it, and its card, tooltips, blurb and command owners come from the module's menu.json. */
+    static void modulesSim(UiCase c) {
+        if (!Mod.has("roomsim.SimModule")) {
+            c.skipCase("the sim is not its own module (before sim-1206)");
+            return;
+        }
+        String r = c.onClient(mc -> {
+            StringBuilder bad = new StringBuilder();
+            final String h = "dungeon.SimHooks";
+            if (!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", "sim"))) bad.append(" not-present");
+            if (!Boolean.TRUE.equals(Mod.staticCall(h, "installed"))) bad.append(" hooks-not-installed");
+            String[][] same = {{"isActive", "roomsim.SimState", "isActive"}, {"isGeneratedFloor", "roomsim.SimState", "isGeneratedFloor"},
+                    {"runStarted", "roomsim.SimRun", "hasStarted"}, {"runArmed", "roomsim.SimRun", "isArmed"},
+                    {"keysHeld", "roomsim.SimDoors", "keysHeld"}, {"arrivalHolding", "roomsim.SimArrival", "holding"},
+                    {"mapHeldForTest", "roomsim.SimKeyRoom", "mapHeldForTest"}};
+            for (String[] s : same) {
+                if (!String.valueOf(Mod.staticCall(h, s[0])).equals(String.valueOf(Mod.staticCall(s[1], s[2])))) bad.append(" ").append(s[0]);
+            }
+            if (!Mod.staticCall(h, "canAct", mc).equals(Mod.staticCall("roomsim.SimState", "canAct", mc))) bad.append(" canAct");
+            if (!Mod.staticCall(h, "roomState", "Zz Room").equals(Mod.staticCall("roomsim.SimRoomState", "stateFor", "Zz Room"))) bad.append(" roomState");
+            if (!Mod.staticCall(h, "puzzleDy", "Zz Room").equals(Mod.staticCall("roomsim.SimRoomPuzzles", "dyFor", "Zz Room"))) bad.append(" puzzleDy");
+            if (!Mod.staticCall("secrets.DungeonState", "simActive").equals(Mod.staticCall("roomsim.SimState", "isActive"))) bad.append(" dungeonState");
+            net.minecraft.core.BlockPos gate = new net.minecraft.core.BlockPos(100, 120, 122);
+            if (!Mod.staticCall("dungeon.P3Gates", "near", gate, 1.5).equals(1) || !Mod.staticCall("bosssim.BossGates", "near", gate, 1.5).equals(1)) bad.append(" gates");
+            net.minecraft.core.BlockPos hit = new net.minecraft.core.BlockPos(10, 70, 10);
+            Object boom = Mod.staticCall("dungeon.DashModel", "boomPoint", hit, net.minecraft.core.Direction.UP);
+            if (!boom.equals(Mod.staticCall("roomsim.SimItems", "boomPoint", hit, net.minecraft.core.Direction.UP))
+                    || !Boolean.TRUE.equals(Mod.staticCall("dungeon.DashModel", "boomInReach", boom, hit.above(2)))
+                    || Boolean.TRUE.equals(Mod.staticCall("dungeon.DashModel", "boomInReach", boom, hit.above(5)))) bad.append(" boom");
+            if (mc.level != null && mc.player != null) {
+                Object a = Mod.staticCall("dungeon.DashModel", "dashTarget", mc.level, mc.player, 8.0);
+                Object b = Mod.staticCall("roomsim.SimAbilities", "dashTarget", mc.level, mc.player, 8.0);
+                if (!java.util.Objects.equals(a, b)) bad.append(" dash:").append(a).append("/").append(b);
+            }
+            for (Object[] f : new Object[][]{{"livemap.LiveMapFeature", "simFloor"}, {"livemap.LiveMapFeature", "simRoomState"},
+                    {"secrets.DummyLevers", "simRooms"}, {"secrets.DummyLevers", "simVersion"}, {"util.ServerCommands", "localServer"}}) {
+                String set = Mod.field((String) f[0], (String) f[1]).getClass().getName();
+                if (!set.contains("roomsim.SimModule")) bad.append(" ").append(f[1]).append(":").append(set);
+            }
+            int cards = 0;
+            for (Object t : (List<?>) Mod.staticCall("modules.Modules", "cards", "Dungeons")) {
+                if (t.getClass().getSimpleName().equals("SimSettingsTab")) cards++;
+            }
+            int leaves = 0;
+            for (Object t : (List<?>) Mod.staticCall("gui.ModScreen", "allLeaves")) {
+                if (t.getClass().getSimpleName().equals("SimSettingsTab")) leaves++;
+            }
+            if (cards != 1 || leaves != 1) bad.append(" cards:").append(cards).append("/").append(leaves);
+            String tip = String.valueOf(Mod.staticCall("modules.Modules", "tooltip", "sim armor"));
+            if (!tip.startsWith("Dungeon Sim: wear four pieces")) bad.append(" tooltip:").append(tip);
+            if (!"Sim charges, mobs, room keys.".equals(Mod.staticCall("modules.Modules", "blurb", "SimSettingsTab"))) bad.append(" blurb");
+            if (!"SimSettingsTab".equals(Mod.staticCall("modules.Modules", "commandOwner", "roomsim"))
+                    || !"SimSettingsTab".equals(Mod.staticCall("modules.Modules", "commandOwner", "bosssim"))) bad.append(" commands");
+            return bad.length() == 0 ? "ok sim module" : "BAD" + bad;
+        });
+        c.check(r.startsWith("ok"), "the sim module does not answer as the sim did: " + r);
+        c.note("sim: " + r);
     }
 
     /** 1206-modules-libsocial (mod libsocial-1206): the social library's hooks answer as their features do: the relay's
