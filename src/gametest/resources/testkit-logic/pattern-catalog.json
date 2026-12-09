@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T14:10:36",
- "modSource": "lane-milestone-1209",
- "modGitSha": "eace44b26e74f32d9919efad158d97796bd05335",
+ "generatedAt": "2026-12-09T14:28:56",
+ "modSource": "lane-boxlabels-1209",
+ "modGitSha": "908560e3a0b83d83ce58a52e779b74442effd99b",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
