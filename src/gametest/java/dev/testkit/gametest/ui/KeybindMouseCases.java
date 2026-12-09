@@ -33,8 +33,8 @@ import java.util.stream.Stream;
  *       ({@code isCapturingKey}) is a key row. The left click itself must not be bound. Then a REAL mouse button 4 click:
  *       the menu must stop listening, the row must read "Mouse 4", and a file under config/killer560 must have changed
  *       and hold -103 (KeyUtil's code for button 4). Every config file is restored after each drawer.</li>
- *   <li>1103-ui-keybind-mouse-game: Freelook's Toggle Keybind bound to Mouse 4 by a real click in its drawer, the menu
- *       closed, then a real Mouse 4 press in game turns Freelook on and a second one off.</li>
+ *   <li>1103-ui-keybind-mouse-game: Dark Mode's Toggle Keybind bound to Mouse 4 by a real click in its drawer, the menu
+ *       closed, then a real Mouse 4 press in game turns Dark Mode on and a second one off.</li>
  * </ul>
  */
 final class KeybindMouseCases {
@@ -183,12 +183,12 @@ final class KeybindMouseCases {
         Path root = configRoot();
         Map<Path, byte[]> original = snapshot(root);
         String kb = "gui.ModuleKeybinds";
-        Object cfg = c.onClient(mc -> Mod.cfg("freelook.FreelookConfig"));
+        Object cfg = c.onClient(mc -> Mod.cfg("darkmode.DarkModeConfig"));
         try {
-            Object leaf = c.onClient(mc -> MenuACases.leaf("FreelookTab"));
+            Object leaf = c.onClient(mc -> MenuACases.leaf("DarkModeTab"));
             c.onClient(mc -> {
                 Mod.call(cfg, "setEnabled", false);
-                Mod.staticCall(kb, "set", "FreelookTab", -1);
+                Mod.staticCall(kb, "set", "DarkModeTab", -1);
                 return null;
             });
             Row row = new Row("Toggle Keybind", 0);
@@ -197,7 +197,7 @@ final class KeybindMouseCases {
                 AbstractWidget w = reveal(s, row);
                 return w == null ? null : window(mc, s, w.getX() + w.getWidth() / 2.0, w.getY() + w.getHeight() / 2.0);
             });
-            c.check(at != null, "no Toggle Keybind row in the Freelook drawer");
+            c.check(at != null, "no Toggle Keybind row in the Dark Mode drawer");
             if (at == null) {
                 return;
             }
@@ -207,15 +207,15 @@ final class KeybindMouseCases {
             c.ticks(2);
             c.ctx().getInput().pressMouse(dev.testkit.compat.McKeys.mouse(MOUSE_4));
             c.ticks(2);
-            int code = c.onClient(mc -> (Integer) Mod.staticCall(kb, "get", "FreelookTab"));
+            int code = c.onClient(mc -> (Integer) Mod.staticCall(kb, "get", "DarkModeTab"));
             String label = c.onClient(mc -> labelOf(McCompat.screen(mc), row));
-            c.note("Freelook Toggle Keybind after a real Mouse 4 click: code " + code + ", row '" + label + "'");
+            c.note("Dark Mode Toggle Keybind after a real Mouse 4 click: code " + code + ", row '" + label + "'");
             c.check(code == -103, "the Toggle Keybind holds " + code + ", want -103 (Mouse 4)");
             c.onClient(mc -> {
                 Mod.staticCall(kb, "load");
                 return null;
             });
-            int reloaded = c.onClient(mc -> (Integer) Mod.staticCall(kb, "get", "FreelookTab"));
+            int reloaded = c.onClient(mc -> (Integer) Mod.staticCall(kb, "get", "DarkModeTab"));
             c.check(reloaded == -103, "Mouse 4 did not survive a reload from disk (" + reloaded + ")");
             c.onClient(mc -> {
                 McCompat.setScreen(mc, null);
@@ -232,9 +232,9 @@ final class KeybindMouseCases {
                 states[i] = c.onClient(mc -> (Boolean) Mod.call(cfg, "isEnabled"));
             }
             int t1 = c.onClient(mc -> (Integer) Mod.staticCall(kb, "toggles"));
-            c.note("Freelook after Mouse 4 press 1: " + states[0] + ", press 2: " + states[1] + "; toggles " + t0 + " -> " + t1);
+            c.note("Dark Mode after Mouse 4 press 1: " + states[0] + ", press 2: " + states[1] + "; toggles " + t0 + " -> " + t1);
             c.check(t1 - t0 == 2, "two real Mouse 4 presses toggled " + (t1 - t0) + " times");
-            c.check(states[0] && !states[1], "Mouse 4 did not turn Freelook on then off (" + states[0] + ", " + states[1] + ")");
+            c.check(states[0] && !states[1], "Mouse 4 did not turn Dark Mode on then off (" + states[0] + ", " + states[1] + ")");
         } finally {
             c.onClient(mc -> {
                 McCompat.setScreen(mc, null);
@@ -247,23 +247,23 @@ final class KeybindMouseCases {
     // ---- 1129 escape ----------------------------------------------------------------------------------------------
 
     /** killer560, 2026-11-29: Escape while a key row listens makes the bind "none", saves it and keeps the screen open.
-     *  Runs on a module keybind (Freelook's Toggle Keybind, ModuleKeybinds) and a per-setting row (Zoom Key, ZoomConfig). */
+     *  Runs on a module keybind (Dark Mode's Toggle Keybind, ModuleKeybinds) and a per-setting row (Zoom Key, ZoomConfig). */
     static void escape(UiCase c) throws Exception {
         Path root = configRoot();
         Map<Path, byte[]> original = snapshot(root);
         String kb = "gui.ModuleKeybinds";
         try {
-            Object freelook = c.onClient(mc -> MenuACases.leaf("FreelookTab"));
+            Object freelook = c.onClient(mc -> MenuACases.leaf("DarkModeTab"));
             Object zoom = c.onClient(mc -> MenuACases.leaf("ZoomTab"));
             Object zcfg = c.onClient(mc -> Mod.cfg("zoom.ZoomConfig"));
             c.onClient(mc -> {
                 Mod.call(zcfg, "setEnabled", true);
-                Mod.staticCall(kb, "set", "FreelookTab", -1);
+                Mod.staticCall(kb, "set", "DarkModeTab", -1);
                 Mod.call(zcfg, "setKeyCode", -1);
                 return null;
             });
-            escapeOne(c, freelook, new Row("Toggle Keybind", 0), "Freelook Toggle Keybind", GLFW_G,
-                    () -> (Integer) Mod.staticCall(kb, "get", "FreelookTab"),
+            escapeOne(c, freelook, new Row("Toggle Keybind", 0), "Dark Mode Toggle Keybind", GLFW_G,
+                    () -> (Integer) Mod.staticCall(kb, "get", "DarkModeTab"),
                     () -> Mod.staticCall(kb, "load"));
             escapeOne(c, zoom, new Row("Zoom Key", 0), "Zoom Key", GLFW_G,
                     () -> (Integer) Mod.call(Mod.cfg("zoom.ZoomConfig"), "getKeyCode"),
