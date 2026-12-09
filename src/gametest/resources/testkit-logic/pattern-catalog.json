@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T17:16:31",
- "modSource": "lane-autojoin-skyblock-once-per-connect",
- "modGitSha": "091528958684e77400857914f003139f8cd58ba1",
+ "generatedAt": "2026-12-09T17:29:27",
+ "modSource": "lane-predict-end-camp-into-blood-camp",
+ "modGitSha": "bc7c2574fdb3ab383b9e1ceaa9ba0882120debe7",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
