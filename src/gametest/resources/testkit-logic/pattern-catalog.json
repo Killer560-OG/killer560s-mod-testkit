@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T15:20:36",
- "modSource": "lane-maxoraggro-1209",
- "modGitSha": "226dda82525a32d86e6ea2d033824e691916ac08",
+ "generatedAt": "2026-12-09T15:40:57",
+ "modSource": "lane-arrowalign-tab-split-sections",
+ "modGitSha": "a6bdb756f8515a88d5b286e39aee7d5c11c52aa2",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
