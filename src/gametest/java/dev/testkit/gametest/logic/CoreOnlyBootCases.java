@@ -30,6 +30,8 @@ import java.util.List;
  * map's drawing, and the scanner works alone: a floor loaded as text is grouped into its rooms, with no scan consumer.
  * 1206-libmovement-only-boot (mod libmovement-1206): core, the dungeon library and the movement library
  * ({@code -Pmodules=lib-movement}) boot with none of the features that drive it, and its hooks answer with nothing running.
+ * 1206-libmarket-only-boot (mod libmarket-1206): the market library ({@code -Pmodules=lib-market}) boots with the AH,
+ * Bazaar, Croesus, scoreboard and Profile Viewer features left out, and its hooks give their neutral answers.
  */
 final class CoreOnlyBootCases {
 
@@ -39,6 +41,7 @@ final class CoreOnlyBootCases {
     static final String SOCIAL_NAME = "1206-libsocial-only-boot";
     static final String SCANNER_NAME = "1206-libscanner-only-boot";
     static final String MOVE_NAME = "1206-libmovement-only-boot";
+    static final String MARKET_NAME = "1206-libmarket-only-boot";
     private static final List<String> BAD = List.of("NoClassDefFoundError", "ClassNotFoundException: com.killer560",
             "MixinApplyError", "InvalidMixinException", "Mixin apply failed", "Could not execute entrypoint");
 
@@ -52,6 +55,7 @@ final class CoreOnlyBootCases {
         one(ctx, SOCIAL_NAME, "lib-social", "[core, lib-dungeon, lib-items, lib-social]");
         one(ctx, SCANNER_NAME, "lib-dungeon", "[core, lib-dungeon]");
         one(ctx, MOVE_NAME, "lib-movement", "[core, lib-dungeon, lib-movement]");
+        one(ctx, MARKET_NAME, "lib-market", "[core, lib-dungeon, lib-items, lib-social, lib-market]");
     }
 
     private static void one(ClientGameTestContext ctx, String name, String flag, String modules) {
@@ -143,6 +147,24 @@ final class CoreOnlyBootCases {
                     + " " + Mod.staticCall("livemap.autoclear.TeleportUtils", "hopRange")
                     + " " + Mod.staticCall("blink.BlinkCharge", "isActive"));
             c.eq("the movement library answers alone (owns, drives, dungeon server, hop range, charge)", "false false false 56.0 false", q);
+        }
+        if (modules.contains("lib-market")) {
+            for (String cls : List.of("auction/AuctionHouseApi", "auction/BazaarOrders", "auction/MarketHooks", "auction/ah/AhMarket",
+                    "scoreboard/ScoreboardExtraData", "croesus/DungeonChestValuer", "profileviewer/data/Networth", "pathfinding/ProfileTracker",
+                    "rngmeter/HypixelMarketPrices")) {
+                c.check("the jar has " + cls, mod.findPath("com/killer560/hub/" + cls + ".class").isPresent());
+            }
+            for (String cls : List.of("rngmeter/RngMeterEngine", "croesus/CroesusConfig", "scoreboard/ScoreboardEntry",
+                    "pricetooltip/PriceTooltipFeature", "pathfinding/FairySoulStore", "LegacyMarketHooks")) {
+                c.check("the jar has no " + cls, mod.findPath("com/killer560/hub/" + cls + ".class").isEmpty());
+            }
+            String q = ctx.computeOnClient(mc -> ((java.util.function.BooleanSupplier) Mod.field("auction.MarketHooks", "chestEssence")).getAsBoolean()
+                    + " " + ((java.util.function.BooleanSupplier) Mod.field("auction.MarketHooks", "chestSellOffer")).getAsBoolean()
+                    + " " + ((java.util.function.BooleanSupplier) Mod.field("auction.MarketHooks", "mayorShown")).getAsBoolean()
+                    + " " + ((java.util.function.Supplier<?>) Mod.field("auction.MarketHooks", "bitsRaw")).get()
+                    + " " + ((long[]) ((java.util.function.Supplier<?>) Mod.field("auction.MarketHooks", "powder")).get())[0]
+                    + " " + (Mod.field("rngmeter.HypixelMarketPrices", "SHARED") != null));
+            c.eq("the market library answers alone (essence, sell offer, mayor, bits, powder, shared feed)", "true false false null -1 true", q);
         }
         c.check("installed-modules.json says the jar is not full", !installed.get("full").getAsBoolean());
         c.eq("Modules.present(\"legacy\")", false, Mod.staticCall("modules.Modules", "present", "legacy"));
