@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T08:51:45",
- "modSource": "lane-kitcheck-rec-1209",
- "modGitSha": "02262382431fbb92e1efe72cf9cc2de8a1329aa3",
+ "generatedAt": "2026-12-09T09:14:18",
+ "modSource": "lane-freelook-cheat-only",
+ "modGitSha": "1f8abe5d70673bd4e44500148b224a0e55133cf6",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
