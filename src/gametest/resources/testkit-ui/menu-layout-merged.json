@@ -25,7 +25,9 @@
     "gui.tab.AutoClearTab": "Dungeons > Dungeons Autopilot",
     "gui.tab.MapCyclerTab": "Dungeons > Map Cycler",
     "gui.tab.ClearWitherDoorsTab": "Dungeons > Clear Wither Doors",
-    "gui.tab.AutoI4Tab": "Dungeons > Auto i4"
+    "gui.tab.AutoI4Tab": "Dungeons > Auto i4",
+    "gui.tab.AutoLividTab": "Dungeons > Auto Livid",
+    "gui.tab.AutoArrowAlignTab": "Dungeons > Auto Arrow Align"
   },
   "newLeaves": {
     "gui.tab.RelicHelpersTab": "Dungeons > Relics",
@@ -55,6 +57,7 @@
     "gui.tab.KickRejoinTab": "Misc > Kick Rejoin Timer",
     "gui.tab.CalculatorTab": "Misc > Calculator",
     "gui.tab.RemindersTab": "Misc > Reminders",
+    "gui.tab.ScreenshotCopyTab": "Misc > Screenshots",
     "gui.tab.WikiLookupTab": "Items > Wiki Lookup",
     "gui.tab.MentionAlertTab": "Chat > Chat Mention Alert",
     "gui.tab.PickupLogTab": "HUD > Item Pickup Log",
@@ -93,6 +96,7 @@
     "gui.tab.MiningGoldenGoblinTab": "Mining > General > Golden Goblin",
     "gui.tab.MiningDeployablesTab": "Mining > General > Deployables",
     "gui.tab.EnderNodesTab": "Misc > Ender Nodes",
+    "gui.tab.FingerprintScrambleTab": "Misc > Fingerprint Scramble",
     "gui.tab.MiningTitaniumTab": "Mining > Commissions and Mithril > Titanium Highlight",
     "gui.tab.MiningWrongArmorTab": "Mining > General > Wrong Armor Alert",
     "gui.tab.ArmorHudTab": "Items > Armor HUD",
@@ -102,11 +106,17 @@
     "gui.tab.LuckTab": "Misc > How Lucky Are You",
     "gui.tab.AutoSprintTab": "Misc > Auto Sprint",
     "gui.tab.DarkModeTab": "Misc > Dark Mode",
+    "gui.tab.FreecamTab": "Misc > Freecam",
     "gui.tab.SoundDisablerTab": "Misc > Sound Disabler",
     "gui.tab.CollectionTrackerTab": "Misc > Collection Tracker",
     "gui.tab.HarpHelperTab": "Items > Melody's Harp Helper"
   },
   "tooltips": [
+    {
+      "owner": "Screenshot Copy",
+      "key": "copy screenshots to clipboard",
+      "gone": "screenshot-own-setting-tab-1208: the card is Screenshots (Misc) with Screenshot Editor and Auto Copy Screenshots, each its own switch (killer560 2026-12-02)"
+    },
     {
       "owner": "Wither Dragons",
       "key": "king relics",
@@ -1181,6 +1191,28 @@
     },
     {
       "owner": "Sharp Shooter (i4)",
+      "key": "cheat build - automation",
+      "variant": "cheat",
+      "gone": "i4split-1202: the Cheat Build - Automation header is gone, the cheat rows have their own tab"
+    },
+    {
+      "owner": "Arrow Align",
+      "key": "aura",
+      "variant": "cheat",
+      "to": "Auto Arrow Align",
+      "text": "Cheat build only. Clicks Arrow Align frames in range without you looking at them.",
+      "why": "i4split-1202 (killer560 2026-12-02): Trigger Bot and Aura moved out of Arrow Align into the cheat-only Auto Arrow Align tab"
+    },
+    {
+      "owner": "Arrow Align",
+      "key": "trigger bot",
+      "variant": "cheat",
+      "to": "Auto Arrow Align",
+      "text": "Clicks blood mobs and Arrow Align frames for you once your crosshair is on them (cheat build only).",
+      "why": "i4split-1202 (killer560 2026-12-02): Trigger Bot and Aura moved out of Arrow Align into the cheat-only Auto Arrow Align tab"
+    },
+    {
+      "owner": "Arrow Align",
       "key": "cheat build - automation",
       "variant": "cheat",
       "gone": "i4split-1202: the Cheat Build - Automation header is gone, the cheat rows have their own tab"
