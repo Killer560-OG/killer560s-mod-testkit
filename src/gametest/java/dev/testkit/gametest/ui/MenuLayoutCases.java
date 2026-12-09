@@ -19,6 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -1008,7 +1009,7 @@ final class MenuLayoutCases {
         // The switches that start OFF since defoff-1104 are put ON for the walk: their rows hide while off, and the
         // fixtures were recorded with them on.
         try (AutoCloseable on = DefaultsOff1104Cases.allOn(c)) {
-            walk(c, d, tree, deny, out);
+            walk(c, d, tree, deny, out, null);
         } catch (Exception e) {
             throw new AssertionError(e);
         }
@@ -1016,7 +1017,7 @@ final class MenuLayoutCases {
     }
 
     private static void walk(UiCase c, ModScreenDriver d, List<ModScreenDriver.Node> tree, Deny deny,
-                             Map<String, Map<String, String>> out) {
+                             Map<String, Map<String, String>> out, java.util.function.Consumer<Row> sink) {
         for (int i = 0; i < tree.size(); i++) {
             ModScreenDriver.Node topNode = tree.get(i);
             // The accordion's header rows are cards since the Option A menu (mod menu-a): their hover text.
@@ -1034,6 +1035,9 @@ final class MenuLayoutCases {
                         for (Row r : rows(d, topNode.name())) {
                             if (!r.key().isEmpty()) {
                                 out.computeIfAbsent(r.owner(), x -> new TreeMap<>()).putIfAbsent(r.key(), r.tip());
+                                if (sink != null) {
+                                    sink.accept(r);
+                                }
                             }
                         }
                     } catch (Throwable t) {
@@ -1042,6 +1046,61 @@ final class MenuLayoutCases {
                     return null;
                 });
             }
+        }
+    }
+
+    // ---- 1209 -----------------------------------------------------------------------------------------------------
+
+    /** Rows that may show no hover text, with the reason: key (or "owner/key") -> why. Read from tooltip-allow.json. */
+    private static Map<String, String> tipAllow() {
+        Map<String, String> m = new HashMap<>();
+        for (Map.Entry<String, JsonElement> e : Deny.read("tooltip-allow.json").getAsJsonObject("keys").entrySet()) {
+            m.put(e.getKey(), e.getValue().getAsString());
+        }
+        return m;
+    }
+
+    /** Every control (not a plain text label) on every card shows a real hover description: not empty, not the label again. */
+    static void tooltipsAll(UiCase c, Deny deny) throws Exception {
+        String variant = Mod.isCheat() ? "cheat" : "legit";
+        Map<String, String> allow = tipAllow();
+        Map<String, String> bad = new TreeMap<>();
+        Set<String> seen = new HashSet<>();
+        int[] controls = {0};
+        try (AutoCloseable all = allTested(c)) {
+            ModScreenDriver d = driver(c);
+            List<ModScreenDriver.Node> tree = c.onClient(mc -> d.tree());
+            try (AutoCloseable on = DefaultsOff1104Cases.allOn(c)) {
+                walk(c, d, tree, deny, new TreeMap<>(), r -> {
+                    if (r.header() || !seen.add(r.owner() + " " + r.key())) {
+                        return;
+                    }
+                    controls[0]++;
+                    String tip = r.tip().strip();
+                    String why = tip.isEmpty() ? "no tooltip"
+                            : tip.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "")
+                            .equals(r.key().replaceAll("[^a-z0-9]", "")) ? "tooltip only repeats the label"
+                            : tip.length() < 20 ? "tooltip too short: " + tip : null;
+                    if (why != null && !allow.containsKey(r.key()) && !allow.containsKey(r.owner().toLowerCase(java.util.Locale.ROOT) + "/" + r.key())) {
+                        bad.put(r.owner() + " / " + r.key(), why);
+                    }
+                });
+            }
+            close(c, d);
+        }
+        Path file = Report.dir().resolve("tooltip-audit-" + variant + ".json");
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(bad), StandardCharsets.UTF_8);
+        c.check(controls[0] > 500, "the walk saw only " + controls[0] + " controls - the menu was not walked");
+        c.note(controls[0] + " controls walked, " + bad.size() + " without a real tooltip (list: " + file + ")");
+        int n = 0;
+        for (Map.Entry<String, String> e : bad.entrySet()) {
+            if (n++ < 60) {
+                c.problem("'" + e.getKey() + "': " + e.getValue());
+            }
+        }
+        if (bad.size() > 60) {
+            c.problem((bad.size() - 60) + " more rows without a tooltip; the full list is " + file);
         }
     }
 
