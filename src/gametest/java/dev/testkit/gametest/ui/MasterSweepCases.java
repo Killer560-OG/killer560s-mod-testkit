@@ -41,7 +41,8 @@ final class MasterSweepCases {
         PINNED.put("I4SensorsTab", new String[]{"Solver"});
         PINNED.put("AuctionHouseTab", new String[]{"Auction House Browser", "Listing Helper"});
         PINNED.put("AutoCorrectTab", new String[]{"Auto Correct Enabled", "Correct Commands"});
-        PINNED.put("ArrowAlignTab", new String[]{"Solver", "Prevent Misclicks", "Solve Time", "!Trigger Bot", "!Aura"});
+        PINNED.put("ArrowAlignTab", new String[]{"Solver", "Prevent Misclicks", "Solve Time"});
+        PINNED.put("AutoArrowAlignTab", new String[]{"!Trigger Bot", "!Aura"});
         PINNED.put("CosmeticsTab", new String[]{"Supporter Names", "Supporter Sizes", "Show Others' Trails",
                 "Show Others' Mobs", "My Name in F5"});
         PINNED.put("GifPlayerTab", new String[]{"GIFs", "Audio"});
