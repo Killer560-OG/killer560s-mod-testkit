@@ -69,6 +69,8 @@ public final class SimWaterReplan1209Tests {
         private BlockPos lastClicked;
         private int lastClickT = -100;
         private int timedClicks;
+        private int chestT = -1;
+        private int lastT;
 
         Live(String slots, Mistake mistake) {
             this.slots = slots;
@@ -100,12 +102,18 @@ public final class SimWaterReplan1209Tests {
         }
 
         @Override
+        boolean satisfied() {
+            return !autoOff() || chestT >= 0 && lastT >= chestT + 5;
+        }
+
+        @Override
         boolean autoOff() {
             return mistake != Mistake.NONE && mistake != Mistake.AUTOLATE;
         }
 
         @Override
         void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+            lastT = t;
             int[] m = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall(SOLVER, "modelCheckForTest"));
             if (m != null) model = m;
             int plans = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SOLVER, "planSerial"));
@@ -119,7 +127,14 @@ public final class SimWaterReplan1209Tests {
             }
             long opened = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getOpenedWaterTick"));
             if (opened != -1 && openedAt < 0) openedAt = t;
-            if (solvedAt >= 0) return;
+            if (solvedAt >= 0) {
+                if (autoOff() && chestT < 0) { // stand on Auto Water's chest spot, so Secret Aura can take the reward
+                    BlockPos chest = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(SIM, "rewardChestPos"));
+                    if (chest != null) SimPuzzleRoundTests.serverTeleport(ctx, chest.getX() + 0.5, chest.getY() + 2, chest.getZ() + 0.5);
+                    chestT = t;
+                }
+                return;
+            }
             if (mistake == Mistake.AUTOLATE) {
                 autoLate(ctx, t);
             } else if (autoOff()) {
