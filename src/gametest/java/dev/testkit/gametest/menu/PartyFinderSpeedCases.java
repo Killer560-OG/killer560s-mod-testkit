@@ -418,8 +418,7 @@ final class PartyFinderSpeedCases {
             List<String> out = new ArrayList<>();
             for (String name : NAMES) {
                 if (Mod.staticCall(API, "get", name) == null) {
-                    Object why = Mod.staticCall(API, "failureReason", name);
-                    out.add(name + (why == null ? "" : " (" + why + ")"));
+                    out.add(name);
                 }
             }
             return out;
