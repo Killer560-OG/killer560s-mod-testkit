@@ -320,6 +320,7 @@ final class SliderCases {
             Object cfg = Mod.cfg(f[0]);
             int old = (Integer) c.onClient(m -> Mod.call(cfg, getter));
             boolean oldHide = !map && (Boolean) c.onClient(m -> Mod.call(cfg, "getHidePlayersRaw"));
+            boolean oldOn = map && (Boolean) c.onClient(m -> Mod.call(cfg, "isEnabledRaw"));
             try {
                 c.onClient(m -> {
                     Mod.call(cfg, setter, 0);
@@ -362,6 +363,8 @@ final class SliderCases {
                     if (!map) {
                         Mod.call(cfg2, "setHidePlayers", true);
                         Mod.call(cfg2, "setObjectHiderEnabled", true);
+                    } else {
+                        Mod.call(cfg2, "setEnabled", true);
                     }
                     return null;
                 });
@@ -393,6 +396,8 @@ final class SliderCases {
                     Mod.call(now, setter, old);
                     if (!map) {
                         Mod.call(now, "setHidePlayers", oldHide);
+                    } else {
+                        Mod.call(now, "setEnabled", oldOn);
                     }
                     Mod.call(now, "save");
                     return null;
