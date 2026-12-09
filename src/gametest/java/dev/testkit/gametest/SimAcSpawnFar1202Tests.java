@@ -104,20 +104,7 @@ public class SimAcSpawnFar1202Tests implements FabricClientGameTest {
         loadout(ctx);
         // Every shut wither door open first: what this measures is the trip, not the keys (with them shut no room past the
         // first one is a far room he can go to, and only the Buttons key opened them for the rooms after it).
-        int opened = ctx.computeOnClient(mc -> {
-            int blood = (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "current"), "bloodDoor", new Class<?>[0],
-                    new Object[0]);
-            int n = 0;
-            for (int i = 0; i < 121; i++) {
-                if (i != blood && (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimDoors", "openDoorAtCell",
-                        new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, i})) {
-                    n++;
-                }
-            }
-            return n;
-        });
-        ctx.waitTicks(80);
-        println("wither doors opened: " + opened);
+        println("wither doors opened: " + SimAutoClearTests.openShutDoors(ctx));
         Vec3 home = ctx.computeOnClient(mc -> mc.player.position());
         int measured = 0;
         int noData = 0;
