@@ -805,7 +805,7 @@
       "owner": "General",
       "key": "auto join skyblock",
       "to": "Auto Join Skyblock",
-      "text": "Runs /skyblock each time you join Hypixel, unless you send a command first.",
+      "text": "Joins SkyBlock automatically once when you connect to Hypixel, unless you send a command first. Leaving SkyBlock afterwards does not rejoin it.",
       "why": "General is the Auto Join Skyblock card (menu-a); hover rewritten: d49e8398 2026-10-20 Menu text: missing hovers, one-sentence hovers, label spelling outside gui/"
     },
     {
