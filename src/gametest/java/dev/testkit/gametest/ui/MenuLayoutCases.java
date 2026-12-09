@@ -1071,7 +1071,10 @@ final class MenuLayoutCases {
             ModScreenDriver d = driver(c);
             List<ModScreenDriver.Node> tree = c.onClient(mc -> d.tree());
             java.util.function.Consumer<Row> check = r -> {
-                if (r.header() || !seen.add(r.owner() + " " + r.key())) {
+                int colon = r.label().indexOf(':');
+                String name = colon > 0 ? r.label().substring(0, colon).trim() : r.label().trim();
+                // Like the menu search: a long label or a sentence is a line of explanation, not a setting.
+                if (r.header() || name.length() > 48 || name.contains(". ") || !seen.add(r.owner() + " " + r.key())) {
                     return;
                 }
                 controls[0]++;
