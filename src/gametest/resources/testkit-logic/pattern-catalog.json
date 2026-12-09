@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T07:33:30",
- "modSource": "lane-mapdeath-1208",
- "modGitSha": "0f1e82fbaadab6c9e91a7d977f2bd5935a3a03f2",
+ "generatedAt": "2026-12-09T07:39:59",
+ "modSource": "lane-watcher-predict-end-camp",
+ "modGitSha": "097a4580b422b951bf5c6793c6ee6b61ebad8750",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
