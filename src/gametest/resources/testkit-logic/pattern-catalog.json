@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-08T22:27:28",
- "modSource": "lane-insta-clear-warning-races",
- "modGitSha": "6a1d0b43533a0d188720c669b61518a6c469d62b",
+ "generatedAt": "2026-12-08T22:39:47",
+ "modSource": "lane-arrow-align-split-search-split-1208",
+ "modGitSha": "dc827c236c120bc0934ed0ced41a043f4245ff87",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
