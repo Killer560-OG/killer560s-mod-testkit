@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T17:16:31",
- "modSource": "lane-autojoin-skyblock-once-per-connect",
- "modGitSha": "091528958684e77400857914f003139f8cd58ba1",
+ "generatedAt": "2026-12-09T17:30:35",
+ "modSource": "lane-cryptskull-1209",
+ "modGitSha": "65e839882322a036d7493e0a85b6348f9f99122f",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
