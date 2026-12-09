@@ -304,7 +304,7 @@ final class DocMiscCases {
     private static int hypixelShapes(UiCase c) {
         int rounds = 0;
         int failures = 0;
-        String[] names = {"Purse", "Bits", "Motes", "Copper", "Gems"};
+        String[] names = {"Purse", "Bits", "Motes", "Brass", "Gems"};
         for (String v : HYPIXEL_VALUES) {
             List<String> lines = List.of("Purse: §6" + v + " §e(+1,234)", "Bits: §b" + v, "Motes: §d" + v,
                     "Copper: §c" + v + " §7(+1,234)", "Gems: §a" + v);
