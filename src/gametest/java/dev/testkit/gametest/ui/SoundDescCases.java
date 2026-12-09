@@ -216,6 +216,9 @@ final class SoundDescCases {
                         if (MenuACases.category(tab) != MenuACases.category(MenuACases.leaves().get(0))) {
                             continue;
                         }
+                        if (!((java.util.List<?>) Mod.call(s, "cards")).contains(tab)) {
+                            continue;
+                        }
                         int[][] b = MenuACases.reveal(s, tab);
                         MenuACases.press(s, b[0][0] + b[0][2] / 3.0, b[0][1] + b[0][3] / 2.0);
                         opened[0]++;
