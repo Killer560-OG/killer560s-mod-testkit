@@ -1171,7 +1171,8 @@ final class DungeonB2Cases {
     @SuppressWarnings("unchecked")
     private static List<AbstractWidget> paneChildren(Screen s) {
         AbstractWidget pane = (AbstractWidget) R.get(s, "contentPane");
-        return pane == null ? List.of() : new ArrayList<>((Collection<AbstractWidget>) R.get(pane, "children"));
+        return pane == null ? List.of() : ModScreenDriver.withDrawerSwitch(s,
+                new ArrayList<>((Collection<AbstractWidget>) R.get(pane, "children")));
     }
 
     static List<String> labels(UiCase c, Screen s) {
