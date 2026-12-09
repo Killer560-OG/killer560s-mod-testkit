@@ -42,6 +42,7 @@ final class HxFeatC1108Cases {
         s.test("1109-reparty-settings", HxFeatC1108Cases::repartySettings);
         s.test("1108-reparty-moving", HxFeatC1108Cases::repartyMoving);
         s.test("1108-watcher-helper", HxFeatC1108Cases::watcherHelper);
+        s.test("1208-watcher-predict-end", HxFeatC1108Cases::watcherPredictEnd);
     }
 
     // ---- Puzzle HUD ---------------------------------------------------------------------------------------------------
@@ -528,5 +529,48 @@ final class HxFeatC1108Cases {
                 return t != null && t.contains("Vroom");
             }, 60);
         }
+    }
+
+    /** Predict End Camp Time: a 15-mob F7 camp (bar reads fed per kill) re-estimated on every kill; it narrows to the real end. */
+    private static void watcherPredictEnd(Session c) {
+        dungeon(c);
+        long t0 = 2_000_000L;
+        long speak = 16_000L;
+        long[] kills = {18000, 20300, 22900, 25100, 27800, 30000, 32600, 35100, 37300, 40100, 42400, 44900, 47600, 50000, 52700};
+        long done = 53_900L;
+        try (Settings set = new Settings(c).with(WH_CFG, "Enabled", true).with(WH_CFG, "PredictEnd", true)) {
+            run(c, () -> {
+                Mod.staticCall(WH, "onLine", "Starting in 1 second.", t0 - 1000L);
+                Mod.staticCall(WH, "onLine", "[BOSS] The Watcher: Ah, you've finally arrived.", t0);
+            });
+            long door = ((Number) c.onClient(mc -> Mod.staticCall(WH, "predictForTest", -1, 15, t0 + 1000L))).longValue();
+            c.check(door > t0 + speak, "no estimate from the door line: " + door);
+            run(c, () -> Mod.staticCall(WH, "onLine", "[BOSS] The Watcher: Let's see how you can handle this.", t0 + speak));
+            long[] err = new long[kills.length + 1];
+            long first = ((Number) c.onClient(mc -> Mod.staticCall(WH, "predictForTest", 15, 15, t0 + speak))).longValue();
+            err[0] = Math.abs(first - (t0 + done));
+            String text0 = c.onClient(mc -> (String) Mod.staticCall(WH, "predictTextForTest", t0 + speak));
+            c.check(text0.startsWith("Camp Ends: ~") && text0.contains("est."), "first estimate text: " + text0);
+            for (int i = 0; i < kills.length; i++) {
+                int left = 14 - i;
+                long now = t0 + kills[i];
+                long est = ((Number) c.onClient(mc -> Mod.staticCall(WH, "predictForTest", left, 15, now))).longValue();
+                err[i + 1] = Math.abs(est - (t0 + done));
+                if (i == 9) {
+                    String txt = c.onClient(mc -> (String) Mod.staticCall(WH, "predictTextForTest", now));
+                    c.check(txt.contains("est."), "mid-camp text: " + txt);
+                }
+            }
+            c.check(err[0] > 0, "the first estimate was exactly the end (nothing predicted): " + err[0]);
+            long late = Math.max(err[11], Math.max(err[12], err[13]));
+            c.check(late < err[0] || err[0] < 4000L, "the estimate did not tighten: first error " + err[0] + " ms, last kills " + late + " ms");
+            c.check(err[kills.length] <= 3000L, "estimate after the last kill is " + err[kills.length] + " ms from the real end");
+            c.check(err[3] <= 12_000L, "estimate after kill 3 is " + err[3] + " ms off");
+            run(c, () -> Mod.staticCall(WH, "onLine", "[BOSS] The Watcher: You have proven yourself. You may pass.", t0 + done));
+            String after = c.onClient(mc -> (String) Mod.staticCall(WH, "predictTextForTest", t0 + done));
+            c.check(after.isEmpty(), "prediction still shown after the camp ended: " + after);
+        }
+        // OFF (default): the HUD is not enabled in settings.
+        c.check(!((Boolean) c.onClient(mc -> Mod.call(Mod.cfg(WH_CFG), "isPredictEnd"))), "Predict End Camp Time is on by default");
     }
 }
