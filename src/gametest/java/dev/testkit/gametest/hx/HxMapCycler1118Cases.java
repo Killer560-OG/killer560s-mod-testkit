@@ -536,7 +536,7 @@ final class HxMapCycler1118Cases {
     private static void openMenu(Session c, String title, int id) {
         c.onClient(mc -> {
             SimpleContainer box = new SimpleContainer(27);
-            box.setItem(11, lored(Items.LIME_STAINED_GLASS_PANE, "Undersized party!", "You should party up with 5 players for this instance!",
+            box.setItem(11, lored(Items.EMERALD, "Undersized party!", "You should party up with 5 players for this instance!",
                     "Your party: Solo", "", "Click to play anyway!"));
             box.setItem(15, lored(Items.BARRIER, "Cancel", "Click to cancel"));
             ChestMenu menu = ChestMenu.threeRows(id, mc.player.getInventory(), box);
