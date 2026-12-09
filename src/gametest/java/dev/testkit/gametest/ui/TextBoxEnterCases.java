@@ -219,6 +219,10 @@ final class TextBoxEnterCases {
     private static boolean labeled(EditBox b, List<AbstractWidget> content) {
         int[] r = drawn(b);
         for (AbstractWidget w : content) {
+            if (w.getClass().getSimpleName().equals("PaintedPanel") && w.getX() <= r[0] && w.getY() <= r[1]
+                    && w.getX() + w.getWidth() >= r[0] + r[2] && w.getY() + w.getHeight() >= r[1] + r[3]) {
+                return true; // Profiles' "New profile" card paints its own title and hint around the box
+            }
             if (!(w instanceof net.minecraft.client.gui.components.StringWidget) || w.getMessage().getString().isBlank()) {
                 continue;
             }
