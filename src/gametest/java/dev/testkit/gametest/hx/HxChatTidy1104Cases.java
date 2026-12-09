@@ -31,6 +31,7 @@ final class HxChatTidy1104Cases {
         s.test("1104-chattidy-sacks", HxChatTidy1104Cases::sacks);
         s.test("1104-chattidy-looted", HxChatTidy1104Cases::looted);
         s.test("1104-chattidy-treasure", HxChatTidy1104Cases::treasure);
+        s.test("1209-chattidy-unknowncmd", HxChatTidy1104Cases::unknownCommand);
     }
 
     @SuppressWarnings("unchecked")
@@ -157,6 +158,27 @@ final class HxChatTidy1104Cases {
             c.check(shown(c, "[VIP] Bob: " + line), "ON: a player's copy was hidden: " + lines(c));
         });
         withSwitch(c, "HideAlreadyLooted", false, () -> {
+            long h0 = hiddenCount(c);
+            say(c, "§c" + line);
+            c.check(hiddenCount(c) == h0 && shown(c, line), "OFF: the line was hidden: " + lines(c));
+        });
+    }
+
+    private static void unknownCommand(Session c) {
+        hub(c);
+        skyblock(c);
+        String line = "Unknown command. Type \"/help\" for help. ('kc msg hi')";
+        withSwitch(c, "HideUnknownCommand", true, () -> {
+            long h0 = hiddenCount(c);
+            say(c, "§c" + line);
+            c.check(hiddenCount(c) - h0 == 1, "ON: the mod hid " + (hiddenCount(c) - h0) + " of the unknown command line");
+            c.check(!shown(c, line), "ON: the line is in the chat window: " + lines(c));
+            say(c, "§7[VIP] Bob§f: " + line);
+            c.check(shown(c, "[VIP] Bob: " + line), "ON: a player's copy was hidden: " + lines(c));
+            say(c, "§cUnknown command.");
+            c.check(shown(c, "Unknown command."), "ON: a different Unknown command line was hidden: " + lines(c));
+        });
+        withSwitch(c, "HideUnknownCommand", false, () -> {
             long h0 = hiddenCount(c);
             say(c, "§c" + line);
             c.check(hiddenCount(c) == h0 && shown(c, line), "OFF: the line was hidden: " + lines(c));
