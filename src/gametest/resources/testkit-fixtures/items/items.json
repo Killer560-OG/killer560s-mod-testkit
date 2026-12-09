@@ -75,9 +75,9 @@
     "payload": {
       "stack": "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,tuned_transmission:3}]"
     },
-    "source": {"file": "src/main/java/com/killer560/hub/pathfinding/EtherwarpHopper.java", "line": 60, "anchor": "57.0 + tag.getIntOr(\"tuned_transmission\", 0)"},
+    "source": {"file": "src/main/java/com/killer560/hub/etherwarpoverlay/EtherwarpOverlayFeature.java", "line": 154, "anchor": "57.0 + etherData.getIntOr(\"tuned_transmission\", 0)"},
     "verifiedBy": "regex",
-    "notes": "Etherwarp range 57 + tuned_transmission (EtherwarpHopper.range :86; etherwarpoverlay/EtherwarpOverlayFeature.java:117) for an ethermerge item: 60."
+    "notes": "Etherwarp range 57 + tuned_transmission (EtherwarpHopper.range via TeleportUtils.etherRange; etherwarpoverlay/EtherwarpOverlayFeature.java:154) for an ethermerge item: 60."
   },
   {
     "id": "items.hyperion-protected-uuid",
