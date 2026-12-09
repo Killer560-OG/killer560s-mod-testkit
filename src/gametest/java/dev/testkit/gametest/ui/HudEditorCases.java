@@ -403,14 +403,12 @@ final class HudEditorCases {
             // ---- vitality on the action bar -------------------------------------------------------------------------
             actionBar(c, "§c1,000/1,000     §a250 Defense     §c117/117");
             waitFor(c, "the stat line to be read", () -> ((Number) R.getStatic(feature, "healthCur")).longValue() == 1000);
-            long otherCur = c.onClient(mc -> ((Number) R.getStatic(feature, "otherCur")).longValue());
             long vit = hasVitality ? c.onClient(mc -> ((Number) R.getStatic(feature, "vitalityCur")).longValue()) : -2;
             long vitMax = hasVitality ? c.onClient(mc -> ((Number) R.getStatic(feature, "vitalityMax")).longValue()) : -2;
-            c.note("vitality line: vitality " + vit + "/" + vitMax + ", Other " + otherCur + (hasVitality ? ""
+            c.note("vitality line: vitality " + vit + "/" + vitMax + (hasVitality ? ""
                     : " (this jar has no vitality reading)"));
             expect(c, vit == 117 && vitMax == 117, "Vitality was not read from '117/117' + U+E028 (got " + vit + "/" + vitMax
                     + ")");
-            expect(c, otherCur == -1, "the vitality segment went into Other (" + otherCur + ")");
             List<String> vbar = drawnText(c, "statbar_vitality");
             List<String> vtext = drawnText(c, "stattext_vitality");
             c.note("Vitality Bar draws " + vbar + ", Vitality Text draws " + vtext);
@@ -418,17 +416,12 @@ final class HudEditorCases {
                     "the Vitality Bar does not show 117/117: " + vbar);
             expect(c, vtext != null && vtext.stream().anyMatch(x -> x.contains("117/117")),
                     "the Vitality Text does not show 117/117: " + vtext);
-            List<String> obar = drawnText(c, "statbar_other");
-            expect(c, obar != null && obar.isEmpty(), "the Other Resource Bar drew " + obar + " for a vitality line");
-
             // Vitality and another resource on one line: each to its own.
             actionBar(c, "§c900/1,000     §c80/117     §d50/60");
             waitFor(c, "the second stat line", () -> ((Number) R.getStatic(feature, "healthCur")).longValue() == 900);
-            long o2 = c.onClient(mc -> ((Number) R.getStatic(feature, "otherCur")).longValue());
             long v2 = hasVitality ? c.onClient(mc -> ((Number) R.getStatic(feature, "vitalityCur")).longValue()) : -2;
-            c.note("vitality + other line: vitality " + v2 + ", Other " + o2);
-            expect(c, v2 == 80 && o2 == 50, "with vitality and another resource: vitality " + v2 + " (want 80), Other "
-                    + o2 + " (want 50)");
+            c.note("vitality + other line: vitality " + v2);
+            expect(c, v2 == 80, "with vitality and another resource: vitality " + v2 + " (want 80)");
 
             // ---- XP -------------------------------------------------------------------------------------------------
             serverPlayer(c, sp -> {
@@ -459,7 +452,7 @@ final class HudEditorCases {
             migration(c);
         } finally {
             c.onClient(mc -> {
-                for (String f : new String[]{"healthCur", "healthMax", "manaCur", "manaMax", "otherCur", "otherMax",
+                for (String f : new String[]{"healthCur", "healthMax", "manaCur", "manaMax",
                         "vitalityCur", "vitalityMax", "defenceValue", "overflowMana"}) {
                     if (hasField(feature, f)) {
                         R.setStatic(feature, f, -1L);
@@ -492,7 +485,7 @@ final class HudEditorCases {
             Mod.staticCall(PS, "load");
             Object ps = Mod.cfg(PS);
             for (String r : new String[]{"HEALTH_BAR", "MANA_BAR", "HEALTH_TEXT", "MANA_TEXT", "DEFENCE_TEXT",
-                    "DEFENCE_BAR", "OTHER_TEXT"}) {
+                    "DEFENCE_BAR", "XP_TEXT"}) {
                 out.put(r, Mod.call(ps, "isReadoutOn", Mod.enumValue(READOUT, r)));
             }
             Object hud = Mod.cfg(HUD);
@@ -511,7 +504,7 @@ final class HudEditorCases {
         for (String r : new String[]{"HEALTH_BAR", "MANA_BAR", "HEALTH_TEXT", "MANA_TEXT", "DEFENCE_TEXT"}) {
             expect(c, Boolean.TRUE.equals(got.get(r)), "old Classic Display config: " + r + " was not switched on");
         }
-        expect(c, Boolean.FALSE.equals(got.get("DEFENCE_BAR")) && Boolean.FALSE.equals(got.get("OTHER_TEXT")),
+        expect(c, Boolean.FALSE.equals(got.get("DEFENCE_BAR")) && Boolean.FALSE.equals(got.get("XP_TEXT")),
                 "old Classic Display config switched on a readout Classic Display never drew");
         expect(c, hp[0] == 120 && hp[1] == 90 && Math.abs(((Number) got.get("healthBarScale")).floatValue() - 1.5f) < 1e-4,
                 "the Health Bar did not take Classic Display's place (" + hp[0] + "," + hp[1] + " x"
@@ -588,7 +581,7 @@ final class HudEditorCases {
     }
 
     /** The text runs {@code id}'s render() draws in game (no screen open), or null if it is not registered. */
-    private static List<String> drawnText(UiCase c, String id) {
+    static List<String> drawnText(UiCase c, String id) {
         return c.onClient(mc -> {
             Object e = Mod.staticCall("hud.HudElementRegistry", "byId", id);
             if (e == null) {
