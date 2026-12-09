@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T17:45:32",
- "modSource": "lane-cryptskull-1209",
- "modGitSha": "b0559ba9390ce51bb16745ab5c626392cecc2d2e",
+ "generatedAt": "2026-12-09T17:58:18",
+ "modSource": "lane-pffull-1209",
+ "modGitSha": "b2e5ba2e83217b517f3b78dc0cae4d8e817b860d",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
