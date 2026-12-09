@@ -170,18 +170,18 @@ final class HxKitCheck1124Cases {
                 return null;
             });
             party(c, "Mage", "Mage");
-            countdown(c, 5, true, "run 1");
+            countdown(c, 1, true, "run 1");
             String n = notes(c);
             c.check(n != null && n.contains("Mage is a duplicate: HxMateA and HxMateB") && !n.contains("changed"), "run 1 notes were '" + n + "'");
             party(c, "Mage", "Mage");
-            countdown(c, 5, true, "run 2 (same duplicate)");
+            countdown(c, 1, true, "run 2 (same duplicate)");
             c.check(notes(c) == null, "the same duplicate warned again: '" + notes(c) + "'");
             party(c, "Healer", "Mage");
-            countdown(c, 5, true, "run 3 (class change)");
+            countdown(c, 1, true, "run 3 (class change)");
             n = notes(c);
             c.check(n != null && n.contains("HxMateA changed class: Mage -> Healer") && !n.contains("duplicate"), "run 3 notes were '" + n + "'");
             party(c, "Mage", "Mage");
-            countdown(c, 5, true, "run 4 (a new duplicate)");
+            countdown(c, 1, true, "run 4 (a new duplicate)");
             n = notes(c);
             c.check(n != null && n.contains("HxMateA changed class: Healer -> Mage") && n.contains("Mage is a duplicate"), "run 4 notes were '" + n + "'");
             // A custom Leap Order: duplicates are expected, nothing is said; a class change still is.
@@ -192,10 +192,10 @@ final class HxKitCheck1124Cases {
             });
             try {
                 party(c, "Berserk", "Berserk");
-                countdown(c, 5, true, "run 5 (custom order, duplicate)");
+                countdown(c, 1, true, "run 5 (custom order, duplicate)");
                 c.check(notes(c) == null, "a duplicate was reported under a custom Leap Order: '" + notes(c) + "'");
                 party(c, "Healer", "Berserk");
-                countdown(c, 5, true, "run 6 (custom order, class change)");
+                countdown(c, 1, true, "run 6 (custom order, class change)");
                 n = notes(c);
                 c.check(n != null && n.contains("HxMateA changed class: Berserker -> Healer"), "run 6 notes were '" + n + "'");
             } finally {
