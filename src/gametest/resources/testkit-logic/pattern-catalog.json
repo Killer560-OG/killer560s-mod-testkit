@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T15:40:57",
- "modSource": "lane-arrowalign-tab-split-sections",
- "modGitSha": "a6bdb756f8515a88d5b286e39aee7d5c11c52aa2",
+ "generatedAt": "2026-12-09T15:49:50",
+ "modSource": "lane-tipaudit-1209",
+ "modGitSha": "f61a7fb0115bd1e1b441cf74d2313cd9068a73a5",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
