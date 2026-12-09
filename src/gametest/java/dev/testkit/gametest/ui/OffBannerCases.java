@@ -60,12 +60,15 @@ final class OffBannerCases {
             for (int i = 0; i < 4 && Boolean.TRUE.equals(MenuACases.freshMaster(tab)); i++) {
                 Mod.staticCall("gui.FeatureCards", "toggle", tab, (Runnable) () -> { });
             }
-            Screen s = MenuACases.open(mc);
-            Mod.call(s, "openFeature", tab);
+            try {
+                Mod.call(MenuACases.open(mc), "openFeature", tab);
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
             return null;
         });
         c.ctx().waitTicks(3);
-        String[] off = c.onClient(mc -> state(mc.screen, ownSwitch));
+        String[] off = c.onClient(mc -> state(McCompat.screen(mc), ownSwitch));
         c.note(tabName + " OFF: " + String.join(", ", off));
         c.check("false".equals(off[0]), tabName + ": could not switch it off first");
         c.check("1".equals(off[1]), tabName + " OFF: banner count " + off[1]);
@@ -79,7 +82,7 @@ final class OffBannerCases {
 
         // Turn on.
         String pressed = c.onClient(mc -> {
-            for (AbstractWidget w : MenuACases.paneRows(mc.screen)) {
+            for (AbstractWidget w : MenuACases.paneRows(McCompat.screen(mc))) {
                 if ("Turn on".equals(ModScreenDriver.label(w))) {
                     Mod.call(w, "press");
                     return "pressed";
@@ -88,7 +91,7 @@ final class OffBannerCases {
             return "no Turn on button";
         });
         c.ctx().waitTicks(3);
-        String[] on = c.onClient(mc -> state(mc.screen, ownSwitch));
+        String[] on = c.onClient(mc -> state(McCompat.screen(mc), ownSwitch));
         c.note(tabName + " after Turn on (" + pressed + "): " + String.join(", ", on));
         c.check("true".equals(on[0]), tabName + ": Turn on did not switch it on");
         c.check("0".equals(on[1]) && "0".equals(on[2]) && "0".equals(on[3]), tabName + " ON: banner/button/dimmed " + on[1]
@@ -98,14 +101,14 @@ final class OffBannerCases {
 
         // The drawer's switch: off (banner back), then on (gone).
         String[] viaDrawerOff = c.onClient(mc -> {
-            Mod.call(mc.screen, "pressDrawerMaster");
-            return state(mc.screen, ownSwitch);
+            Mod.call(McCompat.screen(mc), "pressDrawerMaster");
+            return state(McCompat.screen(mc), ownSwitch);
         });
         c.check("false".equals(viaDrawerOff[0]) && "1".equals(viaDrawerOff[1]), tabName + " drawer switch OFF: "
                 + String.join(", ", viaDrawerOff));
         String[] viaDrawerOn = c.onClient(mc -> {
-            Mod.call(mc.screen, "pressDrawerMaster");
-            return state(mc.screen, ownSwitch);
+            Mod.call(McCompat.screen(mc), "pressDrawerMaster");
+            return state(McCompat.screen(mc), ownSwitch);
         });
         c.check("true".equals(viaDrawerOn[0]) && "0".equals(viaDrawerOn[1]) && "0".equals(viaDrawerOn[3]),
                 tabName + " drawer switch ON: " + String.join(", ", viaDrawerOn));
