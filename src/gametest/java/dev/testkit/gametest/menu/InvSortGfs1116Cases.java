@@ -118,7 +118,7 @@ final class InvSortGfs1116Cases {
             c.hx().give(8, "minecraft:nether_star[custom_data={id:\"SKYBLOCK_MENU\"}]");
             c.waitUntil("the emerald", mc -> mc.player.getInventory().getItem(0).is(Items.EMERALD)
                     && mc.player.getInventory().getItem(8).is(Items.NETHER_STAR), 60);
-            String key = c.onClient(mc -> (String) Mod.staticCall("storageoverlay.StorageOverlayFeature", "storageKeyForTitle",
+            String key = c.onClient(mc -> (String) Mod.staticCall(Mod.storagePages(), "storageKeyForTitle",
                     "Ender Chest (1/9)"));
             c.ctx().runOnClient(mc -> {
                 List<ItemStack> page = new ArrayList<>();
