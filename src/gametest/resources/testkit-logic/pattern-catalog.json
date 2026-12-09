@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T09:50:32",
- "modSource": "lane-trajectories-line-style-accuracy",
- "modGitSha": "ae26b7da33c78902bbce69d494e29a718b4e5552",
+ "generatedAt": "2026-12-09T09:58:28",
+ "modSource": "lane-cbeams-1208",
+ "modGitSha": "b6f796296613d4250b7395a91d3a9b2d765a68e7",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
