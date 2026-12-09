@@ -104,6 +104,7 @@
 			"dev.testkit.gametest.SimPuzzleResetTests",
 			"dev.testkit.gametest.SimMapTests",
 			"dev.testkit.gametest.SimMapMimicTests",
+			"dev.testkit.gametest.MapMimicDefaultTests",
 			"dev.testkit.gametest.SimMapWarpTests",
 			"dev.testkit.gametest.SimAutoSecretTests",
 			"dev.testkit.gametest.SimQuizCooldownTests",
