@@ -64,6 +64,7 @@ final class DocPuzzleCases {
         s.test("1101-pz-quiz", DocPuzzleCases::quiz);
         s.test("1108-pz-quiz-boss", DocPuzzleCases::quizBoss);
         s.test("1108-wither-dying", DocPuzzleCases::witherDying);
+        s.test("1208-wither-death-line", DocPuzzleCases::witherDeathLine);
         s.test("1108-magebeam-fade-together", DocPuzzleCases::mageBeamTogether);
         s.test("1101-pz-ttt", DocPuzzleCases::ticTacToe);
         s.test("1101-pz-beams", DocPuzzleCases::beams);
@@ -1332,6 +1333,43 @@ final class DocPuzzleCases {
             c.check(!dying, "a wither at 0 hp still counts as a real boss wither, so its highlight stays");
         } finally {
             c.server().command("kill @e[tag=wd1108]");
+        }
+    }
+
+    /** Hypixel can leave a dead boss wither at 1 hp: its death line drops the highlight at once, 1 hp without one keeps it. */
+    static void witherDeathLine(Session c) throws Exception {
+        String esp = "cheatutils.WitherEspFeature";
+        try {
+            c.server().sync(20);
+            c.server().command("execute at @p run summon wither ~ ~6 ~ {Tags:[\"wd1208\"],NoAI:1b,Silent:1b,Invul:0,PersistenceRequired:1b}");
+            // The dying wither of 1108-wither-dying can still be on the client: take the live one.
+            c.waitUntil("the client to have the wither", mc -> !mc.level.getEntitiesOfClass(
+                    net.minecraft.world.entity.boss.wither.WitherBoss.class,
+                    mc.player.getBoundingBox().inflate(20), w -> w.deathTime == 0 && !w.isRemoved()).isEmpty(), 200);
+            java.util.function.Function<String, Boolean> real = line -> c.onClient(mc -> {
+                if (line != null) {
+                    Mod.staticCall(esp, "onChat", line);
+                }
+                net.minecraft.world.entity.boss.wither.WitherBoss w = mc.level.getEntitiesOfClass(
+                        net.minecraft.world.entity.boss.wither.WitherBoss.class,
+                        mc.player.getBoundingBox().inflate(20), x -> x.deathTime == 0 && !x.isRemoved()).get(0);
+                w.setHealth(1f);
+                c.note("wither: removed=" + w.isRemoved() + " invisible=" + w.isInvisible() + " invul=" + w.getInvulnerableTicks()
+                        + " hp=" + w.getHealth() + " dying=" + w.isDeadOrDying() + " deathTime=" + w.deathTime + " line=" + line);
+                return (Boolean) Mod.staticCall(esp, "isRealWither", w);
+            });
+            boolean midFight = real.apply("[BOSS] Maxor: THIS IS NOT FAIR.");
+            boolean afterDeath = real.apply("[BOSS] Maxor: I'M TOO YOUNG TO DIE AGAIN!");
+            boolean sameBossLine = real.apply("[BOSS] Maxor: AGAIN?");
+            boolean nextBoss = real.apply("[BOSS] Storm: Pathetic Maxor, just like expected.");
+            c.note("at 1 hp: mid-fight " + midFight + ", after Maxor's death line " + afterDeath
+                    + ", Maxor speaks again " + sameBossLine + ", Storm speaks " + nextBoss);
+            c.check(midFight, "a wither at 1 hp with no death line stopped counting as a boss wither");
+            c.check(!afterDeath, "the wither still counts as a real boss after its death line");
+            c.check(!sameBossLine, "the dead boss's next line brought the highlight back");
+            c.check(nextBoss, "the next boss's line did not bring the highlight back");
+        } finally {
+            c.server().command("kill @e[tag=wd1208]");
         }
     }
 

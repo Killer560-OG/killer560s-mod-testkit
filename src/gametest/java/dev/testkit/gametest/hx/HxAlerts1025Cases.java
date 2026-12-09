@@ -38,6 +38,7 @@ final class HxAlerts1025Cases {
         s.test("1109-alerts-secretsound-timing", HxAlerts1025Cases::secretSoundTiming);
         // doc-auto-1101: Auto Ult's Wish On Clear (cheat jar only)
         s.test("1025-alerts-autoult-wish-clear", HxAlerts1025Cases::wishOnClear);
+        s.test("1208-alerts-autoult-wish-self", HxAlerts1025Cases::wishOnClearSelf);
         s.test("1025-alerts-mutesounds", HxAlerts1025Cases::muteSounds);
         // sndheld-1104: Mute Lever Sounds swallowed the dungeon start countdown's ticks (Hypixel's random.click).
         s.test("1104-alerts-countdown-sound", HxAlerts1025Cases::countdownSound);
@@ -308,6 +309,7 @@ final class HxAlerts1025Cases {
             });
             dungeon(c);
             mates(c, "§a25,000§c❤", "§a30,100§c❤");
+            run(c, () -> Mod.staticCall(LOW_HEALTH, "onWorldChange")); // a low own reading from an earlier case would Wish first
             c.ctx().waitTicks(20);
             int base = wishes(c);
             c.ctx().waitTicks(20);
@@ -336,6 +338,61 @@ final class HxAlerts1025Cases {
             c.waitUntil("a Wish once the 5 s are over", mc -> (Integer) Mod.staticCall("cheatutils.AutoUltFeature", "wishesSent") == base + 3, 140);
             c.note("green: no Wish; red: 1 Wish (" + drops + " player_action); no answer: no retry in 80 ticks; ready line: 1 more;"
                     + " cooldown 5s line: none for 60 ticks, then 1 more");
+        } finally {
+            c.onClient(mc -> {
+                Mod.staticCall("util.SkyblockGate", "setEnabled", gateWas);
+                mc.getCurrentServer().ip = ipWas;
+                return null;
+            });
+        }
+    }
+
+    /** Wish On Clear for a Healer alone (no red mate): own health from the action bar under 30% -> one Wish (a drop packet). */
+    private static void wishOnClearSelf(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Ult does not exist");
+            return;
+        }
+        boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
+        String ipWas = c.onClient(mc -> mc.getCurrentServer().ip);
+        try (Settings set = new Settings(c).with(CU_CFG, "AutoUltEnabled", true).with(CU_CFG, "WishOnClear", true)
+                .field(CU_CFG, "ultClassOverride", "HEALER")) {
+            c.onClient(mc -> {
+                Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+                mc.getCurrentServer().ip = "mc.hypixel.net";
+                return null;
+            });
+            dungeon(c);
+            mates(c, "§a25,000§c❤", "§a30,100§c❤");
+            run(c, () -> Mod.staticCall(LOW_HEALTH, "onWorldChange"));
+            bar(c, "§c20,000/20,000❤     §a500 Defense     §b800/800✎ Mana");
+            c.ctx().waitTicks(50);
+            // An earlier case's Wish may still hold the block: let its unanswered try lapse, then free it as Hypixel does.
+            c.hx().chat("Wish is ready to use! Press DROP to activate it!");
+            c.ctx().waitTicks(10);
+            int base = wishes(c);
+            c.ctx().waitTicks(20);
+            c.check(wishes(c) == base, "a Wish went out at full health with green mates");
+            c.onClient(mc -> {
+                dev.testkit.harness.PacketTrace.start();
+                return null;
+            });
+            bar(c, "§c5,000/20,000❤     §a500 Defense     §b800/800✎ Mana");
+            c.waitUntil("a Wish for low own health", mc -> (Integer) Mod.staticCall("cheatutils.AutoUltFeature", "wishesSent") == base + 1, 60);
+            c.ctx().waitTicks(20);
+            int drops = c.onClient(mc -> dev.testkit.harness.PacketTrace.sent("player_action"));
+            c.onClient(mc -> {
+                dev.testkit.harness.PacketTrace.stop();
+                return null;
+            });
+            c.check(drops >= 1, "no drop (player_action) packet went out for the self Wish");
+            c.check(wishes(c) == base + 1, "self Wish was tried twice");
+            c.note("own health 25%: 1 Wish (" + drops + " player_action)");
+            // Leave nothing for the next case: full own health, then free the Wish block as Hypixel does.
+            bar(c, "§c20,000/20,000❤     §a500 Defense     §b800/800✎ Mana");
+            c.ctx().waitTicks(10);
+            c.hx().chat("Wish is ready to use! Press DROP to activate it!");
+            c.ctx().waitTicks(10);
         } finally {
             c.onClient(mc -> {
                 Mod.staticCall("util.SkyblockGate", "setEnabled", gateWas);
@@ -844,6 +901,7 @@ final class HxAlerts1025Cases {
             c.note("self: 0 at join none; 25% -> '" + title + "' (Gui '" + shown + "', sound+1); stay low none; recover+drop again; switch off silent;"
                     + " teammate '" + mate + "'; dead none");
         } finally {
+            run(c, () -> Mod.staticCall(LOW_HEALTH, "onWorldChange")); // drop the last low reading for the next case
             dungeon(c);
         }
     }
