@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T11:44:07",
- "modSource": "lane-pfnostats-1208",
- "modGitSha": "cb6012aba3da774fdc0ca7bd487bcf9ae6513a65",
+ "generatedAt": "2026-12-09T12:09:51",
+ "modSource": "lane-doorkeys-tracer-1209",
+ "modGitSha": "1465e374d7d28057432656576b440b9346dc6acd",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
