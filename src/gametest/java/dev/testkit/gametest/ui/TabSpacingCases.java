@@ -182,8 +182,7 @@ final class TabSpacingCases {
         } catch (Throwable t) {
             throw new AssertionError(t);
         }
-        for (String line : sb.toString().split("
-")) {
+        for (String line : sb.toString().split("\n")) {
             System.out.println("SPCDUMP|" + line);
         }
         try {
