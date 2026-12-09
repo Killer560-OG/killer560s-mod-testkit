@@ -86,6 +86,12 @@ final class HxBlazeWater1103Cases {
         Mod.call(cfg, "setThroughWalls", Mod.enumValue("puzzlesolvers.SolverEspConfig$Solver", "BLAZE"), on);
     }
 
+    private static void setStyle(String style) {
+        Object cfg = Mod.staticCall("puzzlesolvers.SolverEspConfig", "getInstance");
+        Mod.call(cfg, "setWaypointStyle", Mod.enumValue("puzzlesolvers.SolverEspConfig$Solver", "BLAZE"),
+                Mod.enumValue("puzzlesolvers.SolverEspConfig$WaypointStyle", style));
+    }
+
     private static int greenness(int a) {
         return ((a >> 8) & 255) - Math.max((a >> 16) & 255, a & 255);
     }
@@ -109,9 +115,8 @@ final class HxBlazeWater1103Cases {
             oitClass = false;
         }
         // Everything the scene touches is cleared afterwards.
-        try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "FillBox", true)
-                .with(CFG, "ShowLines", false)
-                .custom(() -> setWalls(walls), () -> setWalls(true))) {
+        try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "ShowLines", false)
+                .custom(() -> { setWalls(walls); setStyle("FULL"); }, () -> { setWalls(true); setStyle("OUTLINE"); })) {
             fill(c, f, -6, -1, -14, 6, -1, 2, "minecraft:stone");
             fill(c, f, -6, 0, -14, 6, 9, 2, "minecraft:air");
             c.server().command("kill @e[type=minecraft:blaze]");
