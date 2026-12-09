@@ -1474,6 +1474,61 @@ final class BarStyleCases {
     // helpers
     // ================================================================================================================
 
+    /** 1209: off SkyBlock the custom bars draw nothing and vanilla's hearts and XP bar are not hidden; on SkyBlock both swap in within a tick or two, and the off-SkyBlock HUD list holds only the general elements. */
+    static void sbOnly(UiCase c) throws Exception {
+        if (!supported(c)) {
+            return;
+        }
+        Map<Path, byte[]> saved = HudFixCases.snapshot(c, PS, HUD);
+        try {
+            setup(c, "SLEEK", new String[]{"HEALTH_BAR"}, true, true, true);
+            place(c, "statbar_health", BX, BY);
+            health(c, 1000, 1000);
+            c.onClient(mc -> {
+                Object ps = Mod.cfg(PS);
+                Mod.call(ps, "setHideVanillaHearts", true);
+                Mod.call(ps, "setHideXpBar", true);
+                SafeWorld.sidebar(mc, "SKYBLOCK");
+                return null;
+            });
+            c.ticks(6);
+            boolean[] sb = states(c);
+            c.note("SKYBLOCK sidebar: drawn " + sb[0] + ", hearts hidden " + sb[1] + ", xp hidden " + sb[2]);
+            c.check(sb[0] && sb[1] && sb[2], "on SkyBlock the bar must draw and replace vanilla's hearts and XP bar");
+            c.onClient(mc -> {
+                SafeWorld.sidebar(mc, "HYPIXEL");
+                return null;
+            });
+            c.ticks(3);
+            boolean[] lobby = states(c);
+            c.note("lobby sidebar: drawn " + lobby[0] + ", hearts hidden " + lobby[1] + ", xp hidden " + lobby[2]);
+            c.check(!lobby[0] && !lobby[1] && !lobby[2], "in a lobby the custom bar must not draw and vanilla's rows must stay");
+            String ids = c.onClient(mc -> String.join(",", ((java.util.List<?>) R.getStatic(R.cls("hud.HudInGameRenderer"),
+                    "anywhereList")).stream().map(e -> (String) Mod.call(e, "id")).toList()));
+            c.note("off-SkyBlock HUD list: " + ids);
+            c.check(!ids.contains("tick_timers") && !ids.contains("mining_commissions") && !ids.contains("score_calculator"),
+                    "SkyBlock HUD elements are in the off-SkyBlock list: " + ids);
+            c.onClient(mc -> {
+                SafeWorld.sidebar(mc, "SKYBLOCK");
+                return null;
+            });
+            c.ticks(3);
+            boolean[] back = states(c);
+            c.check(back[0] && back[1] && back[2], "returning to SkyBlock must bring the bar back at once");
+        } finally {
+            HudFixCases.restore(c, saved);
+            c.onClient(mc -> {
+                SafeWorld.sidebar(mc, "SKYBLOCK");
+                return null;
+            });
+        }
+    }
+
+    private static boolean[] states(UiCase c) {
+        return c.onClient(mc -> new boolean[]{(Boolean) Mod.staticCall("playerstats.StatElements", "anyDrawn"),
+                (Boolean) Mod.staticCall(FEATURE, "hidesVanillaHearts"), (Boolean) Mod.staticCall(FEATURE, "hidesVanillaXp")});
+    }
+
     private static void setup(UiCase c, String style, String[] on, boolean showValue, boolean smooth, boolean ghost) {
         c.onClient(mc -> {
             Object ps = Mod.cfg(PS);
