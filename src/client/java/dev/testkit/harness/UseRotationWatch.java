@@ -47,9 +47,8 @@ public final class UseRotationWatch {
                 if (recording) {
                     SENT.onPacket(p);
                 }
-                java.util.function.Consumer<Packet<?>> c = chained;
-                if (c != null) {
-                    c.accept(p);
+                if (before != null) {
+                    before.accept(p);
                 }
             };
         }

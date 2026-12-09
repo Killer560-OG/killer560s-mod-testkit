@@ -52,7 +52,7 @@
         "10": "minecraft:emerald"
       }
     },
-    "source": {"file": "src/main/java/com/killer560/hub/storageoverlay/StorageOverlayFeature.java", "line": 53, "anchor": "private static final Pattern BACKPACK_TITLE"},
+    "source": {"file": "src/main/java/com/killer560/hub/storageoverlay/StoragePages.java", "line": 33, "anchor": "private static final Pattern BACKPACK_TITLE"},
     "verifiedBy": "regex",
     "notes": "ENDER_CHEST_TITLE (:52); a page is saved once some slot 0-8 holds an item (:284-319), contents are slots 9 .. size-36."
   },
@@ -303,7 +303,7 @@
         }
       }
     },
-    "source": {"file": "src/main/java/com/killer560/hub/storageoverlay/StorageOverlayFeature.java", "line": 53, "anchor": "private static final Pattern BACKPACK_TITLE"},
+    "source": {"file": "src/main/java/com/killer560/hub/storageoverlay/StoragePages.java", "line": 33, "anchor": "private static final Pattern BACKPACK_TITLE"},
     "verifiedBy": "regex",
     "notes": "BACKPACK_TITLE (:54) - what a /backpack visit opens during Scan All in case 455."
   }
