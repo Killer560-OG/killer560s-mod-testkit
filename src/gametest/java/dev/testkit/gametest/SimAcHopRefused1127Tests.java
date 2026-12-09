@@ -39,6 +39,7 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
     private static final String SIM_ABILITIES = "com.killer560.hub.roomsim.SimAbilities";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
     private static final String FLOOR_GEN = "com.killer560.hub.roomsim.SimFloorGen";
+    private static final String SIM_FLOOR = "com.killer560.hub.roomsim.SimMobFloor";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
     private static final String LIVE_MAP_CONFIG = "com.killer560.hub.livemap.LiveMapConfig";
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
@@ -78,6 +79,10 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
                 new Object[]{"gametest"}));
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
                 new Object[]{false}));
+        // The mob floor on whatever ran before (an earlier mob-floor case leaves it on; off, entering a room clears it), and
+        // its wither doors opened in body(): behind one Auto Clear waits for a key the whole case. This measures hops.
+        boolean mobFloor = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_FLOOR, "isEnabled"));
+        setMobFloor(ctx, true);
         List<String> refused = new ArrayList<>();
         try {
             body(ctx, refused);
@@ -85,6 +90,7 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
             refused.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
+            setMobFloor(ctx, mobFloor);
             refuseDashes(ctx, 0);
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
                     new Object[]{true}));
@@ -111,6 +117,10 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
         System.out.println("[" + REFUSED + "] PASS");
     }
 
+    private static void setMobFloor(ClientGameTestContext ctx, boolean on) {
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_FLOOR, "setEnabled", new Class<?>[]{boolean.class}, new Object[]{on}));
+    }
+
     private static void skipBoth(String why) {
         Scenario.skipped(REFUSED, why);
     }
@@ -126,6 +136,7 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
         SimAutoClearTests.awaitFloorChunks(ctx);
+        System.out.println("[" + REFUSED + "] shut doors opened: " + SimAutoClearTests.openShutDoors(ctx));
         AtomicReference<Boolean> given = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
