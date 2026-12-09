@@ -55,6 +55,8 @@ final class HxMapCycler1118Cases {
         s.test("1209-hx-mapcycler-midrun", HxMapCycler1118Cases::midRun);
         s.test("1209-hx-mapcycler-undersized", HxMapCycler1118Cases::undersized);
         s.test("1209-hx-mapcycler-oneswitch", HxMapCycler1118Cases::oneSwitch);
+        s.test("1209-hx-mapcycler-undersized-same-screen", c -> undersizedSame(c, dev.testkit.gametest.SameTick.Act.SCREEN_CLICK));
+        s.test("1209-hx-mapcycler-undersized-same-click", c -> undersizedSame(c, dev.testkit.gametest.SameTick.Act.CLICK));
     }
 
     private static boolean running(Session c) {
@@ -617,6 +619,52 @@ final class HxMapCycler1118Cases {
         } finally {
             dev.testkit.harness.WireCapture.stop();
             dev.testkit.harness.WireCapture.describe = null;
+            run(c, () -> {
+                Mod.staticCall(FEAT, "setRunning", false);
+                Mod.setField(FEAT, "boundsForTest", null);
+                Mod.setField(FEAT, "entranceForTest", null);
+                Mod.setField(CC, "endsAtMs", 0L);
+            });
+            closeMenu(c);
+            hub(c);
+        }
+    }
+
+    /** The Undersized party click in the tick of his own container click (a mouse press on the open menu, and a plain click packet):
+     *  both must reach the wire and GrimAC (default and experimental) must stay clean. */
+    private static void undersizedSame(Session c, dev.testkit.gametest.SameTick.Act act) {
+        if (!Mod.isCheat()) {
+            c.note("SKIP: cheat-only feature");
+            return;
+        }
+        Object cfg = c.onClient(mc -> Mod.cfg(CFG));
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            run(c, () -> {
+                Mod.call(cfg, "setMaxRooms", 5);
+                Mod.call(cfg, "setMaxRerolls", 0);
+                Mod.setField(FEAT, "entranceForTest", true);
+            });
+            dungeon(c);
+            bounds(c, 7, 9);
+            clearDelay(c);
+            cooldown(c, 60_000L);
+            start(c);
+            st = c.onClient(mc -> dev.testkit.gametest.SameTick.start(act, 1,
+                    p -> p instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket k && k.slotNum() == 11, 0, 1));
+            openMenu(c, "Undersized party!", 9);
+            int before = (Integer) c.onClient(mc -> Mod.field(FEAT, "undersizedClicks"));
+            c.waitUntil("the play anyway click", mc -> (Integer) Mod.field(FEAT, "undersizedClicks") > before, 60);
+            c.ctx().waitTicks(20);
+            dev.testkit.gametest.SameTick.judge(c, st, "the Undersized party click beside his " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+        } finally {
+            if (st != null) {
+                dev.testkit.gametest.SameTick st0 = st;
+                c.onClient(mc -> {
+                    st0.close();
+                    return null;
+                });
+            }
             run(c, () -> {
                 Mod.staticCall(FEAT, "setRunning", false);
                 Mod.setField(FEAT, "boundsForTest", null);
