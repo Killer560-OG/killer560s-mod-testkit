@@ -25,7 +25,8 @@
     "gui.tab.AutoClearTab": "Dungeons > Dungeons Autopilot",
     "gui.tab.MapCyclerTab": "Dungeons > Map Cycler",
     "gui.tab.ClearWitherDoorsTab": "Dungeons > Clear Wither Doors",
-    "gui.tab.AutoI4Tab": "Dungeons > Auto i4"
+    "gui.tab.AutoI4Tab": "Dungeons > Auto i4",
+    "gui.tab.AutoLividTab": "Dungeons > Auto Livid"
   },
   "newLeaves": {
     "gui.tab.RelicHelpersTab": "Dungeons > Relics",
@@ -93,6 +94,7 @@
     "gui.tab.MiningGoldenGoblinTab": "Mining > General > Golden Goblin",
     "gui.tab.MiningDeployablesTab": "Mining > General > Deployables",
     "gui.tab.EnderNodesTab": "Misc > Ender Nodes",
+    "gui.tab.FingerprintScrambleTab": "Misc > Fingerprint Scramble",
     "gui.tab.MiningTitaniumTab": "Mining > Commissions and Mithril > Titanium Highlight",
     "gui.tab.MiningWrongArmorTab": "Mining > General > Wrong Armor Alert",
     "gui.tab.ArmorHudTab": "Items > Armor HUD",
