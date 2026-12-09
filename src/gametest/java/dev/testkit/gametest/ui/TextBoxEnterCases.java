@@ -169,6 +169,7 @@ final class TextBoxEnterCases {
     static void boxLabels(UiCase c, Deny deny) throws Exception {
         List<String> bare = new ArrayList<>();
         int[] seen = {0};
+        List<String> audit = new ArrayList<>();
         try (AutoCloseable all = MenuLayoutCases.allTested(c)) {
             ModScreenDriver d = c.onClient(mc -> unchecked(() -> {
                 R.setStatic(R.cls(ModScreenDriver.MOD_SCREEN), "tabs", null);
@@ -194,7 +195,9 @@ final class TextBoxEnterCases {
                                     continue;
                                 }
                                 seen[0]++;
-                                if (!labeled(b, d.content())) {
+                                boolean ok = labeled(b, d.content());
+                                audit.add(tab + " / " + l + (ok ? " ok" : " BARE"));
+                                if (!ok) {
                                     bare.add(tab + " / box '" + l + "' (" + drawn(b)[0] + "," + drawn(b)[1] + ")");
                                 }
                             }
@@ -211,6 +214,7 @@ final class TextBoxEnterCases {
                 return null;
             });
         }
+        c.note("audited boxes: " + audit);
         c.note("settings boxes checked " + seen[0] + ", without a label " + bare.size());
         c.check(seen[0] >= 20, "only " + seen[0] + " text boxes were reached (expected 20+)");
         c.check(bare.isEmpty(), bare.size() + " settings text boxes have no visible label to the left or above: " + bare);
