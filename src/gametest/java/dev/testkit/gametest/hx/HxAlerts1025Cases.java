@@ -387,6 +387,11 @@ final class HxAlerts1025Cases {
             c.check(drops >= 1, "no drop (player_action) packet went out for the self Wish");
             c.check(wishes(c) == base + 1, "self Wish was tried twice");
             c.note("own health 25%: 1 Wish (" + drops + " player_action)");
+            // Leave nothing for the next case: full own health, then free the Wish block as Hypixel does.
+            bar(c, "§c20,000/20,000❤     §a500 Defense     §b800/800✎ Mana");
+            c.ctx().waitTicks(10);
+            c.hx().chat("Wish is ready to use! Press DROP to activate it!");
+            c.ctx().waitTicks(10);
         } finally {
             c.onClient(mc -> {
                 Mod.staticCall("util.SkyblockGate", "setEnabled", gateWas);
