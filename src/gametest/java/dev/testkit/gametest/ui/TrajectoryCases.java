@@ -502,4 +502,168 @@ final class TrajectoryCases {
             });
         }
     }
+
+    // ---- 1208 accuracy ---------------------------------------------------------------------------------------------
+
+    /** A vanilla projectile shot from {@code start} and ticked by hand: its position after each tick, and the tick it
+     *  ended on (removed, or for an arrow it stopped moving). */
+    private record Flight(List<Vec3> track, int endTick) { }
+
+    private static java.util.concurrent.CompletableFuture<Flight> fly(net.minecraft.client.Minecraft mc, boolean pearl,
+                                                                      Vec3 start, Vec3 dir, double speed) {
+        var server = mc.getSingleplayerServer();
+        java.util.concurrent.CompletableFuture<Flight> done = new java.util.concurrent.CompletableFuture<>();
+        server.execute(() -> {
+            try {
+                var level = server.overworld();
+                var e = (net.minecraft.world.entity.projectile.Projectile) (pearl
+                        ? dev.testkit.compat.McEntities.ENDER_PEARL : dev.testkit.compat.McEntities.ARROW)
+                        .create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                e.setPos(start.x, start.y, start.z);
+                e.shoot(dir.x, dir.y, dir.z, (float) speed, 0f);
+                List<Vec3> track = new ArrayList<>();
+                track.add(start);
+                int end = -1;
+                for (int t = 1; t <= 45; t++) {
+                    e.tick();
+                    Vec3 p = e.position();
+                    boolean still = !pearl && p.distanceToSqr(track.get(track.size() - 1)) < 1e-12;
+                    if (e.isRemoved() || still) {
+                        end = e.isRemoved() ? t : t - 1;
+                        if (!e.isRemoved()) {
+                            track.remove(track.size() - 1);
+                        }
+                        track.add(p);
+                        break;
+                    }
+                    track.add(p);
+                }
+                done.complete(new Flight(track, end));
+            } catch (Throwable t) {
+                done.completeExceptionally(t);
+            }
+        });
+        return done;
+    }
+
+    private static Vec3 dirOf(float yaw, float pitch) {
+        double y = Math.toRadians(yaw), p = Math.toRadians(pitch);
+        return new Vec3(-Math.sin(y) * Math.cos(p), -Math.sin(p), Math.cos(y) * Math.cos(p));
+    }
+
+    /** 1208: the drawn arc is the vanilla flight: arrows and pearls from several angles and charges, point by point. */
+    @SuppressWarnings("unchecked")
+    static void accuracy(UiCase c) {
+        if (!Mod.has("trajectories.TrajectoriesFeature") || !Mod.has("trajectories.Shortbows")) {
+            c.skipCase("no trajectories package");
+        }
+        try {
+            scene(c, 0f);
+            int[] compared = {0}, landings = {0};
+            // Charge to speed: vanilla's own power curve.
+            for (int use = 0; use <= 40; use++) {
+                float vp = net.minecraft.world.item.BowItem.getPowerForTime(use);
+                double want = vp < 0.1f ? 0 : vp * 3.0;
+                double got = ((Number) Mod.staticCall(FEATURE, "bowSpeed", use)).doubleValue();
+                c.check(Math.abs(got - want) < 1e-6, "bow draw " + use + " ticks: mod speed " + got + ", vanilla " + want);
+            }
+            double[][] shots = {{30, 0, 3.0, 0}, {30, -25, 3.0, 0}, {75, 20, 3.0, 0}, {120, -45, 1.5, 0},
+                    {30, 5, 1.2, 0}, {200, -10, 3.0, 1}, {30, -35, 1.5, 1}, {250, 15, 1.5, 1}, {30, 0, 1.5, 1}};
+            for (double[] sh : shots) {
+                boolean pearl = sh[3] == 1;
+                float yaw = (float) sh[0], pitch = (float) sh[1];
+                String tag = (pearl ? "pearl" : "arrow") + " yaw " + yaw + " pitch " + pitch + " speed " + sh[2];
+                Object[] res = c.onClient(mc -> {
+                    Vec3 start = mc.player.getEyePosition().subtract(0, 0.1, 0);
+                    Object sim = Mod.staticCall(FEATURE, "simulate", mc.level, mc.player, start, yaw, pitch, pearl, sh[2], 40);
+                    return new Object[]{Mod.call(sim, "points"), Mod.call(sim, "impact"),
+                            fly(mc, pearl, start, dirOf(yaw, pitch), sh[2])};
+                });
+                c.ticks(3);
+                List<Vec3> pts = (List<Vec3>) res[0];
+                Vec3 impact = (Vec3) res[1];
+                Flight f;
+                try {
+                    f = ((java.util.concurrent.CompletableFuture<Flight>) res[2]).get(5, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (Exception ex) {
+                    throw new AssertionError(tag + ": vanilla projectile run failed: " + ex, ex);
+                }
+                int free = impact == null ? pts.size() : pts.size() - 1;
+                // Hypixel is 1.8: a pearl moves, then drags, then falls. 26.3 vanilla falls, drags, then moves, so its flight
+                // is the arc's one tick behind plus the launch step (arc[k] = vanilla[k-1] + launch), exact sideways, and
+                // vertically apart by the order of drag and gravity: 0.03 * 0.01 per tick, growing like k^2 (bound below).
+                Vec3 launch = dirOf(yaw, pitch).scale(sh[2]);
+                for (int k = pearl ? 1 : 0; k < free && k - (pearl ? 1 : 0) < f.track().size() - (pearl ? 1 : 0); k++) {
+                    Vec3 ref = pearl ? f.track().get(k - 1).add(launch) : f.track().get(k);
+                    double side = Math.hypot(pts.get(k).x - ref.x, pts.get(k).z - ref.z);
+                    double up = Math.abs(pts.get(k).y - ref.y);
+                    compared[0]++;
+                    c.check(side < 0.01 && up < (pearl ? 0.01 + 0.00015 * k * k : 0.01), tag + ": point " + k + " is "
+                            + side + " sideways and " + up + " up from vanilla's: arc " + pts.get(k) + " vs " + ref);
+                }
+                if (impact != null) {
+                    landings[0]++;
+                    if (!pearl) {
+                        c.check(f.endTick() == pts.size() - 1, tag + ": vanilla ended on tick " + f.endTick()
+                                + ", the arc's last step is " + (pts.size() - 1));
+                        double d = impact.distanceTo(f.track().get(f.track().size() - 1));
+                        c.check(d < 0.1, tag + ": landing " + impact + " is " + d + " from vanilla's " + f.track().get(f.track().size() - 1));
+                    }
+                }
+                c.note(tag + ": " + pts.size() + " points, impact " + impact + ", vanilla ended tick " + f.endTick());
+            }
+            c.check(compared[0] > 100, "only " + compared[0] + " points compared");
+            c.check(landings[0] >= 3, "only " + landings[0] + " shots landed, the landing check proves too little");
+        } finally {
+            restore(c);
+        }
+    }
+
+    /** 1208: an entity in the path ends the arc at its box (a pig 3 blocks out at eye level). */
+    static void entityStop(UiCase c) {
+        if (!Mod.has("trajectories.TrajectoriesFeature")) {
+            c.skipCase("no trajectories package");
+        }
+        java.util.UUID[] id = new java.util.UUID[1];
+        try {
+            scene(c, 0f);
+            Vec3 eye = c.onClient(mc -> mc.player.getEyePosition());
+            Vec3 at = eye.add(dirOf(30f, 0f).scale(8));
+            c.onClient(mc -> {
+                var server = mc.getSingleplayerServer();
+                server.execute(() -> {
+                    var pig = dev.testkit.compat.McEntities.PIG.create(server.overworld(),
+                            net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                    pig.setPos(at.x, eye.y - 0.4, at.z);
+                    pig.setNoAi(true);
+                    dev.testkit.compat.McEntities.setInvulnerable(pig, true);
+                    server.overworld().addFreshEntity(pig);
+                    id[0] = pig.getUUID();
+                });
+                return null;
+            });
+            c.ticks(10);
+            Object[] res = c.onClient(mc -> {
+                Vec3 start = eye.subtract(0, 0.1, 0);
+                Object sim = Mod.staticCall(FEATURE, "simulate", mc.level, mc.player, start, 30f, 0f, false, 3.0, 30);
+                return new Object[]{Mod.call(sim, "points"), Mod.call(sim, "impact")};
+            });
+            List<Vec3> pts = (List<Vec3>) res[0];
+            Vec3 impact = (Vec3) res[1];
+            c.note("pig at " + at + ", arc " + pts.size() + " points, impact " + impact);
+            c.check(impact != null, "an arrow flying through a pig did not stop at it");
+            c.check(impact.distanceTo(at) < 1.5, "the arc ended at " + impact + ", not at the pig " + at);
+            c.check(pts.size() <= 5, "the arc kept " + pts.size() + " points past the pig");
+        } finally {
+            c.onClient(mc -> {
+                var server = mc.getSingleplayerServer();
+                server.execute(() -> {
+                    var e = id[0] == null ? null : server.overworld().getEntity(id[0]);
+                    if (e != null) e.discard();
+                });
+                return null;
+            });
+            restore(c);
+        }
+    }
 }
