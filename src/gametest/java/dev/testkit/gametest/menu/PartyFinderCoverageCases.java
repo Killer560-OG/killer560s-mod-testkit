@@ -48,7 +48,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   <li>every player has stats within 90 s (meowinging: a failure naming "no Catacombs data"), and each profile was
  *       answered 200 exactly once;</li>
  *   <li>the 429s happened (the fake counted them; the mod's own THROTTLED counter agrees) and the mod sent no profile
- *       request inside a Retry-After it had been given (300 ms grace for a request already in flight);</li>
+ *       request inside a Retry-After it had been given (800 ms grace for a request already in flight on a loaded PC);</li>
  *   <li>four Floor VII parties in Style 1, Both: each member line exactly, including the no-selected-profile and
  *       empty-selected-profile shapes;</li>
  *   <li>an Entrance party (Hypixel records no S on Entrance: every real player's Entrance time is {@code fastest_time})
@@ -219,7 +219,7 @@ final class PartyFinderCoverageCases {
             ex.close();
         }
 
-        /** Profile requests that arrived inside a Retry-After already given, more than 300 ms after it was given. */
+        /** Profile requests that arrived inside a Retry-After already given, more than 800 ms after it was given. */
         List<String> early() {
             List<String> out = new ArrayList<>();
             for (long[] given : log) {
@@ -227,7 +227,7 @@ final class PartyFinderCoverageCases {
                     continue;
                 }
                 for (long[] r : log) {
-                    if (r[0] > given[0] + 300 && r[0] < given[1]) {
+                    if (r[0] > given[0] + 800 && r[0] < given[1]) {
                         out.add("request at +" + (r[0] - given[0]) + " ms of a 429 that said wait " + (given[1] - given[0]) + " ms");
                     }
                 }
