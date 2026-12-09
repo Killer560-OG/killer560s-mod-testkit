@@ -173,8 +173,8 @@ public final class SimWaterReplan1209Tests {
                 }
                 case TWICE -> {
                     if (injectStage == 0 && timedClicks == 1 && lastClicked != null && t >= lastClickT + 8) {
-                        if (click(ctx, t, lastClicked)) injectStage = 1;
-                        return true;
+                        if (goTo(ctx, t, lastClicked) && click(ctx, t, lastClicked)) injectStage = 1;
+                        return injectStage == 0;
                     }
                 }
                 case HISLOG -> {
