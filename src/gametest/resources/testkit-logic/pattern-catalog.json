@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T11:44:07",
- "modSource": "lane-pfnostats-1208",
- "modGitSha": "cb6012aba3da774fdc0ca7bd487bcf9ae6513a65",
+ "generatedAt": "2026-12-09T12:10:49",
+ "modSource": "lane-remove-block-ender-pearls-in-boss",
+ "modGitSha": "4dad3d7fedabfda8a7fe7db877c6b9a4639dedfe",
  "modSourceDirty": false,
  "count": 1018,
  "byKind": {
