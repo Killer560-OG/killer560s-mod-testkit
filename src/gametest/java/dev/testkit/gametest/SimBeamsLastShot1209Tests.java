@@ -41,8 +41,6 @@ public class SimBeamsLastShot1209Tests implements FabricClientGameTest {
     private static volatile boolean recording;
     private static volatile BlockPos[] watch;
     private static boolean registered;
-    /** While true the tab list's puzzle marks are wiped every tick, as when Hypixel's tab list lags the last beam. */
-    private static volatile boolean tabLags;
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -82,7 +80,6 @@ public class SimBeamsLastShot1209Tests implements FabricClientGameTest {
             t.printStackTrace(System.out);
         } finally {
             recording = false;
-            tabLags = false;
             ctx.runOnClient(mc -> {
                 Mod.staticCall(HOOK, "setForced", (Object) null, (Object) null);
                 Object cfg = Mod.cfg(CFG);
@@ -172,11 +169,7 @@ public class SimBeamsLastShot1209Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> {
             if (!registered) {
                 registered = true;
-                ClientTickEvents.START_CLIENT_TICK.register(c -> lagTab());
-                ClientTickEvents.END_CLIENT_TICK.register(c -> {
-                    lagTab();
-                    record(c);
-                });
+                ClientTickEvents.END_CLIENT_TICK.register(c -> record(c));
             }
             Object cfg = Mod.cfg(CFG);
             Mod.call(cfg, "setEnabled", true);
@@ -234,14 +227,16 @@ public class SimBeamsLastShot1209Tests implements FabricClientGameTest {
             ROWS.clear();
         }
         watch = fourth;
-        tabLags = true;
         recording = true;
-        join(ctx, fourth);
+        // Client-side only: the sim never completes the puzzle, so neither the tab list nor the map says done (Hypixel's lag).
+        ctx.runOnClient(mc -> {
+            mc.level.setBlock(fourth[0], Blocks.PRISMARINE.defaultBlockState(), 3);
+            mc.level.setBlock(fourth[1], Blocks.PRISMARINE.defaultBlockState(), 3);
+        });
         ctx.waitFor(mc -> mc.level.getBlockState(fourth[0]).is(Blocks.PRISMARINE)
                 && mc.level.getBlockState(fourth[1]).is(Blocks.PRISMARINE));
         ctx.waitTicks(30);
         recording = false;
-        tabLags = false;
         long[] first = null;
         long[] before = null;
         synchronized (ROWS) {
@@ -257,8 +252,8 @@ public class SimBeamsLastShot1209Tests implements FabricClientGameTest {
         println("fourth beam joined, puzzle complete " + complete + "; first tick with it on the client: "
                 + (first == null ? "none" : "drawn " + first[2] + ", solving " + first[3]) + "; the tick before: "
                 + (before == null ? "none" : "drawn " + before[2] + ", solving " + before[3]));
-        if (!complete) {
-            lastFail.add("the fourth beam did not complete the sim puzzle");
+        if (complete) {
+            lastFail.add("the sim completed the puzzle itself, so the case no longer proves the solver's own hide");
         }
         if (first == null) {
             lastFail.add("the fourth pair never showed as prismarine on a recorded tick");
@@ -283,12 +278,6 @@ public class SimBeamsLastShot1209Tests implements FabricClientGameTest {
             Mod.staticCall(CREEPER, "tryConnectAt", pair[0]);
             Mod.staticCall(CREEPER, "tryConnectAt", pair[1]);
         });
-    }
-
-    private static void lagTab() {
-        if (tabLags) {
-            Mod.setField("scorecalc.ScoreCalculatorFeature", "puzzleStates", java.util.Map.of());
-        }
     }
 
     private static boolean solving() {
