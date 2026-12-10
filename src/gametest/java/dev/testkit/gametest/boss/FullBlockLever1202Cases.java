@@ -64,9 +64,6 @@ final class FullBlockLever1202Cases {
     }
 
     static void register(Session s) {
-        if (!Mod.isCheat()) {
-            return;
-        }
         s.test("1202-fullblock-lever-box", FullBlockLever1202Cases::box);
         s.test("1202-fullblock-lever-click-floor", c -> click(c, FLOOR, null));
         s.test("1202-fullblock-lever-click-wall", c -> click(c, WALL, null));
@@ -109,6 +106,10 @@ final class FullBlockLever1202Cases {
     }
 
     private static void box(Session c) throws Exception {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Full Block levers are cheat-only");
+            return;
+        }
         List<AutoCloseable> undo = new ArrayList<>();
         try {
             setup(c, undo);
@@ -212,6 +213,10 @@ final class FullBlockLever1202Cases {
 
     /** One lever click that only the 1.8.9 box catches; with {@code act} his own action rides the same ticks (12 rounds). */
     private static void click(Session c, BlockPos lever, SameTick.Act act) throws Exception {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Full Block levers are cheat-only");
+            return;
+        }
         List<AutoCloseable> undo = new ArrayList<>();
         SameTick st = null;
         boolean wall = lever.equals(WALL);
