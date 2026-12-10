@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T21:30:03",
- "modSource": "lane-autolivid-walk-1209",
- "modGitSha": "9191d01e5ce5f691a719e67b7c20b82eb48024cb",
+ "generatedAt": "2026-12-09T21:48:03",
+ "modSource": "lane-remove-death-patterns-setting",
+ "modGitSha": "453e3d467710da793305a688006e8a7d32e129fa",
  "modSourceDirty": false,
- "count": 1020,
+ "count": 1019,
  "byKind": {
   "dynamic": 12,
   "element": 63,
-  "field": 899,
+  "field": 898,
   "local": 46
  },
  "unresolved": 167,
