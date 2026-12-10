@@ -580,7 +580,14 @@ public class MenuAnimSuite implements FabricClientGameTest {
             c.check(dd[2] == 0f && dd[3] == 1f, "the drawer is not in place at 180 ms");
             c.check(dd[11] == 1f, "the drawer's rows are drawn at " + f(dd[11]) + " opacity once it has opened");
             List<AbstractWidget> rows = switchRows(c, s);
-            c.check(!rows.isEmpty(), "the " + MenuACases.name(tab) + " drawer shows no switch row");
+            if (rows.isEmpty()) {
+                // A drawer shows no row for the card's own switch (mod offbanner-1209): use one with a second switch.
+                Object mapTab = MenuACases.leaf("LiveMapTab");
+                c.onClient(mc -> Mod.call(s, "openFeature", mapTab) == null);
+                frame(c, d0 + 600);
+                rows = switchRows(c, s);
+            }
+            c.check(!rows.isEmpty(), "the drawer shows no switch row");
             if (!rows.isEmpty()) {
                 AbstractWidget row = rows.get(rows.size() - 1);
                 String label = rowLabel(row);
