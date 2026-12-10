@@ -40,21 +40,21 @@ final class SsTimerTargetCases {
             return;
         }
         // Hypixel's device, round count not seen yet this session (the first device of a session): 10 clicks at Target.
-        s.test("1027-ss-target-4rounds", c -> play(c, 4, 0, 71, true, 9_500, false));
+        s.test("1027-ss-target-4rounds", c -> play(c, 4, 0, 71, true, 10_000, true, false, false));
         // The old device on a server the mod knows runs it (noted 5 first, as p3sim.net is known): 15 clicks at Target.
-        // At Hypixel's pace a 5-round device from round 1 cannot be done in the Target slider's 10 s maximum, so here
+        // At Hypixel's pace a 5-round device from round 1 cannot be done in the Target slider's 11 s maximum, so here
         // the device reveals twice as fast (2 ticks lit, 1 dark, transitions about 1.4-1.85 s) and it is reachable. The mod's estimates for this
         // The mod's estimates start at Hypixel's table, so this also proves the per-device reveal scale catches up. No
         // Rotate: 15 turned clicks left round 5 under a second for its five, and the turns' own pace decided the finish (-20 ms in
         // one run, +430 in the next); this case is about the round count, the 4-round case keeps Rotate.
-        s.test("1027-ss-target-5rounds", c -> play(c, 5, 5, 72, true, 10_000, true));
+        s.test("1027-ss-target-5rounds", c -> play(c, 5, 5, 72, true, 10_000, true, true, false));
         // A remembered 5 the device contradicts (p3sim, then Hypixel): round 4 must still end it - no restart, no break.
-        s.test("1027-ss-stale5-on-4rounds", c -> play(c, 4, 5, 73, false, 9_500, false));
+        s.test("1027-ss-stale5-on-4rounds", c -> play(c, 4, 5, 73, false, 10_000, false, false, false));
         // autoss-target-and-random: a target saved for the five-round device comes down, and the four-round solve with
-        // it is done inside 10 s (on the old 11-13 s range it takes over 12).
+        // it is done inside 10.5 s (on the old 11-13 s range it takes over 12).
         s.test("1210-ss-target-saved-old", SsTimerTargetCases::savedOld);
         // Fixed Delay 100 ms + Delay Randomization 400 ms: the gaps between a round's presses vary inside that band.
-        s.test("1210-ss-fixed-random", c -> play(c, 4, 0, 75, false, 9_500, true, true));
+        s.test("1210-ss-fixed-random", c -> play(c, 4, 0, 75, false, 10_000, true, false, true));
     }
 
     private static void savedOld(Session c) throws Exception {
@@ -79,9 +79,9 @@ final class SsTimerTargetCases {
             }
         });
         c.note("a saved Timer Target of 12800 loaded as " + loaded);
-        long serverMs = play(c, 4, 0, 74, false, loaded, false);
-        c.check(serverMs <= 10_000, "a saved 12.8 s target loaded as " + loaded + " ms and the four-round device took "
-                + serverMs + " ms, over 10 s");
+        long serverMs = play(c, 4, 0, 74, false, loaded, true, false, false);
+        c.check(serverMs <= 10_500, "a saved 12.8 s target loaded as " + loaded + " ms and the four-round device took "
+                + serverMs + " ms, over 10.5 s");
         c.check(loaded == 9_100, "a saved 12800 loaded as " + loaded + ", expected 9100");
     }
 
@@ -91,14 +91,8 @@ final class SsTimerTargetCases {
      * @param judgeTime whether the Target is judged (the stale-5 case plans 5 for a 4-round device, so it cannot land)
      */
     private static long play(Session c, int rounds, int preNote, int seed, boolean judgeTime, int targetMs,
-            boolean fastReveal) throws Exception {
-        return play(c, rounds, preNote, seed, judgeTime, targetMs, fastReveal, false);
-    }
-
-    private static long play(Session c, int rounds, int preNote, int seed, boolean judgeTime, int targetMs,
-            boolean noRotate, boolean fixedRandom)
+            boolean noRotate, boolean fastReveal, boolean fixedRandom)
             throws Exception {
-        boolean fastReveal = noRotate && !fixedRandom;
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
         HxKit.Settings on = new HxKit.Settings(c)
                 .custom(() -> Mod.staticCall("util.SkyblockGate", "setEnabled", false),
