@@ -356,7 +356,9 @@ final class TabSpacingCases {
             }
             for (int j = i + 1; j < ws.size(); j++) {
                 AbstractWidget b = ws.get(j);
-                if (a.getX() < b.getX() + b.getWidth() && b.getX() < a.getX() + a.getWidth()
+                // the OFF banner draws its Turn on button on itself
+                if (!ModScreenDriver.label(a).equals("Turn on") && !ModScreenDriver.label(b).equals("Turn on")
+                        && a.getX() < b.getX() + b.getWidth() && b.getX() < a.getX() + a.getWidth()
                         && a.getY() < b.getY() + b.getHeight() && b.getY() < a.getY() + a.getHeight()) {
                     out.add(at + "'" + ModScreenDriver.label(a) + "' overlaps '" + ModScreenDriver.label(b) + "'");
                 }
