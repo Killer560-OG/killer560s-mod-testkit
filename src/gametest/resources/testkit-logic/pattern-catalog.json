@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-10T01:58:47",
- "modSource": "lane-denick-1209",
- "modGitSha": "746ac3c9d624332241a290a403248346ba19c6f5",
+ "generatedAt": "2026-12-10T02:16:14",
+ "modSource": "lane-maskinv-procsound-silent-and-custom",
+ "modGitSha": "bdd9c326c8577a71e9262af3f67d005dbbe13493",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
