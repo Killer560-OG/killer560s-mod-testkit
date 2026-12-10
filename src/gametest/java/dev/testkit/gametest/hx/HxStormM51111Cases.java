@@ -266,9 +266,9 @@ final class HxStormM51111Cases {
         c.onClient(mc -> {
             PacketTrace.inTap = p -> {
                 String n = p.getClass().getSimpleName();
-                if ((n.contains("PlayerPosition") || n.contains("Respawn") || n.contains("Teleport"))) {
+                if ((n.contains("PlayerPosition") || n.contains("Respawn") || n.contains("Teleport") || (n.contains("SystemChat") && p.toString().contains("Simulation")))) {
                     if (inTrace.size() >= 400) inTrace.remove(0);
-                    inTrace.add((mc.player == null ? -1 : mc.player.tickCount) + " < " + n + " " + p);
+                    inTrace.add((mc.player == null ? -1 : mc.player.tickCount) + " < " + n + " " + (n.contains("SystemChat") ? "SIMFLAG" : p));
                 }
             };
             return null;
