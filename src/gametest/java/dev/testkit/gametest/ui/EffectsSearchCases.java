@@ -1171,8 +1171,9 @@ final class EffectsSearchCases {
                     "blocksChanged", "lastLeapMs", "startUseItem")) {
                 if (!Mod.field(h, hook).getClass().getName().contains("LegacyMovementHooks")) bad.append(" ").append(hook).append("-not-legacy");
             }
-            boolean owns = Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3FreezeState", "isFrozen"))
-                    || Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3Executor", "isSessionActive"))
+            boolean owns = Mod.has("ap3.Ap3Executor") // a cheat module: not in a legit jar
+                    && (Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3FreezeState", "isFrozen"))
+                    || Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3Executor", "isSessionActive")))
                     || Boolean.TRUE.equals(Mod.staticCall("autoroutes.RouteExecutor", "isSessionActive"))
                     || Boolean.TRUE.equals(Mod.staticCall("pathfinding.AutoWalker", "isSessionActive"))
                     || Boolean.TRUE.equals(Mod.staticCall("pathfinding.ShortWalk", "isActive"));
@@ -1473,7 +1474,8 @@ final class EffectsSearchCases {
                     + " | " + (d != null && r != null && Float.valueOf(d[0]).equals(Mod.call(r, "yaw"))
                     && Float.valueOf(d[1]).equals(Mod.call(r, "pitch")) && Math.abs(d[1]) > 1f ? "direction ok" : "direction differs")
                     + " | engine " + Mod.call(engine, "isActive") + "/" + Mod.staticCall("autoroutes.RouteRotation", "isActive")
-                    + " | still " + still + "/" + Mod.staticCall("invwalk.InventoryWalkFeature", "serverHasStillInput")
+                    + " | still " + still + "/" + (Mod.has("invwalk.InventoryWalkFeature") // legit: the default, true
+                    ? Mod.staticCall("invwalk.InventoryWalkFeature", "serverHasStillInput") : true)
                     + " | off " + off + "/" + Mod.staticCall("streamer.StreamerMode", "disablesCheats")
                     + " | paused " + Mod.call(blink, "shotPaused") + "/" + Mod.staticCall("blink.BlinkCharge", "shotPaused")
                     + " | owed " + Mod.call(blink, "lookOwed") + "/" + Mod.staticCall("blink.BlinkCharge", "lookOwed");
