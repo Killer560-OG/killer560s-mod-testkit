@@ -55,7 +55,7 @@ public class SimIcePathHide1209Tests implements FabricClientGameTest {
         if (!failures.isEmpty()) {
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
         }
-        println("PASS");
+        System.out.println("[" + NAME + "] PASS");
     }
 
     private static void body(ClientGameTestContext ctx, List<String> failures, Object cfg) {
@@ -104,7 +104,7 @@ public class SimIcePathHide1209Tests implements FabricClientGameTest {
         if (otherHidden) {
             failures.add("the player was hidden too: only the tracked silverfish may be");
         }
-        println("silverfish hide: render hook answered per switch, other entities untouched");
+        System.out.println("silverfish hide: render hook answered per switch, other entities untouched");
     }
 
     private static void check(ClientGameTestContext ctx, List<String> failures, Object fish, String what, boolean hide,
