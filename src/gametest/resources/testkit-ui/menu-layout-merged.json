@@ -1254,6 +1254,12 @@
       "owner": "Profile Viewer",
       "key": "style",
       "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
+    },
+    {
+      "owner": "(unscoped)",
+      "key": "profile viewer",
+      "text": "ON: /pv, the open key and the viewer are this mod's. OFF: this mod steps aside completely, so /pv reaches another mod's viewer or the server. Style, networth view and pricing are changed inside the viewer.",
+      "why": "pvlist-1202: the Profile Viewer switch replaces the /pv option"
     }
   ]
 }
