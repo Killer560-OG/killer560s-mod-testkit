@@ -62,7 +62,6 @@
     "gui.tab.MentionAlertTab": "Chat > Chat Mention Alert",
     "gui.tab.PickupLogTab": "HUD > Item Pickup Log",
     "gui.tab.PuzzleHudTab": "Dungeons > Puzzle HUD",
-    "gui.tab.DeathPatternsTab": "Dungeons > Death Patterns",
     "gui.tab.AutoAcceptInvitesTab": "Social > Auto Accept Invites",
     "gui.tab.RepartyTab": "Dungeons > Reparty",
     "gui.tab.WatcherHelperTab": "Dungeons > Watcher Helper",
