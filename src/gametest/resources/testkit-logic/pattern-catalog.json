@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T23:33:09",
- "modSource": "lane-queueleap-opens-menu-on-cooldown",
- "modGitSha": "4d40c9d68ebbfbad53fdcaaeb0529709b934117d",
+ "generatedAt": "2026-12-09T23:49:37",
+ "modSource": "lane-floorsize-del-1209",
+ "modGitSha": "3532cc1189deaff238346dfdad3507f514c21380",
  "modSourceDirty": false,
  "count": 1019,
  "byKind": {
