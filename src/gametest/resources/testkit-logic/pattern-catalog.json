@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T21:40:47",
- "modSource": "lane-arrowalign-leave-leftmost-bottom-first",
- "modGitSha": "01cfe5cf4b05b865463aab57f6b3fc36e84ff829",
+ "generatedAt": "2026-12-09T22:39:33",
+ "modSource": "lane-scorecalc-split-270-300-remove-previews",
+ "modGitSha": "5760a625b48dde4d7289b5207245a14c34412ddc",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
