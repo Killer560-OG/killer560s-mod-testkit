@@ -37,6 +37,7 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
     private static final String R_OFF = NAME + "-off";
     private static final String R_ENTRANCE = NAME + "-entrance";
     private static final String R_CLICK = NAME + "-click";
+    private static final String R_RESEND = NAME + "-click-resend";
     private static final String CWD = "com.killer560.hub.doorhelpers.ClearWitherDoors";
     private static final String SIM_DOORS = "com.killer560.hub.roomsim.SimDoors";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
@@ -52,7 +53,7 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
-        List<String> rows = List.of(R_WITHER, R_COLLISION, R_OPEN, R_OFF, R_ENTRANCE, R_CLICK);
+        List<String> rows = List.of(R_WITHER, R_COLLISION, R_OPEN, R_OFF, R_ENTRANCE, R_CLICK, R_RESEND);
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             rows.forEach(Scenario::skip); // a legit jar: one SKIP row for each selected row
             return;
@@ -175,6 +176,36 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         row(R_CLICK, stillGlass && serverSame && seenReal[0] == 0 && swappedClick >= 72,
                 "after left+right click and 40 dig ticks: glass " + stillGlass + ", ticks not glass " + seenReal[0]
                         + ", server unchanged coal " + serverSame + ", swapped " + swappedClick);
+
+        // The server resends the real block (block update, then the dig's ack) after a left and a right click on every layer:
+        // the client must read glass right after each packet, never coal.
+        int[] bad = {0, 0};
+        for (BlockPos pos : x) {
+            ctx.runOnClient(mc -> {
+                net.minecraft.client.multiplayer.ClientPacketListener conn = mc.getConnection();
+                for (int b = 0; b < 2; b++) {
+                    if (b == 0) {
+                        mc.gameMode.startDestroyBlock(pos, net.minecraft.core.Direction.UP);
+                    } else {
+                        mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos), net.minecraft.core.Direction.UP, pos, false));
+                    }
+                    conn.handleBlockUpdate(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(pos, Blocks.COAL_BLOCK.defaultBlockState()));
+                    if (!mc.level.getBlockState(pos).is(Blocks.GLASS)) {
+                        bad[0]++;
+                    }
+                    conn.handleBlockChangedAck(new net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket(ackSequence(mc)));
+                    if (!mc.level.getBlockState(pos).is(Blocks.GLASS)) {
+                        bad[1]++;
+                    }
+                }
+            });
+        }
+        ctx.runOnClient(mc -> mc.gameMode.stopDestroyBlock());
+        ctx.waitTicks(10);
+        int glassAfterResend = ctx.computeOnClient(mc -> count(mc, x, Blocks.GLASS));
+        row(R_RESEND, bad[0] == 0 && bad[1] == 0 && glassAfterResend == 36,
+                "36 blocks x left+right: coal seen after a block update " + bad[0] + ", after the ack " + bad[1] + ", glass left " + glassAfterResend + "/36");
 
         // D opens on the server: barrier, then air. The client must end on air, with X left alone.
         boolean opened = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_DOORS, "openForTest",
@@ -368,6 +399,19 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         SuiteVerdict.finished(name);
         if (!pass) {
             all.add(name + ": " + detail);
+        }
+    }
+    /** The client's current block-prediction sequence (the handler getter is package-private). */
+    private static int ackSequence(Minecraft mc) {
+        try {
+            java.lang.reflect.Method g = mc.level.getClass().getDeclaredMethod("getBlockStatePredictionHandler");
+            g.setAccessible(true);
+            Object h = g.invoke(mc.level);
+            java.lang.reflect.Method c = h.getClass().getDeclaredMethod("currentSequence");
+            c.setAccessible(true);
+            return (Integer) c.invoke(h);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
         }
     }
 }
