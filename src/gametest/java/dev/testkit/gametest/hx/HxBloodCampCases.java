@@ -2797,7 +2797,10 @@ final class HxBloodCampCases {
             greet(c);
             List<String> on = c.onClient(mc -> (List<String>) Mod.staticCall(BC_STATS, "hudLinesForTest"));
             c.note("camp HUD with Predict End Camp Time on: " + on);
-            c.check(on.stream().anyMatch(l -> l.startsWith("Camp Ends: ~") && l.contains("est.")), "no Camp Ends line in the camp HUD: " + on);
+            c.check(on.stream().anyMatch(l -> l.matches("Camp Ends: ~[0-9]+s")), "no plain Camp Ends line in the camp HUD: " + on);
+            c.check(on.stream().noneMatch(l -> l.contains("est.")), "an est. range is still drawn in the camp HUD: " + on);
+            List<String> preview = c.onClient(mc -> (List<String>) Mod.staticCall(BC_STATS, "lines", true));
+            c.check(preview.contains("Camp Ends: ~23s") && preview.stream().noneMatch(l -> l.contains("est.")), "HUD editor preview: " + preview);
             s.with(BC_CFG, "PredictEnd", false);
             List<String> off = c.onClient(mc -> (List<String>) Mod.staticCall(BC_STATS, "hudLinesForTest"));
             c.check(off.stream().noneMatch(l -> l.startsWith("Camp Ends")), "Camp Ends line with the switch off: " + off);
