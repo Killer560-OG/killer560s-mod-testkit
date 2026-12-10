@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T21:30:03",
- "modSource": "lane-autolivid-walk-1209",
- "modGitSha": "9191d01e5ce5f691a719e67b7c20b82eb48024cb",
+ "generatedAt": "2026-12-09T21:40:47",
+ "modSource": "lane-hide-vanilla-bossbar-with-boss-health",
+ "modGitSha": "c98c96539c253d6c25ecaf96b11f5ce91b85ecd5",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
