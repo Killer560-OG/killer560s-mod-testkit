@@ -48,7 +48,9 @@ final class ConfigSweep {
             "clicktranslate.ClickTranslateConfig", "auction.AuctionConfig", "updatecheck.UpdateCheckConfig",
             "supporters.SupportersConfig", "autojoinskyblock.AutoJoinSkyblockConfig", "partydata.PartyDataConfig",
             "interop.InteropConfig", "melody.MelodyHudConfig", "motionblur.MotionBlurConfig",
-            "fullbright.FullbrightConfig", "copychat.CopyChatConfig", "screenshotcopy.ScreenshotCopyConfig");
+            "fullbright.FullbrightConfig", "copychat.CopyChatConfig", "screenshotcopy.ScreenshotCopyConfig",
+            // its switch starts the cycle and always loads OFF
+            "mapcycler.MapCyclerConfig");
 
     record Singleton(String rel, Class<?> cls) {
     }

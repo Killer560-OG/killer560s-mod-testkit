@@ -1032,7 +1032,7 @@ final class InvBatchCases {
         // Alphabetical since mod 12ac4d84 (MenuCategories.cheatLast); Held Item Transform became its own card in ba67f9bd
         // and Mod User Tag arrived in 8186accc.
         c.check(tree.get("Cosmetics").equals(List.of("Custom Items", "Held Item Outline", "Held Item Transform",
-                        "Mod User Tag", "Nickhider", "Player Cosmetics", "Trail")),
+                        "Hide Armor", "Mod User Tag", "Nickhider", "Pack Disabler", "Player Cosmetics", "Trail")),
                 "Cosmetics holds " + tree.get("Cosmetics"));
         for (Map.Entry<String, List<String>> e : tree.entrySet()) {
             if (e.getKey().equals("Cosmetics")) {
