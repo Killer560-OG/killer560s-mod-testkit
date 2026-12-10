@@ -674,6 +674,7 @@ final class HxGuiHudCases {
         Object filled = Mod.enumValue("dungeonalerts.DungeonAlertsConfig$BoxStyle", "FILLED");
         Object both = Mod.enumValue("dungeonalerts.DungeonAlertsConfig$BoxStyle", "FILLED_OUTLINE");
         float[] look = c.onClient(mc -> new float[]{mc.player.getXRot(), mc.player.getYRot()});
+        boolean hudHidden = c.onClient(mc -> dev.testkit.compat.McCompat.hudHidden(mc));
         try (Settings set = new Settings(c).field(DA_CFG, "springBootsEnabled", true)
                 .field(DA_CFG, "springBootsBox", false)
                 .field(DA_CFG, "springBootsColor", 0xFFFF0000)
@@ -707,6 +708,9 @@ final class HxGuiHudCases {
                 } catch (Throwable t) {
                     Mod.call(Mod.field(mc.gui, "hud"), "clearTitles");
                 }
+                // A join toast sliding out, or a chat line fading, between two frames changes far more pixels than the box.
+                HxStutterCases.toastManager(mc).clear();
+                dev.testkit.compat.McCompat.setHudHidden(mc, true);
                 return null;
             });
             c.ctx().waitTicks(5);
@@ -754,6 +758,7 @@ final class HxGuiHudCases {
             c.onClient(mc -> {
                 mc.player.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
                 mc.player.setXRot(look[0]);
+                dev.testkit.compat.McCompat.setHudHidden(mc, hudHidden);
                 return null;
             });
         }
