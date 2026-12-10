@@ -101,6 +101,10 @@ final class DefaultsOff1104Cases {
                     R.set(cfg, row[i], true);
                 }
             }
+            // Profile Viewer's own switch: OFF on a fresh install, and its rows hide while it is off
+            Object pv = Mod.cfg("profileviewer.ProfileViewerConfig");
+            undo.add(new Object[] {pv, "enabled", Mod.field(pv, "enabled")});
+            R.set(pv, "enabled", true);
             undo.add(new Object[] {null, "enabled", Mod.field("gfs.LegitGfs", "enabled")});
             R.setStatic(Mod.cls("gfs.LegitGfs"), "enabled", true);
             return null;
