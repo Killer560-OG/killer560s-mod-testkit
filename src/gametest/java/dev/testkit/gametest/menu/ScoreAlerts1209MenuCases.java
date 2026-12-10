@@ -67,8 +67,8 @@ final class ScoreAlerts1209MenuCases {
                     ordered &= i[k] > i[k - 1];
                 }
                 c.check(ordered, "270 and 300 rows are not in two separate sections " + java.util.Arrays.toString(i) + ", " + where);
-                c.check(at(l, "Party Message Text") > i[1] && at(l, "Party Message Text") < i[3],
-                        "no Party Message Text label inside the 270 section, " + where);
+                c.check(at(l, "270 Title Text") > i[1] && at(l, "270 Title Text") < i[2] && at(l, "300 Title Text") > i[3],
+                        "a title text box label is missing from its section, " + where);
             }
         } finally {
             c.ctx().runOnClient(mc -> Mod.call(cfg, "setEnabled", was));
