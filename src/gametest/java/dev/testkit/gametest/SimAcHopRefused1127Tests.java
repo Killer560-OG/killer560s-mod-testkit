@@ -1,6 +1,7 @@
 package dev.testkit.gametest;
 
 import dev.testkit.compat.McCompat;
+import dev.testkit.gametest.mod.Mod;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
@@ -67,7 +68,7 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
 
     private void runCase(ClientGameTestContext ctx) {
         ModUnderTest.require("killer560smod");
-        if (!dev.testkit.gametest.mod.Mod.isCheat()) { // Auto Clear is cheat build only
+        if (!Mod.isCheat()) { // Auto Clear is cheat build only
             skipBoth("Auto Clear is cheat build only");
             return;
         }
@@ -323,22 +324,27 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
         return hops >= 1;
     }
 
-    /** Server teleport 5 blocks along the refused hop's look, as Hypixel does after "blocks in the way". */
+    /**
+     * Right after the refusal: the position packet Hypixel sends 5 blocks along the refused hop, while Auto Clear is
+     * between actions (his log: "during IDLE"). The sim cannot time a server teleport into that gap (Auto Clear starts
+     * the next trip on the refusal's own tick), so the trip is cancelled and the packet's two inputs are fed to the real
+     * handler in one client call; his position is put back after.
+     */
     private static void moveAlongHop(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> {
-            Vec3 from = (Vec3) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", "hopStart");
-            Vec3 look = (Vec3) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", "hopLook");
+            String ac = "autoclear.AutoClearFeature";
+            Vec3 from = (Vec3) Mod.field(ac, "hopStart");
+            Vec3 look = (Vec3) Mod.field(ac, "hopLook");
             Vec3 flat = new Vec3(look.x, 0, look.z).normalize();
+            Vec3 was = mc.player.position();
+            Mod.staticCall("livemap.autoclear.ClearExecutor", "cancel");
+            Mod.setField(ac, "phase", Mod.enumValue(ac + "$Phase", "IDLE"));
+            // what the packet mixin does, then where the server puts him
+            Mod.staticCall(ac, "onServerPositionPacket");
             Vec3 to = from.add(flat.scale(5.0));
-            double y = mc.player.getY();
-            var server = mc.getSingleplayerServer();
-            UUID me = mc.player.getUUID();
-            server.execute(() -> {
-                var sp = server.getPlayerList().getPlayer(me);
-                if (sp != null) {
-                    sp.teleportTo(to.x, y + 0.1, to.z);
-                }
-            });
+            mc.player.setPos(to.x, was.y, to.z);
+            Mod.staticCall(ac, "checkPositionPackets", mc, mc.player);
+            mc.player.setPos(was.x, was.y, was.z);
         });
     }
 
