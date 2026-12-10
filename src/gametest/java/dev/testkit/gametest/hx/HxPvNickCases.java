@@ -213,7 +213,8 @@ final class HxPvNickCases {
                 return out;
             });
             c.note("Nickhider tab widgets: " + kinds);
-            c.check(kinds.stream().noneMatch(k -> k.startsWith(StringWidget.class.getSimpleName() + ":")),
+            // The box has its name above it; any other text line is the removed explanation coming back.
+            c.check(kinds.stream().noneMatch(k -> k.startsWith(StringWidget.class.getSimpleName() + ":") && !k.endsWith(":Base Name")),
                     "the Nickhider tab still shows a text line: " + kinds);
             c.check(kinds.stream().anyMatch(k -> k.contains("Randomized Name")), "no Randomized Name toggle: " + kinds);
             c.check(kinds.stream().anyMatch(k -> k.endsWith("EditBox:Base name")), "no base name box with Randomized Name on: " + kinds);
