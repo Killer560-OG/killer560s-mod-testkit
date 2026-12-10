@@ -35,7 +35,7 @@ final class SimHostCases {
         boolean puzzles = installed("autopuzzles");
         boolean sim = installed("sim");
         // From ms1210-routes on these two come from their own modules; an older jar sets them from legacy.
-        boolean moved = Mod.has("autoroutes.AutoRoutesModule");
+        boolean moved = Mod.has("util.ClickGap");
         boolean pilot = moved ? installed("autoclear") : legacy;
         boolean routes = moved ? installed("autoroutes") : legacy;
         for (String f : SLOTS) {
