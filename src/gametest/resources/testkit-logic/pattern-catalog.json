@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-10T04:53:34",
- "modSource": "lane-icepath-silverfish-1209",
- "modGitSha": "ff39959d56bd9b85676803c0410d4a2d593a4c39",
+ "generatedAt": "2026-12-10T06:08:53",
+ "modSource": "lane-ms1210-forcecosmetics",
+ "modGitSha": "a0a9a10ddf9f33a9e72c8b504163ab08520b8a18",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
