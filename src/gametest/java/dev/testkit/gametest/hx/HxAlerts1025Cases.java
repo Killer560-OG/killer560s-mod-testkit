@@ -35,10 +35,12 @@ final class HxAlerts1025Cases {
         s.test("1025-alerts-secretsound-locked", HxAlerts1025Cases::secretSoundLocked);
         s.test("1108-alerts-secretsound-every-click", HxAlerts1025Cases::secretSoundEveryClick);
         s.test("1118-alerts-lockedsound-repeat", HxAlerts1025Cases::lockedSoundRepeat);
+        s.test("1208-alerts-lockedsound-stale", HxAlerts1025Cases::lockedSoundStale);
         s.test("1109-alerts-secretsound-timing", HxAlerts1025Cases::secretSoundTiming);
         // doc-auto-1101: Auto Ult's Wish On Clear (cheat jar only)
         s.test("1025-alerts-autoult-wish-clear", HxAlerts1025Cases::wishOnClear);
         s.test("1208-alerts-autoult-wish-self", HxAlerts1025Cases::wishOnClearSelf);
+        s.test("1209-alerts-autoult-wish-burst", HxAlerts1025Cases::wishOnClearBurst);
         s.test("1025-alerts-mutesounds", HxAlerts1025Cases::muteSounds);
         // sndheld-1104: Mute Lever Sounds swallowed the dungeon start countdown's ticks (Hypixel's random.click).
         s.test("1104-alerts-countdown-sound", HxAlerts1025Cases::countdownSound);
@@ -241,8 +243,8 @@ final class HxAlerts1025Cases {
             run(c, () -> Mod.staticCall("dungeonalerts.SecretSound", "onWorldChange"));
             int[] before = c.onClient(mc -> (int[]) Mod.staticCall("dungeonalerts.SecretSound", "chestSoundCounts"));
             int lockedBefore = c.onClient(mc -> (Integer) Mod.staticCall(CLICKED, "lockedSounds"));
-            // Real-time gaps: the mod drops a repeat of one click inside 50 ms, and test ticks run faster than the clock.
-            int[] gapsMs = {60, 120, 400, 2000, 60};
+            // Real-time gaps over 250 ms: ChatObserver drops an identical line inside that, and a click with no line is silent.
+            int[] gapsMs = {300, 300, 400, 2000, 300};
             for (int gap : gapsMs) {
                 clickChest(c, chest);
                 c.hx().chat("§cThat chest is locked!");
@@ -276,6 +278,45 @@ final class HxAlerts1025Cases {
                 dev.testkit.compat.McCompat.setScreen(mc, null);
                 return setSound(cfg, soundWas);
             });
+            c.server().command("setblock -417 151 -422 minecraft:air");
+        }
+    }
+
+    // ---- 1208-alerts-lockedsound-stale ------------------------------------------------------------------------------
+
+    /** killer560, 2026-12-08: a chest that once sounded locked sounded locked again on a click Hypixel did not answer with the
+     *  locked line (it had been unlocked). A locked line sounds; the next click with no line and no menu is silent; a later
+     *  locked line sounds again. */
+    private static void lockedSoundStale(Session c) {
+        net.minecraft.core.BlockPos chest = new net.minecraft.core.BlockPos(-417, 151, -422);
+        c.server().command("setblock -417 151 -422 minecraft:chest");
+        Object cfg = c.onClient(mc -> Mod.cfg(ALERTS_CFG));
+        boolean soundWas = c.onClient(mc -> (Boolean) Mod.field(cfg, "secretSoundEnabled"));
+        try (Settings set = new Settings(c).with(ALERTS_CFG, "SecretClickedEnabled", true)
+                .with(ALERTS_CFG, "SecretClickedLockedSound", true)) {
+            c.onClient(mc -> setSound(cfg, true));
+            dungeon(c);
+            c.waitUntil("the client sees the chest", mc -> mc.level.getBlockState(chest).getBlock() == net.minecraft.world.level.block.Blocks.CHEST, 60);
+            run(c, () -> Mod.staticCall(CLICKED, "onWorldChange"));
+            run(c, () -> Mod.staticCall("dungeonalerts.SecretSound", "onWorldChange"));
+            int l0 = c.onClient(mc -> (Integer) Mod.staticCall(CLICKED, "lockedSounds"));
+            clickChest(c, chest);
+            c.hx().chat("§cThat chest is locked!");
+            c.waitUntil("the locked line sounds", mc -> (Integer) Mod.staticCall(CLICKED, "lockedSounds") == l0 + 1, 60);
+            long until = System.currentTimeMillis() + 600;
+            while (System.currentTimeMillis() < until) {
+                c.ctx().waitTicks(1);
+            }
+            clickChest(c, chest); // unlocked now: no line, no menu
+            c.ctx().waitTicks(40);
+            int stale = c.onClient(mc -> (Integer) Mod.staticCall(CLICKED, "lockedSounds")) - l0;
+            c.check(stale == 1, "a click with no locked line sounded locked, total " + stale);
+            clickChest(c, chest);
+            c.hx().chat("§cThat chest is locked!");
+            c.waitUntil("a second locked line sounds", mc -> (Integer) Mod.staticCall(CLICKED, "lockedSounds") == l0 + 2, 60);
+            c.note("locked stale: line sounds, no-line click silent, next line sounds");
+        } finally {
+            c.onClient(mc -> setSound(cfg, soundWas));
             c.server().command("setblock -417 151 -422 minecraft:air");
         }
     }
@@ -338,6 +379,65 @@ final class HxAlerts1025Cases {
             c.waitUntil("a Wish once the 5 s are over", mc -> (Integer) Mod.staticCall("cheatutils.AutoUltFeature", "wishesSent") == base + 3, 140);
             c.note("green: no Wish; red: 1 Wish (" + drops + " player_action); no answer: no retry in 80 ticks; ready line: 1 more;"
                     + " cooldown 5s line: none for 60 ticks, then 1 more");
+        } finally {
+            c.onClient(mc -> {
+                Mod.staticCall("util.SkyblockGate", "setEnabled", gateWas);
+                mc.getCurrentServer().ip = ipWas;
+                return null;
+            });
+        }
+    }
+
+    /**
+     * A burst death: own health falls 20,000 -> 12,000 -> 7,000 of 20,000 inside a second, never under 30%. The Wish must
+     * go out (a drop packet) within 3 ticks of the last reading, not wait for the red line.
+     */
+    private static void wishOnClearBurst(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Ult does not exist");
+            return;
+        }
+        boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
+        String ipWas = c.onClient(mc -> mc.getCurrentServer().ip);
+        try (Settings set = new Settings(c).with(CU_CFG, "AutoUltEnabled", true).with(CU_CFG, "WishOnClear", true)
+                .field(CU_CFG, "ultClassOverride", "HEALER")) {
+            c.onClient(mc -> {
+                Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+                mc.getCurrentServer().ip = "mc.hypixel.net";
+                return null;
+            });
+            dungeon(c);
+            mates(c, "§a25,000§c❤", "§a30,100§c❤");
+            run(c, () -> Mod.staticCall(LOW_HEALTH, "onWorldChange"));
+            bar(c, "§c20,000/20,000❤     §a500 Defense     §b800/800✎ Mana");
+            c.ctx().waitTicks(50);
+            c.hx().chat("Wish is ready to use! Press DROP to activate it!");
+            c.ctx().waitTicks(10);
+            int base = wishes(c);
+            c.ctx().waitTicks(20);
+            c.check(wishes(c) == base, "a Wish went out at full health");
+            c.onClient(mc -> {
+                dev.testkit.harness.PacketTrace.start();
+                return null;
+            });
+            bar(c, "§c12,000/20,000❤     §a500 Defense     §b800/800✎ Mana");
+            c.ctx().waitTicks(4);
+            c.check(wishes(c) == base, "a Wish went out at 60% with no burst yet");
+            bar(c, "§c7,000/20,000❤     §a500 Defense     §b800/800✎ Mana");
+            c.waitUntil("a Wish for the burst", mc -> (Integer) Mod.staticCall("cheatutils.AutoUltFeature", "wishesSent") == base + 1, 3);
+            c.ctx().waitTicks(20);
+            int drops = c.onClient(mc -> dev.testkit.harness.PacketTrace.sent("player_action"));
+            c.onClient(mc -> {
+                dev.testkit.harness.PacketTrace.stop();
+                return null;
+            });
+            c.check(drops >= 1, "no drop (player_action) packet went out for the burst Wish");
+            c.check(wishes(c) == base + 1, "burst Wish was tried twice");
+            c.note("20,000 -> 12,000 -> 7,000 (35%): 1 Wish within 3 ticks (" + drops + " player_action)");
+            bar(c, "§c20,000/20,000❤     §a500 Defense     §b800/800✎ Mana");
+            c.ctx().waitTicks(10);
+            c.hx().chat("Wish is ready to use! Press DROP to activate it!");
+            c.ctx().waitTicks(10);
         } finally {
             c.onClient(mc -> {
                 Mod.staticCall("util.SkyblockGate", "setEnabled", gateWas);
