@@ -30,6 +30,8 @@ final class HxBossHealthCases {
         s.test("1025-bosshp-f3-minions", HxBossHealthCases::f3Minions);
         s.test("1025-bosshp-f5-f6", HxBossHealthCases::f5f6);
         s.test("1025-bosshp-bars", HxBossHealthCases::bars);
+        s.test("1209-bosshp-hide-bar", HxBossHealthCases::hideBar);
+        s.test("1209-bosshp-estimate", HxBossHealthCases::estimate);
         s.test("1025-bosshp-cleanup", HxBossHealthCases::cleanup);
     }
 
@@ -181,6 +183,79 @@ final class HxBossHealthCases {
         c.ctx().waitTicks(10);
         c.check(lines(c).isEmpty(), "the bar was removed but it still showed: " + plain(lines(c)));
         c.note("F7 Maxor 50M/100M; M7 Necron 350M/1.4B; Sadan's Interest bar ignored; F4 Thorn 3/4 lives; bar removed -> none");
+    }
+
+    private static void enterF1BossRoom(Session c) {
+        settings(c, true, true, false, true);
+        floor(c, "F1");
+        c.hx().removeStands();
+        c.hx().call("dungeon.tp", "x", -30.5, "y", 141.0, "z", 0.5, "yaw", 0f, "pitch", 0f);
+        c.waitUntil("LiveMap boss latch in F1's boss room",
+                mc -> (Boolean) Mod.staticCall("livemap.LiveMapFeature", "isInBoss"), 100);
+    }
+
+    private static void hide(Session c, boolean on) {
+        run(c, () -> Mod.call(Mod.cfg(CFG), "setHideVanillaBar", on));
+    }
+
+    private static int hidden(Session c) {
+        return c.onClient(mc -> (Integer) Mod.staticCall(FEATURE, "barsHidden"));
+    }
+
+    private static void hideBar(Session c) {
+        enterF1BossRoom(c);
+        c.hx().call("boss.bar.set", "key", "w", "name", "§c§lBonzo", "progress", 0.5);
+        hide(c, false);
+        c.ctx().waitTicks(10);
+        int base = hidden(c);
+        c.ctx().waitTicks(20);
+        c.check(hidden(c) == base, "switch off but the Bonzo bar was skipped");
+        hide(c, true);
+        c.ctx().waitTicks(20);
+        int on = hidden(c);
+        c.check(on > base, "switch on in F1's boss room but the vanilla Bonzo bar was not skipped (" + base + " -> " + on + ")");
+        c.hx().call("boss.bar.clear");
+        c.hx().call("boss.bar.set", "key", "o", "name", "§cSadan's Interest Level", "progress", 0.5);
+        c.ctx().waitTicks(10);
+        int other = hidden(c);
+        c.ctx().waitTicks(20);
+        c.check(hidden(c) == other, "a bar Boss Health does not cover was skipped");
+        c.hx().call("boss.bar.clear");
+        c.hx().call("boss.bar.set", "key", "w", "name", "§c§lBonzo", "progress", 0.5);
+        settings(c, false, true, false, true);
+        hide(c, true);
+        c.ctx().waitTicks(10);
+        int off = hidden(c);
+        c.ctx().waitTicks(20);
+        c.check(hidden(c) == off, "Boss Health off but the bar was still skipped");
+        settings(c, true, true, false, true);
+        c.ctx().waitTicks(10);
+        int back = hidden(c);
+        c.ctx().waitTicks(20);
+        c.check(hidden(c) > back, "Boss Health back on but the bar stayed drawn");
+        hide(c, false);
+        c.hx().call("boss.bar.clear");
+        c.note("Bonzo bar skipped only with Boss Health on and Hide Vanilla Boss Bar on in the boss room; other bar, switch off, feature off all draw");
+    }
+
+    private static void estimate(Session c) {
+        enterF1BossRoom(c);
+        hide(c, true);
+        c.hx().call("boss.bar.set", "key", "w", "name", "§c§lBonzo", "progress", 0.5);
+        expect(c, "no tag in view, bar at half", "Bonzo ~125k/250k❤ (50%) | ");
+        c.check(lines(c).get(0).contains("~"), "estimate carries no ~");
+        c.hx().stand(-28.5, 142, 0.5, "§e﴾ §c§lBonzo§r §c200k§c❤ §e﴿");
+        expect(c, "tag back in range: real number, no ~", "Bonzo 200k/250k❤ | ");
+        c.hx().removeStands();
+        c.hx().call("boss.bar.set", "key", "w", "name", "§c§lBonzo", "progress", 0.9);
+        expect(c, "bar above the last real read is clamped to it", "Bonzo ~200k/250k❤ (80%) | ");
+        c.hx().call("boss.bar.set", "key", "w", "name", "§c§lBonzo", "progress", 0.4);
+        expect(c, "bar lower than the last real read", "Bonzo ~100k/250k❤ (40%) | ");
+        c.hx().call("boss.bar.clear");
+        c.ctx().waitTicks(10);
+        c.check(lines(c).isEmpty(), "no bar and no tag but it showed: " + plain(lines(c)));
+        hide(c, false);
+        c.note("out of range: ~125k/250k (50%) from the bar; tag back -> real; clamp to last real; bar gone -> none");
     }
 
     private static void cleanup(Session c) {
