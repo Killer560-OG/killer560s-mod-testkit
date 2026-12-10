@@ -38,9 +38,20 @@ final class SimHostCases {
         boolean moved = Mod.has("util.ClickGap");
         boolean pilot = moved ? installed("autoclear") : legacy;
         boolean routes = moved ? installed("autoroutes") : legacy;
+        // From ms1210-ap3blink on the sim sets the etherwarp math itself. Told by a library class: a jar without the sim
+        // has no roomsim class to look for.
+        boolean etherMoved = Mod.has("pathfinding.TrapWalk");
         for (String f : SLOTS) {
-            boolean bySim = f.equals("ether") && Mod.has("roomsim.SimEtherMath"); // ms1210-ap3blink: the sim sets its own
-            boolean want = bySim ? sim : f.equals("keyPickupRange") ? pilot : f.equals("routeNodes") ? routes : legacy;
+            boolean bySim = f.equals("ether") && etherMoved;
+            // Legacy fills these four only when the feature's own module is in the jar.
+            String by = switch (f) {
+                case "solvers" -> "puzzlesolvers";
+                case "runs" -> "runsummary";
+                case "architectDraft" -> "architect";
+                case "modUsers" -> "modusers";
+                default -> "legacy";
+            };
+            boolean want = bySim ? sim : f.equals("keyPickupRange") ? pilot : f.equals("routeNodes") ? routes : legacy && installed(by);
             c.eq("SimHost." + f + " holds a feature's answer iff its owner is in the jar (" + owner(f) + ")", want, !owner(f).startsWith(HOST));
         }
         c.eq("SimHost.puzzleFailed is set by the Auto Puzzles module iff it is in the jar", puzzles,
@@ -68,8 +79,12 @@ final class SimHostCases {
                     (Integer) Mod.call(map, "getColorBlood"), (Integer) Mod.call(map, "getColorEntrance")}), Arrays.toString(doors));
             c.eq("the Teleport Maze spot is the Interactive Map's", Arrays.toString((int[]) Mod.staticCall(
                     "livemap.autoclear.AutoClearUtils", "roomOverride", "Teleport Maze")), Arrays.toString(spot));
-            c.eq("Water Board's Optimized Path is the solver's", Mod.call(Mod.cfg("puzzlesolvers.WaterSolverConfig"), "isOptimizedPath"), water);
-            c.eq("the architect draft is its config's", Mod.call(Mod.cfg("architect.ArchitectDraftConfig"), "isAutoRestart"), draft[1]);
+            if (installed("puzzlesolvers")) {
+                c.eq("Water Board's Optimized Path is the solver's", Mod.call(Mod.cfg("puzzlesolvers.WaterSolverConfig"), "isOptimizedPath"), water);
+            }
+            if (installed("architect")) {
+                c.eq("the architect draft is its config's", Mod.call(Mod.cfg("architect.ArchitectDraftConfig"), "isAutoRestart"), draft[1]);
+            }
             @SuppressWarnings("unchecked")
             java.util.Set<Object> hits = (java.util.Set<Object>) Mod.field("i4sensors.I4SolverFeature", "hits");
             hits.add(net.minecraft.core.BlockPos.ZERO);
@@ -81,9 +96,9 @@ final class SimHostCases {
             c.eq("no mod users", 0, users.size());
             c.check("key range is Hypixel's default (" + keyRange + ")", keyRange > 0);
         }
-        if (sim ? Mod.has("roomsim.SimEtherMath") || legacy : legacy && !Mod.has("roomsim.SimEtherMath")) {
+        if (etherMoved ? sim : legacy) {
             c.eq("the etherwarp eye is lib-movement's sneaking eye", (Double) Mod.staticCall("livemap.autoclear.TeleportUtils", "eyeHeight", true), eye);
-        } else if (!legacy) {
+        } else {
             c.eq("eye is the default", 1.62, eye);
         }
         if (sim) {
