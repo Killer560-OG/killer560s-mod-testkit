@@ -506,6 +506,9 @@ public class UiSuite implements FabricClientGameTest {
             for (String n : EffectsSearchCases.CASES) {
                 dev.testkit.gametest.Scenario.skip(n);
             }
+            for (String n : SliderCases.INF_CASES) {
+                dev.testkit.gametest.Scenario.skip(n);
+            }
             for (String n : SearchSplit1202Cases.CASES) {
                 dev.testkit.gametest.Scenario.skip(n);
             }
@@ -534,7 +537,7 @@ public class UiSuite implements FabricClientGameTest {
                 || any(TRAIL_SHARE_CASES) || any(MENU_ORDER_CASES) || any(AURA_THEME_CASES) || any(TRAIL_HUD_CASES)
                 || any(LIGHTS_DEVICE_CASES) || any(NAMES_PROFILES_CASES) || any(SOUND_DESC_CASES) || any(MAP_OVERHAUL_CASES)
                 || any(TRAJECTORY_CASES) || any(MOB_SKIN_CASES) || any(PREDICT_IN_MAP_CASES)
-                || any(DocMenu1101Cases.CASES) || any(KeybindMouseCases.CASES) || any(EffectsSearchCases.CASES) || any(SearchSplit1202Cases.CASES) || any(StorageSearchCases.CASES) || any(PvJoinCases.CASES) || any(ProtectStarCases.CASES);
+                || any(DocMenu1101Cases.CASES) || any(KeybindMouseCases.CASES) || any(EffectsSearchCases.CASES) || any(SearchSplit1202Cases.CASES) || any(SliderCases.INF_CASES) || any(StorageSearchCases.CASES) || any(PvJoinCases.CASES) || any(ProtectStarCases.CASES);
         if (!anyTitle && !anyWorld && !UiCase.selected(DENY_CASE)) {
             return;
         }
@@ -838,6 +841,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1109-ui-ub-menumerges", UntestBugs1109Cases::menuMerges);
                     UiCase.run(ctx, "1109-ui-ub-darkchat", UntestBugs1109Cases::darkChat);
                     UiCase.run(ctx, "1109-ui-ub-switches", UntestBugs1109Cases::newSwitches);
+                    UiCase.run(ctx, "1209-ui-predict-end-card", UntestBugs1109Cases::predictEndCard);
                     UiCase.run(ctx, "1109-ui-ub-cards", UntestBugs1109Cases::cards);
                     UiCase.run(ctx, "1109-ui-ub-shortbows", UntestBugs1109MoreCases::shortbows);
                     UiCase.run(ctx, "1109-ui-ub-friends", UntestBugs1109MoreCases::friends);
@@ -1125,6 +1129,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1206-modules-libmovement", EffectsSearchCases::modulesLibMovement);
                     UiCase.run(ctx, "1206-modules-sim", EffectsSearchCases::modulesSim);
                     UiCase.run(ctx, "1202-ui-search-split", SearchSplit1202Cases::split);
+                    UiCase.run(ctx, "1209-ui-infslider", SliderCases::infSliders);
                     UiCase.run(ctx, "1206-modules-mainmenu", EffectsSearchCases::modulesMainMenu);
                     UiCase.run(ctx, "1206-modules-hiders", EffectsSearchCases::modulesHiders);
                     UiCase.run(ctx, "1206-modules-libinventory", EffectsSearchCases::modulesLibInventory);
