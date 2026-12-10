@@ -63,6 +63,48 @@ final class GapsSoundsHud1124Cases {
         }
     }
 
+    /**
+     * 1210-ui-dupclass-one-tab: the duplicate class rows are on exactly one card, Kit Check, all three of them, and its
+     * Warn On Duplicate Class row is there with Kit Check itself off.
+     */
+    static void dupClassOneTab(UiCase c) {
+        List<String> found = c.onClient(mc -> {
+            List<String> out = new ArrayList<>();
+            for (Object t : MenuACases.leaves()) {
+                String name = MenuACases.name(t);
+                for (String l : labels(scan(name))) {
+                    if (l.toLowerCase(java.util.Locale.ROOT).contains("duplicate class")) {
+                        out.add(name + " / " + l.split(":")[0]);
+                    }
+                }
+            }
+            return out;
+        });
+        c.check(found.stream().allMatch(f -> f.startsWith("Kit Check / ")), "duplicate class rows outside Kit Check: " + found);
+        for (String row : new String[] {"Warn On Duplicate Class", "Duplicate Class Sound", "Party Message (Duplicate Class)"}) {
+            c.check(found.stream().filter(f -> f.equals("Kit Check / " + row)).count() == 1, "'" + row + "' not once on Kit Check: " + found);
+        }
+        Object cfg = c.onClient(mc -> Mod.cfg("kitcheck.KitCheckConfig"));
+        c.check(!(Boolean) c.onClient(mc -> Mod.call(cfg, "isEnabled")), "Kit Check is not off at the start of the case");
+        List<String> shown = c.onClient(mc -> {
+            for (Object t : MenuACases.leaves()) {
+                if ("Kit Check".equals(MenuACases.name(t))) {
+                    try {
+                        @SuppressWarnings("unchecked")
+                        List<AbstractWidget> ws = (List<AbstractWidget>) t.getClass().getMethod("buildWidgets", int.class, int.class,
+                                int.class, Runnable.class).invoke(t, 0, 0, 200, (Runnable) () -> { });
+                        return labels(ws);
+                    } catch (ReflectiveOperationException e) {
+                        throw new AssertionError(UiCase.describe(e), e);
+                    }
+                }
+            }
+            throw new AssertionError("no Kit Check tab");
+        });
+        c.check(shown.stream().anyMatch(l -> l.startsWith("Warn On Duplicate Class")),
+                "no Warn On Duplicate Class row with Kit Check off: " + shown);
+    }
+
     /** 1209-ui-maskinv-order: Only In Dungeons and Boss Only sit after Proc Sound, and every row after the switch is one pitch apart. */
     static void maskInvOrder(UiCase c) {
         List<AbstractWidget> ws = c.onClient(mc -> scan("Mask Invincibility"));
@@ -149,7 +191,7 @@ final class GapsSoundsHud1124Cases {
             // Dungeon Alerts sound switches: each press flips the field from ON to OFF.
             Object[][] sounds = {{"Room Alert Sound", "roomAlertsSound"}, {"Key Spawn Sound", "keySpawnSound"},
                     {"Rare Room Sound", "rareRoomSound"}, {"Rare Drop Sound", "rareDropSound"},
-                    {"Duplicate Class Sound", "duplicateClassSound"}, {"Dimensional Slash Sound", "dimensionalSlashSound"}};
+                    {"Dimensional Slash Sound", "dimensionalSlashSound"}};
             for (Object[] s : sounds) {
                 AbstractWidget w = c.onClient(mc -> find("Dungeon Alerts", (String) s[0]));
                 c.check((Boolean) c.onClient(mc -> field(Mod.cfg(ACFG), (String) s[1])), s[1] + " is not ON before the click");
@@ -201,7 +243,7 @@ final class GapsSoundsHud1124Cases {
                 Object a = Mod.cfg(ACFG);
                 try {
                     for (String f : new String[] {"roomAlertsSound", "keySpawnSound", "rareRoomSound", "rareDropSound",
-                            "duplicateClassSound", "dimensionalSlashSound"}) {
+                            "dimensionalSlashSound"}) {
                         a.getClass().getField(f).set(a, true);
                     }
                     a.getClass().getField("terracottaTicks").set(a, false);
