@@ -243,8 +243,8 @@ final class HxAlerts1025Cases {
             run(c, () -> Mod.staticCall("dungeonalerts.SecretSound", "onWorldChange"));
             int[] before = c.onClient(mc -> (int[]) Mod.staticCall("dungeonalerts.SecretSound", "chestSoundCounts"));
             int lockedBefore = c.onClient(mc -> (Integer) Mod.staticCall(CLICKED, "lockedSounds"));
-            // Real-time gaps: the mod drops a repeat of one click inside 50 ms, and test ticks run faster than the clock.
-            int[] gapsMs = {60, 120, 400, 2000, 60};
+            // Real-time gaps over 250 ms: ChatObserver drops an identical line inside that, and a click with no line is silent.
+            int[] gapsMs = {300, 300, 400, 2000, 300};
             for (int gap : gapsMs) {
                 clickChest(c, chest);
                 c.hx().chat("§cThat chest is locked!");
