@@ -56,6 +56,10 @@ public class LogicSuite implements FabricClientGameTest {
         ModuleAloneCases.run(ctx);
         SimModuleBootCases.run(ctx);
         CoreMenuCases.run(ctx);
+        LogicCase.run(ctx, "1209-logic-denick-detect", Denick1209Cases::detect);
+        LogicCase.run(ctx, "1209-logic-denick-party", Denick1209Cases::party);
+        LogicCase.run(ctx, "1209-logic-denick-skin", Denick1209Cases::skin);
+        LogicCase.run(ctx, "1209-logic-denick-conflict", Denick1209Cases::conflict);
         LogicCase.run(ctx, "350-logic-catalog", FixtureCases::catalog);
         LogicCase.run(ctx, "351-logic-fixture-integrity", FixtureCases::integrity);
         LogicCase.run(ctx, "352-logic-pattern-coverage", FixtureCases::coverage);
