@@ -40,6 +40,7 @@ final class HxSocialCases {
         commandShortcuts(s);
         commandKeybinds(s);
         autoJoinSkyblock(s);
+        autoJoinOnce(s);
         autoCorrect(s);
         autoCorrectSwap(s);
         emotes(s);
@@ -634,6 +635,38 @@ final class HxSocialCases {
                 c.scenario().reconnect();
                 String cmd = awaitCommand(c, "skyblock", 100);
                 c.note("own command cancels a pending auto-join; re-joining 'mc.hypixel.net' -> /" + cmd);
+            }
+        });
+    }
+
+    // ---- 1209 autojoinskyblock: once per connection ----------------------------------------------------------------
+
+    private static void autoJoinOnce(Session s) {
+        s.test("1209-hx-autojoin-once", c -> {
+            try (Settings set = new Settings(c).with("autojoinskyblock.AutoJoinSkyblockConfig", "Enabled", true)) {
+                int base = commandsStarting(c, "skyblock").size();
+                c.scenario().reconnect();
+                c.waitUntil("/skyblock on connect", mc -> commandsStarting(c, "skyblock").size() > base, 100);
+                c.check(commandsStarting(c, "skyblock").size() == base + 1, "one /skyblock on the connect: " + commandsStarting(c, "skyblock"));
+                // Hypixel sends another join over the same connection on every lobby / limbo / SkyBlock switch.
+                for (int i = 0; i < 3; i++) {
+                    c.onClient(mc -> {
+                        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.invoker().onPlayReady(
+                                mc.getConnection(), net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.getSender(), mc);
+                        return null;
+                    });
+                    c.ctx().waitTicks(200);
+                }
+                c.check(commandsStarting(c, "skyblock").size() == base + 1,
+                        "a join inside the same connection re-sent /skyblock: " + commandsStarting(c, "skyblock"));
+                // A new connection arms it again, and a plain chat line in the join tick does not cancel it.
+                int before = base + 1;
+                c.scenario().reconnect();
+                c.ctx().runOnClient(mc -> mc.player.connection.sendChat("hx chat in the join tick"));
+                c.waitUntil("/skyblock on the second connection", mc -> commandsStarting(c, "skyblock").size() > before, 100);
+                c.ctx().waitTicks(100);
+                c.check(commandsStarting(c, "skyblock").size() == before + 1, "second connection sent " + commandsStarting(c, "skyblock"));
+                c.note("one /skyblock per connection; same-connection joins send none; a reconnect arms it again");
             }
         });
     }

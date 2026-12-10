@@ -72,6 +72,97 @@ final class HxPuzzleRestart1127Cases {
         s.test("1127-same-puzzlerestart-click", c -> same(c, SameTick.Act.OPEN_CLICK, false));
         s.test("1127-same-puzzlerestart-swap", c -> same(c, SameTick.Act.SWAP, false));
         s.test("1127-same-puzzlerestart-twice", c -> same(c, SameTick.Act.SWAP, true));
+        s.test("1209-same-puzzlerestart-pull", HxPuzzleRestart1127Cases::pull);
+    }
+
+    private static volatile String pullRoom;
+    private static boolean pullHooked;
+
+    /**
+     * 1209-same-puzzlerestart-pull (autodraft-1208): the sack's draft lands in the main inventory; the restart swaps it into
+     * his held hotbar slot with one inventory click and uses it. Ten rounds with his right click every tick: the click must
+     * reach the wire, the draft must end up in his hand each time, and GrimAC (default and experimental) stays silent.
+     */
+    private static void pull(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Restart Failed Puzzles is cheat-only");
+            return;
+        }
+        if (!pullHooked) {
+            pullHooked = true;
+            ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+                String room = pullRoom;
+                if (room != null && mc.player != null) {
+                    // The room dispatcher ends a restart in no room at the end of every tick, so each tick starts one afresh:
+                    // the fetch tick swaps the draft in, the next tick (two calls) goes on to the use.
+                    Mod.staticCall(RESTART, "begin", mc, room);
+                    Mod.staticCall(RESTART, "tick", mc, room);
+                    if (mc.player.getInventory().getItem(4).is(net.minecraft.world.item.Items.PAPER)) {
+                        Mod.staticCall(RESTART, "tick", mc, room);
+                    }
+                }
+            });
+        }
+        String room = "Tic Tac Toe";
+        SameTick st = null;
+        try (HxKit.Settings set = new HxKit.Settings(c).with("architect.ArchitectDraftConfig", "AutoRestart", true)) {
+            c.server().command("gamemode survival @p");
+            c.waitUntil("survival on the client", mc -> mc.gameMode.getPlayerMode()
+                    == net.minecraft.world.level.GameType.SURVIVAL, 100);
+            String left = c.onClient(HxPuzzleRestart1127Cases::closeAnyMenu);
+            if (left != null) {
+                c.ctx().waitTicks(5);
+            }
+            c.hx().give(5, "minecraft:stick");
+            st = c.onClient(mc -> SameTick.start(SameTick.Act.USE, 1,
+                    p -> p instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket, 4, 5));
+            int pulled = 0;
+            for (int i = 0; i < 10; i++) {
+                c.hx().give(4, "minecraft:stick");
+                c.hx().give(20, "minecraft:paper[custom_data={id:\"ARCHITECT_FIRST_DRAFT\"}]");
+                c.waitUntil("the draft in the main inventory", mc -> !mc.player.getInventory().getItem(20).isEmpty()
+                        && !mc.player.getInventory().getItem(4).isEmpty(), 100);
+                c.onClient(mc -> {
+                    mc.player.getInventory().setSelectedSlot(4);
+                    pullRoom = room;
+                    return null;
+                });
+                try {
+                    c.waitUntil("the draft swapped into his hand", mc -> mc.player.getInventory().getItem(4).is(
+                            net.minecraft.world.item.Items.PAPER), 40);
+                    pulled++;
+                } catch (AssertionError e) {
+                    break;
+                }
+                c.ctx().waitTicks(4);
+                c.onClient(mc -> {
+                    pullRoom = null;
+                    Mod.staticCall(RESTART, "cancel");
+                    return null;
+                });
+                c.ctx().waitTicks(2);
+            }
+            c.note("draft pull: " + pulled + " of 10 rounds swapped the draft into his hand");
+            c.check(pulled == 10, "the draft was swapped into the hotbar in " + pulled + " of 10 rounds");
+            SameTick.judge(c, st, "draft pull", SameTick.Expect.ACTED);
+            st = null;
+        } finally {
+            pullRoom = null;
+            SameTick s2 = st;
+            c.onClient(mc -> {
+                Mod.staticCall(RESTART, "cancel");
+                if (s2 != null) {
+                    s2.close();
+                }
+                return null;
+            });
+            c.server().command("gamemode creative @p");
+            c.onClient(HxPuzzleRestart1127Cases::closeAnyMenu);
+            for (int slot : new int[]{4, 5}) {
+                c.hx().give(slot, "minecraft:air");
+            }
+            c.hx().give(20, "minecraft:air");
+        }
     }
 
     private static int step() {
