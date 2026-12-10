@@ -35,7 +35,9 @@ final class SimHostCases {
         boolean puzzles = installed("autopuzzles");
         boolean sim = installed("sim");
         for (String f : SLOTS) {
-            c.eq("SimHost." + f + " holds a feature's answer iff legacy is in the jar (" + owner(f) + ")", legacy, !owner(f).startsWith(HOST));
+            boolean bySim = f.equals("ether") && Mod.has("roomsim.SimEtherMath"); // ms1210-ap3blink: the sim sets its own
+            c.eq("SimHost." + f + " holds a feature's answer iff its owner is in the jar (" + owner(f) + ")", bySim ? sim : legacy,
+                    !owner(f).startsWith(HOST));
         }
         c.eq("SimHost.puzzleFailed is set by the Auto Puzzles module iff it is in the jar", puzzles,
                 owner("puzzleFailed").startsWith("com.killer560.hub.autopuzzles.AutoPuzzlesModule"));
@@ -60,7 +62,6 @@ final class SimHostCases {
                     (Integer) Mod.call(map, "getColorBlood"), (Integer) Mod.call(map, "getColorEntrance")}), Arrays.toString(doors));
             c.eq("the Teleport Maze spot is the Interactive Map's", Arrays.toString((int[]) Mod.staticCall(
                     "livemap.autoclear.AutoClearUtils", "roomOverride", "Teleport Maze")), Arrays.toString(spot));
-            c.eq("the etherwarp eye is lib-movement's sneaking eye", (Double) Mod.staticCall("livemap.autoclear.TeleportUtils", "eyeHeight", true), eye);
             c.eq("Water Board's Optimized Path is the solver's", Mod.call(Mod.cfg("puzzlesolvers.WaterSolverConfig"), "isOptimizedPath"), water);
             c.eq("the architect draft is its config's", Mod.call(Mod.cfg("architect.ArchitectDraftConfig"), "isAutoRestart"), draft[1]);
             @SuppressWarnings("unchecked")
@@ -71,9 +72,13 @@ final class SimHostCases {
         } else {
             c.eq("door colors are the default", Arrays.toString(new int[]{0xFF000000, 0xFFB23030, 0xFF00AA00}), Arrays.toString(doors));
             c.check("no Interactive Map spot", spot == null);
-            c.eq("eye is the default", 1.62, eye);
             c.eq("no mod users", 0, users.size());
             c.check("key range is Hypixel's default (" + keyRange + ")", keyRange > 0);
+        }
+        if (sim ? Mod.has("roomsim.SimEtherMath") || legacy : legacy && !Mod.has("roomsim.SimEtherMath")) {
+            c.eq("the etherwarp eye is lib-movement's sneaking eye", (Double) Mod.staticCall("livemap.autoclear.TeleportUtils", "eyeHeight", true), eye);
+        } else if (!legacy) {
+            c.eq("eye is the default", 1.62, eye);
         }
         if (sim) {
             c.eq("the sim's key range asks SimHost", keyRange, (Double) Mod.staticCall("roomsim.SimKeys", "pickupRange"));
