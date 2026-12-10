@@ -484,6 +484,7 @@ final class HxMapCycler1118Cases {
             // The old Cycle Keybind: a saved run key moves to the card's toggle key once; an existing toggle key wins.
             run(c, () -> {
                 try {
+                    java.nio.file.Files.createDirectories(binds.getParent());
                     java.nio.file.Files.writeString(binds, "{\"binds\":{\"MapCyclerRun\":75}}");
                 } catch (java.io.IOException e) {
                     throw new java.io.UncheckedIOException(e);
@@ -496,6 +497,7 @@ final class HxMapCycler1118Cases {
                     "the old Cycle Keybind did not move to the toggle key");
             run(c, () -> {
                 try {
+                    java.nio.file.Files.createDirectories(binds.getParent());
                     java.nio.file.Files.writeString(binds, "{\"binds\":{\"MapCyclerRun\":75,\"MapCyclerTab\":76}}");
                 } catch (java.io.IOException e) {
                     throw new java.io.UncheckedIOException(e);
@@ -511,6 +513,7 @@ final class HxMapCycler1118Cases {
                     if (restore == null) {
                         java.nio.file.Files.deleteIfExists(binds);
                     } else {
+                        java.nio.file.Files.createDirectories(binds.getParent());
                         java.nio.file.Files.writeString(binds, restore);
                     }
                 } catch (java.io.IOException e) {
