@@ -1,5 +1,6 @@
 package dev.testkit.gametest.ui;
 
+import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.mod.Mod;
 
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -150,7 +151,7 @@ final class TabSpacingCases {
 
     /**
      * 1209-ui-row-spacing (killer560 12-09: "ensure that all of them have the same spacing style"): every card, laid out the
-     * way the menu shows it, has setting rows 18 high and 4 apart, section headers 12 high with 4 under them and 6 above
+     * way the menu shows it, has setting rows 18 high (two-line sliders 28) and 4 apart, section headers 12 high with 4 under them and 6 above
      * them. A gap of 14 or more is room the tab reserves for something it draws and is not judged. Every deviation is
      * printed as a SPCROW line (card, y, row, measured, standard) for the audit table.
      */
@@ -160,7 +161,7 @@ final class TabSpacingCases {
         for (Class<?> k = w.getClass(); k != null; k = k.getSuperclass()) {
             String n = k.getSimpleName();
             if (n.equals("SettingsButtonWidget") || n.equals("ThemedSliderButton") || n.equals("RangeSliderWidget")) {
-                return w.getHeight() >= 14 && w.getHeight() <= 24;
+                return w.getHeight() >= 14 && w.getHeight() <= RowLayoutStd.SLIDER_H;
             }
         }
         return false;
@@ -245,8 +246,17 @@ final class TabSpacingCases {
             int h = bottom - top;
             if (kind == 'R') {
                 counts[1]++;
-                if (h != RowLayoutStd.ROW_H) {
-                    out.add(name + "\t" + top + "\t" + label + "\trow height " + h + "\t" + RowLayoutStd.ROW_H);
+                // a two-handled slider is always two lines; a plain one only where its label leaves no room for the track
+                boolean range = false;
+                boolean slider = false;
+                for (int n = i; n < j; n++) {
+                    String sup = String.valueOf(ws.get(n).getClass().getSuperclass().getSimpleName());
+                    range |= sup.equals("RangeSliderWidget");
+                    slider |= sup.equals("ThemedSliderButton");
+                }
+                int want = range ? RowLayoutStd.SLIDER_H : RowLayoutStd.ROW_H;
+                if (h != want && !(slider && h == RowLayoutStd.SLIDER_H)) {
+                    out.add(name + "\t" + top + "\t" + label + "\trow height " + h + "\t" + want);
                 }
             } else if (kind == 'H' && h != RowLayoutStd.HEADER_H) {
                 out.add(name + "\t" + top + "\t" + label + "\theader height " + h + "\t" + RowLayoutStd.HEADER_H);
@@ -265,9 +275,125 @@ final class TabSpacingCases {
         }
     }
 
+    /**
+     * 1210-ui-multimode-blocks (killer560 12-10: "I turn on TriggerBot, but then the settings aren't by it. And like that
+     * bar for the TriggerBot delay is way too smashed up"): on the cards with several modes, each mode is a header, its
+     * switch, then its settings, before the next mode's header; a two-handled slider row is 28 high; nothing overlaps at
+     * GUI 2, 3 and 4. Screenshots are taken before anything is judged. Cheat jar only.
+     */
+    static void multiModeBlocks(UiCase c) throws Exception {
+        if (!Mod.isCheat()) {
+            c.note("legit jar: these cards are cheat only");
+            return;
+        }
+        String[][] switches = {{"arrowalign.ArrowAlignConfig", "TriggerBotEnabled", "getTriggerBotRaw"},
+                {"arrowalign.ArrowAlignConfig", "AuraEnabled", "getAuraRaw"},
+                {"bloodcamp.BloodCampConfig", "TriggerBotEnabled", "getTriggerBotRaw"},
+                {"bloodcamp.BloodCampConfig", "AuraEnabled", "getAuraRaw"}};
+        boolean[] was = new boolean[switches.length];
+        int[] window = HudEditorCases.windowSize(c);
+        int oldGui = c.onClient(mc -> mc.options.guiScale().get());
+        List<String> bad = new ArrayList<>();
+        try {
+            c.onClient(mc -> {
+                for (int i = 0; i < switches.length; i++) {
+                    Object cfg = Mod.cfg(switches[i][0]);
+                    was[i] = (Boolean) Mod.call(cfg, switches[i][2]);
+                    // Blood Camp's two setters switch each other off, so only its Aura (set last) stays on
+                    Mod.call(cfg, "set" + switches[i][1], true);
+                }
+                return null;
+            });
+            for (int gui : new int[]{2, 3, 4}) {
+                HudEditorCases.setWindow(c, 1920, 1080, gui);
+                for (String tab : new String[]{"AutoArrowAlignTab", "AutoBloodCampTab", "AutoTerminalTab", "AutoI4Tab"}) {
+                    net.minecraft.client.gui.screens.Screen s = c.onClient(mc -> {
+                        try {
+                            net.minecraft.client.gui.screens.Screen m = MenuACases.open(mc);
+                            Mod.call(m, "selectCategory", "Dungeons");
+                            Mod.call(m, "openFeature", MenuACases.leaf(tab));
+                            return m;
+                        } catch (Exception e) {
+                            throw new AssertionError(e);
+                        }
+                    });
+                    c.ticks(8);
+                    c.note("shot: " + MenuACases.shot(c, s, tab + "-gui" + gui, tab));
+                    bad.addAll(c.<List<String>>onClient(mc -> blocks(tab, gui, MenuACases.paneRows(s))));
+                }
+            }
+        } finally {
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                for (int i = 0; i < switches.length; i++) {
+                    Mod.call(Mod.cfg(switches[i][0]), "set" + switches[i][1], was[i]);
+                }
+                mc.options.guiScale().set(oldGui);
+                return null;
+            });
+            HudEditorCases.setWindow(c, window[0], window[1], oldGui);
+        }
+        c.check(bad.isEmpty(), bad.size() + " problem(s): " + String.join(" | ", bad));
+    }
+
+    private static List<String> blocks(String tab, int gui, List<AbstractWidget> rows) {
+        List<AbstractWidget> ws = new ArrayList<>();
+        for (AbstractWidget w : rows) {
+            if (w.visible && w.getHeight() > 0 && w.getWidth() > 0) {
+                ws.add(w);
+            }
+        }
+        ws.sort(java.util.Comparator.comparingInt(AbstractWidget::getY).thenComparingInt(AbstractWidget::getX));
+        List<String> out = new ArrayList<>();
+        String at = tab + " gui" + gui + ": ";
+        List<String> seq = new ArrayList<>();
+        for (int i = 0; i < ws.size(); i++) {
+            AbstractWidget a = ws.get(i);
+            seq.add((a instanceof StringWidget ? "#" : "") + ModScreenDriver.label(a));
+            if (a.getClass().getSuperclass() != null && a.getClass().getSuperclass().getSimpleName().equals("RangeSliderWidget")
+                    && a.getHeight() < 28) {
+                out.add(at + "range slider '" + ModScreenDriver.label(a) + "' is " + a.getHeight() + " high");
+            }
+            for (int j = i + 1; j < ws.size(); j++) {
+                AbstractWidget b = ws.get(j);
+                if (a.getX() < b.getX() + b.getWidth() && b.getX() < a.getX() + a.getWidth()
+                        && a.getY() < b.getY() + b.getHeight() && b.getY() < a.getY() + a.getHeight()) {
+                    out.add(at + "'" + ModScreenDriver.label(a) + "' overlaps '" + ModScreenDriver.label(b) + "'");
+                }
+            }
+        }
+        String[] modes = switch (tab) {
+            case "AutoArrowAlignTab", "AutoBloodCampTab" -> new String[]{"Trigger Bot", "Aura"};
+            case "AutoTerminalTab" -> new String[]{"Auto Terminals", "Hover Terminals", "Queue Terms"};
+            default -> new String[]{"Auto i4", "I4 Leap"};
+        };
+        int last = -1;
+        for (String mode : modes) {
+            int h = seq.indexOf("#" + mode);
+            if (h < 0 || h <= last || h + 1 >= seq.size() || !seq.get(h + 1).startsWith(mode)) {
+                out.add(at + "no block '" + mode + "' (header then its switch, in order): " + seq);
+                break;
+            }
+            last = h;
+        }
+        if (tab.equals("AutoArrowAlignTab")) {
+            int aura = seq.indexOf("#Aura");
+            for (int i = 0; i < seq.size(); i++) {
+                String l = seq.get(i);
+                boolean trigger = l.contains("Trigger Bot");
+                boolean auraRow = l.startsWith("Aura ") || l.startsWith("Turn And Click") || l.startsWith("Leave Last");
+                if (aura >= 0 && ((trigger && i > aura) || (auraRow && i < aura))) {
+                    out.add(at + "'" + l + "' is in the other mode's block");
+                }
+            }
+        }
+        return out;
+    }
+
     /** The standard, as the menu's RowLayout holds it (copied so the case also runs against a jar without that class). */
     private static final class RowLayoutStd {
         static final int ROW_H = 18;
+        static final int SLIDER_H = 28;
         static final int ROW_GAP = 4;
         static final int HEADER_H = 12;
         static final int HEADER_BELOW = 4;
