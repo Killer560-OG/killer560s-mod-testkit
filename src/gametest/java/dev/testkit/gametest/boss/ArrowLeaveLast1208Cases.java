@@ -78,7 +78,7 @@ final class ArrowLeaveLast1208Cases {
         try (HxKit.Settings off = GrimTickCases.gateOff(c);
              HxKit.Settings on = new HxKit.Settings(c).with(AA, "SolverEnabled", true)
                      .with(AA, "PreventMisclicksEnabled", false).with(AA, "TriggerBotEnabled", trigger)
-                     .with(AA, "AuraEnabled", false).with(AA, "AuraRange", 3.0).with(AA, "AuraCooldownMs", cooldown)
+                     .with(AA, "AuraEnabled", false).with(AA, "AuraRange", 5.0).with(AA, "AuraCooldownMs", cooldown)
                      .with(AA, "AuraClicksPerTick", perTick).with(AA, "AuraSameTickTurn", sameTick)
                      .with(AA, "AuraLeaveLastArrow", true).with(AA, "AuraDisableWhileCrouching", false)) {
             c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
