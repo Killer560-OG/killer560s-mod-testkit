@@ -105,8 +105,6 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
                 ModUnderTest.set(cfg, "setEnabled", true);
                 ModUnderTest.set(cfg, "setShowCrypts", true);
                 ModUnderTest.set(cfg, "setShowPrinces", true);
-                ModUnderTest.call(cfg, "setBoxSize", new Class<?>[]{enumClass(CFG + "$BoxSize")},
-                        new Object[]{ModUnderTest.enumValue(CFG + "$BoxSize", "HITBOX")});
             });
             for (String c : selected) {
                 long mark = LogTap.mark();
