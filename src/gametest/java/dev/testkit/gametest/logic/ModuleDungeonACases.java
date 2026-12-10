@@ -62,9 +62,11 @@ final class ModuleDungeonACases {
             c.eq(r[0] + " hover text comes with the module", in,
                     Mod.staticCall("gui.SettingTooltips", "describeScoped", r[2], "Dungeons", r[3]) != null);
         }
-        // The cheat build has two "Secrets" folders by design (the legit one and the cheat one).
-        List<String> own = cards.stream().filter(x -> !x.equals("Secrets")).toList();
-        c.check("every card of a present module is listed once", own.size() == new java.util.HashSet<>(own).size(), cards.toString());
+        for (String[] r : rows) {
+            if (Mod.has(r[0] + "." + r[1])) {
+                c.eq("the " + r[2] + " card is listed once", 1, java.util.Collections.frequency(cards, r[2]));
+            }
+        }
         c.check("the modules acted (at least one is in the jar)", present > 0, present + " of " + rows.length);
         c.note("Dungeons cards " + cards + "; modules present " + present);
     }
