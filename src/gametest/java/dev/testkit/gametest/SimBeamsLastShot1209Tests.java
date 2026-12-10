@@ -188,10 +188,14 @@ public class SimBeamsLastShot1209Tests implements FabricClientGameTest {
         if (off != 0) {
             othersFail.add("highlights were dropped with the option OFF (" + off + ")");
         }
-        ctx.runOnClient(mc -> Mod.call(Mod.cfg(CFG), "setHideOtherHighlights", true));
+        try {
+            ctx.runOnClient(mc -> Mod.call(Mod.cfg(CFG), "setHideOtherHighlights", true));
+        } catch (Throwable t) {
+            othersFail.add("the Hide Other Highlights switch does not exist in this jar");
+        }
         ctx.waitTicks(5);
         long on = dropsOver(ctx, 20);
-        boolean solving = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(HS, "isSolving"));
+        boolean solving = ctx.computeOnClient(mc -> solving());
         println("option ON, room unsolved: solving " + solving + ", drops over 20 ticks " + on);
         if (!solving || on <= 0) {
             othersFail.add("with the option ON and the room unsolved nothing was dropped (solving " + solving + ", drops " + on + ")");
@@ -264,10 +268,26 @@ public class SimBeamsLastShot1209Tests implements FabricClientGameTest {
         });
     }
 
+    private static boolean solving() {
+        try {
+            return (Boolean) Mod.staticCall(HS, "isSolving");
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static long drops() {
+        try {
+            return (Long) Mod.staticCall(HS, "drops");
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
     private static long dropsOver(ClientGameTestContext ctx, int ticks) {
-        long a = ctx.computeOnClient(mc -> (Long) Mod.staticCall(HS, "drops"));
+        long a = ctx.computeOnClient(mc -> drops());
         ctx.waitTicks(ticks);
-        long b = ctx.computeOnClient(mc -> (Long) Mod.staticCall(HS, "drops"));
+        long b = ctx.computeOnClient(mc -> drops());
         return b - a;
     }
 
@@ -281,7 +301,7 @@ public class SimBeamsLastShot1209Tests implements FabricClientGameTest {
             return;
         }
         boolean seen = mc.level.getBlockState(w[0]).is(Blocks.PRISMARINE) && mc.level.getBlockState(w[1]).is(Blocks.PRISMARINE);
-        long[] row = {0, seen ? 1 : 0, drawn(mc), (Boolean) Mod.staticCall(HS, "isSolving") ? 1 : 0};
+        long[] row = {0, seen ? 1 : 0, drawn(mc), solving() ? 1 : 0};
         synchronized (ROWS) {
             ROWS.add(row);
         }
