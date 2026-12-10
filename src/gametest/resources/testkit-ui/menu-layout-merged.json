@@ -31,6 +31,7 @@
     "gui.tab.AutoArrowAlignTab": "Dungeons > Auto Arrow Align"
   },
   "newLeaves": {
+    "gui.tab.ProfitTrackerTab": "Misc > Profit Tracker",
     "gui.tab.RelicHelpersTab": "Dungeons > Relics",
     "gui.tab.RoomNameTab": "Dungeons > Current Room Name",
     "gui.tab.ItemQualityTab": "Dungeons > Item Quality",

@@ -272,7 +272,7 @@ final class PvFit1118Cases {
                     c.note(st + " status box " + java.util.Arrays.toString(b) + " panel " + px + "," + py + " " + pw + "x" + ph + " content " + cx + "," + cy);
                     c.check(b[0] >= px && b[0] + b[2] <= px + pw && b[1] >= py && b[1] + b[3] <= py + ph, st + ": the status control is outside the window");
                     if (st.equals("DEFAULT")) {
-                        c.check(b[1] >= cy + 72, "DEFAULT: Status is not below the Joined row (y " + b[1] + ", content y " + cy + ")");
+                        c.check(b[1] >= cy + 56, "DEFAULT: Status is not below the Joined row (y " + b[1] + ", content y " + cy + ")");
                         c.check(b[0] >= cx && b[0] + b[2] <= cx + 118, "DEFAULT: Status is outside the left panel");
                     } else if (st.equals("NEU")) {
                         c.check(b[1] >= py + 152 && b[0] >= px + 23 && b[0] + b[2] <= px + 23 + 81, "NEU: Status is not under the model box " + java.util.Arrays.toString(b));

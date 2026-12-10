@@ -1470,7 +1470,10 @@ final class Doc1018MenuHudCases {
             int[] chestsNow = c.onClient(mc -> (int[]) Mod.staticCall("hud.HudElementRegistry", "resolvePosition", chests));
             int[] storageNow = c.onClient(mc -> (int[]) Mod.staticCall("hud.HudElementRegistry", "resolvePosition", storage));
             c.check(chestsNow[0] == a0[0] && chestsNow[1] == a0[1], "dragging the storage box moved the chests box: " + java.util.Arrays.toString(chestsNow));
-            c.check(storageNow[0] == 200 && storageNow[1] == 120, "the storage box did not keep its own spot after a reload: " + java.util.Arrays.toString(storageNow));
+            // Auto Scale draws a saved spot scaled to the window, so the saved numbers are what must survive
+            int[] kept = c.onClient(mc -> (int[]) Mod.call(Mod.staticCall("hud.HudConfig", "getInstance"), "savedPosition", "chest_value_storage"));
+            c.check(kept != null && kept[0] == 200 && kept[1] == 120 && !java.util.Arrays.equals(storageNow, chestsNow),
+                    "the storage box did not keep its own spot after a reload: saved " + java.util.Arrays.toString(kept) + ", drawn " + java.util.Arrays.toString(storageNow));
         } finally {
             Object now = c.onClient(mc -> Mod.staticCall("hud.HudConfig", "getInstance"));
             c.onClient(mc -> {
