@@ -36,7 +36,6 @@
     "gui.tab.ItemQualityTab": "Dungeons > Item Quality",
     "gui.tab.AutoReclaimTab": "Items > Auto Reclaim",
     "gui.tab.IcedMobsTab": "Dungeons > Iced Mob Boxes",
-    "gui.tab.BossPearlTab": "Dungeons > Block Ender Pearls In Boss",
     "gui.tab.AutoCloseChestTab": "Dungeons > Auto Close Chest",
     "gui.tab.ChatChannelTab": "Chat > Chat Channel",
     "gui.tab.ItemAlertsTab": "Items > Item Alerts",
@@ -75,6 +74,7 @@
     "gui.tab.PeekChatTab": "Chat > Peek Chat",
     "gui.tab.PriceTooltipTab": "Items > Price Tooltip",
     "gui.tab.MiningAbilityReadyTab": "Mining > General > Ability Ready Alert",
+    "gui.tab.MiningDrillFuelTab": "Mining > General > Drill Fuel Bar",
     "gui.tab.MiningFiestaFlaskTab": "Mining > General > Fiesta Flask Timer",
     "gui.tab.MiningCarpetTab": "Mining > General > Carpet Highlighter",
     "gui.tab.MiningDarkStoneTab": "Mining > General > Dark Stone",
@@ -805,7 +805,7 @@
       "owner": "General",
       "key": "auto join skyblock",
       "to": "Auto Join Skyblock",
-      "text": "Runs /skyblock each time you join Hypixel, unless you send a command first.",
+      "text": "Joins SkyBlock automatically once when you connect to Hypixel, unless you send a command first. Leaving SkyBlock afterwards does not rejoin it.",
       "why": "General is the Auto Join Skyblock card (menu-a); hover rewritten: d49e8398 2026-10-20 Menu text: missing hovers, one-sentence hovers, label spelling outside gui/"
     },
     {
