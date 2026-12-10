@@ -127,6 +127,15 @@ final class PvList1202Cases {
         }
     }
 
+    private static String mobs(String sub, int n) {
+        StringBuilder b = new StringBuilder("{\"name\":\"" + sub + "\",\"mobs\":[");
+        for (int k = 0; k < n; k++) {
+            b.append(k > 0 ? "," : "").append("{\"name\":\"" + sub + " Mob " + k
+                    + "\",\"item\":\"ROTTEN_FLESH\",\"cap\":100,\"bracket\":1,\"mobs\":[\"tk" + k + "_1\"]}");
+        }
+        return b.append("]}").toString();
+    }
+
     /** Every Default page once, plus the inventory views and the Fishing bestiary, as screenshots; the search box shows only where it belongs. */
     static void pages(Session c) throws Exception {
         try (SocialCases.Env env = new SocialCases.Env(c)) {
@@ -151,6 +160,38 @@ final class PvList1202Cases {
             });
             c.waitUntil("the PV shows the offline profile", mc -> "READY".equals(String.valueOf(Mod.field(s, "state"))), 100);
             c.waitUntil("the profile's extras are parsed", mc -> ((java.util.concurrent.Future<?>) Mod.call(Mod.call(s, "profile"), "extras")).isDone(), 400);
+            // No network here: a Fishing bestiary with two sub categories and an empty museum answer go straight in.
+            Object remote = c.onClient(mc -> Mod.field("profileviewer.data.ExtraTables", "BESTIARY"));
+            java.lang.reflect.Field future = remote.getClass().getDeclaredField("future");
+            java.lang.reflect.Field started = remote.getClass().getDeclaredField("startedAt");
+            future.setAccessible(true);
+            started.setAccessible(true);
+            Object oldFuture = future.get(remote);
+            long oldStarted = started.getLong(remote);
+            String table = "{\"brackets\":{\"1\":[10,50,100]},\"fishing\":{\"name\":\"Fishing\",\"icon\":{\"item\":\"FISHING_ROD\"},"
+                    + "\"water\":" + mobs("Water", 5) + ",\"lava\":" + mobs("Lava", 4) + "}}";
+            List<String> groups = c.onClient(mc -> {
+                try {
+                    java.lang.reflect.Method parse = Mod.cls("profileviewer.data.ExtraTables")
+                            .getDeclaredMethod("parseBestiary", JsonObject.class);
+                    parse.setAccessible(true);
+                    List<?> cats = (List<?>) parse.invoke(null, JsonParser.parseString(table).getAsJsonObject());
+                    future.set(remote, java.util.concurrent.CompletableFuture.completedFuture(cats));
+                    started.setLong(remote, System.currentTimeMillis());
+                    Class<?> ar = Mod.cls("profileviewer.api.ProfileViewerApi$AuxResult");
+                    Object answer = ar.getDeclaredConstructor(JsonObject.class, String.class, long.class).newInstance(
+                            JsonParser.parseString("{\"000000000000000000000000000000a1\":{\"value\":2500000,\"items\":{},\"special\":[]}}")
+                                    .getAsJsonObject(), "test", 0L);
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> aux = (Map<String, Object>) Mod.field(Mod.field(s, "extraPages"), "aux");
+                    aux.put("MUSEUM:p1", java.util.concurrent.CompletableFuture.completedFuture(answer));
+                    return ((List<?>) Mod.call(cats.get(0), "families")).stream()
+                            .map(f -> String.valueOf(Mod.call(f, "group"))).distinct().toList();
+                } catch (ReflectiveOperationException ex) {
+                    throw new AssertionError("cannot seed the bestiary: " + ex, ex);
+                }
+            });
+            c.check(groups.equals(List.of("Water", "Lava")), "the Fishing category's sub categories parsed as " + groups);
             String[] names = {"basic", "dungeons", "inventories", "pets", "collections", "mining", "bestiary", "crimson", "museum", "rift",
                     "farming", "networth", "misc", "weight"};
             int worstSearch = 0;
@@ -177,14 +218,9 @@ final class PvList1202Cases {
                 c.note("search box on " + views[v] + ": " + shown);
             }
             c.check(wrong == 0, wrong + " inventory views show or hide the search box wrongly");
-            // the Fishing bestiary category (needs the bestiary table: skipped when the offline run could not fetch it)
-            c.ctx().runOnClient(mc -> Mod.call(s, "setPage", 6));
-            c.ctx().waitTicks(60);
-            for (int sub = 0; sub < 24; sub++) {
-                final int idx = sub;
-                c.ctx().runOnClient(mc -> setInt(s, "subView", idx));
-                c.ctx().waitTicks(3);
-                if (sub == 15 || sub == 20) BazaarReskinCases.shot(c, "pvlist-bestiary-" + sub);
+            synchronized (remote) {
+                future.set(remote, oldFuture);
+                started.setLong(remote, oldStarted);
             }
         } finally {
             c.ctx().runOnClient(mc -> {
