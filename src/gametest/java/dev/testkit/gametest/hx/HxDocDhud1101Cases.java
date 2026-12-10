@@ -38,6 +38,7 @@ final class HxDocDhud1101Cases {
         s.test("1101-dhud-coreentry", HxDocDhud1101Cases::coreEntry);
         s.test("1101-dhud-livid", HxDocDhud1101Cases::livid);
         s.test("1101-dhud-blessings", HxDocDhud1101Cases::blessings);
+        s.test("1209-dhud-blessings-zero", HxDocDhud1101Cases::blessingsZero);
         s.test("1101-dhud-triggerlines", HxDocDhud1101Cases::triggerLines);
         s.test("1101-dhud-lockedchest", HxDocDhud1101Cases::lockedChest);
         s.test("1101-dhud-chestdrop", HxDocDhud1101Cases::chestDrop);
@@ -483,6 +484,40 @@ final class HxDocDhud1101Cases {
             run(c, () -> {
                 Mod.staticCall("blessings.BlessingTracker", "reset");
                 Mod.setField("livemap.LiveMapFeature", "bossLatched", false);
+            });
+        }
+    }
+
+    private static void blessingsZero(Session c) {
+        String cfg = "blessings.BlessingsConfig";
+        String[] names = {"POWER", "TIME", "WISDOM", "STONE", "LIFE"};
+        try (Settings set = new Settings(c).field(cfg, "hud", true).with(cfg, "BossOnly", false)) {
+            dungeon(c);
+            run(c, () -> {
+                Mod.staticCall("blessings.BlessingTracker", "reset");
+                for (String n : names) {
+                    Mod.call(Mod.cfg(cfg), "setShown", Mod.enumValue("blessings.Blessing", n), true);
+                }
+            });
+            int allZero = blessingRows(c);
+            run(c, () -> {
+                @SuppressWarnings("unchecked")
+                Map<Object, Integer> levels = (Map<Object, Integer>) Mod.field("blessings.BlessingTracker", "LEVELS");
+                levels.put(Mod.enumValue("blessings.Blessing", "POWER"), 12);
+            });
+            int mixed = blessingRows(c);
+            run(c, () -> Mod.call(Mod.cfg(cfg), "setShown", Mod.enumValue("blessings.Blessing", "LIFE"), false));
+            int lifeOff = blessingRows(c);
+            c.check(allZero == 5, "all five at 0 drew " + allZero + " row(s), not 5");
+            c.check(mixed == 5, "one level 12 and four at 0 drew " + mixed + " row(s), not 5");
+            c.check(lifeOff == 4, "Life switched off drew " + lifeOff + " row(s), not 4");
+            c.note("rows: all zero " + allZero + ", mixed " + mixed + ", Life off " + lifeOff);
+        } finally {
+            run(c, () -> {
+                Mod.call(Mod.cfg(cfg), "setShown", Mod.enumValue("blessings.Blessing", "LIFE"), false);
+                Mod.call(Mod.cfg(cfg), "setShown", Mod.enumValue("blessings.Blessing", "WISDOM"), false);
+                Mod.call(Mod.cfg(cfg), "setShown", Mod.enumValue("blessings.Blessing", "STONE"), false);
+                Mod.staticCall("blessings.BlessingTracker", "reset");
             });
         }
     }
