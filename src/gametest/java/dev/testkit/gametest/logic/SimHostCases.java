@@ -43,12 +43,13 @@ final class SimHostCases {
         boolean etherMoved = Mod.has("pathfinding.TrapWalk");
         for (String f : SLOTS) {
             boolean bySim = f.equals("ether") && etherMoved;
-            // Legacy fills these four only when the feature's own module is in the jar.
+            // Legacy fills these only when the feature's own module is in the jar.
             String by = switch (f) {
                 case "solvers" -> "puzzlesolvers";
                 case "runs" -> "runsummary";
                 case "architectDraft" -> "architect";
                 case "modUsers" -> "modusers";
+                case "pillarGlass" -> "diorite";
                 default -> "legacy";
             };
             boolean want = bySim ? sim : f.equals("keyPickupRange") ? pilot : f.equals("routeNodes") ? routes : legacy && installed(by);
@@ -85,11 +86,13 @@ final class SimHostCases {
             if (installed("architect")) {
                 c.eq("the architect draft is its config's", Mod.call(Mod.cfg("architect.ArchitectDraftConfig"), "isAutoRestart"), draft[1]);
             }
-            @SuppressWarnings("unchecked")
-            java.util.Set<Object> hits = (java.util.Set<Object>) Mod.field("i4sensors.I4SolverFeature", "hits");
-            hits.add(net.minecraft.core.BlockPos.ZERO);
-            ((java.util.function.Consumer<Boolean>) Mod.field("dungeon.SimHost", "deviceRestart")).accept(false);
-            c.check("an i4 device restart reaches the I4 Solver through the chain (its hits cleared)", hits.isEmpty(), hits.toString());
+            if (installed("i4sensors")) {
+                @SuppressWarnings("unchecked")
+                java.util.Set<Object> hits = (java.util.Set<Object>) Mod.field("i4sensors.I4SolverFeature", "hits");
+                hits.add(net.minecraft.core.BlockPos.ZERO);
+                ((java.util.function.Consumer<Boolean>) Mod.field("dungeon.SimHost", "deviceRestart")).accept(false);
+                c.check("an i4 device restart reaches the I4 Solver through the chain (its hits cleared)", hits.isEmpty(), hits.toString());
+            }
         } else {
             c.eq("door colors are the default", Arrays.toString(new int[]{0xFF000000, 0xFFB23030, 0xFF00AA00}), Arrays.toString(doors));
             c.check("no Interactive Map spot", spot == null);
