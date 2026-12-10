@@ -173,6 +173,7 @@ final class HxBossHealthCases {
         c.hx().call("boss.bar.set", "key", "w", "name", "§d§lNecron", "progress", 0.25);
         expect(c, "M7 Necron at a quarter", "Necron 350M/1.4B❤ | ");
         // A bar that is not a boss's (Sadan's interest bar) shows nothing on F7.
+        c.hx().call("boss.bar.set", "key", "w", "name", "§cSadan's Interest Level", "progress", 0.5);
         c.ctx().waitTicks(20);
         c.check(lines(c).isEmpty(), "a non-boss bar showed: " + plain(lines(c)));
         floor(c, "F4");
