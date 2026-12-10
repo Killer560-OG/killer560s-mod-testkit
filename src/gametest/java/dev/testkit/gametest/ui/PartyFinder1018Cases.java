@@ -607,7 +607,6 @@ final class PartyFinder1018Cases {
             c.onClient(mc -> {
                 Object cfg = Mod.cfg(CFG);
                 Mod.call(cfg, "setMeetsOnly", false);
-                Mod.call(cfg, "setHideFull", false);
                 Mod.call(cfg, "setSort", Mod.enumValue("lfg.LfgFilter$Sort", "NEWEST"));
                 Mod.call(cfg, "setActivityFilter", Mod.enumValue(CAT, "DUNGEONS"), "");
                 Mod.call(cfg, "save");
@@ -637,8 +636,8 @@ final class PartyFinder1018Cases {
             });
             c.note("choice controls on the Dungeons tab: " + kinds);
             c.check(kinds.stream().noneMatch(k -> k.startsWith("CYCLING")), "a cycling button is left on the tab: " + kinds);
-            c.check(kinds.equals(List.of("dropdown Floor: any", "dropdown All parties", "dropdown Full: shown", "dropdown Sort: Newest")),
-                    "the tab's drop-downs are not Floor, Show, Full and Sort: " + kinds);
+            c.check(kinds.equals(List.of("dropdown Floor: any", "dropdown All parties", "dropdown Sort: Newest")),
+                    "the tab's drop-downs are not Floor, Show and Sort (no Full option): " + kinds);
 
             List<AbstractWidget> show = widgets(c, s, "All parties");
             c.check(show.size() == 1 && dd.isInstance(show.get(0)), "no 'All parties' drop-down");
@@ -739,6 +738,54 @@ final class PartyFinder1018Cases {
 
     /** 1022-pf-no-label: with no listing live the header's top-right draws nothing (it said "/pf"); "Listing..." and
      *  "Listed: ..." still show; the /pf and /partyfinder commands are still registered. */
+    /**
+     * 1209-pf-never-full: a listing at its size limit is never kept or drawn in any category even when the relay sends it
+     * (there is no Full choice any more); the same party one short of full is. Dungeons is opened and its Join buttons counted.
+     */
+    static void neverFull(UiCase c) throws Exception {
+        try {
+            reset(c);
+            String[][] cats = {{"dungeons", "F7"}, {"diana", "Diana"}, {"fishing", "Fishing"}, {"misc", "Misc"}};
+            List<String> kept = c.onClient(mc -> {
+                Object cfg = Mod.cfg(CFG);
+                Mod.call(cfg, "setMeetsOnly", false);
+                Mod.call(cfg, "setActivityFilter", Mod.enumValue(CAT, "DUNGEONS"), "");
+                List<String> out = new ArrayList<>();
+                for (String[] k : cats) {
+                    String full = listingJson("fffe0000000" + k[0].length(), "Full_" + k[0].length(), k[1], "{}", 5, 5, "mod")
+                            .replace("\"dungeons\"", "\"" + k[0] + "\"");
+                    String small = listingJson("fffd0000000" + k[0].length(), "Open_" + k[0].length(), k[1], "{}", 4, 5, "mod")
+                            .replace("\"dungeons\"", "\"" + k[0] + "\"");
+                    String four = listingJson("fffc0000000" + k[0].length(), "Four_" + k[0].length(), k[1], "{}", 3, 3, "mod")
+                            .replace("\"dungeons\"", "\"" + k[0] + "\"");
+                    Mod.staticCall(F, "onListingsForTest", k[0], "{\"listings\":[" + full + "," + small + "," + four + "]}");
+                    List<?> got = (List<?>) Mod.staticCall(F, "listings", Mod.enumValue(CAT, k[0].toUpperCase(Locale.ROOT)));
+                    List<String> ids = new ArrayList<>();
+                    for (Object l : got) {
+                        ids.add(String.valueOf(Mod.call(l, "id")));
+                    }
+                    out.add(k[0] + "=" + ids);
+                }
+                return out;
+            });
+            c.note("listings kept per category: " + kept);
+            for (String k : kept) {
+                String cat = k.substring(0, k.indexOf('='));
+                int n = cat.length();
+                c.check(k.equals(cat + "=[fffd0000000" + n + "]"), "only the 4 of 5 party should be kept (full 5 of 5 and 3 of 3 dropped): " + k);
+            }
+            Screen s = openDungeons(c);
+            List<AbstractWidget> joins = widgets(c, s, "Join");
+            c.check(joins.size() == 1, "one Join button expected on Dungeons (the full parties are never drawn), " + joins.size());
+        } finally {
+            c.onClient(mc -> {
+                Mod.staticCall(F, "resetForTest");
+                restoreGate();
+                return null;
+            });
+        }
+    }
+
     static void noLabel(UiCase c) throws Exception {
         try {
             reset(c);

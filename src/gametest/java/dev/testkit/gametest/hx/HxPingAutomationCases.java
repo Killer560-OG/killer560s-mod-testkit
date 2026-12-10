@@ -346,8 +346,8 @@ final class HxPingAutomationCases {
 
     private static void bloodCamp(Session c) {
         boolean cheat = Mod.isCheat();
-        String watcherTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "WATCHER_SKULL_TEXTURES")));
-        String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "MOB_SKULL_TEXTURES")));
+        String watcherTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "WATCHER_SKULL_TEXTURES")));
+        String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "MOB_SKULL_TEXTURES")));
         try (HxKit.Settings off = allOff(c)) {
             HxKit.Settings on = new HxKit.Settings(c)
                     .custom(() -> Mod.staticCall("secrets.DungeonState", "setRoomSim", true),
