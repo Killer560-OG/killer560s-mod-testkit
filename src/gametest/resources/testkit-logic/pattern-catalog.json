@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T21:30:03",
- "modSource": "lane-autolivid-walk-1209",
- "modGitSha": "9191d01e5ce5f691a719e67b7c20b82eb48024cb",
+ "generatedAt": "2026-12-09T21:48:03",
+ "modSource": "lane-custommagebeam-hide-beam-option",
+ "modGitSha": "1f94463248893fd1acd227ce649bb315bf3833d8",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
