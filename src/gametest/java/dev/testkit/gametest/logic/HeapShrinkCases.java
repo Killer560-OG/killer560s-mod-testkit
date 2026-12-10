@@ -31,14 +31,14 @@ final class HeapShrinkCases {
         }
 
         String env = System.getenv("TESTKIT_MS_JAVA");
-        Path java = env != null ? Path.of(env)
+        Path launcher = env != null ? Path.of(env)
                 : Path.of(String.valueOf(System.getenv("APPDATA")), "PrismLauncher", "java", "java-runtime-epsilon", "bin", "java.exe");
-        if (!Files.isRegularFile(java)) {
-            c.check("no Minecraft launcher Java here; only the boot check ran", true, java.toString());
+        if (!Files.isRegularFile(launcher)) {
+            c.note("no Minecraft launcher Java at " + launcher + "; only the boot check ran");
             return;
         }
         String cp = source(Probe.class) + java.io.File.pathSeparator + source(Mod.cls(GUARD));
-        Process p = new ProcessBuilder(java.toString(), "-cp", cp, Probe.class.getName()).redirectErrorStream(true).start();
+        Process p = new ProcessBuilder(launcher.toString(), "-cp", cp, Probe.class.getName()).redirectErrorStream(true).start();
         boolean ended = p.waitFor(30, TimeUnit.SECONDS);
         if (!ended) {
             p.destroyForcibly();
