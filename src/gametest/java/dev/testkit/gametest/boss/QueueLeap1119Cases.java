@@ -202,6 +202,10 @@ final class QueueLeap1119Cases {
                 Mod.staticCall(LM, "setCooldownTicksForTest", 0.0);
                 return null;
             });
+            c.onClient(mc -> {
+                Mod.staticCall(LM, "cancelQueued");
+                return null;
+            });
             c.waitUntil("the earlier case's leap has ended", mc -> !(Boolean) Mod.staticCall(LM, "isBusy"), 200);
             c.waitUntil("he stands at A", mc -> mc.player.onGround() && mc.player.position().distanceTo(new Vec3(AX + 0.5, Y, AZ + 0.5)) < 1
                     && ((Number) Mod.field(GATE, "teleportSettleUntilTick")).longValue() < ((Number) Mod.staticCall(GATE, "currentTick")).longValue(), 100);
