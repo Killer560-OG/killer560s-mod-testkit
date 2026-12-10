@@ -200,7 +200,7 @@ final class AuraThemeCases {
         TABS.put("inventory_hud", new String[]{"gui.tab.InventoryHudTab", "Menu Theme", "inventoryhud.InventoryHudConfig", "Default"});
         TABS.put("chest_profit", new String[]{"gui.tab.CroesusTab", "Theme", null, "Theme Default"});
         TABS.put("start_buttons", new String[]{"gui.tab.CroesusTab", "Theme", null, "Theme Default"});
-        TABS.put("experiments_start", new String[]{"gui.tab.ExperimentsTab", "Theme", null, "Theme Default"});
+        TABS.put("experiments_start", new String[]{"gui.tab.ProfitTrackerTab", "Theme", null, "Theme Default"});
         TABS.put("leap_menu", new String[]{"gui.tab.LeapMenuTab", "Theme", "spiritleap.SpiritLeapOverlayConfig", "Theme Default"});
         TABS.put("item_browser", new String[]{"gui.tab.ItemBrowserTab", "Menu Theme", "itembrowser.ItemBrowserConfig", "Default"});
         TABS.put("terminal_solver", new String[]{"gui.tab.TerminalSolverTab", "Menu Theme", "terminals.TerminalSolverConfig", "Default"});

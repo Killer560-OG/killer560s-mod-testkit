@@ -46,9 +46,8 @@ final class ProfitCases {
     private static final List<Exp> LEGIT_TRACKERS = List.of(
             new Exp("croesus", "Dungeon Profit", "croesus.CroesusTrackerScreen"),
             new Exp("floors", "Best Floor To Farm", "gui.profit.BestFloorProfitScreen"),
-            new Exp("etable", "Experimentation Table", "gui.profit.ExperimentsProfitScreen"),
-            // Mod doc-rng-1101 added How Lucky Are You (/profit luck, /profit rng), both builds (pre-2.0, killer560 2026-11-01).
-            new Exp("luck", "How Lucky Are You", "luck.LuckScreen"));
+            new Exp("etable", "Experimentation Table", "gui.profit.ExperimentsProfitScreen"));
+    // How Lucky Are You is not a /profit card; it keeps /luck.
     /** Mod df2b3a1b added the Bazaar Flipper tracker, cheat build only (ProfitTracker.available() drops it in legit). */
     private static final Exp BAZAAR_FLIP = new Exp("bazaarflip", "Bazaar Flipper", "gui.profit.BazaarFlipProfitScreen");
     // Mining Profit (/profit mining) and Nucleus Runs (/profit nucleus), both builds: pulled from staging-mining-3 onto
@@ -56,14 +55,14 @@ final class ProfitCases {
     private static final Exp MINING = new Exp("mining", "Mining Profit", "gui.profit.MiningProfitScreen");
     private static final Exp NUCLEUS = new Exp("nucleus", "Nucleus Runs", "gui.profit.NucleusProfitScreen");
     private static final List<Exp> TRACKERS = Mod.isCheat()
-            ? List.of(LEGIT_TRACKERS.get(0), LEGIT_TRACKERS.get(1), LEGIT_TRACKERS.get(2), LEGIT_TRACKERS.get(3), BAZAAR_FLIP, MINING, NUCLEUS)
-            : List.of(LEGIT_TRACKERS.get(0), LEGIT_TRACKERS.get(1), LEGIT_TRACKERS.get(2), LEGIT_TRACKERS.get(3), MINING, NUCLEUS);
+            ? List.of(LEGIT_TRACKERS.get(0), LEGIT_TRACKERS.get(1), LEGIT_TRACKERS.get(2), BAZAAR_FLIP, MINING, NUCLEUS)
+            : List.of(LEGIT_TRACKERS.get(0), LEGIT_TRACKERS.get(1), LEGIT_TRACKERS.get(2), MINING, NUCLEUS);
 
     /** Every word the command accepts: the names above plus their aliases. */
     private static final List<String> WORDS = Mod.isCheat()
-            ? List.of("croesus", "dungeon", "floors", "bestfloor", "etable", "experiments", "luck", "rng", "bazaarflip", "bzflip", "mining",
+            ? List.of("croesus", "dungeon", "floors", "bestfloor", "etable", "experiments", "bazaarflip", "bzflip", "mining",
                     "nucleus")
-            : List.of("croesus", "dungeon", "floors", "bestfloor", "etable", "experiments", "luck", "rng", "mining", "nucleus");
+            : List.of("croesus", "dungeon", "floors", "bestfloor", "etable", "experiments", "mining", "nucleus");
 
     private ProfitCases() {
     }
@@ -190,7 +189,6 @@ final class ProfitCases {
                 {"profit etable", "gui.profit.ExperimentsProfitScreen"},
                 {"profit experiments", "gui.profit.ExperimentsProfitScreen"},
                 {"profit ETABLE", "gui.profit.ExperimentsProfitScreen"},
-                {"profit luck", "luck.LuckScreen"}, {"profit rng", "luck.LuckScreen"},
                 {"profit mining", MINING.screen()}, {"profit nucleus", NUCLEUS.screen()}};
         if (Mod.isCheat()) {
             cases = java.util.Arrays.copyOf(cases, cases.length + 2);

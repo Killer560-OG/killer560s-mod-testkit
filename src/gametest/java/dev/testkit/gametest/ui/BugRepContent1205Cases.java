@@ -8,8 +8,9 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** 1205-ui-bugreport-content (bugrepfiles-1205): a saved report carries the selected AP3 route and Waypoint Routes file
- *  under configs/content/, a secret-named field in them redacted, and nothing else in that folder. */
+/** 1205-ui-bugreport-content (bugrepfiles-1205): a saved report carries all five selected player-built files (AP3 route,
+ *  Breaker Aura config, Auto Routes, Waypoint Routes, etherwarp waypoints) under configs/content/, also when two share a
+ *  file name, a secret-named field in them redacted, and no unselected route. */
 final class BugRepContent1205Cases {
     private BugRepContent1205Cases() {
     }
@@ -19,11 +20,21 @@ final class BugRepContent1205Cases {
         String secret = "s3cr3t-" + System.nanoTime();
         Path ap3 = (Path) Mod.staticCall("ap3.Ap3Store", "file");
         Path wp = (Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-waypointroutes-routes.json");
+        Map<String, Path> kinds = new LinkedHashMap<>();
+        kinds.put("AP3 route", ap3);
+        kinds.put("Breaker Aura config", (Path) Mod.staticCall("dungeonextras.BreakerAuraStore", "file"));
+        kinds.put("Auto Routes", (Path) Mod.staticCall("autoroutes.RouteStore", "routesFile"));
+        kinds.put("Waypoint Routes", wp);
+        kinds.put("etherwarp waypoints", (Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-etherwarp-waypoints.json"));
+        Path unselected = ap3.resolveSibling("bugrep-unselected-probe.json");
         Map<Path, byte[]> saved = new LinkedHashMap<>();
-        for (Path p : new Path[]{ap3, wp}) {
+        Map<String, Path> plant = new LinkedHashMap<>(kinds);
+        plant.put("unselected", unselected);
+        for (var e : plant.entrySet()) {
+            Path p = e.getValue();
             saved.put(p, Files.isRegularFile(p) ? Files.readAllBytes(p) : null);
             Files.createDirectories(p.getParent());
-            Files.writeString(p, "{\"version\":2,\"note\":\"" + probe + "\",\"authToken\":\"" + secret + "\",\"chains\":{}}",
+            Files.writeString(p, "{\"version\":2,\"note\":\"" + probe + " " + e.getKey() + "!\",\"authToken\":\"" + secret + "\",\"chains\":{}}",
                     StandardCharsets.UTF_8);
         }
         Path dir = (Path) Mod.staticCall("util.ModPaths", "config", "bug-reports");
@@ -48,6 +59,14 @@ final class BugRepContent1205Cases {
             String ap3Entry = "configs/content/" + ap3.getFileName(), wpEntry = "configs/content/" + wp.getFileName();
             c.check(z.getOrDefault(ap3Entry, "").contains(probe), "the zip lacks the selected AP3 route at " + ap3Entry);
             c.check(z.getOrDefault(wpEntry, "").contains(probe), "the zip lacks the Waypoint Routes file at " + wpEntry);
+            java.util.Set<String> holders = new java.util.HashSet<>();
+            for (String kind : kinds.keySet()) {
+                var in = content.stream().filter(n -> z.get(n).contains(probe + " " + kind + "!")).toList();
+                c.check(in.size() == 1, "the zip lacks the selected " + kind + " file (" + kinds.get(kind).getFileName() + "): entries holding it " + in);
+                holders.addAll(in);
+            }
+            c.check(holders.size() == kinds.size(), "the five files are not five entries: " + holders);
+            c.check(z.values().stream().noneMatch(v -> v.contains(probe + " unselected!")), "an unselected AP3 route reached the zip");
             c.check(z.values().stream().noneMatch(v -> v.contains(secret)), "a secret-named field reached the zip unredacted");
             c.check(content.stream().allMatch(n -> n.endsWith(".json") || n.equals("configs/content/notes.txt")),
                     "configs/content/ holds a non-route file: " + content);

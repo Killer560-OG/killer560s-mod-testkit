@@ -13,6 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -63,12 +64,14 @@ final class DocPuzzleCases {
         s.test("1101-pz-quiz", DocPuzzleCases::quiz);
         s.test("1108-pz-quiz-boss", DocPuzzleCases::quizBoss);
         s.test("1108-wither-dying", DocPuzzleCases::witherDying);
+        s.test("1208-wither-death-line", DocPuzzleCases::witherDeathLine);
         s.test("1108-magebeam-fade-together", DocPuzzleCases::mageBeamTogether);
         s.test("1101-pz-ttt", DocPuzzleCases::ticTacToe);
         s.test("1101-pz-beams", DocPuzzleCases::beams);
         s.test("1104-pz-beams-opening", DocPuzzleCases::beamsOpening);
         s.test("1101-pz-icefill", DocPuzzleCases::iceFill);
         s.test("1102-pz-icefill-flick", DocPuzzleCases::iceFillFlick);
+        s.test("1208-pz-icefill-route", DocPuzzleCases::iceFillRoute);
         s.test("1101-pz-tpmaze", DocPuzzleCases::teleportMaze);
         s.test("1101-ss-skip-relight", DocPuzzleCases::ssRelight);
         s.test("1101-ss-skip-second", DocPuzzleCases::ssSecond);
@@ -468,6 +471,8 @@ final class DocPuzzleCases {
             c.check(drawnAll.size() == 4 && colors.size() == 4, "four lit pairs should draw in four colors: " + colors);
             c.check(minDist >= 0.5, "two pair colors are only " + minDist + " apart");
 
+            // No creeper in this room: the solver waits 40 scans for one (untestbugs-1109), so give up the wait before One/Next.
+            c.ctx().runOnClient(mc -> Mod.setField(BEAMS, "openingUsed", true));
             Object[] one = c.onClient(mc -> scanAndDraw(mc, cr, "ONE"));
             Object[] next = c.onClient(mc -> scanAndDraw(mc, cr, "NEXT"));
             @SuppressWarnings("unchecked")
@@ -510,12 +515,47 @@ final class DocPuzzleCases {
                     + drawnAfterAll.size() + " pairs left, colors kept " + kept);
             c.check(drawnAfter.size() == 1 && !drawnAfter.get(0)[0].equals(shownA), "One At A Time did not move on");
             c.check(drawnAfterAll.size() == 3 && kept, "the remaining pairs changed color or count");
+            // cbeams-1208: no candidate repeats (a repeat filled both Next slots with one line), Next shows two after two are done.
+            List<?> candList = (List<?>) c.onClient(mc -> Mod.field(BEAMS, "CANDIDATES"));
+            c.check(new HashSet<>(candList.stream().map(Object::toString).toList()).size() == candList.size(),
+                    "the candidate list holds the same pair twice");
+            BlockPos[] second = null;
+            for (Object[] d : drawnAfterAll) {
+                if (second == null) {
+                    for (BlockPos[] p : pairs) {
+                        if (p[0].equals(d[0]) || p[1].equals(d[0])) second = p;
+                    }
+                }
+            }
+            c.check(second != null, "no second pair to finish");
+            for (BlockPos q : second) {
+                c.server().command("setblock " + q.getX() + " " + q.getY() + " " + q.getZ() + " minecraft:prismarine");
+            }
+            final BlockPos[] second2 = second;
+            c.waitUntil("the second finished pair on the client", mc -> mc.level.getBlockState(second2[0]).is(Blocks.PRISMARINE), 60);
+            @SuppressWarnings("unchecked")
+            List<Object[]> nextTwoLeft = (List<Object[]>) c.onClient(mc -> scanAndDraw(mc, cr, "NEXT"))[0];
+            c.check(nextTwoLeft.size() == 2 && !nextTwoLeft.get(0)[0].equals(nextTwoLeft.get(1)[0]),
+                    "Next with two pairs left drew " + nextTwoLeft.size() + " sets");
+            // The tab list says Creeper Beams is done: nothing is drawn in any mode that same scan.
+            Object oldStates = c.onClient(mc -> Mod.field("scorecalc.ScoreCalculatorFeature", "puzzleStates"));
+            c.ctx().runOnClient(mc -> Mod.setField("scorecalc.ScoreCalculatorFeature", "puzzleStates", Map.of("creeper beams", '✔')));
+            try {
+                for (String mode : new String[]{"ALL", "ONE", "NEXT"}) {
+                    @SuppressWarnings("unchecked")
+                    List<Object[]> hidden = (List<Object[]>) c.onClient(mc -> scanAndDraw(mc, cr, mode))[0];
+                    c.check(hidden.isEmpty(), mode + " still drew " + hidden.size() + " sets after the puzzle was done");
+                }
+            } finally {
+                c.ctx().runOnClient(mc -> Mod.setField("scorecalc.ScoreCalculatorFeature", "puzzleStates", oldStates));
+            }
         } finally {
             for (BlockPos[] p : pairs) {
                 for (BlockPos q : p) {
                     c.server().command("setblock " + q.getX() + " " + q.getY() + " " + q.getZ() + " minecraft:air");
                 }
             }
+            c.ctx().runOnClient(mc -> resetBeamsVisit());
             restore(c, undo);
             c.hx().sidebarClear();
         }
@@ -814,6 +854,102 @@ final class DocPuzzleCases {
         }
     }
 
+    /**
+     * 1208-pz-icefill-route. Etherwarp Protection on a 5x2 slab, the drawn path along z -620: his own route onto the touching
+     * tile beside him is sent, a tile already used and a tile that cuts him off from the exit are dropped, no chat line is
+     * written, and five clicks in one client task send ONE warp (the rest are judged from where the first puts him).
+     */
+    static void iceFillRoute(Session c) throws Exception {
+        List<AutoCloseable> undo = new ArrayList<>();
+        int y = 150;
+        int z = -620;
+        int[] xs = {-620, -619, -618, -617, -616};
+        try {
+            for (int x : xs) {
+                c.server().command("setblock " + x + " " + y + " " + z + " minecraft:ice");
+                c.server().command("setblock " + x + " " + y + " " + (z + 1) + " minecraft:ice");
+            }
+            c.server().command("setblock -620 " + y + " " + z + " minecraft:packed_ice");
+            c.server().command("give @p minecraft:diamond_shovel[minecraft:custom_data={ethermerge:1}]");
+            c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", -90f, "pitch", 30f);
+            c.waitUntil("the tiles on the client", mc -> mc.level.getBlockState(new BlockPos(-616, y, z + 1)).is(Blocks.ICE)
+                    && mc.level.getBlockState(new BlockPos(-620, y, z)).is(Blocks.PACKED_ICE), 100);
+            inDungeon(c);
+            c.ctx().runOnClient(mc -> {
+                for (int i = 0; i < 9; i++) {
+                    if (mc.player.getInventory().getItem(i).is(net.minecraft.world.item.Items.DIAMOND_SHOVEL)) {
+                        mc.player.getInventory().setSelectedSlot(i);
+                    }
+                }
+            });
+            c.waitUntil("the shovel in hand", mc -> mc.player.getMainHandItem().is(net.minecraft.world.item.Items.DIAMOND_SHOVEL), 40);
+            undo.add(c.onClient(mc -> Mod.with(ICE_CFG, "Enabled", true)));
+            undo.add(c.onClient(mc -> Mod.with(ICE_CFG, "EtherwarpProtection", true)));
+            c.ctx().runOnClient(mc -> {
+                @SuppressWarnings("unchecked")
+                List<Vec3> path = (List<Vec3>) Mod.field(ICE, "currentPath");
+                path.clear();
+                path.add(new Vec3(-619.5, 151.1, -619.5));
+                path.add(new Vec3(-615.5, 151.1, -619.5));
+            });
+            ClickGuardCases.sneak(c, true);
+            long mark = dev.testkit.gametest.LogTap.mark();
+            BlockPos beside = new BlockPos(-620, y, z + 1);
+            BlockPos next = new BlockPos(-619, y, z);
+
+            Object[] own = warp(c, beside);
+            c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", -90f, "pitch", 30f);
+            c.waitUntil("back on the packed tile", mc -> mc.player.position().distanceToSqr(-619.5, 151.0, -619.5) < 0.1, 60);
+            c.server().command("setblock -619 " + y + " " + z + " minecraft:packed_ice");
+            c.waitUntil("the used tile on the client", mc -> mc.level.getBlockState(next).is(Blocks.PACKED_ICE), 60);
+            String w1 = where(c);
+            Object[] used = warp(c, next);
+            c.server().command("setblock -619 " + y + " " + (z + 1) + " minecraft:stone");
+            c.waitUntil("the wall on the client", mc -> mc.level.getBlockState(new BlockPos(-619, y, z + 1)).is(Blocks.STONE), 60);
+            Object[] cutOff = warp(c, beside);
+            c.server().command("setblock -619 " + y + " " + z + " minecraft:ice");
+            c.server().command("setblock -619 " + y + " " + (z + 1) + " minecraft:ice");
+            c.waitUntil("the tiles restored", mc -> mc.level.getBlockState(next).is(Blocks.ICE)
+                    && mc.level.getBlockState(new BlockPos(-619, y, z + 1)).is(Blocks.ICE), 60);
+            c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", -90f, "pitch", 30f);
+            c.waitUntil("standing again", mc -> mc.player.position().distanceToSqr(-619.5, 151.0, -619.5) < 0.1, 60);
+            c.ctx().waitTicks(10);
+            Object[] burst = warp(c, next, 5);
+            String w2 = where(c);
+            ClickGuardCases.sneak(c, false);
+            long lines = ClickGuardCases.chatLines(mark, "Etherwarp blocked");
+            String report = "touching tile beside him: " + str(own) + "; used tile: " + str(used) + "; cut off: " + str(cutOff)
+                    + "; at used " + w1 + "; at burst " + w2 + "; five clicks in one task: " + burst[0] + " sent, " + burst[2] + " blocked (" + burst[1] + "); chat lines " + lines;
+            c.note(report);
+            System.out.println("[1208-pz-icefill-route] " + report);
+            c.check((Integer) own[0] >= 1 && (Integer) own[2] == 0, "his own route onto the touching tile was dropped");
+            c.check((Integer) used[0] == 0 && (Integer) used[2] == 1, "a warp onto a used tile was sent");
+            c.check((Integer) cutOff[0] == 0 && (Integer) cutOff[2] == 1, "a warp that cuts him off from the exit was sent");
+            c.check((Integer) burst[0] >= 1 && (Integer) burst[0] <= 3 && (Integer) burst[2] == 4, "five clicks in one task did not send exactly one warp");
+            c.check(lines == 0, "a blocked warp wrote a chat line");
+        } finally {
+            ClickGuardCases.sneak(c, false);
+            c.ctx().runOnClient(mc -> {
+                @SuppressWarnings("unchecked")
+                List<Vec3> path = (List<Vec3>) Mod.field(ICE, "currentPath");
+                path.clear();
+                Mod.setField(ICE, "inIceFill", false);
+            });
+            restore(c, undo);
+            for (int x : xs) {
+                c.server().command("setblock " + x + " " + y + " " + z + " minecraft:stone");
+                c.server().command("setblock " + x + " " + y + " " + (z + 1) + " minecraft:stone");
+            }
+            c.server().command("clear @p minecraft:diamond_shovel");
+            c.hx().sidebarClear();
+        }
+    }
+
+    private static String where(Session c) throws Exception {
+        return c.onClient(mc -> mc.player.position() + " on " + mc.level.getBlockState(net.minecraft.core.BlockPos.containing(
+                mc.player.position().x, mc.player.position().y + 0.01, mc.player.position().z).below()).getBlock());
+    }
+
     private static float[] lookAt(Minecraft mc, BlockPos tile) {
         Vec3 d = Vec3.atCenterOf(tile).add(0, 0.5, 0).subtract(mc.player.getEyePosition());
         float want = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
@@ -873,6 +1009,11 @@ final class DocPuzzleCases {
      * Returns {use + use_item_on packets sent, the protection's verdict, warps it blocked}.
      */
     private static Object[] warp(Session c, BlockPos tile) throws Exception {
+        return warp(c, tile, 1);
+    }
+
+    /** As {@link #warp(Session, BlockPos)} with {@code clicks} right clicks in the one client task. */
+    private static Object[] warp(Session c, BlockPos tile, int clicks) throws Exception {
         c.ctx().runOnClient(mc -> {
             Vec3 d = Vec3.atCenterOf(tile).add(0, 0.5, 0).subtract(mc.player.getEyePosition());
             float want = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
@@ -889,7 +1030,9 @@ final class DocPuzzleCases {
             try {
                 Method m = Minecraft.class.getDeclaredMethod("startUseItem");
                 m.setAccessible(true);
-                m.invoke(mc);
+                for (int k = 0; k < clicks; k++) {
+                    m.invoke(mc);
+                }
             } catch (ReflectiveOperationException e) {
                 throw new AssertionError(e);
             }
@@ -1190,6 +1333,43 @@ final class DocPuzzleCases {
             c.check(!dying, "a wither at 0 hp still counts as a real boss wither, so its highlight stays");
         } finally {
             c.server().command("kill @e[tag=wd1108]");
+        }
+    }
+
+    /** Hypixel can leave a dead boss wither at 1 hp: its death line drops the highlight at once, 1 hp without one keeps it. */
+    static void witherDeathLine(Session c) throws Exception {
+        String esp = "cheatutils.WitherEspFeature";
+        try {
+            c.server().sync(20);
+            c.server().command("execute at @p run summon wither ~ ~6 ~ {Tags:[\"wd1208\"],NoAI:1b,Silent:1b,Invul:0,PersistenceRequired:1b}");
+            // The dying wither of 1108-wither-dying can still be on the client: take the live one.
+            c.waitUntil("the client to have the wither", mc -> !mc.level.getEntitiesOfClass(
+                    net.minecraft.world.entity.boss.wither.WitherBoss.class,
+                    mc.player.getBoundingBox().inflate(20), w -> w.deathTime == 0 && !w.isRemoved()).isEmpty(), 200);
+            java.util.function.Function<String, Boolean> real = line -> c.onClient(mc -> {
+                if (line != null) {
+                    Mod.staticCall(esp, "onChat", line);
+                }
+                net.minecraft.world.entity.boss.wither.WitherBoss w = mc.level.getEntitiesOfClass(
+                        net.minecraft.world.entity.boss.wither.WitherBoss.class,
+                        mc.player.getBoundingBox().inflate(20), x -> x.deathTime == 0 && !x.isRemoved()).get(0);
+                w.setHealth(1f);
+                c.note("wither: removed=" + w.isRemoved() + " invisible=" + w.isInvisible() + " invul=" + w.getInvulnerableTicks()
+                        + " hp=" + w.getHealth() + " dying=" + w.isDeadOrDying() + " deathTime=" + w.deathTime + " line=" + line);
+                return (Boolean) Mod.staticCall(esp, "isRealWither", w);
+            });
+            boolean midFight = real.apply("[BOSS] Maxor: THIS IS NOT FAIR.");
+            boolean afterDeath = real.apply("[BOSS] Maxor: I'M TOO YOUNG TO DIE AGAIN!");
+            boolean sameBossLine = real.apply("[BOSS] Maxor: AGAIN?");
+            boolean nextBoss = real.apply("[BOSS] Storm: Pathetic Maxor, just like expected.");
+            c.note("at 1 hp: mid-fight " + midFight + ", after Maxor's death line " + afterDeath
+                    + ", Maxor speaks again " + sameBossLine + ", Storm speaks " + nextBoss);
+            c.check(midFight, "a wither at 1 hp with no death line stopped counting as a boss wither");
+            c.check(!afterDeath, "the wither still counts as a real boss after its death line");
+            c.check(!sameBossLine, "the dead boss's next line brought the highlight back");
+            c.check(nextBoss, "the next boss's line did not bring the highlight back");
+        } finally {
+            c.server().command("kill @e[tag=wd1208]");
         }
     }
 

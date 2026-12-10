@@ -84,7 +84,8 @@ public class SimMapBloodTests implements FabricClientGameTest {
             });
             Map<Integer, String> placements = new LinkedHashMap<>();
             placements.put(1 * ROOM_GRID + 1, "Entrance");
-            placements.put(1 * ROOM_GRID + 2, "New Trap");
+            // Not a trap (one door): Andesite and Blood must stay reachable, and Blood a dead end behind the red door.
+            placements.put(1 * ROOM_GRID + 2, "Banners");
             placements.put(1 * ROOM_GRID + 3, "Andesite");
             placements.put(2 * ROOM_GRID + 1, "Cell");
             placements.put(2 * ROOM_GRID + 3, "Blood");
@@ -161,10 +162,18 @@ public class SimMapBloodTests implements FabricClientGameTest {
     private static void judge(ClientGameTestContext ctx, List<String> failures, String tag, boolean funny) {
         List<int[]> every = SimMapItemTests.allFills(ctx);
         List<int[]> rooms = SimMapItemTests.roomFills(ctx);
-        Integer blood = SimMapItemTests.colourAt(rooms, 3, 2);
+        int[] r = SimMapItemTests.roomRect(3, 2);
+        // The last fill drawn on the room is the one seen; roomFills drops a room drawn twice at the same size.
+        Integer blood = null;
+        for (int[] f : every) {
+            int cx = (f[0] + f[2]) / 2;
+            int cy = (f[1] + f[3]) / 2;
+            if (f[2] - f[0] >= (r[2] - r[0]) / 2 && cx >= r[0] && cx < r[2] && cy >= r[1] && cy < r[3]) {
+                blood = f[4];
+            }
+        }
         Integer andesite = SimMapItemTests.colourAt(rooms, 3, 1);
         Integer cell = SimMapItemTests.colourAt(rooms, 1, 2);
-        int[] r = SimMapItemTests.roomRect(3, 2);
         int marks = 0;
         for (int[] f : every) {
             int w = f[2] - f[0];

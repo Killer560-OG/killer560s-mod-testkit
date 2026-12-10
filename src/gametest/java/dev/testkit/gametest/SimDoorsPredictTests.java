@@ -83,6 +83,7 @@ public class SimDoorsPredictTests implements FabricClientGameTest {
     private static final String R_BLOOD = "1723-sim-wither-doors-blood-without-show-all";
     private static final String R_FAIRY = "1724-sim-wither-doors-fairy-inferred";
     private static final String R_AFTER = "1725-sim-wither-doors-after-fairy-hidden";
+    private static final String R_SWITCH = "1732-sim-wither-doors-switch-on-room-entry";
     private static final String R_NAMED = "1726-sim-predict-rooms-named";
     private static final String R_PARTIAL = "1727-sim-predict-rooms-partial";
     private static final String R_SIGHT = "1728-sim-predict-rooms-sight-only";
@@ -177,7 +178,7 @@ public class SimDoorsPredictTests implements FabricClientGameTest {
             } catch (Throwable missing) {
                 println("this jar has no Door Labels");
             }
-            ModUnderTest.set(cfg, "setRenderDistance", 256);
+            try { ModUnderTest.set(cfg, "setRenderDistance", 256); } catch (Throwable removed) { /* slider removed */ }
             try {
                 Object p = ModUnderTest.config(PCFG);
                 ModUnderTest.set(p, "setEnabled", true);
@@ -232,6 +233,7 @@ public class SimDoorsPredictTests implements FabricClientGameTest {
         section(R_BLOOD, () -> doorsBlood(ctx, f));
         section(R_FAIRY, () -> doorsFairy(ctx, f));
         section(R_AFTER, () -> doorsAfterFairy(ctx, f));
+        section(R_SWITCH, () -> doorsSwitch(ctx, f));
         section(R_NAMED, () -> predict(ctx, f));
         section(R_GUESS, () -> guess(ctx, f));
         section(R_SETTINGS, () -> settings(ctx));
@@ -501,6 +503,58 @@ public class SimDoorsPredictTests implements FabricClientGameTest {
         row(R_AFTER, made > 0 && !fairyOpen && hidden && loaded && kindOpen == KIND_WITHER && boxOpen,
                 made + " coal door(s) round " + f.names.get(after) + "; door " + afd + " from Fairy, Fairy unopened (" + !fairyOpen
                         + "): hidden " + hidden + "; Fairy opened, door loaded " + loaded + ": kind " + kindOpen + ", box " + boxOpen);
+    }
+
+    // ---- 1732 -----------------------------------------------------------------------------------------------------
+
+    /** The map item lags his steps: with it frozen, crossing into Fairy drops the door he used and shows the next one within two ticks. */
+    private void doorsSwitch(ClientGameTestContext ctx, Floor f) {
+        Report.caseStarted(R_SWITCH);
+        int at = f.path.indexOf(f.fairy);
+        int after = f.path.get(at + 1);
+        int before = f.path.get(at - 1);
+        int afd = f.doorBetween(f.fairy, after);
+        int fd = f.doorBetween(before, f.fairy);
+        if (after == f.blood) {
+            row(R_SWITCH, false, "premise: the room after Fairy is Blood on this floor");
+            return;
+        }
+        int made = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SIM_DOORS, "witherDoorsAround",
+                new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, f.names.get(after)}));
+        boolean coal = waitCoal(ctx, f.doorBlock(afd), made);
+        ctx.runOnClient(mc -> freeze(false));
+        ctx.runOnClient(mc -> opt(HELD, "resetSimVisits", null));
+        ctx.runOnClient(mc -> resetDoorsRun());
+        ctx.runOnClient(mc -> optInt(HELD, "simVisit", before, null));
+        place(ctx, f.approach(before, fd, 7), f.doorCentre(fd));
+        ctx.runOnClient(mc -> invalidate());
+        ctx.waitTicks(30);
+        boolean preFairy = kindAt(ctx.computeOnClient(mc -> mapDoors()), fd) == KIND_FAIRY
+                && boxAt(ctx.computeOnClient(mc -> boxes()), f.doorCentre(fd)) != null;
+        boolean preAfter = boxAt(ctx.computeOnClient(mc -> boxes()), f.doorCentre(afd)) != null;
+        // The map stays as it was (Fairy unopened) while he walks in; nothing invalidates the cache but the mod itself.
+        ctx.runOnClient(mc -> freeze(true));
+        place(ctx, f.tileCentre(f.tiles.get(f.fairy)[0], 0.5), null);
+        ctx.waitTicks(2);
+        boolean fairyMapOpen = ctx.computeOnClient(mc -> contains((int[]) opt(HELD, "simVisitedRooms", new int[0]), f.fairy));
+        List<int[]> doors = ctx.computeOnClient(mc -> mapDoors());
+        boolean fdBox = boxAt(ctx.computeOnClient(mc -> boxes()), f.doorCentre(fd)) != null;
+        boolean afdBox = boxAt(ctx.computeOnClient(mc -> boxes()), f.doorCentre(afd)) != null;
+        ctx.runOnClient(mc -> freeze(false));
+        row(R_SWITCH, coal && preFairy && !preAfter && !fairyMapOpen && kindAt(doors, fd) == -1 && !fdBox
+                        && kindAt(doors, afd) == KIND_WITHER && afdBox,
+                "door " + fd + " into Fairy, door " + afd + " out of it (coal " + coal + "); before: Fairy door drawn " + preFairy
+                        + ", next door drawn " + preAfter + "; 2 ticks inside with the map stale (Fairy unopened " + !fairyMapOpen
+                        + "): entry door kind " + kindAt(doors, fd) + " box " + fdBox + ", next door kind " + kindAt(doors, afd)
+                        + " (0 wither) box " + afdBox);
+    }
+
+    private static void freeze(boolean on) {
+        try {
+            ModUnderTest.staticCall(HELD, "simFreeze", new Class<?>[]{boolean.class}, new Object[]{on});
+        } catch (Throwable missing) {
+            throw new AssertionError("no HeldMap.simFreeze hook in this jar", missing);
+        }
     }
 
     // ---- 1726-1729 -------------------------------------------------------------------------------------------------

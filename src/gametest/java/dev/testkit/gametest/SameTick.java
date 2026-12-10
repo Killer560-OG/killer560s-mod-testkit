@@ -392,6 +392,8 @@ public final class SameTick implements AutoCloseable {
                     || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
                     || p instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket)
                     && (heldSlot() == slotA || heldSlot() == slotB))
+                    // DIG with digAnywhere: his click may find only air (a held cast's pick is a miss), then his dig is its swing.
+                    || (act == Act.DIG && digAnywhere != null && dev.testkit.compat.McPackets.isSwing(p))
                     || ((act == Act.DIG || act == Act.DIG_HELD) && p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
                     && !feature.test(p));
             boolean feat = !mine && !accept && feature.test(p);

@@ -40,6 +40,7 @@ final class HxSocialCases {
         commandShortcuts(s);
         commandKeybinds(s);
         autoJoinSkyblock(s);
+        autoJoinOnce(s);
         autoCorrect(s);
         autoCorrectSwap(s);
         emotes(s);
@@ -84,6 +85,32 @@ final class HxSocialCases {
             }
             c.check(seen.size() > 5, "only " + seen.size() + " distinct facts in 40 replies");
             c.note("!catfact -> CAT_FACT, on by default, " + seen.size() + " distinct: " + seen.iterator().next());
+        });
+        // vacuous-catfact-send: "!catfact" in party chat sends one /pc line holding a built-in fact; with the command off, none.
+        s.test("1206-hx-pc-catfact-send", c -> {
+            Object catFact = c.onClient(mc -> Mod.enumValue("partycommands.PartyCommandsConfig$Command", "CAT_FACT"));
+            Object partyCh = c.onClient(mc -> Mod.enumValue("partycommands.PartyCommandsConfig$Channel", "PARTY"));
+            Object cfg = c.onClient(mc -> Mod.cfg("partycommands.PartyCommandsConfig"));
+            boolean wasOn = c.onClient(mc -> (Boolean) Mod.call(cfg, "isOn", catFact));
+            boolean wasCh = c.onClient(mc -> (Boolean) Mod.call(cfg, "isChannelOn", partyCh));
+            java.util.List<String> facts = java.util.List.of((String[]) c.onClient(mc -> Mod.field("partycommands.InfoReplies", "CAT_FACTS")));
+            String line = "§9Party §8> §b[MVP§c+§b] HxMateA§f: !catfact";
+            try (Settings set = new Settings(c).with("partycommands.PartyCommandsConfig", "Enabled", true)
+                    .custom(() -> Mod.call(cfg, "setChannelOn", partyCh, true), () -> Mod.call(cfg, "setChannelOn", partyCh, wasCh))
+                    .custom(() -> Mod.call(cfg, "setOn", catFact, false), () -> Mod.call(cfg, "setOn", catFact, wasOn))) {
+                dungeon(c);
+                c.hx().chat(line);
+                assertNoCommand(c, 40, "pc ");
+                c.onClient(mc -> Mod.call(cfg, "setOn", catFact, true));
+                c.hx().chat("§7[VIP] HxEvil§f: Party > HxMateA: !catfact");
+                assertNoCommand(c, 30, "pc ");
+                c.hx().chat(line);
+                String cmd = awaitCommand(c, "pc ", 60);
+                c.check(facts.contains(cmd.substring(3)), "/" + cmd + " is not one of the " + facts.size() + " built-in cat facts");
+                c.ctx().waitTicks(30);
+                c.check(commandsStarting(c, "pc ").size() == 1, "one !catfact drew " + commandsStarting(c, "pc "));
+                c.note("off: nothing; an all-chat quote: nothing; party !catfact -> /" + cmd);
+            }
         });
         // The informational replies are Party Commands' since mod modchat-party (2026-10-08): one config, one list.
         s.test("120-hx-chatcommands-coords", c -> {
@@ -608,6 +635,38 @@ final class HxSocialCases {
                 c.scenario().reconnect();
                 String cmd = awaitCommand(c, "skyblock", 100);
                 c.note("own command cancels a pending auto-join; re-joining 'mc.hypixel.net' -> /" + cmd);
+            }
+        });
+    }
+
+    // ---- 1209 autojoinskyblock: once per connection ----------------------------------------------------------------
+
+    private static void autoJoinOnce(Session s) {
+        s.test("1209-hx-autojoin-once", c -> {
+            try (Settings set = new Settings(c).with("autojoinskyblock.AutoJoinSkyblockConfig", "Enabled", true)) {
+                int base = commandsStarting(c, "skyblock").size();
+                c.scenario().reconnect();
+                c.waitUntil("/skyblock on connect", mc -> commandsStarting(c, "skyblock").size() > base, 100);
+                c.check(commandsStarting(c, "skyblock").size() == base + 1, "one /skyblock on the connect: " + commandsStarting(c, "skyblock"));
+                // Hypixel sends another join over the same connection on every lobby / limbo / SkyBlock switch.
+                for (int i = 0; i < 3; i++) {
+                    c.onClient(mc -> {
+                        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.invoker().onPlayReady(
+                                mc.getConnection(), net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.getSender(), mc);
+                        return null;
+                    });
+                    c.ctx().waitTicks(200);
+                }
+                c.check(commandsStarting(c, "skyblock").size() == base + 1,
+                        "a join inside the same connection re-sent /skyblock: " + commandsStarting(c, "skyblock"));
+                // A new connection arms it again, and a plain chat line in the join tick does not cancel it.
+                int before = base + 1;
+                c.scenario().reconnect();
+                c.ctx().runOnClient(mc -> mc.player.connection.sendChat("hx chat in the join tick"));
+                c.waitUntil("/skyblock on the second connection", mc -> commandsStarting(c, "skyblock").size() > before, 100);
+                c.ctx().waitTicks(100);
+                c.check(commandsStarting(c, "skyblock").size() == before + 1, "second connection sent " + commandsStarting(c, "skyblock"));
+                c.note("one /skyblock per connection; same-connection joins send none; a reconnect arms it again");
             }
         });
     }

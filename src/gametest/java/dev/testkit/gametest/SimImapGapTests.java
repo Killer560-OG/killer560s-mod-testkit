@@ -300,12 +300,15 @@ public class SimImapGapTests implements FabricClientGameTest {
 
     /** "after" on a jar whose map presses a room's strip as a spot (mod imap-gap-2), "before" otherwise. */
     private static String jarTag() {
-        try {
-            Class.forName(LIVE).getDeclaredMethod("onRoomStrip", double.class, double.class);
-            return "after";
-        } catch (ReflectiveOperationException e) {
-            return "before";
+        for (String owner : new String[]{LIVE, "com.killer560.hub.livemap.InteractiveMapFeature"}) {
+            try {
+                Class.forName(owner).getDeclaredMethod("onRoomStrip", double.class, double.class);
+                return "after";
+            } catch (ReflectiveOperationException e) {
+                // not on this class (moved to InteractiveMapFeature in libscanner-1206)
+            }
         }
+        return "before";
     }
 
     /**

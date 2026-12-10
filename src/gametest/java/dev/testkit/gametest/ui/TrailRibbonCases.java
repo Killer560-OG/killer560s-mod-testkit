@@ -4,6 +4,7 @@ import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.mod.Mod;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.phys.Vec3;
 
 import java.awt.image.BufferedImage;
@@ -752,14 +753,14 @@ final class TrailRibbonCases {
                     Mod.call(rc, "setColorMode", Mod.enumValue(MODE, "CHROMA")));
             c.note("ribbon rows: " + ribbonRows);
             c.note("chroma rows: " + chromaRows);
-            for (String want : new String[]{"Ribbon Trail: ON", "Ribbon Height: 2.00", "Ribbon Length: 0.2s", "Opacity: 40%",
+            for (String want : new String[]{"Ribbon Trail: ON", "Ribbon Height: 2.00", "Ribbon Length: 0.2 s", "Opacity: 40%",
                     "Color Mode: Gradient *", "Colors: 3 *", "Head Color", "Middle Color", "Tail Color",
                     "Show In First Person", "Share Ribbon Trail", "Show Others' Trails"}) {
                 c.check(ribbonRows.stream().anyMatch(r -> r.startsWith(want)), "Ribbon Trail tab has no row '" + want + "': " + ribbonRows);
             }
             c.check(ribbonRows.stream().noneMatch(r -> r.startsWith("Style")), "the Ribbon Trail tab has a Style row");
             c.check(chromaRows.stream().noneMatch(r -> r.startsWith("Head Color")), "Chroma still shows color pickers");
-            for (String label : new String[]{"Ribbon Trail: ON", "Ribbon Height: 2.00", "Ribbon Length: 0.2s", "Opacity: 40%",
+            for (String label : new String[]{"Ribbon Trail: ON", "Ribbon Height: 2.00", "Ribbon Length: 0.2 s", "Opacity: 40%",
                     "Color Mode: Gradient", "Colors: 3", "Head Color", "Middle Color", "Tail Color",
                     "Show In First Person: ON", "Share Ribbon Trail: ON", "Show Others' Trails: ON"}) {
                 String tip = c.onClient(mc -> (String) Mod.staticCall("gui.SettingTooltips", "describe", "Ribbon Trail", label));
@@ -833,15 +834,14 @@ final class TrailRibbonCases {
             return;
         }
         List<String> names = c.onClient(mc -> {
-            Object folder;
-            try {
-                folder = Mod.cls("gui.tab.CosmeticsCategoryTab").getDeclaredConstructor().newInstance();
-            } catch (ReflectiveOperationException e) {
-                throw new AssertionError("could not make the Cosmetics category: " + e, e);
-            }
+            McCompat.setScreen(mc, (Screen) Mod.staticCall("gui.ModScreen", "atTab", null, "Cosmetics"));
             List<String> out = new ArrayList<>();
-            for (Object t : (List<?>) Mod.call(folder, "subTabs")) {
-                out.add(String.valueOf(Mod.field(t, "name")));
+            for (Object t : (List<?>) Mod.field("gui.ModScreen", "tabs")) {
+                if ("Cosmetics".equals(Mod.field(t, "name"))) {
+                    for (Object sub : (List<?>) Mod.call(t, "subTabs")) {
+                        out.add(String.valueOf(Mod.field(sub, "name")));
+                    }
+                }
             }
             return out;
         });
