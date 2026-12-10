@@ -41,7 +41,7 @@ final class EffectsSearchCases {
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
             "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry",
             "1205-modules-activities", "1205-modules-autohooks", "1206-modules-libdungeon", "1206-modules-libitems",
-            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim", "1206-modules-libmovement", "1206-modules-mainmenu", "1206-modules-hiders", "1206-modules-libinventory", "1206-modules-libmarket", "1209-modules-cosmetics"};
+            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim", "1206-modules-libmovement", "1206-modules-mainmenu", "1206-modules-hiders", "1206-modules-libinventory", "1206-modules-libmarket", "1209-modules-cosmetics", "1206-modules-ap3", "1206-modules-blinkiw"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -1173,11 +1173,12 @@ final class EffectsSearchCases {
         String r = c.onClient(mc -> {
             StringBuilder bad = new StringBuilder();
             for (String hook : List.of("ownsMovement", "driving", "clientTick", "refusedLandings", "tripJobWaiting", "plannerRan",
-                    "blocksChanged", "blinkHolding", "lastLeapMs", "startUseItem")) {
+                    "blocksChanged", "lastLeapMs", "startUseItem")) {
                 if (!Mod.field(h, hook).getClass().getName().contains("LegacyMovementHooks")) bad.append(" ").append(hook).append("-not-legacy");
             }
-            boolean owns = Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3FreezeState", "isFrozen"))
-                    || Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3Executor", "isSessionActive"))
+            boolean owns = Mod.has("ap3.Ap3Executor") // a cheat module: not in a legit jar
+                    && (Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3FreezeState", "isFrozen"))
+                    || Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3Executor", "isSessionActive")))
                     || Boolean.TRUE.equals(Mod.staticCall("autoroutes.RouteExecutor", "isSessionActive"))
                     || Boolean.TRUE.equals(Mod.staticCall("pathfinding.AutoWalker", "isSessionActive"))
                     || Boolean.TRUE.equals(Mod.staticCall("pathfinding.ShortWalk", "isActive"));
@@ -1187,8 +1188,6 @@ final class EffectsSearchCases {
                     ((java.util.function.BooleanSupplier) Mod.field(h, "driving")).getAsBoolean())) bad.append(" sprint-driving");
             if (((java.util.function.LongSupplier) Mod.field(h, "clientTick")).getAsLong()
                     != (Long) Mod.staticCall("livemap.autoclear.ClearExecutor", "clientTick")) bad.append(" tick");
-            if (((java.util.function.BooleanSupplier) Mod.field(h, "blinkHolding")).getAsBoolean()
-                    != Boolean.TRUE.equals(Mod.staticCall("blink.BlinkFeature", "isHolding"))) bad.append(" blink");
             if (((java.util.function.LongSupplier) Mod.field(h, "lastLeapMs")).getAsLong()
                     != (Long) Mod.staticCall("fastleap.LeapManager", "lastLeapMs")) bad.append(" leap");
             if (!Mod.staticCall("pathfinding.EtherwarpHopper", "range").equals(Mod.staticCall("livemap.autoclear.TeleportUtils", "etherRange"))
@@ -1205,6 +1204,98 @@ final class EffectsSearchCases {
         });
         c.check(r.startsWith("ok"), "a movement library hook does not answer as its feature does: " + r);
         c.note("libmovement: " + r);
+    }
+
+    /** 1206-modules-ap3 (mod modsplit-ap3-1206): AP3 and Freeze State are their own cheat module, loaded at AP3's old boot
+     *  place: present, the reads other features make through MoveHooks.ap3 and the path walker Auto Routes drives through
+     *  TrapWalk answer as the AP3 classes do, the phase reads moved to Floor7Tracker agree, its two cards, tooltips, blurbs
+     *  and command owner come from the module. SKIP on a jar without the module (legit, or before the split). */
+    static void modulesAp3(UiCase c) {
+        if (!Mod.isCheat() || !Mod.has("ap3.Ap3Module") || !Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", "ap3"))) {
+            c.skipCase("the jar has no AP3 module (legit build, or before modsplit-ap3-1206)");
+            return;
+        }
+        String r = c.onClient(mc -> {
+            StringBuilder bad = new StringBuilder();
+            Object reads = Mod.field("pathfinding.MoveHooks", "ap3");
+            if (!reads.getClass().getName().contains("Ap3Module")) bad.append(" reads-not-module");
+            if (!Mod.field("pathfinding.TrapWalk", "impl").getClass().getName().contains("Ap3Module")) bad.append(" walker-not-module");
+            boolean frozen = Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3FreezeState", "isFrozen"));
+            boolean session = Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3Executor", "isSessionActive"));
+            boolean driving = session && (Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3Executor", "isDriving"))
+                    || Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3Executor", "isInputOverridden")));
+            if (!Mod.call(reads, "frozen").equals(frozen)) bad.append(" frozen");
+            if (!Mod.call(reads, "owns").equals(frozen || session)) bad.append(" owns");
+            if (!Mod.call(reads, "driving").equals(driving)) bad.append(" driving");
+            if (!Mod.call(reads, "holdsHand").equals(Mod.staticCall("ap3.Ap3Executor", "holdsHisHand"))) bad.append(" hand");
+            if (!String.valueOf(Mod.call(reads, "walkYaw")).equals(String.valueOf(Mod.staticCall("ap3.Ap3Executor", "frozenViewYaw")))) bad.append(" walkYaw");
+            if (!String.valueOf(Mod.call(reads, "freezeYaw")).equals(String.valueOf(Mod.staticCall("ap3.Ap3FreezeState", "viewYaw")))) bad.append(" freezeYaw");
+            if (mc.level != null) {
+                net.minecraft.core.BlockPos pos = mc.player != null ? mc.player.blockPosition().below() : new net.minecraft.core.BlockPos(0, 70, 0);
+                if (!Mod.call(reads, "keeps", mc.level, pos).equals(Mod.staticCall("ap3.Ap3RouteLean", "keeps", mc.level, pos))) bad.append(" keeps");
+            }
+            if (!String.valueOf(Mod.staticCall("pathfinding.TrapWalk", "phase")).equals(String.valueOf(Mod.staticCall("ap3.Ap3TrapWalk", "phase")))) bad.append(" phase");
+            if (!Boolean.TRUE.equals(Mod.staticCall("fastleap.Floor7Tracker", "inF7Boss"))
+                    && (!"UNKNOWN".equals(String.valueOf(Mod.staticCall("fastleap.Floor7Tracker", "currentPhase")))
+                    || !Mod.staticCall("fastleap.Floor7Tracker", "currentSectionNumber").equals(0))) bad.append(" phase-outside-boss");
+            if (!Mod.staticCall("autoroutes.RouteNode", "snapY", 70.1234).equals(Mod.staticCall("ap3.Ap3Node", "snapY", 70.1234))) bad.append(" snapY");
+            int cards = 0;
+            for (Object t : (List<?>) Mod.staticCall("modules.Modules", "cards", "Dungeons")) {
+                String n = t.getClass().getSimpleName();
+                if (n.equals("Ap3Tab") || n.equals("FreezeStateTab")) cards++;
+            }
+            int leaves = 0;
+            for (Object t : (List<?>) Mod.staticCall("gui.ModScreen", "allLeaves")) {
+                String n = t.getClass().getSimpleName();
+                if (n.equals("Ap3Tab") || n.equals("FreezeStateTab")) leaves++;
+            }
+            if (cards != 2 || leaves != 2) bad.append(" cards:").append(cards).append("/").append(leaves);
+            if (!String.valueOf(Mod.staticCall("modules.Modules", "tooltip", "ap3")).startsWith("Cheat build: walks a hand-placed")) bad.append(" tooltip-ap3");
+            if (!String.valueOf(Mod.staticCall("modules.Modules", "tooltip", "freeze state")).contains("Freezes your character")) bad.append(" tooltip-freeze");
+            if (!"Node chains through F7/M7 phases.".equals(Mod.staticCall("modules.Modules", "blurb", "Ap3Tab"))) bad.append(" blurb");
+            if (!"Ap3Tab".equals(Mod.staticCall("modules.Modules", "commandOwner", "ap3"))) bad.append(" command");
+            return bad.length() == 0 ? "ok ap3 module" : "BAD" + bad;
+        });
+        c.check(r.startsWith("ok"), "the AP3 module does not answer as AP3 did: " + r);
+        c.note("ap3: " + r);
+    }
+
+    /** 1206-modules-blinkiw (mod modsplit-blinkiw-1206): Blink, Inventory Walk, Zero Ping Etherwarp and
+     *  Etherwarp Overlay register as modules: their hooks are set by the module (not legacy) and answer as the features do, and
+     *  their cards and tooltips (read from the module's menu.json) are served. SKIP on a jar without the cheat modules. */
+    static void modulesBlinkIw(UiCase c) {
+        if (!Mod.isCheat() || !Mod.has("blink.BlinkModule")) {
+            c.skipCase("the jar has no Blink module (legit jar or before modsplit-blinkiw-1206)");
+            return;
+        }
+        final String h = "pathfinding.MoveHooks";
+        String r = c.onClient(mc -> {
+            StringBuilder bad = new StringBuilder();
+            for (String id : List.of("blink", "zpew", "etherwarpoverlay")) {
+                if (!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", id))) bad.append(" ").append(id).append("-absent");
+            }
+            for (String hook : List.of("blinkHolding", "invWalkHeld", "invWalkResync")) {
+                if (!Mod.field(h, hook).getClass().getName().contains("BlinkModule")) bad.append(" ").append(hook).append("-not-module");
+            }
+            if (!Mod.field("util.AutoHooks", "serverStill").getClass().getName().contains("BlinkModule")) bad.append(" serverStill-not-module");
+            if (((java.util.function.BooleanSupplier) Mod.field(h, "blinkHolding")).getAsBoolean()
+                    != Boolean.TRUE.equals(Mod.staticCall("blink.BlinkFeature", "isHolding"))) bad.append(" blink");
+            if (!Mod.field(h, "invWalkHeld").getClass().getName().contains("BlinkModule")
+                    || ((java.util.function.IntSupplier) Mod.field(h, "invWalkHeld")).getAsInt()
+                    != (Integer) Mod.staticCall("invwalk.InventoryWalkFeature", "heldNow")) bad.append(" held");
+            net.minecraft.world.phys.Vec3 a = new net.minecraft.world.phys.Vec3(0, 70, 0);
+            net.minecraft.world.phys.Vec3 b = new net.minecraft.world.phys.Vec3(1, 70, 0);
+            @SuppressWarnings("unchecked")
+            java.util.function.BiPredicate<Object, Object> resync = (java.util.function.BiPredicate<Object, Object>) Mod.field(h, "invWalkResync");
+            if (resync.test(a, b) != Boolean.TRUE.equals(Mod.staticCall("invwalk.InventoryWalkFeature", "isResync", a, b))) bad.append(" resync");
+            for (String[] t : new String[][]{{"Blink", "Hold Key"}, {"Inventory Walk", "Look Key"}, {"Etherwarp", "Multi Warps"},
+                    {"Etherwarp Overlay", "Safe Color"}}) {
+                if (Mod.staticCall("gui.SettingTooltips", "describe", t[0], t[1]) == null) bad.append(" no-tip:").append(t[1]);
+            }
+            return bad.length() == 0 ? "ok" : "BAD" + bad;
+        });
+        c.check(r.startsWith("ok"), "a Blink / Zero Ping Etherwarp module hook or tooltip is wrong: " + r);
+        c.note("blinkiw: " + r);
     }
 
     /** 1206-modules-libsocial (mod libsocial-1206): the social library's hooks answer as their features do: the relay's
@@ -1388,7 +1479,8 @@ final class EffectsSearchCases {
                     + " | " + (d != null && r != null && Float.valueOf(d[0]).equals(Mod.call(r, "yaw"))
                     && Float.valueOf(d[1]).equals(Mod.call(r, "pitch")) && Math.abs(d[1]) > 1f ? "direction ok" : "direction differs")
                     + " | engine " + Mod.call(engine, "isActive") + "/" + Mod.staticCall("autoroutes.RouteRotation", "isActive")
-                    + " | still " + still + "/" + Mod.staticCall("invwalk.InventoryWalkFeature", "serverHasStillInput")
+                    + " | still " + still + "/" + (Mod.has("invwalk.InventoryWalkFeature") // legit: the default, true
+                    ? Mod.staticCall("invwalk.InventoryWalkFeature", "serverHasStillInput") : true)
                     + " | off " + off + "/" + Mod.staticCall("streamer.StreamerMode", "disablesCheats")
                     + " | paused " + Mod.call(blink, "shotPaused") + "/" + Mod.staticCall("blink.BlinkCharge", "shotPaused")
                     + " | owed " + Mod.call(blink, "lookOwed") + "/" + Mod.staticCall("blink.BlinkCharge", "lookOwed");
