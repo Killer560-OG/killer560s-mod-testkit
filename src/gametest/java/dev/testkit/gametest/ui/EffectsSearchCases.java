@@ -1002,7 +1002,9 @@ final class EffectsSearchCases {
             if (Mod.field(pages, "searchOpener") == null) bad.append(" no-search-opener");
             for (String hook : new String[]{"itemTooltip", "searchBarRect", "gridMarks"}) {
                 String by = Mod.field(pages, hook).getClass().getName();
-                if (!by.contains("LegacyInventoryHooks")) bad.append(" ").append(hook).append(":").append(by);
+                // Auto Reclaim answers gridMarks from its own module (ms1210-items-c6).
+                boolean own = hook.equals("gridMarks") && by.contains("AutoReclaimModule");
+                if (!own && !by.contains("LegacyInventoryHooks")) bad.append(" ").append(hook).append(":").append(by);
             }
             if (!"Scan All".equals(Mod.staticCall(feat, "scanButtonLabel"))) bad.append(" scan-label");
             // the click invoker is core's now and still on every container screen

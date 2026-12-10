@@ -8,11 +8,12 @@ import java.util.Locale;
 
 /**
  * 1210-modules-items (mod ms1210-items-c5): fourteen Items features are modules. Each module's presence must agree with
- * what it brings: its Items card and its hover text.
+ * what it brings: its Items card and its hover text. 1210-modules-items2 is the same for the seven of ms1210-items-c6.
  */
 final class ModuleItemsCases {
 
     static final String NAME = "1210-modules-items";
+    static final String NAME2 = "1210-modules-items2";
 
     private ModuleItemsCases() {
     }
@@ -34,8 +35,29 @@ final class ModuleItemsCases {
                 {"tooltipscroll", "TooltipScrollModule", "Scrollable Tooltips", "Scrollable Tooltips"},
                 {"slottext", "SlotTextModule", "Slot Text", "Slot Text"},
                 {"compactorpreview", "CompactorPreviewModule", "Compactor Preview", "Compactor Preview"}};
-        if (java.util.Arrays.stream(rows).noneMatch(r -> Mod.has(r[0] + "." + r[1]))) {
-            c.note("SKIP: needs a jar from ms1210-items-c5 on (no such modules)");
+        check(c, rows, "ms1210-items-c5");
+    }
+
+    static void run2(LogicCase c) {
+        String[][] rows = {
+                {"accadvisor", "AccadvisorModule", "Accessory Advisor", "Accessory Advisor"},
+                {"autoreclaim", "AutoReclaimModule", "Auto Reclaim", "Auto Reclaim"},
+                {"enchantcolors", "EnchantColorsModule", "Enchants", "Enchant Colors"},
+                {"itemprotect", "ItemProtectModule", "Item Protection", "Item Protection"},
+                {"petwheel", "PetWheelModule", "Pet Wheel", "Pet Wheel"},
+                {"reforge", "ReforgeModule", "Reforge Helper", "Reforge Helper"},
+                {"wikilookup", "qol.WikiLookupModule", "Wiki Lookup", "Wiki Lookup"}};
+        check(c, rows, "ms1210-items-c6");
+    }
+
+    /** A class name without a dot lives in the package named like the module. */
+    private static boolean has(String[] r) {
+        return Mod.has(r[1].contains(".") ? r[1] : r[0] + "." + r[1]);
+    }
+
+    private static void check(LogicCase c, String[][] rows, String since) {
+        if (java.util.Arrays.stream(rows).noneMatch(ModuleItemsCases::has)) {
+            c.note("SKIP: needs a jar from " + since + " on (no such modules)");
             return;
         }
         boolean cheat = (Boolean) Mod.field("BuildVariant", "CHEAT_FEATURES_ENABLED");
@@ -49,7 +71,7 @@ final class ModuleItemsCases {
         }
         int present = 0;
         for (String[] r : rows) {
-            boolean in = Mod.has(r[0] + "." + r[1]);
+            boolean in = has(r);
             present += in ? 1 : 0;
             c.eq("Modules.installed(" + r[0] + ") agrees with its class", in, Mod.staticCall("modules.Modules", "installed", r[0]));
             boolean card = in && (cheat || !r[0].equals("autoanvil"));
