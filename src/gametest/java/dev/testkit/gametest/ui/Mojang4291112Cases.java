@@ -42,6 +42,10 @@ final class Mojang4291112Cases {
     static void budget(UiCase c) throws Exception {
         System.setProperty(RELAY_PROP, "http://127.0.0.1:1"); // the shared-key relay refuses, so the backend join is reachable
         Mod.staticCall("relay.RelayCalls", "setTokenForTest", "test-token");
+        // a backend sign-in left by an earlier Profile Viewer case would mean no join to count
+        java.lang.reflect.Field token = Mod.cls("profileviewer.api.ProfileViewerApi").getDeclaredField("backendToken");
+        token.setAccessible(true);
+        token.set(null, null);
         try {
             budgetRun(c);
         } finally {
