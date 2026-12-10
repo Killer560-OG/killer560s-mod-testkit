@@ -93,6 +93,7 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
                     // cleanup never replaces a verdict
                 }
             });
+            clearOnEntry(ctx, true);
             SimKeyDoorTests.leave(ctx);
         }
     }
@@ -119,6 +120,7 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.livemap.HeldMap", "resetSimVisits"));
         String behind = null;
         if (NAME.equals(BACK)) {
+            clearOnEntry(ctx, false);   // or the visit below clears the room Auto Clear is then sent to
             // Both sides of the door are visited first, or Auto Clear goes to fetch a key room's key instead.
             ctx.runOnClient(mc -> swapSides(p));
             behind = p.nameA;
@@ -254,6 +256,11 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
             });
         });
         ctx.waitFor(mc -> moved.get() != null, 100);
+    }
+
+    private static void clearOnEntry(ClientGameTestContext ctx, boolean on) {
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimMobs", "setClearRoomsOnEntry",
+                new Class<?>[]{boolean.class}, new Object[]{on}));
     }
 
     /** Makes the plan's room A the one on the other side of the door. */
