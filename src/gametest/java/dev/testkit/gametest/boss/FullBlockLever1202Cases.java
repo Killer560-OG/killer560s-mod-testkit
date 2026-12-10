@@ -70,7 +70,8 @@ final class FullBlockLever1202Cases {
         s.test("1202-fullblock-lever-box", FullBlockLever1202Cases::box);
         s.test("1202-fullblock-lever-click-floor", c -> click(c, FLOOR, null));
         s.test("1202-fullblock-lever-click-wall", c -> click(c, WALL, null));
-        for (SameTick.Act a : new SameTick.Act[]{SameTick.Act.USE, SameTick.Act.SWAP, SameTick.Act.ATTACK, SameTick.Act.TP,
+        // No ATTACK row: both clicks are his own, and vanilla sends an attack before a use (the injected order flags PacketOrderI on its own).
+        for (SameTick.Act a : new SameTick.Act[]{SameTick.Act.USE, SameTick.Act.SWAP, SameTick.Act.TP,
                 SameTick.Act.CLICK}) {
             s.test("1202-fullblock-lever-same-" + a.name().toLowerCase(Locale.ROOT), c -> click(c, FLOOR, a));
         }
