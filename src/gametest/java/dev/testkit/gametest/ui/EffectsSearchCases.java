@@ -340,24 +340,24 @@ final class EffectsSearchCases {
         byte[] hideSaved = read(hp);
         byte[] themeSaved = read(tp);
         try {
-            // Defaults: a new install hides the panel and keeps the HUD icons.
+            // Defaults: a new install hides neither (both switches OFF).
             write(hp, null);
             Object fresh = c.onClient(mc -> {
                 Mod.staticCall(CFG, "load");
                 return cfg();
             });
-            c.check((Boolean) Mod.call(fresh, "isHidePotionEffectsRaw"), "a new install does not hide the effects panel");
+            c.check(!(Boolean) Mod.call(fresh, "isHidePotionEffectsRaw"), "a new install hides the effects panel");
             c.check(!(Boolean) Mod.call(fresh, "isHideEffectIconsRaw"), "a new install hides the HUD effect icons");
 
-            // An Inventory Theme file from before 2026-10-18 saying the panel was shown does not bring it back.
-            write(tp, "{\"enabled\":false,\"hidePotionEffects\":false,\"themeChoiceMigrated\":true}".getBytes(StandardCharsets.UTF_8));
+            // The old key in the Inventory Theme's file is not read.
+            write(tp, "{\"enabled\":false,\"hidePotionEffects\":true,\"themeChoiceMigrated\":true}".getBytes(StandardCharsets.UTF_8));
             write(hp, null);
             boolean afterOld = c.onClient(mc -> {
                 Mod.staticCall(THEME, "load");
                 Mod.staticCall(CFG, "load");
                 return (Boolean) Mod.call(cfg(), "isHidePotionEffectsRaw");
             });
-            c.check(afterOld, "an old Inventory Theme file with hidePotionEffects false turned the panel back on");
+            c.check(!afterOld, "an old Inventory Theme file with hidePotionEffects true was read");
 
             // Both switches survive a save and a reload, and a profile apply's reloadAllConfigs re-reads the file.
             c.onClient(mc -> {
