@@ -34,8 +34,13 @@ final class SimHostCases {
         boolean legacy = installed("legacy");
         boolean puzzles = installed("autopuzzles");
         boolean sim = installed("sim");
+        // From ms1210-routes on these two come from their own modules; an older jar sets them from legacy.
+        boolean moved = Mod.has("util.ClickGap");
+        boolean pilot = moved ? installed("autoclear") : legacy;
+        boolean routes = moved ? installed("autoroutes") : legacy;
         for (String f : SLOTS) {
-            c.eq("SimHost." + f + " holds a feature's answer iff legacy is in the jar (" + owner(f) + ")", legacy, !owner(f).startsWith(HOST));
+            boolean want = f.equals("keyPickupRange") ? pilot : f.equals("routeNodes") ? routes : legacy;
+            c.eq("SimHost." + f + " holds a feature's answer iff its owner is in the jar (" + owner(f) + ")", want, !owner(f).startsWith(HOST));
         }
         c.eq("SimHost.puzzleFailed is set by the Auto Puzzles module iff it is in the jar", puzzles,
                 owner("puzzleFailed").startsWith("com.killer560.hub.autopuzzles.AutoPuzzlesModule"));
@@ -54,7 +59,9 @@ final class SimHostCases {
         c.eq("architect draft answers three switches", 3, draft.length);
         c.eq("a room with no route has 0 nodes", 0, nodes);
         if (legacy) {
-            c.eq("key pickup range is Autopilot's", (Double) Mod.call(Mod.cfg("autosecret.AutoSecretConfig"), "keyPickupRange"), keyRange);
+            if (pilot) {
+                c.eq("key pickup range is Autopilot's", (Double) Mod.call(Mod.cfg("autosecret.AutoSecretConfig"), "keyPickupRange"), keyRange);
+            }
             Object map = Mod.cfg("livemap.LiveMapConfig");
             c.eq("door colors are the map's", Arrays.toString(new int[]{(Integer) Mod.call(map, "getColorWitherDoor"),
                     (Integer) Mod.call(map, "getColorBlood"), (Integer) Mod.call(map, "getColorEntrance")}), Arrays.toString(doors));
