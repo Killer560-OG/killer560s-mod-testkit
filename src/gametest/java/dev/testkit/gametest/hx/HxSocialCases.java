@@ -575,9 +575,15 @@ final class HxSocialCases {
     private static void commandShortcuts(Session s) {
         s.test("123-hx-commandshortcuts-f7", c -> {
             boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
+            boolean masterWas = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg("commandshortcuts.CommandShortcutsConfig"), "isEnabledRaw"));
             try {
-                run(c, () -> Mod.staticCall("util.SkyblockGate", "setEnabled", true));
-                // Off Skyblock: paused, nothing sent (CommandShortcutsFeature :275-277).
+                // Chat Keybinds is off by default, and the built-in shortcuts register when a world is joined.
+                run(c, () -> {
+                    Mod.call(Mod.cfg("commandshortcuts.CommandShortcutsConfig"), "setEnabled", true);
+                    Mod.staticCall("util.SkyblockGate", "setEnabled", true);
+                });
+                c.scenario().reconnect();
+                // Off Skyblock: paused, nothing sent.
                 sidebar(c, "template", "hub", "title", "§e§lBED WARS");
                 c.waitUntil("off Skyblock", mc -> !(Boolean) Mod.staticCall("util.SkyblockGate", "isOnSkyblock"), 40);
                 long mark = LogTap.mark();
@@ -592,7 +598,10 @@ final class HxSocialCases {
                 c.check(c.commands().stream().noneMatch(x -> x.equals("f7")), "the literal /f7 reached the server");
                 c.note("/f7 off Skyblock -> paused, nothing sent; on Skyblock -> /" + cmd + " (never /f7)");
             } finally {
-                run(c, () -> Mod.staticCall("util.SkyblockGate", "setEnabled", gateWas));
+                run(c, () -> {
+                    Mod.call(Mod.cfg("commandshortcuts.CommandShortcutsConfig"), "setEnabled", masterWas);
+                    Mod.staticCall("util.SkyblockGate", "setEnabled", gateWas);
+                });
             }
         });
     }
