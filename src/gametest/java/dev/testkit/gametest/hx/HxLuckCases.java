@@ -462,7 +462,7 @@ final class HxLuckCases {
                 Mod.staticCall(CFG, "load");
             });
             c.check("NEARBY".equals(c.onClient(mc -> Mod.call(cfg(), "getMobKills").toString())), "Mob Kills did not survive a reload");
-            for (String label : List.of("RNG Tracker", "Open How Lucky Are You", "Drop Chat Line", "Count Dye Pickups",
+            for (String label : List.of("How Lucky Are You", "Open How Lucky Are You", "Drop Chat Line", "Count Dye Pickups",
                     "Chest Odds", "Magic Find", "Share My Luck", "Mob Kills")) {
                 String tip = c.onClient(mc -> (String) Mod.staticCall("gui.SettingTooltips", "describe", "How Lucky Are You", label));
                 c.check(tip != null && !tip.isBlank(), "no tooltip for " + label);

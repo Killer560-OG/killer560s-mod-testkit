@@ -13,6 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -63,6 +64,7 @@ final class DocPuzzleCases {
         s.test("1101-pz-quiz", DocPuzzleCases::quiz);
         s.test("1108-pz-quiz-boss", DocPuzzleCases::quizBoss);
         s.test("1108-wither-dying", DocPuzzleCases::witherDying);
+        s.test("1208-wither-death-line", DocPuzzleCases::witherDeathLine);
         s.test("1108-magebeam-fade-together", DocPuzzleCases::mageBeamTogether);
         s.test("1101-pz-ttt", DocPuzzleCases::ticTacToe);
         s.test("1101-pz-beams", DocPuzzleCases::beams);
@@ -469,6 +471,8 @@ final class DocPuzzleCases {
             c.check(drawnAll.size() == 4 && colors.size() == 4, "four lit pairs should draw in four colors: " + colors);
             c.check(minDist >= 0.5, "two pair colors are only " + minDist + " apart");
 
+            // No creeper in this room: the solver waits 40 scans for one (untestbugs-1109), so give up the wait before One/Next.
+            c.ctx().runOnClient(mc -> Mod.setField(BEAMS, "openingUsed", true));
             Object[] one = c.onClient(mc -> scanAndDraw(mc, cr, "ONE"));
             Object[] next = c.onClient(mc -> scanAndDraw(mc, cr, "NEXT"));
             @SuppressWarnings("unchecked")
@@ -511,12 +515,47 @@ final class DocPuzzleCases {
                     + drawnAfterAll.size() + " pairs left, colors kept " + kept);
             c.check(drawnAfter.size() == 1 && !drawnAfter.get(0)[0].equals(shownA), "One At A Time did not move on");
             c.check(drawnAfterAll.size() == 3 && kept, "the remaining pairs changed color or count");
+            // cbeams-1208: no candidate repeats (a repeat filled both Next slots with one line), Next shows two after two are done.
+            List<?> candList = (List<?>) c.onClient(mc -> Mod.field(BEAMS, "CANDIDATES"));
+            c.check(new HashSet<>(candList.stream().map(Object::toString).toList()).size() == candList.size(),
+                    "the candidate list holds the same pair twice");
+            BlockPos[] second = null;
+            for (Object[] d : drawnAfterAll) {
+                if (second == null) {
+                    for (BlockPos[] p : pairs) {
+                        if (p[0].equals(d[0]) || p[1].equals(d[0])) second = p;
+                    }
+                }
+            }
+            c.check(second != null, "no second pair to finish");
+            for (BlockPos q : second) {
+                c.server().command("setblock " + q.getX() + " " + q.getY() + " " + q.getZ() + " minecraft:prismarine");
+            }
+            final BlockPos[] second2 = second;
+            c.waitUntil("the second finished pair on the client", mc -> mc.level.getBlockState(second2[0]).is(Blocks.PRISMARINE), 60);
+            @SuppressWarnings("unchecked")
+            List<Object[]> nextTwoLeft = (List<Object[]>) c.onClient(mc -> scanAndDraw(mc, cr, "NEXT"))[0];
+            c.check(nextTwoLeft.size() == 2 && !nextTwoLeft.get(0)[0].equals(nextTwoLeft.get(1)[0]),
+                    "Next with two pairs left drew " + nextTwoLeft.size() + " sets");
+            // The tab list says Creeper Beams is done: nothing is drawn in any mode that same scan.
+            Object oldStates = c.onClient(mc -> Mod.field("scorecalc.ScoreCalculatorFeature", "puzzleStates"));
+            c.ctx().runOnClient(mc -> Mod.setField("scorecalc.ScoreCalculatorFeature", "puzzleStates", Map.of("creeper beams", '✔')));
+            try {
+                for (String mode : new String[]{"ALL", "ONE", "NEXT"}) {
+                    @SuppressWarnings("unchecked")
+                    List<Object[]> hidden = (List<Object[]>) c.onClient(mc -> scanAndDraw(mc, cr, mode))[0];
+                    c.check(hidden.isEmpty(), mode + " still drew " + hidden.size() + " sets after the puzzle was done");
+                }
+            } finally {
+                c.ctx().runOnClient(mc -> Mod.setField("scorecalc.ScoreCalculatorFeature", "puzzleStates", oldStates));
+            }
         } finally {
             for (BlockPos[] p : pairs) {
                 for (BlockPos q : p) {
                     c.server().command("setblock " + q.getX() + " " + q.getY() + " " + q.getZ() + " minecraft:air");
                 }
             }
+            c.ctx().runOnClient(mc -> resetBeamsVisit());
             restore(c, undo);
             c.hx().sidebarClear();
         }
@@ -1294,6 +1333,43 @@ final class DocPuzzleCases {
             c.check(!dying, "a wither at 0 hp still counts as a real boss wither, so its highlight stays");
         } finally {
             c.server().command("kill @e[tag=wd1108]");
+        }
+    }
+
+    /** Hypixel can leave a dead boss wither at 1 hp: its death line drops the highlight at once, 1 hp without one keeps it. */
+    static void witherDeathLine(Session c) throws Exception {
+        String esp = "cheatutils.WitherEspFeature";
+        try {
+            c.server().sync(20);
+            c.server().command("execute at @p run summon wither ~ ~6 ~ {Tags:[\"wd1208\"],NoAI:1b,Silent:1b,Invul:0,PersistenceRequired:1b}");
+            // The dying wither of 1108-wither-dying can still be on the client: take the live one.
+            c.waitUntil("the client to have the wither", mc -> !mc.level.getEntitiesOfClass(
+                    net.minecraft.world.entity.boss.wither.WitherBoss.class,
+                    mc.player.getBoundingBox().inflate(20), w -> w.deathTime == 0 && !w.isRemoved()).isEmpty(), 200);
+            java.util.function.Function<String, Boolean> real = line -> c.onClient(mc -> {
+                if (line != null) {
+                    Mod.staticCall(esp, "onChat", line);
+                }
+                net.minecraft.world.entity.boss.wither.WitherBoss w = mc.level.getEntitiesOfClass(
+                        net.minecraft.world.entity.boss.wither.WitherBoss.class,
+                        mc.player.getBoundingBox().inflate(20), x -> x.deathTime == 0 && !x.isRemoved()).get(0);
+                w.setHealth(1f);
+                c.note("wither: removed=" + w.isRemoved() + " invisible=" + w.isInvisible() + " invul=" + w.getInvulnerableTicks()
+                        + " hp=" + w.getHealth() + " dying=" + w.isDeadOrDying() + " deathTime=" + w.deathTime + " line=" + line);
+                return (Boolean) Mod.staticCall(esp, "isRealWither", w);
+            });
+            boolean midFight = real.apply("[BOSS] Maxor: THIS IS NOT FAIR.");
+            boolean afterDeath = real.apply("[BOSS] Maxor: I'M TOO YOUNG TO DIE AGAIN!");
+            boolean sameBossLine = real.apply("[BOSS] Maxor: AGAIN?");
+            boolean nextBoss = real.apply("[BOSS] Storm: Pathetic Maxor, just like expected.");
+            c.note("at 1 hp: mid-fight " + midFight + ", after Maxor's death line " + afterDeath
+                    + ", Maxor speaks again " + sameBossLine + ", Storm speaks " + nextBoss);
+            c.check(midFight, "a wither at 1 hp with no death line stopped counting as a boss wither");
+            c.check(!afterDeath, "the wither still counts as a real boss after its death line");
+            c.check(!sameBossLine, "the dead boss's next line brought the highlight back");
+            c.check(nextBoss, "the next boss's line did not bring the highlight back");
+        } finally {
+            c.server().command("kill @e[tag=wd1208]");
         }
     }
 
