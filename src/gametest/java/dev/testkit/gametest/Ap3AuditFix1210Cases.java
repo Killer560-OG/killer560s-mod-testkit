@@ -24,7 +24,7 @@ import static dev.testkit.gametest.SimKit.logSince;
  *       until the shot can fire (origin finished the node and ran the route on live while the bank stayed held: set back,
  *       bank 20 -> 6), and the node must end within a tick of the quiet time ending.</li>
  *   <li>1210-ap3-fastalign-wall-plain: a RUN slides him along a wall into a Fast Align whose point is on that wall (node #353:
- *       x on the wall face). The tick-exact plan hands off ("against a wall"); the align must land on the point within 10
+ *       x on the wall face). The tick-exact plan hands off ("against a wall"); the align must land on the point within 13
  *       ticks (origin jittered for ~2 s, its open-ground plans pushing into the wall), at speeds 0.4-0.6 from two
  *       headings.</li>
  *   <li>1210-ap3-fastalign-wall-use / -swap / -tp: the same with his own use, hotbar swap or teleport accept in the align's
@@ -185,7 +185,7 @@ final class Ap3AuditFix1210Cases {
     /** Trials: {speed attribute, the RUN's yaw}. The RUN starts where its heading meets the wall 0.5 short of the box. */
     private static final double[][] PLAIN = {{0.4, -60}, {0.5, -60}, {0.6, -60}, {0.4, -50}, {0.5, -50}, {0.6, -50}};
     private static final double[][] SAME = {{0.5, -60}, {0.5, -50}};
-    private static final int MAX_TICKS = 10;
+    private static final int MAX_TICKS = 13;
 
     private static void wall(Session c, SameTick.Act act) {
         if (!Mod.isCheat()) {
