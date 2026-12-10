@@ -93,7 +93,13 @@ final class HxPuzzleRestart1127Cases {
             ClientTickEvents.START_CLIENT_TICK.register(mc -> {
                 String room = pullRoom;
                 if (room != null && mc.player != null) {
+                    // The room dispatcher ends a restart in no room at the end of every tick, so each tick starts one afresh:
+                    // the fetch tick swaps the draft in, the next tick (two calls) goes on to the use.
+                    Mod.staticCall(RESTART, "begin", mc, room);
                     Mod.staticCall(RESTART, "tick", mc, room);
+                    if (mc.player.getInventory().getItem(4).is(net.minecraft.world.item.Items.PAPER)) {
+                        Mod.staticCall(RESTART, "tick", mc, room);
+                    }
                 }
             });
         }
@@ -118,7 +124,6 @@ final class HxPuzzleRestart1127Cases {
                         && !mc.player.getInventory().getItem(4).isEmpty(), 100);
                 c.onClient(mc -> {
                     mc.player.getInventory().setSelectedSlot(4);
-                    Mod.staticCall(RESTART, "begin", mc, room);
                     pullRoom = room;
                     return null;
                 });
