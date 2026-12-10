@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-10T02:50:40",
- "modSource": "lane-offbanner-1209",
- "modGitSha": "3a1c98480b878d7011744c63c7128fd06c4dfffa",
+ "generatedAt": "2026-12-10T03:03:45",
+ "modSource": "lane-ms1209-chat-C2",
+ "modGitSha": "b3406288353d387f81290f95c1e5f068636988e9",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
