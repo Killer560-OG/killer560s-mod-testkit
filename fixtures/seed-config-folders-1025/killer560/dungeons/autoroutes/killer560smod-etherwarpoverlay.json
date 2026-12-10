@@ -1,5 +1,6 @@
 {
   "enabled": false,
   "showWhenFailed": false,
-  "fullBlock": true
+  "fullBlock": true,
+  "preciseOutline": true
 }
