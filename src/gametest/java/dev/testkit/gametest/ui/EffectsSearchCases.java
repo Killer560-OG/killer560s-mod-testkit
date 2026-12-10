@@ -1129,7 +1129,10 @@ final class EffectsSearchCases {
         String r = c.onClient(mc -> {
             StringBuilder bad = new StringBuilder();
             for (String hook : List.of("pricesChanged", "chestEssence", "chestSellOffer", "mayorShown", "bitsRaw", "powder", "profileChanged")) {
-                if (!Mod.field(h, hook).getClass().getName().contains("LegacyMarketHooks")) bad.append(" ").append(hook).append("-not-legacy");
+                // The three the sidebar answers are set by the scoreboard module where it is one.
+                String by = Mod.field(h, hook).getClass().getName();
+                boolean sidebar = List.of("mayorShown", "bitsRaw", "powder").contains(hook) && by.contains("ScoreboardModule");
+                if (!sidebar && !by.contains("LegacyMarketHooks")) bad.append(" ").append(hook).append("-not-legacy");
             }
             java.util.function.BooleanSupplier essence = (java.util.function.BooleanSupplier) Mod.field(h, "chestEssence");
             boolean was = Boolean.TRUE.equals(Mod.get("croesus.CroesusConfig", "isIncludeEssence"));
