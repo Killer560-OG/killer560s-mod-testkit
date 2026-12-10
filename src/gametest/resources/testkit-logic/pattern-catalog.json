@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T21:50:03",
- "modSource": "lane-scorecalc-split-270-300-remove-previews",
- "modGitSha": "d2f3736dc0178d9615c6cd9b39ebaf16edeaf069",
+ "generatedAt": "2026-12-09T22:18:52",
+ "modSource": "lane-custommagebeam-hide-beam-option",
+ "modGitSha": "c61ff95f5ce415086bfb9d25b3d43687cc0b6e3e",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
