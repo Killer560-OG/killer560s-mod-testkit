@@ -83,7 +83,11 @@ public class SimBeamsLastShot1209Tests implements FabricClientGameTest {
             ctx.runOnClient(mc -> {
                 Mod.staticCall(HOOK, "setForced", (Object) null, (Object) null);
                 Object cfg = Mod.cfg(CFG);
-                Mod.call(cfg, "setHideOtherHighlights", false);
+                try {
+                    Mod.call(cfg, "setHideOtherHighlights", false);
+                } catch (Throwable t) {
+                    // an older jar has no such switch
+                }
                 Mod.call(cfg, "setEnabled", false);
                 mc.options.renderDistance().set(renderBefore);
                 ModUnderTest.staticCall("com.killer560.hub.roomsim.SimState", "leave");
@@ -170,7 +174,11 @@ public class SimBeamsLastShot1209Tests implements FabricClientGameTest {
             Object cfg = Mod.cfg(CFG);
             Mod.call(cfg, "setEnabled", true);
             Mod.call(cfg, "setShowMode", Mod.enumValue(CFG + "$ShowMode", "ALL"));
-            Mod.call(cfg, "setHideOtherHighlights", false);
+            try {
+                Mod.call(cfg, "setHideOtherHighlights", false);
+            } catch (Throwable t) {
+                // an older jar has no such switch
+            }
         });
         ctx.waitTicks(10);
         long drawn0 = ctx.computeOnClient(mc -> drawn(mc));
