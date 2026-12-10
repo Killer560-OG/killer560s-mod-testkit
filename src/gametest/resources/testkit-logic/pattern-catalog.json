@@ -3074,18 +3074,6 @@
    "expr": "\"§.\""
   },
   {
-   "id": "deathpatterns.DeathPatterns#DEATH",
-   "cls": "deathpatterns.DeathPatterns",
-   "field": "DEATH",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/deathpatterns/DeathPatterns.java",
-   "line": 46,
-   "regex": "^\\s*☠ You (?:were )?(.{1,80}?)(?: and became a ghost)?\\.$",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"^\\\\s*☠ You (?:were )?(.{1,80}?)(?: and became a ghost)?\\\\.$\""
-  },
-  {
    "id": "diorite.DioriteGlassFeature#STORM_START_REGEX",
    "cls": "diorite.DioriteGlassFeature",
    "field": "STORM_START_REGEX",
