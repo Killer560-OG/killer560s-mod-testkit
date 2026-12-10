@@ -30,10 +30,7 @@ final class HxSecretsNeeded1202Cases {
     }
 
     static void register(Session s) {
-        // Cheat only: it runs the map without a map item (Funny Map), which a legit jar does not have.
-        if (Mod.isCheat()) {
-            s.test("1202-hx-secretsneeded-early", HxSecretsNeeded1202Cases::early);
-        }
+        s.test("1202-hx-secretsneeded-early", HxSecretsNeeded1202Cases::early);
     }
 
     private static void cell(String field, int idx, Object value) {
@@ -63,6 +60,10 @@ final class HxSecretsNeeded1202Cases {
     }
 
     private static void early(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: the case draws the map without a map item (Funny Map, cheat-only)");
+            return;
+        }
         int expect = 0;
         try (Settings set = new Settings(c).with(MAP_CFG, "FunnyMap", true).with("scorecalc.ScoreCalculatorConfig", "Enabled", true)) {
             dungeon(c, "secrets", 0, "secretsPercent", "0.0", "crypts", 0, "rooms", 0, "deaths", 0);
