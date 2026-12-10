@@ -63,6 +63,11 @@ final class SimHostCases {
             c.eq("the etherwarp eye is lib-movement's sneaking eye", (Double) Mod.staticCall("livemap.autoclear.TeleportUtils", "eyeHeight", true), eye);
             c.eq("Water Board's Optimized Path is the solver's", Mod.call(Mod.cfg("puzzlesolvers.WaterSolverConfig"), "isOptimizedPath"), water);
             c.eq("the architect draft is its config's", Mod.call(Mod.cfg("architect.ArchitectDraftConfig"), "isAutoRestart"), draft[1]);
+            @SuppressWarnings("unchecked")
+            java.util.Set<Object> hits = (java.util.Set<Object>) Mod.field("i4sensors.I4SolverFeature", "hits");
+            hits.add(net.minecraft.core.BlockPos.ZERO);
+            ((java.util.function.Consumer<Boolean>) Mod.field("dungeon.SimHost", "deviceRestart")).accept(false);
+            c.check("an i4 device restart reaches the I4 Solver through the chain (its hits cleared)", hits.isEmpty(), hits.toString());
         } else {
             c.eq("door colors are the default", Arrays.toString(new int[]{0xFF000000, 0xFFB23030, 0xFF00AA00}), Arrays.toString(doors));
             c.check("no Interactive Map spot", spot == null);
