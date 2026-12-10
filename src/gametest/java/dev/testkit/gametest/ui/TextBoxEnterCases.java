@@ -46,7 +46,12 @@ final class TextBoxEnterCases {
     private static final String COMMIT = "com.killer560.hub.gui.CommitEditBox";
     private static final Pattern NUMBER = Pattern.compile("^-?[0-9][0-9,]*(\\.[0-9]+)?$");
     /** Search boxes and live filters: left as they were on purpose (owner, 2026-11-01). Matched on the box's label. */
-    private static final Set<String> SEARCH = Set.of("search", "search zones", "search collections");
+    private static final Set<String> SEARCH = Set.of("search", "search zones");
+    /** A live filter ("Search", "Search Collections"): left unwired on purpose. */
+    private static boolean isSearch(String label) {
+        String l = label.toLowerCase(Locale.ROOT);
+        return SEARCH.contains(l) || l.startsWith("search ");
+    }
     /** Boxes whose saved value is a number though they open empty: what to type. */
     private static final Map<String, String> TYPE = Map.of("target purse", "1500000", "custom character", "~");
     /** Switches the walk never turns on: Streamer Mode keeps its state in memory (a config reload does not reset it) and
@@ -127,7 +132,7 @@ final class TextBoxEnterCases {
                         continue;
                     }
                     stats[0]++;
-                    if (SEARCH.contains(f.label().toLowerCase(Locale.ROOT))) {
+                    if (isSearch(f.label())) {
                         stats[2]++;
                         c.check(!f.commits(), f.key() + ": a search box commits on Enter (it was to be left alone)");
                         continue;
@@ -191,7 +196,7 @@ final class TextBoxEnterCases {
                                     continue;
                                 }
                                 String l = ModScreenDriver.label(b);
-                                if (SEARCH.contains(l.toLowerCase(Locale.ROOT)) || !done.add(tab + " / " + l + "@" + b.getY())) {
+                                if (isSearch(l) || !done.add(tab + " / " + l + "@" + b.getY())) {
                                     continue;
                                 }
                                 seen[0]++;
@@ -398,7 +403,7 @@ final class TextBoxEnterCases {
             stats[3]++;
             for (Found f : boxes) {
                 stats[0]++;
-                if (SEARCH.contains(f.label().toLowerCase(Locale.ROOT))) {
+                if (isSearch(f.label())) {
                     stats[2]++;
                     continue;
                 }
