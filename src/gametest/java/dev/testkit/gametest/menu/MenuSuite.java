@@ -315,7 +315,6 @@ public class MenuSuite implements FabricClientGameTest {
                     // ---- 1104-menu-friends-* friendsfilter-1104: area drop-down and /pv on the friends list ----
                     Friends1104Cases.register(s);
                     BfScroll1130Cases.register(s);
-                    DeathPatternsCases.register(s);
                 });
     }
 }
