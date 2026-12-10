@@ -147,6 +147,36 @@ final class UntestBugs1109Cases {
         }
     }
 
+    /** Predict End Camp Time is a Blood Camp row (default OFF, survives a reload) and no longer a Watcher Helper row. */
+    static void predictEndCard(UiCase c) throws Exception {
+        Object w = Mod.cfg("splittimers.WatcherHelperConfig");
+        Object b = Mod.cfg("bloodcamp.BloodCampConfig");
+        boolean wEn = (Boolean) Mod.call(w, "getEnabledRaw");
+        boolean bEn = (Boolean) Mod.call(b, "isEnabledRaw");
+        boolean was = (Boolean) Mod.call(b, "isPredictEnd");
+        try {
+            c.check(!was, "Predict End Camp Time should default OFF");
+            Mod.call(w, "setEnabled", true);
+            Mod.call(b, "setEnabled", true);
+            Object wTab = Mod.cls("gui.tab.WatcherHelperTab").getConstructor().newInstance();
+            Object bTab = Mod.cls("gui.tab.BloodCampTab").getConstructor().newInstance();
+            List<String> watcher = c.onClient(mc -> labels(wTab));
+            List<String> camp = c.onClient(mc -> labels(bTab));
+            c.check(has(camp, "Predict End Camp Time"), "Blood Camp has no Predict End Camp Time row: " + camp);
+            c.check(!has(watcher, "Predict End Camp Time"), "Watcher Helper still has a Predict End Camp Time row: " + watcher);
+            Mod.call(b, "setPredictEnd", true);
+            Mod.call(b, "save");
+            Mod.staticCall("bloodcamp.BloodCampConfig", "load");
+            c.check((Boolean) Mod.call(Mod.cfg("bloodcamp.BloodCampConfig"), "isPredictEnd"), "Predict End Camp Time did not survive a reload");
+        } finally {
+            Object b2 = Mod.cfg("bloodcamp.BloodCampConfig");
+            Mod.call(b2, "setPredictEnd", was);
+            Mod.call(b2, "setEnabled", bEn);
+            Mod.call(b2, "save");
+            Mod.call(Mod.cfg("splittimers.WatcherHelperConfig"), "setEnabled", wEn);
+        }
+    }
+
     /** Watcher Helper's Send To Party Chat and Blood Camp's Work Just Outside Blood Room: rows exist, default OFF, persist. */
     static void newSwitches(UiCase c) throws Exception {
         Object w = Mod.cfg("splittimers.WatcherHelperConfig");
