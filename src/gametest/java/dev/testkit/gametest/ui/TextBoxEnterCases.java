@@ -47,6 +47,11 @@ final class TextBoxEnterCases {
     private static final Pattern NUMBER = Pattern.compile("^-?[0-9][0-9,]*(\\.[0-9]+)?$");
     /** Search boxes and live filters: left as they were on purpose (owner, 2026-11-01). Matched on the box's label. */
     private static final Set<String> SEARCH = Set.of("search", "search zones");
+    /** A live filter ("Search", "Search Collections"): left unwired on purpose. */
+    private static boolean isSearch(String label) {
+        String l = label.toLowerCase(Locale.ROOT);
+        return SEARCH.contains(l) || l.startsWith("search ");
+    }
     /** Boxes whose saved value is a number though they open empty: what to type. */
     private static final Map<String, String> TYPE = Map.of("target purse", "1500000", "custom character", "~");
     /** Switches the walk never turns on: Streamer Mode keeps its state in memory (a config reload does not reset it) and
@@ -127,7 +132,7 @@ final class TextBoxEnterCases {
                         continue;
                     }
                     stats[0]++;
-                    if (SEARCH.contains(f.label().toLowerCase(Locale.ROOT))) {
+                    if (isSearch(f.label())) {
                         stats[2]++;
                         c.check(!f.commits(), f.key() + ": a search box commits on Enter (it was to be left alone)");
                         continue;
@@ -159,6 +164,84 @@ final class TextBoxEnterCases {
             d.select(0);
             return null;
         });
+    }
+
+    /**
+     * 1209-ui-textbox-labels (killer560 12-09, RNG Meter's bare "10" box: "This needs a label for the 10 to show what you are
+     * actually setting"): every settings text box in a menu card has a visible label (a StringWidget) to its left on the same
+     * row, or directly above it. Search boxes are not settings.
+     */
+    static void boxLabels(UiCase c, Deny deny) throws Exception {
+        List<String> bare = new ArrayList<>();
+        int[] seen = {0};
+        List<String> audit = new ArrayList<>();
+        try (AutoCloseable all = MenuLayoutCases.allTested(c)) {
+            ModScreenDriver d = c.onClient(mc -> unchecked(() -> {
+                R.setStatic(R.cls(ModScreenDriver.MOD_SCREEN), "tabs", null);
+                ModScreenDriver dd = new ModScreenDriver(mc);
+                McCompat.setScreen(mc, dd.screen);
+                return dd;
+            }));
+            c.ticks(3);
+            List<Object> leaves = c.onClient(mc -> d.leaves());
+            Set<String> done = new LinkedHashSet<>();
+            for (boolean switched : new boolean[]{false, true}) {
+                for (Object leaf : leaves) {
+                    String tab = (String) Mod.field(leaf, "name");
+                    try {
+                        c.onClient(mc -> unchecked(() -> {
+                            layout(d, leaf, switched, deny);
+                            for (AbstractWidget w : d.content()) {
+                                if (!(w instanceof EditBox b)) {
+                                    continue;
+                                }
+                                String l = ModScreenDriver.label(b);
+                                if (isSearch(l) || !done.add(tab + " / " + l + "@" + b.getY())) {
+                                    continue;
+                                }
+                                seen[0]++;
+                                boolean ok = labeled(b, d.content());
+                                audit.add(tab + " / " + l + (ok ? " ok" : " BARE"));
+                                if (!ok) {
+                                    bare.add(tab + " / box '" + l + "' (" + drawn(b)[0] + "," + drawn(b)[1] + ")");
+                                }
+                            }
+                            return null;
+                        }));
+                    } catch (Throwable t) {
+                        c.note(tab + (switched ? " (switched on)" : "") + ": could not lay out: " + UiCase.describe(t));
+                    }
+                }
+            }
+        } finally {
+            c.onClient((Minecraft mc) -> {
+                McCompat.setScreen(mc, null);
+                return null;
+            });
+        }
+        c.note("audited boxes: " + audit);
+        c.note("settings boxes checked " + seen[0] + ", without a label " + bare.size());
+        c.check(seen[0] >= 20, "only " + seen[0] + " text boxes were reached (expected 20+)");
+        c.check(bare.isEmpty(), bare.size() + " settings text boxes have no visible label to the left or above: " + bare);
+    }
+
+    private static boolean labeled(EditBox b, List<AbstractWidget> content) {
+        int[] r = drawn(b);
+        for (AbstractWidget w : content) {
+            if (w.getClass().getSimpleName().equals("PaintedPanel") && w.getX() <= r[0] && w.getY() <= r[1]
+                    && w.getX() + w.getWidth() >= r[0] + r[2] && w.getY() + w.getHeight() >= r[1] + r[3]) {
+                return true; // Profiles' "New profile" card paints its own title and hint around the box
+            }
+            if (!(w instanceof net.minecraft.client.gui.components.StringWidget) || w.getMessage().getString().isBlank()) {
+                continue;
+            }
+            boolean left = w.getX() < r[0] && w.getY() < r[1] + r[3] && w.getY() + w.getHeight() > r[1];
+            boolean above = w.getX() <= r[0] + r[2] && w.getY() + w.getHeight() <= r[1] + 2 && w.getY() + w.getHeight() >= r[1] - 14;
+            if (left || above) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Opens {@code leaf}'s drawer with every section open; {@code switched} also turns on each allowed OFF switch. */
@@ -320,7 +403,7 @@ final class TextBoxEnterCases {
             stats[3]++;
             for (Found f : boxes) {
                 stats[0]++;
-                if (SEARCH.contains(f.label().toLowerCase(Locale.ROOT))) {
+                if (isSearch(f.label())) {
                     stats[2]++;
                     continue;
                 }

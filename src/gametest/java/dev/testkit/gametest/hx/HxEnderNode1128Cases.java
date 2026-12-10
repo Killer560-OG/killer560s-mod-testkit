@@ -458,13 +458,13 @@ final class HxEnderNode1128Cases {
     /**
      * 1128-endernode-style: one node, Highlight Boxes on. Outline (the default) draws only the outline pass in the theme
      * color; Fill only the filled pass at Fill Opacity; Fill + Outline both. A picked Box Color is what the next frames
-     * draw with, and Auto (0) goes back to the theme color. Cheat jar: tracer lines use the Box Color until Tracer Color
-     * is picked, then their own. Style, opacity and colors survive a re-read of the file.
+     * draw with, and Auto (0) goes back to the theme color. Cheat jar: tracer lines are always in the Box Color (no
+     * Tracer Color option, doorkeys-tracer-1209). Style, opacity and colors survive a re-read of the file.
      */
     private static void style(Session c) {
         boolean cheat = Mod.isCheat();
         Object cfg = cfg(c);
-        String[] keys = {"style", "fillOpacity", "color", "tracerColor", "pathColor"};
+        String[] keys = {"style", "fillOpacity", "color", "pathColor"};
         int[] was = new int[keys.length];
         for (int i = 0; i < keys.length; i++) {
             was[i] = cfgNum(c, keys[i]);
@@ -474,12 +474,11 @@ final class HxEnderNode1128Cases {
             c.check(false, "the test spot " + n1 + " is not air here");
             return;
         }
-        final int green = 0xFF33CC66, blue = 0xFF2266FF;
+        final int green = 0xFF33CC66;
         try (Settings set = on(c)) {
             set(c, "style", 0);
             set(c, "fillOpacity", 35);
             set(c, "color", 0);
-            set(c, "tracerColor", 0);
             set(c, "pathColor", 0);
             block(c, n1, "end_stone");
             c.waitUntil("the test block is placed", mc -> !mc.level.getBlockState(n1).isAir(), 60);
@@ -527,23 +526,17 @@ final class HxEnderNode1128Cases {
                 set(c, "tracers", true);
                 c.ctx().waitTicks(12);
                 c.check(num(c, "tracerFrames") > frames, "Tracer Lines on drew no line");
-                c.check(is(rgb(c, "lastTracerRgb"), green), "with no Tracer Color set the lines are not in the Box Color");
-                set(c, "tracerColor", blue);
-                c.ctx().waitTicks(6);
-                c.check(is(rgb(c, "lastTracerRgb"), blue), "the picked Tracer Color is not what the lines are drawn with");
-                c.check(is(rgb(c, "lastBoxRgb"), green), "the Tracer Color changed the boxes");
+                c.check(is(rgb(c, "lastTracerRgb"), green), "the tracer lines are not in the Box Color");
             }
 
             c.onClient(mc -> Mod.call(cfg, "save"));
             set(c, "style", 0);
             set(c, "fillOpacity", 35);
             set(c, "color", 0);
-            set(c, "tracerColor", 0);
             c.onClient(mc -> Mod.call(cfg, "load"));
             c.check(cfgNum(c, "style") == 2 && cfgNum(c, "fillOpacity") == 80 && cfgNum(c, "color") == green,
                     "after a re-read of the file: style " + cfgNum(c, "style") + ", opacity " + cfgNum(c, "fillOpacity")
                             + ", color " + Integer.toHexString(cfgNum(c, "color")));
-            c.check(!cheat || cfgNum(c, "tracerColor") == blue, "Tracer Color was not kept by the file");
             set(c, "enabled", true);
             set(c, "boxes", true);
 

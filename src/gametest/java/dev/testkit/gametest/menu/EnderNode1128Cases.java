@@ -154,10 +154,13 @@ final class EnderNode1128Cases {
                         }
                     }
                     Mod.call(cfg, "set", "enabled", true);
-                    for (String label : new String[]{"Tracer Color", "Path Color"}) {
+                    for (String label : new String[]{"Path Color"}) {
                         if (row(widgets(false), label) == null) {
                             return "the cheat jar's card has no " + label + " row";
                         }
+                    }
+                    if (row(widgets(false), "Tracer Color") != null) {
+                        return "the card still has a Tracer Color row";
                     }
                     if (row(widgets(false), "Tracer Count") == null || !header) {
                         return "the cheat jar's card has no Tracer Count row or no Cheat header (header " + header + ")";
