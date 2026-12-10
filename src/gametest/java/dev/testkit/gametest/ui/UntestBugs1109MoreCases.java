@@ -227,6 +227,97 @@ final class UntestBugs1109MoreCases {
         c.check(counts.get(3) == 1, "a cauldron/hopper/anvil/brewing stand/lectern/fence gave up to " + counts.get(3) + " boxes, want one");
     }
 
+    /** Etherwarp Overlay outline of a stair: every drawn segment is a real edge of the solid (1 or 3 neighbouring cells filled,
+     *  or 2 diagonal), never a line across a flat face or inside it where two boxes meet. */
+    static void etherOutlineLine(UiCase c) throws Exception {
+        List<String> bad = c.onClient(mc -> {
+            BlockPos p = mc.player.blockPosition().offset(3, 6, 3);
+            var level = mc.level;
+            var old = level.getBlockState(p);
+            List<String> out = new ArrayList<>();
+            try {
+                for (var dir : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                    for (var half : net.minecraft.world.level.block.state.properties.Half.values()) {
+                        level.setBlock(p, Blocks.OAK_STAIRS.defaultBlockState()
+                                .setValue(net.minecraft.world.level.block.StairBlock.FACING, dir)
+                                .setValue(net.minecraft.world.level.block.StairBlock.HALF, half), 0);
+                        List<net.minecraft.world.phys.AABB> solid = new ArrayList<>();
+                        for (var b : level.getBlockState(p).getShape(level, p).toAabbs()) {
+                            solid.add(b.move(p));
+                        }
+                        double[][] cams = {{.3, 9, .2}, {.3, -8, .2}, {9, 2, .2}, {-8, 2, .2}, {.2, 2, 9}, {.2, 2, -8}, {7, 7, 7}}; // off the .5 planes where a stair splits
+                        for (double[] cm : cams) {
+                            var cam = new net.minecraft.world.phys.Vec3(p.getX() + cm[0], p.getY() + cm[1], p.getZ() + cm[2]);
+                            List<double[]> segs = segments(level, p, cam);
+                            if (segs.size() < (cm[0] == 7 ? 6 : 4)) { // a flat top or bottom seen head on is one square
+                                out.add(dir + " " + half + " cam " + java.util.Arrays.toString(cm) + ": only " + segs.size() + " segments");
+                            }
+                            for (double[] s : segs) {
+                                int ax = s[0] != s[3] ? 0 : s[1] != s[4] ? 1 : 2;
+                                double[] m = {(s[0] + s[3]) / 2, (s[1] + s[4]) / 2, (s[2] + s[5]) / 2};
+                                int b = (ax + 1) % 3, cc = (ax + 2) % 3;
+                                int n = 0;
+                                boolean[] q = new boolean[4];
+                                for (int i = 0; i < 4; i++) {
+                                    double[] pt = m.clone();
+                                    pt[b] += (i & 1) == 0 ? 1e-3 : -1e-3;
+                                    pt[cc] += (i & 2) == 0 ? 1e-3 : -1e-3;
+                                    for (var bx : solid) {
+                                        if (bx.contains(pt[0], pt[1], pt[2])) {
+                                            q[i] = true;
+                                        }
+                                    }
+                                    if (q[i]) {
+                                        n++;
+                                    }
+                                }
+                                boolean diagonal = n == 2 && q[0] == q[3];
+                                if (n != 1 && n != 3 && !diagonal) {
+                                    out.add(dir + " " + half + " cam " + java.util.Arrays.toString(cm) + ": segment " + java.util.Arrays.toString(s)
+                                            + " has " + n + " solid cells around it (a line across a face or inside the block)");
+                                }
+                            }
+                        }
+                    }
+                }
+            } finally {
+                level.setBlock(p, old, 0);
+            }
+            return out;
+        });
+        c.check(bad.isEmpty(), "Etherwarp Overlay stair outline has " + bad.size() + " stray segments, first: " + (bad.isEmpty() ? "" : bad.get(0)));
+    }
+
+    /** The outline segments the overlay draws for the block at p (the mod's merged edges; an older jar: every edge of every box it drew). */
+    @SuppressWarnings("unchecked")
+    private static List<double[]> segments(net.minecraft.world.level.Level level, BlockPos p, net.minecraft.world.phys.Vec3 cam) {
+        List<double[]> out = new ArrayList<>();
+        try {
+            for (float[] e : (List<float[]>) Mod.staticCall("etherwarpoverlay.EtherwarpOverlayFeature", "outlineEdgesFor", level, p, cam)) {
+                out.add(new double[]{e[0], e[1], e[2], e[3], e[4], e[5]});
+            }
+            return out;
+        } catch (Throwable t) {
+            out.clear();
+        }
+        for (var b : (List<net.minecraft.world.phys.AABB>) Mod.staticCall("etherwarpoverlay.EtherwarpOverlayFeature", "realBoxesFor", level, p)) {
+            double[] lo = {b.minX, b.minY, b.minZ}, hi = {b.maxX, b.maxY, b.maxZ};
+            for (int ax = 0; ax < 3; ax++) {
+                for (int k = 0; k < 4; k++) {
+                    double[] s = new double[6];
+                    int o1 = (ax + 1) % 3, o2 = (ax + 2) % 3;
+                    for (int d = 0; d < 3; d++) {
+                        double v = d == o1 ? ((k & 1) == 0 ? lo[d] : hi[d]) : d == o2 ? ((k & 2) == 0 ? lo[d] : hi[d]) : lo[d];
+                        s[d] = v;
+                        s[d + 3] = d == ax ? hi[d] : v;
+                    }
+                    out.add(s);
+                }
+            }
+        }
+        return out;
+    }
+
     /** Chat Tabs under command suggestions: with suggestions open the feature sees their rectangle, a point in it counts as
      *  the suggestion list (so a click there picks the suggestion, not a tab) and a point outside it does not. */
     static void chatSuggestions(UiCase c) throws Exception {
