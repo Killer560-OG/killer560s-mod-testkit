@@ -814,7 +814,8 @@ final class DocSmall1101Cases {
         try {
             java.lang.reflect.Constructor<?> best = null;
             for (java.lang.reflect.Constructor<?> k : net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket.class.getConstructors()) {
-                if (best == null || k.getParameterCount() > best.getParameterCount()) {
+                boolean plain = java.util.Arrays.stream(k.getParameterTypes()).allMatch(p -> p.isPrimitive() || p.isInstance(net.minecraft.core.particles.ParticleTypes.FIREWORK));
+                if (plain && (best == null || k.getParameterCount() > best.getParameterCount())) {
                     best = k;
                 }
             }
