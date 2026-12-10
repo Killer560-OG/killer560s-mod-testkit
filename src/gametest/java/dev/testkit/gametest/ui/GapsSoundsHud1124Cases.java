@@ -147,29 +147,20 @@ final class GapsSoundsHud1124Cases {
         String[][] huds = {{"Split Timers", "split_timers", "false"}, {"Tick Timers", "tick_timers", "false"},
                 {"Mask Invincibility", "mask_invincibility", "false"}, {"Secret", "dungeon_info", "false"},
                 {"Puzzle HUD", "puzzle_hud", "true"}, {"Leap Counter", "leap_counter", "true"}, {"Boss Health", "boss_health", "true"},
-                {"Wither Dragons", "wither_dragon_timers", "true"}, {"Wither Dragons", "king_relic_timer", "true"}};
+                {"Wither Dragons", "wither_dragon_timers", "true"}, {"Relics", "king_relic_timer", "true"}};
         try {
             // HUD Text pair: Background turns on, Text Shadow flips away from the HUD's old value.
             for (String[] h : huds) {
                 boolean def = Boolean.parseBoolean(h[2]);
-                boolean dragons = h[1].equals("king_relic_timer");
-                // The Dragons card holds two pairs: the first belongs to the dragon timers, the second to the relic timer.
                 List<AbstractWidget> ws = c.onClient(mc -> scan(h[0]));
-                int skip = dragons ? 1 : 0;
                 AbstractWidget bg = null;
                 AbstractWidget sh = null;
-                int seenBg = 0;
-                int seenSh = 0;
                 for (AbstractWidget w : ws) {
                     String l = ModScreenDriver.label(w);
-                    if (l.startsWith("Background")) {
-                        if (seenBg++ == skip) {
-                            bg = w;
-                        }
-                    } else if (l.startsWith("Text Shadow")) {
-                        if (seenSh++ == skip) {
-                            sh = w;
-                        }
+                    if (bg == null && l.startsWith("Background")) {
+                        bg = w;
+                    } else if (sh == null && l.startsWith("Text Shadow")) {
+                        sh = w;
                     }
                 }
                 c.check(bg != null && sh != null, h[0] + " has no HUD Text pair: " + labels(ws));
