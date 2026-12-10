@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T17:53:01",
- "modSource": "lane-predict-end-camp-into-blood-camp",
- "modGitSha": "ff190be443d09ef49941fdaba40402fb5388061b",
+ "generatedAt": "2026-12-09T18:04:26",
+ "modSource": "lane-community-routes-source",
+ "modGitSha": "5a6a134f5d6228e4473bee126d1d3d5f86f54c02",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
