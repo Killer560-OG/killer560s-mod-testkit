@@ -113,7 +113,7 @@ final class HxPuzzleRestart1127Cases {
             int pulled = 0;
             for (int i = 0; i < 10; i++) {
                 c.hx().give(4, "minecraft:stick");
-                c.server().command("item replace entity @p container.11 with minecraft:paper[custom_data={id:\"ARCHITECT_FIRST_DRAFT\"}]");
+                c.hx().give(20, "minecraft:paper[custom_data={id:\"ARCHITECT_FIRST_DRAFT\"}]");
                 c.waitUntil("the draft in the main inventory", mc -> !mc.player.getInventory().getItem(20).isEmpty()
                         && !mc.player.getInventory().getItem(4).isEmpty(), 100);
                 c.onClient(mc -> {
@@ -156,7 +156,7 @@ final class HxPuzzleRestart1127Cases {
             for (int slot : new int[]{4, 5}) {
                 c.hx().give(slot, "minecraft:air");
             }
-            c.server().command("item replace entity @p container.11 with minecraft:air");
+            c.hx().give(20, "minecraft:air");
         }
     }
 
