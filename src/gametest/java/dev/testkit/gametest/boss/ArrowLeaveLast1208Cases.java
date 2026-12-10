@@ -19,22 +19,51 @@ import java.util.List;
 final class ArrowLeaveLast1208Cases {
     private static final String AA = "arrowalign.ArrowAlignConfig";
     private static final String TRACKER = "fastleap.Floor7Tracker";
-    private static final int[] LAYOUT = {5, 7, 9, 10, 12, 14, 15, 17, 19};
-    /** Start rotation per layout slot: solved is rotation 1, so need = (1 - rot) &amp; 7. */
-    private static final int[] ROT = {5, 0, 7, 3, 0, 6, 6, 2, 4};
-    private static final AABB WALL = new AABB(-4, 118, 73, 0, 126, 81);
-    private static final int HELD = 15;
+    /** A layout: solved rotation per grid index (-1 no frame), clicks each frame needs, the frame that must be left. */
+    private record Layout(int[] sol, int[] need, int held) {
+        int[] cells() {
+            return java.util.stream.IntStream.range(0, 25).filter(i -> sol[i] >= 0).toArray();
+        }
 
+        int total() {
+            return java.util.Arrays.stream(need).sum();
+        }
+    }
+
+    private static Layout uniform(int[] sol, int need, int held) {
+        int[] n = new int[25];
+        for (int i = 0; i < 25; i++) {
+            n[i] = sol[i] < 0 ? 0 : need;
+        }
+        return new Layout(sol, n, held);
+    }
+
+    private static final Layout MULTI = new Layout(
+            new int[]{-1, -1, -1, -1, -1, 1, -1, 1, -1, 1, 1, -1, 1, -1, 1, 1, -1, 1, -1, 1, -1, -1, -1, -1, -1},
+            new int[]{0, 0, 0, 0, 0, 4, 0, 1, 0, 2, 6, 0, 1, 0, 3, 3, 0, 7, 0, 5, 0, 0, 0, 0, 0}, 15);
+    /** Owner's first screenshot (12-09): left column rows 1-4 filled, bottom row 2 and 3 too; the red-circled frame (left column, second from the bottom) is left. */
+    private static final Layout PICK_LEFT_COLUMN = uniform(new int[]{5, 3, 3, 3, 3, 5, -1, -1, -1, 1, 7, 7, -1, -1, 1,
+            -1, -1, -1, -1, 1, -1, 7, 7, 7, 1}, 2, 21);
+    /** Owner's second screenshot: the leftmost frame of the bottom row is left. */
+    private static final Layout PICK_BOTTOM_ROW = uniform(new int[]{7, 7, -1, -1, -1, 1, -1, -1, -1, -1, 1, 3, -1, 7, 5,
+            -1, -1, -1, -1, 5, -1, -1, -1, 3, 3}, 2, 10);
+    private static final AABB WALL = new AABB(-4, 118, 73, 0, 126, 81);
+    
     private ArrowLeaveLast1208Cases() {
     }
 
     static void register(Session s) {
         if (!Mod.isCheat()) {
+            for (String n : new String[] {"1209-boss-arrowalign-leave-leftcolumn", "1209-boss-arrowalign-leave-bottomrow"}) {
+                s.test(n, c -> dev.testkit.gametest.Scenario.skipped(n, "legit jar (the Aura is cheat-only)"));
+            }
             return;
         }
-        s.test("1208-boss-arrowalign-leavelast-multi-fast", c -> run(c, 7, true, 50, false));
-        s.test("1208-boss-arrowalign-leavelast-multi-slow", c -> run(c, 1, false, 62, false));
-        s.test("1208-boss-arrowalign-leavelast-multi-trigger", c -> run(c, 7, true, 50, true));
+        s.test("1208-boss-arrowalign-leavelast-multi-fast", c -> run(c, 7, true, 50, false, MULTI));
+        s.test("1208-boss-arrowalign-leavelast-multi-slow", c -> run(c, 1, false, 62, false, MULTI));
+        s.test("1208-boss-arrowalign-leavelast-multi-trigger", c -> run(c, 7, true, 50, true, MULTI));
+        s.test("1209-boss-arrowalign-leave-leftcolumn", c -> run(c, 7, true, 50, false, PICK_LEFT_COLUMN));
+        s.test("1209-boss-arrowalign-leave-bottomrow", c -> run(c, 7, true, 50, false, PICK_BOTTOM_ROW));
     }
 
     private static List<JsonObject> onFrame(Session c, long since, int id) {
@@ -46,7 +75,8 @@ final class ArrowLeaveLast1208Cases {
                 .filter(f -> f.getId() == id).mapToInt(ItemFrame::getRotation).findFirst().orElse(-1));
     }
 
-    private static void run(Session c, int perTick, boolean sameTick, int cooldown, boolean trigger) throws Exception {
+    private static void run(Session c, int perTick, boolean sameTick, int cooldown, boolean trigger,
+                            Layout lay) throws Exception {
         Object stageWas = c.onClient(mc -> Mod.field(TRACKER, "stage"));
         try (HxKit.Settings off = GrimTickCases.gateOff(c);
              HxKit.Settings on = new HxKit.Settings(c).with(AA, "SolverEnabled", true)
@@ -59,9 +89,12 @@ final class ArrowLeaveLast1208Cases {
             c.server().command("forceload add -3 72 3 82");
             c.server().sync(20);
             c.server().command("fill -1 119 72 3 119 82 stone");
+            // The owner's layouts fill the top row: stand one block up so every frame is inside the 3 block reach.
+            double standY = lay == MULTI ? 120.0 : 121.0;
+            c.server().command("fill -1 120 72 3 120 82 " + (lay == MULTI ? "air" : "stone"));
             c.server().command("fill -3 119 74 -3 125 80 stone");
-            c.hx().call("dungeon.tp", "x", -0.7, "y", 120.0, "z", 77.5, "yaw", 90f, "pitch", 0f);
-            c.waitUntil("standing by the wall", mc -> mc.player.onGround() && Math.abs(mc.player.getY() - 120.0) < 0.01
+            c.hx().call("dungeon.tp", "x", -0.7, "y", standY, "z", 77.5, "yaw", 90f, "pitch", 0f);
+            c.waitUntil("standing by the wall", mc -> mc.player.onGround() && Math.abs(mc.player.getY() - standY) < 0.01
                     && mc.level.getBlockState(new BlockPos(-3, 122, 77)).is(net.minecraft.world.level.block.Blocks.STONE), 200);
             c.hx().chat(TerminalAuraCases.GOLDOR);
             c.waitUntil("P3 S1 in the F7 boss", mc -> "P3".equals(String.valueOf(Mod.staticCall(TRACKER, "getPhase")))
@@ -69,26 +102,29 @@ final class ArrowLeaveLast1208Cases {
             c.hx().removeStands();
             c.waitUntil("the old frames gone", mc -> mc.level.getEntitiesOfClass(ItemFrame.class, WALL).isEmpty(), 100);
             int heldId = -1;
-            for (int i = 0; i < LAYOUT.length; i++) {
-                int idx = LAYOUT[i];
+            int[] cells = lay.cells();
+            int heldNeed = lay.need()[lay.held()];
+            int solHeld = lay.sol()[lay.held()];
+            for (int idx : cells) {
                 JsonObject f = c.hx().call("frame", "x", -2, "y", 120 + idx % 5, "z", 75 + idx / 5, "facing", "east",
-                        "item", "arrow", "rotation", ROT[i]).getAsJsonObject();
-                if (idx == HELD) {
+                        "item", "arrow", "rotation", (lay.sol()[idx] - lay.need()[idx]) & 7).getAsJsonObject();
+                if (idx == lay.held()) {
                     heldId = f.get("id").getAsInt();
                 }
             }
             final int held = heldId;
-            c.check(held >= 0, "no frame at grid index " + HELD);
+            c.check(held >= 0, "no frame at grid index " + lay.held());
             c.waitUntil("the client to have the frames", mc -> mc.level.getEntitiesOfClass(ItemFrame.class, WALL).size()
-                    == LAYOUT.length, 200);
+                    == cells.length, 200);
             c.waitUntil("Arrow Align to read a solution", mc -> Mod.field(Mod.ROOT + "arrowalign.ArrowAlignFeature",
                     "solution") != null, 100);
             c.ctx().waitTicks(3);
             int startRot = rotationOf(c, held);
-            c.check(startRot == 6, "held frame starts at rotation " + startRot + ", want 6 (three clicks)");
+            int wantStart = (solHeld - heldNeed) & 7;
+            c.check(startRot == wantStart, "held frame starts at rotation " + startRot + ", want " + wantStart);
             if (trigger) {
                 // Crosshair on the held frame: nothing but the Aura's rules may click it before S3.
-                c.hx().call("dungeon.tp", "x", -0.7, "y", 120.0, "z", 77.5, "yaw", 52f, "pitch", 41f);
+                c.hx().call("dungeon.tp", "x", -0.7, "y", standY, "z", 77.5, "yaw", 52f, "pitch", 41f);
                 c.ctx().waitTicks(5);
             }
             long since = c.hx().head();
@@ -103,17 +139,17 @@ final class ArrowLeaveLast1208Cases {
             c.note("before S3: " + total + " clicks, held " + onHeld + ", held rotation " + rot);
             c.check(Boolean.TRUE.equals(c.<Object>onClient(mc -> Mod.staticCall(Mod.ROOT + "arrowalign.ArrowAlignFeature",
                     "beforeS3"))), "not before S3");
-            c.check(trigger || total == 31, "before S3 the Aura sent " + total + " clicks, want 31 (32 needed, one left)");
-            c.check(trigger || onHeld == 2, "held frame got " + onHeld + " clicks before S3, want 2 (3 needed, one left)");
-            c.check(rot == 0, "held frame at rotation " + rot + ", want 0 (one click from solved)");
+            c.check(trigger || total == lay.total() - 1, "before S3 the Aura sent " + total + " clicks, want " + (lay.total() - 1) + " (one left)");
+            c.check(trigger || onHeld == heldNeed - 1, "held frame got " + onHeld + " clicks before S3, want " + (heldNeed - 1));
+            c.check(rot == ((solHeld - 1) & 7), "held frame at rotation " + rot + ", want " + ((solHeld - 1) & 7) + " (one click from solved)");
             c.onClient(mc -> {
                 Mod.setField(TRACKER, "stage", Mod.enumValue(TRACKER + "$Stage", "S3"));
                 return null;
             });
-            c.waitUntil("the held frame solved once S3 started", mc -> rotationOf(c, held) == 1, 100);
+            c.waitUntil("the held frame solved once S3 started", mc -> rotationOf(c, held) == solHeld, 100);
             c.ctx().waitTicks(20);
-            c.check(trigger || onFrame(c, since, held).size() == 3, "after S3 the held frame got " + onFrame(c, since, held).size()
-                    + " clicks in all, it needed 3");
+            c.check(trigger || onFrame(c, since, held).size() == heldNeed, "after S3 the held frame got " + onFrame(c, since, held).size()
+                    + " clicks in all, it needed " + heldNeed);
             c.check(c.scenario().flags().isEmpty(), "anticheat flags: " + c.scenario().flags());
         } finally {
             c.onClient(mc -> {
