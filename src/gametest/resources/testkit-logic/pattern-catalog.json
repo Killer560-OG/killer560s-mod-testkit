@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T21:30:03",
- "modSource": "lane-autolivid-walk-1209",
- "modGitSha": "9191d01e5ce5f691a719e67b7c20b82eb48024cb",
+ "generatedAt": "2026-12-09T21:43:08",
+ "modSource": "lane-dungeonmap-info-1x-is-largest-two-lines",
+ "modGitSha": "88874d947742602fae7c2663ccf7829b48030d34",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
