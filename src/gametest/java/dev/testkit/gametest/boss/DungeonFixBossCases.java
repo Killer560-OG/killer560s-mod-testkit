@@ -14,11 +14,13 @@ import java.util.Map;
  * killer560, 2026-10-08: "All terminal solvers and auto terminal is broken, probably because they changed all boss
  * dialogue." Phase detection, which Terminal Aura, AP3 and Fast Leap's P3 parts wait on (mod branch dungeon-fixes):
  * <ul>
- *   <li>556: F7 sidebar, Maxor's and Storm's lines heard in the P2 band (chat phase P2, and it stays P2 there), then on
- *       the P3 terminal pillar with NO Goldor line: the position fallback must start P3 within about a second - the old
- *       jar stays on P2 for good, its fallback needed "no boss line at all". On the cheat jar Terminal Aura then opens the
+ *   <li>556: F7 sidebar, Maxor's and Storm's lines heard in the P2 band (chat phase P2, and it stays P2 there), Storm's
+ *       death line, then on the P3 terminal pillar with NO Goldor line: the position fallback must start P3 about 100
+ *       ticks later (after Goldor's line was due). On the cheat jar Terminal Aura then opens the
  *       terminal by itself and the Terminal Solver reads the "Click in order!" board it opened (detected, highlights =
  *       the server's order); on the legit jar the solver is checked on the same board opened by hand.</li>
+ *   <li>1210: his 2026-12-10 11:56 run: down at the S3 devices for all of Storm's fight, the phase stays P2 (Predev
+ *       leap spot live, Leave Last Arrow still before S3) until Goldor's line.</li>
  *   <li>557: M7, P4: "[BOSS] The Wither King: You... again?" starts P5 (quoi 8562102f / Odin 1cf58050 moved to it once
  *       Necron's line stopped being a reliable P5 start); a player typing "[BOSS] The Wither King: x" in party chat does
  *       not.</li>
@@ -36,6 +38,7 @@ final class DungeonFixBossCases {
     static void register(Session s) {
         s.test("556-boss-p3-fallback", DungeonFixBossCases::p3Fallback);
         s.test("557-boss-p5-wither-king", DungeonFixBossCases::p5WitherKing);
+        s.test("1210-boss-p3-early", DungeonFixBossCases::p3Early);
     }
 
     static String phase(Session c) {
@@ -53,6 +56,56 @@ final class DungeonFixBossCases {
         JsonObject a = new JsonObject();
         a.add("blocks", blocks);
         c.hx().call("dungeon.blocks", a);
+    }
+
+    static void p3Early(Session c) throws Exception {
+        try {
+            c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
+            c.waitUntil("DungeonState F7", mc -> Boolean.TRUE.equals(Mod.staticCall("secrets.DungeonState", "isF7OrM7")), 100);
+            floor(c, 70, 180, 70);
+            TerminalAuraCases.tp(c, 70.5, 180, 70.5, 0f);
+            c.hx().chat("[BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!");
+            c.hx().chat("[BOSS] Storm: Pathetic Maxor, just like expected.");
+            c.waitUntil("Floor7Tracker phase P2", mc -> "P2".equals(String.valueOf(Mod.staticCall(TRACKER, "getPhase"))), 100);
+            // Down to the S3 devices, Storm still talking.
+            floor(c, 2, 120, 77);
+            TerminalAuraCases.tp(c, 2.5, 120, 77.5, 90f);
+            for (String line : new String[]{"Don't boast about beating this simple-minded Wither.",
+                    "My abilities are unparalleled, in many ways I am the last bastion.",
+                    "The memory of your death will be your fondest, focus up!",
+                    "The power of lightning is quite phenomenal. A single strike can vaporize a person whole.",
+                    "I'd be happy to show you what that's like!", "ENERGY HEED MY CALL!",
+                    "Not just your land, but every kingdom will soon be ruled by our army of undead!", "Oof",
+                    "This factory is too small for me!", "Ouch, that hurt!"}) {
+                c.hx().chat("[BOSS] Storm: " + line);
+                c.ctx().waitTicks(15);
+                stillStorm(c, "after Storm's \"" + line + "\"");
+            }
+            c.hx().chat("[BOSS] Storm: I should have known that I stood no chance.");
+            c.ctx().waitTicks(40);
+            stillStorm(c, "40 ticks after Storm's death line");
+            c.hx().chat("[BOSS] Storm: At least my son died by your hands.");
+            c.ctx().waitTicks(20);
+            stillStorm(c, "60 ticks after Storm's death line");
+            c.hx().chat(TerminalAuraCases.GOLDOR);
+            c.waitUntil("Floor7Tracker phase P3 on Goldor's line", mc -> "P3".equals(String.valueOf(
+                    Mod.staticCall(TRACKER, "getPhase"))), 100);
+            String stage = c.onClient(mc -> String.valueOf(Mod.staticCall(TRACKER, "getStage")));
+            c.check("S1".equals(stage), "Goldor's line opened P3 at " + stage);
+            c.note("Goldor's line -> P3 " + stage);
+        } finally {
+            c.hx().sidebarClear();
+            c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", 0f, "pitch", 0f);
+        }
+    }
+
+    private static void stillStorm(Session c, String when) {
+        String got = c.onClient(mc -> Mod.staticCall(TRACKER, "getPhase") + " " + Mod.staticCall(TRACKER, "getStage")
+                + " at=" + Mod.staticCall(TRACKER, "getStageAt")
+                + " predev=" + Mod.staticCall("fastleap.FastLeapFeature", "isInPredev")
+                + " beforeS3=" + Mod.staticCall("arrowalign.ArrowAlignFeature", "beforeS3"));
+        c.note(when + ": " + got);
+        c.check("P2 UNKNOWN at=S3 predev=true beforeS3=true".equals(got), when + " in S3: " + got);
     }
 
     static void p3Fallback(Session c) throws Exception {
@@ -74,16 +127,17 @@ final class DungeonFixBossCases {
             c.note("after Maxor + Storm and 40 ticks in the P2 band: phase " + inP2);
             c.check("P2".equals(inP2), "standing in the P2 band changed the phase to " + inP2);
 
-            // The P3 pillar, no Goldor line.
+            // Storm dies; the P3 pillar, no Goldor line.
+            c.hx().chat("[BOSS] Storm: I should have known that I stood no chance.");
             c.hx().call("boss.term.build", "x", X, "z", Z, "groundY", G);
             TerminalAuraCases.tp(c, X - 1.5, G + 3, Z + 0.5, -90f);
             long arrived = c.onClient(mc -> mc.level.getGameTime());
             c.waitUntil("Floor7Tracker phase P3 without Goldor's line", mc -> "P3".equals(String.valueOf(
-                    Mod.staticCall(TRACKER, "getPhase"))), 100);
+                    Mod.staticCall(TRACKER, "getPhase"))), 200);
             long took = c.onClient(mc -> mc.level.getGameTime()) - arrived;
             String stage = c.onClient(mc -> String.valueOf(Mod.staticCall(TRACKER, "getStage")));
             c.note("on the P3 pillar with no Goldor line: phase P3 after " + took + " tick(s), stage " + stage);
-            c.check(took <= 40, "P3 took " + took + " ticks");
+            c.check(took >= 70 && took <= 140, "P3 took " + took + " ticks, wanted about 100");
 
             JsonObject st = c.hx().call("boss.term.spawn").getAsJsonObject();
             int standId = st.get("standId").getAsInt();
