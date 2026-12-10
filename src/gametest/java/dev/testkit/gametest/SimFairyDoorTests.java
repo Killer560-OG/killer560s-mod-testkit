@@ -63,7 +63,8 @@ import static dev.testkit.gametest.SimKit.inv;
  *     2026-10-08_15.48.34 F1, where the vanilla map draws the door into the unexplored Fairy room black while Hypixel
  *     puts nothing in the doorway. The dungeon map item's door byte for that cell is set to WITHER (the sim sends no map
  *     item), the doorway stays air: the Fairy Door must still mark it, from the grid. Coal put in the doorway (a real
- *     shut wither door): the Fairy Door steps aside and the normal wither highlight draws it, once.</li>
+ *     shut wither door): the Fairy Door steps aside and the normal wither highlight draws it, once. On legit the held-map
+ *     rule draws both (Fairy color while air, wither color on coal): he stands in a room beside the door.</li>
  * </ul>
  * The Fairy Door draws in BOTH builds (docs/FEATURES.md: "Fairy Door (both builds, on by default)"): the legit jar draws
  * it through the held-map rule (MapDoors, once the empty doorway has been looked at) and the cheat jar, with Show All
@@ -497,7 +498,12 @@ public class SimFairyDoorTests implements FabricClientGameTest {
                         && statusCoal.contains("shut wither door") && withersCoal.size() == 1 && magentaBox,
                         detail + "; the coal box in the Fairy color " + magentaBox);
             } else {
-                row(R_MAP_WITHER, doorMap == -1 && boxMap == null, "legit jar: " + detail);
+                // Map rule: the room he stands in counts as opened though this faked map opens no room.
+                boolean fairyBoxDrawn = boxMap != null && boxMap[6] > 0.95 && boxMap[7] < 0.05 && boxMap[8] > 0.95;
+                boolean redCoalBox = withersCoal.size() == 1 && withersCoal.get(0)[6] > 0.95
+                        && withersCoal.get(0)[7] < 0.05 && withersCoal.get(0)[8] < 0.05;
+                row(R_MAP_WITHER, type == 2 && air && doorMap == -1 && fairyBoxDrawn && redCoalBox, "legit jar: "
+                        + detail + "; Fairy-colored box while air " + fairyBoxDrawn + ", wither box on coal " + redCoalBox);
             }
         } finally {
             ctx.runOnClient(mc -> mapDoorWither(f.entryDoor, false));

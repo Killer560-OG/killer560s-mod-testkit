@@ -195,6 +195,77 @@ final class SoundDescCases {
         return c.onClient(mc -> (String) R.get(McCompat.screen(mc), "hintShown"));
     }
 
+    // ---- 1208 -----------------------------------------------------------------------------------------------------
+
+    /** Show Descriptions off: cards are compact (under half height) and every card of a page still opens on a click. */
+    static void compactCards(UiCase c) throws Exception {
+        try (AutoCloseable all = MenuLayoutCases.allTested(c);
+             AutoCloseable restore = Mod.with(DESC_CFG, "ShowMenu", true)) {
+            MenuLayoutCases.driver(c);
+            int onH = openAndMeasure(c, true);
+            int offH = openAndMeasure(c, false);
+            c.check(onH >= 60, "with descriptions on a card is only " + onH + " tall");
+            c.check(offH > 0 && offH * 2 <= onH, "with descriptions off a card is " + offH + " tall, on it is " + onH);
+            int[] opened = {0, 0};
+            c.onClient(mc -> {
+                try {
+                    Mod.set(DESC_CFG, "setShowMenu", false);
+                    net.minecraft.client.gui.screens.Screen s = MenuACases.open(mc);
+                    Mod.call(s, "selectCategory", MenuACases.name(MenuACases.category(MenuACases.leaves().get(0))));
+                    for (Object tab : MenuACases.leaves()) {
+                        if (MenuACases.category(tab) != MenuACases.category(MenuACases.leaves().get(0))) {
+                            continue;
+                        }
+                        if (!((java.util.List<?>) Mod.call(s, "cards")).contains(tab)) {
+                            continue;
+                        }
+                        int[][] b = MenuACases.reveal(s, tab);
+                        MenuACases.press(s, b[0][0] + b[0][2] / 3.0, b[0][1] + b[0][3] / 2.0);
+                        opened[0]++;
+                        if (Mod.call(s, "openFeature") == tab) {
+                            opened[1]++;
+                        }
+                    }
+                    McCompat.setScreen(mc, null);
+                    return null;
+                } catch (Exception e) {
+                    throw new AssertionError(UiCase.describe(e), e);
+                }
+            });
+            c.check(opened[0] > 0 && opened[1] == opened[0], opened[1] + " of " + opened[0] + " compact cards opened on a click");
+            c.note("card height " + onH + " on, " + offH + " off; " + opened[1] + " compact cards opened");
+        }
+    }
+
+    private static int openAndMeasure(UiCase c, boolean show) {
+        Mod.set(DESC_CFG, "setShowMenu", show);
+        c.onClient(mc -> {
+            try {
+                net.minecraft.client.gui.screens.Screen s = MenuACases.open(mc);
+                Object tab = MenuACases.leaf("HealthAndManaBarsTab");
+                Mod.call(s, "selectCategory", MenuACases.name(MenuACases.category(tab)));
+                Mod.call(s, "revealCard", tab);
+                return null;
+            } catch (Exception e) {
+                throw new AssertionError(UiCase.describe(e), e);
+            }
+        });
+        c.ticks(3);
+        // a frame has drawn: the layout follows the setting without a reopen
+        int after = c.onClient(mc -> {
+            try {
+                return MenuACases.reveal(McCompat.screen(mc), MenuACases.leaf("HealthAndManaBarsTab"))[0][3];
+            } catch (Exception e) {
+                throw new AssertionError(UiCase.describe(e), e);
+            }
+        });
+        c.onClient(mc -> {
+            McCompat.setScreen(mc, null);
+            return null;
+        });
+        return after;
+    }
+
     // ---- 522 ------------------------------------------------------------------------------------------------------
 
     static void editorNarrow(UiCase c) throws Exception {
