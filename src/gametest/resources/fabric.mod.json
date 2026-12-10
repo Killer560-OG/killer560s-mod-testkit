@@ -428,6 +428,7 @@
 			"dev.testkit.gametest.SimPuzzleSolveTests$TicTacToeRestart",
 			"dev.testkit.gametest.SimPuzzleSolveTests$TicTacToeRestart$AutoOff",
 			"dev.testkit.gametest.SimPuzzleSolveTests$TicTacToeRestart$Held",
+			"dev.testkit.gametest.SimPuzzleSolveTests$TicTacToeRestart$FullHotbar",
 			"dev.testkit.gametest.SimPuzzleSpeedTests$HigherBlazeSpeed",
 			"dev.testkit.gametest.SimPuzzleDoneTests$CreeperBeamsDone",
 			"dev.testkit.gametest.SimPuzzleDoneTests$ThreeWeirdosDone",
