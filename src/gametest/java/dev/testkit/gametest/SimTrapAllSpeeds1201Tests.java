@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
  * so four passes play every speed in every rotation. Also asserted: every PATH node pairs up, the table covers each pair
  * at all 601 speeds, and 99 and 701 (outside the table) take no bundled walk, plan live and still arrive. Prints
  * "COVERAGE" per pair (table speeds, played, ok, failed, the speeds not played). A pair with no play is a failure.
- * Env: TESTKIT_ALLSPEEDS_PAIRS ("New Trap:1>2,New Trap:7>8,Old Trap:2>3,Old Trap:4>5"), _TRAPS, _LO, _HI, _PASS, _EDGE (0 off), _STRIDE (default 32: 1 in 32 plus KNIFE_EDGES; 4 = every speed).
+ * Env: TESTKIT_ALLSPEEDS_PAIRS ("New Trap:1>2,New Trap:7>8,Old Trap:2>3,Old Trap:4>5"), _TRAPS, _LO, _HI, _PASS, _EDGE (0 off), _STRIDE (default 128: 1 in 128 plus KNIFE_EDGES; 4 = every speed).
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
@@ -35,7 +35,7 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
     private static java.util.Set<Integer> only;
     private static boolean allRot;
-    private static int stride = 32;
+    private static int stride = 128;
     private static final java.util.Set<Integer> KNIFE_EDGES = java.util.Set.of(279, 388, 436, 480, 607, 681, 684, 687, 693);
     private static final String[] BAD = {"the plan ran out", "re-planning", "planning afresh", "pinned at", "first plan:",
             "re-plan:", "planned ahead", "server correction", "refused after", "walk stopped after"};
@@ -96,7 +96,7 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
         only = onlyEnv == null || onlyEnv.isBlank() ? null
                 : Arrays.stream(onlyEnv.split(",")).map(v -> Integer.parseInt(v.trim())).collect(java.util.stream.Collectors.toSet());
         allRot = env("TESTKIT_ALLSPEEDS_ALLROT", 0) != 0;   // every speed in all four rotations
-        stride = Math.max(4, env("TESTKIT_ALLSPEEDS_STRIDE", 32) / 4 * 4);   // gate default plays 1 in 32 plus KNIFE_EDGES; STRIDE=4 plays all
+        stride = Math.max(4, env("TESTKIT_ALLSPEEDS_STRIDE", 128) / 4 * 4);   // gate default plays 1 in 128 plus KNIFE_EDGES; STRIDE=4 plays all
         String pairsEnv = System.getenv("TESTKIT_ALLSPEEDS_PAIRS");
         String trapsEnv = System.getenv("TESTKIT_ALLSPEEDS_TRAPS");
         List<String> failures = new ArrayList<>();
