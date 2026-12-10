@@ -161,6 +161,84 @@ final class TextBoxEnterCases {
         });
     }
 
+    /**
+     * 1209-ui-textbox-labels (killer560 12-09, RNG Meter's bare "10" box: "This needs a label for the 10 to show what you are
+     * actually setting"): every settings text box in a menu card has a visible label (a StringWidget) to its left on the same
+     * row, or directly above it. Search boxes are not settings.
+     */
+    static void boxLabels(UiCase c, Deny deny) throws Exception {
+        List<String> bare = new ArrayList<>();
+        int[] seen = {0};
+        List<String> audit = new ArrayList<>();
+        try (AutoCloseable all = MenuLayoutCases.allTested(c)) {
+            ModScreenDriver d = c.onClient(mc -> unchecked(() -> {
+                R.setStatic(R.cls(ModScreenDriver.MOD_SCREEN), "tabs", null);
+                ModScreenDriver dd = new ModScreenDriver(mc);
+                McCompat.setScreen(mc, dd.screen);
+                return dd;
+            }));
+            c.ticks(3);
+            List<Object> leaves = c.onClient(mc -> d.leaves());
+            Set<String> done = new LinkedHashSet<>();
+            for (boolean switched : new boolean[]{false, true}) {
+                for (Object leaf : leaves) {
+                    String tab = (String) Mod.field(leaf, "name");
+                    try {
+                        c.onClient(mc -> unchecked(() -> {
+                            layout(d, leaf, switched, deny);
+                            for (AbstractWidget w : d.content()) {
+                                if (!(w instanceof EditBox b)) {
+                                    continue;
+                                }
+                                String l = ModScreenDriver.label(b);
+                                if (SEARCH.contains(l.toLowerCase(Locale.ROOT)) || !done.add(tab + " / " + l + "@" + b.getY())) {
+                                    continue;
+                                }
+                                seen[0]++;
+                                boolean ok = labeled(b, d.content());
+                                audit.add(tab + " / " + l + (ok ? " ok" : " BARE"));
+                                if (!ok) {
+                                    bare.add(tab + " / box '" + l + "' (" + drawn(b)[0] + "," + drawn(b)[1] + ")");
+                                }
+                            }
+                            return null;
+                        }));
+                    } catch (Throwable t) {
+                        c.note(tab + (switched ? " (switched on)" : "") + ": could not lay out: " + UiCase.describe(t));
+                    }
+                }
+            }
+        } finally {
+            c.onClient((Minecraft mc) -> {
+                McCompat.setScreen(mc, null);
+                return null;
+            });
+        }
+        c.note("audited boxes: " + audit);
+        c.note("settings boxes checked " + seen[0] + ", without a label " + bare.size());
+        c.check(seen[0] >= 20, "only " + seen[0] + " text boxes were reached (expected 20+)");
+        c.check(bare.isEmpty(), bare.size() + " settings text boxes have no visible label to the left or above: " + bare);
+    }
+
+    private static boolean labeled(EditBox b, List<AbstractWidget> content) {
+        int[] r = drawn(b);
+        for (AbstractWidget w : content) {
+            if (w.getClass().getSimpleName().equals("PaintedPanel") && w.getX() <= r[0] && w.getY() <= r[1]
+                    && w.getX() + w.getWidth() >= r[0] + r[2] && w.getY() + w.getHeight() >= r[1] + r[3]) {
+                return true; // Profiles' "New profile" card paints its own title and hint around the box
+            }
+            if (!(w instanceof net.minecraft.client.gui.components.StringWidget) || w.getMessage().getString().isBlank()) {
+                continue;
+            }
+            boolean left = w.getX() < r[0] && w.getY() < r[1] + r[3] && w.getY() + w.getHeight() > r[1];
+            boolean above = w.getX() <= r[0] + r[2] && w.getY() + w.getHeight() <= r[1] + 2 && w.getY() + w.getHeight() >= r[1] - 14;
+            if (left || above) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Opens {@code leaf}'s drawer with every section open; {@code switched} also turns on each allowed OFF switch. */
     private static void layout(ModScreenDriver d, Object leaf, boolean switched, Deny deny) throws Throwable {
         d.open(leaf);
