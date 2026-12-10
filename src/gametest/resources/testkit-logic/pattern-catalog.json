@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T21:43:08",
- "modSource": "lane-dungeonmap-info-1x-is-largest-two-lines",
- "modGitSha": "88874d947742602fae7c2663ccf7829b48030d34",
+ "generatedAt": "2026-12-09T21:40:47",
+ "modSource": "lane-hide-vanilla-bossbar-with-boss-health",
+ "modGitSha": "c98c96539c253d6c25ecaf96b11f5ce91b85ecd5",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
