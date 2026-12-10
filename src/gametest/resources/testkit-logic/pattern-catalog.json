@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T18:58:16",
- "modSource": "lane-cbeams-1209",
- "modGitSha": "fdff9fe7c89c2a18e34184f856c5b4db6549b332",
+ "generatedAt": "2026-12-09T19:12:45",
+ "modSource": "lane-locked-chest-sound-stale",
+ "modGitSha": "180c5f6f0ff4026dd5e3f3345a93f17d06a6c900",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
