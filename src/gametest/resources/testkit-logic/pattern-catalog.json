@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T19:03:16",
- "modSource": "lane-autodraft-restart-not-working",
- "modGitSha": "ad2deb9f27a4905868fd06b13a5c4d52f61d534e",
+ "generatedAt": "2026-12-09T19:59:27",
+ "modSource": "lane-puzzlehud-completer-name-missing",
+ "modGitSha": "52a760bbf185731081682b4e1180afae90b1c5bd",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
