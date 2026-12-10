@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-10T12:35:51",
- "modSource": "lane-campends-1210",
- "modGitSha": "741333860817c7accb2fc9828f9a890a705815e3",
+ "generatedAt": "2026-12-10T13:32:30",
+ "modSource": "lane-etherprecise-1210",
+ "modGitSha": "80d13d524daef81e8c68557d78c369842b521822",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
