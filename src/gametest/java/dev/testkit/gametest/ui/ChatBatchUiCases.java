@@ -324,7 +324,8 @@ final class ChatBatchUiCases {
                 Object pane = R.get(s, "contentPane");
                 Map<String, AbstractWidget> out = new LinkedHashMap<>();
                 if (pane != null) {
-                    for (AbstractWidget w : new ArrayList<>((java.util.Collection<AbstractWidget>) R.get(pane, "children"))) {
+                    for (AbstractWidget w : ModScreenDriver.withDrawerSwitch(s,
+                            new ArrayList<>((java.util.Collection<AbstractWidget>) R.get(pane, "children")))) {
                         out.putIfAbsent(ModScreenDriver.label(w), w);
                     }
                 }

@@ -31,6 +31,9 @@ final class HxGapsSoundsHud1124Cases {
         s.test("1124-chathider-custom", HxGapsSoundsHud1124Cases::chatHiderCustom);
         s.test("1124-alerts-sounds", HxGapsSoundsHud1124Cases::alertSounds);
         s.test("1124-mask-procsound", HxGapsSoundsHud1124Cases::maskProcSound);
+        s.test("1209-mask-procsound-bypass", HxGapsSoundsHud1124Cases::procSoundBypass);
+        s.test("1209-mask-procsound-custom", HxGapsSoundsHud1124Cases::procSoundCustom);
+        s.test("1209-mask-procsound-hide", HxGapsSoundsHud1124Cases::procSoundHide);
         s.test("1124-terracotta-style", HxGapsSoundsHud1124Cases::terracotta);
         s.test("1124-hudtext-store", HxGapsSoundsHud1124Cases::hudTextStore);
     }
@@ -213,6 +216,136 @@ final class HxGapsSoundsHud1124Cases {
                 Mod.call(Mod.cfg(MASK_CFG), "setProcSound", false);
                 Mod.call(Mod.cfg(MASK_CFG), "save");
             });
+        }
+    }
+
+    // ---- Mask Invincibility proc sound, 1209 (mod maskproc-sound-1209) -------------------------------------------------
+
+    private static final String LEVELUP = "minecraft:entity.player.levelup";
+    private static final String SD_CFG = "sounddisabler.SoundDisablerConfig";
+
+    private static void pop(Session c) {
+        say(c, "\u00a7aYour Bonzo's Mask saved your life!");
+        c.ctx().waitTicks(4);
+    }
+
+    /** A pling the player muted by name, or swapped by Sound Effects, must not silence the Proc Sound he asked for. */
+    private static void procSoundBypass(Session c) {
+        hub(c);
+        skyblock(c);
+        Object id = net.minecraft.resources.Identifier.parse(PLING);
+        try (Settings set = new Settings(c).with(MASK_CFG, "Enabled", true).with(MASK_CFG, "ProcSound", true)
+                .custom(() -> {
+                    Object sd = Mod.cfg(SD_CFG);
+                    Mod.call(sd, "setEnabled", true);
+                    Mod.call(sd, "setSound", id, true, 100);
+                }, () -> {
+                    Object sd = Mod.cfg(SD_CFG);
+                    Mod.call(sd, "clearSounds");
+                    Mod.call(sd, "setEnabled", false);
+                })) {
+            int p0 = plings(c);
+            // A plain pling is muted, so the test is real.
+            c.onClient(mc -> {
+                mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                        net.minecraft.sounds.SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, 1.0f));
+                return null;
+            });
+            c.ctx().waitTicks(4);
+            c.check(plings(c) == p0, "Sound Disabler did not mute the pling, the case proves nothing");
+            pop(c);
+            c.check(plings(c) - p0 == 1, "a muted pling still has to sound for Proc Sound: " + (plings(c) - p0));
+        }
+    }
+
+    /** The picker, volume and pitch: the chosen sound plays at the chosen volume, the pling does not, settings persist. */
+    private static void procSoundCustom(Session c) {
+        hub(c);
+        skyblock(c);
+        try (Settings set = new Settings(c).with(MASK_CFG, "Enabled", true).with(MASK_CFG, "ProcSound", true)) {
+            Object cfg = c.onClient(mc -> Mod.cfg(MASK_CFG));
+            c.check("PLING".equals(c.onClient(mc -> Mod.call(cfg, "getProcSoundId")))
+                    && (Float) c.onClient(mc -> Mod.call(cfg, "getProcSoundVolume")) == 1.0f
+                    && Math.abs((Float) c.onClient(mc -> Mod.call(cfg, "getProcSoundPitch")) - 0.8f) < 1e-4,
+                    "defaults are not the old pling at 1.0 / 0.8");
+            c.ctx().runOnClient(mc -> {
+                Mod.call(cfg, "setProcSoundId", "LEVEL_UP");
+                Mod.call(cfg, "setProcSoundVolume", 0.5f);
+                Mod.call(cfg, "setProcSoundPitch", 1.4f);
+                Mod.call(cfg, "save");
+                Mod.staticCall(MASK_CFG, "load");
+            });
+            Object re = c.onClient(mc -> Mod.cfg(MASK_CFG));
+            c.check("LEVEL_UP".equals(c.onClient(mc -> Mod.call(re, "getProcSoundId")))
+                    && Math.abs((Float) c.onClient(mc -> Mod.call(re, "getProcSoundVolume")) - 0.5f) < 1e-4
+                    && Math.abs((Float) c.onClient(mc -> Mod.call(re, "getProcSoundPitch")) - 1.4f) < 1e-4,
+                    "the sound, volume and pitch did not survive save and load");
+            int pl = plings(c);
+            int lv = c.onClient(mc -> SoundProbe.count(LEVELUP));
+            double vol = c.onClient(mc -> SoundProbe.volume(LEVELUP));
+            pop(c);
+            c.check(c.onClient(mc -> SoundProbe.count(LEVELUP)) - lv == 1, "the chosen sound did not play once");
+            c.check(plings(c) == pl, "the old pling still played");
+            c.check(Math.abs(c.onClient(mc -> SoundProbe.volume(LEVELUP)) - vol - 0.5) < 0.01, "the chosen volume was not used");
+            c.ctx().runOnClient(mc -> {
+                Mod.call(Mod.cfg(MASK_CFG), "setProcSoundId", "PLING");
+                Mod.call(Mod.cfg(MASK_CFG), "setProcSoundVolume", 1.0f);
+                Mod.call(Mod.cfg(MASK_CFG), "setProcSoundPitch", 0.8f);
+                // load() replaced the singleton, so Settings would restore the stale one
+                Mod.call(Mod.cfg(MASK_CFG), "setProcSound", false);
+                Mod.call(Mod.cfg(MASK_CFG), "setEnabled", false);
+                Mod.call(Mod.cfg(MASK_CFG), "save");
+            });
+        }
+    }
+
+    private static void positional(Session c, String id) {
+        c.onClient(mc -> {
+            mc.getSoundManager().play(new net.minecraft.client.resources.sounds.SimpleSoundInstance(
+                    net.minecraft.resources.Identifier.parse(id), net.minecraft.sounds.SoundSource.HOSTILE, 1.0f, 1.0f,
+                    net.minecraft.client.resources.sounds.SoundInstance.createUnseededRandom(), false, 0,
+                    net.minecraft.client.resources.sounds.SoundInstance.Attenuation.LINEAR,
+                    mc.player.getX(), mc.player.getY(), mc.player.getZ(), false));
+            return null;
+        });
+    }
+
+    /** The game's sound of the pop (near him, just after the proc line) is hidden only with Proc Sound on. */
+    private static void procSoundHide(Session c) {
+        hub(c);
+        skyblock(c);
+        String ghast = "minecraft:entity.ghast.scream";
+        String hurt = "minecraft:entity.player.hurt";
+        try (Settings set = new Settings(c).with(MASK_CFG, "Enabled", true)) {
+            Object cfg = c.onClient(mc -> Mod.cfg(MASK_CFG));
+            c.ctx().runOnClient(mc -> Mod.call(cfg, "setProcSound", false));
+            // Proc Sound OFF: the game's sound is untouched.
+            int g0 = c.onClient(mc -> SoundProbe.count(ghast));
+            c.hx().chat("\u00a7aYour Bonzo's Mask saved your life!");
+            c.ctx().waitTicks(1);
+            positional(c, "entity.ghast.scream");
+            c.ctx().waitTicks(4);
+            c.check(c.onClient(mc -> SoundProbe.count(ghast)) - g0 == 1, "the game's sound was hidden with Proc Sound OFF");
+            c.ctx().waitTicks(12);
+            c.ctx().runOnClient(mc -> Mod.call(cfg, "setProcSound", true));
+            int h0 = (Integer) c.onClient(mc -> Mod.staticCall("maskinvincibility.MaskProcSound", "hidden"));
+            int g1 = c.onClient(mc -> SoundProbe.count(ghast));
+            int u1 = c.onClient(mc -> SoundProbe.count(hurt));
+            c.hx().chat("\u00a7aYour Bonzo's Mask saved your life!");
+            c.ctx().waitTicks(1);
+            positional(c, "entity.ghast.scream");
+            positional(c, "entity.player.hurt");
+            c.ctx().waitTicks(4);
+            c.check(c.onClient(mc -> SoundProbe.count(ghast)) == g1, "the game's pop sound was not hidden with Proc Sound ON");
+            c.check((Integer) c.onClient(mc -> Mod.staticCall("maskinvincibility.MaskProcSound", "hidden")) - h0 == 1,
+                    "the hide counter did not count exactly the one sound");
+            c.check(c.onClient(mc -> SoundProbe.count(hurt)) - u1 == 1, "the player's own hurt sound was hidden");
+            // Long after the proc nothing is hidden.
+            c.ctx().waitTicks(12);
+            positional(c, "entity.ghast.scream");
+            c.ctx().waitTicks(4);
+            c.check(c.onClient(mc -> SoundProbe.count(ghast)) - g1 == 1, "a sound long after the proc was hidden");
+            c.ctx().runOnClient(mc -> Mod.call(cfg, "setProcSound", false));
         }
     }
 
