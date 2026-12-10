@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T20:24:48",
- "modSource": "lane-autodraft-restart-not-working",
- "modGitSha": "ae40a68fa0b83a36667aa270a5245a65cc170555",
+ "generatedAt": "2026-12-09T21:30:03",
+ "modSource": "lane-autolivid-walk-1209",
+ "modGitSha": "9191d01e5ce5f691a719e67b7c20b82eb48024cb",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
