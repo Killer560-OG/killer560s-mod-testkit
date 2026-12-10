@@ -850,11 +850,11 @@ final class HxPvNickCases {
                 try {
                     Class<?> famCls = Mod.cls("profileviewer.data.ExtraTables$BestiaryFamily");
                     Class<?> catCls = Mod.cls("profileviewer.data.ExtraTables$BestiaryCategory");
-                    Constructor<?> fam = famCls.getDeclaredConstructor(String.class, String.class, String.class, int.class, List.class, int[].class);
+                    Constructor<?> fam = famCls.getDeclaredConstructor(String.class, String.class, String.class, int.class, List.class, int[].class, String.class);
                     Constructor<?> cat = catCls.getDeclaredConstructor(String.class, String.class, String.class, String.class, List.class);
                     List<Object> out = new ArrayList<>();
                     for (int k = 0; k < 20; k++) {
-                        Object f = fam.newInstance("Testkit Mob " + k, "ROTTEN_FLESH", null, 10, List.of("tkmob" + k + "_1"), new int[]{10, 100, 1000});
+                        Object f = fam.newInstance("Testkit Mob " + k, "ROTTEN_FLESH", null, 10, List.of("tkmob" + k + "_1"), new int[]{10, 100, 1000}, null);
                         out.add(cat.newInstance("tk" + k, "Testkit Area " + k, "ROTTEN_FLESH", null, List.of(f)));
                     }
                     return out;
