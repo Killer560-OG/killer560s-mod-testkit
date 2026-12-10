@@ -26,9 +26,6 @@ final class FullBlockLeverShape1202Cases {
     }
 
     static void register(Session s) {
-        if (!MenuKit.cheat()) {
-            return;
-        }
         MenuSuite.test(s, "1202-menu-fullblock-lever-shape", FullBlockLeverShape1202Cases::run);
     }
 
@@ -81,6 +78,10 @@ final class FullBlockLeverShape1202Cases {
     }
 
     private static void run(Session c) throws Exception {
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Full Block levers are cheat-only");
+            return;
+        }
         MenuKit.reset(c);
         Path file = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-secrets.json"));
         byte[] original = Files.exists(file) ? Files.readAllBytes(file) : null;
