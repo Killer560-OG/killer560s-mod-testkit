@@ -42,6 +42,7 @@ final class GapsColors1124Cases {
     static void register(Session s) {
         MenuSuite.test(s, "1124-menu-gaps-colors-rows", GapsColors1124Cases::rows);
         MenuSuite.test(s, "1124-menu-gaps-colors-saved", GapsColors1124Cases::saved);
+        MenuSuite.test(s, "1209-menu-solver-marks-in-highlight", GapsColors1124Cases::marksInSection);
     }
 
     private static List<String> labels(Session c, String tab) {
@@ -103,6 +104,34 @@ final class GapsColors1124Cases {
         need(c, "WitherDoorsTab", labels(c, "WitherDoorsTab"), "Door Line Width");
         on(c, "trajectories.TrajectoriesConfig", "setEnabled");
         need(c, "TrajectoriesTab", labels(c, "TrajectoriesTab"), "Arc Color");
+    }
+
+    /** weirdos-row-1209: a solver's extra-mark switches sit inside its Solver Highlight section, after the highlight switch. */
+    static void marksInSection(Session c) throws Exception {
+        String[][] marks = {{"WeirdosSolverTab", "puzzlesolvers.WeirdosSolverConfig", "Show Ruled-Out Chests"},
+                {"BoulderSolverTab", "puzzlesolvers.BoulderSolverConfig", "Show All Remaining Clicks"},
+                {"IcePathSolverTab", "puzzlesolvers.IcePathSolverConfig", "Outline Next Stop,Show Silverfish Hitbox"},
+                {"BlazeSolverTab", "puzzlesolvers.BlazeSolverConfig", "Show Order Lines,Fill Box"}};
+        for (String[] m : marks) {
+            on(c, m[1], "setEnabled");
+            List<String> l = labels(c, m[0]);
+            int hl = -1;
+            for (int i = 0; i < l.size(); i++) {
+                if (l.get(i).startsWith("Solver Highlight:")) {
+                    hl = i;
+                }
+            }
+            c.check(hl > 0, m[0] + " has no Solver Highlight row: " + l);
+            for (String row : m[2].split(",")) {
+                int at = -1;
+                for (int i = 0; i < l.size(); i++) {
+                    if (l.get(i).startsWith(row + ":")) {
+                        at = i;
+                    }
+                }
+                c.check(at > hl, m[0] + ": '" + row + "' (" + at + ") is not after Solver Highlight (" + hl + "): " + l);
+            }
+        }
     }
 
     private static Object solver(String name) {
