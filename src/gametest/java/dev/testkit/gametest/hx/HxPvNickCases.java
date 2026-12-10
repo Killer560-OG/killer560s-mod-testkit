@@ -217,7 +217,7 @@ final class HxPvNickCases {
             c.check(kinds.stream().noneMatch(k -> k.startsWith(StringWidget.class.getSimpleName() + ":") && !k.endsWith(":Base Name")),
                     "the Nickhider tab still shows a text line: " + kinds);
             c.check(kinds.stream().anyMatch(k -> k.contains("Randomized Name")), "no Randomized Name toggle: " + kinds);
-            c.check(kinds.stream().anyMatch(k -> k.endsWith("EditBox:Base name")), "no base name box with Randomized Name on: " + kinds);
+            c.check(kinds.stream().anyMatch(k -> k.endsWith("EditBox:Base Name")), "no base name box with Randomized Name on: " + kinds);
         } finally {
             if (bot != null) {
                 bot.remove();
