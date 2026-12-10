@@ -284,6 +284,7 @@ public class UiSuite implements FabricClientGameTest {
             "1018-ui-chat-hider-ban",
             "1018-ui-party-command-defaults",
             "1202-ui-party-defaults-v3",
+            "1202-ui-chestvalue-positions",
             "1018-ui-inventory-theme-settings",
             "1018-ui-ribbon-in-cosmetics"};
     static final String[] EW_NEARFACE_CASES = {"1321-ui-etherwarp-box-faces", "1322-ui-etherwarp-walk",
@@ -1036,6 +1037,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1018-ui-chat-hider-ban", Doc1018MenuHudCases::chatHiderBan);
                     UiCase.run(ctx, "1018-ui-party-command-defaults", Doc1018MenuHudCases::partyCommandDefaults);
                     UiCase.run(ctx, "1202-ui-party-defaults-v3", Doc1018MenuHudCases::partyCommandDefaultsV3);
+                    UiCase.run(ctx, "1202-ui-chestvalue-positions", Doc1018MenuHudCases::chestValuePositions);
                     UiCase.run(ctx, "1018-ui-inventory-theme-settings", Doc1018MenuHudCases::inventoryThemeSettings);
                     UiCase.run(ctx, "1018-ui-ribbon-in-cosmetics", Doc1018MenuHudCases::ribbonInCosmetics);
                     UiCase.run(ctx, "1321-ui-etherwarp-box-faces", EtherwarpFaceCases::run);

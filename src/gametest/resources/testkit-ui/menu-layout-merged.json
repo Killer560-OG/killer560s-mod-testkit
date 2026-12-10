@@ -31,6 +31,7 @@
     "gui.tab.AutoArrowAlignTab": "Dungeons > Auto Arrow Align"
   },
   "newLeaves": {
+    "gui.tab.ProfitTrackerTab": "Misc > Profit Tracker",
     "gui.tab.RelicHelpersTab": "Dungeons > Relics",
     "gui.tab.RoomNameTab": "Dungeons > Current Room Name",
     "gui.tab.ItemQualityTab": "Dungeons > Item Quality",
@@ -1217,6 +1218,50 @@
       "key": "cheat build - automation",
       "variant": "cheat",
       "gone": "i4split-1202: the Cheat Build - Automation header is gone, the cheat rows have their own tab"
+    },
+    {
+      "owner": "Experiments",
+      "key": "profit tracker",
+      "to": "Profit Tracker",
+      "renamed": "experimentation table profit",
+      "text": "Tracks the rewards you claim from the Experimentation Table: coins, Enchanting XP and Bits spent.",
+      "why": "smalllist-1202 (killer560 2026-12-02): /profit has its own Profit Tracker card; the Experiments tab keeps only the solver"
+    },
+    {
+      "owner": "Profile Viewer",
+      "key": "clear",
+      "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
+    },
+    {
+      "owner": "Profile Viewer",
+      "key": "hypixel api key",
+      "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
+    },
+    {
+      "owner": "Profile Viewer",
+      "key": "non-cosmetic networth",
+      "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
+    },
+    {
+      "owner": "Profile Viewer",
+      "key": "show skin",
+      "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
+    },
+    {
+      "owner": "Profile Viewer",
+      "key": "source",
+      "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
+    },
+    {
+      "owner": "Profile Viewer",
+      "key": "style",
+      "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
+    },
+    {
+      "owner": "(unscoped)",
+      "key": "profile viewer",
+      "text": "ON: /pv, the open key and the viewer are this mod's. OFF: this mod steps aside completely, so /pv reaches another mod's viewer or the server. Style, networth view and pricing are changed inside the viewer.",
+      "why": "pvlist-1202: the Profile Viewer switch replaces the /pv option"
     }
   ]
 }

@@ -147,6 +147,18 @@ final class ProfileDataCases {
     // 981 Export / Import byte for byte, no secrets
     // =============================================================================================================
 
+    /** The Profile Viewer's saved old key (pvlist-1202: no getter or setter any more, the viewer never reads it). */
+    private static String legacyKey(Object viewer, String set) {
+        try {
+            java.lang.reflect.Field f = viewer.getClass().getDeclaredField("legacyKey");
+            f.setAccessible(true);
+            if (set != null) f.set(viewer, set);
+            return (String) f.get(viewer);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     static void exportImport(UiCase c) throws Exception {
         String src = "tk-981-src";
         String imp = "tk-981-imp";
@@ -154,7 +166,7 @@ final class ProfileDataCases {
         Restore restore = Restore.begin(c, "tk-981-orig");
         List<Path> planted = new ArrayList<>();
         Object viewer = Mod.cfg("profileviewer.ProfileViewerConfig");
-        String oldKey = (String) Mod.call(viewer, "getApiKey");
+        String oldKey = legacyKey(viewer, null);
         String fakeKey = "0f0f0f0f-1234-4abc-8def-00000000abcd";
         try {
             Path gifs = gifDir(c);
@@ -169,7 +181,7 @@ final class ProfileDataCases {
             planted.add(plant(modPath(c, "proxyclient.json"), "{\"password\": \"tk-secret-pass2\"}"));
             planted.add(plant(modPath(c, "spotify-lyrics-lastfm.json"), "{\"apiKey\": \"tk-secret-lastfm\"}"));
             c.onClient(mc -> {
-                Mod.call(viewer, "setApiKey", fakeKey);
+                legacyKey(viewer, fakeKey);
                 Mod.call(viewer, "save");
                 return null;
             });
@@ -242,13 +254,13 @@ final class ProfileDataCases {
             // The secret the profile left out is still the user's own after loading the import.
             String apply = apply(c, imp);
             c.note("load import: " + apply);
-            String keyNow = c.onClient(mc -> (String) Mod.call(Mod.cfg("profileviewer.ProfileViewerConfig"), "getApiKey"));
+            String keyNow = c.onClient(mc -> legacyKey(Mod.cfg("profileviewer.ProfileViewerConfig"), null));
             c.check(fakeKey.equals(keyNow), "loading the import lost the live API key (now '" + keyNow + "')");
             c.check(Files.readString(modPath(c, "killer560smod-session-login.json")).contains("tk-secret-token"),
                     "loading a profile touched the session login file");
         } finally {
             c.onClient(mc -> {
-                Mod.call(viewer, "setApiKey", oldKey == null ? "" : oldKey);
+                legacyKey(viewer, oldKey == null ? "" : oldKey);
                 Mod.call(viewer, "save");
                 return null;
             });
