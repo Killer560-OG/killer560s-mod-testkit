@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-10T02:16:14",
- "modSource": "lane-maskinv-procsound-silent-and-custom",
- "modGitSha": "bdd9c326c8577a71e9262af3f67d005dbbe13493",
+ "generatedAt": "2026-12-10T02:50:40",
+ "modSource": "lane-offbanner-1209",
+ "modGitSha": "3a1c98480b878d7011744c63c7128fd06c4dfffa",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
