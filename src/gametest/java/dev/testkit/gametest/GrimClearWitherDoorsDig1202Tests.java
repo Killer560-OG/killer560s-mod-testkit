@@ -140,7 +140,7 @@ public class GrimClearWitherDoorsDig1202Tests implements FabricClientGameTest {
         }
         WireCapture.describe = pkt -> {
             Minecraft mc = Minecraft.getInstance();
-            String t = " t" + (mc.level == null ? -1 : mc.level.getGameTime());
+            String t = " t" + (mc.player == null ? -1 : mc.player.tickCount); // not game time: the server resyncs it by a tick or two
             if (pkt instanceof ServerboundPlayerActionPacket a) {
                 return a.getAction() + " " + a.getPos().toShortString() + t;
             }
