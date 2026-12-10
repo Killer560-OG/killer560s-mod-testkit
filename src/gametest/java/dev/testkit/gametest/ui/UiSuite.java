@@ -314,7 +314,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-15 click sounds and short descriptions ({@link SoundDescCases}). Own block for merges. */
     static final String[] SOUND_DESC_CASES = {"1060-ui-card-descriptions", "1061-ui-descriptions-toggle",
             "1062-ui-editor-hint-narrow", "1063-ui-click-presets", "1064-ui-click-import", "1109-ui-soundfx", "1109-ui-soundfx-layout",
-            "1118-ui-soundfx-options", "1118-ui-soundfx-volume", "1208-ui-soundfx-setall"};
+            "1118-ui-soundfx-options", "1118-ui-soundfx-volume", "1208-ui-soundfx-setall", "1208-ui-cards-compact"};
     /** killer560's 2026-10-15 Trajectories for shortbows (mod shortbow-traj-1015, {@link TrajectoryCases}). Own block. */
     static final String[] TRAJECTORY_CASES = {"1080-ui-traj-shortbow", "1081-ui-traj-terminator-spread",
             "1082-ui-traj-normal-bow-drawn-only", "1083-ui-traj-shortbows-setting", "1208-ui-traj-accuracy",
@@ -1098,6 +1098,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1062-ui-editor-hint-narrow", SoundDescCases::editorNarrow);
                     UiCase.run(ctx, "1063-ui-click-presets", SoundDescCases::presets);
                     UiCase.run(ctx, "1064-ui-click-import", SoundDescCases::imported);
+                    UiCase.run(ctx, "1208-ui-cards-compact", SoundDescCases::compactCards);
                     UiCase.run(ctx, "1109-ui-soundfx", SoundFx1109Cases::effects);
                     UiCase.run(ctx, "1109-ui-soundfx-layout", SoundFx1109Cases::layout);
                     UiCase.run(ctx, "1208-ui-soundfx-setall", SoundFx1109Cases::setAll);
