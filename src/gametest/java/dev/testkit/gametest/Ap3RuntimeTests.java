@@ -606,6 +606,12 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
         return -1;
     }
 
+    /**
+     * How far a sent yaw may sit from the node's: PlaceRotationGuard moves a turn that would repeat the one before a
+     * recent block click by up to nine 0.01 steps (GrimAC DuplicateRotPlace), so it depends on the cases run before.
+     */
+    private static final float YAW_NUDGE = 0.095f;
+
     private static boolean angleEq(float a, float b, float tol) {
         return Math.abs(Mth.wrapDegrees(a - b)) <= tol;
     }
@@ -807,13 +813,13 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
                 wantPitch = aim.xRot();
             }
         }
-        if (heard == null || !angleEq(heard.yRot(), wantYaw, 0.01f) || Math.abs(heard.xRot() - wantPitch) > 0.01f) {
+        if (heard == null || !angleEq(heard.yRot(), wantYaw, YAW_NUDGE) || Math.abs(heard.xRot() - wantPitch) > 0.01f) {
             problems.add(heard == null ? "no movement packet with a look before the use"
                     : String.format(Locale.ROOT, "the last look the server heard before the use was (%.2f, %.2f), not the"
                     + " use's (%.2f, %.2f): the server fires the use along it", heard.yRot(), heard.xRot(), wantYaw, wantPitch));
         }
         if (!onBlock) {
-            if (!angleEq(u.yRot(), yaw, 0.01f) || Math.abs(u.xRot() - pitch) > 0.01f) {
+            if (!angleEq(u.yRot(), yaw, YAW_NUDGE) || Math.abs(u.xRot() - pitch) > 0.01f) {
                 problems.add(String.format(Locale.ROOT, "the use packet's rotation is (%.2f, %.2f), not the node's (%.2f, %.2f)",
                         u.yRot(), u.xRot(), yaw, pitch));
             }
