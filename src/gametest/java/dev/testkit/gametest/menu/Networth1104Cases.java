@@ -113,7 +113,7 @@ final class Networth1104Cases {
             + "\"pets_data\":{\"pets\":[{\"type\":\"ENDERMAN\",\"tier\":\"LEGENDARY\",\"exp\":0,\"skin\":\"ENDERMAN_X\"}]}}}}]}";
 
     static void cosmetic(Session c) throws Exception {
-        boolean oldNon = c.onClient(mc -> (Boolean) Mod.get(PVCFG, "isNonCosmeticNetworth"));
+        Object oldView = c.onClient(mc -> Mod.get(PVCFG, "getNetworthView"));
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c); PriceTooltipCases.Fake fake = PriceTooltipCases.loadPrices(c, cfg)) {
             cfg.set(PriceTooltipCases.CFG, "ValueMode", Mod.enumValue(PriceTooltipCases.CFG + "$ValueMode", "NETWORTH"));
             Map<String, Double> bins = Map.of("FAIRY_CHESTPLATE", 200_000.0, "ENDERMAN;4", 1_000_000.0,
@@ -159,17 +159,17 @@ final class Networth1104Cases {
 
             // The setting survives a restart.
             c.onClient(mc -> {
-                Mod.set(PVCFG, "setNonCosmeticNetworth", true);
+                Mod.set(PVCFG, "setNetworthView", Mod.enumValue("profileviewer.data.NetworthView", "NON_COSMETIC"));
                 Mod.call(Mod.cfg(PVCFG), "save");
-                Mod.set(PVCFG, "setNonCosmeticNetworth", false);
+                Mod.set(PVCFG, "setNetworthView", Mod.enumValue("profileviewer.data.NetworthView", "ALL"));
                 Mod.staticCall(PVCFG, "load");
                 return null;
             });
-            boolean back = c.onClient(mc -> (Boolean) Mod.get(PVCFG, "isNonCosmeticNetworth"));
-            c.check(back, "Non-Cosmetic Networth did not survive a save and load");
+            String back = c.onClient(mc -> String.valueOf(Mod.get(PVCFG, "getNetworthView")));
+            c.check("NON_COSMETIC".equals(back), "Non-Cosmetic Networth did not survive a save and load: " + back);
         } finally {
             c.onClient(mc -> {
-                Mod.set(PVCFG, "setNonCosmeticNetworth", oldNon);
+                Mod.set(PVCFG, "setNetworthView", oldView);
                 Mod.call(Mod.cfg(PVCFG), "save");
                 return null;
             });
