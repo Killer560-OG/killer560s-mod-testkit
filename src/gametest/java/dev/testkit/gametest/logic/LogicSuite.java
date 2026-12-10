@@ -52,9 +52,15 @@ public class LogicSuite implements FabricClientGameTest {
         CoreOnlyBootCases.run(ctx);
         LogicCase.run(ctx, ModuleSplit1206Cases.NAME, ModuleSplit1206Cases::run);
         LogicCase.run(ctx, ModuleCheatAutoCases.NAME, ModuleCheatAutoCases::run);
+        LogicCase.run(ctx, ModuleChatCases.NAME, ModuleChatCases::run);
+        LogicCase.run(ctx, ModuleChat3Cases.NAME, ModuleChat3Cases::run);
         ModuleAloneCases.run(ctx);
         SimModuleBootCases.run(ctx);
         CoreMenuCases.run(ctx);
+        LogicCase.run(ctx, "1209-logic-denick-detect", Denick1209Cases::detect);
+        LogicCase.run(ctx, "1209-logic-denick-party", Denick1209Cases::party);
+        LogicCase.run(ctx, "1209-logic-denick-skin", Denick1209Cases::skin);
+        LogicCase.run(ctx, "1209-logic-denick-conflict", Denick1209Cases::conflict);
         LogicCase.run(ctx, "350-logic-catalog", FixtureCases::catalog);
         LogicCase.run(ctx, "351-logic-fixture-integrity", FixtureCases::integrity);
         LogicCase.run(ctx, "352-logic-pattern-coverage", FixtureCases::coverage);
@@ -193,6 +199,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1130-logic-ap-bloodany", BloodAny1130Cases::bloodAny);
         LogicCase.runOffClient(ctx, "1201-logic-acplay-insta", AcPlay1201Cases::insta);
         LogicCase.run(ctx, "1204-logic-key-chat-rank", KeyChat1204Cases::rank);
+        LogicCase.run(ctx, "1209-logic-milestone-read", Milestone1209Cases::read);
         LogicCase.runOffClient(ctx, "1204-logic-acsecrets-landing", AcRunSecrets1204Cases::landing);
         LogicCase.runOffClient(ctx, "1204-logic-acsecrets-rotation", AcRunSecrets1204Cases::rotation);
         LogicCase.runOffClient(ctx, "1204-logic-acsecrets-trap", AcRunSecrets1204Cases::trap);
@@ -266,7 +273,7 @@ public class LogicSuite implements FabricClientGameTest {
         // bound yet" at the title screen). The two cases that build stacks run in a throwaway singleplayer world.
         if (!Scenario.skip("354-logic-terminals") || !Scenario.skip("1129-logic-trap-missing-item") || !Scenario.skip("1121-logic-stall-keeps-trust") || !Scenario.skip("357-logic-items-ap3-routes")
                 || !Scenario.skip("362-logic-boss-timers") || !Scenario.skip("1201-logic-i4-solver") || !Scenario.skip("1205-logic-i4-popup") || !Scenario.skip("363-logic-roof-cover") || !Scenario.skip("1130-logic-shotcd-auto") || !Scenario.skip("1130-logic-shotcd-latency") || !Scenario.skip("1204-logic-shotcd-alternate")
-                || !Scenario.skip("1206-logic-i4-popup-chat")
+                || !Scenario.skip("1206-logic-i4-popup-chat") || !Scenario.skip("1209-logic-p4platform-per-block")
                 || !Scenario.skip("1102-logic-goldor-tick") || !Scenario.skip("1102-logic-storm-line")
                 || !Scenario.skip("1102-logic-f7hud-config") || !Scenario.skip("1102-logic-f7hud-slots")
                 || !Scenario.skip("1103-logic-timer-lag") || !Scenario.skip("1111-logic-term-rate")
@@ -327,6 +334,7 @@ public class LogicSuite implements FabricClientGameTest {
                 LogicCase.run(ctx, "1116-logic-splitlag-freeze-in-stall", LagLag1105Cases::splitFreezeInStall);
                 LogicCase.run(ctx, "1104-logic-serverlag-grim", TickFix2Cases::serverLagGrim);
                 LogicCase.run(ctx, "363-logic-roof-cover", RoofCoverCases::roofCover);
+                LogicCase.run(ctx, "1209-logic-p4platform-per-block", P4BlockCases::perBlock);
                 LogicCase.run(ctx, "1130-logic-shotcd-auto", ShotCd1130Cases::shotCd);
                 LogicCase.run(ctx, "1130-logic-shotcd-latency", ShotCd1130Cases::latency);
                 LogicCase.run(ctx, "1204-logic-shotcd-alternate", ShotCd1130Cases::alternate);

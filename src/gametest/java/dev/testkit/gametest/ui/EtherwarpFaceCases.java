@@ -679,7 +679,7 @@ final class EtherwarpFaceCases {
             }
         }
         Cam cam = c.onClient(EtherwarpFaceCases::camera);
-        int[] edge = boxEdgeSamples(c, cam, outline, box);
+        int[] edge = block.contains("stairs") ? stairEdgeSamples(c, cam, outline, target) : boxEdgeSamples(c, cam, outline, box);
         int[] fill = boxFillSamples(c, cam, filled, off, box);
         boolean ok = edge[1] >= 12 && edge[0] >= 0.85 * edge[1] && fill[1] >= 12 && fill[0] >= 0.85 * fill[1];
         return String.format(Locale.ROOT, "%s: %s %s | box %.3f..%.3f x %.3f..%.3f y %.3f..%.3f z | outline edges magenta %s,"
@@ -692,7 +692,7 @@ final class EtherwarpFaceCases {
         double[] xs = {box.minX, box.maxX}, ys = {box.minY, box.maxY}, zs = {box.minZ, box.maxZ};
         boolean[] faces = {cam.pos.x < box.minX, cam.pos.x > box.maxX, cam.pos.y < box.minY, cam.pos.y > box.maxY,
                 cam.pos.z < box.minZ, cam.pos.z > box.maxZ};
-        int hit = 0, usable = 0;
+        int[] acc = new int[2];
         // the 12 edges: along x (y,z fixed), along y (x,z fixed), along z (x,y fixed)
         for (int axis = 0; axis < 3; axis++) {
             for (int i = 0; i < 2; i++) {
@@ -708,27 +708,44 @@ final class EtherwarpFaceCases {
                     if (!front) {
                         continue;
                     }
-                    for (int k = 1; k <= 9; k++) {
-                        double t = k / 10.0;
-                        Vec3 p = axis == 0 ? new Vec3(box.minX + t * (box.maxX - box.minX), ys[i], zs[j])
-                                : axis == 1 ? new Vec3(xs[i], box.minY + t * (box.maxY - box.minY), zs[j])
-                                : new Vec3(xs[i], ys[j], box.minZ + t * (box.maxZ - box.minZ));
-                        int[] px = cam.project(p, img.getWidth(), img.getHeight());
-                        Vec3 towards = p.add(cam.pos.subtract(p).normalize().scale(0.04));
-                        if (px == null || !clear(c, cam.pos, towards)) {
-                            continue;
-                        }
-                        usable++;
-                        // a whole line, not the half of it that sticks out past a model drawn over it: a 2 px line
-                        // across a 5x5 window colors about 10 of its pixels, the outer half alone about 5
-                        if (magentaCount(img, px, 2) >= 7) {
-                            hit++;
-                        }
-                    }
+                    Vec3 a = axis == 0 ? new Vec3(box.minX, ys[i], zs[j]) : axis == 1 ? new Vec3(xs[i], box.minY, zs[j])
+                            : new Vec3(xs[i], ys[j], box.minZ);
+                    Vec3 b = axis == 0 ? new Vec3(box.maxX, ys[i], zs[j]) : axis == 1 ? new Vec3(xs[i], box.maxY, zs[j])
+                            : new Vec3(xs[i], ys[j], box.maxZ);
+                    lineSamples(c, cam, img, a, b, acc);
                 }
             }
         }
-        return new int[]{hit, usable};
+        return acc;
+    }
+
+    /** Samples 9 points along a to b: {magenta within 2 px, usable} added to {@code acc}. */
+    private static void lineSamples(UiCase c, Cam cam, BufferedImage img, Vec3 a, Vec3 b, int[] acc) {
+        for (int k = 1; k <= 9; k++) {
+            Vec3 p = a.lerp(b, k / 10.0);
+            int[] px = cam.project(p, img.getWidth(), img.getHeight());
+            Vec3 towards = p.add(cam.pos.subtract(p).normalize().scale(0.04));
+            if (px == null || !clear(c, cam.pos, towards)) {
+                continue;
+            }
+            acc[1]++;
+            // a whole line, not the half of it that sticks out past a model drawn over it: a 2 px line
+            // across a 5x5 window colors about 10 of its pixels, the outer half alone about 5
+            if (magentaCount(img, px, 2) >= 7) {
+                acc[0]++;
+            }
+        }
+    }
+
+    /** The same samples along the segments the mod draws for a stair (its merged outline), not its bounding box. */
+    @SuppressWarnings("unchecked")
+    private static int[] stairEdgeSamples(UiCase c, Cam cam, BufferedImage img, net.minecraft.core.BlockPos pos) throws Exception {
+        List<float[]> edges = c.onClient(mc -> (List<float[]>) Mod.staticCall(EW, "outlineEdgesFor", mc.level, pos, cam.pos));
+        int[] acc = new int[2];
+        for (float[] e : edges) {
+            lineSamples(c, cam, img, new Vec3(e[0], e[1], e[2]), new Vec3(e[3], e[4], e[5]), acc);
+        }
+        return acc;
     }
 
     /** {changed, usable} over a 5x5 grid inside each face of {@code box} turned toward the camera. */
