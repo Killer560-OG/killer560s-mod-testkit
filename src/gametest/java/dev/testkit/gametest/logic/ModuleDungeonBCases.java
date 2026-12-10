@@ -75,7 +75,9 @@ final class ModuleDungeonBCases {
             c.check("the dungeon/ hover key answers on a module card",
                     Mod.staticCall("gui.SettingTooltips", "describeScoped", "Simon Says", old, "Numbers") != null, String.valueOf(old));
         }
-        c.check("every Dungeons card is listed once", cards.size() == new java.util.HashSet<>(cards).size(), cards.toString());
+        // The cheat build has two "Secrets" folders by design (the legit one and the cheat one).
+        List<String> own = cards.stream().filter(x -> !x.equals("Secrets")).toList();
+        c.check("every Dungeons card is listed once", own.size() == new java.util.HashSet<>(own).size(), cards.toString());
         c.check("the modules acted (at least one is in the jar)", present > 0, present + " of " + rows.length);
         c.note("Dungeons cards " + cards + "; modules present " + present);
     }
