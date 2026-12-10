@@ -160,6 +160,7 @@ final class HxFeatC1108Cases {
             String name = c.onClient(mc -> {
                 var stand = new net.minecraft.world.entity.decoration.ArmorStand(mc.level, 0, 0, 0);
                 stand.setPos(mc.player.position());
+                mc.level.addEntity(stand);
                 Mod.setField(solver, "orderedBlazes", new java.util.ArrayList<>(List.of(stand)));
                 Mod.setField(solver, "settled", true);
                 Mod.setField(solver, "sawList", false);
