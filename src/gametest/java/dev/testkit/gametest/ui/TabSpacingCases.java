@@ -147,4 +147,130 @@ final class TabSpacingCases {
         }
         seg.clear();
     }
+
+    /**
+     * 1209-ui-row-spacing (killer560 12-09: "ensure that all of them have the same spacing style"): every card, laid out the
+     * way the menu shows it, has setting rows 18 high and 4 apart, section headers 12 high with 4 under them and 6 above
+     * them. A gap of 14 or more is room the tab reserves for something it draws and is not judged. Every deviation is
+     * printed as a SPCROW line (card, y, row, measured, standard) for the audit table.
+     */
+    private static final java.util.Map<String, String> NAME_ALLOWED = java.util.Map.of();
+
+    private static boolean isRow(AbstractWidget w) {
+        for (Class<?> k = w.getClass(); k != null; k = k.getSuperclass()) {
+            String n = k.getSimpleName();
+            if (n.equals("SettingsButtonWidget") || n.equals("ThemedSliderButton") || n.equals("RangeSliderWidget")) {
+                return w.getHeight() >= 14 && w.getHeight() <= 24;
+            }
+        }
+        return false;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<AbstractWidget> laidOut(Object tab) throws Exception {
+        Runnable noop = () -> { };
+        Class<?> k;
+        try {
+            k = Mod.cls("gui.RowLayout");
+        } catch (AssertionError e) {
+            return (List<AbstractWidget>) Mod.call(tab, "buildWidgets", 0, 0, 400, noop);
+        }
+        return (List<AbstractWidget>) k.getMethod("build", Mod.cls("gui.tab.BaseTab"), int.class, int.class, int.class,
+                Runnable.class).invoke(null, tab, 0, 0, 400, noop);
+    }
+
+    static void rowSpacing(UiCase c) throws Exception {
+        List<String> bad = new ArrayList<>();
+        int[] counts = new int[2];
+        try (AutoCloseable on = DefaultsOff1104Cases.allOn(c)) {
+            List<String> names = c.onClient(mc -> {
+                List<String> out = new ArrayList<>();
+                for (Object t : MenuACases.leaves()) {
+                    out.add(t.getClass().getSimpleName());
+                }
+                return out;
+            });
+            for (String name : names) {
+                bad.addAll(c.<List<String>>onClient(mc -> {
+                    List<String> out = new ArrayList<>();
+                    try {
+                        rowCheck(name, laidOut(MenuACases.leaf(name)), out, counts);
+                    } catch (Throwable t) {
+                        out.add(name + "\tERR " + t);
+                    }
+                    return out;
+                }));
+            }
+        } catch (Exception e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new AssertionError(t);
+        }
+        bad.removeIf(b -> NAME_ALLOWED.containsKey(b.substring(0, b.indexOf('\t'))));
+        for (String b : bad) {
+            System.out.println("SPCROW|" + b);
+        }
+        c.note(counts[0] + " cards, " + counts[1] + " rows measured, " + bad.size() + " off the standard");
+        c.check(counts[0] >= 250, "the sweep did not run over the menu: " + counts[0] + " cards");
+        c.check(bad.isEmpty(), bad.size() + " row(s) off the spacing standard, first: " + bad.subList(0, Math.min(6, bad.size())));
+    }
+
+    private static void rowCheck(String name, List<AbstractWidget> built, List<String> out, int[] counts) {
+        List<AbstractWidget> ws = new ArrayList<>();
+        for (AbstractWidget w : built) {
+            if (w.visible && w.getHeight() > 0 && w.getWidth() > 0) {
+                ws.add(w);
+            }
+        }
+        ws.sort(java.util.Comparator.comparingInt(AbstractWidget::getY).thenComparingInt(AbstractWidget::getX));
+        counts[0]++;
+        int prevBottom = Integer.MIN_VALUE;
+        char prevKind = 0;
+        int i = 0;
+        while (i < ws.size()) {
+            int top = ws.get(i).getY();
+            int bottom = top;
+            boolean rows = true;
+            boolean headers = true;
+            int j = i;
+            while (j < ws.size() && ws.get(j).getY() < Math.max(bottom, top + 1)) {
+                AbstractWidget w = ws.get(j);
+                bottom = Math.max(bottom, w.getY() + w.getHeight());
+                rows &= isRow(w);
+                headers &= w instanceof StringWidget && !w.active && w.getHeight() <= 14;
+                j++;
+            }
+            char kind = rows ? 'R' : headers ? 'H' : 'O';
+            String label = ModScreenDriver.label(ws.get(i));
+            int h = bottom - top;
+            if (kind == 'R') {
+                counts[1]++;
+                if (h != RowLayoutStd.ROW_H) {
+                    out.add(name + "\t" + top + "\t" + label + "\trow height " + h + "\t" + RowLayoutStd.ROW_H);
+                }
+            } else if (kind == 'H' && h != RowLayoutStd.HEADER_H) {
+                out.add(name + "\t" + top + "\t" + label + "\theader height " + h + "\t" + RowLayoutStd.HEADER_H);
+            }
+            int gap = top - prevBottom;
+            if (prevKind != 0 && gap < 14 && kind != 'O') {
+                int want = kind == 'H' ? (prevKind == 'H' ? gap : RowLayoutStd.HEADER_ABOVE)
+                        : prevKind == 'H' ? RowLayoutStd.HEADER_BELOW : RowLayoutStd.ROW_GAP;
+                if (gap != want) {
+                    out.add(name + "\t" + top + "\t" + label + "\tgap " + gap + " after " + prevKind + "\t" + want);
+                }
+            }
+            prevBottom = bottom;
+            prevKind = kind;
+            i = j;
+        }
+    }
+
+    /** The standard, as the menu's RowLayout holds it (copied so the case also runs against a jar without that class). */
+    private static final class RowLayoutStd {
+        static final int ROW_H = 18;
+        static final int ROW_GAP = 4;
+        static final int HEADER_H = 12;
+        static final int HEADER_BELOW = 4;
+        static final int HEADER_ABOVE = 6;
+    }
 }

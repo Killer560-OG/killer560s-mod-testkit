@@ -8,6 +8,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 
 import java.awt.image.BufferedImage;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -215,90 +216,131 @@ final class BarsEditPanelCases {
         }
     }
 
-    private static final int FUEL = 0xFF13C7A1;
     private static final String FUEL_LINE = "§c1,000/1,000❤     §a100§a❈ Defense     §21,650/3k Drill Fuel";
+    private static final String MQ = "miningqol.MiningQolConfig";
 
     /**
-     * 1104-ui-drill-fuel (mod drillfuel-1104; killer560, 2026-11-04: "also make a custom drill fuel bar and an option to hide
-     * that text"). A real action bar packet carrying Hypixel's "1,650/3k Drill Fuel" segment: the Drill Fuel Bar reads
-     * 1650/3000 and draws about 55% full beside a full Health Bar; Drill Fuel Text takes only that segment off the shown
-     * action bar (the health stays); a line without it clears the reading and the bar goes; Edit Bars' panel has both rows.
+     * 1209-ui-drillfuel-mining (mods drillfuel-1209 + statbars-only-five; killer560 12-09: "The drill fuel bar should not be
+     * part of health and mana and bars ... its own setting for mining only", "There should only be health, mana, defense,
+     * vitality, XP"). Health and Mana Bars offers and keeps exactly five bars and no drill fuel or other-resource setting;
+     * an old file with the removed keys loads, hands its drill fuel values to Mining once and is rewritten without them; the
+     * Drill Fuel Bar is a Mining HUD element that exists only where Mining does (a testing jar has none and the Hypixel
+     * segment stays on the action bar), and where it exists it draws, hides the text and round-trips.
      */
-    static void drillFuel(UiCase c) throws Exception {
-        Map<Path, byte[]> saved = HudFixCases.snapshot(c, PS, HUD);
+    static void drillFuelMining(UiCase c) throws Exception {
+        boolean removed = Mod.removedFor20();
+        Map<Path, byte[]> saved = HudFixCases.snapshot(c, PS, HUD, MQ);
         int[] window = HudEditorCases.windowSize(c);
         int gui = c.onClient(mc -> mc.options.guiScale().get());
         boolean gate = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
         try {
             HudEditorCases.setWindow(c, 854, 480, 2);
+            List<String> bars = c.onClient(mc -> {
+                List<String> out = new java.util.ArrayList<>();
+                for (Object rr : R.cls(READOUT).getEnumConstants()) {
+                    if ((Boolean) R.get(rr, "bar")) {
+                        out.add(((Enum<?>) rr).name());
+                    }
+                }
+                return out;
+            });
+            c.check(bars.equals(List.of("HEALTH_BAR", "MANA_BAR", "DEFENCE_BAR", "VITALITY_BAR", "XP_BAR")),
+                    "the bar readouts are " + bars + ", want exactly Health, Mana, Defense, Vitality, XP");
+            List<String> gone = new java.util.ArrayList<>();
+            for (java.lang.reflect.Method m : R.cls(PS).getMethods()) {
+                String n = m.getName().toLowerCase(java.util.Locale.ROOT);
+                if (n.contains("drillfuel") || n.contains("other")) {
+                    gone.add(m.getName());
+                }
+            }
+            c.check(gone.isEmpty(), "PlayerStatsConfig still has settings for removed bars: " + gone);
+
             setup(c);
             c.onClient(mc -> {
-                Mod.staticCall("util.SkyblockGate", "setEnabled", false);
                 Object ps = Mod.cfg(PS);
-                Mod.call(ps, "setReadoutOn", r("DRILL_FUEL_BAR"), true);
-                Mod.call(ps, "setReadoutOn", r("MANA_BAR"), false);
-                Mod.call(ps, "setReadoutColor", r("DRILL_FUEL_BAR"), FUEL);
-                Mod.call(ps, "setHideHypixelStatText", false);
-                Mod.call(ps, "setHideDrillFuelText", false);
-                Mod.call(ps, "save");
-                Mod.call(Mod.cfg(HUD), "setPosition", "statbar_drillfuel", BX, 110);
-                return null;
-            });
-            HudEditorCases.actionBar(c, FUEL_LINE);
-            c.ticks(5);
-            long[] fuel = c.onClient(mc -> new long[]{(Long) R.getStatic(R.cls(FEATURE), "drillFuelCur"),
-                    (Long) R.getStatic(R.cls(FEATURE), "drillFuelMax")});
-            c.check(fuel[0] == 1650 && fuel[1] == 3000, "Drill Fuel read " + fuel[0] + "/" + fuel[1] + ", want 1650/3000");
-            c.check(overlay(c).contains("Drill Fuel"), "with Drill Fuel Text off the action bar lost its fuel: " + overlay(c));
-            int gs = c.onClient(mc -> mc.getWindow().getGuiScale());
-            BufferedImage shown = HudFixCases.shot(c, "fuel");
-            BarPixels.Scene scene = BarPixels.scene(c);
-            double[] fb = BarPixels.box(shown, FUEL, gs, scene);
-            double[] hb = BarPixels.box(shown, HudFixCases.HEALTH, gs, scene);
-            c.note("Drill Fuel " + show(fb) + ", Health " + show(hb));
-            if (fb == null || hb == null) {
-                c.problem("a bar did not draw (Drill Fuel " + show(fb) + ", Health " + show(hb) + ")");
-                return;
-            }
-            double share = (fb[2] - fb[0] + 1) / (hb[2] - hb[0] + 1);
-            c.check(share > 0.45 && share < 0.65, String.format(java.util.Locale.ROOT,
-                    "the Drill Fuel Bar fill is %.2f of a full bar, want about 0.55 (1650/3000)", share));
-
-            c.onClient(mc -> {
-                Mod.call(Mod.cfg(PS), "setHideDrillFuelText", true);
-                Mod.call(Mod.cfg(PS), "save");
-                return null;
-            });
-            HudEditorCases.actionBar(c, FUEL_LINE);
-            c.ticks(5);
-            String hidden = overlay(c);
-            c.note("hidden: " + hidden);
-            c.check(!hidden.contains("Drill Fuel") && hidden.contains("1,000/1,000"),
-                    "Drill Fuel Text did not take only the fuel off the action bar: " + hidden);
-            c.check(c.onClient(mc -> (Long) R.getStatic(R.cls(FEATURE), "drillFuelCur")) == 1650,
-                    "hiding the text stopped the bar reading the fuel");
-            c.check(c.onClient(mc -> diskJson()).contains("\"hideDrillFuelText\":true"), "Drill Fuel Text not saved");
-
-            HudEditorCases.actionBar(c, "§c1,000/1,000❤     §a100§a❈ Defense");
-            c.ticks(5);
-            c.check(c.onClient(mc -> (Long) R.getStatic(R.cls(FEATURE), "drillFuelCur")) == -1,
-                    "a line without drill fuel left the reading set");
-            BufferedImage gone = HudFixCases.shot(c, "fuel-gone");
-            c.check(BarPixels.box(gone, FUEL, gs, BarPixels.scene(c)) == null, "the Drill Fuel Bar still draws with no drill");
-
-            Screen ed = c.onClient(mc -> {
-                try {
-                    Screen s = (Screen) R.cls("hud.HudEditorScreen").getMethod("forBars", Screen.class)
-                            .invoke(null, (Object) null);
-                    McCompat.setScreen(mc, s);
-                    return s;
-                } catch (ReflectiveOperationException e) {
-                    throw new AssertionError(e);
+                Mod.call(ps, "setMenuAdvancedOpen", true);
+                for (Object rr : R.cls(READOUT).getEnumConstants()) {
+                    Mod.call(ps, "setReadoutOn", rr, true);
                 }
+                return null;
             });
-            c.ticks(3);
-            for (String want : new String[]{"Drill Fuel Bar", "Drill Fuel Color", "Drill Fuel Text"}) {
-                c.check(c.onClient(mc -> seek(ed, want) != null), "the Edit Bars panel has no '" + want + "' row");
+            List<String> labels = InvBatchCases.tabLabels(c, "gui.tab.HealthAndManaBarsTab");
+            c.note("Health and Mana Bars rows: " + labels);
+            for (String l : labels) {
+                c.check(!l.contains("Drill") && !l.contains("Other"), "Health and Mana Bars still shows '" + l + "'");
+            }
+            for (String want : new String[]{"Health Bar", "Mana Bar", "Defense Bar", "Vitality Bar", "XP Bar"}) {
+                c.check(labels.stream().anyMatch(l -> l.startsWith(want)), "Health and Mana Bars lost the '" + want + "' row");
+            }
+
+            // An old file: removed readouts, the old drill fuel keys and the hide switch.
+            Path psFile = c.onClient(mc -> (Path) R.getStatic(R.cls(PS), "CONFIG_PATH"));
+            Path mqFile = c.onClient(mc -> (Path) R.getStatic(R.cls(MQ), "CONFIG_PATH"));
+            Files.createDirectories(mqFile.getParent());
+            Files.createDirectories(psFile.getParent());
+            Files.writeString(mqFile, "{}", StandardCharsets.UTF_8);
+            Files.writeString(psFile, "{\"enabled\":true,\"hideHypixelStatText\":false,\"hideDrillFuelText\":true,\"readouts\":{"
+                    + "\"health_bar\":{\"on\":true,\"color\":-65536},\"other_bar\":{\"on\":true,\"color\":-1},"
+                    + "\"other_text\":{\"on\":true},\"drill_fuel_bar\":{\"on\":true,\"color\":-16711936,\"width\":120}}}",
+                    StandardCharsets.UTF_8);
+            c.onClient(mc -> {
+                Mod.staticCall(MQ, "load");
+                Mod.staticCall(PS, "load");
+                return null;
+            });
+            c.check(c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(PS), "isReadoutOn", r("HEALTH_BAR"))),
+                    "the old file's Health Bar was not kept");
+            String rewritten = Files.readString(psFile, StandardCharsets.UTF_8).replaceAll("\\s", "");
+            c.check(!rewritten.contains("drill") && !rewritten.contains("other_"),
+                    "Health and Mana Bars' file still carries removed keys: " + rewritten);
+            MqNow mq = c.onClient(mc -> {
+                Object m = Mod.cfg(MQ);
+                return new MqNow((Boolean) Mod.call(m, "isDrillFuel"), (Boolean) Mod.call(m, "isDrillFuelHideText"),
+                        (Integer) Mod.call(m, "getDrillFuelColor"));
+            });
+            c.check(mq.bar() && mq.hide() && mq.color() == -16711936,
+                    "the old drill fuel values did not move to Mining: " + mq);
+
+            // The element, the text hide and the Hypixel segment.
+            Object el = c.onClient(mc -> Mod.staticCall("hud.HudElementRegistry", "byId", "mining_drillfuel"));
+            c.onClient(mc -> {
+                Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+                return null;
+            });
+            HudEditorCases.actionBar(c, FUEL_LINE);
+            c.ticks(5);
+            String shown = overlay(c);
+            if (removed) {
+                c.check(el == null, "a testing jar registered the Drill Fuel Bar");
+                c.check(shown.contains("Drill Fuel") && shown.contains("1,000/1,000"),
+                        "the Hypixel drill fuel segment was touched without Mining: " + shown);
+            } else {
+                c.check(el != null, "the Drill Fuel Bar HUD element is not registered");
+                c.check(!shown.contains("Drill Fuel") && shown.contains("1,000/1,000"),
+                        "Drill Fuel Text did not take only the fuel off the action bar: " + shown);
+                List<String> drawn = HudEditorCases.drawnText(c, "mining_drillfuel");
+                c.check(drawn != null && drawn.stream().anyMatch(t -> t.contains("1,650/3,000")),
+                        "the Drill Fuel Bar did not draw 1,650/3,000: " + drawn);
+                c.onClient(mc -> {
+                    Object m = Mod.cfg(MQ);
+                    Mod.call(m, "setDrillFuelHideText", false);
+                    Mod.call(m, "setDrillFuelColor", 0xFF123456);
+                    Mod.call(m, "save");
+                    Mod.staticCall(MQ, "load");
+                    return null;
+                });
+                c.check(c.onClient(mc -> (Integer) Mod.call(Mod.cfg(MQ), "getDrillFuelColor")) == 0xFF123456
+                                && !c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(MQ), "isDrillFuelHideText"))
+                                && c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(MQ), "isDrillFuel")),
+                        "the Drill Fuel settings did not round-trip");
+                HudEditorCases.actionBar(c, FUEL_LINE);
+                c.ticks(5);
+                c.check(overlay(c).contains("Drill Fuel"), "with Drill Fuel Text off the action bar lost its fuel: " + overlay(c));
+                List<String> tab = InvBatchCases.tabLabels(c, "gui.tab.MiningDrillFuelTab");
+                c.check(tab.stream().anyMatch(l -> l.startsWith("Drill Fuel Bar")) && tab.stream()
+                                .anyMatch(l -> l.startsWith("Drill Fuel Text")) && tab.stream()
+                                .anyMatch(l -> l.startsWith("Drill Fuel Color")),
+                        "the Mining Drill Fuel Bar card is missing a row: " + tab);
             }
         } finally {
             c.onClient(mc -> {
@@ -308,7 +350,14 @@ final class BarsEditPanelCases {
             });
             HudEditorCases.setWindow(c, window[0], window[1], gui);
             HudFixCases.restore(c, saved);
+            c.onClient(mc -> {
+                Mod.staticCall(MQ, "load");
+                return null;
+            });
         }
+    }
+
+    private record MqNow(boolean bar, boolean hide, int color) {
     }
 
     private static final String MANA_LINE = "§c1,000/1,000❤     §b500/500✎ Mana";
@@ -695,7 +744,6 @@ final class BarsEditPanelCases {
                 Mod.staticCall("util.SkyblockGate", "setEnabled", false);
                 Object ps = Mod.cfg(PS);
                 Mod.call(ps, "setHideHypixelStatText", false);
-                Mod.call(ps, "setHideDrillFuelText", false);
                 Mod.call(ps, "setHideSkillXpText", false);
                 Mod.call(ps, "save");
                 return null;
