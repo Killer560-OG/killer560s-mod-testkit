@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-10T06:08:53",
- "modSource": "lane-ms1210-forcecosmetics",
- "modGitSha": "a0a9a10ddf9f33a9e72c8b504163ab08520b8a18",
+ "generatedAt": "2026-12-10T08:05:31",
+ "modSource": "lane-useswap-1210",
+ "modGitSha": "287e4ef97d5ffa29a2e20aea4ec1be9d09dbbc88",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
