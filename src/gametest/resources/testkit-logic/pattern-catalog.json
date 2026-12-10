@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T19:02:17",
- "modSource": "lane-puzzlehud-completer-name-missing",
- "modGitSha": "7f28280c1ac1d8e4d0ef7ca9d67bc6d29864fc20",
+ "generatedAt": "2026-12-09T19:12:45",
+ "modSource": "lane-locked-chest-sound-stale",
+ "modGitSha": "180c5f6f0ff4026dd5e3f3345a93f17d06a6c900",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
