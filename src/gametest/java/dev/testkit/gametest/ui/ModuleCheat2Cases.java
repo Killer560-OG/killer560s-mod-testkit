@@ -38,7 +38,7 @@ final class ModuleCheat2Cases {
             }
         }
         c.check(leaves.size() > 30, "the menu was not built: " + leaves.size() + " cards");
-        boolean cycler = module(c, cheat, leaves, "mapcycler", "mapcycler.MapCyclerModule", "Dungeons", "Map Cycler", "Cycle Keybind");
+        boolean cycler = module(c, cheat, leaves, "mapcycler", "mapcycler.MapCyclerModule", "Dungeons", "Map Cycler", null);
         boolean lights = module(c, cheat, leaves, "lightsdevice", "lightsdevice.LightsDeviceModule", "Dungeons", "Lights Device", "Aura Range");
         boolean term = module(c, cheat, leaves, "terminalaura", "terminalaura.TerminalAuraModule", "Dungeons", "Terminal Aura", "Range");
         boolean gfs = module(c, cheat, leaves, "autogfs", "cheatutils.AutoGfsModule", "Items", "Auto GFS", null);
@@ -86,9 +86,9 @@ final class ModuleCheat2Cases {
             c.check(Mod.field(lever, "oldLights") == null, "the handed options were kept for a second hand-over");
         }
 
-        // Map Cycler: its run key and /roomcycle's search owner come from the module, on a cheat jar.
+        // Map Cycler: no run key (one switch) and /roomcycle's search owner come from the module, on a cheat jar.
         Map<?, ?> extras = (Map<?, ?>) Mod.field("gui.ModuleKeybinds", "EXTRAS");
-        c.check(extras.containsKey("MapCyclerRun") == (cycler && cheat), "Map Cycler's run key registered = " + extras.containsKey("MapCyclerRun"));
+        c.check(!extras.containsKey("MapCyclerRun"), "Map Cycler's separate run key is still registered");
         Map<?, ?> commands = (Map<?, ?>) Mod.staticCall("modules.Modules", "commands");
         c.check("MapCyclerTab".equals(commands.get("roomcycle")) == (cycler && cheat), "/roomcycle's card = " + commands.get("roomcycle"));
         c.note("cheat " + cheat + "; modules in: cycler " + cycler + " lights " + lights + " term " + term + " gfs " + gfs + " ult " + ult
