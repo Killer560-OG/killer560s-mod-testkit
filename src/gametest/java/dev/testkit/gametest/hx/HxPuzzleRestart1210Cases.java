@@ -24,9 +24,11 @@ import java.util.function.Consumer;
  *   <li>1210-draftrestart-walk: forward and sprint held throughout. The held item must be back in its slot and the draft
  *       back in slot 20; exactly two inventory clicks, no movement packet with a new position from the first to the last,
  *       and he walks before the first and again after the last with the keys still held.</li>
- *   <li>1210-same-draftgiveback-use / -swap / -click / -attack / -tp: four rounds of pull and give-back with his right
- *       click every tick / hotbar swap or own inventory click right behind the mod's click / attack on a zombie / a
- *       server teleport every 5 ticks. Items back every round, both on the wire, GrimAC silent.</li>
+ *   <li>1210-same-draftgiveback-use / -swap / -attack / -tp: four rounds of pull and give-back with his right click
+ *       every tick / hotbar swap right behind the mod's click / attack on a zombie / a server teleport every 5 ticks.
+ *       Items back every round, both on the wire, GrimAC silent.</li>
+ *   <li>1210-same-draftgiveback-click: the same rounds; right behind every click of the mod's, in that tick, he opens his
+ *       inventory, clicks an empty slot and closes it.</li>
  * </ul>
  */
 final class HxPuzzleRestart1210Cases {
@@ -35,6 +37,11 @@ final class HxPuzzleRestart1210Cases {
     private static final String ROOM = "Tic Tac Toe";
     private static volatile boolean driving;
     private static boolean hooked;
+    private static final net.minecraft.resources.Identifier LATE =
+            net.minecraft.resources.Identifier.parse("testkit:draftgiveback_late");
+    private static volatile boolean clickBehind;
+    private static volatile boolean modClicked;
+    private static boolean hisClicking;
 
     private HxPuzzleRestart1210Cases() {
     }
@@ -43,7 +50,7 @@ final class HxPuzzleRestart1210Cases {
         s.test("1210-draftrestart-walk", HxPuzzleRestart1210Cases::walk);
         s.test("1210-same-draftgiveback-use", c -> same(c, SameTick.Act.USE));
         s.test("1210-same-draftgiveback-swap", c -> same(c, SameTick.Act.SWAP));
-        s.test("1210-same-draftgiveback-click", c -> same(c, SameTick.Act.OPEN_CLICK));
+        s.test("1210-same-draftgiveback-click", HxPuzzleRestart1210Cases::click);
         s.test("1210-same-draftgiveback-attack", c -> same(c, SameTick.Act.ATTACK));
         s.test("1210-same-draftgiveback-tp", c -> same(c, SameTick.Act.TP));
     }
@@ -64,6 +71,19 @@ final class HxPuzzleRestart1210Cases {
                 if (has(mc, 4, Items.PAPER) || has(mc, 5, Items.PAPER)) {
                     Mod.staticCall(RESTART, "tick", mc, ROOM);
                 }
+            });
+            ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, LATE);
+            ClientTickEvents.START_CLIENT_TICK.register(LATE, mc -> {
+                if (!clickBehind || !modClicked || mc.player == null) {
+                    return;
+                }
+                modClicked = false;
+                hisClicking = true;
+                dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, 44, 0,
+                        net.minecraft.world.inventory.ContainerInput.PICKUP, mc.player);
+                mc.player.closeContainer();
+                hisClicking = false;
             });
         }
         c.server().command("gamemode survival @p");
@@ -194,6 +214,64 @@ final class HxPuzzleRestart1210Cases {
         }
     }
 
+    private static void click(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Restart Failed Puzzles is cheat-only");
+            return;
+        }
+        // "F" the mod's click, "P" his, "T" a packet that ends the server's tick.
+        StringBuilder wire = new StringBuilder();
+        Consumer<Packet<?>> before = null;
+        boolean tapped = false;
+        try (HxKit.Settings set = new HxKit.Settings(c).with("architect.ArchitectDraftConfig", "AutoRestart", true)) {
+            setUp(c);
+            items(c);
+            before = dev.testkit.harness.PacketTrace.tap;
+            Consumer<Packet<?>> prev = before;
+            tapped = true;
+            c.onClient(mc -> {
+                mc.player.getInventory().setSelectedSlot(4);
+                modClicked = false;
+                dev.testkit.harness.PacketTrace.tap = p -> {
+                    if (prev != null) prev.accept(p);
+                    synchronized (wire) {
+                        if (p instanceof ServerboundContainerClickPacket) {
+                            wire.append(hisClicking ? 'P' : 'F');
+                            modClicked |= !hisClicking;
+                        } else if (p instanceof ServerboundMovePlayerPacket
+                                || p instanceof net.minecraft.network.protocol.game.ServerboundClientTickEndPacket) {
+                            wire.append('T');
+                        }
+                    }
+                };
+                clickBehind = true;
+                return null;
+            });
+            for (int i = 1; i <= 4; i++) {
+                round(c, i);
+            }
+            String seen;
+            synchronized (wire) {
+                seen = wire.toString().replaceAll("T+", "T");
+            }
+            c.note("wire (F mod click, P his, T tick end): " + seen);
+            long mod = seen.chars().filter(ch -> ch == 'F').count();
+            int shared = seen.split("FP", -1).length - 1;
+            c.check(mod == 8 && shared == 8, "want 8 mod clicks, each with his click in its tick: " + mod + " mod, "
+                    + shared + " shared");
+        } finally {
+            clickBehind = false;
+            if (tapped) {
+                Consumer<Packet<?>> restore = before;
+                c.onClient(mc -> {
+                    dev.testkit.harness.PacketTrace.tap = restore;
+                    return null;
+                });
+            }
+            cleanUp(c);
+        }
+    }
+
     private static void same(Session c, SameTick.Act act) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Auto Restart Failed Puzzles is cheat-only");
@@ -212,7 +290,7 @@ final class HxPuzzleRestart1210Cases {
             });
             double[] at = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
             String tp = String.format(Locale.ROOT, "tp @p %.3f %.3f %.3f ~ ~", at[0], at[1], at[2]);
-            boolean behind = act == SameTick.Act.SWAP || act == SameTick.Act.OPEN_CLICK;
+            boolean behind = act == SameTick.Act.SWAP;
             st = c.onClient(mc -> {
                 SameTick s = SameTick.start(act, act == SameTick.Act.ATTACK ? 2 : 1,
                         p -> p instanceof ServerboundContainerClickPacket, 4, 5);
