@@ -32,6 +32,7 @@ import java.util.List;
  * ({@code -Pmodules=lib-movement}) boot with none of the features that drive it, and its hooks answer with nothing running.
  * 1206-libmarket-only-boot (mod libmarket-1206): the market library ({@code -Pmodules=lib-market}) boots with the AH,
  * Bazaar, Croesus, scoreboard and Profile Viewer features left out, and its hooks give their neutral answers.
+ * Since ms1210-forcecosmetics every picked jar also carries Player Cosmetics and what it requires ({@link #FORCED}).
  */
 final class CoreOnlyBootCases {
 
@@ -44,6 +45,8 @@ final class CoreOnlyBootCases {
     static final String MARKET_NAME = "1206-libmarket-only-boot";
     private static final List<String> BAD = List.of("NoClassDefFoundError", "ClassNotFoundException: com.killer560",
             "MixinApplyError", "InvalidMixinException", "Mixin apply failed", "Could not execute entrypoint");
+
+    private static final List<String> FORCED = List.of("cosmetics", "helditem", "lib-dungeon", "lib-items", "lib-social");
 
     private CoreOnlyBootCases() {
     }
@@ -63,7 +66,7 @@ final class CoreOnlyBootCases {
             return;
         }
         if (!Mod.has("modules.pack.ModulePack") || (Boolean) Mod.staticCall("modules.Modules", "installed", "legacy")
-                || !modules.equals(installedModules())) {
+                || !expected(modules).equals(installedModules())) {
             Scenario.skipped(name, "needs a jar assembled from " + modules + " alone (mod build -Pmodules=" + flag + ")");
             return;
         }
@@ -78,6 +81,16 @@ final class CoreOnlyBootCases {
                 scanner(ctx, c);
             }
         });
+    }
+
+    /** {@code modules} sorted, with the always-included ones when this jar has Player Cosmetics. */
+    private static String expected(String modules) {
+        var ids = new java.util.TreeSet<>(List.of(modules.substring(1, modules.length() - 1).split(", ")));
+        if (FabricLoader.getInstance().getModContainer("killer560smod").orElseThrow()
+                .findPath("com/killer560/hub/supporters/CosmeticsModule.class").isPresent()) {
+            ids.addAll(FORCED);
+        }
+        return ids.toString();
     }
 
     /** The installed module ids, sorted, or "" when the jar has no list. */
@@ -100,7 +113,7 @@ final class CoreOnlyBootCases {
         c.check("the jar has no feature class", mod.findPath("com/killer560/hub/roomsim/SimState.class").isEmpty()
                 && mod.findPath("com/killer560/hub/livemap/MapPainter.class").isEmpty());
         JsonObject installed = json(mod, "killer560smod/installed-modules.json");
-        c.eq("installed-modules.json lists " + modules, modules, String.valueOf(new java.util.TreeSet<>(installed.getAsJsonObject("modules").keySet())));
+        c.eq("installed-modules.json lists " + expected(modules), expected(modules), String.valueOf(new java.util.TreeSet<>(installed.getAsJsonObject("modules").keySet())));
         if (modules.contains("lib-dungeon")) {
             c.check("the jar has the dungeon library", mod.findPath("com/killer560/hub/secrets/DungeonState.class").isPresent()
                     && mod.findPath("com/killer560/hub/dungeon/DungeonModel.class").isPresent());
