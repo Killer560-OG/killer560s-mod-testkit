@@ -24,10 +24,13 @@ import java.util.List;
  * registered, and the module's menu cards are built (a core plus legacy jar has none of the three). The core and legacy classes that name an optional module, and the
  * pause screen with its mixins, load in whatever jar this is; without legacy core's hover table, profile reload and bug
  * report file list still run. SKIP on a full jar and on a core-only jar.
+ * 1210-modules-forced-cosmetics (mod ms1210-forcecosmetics): every jar built from a pick of modules, core alone included,
+ * carries Player Cosmetics, registered and with its menu cards. SKIP on a full jar.
  */
 final class ModuleAloneCases {
 
     static final String NAME = "1206-module-alone";
+    static final String FORCED_NAME = "1210-modules-forced-cosmetics";
     private static final List<String> BAD = List.of("NoClassDefFoundError", "ClassNotFoundException: com.killer560",
             "MixinApplyError", "InvalidMixinException", "Mixin apply failed", "Could not execute entrypoint", "unreadable");
 
@@ -40,6 +43,7 @@ final class ModuleAloneCases {
     }
 
     static void run(ClientGameTestContext ctx) {
+        forcedCosmetics(ctx);
         if (Scenario.skip(NAME)) {
             return;
         }
@@ -64,6 +68,39 @@ final class ModuleAloneCases {
             return;
         }
         LogicCase.runOffClient(ctx, NAME, c -> boot(ctx, c, mod, ids));
+    }
+
+    private static void forcedCosmetics(ClientGameTestContext ctx) {
+        if (Scenario.skip(FORCED_NAME)) {
+            return;
+        }
+        ModContainer mod = FabricLoader.getInstance().getModContainer("killer560smod").orElseThrow();
+        JsonObject installed;
+        try {
+            installed = json(mod, "killer560smod/installed-modules.json");
+        } catch (Exception | AssertionError e) {
+            Scenario.skipped(FORCED_NAME, "no installed-modules.json");
+            return;
+        }
+        if (installed.get("full").getAsBoolean()) {
+            Scenario.skipped(FORCED_NAME, "needs a jar built with -Pmodules=<ids>");
+            return;
+        }
+        LogicCase.runOffClient(ctx, FORCED_NAME, c -> {
+            ctx.waitTicks(60);
+            c.check("the title screen is up", ctx.computeOnClient(mc -> McCompat.screen(mc) instanceof TitleScreen));
+            JsonObject mods = installed.getAsJsonObject("modules");
+            c.check("installed-modules.json lists cosmetics", mods.has("cosmetics"), String.valueOf(mods.keySet()));
+            c.check("the jar has Player Cosmetics' entry class",
+                    mod.findPath("com/killer560/hub/supporters/CosmeticsModule.class").isPresent());
+            c.eq("Modules.present(cosmetics)", true, Mod.staticCall("modules.Modules", "present", "cosmetics"));
+            int cards = ctx.computeOnClient(mc -> ((List<?>) Mod.staticCall("modules.Modules", "cards", "Cosmetics")).size());
+            c.check("the Cosmetics category has cards", cards > 0, cards + " cards");
+            List<String> log = Files.readAllLines(FabricLoader.getInstance().getGameDir().resolve("logs/latest.log"), StandardCharsets.UTF_8);
+            List<String> bad = log.stream().filter(l -> BAD.stream().anyMatch(l::contains)).toList();
+            c.check("no missing class or mixin failure in the log", bad.isEmpty(),
+                    bad.size() + " line(s), first: " + bad.stream().limit(3).toList());
+        });
     }
 
     private static void boot(ClientGameTestContext ctx, LogicCase c, ModContainer mod, List<String> ids) throws Exception {

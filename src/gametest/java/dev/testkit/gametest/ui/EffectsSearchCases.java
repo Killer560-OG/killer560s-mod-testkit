@@ -41,7 +41,7 @@ final class EffectsSearchCases {
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
             "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry",
             "1205-modules-activities", "1205-modules-autohooks", "1206-modules-libdungeon", "1206-modules-libitems",
-            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim", "1206-modules-libmovement", "1206-modules-mainmenu", "1206-modules-hiders", "1206-modules-libinventory", "1206-modules-libmarket"};
+            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim", "1206-modules-libmovement", "1206-modules-mainmenu", "1206-modules-hiders", "1206-modules-libinventory", "1206-modules-libmarket", "1209-modules-cosmetics"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -902,6 +902,46 @@ final class EffectsSearchCases {
         });
         c.check(r.startsWith("ok"), "the Pack Disabler / Object Hider modules do not answer as before: " + r);
         c.note("hiders: " + r);
+    }
+
+    /** 1209-modules-cosmetics (mod ms1209-cosmetics-1209): Player Cosmetics, Nickhider and Trail are one module and Held Item
+     *  Transform another; each card comes from its module once, the tooltips and blurbs come from their menu.json, and the
+     *  config files sit in the folders the module registered. */
+    static void modulesCosmetics(UiCase c) {
+        if (!Mod.has("supporters.CosmeticsModule") || !Mod.has("helditem.HeldItemModule")) {
+            c.skipCase("Player Cosmetics and Held Item Transform are not their own modules (before ms1209-cosmetics-1209)");
+            return;
+        }
+        String r = c.onClient(mc -> {
+            StringBuilder bad = new StringBuilder();
+            for (String id : new String[]{"cosmetics", "helditem"}) {
+                if (!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", id))) bad.append(" not-present:").append(id);
+            }
+            java.util.Map<String, Integer> want = new java.util.LinkedHashMap<>();
+            for (String t : new String[]{"CosmeticsTab", "NickhiderTab", "TrailTab", "HeldItemTab"}) {
+                want.put(t, 0);
+            }
+            for (Object t : (List<?>) Mod.staticCall("gui.ModScreen", "allLeaves")) {
+                want.computeIfPresent(t.getClass().getSimpleName(), (k, v) -> v + 1);
+            }
+            want.forEach((k, v) -> {
+                if (v != 1) bad.append(" leaves:").append(k).append("=").append(v);
+            });
+            if (!"Shows other supporters' custom names and scale; turn off to see everyone's real name.".equals(
+                    Mod.staticCall("modules.Modules", "tooltip", "toggle global cosmetics"))) bad.append(" tooltip");
+            if (!"Name, size, trail and mob looks.".equals(Mod.staticCall("modules.Modules", "blurb", "CosmeticsTab"))) bad.append(" blurb");
+            if (!"Moves and sizes held items.".equals(Mod.staticCall("modules.Modules", "blurb", "HeldItemTab"))) bad.append(" blurb2");
+            String[][] folders = {{"killer560smod-trail.json", "interface/trail"}, {"killer560smod-ribbontrail.json", "interface/ribbontrail"},
+                    {"killer560smod-supporters.json", "social/supporters"}, {"killer560smod-namechanger.json", "social/namechanger"},
+                    {"killer560smod-helditem.json", "interface/helditem"}};
+            for (String[] f : folders) {
+                String p = String.valueOf(Mod.staticCall("util.ModPaths", "config", f[0])).replace('\\', '/');
+                if (!p.endsWith("/" + f[1] + "/" + f[0])) bad.append(" path:").append(f[0]).append("=").append(p);
+            }
+            return bad.length() == 0 ? "ok cosmetics modules" : "BAD" + bad;
+        });
+        c.check(r.startsWith("ok"), "the cosmetics modules do not answer as before: " + r);
+        c.note("cosmetics: " + r);
     }
 
     /** 1206-modules-libinventory (mod libinv-1206): the storage page readers, cache and settings are the inventory library
