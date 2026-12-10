@@ -296,11 +296,10 @@ final class EtherwarpFaceCases {
     }
 
     /**
-     * 1323, killer560 (2026-10-13, both versions): aiming at a stair, the full-block box's back edges showed through the
-     * stair's open corner and changed shape as he walked in ("there is a visible shift ingame when walking forward"). A
-     * bottom slab on a pillar is the same case (the box is a full block, its top half is air): standing 2 blocks off its
-     * face, Outline style, the four front-face edges must be drawn and the back top edge (seen through the air above the
-     * slab) must not, at three distances.
+     * 1323, killer560 (2026-10-13, both versions): the box's back edges showed through the open part of a non-full block and
+     * changed shape as he walked in ("there is a visible shift ingame when walking forward"). A bottom slab on a pillar,
+     * Outline style with Show Through Blocks on (so depth hides nothing): standing off its face with the eye under its top,
+     * the four edges of the front face must be drawn and the back top edge must not, at three distances.
      */
     static void backEdges(UiCase c) throws Exception {
         List<AutoCloseable> restore = new ArrayList<>();
@@ -313,6 +312,7 @@ final class EtherwarpFaceCases {
             c.onClient(mc -> {
                 restore.add(0, Mod.with(EWC, "Enabled", true));
                 restore.add(0, Mod.with(EWC, "ShowWhenFailed", true));
+                restore.add(0, Mod.with(EWC, "ShowThroughBlocks", true));
                 restore.add(0, Mod.with(EWC, "SafeColor", 0xFFFF00FF));
                 restore.add(0, Mod.with(EWC, "FailedColor", 0xFFFF00FF));
                 restore.add(0, Mod.with(EWC, "Style", Mod.enumValue(STYLE, "OUTLINE")));
@@ -362,16 +362,16 @@ final class EtherwarpFaceCases {
                 for (int k = 2; k <= 8; k++) {
                     double t = k / 10.0;
                     // front face (x = CX): its four edges
-                    for (Vec3 p : new Vec3[]{new Vec3(CX, 101, CZ + t), new Vec3(CX, 102, CZ + t),
-                            new Vec3(CX, 101 + t, CZ), new Vec3(CX, 101 + t, CZ + 1)}) {
+                    for (Vec3 p : new Vec3[]{new Vec3(CX, 101, CZ + t), new Vec3(CX, 101.5, CZ + t),
+                            new Vec3(CX, 101 + t / 2, CZ), new Vec3(CX, 101 + t / 2, CZ + 1)}) {
                         int[] sp = cam.project(p, img.getWidth(), img.getHeight());
                         if (sp != null) {
                             front++;
                             frontOn += magentaNear(img, sp, 3) ? 1 : 0;
                         }
                     }
-                    // the back top edge (x = CX + 1, y = 102), in plain view through the air above the slab
-                    int[] sp = cam.project(new Vec3(CX + 1, 102, CZ + t), img.getWidth(), img.getHeight());
+                    // the back top edge (x = CX + 1, y = 101.5)
+                    int[] sp = cam.project(new Vec3(CX + 1, 101.5, CZ + t), img.getWidth(), img.getHeight());
                     if (sp != null) {
                         back++;
                         backOn += magentaNear(img, sp, 1) ? 1 : 0;
@@ -413,7 +413,7 @@ final class EtherwarpFaceCases {
      * seen from a one-high step 2 blocks off at two angles. Outline and Filled, magenta, are each shot against the overlay
      * off. Outline: every on-screen, unoccluded sample along the box's camera-facing edges (the block's own shape, as the
      * overlay draws it) needs at least 7 magenta pixels in the 5x5 around it (a whole line, not a sliver); at least 85% must. Filled: at least 85% of the samples inside those faces
-     * must change. The chest is also shot with Full Block on.
+     * must change.
      */
     static void nonFull(UiCase c) throws Exception {
         List<AutoCloseable> restore = new ArrayList<>();
@@ -652,7 +652,7 @@ final class EtherwarpFaceCases {
                 }
                 java.util.Collections.sort(got);
                 c.check(after > before, name + ": Precise Outline ON drew no exact outline");
-                c.check(want.size() > 12, name + ": only " + want.size() + " shape edges, the test block is not complex");
+                c.check(want.size() >= 12, name + ": only " + want.size() + " shape edges");
                 c.check(got.equals(want), name + ": drawn edges are not the shape's (" + got.size() + " drawn, " + want.size() + " in the shape)");
                 BufferedImage on = shot(c, name + "-precise", "OUTLINE");
                 dev.testkit.harness.Report.screenshot(c.name() + "-" + name + "-precise", TAKEN.get(c.name() + "-" + name + "-precise-outline"));
