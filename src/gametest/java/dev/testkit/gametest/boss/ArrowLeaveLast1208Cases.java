@@ -71,6 +71,7 @@ final class ArrowLeaveLast1208Cases {
     }
 
     static void register(Session s) {
+        ArrowTrigger1210Cases.register(s);
         if (!Mod.isCheat()) {
             for (String n : new String[] {"1209-boss-arrowalign-leave-leftcolumn", "1209-boss-arrowalign-leave-bottomrow",
                     "1210-boss-arrowalign-solvedpick", "1210-boss-arrowalign-solvedpick-trigger",
