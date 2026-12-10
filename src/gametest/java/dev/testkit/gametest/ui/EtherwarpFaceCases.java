@@ -76,7 +76,6 @@ final class EtherwarpFaceCases {
             c.onClient(mc -> {
                 restore.add(0, Mod.with(EWC, "Enabled", true));
                 restore.add(0, Mod.with(EWC, "ShowWhenFailed", false));
-                restore.add(0, Mod.with(EWC, "FullBlock", true));
                 restore.add(0, Mod.with(EWC, "SafeColor", 0xC0FF00FF));
                 restore.add(0, Mod.with(EWC, "Style", Mod.enumValue(STYLE, "OUTLINE")));
                 dev.testkit.compat.McCompat.setHudHidden(mc, true);
@@ -138,7 +137,6 @@ final class EtherwarpFaceCases {
             c.onClient(mc -> {
                 restore.add(0, Mod.with(EWC, "Enabled", true));
                 restore.add(0, Mod.with(EWC, "ShowWhenFailed", true));
-                restore.add(0, Mod.with(EWC, "FullBlock", true));
                 restore.add(0, Mod.with(EWC, "SafeColor", 0xFFFF00FF));
                 restore.add(0, Mod.with(EWC, "FailedColor", 0xFFFF00FF));
                 restore.add(0, Mod.with(EWC, "Style", Mod.enumValue(STYLE, "OUTLINE")));
@@ -315,7 +313,6 @@ final class EtherwarpFaceCases {
             c.onClient(mc -> {
                 restore.add(0, Mod.with(EWC, "Enabled", true));
                 restore.add(0, Mod.with(EWC, "ShowWhenFailed", true));
-                restore.add(0, Mod.with(EWC, "FullBlock", true));
                 restore.add(0, Mod.with(EWC, "SafeColor", 0xFFFF00FF));
                 restore.add(0, Mod.with(EWC, "FailedColor", 0xFFFF00FF));
                 restore.add(0, Mod.with(EWC, "Style", Mod.enumValue(STYLE, "OUTLINE")));
@@ -425,25 +422,24 @@ final class EtherwarpFaceCases {
         boolean bobWas = c.onClient(mc -> mc.options.bobView().get());
         List<String> bad = new ArrayList<>();
         int views = 0;
-        // {block to place at the target, block placed above it (or null), full block on, kept as a picture}
+        // {block to place at the target, block placed above it (or null), kept as a picture}
         Object[][] targets = {
-                {"minecraft:stone", null, false, true},
-                {"minecraft:chest[facing=west]", null, false, true},
-                {"minecraft:chest[facing=west]", null, true, false},
-                {"minecraft:ender_chest[facing=west]", null, false, false},
-                {"minecraft:trapped_chest[facing=west]", null, false, false},
-                {"minecraft:stone_brick_slab[type=bottom]", null, false, true},
-                {"minecraft:oak_stairs[facing=east]", null, false, false},
-                {"minecraft:hopper", null, false, false},
-                {"minecraft:cauldron", null, false, false},
-                {"minecraft:white_carpet", null, false, false},
-                {"minecraft:stone", "minecraft:player_head", false, true},
+                {"minecraft:stone", null, true},
+                {"minecraft:chest[facing=west]", null, true},
+                {"minecraft:ender_chest[facing=west]", null, false},
+                {"minecraft:trapped_chest[facing=west]", null, false},
+                {"minecraft:stone_brick_slab[type=bottom]", null, true},
+                {"minecraft:oak_stairs[facing=east]", null, false},
+                {"minecraft:hopper", null, false},
+                {"minecraft:cauldron", null, false},
+                {"minecraft:white_carpet", null, false},
+                {"minecraft:stone", "minecraft:player_head", true},
         };
         try {
             c.onClient(mc -> {
                 restore.add(0, Mod.with(EWC, "Enabled", true));
                 restore.add(0, Mod.with(EWC, "ShowWhenFailed", true));
-                restore.add(0, Mod.with(EWC, "FullBlock", false));
+                restore.add(0, Mod.with(EWC, "PreciseOutline", false));
                 restore.add(0, Mod.with(EWC, "SafeColor", 0xFFFF00FF));
                 restore.add(0, Mod.with(EWC, "FailedColor", 0xFFFF00FF));
                 restore.add(0, Mod.with(EWC, "Style", Mod.enumValue(STYLE, "OUTLINE")));
@@ -458,11 +454,10 @@ final class EtherwarpFaceCases {
                 for (int angle : new int[]{0, 40}) {
                     String block = (String) t[0];
                     String above = (String) t[1];
-                    boolean full = (Boolean) t[2];
                     String name = block.replace("minecraft:", "").replaceAll("\\[.*", "")
-                            + (above != null ? "+" + above.replace("minecraft:", "") : "") + (full ? "-fullblock" : "");
+                            + (above != null ? "+" + above.replace("minecraft:", "") : "");
                     String label = String.format(Locale.ROOT, "%s-a%d", name, angle);
-                    String line = nonFullView(c, block, above, full, angle, label, (Boolean) t[3] && angle == 0);
+                    String line = nonFullView(c, block, above, angle, label, (Boolean) t[2] && angle == 0);
                     views++;
                     c.note(line);
                     if (line.contains("BAD")) {
@@ -502,7 +497,6 @@ final class EtherwarpFaceCases {
             c.onClient(mc -> {
                 restore.add(0, Mod.with(EWC, "Enabled", true));
                 restore.add(0, Mod.with(EWC, "ShowWhenFailed", true));
-                restore.add(0, Mod.with(EWC, "FullBlock", true));
                 restore.add(0, Mod.with(EWC, "ShowThroughBlocks", false));
                 restore.add(0, Mod.with(EWC, "SafeColor", 0xFFFF00FF));
                 restore.add(0, Mod.with(EWC, "FailedColor", 0xFFFF00FF));
@@ -600,8 +594,191 @@ final class EtherwarpFaceCases {
         }
     }
 
-    private static String nonFullView(UiCase c, String block, String above, boolean full, int angle, String label,
-                                      boolean keep) throws Exception {
+    /**
+     * 1210-ui-etherwarp-precise (killer560 2026-12-10: "add a new mode for precise box overlay where it is the exact outline
+     * of a block ... see how it doesnt do the bottom legs of the cauldron right now"). Cauldron, stairs, chest and anvil in
+     * magenta. Precise Outline ON: the lines the mod put in the buffer are exactly the edges of the block's own shape, and
+     * the cauldron's leg edges show on screen. OFF: no exact outline is drawn and the leg gap has no lines. Then the same
+     * switch in Waypoint Routes, whose point sits on the cauldron.
+     */
+    static void precise(UiCase c) throws Exception {
+        List<AutoCloseable> restore = new ArrayList<>();
+        boolean hideWas = c.onClient(mc -> dev.testkit.compat.McCompat.hudHidden(mc));
+        double fovEffectWas = c.onClient(mc -> mc.options.fovEffectScale().get());
+        boolean bobWas = c.onClient(mc -> mc.options.bobView().get());
+        List<String> bad = new ArrayList<>();
+        net.minecraft.core.BlockPos target = new net.minecraft.core.BlockPos(CX, 100, CZ);
+        try {
+            c.onClient(mc -> {
+                restore.add(0, Mod.with(EWC, "Enabled", true));
+                restore.add(0, Mod.with(EWC, "ShowWhenFailed", true));
+                restore.add(0, Mod.with(EWC, "ShowThroughBlocks", false));
+                restore.add(0, Mod.with(EWC, "PreciseOutline", false));
+                restore.add(0, Mod.with(EWC, "SafeColor", 0xFFFF00FF));
+                restore.add(0, Mod.with(EWC, "FailedColor", 0xFFFF00FF));
+                restore.add(0, Mod.with(EWC, "Style", Mod.enumValue(STYLE, "OUTLINE")));
+                dev.testkit.compat.McCompat.setHudHidden(mc, true);
+                mc.options.fovEffectScale().set(0.0);
+                mc.options.bobView().set(false);
+                return null;
+            });
+            DocDungeonsCases.command(c, "tp @a " + CX + " 120 " + CZ);
+            c.ticks(20);
+            for (String block : new String[]{"minecraft:cauldron", "minecraft:oak_stairs[facing=east]",
+                    "minecraft:chest[facing=west]", "minecraft:anvil"}) {
+                String name = block.replace("minecraft:", "").replaceAll("\\[.*", "");
+                c.onClient(mc -> {
+                    Mod.set(EWC, "setPreciseOutline", true);
+                    Mod.set(EWC, "setStyle", Mod.enumValue(STYLE, "OUTLINE"));
+                    return null;
+                });
+                aimAtBlock(c, block, null, 40, name);
+                String outcome = c.onClient(mc -> (String) Mod.staticCall(EW, "lastOutcome"));
+                c.check(outcome.startsWith("drawn " + CX + ", 100, " + CZ), name + ": overlay not on the target: " + outcome);
+                List<String> want = c.onClient(mc -> {
+                    List<String> out = new ArrayList<>();
+                    mc.level.getBlockState(target).getShape(mc.level, target).forAllEdges((x1, y1, z1, x2, y2, z2) ->
+                            out.add(edgeKey(CX + x1, 100 + y1, CZ + z1, CX + x2, 100 + y2, CZ + z2)));
+                    java.util.Collections.sort(out);
+                    return out;
+                });
+                int before = c.onClient(mc -> (Integer) Mod.staticCall(BLOCK_OUTLINE, "draws"));
+                c.ticks(5);
+                int after = c.onClient(mc -> (Integer) Mod.staticCall(BLOCK_OUTLINE, "draws"));
+                float[] drawn = c.onClient(mc -> (float[]) Mod.staticCall(BLOCK_OUTLINE, "lastDrawnEdges"));
+                List<String> got = new ArrayList<>();
+                for (int i = 0; i < drawn.length; i += 6) {
+                    got.add(edgeKey(drawn[i], drawn[i + 1], drawn[i + 2], drawn[i + 3], drawn[i + 4], drawn[i + 5]));
+                }
+                java.util.Collections.sort(got);
+                c.check(after > before, name + ": Precise Outline ON drew no exact outline");
+                c.check(want.size() > 12, name + ": only " + want.size() + " shape edges, the test block is not complex");
+                c.check(got.equals(want), name + ": drawn edges are not the shape's (" + got.size() + " drawn, " + want.size() + " in the shape)");
+                BufferedImage on = shot(c, name + "-precise", "OUTLINE");
+                dev.testkit.harness.Report.screenshot(c.name() + "-" + name + "-precise", TAKEN.get(c.name() + "-" + name + "-precise-outline"));
+                shot(c, name + "-precise", "FILLED_OUTLINE");
+                dev.testkit.harness.Report.screenshot(c.name() + "-" + name + "-precise-filled",
+                        TAKEN.get(c.name() + "-" + name + "-precise-filled_outline"));
+                Cam cam = c.onClient(EtherwarpFaceCases::camera);
+                // every edge of the shape he can see is magenta on screen
+                int[] all = new int[2];
+                // for the cauldron, the edges only the exact shape has: under the bowl and off the block's corners
+                int[] legsOn = new int[2];
+                List<Vec3[]> legs = new ArrayList<>();
+                for (int i = 0; i < drawn.length; i += 6) {
+                    Vec3 a = new Vec3(drawn[i], drawn[i + 1], drawn[i + 2]);
+                    Vec3 b = new Vec3(drawn[i + 3], drawn[i + 4], drawn[i + 5]);
+                    lineSamples(c, cam, on, a, b, all);
+                    if (name.equals("cauldron") && Math.max(a.y, b.y) <= 100 + 3.0 / 16 + 1e-4
+                            && (inner(a.x - CX) && inner(b.x - CX) || inner(a.z - CZ) && inner(b.z - CZ))) {
+                        legs.add(new Vec3[]{a, b});
+                        lineSamples(c, cam, on, a, b, legsOn);
+                    }
+                }
+                c.note(name + " precise: " + got.size() + " edges, visible samples magenta " + frac(all));
+                if (all[1] < 20 || all[0] < 0.7 * all[1]) {
+                    bad.add(name + ": visible edges magenta " + frac(all));
+                }
+
+                c.onClient(mc -> {
+                    Mod.set(EWC, "setPreciseOutline", false);
+                    return null;
+                });
+                BufferedImage off = shot(c, name + "-plain", "OUTLINE");
+                dev.testkit.harness.Report.screenshot(c.name() + "-" + name + "-plain", TAKEN.get(c.name() + "-" + name + "-plain-outline"));
+                int offBefore = c.onClient(mc -> (Integer) Mod.staticCall(BLOCK_OUTLINE, "draws"));
+                c.ticks(5);
+                int offAfter = c.onClient(mc -> (Integer) Mod.staticCall(BLOCK_OUTLINE, "draws"));
+                c.check(offAfter == offBefore, name + ": Precise Outline OFF still drew the exact outline");
+                if (name.equals("cauldron")) {
+                    int[] legsOff = new int[2];
+                    for (Vec3[] leg : legs) {
+                        lineSamples(c, cam, off, leg[0], leg[1], legsOff);
+                    }
+                    c.note("cauldron leg edges: " + legs.size() + ", magenta ON " + frac(legsOn) + ", OFF " + frac(legsOff));
+                    c.check(legs.size() >= 4, "the cauldron has only " + legs.size() + " leg edges");
+                    c.check(legsOn[1] >= 8 && legsOn[0] >= 0.7 * legsOn[1], "cauldron legs not drawn with Precise Outline: " + frac(legsOn));
+                    c.check(legsOff[0] <= 0.3 * legsOff[1], "cauldron legs lit with Precise Outline OFF: " + frac(legsOff));
+                }
+            }
+
+            // Waypoint Routes: the same switch on a point that sits on a cauldron
+            nonRoute(c, target, restore);
+        } finally {
+            c.onClient(mc -> {
+                mc.options.keyShift.setDown(false);
+                dev.testkit.compat.McCompat.setHudHidden(mc, hideWas);
+                mc.options.fovEffectScale().set(fovEffectWas);
+                mc.options.bobView().set(bobWas);
+                return null;
+            });
+            for (AutoCloseable r : restore) {
+                r.close();
+            }
+            DocDungeonsCases.command(c, "fill 330 99 330 350 108 350 minecraft:air");
+            DocDungeonsCases.command(c, "clear @a");
+        }
+        c.check(bad.isEmpty(), "Precise Outline: " + bad);
+    }
+
+    private static final String BLOCK_OUTLINE = "util.BlockOutline";
+
+    private static void nonRoute(UiCase c, net.minecraft.core.BlockPos target, List<AutoCloseable> restore) throws Exception {
+        String routesCfg = "routes.WaypointRoutesConfig";
+        DocDungeonsCases.command(c, "setblock " + CX + " 100 " + CZ + " minecraft:cauldron");
+        c.onClient(mc -> {
+            Mod.set(EWC, "setEnabled", false);
+            Object route = Mod.staticCall("routes.RouteStore", "create", "k560 precise");
+            try {
+                String id = (String) route.getClass().getField("id").get(route);
+                @SuppressWarnings("unchecked")
+                List<Object> points = (List<Object>) route.getClass().getField("points").get(route);
+                points.add(Class.forName("com.killer560.hub.routes.Route$Point")
+                        .getConstructor(int.class, int.class, int.class, String.class)
+                        .newInstance(target.getX(), target.getY(), target.getZ(), ""));
+                restore.add(0, Mod.with(routesCfg, "Enabled", true));
+                restore.add(0, Mod.with(routesCfg, "PreciseOutline", false));
+                Object cfg = Mod.staticCall(routesCfg, "getInstance");
+                Mod.call(cfg, "setActiveRouteId", "*", id);
+                restore.add(0, () -> {
+                    Mod.call(cfg, "setActiveRouteId", "*", null);
+                    Mod.staticCall("routes.RouteStore", "delete", id);
+                });
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+            return null;
+        });
+        c.ticks(5);
+        int off = c.onClient(mc -> (Integer) Mod.staticCall(BLOCK_OUTLINE, "draws"));
+        c.ticks(5);
+        c.check(off == c.<Integer>onClient(mc -> (Integer) Mod.staticCall(BLOCK_OUTLINE, "draws")),
+                "Waypoint Routes drew an exact outline with its switch OFF");
+        c.onClient(mc -> {
+            Mod.set(routesCfg, "setPreciseOutline", true);
+            return null;
+        });
+        c.ticks(5);
+        int edges = c.onClient(mc -> ((float[]) Mod.staticCall(BLOCK_OUTLINE, "lastDrawnEdges")).length / 6);
+        c.check(c.<Integer>onClient(mc -> (Integer) Mod.staticCall(BLOCK_OUTLINE, "draws")) > off && edges > 12,
+                "Waypoint Routes Precise Outline did not trace the cauldron (" + edges + " edges)");
+        c.note("Waypoint Routes precise: " + edges + " edges drawn");
+    }
+
+    /** Strictly inside the block along one axis: not on its outer faces. */
+    private static boolean inner(double v) {
+        return v > 1e-4 && v < 1 - 1e-4;
+    }
+
+    /** An edge as text, either way round. */
+    private static String edgeKey(double x1, double y1, double z1, double x2, double y2, double z2) {
+        String a = String.format(Locale.ROOT, "%.3f,%.3f,%.3f", x1, y1, z1);
+        String b = String.format(Locale.ROOT, "%.3f,%.3f,%.3f", x2, y2, z2);
+        return a.compareTo(b) <= 0 ? a + " " + b : b + " " + a;
+    }
+
+    /** Puts {@code block} on the arena floor, crouches him on a step looking at it, and waits for the overlay's target. */
+    private static net.minecraft.world.phys.AABB aimAtBlock(UiCase c, String block, String above, int angle, String label) {
         DocDungeonsCases.command(c, "tp @a " + CX + " 120 " + CZ);
         c.ticks(2);
         DocDungeonsCases.command(c, "fill 330 99 330 350 99 350 minecraft:stone");
@@ -622,7 +799,6 @@ final class EtherwarpFaceCases {
         DocDungeonsCases.flightOff(c);
         DocDungeonsCases.command(c, String.format(Locale.ROOT, "tp @a %.4f 101 %.4f -90 30", px, pz));
         c.onClient(mc -> {
-            Mod.set(EWC, "setFullBlock", full);
             mc.player.getInventory().setSelectedSlot(0);
             mc.options.keyShift.setDown(true);
             return null;
@@ -630,10 +806,10 @@ final class EtherwarpFaceCases {
         DocDungeonsCases.await(c, label + ": crouching on the step", mc -> mc.player != null && mc.player.onGround()
                 && mc.player.isCrouching() && Math.abs(mc.player.getY() - 101) < 1e-6, 100);
         net.minecraft.core.BlockPos target = new net.minecraft.core.BlockPos(CX, 100, CZ);
-        // the box the overlay draws: the block's own shape bounds (or the full block), at the target
+        // the box the overlay draws: the block's own shape bounds, at the target
         net.minecraft.world.phys.AABB box = c.onClient(mc -> {
             var shape = mc.level.getBlockState(target).getShape(mc.level, target);
-            return full || shape.isEmpty() ? new net.minecraft.world.phys.AABB(target) : shape.bounds().move(target);
+            return shape.isEmpty() ? new net.minecraft.world.phys.AABB(target) : shape.bounds().move(target);
         });
         Vec3 aim = new Vec3((box.minX + box.maxX) / 2, Math.min(box.maxY - 0.02, box.minY + 0.5),
                 (box.minZ + box.maxZ) / 2);
@@ -656,6 +832,13 @@ final class EtherwarpFaceCases {
             c.ticks(1);
         }
         c.ticks(10); // a block entity's first frames
+        return box;
+    }
+
+    private static String nonFullView(UiCase c, String block, String above, int angle, String label,
+                                      boolean keep) throws Exception {
+        net.minecraft.world.phys.AABB box = aimAtBlock(c, block, above, angle, label);
+        net.minecraft.core.BlockPos target = new net.minecraft.core.BlockPos(CX, 100, CZ);
         String outcome = c.onClient(mc -> (String) Mod.staticCall(EW, "lastOutcome"));
         if (!outcome.startsWith("drawn " + CX + ", 100, " + CZ)) {
             return label + ": BAD overlay not on the target: " + outcome;
