@@ -2,8 +2,12 @@ package dev.testkit.gametest.menu;
 
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.compat.McCompat;
 
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -15,7 +19,10 @@ import java.util.List;
  * {@code Screen.getTooltipFromItem} with Shift forced up and down. Logic: Sharpness sword lists Smite and Bane of Arthropods,
  * never Knockback, never an ultimate, never a conflicting enchant (First Strike held: no Triple-Strike; Life Steal held: no Drain or
  * Mana Steal), below-max list only when asked. UI: OFF unchanged, hint only without Shift, section only with Shift, an unknown item
- * type, an enchanted book and a plain item get nothing.
+ * type, an enchanted book and a plain item get nothing. Without Shift nothing at all is added.
+ *
+ * <p>{@code 1210-missingench-hover} (mefix-1210): the owner's own item shapes, hovered in the real inventory through the container
+ * tooltip path with Enchant Colors, Item Quality and Price Tooltip on beside it. All of them must show on one tooltip, once each.
  */
 final class MissingEnch1118Cases {
 
@@ -28,6 +35,7 @@ final class MissingEnch1118Cases {
     static void register(Session s) {
         MenuSuite.test(s, "1118-missingench-logic", MissingEnch1118Cases::logic);
         MenuSuite.test(s, "1118-missingench-tooltip", MissingEnch1118Cases::tooltip);
+        MenuSuite.test(s, "1210-missingench-hover", MissingEnch1118Cases::hover);
     }
 
     private static String stack(String id, String enchants, String rarityLine) {
@@ -80,7 +88,7 @@ final class MissingEnch1118Cases {
     static void logic(Session c) throws Exception {
         c.onClient(mc -> Mod.staticCall(FEATURE, "loadNow")); // the tooltip path loads the data on a worker thread
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
-            cfg.set(CFG, "Enabled", true).set(CFG, "BelowMax", false).set(CFG, "Hint", true);
+            cfg.set(CFG, "Enabled", true).set(CFG, "BelowMax", false);
             ItemStack sword = give(c, stack("HYPERION", "sharpness:5,critical:5,ultimate_wise:5,first_strike:4,life_steal:3", "LEGENDARY DUNGEON SWORD"));
             List<String> t = tip(c, sword, true);
             String miss = section(t, "Missing Enchants");
@@ -114,19 +122,15 @@ final class MissingEnch1118Cases {
     static void tooltip(Session c) throws Exception {
         c.onClient(mc -> Mod.staticCall(FEATURE, "loadNow")); // the tooltip path loads the data on a worker thread
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
-            cfg.set(CFG, "Enabled", false).set(CFG, "BelowMax", false).set(CFG, "Hint", true);
+            cfg.set(CFG, "Enabled", false).set(CFG, "BelowMax", false);
             ItemStack sword = give(c, stack("HYPERION", "sharpness:5", "LEGENDARY DUNGEON SWORD"));
             List<String> off = tip(c, sword, true);
-            c.check(section(off, "Missing Enchants").isEmpty() && !off.contains("Shift: missing enchants"), "OFF changed the tooltip: " + off);
+            c.check(section(off, "Missing Enchants").isEmpty(), "OFF changed the tooltip: " + off);
             c.ctx().runOnClient(mc -> Mod.with(CFG, "Enabled", true));
             List<String> up = tip(c, sword, false);
-            c.check(up.contains("Shift: missing enchants"), "hint missing with Shift up: " + up);
-            c.check(section(up, "Missing Enchants").isEmpty(), "section shown with Shift up: " + up);
+            c.check(up.equals(off), "something was added with Shift up: " + up);
             List<String> down = tip(c, sword, true);
             c.check(!section(down, "Missing Enchants").isEmpty(), "section missing with Shift down: " + down);
-            c.check(!down.contains("Shift: missing enchants"), "hint shown with Shift down: " + down);
-            c.ctx().runOnClient(mc -> Mod.with(CFG, "Hint", false));
-            c.check(!tip(c, sword, false).contains("Shift: missing enchants"), "hint shown while its switch is off");
             c.check(down.size() > off.size() + 2, "section added no lines: " + down.size() + " vs " + off.size());
             // nothing for a book, an item type with no enchants, or a plain item
             ItemStack book = give(c, stack("ENCHANTED_BOOK", "sharpness:6", "RARE"));
@@ -135,9 +139,96 @@ final class MissingEnch1118Cases {
             c.check(section(tip(c, misc, true), "Missing Enchants").isEmpty(), "an unenchantable type got a section");
             ItemStack vanilla = give(c, "minecraft:stick");
             c.check(section(tip(c, vanilla, true), "Missing Enchants").isEmpty(), "a plain item got a section");
-            c.note("missingench tooltip: OFF " + off.size() + " lines, hint with Shift up, " + down.size() + " lines with Shift down");
+            c.note("missingench tooltip: OFF " + off.size() + " lines, the same with Shift up, " + down.size() + " lines with Shift down");
         } finally {
             Mod.setField(FEATURE, "shiftForTest", null);
+            ItemCases.clear(c, 0);
+        }
+    }
+
+    private static String part(String text, String color, String extra) {
+        return "{text:\"" + text + "\",color:\"" + color + "\",italic:false" + extra + "}";
+    }
+
+    private static String line(String... parts) {
+        return "{text:\"\",italic:false,extra:[" + String.join(",", parts) + "]}";
+    }
+
+    /** A helmet as Hypixel sends it (lore copied from the owner's session): enchant lines in lore, obfuscated marks round the rarity. */
+    private static String helmet(String id) {
+        return "minecraft:leather_helmet[custom_data={id:\"" + id + "\",baseStatBoostPercentage:48,item_tier:7,"
+                + "enchantments:{ultimate_refrigerate:1,growth:5,protection:5,rejuvenate:5}},lore=["
+                + line(part("Gear Score: ", "gray", ""), part("465", "light_purple", "")) + ","
+                + line(part("Health: ", "gray", ""), part("+75", "red", "")) + ",\"\","
+                + line(part("Refrigerate I", "light_purple", ",bold:true"), part(", ", "blue", ""), part("Growth V, Protection V", "blue", "")) + ","
+                + line(part("Rejuvenate V", "blue", "")) + ",\"\","
+                + line(part("a", "gold", ",bold:true,obfuscated:true"), part(" LEGENDARY DUNGEON HELMET ", "gold", ",bold:true"),
+                        part("a", "gold", ",bold:true,obfuscated:true")) + "]]";
+    }
+
+    /** What a hover over hotbar slot 0 shows in the open inventory. */
+    private static List<String> hovered(Session c, boolean shift) {
+        c.ctx().runOnClient(mc -> {
+            Mod.setField(FEATURE, "shiftForTest", shift);
+            PriceTooltipCases.shift(shift);
+        });
+        c.ctx().waitTicks(3);
+        return c.onClient(mc -> {
+            AbstractContainerScreen<?> scr = (AbstractContainerScreen<?>) McCompat.screen(mc);
+            @SuppressWarnings("unchecked")
+            List<Component> l = (List<Component>) Mod.call(scr, "getTooltipFromContainerItem", scr.getMenu().slots.get(36).getItem());
+            List<String> out = new ArrayList<>();
+            l.forEach(x -> out.add(x.getString()));
+            return out;
+        });
+    }
+
+    private static long count(List<String> tip, String start) {
+        return tip.stream().filter(t -> t.startsWith(start)).count();
+    }
+
+    static void hover(Session c) throws Exception {
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c); PriceTooltipCases.Fake fake = PriceTooltipCases.loadPrices(c, cfg)) {
+            cfg.set(CFG, "Enabled", true).set(CFG, "BelowMax", true);
+            cfg.set("enchantcolors.EnchantColorsConfig", "Enabled", true);
+            cfg.set("dungeonqol.DungeonQolConfig", "ItemQuality", true);
+            // no loadNow here: the game's own path loads the data on its first hover
+            for (String id : new String[]{"WITHER_GOGGLES", "HYPERION"}) {
+                ItemCases.clear(c, 0);
+                give(c, helmet(id));
+                c.ctx().runOnClient(mc -> McCompat.setScreen(mc, new InventoryScreen(mc.player)));
+                c.waitUntil("inventory open", mc -> McCompat.screen(mc) instanceof InventoryScreen, 40);
+                c.ctx().waitTicks(3);
+                double[] at = c.onClient(mc -> {
+                    AbstractContainerScreen<?> scr = (AbstractContainerScreen<?>) McCompat.screen(mc);
+                    Slot slot = scr.getMenu().slots.get(36);
+                    double scale = mc.getWindow().getScreenWidth() / (double) scr.width;
+                    return new double[]{((Integer) Mod.field(scr, "leftPos") + slot.x + 8) * scale,
+                            ((Integer) Mod.field(scr, "topPos") + slot.y + 8) * scale};
+                });
+                c.ctx().getInput().setCursorPos(at[0], at[1]);
+                c.ctx().waitTicks(10);
+                List<String> down = hovered(c, true);
+                c.note(id + " Shift held: " + down);
+                String miss = section(down, "Missing Enchants");
+                c.check(count(down, "Missing Enchants") == 1, id + ": Missing Enchants not shown exactly once with Shift held: " + down);
+                c.check(has(miss, "Aqua Affinity") && !has(miss, "Growth"), id + ": wrong enchants listed: " + miss);
+                c.check(count(down, "Below Max Level") == 1, id + ": no below-max list: " + down);
+                c.check(count(down, "Item Quality: ") == 1, id + ": Item Quality not shown exactly once beside Enchant Colors: " + down);
+                if (id.equals("HYPERION")) {
+                    c.check(count(down, "§eLowest BIN Price") == 1, "price lines not shown exactly once beside Enchant Colors: " + down);
+                }
+                c.ctx().takeScreenshot("1210-missingench-" + id.toLowerCase() + "-shift");
+                List<String> up = hovered(c, false);
+                c.check(up.stream().noneMatch(t -> t.toLowerCase().contains("missing enchants") || t.startsWith("Below Max Level")),
+                        id + ": Missing Enchants shows without Shift: " + up);
+                c.check(count(up, "Item Quality: ") == 1, id + ": Item Quality gone without Shift: " + up);
+                c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
+            }
+        } finally {
+            Mod.setField(FEATURE, "shiftForTest", null);
+            PriceTooltipCases.shift(null);
+            c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
             ItemCases.clear(c, 0);
         }
     }
