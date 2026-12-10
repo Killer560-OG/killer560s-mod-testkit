@@ -293,9 +293,13 @@ final class TabSpacingCases {
         boolean[] was = new boolean[switches.length];
         int[] window = HudEditorCases.windowSize(c);
         int oldGui = c.onClient(mc -> mc.options.guiScale().get());
+        Object hud = Mod.cfg("hud.HudConfig");
+        boolean oldAuto = c.onClient(mc -> (Boolean) Mod.call(hud, "isAutoScale"));
         List<String> bad = new ArrayList<>();
         try {
             c.onClient(mc -> {
+                // Auto Scale off, so each GUI scale really lays the menu out differently (4 stacks the narrow drawer)
+                Mod.call(hud, "setAutoScale", false);
                 for (int i = 0; i < switches.length; i++) {
                     Object cfg = Mod.cfg(switches[i][0]);
                     was[i] = (Boolean) Mod.call(cfg, switches[i][2]);
@@ -328,6 +332,7 @@ final class TabSpacingCases {
                 for (int i = 0; i < switches.length; i++) {
                     Mod.call(Mod.cfg(switches[i][0]), "set" + switches[i][1], was[i]);
                 }
+                Mod.call(hud, "setAutoScale", oldAuto);
                 mc.options.guiScale().set(oldGui);
                 return null;
             });
