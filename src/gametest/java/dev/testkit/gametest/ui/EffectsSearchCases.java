@@ -41,7 +41,7 @@ final class EffectsSearchCases {
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
             "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry",
             "1205-modules-activities", "1205-modules-autohooks", "1206-modules-libdungeon", "1206-modules-libitems",
-            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim", "1206-modules-libmovement", "1206-modules-mainmenu", "1206-modules-hiders", "1206-modules-libinventory", "1206-modules-libmarket", "1209-modules-cosmetics"};
+            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim", "1206-modules-libmovement", "1206-modules-mainmenu", "1206-modules-hiders", "1206-modules-libinventory", "1206-modules-libmarket", "1209-modules-cosmetics", "1206-modules-ap3"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -1200,6 +1200,60 @@ final class EffectsSearchCases {
         });
         c.check(r.startsWith("ok"), "a movement library hook does not answer as its feature does: " + r);
         c.note("libmovement: " + r);
+    }
+
+    /** 1206-modules-ap3 (mod modsplit-ap3-1206): AP3 and Freeze State are their own cheat module, loaded at AP3's old boot
+     *  place: present, the reads other features make through MoveHooks.ap3 and the path walker Auto Routes drives through
+     *  TrapWalk answer as the AP3 classes do, the phase reads moved to Floor7Tracker agree, its two cards, tooltips, blurbs
+     *  and command owner come from the module. SKIP on a jar without the module (legit, or before the split). */
+    static void modulesAp3(UiCase c) {
+        if (!Mod.has("ap3.Ap3Module") || !Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", "ap3"))) {
+            c.skipCase("the jar has no AP3 module (legit build, or before modsplit-ap3-1206)");
+            return;
+        }
+        String r = c.onClient(mc -> {
+            StringBuilder bad = new StringBuilder();
+            Object reads = Mod.field("pathfinding.MoveHooks", "ap3");
+            if (!reads.getClass().getName().contains("Ap3Module")) bad.append(" reads-not-module");
+            if (!Mod.field("pathfinding.TrapWalk", "impl").getClass().getName().contains("Ap3Module")) bad.append(" walker-not-module");
+            boolean frozen = Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3FreezeState", "isFrozen"));
+            boolean session = Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3Executor", "isSessionActive"));
+            boolean driving = session && (Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3Executor", "isDriving"))
+                    || Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3Executor", "isInputOverridden")));
+            if (!Mod.call(reads, "frozen").equals(frozen)) bad.append(" frozen");
+            if (!Mod.call(reads, "owns").equals(frozen || session)) bad.append(" owns");
+            if (!Mod.call(reads, "driving").equals(driving)) bad.append(" driving");
+            if (!Mod.call(reads, "holdsHand").equals(Mod.staticCall("ap3.Ap3Executor", "holdsHisHand"))) bad.append(" hand");
+            if (!String.valueOf(Mod.call(reads, "walkYaw")).equals(String.valueOf(Mod.staticCall("ap3.Ap3Executor", "frozenViewYaw")))) bad.append(" walkYaw");
+            if (!String.valueOf(Mod.call(reads, "freezeYaw")).equals(String.valueOf(Mod.staticCall("ap3.Ap3FreezeState", "viewYaw")))) bad.append(" freezeYaw");
+            if (mc.level != null) {
+                net.minecraft.core.BlockPos pos = mc.player != null ? mc.player.blockPosition().below() : new net.minecraft.core.BlockPos(0, 70, 0);
+                if (!Mod.call(reads, "keeps", mc.level, pos).equals(Mod.staticCall("ap3.Ap3RouteLean", "keeps", mc.level, pos))) bad.append(" keeps");
+            }
+            if (!String.valueOf(Mod.staticCall("pathfinding.TrapWalk", "phase")).equals(String.valueOf(Mod.staticCall("ap3.Ap3TrapWalk", "phase")))) bad.append(" phase");
+            if (!Boolean.TRUE.equals(Mod.staticCall("fastleap.Floor7Tracker", "inF7Boss"))
+                    && (!"UNKNOWN".equals(String.valueOf(Mod.staticCall("fastleap.Floor7Tracker", "currentPhase")))
+                    || !Mod.staticCall("fastleap.Floor7Tracker", "currentSectionNumber").equals(0))) bad.append(" phase-outside-boss");
+            if (!Mod.staticCall("autoroutes.RouteNode", "snapY", 70.1234).equals(Mod.staticCall("ap3.Ap3Node", "snapY", 70.1234))) bad.append(" snapY");
+            int cards = 0;
+            for (Object t : (List<?>) Mod.staticCall("modules.Modules", "cards", "Dungeons")) {
+                String n = t.getClass().getSimpleName();
+                if (n.equals("Ap3Tab") || n.equals("FreezeStateTab")) cards++;
+            }
+            int leaves = 0;
+            for (Object t : (List<?>) Mod.staticCall("gui.ModScreen", "allLeaves")) {
+                String n = t.getClass().getSimpleName();
+                if (n.equals("Ap3Tab") || n.equals("FreezeStateTab")) leaves++;
+            }
+            if (cards != 2 || leaves != 2) bad.append(" cards:").append(cards).append("/").append(leaves);
+            if (!String.valueOf(Mod.staticCall("modules.Modules", "tooltip", "ap3")).startsWith("Cheat build: walks a hand-placed")) bad.append(" tooltip-ap3");
+            if (!String.valueOf(Mod.staticCall("modules.Modules", "tooltip", "freeze state")).contains("Freezes your character")) bad.append(" tooltip-freeze");
+            if (!"Node chains through F7/M7 phases.".equals(Mod.staticCall("modules.Modules", "blurb", "Ap3Tab"))) bad.append(" blurb");
+            if (!"Ap3Tab".equals(Mod.staticCall("modules.Modules", "commandOwner", "ap3"))) bad.append(" command");
+            return bad.length() == 0 ? "ok ap3 module" : "BAD" + bad;
+        });
+        c.check(r.startsWith("ok"), "the AP3 module does not answer as AP3 did: " + r);
+        c.note("ap3: " + r);
     }
 
     /** 1206-modules-libsocial (mod libsocial-1206): the social library's hooks answer as their features do: the relay's
