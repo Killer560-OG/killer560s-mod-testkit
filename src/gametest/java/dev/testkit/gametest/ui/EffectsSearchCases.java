@@ -41,7 +41,7 @@ final class EffectsSearchCases {
     static final String[] CASES = {"1102-ui-hide-effects", "1102-ui-hide-effects-hud", "1102-ui-hide-effects-config",
             "1102-ui-search-queries", "1102-ui-search-commands", "1102-ui-search-readme", "1125-ui-search-switch-fresh", "1205-modules-registry",
             "1205-modules-activities", "1205-modules-autohooks", "1206-modules-libdungeon", "1206-modules-libitems",
-            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim", "1206-modules-libmovement", "1206-modules-mainmenu", "1206-modules-hiders", "1206-modules-libinventory", "1206-modules-libmarket", "1209-modules-cosmetics", "1206-modules-ap3"};
+            "1206-modules-libsocial", "1206-modules-libscanner", "1206-modules-cheat2", "1206-modules-sim", "1206-modules-libmovement", "1206-modules-mainmenu", "1206-modules-hiders", "1206-modules-libinventory", "1206-modules-libmarket", "1209-modules-cosmetics", "1206-modules-ap3", "1206-modules-blinkiw"};
 
     private static final String CFG = "hideeffects.HideEffectsConfig";
     private static final String FEAT = "hideeffects.HideEffectsFeature";
@@ -1168,7 +1168,7 @@ final class EffectsSearchCases {
         String r = c.onClient(mc -> {
             StringBuilder bad = new StringBuilder();
             for (String hook : List.of("ownsMovement", "driving", "clientTick", "refusedLandings", "tripJobWaiting", "plannerRan",
-                    "blocksChanged", "blinkHolding", "lastLeapMs", "startUseItem")) {
+                    "blocksChanged", "lastLeapMs", "startUseItem")) {
                 if (!Mod.field(h, hook).getClass().getName().contains("LegacyMovementHooks")) bad.append(" ").append(hook).append("-not-legacy");
             }
             boolean owns = Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3FreezeState", "isFrozen"))
@@ -1182,8 +1182,6 @@ final class EffectsSearchCases {
                     ((java.util.function.BooleanSupplier) Mod.field(h, "driving")).getAsBoolean())) bad.append(" sprint-driving");
             if (((java.util.function.LongSupplier) Mod.field(h, "clientTick")).getAsLong()
                     != (Long) Mod.staticCall("livemap.autoclear.ClearExecutor", "clientTick")) bad.append(" tick");
-            if (((java.util.function.BooleanSupplier) Mod.field(h, "blinkHolding")).getAsBoolean()
-                    != Boolean.TRUE.equals(Mod.staticCall("blink.BlinkFeature", "isHolding"))) bad.append(" blink");
             if (((java.util.function.LongSupplier) Mod.field(h, "lastLeapMs")).getAsLong()
                     != (Long) Mod.staticCall("fastleap.LeapManager", "lastLeapMs")) bad.append(" leap");
             if (!Mod.staticCall("pathfinding.EtherwarpHopper", "range").equals(Mod.staticCall("livemap.autoclear.TeleportUtils", "etherRange"))
@@ -1254,6 +1252,44 @@ final class EffectsSearchCases {
         });
         c.check(r.startsWith("ok"), "the AP3 module does not answer as AP3 did: " + r);
         c.note("ap3: " + r);
+    }
+
+    /** 1206-modules-blinkiw (mod modsplit-blinkiw-1206): Blink, Inventory Walk, Zero Ping Etherwarp and
+     *  Etherwarp Overlay register as modules: their hooks are set by the module (not legacy) and answer as the features do, and
+     *  their cards and tooltips (read from the module's menu.json) are served. SKIP on a jar without the cheat modules. */
+    static void modulesBlinkIw(UiCase c) {
+        if (!Mod.has("blink.BlinkModule")) {
+            c.skipCase("the jar has no Blink module (legit jar or before modsplit-blinkiw-1206)");
+            return;
+        }
+        final String h = "pathfinding.MoveHooks";
+        String r = c.onClient(mc -> {
+            StringBuilder bad = new StringBuilder();
+            for (String id : List.of("blink", "zpew", "etherwarpoverlay")) {
+                if (!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", id))) bad.append(" ").append(id).append("-absent");
+            }
+            for (String hook : List.of("blinkHolding", "invWalkHeld", "invWalkResync")) {
+                if (!Mod.field(h, hook).getClass().getName().contains("BlinkModule")) bad.append(" ").append(hook).append("-not-module");
+            }
+            if (!Mod.field("util.AutoHooks", "serverStill").getClass().getName().contains("BlinkModule")) bad.append(" serverStill-not-module");
+            if (((java.util.function.BooleanSupplier) Mod.field(h, "blinkHolding")).getAsBoolean()
+                    != Boolean.TRUE.equals(Mod.staticCall("blink.BlinkFeature", "isHolding"))) bad.append(" blink");
+            if (!Mod.field(h, "invWalkHeld").getClass().getName().contains("BlinkModule")
+                    || ((java.util.function.IntSupplier) Mod.field(h, "invWalkHeld")).getAsInt()
+                    != (Integer) Mod.staticCall("invwalk.InventoryWalkFeature", "heldNow")) bad.append(" held");
+            net.minecraft.world.phys.Vec3 a = new net.minecraft.world.phys.Vec3(0, 70, 0);
+            net.minecraft.world.phys.Vec3 b = new net.minecraft.world.phys.Vec3(1, 70, 0);
+            @SuppressWarnings("unchecked")
+            java.util.function.BiPredicate<Object, Object> resync = (java.util.function.BiPredicate<Object, Object>) Mod.field(h, "invWalkResync");
+            if (resync.test(a, b) != Boolean.TRUE.equals(Mod.staticCall("invwalk.InventoryWalkFeature", "isResync", a, b))) bad.append(" resync");
+            for (String[] t : new String[][]{{"Blink", "Hold Key"}, {"Inventory Walk", "Look Key"}, {"Etherwarp", "Multi Warps"},
+                    {"Etherwarp Overlay", "Safe Color"}}) {
+                if (Mod.staticCall("gui.SettingTooltips", "describe", t[0], t[1]) == null) bad.append(" no-tip:").append(t[1]);
+            }
+            return bad.length() == 0 ? "ok" : "BAD" + bad;
+        });
+        c.check(r.startsWith("ok"), "a Blink / Zero Ping Etherwarp module hook or tooltip is wrong: " + r);
+        c.note("blinkiw: " + r);
     }
 
     /** 1206-modules-libsocial (mod libsocial-1206): the social library's hooks answer as their features do: the relay's
