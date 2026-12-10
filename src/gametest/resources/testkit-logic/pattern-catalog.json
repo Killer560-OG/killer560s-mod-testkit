@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-10T14:29:34",
- "modSource": "lane-doorresend-1210",
- "modGitSha": "0cc3ed632b09d5be60c5e1a0e1ea095494bcbe3f",
+ "generatedAt": "2026-12-10T15:47:58",
+ "modSource": "lane-etherprecise-1210",
+ "modGitSha": "0e16d7692af678f5c6e8168025368c6e1c1a7f5f",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
