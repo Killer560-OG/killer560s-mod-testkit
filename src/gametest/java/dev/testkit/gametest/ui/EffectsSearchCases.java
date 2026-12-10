@@ -1206,7 +1206,7 @@ final class EffectsSearchCases {
      *  TrapWalk answer as the AP3 classes do, the phase reads moved to Floor7Tracker agree, its two cards, tooltips, blurbs
      *  and command owner come from the module. SKIP on a jar without the module (legit, or before the split). */
     static void modulesAp3(UiCase c) {
-        if (!Mod.has("ap3.Ap3Module") || !Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", "ap3"))) {
+        if (!Mod.isCheat() || !Mod.has("ap3.Ap3Module") || !Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", "ap3"))) {
             c.skipCase("the jar has no AP3 module (legit build, or before modsplit-ap3-1206)");
             return;
         }
@@ -1259,7 +1259,7 @@ final class EffectsSearchCases {
      *  Etherwarp Overlay register as modules: their hooks are set by the module (not legacy) and answer as the features do, and
      *  their cards and tooltips (read from the module's menu.json) are served. SKIP on a jar without the cheat modules. */
     static void modulesBlinkIw(UiCase c) {
-        if (!Mod.has("blink.BlinkModule")) {
+        if (!Mod.isCheat() || !Mod.has("blink.BlinkModule")) {
             c.skipCase("the jar has no Blink module (legit jar or before modsplit-blinkiw-1206)");
             return;
         }
