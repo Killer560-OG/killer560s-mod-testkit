@@ -61,6 +61,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, ModuleMiningForagingCases.NAME, ModuleMiningForagingCases::run);
         LogicCase.run(ctx, ModuleChatRestCases.NAME, ModuleChatRestCases::run);
         LogicCase.run(ctx, ModuleItemsCases.NAME2, ModuleItemsCases::run2);
+        LogicCase.run(ctx, SimHostCases.NAME, SimHostCases::run);
         ModuleAloneCases.run(ctx);
         SimModuleBootCases.run(ctx);
         CoreMenuCases.run(ctx);
