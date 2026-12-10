@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T22:51:50",
- "modSource": "lane-arrowalign-leave-leftmost-bottom-first",
- "modGitSha": "83f52b609a369e446533391870e710f934289d8c",
+ "generatedAt": "2026-12-09T23:02:16",
+ "modSource": "lane-remove-death-patterns-setting",
+ "modGitSha": "9082f3a621bf4739b9bbb5c53df3a1578e8c1d88",
  "modSourceDirty": false,
- "count": 1020,
+ "count": 1019,
  "byKind": {
   "dynamic": 12,
   "element": 63,
-  "field": 899,
+  "field": 898,
   "local": 46
  },
  "unresolved": 167,
@@ -3072,18 +3072,6 @@
    "flags": null,
    "kind": "field",
    "expr": "\"§.\""
-  },
-  {
-   "id": "deathpatterns.DeathPatterns#DEATH",
-   "cls": "deathpatterns.DeathPatterns",
-   "field": "DEATH",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/deathpatterns/DeathPatterns.java",
-   "line": 46,
-   "regex": "^\\s*☠ You (?:were )?(.{1,80}?)(?: and became a ghost)?\\.$",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"^\\\\s*☠ You (?:were )?(.{1,80}?)(?: and became a ghost)?\\\\.$\""
   },
   {
    "id": "diorite.DioriteGlassFeature#STORM_START_REGEX",
