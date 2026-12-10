@@ -360,6 +360,8 @@
 			"dev.testkit.gametest.SimNoWaitTimingTests$BlazeMissLowerTiming",
 			"dev.testkit.gametest.SimBlazeWalk1204Tests$Higher",
 			"dev.testkit.gametest.SimBlazeWalk1204Tests$Lower",
+			"dev.testkit.gametest.SimBlazeSure1206Tests$Higher",
+			"dev.testkit.gametest.SimBlazeSure1206Tests$Lower",
 			"dev.testkit.gametest.SimNoWaitTimingTests$CreeperBeamsTiming",
 			"dev.testkit.gametest.SimNoWaitTimingTests$TicTacToeTiming",
 			"dev.testkit.gametest.SimNoWaitTimingTests$WaterBoardChestTiming",
