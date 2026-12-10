@@ -147,6 +147,9 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
         if (NAME.equals(FACE)) {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "start"));
         } else {
+            // Out of reach at the start, so he gets there by Auto Clear's own trip: that is what it remembers as done.
+            moveAway(ctx, Vec3.atCenterOf(dBlock.above()), 5.0);
+            ctx.waitTicks(20);
             String room = behind;
             System.out.println("[" + NAME + "] standing in " + p.nameA + ", clearing " + room + " behind the door");
             ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "clearRoom",
@@ -207,22 +210,8 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
     /** A server teleport puts him 5 blocks further from the door while he waits for the key; then the key comes. */
     private void knockedBack(ClientGameTestContext ctx, Vec3 doorAt, boolean waiting) {
         Vec3 was = ctx.computeOnClient(mc -> mc.player.position());
-        Vec3 away = new Vec3(was.x - doorAt.x, 0, was.z - doorAt.z).normalize();
-        Vec3 to = was.add(away.scale(5.0));
         long mark = LogTap.mark();
-        AtomicReference<Boolean> moved = new AtomicReference<>();
-        ctx.runOnClient(mc -> {
-            var server = mc.getSingleplayerServer();
-            UUID me = mc.player.getUUID();
-            server.execute(() -> {
-                var sp = server.getPlayerList().getPlayer(me);
-                if (sp != null) {
-                    sp.teleportTo(to.x, to.y + 0.1, to.z);
-                }
-                moved.set(sp != null);
-            });
-        });
-        ctx.waitFor(mc -> moved.get() != null, 100);
+        moveAway(ctx, doorAt, 5.0);
         ctx.waitTicks(3);
         double far = ctx.computeOnClient(mc -> mc.player.position().distanceTo(was));
         ctx.waitTicks(10);
@@ -243,6 +232,25 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
         row(NAME, waiting && far > 2.0 && clicked && !stopped, String.format(java.util.Locale.US,
                 "waited at the door %s, moved %.1f blocks back (reported as a correction %s), stopped out of reach %s, "
                         + "door clicked after the key %s", waiting, far, corrected, stopped, clicked));
+    }
+
+    /** A server teleport {@code blocks} further from the door than he stands. */
+    private static void moveAway(ClientGameTestContext ctx, Vec3 doorAt, double blocks) {
+        Vec3 was = ctx.computeOnClient(mc -> mc.player.position());
+        Vec3 to = was.add(new Vec3(was.x - doorAt.x, 0, was.z - doorAt.z).normalize().scale(blocks));
+        AtomicReference<Boolean> moved = new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            UUID me = mc.player.getUUID();
+            server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(me);
+                if (sp != null) {
+                    sp.teleportTo(to.x, to.y + 0.1, to.z);
+                }
+                moved.set(sp != null);
+            });
+        });
+        ctx.waitFor(mc -> moved.get() != null, 100);
     }
 
     /** Makes the plan's room A the one on the other side of the door. */
