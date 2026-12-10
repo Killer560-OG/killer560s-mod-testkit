@@ -1,7 +1,6 @@
 package dev.testkit.gametest;
 
-import dev.testkit.gametest.mod.McCompat;
-import dev.testkit.gametest.mod.ModUnderTest;
+import dev.testkit.compat.McCompat;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
@@ -53,7 +52,7 @@ public class PerfHitches1210Tests implements FabricClientGameTest {
         boolean crypts = !Scenario.skip(CRYPTS);
         if (snap || crypts) {
             ctx.waitTicks(20);
-            if (SimKit.copyDir(ModUnderTest.instanceConfig(dev.testkit.harness.Machine.roomsConfigDir(),
+            if (SimKit.copyDir(ModUnderTest.instanceConfig(Machine.roomsConfigDir(),
                     "killer560smod-rooms"), "killer560smod-rooms", ".json") < 20 || Scenario.ensureRoomDatabase(ctx) == 0) {
                 Scenario.skipped(snap ? SNAP : CRYPTS, "needs real room captures and room database");
             } else {
