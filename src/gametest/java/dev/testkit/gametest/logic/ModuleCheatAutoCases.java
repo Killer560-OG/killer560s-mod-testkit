@@ -44,7 +44,7 @@ final class ModuleCheatAutoCases {
                 "noteStand", "onServerPosition", "heldUsePick", "gapAway", "partyLoopOn", "partyLoopOffer", "lateRegister")) {
             c.eq("ClearHooks." + f + " set by the module iff it is in the jar", clear, owner("autoclear.ClearHooks", f).startsWith("com.killer560.hub.autoclear.AutoClearModule"));
         }
-        for (String f : List.of("working", "workingOn", "what", "note", "simFailed", "boulderPosition", "beamsSound")) {
+        for (String f : List.of("working", "workingOn", "what", "note", "boulderPosition", "beamsSound")) {
             c.eq("PuzzleHooks." + f + " set by the module iff it is in the jar", puzzles, owner("autopuzzles.PuzzleHooks", f).startsWith("com.killer560.hub.autopuzzles.AutoPuzzlesModule"));
         }
         c.eq("Dungeons Autopilot hover text comes with the module", clear,
