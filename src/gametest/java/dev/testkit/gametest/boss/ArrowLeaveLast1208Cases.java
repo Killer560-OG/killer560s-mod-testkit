@@ -54,6 +54,9 @@ final class ArrowLeaveLast1208Cases {
 
     static void register(Session s) {
         if (!Mod.isCheat()) {
+            for (String n : new String[] {"1209-boss-arrowalign-leave-leftcolumn", "1209-boss-arrowalign-leave-bottomrow"}) {
+                s.test(n, c -> dev.testkit.gametest.Scenario.skipped(n, "legit jar (the Aura is cheat-only)"));
+            }
             return;
         }
         s.test("1208-boss-arrowalign-leavelast-multi-fast", c -> run(c, 7, true, 50, false, MULTI));
