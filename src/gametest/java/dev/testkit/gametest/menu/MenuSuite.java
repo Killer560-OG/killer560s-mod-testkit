@@ -304,6 +304,7 @@ public class MenuSuite implements FabricClientGameTest {
                     InvEquipment1130Cases.register(s);
                     // ---- 1121-menu-autotrap-cleared newtrap-1121: Auto Trap is Just Cleared only out of the box ----
                     AutoTrap1121MenuCases.register(s);
+                    ScoreAlerts1209MenuCases.register(s);   // 1209-menu-scorealerts-sections (scorealerts-1209)
                     Autopilot1126MenuCases.register(s);
                     HideLow1129MenuCases.register(s);   // 1129-menu-autopilot-hidelow (ac-hide-low-1129)
                     // ---- 1124-menu-gaps-colors-*: the missing color and line-width rows ----
