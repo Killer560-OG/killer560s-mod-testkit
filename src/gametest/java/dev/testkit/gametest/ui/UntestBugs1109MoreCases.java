@@ -195,7 +195,7 @@ final class UntestBugs1109MoreCases {
         }
     }
 
-    /** Etherwarp Overlay with Full Block Box OFF: a stair draws its real boxes (more than one), a full block one. */
+    /** Etherwarp Overlay with Precise Outline OFF: a stair draws its real boxes (more than one), a full block one. */
     @SuppressWarnings("unchecked")
     static void etherShape(UiCase c) throws Exception {
         List<Integer> counts = c.onClient(mc -> {
