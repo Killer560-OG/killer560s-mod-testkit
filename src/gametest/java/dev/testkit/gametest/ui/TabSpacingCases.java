@@ -383,9 +383,16 @@ final class TabSpacingCases {
             for (int i = 0; i < seq.size(); i++) {
                 String l = seq.get(i);
                 boolean trigger = l.contains("Trigger Bot");
-                boolean auraRow = l.startsWith("Aura ") || l.startsWith("Turn And Click") || l.startsWith("Leave Last");
+                boolean auraRow = l.startsWith("Aura ") || l.startsWith("Turn And Click");
                 if (aura >= 0 && ((trigger && i > aura) || (auraRow && i < aura))) {
                     out.add(at + "'" + l + "' is in the other mode's block");
+                }
+            }
+            // each mode has its own Leave Last Arrow
+            for (int from : new int[]{0, Math.max(0, aura)}) {
+                List<String> block = from == 0 ? seq.subList(0, Math.max(0, aura)) : seq.subList(from, seq.size());
+                if (block.stream().filter(l -> l.startsWith("Leave Last Arrow")).count() != 1) {
+                    out.add(at + "each block needs one 'Leave Last Arrow': " + seq);
                 }
             }
         }
