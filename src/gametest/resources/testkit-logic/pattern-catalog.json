@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-10T04:44:08",
- "modSource": "lane-mapcycler-midrun-1209",
- "modGitSha": "cfcc504d5e88c8b4a6f9628d90d2f9a423f33548",
+ "generatedAt": "2026-12-10T04:53:34",
+ "modSource": "lane-icepath-silverfish-1209",
+ "modGitSha": "ff39959d56bd9b85676803c0410d4a2d593a4c39",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
