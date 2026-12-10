@@ -18,6 +18,11 @@ final class ModuleCheatCardsCases {
     private ModuleCheatCardsCases() {
     }
 
+    /** Only a category some row names is a folder with subTabs. */
+    private static boolean named(String[][] rows, String category) {
+        return java.util.Arrays.stream(rows).anyMatch(row -> row[2].equals(category));
+    }
+
     static void run(LogicCase c) {
         // module id, module class, category, cards ("!" = cheat only)
         String[][] rows = {
@@ -50,8 +55,8 @@ final class ModuleCheatCardsCases {
         Map<String, List<String>> cards = new HashMap<>();
         for (Object t : (List<?>) Mod.staticCall("gui.tab.MenuCategories", "build")) {
             List<String> names = cards.computeIfAbsent(String.valueOf(Mod.field(t, "name")), k -> new ArrayList<>());
-            if (Mod.call(t, "subTabs") instanceof List<?> leaves) {
-                for (Object leaf : leaves) {
+            if (named(rows, String.valueOf(Mod.field(t, "name")))) {
+                for (Object leaf : (List<?>) Mod.call(t, "subTabs")) {
                     names.add(String.valueOf(Mod.field(leaf, "name")));
                 }
             }
