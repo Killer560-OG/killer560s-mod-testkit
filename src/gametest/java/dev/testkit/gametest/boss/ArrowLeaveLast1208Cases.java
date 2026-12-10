@@ -78,7 +78,7 @@ final class ArrowLeaveLast1208Cases {
         try (HxKit.Settings off = GrimTickCases.gateOff(c);
              HxKit.Settings on = new HxKit.Settings(c).with(AA, "SolverEnabled", true)
                      .with(AA, "PreventMisclicksEnabled", false).with(AA, "TriggerBotEnabled", trigger)
-                     .with(AA, "AuraEnabled", false).with(AA, "AuraRange", 5.0).with(AA, "AuraCooldownMs", cooldown)
+                     .with(AA, "AuraEnabled", false).with(AA, "AuraRange", 3.0).with(AA, "AuraCooldownMs", cooldown)
                      .with(AA, "AuraClicksPerTick", perTick).with(AA, "AuraSameTickTurn", sameTick)
                      .with(AA, "AuraLeaveLastArrow", true).with(AA, "AuraDisableWhileCrouching", false)) {
             c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
@@ -86,9 +86,12 @@ final class ArrowLeaveLast1208Cases {
             c.server().command("forceload add -3 72 3 82");
             c.server().sync(20);
             c.server().command("fill -1 119 72 3 119 82 stone");
+            // The owner's layouts fill the top row: stand one block up so every frame is inside the 3 block reach.
+            double standY = lay == MULTI ? 120.0 : 121.0;
+            c.server().command("fill -1 120 72 3 120 82 " + (lay == MULTI ? "air" : "stone"));
             c.server().command("fill -3 119 74 -3 125 80 stone");
-            c.hx().call("dungeon.tp", "x", -0.7, "y", 120.0, "z", 77.5, "yaw", 90f, "pitch", 0f);
-            c.waitUntil("standing by the wall", mc -> mc.player.onGround() && Math.abs(mc.player.getY() - 120.0) < 0.01
+            c.hx().call("dungeon.tp", "x", -0.7, "y", standY, "z", 77.5, "yaw", 90f, "pitch", 0f);
+            c.waitUntil("standing by the wall", mc -> mc.player.onGround() && Math.abs(mc.player.getY() - standY) < 0.01
                     && mc.level.getBlockState(new BlockPos(-3, 122, 77)).is(net.minecraft.world.level.block.Blocks.STONE), 200);
             c.hx().chat(TerminalAuraCases.GOLDOR);
             c.waitUntil("P3 S1 in the F7 boss", mc -> "P3".equals(String.valueOf(Mod.staticCall(TRACKER, "getPhase")))
@@ -118,7 +121,7 @@ final class ArrowLeaveLast1208Cases {
             c.check(startRot == wantStart, "held frame starts at rotation " + startRot + ", want " + wantStart);
             if (trigger) {
                 // Crosshair on the held frame: nothing but the Aura's rules may click it before S3.
-                c.hx().call("dungeon.tp", "x", -0.7, "y", 120.0, "z", 77.5, "yaw", 52f, "pitch", 41f);
+                c.hx().call("dungeon.tp", "x", -0.7, "y", standY, "z", 77.5, "yaw", 52f, "pitch", 41f);
                 c.ctx().waitTicks(5);
             }
             long since = c.hx().head();
