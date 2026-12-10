@@ -189,7 +189,9 @@ public class MenuSuite implements FabricClientGameTest {
                     Doc1101TermCases.register(s); // 1101-menu-term-*: doc-terms-1101
                     TermHumanCases.register(s); // 1027-menu-term-*: Stream Safe human cursor, Rubix repeats (autoterms-human-1027)
                     TermismHoverCases.register(s); // 1202-menu-termism-hover-*, -hold: Hover Terminals and Hold To Click in Termism (hoverterms-sim-1202)
+                    TermismSwitch1208Cases.register(s); // 1208-menu-termism-switch (termism-1208)
                     TermismStreamSafeCases.register(s); // 1102-menu-termism-ss-*: Stream Safe in Termism (termismss-1102)
+                    TermismRealDeal1208Cases.register(s); // 1208-menu-termism-real-deal-*: Termism deals the real boards (termismreal-1208)
                     ExperimentCases.register(s);
                     DungeonMenuCases.register(s);
                     InventoryCases.register(s);
@@ -204,6 +206,7 @@ public class MenuSuite implements FabricClientGameTest {
                     PvItems1128Cases.register(s); // 1128-logic-pv-item-looks (pv-item-textures-1128)
                     PvStyle1104Cases.register(s); // 1104-menu-pvstyle: the Profile Viewer's Styles (pvstyle-1104)
                     PvExact1124Cases.register(s); // 1124-menu-pvexact-*: each PV Style against its original (pv-styles-exact-1124)
+                    PvList1202Cases.register(s); // 1202-menu-pvlist-*: Bank row shapes, no stripe flicker (pvlist-1202)
                     PvPanorama1124Cases.register(s); // 1124-menu-pvexact-neupano: NEU Classic's panorama (pv-styles-exact-1124k)
                     HotmTree1118Cases.register(s); // 1118-menu-hotmtree: the HOTM perk tree (hotmtree-1118)
                     AnvilCases.register(s);
@@ -228,6 +231,7 @@ public class MenuSuite implements FabricClientGameTest {
                     LeapTickCases.register(s); // 1106-leaptick-*: tick timers over the leap menu
                     LeapHudCases.register(s); // 1108-leaphud-lag: Performance HUD over the leap menu
                     LeapBatchMenuCases.register(s); // 821-825: leap-menu batch 2026-10-11 (heads, map, delay, carried, freeze)
+                    LeapCoreMenuCases.register(s); // 1202-menu-leap-core: Show Who Is In Core (leapcore-1202)
                     LeapRunMemoryCases.register(s); // 829-834: how long class picks and pins last, 2026-10-12
                     LeapPartyChangeCases.register(s); // 1102-menu-leaporder-*: party change slots + own class, 2026-11-02
                     LeapOwnClass1118Cases.register(s); // 1118-menu-leaporder-ownclass-*: own class sticks until you leave the party
@@ -301,17 +305,18 @@ public class MenuSuite implements FabricClientGameTest {
                     InvEquipment1130Cases.register(s);
                     // ---- 1121-menu-autotrap-cleared newtrap-1121: Auto Trap is Just Cleared only out of the box ----
                     AutoTrap1121MenuCases.register(s);
+                    ScoreAlerts1209MenuCases.register(s);   // 1209-menu-scorealerts-sections (scorealerts-1209)
                     Autopilot1126MenuCases.register(s);
                     HideLow1129MenuCases.register(s);   // 1129-menu-autopilot-hidelow (ac-hide-low-1129)
                     // ---- 1124-menu-gaps-colors-*: the missing color and line-width rows ----
                     GapsColors1124Cases.register(s);
                     P4Style1129Cases.register(s);
+                    SolverPattern1209Cases.register(s);   // 1209-menu-solverpat-* (solverpattern-1209)
                     // ---- 1103-menu-tooltip-over-bar tooltipbar-1103: tooltips draw above the search bar ----
                     TooltipBar1103Cases.register(s);
                     // ---- 1104-menu-friends-* friendsfilter-1104: area drop-down and /pv on the friends list ----
                     Friends1104Cases.register(s);
                     BfScroll1130Cases.register(s);
-                    DeathPatternsCases.register(s);
                 });
     }
 }

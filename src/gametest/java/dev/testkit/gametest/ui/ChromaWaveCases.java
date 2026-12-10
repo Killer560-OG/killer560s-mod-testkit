@@ -239,6 +239,96 @@ final class ChromaWaveCases {
         return stack;
     }
 
+    // ------------------------------------------------------------------ 1204
+
+    /**
+     * enchantchroma-1204: killer560's Fabled Hyperion tooltip showed every enchant plain blue. Hypixel's lore on 26.3 is
+     * one component per run, the comma between enchants styled with the blue code ("Cleave VI" then ", " in blue), so
+     * the flattened line read "...§9, §9..." and the Enchant Colors line gate (which only allowed "§r, ") rejected the
+     * whole line. This builds his exact lore (ultimate first, 24 enchants, real levels) and checks each enchant's color.
+     */
+    static void hyperionLore(UiCase c) throws Exception {
+        Object cfg = Mod.cfg(ENCHANT_CFG);
+        boolean wasEnabled = (Boolean) Mod.call(cfg, "isEnabledRaw");
+        boolean wasChroma = (Boolean) Mod.call(cfg, "isPerfectChroma");
+        boolean wasTrueMax = (Boolean) Mod.call(cfg, "isTrueMaxDetection");
+        try {
+            String[][] e = {{"Bane of Arthropods", "7", "bane_of_arthropods"}, {"Cleave", "6", "cleave"},
+                    {"Critical", "6", "critical"}, {"Cubism", "5", "cubism"}, {"Ender Slayer", "6", "ender_slayer"},
+                    {"Execute", "6", "execute"}, {"Experience", "4", "experience"}, {"Fire Aspect", "3", "fire_aspect"},
+                    {"Gravity", "6", "gravity"}, {"Impaling", "5", "impaling"}, {"Knockback", "2", "knockback"},
+                    {"Lethality", "6", "lethality"}, {"Mana Steal", "3", "mana_steal"}, {"Pyroclasm", "6", "pyroclasm"},
+                    {"Scavenger", "5", "scavenger"}, {"Smite", "7", "smite"}, {"Smoldering", "2", "smoldering"},
+                    {"Tabasco", "3", "tabasco"}, {"Thunderlord", "7", "thunderlord"}, {"Titan Killer", "7", "titan_killer"},
+                    {"Triple-Strike", "5", "triple_strike"}, {"Vampirism", "6", "vampirism"}, {"Venomous", "7", "venomous"}};
+            String[] roman = {"", "I", "II", "III", "IV", "V", "VI", "VII"};
+            ItemStack stack = c.onClient(mc -> {
+                CompoundTag ench = new CompoundTag();
+                ench.putInt("ultimate_chimera", 5);
+                Style blue = Style.EMPTY.withColor(TextColor.fromRgb(0x5555FF)).withItalic(false);
+                net.minecraft.network.chat.MutableComponent line = Component.empty();
+                line.append(Component.literal("Chimera V").withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xFF55FF))
+                        .withBold(true).withItalic(false)));
+                for (String[] x : e) {
+                    ench.putInt(x[2], Integer.parseInt(x[1]));
+                    line.append(Component.literal(", ").withStyle(blue));
+                    line.append(Component.literal(x[0] + " " + roman[Integer.parseInt(x[1])]).withStyle(blue));
+                }
+                CompoundTag tag = new CompoundTag();
+                tag.putString("id", "HYPERION");
+                tag.put("enchantments", ench);
+                ItemStack st = new ItemStack(Items.IRON_SWORD);
+                st.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+                st.set(DataComponents.LORE, new ItemLore(List.of(line)));
+                return st;
+            });
+            Map<String, int[]> got = c.onClient(mc -> {
+                Mod.call(cfg, "setEnabled", true);
+                Mod.call(cfg, "setPerfectChroma", true);
+                Mod.call(cfg, "setTrueMaxDetection", true);
+                Mod.staticCall("enchantcolors.EnchantColorsFeature", "clearCache");
+                Object spec = Mod.staticCall("enchantcolors.EnchantColorsFeature", "perfectChroma");
+                TextColor chroma = (TextColor) Mod.call(spec, "textColor");
+                Map<String, int[]> out = new java.util.LinkedHashMap<>();
+                for (Component line : Screen.getTooltipFromItem(mc, stack)) {
+                    line.visit((Style st, String s) -> {
+                        for (String[] x : e) {
+                            if (s.startsWith(x[0] + " ") && st.getColor() != null) {
+                                out.put(x[0], new int[]{st.getColor() == chroma ? 1 : 0, st.getColor().getValue()});
+                            }
+                        }
+                        return Optional.empty();
+                    }, Style.EMPTY);
+                }
+                return out;
+            });
+            Map<String, int[]> tiers = c.onClient(mc -> (Map<String, int[]>) Mod.field("enchantcolors.EnchantColorsDefaults", "TIERS"));
+            int chromaN = 0;
+            for (String[] x : e) {
+                int[] t = tiers.get(x[0].toLowerCase(java.util.Locale.ROOT));
+                int[] g = got.get(x[0]);
+                if (t == null || g == null) {
+                    c.check(false, x[0] + ": missing tier or tooltip segment");
+                    continue;
+                }
+                boolean want = Integer.parseInt(x[1]) >= t[1];
+                chromaN += g[0];
+                c.check((g[0] == 1) == want, x[0] + " " + x[1] + ": chroma=" + (g[0] == 1) + " wanted " + want
+                        + " color " + Integer.toHexString(g[1]));
+            }
+            c.check(chromaN >= 10, "only " + chromaN + " enchants carry chroma");
+            c.note("enchants with chroma: " + chromaN + " of " + e.length);
+        } finally {
+            c.onClient(mc -> {
+                Mod.call(cfg, "setEnabled", wasEnabled);
+                Mod.call(cfg, "setPerfectChroma", wasChroma);
+                Mod.call(cfg, "setTrueMaxDetection", wasTrueMax);
+                Mod.staticCall("enchantcolors.EnchantColorsFeature", "clearCache");
+                return null;
+            });
+        }
+    }
+
     // ------------------------------------------------------------------ 974
 
     /**

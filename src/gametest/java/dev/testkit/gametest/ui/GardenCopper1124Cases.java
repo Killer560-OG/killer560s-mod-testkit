@@ -39,24 +39,24 @@ final class GardenCopper1124Cases {
                 "   §aPlot §7- §b4 §4§l§7 x2", "", "Purse: §63,572,551", "Bits: §b4,680", "", "Objective", "§eTalk to the Carpenter", "", "§ewww.hypixel.net");
         List<String> hisTab = List.of("Area: Garden", " Server: mini119M", " Gems: 140", " Blooming: in 20m ", " Garden Level: IX (96.7%)",
                 " Copper: 63", " Sowdust: 6,518", "Profile: Lemon ♲", " SB Level: [35] 80/100 XP", " Bank: 0");
-        check(c, "his report: Copper only in the indented tab line", hisSidebar, "Area: Garden", hisTab, "Copper: 63");
+        check(c, "his report: Copper only in the indented tab line", hisSidebar, "Area: Garden", hisTab, "Brass: 63");
         check(c, "his report: Sowdust only in the indented tab line", hisSidebar, "Area: Garden", hisTab, "Sowdust", "Sowdust: 6,518");
         // Hypixel's own Garden shape (color codes, red value) with the label behind a symbol and an abbreviated value
         String sym = " §7❖ §fCopper: §c1.2k";
-        check(c, "symbol before the label, 1.2k, tab says Garden", List.of("§7Purse: §6100", sym), "Area: Garden", null, "Copper: 1,200");
-        check(c, "plain line, tab says Hub (a stale island)", List.of("§fCopper: §c1,234"), "Area: Hub", null, "Copper: 1,234");
-        check(c, "line followed by a gain", List.of("§fCopper: §c2,000 §a(+5)"), "Area: Garden", null, "Copper: 2,000");
-        check(c, "sidebar has no Copper, an indented tab line does", List.of("§7Purse: §6100"), "Area: Garden", List.of("Area: Garden", " Copper: 3,456"), "Copper: 3,456");
-        check(c, "same, with the island reading Hub", List.of("§7Purse: §6100"), "Area: Hub", List.of("Area: Hub", " Copper: 3,456"), "Copper: 3,456");
-        check(c, "no Area line, the sidebar names the Garden", List.of("§7⏣ §aThe Garden", "§fCopper: §c77"), "Player", null, "Copper: 77");
-        check(c, "Area reads The Garden", List.of("§fCopper: §c88"), "Area: The Garden", null, "Copper: 88");
+        check(c, "symbol before the label, 1.2k, tab says Garden", List.of("§7Purse: §6100", sym), "Area: Garden", null, "Brass: 1,200");
+        check(c, "plain line, tab says Hub (a stale island)", List.of("§fCopper: §c1,234"), "Area: Hub", null, "Brass: 1,234");
+        check(c, "line followed by a gain", List.of("§fCopper: §c2,000 §a(+5)"), "Area: Garden", null, "Brass: 2,000");
+        check(c, "sidebar has no Copper, an indented tab line does", List.of("§7Purse: §6100"), "Area: Garden", List.of("Area: Garden", " Copper: 3,456"), "Brass: 3,456");
+        check(c, "same, with the island reading Hub", List.of("§7Purse: §6100"), "Area: Hub", List.of("Area: Hub", " Copper: 3,456"), "Brass: 3,456");
+        check(c, "no Area line, the sidebar names the Garden", List.of("§7⏣ §aThe Garden", "§fCopper: §c77"), "Player", null, "Brass: 77");
+        check(c, "Area reads The Garden", List.of("§fCopper: §c88"), "Area: The Garden", null, "Brass: 88");
         // the line drops for a moment in the same world: the last value stays while the island is the Garden
-        check(c, "line drops, still the Garden", List.of("§7Purse: §6100"), "Area: Garden", null, "Copper: 88");
+        check(c, "line drops, still the Garden", List.of("§7Purse: §6100"), "Area: Garden", null, "Brass: 88");
         // and nothing is carried out of the Garden
         check(c, "line drops, now the Hub", List.of("§7Purse: §6100"), "Area: Hub", null, "none");
         // the bug report keeps the last Garden-side line
         String report = c.onClient(mc -> (String) Mod.staticCall("scoreboard.ChunkedStat", "report"));
-        String copperLine = report.lines().filter(l -> l.startsWith("Copper")).findFirst().orElse("");
+        String copperLine = report.lines().filter(l -> l.startsWith("Brass")).findFirst().orElse("");
         c.note("readers: " + copperLine);
         c.check(copperLine.contains("last read '88'") && copperLine.contains("on island 'Garden'"),
                 "readers.txt's Copper line does not carry the last Garden-side read: " + copperLine);
@@ -103,7 +103,7 @@ final class GardenCopper1124Cases {
             }
         });
         c.note(label + " -> " + got);
-        c.check(want.equals(got), label + ": the Copper line reads '" + got + "', want '" + want + "'");
+        c.check(want.equals(got), label + ": the Brass line reads '" + got + "', want '" + want + "'");
     }
 
     private static void board(UiCase c, List<String> lines) {

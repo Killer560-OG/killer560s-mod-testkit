@@ -176,6 +176,11 @@ final class Friends1104Cases {
                     sent.add(cmd.command());
                 }
             };
+            c.onClient(mc -> { // a fresh install has the Profile Viewer switch OFF (pvlist-1202)
+                Mod.set("profileviewer.ProfileViewerConfig", "setEnabled", true);
+                Mod.staticCall("profileviewer.ProfileViewerFeature", "syncCommand");
+                return null;
+            });
             try {
                 clickGui(c, px, listY + 11);
                 c.ctx().waitTicks(6);

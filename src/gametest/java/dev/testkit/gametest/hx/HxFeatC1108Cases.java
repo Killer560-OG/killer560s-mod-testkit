@@ -20,6 +20,7 @@ final class HxFeatC1108Cases {
     private static final String RP_CFG = "reparty.RepartyConfig";
     private static final String WH = "splittimers.WatcherHelper";
     private static final String WH_CFG = "splittimers.WatcherHelperConfig";
+    private static final String BC_CFG = "bloodcamp.BloodCampConfig";
     private static final String TIDY = "chattidy.ChatTidy";
     private static final String DONE = "\u2714";
     private static final String FAIL = "\u2716";
@@ -35,6 +36,8 @@ final class HxFeatC1108Cases {
         s.test("1127-puzzlehud-blaze-alias", HxFeatC1108Cases::puzzleBlazeAlias);
         s.test("1126-puzzlehud-tabnames", HxFeatC1108Cases::puzzleTabNames);
         s.test("1201-puzzlehud-boss-hide", HxFeatC1108Cases::puzzleBossHide);
+        s.test("1208-puzzlehud-blaze-lastkill", c -> blazeLastKill(c, false));
+        s.test("1208-puzzlehud-blaze-who", c -> blazeLastKill(c, true));
         s.test("1108-reparty-run", HxFeatC1108Cases::repartyRun);
         s.test("1108-reparty-notleader", HxFeatC1108Cases::repartyNotLeader);
         s.test("1109-reparty-delay", HxFeatC1108Cases::repartyDelay);
@@ -42,6 +45,7 @@ final class HxFeatC1108Cases {
         s.test("1109-reparty-settings", HxFeatC1108Cases::repartySettings);
         s.test("1108-reparty-moving", HxFeatC1108Cases::repartyMoving);
         s.test("1108-watcher-helper", HxFeatC1108Cases::watcherHelper);
+        s.test("1208-watcher-predict-end", HxFeatC1108Cases::watcherPredictEnd);
     }
 
     // ---- Puzzle HUD ---------------------------------------------------------------------------------------------------
@@ -136,6 +140,60 @@ final class HxFeatC1108Cases {
             c.waitUntil("blaze done", mc -> rowOf(c, "Higher Blaze").contains(DONE), 80);
             c.check(rows(c).size() == 3 && header(c).equals("Puzzles 1/3"), "after solve: " + rows(c) + " " + header(c));
         } finally {
+            hub(c);
+        }
+    }
+
+    /**
+     * puzzlehud-1208: the last blaze dies while the tab list still reads open: the row finishes that tick (timer frozen), a stale
+     * open poll right after does not restart it, and with {@code who} the nearest player (here the test player, standing at the
+     * blaze) is named though Hypixel sends no solved line for this puzzle.
+     */
+    private static void blazeLastKill(Session c, boolean who) {
+        String solver = "puzzlesolvers.BlazeSolverFeature";
+        try (Settings set = new Settings(c).with(PUZZLE_CFG, "Enabled", true)) {
+            List<Map<String, String>> open = List.of(Map.of("name", "Higher Or Lower", "state", "§r§e" + OPEN));
+            dungeon(c, "puzzles", open);
+            c.waitUntil("blaze row open", mc -> ((List<?>) Mod.staticCall(PUZZLE, "rowsForTest")).size() == 1, 80);
+            c.check(rowOf(c, "Higher Or Lower").contains(OPEN), "row not open: " + rows(c));
+            c.ctx().waitTicks(25);
+            String name = c.onClient(mc -> {
+                var stand = new net.minecraft.world.entity.decoration.ArmorStand(mc.level, 0, 0, 0);
+                stand.setPos(mc.player.position());
+                stand.setId(987650);
+                mc.level.addEntity(stand);
+                Mod.setField(solver, "orderedBlazes", new java.util.ArrayList<>(List.of(stand)));
+                Mod.setField(solver, "settled", true);
+                Mod.setField(solver, "sawList", false);
+                Mod.setField(solver, "lastKillSent", false);
+                Mod.staticCall(solver, "checkLastKill");
+                Object stillOpen = Mod.field(solver, "lastKillSent");
+                stand.discard();
+                Mod.staticCall(solver, "checkLastKill");
+                Object sent = Mod.field(solver, "lastKillSent");
+                return stillOpen + "/" + sent + "/" + mc.player.getName().getString();
+            });
+            String[] parts = name.split("/");
+            c.check(parts[0].equals("false") && parts[1].equals("true"), "last-kill hook did not act: " + name);
+            String row = rowOf(c, "Higher Or Lower");
+            c.check(row.contains(DONE), "row not finished by the kill while the tab says open: " + rows(c));
+            c.check(!who || row.contains(parts[2]), "completer " + parts[2] + " not shown: " + row);
+            // A stale open tab poll right after the kill must not restart the clock.
+            dungeon(c, "puzzles", open);
+            c.ctx().waitTicks(30);
+            String later = rowOf(c, "Higher Or Lower");
+            c.check(later.contains(DONE) && later.equals(row), "stale open poll changed the row: " + row + " -> " + later);
+        } finally {
+            run(c, () -> {
+                Mod.setField("puzzlesolvers.BlazeSolverFeature", "orderedBlazes", new java.util.ArrayList<>());
+                Mod.setField("puzzlesolvers.BlazeSolverFeature", "settled", false);
+                Mod.setField("puzzlesolvers.BlazeSolverFeature", "sawList", false);
+                try {
+                    Mod.setField("puzzlesolvers.BlazeSolverFeature", "lastAlive", null);
+                } catch (AssertionError ignored) {
+                    // a jar without the completer name has no such field
+                }
+            });
             hub(c);
         }
     }
@@ -528,5 +586,48 @@ final class HxFeatC1108Cases {
                 return t != null && t.contains("Vroom");
             }, 60);
         }
+    }
+
+    /** Predict End Camp Time: a 15-mob F7 camp (bar reads fed per kill) re-estimated on every kill; it narrows to the real end. */
+    private static void watcherPredictEnd(Session c) {
+        dungeon(c);
+        long t0 = 2_000_000L;
+        long speak = 16_000L;
+        long[] kills = {18000, 20300, 22900, 25100, 27800, 30000, 32600, 35100, 37300, 40100, 42400, 44900, 47600, 50000, 52700};
+        long done = 53_900L;
+        try (Settings set = new Settings(c).with(BC_CFG, "Enabled", true).with(BC_CFG, "PredictEnd", true)) {
+            run(c, () -> {
+                Mod.staticCall(WH, "onLine", "Starting in 1 second.", t0 - 1000L);
+                Mod.staticCall(WH, "onLine", "[BOSS] The Watcher: Ah, you've finally arrived.", t0);
+            });
+            long door = ((Number) c.onClient(mc -> Mod.staticCall(WH, "predictForTest", -1, 15, t0 + 1000L))).longValue();
+            c.check(door > t0 + speak, "no estimate from the door line: " + door);
+            run(c, () -> Mod.staticCall(WH, "onLine", "[BOSS] The Watcher: Let's see how you can handle this.", t0 + speak));
+            long[] err = new long[kills.length + 1];
+            long first = ((Number) c.onClient(mc -> Mod.staticCall(WH, "predictForTest", 15, 15, t0 + speak))).longValue();
+            err[0] = Math.abs(first - (t0 + done));
+            String text0 = c.onClient(mc -> (String) Mod.staticCall(WH, "predictTextForTest", t0 + speak));
+            c.check(text0.startsWith("Camp Ends: ~") && text0.contains("est."), "first estimate text: " + text0);
+            for (int i = 0; i < kills.length; i++) {
+                int left = 14 - i;
+                long now = t0 + kills[i];
+                long est = ((Number) c.onClient(mc -> Mod.staticCall(WH, "predictForTest", left, 15, now))).longValue();
+                err[i + 1] = Math.abs(est - (t0 + done));
+                if (i == 9) {
+                    String txt = c.onClient(mc -> (String) Mod.staticCall(WH, "predictTextForTest", now));
+                    c.check(txt.contains("est."), "mid-camp text: " + txt);
+                }
+            }
+            c.check(err[0] > 0, "the first estimate was exactly the end (nothing predicted): " + err[0]);
+            long late = Math.max(err[11], Math.max(err[12], err[13]));
+            c.check(late < err[0] || err[0] < 4000L, "the estimate did not tighten: first error " + err[0] + " ms, last kills " + late + " ms");
+            c.check(err[kills.length] <= 3000L, "estimate after the last kill is " + err[kills.length] + " ms from the real end");
+            c.check(err[3] <= 12_000L, "estimate after kill 3 is " + err[3] + " ms off");
+            run(c, () -> Mod.staticCall(WH, "onLine", "[BOSS] The Watcher: You have proven yourself. You may pass.", t0 + done));
+            String after = c.onClient(mc -> (String) Mod.staticCall(WH, "predictTextForTest", t0 + done));
+            c.check(after.isEmpty(), "prediction still shown after the camp ended: " + after);
+        }
+        // OFF (default): the HUD is not enabled in settings.
+        c.check(!((Boolean) c.onClient(mc -> Mod.call(Mod.cfg(BC_CFG), "isPredictEnd"))), "Predict End Camp Time is on by default");
     }
 }

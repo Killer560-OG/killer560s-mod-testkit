@@ -183,6 +183,46 @@ final class SimS3Verify1201 {
         SimBossTests.expect(f, "two charges ended (start pair, terminal pair) " + banks, banks.size() >= 2, true);
         SimBossTests.expect(f, "the terminal pair's charge ended before a full bank (terminal done first) " + banks, banks.size() >= 2 && banks.get(banks.size() - 1) < 20, true);
         SimBossTests.expect(f, "ticks held by shot pauses over the whole run (a 1 s pause is 20) " + held, held <= 16, true);
+        // The bank under 20 must come from the terminal, not from a cap: the node asked for the Charge Ticks setting (20), the
+        // first pair banked all of it, and the terminal pair's charge ended on the terminal's own tick with the release firing that bank.
+        List<String> log = LogTap.since(mark);
+        int start = -1, done = -1, end = -1, want = -1, banksAfterDone = 0, asked = -1, fired = -1;
+        java.util.regex.Pattern started = java.util.regex.Pattern.compile("blinkcharge #\\d+: charge started - banking (\\d+) tick\\(s\\) \\(the Charge Ticks setting\\)");
+        for (int i = 0; i < log.size(); i++) {
+            java.util.regex.Matcher m = started.matcher(log.get(i));
+            if (m.find()) {
+                start = i;
+                want = Integer.parseInt(m.group(1));
+            }
+        }
+        java.util.regex.Pattern ask = java.util.regex.Pattern.compile("blinkrelease #\\d+: release asked for everything - (\\d+) banked");
+        java.util.regex.Pattern shot = java.util.regex.Pattern.compile("blinkrelease #\\d+: fired (\\d+) tick");
+        for (int i = Math.max(start, 0); i < log.size(); i++) {
+            String l = log.get(i);
+            java.util.regex.Matcher a = ask.matcher(l), s = shot.matcher(l);
+            if (done < 0 && l.contains("[CHAT]") && l.contains("activated a terminal!")) {
+                done = i;
+            } else if (end < 0 && charged.matcher(l).find()) {
+                end = i;
+            } else if (done >= 0 && end < 0 && l.contains("blinkcharge #") && l.contains(": bank ")) {
+                banksAfterDone++;
+            } else if (end >= 0 && asked < 0 && a.find()) {
+                asked = Integer.parseInt(a.group(1));
+            } else if (end >= 0 && fired < 0 && s.find()) {
+                fired = Integer.parseInt(s.group(1));
+            }
+        }
+        int cfgTicks = (Integer) ctx.computeOnClient(mc -> dev.testkit.gametest.mod.Mod.get("blink.BlinkConfig", "getChargeTicks"));
+        int last = banks.isEmpty() ? -1 : banks.get(banks.size() - 1);
+        System.out.println("[" + NAME + "] terminal-release: Charge Ticks " + cfgTicks + ", node asked " + want + ", log lines start " + start
+                + " terminal done " + done + " charged " + end + ", bank lines after the terminal " + banksAfterDone + ", release asked " + asked + " fired " + fired);
+        SimBossTests.expect(f, "Charge Ticks is 20 and the terminal charge asked for it (asked " + want + ", setting " + cfgTicks + ")", want == 20 && cfgTicks == 20, true);
+        SimBossTests.expect(f, "a charge with no terminal done banks the whole Charge Ticks (no lower cap) " + banks, banks.contains(20), true);
+        SimBossTests.expect(f, "the terminal was done while the charge ran, before it ended (lines " + start + " < " + done + " < " + end + ")",
+                start >= 0 && start < done && done < end, true);
+        SimBossTests.expect(f, "the charge ended within a tick of the terminal (bank lines after it: " + banksAfterDone + ")", banksAfterDone <= 1, true);
+        SimBossTests.expect(f, "the release behind the terminal fired that bank (bank " + last + ", asked " + asked + ", fired " + fired + ")",
+                last > 0 && asked == last && fired == last, true);
     }
 
     static final String HISNOW = "1202-sim-s3-hisnow", HISPAIR = "1202-sim-s3-hispair", HISOFF = "1202-sim-s3-hisnow-off", WALLPAUSE = "1204-sim-s3-wallpause"; // -off: the same route with Blink off (control)

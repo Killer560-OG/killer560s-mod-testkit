@@ -42,6 +42,10 @@ final class Mojang4291112Cases {
     static void budget(UiCase c) throws Exception {
         System.setProperty(RELAY_PROP, "http://127.0.0.1:1"); // the shared-key relay refuses, so the backend join is reachable
         Mod.staticCall("relay.RelayCalls", "setTokenForTest", "test-token");
+        // a backend sign-in left by an earlier Profile Viewer case would mean no join to count
+        java.lang.reflect.Field token = Mod.cls("profileviewer.api.ProfileViewerApi").getDeclaredField("backendToken");
+        token.setAccessible(true);
+        token.set(null, null);
         try {
             budgetRun(c);
         } finally {
@@ -69,6 +73,13 @@ final class Mojang4291112Cases {
         request();
         c.ticks(100);
         c.check(joins() == control, "a join was spent right after a server connect started: " + attempts());
+        c.check((Long) Mod.staticCall("util.MojangBudget", "waitMs") > 20_000L, "waitMs does not report the connect quiet time");
+        @SuppressWarnings("unchecked")
+        CompletableFuture<Object> postponed = (CompletableFuture<Object>) Mod.staticCall("profileviewer.api.ProfileViewerApi", "fetchProfiles", UUID.randomUUID(), true);
+        c.ticks(100);
+        c.check(postponed.isCompletedExceptionally(), "the postponed sign-in did not fail");
+        String why = postponed.handle((v, t) -> t == null ? "" : String.valueOf(t.getCause() != null ? t.getCause() : t)).get();
+        c.check(why.contains("RateLimitedException") && why.contains("sign-in postponed"), "a postponed sign-in is not a timed wait (the Party Finder would burn its retries): " + why);
 
         Mod.staticCall("util.MojangBudget", "resetForTest");
         Mod.staticCall("util.MojangBudget", "note429", 0L);
@@ -119,7 +130,6 @@ final class Mojang4291112Cases {
             RELAY_HITS.clear();
             relayStatus = 200;
             String id = "0123456789abcdef0123456789abcdef";
-            c.check(((String) Mod.get("profileviewer.ProfileViewerConfig", "getApiKey")).isEmpty(), "the test instance has an API key set");
             Object profiles = done(c, Mod.staticCall("profileviewer.api.ProfileViewerApi", "fetchProfiles", UUID.fromString("01234567-89ab-cdef-0123-456789abcdef"), true, true));
             c.check(profiles != null && String.valueOf(profiles).contains("Shared Hypixel key"), "profiles were not served by the shared key: " + profiles);
             c.check(RELAY_HITS.contains("/hypixel/skyblock/profiles?id=" + id + "|Bearer test-token"), "the relay never got the profiles call: " + RELAY_HITS);

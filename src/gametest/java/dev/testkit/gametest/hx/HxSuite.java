@@ -159,6 +159,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPortalHeld1130Cases.register(s);
                     HxScoreBoss1130Cases.register(s);
                     HxKeySphere1121Cases.register(s);
+                    HxDoorKeyTracer1209Cases.register(s);
                     HxZFight1104Cases.register(s);
                     // My Lyrics In F5 on screen, real Spotify, as the player and as Play As Mob (1103-f5-lyric-pixels, mod f5lyrics2-1103).
                     HxF5LyricPixels1103Cases.register(s);
@@ -204,6 +205,7 @@ public class HxSuite implements FabricClientGameTest {
                     s.register20(HxChestBot1104Cases::register);
                     // Water Board reward chest click with his use / scroll / dig / teleport in its ticks (1115-same-waterchest-*, mod acslow3-1115).
                     HxWaterChest1115Cases.register(s);
+                    HxQuizPress1129Cases.register(s);
                     // Auto Water Board lever clicks (the board recovery sends many) with his use / swap / attack in their ticks (1129-same-waterlever-*, mod waterboard-fail-1129).
                     HxWaterLever1129Cases.register(s);
                     // Auto Restart Failed Puzzles: the draft swap and use with his use / dig / teleport / scroll in their ticks (1127-same-puzzlerestart-*, mod blazefail-restart-1127pm).
@@ -284,8 +286,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxFeatG1109Cases.register(s);
                     // mod staging-coopsim: the co-op sim's guest channels stay shut on a Hypixel-labeled server.
                     HxCoop1109Cases.register(s);
-                    // mod nobosspearl-1110: Block Ender Pearls In Boss.
-                    HxNoBossPearl1110Cases.register(s);
+                    // mod rmpearl-1209: the removed Block Ender Pearls In Boss.
+                    HxNoBossPearl1209Cases.register(s);
                     s.register20(HxGlaciteCommA1114Cases::register);
                     HxNoLocraw1115Cases.register(s);
                     HxMapCycler1118Cases.register(s);

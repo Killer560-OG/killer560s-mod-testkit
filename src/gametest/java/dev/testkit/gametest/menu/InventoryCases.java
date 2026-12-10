@@ -56,6 +56,7 @@ final class InventoryCases {
         InvSort1103Cases.register(s);
         InvSortSacks1113Cases.register(s);
         InvSortGfs1116Cases.register(s);
+        InvSortGfs1202Cases.register(s);
         InvSortDump1104Cases.register(s);
         InvLoadout1104Cases.register(s);
         InvSortLook1117Cases.register(s);
@@ -610,7 +611,7 @@ final class InventoryCases {
         try {
             MenuKit.show(c, MenuKit.menu("menus.ender-chest-1"));
             MenuKit.awaitScreen(c, "Ender Chest (1/9)", 100);
-            String key = c.onClient(mc -> Mod.staticCall("storageoverlay.StorageOverlayFeature", "accountProfilePrefix") + "|enderchest_1");
+            String key = c.onClient(mc -> Mod.staticCall(Mod.storagePages(), "accountProfilePrefix") + "|enderchest_1");
             c.waitUntil("the storage cache to hold " + key, mc ->
                     (Boolean) Mod.call(Mod.staticCall("storageoverlay.StorageOverlayCache", "getInstance"), "hasContents", key), 100);
             String first = c.onClient(mc -> {

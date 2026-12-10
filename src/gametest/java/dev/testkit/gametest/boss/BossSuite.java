@@ -42,6 +42,7 @@ public class BossSuite implements FabricClientGameTest {
                     // Per-trigger-bot delays (786-788, 799, branch nt-trigger-delays), own block.
                     BossTriggerDelayCases.register(s);
                     ArrowDevP3Only1124Cases.register(s);
+                    ArrowLeaveLast1208Cases.register(s);
                     // Frame-to-tick clicks proven clean on GrimAC (831-835, branch nt-grim-post), own block.
                     GrimTickCases.register(s);
                     // Lever Aura CPS (846, branch nt-aura-2), own block.
@@ -103,6 +104,7 @@ public class BossSuite implements FabricClientGameTest {
                     LeverReach1130Cases.register(s); // leverreach-1130
                     TermCloseCases.register(s); // mod lines wait out a terminal opening (1111-termclose-*, termclose-1111)
                     MelodyProgressNow1124Cases.register(s); // melodyprogress-now-1124 / melodycustom-1124
+                    InvSortGfs1202GrimCases.register(s); // Inventory Sorter /gfs same-tick Grim cases (1202-invsort-gfs-same-*, invsort-gfs-1202)
                 });
     }
 }

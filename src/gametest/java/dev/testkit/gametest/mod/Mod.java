@@ -61,6 +61,12 @@ public final class Mod {
         }
     }
 
+    /** The class with the storage page readers ({@code accountProfilePrefix}, {@code storageKeyForTitle}): the inventory
+     *  library's StoragePages since mod libinv-1206, the Storage Overlay feature before. */
+    public static String storagePages() {
+        return has("storageoverlay.StoragePages") ? "storageoverlay.StoragePages" : "storageoverlay.StorageOverlayFeature";
+    }
+
     /** Whether a class exists (e.g. a feature only some builds have). Never throws. */
     public static boolean has(String name) {
         try {
@@ -246,7 +252,7 @@ public final class Mod {
 
     // ---- internals --------------------------------------------------------------------------------------------
 
-    private static Object staticField(String className, String field) {
+    public static Object staticField(String className, String field) {
         try {
             return findField(cls(className), field).get(null);
         } catch (IllegalAccessException e) {

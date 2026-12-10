@@ -25,7 +25,7 @@ final class MapClick1118Cases {
                 + (Integer) Mod.staticCall("livemap.MapPainter", "cellSize", gx) / 2.0;
         double uz = (Integer) Mod.staticCall("livemap.MapPainter", "cellPos", gz)
                 + (Integer) Mod.staticCall("livemap.MapPainter", "cellSize", gz) / 2.0;
-        return (Integer) Mod.staticCall(LM, "mapCellAt", ux, uz);
+        return (Integer) Mod.staticCall(Mod.has("livemap.LiveMapHudElement") ? "livemap.InteractiveMapFeature" : LM, "mapCellAt", ux, uz);
     }
 
     private static int group(int cell) {

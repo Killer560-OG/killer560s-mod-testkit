@@ -49,7 +49,7 @@ import java.util.function.LongConsumer;
  *   <li>40 sim-keybinds-text: no "Dungeon Sim only" line.</li>
  *   <li>41 performance-hud-colors: five colors, drawn and saved.</li>
  *   <li>42 chat-hider-ban: Hide Ban Announcements hides the Watchdog lines and nothing a player says.</li>
- *   <li>43 party-commands-defaults: every command on, Guild and All Chat off.</li>
+ *   <li>43 party-commands-defaults: every command and every channel on (since 2026-12-02), the switch off.</li>
  *   <li>44 inventory-theme-settings: the rearranged tab, Default follows the menu, Customize, the old preset carried over.</li>
  *   <li>46 ribbon-in-cosmetics: no Ribbon Trail card; its settings are a Player Cosmetics section.</li>
  * </ul>
@@ -295,7 +295,7 @@ final class Doc1018MenuHudCases {
                 return null;
             });
             // ---- the rows ----
-            for (String[] t : new String[][]{{"CroesusTab", "Croesus"}, {"ExperimentsTab", "Experiments"}, {"LeapMenuTab", "Leap Menu"}}) {
+            for (String[] t : new String[][]{{"CroesusTab", "Croesus"}, {"ProfitTrackerTab", "Profit Tracker"}, {"LeapMenuTab", "Leap Menu"}}) {
                 List<String> l = labels(c, t[0]);
                 int themeRows = 0;
                 for (String s : l) {
@@ -1430,8 +1430,7 @@ final class Doc1018MenuHudCases {
             for (Object ch : Mod.cls(cfgCls + "$Channel").getEnumConstants()) {
                 String n = ((Enum<?>) ch).name();
                 boolean on = (Boolean) Mod.call(cfg, "isChannelOn", ch);
-                boolean want = !(n.equals("GUILD") || n.equals("ALL"));
-                c.check(on == want, "the " + n + " channel starts " + (on ? "ON" : "OFF") + ", want " + (want ? "ON" : "OFF"));
+                c.check(on, "the " + n + " channel starts OFF");
             }
             boolean master = (Boolean) Mod.call(cfg, "isEnabledRaw");
             c.check(!master, "the Party Commands switch itself starts ON");
@@ -1442,6 +1441,96 @@ final class Doc1018MenuHudCases {
                 return null;
             });
         }
+    }
+
+    /** smalllist-1202: Chest Value has two Edit HUD boxes, "chest_value_panel" (chests) and "chest_value_storage" (Ender Chest / Backpack pages). Dragging one moves only it, the storage box starts at the chests one's saved spot, and both survive a reload. */
+    static void chestValuePositions(UiCase c) throws Exception {
+        Object reg = Mod.cls("hud.HudElementRegistry");
+        Object cfg = c.onClient(mc -> Mod.staticCall("hud.HudConfig", "getInstance"));
+        Object chests = c.onClient(mc -> Mod.staticCall("hud.HudElementRegistry", "byId", "chest_value_panel"));
+        Object storage = c.onClient(mc -> Mod.staticCall("hud.HudElementRegistry", "byId", "chest_value_storage"));
+        c.check(chests != null && storage != null && reg != null, "Chest Value does not have both Edit HUD boxes: " + chests + " / " + storage);
+        int[] was1 = c.onClient(mc -> (int[]) Mod.call(cfg, "savedPosition", "chest_value_panel"));
+        int[] was2 = c.onClient(mc -> (int[]) Mod.call(cfg, "savedPosition", "chest_value_storage"));
+        try {
+            c.onClient(mc -> {
+                Mod.call(cfg, "clearPosition", "chest_value_storage");
+                Mod.call(cfg, "setPosition", "chest_value_panel", 40, 50);
+                return null;
+            });
+            int[] a = c.onClient(mc -> (int[]) Mod.staticCall("hud.HudElementRegistry", "resolvePosition", storage));
+            int[] a0 = c.onClient(mc -> (int[]) Mod.staticCall("hud.HudElementRegistry", "resolvePosition", chests));
+            c.check(a[0] == a0[0] && a[1] == a0[1], "the storage box did not start at the chests box's spot: " + java.util.Arrays.toString(a) + " vs " + java.util.Arrays.toString(a0));
+            c.onClient(mc -> {
+                Mod.call(cfg, "setPosition", "chest_value_storage", 200, 120);
+                Mod.call(cfg, "save");
+                Mod.staticCall("hud.HudConfig", "load");
+                return null;
+            });
+            int[] chestsNow = c.onClient(mc -> (int[]) Mod.staticCall("hud.HudElementRegistry", "resolvePosition", chests));
+            int[] storageNow = c.onClient(mc -> (int[]) Mod.staticCall("hud.HudElementRegistry", "resolvePosition", storage));
+            c.check(chestsNow[0] == a0[0] && chestsNow[1] == a0[1], "dragging the storage box moved the chests box: " + java.util.Arrays.toString(chestsNow));
+            // Auto Scale draws a saved spot scaled to the window, so the saved numbers are what must survive
+            int[] kept = c.onClient(mc -> (int[]) Mod.call(Mod.staticCall("hud.HudConfig", "getInstance"), "savedPosition", "chest_value_storage"));
+            c.check(kept != null && kept[0] == 200 && kept[1] == 120 && !java.util.Arrays.equals(storageNow, chestsNow),
+                    "the storage box did not keep its own spot after a reload: saved " + java.util.Arrays.toString(kept) + ", drawn " + java.util.Arrays.toString(storageNow));
+        } finally {
+            Object now = c.onClient(mc -> Mod.staticCall("hud.HudConfig", "getInstance"));
+            c.onClient(mc -> {
+                if (was1 == null) Mod.call(now, "clearPosition", "chest_value_panel"); else Mod.call(now, "setPosition", "chest_value_panel", was1[0], was1[1]);
+                if (was2 == null) Mod.call(now, "clearPosition", "chest_value_storage"); else Mod.call(now, "setPosition", "chest_value_storage", was2[0], was2[1]);
+                Mod.call(now, "save");
+                return null;
+            });
+        }
+    }
+
+    /** smalllist-1202: fresh = switch off; switch on = all channels and commands on; a version 2 off file = all on; a version 2 on file keeps its channels. */
+    static void partyCommandDefaultsV3(UiCase c) throws Exception {
+        String cfgCls = "partycommands.PartyCommandsConfig";
+        Path file = (Path) Mod.field(cfgCls, "CONFIG_PATH");
+        byte[] saved = snapshot(file);
+        try {
+            Files.deleteIfExists(file);
+            Object cfg = reloadParty(c, cfgCls);
+            c.check(!(Boolean) Mod.call(cfg, "isEnabledRaw"), "fresh: the switch is on");
+            Mod.call(cfg, "setEnabled", true);
+            Mod.call(cfg, "save");
+            cfg = reloadParty(c, cfgCls);
+            c.check((Boolean) Mod.call(cfg, "isEnabledRaw") && partyAllOn(c, cfgCls, cfg, true), "switch on: a channel or command is off");
+            String head = "{\"version\":2,\"channel.guild\":false,\"channel.officer\":false,\"channel.all\":false,\"channel.party\":true";
+            Files.writeString(file, head + ",\"enabled\":false}");
+            cfg = reloadParty(c, cfgCls);
+            c.check(!(Boolean) Mod.call(cfg, "isEnabledRaw") && partyAllOn(c, cfgCls, cfg, true), "version 2 off file: channels not all on");
+            Files.writeString(file, head + ",\"enabled\":true}");
+            cfg = reloadParty(c, cfgCls);
+            Object guild = Mod.enumValue(cfgCls + "$Channel", "GUILD");
+            c.check((Boolean) Mod.call(cfg, "isEnabledRaw") && !(Boolean) Mod.call(cfg, "isChannelOn", guild), "version 2 on file: saved Guild OFF was not kept");
+            c.check(!partyAllOn(c, cfgCls, cfg, false), "version 2 on file: channels were all turned on");
+        } finally {
+            restore(file, saved);
+            reloadParty(c, cfgCls);
+        }
+    }
+
+    private static Object reloadParty(UiCase c, String cfgCls) {
+        c.onClient(mc -> {
+            Mod.staticCall(cfgCls, "load");
+            return null;
+        });
+        return c.onClient(mc -> Mod.cfg(cfgCls));
+    }
+
+    private static boolean partyAllOn(UiCase c, String cfgCls, Object cfg, boolean withCommands) {
+        for (Object ch : Mod.cls(cfgCls + "$Channel").getEnumConstants()) {
+            if (!(Boolean) Mod.call(cfg, "isChannelOn", ch)) return false;
+        }
+        if (withCommands) {
+            for (Object cmd : Mod.cls(cfgCls + "$Command").getEnumConstants()) {
+                if (!(Boolean) Mod.call(cfg, "isOn", cmd)) return false;
+            }
+        }
+        return true;
     }
 
     // =================================================================================================================

@@ -102,6 +102,7 @@ final class HxBloodCampCases {
         s.test("1125-bloodcamp-nevermiss-ping", HxBloodCampCases::neverMissPing);
         s.test("1102-bloodcamp-npc-deaths", HxBloodCampCases::npcDeaths);
         s.test("1102-bloodcamp-hud-boss", HxBloodCampCases::hudBoss);
+        s.test("1209-bloodcamp-predict-end-hud", HxBloodCampCases::predictEndHud);
         // bloodcamp2-1102 (owner's F7 camp 2026-11-02): a missed wall spawn, slow Trigger Bot clicks, a Watchful Eye drawn.
         s.test("1102-bloodcamp-wall-spawn", HxBloodCampCases::wallSpawn);
         s.test("1102-bloodcamp-tag-latency", HxBloodCampCases::tagLatency);
@@ -479,7 +480,7 @@ final class HxBloodCampCases {
     private static void watcher(Session c, double[] at) {
         c.hx().removeStands();
         c.ctx().waitTicks(3);
-        String tex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "WATCHER_SKULL_TEXTURES")));
+        String tex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "WATCHER_SKULL_TEXTURES")));
         java.util.function.Predicate<Minecraft> seen = mc -> {
             Object id = Mod.field(Mod.ROOT + BC, "watcherEntityId");
             return id != null && mc.level.getEntity((Integer) id) != null
@@ -521,7 +522,7 @@ final class HxBloodCampCases {
         double scale = firstWave ? 16.1 : 11.9;
         double due = (firstWave ? 40 : 0) + 38 + 0.8;
         double x0 = -420.5 - scale - 1.0;
-        String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "MOB_SKULL_TEXTURES")));
+        String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "MOB_SKULL_TEXTURES")));
         c.onClient(mc -> {
             Mod.setField(BC, "lastKillableAt", Double.NaN);
             Mod.setField(BC, "lastTriggerAt", Double.NaN);
@@ -1548,7 +1549,7 @@ final class HxBloodCampCases {
             stand(c, 0f, 0f);
             boolean firstWave = c.onClient(mc -> (Boolean) Mod.staticCall("bloodcamp.BloodCampMoveTimer", "isFirstSpawns"));
             double x0 = -420.5 - (firstWave ? 16.1 : 11.9) - 1.0;
-            String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "MOB_SKULL_TEXTURES")));
+            String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "MOB_SKULL_TEXTURES")));
             String uA = c.hx().stand(x0, 151.0, -417.5, null, "marker", false, "invisible", false, "helmet", head(mobTex));
             String uB = c.hx().stand(x0 + 0.75, 151.0, -417.5, null, "marker", false, "invisible", false, "helmet", head(mobTex));
             long since = c.hx().head();
@@ -2030,7 +2031,7 @@ final class HxBloodCampCases {
             watcher(c, WATCHER_IN);
             stand(c, AWAY_YAW, 10f);
             int red = c.onClient(mc -> (Integer) Mod.call(Mod.cfg(ESP_CFG), "getBloodColor"));
-            String wtex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "WATCHER_SKULL_TEXTURES")));
+            String wtex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "WATCHER_SKULL_TEXTURES")));
             taggedHusk(c, "xrevoker", "Revoker 1.4M❤", -421.0, -417.5);
             taggedMob(c, "silverfish", "xsilver", "Mute 5❤", -417.5, -421.0);
             taggedHusk(c, "xfelsin", "Fels 1.2M❤", -418.5, -415.5);
@@ -2785,6 +2786,30 @@ final class HxBloodCampCases {
         }
     }
 
+    /** Predict End Camp Time lives in the Blood Camp card as a Camp Ends line of the camp HUD (Watcher Helper stays off): present with the switch on, absent off. */
+    @SuppressWarnings("unchecked")
+    private static void predictEndHud(Session c) {
+        try (HxKit.Settings s = base(c)) {
+            s.with(BC_CFG, "HudMobsLeft", true).with(BC_CFG, "PartyMessage", false).with(BC_CFG, "PredictEnd", true);
+            c.check(!((Boolean) c.onClient(mc -> Mod.call(Mod.cfg("splittimers.WatcherHelperConfig"), "isEnabled"))), "Watcher Helper is on, so the case proves nothing");
+            watcher(c, WATCHER_IN);
+            stand(c, 0f, 0f);
+            greet(c);
+            List<String> on = c.onClient(mc -> (List<String>) Mod.staticCall(BC_STATS, "hudLinesForTest"));
+            c.note("camp HUD with Predict End Camp Time on: " + on);
+            c.check(on.stream().anyMatch(l -> l.startsWith("Camp Ends: ~") && l.contains("est.")), "no Camp Ends line in the camp HUD: " + on);
+            s.with(BC_CFG, "PredictEnd", false);
+            List<String> off = c.onClient(mc -> (List<String>) Mod.staticCall(BC_STATS, "hudLinesForTest"));
+            c.check(off.stream().noneMatch(l -> l.startsWith("Camp Ends")), "Camp Ends line with the switch off: " + off);
+        } finally {
+            c.onClient(mc -> {
+                Mod.staticCall(BC_MT, "reset");
+                return null;
+            });
+            c.hx().removeStands();
+        }
+    }
+
     private static final int NPC_ID_BASE = 1_902_200;
     private static final double[][] NPC_AT = {{-421.5, -417.5}, {-417.5, -421.5}, {-420.5, -421.5}};
 
@@ -3207,7 +3232,7 @@ final class HxBloodCampCases {
      * whether Blood Camp tracked the trip (a predicted landing spot) within 40 ticks. The stand is removed after.
      */
     private static boolean skullTrip(Session c, double x, double z) {
-        String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "MOB_SKULL_TEXTURES")));
+        String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "MOB_SKULL_TEXTURES")));
         String uuid = c.hx().stand(x, 151.0, z, null, "marker", false, "invisible", false, "helmet", head(mobTex));
         try {
             c.ctx().waitTicks(10);
@@ -3385,7 +3410,7 @@ final class HxBloodCampCases {
             // The Watcher and eye A in one go, as Hypixel spawns them.
             c.hx().removeStands();
             c.ctx().waitTicks(3);
-            String tex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "WATCHER_SKULL_TEXTURES")));
+            String tex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "WATCHER_SKULL_TEXTURES")));
             c.hx().stand(WATCHER_IN[0], WATCHER_IN[1], WATCHER_IN[2], null, "marker", false, "invisible", false, "helmet",
                     head(tex));
             c.server().command(String.format(Locale.ROOT, "summon zombie %.2f 151 %.2f {Tags:[\"bceye\"],NoAI:1b,NoGravity:1b,"
@@ -3507,7 +3532,7 @@ final class HxBloodCampCases {
      */
     private static void missedBox(Session c) {
         try (HxKit.Settings s = base(c)) {
-            String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "MOB_SKULL_TEXTURES")));
+            String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "MOB_SKULL_TEXTURES")));
             watcher(c, WATCHER_IN);
             stand(c, 0f, 0f);
             boolean known = skullTripAt(c, -421.5, 151.75, -417.5, mobTex);
@@ -5505,7 +5530,7 @@ final class HxBloodCampCases {
             boolean firstWave = c.onClient(mc -> (Boolean) Mod.staticCall("bloodcamp.BloodCampMoveTimer", "isFirstSpawns"));
             int dueTick = (int) Math.ceil((firstWave ? 40 : 0) + 38 + 0.8);
             stand(c, AWAY_YAW, 10f);
-            String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + BC, "MOB_SKULL_TEXTURES")));
+            String mobTex = c.onClient(mc -> anyOf(Mod.field(Mod.ROOT + "bloodcamp.BloodCampData", "MOB_SKULL_TEXTURES")));
             String[] second = {null};
             double x0 = -420.5 - (firstWave ? 16.1 : 11.9) - 1.0;
             nextServerStep = i -> {

@@ -57,7 +57,7 @@ public class SimMapRunStartTests implements FabricClientGameTest {
     private static final int AMBER = 0xFFFFAA00;
     private static final int CYAN = 0xFF00FFFF;
     private static final String[][] ROOMS = {{"Entrance", "1", "1"}, {"New Trap", "2", "1"}, {"Andesite", "3", "1"},
-            {"Fairy", "2", "2"}, {"Cell", "3", "2"}};
+            {"Banners", "1", "2"}, {"Fairy", "2", "2"}, {"Cell", "3", "2"}};
 
     private final List<String> all = new ArrayList<>();
 

@@ -46,6 +46,9 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
 
     private static final String TIMING = "1017-sim-quiz-timing";
     private static final String PLAN = "1017-sim-quiz-autosecret";
+    /** quiz-fast-click-1129 (his 11-29 run: 7-16 ticks in the room before the press, waiting for the answer holograms): with
+     *  the answer known from chat and the answer holograms gone, Auto Quiz presses within 2 ticks of his entry. */
+    private static final String FAST = "1129-sim-quiz-fast-click";
     /** ap-quizfill-1122 (his 11-22 F7: Ice Fill found at 20:09:01, done 83 s later): the same floor as Dungeons Autopilot with
      *  Quiz First off and Ice Fill First on - the first trip must be Ice Fill, and Auto Ice Fill must finish it. */
     /** 1129-sim-quiz-unknown (quizminions-1129): the solver knows no answer to the sim's questions (its table is emptied), as on his
@@ -102,10 +105,11 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         }
         boolean timing = !Scenario.skip(TIMING);
         boolean plan = !Scenario.skip(PLAN);
+        boolean fast = !Scenario.skip(FAST);
         boolean icePilot = !Scenario.skip(ICE_PILOT);
         boolean iceHandoff = !Scenario.skip(ICE_HANDOFF);
         boolean unknown = !Scenario.skip(UNKNOWN);
-        if (!timing && !plan && !icePilot && !iceHandoff && !unknown) {
+        if (!timing && !plan && !fast && !icePilot && !iceHandoff && !unknown) {
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -115,6 +119,9 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         List<String> failures = new ArrayList<>();
         if (timing) {
             run(ctx, TIMING, failures, () -> timing(ctx, failures));
+        }
+        if (fast) {
+            run(ctx, FAST, failures, () -> fastClick(ctx, failures));
         }
         if (plan) {
             List<String> f2 = new ArrayList<>();
@@ -173,6 +180,146 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
     }
 
     // ================================================================================================ timing
+
+    private static void fastClick(ClientGameTestContext ctx, List<String> failures) {
+        if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+            Scenario.skipped(FAST, "Auto Quiz is cheat-only: nothing answers on a legit jar");
+            return;
+        }
+        if (!SimPuzzleSolveTests.seedRooms(ctx)) {
+            Scenario.skipped(FAST, "needs real room captures and room database");
+            return;
+        }
+        ctx.runOnClient(mc -> configure(false, false));
+        long before = Scenario.simBuildCount(ctx);
+        ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(BUILDER, "buildSingleRoom",
+                new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, "Quiz"})));
+        ctx.waitFor(mc -> mc.level != null && mc.player != null, 2400);
+        Scenario.awaitSimBuild(ctx, before);
+        ctx.waitFor(mc -> McCompat.screen(mc) == null, 1200);
+        for (int t = 0; t < 1800 && !ctx.computeOnClient(mc -> mc.player.onGround()
+                && !mc.level.getBlockState(mc.player.blockPosition().below()).isAir()); t++) {
+            ctx.waitTicks(1);
+        }
+        ctx.waitTicks(40);
+        int[] area = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall(SIM_QUIZ, "oruoArea"));
+        if (area == null) {
+            failures.add("the sim's Quiz armed no walk-in area");
+            return;
+        }
+        if (!"IDLE".equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(SIM_QUIZ, "oruoFlow")))) {
+            ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> ModUnderTest.staticCall(SIM_QUIZ, "testRearm")));
+            ctx.waitTicks(2);
+        }
+        double[] in = ctx.computeOnClient(mc -> floorNear(mc, SimPuzzleSolveTests.rel(mc, 15, 69, 3)));
+        double[] outside = ctx.computeOnClient(mc -> floorNear(mc, new BlockPos(area[0] - 3, (int) mc.player.getY(),
+                (area[1] + area[3]) / 2)));
+        if (outside == null) {
+            outside = new double[]{area[0] - 2.5, ctx.computeOnClient(mc -> mc.player.getY()) + 3, (area[1] + area[3]) / 2.0};
+        }
+        teleport(ctx, outside, "outside the room");
+        // Walk in: Oruo begins; once question 1 is asked the answer is known from chat. Then out of the room again.
+        teleport(ctx, in, "inside the room, to start Oruo");
+        for (int t = 0; t < 400 && ctx.computeOnClient(mc -> ModUnderTest.staticCall(SOLVER, "getCorrectAnswerPos")) == null; t++) {
+            ctx.waitTicks(1);
+        }
+        if (ctx.computeOnClient(mc -> ModUnderTest.staticCall(SOLVER, "getCorrectAnswerPos")) == null) {
+            failures.add("the answer never became known while he stood in the room");
+            return;
+        }
+        teleport(ctx, outside, "outside the room, answer known");
+        hover(ctx, true);   // outside the room there is void: without this he falls 150 blocks while question 1 comes due
+        // The answer holograms are gone for good (Hypixel's are not up when he arrives): removed from the client every tick.
+        for (int t = 0; t < 400 && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "answerable")); t++) {
+            ctx.runOnClient(SimQuizCooldownTests::dropHolograms);
+            ctx.waitTicks(1);
+        }
+        if (!ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "answerable"))) {
+            failures.add("question 1 never became answerable");
+            return;
+        }
+        long mark = LogTap.mark();
+        ctx.runOnClient(mc -> {
+            configure(true, false);
+            ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setQuizDelayMs", 0);
+        });
+        ctx.runOnClient(SimQuizCooldownTests::dropHolograms);
+        // He comes back in by teleport: the entry is logged at once. The fix presses at about +2 (its press waives ActionGate's
+        // 6-tick teleport settle, the quiet tick stays); origin's hologram wait presses at +10 or later (the holograms are held off 10 ticks).
+        hover(ctx, false);
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            var uuid = mc.player.getUUID();
+            server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(uuid);
+                if (sp != null) {
+                    sp.teleportTo(in[0], in[1], in[2]);
+                }
+            });
+        });
+        // Hypixel's answer holograms come up some ticks after he is in the room (the 11-29 run: 15 ticks): they are held off
+        // for the first 10 ticks in it. Origin's hologram wait then presses 10+ ticks after the entry; the fix presses at once.
+        long entry = -1;
+        long press = -1;
+        boolean holograms = false;
+        int inAt = -1;
+        for (int t = 0; t < 120 && press < 0; t++) {
+            if (inAt < 0 || t < inAt + 10) {
+                ctx.runOnClient(SimQuizCooldownTests::dropHolograms);
+            }
+            ctx.waitTicks(1);
+            for (String l : LogTap.since(mark)) {
+                Matcher m = QL_ENTER.matcher(l);
+                if (entry < 0 && m.find()) {
+                    entry = Long.parseLong(m.group(1));
+                    inAt = t;
+                }
+                m = QL_PRESS.matcher(l);
+                if (press < 0 && m.find()) {
+                    press = Long.parseLong(m.group(3));
+                }
+            }
+            if (inAt >= 0 && t == inAt + 2) {
+                holograms = ctx.computeOnClient(mc -> java.util.stream.StreamSupport.stream(
+                        mc.level.entitiesForRendering().spliterator(), false)
+                        .anyMatch(e -> e instanceof ArmorStand && e.getName().getString().contains("ⓒ")));
+            }
+        }
+        println(FAST, "entry at server tick " + entry + ", press at " + press + ", holograms up " + holograms);
+        if (holograms) {
+            failures.add("the answer holograms were still up: the case did not test their absence");
+        }
+        if (entry < 0 || press < 0) {
+            failures.add("no [QuizLog] entry (" + entry + ") or Auto Quiz press (" + press + ") in 120 ticks of entering (origin waits for answer holograms that never come)");
+        } else if (press - entry > 3) {
+            failures.add("Auto Quiz pressed " + (press - entry) + " tick(s) after he entered (want 3 or fewer: no teleport settle, one quiet tick)");
+        }
+    }
+
+    /** No gravity for the player on both sides, so a spot over void holds him. */
+    private static void hover(ClientGameTestContext ctx, boolean on) {
+        ctx.runOnClient(mc -> {
+            mc.player.setNoGravity(on);
+            var server = mc.getSingleplayerServer();
+            var uuid = mc.player.getUUID();
+            server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(uuid);
+                if (sp != null) {
+                    sp.setNoGravity(on);
+                }
+            });
+        });
+    }
+
+    private static void dropHolograms(Minecraft mc) {
+        List<Integer> ids = new ArrayList<>();
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (e instanceof ArmorStand && e.getName().getString().contains("ⓒ")) {
+                ids.add(e.getId());
+            }
+        }
+        ids.forEach(id -> mc.level.removeEntity(id, Entity.RemovalReason.DISCARDED));
+    }
 
     private static void timing(ClientGameTestContext ctx, List<String> failures) {
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
