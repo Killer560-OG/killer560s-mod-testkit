@@ -75,6 +75,11 @@ final class HxSecretsNeeded1202Cases {
             }
             int want = expect;
             run(c, () -> {
+                // The world scan has already read the hub's own floor as rooms; the test's floor is these cells only.
+                for (int i = 0; i < Array.getLength(Mod.field(MAP, "grid")); i++) {
+                    cell("grid", i, tile("UNKNOWN"));
+                    cell("roomEntryGrid", i, null);
+                }
                 for (int i = 0; i < ROOMS.length; i++) {
                     cell("grid", i * 2, tile("ROOM"));
                     cell("roomEntryGrid", i * 2, Mod.staticCall(DB, "lookupByName", ROOMS[i]));
