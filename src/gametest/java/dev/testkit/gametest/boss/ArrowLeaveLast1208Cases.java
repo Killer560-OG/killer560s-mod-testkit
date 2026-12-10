@@ -47,14 +47,36 @@ final class ArrowLeaveLast1208Cases {
     /** Owner's second screenshot: the leftmost frame of the bottom row is left. */
     private static final Layout PICK_BOTTOM_ROW = uniform(new int[]{7, 7, -1, -1, -1, 1, -1, -1, -1, -1, 1, 3, -1, 7, 5,
             -1, -1, -1, -1, 5, -1, -1, -1, 3, 3}, 2, 10);
+    /** Owner's 12-10 screenshot: the bottom left frame (grid 15) is already solved on arrival and must still be the one left. */
+    private static final Layout SOLVED_PICK = with(MULTI, java.util.Map.of(15, 0));
+    /** The pick solved and only one other frame short: that one must not finish the device before the pick is turned. */
+    private static final Layout SOLVED_LAST_OTHER = new Layout(MULTI.sol(), only(10, 1), 15);
+    /** Every frame solved: the device is done, nothing may be clicked. */
+    private static final Layout COMPLETE = new Layout(MULTI.sol(), new int[25], 15);
     private static final AABB WALL = new AABB(-4, 118, 73, 0, 126, 81);
+
+    private static Layout with(Layout base, java.util.Map<Integer, Integer> change) {
+        int[] n = base.need().clone();
+        change.forEach((i, v) -> n[i] = v);
+        return new Layout(base.sol(), n, base.held());
+    }
+
+    private static int[] only(int index, int need) {
+        int[] n = new int[25];
+        n[index] = need;
+        return n;
+    }
     
     private ArrowLeaveLast1208Cases() {
     }
 
     static void register(Session s) {
+        ArrowTrigger1210Cases.register(s);
         if (!Mod.isCheat()) {
-            for (String n : new String[] {"1209-boss-arrowalign-leave-leftcolumn", "1209-boss-arrowalign-leave-bottomrow"}) {
+            for (String n : new String[] {"1209-boss-arrowalign-leave-leftcolumn", "1209-boss-arrowalign-leave-bottomrow",
+                    "1210-boss-arrowalign-solvedpick", "1210-boss-arrowalign-solvedpick-trigger",
+                    "1210-boss-arrowalign-solvedpick-lastother", "1210-boss-arrowalign-solvedpick-complete",
+                    "1210-boss-arrowalign-solvedpick-crouch", "1210-boss-arrowalign-nocrouchswitch"}) {
                 s.test(n, c -> dev.testkit.gametest.Scenario.skipped(n, "legit jar (the Aura is cheat-only)"));
             }
             return;
@@ -64,6 +86,44 @@ final class ArrowLeaveLast1208Cases {
         s.test("1208-boss-arrowalign-leavelast-multi-trigger", c -> run(c, 7, true, 50, true, MULTI));
         s.test("1209-boss-arrowalign-leave-leftcolumn", c -> run(c, 7, true, 50, false, PICK_LEFT_COLUMN));
         s.test("1209-boss-arrowalign-leave-bottomrow", c -> run(c, 7, true, 50, false, PICK_BOTTOM_ROW));
+        s.test("1210-boss-arrowalign-solvedpick", c -> run(c, 7, true, 50, false, SOLVED_PICK));
+        s.test("1210-boss-arrowalign-solvedpick-trigger", c -> run(c, 1, false, 62, true, SOLVED_PICK));
+        s.test("1210-boss-arrowalign-solvedpick-lastother", c -> run(c, 1, false, 62, false, SOLVED_LAST_OTHER));
+        s.test("1210-boss-arrowalign-solvedpick-complete", c -> run(c, 7, true, 50, false, COMPLETE));
+        s.test("1210-boss-arrowalign-solvedpick-crouch", c -> run(c, 7, true, 50, false, SOLVED_PICK, true));
+        s.test("1210-boss-arrowalign-nocrouchswitch", ArrowLeaveLast1208Cases::noCrouchSwitch);
+    }
+
+    /** The removed "Disable Leave Last Arrow While Crouching" row draws nowhere, and a file still holding its key loads. */
+    private static void noCrouchSwitch(Session c) throws Exception {
+        java.nio.file.Path file = c.onClient(mc -> (java.nio.file.Path) Mod.field(Mod.ROOT + AA, "CONFIG_PATH"));
+        try (HxKit.Settings on = new HxKit.Settings(c).with(AA, "AuraEnabled", true).with(AA, "AuraLeaveLastArrow", false)) {
+            List<String> labels = c.onClient(mc -> {
+                try {
+                    Object tab = Mod.cls("gui.tab.AutoArrowAlignTab").getDeclaredConstructor().newInstance();
+                    return ((List<?>) Mod.call(tab, "searchScanWidgets")).stream()
+                            .map(w -> ((net.minecraft.client.gui.components.AbstractWidget) w).getMessage().getString()).toList();
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+            });
+            c.check(labels.stream().anyMatch(l -> l.startsWith("Leave Last Arrow")), "no Leave Last Arrow row: " + labels);
+            c.check(labels.stream().noneMatch(l -> l.contains("Arrow While Crouching")), "the removed row is drawn: " + labels);
+            c.onClient(mc -> {
+                try {
+                    Mod.call(Mod.staticCall(AA, "getInstance"), "save");
+                    String json = java.nio.file.Files.readString(file).trim();
+                    java.nio.file.Files.writeString(file, "{\"leaveLastArrowDisableWhileCrouching\": true," + json.substring(1));
+                    Mod.staticCall(AA, "load");
+                    return null;
+                } catch (java.io.IOException e) {
+                    throw new AssertionError(e);
+                }
+            });
+            c.check(Boolean.TRUE.equals(c.<Object>onClient(mc -> Mod.call(Mod.staticCall(AA, "getInstance"), "getAuraRaw")))
+                    && Boolean.FALSE.equals(c.<Object>onClient(mc -> Mod.call(Mod.staticCall(AA, "getInstance"),
+                    "isAuraLeaveLastArrow"))), "a file with the old key did not load its settings");
+        }
     }
 
     private static List<JsonObject> onFrame(Session c, long since, int id) {
@@ -77,6 +137,11 @@ final class ArrowLeaveLast1208Cases {
 
     private static void run(Session c, int perTick, boolean sameTick, int cooldown, boolean trigger,
                             Layout lay) throws Exception {
+        run(c, perTick, sameTick, cooldown, trigger, lay, false);
+    }
+
+    private static void run(Session c, int perTick, boolean sameTick, int cooldown, boolean trigger,
+                            Layout lay, boolean crouch) throws Exception {
         Object stageWas = c.onClient(mc -> Mod.field(TRACKER, "stage"));
         try (HxKit.Settings off = GrimTickCases.gateOff(c);
              HxKit.Settings on = new HxKit.Settings(c).with(AA, "SolverEnabled", true)
@@ -90,8 +155,9 @@ final class ArrowLeaveLast1208Cases {
             c.server().sync(20);
             c.server().command("fill -1 119 72 3 119 82 stone");
             // The owner's layouts fill the top row: stand one block up so every frame is inside the 3 block reach.
-            double standY = lay == MULTI ? 120.0 : 121.0;
-            c.server().command("fill -1 120 72 3 120 82 " + (lay == MULTI ? "air" : "stone"));
+            boolean low = lay.sol() == MULTI.sol() && !crouch;
+            double standY = low ? 120.0 : 121.0;
+            c.server().command("fill -1 120 72 3 120 82 " + (low ? "air" : "stone"));
             c.server().command("fill -3 119 74 -3 125 80 stone");
             c.hx().call("dungeon.tp", "x", -0.7, "y", standY, "z", 77.5, "yaw", 90f, "pitch", 0f);
             c.waitUntil("standing by the wall", mc -> mc.player.onGround() && Math.abs(mc.player.getY() - standY) < 0.01
@@ -127,6 +193,17 @@ final class ArrowLeaveLast1208Cases {
                 c.hx().call("dungeon.tp", "x", -0.7, "y", standY, "z", 77.5, "yaw", 52f, "pitch", 41f);
                 c.ctx().waitTicks(5);
             }
+            if (crouch) {
+                c.onClient(mc -> {
+                    mc.options.keyShift.setDown(true);
+                    return null;
+                });
+                c.waitUntil("sneaking", mc -> mc.player.isShiftKeyDown(), 40);
+            }
+            boolean complete = lay.total() == 0;
+            int heldClicks = complete ? 0 : (heldNeed - 1) & 7;
+            int wantClicks = complete ? 0 : lay.total() - heldNeed + heldClicks;
+            int wantRot = complete ? solHeld : (solHeld - 1) & 7;
             long since = c.hx().head();
             c.onClient(mc -> {
                 Mod.set(AA, "setAuraEnabled", true);
@@ -139,20 +216,26 @@ final class ArrowLeaveLast1208Cases {
             c.note("before S3: " + total + " clicks, held " + onHeld + ", held rotation " + rot);
             c.check(Boolean.TRUE.equals(c.<Object>onClient(mc -> Mod.staticCall(Mod.ROOT + "arrowalign.ArrowAlignFeature",
                     "beforeS3"))), "not before S3");
-            c.check(trigger || total == lay.total() - 1, "before S3 the Aura sent " + total + " clicks, want " + (lay.total() - 1) + " (one left)");
-            c.check(trigger || onHeld == heldNeed - 1, "held frame got " + onHeld + " clicks before S3, want " + (heldNeed - 1));
-            c.check(rot == ((solHeld - 1) & 7), "held frame at rotation " + rot + ", want " + ((solHeld - 1) & 7) + " (one click from solved)");
+            c.check(rot == wantRot, "held frame at rotation " + rot + ", want " + wantRot + (complete ? " (left solved)" : " (one click from solved)"));
+            c.check(trigger || total == wantClicks, "before S3 the Aura sent " + total + " clicks, want " + wantClicks);
+            c.check(trigger || onHeld == heldClicks, "held frame got " + onHeld + " clicks before S3, want " + heldClicks);
+            if (lay == SOLVED_LAST_OTHER) {
+                c.check(c.hx().events(since, "use_entity").get(0).get("entityId").getAsInt() == held,
+                        "the other frame was finished before the solved pick was turned off its answer");
+            }
             c.onClient(mc -> {
                 Mod.setField(TRACKER, "stage", Mod.enumValue(TRACKER + "$Stage", "S3"));
                 return null;
             });
             c.waitUntil("the held frame solved once S3 started", mc -> rotationOf(c, held) == solHeld, 100);
             c.ctx().waitTicks(20);
-            c.check(trigger || onFrame(c, since, held).size() == heldNeed, "after S3 the held frame got " + onFrame(c, since, held).size()
-                    + " clicks in all, it needed " + heldNeed);
+            int inAll = complete ? 0 : heldClicks + 1;
+            c.check(trigger || onFrame(c, since, held).size() == inAll, "after S3 the held frame got " + onFrame(c, since, held).size()
+                    + " clicks in all, want " + inAll);
             c.check(c.scenario().flags().isEmpty(), "anticheat flags: " + c.scenario().flags());
         } finally {
             c.onClient(mc -> {
+                mc.options.keyShift.setDown(false);
                 Mod.set(AA, "setAuraEnabled", false);
                 Mod.setField(TRACKER, "stage", stageWas);
                 return null;
