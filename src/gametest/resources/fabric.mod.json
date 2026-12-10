@@ -202,6 +202,7 @@
 			"dev.testkit.gametest.SimSecretRotationTests",
 			"dev.testkit.gametest.SimMapScreenTests",
 			"dev.testkit.gametest.SimFloorSizeTests",
+			"dev.testkit.gametest.SimNoFloorSizeChatTests",
 			"dev.testkit.gametest.SimServerSafetyTests",
 			"dev.testkit.gametest.SimStarredMobTests",
 			"dev.testkit.gametest.InstaClearTests",
