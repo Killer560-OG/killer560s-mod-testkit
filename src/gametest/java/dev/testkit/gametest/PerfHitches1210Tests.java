@@ -231,12 +231,7 @@ public class PerfHitches1210Tests implements FabricClientGameTest {
     }
 
     private static void leave(ClientGameTestContext ctx) {
-        try {
-            ctx.runOnClient(mc -> mc.execute(() -> mc.disconnectFromWorld(net.minecraft.network.chat.Component.literal("done"))));
-            ctx.waitFor(mc -> mc.level == null, 600);
-        } catch (Throwable t) {
-            System.out.println("[perf-hitches] could not leave the sim: " + t);
-        }
+        SimCryptWaypointTests.teardown(ctx);
     }
 
     /** Ap3RouteRunner.Snap.of from where he stands to three nodes round the room. */
@@ -342,6 +337,7 @@ public class PerfHitches1210Tests implements FabricClientGameTest {
             refresh.setAccessible(true);
             Field cached = feature.getDeclaredField("CACHED");
             cached.setAccessible(true);
+            int scansBefore = scans(ctx, feature);
             double[] ms = new double[20];
             for (int i = 0; i < ms.length; i++) {
                 ms[i] = ctx.computeOnClient(mc -> {
@@ -352,19 +348,7 @@ public class PerfHitches1210Tests implements FabricClientGameTest {
                 });
                 ctx.waitTicks(2);
             }
-            String kinds = ctx.computeOnClient(mc -> {
-                try {
-                    int crypts = 0, princes = 0;
-                    for (Object w : (List<?>) cached.get(null)) {
-                        String k = String.valueOf(method(w, "kind"));
-                        crypts += k.equals("CRYPT") ? 1 : 0;
-                        princes += k.equals("PRINCE") ? 1 : 0;
-                    }
-                    return crypts + " crypts, " + princes + " princes";
-                } catch (Exception e) {
-                    throw new RuntimeException(e);
-                }
-            });
+            String kinds = shown(ctx, cached);
             say(CRYPTS, "waypoint rebuild in " + ROOM + ": " + stats(ms) + "; shows " + kinds);
             check(kinds.equals("5 crypts, 1 princes"), ROOM + " should show 5 crypts and 1 prince, shows " + kinds);
             Method scan = Class.forName("com.killer560.hub.secretwaypoints.CryptScanner")
@@ -372,9 +356,7 @@ public class PerfHitches1210Tests implements FabricClientGameTest {
             double[] full = new double[20];
             for (int i = 0; i < full.length; i++) {
                 full[i] = ctx.computeOnClient(mc -> {
-                    int[] bounds = (int[]) ModUnderTest.staticCall("com.killer560.hub.dungeon.DungeonModel", "roomWorldBounds",
-                            new Class<?>[]{int.class}, new Object[]{ModUnderTest.staticCall(
-                                    "com.killer560.hub.dungeon.DungeonModel", "currentRoomIndex")});
+                    int[] bounds = bounds();
                     long t0 = System.nanoTime();
                     call(scan, null, mc.level, bounds);
                     return (System.nanoTime() - t0) / 1e6;
@@ -382,8 +364,49 @@ public class PerfHitches1210Tests implements FabricClientGameTest {
                 ctx.waitTicks(1);
             }
             say(CRYPTS, "one full crypt scan of the room: " + stats(full));
-            check(median(ms) < median(full) * 0.5, "a rebuild (" + median(ms) + " ms) still scans the room ("
-                    + median(full) + " ms)");
+            check(scansBefore >= 0, "this jar reads the whole room on every rebuild");
+            // 20 rebuilds over about 3 s: the room is read again at most once (every 10 s).
+            int reads = scans(ctx, feature) - scansBefore;
+            say(CRYPTS, "whole-room reads during those 20 rebuilds: " + reads);
+            check(reads <= 1, "the room was read " + reads + " times in 3 s");
+            // Forget what was found: it must come back, read in per-tick pieces.
+            ctx.runOnClient(mc -> {
+                clear(feature, "CRYPTS");
+                clear(feature, "CRYPT_SCANS");
+                ModUnderTest.staticCall(FEATURE, "invalidateCache");
+            });
+            ctx.waitTicks(20);
+            String again = shown(ctx, cached);
+            say(CRYPTS, "after forgetting the finds: " + again);
+            check(again.equals("5 crypts, 1 princes"), "the scan did not find the tombs again: " + again);
+            // The smallest possible pieces give the same finds as one pass.
+            Class<?> job = Class.forName("com.killer560.hub.secretwaypoints.CryptScanner$Job");
+            var ctor = job.getDeclaredConstructor(net.minecraft.world.level.Level.class, int[].class);
+            ctor.setAccessible(true);
+            Method step = job.getDeclaredMethod("step", long.class);
+            step.setAccessible(true);
+            String compare = ctx.computeOnClient(mc -> {
+                try {
+                    int[] bounds = bounds();
+                    Object j = ctor.newInstance(mc.level, bounds);
+                    Object out = null;
+                    int steps = 0;
+                    double worst = 0;
+                    while (out == null && steps < 10_000) {
+                        long t0 = System.nanoTime();
+                        out = step.invoke(j, 0L);
+                        worst = Math.max(worst, (System.nanoTime() - t0) / 1e6);
+                        steps++;
+                    }
+                    Object whole = scan.invoke(null, mc.level, bounds);
+                    return (String.valueOf(out).equals(String.valueOf(whole)) ? "same" : "DIFFERENT") + " in " + steps
+                            + " pieces, largest " + String.format(java.util.Locale.ROOT, "%.2f ms", worst);
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
+            say(CRYPTS, "piecewise scan: " + compare);
+            check(compare.startsWith("same"), "piecewise scan differs: " + compare);
         } finally {
             ctx.runOnClient(mc -> {
                 ModUnderTest.set(cfg, "setShowCrypts", false);
@@ -392,6 +415,53 @@ public class PerfHitches1210Tests implements FabricClientGameTest {
                 ModUnderTest.set(cfg, "setHidePrincesAfterOne", true);
                 ModUnderTest.set(cfg, "setEnabled", was);
             });
+        }
+    }
+
+    private static int[] bounds() {
+        String model = "com.killer560.hub.dungeon.DungeonModel";
+        return (int[]) ModUnderTest.staticCall(model, "roomWorldBounds", new Class<?>[]{int.class},
+                new Object[]{ModUnderTest.staticCall(model, "currentRoomIndex")});
+    }
+
+    private static String shown(ClientGameTestContext ctx, Field cached) {
+        return ctx.computeOnClient(mc -> {
+            try {
+                int crypts = 0, princes = 0;
+                for (Object w : (List<?>) cached.get(null)) {
+                    String k = String.valueOf(method(w, "kind"));
+                    crypts += k.equals("CRYPT") ? 1 : 0;
+                    princes += k.equals("PRINCE") ? 1 : 0;
+                }
+                return crypts + " crypts, " + princes + " princes";
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+    }
+
+    /** Whole-room crypt reads so far, or -1 on a jar without the counter. */
+    private static int scans(ClientGameTestContext ctx, Class<?> feature) {
+        return ctx.computeOnClient(mc -> {
+            try {
+                Field f = feature.getDeclaredField("cryptScans");
+                f.setAccessible(true);
+                return f.getInt(null);
+            } catch (NoSuchFieldException e) {
+                return -1;
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+    }
+
+    private static void clear(Class<?> feature, String map) {
+        try {
+            Field f = feature.getDeclaredField(map);
+            f.setAccessible(true);
+            ((java.util.Map<?, ?>) f.get(null)).clear();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
         }
     }
 
