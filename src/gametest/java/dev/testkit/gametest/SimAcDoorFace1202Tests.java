@@ -119,8 +119,11 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.livemap.HeldMap", "resetSimVisits"));
         String behind = null;
         if (NAME.equals(BACK)) {
-            // He starts in the room whose key opens the door (the other side), or the retry goes to fetch it first.
+            // Both sides of the door are visited first, or Auto Clear goes to fetch a key room's key instead.
+            ctx.runOnClient(mc -> swapSides(p));
             behind = p.nameA;
+            SimKeyDoorTests.place(ctx, ctx.computeOnClient(mc -> SimKeyDoorTests.standPoint(p, p.openDoor)));
+            ctx.waitTicks(40);
             ctx.runOnClient(mc -> swapSides(p));
         }
         double[] at = ctx.computeOnClient(mc -> SimKeyDoorTests.standPoint(p, p.openDoor));
