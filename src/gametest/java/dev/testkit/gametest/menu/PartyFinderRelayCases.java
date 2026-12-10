@@ -233,6 +233,8 @@ final class PartyFinderRelayCases {
 
     static void relay(Session c) throws Exception {
         MenuKit.reset(c);
+        // The mod keeps the SkyBlockPV sign-in quiet for 30 s after a server join; the slow case needs the direct path now.
+        Mod.staticCall("util.MojangBudget", "resetForTest");
         List<String> failures = new ArrayList<>();
         String portProp = System.getProperty("testkit.fakeHttp.port");
         String relayUrl = System.getProperty("killer560.net.pf-relay");

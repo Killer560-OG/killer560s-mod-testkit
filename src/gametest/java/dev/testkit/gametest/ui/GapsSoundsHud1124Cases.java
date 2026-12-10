@@ -63,6 +63,44 @@ final class GapsSoundsHud1124Cases {
         }
     }
 
+    /** 1209-ui-maskinv-order: Only In Dungeons and Boss Only sit after Proc Sound, and every row after the switch is one pitch apart. */
+    static void maskInvOrder(UiCase c) {
+        List<AbstractWidget> ws = c.onClient(mc -> scan("Mask Invincibility"));
+        AbstractWidget sound = null;
+        AbstractWidget dungeons = null;
+        AbstractWidget boss = null;
+        AbstractWidget shadow = null;
+        for (AbstractWidget w : ws) {
+            String l = ModScreenDriver.label(w);
+            if (l.startsWith("Proc Sound")) {
+                sound = w;
+            } else if (l.startsWith("Only In Dungeons")) {
+                dungeons = w;
+            } else if (l.startsWith("Boss Only")) {
+                boss = w;
+            } else if (l.startsWith("Text Shadow")) {
+                shadow = w;
+            }
+        }
+        c.check(sound != null && dungeons != null && boss != null && shadow != null, "rows missing: " + labels(ws));
+        if (sound == null || dungeons == null || boss == null || shadow == null) {
+            return;
+        }
+        c.check(dungeons.getY() > sound.getY() && boss.getY() == dungeons.getY() && dungeons.getY() < shadow.getY(),
+                "gate rows not after Proc Sound: " + labels(ws));
+        java.util.TreeSet<Integer> ys = new java.util.TreeSet<>();
+        for (AbstractWidget w : ws) {
+            if (w.getY() <= dungeons.getY() && !ModScreenDriver.label(w).startsWith("Mask Invincibility")) {
+                ys.add(w.getY());
+            }
+        }
+        Integer prev = null;
+        for (int y : ys) {
+            c.check(prev == null || y - prev == 22, "row pitch " + (prev == null ? 0 : y - prev) + " at y " + y + ", want 22");
+            prev = y;
+        }
+    }
+
     static void rows(UiCase c) {
         String[][] huds = {{"Split Timers", "split_timers", "false"}, {"Tick Timers", "tick_timers", "false"},
                 {"Mask Invincibility", "mask_invincibility", "false"}, {"Secret", "dungeon_info", "false"},
