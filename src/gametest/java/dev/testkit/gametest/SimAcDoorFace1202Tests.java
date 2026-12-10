@@ -117,6 +117,12 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
             return;
         }
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.livemap.HeldMap", "resetSimVisits"));
+        String behind = null;
+        if (NAME.equals(BACK)) {
+            // He starts in the room whose key opens the door (the other side), or the retry goes to fetch it first.
+            behind = p.nameA;
+            ctx.runOnClient(mc -> swapSides(p));
+        }
         double[] at = ctx.computeOnClient(mc -> SimKeyDoorTests.standPoint(p, p.openDoor));
         SimKeyDoorTests.place(ctx, at);
         ctx.waitTicks(40);
@@ -141,11 +147,11 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
         if (NAME.equals(FACE)) {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "start"));
         } else {
-            String behind = ctx.computeOnClient(mc -> roomBehind(p));
-            System.out.println("[" + NAME + "] clearing " + behind + ", behind the door");
+            String room = behind;
+            System.out.println("[" + NAME + "] standing in " + p.nameA + ", clearing " + room + " behind the door");
             ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "clearRoom",
                     new Class<?>[]{String.class, Runnable.class, java.util.function.Consumer.class},
-                    new Object[]{behind, (Runnable) () -> { }, (java.util.function.Consumer<String>) why -> { }}));
+                    new Object[]{room, (Runnable) () -> { }, (java.util.function.Consumer<String>) why -> { }}));
         }
         boolean waiting = false;
         for (int t = 0; t < 900 && !waiting; t++) {
@@ -239,18 +245,21 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
                         + "door clicked after the key %s", waiting, far, corrected, stopped, clicked));
     }
 
-    private static String roomBehind(SimKeyDoorTests.Plan p) {
+    /** Makes the plan's room A the one on the other side of the door. */
+    private static void swapSides(SimKeyDoorTests.Plan p) {
         Object layout = ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "capture");
         int x = p.openDoor % 11;
-        int z = p.openDoor / 11;
         int[] cells = x % 2 == 1 ? new int[]{p.openDoor - 1, p.openDoor + 1} : new int[]{p.openDoor - 11, p.openDoor + 11};
         for (int cell : cells) {
             int r = (Integer) ModUnderTest.call(layout, "roomOfCell", new Class<?>[]{int.class}, new Object[]{cell});
             if (r >= 0 && r != p.roomA) {
-                return (String) ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{r});
+                p.roomA = r;
+                p.nameA = (String) ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{r});
+                p.tilesA = (int[]) ModUnderTest.call(layout, "tiles", new Class<?>[]{int.class}, new Object[]{r});
+                return;
             }
         }
-        throw new AssertionError("no room behind door " + p.openDoor + " at " + x + "," + z);
+        throw new AssertionError("no room behind door " + p.openDoor);
     }
 
     private static double angle(Vec3 eye, float yaw, float pitch, Vec3 target) {
