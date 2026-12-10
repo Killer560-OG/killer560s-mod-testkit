@@ -295,7 +295,7 @@ final class Doc1018MenuHudCases {
                 return null;
             });
             // ---- the rows ----
-            for (String[] t : new String[][]{{"CroesusTab", "Croesus"}, {"ExperimentsTab", "Experiments"}, {"LeapMenuTab", "Leap Menu"}}) {
+            for (String[] t : new String[][]{{"CroesusTab", "Croesus"}, {"ProfitTrackerTab", "Profit Tracker"}, {"LeapMenuTab", "Leap Menu"}}) {
                 List<String> l = labels(c, t[0]);
                 int themeRows = 0;
                 for (String s : l) {
