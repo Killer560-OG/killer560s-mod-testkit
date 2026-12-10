@@ -304,7 +304,7 @@ public class UiSuite implements FabricClientGameTest {
             "517-ui-menu-queue-masters", "518-ui-menu-independent-masters",
             "519-ui-home-cleanup", "525-ui-menu-every-master", "526-ui-ban-report-text", "1208-ui-tab-spacing", "1209-ui-row-spacing",
             "527-ui-thorn-triggerbot-fold", "528-ui-split-counting-legit", "529-ui-sidebar-scroll-spy",
-            "530-ui-menu-real-switch", "539-ui-chat-history-switch", "540-ui-cape-switch"};
+            "530-ui-menu-real-switch", "539-ui-chat-history-switch", "540-ui-cape-switch", "1209-ui-off-banner"};
     /** Predictive Rooms inside the Dungeon Map tab (mod todo-predict-ui-1018, {@link PredictInMapCases}). Own block for merges. */
     static final String[] PREDICT_IN_MAP_CASES = {"1018-predict-in-map"};
     /** Lever Aura merged into Secret Aura + Menu Theme on overlays (mod aura-themes-1015, {@link AuraThemeCases}). Own block for merges. */
@@ -314,7 +314,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-15 click sounds and short descriptions ({@link SoundDescCases}). Own block for merges. */
     static final String[] SOUND_DESC_CASES = {"1060-ui-card-descriptions", "1061-ui-descriptions-toggle",
             "1062-ui-editor-hint-narrow", "1063-ui-click-presets", "1064-ui-click-import", "1109-ui-soundfx", "1109-ui-soundfx-layout",
-            "1118-ui-soundfx-options", "1118-ui-soundfx-volume", "1208-ui-soundfx-setall"};
+            "1118-ui-soundfx-options", "1118-ui-soundfx-volume", "1208-ui-soundfx-setall", "1208-ui-cards-compact"};
     /** killer560's 2026-10-15 Trajectories for shortbows (mod shortbow-traj-1015, {@link TrajectoryCases}). Own block. */
     static final String[] TRAJECTORY_CASES = {"1080-ui-traj-shortbow", "1081-ui-traj-terminator-spread",
             "1082-ui-traj-normal-bow-drawn-only", "1083-ui-traj-shortbows-setting", "1208-ui-traj-accuracy",
@@ -1084,6 +1084,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "530-ui-menu-real-switch", RealSwitchCases::everyRealSwitch);
                     UiCase.run(ctx, "539-ui-chat-history-switch", RealSwitchCases::chatHistory);
                     UiCase.run(ctx, "540-ui-cape-switch", RealSwitchCases::capeSwitch);
+                    UiCase.run(ctx, "1209-ui-off-banner", OffBannerCases::offBanner);
                     // ---- Lever Aura in Secret Aura + overlay Menu Themes (1420-1421) ----
                     UiCase.run(ctx, "1420-ui-secret-aura-merge", AuraThemeCases::secretAuraMerge);
                     UiCase.run(ctx, "1421-ui-overlay-themes", AuraThemeCases::overlayThemes);
@@ -1097,6 +1098,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1062-ui-editor-hint-narrow", SoundDescCases::editorNarrow);
                     UiCase.run(ctx, "1063-ui-click-presets", SoundDescCases::presets);
                     UiCase.run(ctx, "1064-ui-click-import", SoundDescCases::imported);
+                    UiCase.run(ctx, "1208-ui-cards-compact", SoundDescCases::compactCards);
                     UiCase.run(ctx, "1109-ui-soundfx", SoundFx1109Cases::effects);
                     UiCase.run(ctx, "1109-ui-soundfx-layout", SoundFx1109Cases::layout);
                     UiCase.run(ctx, "1208-ui-soundfx-setall", SoundFx1109Cases::setAll);

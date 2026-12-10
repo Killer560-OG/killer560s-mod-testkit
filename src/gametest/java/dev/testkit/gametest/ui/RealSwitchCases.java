@@ -316,14 +316,12 @@ final class RealSwitchCases {
                 try {
                     Screen sc = MenuACases.open(mc);
                     Mod.call(sc, "openFeature", tab);
-                    for (AbstractWidget w : MenuACases.paneRows(sc)) {
-                        if (w.getClass().getSimpleName().equals("SettingsButtonWidget") && (Boolean) Mod.call(w, "isSwitch")
-                                && "Chat History".equals(rowLabel(w))) {
-                            Mod.call(w, "press");
-                            return "pressed";
-                        }
+                    // The drawer shows no switch row (offbanner-1209): its title switch is the card's.
+                    if (Mod.field(sc, "drawerMaster") == null) {
+                        return "no Chat History switch on the drawer";
                     }
-                    return "no Chat History switch in the drawer";
+                    Mod.call(sc, "pressDrawerMaster");
+                    return "pressed";
                 } catch (Exception e) {
                     return UiCase.describe(e);
                 } finally {
