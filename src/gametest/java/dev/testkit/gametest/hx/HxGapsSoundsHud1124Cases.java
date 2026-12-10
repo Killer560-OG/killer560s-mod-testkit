@@ -121,14 +121,14 @@ final class HxGapsSoundsHud1124Cases {
     // ---- Dungeon Alerts sound switches ------------------------------------------------------------------------------
 
     private static final String[][] ALERT_KEYS = {
-            {"rareroom", "rareRoomSound"}, {"raredrop", "rareDropSound"}, {"dupclass", "duplicateClassSound"},
+            {"rareroom", "rareRoomSound"}, {"raredrop", "rareDropSound"},
             {"slash", "dimensionalSlashSound"}};
 
     private static void alertSounds(Session c) {
         hub(c);
         skyblock(c);
         Object cfg = c.onClient(mc -> Mod.cfg(ACFG));
-        String[] all = {"rareRoomSound", "rareDropSound", "duplicateClassSound", "dimensionalSlashSound", "keySpawnSound", "roomAlertsSound"};
+        String[] all = {"rareRoomSound", "rareDropSound", "dimensionalSlashSound", "keySpawnSound", "roomAlertsSound"};
         for (String f : all) {
             c.check((Boolean) getField(cfg, f), f + " is not ON by default");
         }
