@@ -23,9 +23,10 @@ import static dev.testkit.gametest.SimKit.logSince;
  *       re-sync), inside the 750 ms quiet time in which Blink holds the shot. AP3 must hold him on the Blink Release node
  *       until the shot can fire (origin finished the node and ran the route on live while the bank stayed held: set back,
  *       bank 20 -> 6), and the node must end within a tick of the quiet time ending.</li>
- *   <li>1210-ap3-fastalign-wall: a RUN slides him along a wall into a Fast Align whose point is on that wall (node #353:
- *       x on the wall face). The tick-exact plan hands off ("against a wall"); the align must land on the point within 20
- *       ticks (origin jittered for ~2 s, its open-ground plans pushing into the wall).</li>
+ *   <li>1210-ap3-fastalign-wall-plain: a RUN slides him along a wall into a Fast Align whose point is on that wall (node #353:
+ *       x on the wall face). The tick-exact plan hands off ("against a wall"); the align must land on the point within 10
+ *       ticks (origin jittered for ~2 s, its open-ground plans pushing into the wall), at speeds 0.4-0.6 from two
+ *       headings.</li>
  *   <li>1210-ap3-fastalign-wall-use / -swap / -tp: the same with his own use, hotbar swap or teleport accept in the align's
  *       ticks; at least one server tick carries both.</li>
  * </ul>
@@ -43,7 +44,7 @@ final class Ap3AuditFix1210Cases {
 
     static void register(Session s) {
         s.test("1210-ap3-blink-quiet", Ap3AuditFix1210Cases::blinkQuiet);
-        s.test("1210-ap3-fastalign-wall", c -> wall(c, null));
+        s.test("1210-ap3-fastalign-wall-plain", c -> wall(c, null));
         s.test("1210-ap3-fastalign-wall-use", c -> wall(c, SameTick.Act.USE));
         s.test("1210-ap3-fastalign-wall-swap", c -> wall(c, SameTick.Act.SWAP));
         s.test("1210-ap3-fastalign-wall-tp", c -> wall(c, SameTick.Act.TP));
@@ -181,22 +182,17 @@ final class Ap3AuditFix1210Cases {
 
     // ---------------------------------------------------------------------------------------------- 2: wall align
 
+    /** Trials: {speed attribute, the RUN's yaw}. The RUN starts where its heading meets the wall 0.5 short of the box. */
+    private static final double[][] PLAIN = {{0.4, -60}, {0.5, -60}, {0.6, -60}, {0.4, -50}, {0.5, -50}, {0.6, -50}};
+    private static final double[][] SAME = {{0.5, -60}, {0.5, -50}};
+    private static final int MAX_TICKS = 10;
+
     private static void wall(Session c, SameTick.Act act) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: AP3 is cheat-only");
             return;
         }
         ClientGameTestContext ctx = c.ctx();
-        c.server().command("attribute @p minecraft:movement_speed base set 0.10");
-        c.server().sync(20);
-        double z = Ap3RuntimeTests.lane();
-        int zb = (int) Math.floor(z);
-        int wx = LANE_X0 + 12;
-        double px = wx - 0.3; // the face's x for his feet: the point is on the wall
-        double pz = z + 5.0;
-        c.server().command(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone", wx, FLOOR + 1, zb - 1, wx,
-                FLOOR + 3, zb + 7));
-        c.server().sync(20);
         if (act == SameTick.Act.USE || act == SameTick.Act.SWAP) {
             c.server().command("item replace entity @p hotbar." + ROD_A + " with minecraft:blaze_rod");
             c.server().command("item replace entity @p hotbar." + ROD_B + " with minecraft:blaze_rod");
@@ -206,62 +202,23 @@ final class Ap3AuditFix1210Cases {
                 return null;
             });
         }
-        long mark = LogTap.mark();
         SameTick st = null;
+        List<String> fails = new ArrayList<>();
+        int handed = 0;
         try {
-            Object run1 = Ap3RuntimeTests.runNode(z);
-            Object run2 = node("RUN", LANE_X0 + 6.5, z, -60f, 0f, 2.0, 2.0);
-            Object align = node("FAST_ALIGN", px, pz, 0f, 0f, 2.0, 2.0);
-            Ap3RuntimeTests.walkIntoRun(c, z, run1, run2, align);
             if (act != null) {
                 st = onClient(ctx, mc -> SameTick.start(act, 1, p -> p instanceof
                         net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
                         && "FAST_ALIGN".equals(activeType()), ROD_A, ROD_B));
             }
-            int entry = -1;
-            int end = -1;
-            List<String> trace = new ArrayList<>();
-            for (int t = 0; t < 200; t++) {
-                boolean inAlign = entry >= 0 && end < 0;
-                if (act == SameTick.Act.TP && inAlign && t % 2 == 0) {
-                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
-                }
-                ctx.waitTick();
-                Object[] r = onClient(ctx, mc -> new Object[]{activeType(), mc.player.getX(), mc.player.getZ(),
-                        mc.player.horizontalCollision});
-                String type = (String) r[0];
-                if (entry < 0 && "FAST_ALIGN".equals(type)) {
-                    entry = t;
-                }
-                if (entry >= 0 && trace.size() < 60) {
-                    trace.add(String.format(Locale.ROOT, "t%d %s (%.5f, %.5f)%s", t - entry, type, r[1], r[2],
-                            (Boolean) r[3] ? " wall" : ""));
-                }
-                if (entry >= 0 && !"FAST_ALIGN".equals(type)) {
-                    end = t;
-                    break;
+            for (double[] trial : act == null ? PLAIN : SAME) {
+                int r = wallTrial(c, act, trial[0], (float) trial[1], fails);
+                if (r > 0) {
+                    handed++;
                 }
             }
-            double[] at = onClient(ctx, mc -> new double[]{mc.player.getX(), mc.player.getZ()});
-            c.note("align: " + String.join(" ", trace));
-            for (String l : logSince(mark, "[AP3] Fast Align #")) {
-                c.note("  " + l);
-            }
-            for (String l : logSince(mark, "[AP3] Align #")) {
-                c.note("  " + l);
-            }
-            List<String> failed = logSince(mark, "couldn't align");
-            c.check(entry >= 0, "the Fast Align never ran (nothing tested)");
-            c.check(!logSince(mark, "handed to the regular Fast Align - against a wall").isEmpty(),
-                    "the tick-exact align was never handed off against the wall: the 12-05 case was not rebuilt");
-            int ticks = end < 0 ? -1 : end - entry;
-            c.note(String.format(Locale.ROOT, "align took %d tick(s); ended at (%.5f, %.5f), point (%.5f, %.5f)", ticks, at[0],
-                    at[1], px, pz));
-            c.check(failed.isEmpty(), "the align timed out: " + failed);
-            c.check(end >= 0 && ticks <= 20, "the align on the wall took " + (end < 0 ? "over 200" : ticks)
-                    + " ticks (origin jittered ~2 s)");
-            c.check(Math.abs(at[1] - pz) <= 0.002 && Math.abs(at[0] - px) <= 0.002, String.format(Locale.ROOT,
-                    "he ended off the point: (%.5f, %.5f) vs (%.5f, %.5f)", at[0], at[1], px, pz));
+            c.check(handed > 0, "no trial handed the tick-exact align off against the wall: the 12-05 case was not rebuilt");
+            c.check(fails.isEmpty(), String.join("; ", fails));
             if (st != null) {
                 SameTick.judge(c, st, "his " + act + " in the wall align's ticks", SameTick.Expect.SHARE);
                 st = null;
@@ -274,12 +231,82 @@ final class Ap3AuditFix1210Cases {
                     return null;
                 });
             }
+            c.server().command("attribute @p minecraft:movement_speed base set 0.10");
+        }
+    }
+
+    /** One approach; returns 1 when the tick-exact plan was handed off against the wall, 0 when not. */
+    private static int wallTrial(Session c, SameTick.Act act, double speed, float yaw, List<String> fails) {
+        ClientGameTestContext ctx = c.ctx();
+        c.server().command(String.format(Locale.ROOT, "attribute @p minecraft:movement_speed base set %.2f", speed));
+        c.server().sync(20);
+        double z = Ap3RuntimeTests.lane();
+        int zb = (int) Math.floor(z);
+        int wx = LANE_X0 + 12;
+        double px = wx - 0.3; // his feet's x against the face: the point is on the wall
+        double pz = z + 4.0;
+        double slope = Math.cos(Math.toRadians(yaw)) / -Math.sin(Math.toRadians(yaw)); // dz per dx of the RUN's heading
+        double runX = px - 2.5 / slope;
+        String tag = String.format(Locale.ROOT, "speed %.1f yaw %.0f", speed, yaw);
+        c.server().command(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone", wx, FLOOR + 1, zb - 1, wx,
+                FLOOR + 3, zb + 6));
+        c.server().sync(20);
+        long mark = LogTap.mark();
+        try {
+            Object run1 = Ap3RuntimeTests.runNode(z);
+            Object run2 = node("RUN", runX, z, yaw, 0f, 2.0, 2.0);
+            Object align = node("FAST_ALIGN", px, pz, 0f, 0f, 2.0, 2.0);
+            Ap3RuntimeTests.walkIntoRun(c, z, run1, run2, align);
+            int entry = -1;
+            int end = -1;
+            List<String> trace = new ArrayList<>();
+            for (int t = 0; t < 200; t++) {
+                if (act == SameTick.Act.TP && entry >= 0 && t % 2 == 0) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+                ctx.waitTick();
+                Object[] r = onClient(ctx, mc -> new Object[]{activeType(), mc.player.getX(), mc.player.getZ(),
+                        mc.player.horizontalCollision});
+                String type = (String) r[0];
+                if (entry < 0 && "FAST_ALIGN".equals(type)) {
+                    entry = t;
+                }
+                if (entry >= 0 && trace.size() < 40) {
+                    trace.add(String.format(Locale.ROOT, "t%d %s (%.5f, %.5f)%s", t - entry, type, r[1], r[2],
+                            (Boolean) r[3] ? " wall" : ""));
+                }
+                if (entry >= 0 && !"FAST_ALIGN".equals(type)) {
+                    end = t;
+                    break;
+                }
+            }
+            double[] at = onClient(ctx, mc -> new double[]{mc.player.getX(), mc.player.getZ()});
+            boolean handed = !logSince(mark, "handed to the regular Fast Align - not walking on flat ground at his plain speed "
+                    + "(against a wall)").isEmpty();
+            int ticks = end < 0 ? -1 : end - entry;
+            c.note(String.format(Locale.ROOT, "%s: handed off against the wall %b, align took %d tick(s), ended (%.5f, %.5f), "
+                    + "point (%.5f, %.5f); %s", tag, handed, ticks, at[0], at[1], px, pz, String.join(" ", trace)));
+            for (String l : logSince(mark, "[AP3] Align #")) {
+                c.note("  " + l);
+            }
+            if (entry < 0) {
+                fails.add(tag + ": the Fast Align never ran");
+            } else if (!logSince(mark, "couldn't align").isEmpty()) {
+                fails.add(tag + ": the align timed out");
+            } else if (end < 0 || ticks > MAX_TICKS) {
+                fails.add(tag + ": the align on the wall took " + (end < 0 ? "over 200" : ticks) + " ticks (most " + MAX_TICKS
+                        + "; origin jittered ~2 s on Hypixel)");
+            } else if (Math.abs(at[1] - pz) > 0.002 || Math.abs(at[0] - px) > 0.002) {
+                fails.add(String.format(Locale.ROOT, "%s: ended off the point (%.5f, %.5f)", tag, at[0], at[1]));
+            }
+            return handed ? 1 : 0;
+        } finally {
             onClient(ctx, mc -> {
                 Ap3RuntimeTests.staticCallStop();
                 return null;
             });
             c.server().command(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", wx, FLOOR + 1, zb - 1, wx,
-                    FLOOR + 3, zb + 7));
+                    FLOOR + 3, zb + 6));
         }
     }
 }
