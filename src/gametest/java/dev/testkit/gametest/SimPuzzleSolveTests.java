@@ -602,8 +602,19 @@ public final class SimPuzzleSolveTests {
             }
         }
 
+        /** 93-solve-tictactoe-restart-fullhotbar (autodraft-1208, killer560 12-08: "auto draft restarting still isnt
+         *  working"): as -autooff with all nine hotbar slots full at the fail, so the sack's draft lands in the main
+         *  inventory; the restart must swap it into the hotbar and use it (counter +1), not give up. */
+        public static final class FullHotbar extends TicTacToeRestart {
+            public FullHotbar() {
+                super("tictactoe-restart-fullhotbar", true, false, true);
+            }
+        }
+
         private final boolean autoOff;
         private final boolean held;
+        private final boolean fullHotbar;
+        private int emptyHotbarAtFail = -1;
 
         public TicTacToeRestart() {
             this("tictactoe-restart", false);
@@ -614,11 +625,16 @@ public final class SimPuzzleSolveTests {
         }
 
         private TicTacToeRestart(String name, boolean autoOff, boolean held) {
+            this(name, autoOff, held, false);
+        }
+
+        private TicTacToeRestart(String name, boolean autoOff, boolean held, boolean fullHotbar) {
             super(new Spec(name, "Tic Tac Toe", "setAutoTicTacToeEnabled", "isAutoTicTacToeEnabled",
                     "TicTacToeSolverConfig", "SimTicTacToePuzzle", AOTV_SLOT, false, 90, Approach.NONE,
                     "TicTacToeSolverFeature.getBestMove"));
             this.autoOff = autoOff;
             this.held = held;
+            this.fullHotbar = fullHotbar;
         }
 
         @Override
@@ -682,10 +698,27 @@ public final class SimPuzzleSolveTests {
                     if (failAt < 0) {
                         holderAtFail = holder;
                     }
+                    if (fullHotbar && failAt < 0 && t >= 30 && t < 40) {
+                        ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> {
+                            net.minecraft.server.level.ServerPlayer sp = mc.getSingleplayerServer().getPlayerList().getPlayers().get(0);
+                            for (int i = 0; i < 9; i++) {
+                                if (sp.getInventory().getItem(i).isEmpty()) {
+                                    sp.getInventory().setItem(i, new ItemStack(net.minecraft.world.item.Items.STONE));
+                                }
+                            }
+                        }));
+                    }
                     if (failAt < 0 && solvedAt < 0 && (autoOff ? t >= 40 : ctx.computeOnClient(
                             mc -> (Integer) ModUnderTest.staticCall(
                             "com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle", "playerMarksForTest")) >= 1)) {
                         failAt = t;
+                        emptyHotbarAtFail = ctx.computeOnClient(mc -> {
+                            int n = 0;
+                            for (int i = 0; i < 9; i++) {
+                                n += mc.player.getInventory().getItem(i).isEmpty() ? 1 : 0;
+                            }
+                            return n;
+                        });
                         ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> ModUnderTest.staticCall(
                                 "com.killer560.hub.roomsim.puzzles.SimPuzzles", "reportFail",
                                 new Class<?>[]{String.class, String.class}, new Object[]{"Tic Tac Toe", "Tic Tac Toe"})));
@@ -709,6 +742,9 @@ public final class SimPuzzleSolveTests {
                     if (autoOff && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
                             "com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle", "isComplete"))) {
                         return "the auto was off yet the reset room reads solved - the case is not judging an auto-off restart";
+                    }
+                    if (fullHotbar && emptyHotbarAtFail != 0) {
+                        return "the hotbar had " + emptyHotbarAtFail + " empty slot(s) at the fail - the draft could land in it";
                     }
                     if (held && holderAtFail == null) {
                         return "no teammate held the room at the fail - the case is not judging a held room";
