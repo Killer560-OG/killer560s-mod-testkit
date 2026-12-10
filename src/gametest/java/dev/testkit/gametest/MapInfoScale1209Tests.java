@@ -122,7 +122,7 @@ public class MapInfoScale1209Tests implements FabricClientGameTest {
                 Files.writeString(p, old);
             }
         } catch (Exception e) {
-            file = "(unreadable: " + e);
+            file = "(unreadable: " + e;
         }
         ctx.runOnClient(mc -> Mod.staticCall(MAPPING, "load"));
         boolean pass = Math.abs(got[0] - 1.08f) < 0.001f && Math.abs(got[1] - 1.08f) < 0.001f
