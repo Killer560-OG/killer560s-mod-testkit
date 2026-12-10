@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-10T01:33:50",
- "modSource": "lane-cardsnodesc-1208",
- "modGitSha": "5eda6c126c116ad409d10b58eb4f995e38cbeb98",
+ "generatedAt": "2026-12-10T01:44:44",
+ "modSource": "lane-blessings-show-zero-line",
+ "modGitSha": "7597b81ae61bdad752e123e0976791c4bd3fef8a",
  "modSourceDirty": false,
  "count": 1019,
  "byKind": {
