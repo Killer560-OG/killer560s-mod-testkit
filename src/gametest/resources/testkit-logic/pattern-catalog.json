@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-10T09:52:03",
- "modSource": "lane-ms1210-social",
- "modGitSha": "87b853dc036f59e5ab2b556ba6041bfbec46bbdd",
+ "generatedAt": "2026-12-10T10:45:45",
+ "modSource": "lane-ms1210-items-c5",
+ "modGitSha": "53b29415abc9ab1bd5ce4d62c0ce2d7a9bfd2871",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
