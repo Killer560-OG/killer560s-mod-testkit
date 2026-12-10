@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T18:31:49",
- "modSource": "lane-etherwarp-overlay-outline-center-line",
- "modGitSha": "53ddde0101dc38b7b66ac2b6c0174ad823afa14b",
+ "generatedAt": "2026-12-09T18:27:01",
+ "modSource": "lane-pffull-1209",
+ "modGitSha": "473be06eca8620ef5e5408518b71d177efb14601",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
