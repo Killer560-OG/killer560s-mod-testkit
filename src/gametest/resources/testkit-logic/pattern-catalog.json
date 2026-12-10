@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T23:02:16",
- "modSource": "lane-remove-death-patterns-setting",
- "modGitSha": "9082f3a621bf4739b9bbb5c53df3a1578e8c1d88",
+ "generatedAt": "2026-12-09T23:45:04",
+ "modSource": "lane-blessings-show-zero-line",
+ "modGitSha": "eaa3812ad04c89f64efcbbbc79dd2e9456d50d8e",
  "modSourceDirty": false,
  "count": 1019,
  "byKind": {
