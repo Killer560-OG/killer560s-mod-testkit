@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T22:08:17",
- "modSource": "lane-dungeonmap-info-1x-is-largest-two-lines",
- "modGitSha": "db3a8fe97f9442dbafb0d7e6ab092fa3878a93ee",
+ "generatedAt": "2026-12-09T22:18:52",
+ "modSource": "lane-custommagebeam-hide-beam-option",
+ "modGitSha": "c61ff95f5ce415086bfb9d25b3d43687cc0b6e3e",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
