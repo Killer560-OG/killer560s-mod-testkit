@@ -607,7 +607,7 @@ final class HxFeatC1108Cases {
             long first = ((Number) c.onClient(mc -> Mod.staticCall(WH, "predictForTest", 15, 15, t0 + speak))).longValue();
             err[0] = Math.abs(first - (t0 + done));
             String text0 = c.onClient(mc -> (String) Mod.staticCall(WH, "predictTextForTest", t0 + speak));
-            c.check(text0.startsWith("Camp Ends: ~") && text0.contains("est."), "first estimate text: " + text0);
+            c.check(text0.matches("Camp Ends: ~[0-9]+s"), "first estimate text: " + text0);
             for (int i = 0; i < kills.length; i++) {
                 int left = 14 - i;
                 long now = t0 + kills[i];
@@ -615,7 +615,7 @@ final class HxFeatC1108Cases {
                 err[i + 1] = Math.abs(est - (t0 + done));
                 if (i == 9) {
                     String txt = c.onClient(mc -> (String) Mod.staticCall(WH, "predictTextForTest", now));
-                    c.check(txt.contains("est."), "mid-camp text: " + txt);
+                    c.check(txt.matches("Camp Ends: ~[0-9]+s"), "mid-camp text: " + txt);
                 }
             }
             c.check(err[0] > 0, "the first estimate was exactly the end (nothing predicted): " + err[0]);
