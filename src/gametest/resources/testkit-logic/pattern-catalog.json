@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-09T21:30:03",
- "modSource": "lane-autolivid-walk-1209",
- "modGitSha": "9191d01e5ce5f691a719e67b7c20b82eb48024cb",
+ "generatedAt": "2026-12-09T21:40:47",
+ "modSource": "lane-arrowalign-leave-leftmost-bottom-first",
+ "modGitSha": "01cfe5cf4b05b865463aab57f6b3fc36e84ff829",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
