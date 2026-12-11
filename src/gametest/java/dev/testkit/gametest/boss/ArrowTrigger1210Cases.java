@@ -57,6 +57,7 @@ final class ArrowTrigger1210Cases {
 
     private static void run(Session c, boolean leaveOne, SameTick.Act act) throws Exception {
         Object stageWas = c.onClient(mc -> Mod.field(TRACKER, "stage"));
+        Object phaseWas = c.onClient(mc -> Mod.field(TRACKER, "phase"));
         SameTick st = null;
         // A long delay in the plain cases: one click a delay would be 1 click in the window, Clicks Per Tick 7 sends all.
         int delay = act == null && !leaveOne ? 1000 : 50;
@@ -81,6 +82,7 @@ final class ArrowTrigger1210Cases {
                     && mc.level.getBlockState(new BlockPos(-3, 122, 77)).is(net.minecraft.world.level.block.Blocks.STONE), 200);
             c.hx().chat(TerminalAuraCases.GOLDOR);
             c.waitUntil("P3 S1 in the F7 boss", mc -> "S1".equals(String.valueOf(Mod.staticCall(TRACKER, "getStage"))), 100);
+            c.hx().chat("[BOSS] Storm: Pathetic Maxor, just like expected.");
             SameTickCases.sticks(c);
             int id = GrimTickCases.grid(c, 15)[0];
             c.ctx().waitTicks(5);
@@ -119,13 +121,10 @@ final class ArrowTrigger1210Cases {
                 trigger(c, true);
                 c.ctx().waitTicks(60);
                 int n = clicks(c, since, id);
-                c.note("before S3: " + n + " clicks, rotation " + rotation(c, id));
-                c.check(n == 7 && rotation(c, id) == 0, "before S3 want 7 clicks to one short, got " + n + ", rotation " + rotation(c, id));
-                c.onClient(mc -> {
-                    Mod.setField(TRACKER, "stage", Mod.enumValue(TRACKER + "$Stage", "S3"));
-                    return null;
-                });
-                c.waitUntil("the held frame solved once S3 started", mc -> mc.level.getEntitiesOfClass(ItemFrame.class,
+                c.note("before P3: " + n + " clicks, rotation " + rotation(c, id));
+                c.check(n == 7 && rotation(c, id) == 0, "before P3 want 7 clicks to one short, got " + n + ", rotation " + rotation(c, id));
+                c.hx().chat(TerminalAuraCases.GOLDOR);
+                c.waitUntil("the held frame solved once P3 started", mc -> mc.level.getEntitiesOfClass(ItemFrame.class,
                         new AABB(-4, 118, 73, 0, 126, 81)).stream().anyMatch(f -> f.getId() == id && f.getRotation() == 1), 100);
                 c.ctx().waitTicks(20);
                 trigger(c, false);
@@ -143,6 +142,7 @@ final class ArrowTrigger1210Cases {
             trigger(c, false);
             c.onClient(mc -> {
                 Mod.setField(TRACKER, "stage", stageWas);
+                Mod.setField(TRACKER, "phase", phaseWas);
                 return null;
             });
             c.hx().removeStands();
