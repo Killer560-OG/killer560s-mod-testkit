@@ -53,6 +53,8 @@ final class CoreMenuCases {
                 }).orElse(true);
         // Before ms1210-final a split jar could carry the whole old menu in the legacy module.
         boolean legacy = full || (Boolean) Mod.staticCall("modules.Modules", "installed", "legacy");
+        // From ms1210-final on core puts its own Interop card in Dungeons and Fingerprint Scramble in Misc.
+        List<String> coreFills = Mod.has("FeatureHooks") ? List.of("Dungeons", "Misc") : List.of();
 
         String built = ctx.computeOnClient(mc -> threw(() -> Mod.staticCall("gui.tab.MenuCategories", "build")));
         if (!c.check("the menu's tab list builds", built == null, built)) {
@@ -85,7 +87,7 @@ final class CoreMenuCases {
             }
             for (String cat : CATEGORIES) {
                 boolean fromModule = !((List<?>) Mod.staticCall("modules.Modules", "cards", cat)).isEmpty();
-                if (fromModule || (legacy && !cat.equals("Mining") && !cat.equals("Foraging"))) {
+                if (fromModule || coreFills.contains(cat) || (legacy && !cat.equals("Mining") && !cat.equals("Foraging"))) {
                     want.add(cat);
                 }
             }
