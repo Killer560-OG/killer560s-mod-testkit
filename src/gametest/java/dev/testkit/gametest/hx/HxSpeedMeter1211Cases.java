@@ -51,13 +51,28 @@ final class HxSpeedMeter1211Cases {
         try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "ShowAirtime", true)) {
             c.ctx().waitTicks(10);
             c.check(air(c) == 0, "airtime on the ground is " + air(c));
-            c.ctx().runOnClient(mc -> mc.player.setPos(mc.player.getX(), mc.player.getY() + 6, mc.player.getZ()));
-            c.waitUntil("airtime counts up while falling", mc -> (Integer) Mod.staticCall(F, "airTicks") >= 3, 40);
-            c.ctx().runOnClient(mc -> mc.player.setPos(mc.player.getX() + 30, mc.player.getY(), mc.player.getZ()));
-            c.ctx().waitTicks(2);
-            double s = speed(c);
-            c.note("speed two ticks after a 30 block teleport: " + s);
-            c.check(s < 60.0, "the teleport read as speed " + s);
+            c.ctx().getInput().holdKey(o -> o.keyJump);
+            int top = 0;
+            for (int i = 0; i < 20; i++) {
+                c.ctx().waitTick();
+                top = Math.max(top, air(c));
+            }
+            c.ctx().getInput().releaseKey(o -> o.keyJump);
+            c.ctx().waitTicks(30);
+            c.note("longest airtime while jumping: " + top + " ticks");
+            c.check(top >= 3, "airtime while jumping peaked at " + top);
+            double x0 = c.onClient(mc -> mc.player.getX());
+            double[] at = c.onClient(mc -> new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()});
+            c.server().command(String.format(java.util.Locale.ROOT, "tp %s %.2f %.2f %.2f", self(c), at[0] + 30, at[1], at[2]));
+            double peak = 0;
+            for (int i = 0; i < 6; i++) {
+                c.ctx().waitTick();
+                peak = Math.max(peak, speed(c));
+            }
+            double moved = c.onClient(mc -> mc.player.getX()) - x0;
+            c.note("moved " + moved + " blocks, peak speed read " + peak);
+            c.check(moved > 20, "the server teleport did not happen (moved " + moved + ")");
+            c.check(peak < 60.0, "the teleport read as speed " + peak);
         }
     }
 }
