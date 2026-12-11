@@ -101,6 +101,9 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "4101-logic-banreport-fake-ban", BanReportCases::fakeBan);
         LogicCase.run(ctx, "4102-logic-banreport-off", BanReportCases::off);
         LogicCase.run(ctx, "4103-logic-banreport-nothing-else", BanReportCases::nothingElse);
+        LogicCase.run(ctx, "1202-logic-evlog-ring", EventLog1202Cases::ring);
+        LogicCase.run(ctx, "1202-logic-evlog-report", EventLog1202Cases::report);
+        LogicCase.run(ctx, "1202-logic-evlog-perf", EventLog1202Cases::perf);
         // ---- end Auto Report Bans
         // ---- Auto Crash Reports (mod crashrep-1104) - own block
         LogicCase.run(ctx, "1104-logic-crashreport-live", CrashReportCases::live);
