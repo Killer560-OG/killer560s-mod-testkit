@@ -77,6 +77,7 @@ final class HxCosmeticNameCases {
         s.test("818-hx-cosmetic-f5-setting-saved", HxCosmeticNameCases::f5Saved);
         // Fade share (mod branch fade-share, relay branch fade-share), own block.
         s.test("819-hx-cosmetic-fade-share", HxCosmeticNameCases::fadeShare);
+        s.test("1210-hx-name-chain", HxCosmeticNameCases::nameChain);
     }
 
     // ---- shared -----------------------------------------------------------------------------------------------------
@@ -675,6 +676,123 @@ final class HxCosmeticNameCases {
         } finally {
             tabDown(c, false);
             c.onClient(mc -> {
+                Mod.setField(SF, "byUuid", savedMap);
+                return null;
+            });
+            bot.remove();
+            hub(c);
+        }
+    }
+
+    // ---- 1210 supporter name + mod user tag + class colors on one player ---------------------------------------------
+
+    /** The color of the first glyph of {@code word} in {@code c}, or -1. */
+    private static int colorAt(Component c, String word) {
+        int at = c.getString().indexOf(word);
+        List<Integer> colors = new ArrayList<>();
+        c.getVisualOrderText().accept((p, st, cp) -> {
+            colors.add(st.getColor() == null ? -1 : st.getColor().getValue());
+            return true;
+        });
+        return at < 0 || at >= colors.size() ? -1 : colors.get(at);
+    }
+
+    private static String tagOf(Session c, String name) {
+        return c.onClient(mc -> {
+            for (Player p : mc.level.players()) {
+                if (p.getGameProfile().name().equals(name)) {
+                    Component tag = mc.getEntityRenderDispatcher().extractEntity(p, 1f).nameTag;
+                    return tag == null ? null : tag.getString();
+                }
+            }
+            return "(not in the world)";
+        });
+    }
+
+    /** All the mixins on the tab row and the name tag at once: every effect must show, not just whichever ran first. */
+    private static void nameChain(Session c) throws Exception {
+        String muc = "modusers.ModUserConfig", mu = "modusers.ModUsers", dac = "dungeonalerts.DungeonAlertsConfig";
+        String self = self(c);
+        double[] at = c.scenario().playerPosition();
+        TestEnemy bot = TestEnemy.named("Cn", "C").at(at[0], at[1], at[2] + 4).frozen(true).spawn(c.ctx(), c.server());
+        String botName = bot.name();
+        Object savedMap = c.onClient(mc -> Mod.field(SF, "byUuid"));
+        try (Settings s = new Settings(c).with(SC, "ShowSupporterNames", true).with(SC, "OwnNameInF5", true)
+                .with(NC, "RandomizeOthers", false).with(NC, "Enabled", false)
+                .with(muc, "SeeOthers", true).with(muc, "Share", true).with(muc, "ShareAs", "legit")
+                .field(dac, "classColorsEnabled", true).field(dac, "classColorsTab", true)
+                .field(dac, "classColorsNametags", false)) {
+            UUID botId = c.onClient(mc -> {
+                for (Player p : mc.level.players()) {
+                    if (p.getGameProfile().name().equals(botName)) {
+                        return p.getUUID();
+                    }
+                }
+                return null;
+            });
+            c.check(botId != null, "the bot " + botName + " is not in the client's world (premise)");
+            sidebar(c, "template", "dungeon", "floor", "F7");
+            tab(c, "template", "dungeon", "players", List.of(player(botName, "Mage", null), player(self, "Archer", null)));
+            c.waitUntil("a text row carries " + botName, mc -> textRowFor(mc, botName) != null, 60);
+            c.waitUntil("ClassColors knows " + botName,
+                    mc -> ((Map<?, ?>) Mod.field("dungeonalerts.ClassColors", "CLASSES")).containsKey(botName), 100);
+            int mage = c.onClient(mc -> {
+                Object cls = ((Map<?, ?>) Mod.field("dungeonalerts.ClassColors", "CLASSES")).get(botName);
+                return ((Number) Mod.call(cls, "color")).intValue() & 0xFFFFFF;
+            });
+            c.onClient(mc -> {
+                try {
+                    Mod.staticCall("players.PlayerNames", "noteKnown", botId, botName);
+                    Mod.staticCall(SF, "apply", 1, List.of(supporterEntry(botId, "HxSupp")), false);
+                    Mod.staticCall(mu, "onPresence", botName, "legit");
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+                return null;
+            });
+            c.ctx().waitTicks(30);
+
+            Component row = c.onClient(mc -> nameForDisplay(mc, textRowFor(mc, botName)));
+            String real = c.onClient(mc -> {
+                PlayerInfo info = mc.getConnection().getPlayerInfo(botId);
+                return info == null ? null : nameForDisplay(mc, info).getString();
+            });
+            String tag = tagOf(c, botName);
+            int color = colorAt(row, "HxSupp");
+            c.note("text row '" + row.getString() + "' name color " + Integer.toHexString(color) + " (Mage "
+                    + Integer.toHexString(mage) + "); real row '" + real + "'; name tag '" + tag + "'");
+            c.check(row.getString().startsWith("K ") && row.getString().contains("HxSupp") && !row.getString().contains(botName),
+                    "tab row lacks the mod user K or the supporter name: '" + row.getString() + "'");
+            c.check(color == mage, "tab row name is not in the Mage class color: " + Integer.toHexString(color));
+            c.check(real == null || (real.startsWith("K ") && real.contains("HxSupp")),
+                    "the real tab row lacks the mod user K or the supporter name: '" + real + "'");
+            c.check(tag != null && tag.startsWith("K ") && tag.contains("HxSupp"),
+                    "name tag lacks the mod user K or the supporter name: '" + tag + "'");
+
+            // Class colors off in the tab: the cached splice must follow the row it is spliced into.
+            try (Settings off = new Settings(c).field(dac, "classColorsTab", false)) {
+                c.ctx().waitTicks(2);
+                Component plain = c.onClient(mc -> nameForDisplay(mc, textRowFor(mc, botName)));
+                c.check(plain.getString().equals(row.getString()) && colorAt(plain, "HxSupp") != mage,
+                        "with tab class colors off the row is '" + plain.getString() + "' color "
+                                + Integer.toHexString(colorAt(plain, "HxSupp")));
+            }
+
+            // Both shouldShowName mixins on: your own tag shows in F5 with the K, a teammate's vanilla tag is dropped.
+            camera(c, CameraType.THIRD_PERSON_BACK);
+            try (Settings tags = new Settings(c).field(dac, "classColorsNametags", true)) {
+                c.ctx().waitTicks(4);
+                String own = tagOf(c, self);
+                String mate = tagOf(c, botName);
+                c.note("class color name tags on: own F5 tag '" + own + "', teammate vanilla tag '" + mate + "' (UUID version "
+                        + botId.version() + ")");
+                c.check(own != null && own.startsWith("K "), "own F5 name tag is '" + own + "'");
+                c.check(botId.version() != 4 || mate == null, "the teammate's vanilla tag still shows: '" + mate + "'");
+            }
+        } finally {
+            camera(c, CameraType.FIRST_PERSON);
+            c.onClient(mc -> {
+                Mod.staticCall(mu, "onPresence", botName, null);
                 Mod.setField(SF, "byUuid", savedMap);
                 return null;
             });
