@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-10T19:34:41",
- "modSource": "lane-donatedtip-1210",
- "modGitSha": "70ce3c5736dd4a53b1e1310a7116086867a32afc",
+ "generatedAt": "2026-12-10T19:53:03",
+ "modSource": "lane-campends-estimate-1210",
+ "modGitSha": "d0814786283c07781862acd4caad0cc41b7a68b0",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
