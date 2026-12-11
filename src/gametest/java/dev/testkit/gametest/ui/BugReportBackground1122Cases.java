@@ -50,13 +50,13 @@ final class BugReportBackground1122Cases {
             c.note("drawn: " + d);
             c.check(!all.contains("The zip will hold") && !all.contains("note.txt") && !all.contains("mod-log.txt"),
                     "the old list of the zip's contents is still drawn: " + d);
-            c.check(d.contains("This report contains none of your personal information."),
+            c.check(d.contains("Friends, chat, logins and other players' names are left out."),
                     "the personal-information line is not drawn: " + d);
             c.check(d.stream().filter(t -> t.matches("\\d+ ?/ ?3000")).count() == 1,
                     "the description counter is not drawn exactly once: " + d);
             // The zip's game log: chat text gone, addresses and e-mails replaced.
             String red = redactedLog(c);
-            c.check(red != null && !red.contains("secret chat words") && !red.contains("203.0.113.9")
+            c.check(red != null && !red.contains("secret chat words") && !red.contains("multiline chat words") && !red.contains("203.0.113.9")
                             && !red.contains("someone@example.com") && red.contains("[CHAT] <chat removed>") && red.contains("Connecting to <server>, 25565")
                             && !red.contains("privateserver-example") && !red.contains("123e4567")
                             && !red.toLowerCase().contains("0a1b2c3d") && red.contains("Setting user: TestKitSelf <uuid> and <uuid>")
@@ -74,6 +74,7 @@ final class BugReportBackground1122Cases {
         byte[] old = Files.isRegularFile(latest) ? Files.readAllBytes(latest) : null;
         Files.createDirectories(logs);
         Files.writeString(latest, "[12:00:00] [Render thread/INFO]: [CHAT] Other: secret chat words\n"
+                + "continued multiline chat words\n"
                 + "[12:00:01] [Render thread/INFO]: Connecting to 203.0.113.9, 25565\n"
                 + "[12:00:02] [main/INFO]: mail someone@example.com\n"
                 + "[12:00:03] [main/INFO]: Connecting to play.privateserver-example.net, 25565\n"
