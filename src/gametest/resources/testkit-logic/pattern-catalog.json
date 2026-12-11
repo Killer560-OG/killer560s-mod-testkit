@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T12:53:10",
- "modSource": "lane-digorder-1211",
- "modGitSha": "d3c08f3b3603a283013c7690abb19106004c1686",
+ "generatedAt": "2026-12-11T13:20:53",
+ "modSource": "lane-perf-hitches-1211",
+ "modGitSha": "74fa2a6794915720cb7e9326678a49d3f91ab25b",
  "modSourceDirty": false,
  "count": 1023,
  "byKind": {
