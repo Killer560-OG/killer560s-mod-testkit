@@ -44,8 +44,8 @@ final class SimModuleBootCases {
             Scenario.skipped(NAME, "needs a jar assembled without the sim (mod build -Pmodules=legacy)");
             return;
         }
-        if (!Mod.has("dungeon.SimHooks") || ids.contains("sim") || !ids.contains("legacy")) {
-            Scenario.skipped(NAME, "needs a jar assembled without the sim (mod build -Pmodules=legacy)");
+        if (!Mod.has("dungeon.SimHooks") || ids.contains("sim") || !ids.contains("autoclear") && !ids.contains("legacy")) {
+            Scenario.skipped(NAME, "needs a jar assembled without the sim (mod build -Pmodules=autoclear)");
             return;
         }
         LogicCase.runOffClient(ctx, NAME, c -> {

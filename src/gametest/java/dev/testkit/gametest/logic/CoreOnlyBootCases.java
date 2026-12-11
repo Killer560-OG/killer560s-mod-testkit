@@ -65,7 +65,7 @@ final class CoreOnlyBootCases {
         if (Scenario.skip(name)) {
             return;
         }
-        if (!Mod.has("modules.pack.ModulePack") || (Boolean) Mod.staticCall("modules.Modules", "installed", "legacy")
+        if (!Mod.has("modules.pack.ModulePack") || (Boolean) Mod.staticCall("modules.Modules", "full")
                 || !expected(modules).equals(installedModules())) {
             Scenario.skipped(name, "needs a jar assembled from " + modules + " alone (mod build -Pmodules=" + flag + ")");
             return;

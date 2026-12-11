@@ -31,7 +31,9 @@ final class SimHostCases {
             c.note("SKIP: needs a jar from ms1210-simhooks on (SimHost has no slots)");
             return;
         }
-        boolean legacy = installed("legacy");
+        // From ms1210-final on there is no legacy module: core's FeatureSimHost fills each slot whose module is in the jar.
+        boolean split = Mod.has("FeatureSimHost");
+        boolean legacy = split || installed("legacy");
         boolean puzzles = installed("autopuzzles");
         boolean sim = installed("sim");
         // From ms1210-routes on these two come from their own modules; an older jar sets them from legacy.
@@ -50,7 +52,10 @@ final class SimHostCases {
                 case "architectDraft" -> "architect";
                 case "modUsers" -> "modusers";
                 case "pillarGlass" -> "diorite";
-                default -> "legacy";
+                case "map" -> split ? "livemap" : "legacy";
+                case "essenceTaken" -> split ? "secretwaypoints" : "legacy";
+                case "roomSpot" -> split ? "lib-auto" : "legacy";
+                default -> split ? "core" : "legacy";
             };
             boolean want = bySim ? sim : f.equals("keyPickupRange") ? pilot : f.equals("routeNodes") ? routes : legacy && installed(by);
             c.eq("SimHost." + f + " holds a feature's answer iff its owner is in the jar (" + owner(f) + ")", want, !owner(f).startsWith(HOST));
@@ -71,7 +76,7 @@ final class SimHostCases {
         ((java.util.function.Consumer<java.util.function.Consumer<String>>) Mod.field("dungeon.SimHost", "modUsers")).accept(users::add);
         c.eq("architect draft answers three switches", 3, draft.length);
         c.eq("a room with no route has 0 nodes", 0, nodes);
-        if (legacy) {
+        if (split ? installed("livemap") && installed("lib-auto") : legacy) {
             if (pilot) {
                 c.eq("key pickup range is Autopilot's", (Double) Mod.call(Mod.cfg("autosecret.AutoSecretConfig"), "keyPickupRange"), keyRange);
             }
