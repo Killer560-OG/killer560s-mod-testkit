@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T12:53:10",
- "modSource": "lane-digorder-1211",
- "modGitSha": "d3c08f3b3603a283013c7690abb19106004c1686",
+ "generatedAt": "2026-12-11T13:33:50",
+ "modSource": "lane-arrowalign-p3-1211",
+ "modGitSha": "c1f453196dae743a3994b11ba3205f3f06dafcce",
  "modSourceDirty": false,
  "count": 1023,
  "byKind": {
