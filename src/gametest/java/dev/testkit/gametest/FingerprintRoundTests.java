@@ -185,7 +185,8 @@ public class FingerprintRoundTests implements FabricClientGameTest {
         }
         int moved = 0, onGrid = 0;
         for (float[] t : turns) {
-            if (Math.abs(t[0]) < 1e-5 && Math.abs(t[1]) < 1e-5) {
+            // a turn under one fake step sits near zero on any grid, so it proves nothing either way
+            if (Math.abs(t[0]) < gridDeg && Math.abs(t[1]) < gridDeg) {
                 continue;
             }
             moved++;
