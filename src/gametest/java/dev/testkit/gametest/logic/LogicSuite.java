@@ -154,6 +154,9 @@ public class LogicSuite implements FabricClientGameTest {
         // ---- his 11-26 clears (mod autopilot-clears-1126), client thread
         LogicCase.run(ctx, "1126-logic-acclears-doorgap", AcClears1126Cases::doorGap);
         LogicCase.run(ctx, "1126-logic-acclears-castteleport", AcClears1126Cases::castTeleport);
+        LogicCase.run(ctx, "1205-logic-achopcorrection", AcClears1126Cases::refusedHop);
+        LogicCase.run(ctx, "1210-logic-actripreset", Audit1210Cases::tripReset);
+        LogicCase.run(ctx, "1210-logic-apgiveup", Audit1210Cases::giveUp);
         // ---- long-trip pathfinding (mod pathfind-bench-1126): exact-aim shortcut, exact Fairy Soul route order
         LogicCase.run(ctx, "1126-logic-pathfind-shortcut", PathfindBenchCases::shortcut);
         LogicCase.run(ctx, "1126-logic-pathfind-tour", PathfindBenchCases::tour);
@@ -189,6 +192,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1127-logic-instapick", InstaCost1126Cases::instaPick);
         LogicCase.runOffClient(ctx, "1202-logic-badrooms", BadRooms1202Cases::badRooms);
         LogicCase.run(ctx, "1203-logic-ap3-crouch-servertick", Ap3Crouch1203Cases::crouchServerTick);
+        LogicCase.run(ctx, "1210-logic-ap3-leap-quiet", Ap3LeapQuiet1210Cases::leapQuiet);
         LogicCase.runOffClient(ctx, "1127-logic-goback-expensive", GoBackWeigh1127Cases::expensive);
         LogicCase.runOffClient(ctx, "1127-logic-goback-cheap", GoBackWeigh1127Cases::cheap);
         LogicCase.runOffClient(ctx, "1127-logic-goback-enough", GoBackWeigh1127Cases::enough);

@@ -47,4 +47,17 @@ final class AcClears1126Cases {
         c.check("with no cast pressed yet nothing is a cast's teleport",
                 !(boolean) Mod.staticCall(AC, "castOwnTeleport", null, null, floor, 0L));
     }
+
+    /** 1205-logic-achopcorrection (his 12-02 Dome, 17:44:54): a refused Hyperion hop still moved him 7 blocks along its look. */
+    static void refusedHop(LogicCase c) throws Exception {
+        Vec3 from = new Vec3(-56.5, 69.0, -42.5);
+        Vec3 north = new Vec3(0, 0, -1);
+        Vec3 landed = new Vec3(-56.5, 69.0, -49.5);
+        c.check("7 blocks along a refused hop, 1 tick after it ended, is its own landing",
+                (boolean) Mod.staticCall(AC, "castOwnTeleport", from, north, landed, 1L));
+        c.check("the same packet 9 ticks after is a correction",
+                !(boolean) Mod.staticCall(AC, "castOwnTeleport", from, north, landed, 9L));
+        c.check("7 blocks behind the refused hop is a correction",
+                !(boolean) Mod.staticCall(AC, "castOwnTeleport", from, north, new Vec3(-56.5, 69.0, -35.5), 1L));
+    }
 }
