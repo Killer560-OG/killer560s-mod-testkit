@@ -23,7 +23,8 @@ import java.util.stream.Stream;
  *       and every observation must be on disk after.</li>
  *   <li>1210-logic-hitch-maplog: with the writer thread held, a map log write returns without touching the disk, and
  *       the line arrives once the writer is free.</li>
- *   <li>1210-sim-hitch-snapshot: AP3's world snapshot; SNAPHASH lines must match between jars.</li>
+ *   <li>1210-sim-hitch-snapshot: AP3's world snapshot must read each block once, judged by the memory it allocates
+ *       (the same under any load, unlike its time); SNAPHASH lines must match between jars.</li>
  *   <li>1210-sim-hitch-crypts: Secret Waypoints rebuilds in a room with crypts; later rebuilds must not rescan.</li>
  * </ul>
  */
@@ -249,9 +250,11 @@ public class PerfHitches1210Tests implements FabricClientGameTest {
         of.setAccessible(true);
         Method snapOf = of;
         int[][] gates = {{12, 0, 0}, {-8, 3, 14}, {0, -4, -16}};
+        List<String> heavy = new ArrayList<>();
         for (int g = 0; g < gates.length; g++) {
             int[] off = gates[g];
             double[] ms = new double[15];
+            double[] mb = new double[ms.length];
             String hash = null;
             for (int i = 0; i < ms.length; i++) {
                 Object[] out = ctx.computeOnClient(mc -> {
@@ -267,23 +270,35 @@ public class PerfHitches1210Tests implements FabricClientGameTest {
                         set(gate, "z", z + off[2]);
                         set(gate, "halfW", 0.5);
                         set(gate, "halfL", 0.5);
+                        var threads = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+                        long a0 = threads.getCurrentThreadAllocatedBytes();
                         long t0 = System.nanoTime();
                         Object snap = snapOf.invoke(null, mc.level, mc.player, List.of(gate), start);
                         double took = (System.nanoTime() - t0) / 1e6;
-                        return new Object[]{took, fingerprint(snap)};
+                        double made = (threads.getCurrentThreadAllocatedBytes() - a0) / 1048576.0;
+                        return new Object[]{took, fingerprint(snap), made};
                     } catch (Exception e) {
                         throw new RuntimeException(e);
                     }
                 });
                 ms[i] = (Double) out[0];
+                mb[i] = (Double) out[2];
                 check(hash == null || hash.equals(out[1]), "snapshot differs between two reads of the same world");
                 hash = (String) out[1];
                 ctx.waitTicks(2);
             }
             say(SNAP, "gate " + g + " Snap.of: " + stats(ms));
             say(SNAP, "SNAPHASH gate " + g + " " + hash);
+            say(SNAP, String.format(java.util.Locale.ROOT, "gate %d allocated: median %.2f MB", g, median(mb)));
+            if (median(mb) > LIMIT_MB[g]) {
+                heavy.add(String.format(java.util.Locale.ROOT, "gate %d %.2f MB (limit %.1f)", g, median(mb), LIMIT_MB[g]));
+            }
         }
+        check(heavy.isEmpty(), "the snapshot reads blocks more than once: " + String.join(", ", heavy));
     }
+
+    /** MB one snapshot may allocate, per gate; reading a block's shape again for every cell takes far more. */
+    private static final double[] LIMIT_MB = {25, 36, 40};
 
     /** Surface grid, solid boxes and fluid boxes, in order. */
     private static String fingerprint(Object snap) throws Exception {
