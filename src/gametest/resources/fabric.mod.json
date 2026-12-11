@@ -34,6 +34,7 @@
 			"dev.testkit.gametest.InvWalkChestCarrySameTickTests",
 			"dev.testkit.gametest.InvWalkTermTests",
 			"dev.testkit.gametest.InvWalkLagBackTests",
+			"dev.testkit.gametest.InvWalkChainTests",
 			"dev.testkit.gametest.ZpewCampaignTests",
 			"dev.testkit.gametest.ZpewMultiTickTests",
 			"dev.testkit.gametest.ZpewLooksTests",
