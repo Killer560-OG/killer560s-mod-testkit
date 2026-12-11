@@ -178,6 +178,7 @@
 			"dev.testkit.gametest.SimPathLandTests",
 			"dev.testkit.gametest.SimIcePathShoveTests",
 			"dev.testkit.gametest.SimIcePathHide1209Tests",
+			"dev.testkit.gametest.SimIcePathTnt1211Tests",
 			"dev.testkit.gametest.SimSmoothTeleportTests",
 			"dev.testkit.gametest.SimEtherwarpCarpetTests",
 			"dev.testkit.gametest.SimEtherwarpCarpetRoomTests",
