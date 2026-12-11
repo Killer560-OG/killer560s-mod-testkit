@@ -117,7 +117,7 @@ public class FingerprintRoundTests implements FabricClientGameTest {
             if (a != null) {
                 st = ctx.computeOnClient(m -> SameTick.start(a, 1, p -> p instanceof ServerboundMovePlayerPacket mp && mp.hasRotation(), 0, 1));
             }
-            if (on && act.equals("on")) {
+            if (on) {
                 // a direct call: rounded to whole steps and the pitch kept in range
                 float[] r = (float[]) ctx.computeOnClient(m -> Mod.staticCall(DITHER, "humanized", 10f, 0f, 13.37f, 89.99f));
                 double fake = ((Number) ctx.computeOnClient(m -> Mod.staticCall(DITHER, "fakeSensitivity"))).doubleValue();
@@ -126,10 +126,10 @@ public class FingerprintRoundTests implements FabricClientGameTest {
                 } else {
                     gridDeg = stepDeg(fake);
                     double k = (r[0] - 10f) / gridDeg;
-                    if (Math.abs(k - Math.rint(k)) > 0.02 || Math.abs(r[0] - 13.37f) < 1e-6) {
+                    if (act.equals("on") && (Math.abs(k - Math.rint(k)) > 0.02 || Math.abs(r[0] - 13.37f) < 1e-6)) {
                         fails.add("a direct humanized call was not rounded: " + r[0] + " " + r[1]);
                     }
-                    if (r[1] > 90f) {
+                    if (act.equals("on") && r[1] > 90f) {
                         fails.add("pitch left -90..90: " + r[1]);
                     }
                 }
