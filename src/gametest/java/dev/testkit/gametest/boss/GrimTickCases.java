@@ -165,7 +165,7 @@ final class GrimTickCases {
                      .with(AA_CFG, "PreventMisclicksEnabled", false).with(AA_CFG, "TriggerBotEnabled", false)
                      .with(AA_CFG, "AuraEnabled", false).with(AA_CFG, "AuraRange", 3.0).with(AA_CFG, "AuraCooldownMs", 62)
                      // Leave Last Arrow (mod b4b6e44f, on by default, killer560 2026-10-18/19) keeps one frame a click
-                     // from done until S3 while he is in the F7 boss before S3, which an earlier case in the session
+                     // from done until S3 while he is in the F7 boss before P3, which an earlier case in the session
                      // leaves him in (787's Goldor line). This case counts every frame clicked once and times the
                      // rates, so it measures the Aura without it; 832-boss-grim-arrowalign-leavelast covers it.
                      .with(AA_CFG, "AuraLeaveLastArrow", false)) {
@@ -263,7 +263,7 @@ final class GrimTickCases {
     }
 
     /**
-     * Leave Last Arrow (mod b4b6e44f / 2026-10-19, killer560: "before S3 starts, during the PD phase, the aura should
+     * Leave Last Arrow (mod b4b6e44f / 2026-10-19, killer560: "before P3 starts, during the PD phase, the aura should
      * always leave the lowest, leftmost arrow not done"; "leave the last arrow one click from being done"): in the F7 boss
      * at P3 S1, nine frames each one click from solved, the Aura clicks eight and leaves the lowest, leftmost one (grid
      * index 15: bottom row, largest z as he looks west). Once the stage reaches S3 the Aura gives it its one click.
@@ -271,6 +271,7 @@ final class GrimTickCases {
     private static void arrowLeaveLast(Session c) throws Exception {
         String tracker = "fastleap.Floor7Tracker";
         Object stageWas = c.onClient(mc -> Mod.field(tracker, "stage"));
+        Object phaseWas = c.onClient(mc -> Mod.field(tracker, "phase"));
         try (HxKit.Settings off = gateOff(c);
              HxKit.Settings on = new HxKit.Settings(c).with(AA_CFG, "SolverEnabled", true)
                      .with(AA_CFG, "PreventMisclicksEnabled", false).with(AA_CFG, "TriggerBotEnabled", false)
@@ -288,6 +289,7 @@ final class GrimTickCases {
             c.hx().chat(TerminalAuraCases.GOLDOR);
             c.waitUntil("P3 S1 in the F7 boss", mc -> "P3".equals(String.valueOf(Mod.staticCall(tracker, "getPhase")))
                     && "S1".equals(String.valueOf(Mod.staticCall(tracker, "getStage"))), 100);
+            c.hx().chat("[BOSS] Storm: Pathetic Maxor, just like expected.");
             grid(c, -1);
             int held = c.onClient(mc -> {
                 for (var f : mc.level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ItemFrame.class,
@@ -305,17 +307,14 @@ final class GrimTickCases {
                     mc -> c.hx().events(since, "use_entity").size() >= LAYOUT.length - 1, 200);
             c.ctx().waitTicks(30); // long enough for a ninth click at 16 CPS several times over
             List<JsonObject> before = c.hx().events(since, "use_entity");
-            c.note("before S3: " + before.size() + " use_entity, on the lowest leftmost frame "
+            c.note("before P3: " + before.size() + " use_entity, on the lowest leftmost frame "
                     + onFrame(c, since, held).size());
-            c.check(before.size() == LAYOUT.length - 1, "before S3 the Aura sent " + before.size() + " clicks, want "
+            c.check(before.size() == LAYOUT.length - 1, "before P3 the Aura sent " + before.size() + " clicks, want "
                     + (LAYOUT.length - 1) + " (every frame but the held one)");
-            c.check(onFrame(c, since, held).isEmpty(), "before S3 the Aura clicked the lowest, leftmost frame");
+            c.check(onFrame(c, since, held).isEmpty(), "before P3 the Aura clicked the lowest, leftmost frame");
             // S3 starts: the tracker's stage moves on (what its terminal/gate chat does in a real run).
-            c.onClient(mc -> {
-                Mod.setField(tracker, "stage", Mod.enumValue(tracker + "$Stage", "S3"));
-                return null;
-            });
-            c.waitUntil("the held frame clicked once S3 started", mc -> !onFrame(c, since, held).isEmpty(), 100);
+            c.hx().chat(TerminalAuraCases.GOLDOR);
+            c.waitUntil("the held frame clicked once P3 started", mc -> !onFrame(c, since, held).isEmpty(), 100);
             c.ctx().waitTicks(20);
             aura(c, false);
             c.check(onFrame(c, since, held).size() == 1, "after S3 the held frame got " + onFrame(c, since, held).size()
@@ -326,6 +325,7 @@ final class GrimTickCases {
             aura(c, false);
             c.onClient(mc -> {
                 Mod.setField(tracker, "stage", stageWas);
+                Mod.setField(tracker, "phase", phaseWas);
                 return null;
             });
             c.hx().removeStands();
