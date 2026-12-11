@@ -447,6 +447,7 @@ final class EffectsSearchCases {
     /** query, then "!" for an exact card name (must be in the first three results), then the tab ids any of which counts. */
     static final String[][] QUERIES = {
             {"potion", "", "HidePotionEffectsTab"},
+            {"duplicate class", "", "KitCheckTab"},
             {"effects", "", "HidePotionEffectsTab"},
             {"hide effects", "", "HidePotionEffectsTab"},
             {"hide potion effects", "!", "HidePotionEffectsTab"},
