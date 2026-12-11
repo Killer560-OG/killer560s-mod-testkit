@@ -872,6 +872,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1122-ui-bugreport-menu", BugReportMenu1122Cases::menu);
                     UiCase.run(ctx, "1122-ui-bugreport-parts", BugReportParts1122Cases::parts);
                     UiCase.run(ctx, "1205-ui-bugreport-content", BugRepContent1205Cases::content);
+                    UiCase.run(ctx, "1210-ui-bugreport-private", BugRepPrivate1210Cases::privacy);
                     UiCase.run(ctx, "1122-ui-bugreport-text", BugReportBackground1122Cases::text);
                     UiCase.run(ctx, "1122-ui-bugreport-bg", BugReportBackground1122Cases::background);
                     UiCase.run(ctx, "1118-ui-ttt-walkout-gone", TttWalkOut1118Cases::gone);
