@@ -60,6 +60,8 @@ final class DungeonFixBossCases {
 
     static void p3Early(Session c) throws Exception {
         try {
+            // A new world: an earlier case's P3 section must not carry in.
+            c.onClient(mc -> Mod.staticCall(TRACKER, "onWorldChange"));
             c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
             c.waitUntil("DungeonState F7", mc -> Boolean.TRUE.equals(Mod.staticCall("secrets.DungeonState", "isF7OrM7")), 100);
             floor(c, 70, 180, 70);
