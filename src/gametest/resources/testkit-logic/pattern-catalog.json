@@ -1,14 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
-<<<<<<< HEAD
- "generatedAt": "2026-12-10T19:52:57",
+ "generatedAt": "2026-12-10T20:35:24",
  "modSource": "ms1210-final",
- "modGitSha": "024b299894cab105132471ce8abf68320fddcb5f",
-=======
- "generatedAt": "2026-12-10T20:15:31",
- "modSource": "lane-menumultimode-1210",
- "modGitSha": "8de1cc1c744c40b3272a25066c115a63c8b67cdf",
->>>>>>> origin/master
+ "modGitSha": "56ec74fca777b3b4d0612d79fe524902ec299ffa",
  "modSourceDirty": false,
  "count": 1021,
  "byKind": {
