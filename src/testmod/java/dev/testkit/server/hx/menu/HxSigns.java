@@ -195,7 +195,9 @@ public final class HxSigns {
         }
         String name = a.get("name").getAsString();
         String chat = String.format(Locale.US, "[Bazaar] Bought %,dx %s for %,.0f coins!", n, name, n * each);
-        HxMenus.later(() -> player.connection.send(new ClientboundSystemChatPacket(Component.literal(chat), false)));
+        // "chatTicks": T - the Bought line T server ticks after the units (default the next tick).
+        HxMenus.laterBy(a.has("chatTicks") ? a.get("chatTicks").getAsInt() : 0,
+                () -> player.connection.send(new ClientboundSystemChatPacket(Component.literal(chat), false)));
         if (a.has("reopen") && a.get("reopen").isJsonObject()) {
             JsonObject reopen = a.getAsJsonObject("reopen");
             HxMenus.later(() -> HxMenuSpec.open(server, player, reopen));
