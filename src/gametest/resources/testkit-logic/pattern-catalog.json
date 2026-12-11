@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T01:44:19",
- "modSource": "lane-fix-originfails-1210",
- "modGitSha": "8fd2dec693035447f029cce456be80d7b399f442",
+ "generatedAt": "2026-12-11T02:06:19",
+ "modSource": "lane-auraclose-1210",
+ "modGitSha": "5b0371d560bfb64e3ecd13d96d6662b7897e4067",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
