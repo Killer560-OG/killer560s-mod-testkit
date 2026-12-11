@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T16:43:11",
- "modSource": "lane-force-only-autoupdate",
- "modGitSha": "14896e56f9d4880207b5ca44f19a7eafe198a4ea",
+ "generatedAt": "2026-12-11T17:02:51",
+ "modSource": "lane-fpround-1211",
+ "modGitSha": "8ffc8b2c5f9274bfc63ef25fba8a70bde9ac8131",
  "modSourceDirty": false,
  "count": 1023,
  "byKind": {
