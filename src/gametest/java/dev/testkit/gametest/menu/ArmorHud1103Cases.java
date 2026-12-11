@@ -46,8 +46,8 @@ final class ArmorHud1103Cases {
         MenuSuite.test(s, "1103-menu-armorhud-settings", ArmorHud1103Cases::settings);
         MenuSuite.test(s, "1103-menu-armorhud-loadouts", ArmorHud1103Cases::loadouts);
         MenuSuite.test(s, "1108-menu-armorhud-unseen-loadout", ArmorHud1103Cases::unseenLoadout);
-        MenuSuite.test(s, "1103-menu-wrongarmor", ArmorHud1103Cases::wrongArmor);
-        MenuSuite.test(s, "1105-menu-junglepick", ArmorHud1103Cases::junglePick);
+        s.register20(r -> MenuSuite.test(r, "1103-menu-wrongarmor", ArmorHud1103Cases::wrongArmor));
+        s.register20(r -> MenuSuite.test(r, "1105-menu-junglepick", ArmorHud1103Cases::junglePick));
     }
 
     // ---- fixtures -----------------------------------------------------------------------------------------------------

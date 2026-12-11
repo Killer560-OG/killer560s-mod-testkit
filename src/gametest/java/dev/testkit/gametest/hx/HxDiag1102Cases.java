@@ -36,7 +36,7 @@ final class HxDiag1102Cases {
 
     static void register(Session s) {
         s.test("1102-diag-leap-stuck", HxDiag1102Cases::leapStuck);
-        s.test("1102-diag-raffle", HxDiag1102Cases::raffle);
+        s.register20(r -> r.test("1102-diag-raffle", HxDiag1102Cases::raffle));
     }
 
     private static boolean leapMenuOpen(Session c) {

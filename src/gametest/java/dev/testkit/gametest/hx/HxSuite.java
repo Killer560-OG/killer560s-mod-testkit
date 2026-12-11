@@ -242,7 +242,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPartyFloor1104Cases.register(s);
                     HxOfficerCmd1118Cases.register(s);
                     // Resume Held Break After Menus (1103-mining-hold-*, mod mithril-hold-1103).
-                    HxAttackHold1103Cases.register(s);
+                    s.register20(HxAttackHold1103Cases::register);
                     // Team Melody config first read off the render thread (1122-melody-config-load, melodyhud-load-1122).
                     HxMelodyConfigLoad1122Cases.register(s);
                     // Powder Break Sounds (1104-powdersound-*, mod powdersound-1104).
