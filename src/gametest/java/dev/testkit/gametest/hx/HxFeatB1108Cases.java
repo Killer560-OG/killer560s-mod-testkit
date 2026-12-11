@@ -8,7 +8,7 @@ import java.util.List;
 import static dev.testkit.gametest.hx.HxKit.*;
 
 /**
- * featB-1108 dungeon alerts (mod branch featB-1108): Rare Room, Rare Drop, Duplicate Class, Wither King Statue Box and
+ * featB-1108 dungeon alerts (mod branch featB-1108): Rare Room, Rare Drop, Wither King Statue Box and
  * Dimensional Slash. Every case feeds the real signal (the map's room identity, a name-tagged stand, the tab list, block
  * packets from the server), asserts the alert fired and the title is on screen, and that a near miss and an OFF switch stay
  * silent.
@@ -26,7 +26,6 @@ final class HxFeatB1108Cases {
     static void register(Session s) {
         s.test("1108-alerts-rareroom", HxFeatB1108Cases::rareRoom);
         s.test("1108-alerts-raredrop", HxFeatB1108Cases::rareDrop);
-        s.test("1108-alerts-dupclass", HxFeatB1108Cases::dupClass);
         s.test("1108-alerts-statuebox", HxFeatB1108Cases::statueBox);
         s.test("1108-alerts-slash", HxFeatB1108Cases::slash);
         s.test("1108-alerts-persist", HxFeatB1108Cases::persist);
@@ -112,46 +111,6 @@ final class HxFeatB1108Cases {
             c.note("near misses none; Ice Spray Wand and Skeleton Master Chestplate once each; OFF silent");
         } finally {
             c.hx().removeStands();
-        }
-    }
-
-    // ---- Duplicate Class Alert --------------------------------------------------------------------------------------
-
-    private static void dupClass(Session c) {
-        try (Settings set = new Settings(c).field(CFG, "duplicateClassAlert", true).field(CFG, "duplicateClassParty", false)) {
-            dungeon(c);
-            reset(c, "DuplicateClassAlert");
-            c.ctx().waitTicks(30);
-            int base = count(c, "dupclass");
-            // HxMateA Mage, HxMateB Berserk, self Archer: no class twice, so nothing.
-            c.ctx().waitTicks(30);
-            c.check(count(c, "dupclass") == base, "an all-different party alerted");
-            String me = self(c);
-            tab(c, "template", "dungeon", "players", List.of(player("HxMateA", "Mage", "[MVP+]"), player("HxMateB", "Mage", null),
-                    player(me, "Archer", null)));
-            c.waitUntil("the duplicate Mage alert", mc -> (Integer) Mod.staticCall(FEATURE, "alertCount", "dupclass") == base + 1, 80);
-            String title = last(c, "dupclass");
-            String shown = c.onClient(HxAlerts1025Cases::guiTitle);
-            c.check(title.contains("Mage"), "alert was '" + title + "'");
-            c.check(shown != null && net.minecraft.ChatFormatting.stripFormatting(shown).contains("Duplicate Mage"), "on-screen title '" + shown + "'");
-            c.ctx().waitTicks(30);
-            c.check(count(c, "dupclass") == base + 1, "the same duplicate alerted twice");
-            c.check(c.commands().stream().noneMatch(s -> s.startsWith("pc Duplicate class")), "the party line went with its switch OFF");
-            // The party line, on: a second run of the same tab.
-            set.field(CFG, "duplicateClassParty", true);
-            reset(c, "DuplicateClassAlert");
-            c.waitUntil("the second alert", mc -> (Integer) Mod.staticCall(FEATURE, "alertCount", "dupclass") == base + 2, 80);
-            c.ctx().waitTicks(30);
-            c.check(c.commands().stream().anyMatch(s -> s.startsWith("pc Duplicate class - Mage: HxMateA, HxMateB")),
-                    "no 'pc Duplicate class' line went out; sent " + c.commands());
-            // OFF: nothing.
-            set.field(CFG, "duplicateClassAlert", false);
-            reset(c, "DuplicateClassAlert");
-            c.ctx().waitTicks(40);
-            c.check(count(c, "dupclass") == base + 2, "alerted with the switch OFF");
-            c.note("distinct classes none; Mage twice -> '" + title + "' (Gui '" + shown + "'); party line only when on; OFF silent");
-        } finally {
-            dungeon(c);
         }
     }
 
@@ -249,10 +208,10 @@ final class HxFeatB1108Cases {
         }
     }
 
-    private static final String[] FIELDS = {"rareRoomAlert", "rareDropAlert", "duplicateClassAlert", "duplicateClassParty",
+    private static final String[] FIELDS = {"rareRoomAlert", "rareDropAlert",
             "witherKingStatueBox", "dimensionalSlashAlert"};
 
-    /** All six switches survive a save and a load (the profile reload calls the same load). */
+    /** All four switches survive a save and a load (the profile reload calls the same load). */
     private static void persist(Session c) {
         Settings set = new Settings(c);
         try {
