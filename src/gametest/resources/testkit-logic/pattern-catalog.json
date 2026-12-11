@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-10T18:08:48",
- "modSource": "lane-arrowalign-unsolve-1210",
- "modGitSha": "40bd359cdb10e5801c795cde0bb5d43479be6cb3",
+ "generatedAt": "2026-12-10T18:56:20",
+ "modSource": "lane-dupclass-kitcheck-1210",
+ "modGitSha": "30cee1f716712e0e5af17cd150a5a13c746a1a79",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
@@ -4747,7 +4747,7 @@
    "field": "COUNTDOWN",
    "index": null,
    "file": "src/main/java/com/killer560/hub/kitcheck/KitCheckFeature.java",
-   "line": 29,
+   "line": 30,
    "regex": "Starting in ([1-5]) seconds?\\.",
    "flags": null,
    "kind": "field",
