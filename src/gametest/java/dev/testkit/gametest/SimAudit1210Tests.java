@@ -203,7 +203,7 @@ public final class SimAudit1210Tests {
             ctx.waitTicks(10);
             server(ctx, (level, sp) -> {
                 BlockPos mid = cellCentre(c.door());
-                for (int h = 0; h < 200; h++) {
+                for (int h = -64; h < 200; h++) {   // the sim floor can sit below y 0
                     level.setBlockAndUpdate(new BlockPos(mid.getX(), h, mid.getZ()), Blocks.AIR.defaultBlockState());
                 }
             });
