@@ -96,6 +96,7 @@
 			"dev.testkit.gametest.SimSecretsTests",
 			"dev.testkit.gametest.LeverScanTests",
 			"dev.testkit.gametest.SimCryptWaypointTests",
+			"dev.testkit.gametest.PerfHitches1210Tests",
 			"dev.testkit.gametest.SimCryptRedstoneFrameTests",
 			"dev.testkit.gametest.SimPrinceBoxTests",
 			"dev.testkit.gametest.SimAutoClearMidasTests",
