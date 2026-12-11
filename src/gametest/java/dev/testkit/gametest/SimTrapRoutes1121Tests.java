@@ -77,6 +77,8 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
     private static final List<String> SUMMARY = new ArrayList<>();
     /** newtrap-corner-1129: most ticks from breaker #4 to #6 firing in the chest corner. */
     private static final int CORNER_TICKS = 60;
+    /** trap-preplan-1130: most ticks from 10 blocks into the fall through #6's hole to leaving New Trap. */
+    private static final int PIT_EXIT_TICKS = Integer.getInteger("testkit.pitExitTicks", 1000);
     private static final long LAG_MS = System.getenv("TESTKIT_TRAP_LAG_MS") == null ? 0
             : Long.parseLong(System.getenv("TESTKIT_TRAP_LAG_MS").trim());
     /** acflakes-1126: TESTKIT_TRAP_PUSH=1 (with TESTKIT_TRAP_ONLY="Old Trap:90") forces the block-held #2 -> #3 align. */
@@ -424,14 +426,20 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
         String waitVerdict = null;
         boolean lagged = false;
         boolean pushed = false;
+        double y6 = Double.NaN;   // trap-preplan-1130: his height as #6 begins; the pit exit is timed from 10 under it
+        int fallAt = -1;
         boolean holeAtFall = false;
-        double y6 = Double.NaN;
+        int leftAt = -1;
+        int completeAt = -1;
         for (int t = 0; t < 1400 && !done; t++) {
             ctx.waitTicks(1);
             double y = ctx.computeOnClient(mc -> mc.player.getY());
             minY = Math.min(minY, y);
             if (n6At >= 0 && Double.isNaN(y6)) {
                 y6 = y;
+            }
+            if (fallAt < 0 && !Double.isNaN(y6) && y < y6 - 10) {
+                fallAt = t;
             }
             if (!holeAtFall && !Double.isNaN(y6) && y < y6 - 3) {
                 // the hole grows back while a slow exit runs, so "broken" is read as he drops through it
@@ -444,6 +452,9 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             }
             List<String> lines = LogTap.since(mark);
             for (String l : lines) {
+                if (leftAt < 0 && l.contains("[AutoTrap] left " + trap)) {
+                    leftAt = t;
+                }
                 landed |= l.contains("Start-node warp landed");
                 if (l.contains(REFUSAL) || l.contains(SIM_REFUSAL)) {
                     done = true;
@@ -514,9 +525,13 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             // the route started: New Trap is judged on its whole run (newtrap-route7), Old Trap's 10 s are logged only
             done |= beganAt >= 0 && t > beganAt + 600;
             int c = ctx.computeOnClient(mc -> ((Number) ModUnderTest.staticCall(ROUTE_EXEC, "completions")).intValue());
+            if (completeAt < 0 && c > completionsBefore) {
+                completeAt = t;
+            }
             boolean left = lines.stream().anyMatch(l -> l.contains("[AutoTrap] left " + trap));
+            // trap-preplan-1130: New Trap's last node lies past its door, so leaving the room after #7 ends its route
             done |= c > completionsBefore || (left && lines.stream().anyMatch(l -> l.contains("Node " + lastNodeTag)
-                    || l.contains("Node " + lastNodeTag.trim() + " ")));
+                    || l.contains("Node " + lastNodeTag.trim() + " ") || (newTrap && l.contains("Node #7 "))));
         }
         ctx.waitTicks(10);
         List<String> lines = LogTap.since(mark);
@@ -551,6 +566,23 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
                     n6Spot == null ? "-" : String.format(java.util.Locale.US, "%.3f %.3f %.3f", n6Spot.x, n6Spot.y, n6Spot.z));
             println(tag + " route run: " + run);
             SUMMARY.add(tag + " route: " + run);
+            // trap-preplan-1130: ticks from 10 blocks into the drop through #6's hole until he has left the room
+            int exitTicks = fallAt < 0 || leftAt < 0 ? -1 : leftAt - fallAt;
+            if (exitTicks < 0 && fallAt >= 0 && completeAt >= 0) {
+                // a route that ends inside the room (the old New Trap #8): how long it took and where it left him
+                Vec3 rel = ctx.computeOnClient(mc -> (Vec3) ModUnderTest.staticCall(ROUTE_COORDS, "toRelative",
+                        new Class<?>[]{newFrame(trap, cr).getClass(), Vec3.class},
+                        new Object[]{newFrame(trap, cr), mc.player.position()}));
+                println(String.format(java.util.Locale.US, "%s pit route ended in the room after %d ticks at %.2f %.2f %.2f",
+                        tag, completeAt - fallAt, rel.x, rel.y, rel.z));
+                SUMMARY.add(tag + " pit route ended in the room after " + (completeAt - fallAt) + " ticks");
+            }
+            println(tag + " pit exit ticks " + exitTicks);
+            SUMMARY.add(tag + " pit exit ticks " + exitTicks);
+            if (exitTicks > PIT_EXIT_TICKS || exitTicks < 0 && completeAt < 0) { // a route may end inside the room
+                failures.add(tag + ": the pit exit took " + exitTicks + " ticks from the fall to leaving the room (at most "
+                        + PIT_EXIT_TICKS + ")");
+            }
             if (!(Boolean) hole[1] && !holeAtFall) {
                 failures.add(tag + ": breaker #6 did not break the block under its spot (" + run + ")");
             }
@@ -560,7 +592,7 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             if (waitVerdict == null) {
                 failures.add(tag + ": the route never reached node #6 and its await (" + run + ")");
             }
-            if (!lastBegan) {
+            if (!lastBegan && !leftTrap) {
                 failures.add(tag + ": the route never reached its last node #" + nodeCount + " (" + run + ")");
             }
             // newtrap-corner-1129 (killer560 2026-11-29: "instead of having it align up high can it just run fully into
