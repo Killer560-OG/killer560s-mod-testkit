@@ -47,6 +47,7 @@
 			"dev.testkit.gametest.JoinFingerprintTest",
 			"dev.testkit.gametest.JoinFingerprintPublicTest",
 			"dev.testkit.gametest.FingerprintScrambleTests",
+			"dev.testkit.gametest.FingerprintRoundTests",
 			"dev.testkit.gametest.ProofTest",
 			"dev.testkit.gametest.SeedWorldTest",
 			"dev.testkit.gametest.FairyHubTests",
