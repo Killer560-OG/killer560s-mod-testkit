@@ -59,7 +59,7 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
     private static final String NAME = "1101-wp";
     private static final String[] CASES = {"1101-wp-pressure-levers", "1101-wp-mines-levers", "1101-wp-waterboard",
             "1101-wp-prison-crypt", "1101-wp-teleport-nocrypt", "1101-wp-item-walkaway", "1101-wp-flags",
-            "1102-diag-wp-roomchange", "1102-diag-wp-gold", "1113-wp-community", "1113-wp-community-fetch", "1118-wp-gold-essence", "1209-wp-route-source"};
+            "1102-diag-wp-roomchange", "1102-diag-wp-gold", "1113-wp-community", "1113-wp-community-fetch", "1118-wp-gold-essence", "1211-wp-own-routes"};
 
     private static final String BUILDER = "com.killer560.hub.roomsim.SimBuilder";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
@@ -122,7 +122,7 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
                         case "1102-diag-wp-gold" -> goldPrince(ctx);
                         case "1113-wp-community" -> communityRoute(ctx);
                         case "1113-wp-community-fetch" -> communityFetch();
-                        case "1209-wp-route-source" -> routeSource(ctx);
+                        case "1211-wp-own-routes" -> ownRoutes(ctx);
                         case "1118-wp-gold-essence" -> goldEssence(ctx);
                         default -> throw new AssertionError("no such case " + c);
                     }
@@ -295,7 +295,7 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
 
     private void communityRoute(ClientGameTestContext ctx) {
         Object cfg = ModUnderTest.config(CFG);
-        check(ctx.computeOnClient(mc -> ModUnderTest.getBoolean(cfg, "isCommunityRoutes")), "Community Routes is not ON by default");
+        ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setCommunityRoutes", true));
         double[] endToStart = new double[2];
         double[] endToEther = new double[2];
         try {
@@ -339,89 +339,69 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
                     && boxes(ctx, "ROUTE").isEmpty(), "the route still draws with Community Routes OFF");
         } finally {
             ctx.runOnClient(mc -> {
-                ModUnderTest.set(cfg, "setCommunityRoutes", true);
+                ModUnderTest.set(cfg, "setCommunityRoutes", false);
                 ModUnderTest.staticCall(BUILDER, "setSingleRoomRotationForTest", new Class<?>[]{int.class}, new Object[]{0});
             });
         }
     }
 
-    /** Route Source: with his own route for Andesite saved next to the community one, Prebuilt draws the community line (3 points), Mine and Mine First his (2); with none, Mine draws nothing and Mine First the community one. */
-    private void routeSource(ClientGameTestContext ctx) {
-        String store = "com.killer560.hub.autoroutes.RouteStore";
-        String routeCls = "com.killer560.hub.autoroutes.Route";
-        String nodeCls = "com.killer560.hub.autoroutes.RouteNode";
+    private static final String OWN = "com.killer560.hub.secretwaypoints.OwnRoutes";
+
+    /** /route: own waypoints replace the community route of that room, survive a reload, undo and clear, and draw with Secret Waypoints OFF. */
+    private void ownRoutes(ClientGameTestContext ctx) {
         Object cfg = ModUnderTest.config(CFG);
-        Class<?> srcEnum = enumClass(CFG + "$RouteSource");
-        check("MINE_FIRST".equals(String.valueOf(ModUnderTest.call(cfg, "getRouteSource", new Class<?>[0], new Object[0]))),
-                "Route Source default is not Mine First");
+        ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setCommunityRoutes", true));
         try {
             build(ctx, "Andesite");
-            ctx.runOnClient(mc -> ModUnderTest.staticCall(COMMUNITY, "loadForTest",
-                    new Class<?>[]{String.class}, new Object[]{COMMUNITY_FIXTURE}));
+            ctx.runOnClient(mc -> {
+                ModUnderTest.staticCall(COMMUNITY, "loadForTest", new Class<?>[]{String.class}, new Object[]{COMMUNITY_FIXTURE});
+                ModUnderTest.staticCall(OWN, "clear", new Class<?>[]{String.class}, new Object[]{"Andesite"});
+            });
             List<BlockPos> wither = waitFor(ctx, "WITHER", l -> !l.isEmpty(), 600);
             standNear(ctx, wither.get(0));
-            ctx.runOnClient(mc -> {
-                try {
-                    Object route = Class.forName(routeCls).getConstructor(String.class).newInstance("Andesite");
-                    Class<?> nc = Class.forName(nodeCls);
-                    Object a = nc.getConstructor().newInstance();
-                    nc.getField("x").setDouble(a, 3.5); nc.getField("y").setDouble(a, 70); nc.getField("z").setDouble(a, 26.5);
-                    Object b = nc.getConstructor().newInstance();
-                    nc.getField("x").setDouble(b, 5.5); nc.getField("y").setDouble(b, 70); nc.getField("z").setDouble(b, 24.5);
-                    nc.getField("type").set(b, enumClass(nodeCls + "$Type").getField("ETHERWARP").get(null));
-                    ((List<Object>) Class.forName(routeCls).getMethod("nodes").invoke(route)).add(a);
-                    ((List<Object>) Class.forName(routeCls).getMethod("nodes").invoke(route)).add(b);
-                    Object inst = ModUnderTest.staticCall(store, "getInstance");
-                    inst.getClass().getMethod("put", Class.forName(routeCls)).invoke(inst, route);
-                } catch (ReflectiveOperationException e) {
-                    throw new AssertionError("could not make his route: " + e);
-                }
-            });
-            int[] want = {3, 2, 2}; // Prebuilt, Mine, Mine First
-            String[] names = {"PREBUILT", "MINE", "MINE_FIRST"};
-            for (int i = 0; i < 3; i++) {
-                final String n = names[i];
-                ctx.runOnClient(mc -> ModUnderTest.call(cfg, "setRouteSource", new Class<?>[]{srcEnum},
-                        new Object[]{ModUnderTest.enumValue(CFG + "$RouteSource", n)}));
-                int got = pointsAfterRefresh(ctx);
-                say(n + " with his own route: " + got + " line points");
-                check(got == want[i], n + " with his own route draws " + got + " line points, want " + want[i]);
-            }
-            ctx.runOnClient(mc -> {
-                ModUnderTest.call(cfg, "save", new Class<?>[0], new Object[0]);
-                ModUnderTest.staticCall(CFG, "load");
-            });
-            check("MINE_FIRST".equals(String.valueOf(ModUnderTest.call(ModUnderTest.config(CFG), "getRouteSource", new Class<?>[0], new Object[0]))),
-                    "Route Source did not survive a save and load");
-            ctx.runOnClient(mc -> {
-                Object inst = ModUnderTest.staticCall(store, "getInstance");
-                try {
-                    inst.getClass().getMethod("remove", String.class).invoke(inst, "Andesite");
-                } catch (ReflectiveOperationException e) {
-                    throw new AssertionError(e);
-                }
-            });
-            Object cfg2 = ModUnderTest.config(CFG);
-            for (int i = 0; i < 3; i++) {
-                final String n = names[i];
-                ctx.runOnClient(mc -> ModUnderTest.call(cfg2, "setRouteSource", new Class<?>[]{srcEnum},
-                        new Object[]{ModUnderTest.enumValue(CFG + "$RouteSource", n)}));
-                int got = pointsAfterRefresh(ctx);
-                int w = i == 1 ? 0 : 3;
-                check(got == w, n + " with no own route draws " + got + " line points, want " + w);
-            }
+            int base = pointsAfterRefresh(ctx);
+            check(base == 3, "community route draws " + base + " points before any /route, want 3");
+            command(ctx, "route add first");
+            ctx.waitTicks(5);
+            command(ctx, "route add second one");
+            int own = pointsAfterRefresh(ctx);
+            check(own == 2, "two /route add draw " + own + " line points, want 2 (his route, not the community's 3)");
+            check(boxes(ctx, "ROUTE").size() == 2, "want one box per own waypoint, have " + fmtAll(boxes(ctx, "ROUTE")));
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(OWN, "reload"));
+            check(((List<?>) ctx.computeOnClient(mc -> ModUnderTest.staticCall(OWN, "forRoom", new Class<?>[]{String.class},
+                    new Object[]{"Andesite"}))).size() == 2, "own route did not survive a reload from disk");
+            ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setEnabled", false));
+            check(pointsAfterRefresh(ctx) == 2, "own route stopped drawing with Secret Waypoints OFF");
+            check(boxes(ctx, "WITHER").isEmpty(), "secret boxes still draw with Secret Waypoints OFF");
+            ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setEnabled", true));
+            command(ctx, "route undo");
+            check(pointsAfterRefresh(ctx) == 0 && boxes(ctx, "ROUTE").size() == 1, "after undo want his one waypoint and no community route");
+            command(ctx, "route clear");
+            int back = pointsAfterRefresh(ctx);
+            check(back == 3, "after /route clear the community route draws " + back + " points, want 3");
         } finally {
             ctx.runOnClient(mc -> {
-                Object inst = ModUnderTest.staticCall(store, "getInstance");
-                try {
-                    inst.getClass().getMethod("remove", String.class).invoke(inst, "Andesite");
-                } catch (ReflectiveOperationException e) {
-                    throw new AssertionError(e);
-                }
-                ModUnderTest.call(ModUnderTest.config(CFG), "setRouteSource", new Class<?>[]{srcEnum},
-                        new Object[]{ModUnderTest.enumValue(CFG + "$RouteSource", "MINE_FIRST")});
+                ModUnderTest.staticCall(OWN, "clear", new Class<?>[]{String.class}, new Object[]{"Andesite"});
+                ModUnderTest.set(cfg, "setEnabled", true);
+                ModUnderTest.set(cfg, "setCommunityRoutes", false);
             });
         }
+    }
+
+    private static void command(ClientGameTestContext ctx, String cmd) {
+        String err = ctx.computeOnClient(mc -> {
+            try {
+                @SuppressWarnings({"unchecked", "rawtypes"})
+                com.mojang.brigadier.CommandDispatcher<Object> d = (com.mojang.brigadier.CommandDispatcher) Class
+                        .forName("net.fabricmc.fabric.impl.command.client.ClientCommandInternals")
+                        .getMethod("getActiveDispatcher").invoke(null);
+                d.execute(cmd, mc.player.connection.getSuggestionsProvider());
+                return "";
+            } catch (Exception e) {
+                return String.valueOf(e);
+            }
+        });
+        check(err.isEmpty(), "/" + cmd + " did not run as a client command: " + err);
     }
 
     private static int pointsAfterRefresh(ClientGameTestContext ctx) {

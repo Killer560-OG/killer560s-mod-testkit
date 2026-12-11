@@ -97,6 +97,7 @@
     "gui.tab.MiningGoldenGoblinTab": "Mining > General > Golden Goblin",
     "gui.tab.MiningDeployablesTab": "Mining > General > Deployables",
     "gui.tab.EnderNodesTab": "Misc > Ender Nodes",
+    "gui.tab.SecretRoutesTab": "Dungeon > Secrets > Secret Routes",
     "gui.tab.FingerprintScrambleTab": "Misc > Fingerprint Scramble",
     "gui.tab.MiningTitaniumTab": "Mining > Commissions and Mithril > Titanium Highlight",
     "gui.tab.MiningWrongArmorTab": "Mining > General > Wrong Armor Alert",
