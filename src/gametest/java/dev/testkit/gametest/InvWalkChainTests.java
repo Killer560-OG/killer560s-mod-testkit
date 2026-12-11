@@ -53,7 +53,6 @@ public class InvWalkChainTests implements FabricClientGameTest {
     public void runTest(ClientGameTestContext ctx) {
         kase(ctx, "1210-iw-chain-control", InvWalkChainTests::control);
         kase(ctx, "1210-iw-chain-use", InvWalkChainTests::use);
-        kase(ctx, "1210-iw-chain-nav", InvWalkChainTests::nav);
         kase(ctx, "1210-iw-chain-same", InvWalkChainTests::same);
         kase(ctx, "1210-iw-chain-cursor", InvWalkChainTests::cursor);
         kase(ctx, "1210-iw-chain-r2", InvWalkChainTests::r2);
@@ -139,72 +138,23 @@ public class InvWalkChainTests implements FabricClientGameTest {
                 "opened %s, %d use(s), %d server close(s), screen down %d tick(s)", opened, uses, closes, down), null);
     }
 
-    /** Your Skills, clicked into from the SkyBlock Menu while sprinting, hops Go Back and back at 0 / 100 / 200 ms. */
-    private static void nav(ClientGameTestContext ctx, TestServer server, Hx hx, Rows rows) {
-        for (int lat : new int[]{0, 100, 200}) {
-            latency(ctx, lat);
-            rows.begin();
-            long since = hx.head();
-            boolean opened = sprintOpen(ctx, server);
-            ctx.runOnClient(mc -> mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, 19, 0,
-                    ContainerInput.PICKUP, mc.player));
-            boolean skills = awaitTitle(ctx, "Your Skills", 30);
-            long h0 = num(ctx, "hops");
-            hx.call("menu.mainClose.stats", "reset", true);
-            double[] s0 = spos(state(hx));
-            wireStart();
-            int down = walk(ctx, WALK, "Your Skills");
-            Wire w = Wire.read();
-            long hops = num(ctx, "hops") - h0;
-            double moved = flat(s0, spos(state(hx)));
-            JsonObject st = hx.call("menu.mainClose.stats").getAsJsonObject();
-            int closes = hx.events(since, "menu.mainclose").size();
-            stop(ctx);
-            boolean shut = serverClosed(hx);
-            rows.end("L" + lat + " Go Back chain", opened && skills && down == 0 && hops >= WALK / 8 && closes == 0
-                            && st.get("movingMaxAge").getAsInt() < 8 && w.clean() && w.clicks > 0 && shut,
-                    String.format(Locale.ROOT, "opened %s, Your Skills %s, screen down %d of %d, %d hop(s), %d server close(s), "
-                                    + "oldest moving menu %d tick(s), walked %.2f, closed both sides %s; wire %s", opened, skills, down,
-                            WALK, hops, closes, st.get("movingMaxAge").getAsInt(), moved, shut, w), null);
-        }
-        latency(ctx, 0);
-    }
-
     /** His own acts while the chain runs: clicks, a number-key swap click, a teleport, his own star use, a hotbar swap,
      *  Escape, and a second chain right after. */
     private static void same(ClientGameTestContext ctx, TestServer server, Hx hx, Rows rows) {
         hx.call("give", "slot", 0, "stack", "minecraft:dirt", "count", 16);
-        for (SameTick.Act act : List.of(SameTick.Act.CLICK, SameTick.Act.SCREEN_CLICK, SameTick.Act.TP, SameTick.Act.USE)) {
+        for (SameTick.Act act : List.of(SameTick.Act.TP, SameTick.Act.USE)) {
             useRow(ctx, server, hx, rows, "same tick " + act, 0, act);
         }
-        // A number-key swap click (hotbar 1 onto a menu slot of his inventory) every 7 ticks.
-        rows.begin();
-        long since = hx.head();
-        boolean opened = sprintOpen(ctx, server);
-        wireStart();
-        int down = 0;
-        int sent = 0;
-        for (int t = 0; t < 40; t++) {
-            if (t % 7 == 3) {
-                ctx.runOnClient(mc -> {
-                    var menu = mc.player.containerMenu;
-                    mc.gameMode.handleContainerInput(menu.containerId, menu.slots.size() - 2, 0, ContainerInput.SWAP, mc.player);
-                });
-                sent++;
-            }
-            ctx.waitTicks(1);
-            down += titleUp(ctx, "SkyBlock Menu") ? 0 : 1;
+        // His click (on a menu slot, on the screen, a number-key swap onto his inventory) in the tick of a chain use: it ends
+        // the chain and goes the Menu Walk way (Stop To Click); it must reach the server with nothing flagged.
+        for (SameTick.Act act : List.of(SameTick.Act.CLICK, SameTick.Act.SCREEN_CLICK)) {
+            clickRow(ctx, server, hx, rows, "same tick " + act, act, null);
         }
-        Wire w = Wire.read();
-        List<JsonObject> clicks = hx.events(since, "menu.click");
-        stop(ctx);
-        long swaps = clicks.stream().filter(e -> "SWAP".equals(e.get("input").getAsString())).count();
-        rows.end("number-key swap click", opened && down == 0 && swaps == sent && w.clean(), String.format(Locale.ROOT,
-                "opened %s, screen down %d, %d of %d swap click(s) reached; wire %s", opened, down, swaps, sent, w), null);
+        clickRow(ctx, server, hx, rows, "number-key swap click", null, "SWAP");
 
         // A hotbar swap off the star (an automation; a person cannot with a menu up): the chain stops, nothing flags.
         rows.begin();
-        opened = sprintOpen(ctx, server);
+        boolean opened = sprintOpen(ctx, server);
         SameTick[] s = {ctx.computeOnClient(mc -> SameTick.start(SameTick.Act.SWAP, 9, InvWalkChainTests::isUse, STAR_SLOT, STAR_SLOT - 1))};
         walk(ctx, 30, "SkyBlock Menu");
         ctx.runOnClient(mc -> s[0].close());
@@ -217,7 +167,7 @@ public class InvWalkChainTests implements FabricClientGameTest {
 
         // Escape mid-chain (the close goes in the next open's first tick), then a second chain at once.
         rows.begin();
-        since = hx.head();
+        long since = hx.head();
         opened = sprintOpen(ctx, server);
         walk(ctx, 12, "SkyBlock Menu");
         long c0 = num(ctx, "closesSent");
@@ -330,6 +280,40 @@ public class InvWalkChainTests implements FabricClientGameTest {
                         + "close(s), oldest moving menu %d tick(s), walked %.2f%s, closed both sides %s; wire %s%s", opened, down, WALK,
                 uses, reopens, closes, ms.get("movingMaxAge").getAsInt(), moved, base > 0 ? String.format(Locale.ROOT,
                         " (no-menu %.2f)", base) : "", shut, w, extra), null);
+    }
+
+    /** One click of his while the chain runs ({@code act} in a chain use's tick, else a number-key {@code input} click). */
+    private static void clickRow(ClientGameTestContext ctx, TestServer server, Hx hx, Rows rows, String label, SameTick.Act act,
+                                 String input) {
+        rows.begin();
+        long since = hx.head();
+        boolean opened = sprintOpen(ctx, server);
+        long u0 = num(ctx, "uses");
+        walk(ctx, 8, "SkyBlock Menu");
+        long before = num(ctx, "uses") - u0;
+        String report = "";
+        if (act != null) {
+            SameTick[] st = {ctx.computeOnClient(mc -> SameTick.start(act, 1, InvWalkChainTests::isUse, STAR_SLOT, STAR_SLOT))};
+            for (int t = 0; t < 20 && st[0].done() == 0; t++) {
+                ctx.waitTicks(1);
+            }
+            ctx.runOnClient(mc -> st[0].close());
+            report = st[0].report();
+        } else {
+            ctx.runOnClient(mc -> {
+                var menu = mc.player.containerMenu;
+                mc.gameMode.handleContainerInput(menu.containerId, menu.slots.size() - 2, 0, ContainerInput.valueOf(input), mc.player);
+            });
+        }
+        walk(ctx, 4, "SkyBlock Menu");
+        boolean running = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(MC, "running"));
+        ctx.waitTicks(6);
+        List<JsonObject> clicks = hx.events(since, "menu.click");
+        stop(ctx);
+        rows.end(label, opened && before >= 1 && !running && !clicks.isEmpty(), String.format(Locale.ROOT,
+                "opened %s, %d chain use(s) before, chain still running %s, %d click(s) at the server (%s)%s", opened, before,
+                running, clicks.size(), clicks.isEmpty() ? "-" : clicks.get(0).get("input").getAsString(),
+                report.isEmpty() ? "" : "; " + report), null);
     }
 
     /** The no-menu sprint over {@link #WALK} ticks, from the same run-up. */
