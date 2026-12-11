@@ -1004,7 +1004,7 @@ final class EffectsSearchCases {
                 String by = Mod.field(pages, hook).getClass().getName();
                 // Auto Reclaim answers gridMarks from its own module (ms1210-items-c6).
                 boolean own = hook.equals("gridMarks") && by.contains("AutoReclaimModule");
-                if (!own && !by.contains("LegacyInventoryHooks")) bad.append(" ").append(hook).append(":").append(by);
+                if (!own && !by.matches(".*(Legacy|Feature)InventoryHooks.*")) bad.append(" ").append(hook).append(":").append(by);
             }
             if (!"Scan All".equals(Mod.staticCall(feat, "scanButtonLabel"))) bad.append(" scan-label");
             // the click invoker is core's now and still on every container screen
@@ -1132,7 +1132,7 @@ final class EffectsSearchCases {
                 // The three the sidebar answers are set by the scoreboard module where it is one.
                 String by = Mod.field(h, hook).getClass().getName();
                 boolean sidebar = List.of("mayorShown", "bitsRaw", "powder").contains(hook) && by.contains("ScoreboardModule");
-                if (!sidebar && !by.contains("LegacyMarketHooks")) bad.append(" ").append(hook).append("-not-legacy");
+                if (!sidebar && !by.matches(".*(Legacy|Feature)MarketHooks.*")) bad.append(" ").append(hook).append("-not-legacy");
             }
             java.util.function.BooleanSupplier essence = (java.util.function.BooleanSupplier) Mod.field(h, "chestEssence");
             boolean was = Boolean.TRUE.equals(Mod.get("croesus.CroesusConfig", "isIncludeEssence"));
@@ -1174,7 +1174,7 @@ final class EffectsSearchCases {
             StringBuilder bad = new StringBuilder();
             for (String hook : List.of("ownsMovement", "driving", "clientTick", "refusedLandings", "tripJobWaiting", "plannerRan",
                     "blocksChanged", "lastLeapMs", "startUseItem")) {
-                if (!Mod.field(h, hook).getClass().getName().contains("LegacyMovementHooks")) bad.append(" ").append(hook).append("-not-legacy");
+                if (!Mod.field(h, hook).getClass().getName().matches(".*(Legacy|Feature)MovementHooks.*")) bad.append(" ").append(hook).append("-not-legacy");
             }
             boolean owns = Mod.has("ap3.Ap3Executor") // a cheat module: not in a legit jar
                     && (Boolean.TRUE.equals(Mod.staticCall("ap3.Ap3FreezeState", "isFrozen"))
@@ -1303,7 +1303,7 @@ final class EffectsSearchCases {
      *  (Mod Tag's variant and sharing), a relay data packet for another key left to the listeners, and a Mod Chat line
      *  reaching Party Commands' and Auto Meow's readers. */
     static void modulesLibSocial(UiCase c) {
-        if (!Mod.has("LegacySocialHooks")) {
+        if (!Mod.has("LegacySocialHooks") && !Mod.has("FeatureSocialHooks")) {
             c.skipCase("the jar has no social library (before libsocial-1206)");
             return;
         }
@@ -1353,7 +1353,7 @@ final class EffectsSearchCases {
      *  pack check is Pack Disabler's, and a Price Tooltip invalidate bumps the stamp the library keeps. */
     static void modulesLibItems(UiCase c) {
         final String fac = "itembrowser.SkyblockItemStackFactory";
-        if (!Mod.has("LegacyItemHooks")) {
+        if (!Mod.has("LegacyItemHooks") && !Mod.has("FeatureItemHooks")) {
             c.skipCase("the jar has no item library (before libitems-1206)");
             return;
         }
