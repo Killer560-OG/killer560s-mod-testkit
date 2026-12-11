@@ -65,7 +65,7 @@ final class CoreOnlyBootCases {
         if (Scenario.skip(name)) {
             return;
         }
-        if (!Mod.has("modules.pack.ModulePack") || (Boolean) Mod.staticCall("modules.Modules", "installed", "legacy")
+        if (!Mod.has("modules.pack.ModulePack") || (Boolean) Mod.staticCall("modules.Modules", "full")
                 || !expected(modules).equals(installedModules())) {
             Scenario.skipped(name, "needs a jar assembled from " + modules + " alone (mod build -Pmodules=" + flag + ")");
             return;
@@ -89,6 +89,11 @@ final class CoreOnlyBootCases {
         if (FabricLoader.getInstance().getModContainer("killer560smod").orElseThrow()
                 .findPath("com/killer560/hub/supporters/CosmeticsModule.class").isPresent()) {
             ids.addAll(FORCED);
+        }
+        // From ms1210-final on every base library is in every picked jar.
+        if (FabricLoader.getInstance().getModContainer("killer560smod").orElseThrow()
+                .findPath("com/killer560/hub/FeatureHooks.class").isPresent()) {
+            ids.addAll(List.of("lib-dungeon", "lib-items", "lib-social", "lib-movement", "lib-inventory", "lib-market"));
         }
         return ids.toString();
     }

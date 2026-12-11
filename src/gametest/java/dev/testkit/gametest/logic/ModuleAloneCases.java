@@ -61,7 +61,9 @@ final class ModuleAloneCases {
         }
         List<String> ids = new ArrayList<>(installed.getAsJsonObject("modules").keySet());
         ids.removeAll(List.of("core", "legacy"));
-        ids.removeIf(id -> id.startsWith("lib-")); // libraries have no entry class
+        // Libraries have no entry class, except lib-auto from ms1210-final on.
+        boolean libAutoEntry = mod.findPath("com/killer560/hub/autodebuff/LibAutoModule.class").isPresent();
+        ids.removeIf(id -> id.startsWith("lib-") && !(libAutoEntry && id.equals("lib-auto")));
         var mods = installed.getAsJsonObject("modules");
         if (installed.get("full").getAsBoolean() || mods.size() < 2 || ids.isEmpty() && !mods.has("legacy")) {
             Scenario.skipped(NAME, "needs a jar built with -Pmodules=<ids> that is more than core");
@@ -134,7 +136,7 @@ final class ModuleAloneCases {
             }
         }
         c.check("at least the pause screen was loaded", loaded > 0);
-        if (mod.findPath("com/killer560/hub/Killer560ModClient.class").isEmpty()) {
+        if (!(Boolean) Mod.staticCall("modules.Modules", "present", "legacy")) {
             String hover = ctx.computeOnClient(mc -> threw(() -> Mod.staticCall("gui.SettingTooltips", "key", "Zoom Key")));
             c.check("core's hover table loads without legacy", hover == null, hover);
             String reload = ctx.computeOnClient(mc -> threw(() -> Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs")));

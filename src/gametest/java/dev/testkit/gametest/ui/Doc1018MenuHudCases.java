@@ -647,8 +647,8 @@ final class Doc1018MenuHudCases {
             {"WeirdosSolverTab", "puzzlesolvers.WeirdosSolverConfig", "WEIRDOS", "y"},
             {"WaterSolverTab", "puzzlesolvers.WaterSolverConfig", "WATER", "y"},
             {"BeamsSolverTab", "puzzlesolvers.BeamsSolverConfig", "BEAMS", "y"},
-            {"BlazeSolverTab", "puzzlesolvers.BlazeSolverConfig", "BLAZE", "n"},
-            {"TicTacToeSolverTab", "puzzlesolvers.TicTacToeSolverConfig", "TIC_TAC_TOE", "n"},
+            {"BlazeSolverTab", "puzzlesolvers.BlazeSolverConfig", "BLAZE", "y"},
+            {"TicTacToeSolverTab", "puzzlesolvers.TicTacToeSolverConfig", "TIC_TAC_TOE", "y"},
             {"TeleportMazeSolverTab", "puzzlesolvers.TeleportMazeSolverConfig", "TELEPORT_MAZE", "y"},
             {"LividSolverTab", "boss.LividSolverConfig", "LIVID", "y"}, // style row since mod 20908fcf
             {"P4PlatformHighlightTab", "p4platform.P4PlatformHighlightConfig", "P4_PLATFORM", "y"}, // the shared rows again since p4style-1129
