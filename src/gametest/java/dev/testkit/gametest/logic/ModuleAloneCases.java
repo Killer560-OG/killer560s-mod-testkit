@@ -134,7 +134,7 @@ final class ModuleAloneCases {
             }
         }
         c.check("at least the pause screen was loaded", loaded > 0);
-        if (mod.findPath("com/killer560/hub/Killer560ModClient.class").isEmpty()) {
+        if (!(Boolean) Mod.staticCall("modules.Modules", "present", "legacy")) {
             String hover = ctx.computeOnClient(mc -> threw(() -> Mod.staticCall("gui.SettingTooltips", "key", "Zoom Key")));
             c.check("core's hover table loads without legacy", hover == null, hover);
             String reload = ctx.computeOnClient(mc -> threw(() -> Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs")));

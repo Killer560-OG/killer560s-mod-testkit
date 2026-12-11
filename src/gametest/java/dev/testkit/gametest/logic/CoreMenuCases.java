@@ -16,8 +16,8 @@ import java.util.List;
 /**
  * 1206-core-menu (mod modsplit-coremenu-1206): the mod menu is built from supplied cards. In a jar without the legacy
  * module it opens with Home (core's own cards plus Modules), only the categories an installed module fills, and Profiles,
- * and every page of it opens. In a jar with legacy the categories, Home's card order and its Mod rows are the usual ones
- * and there is no Modules card unless the jar is a pick of modules. SKIP on a jar without the module assembler.
+ * and every page of it opens. In a full jar (or an older one with legacy) the categories are the usual ones. Home's
+ * cards keep their order, a module's card only with its module, and there is no Modules card unless the jar is a pick. SKIP on a jar without the module assembler.
  */
 final class CoreMenuCases {
 
@@ -42,7 +42,6 @@ final class CoreMenuCases {
 
     private static void menu(ClientGameTestContext ctx, LogicCase c) throws Exception {
         ctx.waitTicks(40);
-        boolean legacy = (Boolean) Mod.staticCall("modules.Modules", "installed", "legacy");
         boolean full = FabricLoader.getInstance().getModContainer("killer560smod").orElseThrow()
                 .findPath("killer560smod/installed-modules.json")
                 .map(p -> {
@@ -52,6 +51,8 @@ final class CoreMenuCases {
                         return true;
                     }
                 }).orElse(true);
+        // Before ms1210-final a split jar could carry the whole old menu in the legacy module.
+        boolean legacy = full || (Boolean) Mod.staticCall("modules.Modules", "installed", "legacy");
 
         String built = ctx.computeOnClient(mc -> threw(() -> Mod.staticCall("gui.tab.MenuCategories", "build")));
         if (!c.check("the menu's tab list builds", built == null, built)) {
@@ -111,16 +112,27 @@ final class CoreMenuCases {
                     notify >= 0 && skyblock == notify + 1 && openKey == skyblock + 2 && intro == openKey + 2 && news == intro + 1,
                     modRows.toString());
         } else {
-            List<String> wantHome = new ArrayList<>(List.of("HomeMainTab", "DescriptionsTab", "BanReportTab", "CrashReportTab"));
+            List<String> wantHome = new ArrayList<>(List.of("HomeMainTab"));
+            if (installed("clicksound")) {
+                wantHome.add("ClickSoundsTab");
+            }
+            wantHome.add("DescriptionsTab");
+            if (installed("discordrpc")) {
+                wantHome.add("DiscordRpcTab");
+            }
+            wantHome.addAll(List.of("AutoUpdateTab", "MenuThemeTab", "BanReportTab", "CrashReportTab", "DiscordLinkTab",
+                    "ShareToWebsiteTab"));
             if (Mod.isCheat()) {
                 wantHome.add("CorrectionAlarmTab");
+                if (installed("streamer")) {
+                    wantHome.add("StreamerModeTab");
+                }
             }
             wantHome.add("ModulesTab");
-            c.eq("Home holds core's own cards and Modules", wantHome, home);
+            c.eq("Home holds core's own cards, its modules' cards and Modules", wantHome, home);
             c.check("Mod & HUD keeps core's rows", index(modRows, "Skyblock Only") >= 0 && index(modRows, "Open Menu Key") >= 0
-                    && index(modRows, "Emergency Cancel Key") >= 0 && index(modRows, "HUD Scale") >= 0, modRows.toString());
-            c.check("and has no feature row", index(modRows, "Replay Intro") < 0 && index(modRows, "Notify Me Of Updates") < 0,
-                    modRows.toString());
+                    && index(modRows, "Emergency Cancel Key") >= 0 && index(modRows, "HUD Scale") >= 0
+                    && index(modRows, "Notify Me Of Updates") >= 0 && index(modRows, "Replay Intro") >= 0, modRows.toString());
         }
         c.eq("a Modules card only in a jar that is a pick of modules", !full, home.contains("ModulesTab"));
         if (!full) {
@@ -176,7 +188,7 @@ final class CoreMenuCases {
         List<String> log = Files.readAllLines(FabricLoader.getInstance().getGameDir().resolve("logs/latest.log"), StandardCharsets.UTF_8);
         List<String> bad = log.stream().filter(l -> BAD.stream().anyMatch(l::contains)).toList();
         c.check("no missing class in the log", bad.isEmpty(), bad.size() + " line(s), first: " + bad.stream().limit(3).toList());
-        c.note((legacy ? "with" : "without") + " legacy, full " + full + ": tabs " + top + ", Home " + home + ", " + pages + " Home pages opened");
+        c.note((legacy ? "usual" : "split") + " menu, full " + full + ": tabs " + top + ", Home " + home + ", " + pages + " Home pages opened");
     }
 
     /** The texts of a tab's rows, top to bottom as built. */
@@ -219,4 +231,9 @@ final class CoreMenuCases {
             return t.getClass().getSimpleName() + " <- " + root;
         }
     }
+
+    private static boolean installed(String id) {
+        return (Boolean) Mod.staticCall("modules.Modules", "installed", id);
+    }
 }
+

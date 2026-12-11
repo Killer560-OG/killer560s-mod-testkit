@@ -1332,7 +1332,7 @@ final class EffectsSearchCases {
         // A Mod Chat line goes to Auto Meow's reader: a meow from a party member is answered (or not) as before.
         String meow = c.onClient(mc -> {
             java.util.function.BiConsumer<String, String> lines = (java.util.function.BiConsumer<String, String>) Mod.field("modchat.ModChatFeature", "lineListeners");
-            return lines.getClass().getName().contains("LegacySocialHooks") ? "legacy" : lines.getClass().getName();
+            return lines.getClass().getName().matches(".*(Legacy|Feature)SocialHooks.*") ? "legacy" : lines.getClass().getName();
         });
         c.check("legacy".equals(meow), "the Mod Chat line readers are not set by legacy: " + meow);
         c.note("libsocial: " + r);
