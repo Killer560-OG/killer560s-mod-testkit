@@ -166,7 +166,8 @@ public class InvWalkChainTests implements FabricClientGameTest {
         rows.end("hotbar swap off the star", opened && s[0].done() > 0 && !running, String.format(Locale.ROOT,
                 "opened %s, chain still running %s; %s", opened, running, s[0].report()), null);
 
-        // Escape mid-chain (the close goes in the next open's first tick), then a second chain at once.
+        // Escape mid-chain (the close goes with the next open, or at once with none on its way; Still Hold keeps it while he
+        // moves), the menu never comes back on screen, then a second chain at once.
         rows.begin();
         long since = hx.head();
         opened = sprintOpen(ctx, server);
@@ -174,14 +175,19 @@ public class InvWalkChainTests implements FabricClientGameTest {
         long c0 = num(ctx, "closesSent");
         wireStart();
         closeScreen(ctx);
-        ctx.waitTicks(12);
+        int reshown = 0;
+        for (int t = 0; t < 12; t++) {
+            ctx.waitTicks(1);
+            reshown += ctx.computeOnClient(mc -> McCompat.screen(mc) != null) ? 1 : 0;
+        }
         Wire we = Wire.read();
         boolean shut = serverClosed(hx);
         long closesSent = num(ctx, "closesSent") - c0;
         boolean clientClosed = ctx.computeOnClient(mc -> McCompat.screen(mc) == null);
-        rows.end("Escape mid-chain", opened && shut && clientClosed && closesSent == 1 && we.closes == 1 && we.misplaced == 0,
-                String.format(Locale.ROOT, "opened %s, client closed %s, server closed %s, %d close(s) by the chain; wire %s [%s]",
-                        opened, clientClosed, shut, closesSent, we, we.order), null);
+        rows.end("Escape mid-chain", opened && shut && clientClosed && closesSent == 1 && reshown == 0 && we.closes <= 1
+                        && we.inputs <= 1 && we.sprints == 0, String.format(Locale.ROOT, "opened %s, client closed %s, server closed %s, "
+                        + "%d close(s) by the chain, screen back %d tick(s); wire %s [%s]", opened, clientClosed, shut, closesSent,
+                reshown, we, we.order), null);
         ctx.getInput().releaseKey(o -> o.keyUp);
         ctx.getInput().releaseKey(o -> o.keySprint);
         useRow(ctx, server, hx, rows, "second chain right after", 0, null);
