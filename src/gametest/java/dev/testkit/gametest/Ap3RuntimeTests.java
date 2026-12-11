@@ -169,6 +169,8 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
             // mod ap3-blink-1026: the Blink Charge and Blink Release nodes. Registered last: 1026-ap3-blink-leap keeps the
             // bank through a leap (killer560 2026-10-27) and GrimAC's BadPacketsN from it lands on the next case's lane
             // teleport, so the Blink cases run right before 63-ap3-corrections (blinkmerge-1027).
+            // mod ap3-auditfix-1210: a Blink Release inside Hypixel's quiet time; a Fast Align on a wall.
+            Ap3AuditFix1210Cases.register(s);
             Ap3Blink1026Cases.register(s);
             s.testExpectingFlags("63-ap3-corrections", Ap3RuntimeTests::caseCorrection);
             onClient(ctx, mc -> {

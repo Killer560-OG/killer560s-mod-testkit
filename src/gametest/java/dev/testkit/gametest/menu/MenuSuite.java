@@ -195,6 +195,7 @@ public class MenuSuite implements FabricClientGameTest {
                     ExperimentCases.register(s);
                     DungeonMenuCases.register(s);
                     InventoryCases.register(s);
+                    FullBlockLeverShape1202Cases.register(s); // 1202-menu-fullblock-lever-shape
                     ItemCases.register(s);
                     EnchDesc1114Cases.register(s); // 1114-enchdesc-*: Hide Enchant Descriptions (enchdesc-1114)
                     MissingEnch1118Cases.register(s); // 1118-missingench-*: Missing Enchants (missingench-1118)
