@@ -369,7 +369,8 @@ final class ModScreenDriver {
     static List<AbstractWidget> withDrawerSwitch(Object screen, List<AbstractWidget> rows) {
         rows.removeIf(ModScreenDriver::isOffBanner);
         Object master = R.get(screen, "drawerMaster");
-        if (master == null) {
+        // Only a lone switch is ever left out of the drawer; one of several that is missing sits in a closed section.
+        if (master == null || ((List<?>) R.get(master, "parts")).size() != 1) {
             return rows;
         }
         int top = Integer.MAX_VALUE;

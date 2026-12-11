@@ -40,6 +40,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxDoorPrime1122Cases.register(s);
                     HxStandEye1123Cases.register(s);
                     HxStray1125Cases.register(s);
+                    HxAuraClose1203Cases.register(s);
                     HxPuzzleClose1202Cases.register(s);
                     HxMazeWalk1202Cases.register(s);
                     HxAcCut1122Cases.register(s);
@@ -210,6 +211,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxWaterLever1129Cases.register(s);
                     // Auto Restart Failed Puzzles: the draft swap and use with his use / dig / teleport / scroll in their ticks (1127-same-puzzlerestart-*, mod blazefail-restart-1127pm).
                     HxPuzzleRestart1127Cases.register(s);
+                    HxPuzzleRestart1210Cases.register(s);
                     // Auto Blaze itself shooting, with his use / attack / scroll / teleport / click in its ticks (1202-same-blazeshot-*, mod blazehydra-1202).
                     HxBlazeShot1202Cases.register(s);
                     // Creeper Beams exit: the warp handed over in the last hit's tick, with his use / dig / scroll / teleport in its ticks (1129-hx-beamsexit-same-*, mod beams-exit-1129).
@@ -297,6 +299,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxMapStale1203Cases.register(s); // 1203-hx-mapstale-held-transfer (mod mapstale-1203)
                     // mod qol-port-1126: Calculator, Wiki Lookup, Chat Mention Alert, Reminders, Item Pickup Log (1126-hx-qol-*).
                     HxQolPort1126Cases.register(s);
+                    HxSecretsNeeded1202Cases.register(s); // 1202-hx-secretsneeded-early (mod secretsneeded-early-1202)
                 });
     }
 }
