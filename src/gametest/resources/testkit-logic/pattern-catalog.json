@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T09:00:11",
- "modSource": "lane-bugreportlog-1210",
- "modGitSha": "f0411ad78279356458cabd064258dc36198568ac",
+ "generatedAt": "2026-12-11T08:28:36",
+ "modSource": "lane-invwalk-reopen-1210",
+ "modGitSha": "af4251de51190536870f9eabfa8ab4074b6c9bd5",
  "modSourceDirty": false,
  "count": 1023,
  "byKind": {
@@ -1886,12 +1886,12 @@
    "expr": "\"(?i)(?:[A-Z]:[\\\\\\\\/]+Users[\\\\\\\\/]+|/home/|/Users/)[^\\\\\\\\/\\\\s\\\"':]{1,64}\""
   },
   {
-   "id": "bugreport.BugReportFeature@490",
+   "id": "bugreport.BugReportFeature@478",
    "cls": "bugreport.BugReportFeature",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/bugreport/BugReportFeature.java",
-   "line": 490,
+   "line": 478,
    "regex": null,
    "flags": null,
    "kind": "dynamic",
@@ -1903,7 +1903,7 @@
    "field": "LOG_LINE_START",
    "index": null,
    "file": "src/main/java/com/killer560/hub/bugreport/BugReportFeature.java",
-   "line": 498,
+   "line": 486,
    "regex": "^\\[(?:\\d{2}\\w{3}\\d{4} )?\\d{2}:\\d{2}:\\d{2}",
    "flags": null,
    "kind": "field",
