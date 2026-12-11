@@ -44,7 +44,8 @@ final class ProfileReloadCases {
             "util.ModPaths", "its folder table and retired-name list",
             "configversion.ConfigMigrations", "rewrites files before their configs load",
             "autoroutes.AutoRoutesCommands", "javac inlined RouteStore.FILE_NAME (RouteStore::reload is listed)",
-            "roomsim.SimMenuPrefs", "read from disk every time the sim menu opens, never held");
+            "roomsim.SimMenuPrefs", "read from disk every time the sim menu opens, never held",
+            "banreport.BanReportFeature", "reads the friends list fresh for each report to scrub names, never held");
 
     private ProfileReloadCases() {
     }
