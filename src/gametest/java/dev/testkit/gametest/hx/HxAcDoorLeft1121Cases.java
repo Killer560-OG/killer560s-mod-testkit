@@ -19,6 +19,9 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *       scroll or the server's teleport accept in the click's tick; GrimAC (default and experimental checkouts) must stay
  *       silent, the door's START and his action must both reach the wire, and the server must see the door attacked.</li>
  *   <li>1121-hx-acdoor-left-same-rerun: a click asked again while one is pending; both rounds reach the server.</li>
+ *   <li>1210-hx-acdoor-left-order-use: his right click pressed every tick and sent as vanilla sends it; it must share the
+ *       door START's server tick and never follow it (a dig before a use in one tick is GrimAC experimental
+ *       PacketOrderI).</li>
  * </ul>
  */
 final class HxAcDoorLeft1121Cases {
@@ -35,6 +38,7 @@ final class HxAcDoorLeft1121Cases {
         s.test("1121-hx-acdoor-left-same-swap", c -> same(c, "swap"));
         s.test("1121-hx-acdoor-left-same-tp", c -> same(c, "tp"));
         s.test("1121-hx-acdoor-left-same-rerun", HxAcDoorLeft1121Cases::rerun);
+        s.test("1210-hx-acdoor-left-order-use", HxAcDoorLeft1121Cases::useOrder);
     }
 
     private static BlockPos stage(Session c, boolean zombie) {
@@ -124,6 +128,42 @@ final class HxAcDoorLeft1121Cases {
                 SameTick.judge(c, st, "left door click", SameTick.Expect.ACTED);
                 st = null;
             }
+        } finally {
+            if (st != null) {
+                SameTick st2 = st;
+                c.onClient(mc -> {
+                    st2.close();
+                    return null;
+                });
+            }
+            clean(c);
+        }
+    }
+
+    private static void useOrder(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Secret is cheat-only");
+            return;
+        }
+        SameTick st = null;
+        try {
+            BlockPos door = stage(c, false);
+            long since = c.hx().head();
+            st = c.onClient(mc -> SameTick.start(SameTick.Act.USE_CLICK, 1,
+                    p -> p instanceof ServerboundPlayerActionPacket ap
+                            && ap.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, 4, 5));
+            for (int i = 0; i < 100; i++) {
+                if (i % 4 == 0) {
+                    askIfIdle(c, door);
+                }
+                c.ctx().waitTick();
+            }
+            int hits = c.hx().events(since, "attack_block").size();
+            c.check(hits > 0, "the server saw no door attack (nothing tested)");
+            int after = st.playerAfterFeature();
+            SameTick.judge(c, st, "left door click with his right click", SameTick.Expect.SHARE);
+            st = null;
+            c.check(after == 0, "his right click followed the door's dig in " + after + " server tick(s) (GrimAC PacketOrderI)");
         } finally {
             if (st != null) {
                 SameTick st2 = st;
