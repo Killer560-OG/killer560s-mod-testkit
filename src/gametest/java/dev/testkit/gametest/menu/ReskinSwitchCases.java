@@ -16,10 +16,8 @@ import java.nio.file.Path;
  * while the flipper runs) and "for the bazaar and ah overlay make it so the toggle to the mod is also the toggle to the
  * reskin not a separate toggle".
  * <ul>
- *   <li>768: with the reskin drawing the flipper's product page, a key press stops the flipper (the reskin's key
- *       listener runs first, so it must do the stopping); no click reaches the server after it, and the key is not a
- *       hotbar swap on the hidden slot. Since 2026-10-21 the flipper is the autopilot (FlipMarket): it reads Manage
- *       Orders first, then walks the same pages for its Insta Buy.</li>
+ *   <li>768: with the reskin drawing the flipper's product page, a hotbar key is swallowed (no swap, the flip goes
+ *       on) and Escape stops the flipper; no click reaches the server after it.</li>
  *   <li>769: the one-switch migration on the real config files - an old reskin key that was on turns the feature on,
  *       both old keys leave the files, an "off" saved afterwards survives a reload; the files are put back after.</li>
  * </ul>
@@ -47,17 +45,22 @@ final class ReskinSwitchCases {
             c.check(refusal == null, "start refused: " + refusal);
             c.waitUntil("the reskin to draw the product page the flipper reached",
                     mc -> "PRODUCT".equals(Mod.staticCall("bazaar.BazaarReskin", "kindForTest")), 300);
-            int before = c.events("menu.click").size();
+            // A hotbar key is kept off the menu and the flip goes on; only Escape and the Emergency Cancel Key stop it.
             c.ctx().getInput().pressKey(options -> options.keyHotbarSlots[0]);
-            c.waitUntil("the flipper to stop on the key",
+            c.ctx().waitTicks(3);
+            c.check(c.onClient(mc -> (Boolean) Mod.staticCall("bazaarflip.BazaarFlipFeature", "isRunning")),
+                    "the hotbar key stopped the flipper");
+            int before = c.events("menu.click").size();
+            c.ctx().getInput().pressKey(dev.testkit.compat.McKeys.nat(256)); // GLFW_KEY_ESCAPE
+            c.waitUntil("the flipper to stop on Escape",
                     mc -> !(Boolean) Mod.staticCall("bazaarflip.BazaarFlipFeature", "isRunning"), 20);
             c.ctx().waitTicks(60);
             int after = c.events("menu.click").size();
-            c.check(after == before, "clicks after the key: " + FlipCroesusCases.allClicks(c));
+            c.check(after == before, "clicks after Escape: " + FlipCroesusCases.allClicks(c));
             c.check(FlipCroesusCases.clicksOn(c, FlipCroesusCases.INSTANT_TITLE).isEmpty(), "reached Instant Buy anyway");
             long swaps = c.events("container.click").stream().filter(e -> e.get("input").getAsString().equals("SWAP")).count();
             c.check(swaps == 0, "the key went to the hidden menu as " + swaps + " hotbar swap(s)");
-            c.note("reskin drawing PRODUCT, pressed 1: flipper stopped, " + before + " click(s) before and none after ("
+            c.note("reskin drawing PRODUCT: 1 kept it running, Escape stopped it, " + before + " click(s) before and none after ("
                     + FlipCroesusCases.allClicks(c) + ")");
         }
     }
