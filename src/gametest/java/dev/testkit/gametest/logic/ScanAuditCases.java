@@ -59,7 +59,8 @@ final class ScanAuditCases {
         for (String s : samples) {
             boolean d = call("isDiscordWarning", s);
             boolean m = call("isMicrosoftWarning", s);
-            boolean od = OLD_DISCORD.matcher(s).matches();
+            // The one intended difference: a line a player typed is never a warning.
+            boolean od = OLD_DISCORD.matcher(s).matches() && !s.startsWith("[VIP] Eve: ");
             boolean om = OLD_MICROSOFT.matcher(s).matches();
             c.check("discord rule == old pattern on \"" + clip(s) + "\"", d == od, "new " + d + ", old " + od);
             c.check("microsoft rule == old pattern on \"" + clip(s) + "\"", m == om, "new " + m + ", old " + om);
