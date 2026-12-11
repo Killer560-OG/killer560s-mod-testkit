@@ -656,6 +656,7 @@ public final class SimPuzzleSolveTests {
                 int resetAt = -1;
                 boolean judged;
                 String holderAtFail;
+                java.util.List<String> hotbarAtFail;
 
                 private static final String OCC = "com.killer560.hub.autopuzzles.PartyOccupancy";
 
@@ -719,6 +720,7 @@ public final class SimPuzzleSolveTests {
                             }
                             return n;
                         });
+                        hotbarAtFail = hotbar(ctx);
                         ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> ModUnderTest.staticCall(
                                 "com.killer560.hub.roomsim.puzzles.SimPuzzles", "reportFail",
                                 new Class<?>[]{String.class, String.class}, new Object[]{"Tic Tac Toe", "Tic Tac Toe"})));
@@ -730,6 +732,11 @@ public final class SimPuzzleSolveTests {
                 @Override
                 boolean satisfied() {
                     return resetAt >= 0;
+                }
+
+                private java.util.List<String> hotbar(ClientGameTestContext ctx) {
+                    return ctx.computeOnClient(mc -> java.util.stream.IntStream.range(0, 9)
+                            .mapToObj(i -> mc.player.getInventory().getItem(i).getHoverName().getString()).toList());
                 }
 
                 @Override
@@ -751,6 +758,13 @@ public final class SimPuzzleSolveTests {
                     }
                     if (resetAt < 0 || after - before != 1) {
                         return "no restart: failed at tick " + failAt + ", PuzzleRestart's counter went " + before + " -> " + after;
+                    }
+                    if (fullHotbar) {
+                        ctx.waitTicks(20);
+                        java.util.List<String> now = hotbar(ctx);
+                        if (!now.equals(hotbarAtFail)) {
+                            return "the hotbar was not put back after the draft: at the fail " + hotbarAtFail + ", now " + now;
+                        }
                     }
                     if (!autoOff && solvedAt < resetAt) {
                         return "the room was solved at tick " + solvedAt + ", not after the restart at tick " + resetAt;
