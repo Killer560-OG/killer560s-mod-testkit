@@ -84,6 +84,7 @@
     {"root": "next", "why": "sim only: loads the next room of the All Rooms set, and only while All Rooms is running (roomsim/SimRoomCycle.isActive)"},
     {"root": "back", "why": "sim only: loads the previous room of the All Rooms set, and only while All Rooms is running (roomsim/SimRoomCycle.isActive)"},
     {"root": "tpto", "why": "sim only: teleports (roomsim/SimTeleportCommands)"},
+    {"root": "route", "why": "Secret Routes own waypoints (secrets/SecretRoutes command), gated by requires; testkit 1211-wp-own-routes runs it"},
     {"root": "ar", "why": "Auto Routes editing and automation (autoroutes/AutoRoutesCommands)"},
     {"root": "autoroutes", "why": "Auto Routes editing and automation (autoroutes/AutoRoutesCommands)"},
     {"root": "search", "why": "executed only bare (see execute); 'search <text>' is parse-only (/k560search was removed, mod cmdclean-1101)"},
