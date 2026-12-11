@@ -114,9 +114,10 @@ final class AcPlay1201Cases {
             java.nio.file.Files.writeString(lf, "Zz loadorder test question?\tZz loadorder answer\n");
             ClassLoader parent = Mod.cls(q).getClassLoader();
             String qn = Mod.cls(q).getName();
+            String pkg = qn.substring(0, qn.lastIndexOf('.') + 1); // its package-private helpers must load beside it
             ClassLoader fresh = new ClassLoader(parent) {
                 @Override protected Class<?> loadClass(String n, boolean r) throws ClassNotFoundException {
-                    if (!n.equals(qn) && !n.startsWith(qn + "$")) return super.loadClass(n, r);
+                    if (!n.startsWith(pkg)) return super.loadClass(n, r);
                     synchronized (getClassLoadingLock(n)) {
                         Class<?> k = findLoadedClass(n);
                         if (k != null) return k;

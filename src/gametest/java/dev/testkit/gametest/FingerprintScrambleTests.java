@@ -91,6 +91,7 @@ public class FingerprintScrambleTests implements FabricClientGameTest {
                     var pinger = new net.minecraft.client.multiplayer.ServerStatusPinger();
                     ctx.runOnClient(m -> Mod.staticCall(FP, "setForTest", true));
                     try {
+                        ctx.waitTicks(40); // the game connection sends first, so the session is its own
                         int sessionBefore = ctx.computeOnClient(m -> (Integer) Mod.field(FP, "session"));
                         WireCapture.start();
                         long clock = ctx.computeOnClient(m -> {
