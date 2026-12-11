@@ -534,6 +534,10 @@ public class CheatExtrasTests implements FabricClientGameTest {
 
     /** 1025-fullblock-lever: a vanilla right click on a wall lever through Full Block's widened box. */
     private static void fbLever(ClientGameTestContext ctx) {
+        if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+            Scenario.skipped("1025-fullblock-lever", "legit jar: Full Block is cheat-only");
+            return;
+        }
         int bx = -5600;
         BlockPos lever = new BlockPos(bx, SURFACE_Y + 1, Z);
         Scenario.labelServerAs(DUNGEON_LABEL);
