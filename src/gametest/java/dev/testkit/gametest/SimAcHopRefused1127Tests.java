@@ -1,6 +1,7 @@
 package dev.testkit.gametest;
 
 import dev.testkit.compat.McCompat;
+import dev.testkit.gametest.mod.Mod;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
@@ -30,7 +31,13 @@ import java.util.regex.Pattern;
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcHopRefused1127Tests implements FabricClientGameTest {
 
-    static final String REFUSED = "1127-sim-ac-hop-refused";
+    static final String REFUSED_CASE = "1127-sim-ac-hop-refused";
+    /**
+     * Mod ac-auditfix-1210 (hophop-1205; his 12-02 Dome): the same, but the server moves him 5 blocks along the refused
+     * hop's look. That is the hop's own landing, never a "server correction".
+     */
+    static final String MOVED = "1210-sim-ac-hopmoved";
+    private static String REFUSED = REFUSED_CASE;
     private static final int MAX_HOP_TICKS = 6;
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String SIM_MOBS = "com.killer560.hub.roomsim.SimMobs";
@@ -48,11 +55,20 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(REFUSED)) {
+        if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
+        for (String name : new String[]{REFUSED_CASE, MOVED}) {
+            if (!Scenario.skip(name)) {
+                REFUSED = name;
+                runCase(ctx);
+            }
+        }
+    }
+
+    private void runCase(ClientGameTestContext ctx) {
         ModUnderTest.require("killer560smod");
-        if (!dev.testkit.gametest.mod.Mod.isCheat()) { // Auto Clear is cheat build only
+        if (!Mod.isCheat()) { // Auto Clear is cheat build only
             skipBoth("Auto Clear is cheat build only");
             return;
         }
@@ -250,9 +266,16 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
         long mark = LogTap.mark();
         AtomicReference<String> done = new AtomicReference<>();
         AtomicReference<String> gaveUp = new AtomicReference<>();
+        boolean move = refuse && REFUSED.equals(MOVED);
+        boolean[] moved = {false};
         SimAutoClearTests.Result r = SimAutoClear1020Tests.runCaseWith(ctx, name, () -> ModUnderTest.staticCall(
                 AUTO, "clearRoom", new Class<?>[]{String.class, Runnable.class, Consumer.class},
-                new Object[]{room.name(), (Runnable) () -> done.set("done"), (Consumer<String>) gaveUp::set}), t -> { });
+                new Object[]{room.name(), (Runnable) () -> done.set("done"), (Consumer<String>) gaveUp::set}), t -> {
+            if (move && !moved[0] && counter(ctx, "hopsRefused") > refused0) {
+                moved[0] = true;
+                moveAlongHop(ctx);
+            }
+        });
         refuseDashes(ctx, 0);
         Map<UUID, String> alive = SimAutoClearTests.aliveReport(ctx, List.of(new SimAutoClearTests.Placed(room.name(),
                 false, pair[0], in)));
@@ -282,7 +305,47 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
                 failures.add("a refused hop was held " + longest + " ticks (limit " + MAX_HOP_TICKS + "): " + line);
             }
         }
+        if (move && hops >= 1 && refusedHops >= 1) {
+            boolean own = false;
+            List<String> corrections = new ArrayList<>();
+            for (String l : LogTap.since(mark)) {
+                own |= l.contains("the refused Hyperion hop moved him after all");
+                if (l.contains("[AutoClear] server correction")) {
+                    corrections.add(l.substring(l.indexOf("[AutoClear]")));
+                }
+            }
+            System.out.println("[" + name + "] moved " + moved[0] + ", own landing logged " + own + ", corrections "
+                    + corrections);
+            if (!moved[0] || !own || !corrections.isEmpty()) {
+                failures.add("the refused hop's own landing: moved " + moved[0] + ", seen as its landing " + own
+                        + ", corrections " + corrections);
+            }
+        }
         return hops >= 1;
+    }
+
+    /**
+     * Right after the refusal: the position packet Hypixel sends 5 blocks along the refused hop, while Auto Clear is
+     * between actions (his log: "during IDLE"). The sim cannot time a server teleport into that gap (Auto Clear starts
+     * the next trip on the refusal's own tick), so the trip is cancelled and the packet's two inputs are fed to the real
+     * handler in one client call; his position is put back after.
+     */
+    private static void moveAlongHop(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            String ac = "autoclear.AutoClearFeature";
+            Vec3 from = (Vec3) Mod.field(ac, "hopStart");
+            Vec3 look = (Vec3) Mod.field(ac, "hopLook");
+            Vec3 flat = new Vec3(look.x, 0, look.z).normalize();
+            Vec3 was = mc.player.position();
+            Mod.staticCall("livemap.autoclear.ClearExecutor", "cancel");
+            Mod.setField(ac, "phase", Mod.enumValue(ac + "$Phase", "IDLE"));
+            // what the packet mixin does, then where the server puts him
+            Mod.staticCall(ac, "onServerPositionPacket");
+            Vec3 to = from.add(flat.scale(5.0));
+            mc.player.setPos(to.x, was.y, to.z);
+            Mod.staticCall(ac, "checkPositionPackets", mc, mc.player);
+            mc.player.setPos(was.x, was.y, was.z);
+        });
     }
 
     private static void refuseDashes(ClientGameTestContext ctx, int n) {
