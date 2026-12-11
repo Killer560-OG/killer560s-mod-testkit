@@ -30,7 +30,7 @@ final class HxChatTidy1104Cases {
         s.test("1104-chattidy-mining", HxChatTidy1104Cases::mining);
         s.test("1104-chattidy-sacks", HxChatTidy1104Cases::sacks);
         s.test("1104-chattidy-looted", HxChatTidy1104Cases::looted);
-        s.test("1104-chattidy-treasure", HxChatTidy1104Cases::treasure);
+        s.register20(r -> r.test("1104-chattidy-treasure", HxChatTidy1104Cases::treasure));
         s.test("1209-chattidy-unknowncmd", HxChatTidy1104Cases::unknownCommand);
     }
 
