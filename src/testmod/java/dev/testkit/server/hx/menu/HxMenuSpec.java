@@ -29,7 +29,7 @@ import java.util.List;
  * STYLED components ({@link HxMenus#legacy}) so the mod's {@code getString()} sees plain text, as from Hypixel. {@code "fill": true} fills every unset slot with Hypixel's filler (black pane, empty name).
  *
  * <p>{@code on}: what a click on a top slot does, {@code {"13": {open: <spec>} | {close: true} | {chat: "..."} |
- * {set: {"13": <slot>}} | {give: <slot> | [<slot>, ...]} | {experiment: <menu.experiment args>}}} (give puts stacks in the
+ * {set: {"13": <slot>}} | {give: <slot> | [<slot>, ...]} | {experiment: <menu.experiment args>} | {opens: <menu.onCommand name>}}} (give puts stacks in the
  * player's inventory and logs {@code menu.give}, a Bazaar instant buy delivering; several keys may combine; chat is a system line sent after the click). A click on any slot
  * is recorded by {@link HxChestMenu} as {@code menu.click}; the action table adds {@code menu.action}.
  *
@@ -383,6 +383,12 @@ final class HxMenuSpec {
         } else if (action.has("open")) {
             JsonObject next = action.getAsJsonObject("open");
             HxMenus.later(() -> open(server, player, next));
+        } else if (action.has("opens")) {
+            // The menu a menu.onCommand name opens, so two menus can point at each other (a Go Back arrow).
+            JsonObject next = HxMenuModule.commandMenu(action.get("opens").getAsString());
+            if (next != null) {
+                HxMenus.later(() -> open(server, player, next));
+            }
         } else if (action.has("close") && action.get("close").getAsBoolean()) {
             int id = menu.containerId;
             HxMenus.later(() -> {
