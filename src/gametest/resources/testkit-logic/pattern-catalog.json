@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T11:08:14",
- "modSource": "lane-colltrack-flaky-1211",
- "modGitSha": "257ae2f8cf7a5dc5b13870c41d21b6e684e1e277",
+ "generatedAt": "2026-12-11T12:53:10",
+ "modSource": "lane-digorder-1211",
+ "modGitSha": "d3c08f3b3603a283013c7690abb19106004c1686",
  "modSourceDirty": false,
  "count": 1023,
  "byKind": {
