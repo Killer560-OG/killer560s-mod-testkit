@@ -18,7 +18,7 @@ import java.util.UUID;
  * Collection Tracker (mod colltrack-1104; killer560, 2026-11-04: "add a collection tracker. you select what collections you
  * want and it shows up on your hud"). Two picks, Wheat and Mithril, against the bundled Hypixel list (the real tiers):
  * <ul>
- *   <li>1104-colltrack-list: the bundled list reads 90 collections in 6 categories.</li>
+ *   <li>1104-colltrack-list: the bundled list reads 91 collections in 6 categories.</li>
  *   <li>1104-colltrack-hud: a fake {@code /v2/skyblock/profiles} body (selected co-op profile, two members, plus an
  *       unselected profile with other numbers) puts Wheat at 12,000 (VII, 80.0% to VIII) and Mithril at 3,000 (III, 30.0%
  *       to IV) on the HUD, which is drawn.</li>
@@ -81,11 +81,12 @@ public class CollectionTrackerSuite implements FabricClientGameTest {
         int cats = c.onClient(mc -> ((List<?>) ModUnderTest.call(ModUnderTest.staticCall(CT, "catalog"), "categories",
                 new Class<?>[0], new Object[0])).size());
         c.note("bundled list: " + n + " collections, " + cats + " categories");
-        c.check(n == 90, "the bundled list should hold 90 collections, read " + n);
+        c.check(n == 91, "the bundled list should hold 91 collections, read " + n);
         c.check(cats == 6, "the bundled list should hold 6 categories, read " + cats);
     }
 
-    private static void hud(Session c) throws Exception {
+    /** Wheat and Mithril picked, at the amounts of a fake profile body; each case that needs them seeds itself, so it runs alone. */
+    private static void seed(Session c) {
         setUp(c);
         String self = c.onClient(mc -> mc.getUser().getProfileId().toString().replace("-", ""));
         String coop = "0123456789abcdef0123456789abcdef";
@@ -100,6 +101,14 @@ public class CollectionTrackerSuite implements FabricClientGameTest {
                 new Class<?>[]{String.class, UUID.class}, new Object[]{body, mc.getUser().getProfileId()}));
         c.note("profile amounts read: " + read);
         c.waitUntil("the profile amounts reach the tracker", mc -> amount("WHEAT") == 12000 && amount("MITHRIL_ORE") == 3000, 100);
+        c.waitUntil("the collection list is loaded", mc -> ModUnderTest.staticCall(CT, "catalog") != null, 100);
+    }
+
+    private static void hud(Session c) throws Exception {
+        // This HUD draws only on SkyBlock, whatever Skyblock Only says.
+        c.hx().sidebar("§e§lSKYBLOCK", "§710/31/26 §8m12AB", "", " §7⏣ §bHub", "", "§ewww.hypixel.net");
+        c.waitUntil("Skyblock (the sidebar title)", mc -> (Boolean) ModUnderTest.staticCall(GATE, "isOnSkyblock"), 100);
+        seed(c);
         c.ctx().waitTicks(10);
         List<String> lines = lines(c);
         c.note("HUD: " + lines);
@@ -116,8 +125,9 @@ public class CollectionTrackerSuite implements FabricClientGameTest {
     }
 
     private static void sacks(Session c) throws Exception {
+        seed(c);
         long before = amount(c, "WHEAT");
-        c.check(before == 12000, "Wheat should start at 12,000 (from the hud case), is " + before);
+        c.check(before == 12000, "Wheat should start at 12,000, is " + before);
         String hover = "Added items:\\n  +100 Wheat (Farming Sack)\\n  +5 Enchanted Wheat (Farming Sack)\\n  +7 Carrot (Farming Sack)";
         // Not a sack line: same hover, ignored.
         c.server().command("tellraw @a {\"text\":\"Wheat is nice\",\"hover_event\":{\"action\":\"show_text\",\"value\":\"" + hover + "\"}}");
@@ -134,6 +144,7 @@ public class CollectionTrackerSuite implements FabricClientGameTest {
     }
 
     private static void pickup(Session c) {
+        seed(c);
         c.ctx().waitTicks(30); // one inventory scan with no Wheat first
         long before = amount(c, "WHEAT");
         c.server().command("give @a minecraft:wheat[custom_data={id:\"WHEAT\"}] 10");
@@ -265,6 +276,7 @@ public class CollectionTrackerSuite implements FabricClientGameTest {
     }
 
     private static void persist(Session c) {
+        seed(c);
         c.onClient(mc -> {
             Object cfg = ModUnderTest.config(CFG);
             ModUnderTest.set(cfg, "setEnabled", true);
