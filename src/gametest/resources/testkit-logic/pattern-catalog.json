@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T01:06:19",
- "modSource": "lane-protectfix-1210",
- "modGitSha": "70fcff9c699f97e3af66a3deaa64bf1c6c9204cf",
+ "generatedAt": "2026-12-11T01:53:13",
+ "modSource": "lane-f7-p3-early-1210",
+ "modGitSha": "495b432d3bee251229ca415aa67ff7d931394120",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
@@ -4003,7 +4003,7 @@
    "field": "P5_START",
    "index": null,
    "file": "src/main/java/com/killer560/hub/fastleap/Floor7Tracker.java",
-   "line": 205,
+   "line": 209,
    "regex": "^(?:\\[BOSS\\] Necron: All this, for nothing\\.\\.\\.|\\[BOSS\\] (?:The )?Wither King: .{1,160})$",
    "flags": null,
    "kind": "field",
