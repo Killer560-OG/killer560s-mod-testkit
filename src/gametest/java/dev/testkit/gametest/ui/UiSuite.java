@@ -303,7 +303,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-14 menu order + independent masters list ({@link MenuOrderCases}). Own block for merges. */
     static final String[] MENU_ORDER_CASES = {"515-ui-menu-order", "516-ui-menu-order-settings",
             "517-ui-menu-queue-masters", "518-ui-menu-independent-masters",
-            "519-ui-home-cleanup", "525-ui-menu-every-master", "526-ui-ban-report-text", "1208-ui-tab-spacing", "1209-ui-row-spacing",
+            "519-ui-home-cleanup", "525-ui-menu-every-master", "526-ui-ban-report-text", "1208-ui-tab-spacing", "1209-ui-row-spacing", "1210-ui-multimode-blocks",
             "527-ui-thorn-triggerbot-fold", "528-ui-split-counting-legit", "529-ui-sidebar-scroll-spy",
             "530-ui-menu-real-switch", "539-ui-chat-history-switch", "540-ui-cape-switch", "1209-ui-off-banner"};
     /** Predictive Rooms inside the Dungeon Map tab (mod todo-predict-ui-1018, {@link PredictInMapCases}). Own block for merges. */
@@ -1080,6 +1080,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "526-ui-ban-report-text", MasterSweepCases::banReportText);
                     UiCase.run(ctx, "1208-ui-tab-spacing", TabSpacingCases::spacing);
                     UiCase.run(ctx, "1209-ui-row-spacing", TabSpacingCases::rowSpacing);
+                    UiCase.run(ctx, "1210-ui-multimode-blocks", TabSpacingCases::multiModeBlocks);
                     // ---- Thorn Triggerbot in the Thorn tab, Split Timers Counting legit, sidebar scroll spy (mod menufix2-1102) ----
                     UiCase.run(ctx, "527-ui-thorn-triggerbot-fold", Menufix2Cases::thornTriggerbotFold);
                     UiCase.run(ctx, "528-ui-split-counting-legit", Menufix2Cases::splitCountingLegit);
