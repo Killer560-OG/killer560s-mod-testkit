@@ -14,7 +14,7 @@ import java.util.List;
 /**
  * Leave Last Arrow with frames that need several clicks (arrowalign-leave-last-failed, killer560 2026-12-08: the last
  * arrow was not left one click off). Layout 7, the held frame (grid 15) three clicks from solved and others two to five;
- * before S3 the held frame must end exactly one click from solved, hit by nothing else, whatever the Aura settings.
+ * before P3 the held frame must end exactly one click from solved, hit by nothing else, whatever the Aura settings.
  */
 final class ArrowLeaveLast1208Cases {
     private static final String AA = "arrowalign.ArrowAlignConfig";
@@ -143,6 +143,7 @@ final class ArrowLeaveLast1208Cases {
     private static void run(Session c, int perTick, boolean sameTick, int cooldown, boolean trigger,
                             Layout lay, boolean crouch) throws Exception {
         Object stageWas = c.onClient(mc -> Mod.field(TRACKER, "stage"));
+        Object phaseWas = c.onClient(mc -> Mod.field(TRACKER, "phase"));
         try (HxKit.Settings off = GrimTickCases.gateOff(c);
              HxKit.Settings on = new HxKit.Settings(c).with(AA, "SolverEnabled", true)
                      .with(AA, "PreventMisclicksEnabled", false).with(AA, "TriggerBotEnabled", trigger)
@@ -165,6 +166,10 @@ final class ArrowLeaveLast1208Cases {
             c.hx().chat(TerminalAuraCases.GOLDOR);
             c.waitUntil("P3 S1 in the F7 boss", mc -> "P3".equals(String.valueOf(Mod.staticCall(TRACKER, "getPhase")))
                     && "S1".equals(String.valueOf(Mod.staticCall(TRACKER, "getStage"))), 100);
+            c.onClient(mc -> {
+                Mod.setField(TRACKER, "phase", Mod.enumValue(TRACKER + "$Phase", "P2"));
+                return null;
+            });
             c.hx().removeStands();
             c.waitUntil("the old frames gone", mc -> mc.level.getEntitiesOfClass(ItemFrame.class, WALL).isEmpty(), 100);
             int heldId = -1;
@@ -189,7 +194,7 @@ final class ArrowLeaveLast1208Cases {
             int wantStart = (solHeld - heldNeed) & 7;
             c.check(startRot == wantStart, "held frame starts at rotation " + startRot + ", want " + wantStart);
             if (trigger) {
-                // Crosshair on the held frame: nothing but the Aura's rules may click it before S3.
+                // Crosshair on the held frame: nothing but the Aura's rules may click it before P3.
                 c.hx().call("dungeon.tp", "x", -0.7, "y", standY, "z", 77.5, "yaw", 52f, "pitch", 41f);
                 c.ctx().waitTicks(5);
             }
@@ -213,24 +218,24 @@ final class ArrowLeaveLast1208Cases {
             int total = c.hx().events(since, "use_entity").size();
             int onHeld = onFrame(c, since, held).size();
             int rot = rotationOf(c, held);
-            c.note("before S3: " + total + " clicks, held " + onHeld + ", held rotation " + rot);
+            c.note("before P3: " + total + " clicks, held " + onHeld + ", held rotation " + rot);
             c.check(Boolean.TRUE.equals(c.<Object>onClient(mc -> Mod.staticCall(Mod.ROOT + "arrowalign.ArrowAlignFeature",
-                    "beforeS3"))), "not before S3");
+                    "beforeP3"))), "not before P3");
             c.check(rot == wantRot, "held frame at rotation " + rot + ", want " + wantRot + (complete ? " (left solved)" : " (one click from solved)"));
-            c.check(trigger || total == wantClicks, "before S3 the Aura sent " + total + " clicks, want " + wantClicks);
-            c.check(trigger || onHeld == heldClicks, "held frame got " + onHeld + " clicks before S3, want " + heldClicks);
+            c.check(trigger || total == wantClicks, "before P3 the Aura sent " + total + " clicks, want " + wantClicks);
+            c.check(trigger || onHeld == heldClicks, "held frame got " + onHeld + " clicks before P3, want " + heldClicks);
             if (lay == SOLVED_LAST_OTHER) {
                 c.check(c.hx().events(since, "use_entity").get(0).get("entityId").getAsInt() == held,
                         "the other frame was finished before the solved pick was turned off its answer");
             }
             c.onClient(mc -> {
-                Mod.setField(TRACKER, "stage", Mod.enumValue(TRACKER + "$Stage", "S3"));
+                Mod.setField(TRACKER, "phase", Mod.enumValue(TRACKER + "$Phase", "P3"));
                 return null;
             });
-            c.waitUntil("the held frame solved once S3 started", mc -> rotationOf(c, held) == solHeld, 100);
+            c.waitUntil("the held frame solved once P3 started", mc -> rotationOf(c, held) == solHeld, 100);
             c.ctx().waitTicks(20);
             int inAll = complete ? 0 : heldClicks + 1;
-            c.check(trigger || onFrame(c, since, held).size() == inAll, "after S3 the held frame got " + onFrame(c, since, held).size()
+            c.check(trigger || onFrame(c, since, held).size() == inAll, "after P3 the held frame got " + onFrame(c, since, held).size()
                     + " clicks in all, want " + inAll);
             c.check(c.scenario().flags().isEmpty(), "anticheat flags: " + c.scenario().flags());
         } finally {
@@ -238,6 +243,7 @@ final class ArrowLeaveLast1208Cases {
                 mc.options.keyShift.setDown(false);
                 Mod.set(AA, "setAuraEnabled", false);
                 Mod.setField(TRACKER, "stage", stageWas);
+                Mod.setField(TRACKER, "phase", phaseWas);
                 return null;
             });
             c.hx().removeStands();

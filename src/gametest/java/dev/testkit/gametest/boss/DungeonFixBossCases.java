@@ -105,9 +105,9 @@ final class DungeonFixBossCases {
         String got = c.onClient(mc -> Mod.staticCall(TRACKER, "getPhase") + " " + Mod.staticCall(TRACKER, "getStage")
                 + " at=" + Mod.staticCall(TRACKER, "getStageAt")
                 + " predev=" + Mod.staticCall("fastleap.FastLeapFeature", "isInPredev")
-                + " beforeS3=" + Mod.staticCall("arrowalign.ArrowAlignFeature", "beforeS3"));
+                + " beforeP3=" + Mod.staticCall("arrowalign.ArrowAlignFeature", "beforeP3"));
         c.note(when + ": " + got);
-        c.check("P2 UNKNOWN at=S3 predev=true beforeS3=true".equals(got), when + " in S3: " + got);
+        c.check("P2 UNKNOWN at=S3 predev=true beforeP3=true".equals(got), when + " in S3: " + got);
     }
 
     static void p3Fallback(Session c) throws Exception {
