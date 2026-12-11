@@ -40,18 +40,49 @@ final class SsTimerTargetCases {
             return;
         }
         // Hypixel's device, round count not seen yet this session (the first device of a session): 10 clicks at Target.
-        s.test("1027-ss-target-4rounds", c -> play(c, 4, 0, 71, true, 12_000, false));
+        s.test("1027-ss-target-4rounds", c -> play(c, 4, 0, 71, true, 10_000, true, false, false));
         // The old device on a server the mod knows runs it (noted 5 first, as p3sim.net is known): 15 clicks at Target.
-        // At Hypixel's pace a 5-round device from round 1 cannot be done in the Target slider's 13 s maximum (its four
-        // transitions alone are about 9.2 s; full speed came to 14.05-14.9 s in the first runs). p3sim, which runs this
-        // device, is quicker and is played with a skip; here the device reveals twice as fast (2 ticks lit, 1 dark,
-        // transitions about 1.4-1.85 s) so a 13 s Target is reachable with time to pace. The mod's estimates for this
-        // server start at Hypixel's table, so this also proves the per-device reveal scale catches up. No Rotate: 15 turned
-        // clicks in 13 s left round 5 under a second for its five, and the turns' own pace decided the finish (-20 ms in
+        // At Hypixel's pace a 5-round device from round 1 cannot be done in the Target slider's 11 s maximum, so here
+        // the device reveals twice as fast (2 ticks lit, 1 dark, transitions about 1.4-1.85 s) and it is reachable. The mod's estimates for this
+        // The mod's estimates start at Hypixel's table, so this also proves the per-device reveal scale catches up. No
+        // Rotate: 15 turned clicks left round 5 under a second for its five, and the turns' own pace decided the finish (-20 ms in
         // one run, +430 in the next); this case is about the round count, the 4-round case keeps Rotate.
-        s.test("1027-ss-target-5rounds", c -> play(c, 5, 5, 72, true, 13_000, true));
+        s.test("1027-ss-target-5rounds", c -> play(c, 5, 5, 72, true, 10_000, true, true, false));
         // A remembered 5 the device contradicts (p3sim, then Hypixel): round 4 must still end it - no restart, no break.
-        s.test("1027-ss-stale5-on-4rounds", c -> play(c, 4, 5, 73, false, 12_000, false));
+        s.test("1027-ss-stale5-on-4rounds", c -> play(c, 4, 5, 73, false, 10_000, false, false, false));
+        // autoss-target-and-random: a target saved for the five-round device comes down, and the four-round solve with
+        // it is done inside 10.5 s (on the old 11-13 s range it takes over 12).
+        s.test("1210-ss-target-saved-old", SsTimerTargetCases::savedOld);
+        // Fixed Delay 100 ms + Delay Randomization 400 ms: the gaps between a round's presses vary inside that band.
+        s.test("1210-ss-fixed-random", c -> play(c, 4, 0, 75, false, 10_000, true, false, true));
+    }
+
+    private static void savedOld(Session c) throws Exception {
+        int loaded = c.onClient(mc -> {
+            try {
+                java.nio.file.Path file = (java.nio.file.Path) Mod.staticCall("util.ModPaths", "config",
+                        "killer560smod-simonsays.json");
+                byte[] was = java.nio.file.Files.exists(file) ? java.nio.file.Files.readAllBytes(file) : null;
+                java.nio.file.Files.createDirectories(file.getParent());
+                java.nio.file.Files.writeString(file, "{\"clickTimerTargetMs\":12800}");
+                Mod.staticCall(SS_CFG, "load");
+                int t = (Integer) Mod.get(SS_CFG, "getClickTimerTargetMs");
+                if (was == null) {
+                    java.nio.file.Files.delete(file);
+                } else {
+                    java.nio.file.Files.write(file, was);
+                }
+                Mod.staticCall(SS_CFG, "load");
+                return t;
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+        c.note("a saved Timer Target of 12800 loaded as " + loaded);
+        long serverMs = play(c, 4, 0, 74, false, loaded, true, false, false);
+        c.check(serverMs <= 10_500, "a saved 12.8 s target loaded as " + loaded + " ms and the four-round device took "
+                + serverMs + " ms, over 10.5 s");
+        c.check(loaded == 9_100, "a saved 12800 loaded as " + loaded + ", expected 9100");
     }
 
     /**
@@ -59,8 +90,8 @@ final class SsTimerTargetCases {
      * @param preNote  0 to start with nothing seen, else the round count noted on this server before the device
      * @param judgeTime whether the Target is judged (the stale-5 case plans 5 for a 4-round device, so it cannot land)
      */
-    private static void play(Session c, int rounds, int preNote, int seed, boolean judgeTime, int targetMs,
-            boolean fastReveal)
+    private static long play(Session c, int rounds, int preNote, int seed, boolean judgeTime, int targetMs,
+            boolean noRotate, boolean fastReveal, boolean fixedRandom)
             throws Exception {
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
         HxKit.Settings on = new HxKit.Settings(c)
@@ -69,11 +100,14 @@ final class SsTimerTargetCases {
                 .with(SS_CFG, "SolverEnabled", true).with(SS_CFG, "AutoRestartEnabled", true)
                 .with(SS_CFG, "AnnounceProgress", true)
                 .with(SS_CFG, "AutoStartEnabled", false).with(SS_CFG, "TriggerBotEnabled", false)
-                .with(SS_CFG, "AutoSolveRotate", !fastReveal).with(SS_CFG, "AutoSimonSaysEnabled", true).with(SS_CFG, "AutoSolveEnabled", false)
-                .with(SS_CFG, "AutoSolveFixedDelayMode", false).with(SS_CFG, "AutoSolveStim", false)
+                .with(SS_CFG, "AutoSolveRotate", !noRotate).with(SS_CFG, "AutoSimonSaysEnabled", true).with(SS_CFG, "AutoSolveEnabled", false)
+                .with(SS_CFG, "AutoSolveFixedDelayMode", fixedRandom).with(SS_CFG, "AutoSolveStim", false)
                 .with(SS_CFG, "AutoSolveMomentum", 0).with(SS_CFG, "DiagnosticLoggingEnabled", true)
                 .with(SS_CFG, "ClickTimerTargetMs", targetMs).with(SS_CFG, "ClickTimerVarianceMs", 0);
         try (on) {
+            if (fixedRandom) {
+                on.with(SS_CFG, "AutoSolveFixedDelayMs", 100).with(SS_CFG, "AutoSolveFixedDelayRandomMs", 400);
+            }
             c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
             c.waitUntil("DungeonState F7", mc -> "F7".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
             c.onClient(mc -> {
@@ -169,12 +203,28 @@ final class SsTimerTargetCases {
                     + " times - Auto Restart restarted a device that had finished");
             c.check(learned == rounds, "the mod holds " + learned + " rounds after a " + rounds + "-round device");
             c.check(!pending, "a round verdict is still pending after the device completed");
+            if (fixedRandom) {
+                List<Long> gaps = new ArrayList<>();
+                for (int i = 1; i < presses.size(); i++) {
+                    if (presses.get(i).get("round").getAsInt() == presses.get(i - 1).get("round").getAsInt()) {
+                        gaps.add(presses.get(i).get("tick").getAsLong() - presses.get(i - 1).get("tick").getAsLong());
+                    }
+                }
+                c.note("server ticks between presses of one round: " + gaps);
+                System.out.println("[1210-ss] gaps " + gaps);
+                long min = gaps.stream().mapToLong(Long::longValue).min().orElse(0);
+                long max = gaps.stream().mapToLong(Long::longValue).max().orElse(0);
+                c.check(gaps.size() == 6, "expected 6 in-round gaps, got " + gaps);
+                c.check(min >= 1 && max <= 14, "a gap outside 100-500 ms (plus tick rounding): " + gaps);
+                c.check(max >= 4 && max - min >= 2, "the gaps do not vary with 400 ms of randomization: " + gaps);
+            }
             if (judgeTime) {
                 c.check(planned == rounds, "the mod planned " + planned + " rounds at the first click for a "
                         + rounds + "-round device");
                 c.check(Math.abs(serverMs - aimMs) <= TOLERANCE_MS, "start to completed took " + serverMs
                         + " ms, more than " + TOLERANCE_MS + " ms from the aim " + aimMs);
             }
+            return serverMs;
         } finally {
             c.onClient(mc -> {
                 Mod.set(SS_CFG, "setEnabled", false);
