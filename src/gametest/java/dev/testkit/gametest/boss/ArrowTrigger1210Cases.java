@@ -82,10 +82,7 @@ final class ArrowTrigger1210Cases {
                     && mc.level.getBlockState(new BlockPos(-3, 122, 77)).is(net.minecraft.world.level.block.Blocks.STONE), 200);
             c.hx().chat(TerminalAuraCases.GOLDOR);
             c.waitUntil("P3 S1 in the F7 boss", mc -> "S1".equals(String.valueOf(Mod.staticCall(TRACKER, "getStage"))), 100);
-            c.onClient(mc -> {
-                Mod.setField(TRACKER, "phase", Mod.enumValue(TRACKER + "$Phase", "P2"));
-                return null;
-            });
+            c.hx().chat("[BOSS] Storm: Pathetic Maxor, just like expected.");
             SameTickCases.sticks(c);
             int id = GrimTickCases.grid(c, 15)[0];
             c.ctx().waitTicks(5);
@@ -126,10 +123,7 @@ final class ArrowTrigger1210Cases {
                 int n = clicks(c, since, id);
                 c.note("before P3: " + n + " clicks, rotation " + rotation(c, id));
                 c.check(n == 7 && rotation(c, id) == 0, "before P3 want 7 clicks to one short, got " + n + ", rotation " + rotation(c, id));
-                c.onClient(mc -> {
-                    Mod.setField(TRACKER, "phase", Mod.enumValue(TRACKER + "$Phase", "P3"));
-                    return null;
-                });
+                c.hx().chat(TerminalAuraCases.GOLDOR);
                 c.waitUntil("the held frame solved once P3 started", mc -> mc.level.getEntitiesOfClass(ItemFrame.class,
                         new AABB(-4, 118, 73, 0, 126, 81)).stream().anyMatch(f -> f.getId() == id && f.getRotation() == 1), 100);
                 c.ctx().waitTicks(20);

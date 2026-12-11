@@ -289,10 +289,7 @@ final class GrimTickCases {
             c.hx().chat(TerminalAuraCases.GOLDOR);
             c.waitUntil("P3 S1 in the F7 boss", mc -> "P3".equals(String.valueOf(Mod.staticCall(tracker, "getPhase")))
                     && "S1".equals(String.valueOf(Mod.staticCall(tracker, "getStage"))), 100);
-            c.onClient(mc -> {
-                Mod.setField(tracker, "phase", Mod.enumValue(tracker + "$Phase", "P2"));
-                return null;
-            });
+            c.hx().chat("[BOSS] Storm: Pathetic Maxor, just like expected.");
             grid(c, -1);
             int held = c.onClient(mc -> {
                 for (var f : mc.level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ItemFrame.class,
@@ -316,10 +313,7 @@ final class GrimTickCases {
                     + (LAYOUT.length - 1) + " (every frame but the held one)");
             c.check(onFrame(c, since, held).isEmpty(), "before P3 the Aura clicked the lowest, leftmost frame");
             // S3 starts: the tracker's stage moves on (what its terminal/gate chat does in a real run).
-            c.onClient(mc -> {
-                Mod.setField(tracker, "phase", Mod.enumValue(tracker + "$Phase", "P3"));
-                return null;
-            });
+            c.hx().chat(TerminalAuraCases.GOLDOR);
             c.waitUntil("the held frame clicked once P3 started", mc -> !onFrame(c, since, held).isEmpty(), 100);
             c.ctx().waitTicks(20);
             aura(c, false);

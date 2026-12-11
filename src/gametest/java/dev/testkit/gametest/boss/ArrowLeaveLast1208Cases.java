@@ -166,10 +166,7 @@ final class ArrowLeaveLast1208Cases {
             c.hx().chat(TerminalAuraCases.GOLDOR);
             c.waitUntil("P3 S1 in the F7 boss", mc -> "P3".equals(String.valueOf(Mod.staticCall(TRACKER, "getPhase")))
                     && "S1".equals(String.valueOf(Mod.staticCall(TRACKER, "getStage"))), 100);
-            c.onClient(mc -> {
-                Mod.setField(TRACKER, "phase", Mod.enumValue(TRACKER + "$Phase", "P2"));
-                return null;
-            });
+            c.hx().chat("[BOSS] Storm: Pathetic Maxor, just like expected.");
             c.hx().removeStands();
             c.waitUntil("the old frames gone", mc -> mc.level.getEntitiesOfClass(ItemFrame.class, WALL).isEmpty(), 100);
             int heldId = -1;
@@ -228,10 +225,7 @@ final class ArrowLeaveLast1208Cases {
                 c.check(c.hx().events(since, "use_entity").get(0).get("entityId").getAsInt() == held,
                         "the other frame was finished before the solved pick was turned off its answer");
             }
-            c.onClient(mc -> {
-                Mod.setField(TRACKER, "phase", Mod.enumValue(TRACKER + "$Phase", "P3"));
-                return null;
-            });
+            c.hx().chat(TerminalAuraCases.GOLDOR);
             c.waitUntil("the held frame solved once P3 started", mc -> rotationOf(c, held) == solHeld, 100);
             c.ctx().waitTicks(20);
             int inAll = complete ? 0 : heldClicks + 1;
