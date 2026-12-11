@@ -35,6 +35,7 @@ final class BossAuraTurnCases {
     }
 
     static void register(Session s) {
+        FullBlockLever1202Cases.register(s); // fullblock-levers-1202; skips itself on legit
         if (!Mod.isCheat()) {
             return;
         }

@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-10T16:14:13",
- "modSource": "lane-ap3-auditfix-1210",
- "modGitSha": "f85e9ed0e512229521aae3d23ae934470d3e37ef",
+ "generatedAt": "2026-12-10T20:58:30",
+ "modSource": "lane-secretsneeded-1210",
+ "modGitSha": "678d1164245471bce1f49ed1dadf632140443b8a",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
@@ -4747,7 +4747,7 @@
    "field": "COUNTDOWN",
    "index": null,
    "file": "src/main/java/com/killer560/hub/kitcheck/KitCheckFeature.java",
-   "line": 29,
+   "line": 30,
    "regex": "Starting in ([1-5]) seconds?\\.",
    "flags": null,
    "kind": "field",
