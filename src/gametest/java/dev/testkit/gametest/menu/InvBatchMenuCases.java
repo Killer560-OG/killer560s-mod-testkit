@@ -175,13 +175,24 @@ final class InvBatchMenuCases {
                 int top = c.onClient(mc -> ((AbstractContainerScreen<?>) McCompat.screen(mc)).getMenu().slots.size() - 36);
                 int hot0 = top + 27;
                 int prot = sent(c, () -> screenClick(c, hot0, 0, ContainerInput.PICKUP));
+                // The anvil only guards its sacrifice slot (1123-menu-itemprotect-anvil-upgrade): picking the item up is allowed.
+                if (m[0].equals("Anvil")) {
+                    table.put("Anvil: click", prot + " packet(s) (allowed on purpose)");
+                    if (prot != 1) {
+                        wrong.add("Anvil: picking up the protected item sent " + prot + " packet(s), want 1");
+                    } else {
+                        sent(c, () -> screenClick(c, hot0, 0, ContainerInput.PICKUP));
+                    }
+                }
                 int star = sent(c, () -> screenClick(c, hot0 + 2, 0, ContainerInput.QUICK_MOVE));
                 int ctrl = sent(c, () -> screenClick(c, hot0 + 1, 0, ContainerInput.PICKUP));
                 // Put the control back where it was if the menu let it onto the cursor.
                 if (ctrl > 0) {
                     sent(c, () -> screenClick(c, hot0 + 1, 0, ContainerInput.PICKUP));
                 }
-                record(table, wrong, m[0] + ": click", prot, ctrl);
+                if (!m[0].equals("Anvil")) {
+                    record(table, wrong, m[0] + ": click", prot, ctrl);
+                }
                 if (m[0].equals("Anvil") || m[0].startsWith("You  ")) {
                     // A dungeon-starred item may go into the anvil and a trade (mod e08be014d; anvil ba2de7ac, owner 2026-10-20: "Blocked using in the
                     // anvil Storm's Chestplate - this should not exist"); the hand-protected Hyperion's click above still
