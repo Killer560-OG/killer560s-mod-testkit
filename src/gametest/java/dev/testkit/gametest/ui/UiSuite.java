@@ -287,7 +287,7 @@ public class UiSuite implements FabricClientGameTest {
             "1202-ui-chestvalue-positions",
             "1018-ui-inventory-theme-settings",
             "1018-ui-ribbon-in-cosmetics"};
-    static final String[] EW_NEARFACE_CASES = {"1321-ui-etherwarp-box-faces", "1322-ui-etherwarp-walk",
+    static final String[] EW_NEARFACE_CASES = {"1210-ui-etherwarp-precise", "1321-ui-etherwarp-box-faces", "1322-ui-etherwarp-walk",
             "1323-ui-etherwarp-back-edges", "1324-ui-etherwarp-nonfull", "1104-ui-etherwarp-thru"};
     /** On Teleport for the trails and the Auto Routes Progress HUD (mod trail-hud-1015, {@link TrailTeleportCases},
      *  {@link RoutesProgressHudCases}). Own block for merges. */
@@ -1044,6 +1044,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1322-ui-etherwarp-walk", EtherwarpFaceCases::walk);
                     UiCase.run(ctx, "1323-ui-etherwarp-back-edges", EtherwarpFaceCases::backEdges);
                     UiCase.run(ctx, "1324-ui-etherwarp-nonfull", EtherwarpFaceCases::nonFull);
+                    UiCase.run(ctx, "1210-ui-etherwarp-precise", EtherwarpFaceCases::precise);
                     UiCase.run(ctx, "1104-ui-etherwarp-thru", EtherwarpFaceCases::thru);
                     // ---- On Teleport + Auto Routes Progress HUD (1042-1047) ----
                     UiCase.run(ctx, "1042-ui-trail-teleport-ribbon", TrailTeleportCases::ribbon);
