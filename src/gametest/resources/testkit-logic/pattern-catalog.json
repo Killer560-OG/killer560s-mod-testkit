@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T10:56:16",
- "modSource": "lane-bzflipcases-1211",
- "modGitSha": "02ac11e58de4f920e61a7e053d12fae85c7e5bba",
+ "generatedAt": "2026-12-11T11:08:14",
+ "modSource": "lane-colltrack-flaky-1211",
+ "modGitSha": "257ae2f8cf7a5dc5b13870c41d21b6e684e1e277",
  "modSourceDirty": false,
  "count": 1023,
  "byKind": {
