@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T14:10:49",
- "modSource": "lane-talisman-1211",
- "modGitSha": "65f295a8de2cc897a8ed18357fa6ec1418ae39cc",
+ "generatedAt": "2026-12-11T14:28:05",
+ "modSource": "lane-icepath-tnt-1211",
+ "modGitSha": "6c0753aad03f12355de74fd4a42f8636569070df",
  "modSourceDirty": false,
  "count": 1023,
  "byKind": {
