@@ -145,8 +145,9 @@ public class InvWalkChainTests implements FabricClientGameTest {
         for (SameTick.Act act : List.of(SameTick.Act.TP, SameTick.Act.USE)) {
             useRow(ctx, server, hx, rows, "same tick " + act, 0, act);
         }
-        // His click (on a menu slot, on the screen, a number-key swap onto his inventory) in the tick of a chain use: it ends
-        // the chain and goes the Menu Walk way (Stop To Click); it must reach the server with nothing flagged.
+        // His click (on a menu slot, on the screen, a number-key swap onto his inventory) in the tick of a chain use: Menu Walk
+        // holds it for its still tick while the chain keeps the menu, then it lands in the copy shown by then and the chain
+        // ends; it must reach the server with nothing flagged.
         for (SameTick.Act act : List.of(SameTick.Act.CLICK, SameTick.Act.SCREEN_CLICK)) {
             clickRow(ctx, server, hx, rows, "same tick " + act, act, null);
         }
@@ -179,8 +180,8 @@ public class InvWalkChainTests implements FabricClientGameTest {
         long closesSent = num(ctx, "closesSent") - c0;
         boolean clientClosed = ctx.computeOnClient(mc -> McCompat.screen(mc) == null);
         rows.end("Escape mid-chain", opened && shut && clientClosed && closesSent == 1 && we.closes == 1 && we.misplaced == 0,
-                String.format(Locale.ROOT, "opened %s, client closed %s, server closed %s, %d close(s) by the chain; wire %s",
-                        opened, clientClosed, shut, closesSent, we), null);
+                String.format(Locale.ROOT, "opened %s, client closed %s, server closed %s, %d close(s) by the chain; wire %s [%s]",
+                        opened, clientClosed, shut, closesSent, we, we.order), null);
         ctx.getInput().releaseKey(o -> o.keyUp);
         ctx.getInput().releaseKey(o -> o.keySprint);
         useRow(ctx, server, hx, rows, "second chain right after", 0, null);
@@ -250,7 +251,8 @@ public class InvWalkChainTests implements FabricClientGameTest {
         int down = 0;
         for (int t = 0; t < WALK; t++) {
             if (act == SameTick.Act.TP && t % 9 == 4) {
-                server.command("tp " + name(ctx) + " ~ ~ ~0.3");
+                // At him, not at the console (a bare "~" is the world origin there).
+                server.command("execute as " + name(ctx) + " at @s run tp @s ~ ~ ~0.3");
             }
             ctx.waitTicks(1);
             down += titleUp(ctx, "SkyBlock Menu") ? 0 : 1;
@@ -305,14 +307,22 @@ public class InvWalkChainTests implements FabricClientGameTest {
                 mc.gameMode.handleContainerInput(menu.containerId, menu.slots.size() - 2, 0, ContainerInput.valueOf(input), mc.player);
             });
         }
+        int waited = 0;
+        while (waited < 40 && hx.events(since, "menu.click").isEmpty()) {
+            ctx.waitTicks(1);
+            waited++;
+        }
+        boolean up = titleUp(ctx, "SkyBlock Menu");
         walk(ctx, 4, "SkyBlock Menu");
         boolean running = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(MC, "running"));
         ctx.waitTicks(6);
         List<JsonObject> clicks = hx.events(since, "menu.click");
+        int closes = hx.events(since, "menu.mainclose").size();
         stop(ctx);
-        rows.end(label, opened && before >= 1 && !running && !clicks.isEmpty(), String.format(Locale.ROOT,
-                "opened %s, %d chain use(s) before, chain still running %s, %d click(s) at the server (%s)%s", opened, before,
-                running, clicks.size(), clicks.isEmpty() ? "-" : clicks.get(0).get("input").getAsString(),
+        rows.end(label, opened && before >= 1 && !running && clicks.size() == 1 && up && closes == 0, String.format(Locale.ROOT,
+                "opened %s, %d chain use(s) before, chain still running %s, %d click(s) at the server (%s) after %d tick(s), "
+                        + "menu up then %s, %d server close(s)%s", opened, before, running, clicks.size(),
+                clicks.isEmpty() ? "-" : clicks.get(0).get("input").getAsString(), waited, up, closes,
                 report.isEmpty() ? "" : "; " + report), null);
     }
 
@@ -417,6 +427,8 @@ public class InvWalkChainTests implements FabricClientGameTest {
         int sprints;
         int misplaced;
         int moves;
+        /** The packets other than movement, in order (for a row that fails). */
+        final StringBuilder order = new StringBuilder();
 
         static Wire read() {
             List<WireCapture.Sent> sent = WireCapture.snapshot();
@@ -425,6 +437,9 @@ public class InvWalkChainTests implements FabricClientGameTest {
             String last = "";
             for (WireCapture.Sent s : sent) {
                 String c = s.className();
+                if (!c.contains("Move") && !c.contains("TickEnd") && w.order.length() < 400) {
+                    w.order.append(c.substring(c.lastIndexOf('.') + 1).replace("Serverbound", "").replace("Packet", "")).append(' ');
+                }
                 if (c.contains("ServerboundPongPacket")) {
                     last = "pong";
                 } else if (c.contains("ServerboundMovePlayerPacket") || c.contains("ServerboundClientTickEndPacket")) {
