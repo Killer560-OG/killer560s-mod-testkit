@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-10T18:56:20",
- "modSource": "lane-dupclass-kitcheck-1210",
- "modGitSha": "30cee1f716712e0e5af17cd150a5a13c746a1a79",
+ "generatedAt": "2026-12-10T19:14:21",
+ "modSource": "lane-archslot-1210",
+ "modGitSha": "ae37bd3534ccdc186c20958e64e045dcc30cc97f",
  "modSourceDirty": false,
  "count": 1020,
  "byKind": {
