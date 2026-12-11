@@ -92,19 +92,19 @@ public class SimIcePathTnt1211Tests implements FabricClientGameTest {
         Object f = fish;
         Object near = ctx.computeOnClient(mc -> {
             net.minecraft.world.entity.Entity fe = (net.minecraft.world.entity.Entity) f;
-            var st = new net.minecraft.world.entity.decoration.ArmorStand(net.minecraft.world.entity.EntityType.ARMOR_STAND, mc.level);
+            var st = new net.minecraft.world.entity.decoration.ArmorStand(net.minecraft.world.entity.EntityTypes.ARMOR_STAND, mc.level);
             st.setPos(fe.getX(), fe.getY() + 0.8, fe.getZ());
             return st;
         });
         Object tnt = ctx.computeOnClient(mc -> {
             net.minecraft.world.entity.Entity fe = (net.minecraft.world.entity.Entity) f;
-            var t = new net.minecraft.world.entity.item.PrimedTnt(net.minecraft.world.entity.EntityType.TNT, mc.level);
+            var t = new net.minecraft.world.entity.item.PrimedTnt(net.minecraft.world.entity.EntityTypes.TNT, mc.level);
             t.setPos(fe.getX(), fe.getY() + 1.0, fe.getZ());
             return t;
         });
         Object far = ctx.computeOnClient(mc -> {
             net.minecraft.world.entity.Entity fe = (net.minecraft.world.entity.Entity) f;
-            var st = new net.minecraft.world.entity.decoration.ArmorStand(net.minecraft.world.entity.EntityType.ARMOR_STAND, mc.level);
+            var st = new net.minecraft.world.entity.decoration.ArmorStand(net.minecraft.world.entity.EntityTypes.ARMOR_STAND, mc.level);
             st.setPos(fe.getX() + 6, fe.getY() + 0.8, fe.getZ());
             return st;
         });
