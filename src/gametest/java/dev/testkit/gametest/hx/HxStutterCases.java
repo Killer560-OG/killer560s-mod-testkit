@@ -263,7 +263,7 @@ final class HxStutterCases {
                 "render thread CPU not far under wall: " + s);
     }
 
-    private static ToastManager toastManager(Minecraft mc) {
+    static ToastManager toastManager(Minecraft mc) {
         try {
             return (ToastManager) Minecraft.class.getMethod("getToastManager").invoke(mc); // 26.1.2
         } catch (NoSuchMethodException e) {
