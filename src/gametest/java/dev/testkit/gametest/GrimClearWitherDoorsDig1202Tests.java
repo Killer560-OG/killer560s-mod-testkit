@@ -93,7 +93,7 @@ public class GrimClearWitherDoorsDig1202Tests implements FabricClientGameTest {
                         List<String> on = trial(ctx, server, scenario, true, hold, use, walk, sx, sz);
                         scenario.log("OFF " + off);
                         scenario.log("ON  " + on);
-                        if (!on.equals(off)) {
+                        if (!sameDig(off, on)) {
                             throw new AssertionError("with Clear Wither Doors ON the dig differs from OFF: OFF " + off + " ON " + on);
                         }
                     } finally {
@@ -102,6 +102,24 @@ public class GrimClearWitherDoorsDig1202Tests implements FabricClientGameTest {
                         WireCapture.describe = null;
                     }
                 });
+    }
+
+    /** Same packets and block states; a packet's tick offset may differ by 2, because it is read on the netty thread. */
+    private static boolean sameDig(List<String> a, List<String> b) {
+        if (a.size() != b.size()) {
+            return false;
+        }
+        java.util.regex.Pattern at = java.util.regex.Pattern.compile(" \\+(\\d+)$");
+        for (int i = 0; i < a.size(); i++) {
+            java.util.regex.Matcher x = at.matcher(a.get(i)), y = at.matcher(b.get(i));
+            boolean fx = x.find(), fy = y.find();
+            if (fx && fy ? !a.get(i).substring(0, x.start()).equals(b.get(i).substring(0, y.start()))
+                    || Math.abs(Integer.parseInt(x.group(1)) - Integer.parseInt(y.group(1))) > 2
+                    : !a.get(i).equals(b.get(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** One hold on the door. Returns the packets and the per-tick block state, as strings; throws when it proves nothing. */
@@ -140,7 +158,7 @@ public class GrimClearWitherDoorsDig1202Tests implements FabricClientGameTest {
         }
         WireCapture.describe = pkt -> {
             Minecraft mc = Minecraft.getInstance();
-            String t = " t" + (mc.level == null ? -1 : mc.level.getGameTime());
+            String t = " t" + (mc.player == null ? -1 : mc.player.tickCount); // client ticks: the server resyncs level game time
             if (pkt instanceof ServerboundPlayerActionPacket a) {
                 return a.getAction() + " " + a.getPos().toShortString() + t;
             }
