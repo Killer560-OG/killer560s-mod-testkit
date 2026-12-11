@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T07:30:19",
- "modSource": "lane-economyfix-1210",
- "modGitSha": "719b7bc26baed16d494cb115c2ce6d540297599b",
+ "generatedAt": "2026-12-11T08:28:36",
+ "modSource": "lane-invwalk-reopen-1210",
+ "modGitSha": "af4251de51190536870f9eabfa8ab4074b6c9bd5",
  "modSourceDirty": false,
  "count": 1023,
  "byKind": {
