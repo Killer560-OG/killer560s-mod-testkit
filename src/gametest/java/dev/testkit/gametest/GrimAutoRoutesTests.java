@@ -253,6 +253,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1126-trapplan", c -> caseTrapPlan(c, null));
             s.test("62-argrim-1126-trapplan-same-use", c -> caseTrapPlan(c, dev.testkit.gametest.SameTick.Act.USE));
             s.test("62-argrim-1126-trapplan-same-swap", c -> caseTrapPlan(c, dev.testkit.gametest.SameTick.Act.SWAP));
+            // trap-preplan-1130: New Trap's pit exit is a PATH pair whose second node lies past the room's door, crossed at
+            // speed with no align; his own use / swap / attack / inventory click in the walk's ticks, and a second run.
+            s.test("62-argrim-1130-trapexit", c -> caseTrapExit(c, null, false));
+            s.test("62-argrim-1130-trapexit-same-use", c -> caseTrapExit(c, dev.testkit.gametest.SameTick.Act.USE, false));
+            s.test("62-argrim-1130-trapexit-same-swap", c -> caseTrapExit(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+            s.test("62-argrim-1130-trapexit-same-attack", c -> caseTrapExit(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+            s.test("62-argrim-1130-trapexit-same-click", c -> caseTrapExit(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+            s.test("62-argrim-1130-trapexit-same-again", c -> caseTrapExit(c, null, true));
             // apfix-1123: Auto Secret's warp onto a path-less route's walk-gap node, his own actions in the trip's ticks.
             s.test("62-argrim-1123-walkgap", c -> caseWalkGapWarp(c, null, false));
             // A refused etherwarp of a node with no recorded landing goes again with the same look; his own actions in
@@ -1704,6 +1712,123 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     String.format(Locale.ROOT, "the second walk did not end on #2 (ended %s, rel %.2f, %.2f)", ended3,
                             end3.x, end3.z));
             noteFlags(c, s3);
+        } finally {
+            dev.testkit.gametest.SameTick open = st;
+            if (open != null) {
+                ctx.runOnClient(mc -> open.close());
+            }
+            if (act != null) {
+                ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+            }
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                c.server().command("kill @e[tag=sametick]");
+            }
+            trapRoom(ctx, false);
+            resetRoutes(ctx);
+        }
+    }
+
+    /**
+     * 62-argrim-1130-trapexit (trap-preplan-1130): a trap PATH pair whose second node lies past the room's edge (New Trap's
+     * pit exit through its door) is walked THROUGH that node at speed - no stop, no align - and the walk ends crossing it.
+     * The arena's north wall gets a 3-wide door and a floor past it; #1 at (15, 12), #2 at (15.5, -4.5) in a 2.4 x 1 box.
+     * Checks: the walk crosses the way out ("crossed the way out"), no align ran, he is still moving north as it ends, and
+     * GrimAC is silent. With {@code act}: his action in every tick of the walk, on the wire in the same server tick as the
+     * walk's own movement; {@code again}: the route runs a second time right after the first.
+     */
+    private static void caseTrapExit(Session c, dev.testkit.gametest.SameTick.Act act, boolean again) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        Map<int[], String> door = new java.util.LinkedHashMap<>();
+        for (int x = 12; x <= 18; x++) {
+            for (int z = -7; z <= 3; z++) {
+                door.put(new int[]{x, F - 1, z}, "minecraft:stone");
+                for (int y = F; y <= F + 3; y++) {
+                    boolean wall = z == 3 && (x < 14 || x > 16);
+                    door.put(new int[]{x, y, z}, wall ? "minecraft:stone" : "minecraft:air");
+                }
+            }
+        }
+        setBlocks(ctx, door);
+        tpRel(ctx, 20.5, 20.5, 0f, 0f);
+        trapRoom(ctx, true);
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            JsonObject a = node("PATH", 15, 12, 180f, 0f);
+            a.addProperty("start", true);
+            JsonObject b = node("PATH", 15, -5, 180f, 0f);
+            b.addProperty("box", true);
+            b.addProperty("width", 2.4);
+            b.addProperty("length", 1.0);
+            writeRoute(ctx, List.of(a, b));
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
+            if (act != null) {
+                st = ctx.computeOnClient(mc -> {
+                    dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
+                            // the walk's own movement: its position packet goes out every tick of the walk
+                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket
+                                    || p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket, 7, 8)
+                            .armedBy(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
+                    if (act != dev.testkit.gametest.SameTick.Act.ATTACK) {
+                        t.allow(4);
+                    }
+                    return t;
+                });
+                ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            }
+            for (int run = 1; run <= (again ? 2 : 1); run++) {
+                long m = LogTap.mark();
+                startSampling(ctx);
+                tpRel(ctx, 15.5, 12.5, 180f, 0f);
+                boolean started = waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                        EXECUTOR, "isRunning")));
+                // he leaves the room before the way out's box (Auto Routes stops at "room unknown"): where he was, and how fast,
+                // on the last tick the room was still known
+                Vec3[] last = {new Vec3(Double.NaN, 0, Double.NaN)};
+                double[] lastV = {0};
+                int[] summoned = {0};
+                boolean crossed = waitFor(ctx, 300, () -> {
+                    if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                        // His target stands 1.6 along his view yaw, put there every tick (as the align row places its zombie)
+                        double[] z = ctx.computeOnClient(mc -> {
+                            float vy = (Float) ModUnderTest.staticCall("com.killer560.hub.util.ViewFreeze", "viewYaw");
+                            double yr = Math.toRadians(Float.isNaN(vy) ? mc.player.getYRot() : vy);
+                            return new double[]{mc.player.getX() - Math.sin(yr) * 1.6, mc.player.getY(),
+                                    mc.player.getZ() + Math.cos(yr) * 1.6};
+                        });
+                        c.server().command(String.format(Locale.ROOT, summoned[0]++ == 0
+                                ? "summon zombie %.3f %.3f %.3f {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}"
+                                : "tp @e[tag=sametick] %.3f %.3f %.3f", z[0], z[1], z[2]));
+                    }
+                    Vec3 r = relPos(ctx);
+                    if (!Double.isNaN(r.x)) {
+                        last[0] = r;
+                        lastV[0] = ctx.computeOnClient(mc -> mc.player.getDeltaMovement().horizontalDistance());
+                    }
+                    return outOfRoom(m) || logHas(m, "refused after");
+                });
+                Vec3 end = last[0];
+                double vz = lastV[0];
+                List<Sample> s = stopSampling(ctx);
+                c.note(String.format(Locale.ROOT, "run %d: started %s, crossed %s at rel (%.2f, %.2f) speed %.3f - %s", run,
+                        started, crossed, end.x, end.z, vz, logLine(m, "walk ends at")));
+                check(started, "run " + run + ": the route never started from #1");
+                check(crossed && outOfRoom(m), "run " + run + ": the walk did not cross the way out ("
+                        + logLine(m, "[TrapWalk]") + ")");
+                check(!logHas(m, "align starts") && !logHas(m, "aligning onto"), "run " + run
+                        + ": an align ran on the way out");
+                // the room is no longer known once he reaches its edge (rel z ~0): at most a block inside it, still moving
+                // his attack ends his sprint (vanilla), so the speed is only judged without it
+                check(end.z < 1.0 && (act == dev.testkit.gametest.SameTick.Act.ATTACK || vz > 0.1), String.format(Locale.ROOT, "run %d: he was not crossing past the door at "
+                        + "speed as the walk ended (rel z %.2f, speed %.3f)", run, end.z, vz));
+                noteFlags(c, s);
+                if (run == 1 && st != null) {
+                    dev.testkit.gametest.SameTick.judge(c, st, "trapexit " + act, dev.testkit.gametest.SameTick.Expect.SHARE);
+                    st = null;
+                }
+                ctx.waitTicks(again ? 2 : 10);
+            }
         } finally {
             dev.testkit.gametest.SameTick open = st;
             if (open != null) {
@@ -14948,6 +15073,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     private static float lookYaw;
     private static float lookPitch;
 
+    private static Object lastFrame;
+
     /** Server teleport to relative feet (x, F, z), looking along a RELATIVE yaw. */
     private static void tpRel(ClientGameTestContext ctx, double x, double z, float relYaw, float pitch) {
         Vec3 target = tpRelNow(ctx, x, z, relYaw, pitch);
@@ -14958,7 +15085,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /** {@link #tpRel} without waiting for the arrival. */
     private static Vec3 tpRelNow(ClientGameTestContext ctx, double x, double z, float relYaw, float pitch) {
         double[] p = ctx.computeOnClient(mc -> {
-            Object frame = ModUnderTest.staticCall(FRAME, "current");
+            Object cur = ModUnderTest.staticCall(FRAME, "current");
+            // out of the room (a way-out walk ended there) there is none: the last one placed him
+            Object frame = cur != null ? cur : lastFrame;
+            lastFrame = frame;
             Vec3 v = (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
                     double.class, double.class}, new Object[]{frame, x, (double) F, z});
             float yaw = (Float) ModUnderTest.staticCall(COORDS, "toRealYaw", new Class<?>[]{frame.getClass(), float.class},
@@ -15269,6 +15399,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             println("    " + f);
         }
         printTrace(c.name() + " (flagged)", s);
+    }
+
+    private static boolean waitFor(ClientGameTestContext ctx, int ticks, Supplier<Boolean> cond) {
+        for (int i = 0; i < ticks; i++) {
+            if (cond.get()) {
+                return true;
+            }
+            ctx.waitTicks(1);
+        }
+        return cond.get();
+    }
+
+    /** The trap walk crossed its way out, or the route stopped because he left the room on it. */
+    private static boolean outOfRoom(long m) {
+        return logHas(m, "crossed the way out") || logHas(m, "the route stopped (room unknown)")
+                || logHas(m, "the route stopped (left the trap room)");
     }
 
     private static boolean logHas(long mark, String text) {
