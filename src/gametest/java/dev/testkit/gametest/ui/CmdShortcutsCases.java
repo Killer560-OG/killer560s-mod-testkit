@@ -128,11 +128,12 @@ final class CmdShortcutsCases {
                 if (i == cata - 1) {
                     continue;
                 }
-                c.check(steps.get(i) == 21, "row step " + i + " is " + steps.get(i) + " (expected 21): " + steps);
+                c.check(steps.get(i) == 22, "row step " + i + " is " + steps.get(i) + " (expected 22): " + steps);
             }
-            c.check(steps.size() > cata - 1 && steps.get(cata - 1) == 21 + 6 + 16,
+            // The menu's shared spacing (gui.RowLayout): 18 row + 6 + 12 header + 4.
+            c.check(steps.size() > cata - 1 && steps.get(cata - 1) == 18 + 6 + 12 + 4,
                     "Catacombs -> Kuudra step " + (steps.size() > cata - 1 ? steps.get(cata - 1) : -1)
-                            + " (expected 43 = row + gap + header)");
+                            + " (expected 40 = row + gap + header + gap)");
             overlaps(c, ws);
             for (AbstractWidget w : ws) {
                 c.check(w.getX() >= x0 && w.getX() + w.getWidth() <= x0 + w0, "'" + ModScreenDriver.label(w)
