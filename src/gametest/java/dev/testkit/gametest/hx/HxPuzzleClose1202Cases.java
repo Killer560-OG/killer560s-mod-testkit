@@ -234,7 +234,16 @@ final class HxPuzzleClose1202Cases {
 
     private static void setup(Session c, boolean sticks) {
         HxStray1125Cases.area(c);
-        HxStray1125Cases.standAt(c, HxStray1125Cases.XA, HxStray1125Cases.Y, HxStray1125Cases.ZA);
+        // A teleport onto a floor the client has not loaded yet drops him through it (he fell 70 blocks and the
+        // chest was out of reach in 1 of 3 runs): stand again until he is on the ground there.
+        for (int i = 0; i < 4; i++) {
+            HxStray1125Cases.standAt(c, HxStray1125Cases.XA, HxStray1125Cases.Y, HxStray1125Cases.ZA);
+            if (c.onClient(mc -> mc.player.onGround() && mc.player.position().distanceTo(new net.minecraft.world.phys.Vec3(
+                    HxStray1125Cases.XA, HxStray1125Cases.Y, HxStray1125Cases.ZA)) < 0.6)) {
+                break;
+            }
+            c.note("not on the ground at the test spot after the teleport; standing again");
+        }
         if (sticks) {
             c.hx().give(4, "minecraft:stick");
             c.hx().give(5, "minecraft:stick");
