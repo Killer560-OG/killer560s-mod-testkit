@@ -721,6 +721,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // await with Auto Charge on, 3.6 off): a block change (a Superboom's wall, a crypt), a mob's move and a mob's
                 // death near him must show within 6 ticks at 150 ms (4-5 is the latency itself) while Auto Charge holds a bank (about 20 on origin), GrimAC clean,
                 // also with his action in the tick its held answers go.
+                s.test("62-argrim-1212-mwroute-types", GrimAutoRoutesTests::caseMwRouteTypes);
                 for (String kind : List.of("block", "mobmove", "mobdeath")) { // 62-argrim-1130-autocatch-block
                     s.test("62-argrim-1130-autocatch-" + kind, c -> caseAutoCatch(c, kind, null));
                 }
@@ -7820,6 +7821,118 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             });
             chainSettings(ctx, null);
         }
+    }
+
+    /**
+     * 62-argrim-1212-mwroute-types: one route with every kind of world wait Auto Routes has (a Superboom's wall, a secret
+     * await, a crypt's Superboom) between warps, run with Multi Warp off and with Blink Auto Charge at 150 ms. Blink must
+     * be no slower, over the whole route or at any node.
+     */
+    private static void caseMwRouteTypes(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        int[][] off = null;
+        int[][] blink = null;
+        for (int run = 0; run < 2; run++) { // the best of two per mode: one late server tick is not the mode's cost
+            off = fastest(off, mwRouteTicks(c, false));
+            blink = fastest(blink, mwRouteTicks(c, true));
+        }
+        String[] names = {"ew", "boom", "ew", "await secret", "ew", "crypt boom", "ew", "ew"};
+        StringBuilder line = new StringBuilder("mwroute ticks per node, off/blink:");
+        List<String> slower = new ArrayList<>();
+        for (int i = 0; i < names.length; i++) {
+            line.append(" #").append(i + 2).append(' ').append(names[i]).append(' ').append(off[0][i]).append('/').append(blink[0][i]).append(';');
+            if (blink[0][i] > off[0][i] + 6) {
+                slower.add("#" + (i + 2) + " " + names[i]);
+            }
+        }
+        line.append(" total ").append(off[1][0]).append('/').append(blink[1][0]);
+        println(line.toString());
+        c.note(line.toString());
+        check(slower.isEmpty() && blink[1][0] <= off[1][0] + 4, "Blink Auto Charge is slower than Multi Warp off: " + slower + "; " + line);
+    }
+
+    private static int[][] fastest(int[][] a, int[][] b) {
+        if (a == null) {
+            return b;
+        }
+        for (int i = 0; i < a.length; i++) {
+            for (int j = 0; j < a[i].length; j++) {
+                a[i][j] = Math.min(a[i][j], b[i][j]);
+            }
+        }
+        return a;
+    }
+
+    /** {ticks from each node's action to the next's (the await's from its secret), {first to last action}}. */
+    private static int[][] mwRouteTicks(Session c, boolean blink) {
+        ClientGameTestContext ctx = c.ctx();
+        String tag = "mwroute " + (blink ? "blink" : "off");
+        resetRoutes(ctx);
+        arena(ctx, false);
+        Map<int[], String> walls = new java.util.LinkedHashMap<>();
+        walls.put(new int[]{18, F, 9}, "minecraft:cracked_stone_bricks");
+        walls.put(new int[]{18, F + 1, 9}, "minecraft:cracked_stone_bricks");
+        setBlocks(ctx, walls);
+        List<JsonObject> n = new ArrayList<>();
+        n.add(ew(6, 6, 12, 6, true));                                        // #1
+        n.add(ew(12, 6, 18, 6, false));                                      // #2
+        n.add(node("BOOM", 18, 6, relYawTo(18, 6, 18, 9), 0f));              // #3
+        n.add(ew(18, 6, 24, 6, false));                                      // #4
+        JsonObject w = ew(24, 6, 24, 18, false);                             // #5
+        w.addProperty("awaitEnabled", true);
+        w.addProperty("await", "SECRET");
+        w.addProperty("amount", 1);
+        n.add(w);
+        n.add(ew(24, 18, 24, 24, false));                                    // #6
+        n.add(node("BOOM", 24, 24, relYawTo(24, 24, 21, 24), 0f));           // #7
+        n.add(ew(24, 24, 18, 24, false));                                    // #8
+        n.add(ew(18, 24, 12, 24, false));                                    // #9
+        setBlocks(ctx, Map.of(new int[]{21, F, 24}, "minecraft:cracked_stone_bricks",
+                new int[]{21, F + 1, 24}, "minecraft:cracked_stone_bricks"));
+        writeRoute(ctx, n);
+        int[] at = new int[n.size() + 1];
+        int secretAt = -1;
+        try {
+            chainSettings(ctx, blink);
+            ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", false));
+            autoChargeSet(ctx, blink, true);
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
+            ctx.waitTicks(20);
+            long mark = LogTap.mark();
+            warpOnto(ctx, 6.5, 10.5, 6, 6);
+            int seen = 0;
+            int begun = -1;
+            for (int t = 1; t < 600 && seen < n.size(); t++) {
+                while (seen < n.size() && logHas(mark, "Node #" + (seen + 1) + " " + n.get(seen).get("type").getAsString() + " acted")) {
+                    at[++seen] = t;
+                }
+                if (begun < 0 && logHas(mark, "Node #5 ETHERWARP begins")) {
+                    begun = t;
+                    c.hx().overlay("\u00a77     \u00a770/5 Secrets");
+                }
+                if (begun > 0 && secretAt < 0 && t >= begun + 20) {
+                    secretAt = t;
+                    c.hx().overlay("\u00a77     \u00a771/5 Secrets");
+                }
+                ctx.waitTick();
+            }
+            check(seen == n.size(), tag + ": only " + seen + " of " + n.size() + " nodes acted");
+            check(secretAt > 0 && at[5] >= secretAt, tag + ": the await node did not wait for its secret");
+            ctx.waitTicks(20);
+            check(blockAir(ctx, 18, F + 1, 9) && blockAir(ctx, 21, F + 1, 24), tag + ": a boom wall still stands");
+        } finally {
+            autoChargeSet(ctx, false, false);
+            ctx.runOnClient(mc -> {
+                ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+                dev.testkit.harness.Latency.remove();
+            });
+            chainSettings(ctx, null);
+        }
+        int[] per = new int[n.size() - 1];
+        for (int i = 2; i <= n.size(); i++) {
+            per[i - 2] = at[i] - (i == 5 ? secretAt : at[i - 1]);
+        }
+        return new int[][]{per, {at[n.size()] - at[1]}};
     }
 
     /**
