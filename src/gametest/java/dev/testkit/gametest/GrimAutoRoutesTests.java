@@ -7002,6 +7002,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         if (kind.equals("boom")) {
             setBlocks(ctx, Map.of(brick, "minecraft:cracked_stone_bricks"));
         }
+        int[] chest = {corner[0] + 2, F, corner[1]};
+        if (kind.equals("secret")) {
+            setBlocks(ctx, Map.of(chest, "minecraft:chest"));
+        }
         if (kind.equals("crypt") || kind.equals("kill")) {
             c.hx().give(5, "minecraft:iron_sword[custom_data={id:\"BAT_WAND\"},unbreakable={}]");
             Vec3 at = ctx.computeOnClient(mc -> {
@@ -7071,6 +7075,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             boolean done = false;
             for (int i = 1; i <= 600 && ticks < 0; i++) {
                 ctx.waitTicks(1);
+                if (done && kind.equals("secret") && ctx.computeOnClient(mc -> McCompat.screen(mc) != null)) {
+                    ctx.runOnClient(mc -> mc.player.closeContainer());
+                }
                 if (waitLanded(ctx, end[0], end[1], 0) != null) {
                     ticks = i;
                 }
@@ -7082,7 +7089,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
                 if (begun >= 0 && !done && i >= begun + 10) {
                     done = true; // the world answers ten ticks after the wait began, in every mode
-                    if (kind.equals("secret")) {
+                    if (kind.equals("secret")) { // the secret: a chest by the node, then the count
+                        rightClick(ctx, chest[0], chest[1], chest[2], Direction.UP);
                         c.hx().overlay("\u00a77     \u00a771/5 Secrets");
                     } else if (kind.equals("crypt")) {
                         c.server().command("kill @e[type=minecraft:zombie]");
@@ -7137,8 +7145,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 problems.add(tag + " the boom broke nothing");
             }
             // The mode acted: off never two warps in a tick, Multi Warps more than one, Blink from a real bank.
-            if (off ? wire > 1 : wire < 3) {
+            if (off ? wire > 1 : nb && wire < 3) {
                 problems.add(tag + " most uses in one wire tick " + wire);
+            }
+            // Blink spends a tick a warp, so on the wire it is one use per tick: its burst is what shows it acted.
+            if (mode.equals("blink") && LogTap.since(m).stream().noneMatch(l ->
+                    l.matches(".*Charged Chain: ([2-9]|1\\d) warp\\(s\\) fired in one tick from Blink's bank.*"))) {
+                problems.add(tag + " no Charged Chain burst from Blink's bank");
             }
             if (mode.equals("blink") && bank <= 0) {
                 problems.add(tag + " Auto Charge banked nothing");
