@@ -182,6 +182,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     s.test("62-argrim-1204-" + n, c -> c.note("legit jar: Multi Warp is cheat-only, nothing to judge"));
                 }
             }
+            if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+                for (String n : List.of("boom", "crypt", "await", "secret", "kill")) {
+                    s.test("62-argrim-1212-mwproof-" + n, c -> c.note("legit jar: Multi Warp is cheat-only, nothing to judge"));
+                }
+            }
             if (dev.testkit.gametest.mod.Mod.isCheat()) {
                 s.test("62-argrim-1123-standeye", c -> caseStandEye(c, null));
                 s.test("62-argrim-1123-standeye-same-use", c -> caseStandEye(c, dev.testkit.gametest.SameTick.Act.USE));
@@ -615,6 +620,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         awaitMet = false;
                     }
                 }));
+                // multiwarp-routesim-proof (his 11-30 spec): whole routes with one wait of each kind, timed Off / Blink / No Blink.
+                s.testExpectingFlags("62-argrim-1212-mwproof-boom", c -> caseMwProof(c, "boom"));
+                s.testExpectingFlags("62-argrim-1212-mwproof-crypt", c -> caseMwProof(c, "crypt"));
+                s.testExpectingFlags("62-argrim-1212-mwproof-await", c -> caseMwProof(c, "await"));
+                s.testExpectingFlags("62-argrim-1212-mwproof-secret", c -> caseMwProof(c, "secret"));
+                s.testExpectingFlags("62-argrim-1212-mwproof-kill", c -> caseMwProof(c, "kill"));
                 s.testExpectingFlags("62-argrim-1130-nobk-route", c -> noBlinkMw(c, () -> caseChargedChain(c, false)));
                 // mwgaps-1204 (killer560 12-04: "not every auto route is multi-warped still"; his log: a path pair's last hop and an
                 // etherwarp node waited a round trip before the next path node, 32 of them with a secret await met from memory):
@@ -6928,6 +6939,242 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         // No Blink: its wrapper (noBlinkMw) accepts BadPacketsJ only and fails any other check.
         check(noBlinkMw || c.scenario().flags().isEmpty(), c.scenario().flags().size() + " GrimAC line(s) after the charged chain: "
                 + c.scenario().flags());
+    }
+
+    private static final String[] MW_MODES = {"off", "blink", "noblink"};
+
+    /**
+     * 62-argrim-1212-mwproof-*: a whole route (six warps round the ring, one wait of {@code kind} on the corner, six more to
+     * {@link ArChainMeasure#END}) run with Multi Warps off, Blink (Auto Charge, card off) and No Blink, three times each,
+     * interleaved. Time = ticks from the menu closing on the start node to standing on the end. Each run must send 12
+     * etherwarps the server makes and end on END; the median times must hold No Blink <= Blink <= Off.
+     */
+    private static void caseMwProof(Session c, String kind) {
+        Map<String, List<Integer>> times = new java.util.LinkedHashMap<>();
+        List<String> problems = new ArrayList<>();
+        for (int rep = 0; rep < 3; rep++) {
+            for (String mode : MW_MODES) {
+                times.computeIfAbsent(mode, k -> new ArrayList<>()).add(mwProofRun(c, kind, mode, problems));
+            }
+        }
+        Map<String, Integer> med = new java.util.LinkedHashMap<>();
+        times.forEach((k, v) -> med.put(k, v.stream().sorted().toList().get(v.size() / 2)));
+        String line = "mwproof " + kind + " ticks " + times + " median " + med;
+        println(line);
+        c.note(line);
+        check(problems.isEmpty(), "mwproof " + kind + ": " + problems);
+        int slack = 2; // one tick of arrival phase, one of the event's injection
+        check(med.get("blink") <= med.get("off") + slack, line + " -- Blink is slower than Multi Warps off");
+        check(med.get("noblink") <= med.get("blink") + slack, line + " -- No Blink is slower than Blink");
+    }
+
+    private static int mwProofRun(Session c, String kind, String mode, List<String> problems) {
+        ClientGameTestContext ctx = c.ctx();
+        String tag = kind + "/" + mode;
+        boolean off = mode.equals("off");
+        boolean nb = mode.equals("noblink");
+        resetRoutes(ctx);
+        arena(ctx, false);
+        int[][] pts = ArChainMeasure.CHAIN;
+        int[] end = ArChainMeasure.END;
+        List<JsonObject> n = new ArrayList<>();
+        for (int i = 0; i < pts.length; i++) {
+            int[] from = pts[i];
+            int[] to = i + 1 < pts.length ? pts[i + 1] : end;
+            JsonObject w = ew(from[0], from[1], to[0], to[1], i == 0);
+            if (i == 6) {
+                switch (kind) {
+                    case "boom" -> n.add(node("BOOM", from[0], from[1], relYawTo(from[0], from[1], from[0] - 3, from[1]), 30f));
+                    case "crypt" -> n.add(node("CRYPT", from[0], from[1], 0f, 10f));
+                    case "kill" -> n.add(node("BAT", from[0], from[1], 0f, 10f));
+                    default -> {
+                        w.addProperty("awaitEnabled", true);
+                        w.addProperty("await", kind.equals("secret") ? "SECRET" : "DELAY");
+                        w.addProperty("amount", kind.equals("secret") ? 1 : 500);
+                    }
+                }
+            }
+            n.add(w);
+        }
+        int[] corner = pts[6];
+        int[] brick = {corner[0] - 3, F - 1, corner[1]};
+        JsonObject mob = null;
+        if (kind.equals("boom")) {
+            setBlocks(ctx, Map.of(brick, "minecraft:cracked_stone_bricks"));
+        }
+        if (kind.equals("crypt") || kind.equals("kill")) {
+            c.hx().give(5, "minecraft:iron_sword[custom_data={id:\"BAT_WAND\"},unbreakable={}]");
+            Vec3 at = ctx.computeOnClient(mc -> {
+                Object frame = ModUnderTest.staticCall(FRAME, "current");
+                return (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                        double.class, double.class}, new Object[]{frame, 20.5, kind.equals("kill") ? F + 2.0 : (double) F, 20.5});
+            });
+            if (kind.equals("crypt")) {
+                mob = c.hx().call("dungeon.starred", "x", at.x, "y", at.y, "z", at.z, "name",
+                        "\u2694 Crypt Undead 512.6k\u2764").getAsJsonObject();
+            } else {
+                c.server().command("summon minecraft:bat " + at.x + " " + at.y + " " + at.z
+                        + " {NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"mwproofbat\"]}");
+                c.server().command("attribute @e[tag=mwproofbat,limit=1] minecraft:max_health base set 100");
+                c.server().command("data merge entity @e[tag=mwproofbat,limit=1] {Health:100f}");
+            }
+            ctx.waitTicks(20);
+            ctx.runOnClient(mc -> {
+                Object ar = ModUnderTest.config(AR_CONFIG);
+                for (String w : new String[]{"setCryptWeapon", "setBatWeapon"}) {
+                    ModUnderTest.call(ar, w, new Class<?>[]{enumClass("CryptWeapon")},
+                            new Object[]{ModUnderTest.enumValue(AR_CONFIG + "$CryptWeapon", "SPIRIT_SCEPTRE")});
+                }
+                ModUnderTest.set(ar, "setCryptAttackTicks", 200);
+                ModUnderTest.set(ar, "setBatAttackTicks", 200);
+            });
+        }
+        tpRel(ctx, 15.5, 15.5, 0f, 0f);
+        ctx.waitTicks(3);
+        writeRoute(ctx, n);
+        int flags0 = c.scenario().flags().size();
+        int ticks = -1;
+        try {
+            ctx.runOnClient(mc -> {
+                arChain(true, !off);
+                Object z = ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig");
+                ModUnderTest.set(z, "setNoBlink", nb);
+                ModUnderTest.set(z, "setAutoCharge", false);
+                ModUnderTest.set(z, "setWarpsPerTick", off ? 1 : 20);
+                dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", false);
+                dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setChargeTicks", 20);
+                dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setChatMessages", false);
+                ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+                dev.testkit.harness.Latency.install(150);
+            });
+            ctx.waitTicks(40);
+            ctx.runOnClient(mc -> McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+            ctx.waitTicks(3);
+            tpRel(ctx, pts[0][0] + 0.5, pts[0][1] + 0.5, relYawTo(pts[0][0], pts[0][1], pts[1][0], pts[1][1]), 0f);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+            ctx.waitTicks(10);
+            if (mode.equals("blink")) {
+                autoChargeSet(ctx, true, true);
+            }
+            ctx.waitTicks(35); // the same stand in every mode: Blink banks in it
+            int bank = ((Number) ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "banked"))).intValue();
+            long nbTicks0 = nb ? chargeNum(ctx, "noBlinkTicks") : 0;
+            JsonObject before = stats();
+            int broken0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingBroken")) ;
+            long m = LogTap.mark();
+            startSampling(ctx);
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.WireCapture.start();
+                McCompat.setScreen(mc, null);
+            });
+            int begun = -1;
+            boolean done = false;
+            for (int i = 1; i <= 600 && ticks < 0; i++) {
+                ctx.waitTicks(1);
+                if (waitLanded(ctx, end[0], end[1], 0) != null) {
+                    ticks = i;
+                }
+                if (begun < 0 && logHas(m, "Node #7 ")) {
+                    begun = i;
+                    if (kind.equals("secret")) {
+                        c.hx().overlay("\u00a77     \u00a770/5 Secrets");
+                    }
+                }
+                if (begun >= 0 && !done && i >= begun + 10) {
+                    done = true; // the world answers ten ticks after the wait began, in every mode
+                    if (kind.equals("secret")) {
+                        c.hx().overlay("\u00a77     \u00a771/5 Secrets");
+                    } else if (kind.equals("crypt")) {
+                        c.server().command("kill @e[type=minecraft:zombie]");
+                        c.hx().call("dungeon.alive", "id", mob.get("mob").getAsString(), "stand", mob.get("stand").getAsString());
+                    } else if (kind.equals("kill")) {
+                        c.server().command("kill @e[tag=mwproofbat]");
+                    }
+                }
+            }
+            ctx.waitTicks(20);
+            List<Sample> s = stopSampling(ctx);
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+            int wire = 0;
+            int inTick = 0;
+            int uses = 0;
+            for (dev.testkit.harness.WireCapture.Sent x : dev.testkit.harness.WireCapture.snapshot()) {
+                if (x.type().equals("minecraft:use_item")) {
+                    uses++;
+                    wire = Math.max(wire, ++inTick);
+                } else if (x.type().equals("minecraft:client_tick_end")) {
+                    inTick = 0;
+                }
+            }
+            double travelled = 0;
+            for (int i = 1; i < s.size(); i++) {
+                travelled += s.get(i).pos().distanceTo(s.get(i - 1).pos());
+            }
+            int warps = delta(before, "etherwarps");
+            int broken = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "zeroPingBroken")) - broken0;
+            long nbTicks = nb ? chargeNum(ctx, "noBlinkTicks") - nbTicks0 : 0;
+            String line = String.format(Locale.ROOT, "mwproof %s: %d ticks (wait node began at %d); bank %d; server etherwarps %d; "
+                    + "use_item %d, most in one wire tick %d; travelled %.1f blocks; broken %d; No Blink ticks %d",
+                    tag, ticks, begun, bank, warps, uses, wire, travelled, broken, nbTicks);
+            println(line);
+            c.note(line);
+            if (ticks < 0) {
+                problems.add(tag + " never reached the end (at " + relPos(ctx) + ")");
+            }
+            if (warps != pts.length) {
+                problems.add(tag + " server made " + warps + " etherwarps, not " + pts.length);
+            }
+            if (travelled < 30) {
+                problems.add(tag + " travelled only " + travelled);
+            }
+            if (broken != 0) {
+                problems.add(tag + " " + broken + " broken prediction(s)");
+            }
+            if (begun < 0) {
+                problems.add(tag + " the wait node never began");
+            }
+            if (kind.equals("boom") && !blockAir(ctx, brick[0], brick[1], brick[2])) {
+                problems.add(tag + " the boom broke nothing");
+            }
+            // The mode acted: off never two warps in a tick, Multi Warps more than one, Blink from a real bank.
+            if (off ? wire > 1 : wire < 3) {
+                problems.add(tag + " most uses in one wire tick " + wire);
+            }
+            if (mode.equals("blink") && bank <= 0) {
+                problems.add(tag + " Auto Charge banked nothing");
+            }
+            if (nb && nbTicks <= 0) {
+                problems.add(tag + " no No Blink tick ran");
+            }
+        } finally {
+            ctx.runOnClient(mc -> {
+                McCompat.setScreen(mc, null);
+                dev.testkit.harness.Latency.remove();
+                dev.testkit.harness.WireCapture.stop();
+                ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+                Object z = ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig");
+                ModUnderTest.set(z, "setNoBlink", false);
+                ModUnderTest.set(z, "setWarpsPerTick", 1);
+                arChain(false, false);
+            });
+            autoChargeSet(ctx, false, true);
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(CHARGE, "reset", new Class<?>[]{String.class}, new Object[]{"test teardown"}));
+            c.server().command("kill @e[type=minecraft:zombie]");
+            c.server().command("kill @e[tag=mwproofbat]");
+            if (mob != null) {
+                c.hx().call("dungeon.alive", "id", mob.get("mob").getAsString(), "stand", mob.get("stand").getAsString());
+            }
+        }
+        // A kept bank's flag fires on the next teleport: give it one here.
+        c.server().command("execute as @p at @s run tp @s ~ ~ ~");
+        ctx.waitTicks(40);
+        List<String> flags = c.scenario().flags();
+        for (String f : flags.subList(Math.min(flags0, flags.size()), flags.size())) {
+            if (!nb || !f.contains("BadPacketsJ")) {
+                problems.add(tag + " GrimAC: " + f);
+            }
+        }
+        return ticks < 0 ? 9999 : ticks;
     }
 
     private static final String CLEAR = "com.killer560.hub.livemap.autoclear.ClearExecutor";
