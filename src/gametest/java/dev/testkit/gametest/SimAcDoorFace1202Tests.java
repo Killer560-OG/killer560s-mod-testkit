@@ -11,6 +11,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
@@ -30,6 +31,22 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
     /** Mod ac-auditfix-1210: knocked out of reach while he waits at the door, Auto Clear goes back in and never stops. */
     private static final String BACK = "1210-ac-doorback";
     private String NAME;
+
+    /** A drawn floor (slot = row * 6 + column, rooms anchored at their top-left cell) with {@code room} turned by
+     *  {@code rotation}; he stands in {@code room} and Auto Clear is sent to {@code behind} through their wither door. */
+    record Pin(String name, Map<Integer, String> placements, String room, int rotation, String behind) {
+        @Override
+        public String toString() {
+            return name + " " + room + "@" + rotation + " -> " + behind;
+        }
+    }
+
+    private static final Map<Integer, String> CRYPT_FLOOR = Map.of(6, "Entrance", 12, "Crypt", 18, "Lots Of Floors",
+            24, "Gravel", 30, "Blood");
+    /** The floor 1210-ac-doorback drew when it failed: 5 blocks back from Crypt's door stand is inside its wall. */
+    private static final List<Pin> PINS = List.of(
+            new Pin("1212-ac-doorapproach-crypt", CRYPT_FLOOR, "Crypt", 0, "Lots Of Floors"));
+    private Pin pin;
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String AUTO_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
     private static final String SIM_DOORS = "com.killer560.hub.roomsim.SimDoors";
@@ -48,6 +65,16 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
             return;
         }
         List<String> failed = new ArrayList<>();
+        for (Pin p : PINS) {
+            if (!Scenario.skip(p.name())) {
+                NAME = p.name();
+                pin = p;
+                all.clear();
+                one(ctx);
+                failed.addAll(all);
+            }
+        }
+        pin = null;
         for (String name : new String[]{FACE, BACK}) {
             if (!Scenario.skip(name)) {
                 NAME = name;
@@ -101,8 +128,14 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
     private void body(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class}, new Object[]{"gametest"}));
+        clearKeySlot(ctx);   // a key left by an earlier floor of this client opens the door before he ever waits there
         long before = Scenario.simBuildCount(ctx);
+        Pin pinned = pin;
         ctx.runOnClient(mc -> mc.execute(() -> {
+            if (pinned != null) {
+                buildPinned(mc, pinned);
+                return;
+            }
             Object floor = ModUnderTest.enumValue(FLOOR_GEN + "$Floor", "F7");
             ModUnderTest.staticCall(FLOOR_GEN, "generate", new Class<?>[]{Minecraft.class, floor.getClass(), int.class, int.class},
                     new Object[]{mc, floor, 3, 4});
@@ -111,15 +144,15 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
         ctx.waitFor(mc -> dev.testkit.compat.McCompat.screen(mc) == null, 1200);
         ctx.waitFor(mc -> mc.player.onGround() && !mc.level.getBlockState(mc.player.blockPosition().below()).isAir(), 2400);
         ctx.waitTicks(40);
-        SimKeyDoorTests.Plan p = ctx.computeOnClient(SimKeyDoorTests::plan);
-        System.out.println("[" + NAME + "] plan: " + p);
+        SimKeyDoorTests.Plan p = ctx.computeOnClient(mc -> pinned != null ? pinnedPlan(pinned) : SimKeyDoorTests.plan(mc));
+        System.out.println("[" + NAME + "] plan: " + p + " code " + ctx.computeOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "mapCode")));
         if (p.problem != null) {
             row(NAME, false, "premise: " + p.problem);
             return;
         }
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.livemap.HeldMap", "resetSimVisits"));
         String behind = null;
-        if (NAME.equals(BACK)) {
+        if (!NAME.equals(FACE)) {
             clearOnEntry(ctx, false);   // or the visit below clears the room Auto Clear is then sent to
             // Both sides of the door are visited first, or Auto Clear goes to fetch a key room's key instead.
             ctx.runOnClient(mc -> swapSides(p));
@@ -162,15 +195,21 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
                     new Object[]{room, (Runnable) () -> { }, (java.util.function.Consumer<String>) why -> { }}));
         }
         boolean waiting = false;
+        boolean gaveUp = false;
         for (int t = 0; t < 900 && !waiting; t++) {
             ctx.waitTicks(1);
             for (String l : LogTap.since(mark)) {
                 waiting |= l.contains("with no key - waiting");
+                gaveUp |= l.contains("gave up on wither door");
             }
+        }
+        if (gaveUp) {
+            row(NAME, false, "Auto Clear gave the door up (no etherwarp path) before it reached it; waiting at the door " + waiting);
+            return;
         }
         ctx.waitTicks(40);
         Vec3 doorAt = Vec3.atCenterOf(dBlock.above());
-        if (NAME.equals(BACK)) {
+        if (!NAME.equals(FACE)) {
             knockedBack(ctx, doorAt, waiting);
             return;
         }
@@ -239,10 +278,23 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
                         + "door clicked after the key %s", waiting, far, corrected, stopped, clicked));
     }
 
-    /** A server teleport {@code blocks} further from the door than he stands. */
+    /** A server teleport up to {@code blocks} further from the door than he stands, never into a wall: 5 blocks back
+     *  put him inside Crypt's wall, where no etherwarp starts and Auto Clear rightly gave the door up. */
     private static void moveAway(ClientGameTestContext ctx, Vec3 doorAt, double blocks) {
         Vec3 was = ctx.computeOnClient(mc -> mc.player.position());
-        Vec3 to = was.add(new Vec3(was.x - doorAt.x, 0, was.z - doorAt.z).normalize().scale(blocks));
+        Vec3 dir = new Vec3(was.x - doorAt.x, 0, was.z - doorAt.z).normalize();
+        double free = ctx.computeOnClient(mc -> {
+            double d = 0;
+            while (d + 0.25 <= blocks && mc.level.noCollision(mc.player,
+                    mc.player.getBoundingBox().move(dir.scale(d + 0.25)).move(0, 0.1, 0))) {
+                d += 0.25;
+            }
+            return d;
+        });
+        if (free < blocks) {
+            System.out.printf(java.util.Locale.US, "[moveAway] a wall %.2f blocks back - moved %.2f, not %.1f%n", free, free, blocks);
+        }
+        Vec3 to = was.add(dir.scale(free));
         AtomicReference<Boolean> moved = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
@@ -280,6 +332,69 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
         throw new AssertionError("no room behind door " + p.openDoor);
     }
 
+    /** Builds the pin's drawn floor with its room turned (the map editor builds every room unturned). */
+    private static void buildPinned(Minecraft mc, Pin pin) {
+        Object planned = ModUnderTest.staticCall(FLOOR_GEN, "planExplicit", new Class<?>[]{Map.class}, new Object[]{pin.placements()});
+        Object decoded = ModUnderTest.call(planned, "decoded", new Class<?>[0], new Object[0]);
+        String[] names = (String[]) ModUnderTest.call(decoded, "nameTable", new Class<?>[0], new Object[0]);
+        int[] cellRoom = (int[]) ModUnderTest.call(decoded, "cellRoom", new Class<?>[0], new Object[0]);
+        int[] cellRotation = (int[]) ModUnderTest.call(decoded, "cellRotation", new Class<?>[0], new Object[0]);
+        int id = java.util.Arrays.asList(names).indexOf(pin.room());
+        for (int c = 0; c < cellRoom.length; c++) {
+            if (id >= 0 && cellRoom[c] == id) {
+                cellRotation[c] = pin.rotation();
+            }
+        }
+        String code = (String) ModUnderTest.staticCall("com.killer560.hub.roomsim.MapCode", "encodeDecoded",
+                new Class<?>[]{decoded.getClass()}, new Object[]{decoded});
+        java.util.function.Consumer<Minecraft> build = c -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimBuilder", "build",
+                new Class<?>[]{Minecraft.class, String.class}, new Object[]{c, code});
+        ModUnderTest.staticCall("com.killer560.hub.roomsim.SimWorld", "open", new Class<?>[]{Minecraft.class, String.class,
+                java.util.function.Consumer.class, String.class}, new Object[]{mc, code, build, "Generating Floor 7"});
+    }
+
+    /** The pin's room, its door into {@code behind}, and any other door of it as the decoy. */
+    private static SimKeyDoorTests.Plan pinnedPlan(Pin pin) {
+        SimKeyDoorTests.Plan p = new SimKeyDoorTests.Plan();
+        Object layout = ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "capture");
+        int rooms = (Integer) SimKeyDoorTests.inv(layout, "roomCount");
+        int behind = -1;
+        for (int r = 0; r < rooms; r++) {
+            String n = (String) SimKeyDoorTests.inv(layout, "name", r);
+            if (pin.room().equals(n)) {
+                p.roomA = r;
+                p.nameA = n;
+            } else if (pin.behind().equals(n)) {
+                behind = r;
+            }
+        }
+        if (p.roomA < 0 || behind < 0) {
+            p.problem = "the drawn floor lacks " + pin.room() + " or " + pin.behind();
+            return p;
+        }
+        p.tilesA = (int[]) SimKeyDoorTests.inv(layout, "tiles", p.roomA);
+        for (int tile : p.tilesA) {
+            int x = tile % 11, z = tile / 11;
+            for (int[] d : new int[][]{{0, -1}, {0, 1}, {1, 0}, {-1, 0}}) {
+                int nx = x + 2 * d[0], nz = z + 2 * d[1];
+                if (nx < 0 || nx > 10 || nz < 0 || nz > 10) continue;
+                int door = (z + d[1]) * 11 + (x + d[0]);
+                int next = (Integer) SimKeyDoorTests.inv(layout, "roomOfCell", nz * 11 + nx);
+                if ((Boolean) SimKeyDoorTests.inv(layout, "isDoor", door) && next >= 0 && next != p.roomA) {
+                    if (next == behind) {
+                        p.openDoor = door;
+                    } else {
+                        p.decoyDoor = door;
+                    }
+                }
+            }
+        }
+        if (p.openDoor < 0) {
+            p.problem = "no door from " + pin.room() + " into " + pin.behind();
+        }
+        return p;
+    }
+
     private static double angle(Vec3 eye, float yaw, float pitch, Vec3 target) {
         double yr = Math.toRadians(yaw);
         double pr = Math.toRadians(pitch);
@@ -308,6 +423,26 @@ public class SimAcDoorFace1202Tests implements FabricClientGameTest {
                 if (sp != null) {
                     sp.getInventory().setItem(slot, (ItemStack) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimItems", "build",
                             new Class<?>[]{String.class}, new Object[]{id}));
+                }
+                done.set(sp != null);
+            });
+        });
+        ctx.waitFor(mc -> done.get() != null, 100);
+    }
+
+    private static void clearKeySlot(ClientGameTestContext ctx) {
+        AtomicReference<Boolean> done = new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            if (server == null || mc.player == null) {
+                done.set(false);   // no world yet: nothing left from an earlier floor
+                return;
+            }
+            UUID me = mc.player.getUUID();
+            server.execute(() -> {
+                var sp = server.getPlayerList().getPlayer(me);
+                if (sp != null) {
+                    sp.getInventory().setItem(3, ItemStack.EMPTY);
                 }
                 done.set(sp != null);
             });
