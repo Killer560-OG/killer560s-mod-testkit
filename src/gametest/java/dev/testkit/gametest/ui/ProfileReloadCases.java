@@ -48,7 +48,12 @@ final class ProfileReloadCases {
             "banreport.BanReportFeature", "reads the friends list fresh for each report to scrub names, never held");
 
     /** Packages of the Remove-for-2.0 features: their modules return before ctx.config runs while RemoveFor20.ACTIVE is false. */
-    private static final List<String> REMOVED_FOR_20 = List.of("mining.", "miningqol.", "powdermining.", "commissioncolors.", "gardenplotmenu.", "mineshaft.", "foraging.");
+    static final List<String> REMOVED_FOR_20 = List.of("mining.", "miningqol.", "powdermining.", "commissioncolors.", "gardenplotmenu.", "mineshaft.", "foraging.");
+
+    /** True when rel names a class of a removed-for-2.0 package that the jar never loads (RemoveFor20.ACTIVE false). */
+    static boolean removedNotLoaded(String rel) throws ReflectiveOperationException {
+        return !(Boolean) Mod.cls("util.RemoveFor20").getField("ACTIVE").get(null) && REMOVED_FOR_20.stream().anyMatch(rel::startsWith);
+    }
 
     private ProfileReloadCases() {
     }
@@ -107,12 +112,11 @@ final class ProfileReloadCases {
                 List<String> missing = new ArrayList<>();
                 List<String> allowed = new ArrayList<>();
                 int listed = 0;
-                boolean removeActive = (Boolean) Mod.cls("util.RemoveFor20").getField("ACTIVE").get(null);
                 for (Map.Entry<String, TreeSet<String>> e : owners.entrySet()) {
                     String internal = (JarIndex.ROOT + e.getKey()).replace('.', '/');
                     if (pmBytes.contains("L" + internal + ";") || containsClassRef(pmBytes, internal)) {
                         listed++;
-                    } else if (!removeActive && REMOVED_FOR_20.stream().anyMatch(e.getKey()::startsWith)) {
+                    } else if (removedNotLoaded(e.getKey())) {
                         allowed.add(e.getKey() + " (removed for 2.0, never loaded)");
                     } else if (NAME_ALLOWED.containsKey(e.getKey())) {
                         allowed.add(e.getKey() + " (" + NAME_ALLOWED.get(e.getKey()) + ")");

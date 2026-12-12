@@ -56,7 +56,7 @@ final class MiscCases {
             Class<?> pm = R.cls("profiles.ProfileManager");
             try {
                 for (ConfigSweep.Singleton s : ConfigSweep.singletons(c)) {
-                    if (ConfigSweep.SETTER_DENY.contains(s.rel())) {
+                    if (ConfigSweep.SETTER_DENY.contains(s.rel()) || ProfileReloadCases.removedNotLoaded(s.rel())) {
                         continue;
                     }
                     Probe p = probe(s);
