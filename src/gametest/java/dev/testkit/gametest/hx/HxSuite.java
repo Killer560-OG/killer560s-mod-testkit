@@ -40,6 +40,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxDoorPrime1122Cases.register(s);
                     HxStandEye1123Cases.register(s);
                     HxStray1125Cases.register(s);
+                    HxAuraClose1203Cases.register(s);
                     HxPuzzleClose1202Cases.register(s);
                     HxMazeWalk1202Cases.register(s);
                     HxAcCut1122Cases.register(s);
@@ -114,6 +115,9 @@ public class HxSuite implements FabricClientGameTest {
                     HxAlerts1025Cases.register(s);
                     HxRagStrength1201Cases.register(s);
                     HxHideArmor1205Cases.register(s); // hidearmor-1205
+                    HxSpeedMeter1211Cases.register(s); // speedmeter-1211
+                    HxDropGuard1211Cases.register(s); // dropguard-1211
+                    HxQolVisuals1211Cases.register(s); // qolvisuals-1211
                     // featB-1108 dungeon alerts (Rare Room, Rare Drop, Duplicate Class, Wither King), mod branch featB-1108.
                     HxFeatB1108Cases.register(s);
                     // To-do Doc items of 2026-11-01: Creation Cooldown, Insta Clear Warning, Gyrokinetic Wand Overlay,
@@ -126,6 +130,8 @@ public class HxSuite implements FabricClientGameTest {
                     // To-do Doc items of 2026-11-01: Score Warning, split Counting, Core Entry, Livid, Blessings Boss
                     // Only, Trigger lines, locked chests and chest drops, Door Keys (1101-dhud-*, mod doc-dhud-1101).
                     HxDocDhud1101Cases.register(s);
+                    // Secret clicks counted only once the server shows them (1211-ar-secretconfirm-*, mod branch secrettracker-1211).
+                    HxSecretConfirm1211Cases.register(s);
                     // Split Timers chat colors from the HUD, Core Entry reads 0 for players already inside
                     // (1102-splitchat-*, mod branch splitchat-1102), own block.
                     HxSplitChat1102Cases.register(s);
@@ -210,6 +216,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxWaterLever1129Cases.register(s);
                     // Auto Restart Failed Puzzles: the draft swap and use with his use / dig / teleport / scroll in their ticks (1127-same-puzzlerestart-*, mod blazefail-restart-1127pm).
                     HxPuzzleRestart1127Cases.register(s);
+                    HxPuzzleRestart1210Cases.register(s);
                     // Auto Blaze itself shooting, with his use / attack / scroll / teleport / click in its ticks (1202-same-blazeshot-*, mod blazehydra-1202).
                     HxBlazeShot1202Cases.register(s);
                     // Creeper Beams exit: the warp handed over in the last hit's tick, with his use / dig / scroll / teleport in its ticks (1129-hx-beamsexit-same-*, mod beams-exit-1129).
@@ -239,7 +246,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPartyFloor1104Cases.register(s);
                     HxOfficerCmd1118Cases.register(s);
                     // Resume Held Break After Menus (1103-mining-hold-*, mod mithril-hold-1103).
-                    HxAttackHold1103Cases.register(s);
+                    s.register20(HxAttackHold1103Cases::register);
                     // Team Melody config first read off the render thread (1122-melody-config-load, melodyhud-load-1122).
                     HxMelodyConfigLoad1122Cases.register(s);
                     // Powder Break Sounds (1104-powdersound-*, mod powdersound-1104).
@@ -264,6 +271,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxBossHealthCases.register(s);
                     // 1103-kickrejoin-*: Kick Rejoin Timer (mod kickhub-1103).
                     HxKickRejoin1103Cases.register(s);
+                    HxAntiMacro1211Cases.register(s);
                     HxRejoin1111Cases.register(s);
                     // mod m3splits-1205: the floor holds through the M3 Guardians sidebar (1205-hx-m3-guardians-floor).
                     HxM3Floor1205Cases.register(s);
@@ -297,6 +305,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxMapStale1203Cases.register(s); // 1203-hx-mapstale-held-transfer (mod mapstale-1203)
                     // mod qol-port-1126: Calculator, Wiki Lookup, Chat Mention Alert, Reminders, Item Pickup Log (1126-hx-qol-*).
                     HxQolPort1126Cases.register(s);
+                    HxSecretsNeeded1202Cases.register(s); // 1202-hx-secretsneeded-early (mod secretsneeded-early-1202)
                 });
     }
 }

@@ -33,7 +33,7 @@ public class ConfigFolderTests implements FabricClientGameTest {
 
     static {
         FILES.put("killer560smod-etherwarp.json", new String[]{"dungeons/etherwarp", "throughWalls", "true"});
-        FILES.put("killer560smod-etherwarpoverlay.json", new String[]{"dungeons/etherwarpoverlay", "fullBlock", "true"});
+        FILES.put("killer560smod-etherwarpoverlay.json", new String[]{"dungeons/etherwarpoverlay", "preciseOutline", "true"});
         FILES.put("killer560smod-waypointroutes.json", new String[]{"dungeons/waypointroutes", "showNumbers", "false"});
         FILES.put("killer560smod-zpew.json", new String[]{"dungeons/zpew", "chain", "false"});
         FILES.put("killer560smod-leftclickew.json", new String[]{"dungeons/leftclickew", "enabled", "true"});
@@ -96,10 +96,10 @@ public class ConfigFolderTests implements FabricClientGameTest {
                     }
                 }
                 // What the loaded settings say (the mod read the moved files, not defaults).
-                out.add("loaded: Etherwarp Overlay fullBlock " + Mod.get("etherwarpoverlay.EtherwarpOverlayConfig", "isFullBlock")
+                out.add("loaded: Etherwarp Overlay preciseOutline " + Mod.get("etherwarpoverlay.EtherwarpOverlayConfig", "isPreciseOutline")
                         + ", Waypoint Routes showNumbers " + Mod.get("routes.WaypointRoutesConfig", "isShowNumbers")
                         + ", ZPEW chain " + Mod.get("zpew.ZeroPingEtherwarpConfig", "isChain"));
-                if (!Boolean.TRUE.equals(Mod.get("etherwarpoverlay.EtherwarpOverlayConfig", "isFullBlock"))
+                if (!Boolean.TRUE.equals(Mod.get("etherwarpoverlay.EtherwarpOverlayConfig", "isPreciseOutline"))
                         || !Boolean.FALSE.equals(Mod.get("routes.WaypointRoutesConfig", "isShowNumbers"))
                         || !Boolean.FALSE.equals(Mod.get("zpew.ZeroPingEtherwarpConfig", "isChain"))) {
                     out.add("PROBLEM the loaded settings are not the seeded values");

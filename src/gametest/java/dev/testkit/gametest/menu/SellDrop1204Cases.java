@@ -20,12 +20,13 @@ import java.util.Map;
  * only. Every case checks the layout was reached AND that the feature acted (the server's own container.click / sell.sold
  * events), never only that nothing broke.
  * <ul>
- *   <li>1204-invsort-selldrop-drop: a drop-listed diamond is thrown before the first sort click, the emerald lands in slot 0,
- *       an unlisted gold stack stays.</li>
+ *   <li>1204-invsort-selldrop-drop: Auto Sell off, Quick Drop on: a listed diamond is thrown before the first sort click, the
+ *       emerald lands in slot 0, an unlisted gold stack stays.</li>
  *   <li>1204-invsort-selldrop-sell: a sell-listed Enchanted Diamond is sold in the /trades menu (opened by the sorter), the
- *       menu is closed, and the drop item and the sort follow.</li>
- *   <li>1204-invsort-selldrop-nosell: /trades never opens a menu: one chat line says so, the drop list is still thrown out and
+ *       menu is closed, and the sort follows.</li>
+ *   <li>1204-invsort-selldrop-nosell: /trades never opens a menu: one chat line says so, nothing is thrown (Quick Drop on) and
  *       the sort runs.</li>
+ *   <li>1210-invsort-selldrop-bothoff: Auto Sell and Quick Drop off: nothing thrown, one chat line, the sort runs.</li>
  *   <li>1204-invsort-selldrop-protect: an Item Protect item and a never-sell item on the lists are kept.</li>
  *   <li>1204-invsort-selldrop-off: switch off, nothing thrown, no /trades, the sort still runs.</li>
  *   <li>1204-same-invsort-selldrop-click: his container click in every tick while the sold stacks go (Grim, both configs).</li>
@@ -47,6 +48,7 @@ final class SellDrop1204Cases {
         MenuSuite.test(s, "1204-invsort-selldrop-nosell", c -> body(c, "nosell"));
         MenuSuite.test(s, "1204-invsort-selldrop-protect", c -> body(c, "protect"));
         MenuSuite.test(s, "1204-invsort-selldrop-off", c -> body(c, "off"));
+        MenuSuite.test(s, "1210-invsort-selldrop-bothoff", c -> body(c, "bothoff"));
         MenuSuite.test(s, "1204-same-invsort-selldrop-click", SellDrop1204Cases::sameTick);
     }
 
@@ -122,7 +124,8 @@ final class SellDrop1204Cases {
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
             cfg.set(ISC, "TicksBetweenMoves", 2).set(ISC, "RandomExtraTicks", 0).set(ISC, "Instant", false)
                     .set(ISC, "FetchSacks", false).set(ISC, "SellDropFirst", !mode.equals("off"))
-                    .set(SELL, "Enabled", true);
+                    .set(SELL, "Enabled", !mode.equals("drop") && !mode.equals("bothoff"))
+                    .set(SELL, "QuickDropEnabled", !mode.equals("bothoff"));
             c.ctx().runOnClient(mc -> {
                 Mod.call(sellCfg, "setScreenTitlePattern", "(?i).*sell.*");
                 if (!mode.equals("sell")) {
@@ -186,12 +189,20 @@ final class SellDrop1204Cases {
                 c.check(c.onClient(mc -> mc.player.getInventory().getItem(6).is(Items.DIAMOND_SWORD)), "the protected Hyperion is gone");
                 return;
             }
-            int want = mode.equals("sell") ? 0 : mode.equals("nosell") ? 2 : 1; // one list: with no Trades menu the sell-listed Enchanted Diamond is thrown too
+            int want = mode.equals("drop") ? 1 : 0; // a sale that fails or is switched off never throws
             c.check(throwsOut.size() == want, "want " + want + " throw(s), got " + throwsOut.size());
-            c.check(mode.equals("sell") || c.onClient(mc -> !mc.player.getInventory().getItem(6).is(Items.DIAMOND)), "the listed diamond is still in slot 6");
+            if (mode.equals("nosell") || mode.equals("bothoff")) {
+                c.check(c.onClient(mc -> mc.player.getInventory().getItem(6).is(Items.DIAMOND)), "the listed diamond left slot 6");
+                c.check(chats.stream().anyMatch(t -> t.contains("nothing was sold")), "no 'nothing was sold' chat line: " + chats);
+                c.check(firstSort >= 0, "the sort made no clicks (nothing tested)");
+            }
             c.check(firstSort > lastThrow, "a sort click went out before the last throw: " + cl.stream().map(e -> input(e)).toList());
             if (mode.equals("drop")) {
-                c.check(trades, "one list: the listed diamond is sell-listed, so the sorter tries /trades first: " + cmds);
+                c.check(!trades, "Auto Sell is off but /trades was sent: " + cmds);
+                c.check(c.onClient(mc -> !mc.player.getInventory().getItem(6).is(Items.DIAMOND)), "the listed diamond is still in slot 6");
+            }
+            if (mode.equals("bothoff")) {
+                c.check(!trades, "Auto Sell is off but /trades was sent: " + cmds);
             }
             if (mode.equals("sell")) {
                 c.check(trades, "the sorter never sent /trades: " + cmds);
@@ -202,7 +213,7 @@ final class SellDrop1204Cases {
             if (mode.equals("nosell")) {
                 c.check(trades, "the sorter never tried /trades: " + cmds);
                 c.check(c.events("sell.sold").isEmpty(), "something was sold with no Trades menu");
-                c.check(chats.stream().anyMatch(t -> t.contains("nothing was sold")), "no 'nothing was sold' chat line: " + chats);
+                c.check(c.onClient(mc -> !mc.player.getInventory().getItem(10).isEmpty()), "the unsold Enchanted Diamonds are gone");
             }
         } finally {
             if ((Boolean) c.onClient(mc -> (Boolean) Mod.staticCall(EXEC, "isRunning"))) {

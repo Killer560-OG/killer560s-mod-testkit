@@ -701,13 +701,15 @@ final class SimAp3Trace1112 {
                             case "s4" -> {
                                 realBreaker = realBurst = verify = s4Alone = true;
                                 noBlink = List.of(p).contains("off");
+                                s4Ping = "1".equals(opt(p, "ping", "0")); // talismanB-s4-1212: "ping 1" puts his 40 ms on, as 1203-sim-s4-blink does
                                 verifyTrace = p[1];
                                 try {
-                                    route(ctx, f, ("route " + p[1] + " sec S4 start 54.5," + (List.of(p).contains("y116") ? "116.0" : "115.0625") + ",50.5,-90,0 levers 84,121,34/86,128,46 term PANES miny 90 maxt 330").split(" "));
+                                    route(ctx, f, ("route " + p[1] + " sec S4 start 54.5," + (List.of(p).contains("y116") ? "116.0" : "115.0625") + ",50.5,-90,0 levers 84,121,34/86,128,46 term PANES miny 90 maxt 330 autostep " + opt(p, "autostep", "0") + " gravity " + opt(p, "gravity", "0")).split(" "));
                                 } finally {
                                     breakerOff(ctx);
+                                    ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
                                     verifyTrace = null;
-                                    realBreaker = realBurst = verify = s4Alone = noBlink = false;
+                                    realBreaker = realBurst = verify = s4Alone = s4Ping = noBlink = false;
                                 }
                             }
                             case "route" -> {
@@ -1245,6 +1247,9 @@ final class SimAp3Trace1112 {
                 Object cfg = ModUnderTest.config(Ap3RuntimeTests.CONFIG);
                 ModUnderTest.set(cfg, "setStrafe45", strafe);
                 ModUnderTest.set(cfg, "setEnabled", false); // on only after the tp: the boss start sits on the start node
+                // talismanB-1211: route job options "autostep 1" / "gravity 1" wear the sim talismans (set every job, so none leaks)
+                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimLoadout", "setAutostep", new Class<?>[]{boolean.class}, new Object[]{"1".equals(opt(p, "autostep", "0"))});
+                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimLoadout", "setGravity", new Class<?>[]{boolean.class}, new Object[]{"1".equals(opt(p, "gravity", "0"))});
                 ModUnderTest.staticCall(Ap3RuntimeTests.FEATURE, "setForceDungeon", new Class<?>[]{boolean.class}, new Object[]{false});
                 Object cu = ModUnderTest.staticCall("com.killer560.hub.cheatutils.CheatUtilsConfig", "getInstance");
                 ModUnderTest.call(cu, "setAuraBossLevers", new Class<?>[]{boolean.class}, new Object[]{true});
@@ -1319,7 +1324,8 @@ final class SimAp3Trace1112 {
             return l;
         });
         List<String> out = new ArrayList<>();
-        out.add("# route " + name + " strafe " + strafe + " picks " + pickList.size() + " solid " + live.size());
+        out.add("# route " + name + " strafe " + strafe + " picks " + pickList.size() + " solid " + live.size()
+            + String.format(Locale.ROOT, " step %.4f gravity %.4f", ctx.computeOnClient(mc -> (double) mc.player.maxUpStep()), ctx.computeOnClient(mc -> mc.player.getGravity())));
         long mark = LogTap.mark();
         if (spot) {
             boolean stands = ctx.computeOnClient(mc -> mc.player.onGround()

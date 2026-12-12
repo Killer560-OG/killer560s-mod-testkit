@@ -51,6 +51,7 @@ final class QuickDrop1130Cases {
         MenuSuite.test(s, "1203-menu-quickdrop-migrate", QuickDrop1130Cases::migrate);
         MenuSuite.test(s, "1204-menu-quickdrop-notyet", QuickDrop1130Cases::notYet);
         MenuSuite.test(s, "1208-menu-quickdrop-restore", QuickDrop1130Cases::restored);
+        MenuSuite.test(s, "1210-menu-quickdrop-chat", QuickDrop1130Cases::playerChat);
     }
 
     private static void fill(Session c, int listed) {
@@ -201,6 +202,36 @@ final class QuickDrop1130Cases {
             c.check(throwsSince(c).size() >= 2, "the slot the server said 'cannot drop items yet' for was never thrown again");
             c.check(waited >= 30, "retry came after only " + waited + " ticks, no hold");
             c.note("retried after " + waited + " ticks");
+        } finally {
+            unlist(c, cfgObj);
+            MenuKit.reset(c);
+            InventoryCases.clearInv(c);
+        }
+    }
+
+    /** Another player typing "cannot drop" must not stop the thrown item from being dropped again. */
+    static void playerChat(Session c) throws Exception {
+        MenuKit.reset(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Quick Drop does not exist");
+            return;
+        }
+        Object cfgObj = c.onClient(mc -> Mod.cfg(CFG));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "QuickDropEnabled", true).set(CFG, "QuickDropDelayTenths", 0);
+            list(c, cfgObj);
+            fill(c, 1);
+            openInventory(c);
+            c.waitUntil("the first throw", mc -> throwsSince(c).size() >= 1, 60);
+            c.ctx().runOnClient(mc -> net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.invoker()
+                    .onReceiveGameMessage(net.minecraft.network.chat.Component.literal("Party > [MVP+] Eve: i cannot drop this"), false));
+            c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
+            c.ctx().waitTicks(10);
+            c.hx().give(0, "minecraft:diamond");
+            c.ctx().waitTicks(10);
+            int before = throwsSince(c).size();
+            openInventory(c);
+            c.waitUntil("the diamond thrown again after a player's 'cannot drop' message", mc -> throwsSince(c).size() > before, 100);
         } finally {
             unlist(c, cfgObj);
             MenuKit.reset(c);
