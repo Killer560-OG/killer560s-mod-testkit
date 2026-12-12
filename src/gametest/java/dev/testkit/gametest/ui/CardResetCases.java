@@ -30,6 +30,11 @@ final class CardResetCases {
     private record Flip(Object cfg, Field field, boolean old) {
     }
 
+    /** A config's load() replaces its singleton, so a held instance goes stale after a reset: fetch the live one. */
+    private static Object cur(Flip f) throws ReflectiveOperationException {
+        return instance(f.cfg.getClass().getName());
+    }
+
     private static boolean ready(UiCase c) throws InterruptedException {
         c.onClient(mc -> MenuACases.leaves());
         for (int i = 0; i < 60; i++) {
@@ -145,14 +150,14 @@ final class CardResetCases {
                             pair[3] = f;
                         }
                         Mod.staticCall(RESET, "reset", tab);
-                        if (f.field.getBoolean(f.cfg) != f.old) {
+                        if (f.field.getBoolean(cur(f)) != f.old) {
                             return name + ": " + f.field.getName() + " is not back to its default after Reset";
                         }
                         if (dot(tab)) {
                             return name + ": dot still on after Reset";
                         }
-                        load(f.cfg);
-                        if (f.field.getBoolean(f.cfg) != f.old) {
+                        load(cur(f));
+                        if (f.field.getBoolean(cur(f)) != f.old) {
                             return name + ": " + f.field.getName() + " did not survive a reload from disk";
                         }
                         return null;
@@ -176,15 +181,15 @@ final class CardResetCases {
                     try {
                         Flip a = (Flip) pair[1];
                         Flip b = (Flip) pair[3];
-                        a.field.setBoolean(a.cfg, !a.old);
-                        save(a.cfg);
-                        b.field.setBoolean(b.cfg, !b.old);
-                        save(b.cfg);
+                        a.field.setBoolean(cur(a), !a.old);
+                        save(cur(a));
+                        b.field.setBoolean(cur(b), !b.old);
+                        save(cur(b));
                         Mod.staticCall(RESET, "reset", pair[0]);
-                        if (a.field.getBoolean(a.cfg) != a.old) {
+                        if (a.field.getBoolean(cur(a)) != a.old) {
                             return "the first card was not reset";
                         }
-                        if (b.field.getBoolean(b.cfg) == b.old) {
+                        if (b.field.getBoolean(cur(b)) == b.old) {
                             return "resetting one card also reset another (" + b.field.getName() + ")";
                         }
                         if (!dot(pair[2])) {
@@ -238,11 +243,11 @@ final class CardResetCases {
                         return MenuACases.name(tab) + ": its drawer has no Reset";
                     }
                     MenuACases.press(s, r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
-                    if (f.field.getBoolean(f.cfg) == f.old) {
+                    if (f.field.getBoolean(cur(f)) == f.old) {
                         return "one click already reset (no confirm)";
                     }
                     MenuACases.press(s, r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
-                    if (f.field.getBoolean(f.cfg) != f.old) {
+                    if (f.field.getBoolean(cur(f)) != f.old) {
                         return "the confirm click did not reset " + MenuACases.name(tab);
                     }
                     if (dot(tab)) {
@@ -293,7 +298,7 @@ final class CardResetCases {
                             continue;
                         }
                         Path live = null;
-                        for (Class<?> k = f.cfg.getClass(); k != null && live == null; k = k.getSuperclass()) {
+                        for (Class<?> k = cur(f).getClass(); k != null && live == null; k = k.getSuperclass()) {
                             for (Field pf : k.getDeclaredFields()) {
                                 pf.setAccessible(true);
                                 if (Modifier.isStatic(pf.getModifiers()) && pf.getType() == Path.class
@@ -304,8 +309,8 @@ final class CardResetCases {
                             }
                         }
                         if (live == null) {
-                            f.field.setBoolean(f.cfg, f.old);
-                            save(f.cfg);
+                            f.field.setBoolean(cur(f), f.old);
+                            save(cur(f));
                             continue;
                         }
                         Method pm = Mod.cls("gui.CardReset").getDeclaredMethod("pending", Path.class);
@@ -315,9 +320,9 @@ final class CardResetCases {
                         java.nio.file.Files.copy(live, pend, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                         // the window: live file gone and the defaults saved, the game dies here
                         java.nio.file.Files.delete(live);
-                        f.field.setBoolean(f.cfg, f.old);
-                        save(f.cfg);
-                        if (f.field.getBoolean(f.cfg) != f.old) {
+                        f.field.setBoolean(cur(f), f.old);
+                        save(cur(f));
+                        if (f.field.getBoolean(cur(f)) != f.old) {
                             return "setup failed";
                         }
                         Mod.staticCall(RESET, "scan", MenuACases.leaves());
@@ -327,7 +332,7 @@ final class CardResetCases {
                         if (java.nio.file.Files.exists(pend)) {
                             return MenuACases.name(tab) + ": pending copy not consumed";
                         }
-                        if (f.field.getBoolean(f.cfg) == f.old) {
+                        if (f.field.getBoolean(cur(f)) == f.old) {
                             return MenuACases.name(tab) + ": the pending file was not restored into the config";
                         }
                         return null;
