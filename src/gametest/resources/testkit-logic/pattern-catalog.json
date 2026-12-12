@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-12T16:05:06",
- "modSource": "lane-proxy-screen-1212",
- "modGitSha": "867aeba28edc0272c7db774e68f718e2f6428d95",
+ "generatedAt": "2026-12-12T16:18:23",
+ "modSource": "lane-ac-doorapproach-1212",
+ "modGitSha": "da7ee63fadd589516420daebc514ea27cba1896c",
  "modSourceDirty": false,
  "count": 1031,
  "byKind": {
