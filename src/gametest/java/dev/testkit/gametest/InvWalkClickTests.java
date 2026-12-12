@@ -67,6 +67,7 @@ public class InvWalkClickTests implements FabricClientGameTest {
                 clickRow(ctx, server, hx, rows, "same tick CLICK", SameTick.Act.CLICK, null);
                 clickRow(ctx, server, hx, rows, "number-key swap click", null, "SWAP");
                 escapeRow(ctx, server, hx, rows);
+                starRow(ctx, server, hx, rows);
             } finally {
                 WireCapture.stop();
                 WireCapture.describe = null;
@@ -77,6 +78,7 @@ public class InvWalkClickTests implements FabricClientGameTest {
                 try (Hx hx = Hx.connect()) {
                     hx.call("menu.mainClose", "on", false);
                     hx.call("menu.onUse", "id", "SKYBLOCK_MENU", "menu", null);
+                    hx.call("menu.onInvClick", "id", "SKYBLOCK_MENU", "menu", null);
                 }
                 tearDown(ctx, gate);
             }
@@ -164,6 +166,39 @@ public class InvWalkClickTests implements FabricClientGameTest {
         rows.end("Escape while sprinting", opened && shut && reshown == 0 && w.closes == 1 && w.uses == 0, String.format(
                 Locale.ROOT, "opened %s, server closed %s, screen back %d tick(s); wire %s [%s]", opened, shut, reshown, w,
                 w.order), null);
+    }
+
+    /**
+     * Sprinting in his own inventory, he clicks his star: main opens the SkyBlock Menu at once (12-12 13:06:04 in his log), and
+     * the close of container 0 the mod adds after inventory clicks then shut it on the server.
+     */
+    private static void starRow(ClientGameTestContext ctx, TestServer server, Hx hx, Rows rows) {
+        rows.begin();
+        hx.call("menu.onInvClick", "id", "SKYBLOCK_MENU", "menu", JsonParser.parseString(SBM).getAsJsonObject());
+        runUp(ctx, server);
+        ctx.runOnClient(mc -> McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+        ctx.waitTicks(3);
+        wireStart();
+        ctx.runOnClient(mc -> mc.gameMode.handleContainerInput(0, 36 + STAR_SLOT, 0, ContainerInput.PICKUP, mc.player));
+        int t = 0;
+        while (t < 20 && !titleUp(ctx)) {
+            ctx.waitTicks(1);
+            t++;
+        }
+        ctx.waitTicks(3);
+        boolean up = titleUp(ctx);
+        int serverId = hx.call("menu.current").getAsJsonObject().get("containerId").getAsInt();
+        Wire w = Wire.read();
+        stop(ctx);
+        hx.call("menu.onInvClick", "id", "SKYBLOCK_MENU", "menu", null);
+        rows.end("star click in his inventory while sprinting", up && serverId != 0 && w.closes == 0 && w.clicks == 1,
+                String.format(Locale.ROOT, "menu up after %d tick(s): %s, server container %d; wire %s [%s]", t, up, serverId, w,
+                        w.order), null);
+    }
+
+    private static boolean titleUp(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> McCompat.screen(mc) instanceof AbstractContainerScreen<?> s
+                && s.getMenu().containerId != 0 && "SkyBlock Menu".equals(s.getTitle().getString()));
     }
 
     // ========================================================================================================== helpers
