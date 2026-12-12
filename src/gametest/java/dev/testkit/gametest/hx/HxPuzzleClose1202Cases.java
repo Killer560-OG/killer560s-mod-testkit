@@ -17,7 +17,7 @@ import java.util.Locale;
  * the puzzle's own click and close ({@code ownClickForTest}, ticked at START where the autos run) on a real chest on the Grim
  * server (default and experimental), with his action in the close's tick: 1202-same-{maze,boulder}close-use / -swap /
  * -attack / -tp (a server tick carries the close AND his packet; attack: his attacks start the tick after the click, as the
- * puzzle yields to them; tp: his accepts start once the click is out) / -twice (a second click is held past the close's tick
+ * puzzle yields to them; tp: one teleport once the click is out, its answer held and let in at the head of the close's tick) / -twice (a second click is held past the close's tick
  * and goes out once the screen settles; a click container action is not tested: the close is sent in the tick the window
  * arrives, so no screen is open for his click to land on), and the window he opens himself is never closed:
  * 1202-{maze,boulder}close-his-window / -his-same / -his-after1 / -after3 / -after5 / -his-locked. Cheat jar only.
@@ -32,6 +32,11 @@ final class HxPuzzleClose1202Cases {
     private static volatile boolean driving;
     private static volatile boolean again;
     private static volatile boolean tpAct;
+    /** tp: a teleport answer is being held for the close's tick; ticks waited for it. */
+    private static volatile boolean tpGate;
+    private static volatile int tpWait;
+    private static volatile boolean sawOpen;
+    private static volatile dev.testkit.gametest.TestServer tpServer;
     private static volatile int hisDelay = -1;
     /** The mod's secret click is retried every tick until it goes out (the first try may only turn the body, as in the real flow). */
     private static volatile boolean pendingClick;
@@ -109,12 +114,42 @@ final class HxPuzzleClose1202Cases {
                     pendingClick = false;
                     clickSent = true;
                     clickTick = tickNo;
+                    if (tpAct && tpServer != null) {
+                        // Not before the click: the mod rightly holds a block click a tick after any server position
+                        // (RotationPlace), and GrimAC drops a block click that comes while a teleport is unanswered. One
+                        // teleport once the window is here, its answer held for the close's tick.
+                        tpWait = 0;
+                        tpGate = true;
+                    }
                     if (hisAfter > 0) {
                         hisDelay = hisAfter;
                     }
                 }
                 boolean open = windowOpen(mc);
-                if (Boolean.TRUE.equals(Mod.staticCall(puzzle, "closeTickForTest"))) {
+                // tp: the teleport answer is held and let in at the head of the close's tick, so his accept and the close
+                // share it (the close is not held for a position packet). Up to 12 ticks for the answer to be held.
+                boolean closeNow = true;
+                dev.testkit.gametest.TestServer srv = tpServer;
+                if (tpGate && srv != null) {
+                    if (tpWait == 0) {
+                        // Only once the window is here: a teleport the server sends before it handles the click makes it
+                        // ignore the click (vanilla drops a block use while awaiting the teleport's answer).
+                        if (open) {
+                            tpWait = 1;
+                            dev.testkit.harness.AnswerGate.install();
+                            srv.command("execute as @a at @s run tp @s ~ ~ ~");
+                        }
+                        closeNow = false;
+                    } else if (dev.testkit.harness.AnswerGate.held() > 0 || ++tpWait > 12) {
+                        tpGate = false;
+                        dev.testkit.harness.AnswerGate.releaseNow(mc);
+                        open = windowOpen(mc);
+                        sawOpen |= open; // let in with the answer, it may open and close inside this tick
+                    } else {
+                        closeNow = false;
+                    }
+                }
+                if (closeNow && Boolean.TRUE.equals(Mod.staticCall(puzzle, "closeTickForTest"))) {
                     modCloses++;
                 }
                 if (hisDelay == 1) {
@@ -174,7 +209,7 @@ final class HxPuzzleClose1202Cases {
                     WIRE.add(new int[]{kind, tickNo});
                 }
                 String n = p.getClass().getSimpleName();
-                if (kind != 0 || n.contains("Attack") || n.contains("Punch") || n.contains("Swing") || n.contains("Interact")) {
+                if (kind != 0 || n.contains("AcceptTeleport") || n.contains("Attack") || n.contains("Punch") || n.contains("Swing") || n.contains("Interact")) {
                     TRACE.add(tickNo + ":" + (kind == 1 ? "close" : kind == 2 ? "useOn" : n.replace("Serverbound", "").replace("Packet", "")));
                 }
             };
@@ -199,7 +234,16 @@ final class HxPuzzleClose1202Cases {
 
     private static void setup(Session c, boolean sticks) {
         HxStray1125Cases.area(c);
-        HxStray1125Cases.standAt(c, HxStray1125Cases.XA, HxStray1125Cases.Y, HxStray1125Cases.ZA);
+        // A teleport onto a floor the client has not loaded yet drops him through it (he fell 70 blocks and the
+        // chest was out of reach in 1 of 3 runs): stand again until he is on the ground there.
+        for (int i = 0; i < 4; i++) {
+            HxStray1125Cases.standAt(c, HxStray1125Cases.XA, HxStray1125Cases.Y, HxStray1125Cases.ZA);
+            if (c.onClient(mc -> mc.player.onGround() && mc.player.position().distanceTo(new net.minecraft.world.phys.Vec3(
+                    HxStray1125Cases.XA, HxStray1125Cases.Y, HxStray1125Cases.ZA)) < 0.6)) {
+                break;
+            }
+            c.note("not on the ground at the test spot after the teleport; standing again");
+        }
         if (sticks) {
             c.hx().give(4, "minecraft:stick");
             c.hx().give(5, "minecraft:stick");
@@ -216,20 +260,33 @@ final class HxPuzzleClose1202Cases {
                 .getBlock() instanceof net.minecraft.world.level.block.ChestBlock, 100);
     }
 
-    /** The mod's secret click on the chest, then up to 60 ticks of its close; true when the window opened and shut again. */
+    /** The mod's secret click on the chest, then up to 80 ticks of its close; true when the window opened and shut again. */
     private static boolean clickAndClose(Session c, boolean[] opened) {
         pendingClick = true;
         driving = true;
-        for (int t = 0; t < 60; t++) {
-            if (tpAct) {
-                c.server().command("execute as @a at @s run tp @s ~ ~ ~"); // a teleport accept in the close's ticks
-            }
+        tpServer = tpAct ? c.server() : null;
+        sawOpen = false;
+        for (int t = 0; t < 80; t++) {
             c.ctx().waitTick();
             boolean open = c.onClient(HxPuzzleClose1202Cases::windowOpen);
-            opened[0] |= open;
+            opened[0] |= open || sawOpen;
+            if (t == 40 && clickSent && !opened[0] && !pendingClick) {
+                // The session's first chest click is now and then answered with no window (1 in 4 runs, no teleport or
+                // Grim line near it): click once more; the close under test needs a window.
+                c.note("the server opened no window for the click in 40 ticks; clicked again");
+                pendingClick = true;
+            }
             if (opened[0] && !open && !again) {
                 break;
             }
+        }
+        if (tpServer != null) {
+            tpServer = null;
+            c.onClient(mc -> {
+                tpGate = false;
+                dev.testkit.harness.AnswerGate.remove();
+                return null;
+            });
         }
         c.ctx().waitTicks(3);
         return opened[0] && !c.onClient(HxPuzzleClose1202Cases::windowOpen);
@@ -334,6 +391,13 @@ final class HxPuzzleClose1202Cases {
             pendingClick = false;
             again = false;
             tpAct = false;
+            if (tpGate) {
+                tpGate = false;
+                c.onClient(mc -> {
+                    dev.testkit.harness.AnswerGate.remove();
+                    return null;
+                });
+            }
             secondPending = false;
             clickSent = false;
             SameTick s2 = st;
