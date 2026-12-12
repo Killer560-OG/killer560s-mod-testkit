@@ -121,6 +121,8 @@ final class TickLogCases {
             String quiz = lines.stream().filter(l -> l.contains("Quiz next line TRUE")).findFirst().orElse("");
             c.check("Quiz next line predicted in 40, came at 38: reads -2", quiz.contains(": -2 server ticks,"), quiz);
             c.check("Quiz prediction logged", lines.stream().anyMatch(l -> l.contains("Quiz next line predicted in 40 ticks")));
+            // fileForTest waits 3 s; the writer thread is shared with store saves that can hold a file lock for 10 s.
+            Mod.staticCall("shared.SharedWriter", "drain", Long.valueOf(30_000L));
             Path file = (Path) Mod.staticCall(AUDIT, "fileForTest");
             String text = file == null ? "" : Files.readString(file);
             c.check("lines written to killer560-ticklog/", file != null
