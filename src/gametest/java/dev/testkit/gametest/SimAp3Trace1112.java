@@ -1245,6 +1245,9 @@ final class SimAp3Trace1112 {
                 Object cfg = ModUnderTest.config(Ap3RuntimeTests.CONFIG);
                 ModUnderTest.set(cfg, "setStrafe45", strafe);
                 ModUnderTest.set(cfg, "setEnabled", false); // on only after the tp: the boss start sits on the start node
+                // talismanB-1211: route job options "autostep 1" / "gravity 1" wear the sim talismans (set every job, so none leaks)
+                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimLoadout", "setAutostep", new Class<?>[]{boolean.class}, new Object[]{"1".equals(opt(p, "autostep", "0"))});
+                ModUnderTest.staticCall("com.killer560.hub.roomsim.SimLoadout", "setGravity", new Class<?>[]{boolean.class}, new Object[]{"1".equals(opt(p, "gravity", "0"))});
                 ModUnderTest.staticCall(Ap3RuntimeTests.FEATURE, "setForceDungeon", new Class<?>[]{boolean.class}, new Object[]{false});
                 Object cu = ModUnderTest.staticCall("com.killer560.hub.cheatutils.CheatUtilsConfig", "getInstance");
                 ModUnderTest.call(cu, "setAuraBossLevers", new Class<?>[]{boolean.class}, new Object[]{true});
@@ -1319,7 +1322,8 @@ final class SimAp3Trace1112 {
             return l;
         });
         List<String> out = new ArrayList<>();
-        out.add("# route " + name + " strafe " + strafe + " picks " + pickList.size() + " solid " + live.size());
+        out.add("# route " + name + " strafe " + strafe + " picks " + pickList.size() + " solid " + live.size()
+            + String.format(Locale.ROOT, " step %.4f gravity %.4f", ctx.computeOnClient(mc -> (double) mc.player.maxUpStep()), ctx.computeOnClient(mc -> mc.player.getGravity())));
         long mark = LogTap.mark();
         if (spot) {
             boolean stands = ctx.computeOnClient(mc -> mc.player.onGround()
