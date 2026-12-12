@@ -29,16 +29,17 @@ final class HxQolVisuals1211Cases {
         c.server().command("execute as " + self(c) + " at " + self(c) + " run " + cmd);
     }
 
-    /** Every setting is saved to disk and read back by a fresh load; the off state is the default. */
+    /** Every setting is saved to disk and read back by a fresh load (which replaces the singleton, so it is reset by hand). */
     private static void persist(Session c) throws Exception {
         String[] bools = {"Enabled", "HideExplosions", "HidePotionSwirls", "HideFireworks", "HideGlyphs", "HideSplashes",
                 "NoDamageTilt", "NoUnderwaterTint", "SeeOutOfBlocks"};
-        try (Settings set = new Settings(c)) {
-            for (String b : bools) {
-                set.with(CFG, b, true);
-            }
-            set.with(CFG, "NameTagRange", 20).with(CFG, "ArmorStandRange", 30);
+        try {
             c.ctx().runOnClient(mc -> {
+                for (String b : bools) {
+                    Mod.set(CFG, "set" + b, true);
+                }
+                Mod.set(CFG, "setNameTagRange", 20);
+                Mod.set(CFG, "setArmorStandRange", 30);
                 Mod.call(Mod.cfg(CFG), "save");
                 Mod.staticCall(CFG, "load");
             });
@@ -55,18 +56,33 @@ final class HxQolVisuals1211Cases {
             c.check((Integer) c.onClient(mc -> Mod.get(CFG, "getNameTagRange")) == 4, "a range under 4 must clamp to 4");
             c.check((Integer) c.onClient(mc -> Mod.get(CFG, "getArmorStandRange")) == NONE, "no limit must stay no limit");
         } finally {
-            c.ctx().runOnClient(mc -> Mod.call(Mod.cfg(CFG), "save"));
+            c.ctx().runOnClient(mc -> {
+                for (String b : bools) {
+                    Mod.set(CFG, "set" + b, false);
+                }
+                Mod.set(CFG, "setNameTagRange", NONE);
+                Mod.call(Mod.cfg(CFG), "save");
+            });
         }
+    }
+
+    /** Summons {@code type} with {@code nbt} 10 blocks in front of the player, level with his feet. */
+    private static void summon(Session c, String type, String nbt) {
+        double[] at = c.onClient(mc -> {
+            double yaw = Math.toRadians(mc.player.getYRot());
+            return new double[] {mc.player.getX() - Math.sin(yaw) * 10, mc.player.getY(), mc.player.getZ() + Math.cos(yaw) * 10};
+        });
+        c.server().command(String.format(java.util.Locale.ROOT, "summon %s %.2f %.2f %.2f %s", type, at[0], at[1], at[2], nbt));
     }
 
     /** A named husk and an armor stand 10 blocks ahead: culled with a 4 block range, untouched with 64 and with the switch off. */
     private static void ranges(Session c) throws Exception {
-        String tag = "{NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"qolt\"],CustomName:'\"Qol Husk\"',CustomNameVisible:1b}";
-        String stand = "{NoGravity:1b,Tags:[\"qolt\"],CustomName:'\"Qol Stand\"',CustomNameVisible:1b}";
+        String tag = "{NoAI:1b,Silent:1b,Tags:[\"qolt\"],CustomName:\"Qol Husk\",CustomNameVisible:1b}";
+        String stand = "{NoGravity:1b,Tags:[\"qolt\"],CustomName:\"Qol Stand\",CustomNameVisible:1b}";
         run(c, "kill @e[tag=qolt]");
         try (Settings set = new Settings(c).with(CFG, "NameTagRange", NONE).with(CFG, "ArmorStandRange", NONE)) {
-            run(c, "positioned ^ ^ ^10 run summon husk ~ ~ ~ " + tag);
-            run(c, "positioned ^ ^ ^10 run summon armor_stand ~ ~ ~ " + stand);
+            summon(c, "husk", tag);
+            summon(c, "armor_stand", stand);
             c.ctx().waitTicks(20);
             set.with(CFG, "Enabled", true).with(CFG, "NameTagRange", 64).with(CFG, "ArmorStandRange", 64);
             long n0 = count(c, "namesCulled"), s0 = count(c, "standsCulled");
@@ -136,13 +152,16 @@ final class HxQolVisuals1211Cases {
             run(c, "fill ~-1 ~ ~-1 ~1 ~3 ~1 air");
             c.ctx().waitTicks(10);
 
-            run(c, "setblock ~ ~1 ~ stone");
-            c.ctx().waitTicks(10);
+            run(c, "fill ~-1 ~ ~-1 ~1 ~3 ~1 stone");
+            c.ctx().waitTicks(5);
+            c.note("player " + c.onClient(mc -> mc.player.getY() + " eye " + mc.player.getEyeY() + " noPhysics " + mc.player.noPhysics
+                    + " block at eye " + mc.level.getBlockState(net.minecraft.core.BlockPos.containing(mc.player.getEyePosition())).getBlock()
+                    + " mode " + mc.gameMode.getPlayerMode()));
             long b0 = count(c, "wallsCanceled");
-            c.ctx().waitTicks(10);
+            c.ctx().waitTicks(5);
             c.check(count(c, "wallsCanceled") == b0, "the in-block overlay was canceled with its switch off");
             set.with(CFG, "SeeOutOfBlocks", true);
-            c.ctx().waitTicks(10);
+            c.ctx().waitTicks(6);
             c.check(count(c, "wallsCanceled") > b0, "the in-block overlay was not canceled with its switch on");
         } finally {
             run(c, "fill ~-1 ~ ~-1 ~1 ~3 ~1 air");
