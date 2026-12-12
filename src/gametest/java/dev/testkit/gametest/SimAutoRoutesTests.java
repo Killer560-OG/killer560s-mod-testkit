@@ -13184,10 +13184,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 int[] t = (int[]) dev.testkit.gametest.mod.Mod.field(ac, "tripSeen");
                 java.util.Arrays.fill(t, 5);
                 dev.testkit.gametest.mod.Mod.setField(ac, "paceSeen", 5);
-                ModUnderTest.staticCall(ac, "forgetPaceIfNewRun");
+                ModUnderTest.staticCall(ac, "forgetPaceIfNewRun", new Class<?>[]{}, new Object[]{});
                 int sameRun = t[1] + (Integer) dev.testkit.gametest.mod.Mod.field(ac, "paceSeen");
                 dev.testkit.gametest.mod.Mod.setField(ac, "paceRun", (Integer) dev.testkit.gametest.mod.Mod.field(ac, "paceRun") - 1);
-                ModUnderTest.staticCall(ac, "forgetPaceIfNewRun");
+                ModUnderTest.staticCall(ac, "forgetPaceIfNewRun", new Class<?>[]{}, new Object[]{});
                 return new int[]{sameRun, t[1] + (Integer) dev.testkit.gametest.mod.Mod.field(ac, "paceSeen")};
             });
             println("acquiet: learned trips after a second start in the same run " + seen[0] + ", after a new run " + seen[1]);
