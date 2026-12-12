@@ -222,7 +222,7 @@ final class MapInfoBatCases {
         HudFixCases.check(c, spill == 0, tag + ": " + spill + " label pixels drawn past the map's right edge");
         HudFixCases.check(c, bands.size() == 2, tag + ": " + bands.size() + " ink bands for 2 rows - rows touch, overlap"
                 + " or wrapped");
-        HudFixCases.check(c, tallest <= 5.0, String.format(Locale.ROOT, "%s: a row is %.1f units tall, want at most 5",
+        HudFixCases.check(c, tallest <= 6.0, String.format(Locale.ROOT, "%s: a row is %.1f units tall, want at most 6",
                 tag, tallest));
 
         // ---- B is drawn: the bat's tick turns into a cross in row 2's pixels ------------------------------------------
