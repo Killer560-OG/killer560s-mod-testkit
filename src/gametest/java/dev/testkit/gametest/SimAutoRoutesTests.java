@@ -13145,6 +13145,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * next dungeon run's first start.
          */
         static void imFailQuietUnderAutoClear(ClientGameTestContext ctx) {
+            if (!Ap3Crystal1109Cases.cheatBuild()) { // Auto Clear does not run on a legit jar
+                caseSkip = "Auto Clear is cheat-only (legit jar)";
+                return;
+            }
             String hooks = "com.killer560.hub.autoclear.ClearHooks";
             String ac = "com.killer560.hub.autoclear.AutoClearFeature";
             Object busy0 = dev.testkit.gametest.mod.Mod.field(hooks, "clearBusy");
