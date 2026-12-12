@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-12T15:03:21",
- "modSource": "lane-puzzlefix2-1212b",
- "modGitSha": "32838ab7fa6766ac9cb5f9d26922a51260810250",
+ "generatedAt": "2026-12-12T15:30:20",
+ "modSource": "lane-answers-autoupdate-1212",
+ "modGitSha": "e3a2818451ebc9c79463041eeb5287647d7cfe7d",
  "modSourceDirty": false,
  "count": 1030,
  "byKind": {
