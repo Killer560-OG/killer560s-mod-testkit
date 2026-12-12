@@ -239,6 +239,11 @@ final class MenuACases {
                     if (!shown.isEmpty() && shown.get(shown.size() - 1).startsWith("Toggle Keybind:")) {
                         shown.remove(shown.size() - 1);
                     }
+                    // A feature that is off shows the red OFF banner and its Turn on button where the tab builds its switch row.
+                    if (shown.size() > 1 && shown.get(0).startsWith("OFF: these settings do nothing") && !built.isEmpty()) {
+                        shown.subList(0, 2).clear();
+                        built.remove(0);
+                    }
                     if (!new java.util.HashSet<>(shown).equals(new java.util.HashSet<>(built))) {
                         return id + ": the drawer shows " + shown + " but the tab builds " + built;
                     }
