@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-12T00:00:59",
- "modSource": "lane-tradetotal-1211",
- "modGitSha": "dd3961592000d14ddc2576d0d85e001f8353a231",
+ "generatedAt": "2026-12-12T02:09:49",
+ "modSource": "lane-talismanB-1211",
+ "modGitSha": "d1d34825bab1ef4a58c6eb5d3a86d5623c22d5b8",
  "modSourceDirty": false,
  "count": 1030,
  "byKind": {
