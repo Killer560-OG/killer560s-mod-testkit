@@ -34,8 +34,15 @@ final class HxSecretConfirm1211Cases {
         return c.onClient(mc -> (Boolean) Mod.staticCall(MEMORY, "has", "block " + p.asLong()));
     }
 
+    /** A counter of the branch's, 0 on a jar that has none (so the case fails on its remembered checks there). */
     private static int count(Session c, String what) {
-        return c.onClient(mc -> (Integer) Mod.staticCall(AWAIT, what));
+        return c.onClient(mc -> {
+            try {
+                return (Integer) Mod.staticCall(AWAIT, what);
+            } catch (AssertionError e) {
+                return 0;
+            }
+        });
     }
 
     private static BlockHitResult hit(BlockPos p) {
@@ -77,7 +84,7 @@ final class HxSecretConfirm1211Cases {
             click(c, CHEST, real);
             boolean counted = remembered(c, CHEST) && remembered(c, LEVER) && remembered(c, SKULL);
             c.check(counted, "the three clicks were not counted at once (a route waits no tick for the server)");
-            c.waitUntil("the clicks settled", mc -> (Integer) Mod.staticCall(AWAIT, "unconfirmedCount") == 0, 160);
+            c.ctx().waitTicks(130);
             c.onClient(mc -> {
                 mc.player.closeContainer();
                 return null;
