@@ -39,6 +39,8 @@ final class Align12Cases {
     }
 
     static final int TRIALS = Integer.getInteger("align12.trials", 10);
+    /** 1212-align12-sprint-echo: once a trial, sprint is turned off after a tick of the align. */
+    private static boolean echo;
 
     static void register(Session s) {
         s.test("1110-align12-sprint-400", c -> run(c, 0.4, true, false, 1));
@@ -53,6 +55,16 @@ final class Align12Cases {
             s.test("1110-align12-same-" + a.name().toLowerCase(Locale.ROOT), c -> run(c, 0.5, true, false, 10 + a.ordinal(), a, false));
         }
         s.test("1110-align12-same-again", c -> run(c, 0.5, true, false, 20, null, true));
+        // The server's late copy of his flags turns sprint off between two ticks of the plan (it did, 2 runs of 25, on the
+        // echo of the align's own sneak): the plan must go on, not hand over to the regular align.
+        s.test("1212-align12-sprint-echo", c -> {
+            echo = true;
+            try {
+                run(c, 0.5, true, false, 2);
+            } finally {
+                echo = false;
+            }
+        });
         // The approach-tick steer (killer560 2026-11-10: only while AP3 drives, else only on a tick with no input from him):
         // carried in by a RUN node (must steer), and walking in himself while his look moves every tick (must not steer).
         s.test("1110-align12-ap3run", c -> run(c, 0.5, true, false, 30, null, false, Mode.DRIVEN));
@@ -91,7 +103,7 @@ final class Align12Cases {
         double y = FLOOR + 1;
         Random rnd = new Random(1110L * 31 + seed);
         int[] hist = new int[12];
-        int planned = 0, fellBack = 0, steered = 0, late = 0;
+        int planned = 0, fellBack = 0, steered = 0, late = 0, echoes = 0;
         List<String> fails = new ArrayList<>();
         boolean same = act != null || again;
         // near starts are still speeding up and the mouse case may not steer by rule: both may take 2-3 ticks
@@ -168,6 +180,7 @@ final class Align12Cases {
                 boolean held = !mode.driven();
                 Object runNodeType = mode.driven() ? "RUN" : null;
                 int armed = -1;
+                boolean echoed = false;
                 for (int i = 0; i < 120; i++) {
                     if (act == SameTick.Act.TP && !held && i % 2 == 0) {
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
@@ -187,6 +200,14 @@ final class Align12Cases {
                     }
                     ctx.waitTick();
                     double[] r = sample(ctx, runNodeType);
+                    if (echo && !echoed && r[4] == 1 && onClient(ctx, mc -> mc.player.isSprinting())) {
+                        echoed = true;
+                        echoes++;
+                        onClient(ctx, mc -> {
+                            mc.player.setSprinting(false);
+                            return null;
+                        });
+                    }
                     tr.add(r);
                     if (held && r[4] == 1) {
                         held = false;
@@ -290,6 +311,11 @@ final class Align12Cases {
         if (again) {
             c.note("armed again mid-align " + rearmed + " time(s)");
             c.check(rearmed > 0, "the align was never armed a second time");
+        }
+        if (echo) {
+            c.note("sprint turned off under the plan " + echoes + " time(s), handed over " + fellBack);
+            c.check(echoes > 0, "sprint was never turned off under a plan - nothing tested");
+            c.check(fellBack == 0, "the plan handed over to the regular align " + fellBack + " time(s)");
         }
         if (planned == 0) {
             throw new AssertionError("no tick-exact plan in any trial - the feature never acted");
