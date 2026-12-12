@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T21:23:32",
- "modSource": "lane-shareextra-mod-1211",
- "modGitSha": "d81fdc2646f56c30e829f2b4fd27a1f5d072a646",
+ "generatedAt": "2026-12-12T00:00:59",
+ "modSource": "lane-tradetotal-1211",
+ "modGitSha": "dd3961592000d14ddc2576d0d85e001f8353a231",
  "modSourceDirty": false,
- "count": 1028,
+ "count": 1030,
  "byKind": {
   "dynamic": 12,
   "element": 63,
-  "field": 907,
+  "field": 909,
   "local": 46
  },
  "unresolved": 168,
@@ -2520,6 +2520,30 @@
    "flags": null,
    "kind": "field",
    "expr": "\"Held Coins:\\\\s*([\\\\d,]{1,15}(?:\\\\.\\\\d+)?)\""
+  },
+  {
+   "id": "chestvalue.TradeTotal#TITLE",
+   "cls": "chestvalue.TradeTotal",
+   "field": "TITLE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/chestvalue/TradeTotal.java",
+   "line": 43,
+   "regex": "You\\s+\\w+",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"You\\\\s+\\\\w+\""
+  },
+  {
+   "id": "chestvalue.TradeTotal#COINS",
+   "cls": "chestvalue.TradeTotal",
+   "field": "COINS",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/chestvalue/TradeTotal.java",
+   "line": 44,
+   "regex": "(\\d[\\d,]*(?:\\.\\d+)?)\\s*([kKmMbB])?",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"(\\\\d[\\\\d,]*(?:\\\\.\\\\d+)?)\\\\s*([kKmMbB])?\""
   },
   {
    "id": "chocolatefactory.ChocolateFactoryMenu#CPS",
