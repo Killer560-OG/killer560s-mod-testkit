@@ -70,7 +70,7 @@ final class BeaconColorCases {
             try {
                 Object tab = Mod.cls("gui.tab.BeaconReadyAlertTab").getConstructor().newInstance();
                 for (Object w : (List<?>) Mod.call(tab, "buildWidgets", 0, 0, 360, (Runnable) () -> { })) {
-                    out.add((String) Mod.call(Mod.call(w, "getMessage"), "getString"));
+                    out.add(((net.minecraft.client.gui.components.AbstractWidget) w).getMessage().getString());
                 }
             } catch (ReflectiveOperationException e) {
                 out.add("ERROR " + e);

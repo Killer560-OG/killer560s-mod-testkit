@@ -187,11 +187,11 @@ final class BreakerDisplayCases {
         }
     }
 
-    /** Precise Outline: a picked fence is drawn as its own shape (many edges), not the full box; off draws no shape. */
+    /** Precise Outline: picked stairs are drawn as its own shape (many edges), not the full box; off draws no shape. */
     private static void preciseOutline(UiCase c, BlockPos a, Object cfg) throws Exception {
         if (!Mod.has("util.BlockOutline")) return;
-        server(c, level -> level.setBlockAndUpdate(a, Blocks.OAK_FENCE.defaultBlockState()));
-        c.ctx().waitFor(mc -> mc.level.getBlockState(a).is(Blocks.OAK_FENCE), 200);
+        server(c, level -> level.setBlockAndUpdate(a, Blocks.OAK_STAIRS.defaultBlockState()));
+        c.ctx().waitFor(mc -> mc.level.getBlockState(a).is(Blocks.OAK_STAIRS), 200);
         try {
             int before = c.onClient(mc -> (Integer) Mod.staticCall("util.BlockOutline", "draws"));
             shot(c, "precise-off", List.of(a), "HIGHLIGHT", "OUTLINE");
@@ -208,7 +208,7 @@ final class BreakerDisplayCases {
                 }
             }
             int edges = c.onClient(mc -> ((float[]) Mod.staticCall("util.BlockOutline", "lastDrawnEdges")).length / 6);
-            if (edges <= 12) c.problem("the fence's outline has " + edges + " edges - that is a plain box");
+            if (edges <= 12) c.problem("the stairs' outline has " + edges + " edges - that is a plain box");
         } finally {
             c.onClient(mc -> Mod.call(cfg, "setBreakerAuraPrecise", false));
             server(c, level -> level.setBlockAndUpdate(a, Blocks.STONE.defaultBlockState()));
