@@ -619,6 +619,66 @@ final class TrajectoryCases {
         }
     }
 
+    /** 1209: a held Snowball/Egg draws one THROWN arc (pearl flight) only with Thrown Items on; its points match a hand
+     *  computed flight; the default arc color follows the menu theme. */
+    @SuppressWarnings("unchecked")
+    static void thrown(UiCase c) {
+        if (!Mod.has("trajectories.TrajectoriesFeature") || !Mod.has("trajectories.Shortbows")) {
+            c.skipCase("no trajectories package");
+        }
+        try {
+            if (!Mod.has("trajectories.TrajectoriesConfig")
+                    || !Boolean.TRUE.equals(c.onClient(mc -> hasMethod(Mod.cfg(CFG), "isShowThrown")))) {
+                c.problem("this jar has no Thrown Items setting");
+                return;
+            }
+            scene(c, -10f);
+            hold(c, new ItemStack(Items.SNOWBALL, 16));
+            Object cfg = Mod.cfg(CFG);
+            c.check(Boolean.FALSE.equals(Mod.call(cfg, "isShowThrown")), "Thrown Items must default OFF");
+            enabled(c, true);
+            Drawn off = drawn(c);
+            c.check(off.arcs == 0 && "NONE".equals(off.kind), "Thrown Items OFF still drew " + off.describe());
+            c.onClient(mc -> Mod.call(cfg, "setShowThrown", true));
+            Drawn on = drawn(c);
+            c.note("snowball: " + on.describe());
+            c.check("THROWN".equals(on.kind) && on.arcs == 1, "a held snowball drew " + on.describe());
+            List<Vec3> pts = c.onClient(mc -> ((List<List<Vec3>>) Mod.staticCall(FEATURE, "lastArcs")).get(0));
+            double yaw = Math.toRadians(-30 - 180.0), pit = Math.toRadians(10);
+            double h = -Math.cos(pit);
+            Vec3 m = new Vec3(Math.sin(yaw) * h, Math.sin(pit), Math.cos(yaw) * h).scale(1.5);
+            Vec3 pos = pts.get(0);
+            int checked = 0;
+            for (int i = 1; i < pts.size() - 1 && i < 20; i++) {
+                pos = pos.add(m);
+                m = new Vec3(m.x * 0.99, m.y * 0.99 - 0.03, m.z * 0.99);
+                c.check(pos.distanceTo(pts.get(i)) < 0.01, "point " + i + " is " + pts.get(i) + ", hand computed " + pos);
+                checked++;
+            }
+            c.check(checked >= 5, "only " + checked + " points compared");
+            hold(c, new ItemStack(Items.EGG, 16));
+            Drawn egg = drawn(c);
+            c.check("THROWN".equals(egg.kind) && egg.arcs == 1, "a held egg drew " + egg.describe());
+            int themed = c.onClient(mc -> ((Number) Mod.staticCall(CFG, "themeColor")).intValue());
+            int eff = c.onClient(mc -> ((Number) Mod.call(cfg, "effectiveColor")).intValue());
+            c.check((themed | 0xFF000000) == themed && eff == themed, "default arc color " + Integer.toHexString(eff)
+                    + " is not the theme's " + Integer.toHexString(themed));
+            c.onClient(mc -> Mod.call(cfg, "setShowThrown", false));
+            Drawn gone = drawn(c);
+            c.check(gone.arcs == 0, "Thrown Items switched off still drew " + gone.describe());
+        } finally {
+            c.onClient(mc -> Mod.call(Mod.cfg(CFG), "setShowThrown", false));
+            restore(c);
+        }
+    }
+
+    private static boolean hasMethod(Object o, String name) {
+        for (var m : o.getClass().getMethods()) {
+            if (m.getName().equals(name)) return true;
+        }
+        return false;
+    }
+
     /** 1208: an entity in the path ends the arc at its box (a pig 3 blocks out at eye level). */
     static void entityStop(UiCase c) {
         if (!Mod.has("trajectories.TrajectoriesFeature")) {
