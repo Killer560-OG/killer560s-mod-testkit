@@ -137,7 +137,7 @@ final class Doc1101EtherPosCases {
         });
         c.check(r[0] > 100, "the sweep lands on the floor: plain landings " + r[0]);
         c.check(r[3] == 0 && r[1] > 0, "a steady landing is always the hovering eye's block too: disagreeing " + r[3] + ", steady " + r[1]);
-        c.check(r[2] > 0 \&\& r[2] < r[0],
+        c.check(r[2] > 0 && r[2] < r[0],
                 "the check acted (plain landings split across a block edge and refused): split " + r[2] + " of " + r[0]);
     }
 
