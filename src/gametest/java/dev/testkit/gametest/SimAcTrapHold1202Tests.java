@@ -135,9 +135,26 @@ public class SimAcTrapHold1202Tests implements FabricClientGameTest {
                         new Object[]{mc, drawn});
                 return;
             }
+            // Old Trap pinned (a random F7 drew New Trap about half the time, and only Old Trap held: its floor lies below the doors).
             Object floor = ModUnderTest.enumValue(FLOOR_GEN + "$Floor", "F7");
-            ModUnderTest.staticCall(FLOOR_GEN, "generate", new Class<?>[]{Minecraft.class, floor.getClass(), int.class,
-                    int.class}, new Object[]{mc, floor, 3, 4});
+            String code = null;
+            for (int cell : new int[]{0, 5, 30, 35, 2, 33, 12, 17}) {
+                Object planned = ModUnderTest.staticCall(FLOOR_GEN, "plan", new Class<?>[]{floor.getClass(), int.class, int.class,
+                        Map.class}, new Object[]{floor, 3, 4, Map.of(cell, "Old Trap")});
+                if (planned != null && String.valueOf(ModUnderTest.call(planned, "keptPins", new Class<?>[0], new Object[0])).contains("Old Trap")) {
+                    code = (String) ModUnderTest.call(planned, "code", new Class<?>[0], new Object[0]);
+                    break;
+                }
+            }
+            if (code == null) {
+                throw new AssertionError("no F7 with Old Trap pinned could be planned");
+            }
+            final String floorCode = code;
+            ModUnderTest.staticCall(SIM_STATE, "setFloorLabel", new Class<?>[]{String.class}, new Object[]{"F7"});
+            java.util.function.Consumer<Minecraft> build = c -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimBuilder",
+                    "build", new Class<?>[]{Minecraft.class, String.class}, new Object[]{c, floorCode});
+            ModUnderTest.staticCall("com.killer560.hub.roomsim.SimWorld", "open", new Class<?>[]{Minecraft.class, String.class,
+                    java.util.function.Consumer.class, String.class}, new Object[]{mc, floorCode, build, "Generating Floor 7"});
         }));
         ctx.waitFor(mc -> mc.level != null, 2400);
         Scenario.awaitSimBuild(ctx, before);
