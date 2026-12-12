@@ -29,6 +29,8 @@ import java.util.regex.Pattern;
  */
 public class SimAcQuiz1117Tests implements FabricClientGameTest {
     private static final String GAP = "1117-sim-acquiz-gap";
+    /** puzzlefix2-1210: a teammate was in the Quiz first, so Quiz First leaves it to them and goes on to the rooms. */
+    private static final String MATE = "1210-sim-acquiz-mate";
     private static final String WAIT = "1117-sim-acquiz-wait";
     /** acquiz2-1118: the same floor under Auto Secret (Auto Clear Rooms on, no routes), his real run's setup. */
     private static final String SECRET = "1118-sim-acquiz-secret";
@@ -117,6 +119,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             return;
         }
         boolean gap = !Scenario.skip(GAP);
+        boolean mate = !Scenario.skip(MATE);
         boolean wait = !Scenario.skip(WAIT);
         boolean secret = !Scenario.skip(SECRET);
         boolean routes = !Scenario.skip(ROUTES);
@@ -131,11 +134,12 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         boolean quizIce = !Scenario.skip(QUIZ_ICE);
         boolean offSpot = !Scenario.skip(OFFSPOT);
         if (!gap && !wait && !secret && !routes && !ret && !retParty && !pinParty && !pinRet && !pocket && !early && !noWait && !batch && !quizIce
-                && !offSpot) {
+                && !offSpot && !mate) {
             return;
         }
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             if (gap) Scenario.skipped(GAP, "Auto Clear is cheat build only");
+            if (mate) Scenario.skipped(MATE, "Auto Clear is cheat build only");
             if (wait) Scenario.skipped(WAIT, "Auto Clear is cheat build only");
             if (secret) Scenario.skipped(SECRET, "Auto Clear is cheat build only");
             if (routes) Scenario.skipped(ROUTES, "Auto Clear is cheat build only");
@@ -158,6 +162,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
         if (SimMapTests.copyRoomsForOthers() < 20) {
             if (gap) Scenario.skipped(GAP, "needs real room captures and room database");
+            if (mate) Scenario.skipped(MATE, "needs real room captures and room database");
             if (wait) Scenario.skipped(WAIT, "needs real room captures and room database");
             if (secret) Scenario.skipped(SECRET, "needs real room captures and room database");
             if (routes) Scenario.skipped(ROUTES, "needs real room captures and room database");
@@ -221,6 +226,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             }
             if (offSpot) {
                 one(ctx, OFFSPOT, true);
+            }
+            if (mate) {
+                one(ctx, MATE, true);
             }
         } finally {
             ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
@@ -484,6 +492,10 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
             }
             return;
         }
+        if (name.equals(MATE)) {
+            mate(ctx, failures);
+            return;
+        }
         if (name.equals(POCKET) || name.equals(NOWAIT) || name.equals(BATCH)) {
             pocket(ctx, name, failures);
             return;
@@ -522,35 +534,9 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 println(name, marked + " mob room(s) with no starred mob marked cleared");
                 ctx.waitTicks(5);
             }
-            // With no mobs no Wither Key drops, so a Quiz behind a wither door is never reached: start inside it (walking in
-            // starts Oruo, as on Hypixel) and let Auto Clear take it from there.
-            int[] area = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimQuizPuzzle",
-                    "oruoArea"));
-            if (area == null) {
-                failures.add("the sim has no Quiz area on this floor");
+            if (!placeInQuiz(ctx, name, failures)) {
                 return;
             }
-            // The Quiz's chunks are far from the spawn and not loaded yet (getBlockState reads air): go there first.
-            SimMobFloorTests.teleport(ctx, (area[0] + area[2]) / 2 + 0.5, -37, (area[1] + area[3]) / 2 + 0.5);
-            ctx.waitTicks(30);
-            java.util.concurrent.atomic.AtomicReference<double[]> found = new java.util.concurrent.atomic.AtomicReference<>();
-            java.util.concurrent.atomic.AtomicBoolean searched = new java.util.concurrent.atomic.AtomicBoolean();
-            for (int tries = 0; tries < 5 && found.get() == null; tries++) {
-                if (tries > 0) {
-                    ctx.waitTicks(40);
-                }
-                searched.set(false);
-                ctx.runOnClient(mc -> standIn(mc, (area[0] + area[2]) / 2, (area[1] + area[3]) / 2, found, searched));
-                ctx.waitFor(mc -> searched.get(), 400);
-            }
-            double[] spot = found.get();
-            if (spot == null) {
-                failures.add("no standable block in the Quiz around " + (area[0] + area[2]) / 2 + "," + (area[1] + area[3]) / 2);
-                return;
-            }
-            SimMobFloorTests.teleport(ctx, spot[0], spot[1], spot[2]);
-            ctx.waitTicks(20);
-            println(name, String.format(Locale.US, "placed in the Quiz at %.1f %.1f %.1f", spot[0], spot[1], spot[2]));
         }
         boolean baseline;
         try {
@@ -617,6 +603,105 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                     ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteStore", "reload");
                 });
             }
+        }
+    }
+
+    /** With no key a Quiz behind a wither door is never reached: put him inside it (walking in starts Oruo). */
+    private static boolean placeInQuiz(ClientGameTestContext ctx, String name, List<String> failures) {
+        // With no mobs no Wither Key drops, so a Quiz behind a wither door is never reached: start inside it (walking in
+        // starts Oruo, as on Hypixel) and let Auto Clear take it from there.
+        int[] area = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimQuizPuzzle",
+                "oruoArea"));
+        if (area == null) {
+            failures.add("the sim has no Quiz area on this floor");
+            return false;
+        }
+        // The Quiz's chunks are far from the spawn and not loaded yet (getBlockState reads air): go there first.
+        SimMobFloorTests.teleport(ctx, (area[0] + area[2]) / 2 + 0.5, -37, (area[1] + area[3]) / 2 + 0.5);
+        ctx.waitTicks(30);
+        java.util.concurrent.atomic.AtomicReference<double[]> found = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean searched = new java.util.concurrent.atomic.AtomicBoolean();
+        for (int tries = 0; tries < 5 && found.get() == null; tries++) {
+            if (tries > 0) {
+                ctx.waitTicks(40);
+            }
+            searched.set(false);
+            ctx.runOnClient(mc -> standIn(mc, (area[0] + area[2]) / 2, (area[1] + area[3]) / 2, found, searched));
+            ctx.waitFor(mc -> searched.get(), 400);
+        }
+        double[] spot = found.get();
+        if (spot == null) {
+            failures.add("no standable block in the Quiz around " + (area[0] + area[2]) / 2 + "," + (area[1] + area[3]) / 2);
+            return false;
+        }
+        SimMobFloorTests.teleport(ctx, spot[0], spot[1], spot[2]);
+        ctx.waitTicks(20);
+        println(name, String.format(Locale.US, "placed in the Quiz at %.1f %.1f %.1f", spot[0], spot[1], spot[2]));
+        return true;
+    }
+
+    private static final String OCC = "com.killer560.hub.autopuzzles.PartyOccupancy";
+
+    /** A teammate seen in the Quiz this tick; {@code first} forgets every sighting and seats them 5 ticks before now. */
+    private static String seatMate(ClientGameTestContext ctx, boolean first) {
+        return ctx.computeOnClient(mc -> {
+            int clock = (Integer) ModUnderTest.staticCall("com.killer560.hub.autopuzzles.AutoPuzzleActivity", "clock");
+            Class<?>[] seat = {String.class, String.class, int.class};
+            if (first) {
+                ModUnderTest.staticCall(OCC, "reset", new Class<?>[0], new Object[0]);
+                ModUnderTest.staticCall(OCC, "observe", seat, new Object[]{"Quiz", "Mate", clock - 5});
+            }
+            ModUnderTest.staticCall(OCC, "observe", seat, new Object[]{"Quiz", "Mate", clock});
+            return (String) ModUnderTest.staticCall(OCC, "heldByOther", new Class<?>[]{String.class}, new Object[]{"Quiz"});
+        });
+    }
+
+    private static String roomHere(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            Object layout = ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "capture");
+            int here = (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{});
+            return here < 0 ? null : (String) ModUnderTest.call(layout, "name", new Class<?>[]{int.class}, new Object[]{here});
+        });
+    }
+
+    private static void mate(ClientGameTestContext ctx, List<String> failures) {
+        if (!placeInQuiz(ctx, MATE, failures)) {
+            return;
+        }
+        String holder = seatMate(ctx, true);
+        ctx.waitTicks(1);
+        holder = seatMate(ctx, false);
+        if (!"mate".equals(holder)) {
+            failures.add("setup: the teammate does not hold the Quiz (holder " + holder + ")");
+            return;
+        }
+        long mark = LogTap.mark();
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "start"));
+        String left = null;
+        int t = 0;
+        for (; t < 900 && left == null; t++) {
+            ctx.waitTicks(1);
+            seatMate(ctx, false);
+            String here = t % 5 == 0 ? roomHere(ctx) : null;
+            if (here != null && !"Quiz".equals(here)) {
+                left = here;
+            }
+        }
+        List<String> log = LogTap.since(mark);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
+        boolean took = log.stream().anyMatch(l -> l.contains("[AutoClear] Quiz first: in it")
+                || l.contains("[AutoClear] Quiz first: going to it") || l.contains("[AutoClear] at the Quiz"));
+        boolean putOff = log.stream().anyMatch(l -> l.contains("[AutoClear] Quiz first: mate is already doing it"));
+        println(MATE, "after " + t + " ticks: went for the Quiz=" + took + ", left it to the teammate=" + putOff
+                + ", now clearing in " + left);
+        if (took) {
+            failures.add("Auto Clear took on a Quiz a teammate was already doing");
+        }
+        if (!putOff) {
+            failures.add("Auto Clear never said it left the Quiz to the teammate");
+        }
+        if (left == null) {
+            failures.add("Auto Clear never left the Quiz room for a room of its own");
         }
     }
 
