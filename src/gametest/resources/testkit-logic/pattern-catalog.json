@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-12T15:54:13",
- "modSource": "lane-chestwp-1212",
- "modGitSha": "1d2b1fbfb70511d401493a7c717ec2d91b04921a",
+ "generatedAt": "2026-12-12T16:18:23",
+ "modSource": "lane-ac-doorapproach-1212",
+ "modGitSha": "da7ee63fadd589516420daebc514ea27cba1896c",
  "modSourceDirty": false,
- "count": 1030,
+ "count": 1031,
  "byKind": {
   "dynamic": 12,
   "element": 63,
-  "field": 909,
+  "field": 910,
   "local": 46
  },
  "unresolved": 168,
@@ -4346,12 +4346,24 @@
    "expr": "\"\\\\s*\\\\((?i)cheat build[^)]*\\\\)\""
   },
   {
+   "id": "gui.HostPortBoxes#WITH_PORT",
+   "cls": "gui.HostPortBoxes",
+   "field": "WITH_PORT",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/gui/HostPortBoxes.java",
+   "line": 15,
+   "regex": "^(\\[[^\\]]*\\]|[^:\\[]*):([^:]*)$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^(\\\\[[^\\\\]]*\\\\]|[^:\\\\[]*):([^:]*)$\""
+  },
+  {
    "id": "gui.SettingsButtonWidget#SWITCH_TEXT",
    "cls": "gui.SettingsButtonWidget",
    "field": "SWITCH_TEXT",
    "index": null,
    "file": "src/main/java/com/killer560/hub/gui/SettingsButtonWidget.java",
-   "line": 250,
+   "line": 255,
    "regex": "^(.+?):\\s*(ON|OFF)(?:\\s+(.*))?$",
    "flags": null,
    "kind": "field",
