@@ -660,6 +660,7 @@ final class TrajectoryCases {
             hold(c, new ItemStack(Items.EGG, 16));
             Drawn egg = drawn(c);
             c.check("THROWN".equals(egg.kind) && egg.arcs == 1, "a held egg drew " + egg.describe());
+            c.onClient(mc -> Mod.call(cfg, "setColor", 0)); // enabled() sets cyan for the pixel cases; 0 is the default
             int themed = c.onClient(mc -> ((Number) Mod.staticCall(CFG, "themeColor")).intValue());
             int eff = c.onClient(mc -> ((Number) Mod.call(cfg, "effectiveColor")).intValue());
             c.check((themed | 0xFF000000) == themed && eff == themed, "default arc color " + Integer.toHexString(eff)
