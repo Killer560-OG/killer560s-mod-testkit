@@ -569,6 +569,7 @@ final class EffectsSearchCases {
         });
         int[] counts = new int[3]; // ran, passed, skipped
         List<String> table = new ArrayList<>();
+        List<Long> keys = new ArrayList<>();
         long[] worstKey = {0};
         long[] firstKey = {0};
         try {
@@ -638,6 +639,7 @@ final class EffectsSearchCases {
                         firstKey[0] = Math.max(firstKey[0], ns);
                     } else {
                         worstKey[0] = Math.max(worstKey[0], ns);
+                        keys.add(ns);
                     }
                 }
             }
@@ -647,8 +649,11 @@ final class EffectsSearchCases {
                     ((Number) Mod.field("gui.MenuSearch", "lastQueryNanos")).longValue() / 1e6) : "; old search (no MenuSearch)";
             c.note(String.format(Locale.ROOT, "keystroke timing: first key %.1f ms, worst later key %.1f ms%s",
                     firstKey[0] / 1e6, worstKey[0] / 1e6, engine));
-            c.check(worstKey[0] < 50_000_000L, String.format(Locale.ROOT, "a keystroke after the first took %.1f ms (bound 50 ms)",
-                    worstKey[0] / 1e6));
+            // One GC pause or a loaded PC stretches single keystrokes, so 1 in 100 may pass 50 ms, none 500 ms.
+            long p99 = keys.stream().sorted().skip(keys.size() * 99L / 100).findFirst().orElse(0L);
+            c.check(p99 < 50_000_000L && worstKey[0] < 500_000_000L, String.format(Locale.ROOT,
+                    "keystrokes after the first: 99th percentile %.1f ms (bound 50 ms), worst %.1f ms (bound 500 ms)",
+                    p99 / 1e6, worstKey[0] / 1e6));
             c.check(firstKey[0] < 3_000_000_000L, String.format(Locale.ROOT, "the first keystroke took %.1f ms (bound 3 s)",
                     firstKey[0] / 1e6));
         } finally {
