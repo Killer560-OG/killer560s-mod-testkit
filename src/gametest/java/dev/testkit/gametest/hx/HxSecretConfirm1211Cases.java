@@ -77,7 +77,7 @@ final class HxSecretConfirm1211Cases {
             c.check(counted, "the three clicks were not counted at once (a route waits no tick for the server)");
             c.waitUntil("the clicks settled", mc -> (Integer) Mod.staticCall(AWAIT, "unconfirmedCount") == 0, 160);
             c.onClient(mc -> {
-                mc.setScreen(null);
+                mc.player.closeContainer();
                 return null;
             });
             boolean chest = remembered(c, CHEST);
