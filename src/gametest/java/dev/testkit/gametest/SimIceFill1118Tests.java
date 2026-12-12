@@ -299,6 +299,95 @@ public final class SimIceFill1118Tests {
         }
     }
 
+    // ------------------------------------------------------------------ 93-solve-icefill-1127-chain / -chain-off
+
+    /**
+     * Mod icefill-chain-1127pm (killer560 2026-11-27: "ice fill depends on the setting"): at Delay 1 / Adaptive off under
+     * 150 ms of latency, with Zero Ping Etherwarp on and working for Auto Puzzles the hops must go ahead of their landings
+     * (the mod's own hop line names the point he stood on), and with the Auto Puzzles switch off none may. Either way:
+     * solved, no section broken, no server tick with two landings.
+     */
+    public static class Chain extends SimPuzzleSolveTests.Base {
+        private final boolean on;
+
+        public Chain() {
+            this("icefill-1127-chain", true);
+        }
+
+        Chain(String name, boolean on) {
+            super(new SimPuzzleSolveTests.Spec(name, "Ice Fill", "setAutoIceFillEnabled",
+                    "isAutoIceFillEnabled", "IceFillSolverConfig", "SimIceFillPuzzle", SimPuzzleSolveTests.AOTV_SLOT,
+                    false, 90, SimPuzzleSolveTests.Approach.NONE, "IceFillSolverFeature.getCurrentPath"));
+            this.on = on;
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolveExtra() {
+                int breaks0;
+                int hops;
+                int ahead;
+
+                @Override
+                void configure(Object auto, Object cheat) {
+                    ModUnderTest.set(auto, "setIceFillAdaptive", false);
+                    ModUnderTest.set(auto, "setIceFillDelayTicks", 1);
+                    Object z = ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig");
+                    ModUnderTest.set(z, "setEnabled", true);
+                    ModUnderTest.set(z, "setDungeonsOnly", false);
+                    ModUnderTest.call(z, "setWorksForByName", new Class<?>[]{String.class, boolean.class},
+                            new Object[]{"AUTO_PUZZLES", on});
+                }
+
+                @Override
+                void beforeAutoOn(ClientGameTestContext ctx) {
+                    ctx.runOnClient(mc -> {
+                        watchTicks();
+                        dev.testkit.harness.Latency.install(150);
+                    });
+                    breaks0 = sim(ctx, "breaks");
+                }
+
+                @Override
+                String verdict(ClientGameTestContext ctx, int solvedAt) {
+                    ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
+                    java.util.regex.Pattern hop = java.util.regex.Pattern.compile("hop (\\d+) -> \\d+: .*standing on point (\\d+),");
+                    for (String l : LogTap.since(mark)) {
+                        java.util.regex.Matcher m = hop.matcher(l);
+                        if (l.contains("[AutoIceFill]") && m.find()) {
+                            hops++;
+                            ahead += m.group(1).equals(m.group(2)) ? 0 : 1;
+                        }
+                    }
+                    int broke = sim(ctx, "breaks") - breaks0;
+                    String b = bunchedVerdict();
+                    if (hops < 10) {
+                        return "only " + hops + " hop line(s) - nothing measured";
+                    }
+                    if (on && ahead < 5) {
+                        return "only " + ahead + " of " + hops + " hop(s) went before the last one landed - not chained";
+                    }
+                    if (!on && ahead != 0) {
+                        return ahead + " hop(s) went before the last one landed with Works For Auto Puzzles off";
+                    }
+                    return b != null ? b : broke == 0 ? null : "the sim broke a section " + broke + " time(s)";
+                }
+
+                @Override
+                String summary() {
+                    return hops + " hop(s), " + ahead + " sent before the last one landed, " + bunched
+                            + " bunched server tick(s) in " + ticks;
+                }
+            };
+        }
+    }
+
+    public static final class ChainOff extends Chain {
+        public ChainOff() {
+            super("icefill-1127-chain-off", false);
+        }
+    }
+
     // ------------------------------------------------------------------ 93-solve-icefill-1118-recovery
 
     public static final class Recovery extends SimPuzzleSolveTests.Base {
