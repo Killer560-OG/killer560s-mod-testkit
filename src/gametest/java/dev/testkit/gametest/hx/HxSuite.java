@@ -223,6 +223,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxBeamsExit1129Cases.register(s);
                     // Reward chest step closes the window it opened itself, waits on his own screen (1126-same-rewardchest-close-*, 1126-rewardchest-player-screen).
                     HxRewardChestClose1126Cases.register(s);
+                    // Auto Blaze closes its secret chest's window (1202-same-blazechest-*, 1202-blazechest-his-window, mod blazechest-1202).
+                    HxBlazeChest1202Cases.register(s);
                     // Powder chests he dug with no line, beside another player's, far, island lapse, section update (1113-chestmiss-*, mod chestmiss-1113).
                     s.register20(HxChestMiss1113Cases::register);
                     // Swap To Drill On Pigeon and Auto Ult, idle and with his use / attack / swap in their ticks (1105-same-*, grimgapC-1105).
