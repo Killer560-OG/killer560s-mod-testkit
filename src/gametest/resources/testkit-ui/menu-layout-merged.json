@@ -72,6 +72,7 @@
     "gui.tab.TeammateLedgerTab": "Dungeons > Teammate Ledger",
     "gui.tab.MissingEnchantsTab": "Items > Missing Enchants",
     "gui.tab.ItemCompareTab": "Items > Item Compare",
+    "gui.tab.ChatInGuiTab": "Chat > Chat In Menus",
     "gui.tab.BazaarOrderHelperTab": "Items > Order Helper",
     "gui.tab.ReforgeHelperTab": "Items > Reforge Helper",
     "gui.tab.PeekChatTab": "Chat > Peek Chat",
