@@ -29,9 +29,9 @@ final class ModuleMiningForagingCases {
                 {"Deployables", "Deployables"}, {"Drill Fuel Bar", "Drill Fuel Bar"},
                 {"Drill Fuel Bar", "Drill Fuel Color"}, {"Drill Fuel Bar", "Drill Fuel Text"}};
         for (String[] r : rows) {
-            c.eq(r[0] + " / " + r[1] + " hover comes with Mining", mining && active, hover(r[0], "Mining", r[1]));
+            c.eq(r[0] + " / " + r[1] + " hover comes with Mining", mining, hover(r[0], "Mining", r[1]));
         }
-        c.eq("Invisibug Highlight hover comes with Foraging", foraging && active,
+        c.eq("Invisibug Highlight hover comes with Foraging", foraging,
                 hover("Invisibug Highlight", "Foraging", "Invisibug Highlight"));
         c.note("mining " + mining + ", foraging " + foraging + ", active " + active);
     }
