@@ -41,6 +41,7 @@ final class Doc1101EtherPosCases {
         s.test("1101-ew-crosshair", Doc1101EtherPosCases::crosshair);
         s.test("1101-advpos-vy", Doc1101EtherPosCases::velocity);
         s.test("1125-ew-dripleaf-stem", Doc1101EtherPosCases::dripleafStem);
+        s.test("1211-ew-steady", Doc1101EtherPosCases::steady);
     }
 
     /**
@@ -105,6 +106,41 @@ final class Doc1101EtherPosCases {
 
     /** Puts him at the lane start sneaking with an ethermerged AOTV in slot 0, looking at (tx + 0.5, ty, z) from the
      *  sneaking eye (1.27). Returns the lane's z. */
+    /**
+     * mod ewaim-mwbackoff-1211 (Steady Landing Check): sweeping the pitch over a flat floor, the steady target is never a block the
+     * hovering eye (0.05 higher) does not land on, and at the pitches where the two eyes split across a block edge the plain
+     * target exists while the steady one is null (the check acted). Origin jar: no such method, the case fails.
+     */
+    private static void steady(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        double z = Ap3RuntimeTests.lane();
+        int[] r = onClient(ctx, mc -> {
+            Vec3 feet = new Vec3(LANE_X0 + 0.5, FLOOR + 1, z);
+            Class<?>[] sig = {net.minecraft.world.level.Level.class, Vec3.class, net.minecraft.world.entity.player.Player.class,
+                    double.class, float.class, float.class, boolean.class};
+            int plain = 0, steadyOk = 0, split = 0, bad = 0;
+            for (int i = 0; i < 3800; i++) {
+                float pitch = 2f + i * 0.01f;
+                Object p = ModUnderTest.staticCall(EW, "resolveTargetAlong", sig, new Object[]{mc.level, feet, mc.player, 57.0, -90f, pitch, true});
+                Object st = ModUnderTest.staticCall(EW, "resolveTargetSteady", sig, new Object[]{mc.level, feet, mc.player, 57.0, -90f, pitch, true});
+                Object h = ModUnderTest.staticCall(EW, "resolveTargetAlong", sig,
+                        new Object[]{mc.level, feet.add(0, 0.05, 0), mc.player, 57.0, -90f, pitch, true});
+                if (p != null) plain++;
+                if (st != null) {
+                    steadyOk++;
+                    if (!st.equals(h)) bad++;
+                } else if (p != null) {
+                    split++;
+                }
+            }
+            return new int[]{plain, steadyOk, split, bad};
+        });
+        c.check(r[0] > 100, "the sweep lands on the floor: plain landings " + r[0]);
+        c.check(r[3] == 0 && r[1] > 0, "a steady landing is always the hovering eye's block too: disagreeing " + r[3] + ", steady " + r[1]);
+        c.check(r[2] > 0 \&\& r[2] < r[0],
+                "the check acted (plain landings split across a block edge and refused): split " + r[2] + " of " + r[0]);
+    }
+
     private static double aimFromLane(Session c, double z, int tx, double ty) {
         ClientGameTestContext ctx = c.ctx();
         onClient(ctx, mc -> {
