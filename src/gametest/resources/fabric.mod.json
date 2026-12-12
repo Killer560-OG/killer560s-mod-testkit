@@ -404,6 +404,8 @@
 			"dev.testkit.gametest.SimMazeStuck1202Tests$Pad",
 			"dev.testkit.gametest.SimMazeStuck1202Tests$TakeOver",
 			"dev.testkit.gametest.SimMazeLeft1202Tests$Resume",
+			"dev.testkit.gametest.SimPuzzleFix1210Tests$BeamsRejoin",
+			"dev.testkit.gametest.SimPuzzleFix1210Tests$MazeChat",
 			"dev.testkit.gametest.SimMazeLeft1202Tests$ChestStop",
 			"dev.testkit.gametest.SimMazeLeft1202Tests$Done",
 			"dev.testkit.gametest.SimMazeLeft1202Tests$BoulderLine",
