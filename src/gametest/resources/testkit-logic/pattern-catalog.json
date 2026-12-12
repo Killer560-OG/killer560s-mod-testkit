@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T20:56:43",
- "modSource": "lane-preexist320-1211",
- "modGitSha": "cdc59bdc50f71ddc82c2760d95ce09afa5dc10df",
+ "generatedAt": "2026-12-11T21:23:32",
+ "modSource": "lane-shareextra-mod-1211",
+ "modGitSha": "d81fdc2646f56c30e829f2b4fd27a1f5d072a646",
  "modSourceDirty": false,
- "count": 1025,
+ "count": 1028,
  "byKind": {
   "dynamic": 12,
   "element": 63,
-  "field": 904,
+  "field": 907,
   "local": 46
  },
  "unresolved": 168,
@@ -5407,7 +5407,7 @@
    "field": "TRANSFER",
    "index": null,
    "file": "src/main/java/com/killer560/hub/livemap/LiveMapFeature.java",
-   "line": 276,
+   "line": 278,
    "regex": "^\\s*Sending to server (mini|mega)\\w{1,8}\\.\\.\\.\\s*$",
    "flags": null,
    "kind": "field",
@@ -11328,6 +11328,42 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^Keys: \\\\S ([✗✓]) \\\\S (\\\\d{1,2})x$\""
+  },
+  {
+   "id": "shareextra.ShareBlocklist#EMAIL",
+   "cls": "shareextra.ShareBlocklist",
+   "field": "EMAIL",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/shareextra/ShareBlocklist.java",
+   "line": 21,
+   "regex": "[\\w.+-]+@[\\w-]+\\.[\\w.]+",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"[\\\\w.+-]+@[\\\\w-]+\\\\.[\\\\w.]+\""
+  },
+  {
+   "id": "shareextra.ShareBlocklist#JWT",
+   "cls": "shareextra.ShareBlocklist",
+   "field": "JWT",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/shareextra/ShareBlocklist.java",
+   "line": 22,
+   "regex": "eyJ[\\w-]{8,}\\.[\\w-]{8,}",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"eyJ[\\\\w-]{8,}\\\\.[\\\\w-]{8,}\""
+  },
+  {
+   "id": "shareextra.ShareBlocklist#UUID",
+   "cls": "shareextra.ShareBlocklist",
+   "field": "UUID",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/shareextra/ShareBlocklist.java",
+   "line": 24,
+   "regex": "(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\""
   },
   {
    "id": "simonsays.SimonSaysFeature#PROGRESS_PATTERN",
