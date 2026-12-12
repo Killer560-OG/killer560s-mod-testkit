@@ -10,10 +10,6 @@ public final class PearlSpread {
     /** Pearls thrown with the spread removed since the last {@link #set} - proof it acted. */
     public static volatile int removed;
 
-    /** Pearls still to be thrown {@link #MISS_PITCH} degrees flatter than the look (they strike the shaft wall). */
-    public static volatile int misses;
-    public static final float MISS_PITCH = 12f;
-
     private PearlSpread() {
     }
 

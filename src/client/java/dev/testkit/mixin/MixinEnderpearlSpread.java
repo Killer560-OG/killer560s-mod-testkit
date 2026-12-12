@@ -27,17 +27,4 @@ public abstract class MixinEnderpearlSpread {
         PearlSpread.removed++;
         return 0f;
     }
-
-    /** Same call, index 4 (zRot, added to the pitch): a case can make the next throws miss (1202-sim-trap-pearl-retry). */
-    @ModifyArg(method = "use", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/projectile/Projectile;"
-            + "spawnProjectileFromRotation(Lnet/minecraft/world/entity/projectile/Projectile$ProjectileFactory;"
-            + "Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/ItemStack;"
-            + "Lnet/minecraft/world/entity/LivingEntity;FFF)Lnet/minecraft/world/entity/projectile/Projectile;"), index = 4)
-    private float testkit$missPitch(float zRot) {
-        if (PearlSpread.misses <= 0) {
-            return zRot;
-        }
-        PearlSpread.misses--;
-        return PearlSpread.MISS_PITCH;
-    }
 }
