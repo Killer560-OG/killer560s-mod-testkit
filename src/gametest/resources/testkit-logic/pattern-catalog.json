@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-12T14:09:50",
- "modSource": "lane-secdeploy-1212",
- "modGitSha": "806dc50f692f28cfa5e5455a2bf98f3dc21738fd",
+ "generatedAt": "2026-12-12T14:21:42",
+ "modSource": "lane-icefill-chain-1212",
+ "modGitSha": "54beb443f6964eaf1556e1707b4763552430fcb4",
  "modSourceDirty": false,
  "count": 1030,
  "byKind": {
