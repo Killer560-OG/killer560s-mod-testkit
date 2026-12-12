@@ -267,6 +267,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxBossHealthCases.register(s);
                     // 1103-kickrejoin-*: Kick Rejoin Timer (mod kickhub-1103).
                     HxKickRejoin1103Cases.register(s);
+                    HxAntiMacro1211Cases.register(s);
                     HxRejoin1111Cases.register(s);
                     // mod m3splits-1205: the floor holds through the M3 Guardians sidebar (1205-hx-m3-guardians-floor).
                     HxM3Floor1205Cases.register(s);
