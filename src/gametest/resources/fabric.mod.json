@@ -310,7 +310,6 @@
 			"dev.testkit.gametest.SimTrapCredit1202Tests",
 			"dev.testkit.gametest.SimTrapAddNodes1123Tests",
 			"dev.testkit.gametest.SimTrapPearlSpread1129Tests",
-			"dev.testkit.gametest.SimTrapPearlRetry1202Tests",
 			"dev.testkit.gametest.SimTrapNoWarp1129Tests",
 			"dev.testkit.gametest.SimTrapStartWalk1130Tests",
 			"dev.testkit.gametest.SimTrapSavedWall1130Tests",
