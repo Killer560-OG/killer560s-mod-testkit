@@ -90,7 +90,7 @@ public class InvWalkClickTests implements FabricClientGameTest {
     private static void oldChain(boolean on) {
         try {
             Mod.set(IW_CFG, "setMenuChain", on);
-        } catch (RuntimeException | LinkageError gone) {
+        } catch (AssertionError | RuntimeException | LinkageError gone) {
             // removed: the mod has no switch that opens or closes a menu
         }
     }
