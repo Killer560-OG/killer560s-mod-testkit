@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T20:32:41",
- "modSource": "lane-chatingui-1211",
- "modGitSha": "b3e5fcac86fa8dadfc823d28f34fbf9f2eea41d3",
+ "generatedAt": "2026-12-11T20:42:20",
+ "modSource": "lane-siteleaks-1211",
+ "modGitSha": "cc90f96d5a1c436cef27ee34311d32292f4ed1ab",
  "modSourceDirty": false,
  "count": 1025,
  "byKind": {
