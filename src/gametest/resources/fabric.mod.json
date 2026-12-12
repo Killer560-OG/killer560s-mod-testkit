@@ -229,6 +229,7 @@
 			"dev.testkit.gametest.AcBoth1129LogicTests",
 			"dev.testkit.gametest.ApBloodMelon1129LogicTests",
 			"dev.testkit.gametest.Ap3AlignOnly1204LogicTests",
+			"dev.testkit.gametest.SettingsRobust1211LogicTests",
 			"dev.testkit.gametest.Ap3ModelZero1204LogicTests",
 			"dev.testkit.gametest.JoinDefer1130LogicTests",
 			"dev.testkit.gametest.InteropCheck1202LogicTests",
