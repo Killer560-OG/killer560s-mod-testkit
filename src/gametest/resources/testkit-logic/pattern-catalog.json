@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-12T14:22:50",
- "modSource": "lane-puzzlefix2-1212b",
- "modGitSha": "8dbbe72186752152eada06552405afe6cdf0c773",
+ "generatedAt": "2026-12-12T14:21:42",
+ "modSource": "lane-icefill-chain-1212",
+ "modGitSha": "54beb443f6964eaf1556e1707b4763552430fcb4",
  "modSourceDirty": false,
  "count": 1030,
  "byKind": {
@@ -787,7 +787,7 @@
    "field": "BLOCKS_IN_THE_WAY",
    "index": null,
    "file": "src/main/java/com/killer560/hub/autopuzzles/AutoBeams.java",
-   "line": 463,
+   "line": 460,
    "regex": "^There are blocks in the way!$",
    "flags": null,
    "kind": "field",
