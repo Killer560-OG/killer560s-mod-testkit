@@ -1058,7 +1058,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
         });
     }
 
-    /** Server: the lowest standable block (solid, two air above) from y -60 up in the column nearest (x, z), within 3. */
+    /** Server: the lowest standable block (solid, two air above) at any height (Higher Blaze top-aligns the floor) in the column nearest (x, z), within 3. */
     /** Server area where walking in starts Oruo (the sim's private field; its getter hands back a copy). */
     private static void oruoArea(int[] area) {
         try {
@@ -1159,7 +1159,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 for (int r = 0; r <= 3 && out.get() == null; r++) {
                     for (int dx = -r; dx <= r && out.get() == null; dx++) {
                         for (int dz = -r; dz <= r && out.get() == null; dz++) {
-                            for (int y = -60; y < 120; y++) {
+                            for (int y = level.getMinY(); y < level.getMaxY() - 2; y++) {
                                 net.minecraft.core.BlockPos b = new net.minecraft.core.BlockPos(x + dx, y, z + dz);
                                 if (!level.getBlockState(b).getCollisionShape(level, b).isEmpty() && level.getBlockState(b.above()).isAir()
                                         && level.getBlockState(b.above(2)).isAir()) {
@@ -1174,7 +1174,7 @@ public class SimAcQuiz1117Tests implements FabricClientGameTest {
                 if (out.get() == null) {
                     var level = server.overworld();
                     StringBuilder sb = new StringBuilder();
-                    for (int y = 0; y < 130; y++) {
+                    for (int y = level.getMinY(); y < level.getMaxY(); y++) {
                         var st = level.getBlockState(new net.minecraft.core.BlockPos(x, y, z));
                         if (!st.isAir()) {
                             sb.append(y).append('=').append(st.getBlock().getDescriptionId()).append(' ');
