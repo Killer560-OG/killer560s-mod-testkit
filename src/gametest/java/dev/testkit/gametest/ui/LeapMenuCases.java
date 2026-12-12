@@ -472,6 +472,25 @@ final class LeapMenuCases {
                     Mod.enumValue(FLC + "$LeapTarget", "P1"), Mod.enumValue("dungeonclass.DungeonClass", mine))));
             c.note("Crystal as " + mine + " after one press: " + pick + " (" + ModScreenDriver.label(find(rows(c, d), "Crystal Target:")) + ")");
             c.check(pick.contains("clazz=MAGE"), "a press on Crystal Target: Universal for " + mine + " gave " + pick + ", want Mage");
+            // each leap's Off / Fast / Auto is this class's own value here (Same = inherits)
+            List<String> cl = labels(rows(c, d));
+            c.check(cl.contains("Crystal Leap: Same") && cl.contains("S1 to S2 Leap: Same") && cl.contains("Relic Leap: Same"),
+                    "the Set Class page's leap rows do not start at Same: " + cl);
+            press(c, d, find(rows(c, d), "Crystal Leap:"));
+            press(c, d, find(rows(c, d), "S1 to S2 Leap:"));
+            press(c, d, find(rows(c, d), "S1 to S2 Leap:"));
+            List<String> cl2 = labels(rows(c, d));
+            JsonObject file = JsonParser.parseString(Files.readString(st.file)).getAsJsonObject();
+            JsonObject cm = file.getAsJsonObject("classModes").getAsJsonObject(mine);
+            c.note("class values after presses: " + cm + " " + cl2.stream().filter(l -> l.contains(" Leap: ")).toList());
+            c.check(cl2.contains("Crystal Leap: Off") && cl2.contains("S1 to S2 Leap: Fast")
+                            && "OFF".equals(cm.get("G:P1").getAsString()) && "FAST".equals(cm.get("R:S1").getAsString()),
+                    "per-class Off / Fast values were not shown or saved: " + cm + " " + cl2);
+            String overall = c.onClient(mc -> String.valueOf(Mod.call(Mod.staticCall(FLC, "getInstance"), "getLeapMode",
+                    Mod.enumValue(FLC + "$LeapGroup", "P1"))));
+            c.check(file.getAsJsonObject("groups").getAsJsonObject("P1").get("fast").getAsBoolean() == "FAST".equals(overall)
+                            && "FAST".equals(overall),
+                    "a class value changed the overall Crystal value: " + overall);
             cardSwitch(c, d, "Set Class");
             press(c, d, find(rows(c, d), "< Back"));
             c.check("FRONT".equals(page(c)), "Back from Set Class left " + page(c));
@@ -917,7 +936,7 @@ final class LeapMenuCases {
                     byLabel.put(key, w); // a row name wins over a cycler of the same words ("I3 Leap")
                 }
                 boolean compact = flag(w, "isCompact");
-                if (l.matches(".+ Leap: (Off|Fast|Auto)")) {
+                if (l.matches(".+ Leap: (Off|Fast|Auto|Same)")) {
                     leaps.add(w);
                 } else if (l.matches(".+ Target: .+")) {
                     targets.add(w);
