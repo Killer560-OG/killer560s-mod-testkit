@@ -136,6 +136,7 @@ final class BreakerDisplayCases {
                             + ") should each cover more than Outline (" + all[d][0] + ")");
                 }
             }
+            preciseOutline(c, a, cfg);
             int hlHidden = shot(c, "HIGHLIGHT-hidden-only", List.of(b), "HIGHLIGHT", "OUTLINE") - baseline;
             int wpHidden = shot(c, "WAYPOINT-hidden-only", List.of(b), "WAYPOINT", "OUTLINE") - baseline;
             int wpHiddenFill = shot(c, "WAYPOINT-hidden-only-fill", List.of(b), "WAYPOINT", "FILL") - baseline;
@@ -183,6 +184,35 @@ final class BreakerDisplayCases {
             } catch (Throwable t) {
                 c.note("cleanup: " + UiCase.describe(t));
             }
+        }
+    }
+
+    /** Precise Outline: a picked fence is drawn as its own shape (many edges), not the full box; off draws no shape. */
+    private static void preciseOutline(UiCase c, BlockPos a, Object cfg) throws Exception {
+        if (!Mod.has("util.BlockOutline")) return;
+        server(c, level -> level.setBlockAndUpdate(a, Blocks.OAK_FENCE.defaultBlockState()));
+        c.ctx().waitFor(mc -> mc.level.getBlockState(a).is(Blocks.OAK_FENCE), 200);
+        try {
+            int before = c.onClient(mc -> (Integer) Mod.staticCall("util.BlockOutline", "draws"));
+            shot(c, "precise-off", List.of(a), "HIGHLIGHT", "OUTLINE");
+            int off = c.onClient(mc -> (Integer) Mod.staticCall("util.BlockOutline", "draws"));
+            if (off != before) c.problem("Precise Outline off still drew a block shape");
+            c.onClient(mc -> Mod.call(cfg, "setBreakerAuraPrecise", true));
+            for (String display : new String[]{"HIGHLIGHT", "WAYPOINT"}) {
+                for (String style : STYLES) {
+                    int was = c.onClient(mc -> (Integer) Mod.staticCall("util.BlockOutline", "draws"));
+                    int px = shot(c, "precise-" + display + "-" + style, List.of(a), display, style);
+                    int now = c.onClient(mc -> (Integer) Mod.staticCall("util.BlockOutline", "draws"));
+                    c.note("precise " + display + "/" + style + ": " + px + " orange px, " + (now - was) + " shape draws");
+                    if (!style.equals("FILL") && now <= was) c.problem("Precise Outline drew no shape in " + display + "/" + style);
+                }
+            }
+            int edges = c.onClient(mc -> ((float[]) Mod.staticCall("util.BlockOutline", "lastDrawnEdges")).length / 6);
+            if (edges <= 12) c.problem("the fence's outline has " + edges + " edges - that is a plain box");
+        } finally {
+            c.onClient(mc -> Mod.call(cfg, "setBreakerAuraPrecise", false));
+            server(c, level -> level.setBlockAndUpdate(a, Blocks.STONE.defaultBlockState()));
+            c.ctx().waitFor(mc -> mc.level.getBlockState(a).is(Blocks.STONE), 200);
         }
     }
 

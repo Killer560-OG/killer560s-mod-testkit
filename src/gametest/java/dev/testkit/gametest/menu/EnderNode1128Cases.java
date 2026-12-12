@@ -186,6 +186,14 @@ final class EnderNode1128Cases {
                         return "a legit jar's card has a Cheat header";
                     }
                 }
+                if (row(widgets(true), "Reset Colors to Default") == null) {
+                    return "the card has no Reset Colors to Default button";
+                }
+                for (AbstractWidget w : widgets(true)) {
+                    if (w.getMessage().getString().endsWith(" Auto")) {
+                        return "a row still says Auto: " + w.getMessage().getString();
+                    }
+                }
                 return "ok " + (cheat ? "cheat: 5 part switches + Tracer Count" : "legit: 2 part switches, no cheat rows");
             } catch (Exception e) {
                 return "threw " + e;
