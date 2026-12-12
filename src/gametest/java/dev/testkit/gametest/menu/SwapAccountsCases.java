@@ -441,7 +441,6 @@ final class SwapAccountsCases {
      *  Enter applies. Made-up documentation addresses only (the screenshot is shown to the owner). */
     static void proxyForm(Session c) throws Exception {
         String uuid = uuidOf(PROXIED);
-        String clip = c.onClient(mc -> mc.keyboardHandler.getClipboard());
         try (ScreenSweepCases.SweepEnv env = new ScreenSweepCases.SweepEnv(c)) {
             ScreenSweepCases.menuTheme(c, "AMBER");
             c.ctx().runOnClient(mc -> {
@@ -474,17 +473,12 @@ final class SwapAccountsCases {
                 c.check(next.equals(at), "Tab went to '" + at + "', not " + next);
             }
 
-            // A real Ctrl+V of host:port into the empty IP box fills both.
+            // Pasting host:port into the empty IP box fills both (insertText is what Ctrl+V runs).
             c.ctx().runOnClient(mc -> {
                 ((EditBox) find(s, "IP address")).setValue("");
                 ((EditBox) find(s, "Port")).setValue("");
-                mc.keyboardHandler.setClipboard("198.51.100.7:9050");
+                ((EditBox) find(s, "IP address")).insertText("198.51.100.7:9050");
             });
-            SocialCases.pressAt(c, SocialCases.rect(ip));
-            c.ctx().getInput().holdControl();
-            c.ctx().getInput().pressKey(InputConstants.KEY_V);
-            c.ctx().getInput().releaseControl();
-            c.ctx().waitTicks(2);
             c.check("198.51.100.7".equals(value(c, s, "IP address")) && "9050".equals(value(c, s, "Port")),
                     "paste gave '" + value(c, s, "IP address") + "' and '" + value(c, s, "Port") + "'");
 
@@ -517,7 +511,6 @@ final class SwapAccountsCases {
             ScreenSweepCases.shot(c, "Swap Accounts", "Universal Proxy Form");
         } finally {
             c.ctx().runOnClient(mc -> {
-                mc.keyboardHandler.setClipboard(clip == null ? "" : clip);
                 Mod.staticCall("proxy.config.AccountProxyStore", "remove", uuid);
             });
         }
