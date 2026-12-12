@@ -243,7 +243,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPartyFloor1104Cases.register(s);
                     HxOfficerCmd1118Cases.register(s);
                     // Resume Held Break After Menus (1103-mining-hold-*, mod mithril-hold-1103).
-                    HxAttackHold1103Cases.register(s);
+                    s.register20(HxAttackHold1103Cases::register);
                     // Team Melody config first read off the render thread (1122-melody-config-load, melodyhud-load-1122).
                     HxMelodyConfigLoad1122Cases.register(s);
                     // Powder Break Sounds (1104-powdersound-*, mod powdersound-1104).
@@ -268,6 +268,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxBossHealthCases.register(s);
                     // 1103-kickrejoin-*: Kick Rejoin Timer (mod kickhub-1103).
                     HxKickRejoin1103Cases.register(s);
+                    HxAntiMacro1211Cases.register(s);
                     HxRejoin1111Cases.register(s);
                     // mod m3splits-1205: the floor holds through the M3 Guardians sidebar (1205-hx-m3-guardians-floor).
                     HxM3Floor1205Cases.register(s);
