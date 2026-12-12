@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-12T16:26:35",
- "modSource": "lane-chestwp-1212",
- "modGitSha": "16e8eb29e317a760ba974173a5d92f5927375190",
+ "generatedAt": "2026-12-12T17:12:18",
+ "modSource": "lane-answers-ghost-1212",
+ "modGitSha": "9c401d3f86b20fe8b8504ec36f05adff351d6ec0",
  "modSourceDirty": false,
  "count": 1031,
  "byKind": {
