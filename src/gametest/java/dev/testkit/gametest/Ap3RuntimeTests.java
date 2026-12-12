@@ -161,6 +161,8 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
             Ap3BlinkCombo1027Cases.register(s);
             // mod ap3-stop-1101: a Term Aura stops him like a Stop; a Stop / Term Aura fires once per entry.
             Ap3Stop1101Cases.register(s);
+            // mod answers-ap3jump-1212: a server lagback onto a recent spot no longer stops AP3; a jump to a new spot does.
+            Ap3Lagback1212Cases.register(s);
             // automation-in-mod-screens-1126: AP3 keeps running under the mod's settings menu.
             Ap3ModScreen1126Cases.register(s);
             Ap3DelRedo1112Cases.register(s);
