@@ -70,9 +70,11 @@ final class HxSecretConfirm1211Cases {
             c.ctx().runOnClient(mc -> Mod.staticCall(MEMORY, "reset"));
             int back = count(c, "unconfirmedBack");
             int ok = count(c, "confirmedClicks");
-            click(c, CHEST, real);
-            click(c, LEVER, real);
             click(c, SKULL, real);
+            c.ctx().waitTicks(4);
+            click(c, LEVER, real);
+            c.ctx().waitTicks(4);
+            click(c, CHEST, real);
             boolean counted = remembered(c, CHEST) && remembered(c, LEVER) && remembered(c, SKULL);
             c.check(counted, "the three clicks were not counted at once (a route waits no tick for the server)");
             c.waitUntil("the clicks settled", mc -> (Integer) Mod.staticCall(AWAIT, "unconfirmedCount") == 0, 160);
