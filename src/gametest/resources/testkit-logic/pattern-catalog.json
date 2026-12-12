@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T19:33:41",
- "modSource": "lane-antimacro-1211",
- "modGitSha": "087d6ed39bc76e18832c00ae647a3c6d9ffa725d",
+ "generatedAt": "2026-12-11T20:16:16",
+ "modSource": "lane-ewaim-mwbackoff-1211",
+ "modGitSha": "1ba2978444e4c8bce52e4815ca1a8bedb0fd6208",
  "modSourceDirty": false,
  "count": 1025,
  "byKind": {
