@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-12T02:52:57",
- "modSource": "lane-cardreset-1211",
- "modGitSha": "c6bb2b2e97afc6bdb78bdb1c757ef313905914c1",
+ "generatedAt": "2026-12-12T03:15:25",
+ "modSource": "lane-talismanB-1211",
+ "modGitSha": "6297c6d84a3169f511e3b799a4e50e420c865305",
  "modSourceDirty": false,
  "count": 1030,
  "byKind": {
