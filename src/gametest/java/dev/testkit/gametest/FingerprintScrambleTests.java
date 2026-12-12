@@ -57,10 +57,12 @@ public class FingerprintScrambleTests implements FabricClientGameTest {
     public void runTest(ClientGameTestContext ctx) {
         // each case runs whatever an earlier one did; the first failure is thrown at the end
         AssertionError first = null;
-        for (String act : List.of("join", "none", "use", "attack", "swap", "click", "tp")) {
+        for (String act : List.of("join", "serverlist", "none", "use", "attack", "swap", "click", "tp")) {
             try {
                 if (act.equals("join")) {
                     join(ctx);
+                } else if (act.equals("serverlist")) {
+                    serverList(ctx);
                 } else {
                     look(ctx, act);
                 }
@@ -71,6 +73,67 @@ public class FingerprintScrambleTests implements FabricClientGameTest {
         if (first != null) {
             throw first;
         }
+    }
+
+    // ---------------------------------------------------------------- server list
+
+    /** With the scramble on, the multiplayer list's ping still gets its pong, and its value is not the PC's uptime clock. */
+    private void serverList(ClientGameTestContext ctx) {
+        String name = "1210-fpscramble-serverlist";
+        if (Scenario.skip(name)) {
+            return;
+        }
+        Scenario.run(ctx, name,
+                (server, scenario) -> TestMap.on(server).platform(CX, Y, CZ, 6).survival().spawn(CX + 0.5, CZ + 0.5, 180f, 20f).build(),
+                (server, scenario) -> {
+                    ctx.waitTicks(20);
+                    var pong = new java.util.concurrent.atomic.AtomicBoolean();
+                    var pinger = new net.minecraft.client.multiplayer.ServerStatusPinger();
+                    ctx.runOnClient(m -> Mod.staticCall(FP, "setForTest", true));
+                    try {
+                        ctx.waitTicks(40); // the game connection sends first, so the session is its own
+                        int sessionBefore = ctx.computeOnClient(m -> (Integer) Mod.field(FP, "session"));
+                        WireCapture.start();
+                        long clock = ctx.computeOnClient(m -> {
+                            var address = (java.net.InetSocketAddress) m.getConnection().getConnection().getRemoteAddress();
+                            String ip = "127.0.0.1:" + address.getPort();
+                            try {
+                                pinger.pingServer(new net.minecraft.client.multiplayer.ServerData("list", ip,
+                                                net.minecraft.client.multiplayer.ServerData.Type.OTHER), () -> { }, () -> pong.set(true),
+                                        net.minecraft.server.network.EventLoopGroupHolder.remote(false));
+                            } catch (java.net.UnknownHostException e) {
+                                throw new AssertionError(e);
+                            }
+                            return net.minecraft.util.Util.getMillis();
+                        });
+                        for (int i = 0; i < 200 && !pong.get(); i++) {
+                            ctx.runOnClient(m -> pinger.tick());
+                            ctx.waitTicks(1);
+                        }
+                        List<WireCapture.Sent> pings = WireCapture.snapshot().stream()
+                                .filter(s -> s.type().equals("minecraft:ping_request")).toList();
+                        int sessionAfter = ctx.computeOnClient(m -> (Integer) Mod.field(FP, "session"));
+                        long value = pings.isEmpty() ? -1 : java.nio.ByteBuffer.wrap(pings.get(0).bytes(),
+                                pings.get(0).bytes().length - 8, 8).getLong();
+                        scenario.log("pong " + pong.get() + ", ping_request x" + pings.size() + " value " + value + " (client clock "
+                                + clock + "), session " + sessionBefore + " -> " + sessionAfter);
+                        if (!pong.get()) {
+                            throw new AssertionError("the server list ping got no pong in 200 ticks (ping_request x" + pings.size() + ")");
+                        }
+                        if (pings.size() != 1 || Math.abs(value - clock) < 60_000L) {
+                            throw new AssertionError("ping_request x" + pings.size() + " carried " + value + ", client clock " + clock);
+                        }
+                        if (sessionBefore != sessionAfter) {
+                            throw new AssertionError("the status connection started a new scramble session");
+                        }
+                    } finally {
+                        WireCapture.stop();
+                        ctx.runOnClient(m -> {
+                            pinger.removeAll();
+                            Mod.staticCall(FP, "setForTest", false);
+                        });
+                    }
+                });
     }
 
     // ---------------------------------------------------------------- join
