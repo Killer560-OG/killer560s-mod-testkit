@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T20:42:20",
- "modSource": "lane-siteleaks-1211",
- "modGitSha": "cc90f96d5a1c436cef27ee34311d32292f4ed1ab",
+ "generatedAt": "2026-12-11T20:56:43",
+ "modSource": "lane-preexist320-1211",
+ "modGitSha": "cdc59bdc50f71ddc82c2760d95ce09afa5dc10df",
  "modSourceDirty": false,
  "count": 1025,
  "byKind": {
