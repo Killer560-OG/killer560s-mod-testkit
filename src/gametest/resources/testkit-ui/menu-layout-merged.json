@@ -118,7 +118,8 @@
     "gui.tab.SoundDisablerTab": "Misc > Sound Disabler",
     "gui.tab.CollectionTrackerTab": "Misc > Collection Tracker",
     "gui.tab.HarpHelperTab": "Items > Melody's Harp Helper",
-    "gui.tab.SpeedMeterTab": "HUD > Speed Meter"
+    "gui.tab.SpeedMeterTab": "HUD > Speed Meter",
+    "gui.tab.QolVisualsTab": "HUD > QoL Visuals"
   },
   "tooltips": [
     {
