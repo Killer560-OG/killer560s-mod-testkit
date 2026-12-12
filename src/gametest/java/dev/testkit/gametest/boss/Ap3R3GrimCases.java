@@ -48,8 +48,10 @@ final class Ap3R3GrimCases {
                         double endR, double endDy, double fellY, int minDigs, int maxTicks, boolean crystalStart) {
     }
 
-    private static final Spec R3 = new Spec("1203-boss-ap3r3-", System.getProperty("testkit.ap3r3.route", "r3live"), "arena-fills.txt.gz",
-            new int[]{-8, 30, 62, 105}, new double[]{51.8, 224.0, 40.8}, -90f, new double[]{-1.7, 120.0, 77.5}, 1.7, 1.6, 112, 40, 450, true);
+    /** His route 3 as in his file on 12-12 (r3live2: 66 nodes, 37 picks); -Dtestkit.ap3r3.route=r3live runs the 12-03 one on its own fills. */
+    private static final boolean R3_OLD = "r3live".equals(System.getProperty("testkit.ap3r3.route"));
+    private static final Spec R3 = new Spec("1203-boss-ap3r3-", R3_OLD ? "r3live" : "r3live2", R3_OLD ? "arena-fills.txt.gz" : "arena-fills-r3b.txt.gz",
+            new int[]{-8, 30, 62, 105}, new double[]{51.8, 224.0, 40.8}, -90f, new double[]{-1.7, 120.0, 77.5}, 1.7, 1.6, 112, R3_OLD ? 40 : 25, 450, true);
     private static final Spec R2 = new Spec("1206-boss-ap3r2-", "r2live", "arena-fills-r2.txt.gz",
             new int[]{42, 8, 80, 49}, new double[]{73.5, 221.0, 14.5}, 0f, new double[]{51.8, 224.0, 40.8}, 0.6, 0.3, 219, 4, 60, false);
     private static final String RES = "/testkit-fixtures/sim-ap3r3/";
