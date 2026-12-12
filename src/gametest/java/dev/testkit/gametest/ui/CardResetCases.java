@@ -260,7 +260,7 @@ final class CardResetCases {
                     }
                     McCompat.setScreen(mc, null);
                     return null;
-                } catch (ReflectiveOperationException e) {
+                } catch (Exception e) {
                     return UiCase.describe(e);
                 }
             });
@@ -271,6 +271,74 @@ final class CardResetCases {
                 McCompat.setScreen(mc, null);
                 return null;
             });
+            TextBoxEnterCases.restore(root, before);
+            c.onClient(mc -> {
+                Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
+                return null;
+            });
+        }
+    }
+
+    /** A game killed while the defaults were read leaves a pending copy of the file; the next scan puts it back and reloads. */
+    static void crash(UiCase c) throws Exception {
+        c.check(ready(c), "the ownership scan never finished");
+        Path root = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "root"));
+        Map<Path, byte[]> before = TextBoxEnterCases.snapshot(root);
+        try {
+            String why = c.onClient(mc -> {
+                try {
+                    for (Object tab : MenuACases.leaves()) {
+                        Flip f;
+                        if (!resettable(tab) || (f = flip(tab)) == null) {
+                            continue;
+                        }
+                        Path live = null;
+                        for (Class<?> k = f.cfg.getClass(); k != null && live == null; k = k.getSuperclass()) {
+                            for (Field pf : k.getDeclaredFields()) {
+                                pf.setAccessible(true);
+                                if (Modifier.isStatic(pf.getModifiers()) && pf.getType() == Path.class
+                                        && pf.get(null) instanceof Path p && java.nio.file.Files.isRegularFile(p)) {
+                                    live = p;
+                                    break;
+                                }
+                            }
+                        }
+                        if (live == null) {
+                            f.field.setBoolean(f.cfg, f.old);
+                            save(f.cfg);
+                            continue;
+                        }
+                        Method pm = Mod.cls("gui.CardReset").getDeclaredMethod("pending", Path.class);
+                        pm.setAccessible(true);
+                        Path pend = (Path) pm.invoke(null, live);
+                        java.nio.file.Files.createDirectories(pend.getParent());
+                        java.nio.file.Files.copy(live, pend, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                        // the window: live file gone and the defaults saved, the game dies here
+                        java.nio.file.Files.delete(live);
+                        f.field.setBoolean(f.cfg, f.old);
+                        save(f.cfg);
+                        if (f.field.getBoolean(f.cfg) != f.old) {
+                            return "setup failed";
+                        }
+                        Mod.staticCall(RESET, "scan", MenuACases.leaves());
+                        for (int i = 0; i < 80 && !(Boolean) Mod.staticCall(RESET, "ready"); i++) {
+                            Thread.sleep(250);
+                        }
+                        if (java.nio.file.Files.exists(pend)) {
+                            return MenuACases.name(tab) + ": pending copy not consumed";
+                        }
+                        if (f.field.getBoolean(f.cfg) == f.old) {
+                            return MenuACases.name(tab) + ": the pending file was not restored into the config";
+                        }
+                        return null;
+                    }
+                    return "no resettable card with a saved file could be used";
+                } catch (Exception e) {
+                    return UiCase.describe(e);
+                }
+            });
+            c.check(why == null, why);
+        } finally {
             TextBoxEnterCases.restore(root, before);
             c.onClient(mc -> {
                 Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
