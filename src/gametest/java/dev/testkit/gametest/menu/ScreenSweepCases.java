@@ -225,9 +225,17 @@ final class ScreenSweepCases {
                 c.check(lum(px) > 0.6f, screenName + " Light: the panel body " + hex(px) + " is not light");
                 List<String> bad = c.onClient(mc -> {
                     List<String> out = new ArrayList<>();
+                    // A chosen chip and a danger button draw bright text on their own dark fill.
+                    java.util.Set<String> filled = new java.util.HashSet<>();
+                    for (AbstractWidget w : Frames.widgets(s)) {
+                        if (w.getClass().getSimpleName().equals("SettingsButtonWidget")
+                                && (Boolean.TRUE.equals(Mod.call(w, "toggleState")) || (Boolean) Mod.call(w, "isDanger"))) {
+                            filled.add(SocialCases.plain(w));
+                        }
+                    }
                     for (Object[] r : runs(mc, s)) {
                         String str = (String) r[0];
-                        if (str.isBlank() || str.matches("\\d+")) {
+                        if (str.isBlank() || str.matches("\\d+") || filled.contains(str)) {
                             continue; // an item's stack count is vanilla's, white with a shadow on purpose
                         }
                         if ((Boolean) r[1]) {
