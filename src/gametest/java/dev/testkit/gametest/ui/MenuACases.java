@@ -244,6 +244,12 @@ final class MenuACases {
                         shown.subList(0, 2).clear();
                         built.remove(0);
                     }
+                    // Switch labels read "Name: ON" in one list and "Name" in the other; a tab of several switches has no switch row of its own.
+                    shown.replaceAll(l -> l.replaceFirst(": (ON|OFF)$", ""));
+                    built.replaceAll(l -> l.replaceFirst(": (ON|OFF)$", ""));
+                    if (shown.size() > 1 && !built.contains(shown.get(0)) && built.contains(shown.get(1))) {
+                        shown.remove(0);
+                    }
                     if (!new java.util.HashSet<>(shown).equals(new java.util.HashSet<>(built))) {
                         return id + ": the drawer shows " + shown + " but the tab builds " + built;
                     }
