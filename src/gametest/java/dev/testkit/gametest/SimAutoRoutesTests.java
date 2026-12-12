@@ -216,6 +216,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "1126-arstuck-spendloop",
             // la-warpmiss-1126: a path pair on one block finishes in place, or flies from where he stands - never stops
             "1126-ar-sameblock-pair", "1126-im-failreason",
+            // answers-acchat-1212: while Auto Clear runs the map's "Failed" line goes to the log only; warp pace is per run
+            "1212-im-failreason-acquiet",
             // acslow2-1115: an await Auto Secret drives with nothing in reach lets go after 40 ticks (his log: 243)
             "1115-acslow2-await",
             // ap-item-await-1130: an await by an item secret out of pickup reach goes at once, by one that never appears after 15 ticks
@@ -455,6 +457,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1115-acslow-gone" -> ArRangeCases.acslowGone(ctx);
                         case "1126-ar-sameblock-pair" -> ArRangeCases.sameBlockPair(ctx);
                         case "1126-im-failreason" -> ArRangeCases.imFailReason(ctx);
+                        case "1212-im-failreason-acquiet" -> ArRangeCases.imFailQuietUnderAutoClear(ctx);
                         case "1123-arholds-graphfirst" -> ArRangeCases.graphFirst(ctx);
                         case "1125-arstuck-hold" -> ArNodesCases.stuckHold(ctx);
                         case "1115-acslow2-await" -> ArMainServerCases.acslow2AwaitNothing(ctx);
@@ -13134,6 +13137,57 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 check(line != null && line.contains("nothing to stand on at that block"), "the failure line does not say why: " + line);
                 check("nothing to stand on at that block".equals(reason), "lastFailReason reads " + reason);
             });
+        }
+
+        /**
+         * answers-acchat-1212 (killer560 12-12): while Auto Clear owns the trip the map's "Failed after" line goes to the log
+         * only (Auto Clear says its own failure and plans again), and the warp speed Auto Clear learned is forgotten at the
+         * next dungeon run's first start.
+         */
+        static void imFailQuietUnderAutoClear(ClientGameTestContext ctx) {
+            String hooks = "com.killer560.hub.autoclear.ClearHooks";
+            String ac = "com.killer560.hub.autoclear.AutoClearFeature";
+            Object busy0 = dev.testkit.gametest.mod.Mod.field(hooks, "clearBusy");
+            try {
+              for (boolean busy : new boolean[]{false, true}) {
+                dev.testkit.gametest.mod.Mod.setField(hooks, "clearBusy", (java.util.function.BooleanSupplier) () -> busy);
+                check(busy == ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.modules.Activities",
+                        "isRunning", new Class<?>[]{String.class}, new Object[]{"autoclear"})), "premise: Auto Clear running reads " + !busy);
+                inMuseum(ctx, () -> {
+                    tpRel(ctx, OX + 0.5, OZ + 0.5, 0f, 0f);
+                    ctx.waitTicks(10);
+                    long m = LogTap.mark();
+                    ctx.runOnClient(mc -> {
+                        Object frame = ModUnderTest.staticCall(FRAME, "current");
+                        ModUnderTest.staticCall(CLEAR, "etherPath", new Class<?>[]{BlockPos.class, Runnable.class},
+                                new Object[]{real(frame, 3, F + 1, 20), null});
+                    });
+                    boolean said = waitFor(ctx, 60, () -> logHas(m, "Failed after"));
+                    long inChat = LogTap.since(m).stream().filter(l -> l.contains("[CHAT]") && l.contains("Failed after")).count();
+                    println("acquiet: Auto Clear running " + busy + ": logged " + said + ", chat lines " + inChat);
+                    check(said, "premise: the planner did not refuse the walled-in block within 60 ticks");
+                    if (busy) {
+                        check(inChat == 0, "the Failed line reached the chat " + inChat + " time(s) while Auto Clear ran");
+                    } else {
+                        check(inChat >= 1, "control: with Auto Clear off the Failed line never reached the chat");
+                    }
+                });
+              }
+            } finally {
+                dev.testkit.gametest.mod.Mod.setField(hooks, "clearBusy", busy0);
+            }
+            int[] seen = ctx.computeOnClient(mc -> {
+                int[] t = (int[]) dev.testkit.gametest.mod.Mod.field(ac, "tripSeen");
+                java.util.Arrays.fill(t, 5);
+                dev.testkit.gametest.mod.Mod.setField(ac, "paceSeen", 5);
+                ModUnderTest.staticCall(ac, "forgetPaceIfNewRun");
+                int sameRun = t[1] + (Integer) dev.testkit.gametest.mod.Mod.field(ac, "paceSeen");
+                dev.testkit.gametest.mod.Mod.setField(ac, "paceRun", (Integer) dev.testkit.gametest.mod.Mod.field(ac, "paceRun") - 1);
+                ModUnderTest.staticCall(ac, "forgetPaceIfNewRun");
+                return new int[]{sameRun, t[1] + (Integer) dev.testkit.gametest.mod.Mod.field(ac, "paceSeen")};
+            });
+            println("acquiet: learned trips after a second start in the same run " + seen[0] + ", after a new run " + seen[1]);
+            check(seen[1] == 0, "the warp speed learned last run was kept into a new run (" + seen[1] + " samples)");
         }
 
         private static void printPathLog(String tag, long mark) {
