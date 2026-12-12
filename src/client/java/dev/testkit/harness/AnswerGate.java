@@ -107,6 +107,17 @@ public final class AnswerGate {
         }
     }
 
+    /** On the client thread: lets the held answers in and processes them now, before whatever this tick does next. */
+    public static void releaseNow(Minecraft mc) {
+        holding = false;
+        ChannelHandlerContext c = ctxRef;
+        if (c != null) {
+            // fireChannelRead off the event loop only schedules the read: wait for it, then the packets are queued here.
+            c.executor().submit(() -> ((Gate) c.handler()).flushQueue(c)).awaitUninterruptibly(1000L);
+            mc.packetProcessor().processQueuedPackets();
+        }
+    }
+
     /** Releases when the client sends its {@code n}th use_item since {@link #install()}. */
     public static void releaseOnUse(int n) {
         releaseOnUse = n;
