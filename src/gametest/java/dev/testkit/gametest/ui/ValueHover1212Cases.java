@@ -76,11 +76,21 @@ final class ValueHover1212Cases {
         return c.onClient(mc -> List.copyOf((List<Integer>) Mod.staticCall(HOVER, "slotsForTest")));
     }
 
-    /** Chest Value: the middle of panel line {@code row} (10 px lines, 4 px pad). */
-    private static List<Integer> valueRow(UiCase c, int row) {
-        int[] r = (int[]) c.onClient(mc -> Mod.staticCall(CV, "panelRectForTest"));
-        point(c, r[0] + 12, r[1] + 4 + row * 10 + 5);
+    /** The middle of line {@code row} (10 px lines, 4 px pad) of a panel as drawn, from its HUD element. */
+    private static List<Integer> panelRow(UiCase c, String id, int row) {
+        double[] at = c.onClient(mc -> {
+            Object e = Mod.staticCall("hud.HudElementRegistry", "byId", id);
+            float scale = (Float) Mod.call(e, "drawnScale");
+            return new double[]{(Integer) Mod.call(e, "drawnX") + 12 * scale,
+                    (Integer) Mod.call(e, "drawnY") + (4 + row * 10 + 5) * scale, scale};
+        });
+        c.note(id + " row " + row + " at " + java.util.Arrays.toString(at));
+        point(c, at[0], at[1]);
         return lit(c);
+    }
+
+    private static List<Integer> valueRow(UiCase c, int row) {
+        return panelRow(c, "chest_value_panel", row);
     }
 
     private static void expect(UiCase c, String what, List<Integer> got, Integer... want) {
@@ -145,7 +155,7 @@ final class ValueHover1212Cases {
             Mod.set(OVERLAY, "setEnabled", true);
             open(c, "Ender Chest (1/9)", 6, Map.of(11, item("ALPHA", "Alpha", 3), 30, item("BETA", "Beta", 4),
                     31, item("ALPHA", "Alpha", 2)));
-            expect(c, "Ender Chest Alpha row", valueRow(c, 1), 11, 31);
+            expect(c, "Ender Chest Alpha row", panelRow(c, "chest_value_storage", 1), 11, 31);
             shot(c, "storagevalue-hover-1212-overlay");
             close(c);
             Mod.set(OVERLAY, "setEnabled", false);
@@ -194,10 +204,6 @@ final class ValueHover1212Cases {
             essence.set(DataComponents.CUSTOM_NAME, Component.literal("Undead Essence x10"));
             open(c, "Bedrock Chest", 6, Map.of(11, item("ALPHA", "Alpha", 1), 13, essence, 31, button));
             List<?> profit = c.onClient(mc -> profitLines());
-            int[] box = c.onClient(mc -> {
-                Object e = Mod.staticCall("hud.HudElementRegistry", "byId", "croesus_profit_panel");
-                return new int[]{(Integer) Mod.call(e, "drawnX"), (Integer) Mod.call(e, "drawnY")};
-            });
             int at = -1;
             for (int i = 0; i < profit.size(); i++) {
                 if (String.valueOf(profit.get(i)).contains("Alpha")) {
@@ -206,8 +212,7 @@ final class ValueHover1212Cases {
             }
             c.check(at > 0, "no Alpha line in Chest Profit: " + profit);
             if (at > 0) {
-                point(c, box[0] + 8, box[1] + 4 + at * 10 + 5);
-                expect(c, "Chest Profit reward row", lit(c), 11);
+                expect(c, "Chest Profit reward row", panelRow(c, "croesus_profit_panel", at), 11);
                 shot(c, "storagevalue-hover-1212-croesus");
             }
             close(c);
