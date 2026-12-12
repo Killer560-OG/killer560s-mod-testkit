@@ -39,7 +39,7 @@ final class Align12Cases {
     }
 
     static final int TRIALS = Integer.getInteger("align12.trials", 10);
-    /** 1212-align12-sprint-echo: once a trial, sprint is turned off after a tick of the align. */
+    /** 1212-align12-sprint-echo: sprint is turned off after every tick of the align. */
     private static boolean echo;
 
     static void register(Session s) {
@@ -55,7 +55,7 @@ final class Align12Cases {
             s.test("1110-align12-same-" + a.name().toLowerCase(Locale.ROOT), c -> run(c, 0.5, true, false, 10 + a.ordinal(), a, false));
         }
         s.test("1110-align12-same-again", c -> run(c, 0.5, true, false, 20, null, true));
-        // The server's late copy of his flags turns sprint off between two ticks of the plan (it did, 2 runs of 25, on the
+        // The server's late copy of his flags turns sprint off between a tick of the plan and his next (2 runs of 25, on the
         // echo of the align's own sneak): the plan must go on, not hand over to the regular align.
         s.test("1212-align12-sprint-echo", c -> {
             echo = true;
@@ -180,7 +180,6 @@ final class Align12Cases {
                 boolean held = !mode.driven();
                 Object runNodeType = mode.driven() ? "RUN" : null;
                 int armed = -1;
-                boolean echoed = false;
                 for (int i = 0; i < 120; i++) {
                     if (act == SameTick.Act.TP && !held && i % 2 == 0) {
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
@@ -200,8 +199,7 @@ final class Align12Cases {
                     }
                     ctx.waitTick();
                     double[] r = sample(ctx, runNodeType);
-                    if (echo && !echoed && r[4] == 1 && onClient(ctx, mc -> mc.player.isSprinting())) {
-                        echoed = true;
+                    if (echo && onClient(ctx, mc -> mc.player.isSprinting())) {
                         echoes++;
                         onClient(ctx, mc -> {
                             mc.player.setSprinting(false);
