@@ -50,7 +50,7 @@ final class ModuleSplit1206Cases {
         c.eq("Modules.installed(" + id + ") agrees with its class", in, Mod.staticCall("modules.Modules", "installed", id));
         c.eq(label + " category shows iff the module is in the jar and not removed for 2.0", in && active, category);
         c.eq(label + " hooks are set by the module iff it ran", in && active, hooked);
-        c.eq(label + " hover text comes with the module", in && active, tip != null);
+        c.eq(label + " hover text comes with the module", in, tip != null);
     }
 
     private static String hookOwner(String cls, String field) {

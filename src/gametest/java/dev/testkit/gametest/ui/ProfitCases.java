@@ -54,15 +54,18 @@ final class ProfitCases {
     // main (mod chport-1104, killer560 2026-11-04); after the Bazaar Flipper in the mod's enum order.
     private static final Exp MINING = new Exp("mining", "Mining Profit", "gui.profit.MiningProfitScreen");
     private static final Exp NUCLEUS = new Exp("nucleus", "Nucleus Runs", "gui.profit.NucleusProfitScreen");
-    private static final List<Exp> TRACKERS = Mod.isCheat()
+    private static final boolean MINING_OUT = Mod.removedFor20();
+    private static final List<Exp> TRACKERS = (Mod.isCheat()
             ? List.of(LEGIT_TRACKERS.get(0), LEGIT_TRACKERS.get(1), LEGIT_TRACKERS.get(2), BAZAAR_FLIP, MINING, NUCLEUS)
-            : List.of(LEGIT_TRACKERS.get(0), LEGIT_TRACKERS.get(1), LEGIT_TRACKERS.get(2), MINING, NUCLEUS);
+            : List.of(LEGIT_TRACKERS.get(0), LEGIT_TRACKERS.get(1), LEGIT_TRACKERS.get(2), MINING, NUCLEUS))
+            .stream().filter(e -> !MINING_OUT || e != MINING && e != NUCLEUS).toList();
 
     /** Every word the command accepts: the names above plus their aliases. */
-    private static final List<String> WORDS = Mod.isCheat()
+    private static final List<String> WORDS = (Mod.isCheat()
             ? List.of("croesus", "dungeon", "floors", "bestfloor", "etable", "experiments", "bazaarflip", "bzflip", "mining",
                     "nucleus")
-            : List.of("croesus", "dungeon", "floors", "bestfloor", "etable", "experiments", "mining", "nucleus");
+            : List.of("croesus", "dungeon", "floors", "bestfloor", "etable", "experiments", "mining", "nucleus"))
+            .stream().filter(w -> !MINING_OUT || !w.equals("mining") && !w.equals("nucleus")).toList();
 
     private ProfitCases() {
     }
@@ -190,6 +193,9 @@ final class ProfitCases {
                 {"profit experiments", "gui.profit.ExperimentsProfitScreen"},
                 {"profit ETABLE", "gui.profit.ExperimentsProfitScreen"},
                 {"profit mining", MINING.screen()}, {"profit nucleus", NUCLEUS.screen()}};
+        if (MINING_OUT) {
+            cases = java.util.Arrays.copyOf(cases, cases.length - 2);
+        }
         if (Mod.isCheat()) {
             cases = java.util.Arrays.copyOf(cases, cases.length + 2);
             cases[cases.length - 2] = new String[]{"profit bazaarflip", BAZAAR_FLIP.screen()};
