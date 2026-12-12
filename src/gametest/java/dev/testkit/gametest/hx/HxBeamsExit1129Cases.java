@@ -205,6 +205,10 @@ final class HxBeamsExit1129Cases {
             c.ctx().waitTicks(5);
             c.hx().call("dungeon.tp", "x", start.x, "y", start.y, "z", start.z, "yaw", 90f, "pitch", 0f);
             c.waitUntil("the lantern on the client", mc -> !mc.level.getBlockState(lamp).isAir(), 200);
+            // An earlier case's item-in-hand block click (a puzzle chest) stays unpaired by design (util/RightClick): the first
+            // warp turned a tick first, +3 on every leg of a run that follows the 1202 puzzle-close cases.
+            c.onClient(mc -> Mod.staticCall("util.RightClick", "reset"));
+            c.ctx().waitTicks(3);
             int warps0 = warps(c);
             int legs = 0;
             int good = 0;
