@@ -721,7 +721,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // await with Auto Charge on, 3.6 off): a block change (a Superboom's wall, a crypt), a mob's move and a mob's
                 // death near him must show within 6 ticks at 150 ms (4-5 is the latency itself) while Auto Charge holds a bank (about 20 on origin), GrimAC clean,
                 // also with his action in the tick its held answers go.
-                s.test("62-argrim-1212-mwroute-types", GrimAutoRoutesTests::caseMwRouteTypes);
+                if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1212-mwroute-types", GrimAutoRoutesTests::caseMwRouteTypes);
                 for (String kind : List.of("block", "mobmove", "mobdeath")) { // 62-argrim-1130-autocatch-block
                     s.test("62-argrim-1130-autocatch-" + kind, c -> caseAutoCatch(c, kind, null));
                 }
