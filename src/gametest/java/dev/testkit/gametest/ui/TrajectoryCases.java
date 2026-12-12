@@ -159,6 +159,7 @@ final class TrajectoryCases {
     private static void enabled(UiCase c, boolean on) {
         c.onClient(mc -> {
             Mod.call(Mod.cfg(CFG), "setEnabled", on);
+            Mod.call(Mod.cfg(CFG), "setColor", 0xFF4DE6FF); // the arc reads cyan; the default is now the theme accent
             return null;
         });
         c.ticks(3);
