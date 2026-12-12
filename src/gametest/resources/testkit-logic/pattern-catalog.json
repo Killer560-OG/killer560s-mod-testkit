@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T17:41:19",
- "modSource": "lane-speed-meter-1211",
- "modGitSha": "598d6086c3821be8a0c5afe28ead1efe4a5e27db",
+ "generatedAt": "2026-12-11T19:05:47",
+ "modSource": "lane-dropguard-1211",
+ "modGitSha": "7912321094a3ac3985da6841ab70d174a6ff180a",
  "modSourceDirty": false,
  "count": 1024,
  "byKind": {
