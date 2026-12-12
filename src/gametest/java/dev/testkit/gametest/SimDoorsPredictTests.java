@@ -120,7 +120,10 @@ public class SimDoorsPredictTests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
+        // Every row, not only NAME: a lane splits a line's cases into groups, and a group may hold rows without it.
+        if (System.getProperty("testkit.scenario", "").isBlank() || java.util.stream.Stream.of(NAME, R_BEFORE, R_MAPONLY,
+                R_BLOOD, R_FAIRY, R_AFTER, R_SWITCH, R_NAMED, R_PARTIAL, R_SIGHT, R_HIDDEN, R_GUESS, R_SETTINGS)
+                .allMatch(Scenario::skip)) {
             return;
         }
         ModUnderTest.require("killer560smod");
