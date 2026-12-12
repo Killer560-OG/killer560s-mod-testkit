@@ -173,6 +173,12 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
             Ap3AuditFix1210Cases.register(s);
             Ap3Blink1026Cases.register(s);
             s.testExpectingFlags("63-ap3-corrections", Ap3RuntimeTests::caseCorrection);
+            // burn1212: his own transmission during AP3 sounds no correction alarm; a real correction still does.
+            if (Ap3Crystal1109Cases.cheatBuild()) {
+                s.testExpectingFlags("1212-ap3-own-teleport", Ap3RuntimeTests::caseOwnTeleport);
+            } else {
+                Scenario.skipped("1212-ap3-own-teleport", "AP3 is cheat-only (legit jar)");
+            }
             onClient(ctx, mc -> {
                 PacketTrace.tap = null;
                 return null;
@@ -1599,6 +1605,98 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
                 return null;
             });
         }
+    }
+
+    /**
+     * burn1212: his own Instant Transmission while AP3 runs him is its own teleport - no correction line, no alarm (his
+     * 26.3 log 12-04 02:11:18 sounded one) - while a real correction still reports: a setback behind him two ticks after a
+     * use that teleported nothing, and a move along his look long after the use.
+     */
+    private static void caseOwnTeleport(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        final int rodSlot = 7;
+        try {
+            c.hx().give(AOTV_SLOT, "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\"},unbreakable={}]");
+            c.server().command("item replace entity @p hotbar." + rodSlot + " with minecraft:blaze_rod");
+            c.hx().call("dungeon.abilities", "enabled", true);
+            c.server().sync(20);
+            // A: Instant Transmission along the run.
+            double z = lane();
+            selectSlot(ctx, AOTV_SLOT);
+            int tm0 = c.hx().call("dungeon.stats").getAsJsonObject().get("transmissions").getAsInt();
+            int reports0 = correctionReports(ctx);
+            int alarms0 = onClient(ctx, mc -> (Integer) ModUnderTest.staticCall(SOUNDS, "correctionAlarmsPlayed"));
+            long mark = LogTap.mark();
+            walkIntoRun(c, z, runNode(z));
+            ctx.waitTicks(6);
+            double x0 = onClient(ctx, mc -> mc.player.getX());
+            ctx.getInput().pressKey(o -> o.keyUse);
+            c.waitUntil("the transmission landing", mc -> mc.player.getX() - x0 > 5.0, 40);
+            ctx.waitTicks(5);
+            int tms = c.hx().call("dungeon.stats").getAsJsonObject().get("transmissions").getAsInt() - tm0;
+            List<String> log = LogTap.since(mark);
+            long own = log.stream().filter(s -> s.contains("[AP3] position packet landing along your last item use")).count();
+            long seen = log.stream().filter(s -> s.contains("[AP3] Server correction #")).count();
+            long lines = log.stream().filter(s -> s.contains("[Correction] AP3:")).count();
+            int reports = correctionReports(ctx) - reports0;
+            int alarms = onClient(ctx, mc -> (Integer) ModUnderTest.staticCall(SOUNDS, "correctionAlarmsPlayed")) - alarms0;
+            c.note(String.format(Locale.ROOT, "A transmission: server %d, AP3 saw %d packet(s), own-teleport lines %d,"
+                    + " correction lines %d, reports %d, alarms %d", tms, seen, own, lines, reports, alarms));
+            c.check(tms == 1 && seen >= 1, "the transmission never reached AP3 as a position packet while it ran (nothing tested)");
+            c.check(own >= 1, "AP3 never called the transmission its own teleport");
+            c.check(lines == 0 && reports == 0 && alarms == 0, "his own transmission was reported as a server correction");
+            stopAp3(ctx);
+            // B: a use that teleports nothing (a blaze rod), then the server sets him back 0.6 behind him two ticks later.
+            z = lane();
+            selectSlot(ctx, rodSlot);
+            walkIntoRun(c, z, runNode(z));
+            ctx.waitTicks(6);
+            reports0 = correctionReports(ctx);
+            mark = LogTap.mark();
+            ctx.getInput().pressKey(o -> o.keyUse);
+            ctx.waitTicks(2);
+            c.server().command("execute as @p at @s run tp @s ~-0.6 ~ ~");
+            ctx.waitTicks(8);
+            lines = LogTap.since(mark).stream().filter(s -> s.contains("[Correction] AP3:")).count();
+            reports = correctionReports(ctx) - reports0;
+            c.note("B setback right after a rod use: correction lines " + lines + ", reports " + reports);
+            c.check(lines >= 1 && reports >= 1, "a setback behind him right after his use was swallowed as its own teleport");
+            // C: a move ahead along his look long after that use.
+            ctx.waitTicks(30);
+            c.check(onClient(ctx, mc -> (Boolean) ModUnderTest.staticCall(EXEC, "isRunning")), "AP3 stopped before part C");
+            reports0 = correctionReports(ctx);
+            mark = LogTap.mark();
+            c.server().command("execute as @p at @s run tp @s ~0.3 ~ ~");
+            ctx.waitTicks(8);
+            lines = LogTap.since(mark).stream().filter(s -> s.contains("[Correction] AP3:")).count();
+            reports = correctionReports(ctx) - reports0;
+            c.note("C move along his look 30+ ticks after the use: correction lines " + lines + ", reports " + reports);
+            c.check(lines >= 1 && reports >= 1, "a correction long after his use was not reported");
+        } finally {
+            stopAp3(ctx);
+            c.hx().call("dungeon.abilities", "enabled", false);
+            c.server().command("item replace entity @p hotbar." + AOTV_SLOT + " with minecraft:air");
+            c.server().command("item replace entity @p hotbar." + rodSlot + " with minecraft:air");
+        }
+    }
+
+    private static int correctionReports(ClientGameTestContext ctx) {
+        return onClient(ctx, mc -> (Integer) ModUnderTest.staticCall(CORRECTIONS, "reports"));
+    }
+
+    private static void selectSlot(ClientGameTestContext ctx, int slot) {
+        onClient(ctx, mc -> {
+            mc.player.getInventory().setSelectedSlot(slot);
+            return null;
+        });
+        ctx.waitTicks(3);
+    }
+
+    private static void stopAp3(ClientGameTestContext ctx) {
+        onClient(ctx, mc -> {
+            ModUnderTest.staticCall(EXEC, "stop", new Class<?>[]{String.class}, new Object[]{"test end"});
+            return null;
+        });
     }
 
     // ------------------------------------------------------------------------------------------------- Breaker Aura after a teleport
