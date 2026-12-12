@@ -38,6 +38,9 @@ final class DefaultsOff1104Cases {
             {"splittimers.WatcherHelperConfig", "enabled"},
             {"carrytracker.CarryTrackerConfig", "enabled"},
             {"missingenchants.MissingEnchantsConfig", "enabled", "belowMax"},
+            {"itemcompare.ItemCompareConfig", "enabled"},
+            {"shareextra.ShareExtraConfig", "enabled", "shareIdent"},
+            {"chatingui.ChatInGuiConfig", "enabled"},
             {"dungeonqueue.DungeonQueueConfig", "enabled", "pvLinkOnJoin"},
             {"partyfinder.PartyFinderOverlayConfig", "enabled"},
             // espname-1118: a mob type's Color row and the Style rows are built only while its switch is on.
@@ -74,8 +77,9 @@ final class DefaultsOff1104Cases {
             {"bazaar.BazaarOrderHelperConfig", "enabled"},
             {"hideeffects.HideEffectsConfig", "hidePotionEffects"},
             {"experiments.ExperimentsConfig", "enabled", "profitTrackerEnabled"},
-            {"dungeonalerts.DungeonAlertsConfig", "rareRoomAlert", "rareDropAlert", "duplicateClassAlert", "duplicateClassParty",
+            {"dungeonalerts.DungeonAlertsConfig", "rareRoomAlert", "rareDropAlert",
                     "witherKingStatueBox", "dimensionalSlashAlert"},
+            {"kitcheck.KitCheckConfig", "dupeClass", "dupeParty"},
             {"dungeonqol.DungeonQolConfig", "itemQuality", "icedBoxes", "roomHud"},
             {"autoclosechest.AutoCloseChestConfig", "enabled"},
             {"accadvisor.AccessoryAdvisorConfig", "enabled"},
@@ -84,6 +88,7 @@ final class DefaultsOff1104Cases {
             {"f7spots.F7SpotsConfig", "stormBow", "stormBowTerminator", "stormBowWalk"},
             {"boss.LividSolverConfig", "autoM5", "m5ArmorSwap"},
             {"mapcycler.MapCyclerConfig", "enabled"},
+            {"qolvisuals.QolVisualsConfig", "enabled"},
     };
 
     /**

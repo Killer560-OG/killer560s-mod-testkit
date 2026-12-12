@@ -56,6 +56,9 @@
     "gui.tab.SweepOptimalTab": "Foraging > Highlight Optimal Blocks",
     "gui.tab.KitCheckTab": "Dungeons > Kit Check",
     "gui.tab.KickRejoinTab": "Misc > Kick Rejoin Timer",
+    "gui.tab.AntiMacroTab": "Misc > Anti Macro Check",
+    "gui.tab.TradeTotalTab": "Items > Trade Total",
+    "gui.tab.ShareExtraDataTab": "Misc > Share Extra Data",
     "gui.tab.CalculatorTab": "Misc > Calculator",
     "gui.tab.RemindersTab": "Misc > Reminders",
     "gui.tab.ScreenshotCopyTab": "Misc > Screenshots",
@@ -69,6 +72,8 @@
     "gui.tab.CarryTrackerTab": "Dungeons > Carry Tracker",
     "gui.tab.TeammateLedgerTab": "Dungeons > Teammate Ledger",
     "gui.tab.MissingEnchantsTab": "Items > Missing Enchants",
+    "gui.tab.ItemCompareTab": "Items > Item Compare",
+    "gui.tab.ChatInGuiTab": "Chat > Chat In Menus",
     "gui.tab.BazaarOrderHelperTab": "Items > Order Helper",
     "gui.tab.ReforgeHelperTab": "Items > Reforge Helper",
     "gui.tab.PeekChatTab": "Chat > Peek Chat",
@@ -97,6 +102,7 @@
     "gui.tab.MiningGoldenGoblinTab": "Mining > General > Golden Goblin",
     "gui.tab.MiningDeployablesTab": "Mining > General > Deployables",
     "gui.tab.EnderNodesTab": "Misc > Ender Nodes",
+    "gui.tab.SecretRoutesTab": "Dungeons > Secrets > Secret Routes",
     "gui.tab.FingerprintScrambleTab": "Misc > Fingerprint Scramble",
     "gui.tab.MiningTitaniumTab": "Mining > Commissions and Mithril > Titanium Highlight",
     "gui.tab.MiningWrongArmorTab": "Mining > General > Wrong Armor Alert",
@@ -111,7 +117,9 @@
     "gui.tab.FreecamTab": "Misc > Freecam",
     "gui.tab.SoundDisablerTab": "Misc > Sound Disabler",
     "gui.tab.CollectionTrackerTab": "Misc > Collection Tracker",
-    "gui.tab.HarpHelperTab": "Items > Melody's Harp Helper"
+    "gui.tab.HarpHelperTab": "Items > Melody's Harp Helper",
+    "gui.tab.SpeedMeterTab": "HUD > Speed Meter",
+    "gui.tab.QolVisualsTab": "HUD > QoL Visuals"
   },
   "tooltips": [
     {

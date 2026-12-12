@@ -556,7 +556,7 @@ final class TextBoxEnterCases {
 
     // ---- config files --------------------------------------------------------------------------------------------
 
-    private static Map<Path, byte[]> snapshot(Path root) throws IOException {
+    static Map<Path, byte[]> snapshot(Path root) throws IOException {
         Map<Path, byte[]> out = new LinkedHashMap<>();
         if (!Files.isDirectory(root)) {
             return out;
@@ -615,7 +615,7 @@ final class TextBoxEnterCases {
         return null;
     }
 
-    private static void restore(Path root, Map<Path, byte[]> before) throws IOException {
+    static void restore(Path root, Map<Path, byte[]> before) throws IOException {
         Map<Path, byte[]> now = snapshot(root);
         for (Path p : now.keySet()) {
             if (!before.containsKey(p)) {

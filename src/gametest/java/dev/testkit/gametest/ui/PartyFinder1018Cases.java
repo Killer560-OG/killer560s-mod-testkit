@@ -891,6 +891,9 @@ final class PartyFinder1018Cases {
             c.check(firstRow.startsWith("Custom Party Finder: ON") && firstRow.endsWith("6 rows"), "the tab's first row is not its switch: " + firstRow);
             boolean inDungeon = c.onClient(mc -> {
                 try {
+                    if (!Mod.has("gui.tab.DungeonTab")) {
+                        return String.valueOf(Mod.staticCall("modules.Modules", "cards", "Dungeons")).contains("CustomPartyFinderTab");
+                    }
                     Object folder = Mod.cls("gui.tab.DungeonTab").getConstructor().newInstance();
                     return String.valueOf(Mod.field(folder, "subTabs")).contains("CustomPartyFinderTab");
                 } catch (Throwable t) {

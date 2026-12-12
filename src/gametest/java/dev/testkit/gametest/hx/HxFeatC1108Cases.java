@@ -46,6 +46,7 @@ final class HxFeatC1108Cases {
         s.test("1108-reparty-moving", HxFeatC1108Cases::repartyMoving);
         s.test("1108-watcher-helper", HxFeatC1108Cases::watcherHelper);
         s.test("1208-watcher-predict-end", HxFeatC1108Cases::watcherPredictEnd);
+        s.test("1210-campends-timelines", HxFeatC1108Cases::campEndsTimelines);
     }
 
     // ---- Puzzle HUD ---------------------------------------------------------------------------------------------------
@@ -629,5 +630,79 @@ final class HxFeatC1108Cases {
         }
         // OFF (default): the HUD is not enabled in settings.
         c.check(!((Boolean) c.onClient(mc -> Mod.call(Mod.cfg(BC_CFG), "isPredictEnd"))), "Predict End Camp Time is on by default");
+    }
+
+    /** Ten recorded camps: floor, speak line, camp end, then "ms:mobs left" off the bar; times in ms from the blood door. */
+    private static final String[][] CAMPS = {
+            {"F7", "16040", "48744", "22000:15 23000:12 24000:11 26000:10 30000:9 32000:8 34000:7 35000:6 36000:5 40000:4 42000:3 43000:2 46000:1"},
+            {"F7", "17449", "55094", "9500:15 23500:13 24500:12 28500:10 31500:9 34500:7 47500:4 48500:3 49500:2 53500:1"},
+            {"F7", "14771", "61550", "21000:15 25000:12 27000:11 28000:10 36000:9 38000:8 40000:7 41000:6 45000:5 50000:4 52000:3 56000:2"},
+            {"F7", "18659", "59680", "22500:15 23500:13 29500:12 30500:11 31500:10 32500:9 33500:8 49500:4 54500:2 57500:1"},
+            {"F7", "17714", "49845", "14000:15 25000:13 26000:11 27000:12 30000:11 31000:10 32000:9 36000:7 40000:6 42000:5 44000:4 46000:3 48000:2 49000:1"},
+            {"F7", "18464", "59776", "24000:15 26000:13 27000:12 30000:11 34000:10 35000:9 37000:8 39000:7 40000:6 43000:5 46000:4 48000:3 56000:1"},
+            {"M7", "14773", "57631", "27500:15 29500:13 30500:10 31500:9 34500:8 35500:7 38500:6 40500:5 43500:4 45500:3 51500:2 54500:1"},
+            {"M7", "15005", "60738", "33500:15 38500:14 45500:12 48500:10 49500:9 50500:7 52500:5 54500:2 59500:1"},
+            {"M7", "13842", "49728", "22500:15 24500:14 25500:13 26500:11 27500:10 28500:9 33500:8 35500:7 38500:6 40500:5 43500:4 46500:3 47500:2 49500:1"},
+            {"M7", "14983", "64308", "18000:15 26000:14 27000:13 29000:11 30000:10 32000:9 37000:8 38000:7 43000:6 46000:5 47000:4 50000:3 54000:2 58000:1"},
+    };
+
+    /** Replays the recorded camps through the predictor every 0.5 s and bounds the mean error of what the HUD would say. */
+    private static void campEndsTimelines(Session c) {
+        dungeon(c);
+        String pred = "splittimers.WatcherEndPredictor";
+        long t0 = 5_000_000L;
+        try (Settings set = new Settings(c).with(BC_CFG, "Enabled", true).with(BC_CFG, "PredictEnd", true)) {
+            double[] sum = new double[2];
+            int[] count = new int[2];
+            for (String[] camp : CAMPS) {
+                int m = camp[0].equals("M7") ? 1 : 0;
+                long speak = Long.parseLong(camp[1]);
+                long done = Long.parseLong(camp[2]);
+                String[] bar = camp[3].split(" ");
+                double[] r = c.onClient(mc -> {
+                    Mod.staticCall(pred, "reset");
+                    Mod.staticCall(pred, "onDoor", t0, camp[0]);
+                    double err = 0;
+                    int n = 0;
+                    int next = 0;
+                    int left = -1;
+                    boolean spoke = false;
+                    for (long t = 0; t < done; t += 500, n++) {
+                        if (!spoke && speak <= t) {
+                            Mod.staticCall(pred, "onSpeak", t0 + speak);
+                            spoke = true;
+                        }
+                        while (next < bar.length && Long.parseLong(bar[next].split(":")[0]) <= t) {
+                            left = Integer.parseInt(bar[next++].split(":")[1]);
+                            Mod.staticCall(WH, "predictForTest", left, 15, t0 + t);
+                        }
+                        long end = ((Number) Mod.staticCall(WH, "predictForTest", left, 15, t0 + t)).longValue();
+                        err += Math.abs(end - (t0 + done));
+                    }
+                    return new double[]{err, n};
+                });
+                sum[m] += r[0];
+                count[m] += (int) r[1];
+            }
+            double f7 = sum[0] / count[0];
+            double m7 = sum[1] / count[1];
+            double all = (sum[0] + sum[1]) / (count[0] + count[1]);
+            String got = String.format(java.util.Locale.ROOT, "mean error all %.0f ms, F7 %.0f ms, M7 %.0f ms", all, f7, m7);
+            System.out.println("[1210-campends-timelines] " + got);
+            c.check(all < 5500, "recorded camps: " + got);
+            c.check(m7 < 6000, "recorded M7 camps: " + got);
+            c.check(f7 < 5500, "recorded F7 camps: " + got);
+            // The long intro line moves the estimate 8 s later while he is still talking.
+            long[] door = c.onClient(mc -> {
+                Mod.staticCall(pred, "reset");
+                Mod.staticCall(pred, "onDoor", t0, "F7");
+                long plain = ((Number) Mod.staticCall(WH, "predictForTest", -1, 15, t0 + 2000L)).longValue();
+                Mod.staticCall(WH, "onLine", "[BOSS] The Watcher: I've knocked down those pillars to go for a more...open concept.", t0 + 3000L);
+                long intro = ((Number) Mod.staticCall(WH, "predictForTest", -1, 15, t0 + 3000L)).longValue();
+                Mod.staticCall(pred, "reset");
+                return new long[]{plain - t0, intro - t0};
+            });
+            c.check(door[1] - door[0] == 8000L, "long intro moved the estimate " + (door[1] - door[0]) + " ms, not 8000 (" + door[0] + " ms before)");
+        }
     }
 }

@@ -631,6 +631,17 @@ public class ChatBatchSuite implements FabricClientGameTest {
                         "a ranked invite was hidden");
                 say(c, "Party > [MVP+] Eve: There are blocks in the way!");
                 c.check(lines(c, 1).get(0).startsWith("Party > [MVP+] Eve"), "a party message quoting a rule was hidden");
+                // Hypixel's real invite is one message of four lines
+                String bar = "-----------------------------------------------------";
+                say(c, "HiderMarker before framed invite");
+                say(c, bar + "\nHxNoRank has invited you to join their party!\nYou have 60 seconds to accept. Click here to join!\n" + bar);
+                c.check(lines(c, 1).get(0).equals("HiderMarker before framed invite"),
+                        "the framed non-rank invite was not hidden: " + lines(c, 5));
+                for (String typed : new String[]{"Party > [MVP+] Eve: my discord staff app got denied",
+                        "[212] [MVP+] Eve: ask staff on the discord", "From [VIP] Eve: never share your microsoft account password"}) {
+                    say(c, typed);
+                    c.check(lines(c, 1).get(0).equals(typed), "a player's message was hidden as a warning: " + typed);
+                }
                 c.note("master on: every rule hid its sample (damage: ability AND incoming by Hide Damage Messages alone),"
                         + " the action bar hidden, a ranked invite and a player's quote kept");
 
