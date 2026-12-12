@@ -725,6 +725,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1083-ui-traj-shortbows-setting", TrajectoryCases::settings);
                     UiCase.run(ctx, "1208-ui-traj-accuracy", TrajectoryCases::accuracy);
                     UiCase.run(ctx, "1208-ui-traj-entity-stop", TrajectoryCases::entityStop);
+                    UiCase.run(ctx, "1209-ui-traj-thrown", TrajectoryCases::thrown);
                     // ---- held item outline (671-675) ----
                     UiCase.run(ctx, "671-ui-held-outline-off", HeldOutlineCases::controls);
                     UiCase.run(ctx, "672-ui-held-outline-styles", HeldOutlineCases::styles);
