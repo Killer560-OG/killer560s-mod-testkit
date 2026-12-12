@@ -51,6 +51,11 @@ final class HxSecretConfirm1211Cases {
 
     /** A click of ours on {@code p}: sent to the server for real, or only told to the mod (the server never hears it). */
     private static void click(Session c, BlockPos p, boolean real) {
+        if (real) {
+            c.server().command("tp @p -417.5 151 -419.5 facing " + (p.getX() + 0.5) + " " + (p.getY() + 0.5) + " "
+                    + (p.getZ() + 0.5));
+            c.ctx().waitTicks(5);
+        }
         c.onClient(mc -> {
             if (real) {
                 mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit(p));
