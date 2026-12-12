@@ -69,7 +69,7 @@ final class BeaconColorCases {
             List<String> out = new java.util.ArrayList<>();
             try {
                 Object tab = Mod.cls("gui.tab.BeaconReadyAlertTab").getConstructor().newInstance();
-                for (Object w : (List<?>) Mod.call(tab, "buildWidgets", 0, 0, 360, (Runnable) () -> { })) {
+                for (Object w : (List<?>) Mod.call(tab, "searchScanWidgets")) {
                     out.add(((net.minecraft.client.gui.components.AbstractWidget) w).getMessage().getString());
                 }
             } catch (ReflectiveOperationException e) {
