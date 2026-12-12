@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T19:56:05",
- "modSource": "lane-ewaim-mwbackoff-1211",
- "modGitSha": "175a8d159b3a949e49a164a60ff15bc128736078",
+ "generatedAt": "2026-12-11T19:33:41",
+ "modSource": "lane-antimacro-1211",
+ "modGitSha": "087d6ed39bc76e18832c00ae647a3c6d9ffa725d",
  "modSourceDirty": false,
- "count": 1024,
+ "count": 1025,
  "byKind": {
   "dynamic": 12,
   "element": 63,
-  "field": 903,
+  "field": 904,
   "local": 46
  },
  "unresolved": 168,
@@ -180,6 +180,18 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^\\\\[Auction] [A-Za-z0-9_]{1,16} bought (.{1,80}) for ([\\\\d,]{1,15}) coins CLICK$\""
+  },
+  {
+   "id": "antimacro.AntiMacroCheck#WHISPER",
+   "cls": "antimacro.AntiMacroCheck",
+   "field": "WHISPER",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/antimacro/AntiMacroCheck.java",
+   "line": 29,
+   "regex": "^From (?:\\[[^\\]]{1,24}] )?[A-Za-z0-9_]{1,16}: ",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^From (?:\\\\[[^\\\\]]{1,24}] )?[A-Za-z0-9_]{1,16}: \""
   },
   {
    "id": "ap3.Ap3Feature#TERM_COMPLETED",
