@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T19:05:47",
- "modSource": "lane-dropguard-1211",
- "modGitSha": "7912321094a3ac3985da6841ab70d174a6ff180a",
+ "generatedAt": "2026-12-11T19:21:29",
+ "modSource": "lane-remove20-now-1211",
+ "modGitSha": "a8a98cb1129646e60bb803979efd84eab85fce75",
  "modSourceDirty": false,
  "count": 1024,
  "byKind": {
