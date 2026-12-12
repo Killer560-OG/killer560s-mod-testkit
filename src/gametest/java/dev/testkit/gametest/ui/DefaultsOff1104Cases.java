@@ -39,6 +39,7 @@ final class DefaultsOff1104Cases {
             {"carrytracker.CarryTrackerConfig", "enabled"},
             {"missingenchants.MissingEnchantsConfig", "enabled", "belowMax"},
             {"itemcompare.ItemCompareConfig", "enabled"},
+            {"shareextra.ShareExtraConfig", "enabled", "shareIdent"},
             {"chatingui.ChatInGuiConfig", "enabled"},
             {"dungeonqueue.DungeonQueueConfig", "enabled", "pvLinkOnJoin"},
             {"partyfinder.PartyFinderOverlayConfig", "enabled"},
