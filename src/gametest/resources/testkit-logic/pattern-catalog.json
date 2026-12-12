@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-12T14:21:42",
- "modSource": "lane-icefill-chain-1212",
- "modGitSha": "54beb443f6964eaf1556e1707b4763552430fcb4",
+ "generatedAt": "2026-12-12T14:59:08",
+ "modSource": "lane-answers-whatsnew-1212",
+ "modGitSha": "d267ce897baeec0e2f8b9104c4e60cebfbf227c6",
  "modSourceDirty": false,
  "count": 1030,
  "byKind": {
