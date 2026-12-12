@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-11T19:21:29",
- "modSource": "lane-remove20-now-1211",
- "modGitSha": "a8a98cb1129646e60bb803979efd84eab85fce75",
+ "generatedAt": "2026-12-11T19:59:07",
+ "modSource": "lane-secrettracker-1211",
+ "modGitSha": "d096056c97f589458800310d2e6a6717a8f67f4c",
  "modSourceDirty": false,
  "count": 1024,
  "byKind": {
