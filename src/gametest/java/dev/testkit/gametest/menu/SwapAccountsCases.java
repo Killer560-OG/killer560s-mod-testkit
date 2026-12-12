@@ -1,5 +1,6 @@
 package dev.testkit.gametest.menu;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.gametest.ui.Frames;
@@ -44,6 +45,7 @@ final class SwapAccountsCases {
         MenuSuite.test(s, "1851-menu-swap-accounts-buttons", SwapAccountsCases::buttons);
         MenuSuite.test(s, "1852-menu-swap-accounts-active", SwapAccountsCases::active);
         MenuSuite.test(s, "1853-menu-swap-accounts-modrinth", SwapAccountsCases::modrinth);
+        MenuSuite.test(s, "1854-menu-proxy-form", SwapAccountsCases::proxyForm);
         AcctSwap1117Cases.register(s);
         AcctBan1201Cases.register(s);
     }
@@ -433,6 +435,130 @@ final class SwapAccountsCases {
     static Path universalFile(Session c) {
         Object p = c.onClient(mc -> Mod.field("proxy.config.ProxyConfig", "UNIVERSAL_PATH"));
         return p instanceof Path path ? path : null;
+    }
+
+    /** The proxy form: saved "host:port" loads into two boxes, paste splits, Tab order, a bad port saves nothing,
+     *  Enter applies. Made-up documentation addresses only (the screenshot is shown to the owner). */
+    static void proxyForm(Session c) throws Exception {
+        String uuid = uuidOf(PROXIED);
+        String clip = c.onClient(mc -> mc.keyboardHandler.getClipboard());
+        try (ScreenSweepCases.SweepEnv env = new ScreenSweepCases.SweepEnv(c)) {
+            ScreenSweepCases.menuTheme(c, "AMBER");
+            c.ctx().runOnClient(mc -> {
+                try {
+                    Object p = Mod.cls("proxy.config.AccountProxyProfile").getDeclaredConstructor().newInstance();
+                    Mod.call(p, "parseAndSetAddress", "192.0.2.10:1080");
+                    Mod.call(p, "setUsername", "exampleuser");
+                    Mod.call(p, "setPassword", "examplepass");
+                    Mod.staticCall("proxy.config.AccountProxyStore", "set", uuid, p);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+            });
+            Screen s = proxyPage(c, uuid);
+            c.check("192.0.2.10".equals(value(c, s, "IP address")) && "1080".equals(value(c, s, "Port"))
+                    && "exampleuser".equals(value(c, s, "Username")) && "examplepass".equals(value(c, s, "Password")),
+                    "the saved proxy did not load into its boxes");
+            List<String> off = layoutProblems(c, s, "proxy form");
+            c.check(off.isEmpty(), "layout: " + off);
+            ScreenSweepCases.shot(c, "Swap Accounts", "Proxy Form");
+
+            // Tab: IP address, Port, Username, Password.
+            AbstractWidget ip = box(c, s, "IP address");
+            SocialCases.pressAt(c, SocialCases.rect(ip));
+            for (String next : new String[]{"Port", "Username", "Password"}) {
+                c.ctx().getInput().pressKey(InputConstants.KEY_TAB);
+                c.ctx().waitTicks(1);
+                String at = c.onClient(mc -> s.getFocused() instanceof AbstractWidget w ? w.getMessage().getString()
+                        : String.valueOf(s.getFocused()));
+                c.check(next.equals(at), "Tab went to '" + at + "', not " + next);
+            }
+
+            // A real Ctrl+V of host:port into the empty IP box fills both.
+            c.ctx().runOnClient(mc -> {
+                ((EditBox) find(s, "IP address")).setValue("");
+                ((EditBox) find(s, "Port")).setValue("");
+                mc.keyboardHandler.setClipboard("198.51.100.7:9050");
+            });
+            SocialCases.pressAt(c, SocialCases.rect(ip));
+            c.ctx().getInput().holdControl();
+            c.ctx().getInput().pressKey(InputConstants.KEY_V);
+            c.ctx().getInput().releaseControl();
+            c.ctx().waitTicks(2);
+            c.check("198.51.100.7".equals(value(c, s, "IP address")) && "9050".equals(value(c, s, "Port")),
+                    "paste gave '" + value(c, s, "IP address") + "' and '" + value(c, s, "Port") + "'");
+
+            // Letters never reach the port; 70000 is refused and nothing is saved.
+            c.ctx().runOnClient(mc -> ((EditBox) find(s, "Port")).setValue("7a0b000"));
+            c.check("70000".equals(value(c, s, "Port")), "port box holds '" + value(c, s, "Port") + "'");
+            SocialCases.pressAt(c, SocialCases.rect(box(c, s, "Port")));
+            c.ctx().getInput().pressKey(InputConstants.KEY_RETURN);
+            c.ctx().waitTicks(2);
+            c.check(SocialCases.current(c) == s, "a bad port closed the form");
+            c.check("192.0.2.10:1080".equals(stored(c, uuid)), "a bad port changed the saved proxy");
+            ScreenSweepCases.shot(c, "Swap Accounts", "Proxy Form Bad Port");
+
+            c.ctx().runOnClient(mc -> ((EditBox) find(s, "Port")).setValue("9051"));
+            SocialCases.pressAt(c, SocialCases.rect(box(c, s, "Port")));
+            c.ctx().getInput().pressKey(InputConstants.KEY_RETURN);
+            c.ctx().waitTicks(2);
+            c.check(SocialCases.current(c) != s, "Enter did not apply and close the form");
+            c.check("198.51.100.7:9051".equals(stored(c, uuid)), "Enter did not save the typed proxy");
+
+            // Remove empties the boxes and the store.
+            Screen again = proxyPage(c, uuid);
+            SocialCases.pressAt(c, SocialCases.rect(ScreenSweepCases.widget(c, again, "Remove")));
+            c.check(value(c, again, "IP address").isEmpty() && value(c, again, "Port").isEmpty()
+                    && stored(c, uuid) == null, "Remove left the proxy behind");
+
+            Screen uni = ScreenSweepCases.show(c, mc -> ScreenSweepCases.construct("proxy.gui.ProxyConfigScreen",
+                    new Class<?>[]{Screen.class}, (Object) null));
+            c.check(box(c, uni, "IP address") != null && box(c, uni, "Port") != null, "universal form has no two boxes");
+            ScreenSweepCases.shot(c, "Swap Accounts", "Universal Proxy Form");
+        } finally {
+            c.ctx().runOnClient(mc -> {
+                mc.keyboardHandler.setClipboard(clip == null ? "" : clip);
+                Mod.staticCall("proxy.config.AccountProxyStore", "remove", uuid);
+            });
+        }
+    }
+
+    private static Screen proxyPage(Session c, String uuid) {
+        Object account = c.onClient(mc -> {
+            try {
+                return Mod.cls("accounts.core.PrismAccount").getDeclaredConstructor(String.class, String.class,
+                        String.class, String.class).newInstance(uuid, "ExampleAccount", "testkit-client",
+                        "testkit-not-a-token");
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+        return ScreenSweepCases.show(c, mc -> ScreenSweepCases.construct("accounts.gui.AccountProxyConfigScreen",
+                new Class<?>[]{Screen.class, account.getClass()}, null, account));
+    }
+
+    private static AbstractWidget find(Screen s, String name) {
+        for (AbstractWidget w : Frames.widgets(s)) {
+            if (w instanceof EditBox && w.getMessage().getString().equals(name)) {
+                return w;
+            }
+        }
+        return null;
+    }
+
+    private static AbstractWidget box(Session c, Screen s, String name) {
+        return c.onClient(mc -> find(s, name));
+    }
+
+    private static String value(Session c, Screen s, String name) {
+        return c.onClient(mc -> ((EditBox) find(s, name)).getValue());
+    }
+
+    private static String stored(Session c, String uuid) {
+        return c.onClient(mc -> {
+            Object p = Mod.staticCall("proxy.config.AccountProxyStore", "get", uuid);
+            return p == null ? null : (String) Mod.call(p, "getAddressString");
+        });
     }
 
     static void buttons(Session c) throws Exception {
