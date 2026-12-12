@@ -73,6 +73,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPingAutomationCases.register(s);
                     // Per-trigger-bot delays (797-798, branch nt-trigger-delays), own block.
                     HxTriggerDelayCases.register(s);
+                    HxChestLockedCases.register(s); // chestwp-1212
                     HxFlagHuntB1110Cases.register(s);
                     // Secret Aura after a teleport landing (tickledger-1127), own block.
                     HxTickLedger1127Cases.register(s);
