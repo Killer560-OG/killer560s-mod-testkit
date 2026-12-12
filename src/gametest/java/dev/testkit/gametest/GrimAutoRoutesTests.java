@@ -7888,7 +7888,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         n.add(ew(24, 24, 18, 24, false));                                    // #8
         n.add(ew(18, 24, 12, 24, false));                                    // #9
         setBlocks(ctx, Map.of(new int[]{21, F, 24}, "minecraft:cracked_stone_bricks",
-                new int[]{21, F + 1, 24}, "minecraft:cracked_stone_bricks"));
+                new int[]{21, F + 1, 24}, "minecraft:cracked_stone_bricks",
+                new int[]{26, F, 6}, "minecraft:chest"));
         writeRoute(ctx, n);
         int[] at = new int[n.size() + 1];
         int secretAt = -1;
@@ -7910,9 +7911,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     begun = t;
                     c.hx().overlay("\u00a77     \u00a770/5 Secrets");
                 }
-                if (begun > 0 && secretAt < 0 && t >= begun + 20) {
+                if (begun > 0 && secretAt < 0 && t >= begun + 20) { // the secret: a chest by the node, then the count
                     secretAt = t;
+                    rightClick(ctx, 26, F, 6, Direction.UP);
                     c.hx().overlay("\u00a77     \u00a771/5 Secrets");
+                }
+                if (secretAt > 0 && ctx.computeOnClient(mc -> McCompat.screen(mc) != null)) {
+                    ctx.runOnClient(mc -> mc.player.closeContainer());
                 }
                 ctx.waitTick();
             }
