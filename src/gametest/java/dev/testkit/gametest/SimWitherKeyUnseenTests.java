@@ -153,6 +153,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             if (Scenario.named(SimDoorFace1213.AP)) rows.put(SimDoorFace1213.AP, true);
             if (Scenario.named(SimDoorFace1213.AC)) rows.put(SimDoorFace1213.AC, false);
             if (Scenario.named(SimDoorFace1213.IMAP)) rows.put(SimDoorFace1213.IMAP, false);
+            if (Scenario.named(SimDoorFace1213.AC_UNMADE)) rows.put(SimDoorFace1213.AC_UNMADE, false);
         }
         if (rows.isEmpty()) {
             return;
@@ -334,7 +335,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             return;
         }
 
-        boolean unmade = label.equals(UNMADE_AP) || label.equals(UNMADE_AC);
+        boolean unmade = label.equals(UNMADE_AP) || label.equals(UNMADE_AC) || label.equals(SimDoorFace1213.AC_UNMADE);
         if (unmade && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_KEY_ROOM, "madeAfterForTest",
                 new Class<?>[]{String.class, int.class}, new Object[]{setup.leaf(), UNMADE_TICKS}))) {
             failures.add(label + ": the premise failed (no tile in front of door " + setup.door() + ")");

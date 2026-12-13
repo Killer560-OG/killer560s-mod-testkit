@@ -24,6 +24,7 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>1213-sim-ap-door-face: Dungeons Autopilot's door trip (Face Door on Arrival off: its own turn for the click).</li>
  *   <li>1213-sim-ac-door-face: Auto Clear's door trip.</li>
+ *   <li>1213-sim-ac-door-face-unmade: Auto Clear's door trip with the click held for the mobs behind the door.</li>
  *   <li>1213-sim-imap-door-face: the Interactive Map's door press with Face Door on Arrival on.</li>
  * </ul>
  */
@@ -32,6 +33,8 @@ final class SimDoorFace1213 {
     static final String AP = "1213-sim-ap-door-face";
     static final String AC = "1213-sim-ac-door-face";
     static final String IMAP = "1213-sim-imap-door-face";
+    /** Auto Clear at the door while its click waits for the mobs behind it (KeyRooms.unmadeBehind). */
+    static final String AC_UNMADE = "1213-sim-ac-door-face-unmade";
     private static final Pattern AP_AT = Pattern.compile("\\[AutoSecret\\] at the wither door at cell (\\d+)");
     private static final Pattern AC_TRIP = Pattern.compile("\\[AutoClear\\] trip to wither door (\\d+)");
     private static final Pattern AC_CLICK = Pattern.compile("\\[AutoClear\\] clicked wither door (\\d+)");
@@ -57,7 +60,7 @@ final class SimDoorFace1213 {
     }
 
     static boolean named(String label) {
-        return AP.equals(label) || AC.equals(label) || IMAP.equals(label);
+        return AP.equals(label) || AC.equals(label) || AC_UNMADE.equals(label) || IMAP.equals(label);
     }
 
     private static void startWire() {
