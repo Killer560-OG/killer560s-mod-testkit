@@ -744,7 +744,7 @@ public final class SimWaterRecover1129Tests {
 
     /**
      * 93-solve-waterboard-labels1213: before anything is clicked the water lever is never marked ready while another lever
-     * is due first, one tracer is drawn with Crosshair Tracer off and on, and the bundled plans are run on the board read.
+     * is due first, one tracer is drawn with Crosshair Tracer off and on, on board 0 / 013, whose water and four other levers all start at 0 s.
      */
     public static final class Labels extends SimPuzzleSolveTests.Base {
         public Labels() {
@@ -755,6 +755,25 @@ public final class SimWaterRecover1129Tests {
         SolveExtra extra() {
             return new Play() {
                 int phase;
+
+                @Override
+                void begin(String name, long mark) {
+                    super.begin(name, mark);
+                    ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimWaterPuzzle", "forceBoardForTest",
+                            new Class<?>[]{int.class, String.class}, new Object[]{0, "013"});
+                }
+
+                @Override
+                void beforeAutoOn(ClientGameTestContext ctx) {
+                    Object cfg = ModUnderTest.config("com.killer560.hub.puzzlesolvers.WaterSolverConfig");
+                    ctx.runOnClient(mc -> {
+                        ModUnderTest.set(cfg, "setEnabled", false);
+                        ModUnderTest.staticCall(SOLVER, "forgetBoard");
+                    });
+                    ctx.waitTicks(3);
+                    ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setEnabled", true));
+                    ctx.waitTicks(5);
+                }
 
                 @Override
                 void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
@@ -768,21 +787,6 @@ public final class SimWaterRecover1129Tests {
                             return;
                         }
                         if (tracers(ctx) != 1) fail(tracers(ctx) + " tracer lines with Crosshair Tracer off");
-                        StringBuilder held = new StringBuilder();
-                        for (int board = 0; board < 4; board++) {
-                            int ok = 0, all = 0;
-                            for (String slots : new String[]{"012", "013", "014", "023", "024", "034", "123", "124", "134", "234"}) {
-                                for (boolean set : new boolean[]{false, true}) {
-                                    final int id = board;
-                                    Boolean r = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SOLVER, "doorsForTest",
-                                            new Class<?>[]{boolean.class, int.class, String.class}, new Object[]{set, id, slots}));
-                                    if (r != null) all++;
-                                    if (Boolean.TRUE.equals(r)) ok++;
-                                }
-                            }
-                            held.append(" board ").append(board).append(": ").append(ok).append('/').append(all);
-                        }
-                        SimPuzzleRoundTests.say(name, "bundled plans holding every door open on this layout:" + held);
                         ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setCrosshairTracer", true));
                         phase = t;
                     } else if (t >= phase + 10) {
