@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T07:49:12",
- "modSource": "lane-rngmeter-best-pulse",
- "modGitSha": "ecc3924fcca036243eb1f3483f9431d4bfef27c2",
+ "generatedAt": "2026-12-13T08:22:46",
+ "modSource": "lane-dots-1213",
+ "modGitSha": "2e4d7f44bb60e204e59ce982b01502bad197d9a3",
  "modSourceDirty": false,
  "count": 1038,
  "byKind": {
