@@ -63,7 +63,9 @@ final class GrimTickCases {
         s.test("1113-witherpick", GrimTickCases::witherPick);
         // hotbar-select-rest-1016: the hotbar swaps of Auto i4 (Auto Swap To Bow) and Auto Debuff, through HotbarSelect.
         s.test("836-boss-grim-autoi4-swap", c -> autoI4(c, false, true));
-        s.test("837-boss-grim-autodebuff-swap", GrimTickCases::autoDebuff);
+        s.test("837-boss-grim-autodebuff-swap", c -> autoDebuff(c, true));
+        // m7card-1213: Auto Debuff is its own card, so it must run with Wither Dragons, Relics and the split lines off.
+        s.test("1213-boss-autodebuff-wdoff", c -> autoDebuff(c, false));
         // i4-release-1022: every aimed shot's arrow is out before the turn to the next target (Hypixel shortbows emulated).
         s.test("838-boss-grim-autoi4-arrowfirst-rotate", c -> arrowFirst(c, true, "TERMINATOR", "TERMINATOR"));
         s.test("839-boss-grim-autoi4-arrowfirst-norotate", c -> arrowFirst(c, false, "TERMINATOR", "TERMINATOR"));
@@ -801,12 +803,18 @@ final class GrimTickCases {
      * server must see {@code held} 1 then 2, stick uses then a blaze-rod use; nothing may go out between a tick's
      * {@code client_tick_end} and the next tick; GrimAC silent (the session's verdict).
      */
-    private static void autoDebuff(Session c) throws Exception {
+    private static void autoDebuff(Session c, boolean dragons) throws Exception {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: no Auto Debuff");
+            return;
+        }
         try (HxKit.Settings off = gateOff(c);
              HxKit.Settings on = new HxKit.Settings(c).with(AD_CFG, "OnMage", true).with(AD_CFG, "MeleeAfter", false)
                      .with(AD_CFG, "PingCompensation", false).with(AD_CFG, "ManualOffsetTicks", 0)
                      .with(AD_CFG, "StopLastBreathTicks", 10).with(AD_CFG, "JumpLeadTicks", 6)
-                     .with(WD_CFG, "Enabled", true)
+                     .with(WD_CFG, "Enabled", dragons)
+                     .with(WD_CFG, "RelicsEnabled", false)
+                     .with("splittimers.SplitTimersConfig", "Enabled", false)
                      .with(WD_CFG, "ClassOverride", Mod.enumValue(Mod.ROOT + WD_CFG + "$ClassOverride", "MAGE"))
                      .with(AD_CFG, "Enabled", false)) {
             c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(M7)");
