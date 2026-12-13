@@ -57,14 +57,18 @@ final class Align12Cases {
         s.test("1110-align12-same-again", c -> run(c, 0.5, true, false, 20, null, true));
         // The server's late copy of his flags turns sprint off between a tick of the plan and his next (2 runs of 25, on the
         // echo of the align's own sneak): the plan must go on, not hand over to the regular align.
-        s.test("1212-align12-sprint-echo", c -> {
-            echo = true;
-            try {
-                run(c, 0.5, true, false, 2);
-            } finally {
-                echo = false;
-            }
-        });
+        if (!Ap3Crystal1109Cases.cheatBuild()) {
+            Scenario.skipped("1212-align12-sprint-echo", "Fast Align's tick-exact plan is cheat-only (legit jar)");
+        } else {
+            s.test("1212-align12-sprint-echo", c -> {
+                echo = true;
+                try {
+                    run(c, 0.5, true, false, 2);
+                } finally {
+                    echo = false;
+                }
+            });
+        }
         // The approach-tick steer (killer560 2026-11-10: only while AP3 drives, else only on a tick with no input from him):
         // carried in by a RUN node (must steer), and walking in himself while his look moves every tick (must not steer).
         s.test("1110-align12-ap3run", c -> run(c, 0.5, true, false, 30, null, false, Mode.DRIVEN));
