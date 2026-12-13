@@ -22,7 +22,8 @@ import java.util.regex.Pattern;
  * landing. Ticks are cut by the client's own client_tick_end packets, so the teleport accept (sent from the packet
  * handler before the tick) and that tick's movement packet are one tick.
  * <ul>
- *   <li>1213-sim-ap-door-face: Dungeons Autopilot's door trip (Face Door on Arrival off: its own turn for the click).</li>
+ *   <li>1213-sim-ap-door-face: Dungeons Autopilot's door trip with Face Door on Arrival on.</li>
+ *   <li>1213-sim-{ap,ac}-door-face-off: the option off and the click held; no turn to the door on the landing tick.</li>
  *   <li>1213-sim-ac-door-face: Auto Clear's door trip.</li>
  *   <li>1213-sim-ac-door-face-unmade: Auto Clear's door trip with the click held for the mobs behind the door.</li>
  *   <li>1213-sim-imap-door-face: the Interactive Map's door press with Face Door on Arrival on.</li>
@@ -35,6 +36,9 @@ final class SimDoorFace1213 {
     static final String IMAP = "1213-sim-imap-door-face";
     /** Auto Clear at the door while its click waits for the mobs behind it (KeyRooms.unmadeBehind). */
     static final String AC_UNMADE = "1213-sim-ac-door-face-unmade";
+    /** Face Door on Arrival off, click held for the mobs behind: the look must not go to the door on landing. */
+    static final String AC_OFF = "1213-sim-ac-door-face-off";
+    static final String AP_OFF = "1213-sim-ap-door-face-off";
     private static final Pattern AP_AT = Pattern.compile("\\[AutoSecret\\] at the wither door at cell (\\d+)");
     private static final Pattern AC_TRIP = Pattern.compile("\\[AutoClear\\] trip to wither door (\\d+)");
     private static final Pattern AC_CLICK = Pattern.compile("\\[AutoClear\\] clicked wither door (\\d+)");
@@ -60,7 +64,8 @@ final class SimDoorFace1213 {
     }
 
     static boolean named(String label) {
-        return AP.equals(label) || AC.equals(label) || AC_UNMADE.equals(label) || IMAP.equals(label);
+        return AP.equals(label) || AC.equals(label) || AC_UNMADE.equals(label) || IMAP.equals(label)
+                || AC_OFF.equals(label) || AP_OFF.equals(label);
     }
 
     private static void startWire() {
@@ -92,10 +97,12 @@ final class SimDoorFace1213 {
     static void run(ClientGameTestContext ctx, List<String> failures, String label, SimWitherKeyUnseenTests.Setup setup,
                     boolean pilot) {
         boolean imap = IMAP.equals(label);
+        boolean off = AC_OFF.equals(label) || AP_OFF.equals(label);
+        boolean on = AP.equals(label) || AC_UNMADE.equals(label);
         Object as = ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig");
         Object map = ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig");
         ctx.runOnClient(mc -> {
-            ModUnderTest.set(as, "setFaceDoorOnArrival", false);
+            ModUnderTest.set(as, "setFaceDoorOnArrival", on);
             ModUnderTest.set(map, "setFaceDoorOnArrival", imap);
             startWire();
         });
@@ -154,6 +161,7 @@ final class SimDoorFace1213 {
         } finally {
             PacketTrace.tap = null;
             ctx.runOnClient(mc -> {
+                ModUnderTest.set(as, "setFaceDoorOnArrival", false);
                 ModUnderTest.set(map, "setFaceDoorOnArrival", false);
                 ModUnderTest.staticCall("com.killer560.hub.autosecret.DungeonsAutopilot", "setOn",
                         new Class<?>[]{boolean.class}, new Object[]{false});
@@ -169,8 +177,9 @@ final class SimDoorFace1213 {
         }
         String v = judge(wire, lock);
         SimWitherKeyUnseenTests.println(label + ": door " + door + " lock " + lock.toShortString() + " - " + v);
-        if (!v.startsWith("OK")) {
-            failures.add(label + ": " + v);
+        boolean pass = off ? !v.startsWith("OK") && !v.startsWith("the premise") : v.startsWith("OK");
+        if (!pass) {
+            failures.add(label + ": " + (off ? "Face Door on Arrival is off, yet " : "") + v);
         }
     }
 
