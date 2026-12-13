@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>1213-sim-ap-door-face: Dungeons Autopilot's door trip with Face Door on Arrival on.</li>
  *   <li>1213-sim-{ap,ac}-door-face-off: the option off and the click held; no turn to the door on the landing tick.</li>
- *   <li>1213-sim-ac-door-face: Auto Clear's door trip.</li>
+ *   <li>1213-sim-ac-door-face: Auto Clear's door trip with Face Door on Arrival on.</li>
  *   <li>1213-sim-ac-door-face-unmade: Auto Clear's door trip with the click held for the mobs behind the door.</li>
  *   <li>1213-sim-imap-door-face: the Interactive Map's door press with Face Door on Arrival on.</li>
  * </ul>
@@ -98,7 +98,7 @@ final class SimDoorFace1213 {
                     boolean pilot) {
         boolean imap = IMAP.equals(label);
         boolean off = AC_OFF.equals(label) || AP_OFF.equals(label);
-        boolean on = AP.equals(label) || AC_UNMADE.equals(label);
+        boolean on = AP.equals(label) || AC.equals(label) || AC_UNMADE.equals(label);
         Object as = ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig");
         Object map = ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig");
         ctx.runOnClient(mc -> {
