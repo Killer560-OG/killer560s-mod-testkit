@@ -89,6 +89,28 @@ final class PvExact1124Cases {
         }
     }
 
+    /** pvstyles-1213 (killer560 12-13: the player model was drawn over NEU's Level page): a visible player model or skin
+     *  widget only on the Basic page's first side page, and wholly inside the panel. */
+    private static void modelInPanel(Session c, Screen s, String style, int page, int sub, List<String> bad) throws Exception {
+        String found = c.onClient(mc -> {
+            int px = (Integer) Mod.field(s, "panelX"), py = (Integer) Mod.field(s, "panelY");
+            int pw = (Integer) Mod.field(s, "panelW"), ph = (Integer) Mod.field(s, "panelH");
+            StringBuilder out = new StringBuilder();
+            for (Object w : s.children()) {
+                String n = w.getClass().getSimpleName();
+                if (!(w instanceof net.minecraft.client.gui.components.AbstractWidget a) || !a.visible
+                        || !(n.equals("PvModel") || n.equals("PlayerSkinWidget"))) continue;
+                if (page != 0 || sub != 0) out.append(n).append(" visible; ");
+                if (a.getX() < px || a.getY() < py || a.getX() + a.getWidth() > px + pw || a.getY() + a.getHeight() > py + ph) {
+                    out.append(n).append(" at ").append(a.getX()).append(',').append(a.getY()).append(' ').append(a.getWidth())
+                            .append('x').append(a.getHeight()).append(" outside the panel; ");
+                }
+            }
+            return out.toString();
+        });
+        PvStyle1104Cases.look(bad, found.isEmpty(), style + ": page " + page + "/" + sub + ": " + found);
+    }
+
     private static void run(Session c, String style) throws Exception {
         c.check(EXACT_PROFILE.contains("slayer_bosses") && EXACT_PROFILE.contains("ironman") && EXACT_PROFILE.contains("WITHER")
                         && EXACT_PROFILE.contains("SKILL_SOCIAL") && EXACT_PROFILE.contains("transactions") && EXACT_PROFILE.contains("inv_armor"),
@@ -160,6 +182,24 @@ final class PvExact1124Cases {
                 boolean ok = c.onClient(mc -> McCompat.screen(mc) == s && "READY".equals(String.valueOf(Mod.field(s, "state")))
                         && (Integer) Mod.field(s, "page") == p);
                 PvStyle1104Cases.look(bad, ok, style + ": page " + p + " did not stay open and ready");
+                modelInPanel(c, s, style, p, 0, bad);
+                // pvstyles-1213: NEU's second side page (Level, Master Mode, Sacks) and every NEU storage view.
+                if (style.equals("NEU") && (p == 0 || p == 1 || p == 2)) {
+                    c.ctx().runOnClient(mc -> Mod.setField(s, "subView", 1));
+                    c.ctx().waitTicks(4);
+                    BazaarReskinCases.shot(c, "neu-page" + p + "-side2");
+                    modelInPanel(c, s, style, p, 1, bad);
+                    c.ctx().runOnClient(mc -> Mod.setField(s, "subView", 0));
+                }
+                if (style.equals("NEU") && p == 2) {
+                    for (int v = 1; v < 8; v++) {
+                        final int view = v;
+                        c.ctx().runOnClient(mc -> Mod.setField(Mod.field(s, "neuInv"), "view", view));
+                        c.ctx().waitTicks(4);
+                        BazaarReskinCases.shot(c, "neu-page2-view" + v);
+                    }
+                    c.ctx().runOnClient(mc -> Mod.setField(Mod.field(s, "neuInv"), "view", 0));
+                }
             }
             c.note(style + ": " + bad.size() + " differences");
             c.check(bad.isEmpty(), bad.size() + " differences: " + String.join("; ", bad));
