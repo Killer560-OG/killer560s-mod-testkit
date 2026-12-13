@@ -304,7 +304,7 @@ final class DocMiscCases {
     private static int hypixelShapes(UiCase c) {
         int rounds = 0;
         int failures = 0;
-        String[] names = {"Purse", "Bits", "Motes", "Copper", "Gems"};
+        String[] names = {"Purse", "Bits", "Motes", "Brass", "Gems"};
         for (String v : HYPIXEL_VALUES) {
             List<String> lines = List.of("Purse: §6" + v + " §e(+1,234)", "Bits: §b" + v, "Motes: §d" + v,
                     "Copper: §c" + v + " §7(+1,234)", "Gems: §a" + v);
@@ -397,7 +397,7 @@ final class DocMiscCases {
                         String label = v[0] + " split " + sp[0] + (sp[1] == 1 ? "+color" : "") + " " + fmt;
                         rounds++;
                         boolean ok = got.size() >= 4;
-                        for (String name : new String[]{"Purse", "Bits", "Motes", "Copper"}) {
+                        for (String name : new String[]{"Purse", "Bits", "Motes", "Brass"}) {
                             String line = got.stream().filter(l -> l.startsWith(name + ":")).findFirst().orElse(null);
                             // Bits shows "N/available" when it knows the available bits; the number is what is before it.
                             String num = line == null ? null : line.substring(name.length() + 1).trim().split("/")[0].trim();

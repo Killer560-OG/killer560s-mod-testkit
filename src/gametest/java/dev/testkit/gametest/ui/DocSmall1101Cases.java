@@ -727,8 +727,8 @@ final class DocSmall1101Cases {
         Map<Path, byte[]> saved = DungeonB2Cases.snapshotConfig(c, cls);
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
         try {
-            int[] wide = beamDraws(c, cls, f, 20f, 3.0);
-            int[] thin = beamDraws(c, cls, f, 1f, 160.0);
+            int[] wide = beamDraws(c, cls, f, 20f, 3.0, false);
+            int[] thin = beamDraws(c, cls, f, 1f, 160.0, false);
             c.note("beam 1 block wide, 3 blocks away: body " + wide[0] + " frames, core " + wide[1]
                     + "; 5 cm wide, 160 blocks away: body " + thin[0] + ", core " + thin[1]);
             c.check(wide[0] > 0, "the wide beam was never drawn");
@@ -751,12 +751,103 @@ final class DocSmall1101Cases {
         }
     }
 
+    /** Hide Beam (magebeam-hide-1209): the beam particle is cancelled with nothing drawn, whatever the card switch says; OFF changes nothing. */
+    static void mageBeamHide(UiCase c) throws Exception {
+        String f = "dungeonextras.MageBeamFeature";
+        String cls = "dungeonextras.DungeonExtrasConfig";
+        Map<Path, byte[]> saved = DungeonB2Cases.snapshotConfig(c, cls);
+        boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
+        boolean simWas = c.onClient(mc -> (Boolean) Mod.staticCall("secrets.DungeonState", "isSimOverrideActive"));
+        try {
+            if (!simWas) {
+                c.onClient(mc -> Mod.staticCall("secrets.DungeonState", "toggleSimOverride"));
+            }
+            // {cancelled, beams kept}: enabled, hide
+            int[][] r = new int[4][];
+            boolean[][] modes = {{false, true}, {true, true}, {true, false}, {false, false}};
+            for (int i = 0; i < 4; i++) {
+                boolean en = modes[i][0];
+                boolean hide = modes[i][1];
+                r[i] = c.onClient(mc -> {
+                    Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+                    Object cfg = Mod.cfg(cls);
+                    Mod.call(cfg, "setMageBeamEnabled", en);
+                    Mod.call(cfg, "setMageBeamHidden", hide);
+                    ((List<?>) Mod.field(f, "BEAMS")).clear();
+                    Object packet = beamPacket(mc.player.getX() + 3, mc.player.getEyeY(), mc.player.getZ());
+                    boolean cancelled = (Boolean) Mod.staticCall(f, "onParticlePacket", packet);
+                    return new int[]{cancelled ? 1 : 0, ((List<?>) Mod.field(f, "BEAMS")).size()};
+                });
+                c.note("enabled " + en + ", hide " + hide + ": cancelled " + r[i][0] + ", beams kept " + r[i][1]);
+            }
+            c.check(r[0][0] == 1 && r[0][1] == 0, "Hide Beam with the card OFF did not cancel the particle with no beam kept");
+            c.check(r[1][0] == 1 && r[1][1] == 0, "Hide Beam with the card ON cancelled the particle but kept a custom beam, or did not cancel");
+            c.check(r[2][0] == 1 && r[2][1] == 1, "Hide Beam OFF, card ON: the custom beam is no longer made (the feature never acted)");
+            c.check(r[3][0] == 0, "both OFF: the particle was cancelled");
+            int[] shown = beamDraws(c, cls, f, 20f, 3.0, false);
+            int[] hidden = beamDraws(c, cls, f, 20f, 3.0, true);
+            c.note("hide OFF drew " + shown[0] + " body frames, hide ON drew " + hidden[0] + ", core " + hidden[1]);
+            c.check(shown[0] > 0, "Hide Beam OFF: the beam was never drawn (nothing to compare)");
+            c.check(hidden[0] == 0 && hidden[1] == 0, "Hide Beam ON still drew the beam: body " + hidden[0] + ", core " + hidden[1]);
+            boolean back = c.onClient(mc -> {
+                Mod.call(Mod.cfg(cls), "setMageBeamHidden", true);
+                Mod.call(Mod.cfg(cls), "save");
+                Mod.staticCall(cls, "load");
+                return (Boolean) Mod.call(Mod.cfg(cls), "isMageBeamHiddenRaw");
+            });
+            c.check(back, "Hide Beam did not survive a reload");
+        } finally {
+            c.onClient(mc -> {
+                Mod.staticCall("util.SkyblockGate", "setEnabled", gateWas);
+                ((List<?>) Mod.field(f, "BEAMS")).clear();
+                if (!simWas && (Boolean) Mod.staticCall("secrets.DungeonState", "isSimOverrideActive")) {
+                    Mod.staticCall("secrets.DungeonState", "toggleSimOverride");
+                }
+                return null;
+            });
+            DungeonB2Cases.restoreConfig(c, saved, cls);
+        }
+    }
+
+    /** A firework particle packet at the point, built through whichever public constructor the Minecraft version has. */
+    private static Object beamPacket(double x, double y, double z) {
+        try {
+            java.lang.reflect.Constructor<?> best = null;
+            for (java.lang.reflect.Constructor<?> k : net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket.class.getConstructors()) {
+                boolean plain = java.util.Arrays.stream(k.getParameterTypes()).allMatch(p -> p.isPrimitive() || p.isInstance(net.minecraft.core.particles.ParticleTypes.FIREWORK));
+                if (plain && (best == null || k.getParameterCount() > best.getParameterCount())) {
+                    best = k;
+                }
+            }
+            Class<?>[] t = best.getParameterTypes();
+            Object[] a = new Object[t.length];
+            int doubles = 0;
+            for (int i = 0; i < t.length; i++) {
+                if (t[i] == double.class) {
+                    a[i] = doubles++ == 0 ? x : doubles == 2 ? y : z;
+                } else if (t[i] == float.class) {
+                    a[i] = 0f;
+                } else if (t[i] == int.class) {
+                    a[i] = 1;
+                } else if (t[i] == boolean.class) {
+                    a[i] = false;
+                } else {
+                    a[i] = net.minecraft.core.particles.ParticleTypes.FIREWORK;
+                }
+            }
+            return best.newInstance(a);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** Draws one beam {@code dist} blocks in front of the player at {@code width} units for a few frames: {body, core}. */
-    private static int[] beamDraws(UiCase c, String cls, String f, float width, double dist) {
+    private static int[] beamDraws(UiCase c, String cls, String f, float width, double dist, boolean hide) {
         int[] before = c.onClient(mc -> {
             Mod.staticCall("util.SkyblockGate", "setEnabled", false);
             Object cfg = Mod.cfg(cls);
             Mod.call(cfg, "setMageBeamEnabled", true);
+            Mod.call(cfg, "setMageBeamHidden", hide);
             Mod.call(cfg, "setMageBeamFade", false);
             Mod.call(cfg, "setMageBeamWidth", width);
             Mod.call(cfg, "setMageBeamShape", 1);
@@ -885,6 +976,38 @@ final class DocSmall1101Cases {
                 return bad.toString();
             });
             c.check(geo.isEmpty(), "beam geometry:" + geo);
+            // One layer (FILLED_SHELL culls back faces): every drawn quad must wind counter-clockwise as seen from the camera.
+            String wind = c.onClient(mc -> {
+                StringBuilder bad = new StringBuilder();
+                Vec3 start = new Vec3(10, 70, 10);
+                Vec3 end = new Vec3(18, 74, 22);
+                Vec3[] cams = {new Vec3(0, 72, 0), new Vec3(30, 70, 30), new Vec3(14, 90, 16), new Vec3(14, 60, 16), new Vec3(14, 72.3, 16.4),
+                        new Vec3(10, 70, -5), new Vec3(30, 76, 40), new Vec3(14.2, 72.1, 16.3)};
+                int quads = 0;
+                for (Vec3 cam : cams) {
+                    for (int shape = 0; shape < 3; shape++) {
+                        double[] v = (double[]) Mod.staticCall(f, "bodyForTest", cam, start, end, shape, 0.6f, 0xC0FF6000, 0.75f);
+                        for (int i = 0; i + 15 < v.length; i += 16) {
+                            Vec3 a0 = new Vec3(v[i], v[i + 1], v[i + 2]);
+                            Vec3 a1 = new Vec3(v[i + 4], v[i + 5], v[i + 6]);
+                            Vec3 a2 = new Vec3(v[i + 8], v[i + 9], v[i + 10]);
+                            Vec3 a3 = new Vec3(v[i + 12], v[i + 13], v[i + 14]);
+                            if (!Double.isFinite(a0.x + a1.y + a2.z + a3.x)) {
+                                bad.append(" non-finite;");
+                            }
+                            Vec3 n = a1.subtract(a0).cross(a2.equals(a1) ? a3.subtract(a0) : a2.subtract(a0));
+                            if (n.lengthSqr() > 1e-9) {
+                                quads++;
+                                if (n.dot(cam.subtract(a0)) < -1e-6) {
+                                    bad.append(String.format(java.util.Locale.ROOT, " cam %s shape %d: quad winds away;", cam, shape));
+                                }
+                            }
+                        }
+                    }
+                }
+                return quads < 20 ? " only " + quads + " quads checked;" : bad.toString();
+            });
+            c.check(wind.isEmpty(), "beam winding:" + wind);
             // Fade: over a 2 s beam, the alpha the real draws used must only fall, evenly, to nothing.
             c.onClient(mc -> {
                 Object cfg = Mod.cfg(cls);

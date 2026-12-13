@@ -55,7 +55,7 @@ import java.util.Map;
 public class IntroSuite implements FabricClientGameTest {
 
     static final String[] CASES = {"1101-ui-intro-first-show", "1101-ui-intro-nav", "1101-ui-intro-skip",
-            "1101-ui-intro-theme", "1101-ui-intro-variant", "1101-ui-intro-banlogs", "1104-ui-intro-crashreports", "1105-discordlink-intro", "1119-ui-intro-sharesite", "1119-ui-intro-sharesite-notice", "1104-ui-intro-skipdefaults", "1101-ui-intro-once",
+            "1101-ui-intro-theme", "1101-ui-intro-variant", "1101-ui-intro-banlogs", "1104-ui-intro-crashreports", "1105-discordlink-intro", "1119-ui-intro-sharesite", "1119-ui-intro-sharesite-notice", "1211-ui-intro-shareextra", "1104-ui-intro-skipdefaults", "1101-ui-intro-once",
             "1101-ui-intro-sizes", "1101-ui-intro-anim", "1101-ui-intro-autoupdate", "1101-ui-intro-mouth",
             "1101-ui-intro-facing", "1101-ui-intro-still", "1101-ui-intro-timebox", "1101-ui-intro-grid"};
     static final String INTRO = "intro.IntroScreen";
@@ -87,6 +87,7 @@ public class IntroSuite implements FabricClientGameTest {
         UiCase.run(ctx, "1105-discordlink-intro", IntroSuite::discordLink);
         UiCase.run(ctx, "1119-ui-intro-sharesite", IntroSuite::shareSite);
         UiCase.run(ctx, "1119-ui-intro-sharesite-notice", IntroSuite::shareSiteNotice);
+        UiCase.run(ctx, "1211-ui-intro-shareextra", IntroSuite::shareExtraIntro);
         UiCase.run(ctx, "1104-ui-intro-skipdefaults", IntroSuite::skipDefaults);
         UiCase.run(ctx, "1101-ui-intro-once", IntroSuite::once);
         UiCase.run(ctx, "1101-ui-intro-sizes", IntroSuite::sizes);
@@ -411,7 +412,7 @@ public class IntroSuite implements FabricClientGameTest {
         });
         if (blocked) {
             String sc = scene(c);
-            click(c, sc.equals("BAN_LOGS") || sc.equals("CRASH_REPORTS") ? "No thanks" : "Yes, keep me updated");
+            click(c, sc.equals("BAN_LOGS") || sc.equals("CRASH_REPORTS") || sc.equals("SHARE_EXTRA") ? "No thanks" : "Yes, keep me updated");
         }
         click(c, last ? "Finish" : "Next");
     }
@@ -547,8 +548,74 @@ public class IntroSuite implements FabricClientGameTest {
                 Mod.call(cfg, "setEnabled", on);
                 Mod.call(cfg, "save");
             }
+            if (Mod.has(SHARE_EXTRA)) {
+                Object cfg = Mod.cfg(SHARE_EXTRA);
+                Mod.call(cfg, "setEnabled", on);
+                Mod.call(cfg, "setSkipNotice", false);
+                Mod.call(cfg, "save");
+            }
             return null;
         });
+    }
+
+    static final String SHARE_EXTRA = "shareextra.ShareExtraConfig";
+
+    static boolean shareExtra(UiCase c) {
+        return c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(SHARE_EXTRA), "isEnabled"));
+    }
+
+    static boolean shareExtraNotice(UiCase c) {
+        return c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(SHARE_EXTRA), "isSkipNotice"));
+    }
+
+    /** Share Extra Data (mod shareextra-mod-1211): asked like crash reports. OFF through Next with no answer and through
+     *  No thanks, Yes turns it on (saved, no skip notice); skipping the auto tour turns it on and arms the one chat notice;
+     *  an answered No survives the skip. */
+    static void shareExtraIntro(UiCase c) {
+        if (!Mod.has(SHARE_EXTRA)) {
+            c.skipCase("this jar has no Share Extra Data");
+            return;
+        }
+        try {
+            setAll(c, false);
+            open(c);
+            goTo(c, "SHARE_EXTRA");
+            shot(c, "share-extra");
+            c.check(text(c).contains("Share Extra Data") && text(c).contains("random id"), "the scene does not explain it: " + text(c));
+            c.check(!shareExtra(c), "Share Extra Data is on before any answer");
+            choiceGate(c, "SHARE_EXTRA", "Yes, share it");
+            c.check(!shareExtra(c), "Next with no answer turned it on");
+            click(c, "No thanks");
+            c.check(!shareExtra(c), "No thanks turned it on");
+            click(c, "Yes, share it");
+            c.check(shareExtra(c), "Yes did not turn it on");
+            c.check(!shareExtraNotice(c), "a Yes armed the skipped-tour notice");
+            c.check(configFile(c, "killer560smod-shareextra.json").contains("\"enabled\": true"), "Yes was not saved");
+            click(c, "No thanks");
+            c.check(!shareExtra(c), "No after Yes left it on");
+            c.check(configFile(c, "killer560smod-shareextra.json").contains("\"enabled\": false"), "No was not saved");
+            click(c, "Skip Guide");
+            c.check(!shareExtra(c), "a skipped replay turned it on");
+
+            setAll(c, false);
+            openAuto(c);
+            click(c, "Skip Guide");
+            c.check(shareExtra(c), "skipping the first-launch tour did not turn it on");
+            c.check(shareExtraNotice(c), "skipping did not arm the one chat notice");
+            c.check(configFile(c, "killer560smod-shareextra.json").contains("\"enabled\": true"), "the skip was not saved ON");
+
+            setAll(c, false);
+            openAuto(c);
+            goTo(c, "SHARE_EXTRA");
+            click(c, "No thanks");
+            key(c, 256);
+            click(c, "Skip Tour");
+            c.check(!shareExtra(c), "an answered No was overridden by the skip");
+            c.check(!shareExtraNotice(c), "an answered No armed the notice");
+        } finally {
+            setAll(c, false);
+            setAutoUpdate(c, true);
+        }
     }
 
     /** Opens the tour the way the launcher does on first launch (auto path): skipping it turns on what was not answered. */

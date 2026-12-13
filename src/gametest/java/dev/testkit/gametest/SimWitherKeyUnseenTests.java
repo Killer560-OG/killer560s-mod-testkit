@@ -47,7 +47,18 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
     private static final String BK = "1122-sim-ap-bloodkey-late";
     /** acrev-door-1122: the AP row, timed from the door's blocks going to the next warp. */
     private static final String GO = "1122-sim-ap-door-go";
+    /**
+     * acperfect-1204 (his 12-03 15:55:20 run: the wither door was opened on his way in, and at it he said "No wither key"
+     * for 14 ticks with the next warp not made ready): the GO row with the door opened by the sim (barriers, then air, and
+     * the key spent) its coal barred while he is on his way and its opening run from the tick he reaches it, before any click of his. He must not wait "no wither key", must not
+     * click it, must decide in the tick it reads open with the next etherwarp's sneak already heard, and a warp must go.
+     */
+    private static final String PREOPEN = "1204-sim-ap-door-preopened";
+    private static final java.util.regex.Pattern AT_DOOR =
+            java.util.regex.Pattern.compile("\\[AutoSecret\\] at the wither door at cell (\\d+)");
     /** simkeyroom-judge-1122: an unshown key room is judged at the door CLICK, not when the blocks go. */
+    private static final java.util.regex.Pattern GOING_DOOR =
+            java.util.regex.Pattern.compile("\\[AutoSecret\\] going to the wither door at cell (\\d+)");
     private static final String JUDGE = "1122-sim-keyroom-judge-click";
     /**
      * ac-keyroom-1129 (his 11-29 runs 7 and 11: the key room was insta cleared as its wither door opened and the Autopilot
@@ -133,6 +144,7 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             if (Scenario.named(RACE)) rows.put(RACE, true);
             if (Scenario.named(BK)) rows.put(BK, true);
             if (Scenario.named(GO)) rows.put(GO, true);
+            if (Scenario.named(PREOPEN)) rows.put(PREOPEN, true);
             if (Scenario.named(JUDGE)) rows.put(JUDGE, false);
             if (Scenario.named(STOP)) rows.put(STOP, true);
             if (Scenario.named(ATDOOR)) rows.put(ATDOOR, true);
@@ -411,7 +423,10 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             keyLostAtDoor(ctx, failures, label, setup, mark);
             return;
         }
-        boolean timed = GO.equals(label);
+        boolean preopen = PREOPEN.equals(label);
+        boolean timed = GO.equals(label) || preopen;
+        boolean clickedFirst = false;
+        int preBarred = -1;
         int doorCell = -1;
         int clickTick = -1;
         int barrierTick = -1;
@@ -445,6 +460,45 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             if (timed && goTick < 0) {
                 if (doorCell < 0) {
                     for (String l : LogTap.since(mark)) {
+                        if (preopen) {
+                            java.util.regex.Matcher m = AT_DOOR.matcher(l);
+                            java.util.regex.Matcher g = GOING_DOOR.matcher(l);
+                            if (preBarred < 0 && g.find()) {
+                                // His case: opened by a teammate while he was on his way, so the barriers already stand
+                                // when he gets there. The door's coal goes to barrier now (and the chat line), and the
+                                // sim's own barrier-then-air opening runs from the tick he reaches it.
+                                preBarred = Integer.parseInt(g.group(1));
+                                final int c = preBarred;
+                                int barred = ctx.computeOnClient(mc -> barDoor(mc, c));
+                                println(label + ": door " + c + " barred while he is on his way (t=" + t + ", " + barred
+                                        + " block(s) by the time it was asked)");
+                                continue;
+                            }
+                            if (!m.find()) {
+                                continue;
+                            }
+                            doorCell = Integer.parseInt(m.group(1));
+                            final int cell = doorCell;
+                            clickedFirst = LogTap.since(mark).stream().anyMatch(x -> x.contains("opening the wither door at cell "
+                                    + cell + " (click"));
+                            clickTick = t;
+                            usesAtClick = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(RIGHT_CLICK, "itemUsesSent"));
+                            // Opened by someone else and the key spent, as Hypixel says it: "<name> opened a WITHER door!".
+                            // The key room stays armed, so his own click is still held for its mobs (the sim may count the
+                            // room lost; this row judges the door alone) until the barriers and the chat line reach him.
+                            final boolean announce = preBarred != cell;
+                            boolean opened = ctx.computeOnClient(mc -> {
+                                boolean ok = (Boolean) ModUnderTest.staticCall(SIM_DOORS, "openDoorAtCell",
+                                        new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, cell});
+                                if (announce) {
+                                    announceOpen(mc);
+                                }
+                                return ok;
+                            });
+                            println(label + ": at door " + cell + " (t=" + t + "), opened by the test " + opened
+                                    + ", clicked by him first " + clickedFirst);
+                            break;
+                        }
                         java.util.regex.Matcher m = DOOR_CLICK.matcher(l);
                         if (m.find()) {
                             doorCell = Integer.parseInt(m.group(1));
@@ -511,6 +565,9 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
                         slotAtGo = now[3];
                     }
                 }
+            }
+            if (preopen && goTick >= 0 && t > goTick + 5) {
+                break;
             }
             keysAfter = (int) LogTap.since(mark).stream().filter(l -> l.contains("has obtained Wither Key!")).count();
             if (keysAfter > 0 && openTick >= 0 && !race && !bloodLate) {
@@ -635,6 +692,11 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         println(label + ": " + ticks + " ticks; door opened at t=" + openTick + " after " + inKAtOpen + " tick(s) in "
                 + setup.key() + "; mobs made tick " + reveal + ", first key click tick " + click + "; wait line " + waitLine + "; sim state " + state + ", insta " + insta + "; mobs " + alive
                 + "; " + setup.leaf() + " cleared " + xCleared + "; keys obtained after the start " + keysAfter);
+        if (preopen) {
+            judgePreopen(failures, label, mark, doorCell, clickedFirst, airTick, goTick, openLogTick, decideTick, shiftAtAir,
+                    usesWhileShut);
+            return;
+        }
         if (openTick < 0) {
             failures.add(label + ": the wither door into " + setup.leaf() + " never opened");
             return;
@@ -714,6 +776,89 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             } else {
                 failures.add(miss);
             }
+        }
+    }
+
+    /** {@link #PREOPEN}: the shut door's coal round cell {@code cell} turned to barrier, as an opening door stands, and the
+     *  team's "opened a WITHER door!" line. Client thread; the blocks change on the integrated server. */
+    private static int barDoor(Minecraft mc, int cell) {
+        BlockPos cc = (BlockPos) ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "cellCenter",
+                new Class<?>[]{int.class}, new Object[]{cell});
+        var server = mc.getSingleplayerServer();
+        java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
+        server.execute(() -> {
+        var level = server.overworld();
+        java.util.List<BlockPos> coal = new java.util.ArrayList<>();
+        for (int y = level.getMinY(); y < level.getMaxY(); y++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    BlockPos q = new BlockPos(cc.getX() + dx, y, cc.getZ() + dz);
+                    if (level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.COAL_BLOCK)) {
+                        coal.add(q);
+                    }
+                }
+            }
+        }
+        for (BlockPos q : coal) {
+            level.setBlockAndUpdate(q, net.minecraft.world.level.block.Blocks.BARRIER.defaultBlockState());
+        }
+        n.set(coal.size());
+        });
+        announceOpen(mc);
+        return n.get();
+    }
+
+    private static void announceOpen(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        String name = mc.player.getGameProfile().name();
+        server.execute(() -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimCoop", "broadcast",
+                new Class<?>[]{net.minecraft.server.MinecraftServer.class, net.minecraft.network.chat.Component.class},
+                new Object[]{server, net.minecraft.network.chat.Component.literal(name + " opened a WITHER door!")}));
+    }
+
+    /** {@link #PREOPEN}: the door opened by the test the tick after he reached it; nothing of his may treat it as shut. */
+    private static void judgePreopen(List<String> failures, String label, long mark, int cell, boolean clickedFirst, int airTick,
+                                     int goTick, int openLogTick, int decideTick, int shiftAtAir, int usesWhileShut) {
+        List<String> lines = LogTap.since(mark);
+        // A "no wither key" said before the barriers reached him is fair; he must not stay on it once they stand.
+        int lastNoKey = -1;
+        int lastOpening = -1;
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).contains("waiting at the wither door at cell " + cell + ": no wither key")) lastNoKey = i;
+            if (lines.get(i).contains("the wither door at cell " + cell + " is opening (")) lastOpening = i;
+        }
+        boolean noKey = lastNoKey > lastOpening;
+        long clicks = lines.stream().filter(l -> l.contains("opening the wither door at cell " + cell + " (click")).count();
+        println(label + ": door " + cell + " air t=" + airTick + ", next warp t=" + goTick + ", open seen t=" + openLogTick
+                + ", decided t=" + decideTick + ", sneak heard at the air " + shiftAtAir + ", \"no wither key\" " + noKey
+                + ", clicks " + clicks + ", uses while shut " + usesWhileShut);
+        if (cell < 0 || clickedFirst) {
+            failures.add(label + ": the premise failed (" + (cell < 0 ? "he never reached a wither door" : "he clicked door "
+                    + cell + " in the tick he reached it") + ")");
+            return;
+        }
+        if (airTick < 0) {
+            failures.add(label + ": the premise failed (door " + cell + " opened by the test was never seen open)");
+            return;
+        }
+        if (noKey) {
+            failures.add(label + ": he waited at door " + cell + " saying \"no wither key\" and never took it as opening");
+        }
+        if (clicks != 0) {
+            failures.add(label + ": door " + cell + " opening on its own was clicked " + clicks + " time(s)");
+        }
+        if (goTick < 0) {
+            failures.add(label + ": no warp went after door " + cell + " opened");
+        }
+        if (openLogTick < 0 || decideTick != openLogTick) {
+            failures.add(label + ": the next trip was decided at t=" + decideTick + ", not in the tick door " + cell
+                    + " was seen open (t=" + openLogTick + ")");
+        }
+        if (shiftAtAir != 1) {
+            failures.add(label + ": the next etherwarp's sneak was not already heard when door " + cell + "'s blocks went");
+        }
+        if (usesWhileShut != 0) {
+            failures.add(label + ": " + usesWhileShut + " item use(s) went while door " + cell + " still stood");
         }
     }
 

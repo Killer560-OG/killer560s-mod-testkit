@@ -43,6 +43,11 @@ public class SimAcStraySolved1129Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        runCase(ctx, NAME, (failures, p) -> deepPart(ctx, failures, p));
+    }
+
+    /** The floor, the kit and one picked room pair (also 1206-sim-ac-stray-neighbor), then {@code part} on it. */
+    static void runCase(ClientGameTestContext ctx, String NAME, java.util.function.BiConsumer<List<String>, Pair> part) {
         if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
             return;
         }
@@ -76,7 +81,10 @@ public class SimAcStraySolved1129Tests implements FabricClientGameTest {
                 new Object[]{false}));
         List<String> failures = new ArrayList<>();
         try {
-            body(ctx, failures);
+            Pair p = body(ctx, failures);
+            if (p != null) {
+                part.accept(failures, p);
+            }
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
@@ -106,10 +114,10 @@ public class SimAcStraySolved1129Tests implements FabricClientGameTest {
     }
 
     /** One room B and its door into neighbor A: floor spots in B by the door, and 5 and 20 blocks past it in A. */
-    private record Pair(String b, String a, boolean aMob, BlockPos in, BlockPos out, BlockPos deep) {
+    record Pair(String b, String a, boolean aMob, BlockPos in, BlockPos out, BlockPos deep) {
     }
 
-    private static void body(ClientGameTestContext ctx, List<String> failures) {
+    private static Pair body(ClientGameTestContext ctx, List<String> failures) {
         long before = Scenario.simBuildCount(ctx);
         ctx.runOnClient(mc -> mc.execute(() -> {
             Object floor = ModUnderTest.enumValue(FLOOR_GEN + "$Floor", "F7");
@@ -182,9 +190,8 @@ public class SimAcStraySolved1129Tests implements FabricClientGameTest {
         Pair cleared = pick(ctx, mobRooms, used, false);
         if (cleared == null) {
             failures.add("setup: no mob room with an open door and floor 5 blocks past it");
-            return;
         }
-        deepPart(ctx, failures, cleared);
+        return cleared;
     }
 
     private static void deepPart(ClientGameTestContext ctx, List<String> failures, Pair p) {
@@ -221,7 +228,7 @@ public class SimAcStraySolved1129Tests implements FabricClientGameTest {
     }
 
     /** What one clearRoom did. */
-    private static final class Outcome {
+    static final class Outcome {
         SimAutoClearTests.Result r;
         String done;
         String gaveUp;
@@ -234,7 +241,7 @@ public class SimAcStraySolved1129Tests implements FabricClientGameTest {
         }
     }
 
-    private static Outcome clear(ClientGameTestContext ctx, String room, java.util.function.IntConsumer perTick) {
+    static Outcome clear(ClientGameTestContext ctx, String room, java.util.function.IntConsumer perTick) {
         Outcome o = new Outcome();
         AtomicReference<String> done = new AtomicReference<>();
         AtomicReference<String> gaveUp = new AtomicReference<>();
@@ -250,7 +257,7 @@ public class SimAcStraySolved1129Tests implements FabricClientGameTest {
         return o;
     }
 
-    private static UUID[] spawn(ClientGameTestContext ctx, String room, BlockPos at) {
+    static UUID[] spawn(ClientGameTestContext ctx, String room, BlockPos at) {
         int pairs = SimAutoClear1020Tests.starredPairCount(ctx);
         ctx.runOnClient(mc -> {
             Object k = ModUnderTest.enumValue(SIM_MOBS + "$Kind", "ZOMBIE");
@@ -261,7 +268,7 @@ public class SimAcStraySolved1129Tests implements FabricClientGameTest {
         return SimAutoClear1020Tests.newestPair(ctx, pairs);
     }
 
-    private static boolean isCleared(ClientGameTestContext ctx, String room) {
+    static boolean isCleared(ClientGameTestContext ctx, String room) {
         return ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_ROOM_STATE, "isCleared",
                 new Class<?>[]{String.class}, new Object[]{room}));
     }

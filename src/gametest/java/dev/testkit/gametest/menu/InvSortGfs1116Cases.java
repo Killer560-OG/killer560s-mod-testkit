@@ -24,7 +24,7 @@ import java.util.Set;
  * i have multiple stacks in my storage under the amount it should grab from those first, put excess back in the storage then
  * gfs"):
  * <ul>
- *   <li>1116-invsort-gfs-gap: two items short, the two /gfs sends are at least 230 ms and under 2000 ms apart on the wall clock (never one tick).</li>
+ *   <li>1116-invsort-gfs-gap: two items short, the two /gfs sends are at least 1 s (950 to 2499 ms polled) apart on the wall clock (never one tick).</li>
  *   <li>1116-invsort-gfs-cooldown: the first /gfs is answered with Hypixel's cooldown line; the same /gfs goes out again,
  *   the item arrives and nothing is called missing.</li>
  *   <li>1116-invsort-gfs-combine: 40 wanted, storage holds stacks of 5, 12 and 30: no /gfs, the inventory ends with exactly 40
@@ -118,7 +118,7 @@ final class InvSortGfs1116Cases {
             c.hx().give(8, "minecraft:nether_star[custom_data={id:\"SKYBLOCK_MENU\"}]");
             c.waitUntil("the emerald", mc -> mc.player.getInventory().getItem(0).is(Items.EMERALD)
                     && mc.player.getInventory().getItem(8).is(Items.NETHER_STAR), 60);
-            String key = c.onClient(mc -> (String) Mod.staticCall("storageoverlay.StorageOverlayFeature", "storageKeyForTitle",
+            String key = c.onClient(mc -> (String) Mod.staticCall(Mod.storagePages(), "storageKeyForTitle",
                     "Ender Chest (1/9)"));
             c.ctx().runOnClient(mc -> {
                 List<ItemStack> page = new ArrayList<>();
@@ -204,7 +204,7 @@ final class InvSortGfs1116Cases {
                     c.check(Set.copyOf(gfs).equals(Set.of("gfs ender_pearl 5", "gfs superboom_tnt 6")) && gfs.size() == 2,
                             "want one /gfs per short item: " + gfs);
                     long gap = times.get(1) - times.get(0);
-                    c.check(gap >= 230 && gap < 2000, "two /gfs " + gap + " ms apart, want 230 to 1999");
+                    c.check(gap >= 950 && gap < 2500, "two /gfs " + gap + " ms apart, want 1 s (950 to 2499)");
                 }
                 case "cooldown" -> {
                     c.check(gfs.equals(List.of("gfs ender_pearl 5", "gfs ender_pearl 5")), "want the refused /gfs sent again: " + gfs);
@@ -224,7 +224,7 @@ final class InvSortGfs1116Cases {
                 default -> {
                     c.check(cmds.stream().anyMatch(x -> x.startsWith("enderchest 1")), "storage was never visited: " + cmds);
                     c.check(gfs.equals(List.of("gfs superboom_tnt 13")), "want exactly /gfs superboom_tnt 13 (40 - 12 - 15): " + gfs);
-                    c.check(tntAtFirstGfs == 27, "both storage stacks must be in the inventory before /gfs: " + tntAtFirstGfs);
+                    c.check(tntAtFirstGfs == 0, "the /gfs is the very first action, before the storage stacks arrive (invsort-gfs-1202): " + tntAtFirstGfs);
                     c.check(count(c, Items.TNT) == 40, "inventory TNT " + count(c, Items.TNT) + ", want exactly 40");
                 }
             }

@@ -48,6 +48,8 @@ public class SimSearchWait1128Tests implements FabricClientGameTest {
     private static final int MIN_SEARCHED = 10;
     /** Ticks all searched trips together may end with their search still out. */
     private static final int MAX_WAIT = Integer.getInteger("testkit.searchWaitMax", 32);
+    /** Milliseconds one searched trip may take from the press to its first warp (origin: a 3-warp near trip took 261-385). */
+    private static final int MAX_TRIP_MS = Integer.getInteger("testkit.searchWaitTripMs", 150);
     /** Ticks one trip may wait on its search. */
     private static final int MAX_ONE = Integer.getInteger("testkit.searchWaitOne", 10);
     /** Ticks in the floor before the run is begun: the time a player stands in the entrance before a run starts. */
@@ -187,6 +189,7 @@ public class SimSearchWait1128Tests implements FabricClientGameTest {
         int noHeuristic = 0;
         double pressMs = 0;
         int over50 = 0;
+        double maxMs = 0;
         for (; tick < minutes * 1200 && !bloodOpen; tick++) {
             ctx.waitTicks(1);
             if (ctx.computeOnClient(mc -> mc.level == null || mc.player == null)) {
@@ -217,6 +220,7 @@ public class SimSearchWait1128Tests implements FabricClientGameTest {
                         searched++;
                         double ms = Double.parseDouble(m.group(2));
                         pressMs += ms;
+                        maxMs = Math.max(maxMs, ms);
                         if (ms >= 50) {
                             over50++;
                         }
@@ -254,6 +258,10 @@ public class SimSearchWait1128Tests implements FabricClientGameTest {
         }
         if (searched < MIN_SEARCHED) {
             problems.add(searched + " searched trip(s), want at least " + MIN_SEARCHED);
+        }
+        if (maxMs > MAX_TRIP_MS) {
+            problems.add(String.format(Locale.ROOT, "one trip took %.0f ms from the press to its first warp (%d allowed): its firm-up"
+                    + " replans (ac-near-replan-1128) stood him still", maxMs, MAX_TRIP_MS));
         }
         if (w[1] > MAX_ONE) {
             problems.add("one trip stood " + w[1] + " tick(s) waiting on its search (" + MAX_ONE + " allowed)");

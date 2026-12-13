@@ -53,6 +53,9 @@ final class HxMapScan1129Cases {
             c.server().command(String.format("fill %d %d %d %d 255 %d air", wx - 2, TOP + 1, wz - 2, wx + 2, wz + 2));
             c.server().command(String.format("fill %d %d %d %d %d %d stone", wx - 2, TOP, wz - 2, wx + 2, TOP, wz + 2));
             c.server().command(String.format("fill %d 12 %d %d %d %d stone", wx, wz, wx, TOP, wz));
+            // A case before this one can leave a dungeon sidebar up: the run it began is held across the new world, and
+            // the scan waits on a held run.
+            run(c, () -> Mod.staticCall("secrets.DungeonRun", "resetForTest"));
             dungeon(c);
             c.check(dev.testkit.gametest.Scenario.ensureRoomDatabase(c.ctx()) > 0, "no saved room database to copy in");
             c.waitUntil("the world scan running", mc -> "scanning".equals(Mod.field(MAP, "loggedScanState")), 100);

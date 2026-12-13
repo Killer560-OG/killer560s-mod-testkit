@@ -138,6 +138,8 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
             Ap3AlignEnd1201Cases.register(s);
             // mod ap3-stairs-1026: stairs, half-step spirals, lava beside and under the align.
             Ap3Stairs1026Cases.register(s);
+            // mod answers-ghost-1212: a dungeon ghost drives no route.
+            Ap3Ghost1212Cases.register(s);
             // mod ap3-shotsteer-1027: AP3 steers every shot tick; a momentum-keeping charge.
             Ap3ShotSteer1027Cases.register(s);
             // mod ap3-levers-1027: option (a), a lever clicked with no turn, measured against GrimAC (expecting flags).
@@ -155,10 +157,14 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
             Doc1101EtherPosCases.register(s);
             Ap3Gates1027Cases.register(s);
             Ap3Crystals1112Cases.register(s);
+            Ap3CrystalGate1204Cases.register(s);
+            Ap3PhaseWait1204Cases.register(s);
             Ap3Crystal1109Cases.register(s);
             Ap3BlinkCombo1027Cases.register(s);
             // mod ap3-stop-1101: a Term Aura stops him like a Stop; a Stop / Term Aura fires once per entry.
             Ap3Stop1101Cases.register(s);
+            // mod answers-ap3jump-1212: a server lagback onto a recent spot no longer stops AP3; a jump to a new spot does.
+            Ap3Lagback1212Cases.register(s);
             // automation-in-mod-screens-1126: AP3 keeps running under the mod's settings menu.
             Ap3ModScreen1126Cases.register(s);
             Ap3DelRedo1112Cases.register(s);
@@ -167,6 +173,8 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
             // mod ap3-blink-1026: the Blink Charge and Blink Release nodes. Registered last: 1026-ap3-blink-leap keeps the
             // bank through a leap (killer560 2026-10-27) and GrimAC's BadPacketsN from it lands on the next case's lane
             // teleport, so the Blink cases run right before 63-ap3-corrections (blinkmerge-1027).
+            // mod ap3-auditfix-1210: a Blink Release inside Hypixel's quiet time; a Fast Align on a wall.
+            Ap3AuditFix1210Cases.register(s);
             Ap3Blink1026Cases.register(s);
             s.testExpectingFlags("63-ap3-corrections", Ap3RuntimeTests::caseCorrection);
             onClient(ctx, mc -> {
@@ -604,6 +612,12 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
         return -1;
     }
 
+    /**
+     * How far a sent yaw may sit from the node's: PlaceRotationGuard moves a turn that would repeat the one before a
+     * recent block click by up to nine 0.01 steps (GrimAC DuplicateRotPlace), so it depends on the cases run before.
+     */
+    private static final float YAW_NUDGE = 0.095f;
+
     private static boolean angleEq(float a, float b, float tol) {
         return Math.abs(Mth.wrapDegrees(a - b)) <= tol;
     }
@@ -805,13 +819,13 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
                 wantPitch = aim.xRot();
             }
         }
-        if (heard == null || !angleEq(heard.yRot(), wantYaw, 0.01f) || Math.abs(heard.xRot() - wantPitch) > 0.01f) {
+        if (heard == null || !angleEq(heard.yRot(), wantYaw, YAW_NUDGE) || Math.abs(heard.xRot() - wantPitch) > 0.01f) {
             problems.add(heard == null ? "no movement packet with a look before the use"
                     : String.format(Locale.ROOT, "the last look the server heard before the use was (%.2f, %.2f), not the"
                     + " use's (%.2f, %.2f): the server fires the use along it", heard.yRot(), heard.xRot(), wantYaw, wantPitch));
         }
         if (!onBlock) {
-            if (!angleEq(u.yRot(), yaw, 0.01f) || Math.abs(u.xRot() - pitch) > 0.01f) {
+            if (!angleEq(u.yRot(), yaw, YAW_NUDGE) || Math.abs(u.xRot() - pitch) > 0.01f) {
                 problems.add(String.format(Locale.ROOT, "the use packet's rotation is (%.2f, %.2f), not the node's (%.2f, %.2f)",
                         u.yRot(), u.xRot(), yaw, pitch));
             }

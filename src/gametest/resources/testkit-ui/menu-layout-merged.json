@@ -16,6 +16,7 @@
     "gui.tab.GardenPlotMenuTab": "Items > Garden Plot Menu"
   },
   "newCheatLeaves": {
+    "gui.tab.FreelookTab": "Misc > Freelook",
     "gui.tab.MiningPigeonDrillTab": "Mining > Swap To Drill On Pigeon",
     "gui.tab.PowderChestTriggerbotTab": "Mining > Powder Chest Triggerbot",
     "gui.tab.LeftClickSecretsTab": "Dungeons > Secrets > Left Click Opens Secrets",
@@ -23,14 +24,19 @@
     "gui.tab.AutoSuperboomTab": "Dungeons > Auto Superboom",
     "gui.tab.TerminatorClickerTab": "Dungeons > Shortbow Auto Clicker",
     "gui.tab.AutoClearTab": "Dungeons > Dungeons Autopilot",
-    "gui.tab.MapCyclerTab": "Dungeons > Map Cycler"
+    "gui.tab.MapCyclerTab": "Dungeons > Map Cycler",
+    "gui.tab.ClearWitherDoorsTab": "Dungeons > Clear Wither Doors",
+    "gui.tab.AutoI4Tab": "Dungeons > Auto i4",
+    "gui.tab.AutoLividTab": "Dungeons > Auto Livid",
+    "gui.tab.AutoArrowAlignTab": "Dungeons > Auto Arrow Align"
   },
   "newLeaves": {
+    "gui.tab.ProfitTrackerTab": "Misc > Profit Tracker",
+    "gui.tab.RelicHelpersTab": "Dungeons > Relics",
     "gui.tab.RoomNameTab": "Dungeons > Current Room Name",
     "gui.tab.ItemQualityTab": "Dungeons > Item Quality",
     "gui.tab.AutoReclaimTab": "Items > Auto Reclaim",
     "gui.tab.IcedMobsTab": "Dungeons > Iced Mob Boxes",
-    "gui.tab.BossPearlTab": "Dungeons > Block Ender Pearls In Boss",
     "gui.tab.AutoCloseChestTab": "Dungeons > Auto Close Chest",
     "gui.tab.ChatChannelTab": "Chat > Chat Channel",
     "gui.tab.ItemAlertsTab": "Items > Item Alerts",
@@ -50,24 +56,30 @@
     "gui.tab.SweepOptimalTab": "Foraging > Highlight Optimal Blocks",
     "gui.tab.KitCheckTab": "Dungeons > Kit Check",
     "gui.tab.KickRejoinTab": "Misc > Kick Rejoin Timer",
+    "gui.tab.AntiMacroTab": "Misc > Anti Macro Check",
+    "gui.tab.TradeTotalTab": "Items > Trade Total",
+    "gui.tab.ShareExtraDataTab": "Misc > Share Extra Data",
     "gui.tab.CalculatorTab": "Misc > Calculator",
     "gui.tab.RemindersTab": "Misc > Reminders",
+    "gui.tab.ScreenshotCopyTab": "Misc > Screenshots",
     "gui.tab.WikiLookupTab": "Items > Wiki Lookup",
     "gui.tab.MentionAlertTab": "Chat > Chat Mention Alert",
     "gui.tab.PickupLogTab": "HUD > Item Pickup Log",
     "gui.tab.PuzzleHudTab": "Dungeons > Puzzle HUD",
-    "gui.tab.DeathPatternsTab": "Dungeons > Death Patterns",
     "gui.tab.AutoAcceptInvitesTab": "Social > Auto Accept Invites",
     "gui.tab.RepartyTab": "Dungeons > Reparty",
     "gui.tab.WatcherHelperTab": "Dungeons > Watcher Helper",
     "gui.tab.CarryTrackerTab": "Dungeons > Carry Tracker",
     "gui.tab.TeammateLedgerTab": "Dungeons > Teammate Ledger",
     "gui.tab.MissingEnchantsTab": "Items > Missing Enchants",
+    "gui.tab.ItemCompareTab": "Items > Item Compare",
+    "gui.tab.ChatInGuiTab": "Chat > Chat In Menus",
     "gui.tab.BazaarOrderHelperTab": "Items > Order Helper",
     "gui.tab.ReforgeHelperTab": "Items > Reforge Helper",
     "gui.tab.PeekChatTab": "Chat > Peek Chat",
     "gui.tab.PriceTooltipTab": "Items > Price Tooltip",
     "gui.tab.MiningAbilityReadyTab": "Mining > General > Ability Ready Alert",
+    "gui.tab.MiningDrillFuelTab": "Mining > General > Drill Fuel Bar",
     "gui.tab.MiningFiestaFlaskTab": "Mining > General > Fiesta Flask Timer",
     "gui.tab.MiningCarpetTab": "Mining > General > Carpet Highlighter",
     "gui.tab.MiningDarkStoneTab": "Mining > General > Dark Stone",
@@ -90,19 +102,38 @@
     "gui.tab.MiningGoldenGoblinTab": "Mining > General > Golden Goblin",
     "gui.tab.MiningDeployablesTab": "Mining > General > Deployables",
     "gui.tab.EnderNodesTab": "Misc > Ender Nodes",
+    "gui.tab.SecretRoutesTab": "Dungeons > Secrets > Secret Routes",
+    "gui.tab.FingerprintScrambleTab": "Misc > Fingerprint Scramble",
     "gui.tab.MiningTitaniumTab": "Mining > Commissions and Mithril > Titanium Highlight",
     "gui.tab.MiningWrongArmorTab": "Mining > General > Wrong Armor Alert",
     "gui.tab.ArmorHudTab": "Items > Armor HUD",
+    "gui.tab.InventoryEquipmentTab": "Items > Inventory Equipment",
     "gui.tab.SecretTab": "Dungeons > Secrets > Secret",
     "gui.tab.MaskKeybindsTab": "Dungeons > Mask Keybinds",
     "gui.tab.LuckTab": "Misc > How Lucky Are You",
     "gui.tab.AutoSprintTab": "Misc > Auto Sprint",
     "gui.tab.DarkModeTab": "Misc > Dark Mode",
+    "gui.tab.DenickerTab": "Misc > Denicker",
+    "gui.tab.FreecamTab": "Misc > Freecam",
     "gui.tab.SoundDisablerTab": "Misc > Sound Disabler",
     "gui.tab.CollectionTrackerTab": "Misc > Collection Tracker",
-    "gui.tab.HarpHelperTab": "Items > Melody's Harp Helper"
+    "gui.tab.HarpHelperTab": "Items > Melody's Harp Helper",
+    "gui.tab.SpeedMeterTab": "HUD > Speed Meter",
+    "gui.tab.QolVisualsTab": "HUD > QoL Visuals"
   },
   "tooltips": [
+    {
+      "owner": "Screenshot Copy",
+      "key": "copy screenshots to clipboard",
+      "gone": "screenshot-own-setting-tab-1208: the card is Screenshots (Misc) with Screenshot Editor and Auto Copy Screenshots, each its own switch (killer560 2026-12-02)"
+    },
+    {
+      "owner": "Wither Dragons",
+      "key": "king relics",
+      "to": "Relics",
+      "text": "Helpers for the M7 Phase 5 relics: spawn countdown, cauldron highlight and placement times.",
+      "why": "relics-1205 (killer560 2026-12-05: relics in their own tab from Wither Dragons): King Relics, Relic Triggerbot and Relic Look are the Relics card"
+    },
     {
       "owner": "Auto Close Chest",
       "key": "auto close chest",
@@ -636,7 +667,7 @@
     {
       "owner": "(unscoped)",
       "key": "slot binds",
-      "text": "Links inventory slots to a hotbar slot so shift-clicking one swaps them; several slots can share one hotbar slot (shift-clicking the shared slot swaps with the one it swapped with last). Setup: hold the bind key and click a slot, then click each slot to link with it; click a linked slot to unlink it. Without a click, holding the key over a slot and releasing over a hotbar slot swaps the two. If Protect Item uses the same key, a quick tap protects the item and a drag is only a swap.",
+      "text": "Links inventory slots to a hotbar slot so shift-clicking one swaps them; several slots can share one hotbar slot (shift-clicking the shared slot swaps with the one it swapped with last). Setup: hold the bind key and click a slot, then click each slot to link with it; click a linked slot to unlink it. Without a click, holding the key over a slot and releasing over a hotbar slot swaps the two. If Protect Item uses the same key, a quick tap protects the item and a drag is only a swap. With the Inventory Sorter, binds belong to the layout you last selected, saved or applied: each layout keeps its own, and switching layouts switches them.",
       "why": "hover rewritten: slotbinds-multi-1128 (killer560 2026-11-28) several slots on one slot, held-key click setup"
     },
     {
@@ -783,7 +814,7 @@
       "owner": "General",
       "key": "auto join skyblock",
       "to": "Auto Join Skyblock",
-      "text": "Runs /skyblock each time you join Hypixel, unless you send a command first.",
+      "text": "Joins SkyBlock automatically once when you connect to Hypixel, unless you send a command first. Leaving SkyBlock afterwards does not rejoin it.",
       "why": "General is the Auto Join Skyblock card (menu-a); hover rewritten: d49e8398 2026-10-20 Menu text: missing hovers, one-sentence hovers, label spelling outside gui/"
     },
     {
@@ -840,7 +871,7 @@
     {
       "owner": "Slot Binds",
       "key": "slot binds",
-      "text": "Links inventory slots to a hotbar slot so shift-clicking one swaps them; several slots can share one hotbar slot (shift-clicking the shared slot swaps with the one it swapped with last). Setup: hold the bind key and click a slot, then click each slot to link with it; click a linked slot to unlink it. Without a click, holding the key over a slot and releasing over a hotbar slot swaps the two. If Protect Item uses the same key, a quick tap protects the item and a drag is only a swap.",
+      "text": "Links inventory slots to a hotbar slot so shift-clicking one swaps them; several slots can share one hotbar slot (shift-clicking the shared slot swaps with the one it swapped with last). Setup: hold the bind key and click a slot, then click each slot to link with it; click a linked slot to unlink it. Without a click, holding the key over a slot and releasing over a hotbar slot swaps the two. If Protect Item uses the same key, a quick tap protects the item and a drag is only a swap. With the Inventory Sorter, binds belong to the layout you last selected, saved or applied: each layout keeps its own, and switching layouts switches them.",
       "why": "hover rewritten: slotbinds-multi-1128 (killer560 2026-11-28) several slots on one slot, held-key click setup"
     },
     {
@@ -1084,12 +1115,6 @@
     },
     {
       "owner": "Auto Clear",
-      "key": "blood first",
-      "text": "First clear the Blood Rush path and open its doors (wither doors with a key, then the blood door), then the rest of the floor by the Mode. Without the key it does the rest meanwhile.",
-      "why": "apmenu-1121 (killer560 2026-11-21): Dungeon Autopilot, Auto Secret, Auto Clear and Auto Blood Rush are one cheat card, Dungeons Autopilot"
-    },
-    {
-      "owner": "Auto Clear",
       "key": "chat feedback",
       "text": "Chat lines for each room it goes to or skips. Stops and server corrections are always said.",
       "why": "apmenu-1121 (killer560 2026-11-21): Dungeon Autopilot, Auto Secret, Auto Clear and Auto Blood Rush are one cheat card, Dungeons Autopilot"
@@ -1157,6 +1182,94 @@
       "renamed": "route stall timeout",
       "text": "A route with no node fired for this long is waiting for a walk nobody will make: stopped, and the next room taken.",
       "why": "autopilot-menu-1126 (killer560 2026-11-26): Dungeons Autopilot rows renamed, reordered or removed"
+    },
+    {
+      "owner": "Sharp Shooter (i4)",
+      "key": "auto i4",
+      "variant": "cheat",
+      "to": "Auto i4",
+      "text": "Cheat build: aims at and shoots each target on the i4 device while you hold your bow.",
+      "why": "i4split-1202 (killer560 2026-12-02): Auto i4 and I4 Leap moved out of Sharp Shooter (i4) into the cheat-only Auto i4 tab"
+    },
+    {
+      "owner": "Sharp Shooter (i4)",
+      "key": "i4 leap",
+      "variant": "cheat",
+      "to": "Auto i4",
+      "text": "Leaps you out from the i4 spot to your chosen target (cheat build only).",
+      "why": "i4split-1202 (killer560 2026-12-02): Auto i4 and I4 Leap moved out of Sharp Shooter (i4) into the cheat-only Auto i4 tab"
+    },
+    {
+      "owner": "Sharp Shooter (i4)",
+      "key": "cheat build - automation",
+      "variant": "cheat",
+      "gone": "i4split-1202: the Cheat Build - Automation header is gone, the cheat rows have their own tab"
+    },
+    {
+      "owner": "Arrow Align",
+      "key": "aura",
+      "variant": "cheat",
+      "to": "Auto Arrow Align",
+      "text": "Cheat build only. Clicks Arrow Align frames in range without you looking at them.",
+      "why": "i4split-1202 (killer560 2026-12-02): Trigger Bot and Aura moved out of Arrow Align into the cheat-only Auto Arrow Align tab"
+    },
+    {
+      "owner": "Arrow Align",
+      "key": "trigger bot",
+      "variant": "cheat",
+      "to": "Auto Arrow Align",
+      "text": "Clicks blood mobs and Arrow Align frames for you once your crosshair is on them (cheat build only).",
+      "why": "i4split-1202 (killer560 2026-12-02): Trigger Bot and Aura moved out of Arrow Align into the cheat-only Auto Arrow Align tab"
+    },
+    {
+      "owner": "Arrow Align",
+      "key": "cheat build - automation",
+      "variant": "cheat",
+      "gone": "i4split-1202: the Cheat Build - Automation header is gone, the cheat rows have their own tab"
+    },
+    {
+      "owner": "Experiments",
+      "key": "profit tracker",
+      "to": "Profit Tracker",
+      "renamed": "experimentation table profit",
+      "text": "Tracks the rewards you claim from the Experimentation Table: coins, Enchanting XP and Bits spent.",
+      "why": "smalllist-1202 (killer560 2026-12-02): /profit has its own Profit Tracker card; the Experiments tab keeps only the solver"
+    },
+    {
+      "owner": "Profile Viewer",
+      "key": "clear",
+      "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
+    },
+    {
+      "owner": "Profile Viewer",
+      "key": "hypixel api key",
+      "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
+    },
+    {
+      "owner": "Profile Viewer",
+      "key": "non-cosmetic networth",
+      "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
+    },
+    {
+      "owner": "Profile Viewer",
+      "key": "show skin",
+      "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
+    },
+    {
+      "owner": "Profile Viewer",
+      "key": "source",
+      "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
+    },
+    {
+      "owner": "Profile Viewer",
+      "key": "style",
+      "gone": "pvlist-1202: the Profile Viewer card keeps only its switch, Open My Profile, Open Key, Remember Last Page and Theme (source, API key, skin, networth view and style are changed inside the viewer or fixed)"
+    },
+    {
+      "owner": "(unscoped)",
+      "key": "profile viewer",
+      "text": "ON: /pv, the open key and the viewer are this mod's. OFF: this mod steps aside completely, so /pv reaches another mod's viewer or the server. Style, networth view and pricing are changed inside the viewer.",
+      "why": "pvlist-1202: the Profile Viewer switch replaces the /pv option"
     }
   ]
 }

@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import static dev.testkit.gametest.SimKit.copyDir;
 
 /**
  * Does each AUTO puzzle actually SOLVE its sim puzzle, with nobody touching the keyboard?
@@ -593,17 +594,47 @@ public final class SimPuzzleSolveTests {
             }
         }
 
+        /** 93-solve-tictactoe-restart-held: as -autooff, with a teammate seen in the room before him on every tick
+         *  (PartyOccupancy holds the room against him). The hold must be live at the fail and the draft still used. */
+        public static final class Held extends TicTacToeRestart {
+            public Held() {
+                super("tictactoe-restart-held", true, true);
+            }
+        }
+
+        /** 93-solve-tictactoe-restart-fullhotbar (autodraft-1208, killer560 12-08: "auto draft restarting still isnt
+         *  working"): as -autooff with all nine hotbar slots full at the fail, so the sack's draft lands in the main
+         *  inventory; the restart must swap it into the hotbar and use it (counter +1), not give up. */
+        public static final class FullHotbar extends TicTacToeRestart {
+            public FullHotbar() {
+                super("tictactoe-restart-fullhotbar", true, false, true);
+            }
+        }
+
         private final boolean autoOff;
+        private final boolean held;
+        private final boolean fullHotbar;
+        private int emptyHotbarAtFail = -1;
 
         public TicTacToeRestart() {
             this("tictactoe-restart", false);
         }
 
         private TicTacToeRestart(String name, boolean autoOff) {
+            this(name, autoOff, false);
+        }
+
+        private TicTacToeRestart(String name, boolean autoOff, boolean held) {
+            this(name, autoOff, held, false);
+        }
+
+        private TicTacToeRestart(String name, boolean autoOff, boolean held, boolean fullHotbar) {
             super(new Spec(name, "Tic Tac Toe", "setAutoTicTacToeEnabled", "isAutoTicTacToeEnabled",
                     "TicTacToeSolverConfig", "SimTicTacToePuzzle", AOTV_SLOT, false, 90, Approach.NONE,
                     "TicTacToeSolverFeature.getBestMove"));
             this.autoOff = autoOff;
+            this.held = held;
+            this.fullHotbar = fullHotbar;
         }
 
         @Override
@@ -624,6 +655,25 @@ public final class SimPuzzleSolveTests {
                 int failAt = -1;
                 int resetAt = -1;
                 boolean judged;
+                String holderAtFail;
+                java.util.List<String> hotbarAtFail;
+
+                private static final String OCC = "com.killer560.hub.autopuzzles.PartyOccupancy";
+
+                /** A teammate seated before him (his own seat is dropped once so it comes back later than theirs). */
+                private String seatMate(ClientGameTestContext ctx, boolean first) {
+                    return ctx.computeOnClient(mc -> {
+                        int clock = (Integer) ModUnderTest.staticCall("com.killer560.hub.autopuzzles.AutoPuzzleActivity", "clock");
+                        if (first) {
+                            ModUnderTest.staticCall(OCC, "reset", new Class<?>[0], new Object[0]);
+                        }
+                        ModUnderTest.staticCall(OCC, "observe", new Class<?>[]{String.class, String.class, int.class},
+                                new Object[]{"Tic Tac Toe", "Mate", first ? clock - 1 : clock + 1});
+                        ModUnderTest.staticCall(OCC, "clock", new Class<?>[]{int.class}, new Object[]{clock});
+                        return (String) ModUnderTest.staticCall(OCC, "heldByOther", new Class<?>[]{String.class},
+                                new Object[]{"Tic Tac Toe"});
+                    });
+                }
 
                 private int restarts(ClientGameTestContext ctx) {
                     return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(RESTART, "restartsForTest"));
@@ -642,13 +692,35 @@ public final class SimPuzzleSolveTests {
 
                 @Override
                 void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+                    String holder = held ? seatMate(ctx, before < 0) : null;
                     if (before < 0) {
                         before = restarts(ctx);
+                    }
+                    if (failAt < 0) {
+                        holderAtFail = holder;
+                    }
+                    if (fullHotbar && failAt < 0 && t >= 30 && t < 40) {
+                        ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> {
+                            net.minecraft.server.level.ServerPlayer sp = mc.getSingleplayerServer().getPlayerList().getPlayers().get(0);
+                            for (int i = 0; i < 9; i++) {
+                                if (sp.getInventory().getItem(i).isEmpty()) {
+                                    sp.getInventory().setItem(i, new ItemStack(net.minecraft.world.item.Items.STONE));
+                                }
+                            }
+                        }));
                     }
                     if (failAt < 0 && solvedAt < 0 && (autoOff ? t >= 40 : ctx.computeOnClient(
                             mc -> (Integer) ModUnderTest.staticCall(
                             "com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle", "playerMarksForTest")) >= 1)) {
                         failAt = t;
+                        emptyHotbarAtFail = ctx.computeOnClient(mc -> {
+                            int n = 0;
+                            for (int i = 0; i < 9; i++) {
+                                n += mc.player.getInventory().getItem(i).isEmpty() ? 1 : 0;
+                            }
+                            return n;
+                        });
+                        hotbarAtFail = hotbar(ctx);
                         ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> ModUnderTest.staticCall(
                                 "com.killer560.hub.roomsim.puzzles.SimPuzzles", "reportFail",
                                 new Class<?>[]{String.class, String.class}, new Object[]{"Tic Tac Toe", "Tic Tac Toe"})));
@@ -662,6 +734,11 @@ public final class SimPuzzleSolveTests {
                     return resetAt >= 0;
                 }
 
+                private java.util.List<String> hotbar(ClientGameTestContext ctx) {
+                    return ctx.computeOnClient(mc -> java.util.stream.IntStream.range(0, 9)
+                            .mapToObj(i -> mc.player.getInventory().getItem(i).getHoverName().getString()).toList());
+                }
+
                 @Override
                 String verdict(ClientGameTestContext ctx, int solvedAt) {
                     judged = true;
@@ -673,8 +750,21 @@ public final class SimPuzzleSolveTests {
                             "com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle", "isComplete"))) {
                         return "the auto was off yet the reset room reads solved - the case is not judging an auto-off restart";
                     }
+                    if (fullHotbar && emptyHotbarAtFail != 0) {
+                        return "the hotbar had " + emptyHotbarAtFail + " empty slot(s) at the fail - the draft could land in it";
+                    }
+                    if (held && holderAtFail == null) {
+                        return "no teammate held the room at the fail - the case is not judging a held room";
+                    }
                     if (resetAt < 0 || after - before != 1) {
                         return "no restart: failed at tick " + failAt + ", PuzzleRestart's counter went " + before + " -> " + after;
+                    }
+                    if (fullHotbar) {
+                        ctx.waitTicks(20);
+                        java.util.List<String> now = hotbar(ctx);
+                        if (!now.equals(hotbarAtFail)) {
+                            return "the hotbar was not put back after the draft: at the fail " + hotbarAtFail + ", now " + now;
+                        }
                     }
                     if (!autoOff && solvedAt < resetAt) {
                         return "the room was solved at tick " + solvedAt + ", not after the restart at tick " + resetAt;
@@ -1290,6 +1380,8 @@ public final class SimPuzzleSolveTests {
             int limit = (spec.seconds() + (iceBreaks != null ? 60 : 0)) * 20;
             int failedAt = -1;
             int chestAt = -1;
+            int windowsBefore = caseExtra != null && caseExtra.countsWindowPackets() ? ctx.computeOnClient(mc ->
+                    (Integer) ModUnderTest.staticCall("com.killer560.hub.util.ChestWindows", "count")) : -1;
             String chestWhat = null;
             int solvedAt = -1;
             // Ticks the mod's AutoPuzzleActivity read "working" (2026-10-14): what Auto Routes / Auto Secret / Auto Clear
@@ -1369,6 +1461,14 @@ public final class SimPuzzleSolveTests {
                     return new Object[]{open, mc.player == null ? null
                             : new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()}};
                 });
+                if (windowsBefore >= 0) {
+                    int now = (Integer) ctx.computeOnClient(mc -> ModUnderTest.staticCall(
+                            "com.killer560.hub.util.ChestWindows", "count"));
+                    if (s[0] == null && now > windowsBefore) {
+                        s[0] = "a chest window packet (closed by Auto Close Chest)";
+                    }
+                    windowsBefore = now;
+                }
                 if (s[0] != null && chestAt < 0) {
                     chestAt = t;
                     chestWhat = (String) s[0];
@@ -1705,7 +1805,6 @@ public final class SimPuzzleSolveTests {
             ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", on);
             ModUnderTest.set(auto, "setEtherwarpReposition", true);
             ModUnderTest.set(auto, "setAutoPuzzlePathingEnabled", true);
-            ModUnderTest.set(auto, "setShootCooldownMs", 500);
             ModUnderTest.set(auto, "setAutoBlazeSecretEnabled", blaze());
             ModUnderTest.set(auto, "setTicTacToeAuraChestEnabled", false);
             ModUnderTest.set(auto, "setIceFillAdaptive", false);
@@ -2113,7 +2212,7 @@ public final class SimPuzzleSolveTests {
     }
 
     /** The standable spot in this block's column whose feet are nearest the player's own height. */
-    private static double[] floorNear(Minecraft mc, net.minecraft.core.BlockPos column) {
+    static double[] floorNear(Minecraft mc, net.minecraft.core.BlockPos column) {
         double[] best = null;
         for (int dy = -12; dy <= 12; dy++) {
             net.minecraft.core.BlockPos b = column.offset(0, dy, 0);
@@ -2895,6 +2994,8 @@ public final class SimPuzzleSolveTests {
         private double maxDrop = 0;
         private String maxDropAt = "";
         private double leftGroundY = Double.NaN;
+        private double leftGroundX;
+        private double leftGroundZ;
         private boolean wasOnGround = true;
         private float lastYaw = Float.NaN;
         private float lastPitch = Float.NaN;
@@ -3128,9 +3229,12 @@ public final class SimPuzzleSolveTests {
                 minY = Math.min(minY, y);
                 if (!wasOnGround && !Double.isNaN(leftGroundY) && leftGroundY - y > maxDrop) {
                     maxDrop = leftGroundY - y;
-                    maxDropAt = String.format("t=%.1fs landing at y %.2f from %.2f", t / 20.0, y, leftGroundY);
+                    maxDropAt = String.format("t=%.1fs landing at y %.2f from %.2f, left (%.2f, %.2f) landed (%.2f, %.2f)", t / 20.0, y,
+                            leftGroundY, leftGroundX, leftGroundZ, (Double) s[0], (Double) s[2]);
                 }
                 leftGroundY = y;
+                leftGroundX = (Double) s[0];
+                leftGroundZ = (Double) s[2];
             }
             wasOnGround = ground;
             if (!Float.isNaN(lastYaw)) {
@@ -3271,7 +3375,9 @@ public final class SimPuzzleSolveTests {
                 if (pressesOffButton > 0) {
                     bad.add(pressesOffButton + " press(es) without his crosshair on a button");
                 }
-                if (maxDrop > 2.0) {
+                // The walk leaves the roof lip at his sim speed and flies 2.0-2.5 blocks onto the stairs, landing a half block either side
+                // of 2.0 by timing; over 3.0 is a fall that hurts, which is off the stairs.
+                if (maxDrop > 3.0) {
                     bad.add(String.format("dropped %.2f blocks in one fall (%s) - not the stairs", maxDrop, maxDropAt));
                 }
             }
@@ -3391,7 +3497,7 @@ public final class SimPuzzleSolveTests {
     }
 
     /** A server teleport, which is where the client is told to be - the sim's own /goto does the same. */
-    private static void teleport(ClientGameTestContext ctx, String name, double[] spot, String what) {
+    static void teleport(ClientGameTestContext ctx, String name, double[] spot, String what) {
         if (spot == null) {
             throw new AssertionError("could not find a standable spot " + what + " - the approach the auto "
                     + "needs could not be driven");
@@ -3451,30 +3557,6 @@ public final class SimPuzzleSolveTests {
         ctx.runOnClient(mc -> mc.execute(() ->
                 McCompat.setScreen(mc, new net.minecraft.client.gui.screens.TitleScreen())));
         ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen, 400);
-    }
-
-    private static int copyDir(String from, String into, String suffix) {
-        try {
-            Path source = Path.of(from);
-            if (!Files.isDirectory(source)) {
-                return 0;
-            }
-            Path target = ModUnderTest.modConfig(into);
-            Files.createDirectories(target);
-            int n = 0;
-            try (var s = Files.list(source)) {
-                for (Path f : s.toList()) {
-                    if (Files.isRegularFile(f) && f.toString().endsWith(suffix)) {
-                        Files.copy(f, target.resolve(f.getFileName()),
-                                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                        n++;
-                    }
-                }
-            }
-            return n;
-        } catch (Exception e) {
-            return 0;
-        }
     }
 
     private SimPuzzleSolveTests() {

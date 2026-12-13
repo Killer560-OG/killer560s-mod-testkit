@@ -60,20 +60,23 @@ final class DeadListenerCases {
             ctx.runOnClient(mc -> Mod.call(McCompat.hud(mc), "setOverlayMessage", 
                     Component.literal("§b-20 Mana (§6Fire Veil§b)"), false));
             c.check("Fire Veil cooldown started from the action bar packet", cooling("FIRE_VEIL"), "");
-            // Metal Detector: Crystal Hollows, Mines of Divan; set and read in one client tick so no area tick undoes it.
-            Object read = ctx.computeOnClient(mc -> {
-                Mod.setField(ISLAND, "graphIsland", "CRYSTAL_HOLLOWS");
-                Mod.setField(ISLAND, "scoreboardArea", "Mines of Divan");
-                Mod.setField(METAL, "prevDistance", -1.0);
-                Mod.call(McCompat.hud(mc), "setOverlayMessage", 
-                        Component.literal("§3§lTREASURE: §b37.4m"), false);
-                Object d = Mod.field(METAL, "prevDistance");
-                Mod.setField(ISLAND, "graphIsland", null);
-                Mod.setField(ISLAND, "scoreboardArea", "");
-                return d;
-            });
-            c.eq("Metal Detector read the TREASURE distance from the action bar packet", 37.4, read);
-            c.note("Ender Bow (system chat, Hide ON), Fire Veil (action bar packet) and Metal Detector (TREASURE 37.4m) all acted");
+            if (!Mod.removedFor20()) {
+                // Metal Detector: Crystal Hollows, Mines of Divan; set and read in one client tick so no area tick undoes it.
+                Object read = ctx.computeOnClient(mc -> {
+                    Mod.setField(ISLAND, "graphIsland", "CRYSTAL_HOLLOWS");
+                    Mod.setField(ISLAND, "scoreboardArea", "Mines of Divan");
+                    Mod.setField(METAL, "prevDistance", -1.0);
+                    Mod.call(McCompat.hud(mc), "setOverlayMessage", 
+                            Component.literal("§3§lTREASURE: §b37.4m"), false);
+                    Object d = Mod.field(METAL, "prevDistance");
+                    Mod.setField(ISLAND, "graphIsland", null);
+                    Mod.setField(ISLAND, "scoreboardArea", "");
+                    return d;
+                });
+                c.eq("Metal Detector read the TREASURE distance from the action bar packet", 37.4, read);
+            }
+            c.note("Ender Bow (system chat, Hide ON) and Fire Veil (action bar packet) acted"
+                    + (Mod.removedFor20() ? "" : ", and Metal Detector (TREASURE 37.4m)"));
         } finally {
             ctx.runOnClient(mc -> {
                 Mod.set(CHAT_TIDY, "setHideActionbar", wasHide);

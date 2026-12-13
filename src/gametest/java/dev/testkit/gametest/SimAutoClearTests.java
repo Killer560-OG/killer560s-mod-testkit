@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import static dev.testkit.gametest.SimKit.solid;
 
 /**
  * Auto Clear (mod 2026-10-06, cheat build) on a generated sim F7: it must travel to the starred mobs of the rooms it is
@@ -709,7 +710,7 @@ public class SimAutoClearTests implements FabricClientGameTest {
         });
         List<String> empty = new ArrayList<>();
         for (Room r : rooms) {
-            if (r.mob() && !keep.contains(r.name()) && !r.name().equals(standing) && empty.size() < 2) {
+            if (r.mob() && !keep.contains(r.name()) && !r.name().equals(standing)) {
                 empty.add(r.name());
             }
         }
@@ -719,16 +720,43 @@ public class SimAutoClearTests implements FabricClientGameTest {
         int ended = 0;
         StringBuilder each = new StringBuilder();
         for (String name : empty) {
+            if (trips >= 2) {
+                break;
+            }
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
                     new Object[]{name}));
             ctx.waitTicks(2);
             long mark = LogTap.mark();
             int before = settle[0];
-            Result r = runCase(ctx, "arrive " + name, () -> ModUnderTest.staticCall(AUTO, "clearRoom",
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "clearRoom",
                     new Class<?>[]{String.class, Runnable.class, Consumer.class},
-                    new Object[]{name, (Runnable) () -> { }, (Consumer<String>) g -> { }}),
-                    t -> settle[0] += ctx.computeOnClient(mc -> settlingInTravel()) ? 1 : 0);
-            boolean trip = LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoClear] trip to room " + name + " (tile"));
+                    new Object[]{name, (Runnable) () -> { }, (Consumer<String>) g -> { }}));
+            Result r = new Result();
+            boolean door = false;
+            for (int t = 0; t < 600 && !door; t++) {
+                ctx.waitTicks(1);
+                settle[0] += ctx.computeOnClient(mc -> settlingInTravel()) ? 1 : 0;
+                r.ticks = t + 1;
+                if (!(Boolean) ctx.computeOnClient(mc -> ModUnderTest.staticCall(AUTO, "isBusy"))) {
+                    r.finished = true;
+                    break;
+                }
+                door = LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoClear] a wither door") || l.contains("[AutoClear] at wither door"));
+            }
+            if (!r.finished) {
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
+                ctx.waitTicks(5);
+            }
+            if (door) {   // no key in this test: not a trip to judge
+                settle[0] = before;
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "markCleared", new Class<?>[]{String.class},
+                        new Object[]{name}));
+                each.append(name).append(" (behind a wither door, skipped) ");
+                continue;
+            }
+            // Either form is a trip to a room with no mob in sight: its nearest tile, or a block by its spawn spots.
+            boolean trip = LogTap.since(mark).stream().anyMatch(l -> l.contains("[AutoClear] trip to room " + name + " (tile")
+                    || l.contains("[AutoClear] trip to room " + name + ": ") && l.contains("no mob in sight"));
             trips += trip ? 1 : 0;
             ended += (int) LogTap.since(mark).stream().filter(l -> l.contains("[Path] arrived: the server confirmed")).count();
             each.append(name).append(trip ? " (room trip, " : " (no room trip, ").append(settle[0] - before)
@@ -2192,10 +2220,6 @@ public class SimAutoClearTests implements FabricClientGameTest {
         return placed;
     }
 
-    private static boolean solid(ServerLevel level, BlockPos p) {
-        return !level.getBlockState(p).getCollisionShape(level, p).isEmpty();
-    }
-
     /** Standable floor spots (solid below, two air) around the room tile's center, spread out. */
     private static List<BlockPos> floorSpots(ServerLevel level, int cx, int cz, int yHint, int want) {
         List<BlockPos> out = new ArrayList<>();
@@ -2280,6 +2304,24 @@ public class SimAutoClearTests implements FabricClientGameTest {
         });
         ctx.waitFor(mc -> out.get() != null, 200);
         return out.get();
+    }
+
+    /** Opens every shut door but the blood door, with no key; returns how many. For cases that measure a trip or a kill, not the keys. */
+    static int openShutDoors(ClientGameTestContext ctx) {
+        int opened = ctx.computeOnClient(mc -> {
+            int blood = (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "current"), "bloodDoor", new Class<?>[0],
+                    new Object[0]);
+            int n = 0;
+            for (int i = 0; i < 121; i++) {
+                if (i != blood && (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimDoors", "openDoorAtCell",
+                        new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, i})) {
+                    n++;
+                }
+            }
+            return n;
+        });
+        ctx.waitTicks(80);
+        return opened;
     }
 
     static void awaitFloorChunks(ClientGameTestContext ctx) {

@@ -3,7 +3,7 @@
     "id": "chat.bazaarflip-bought-custom",
     "kind": "chat",
     "payload": "[Bazaar] Bought 238x Enchanted Pumpkin for 401,411 coins!",
-    "source": {"file": "src/main/java/com/killer560/hub/bazaarflip/BazaarFlipFeature.java", "line": 107},
+    "source": {"file": "src/main/java/com/killer560/hub/bazaarflip/BazaarFlipFeature.java", "line": 108, "anchor": "static final Pattern BOUGHT_LINE"},
     "matches": ["bazaarflip.BazaarFlipFeature#BOUGHT_LINE"],
     "mode": "matches",
     "verifiedBy": "capture:26.1.2 (Dungeons)/logs/2026-07-05-1.log.gz:35347",

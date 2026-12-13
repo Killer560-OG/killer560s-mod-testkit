@@ -37,6 +37,7 @@ final class HxStormM51111Cases {
     private static final String LB = "minecraft:bow[custom_data={id:\"LAST_BREATH\"},item_name=\"Last Breath\"]";
     private static final String TERM = "minecraft:bow[custom_data={id:\"TERMINATOR\"},item_name=\"Terminator\"]";
     private static final String RAG = "minecraft:iron_axe[custom_data={id:\"RAGNAROCK_AXE\"},item_name=\"Ragnarock Axe\"]";
+    private static final String ICE = "minecraft:blaze_rod[custom_data={id:\"ICE_SPRAY_WAND\"},item_name=\"Ice Spray Wand\"]";
     private static final String SWORD = "minecraft:diamond_sword";
 
     private HxStormM51111Cases() {
@@ -54,6 +55,18 @@ final class HxStormM51111Cases {
         s.testExpectingFlags("1111-same-autom5-swap", c -> m5(c, SameTick.Act.SWAP));
         s.testExpectingFlags("1111-same-autom5-tp", c -> m5(c, SameTick.Act.TP));
         s.testExpectingFlags("1111-same-autom5-attack", c -> m5(c, SameTick.Act.ATTACK));
+        // autolivid-1208: F5, a movement key at the welcome line, and Debuff Only (Ice Spray alone).
+        s.testExpectingFlags("1208-autolivid-f5-fight", c -> m5(c, null, "F5", false, false));
+        s.testExpectingFlags("1208-autolivid-key-keeps-fight", c -> m5(c, null, "M5", false, true));
+        s.testExpectingFlags("1208-autolivid-debuff-only", c -> m5(c, null, "M5", true, false));
+        s.testExpectingFlags("1209-autolivid-livid-respawn", c -> m5(c, null, "M5", false, false, true));
+        s.testExpectingFlags("1209-autolivid-far-mid", c -> m5(c, null, "M5", false, false, false, 1));
+        s.testExpectingFlags("1209-autolivid-no-way-chat", c -> m5(c, null, "M5", false, false, false, 2));
+        s.testExpectingFlags("1209-same-autolivid-far-use", c -> m5(c, SameTick.Act.USE, "M5", false, false, false, 1));
+        s.testExpectingFlags("1209-same-autolivid-far-tp", c -> m5(c, SameTick.Act.TP, "M5", false, false, false, 1));
+        s.testExpectingFlags("1208-autolivid-debuff-f5", c -> m5(c, null, "F5", true, false));
+        s.testExpectingFlags("1208-same-autolivid-debuff-use", c -> m5(c, SameTick.Act.USE, "M5", true, false));
+        s.testExpectingFlags("1208-same-autolivid-debuff-swap", c -> m5(c, SameTick.Act.SWAP, "M5", true, false));
     }
 
     /** An entity attack on the wire: ServerboundAttackPacket on 26.3, an interact packet on 26.2. */
@@ -214,6 +227,21 @@ final class HxStormM51111Cases {
     // ---- Auto M5 ----------------------------------------------------------------------------------------------------
 
     private static void m5(Session c, SameTick.Act act) {
+        m5(c, act, "M5", false, false);
+    }
+
+    /** {@code debuff}: Debuff Only, the Ice Spray Wand in slot 2 is all it may use; {@code key}: his W press at the welcome line. */
+    private static void m5(Session c, SameTick.Act act, String floor, boolean debuff, boolean key) {
+        m5(c, act, floor, debuff, key, false);
+    }
+
+    /** {@code respawn}: the real Livid entity is replaced by a new one (same name, new id) mid-fight; the run must go on. */
+    private static void m5(Session c, SameTick.Act act, String floor, boolean debuff, boolean key, boolean respawn) {
+        m5(c, act, floor, debuff, key, respawn, 0);
+    }
+
+    /** {@code far}: 1 = he starts 35 blocks from the saved mid spot (past the normal 24-block search) and must walk there; 2 = the way there has a 12-block gap, so the run says so in chat and fights from where he stands. */
+    private static void m5(Session c, SameTick.Act act, String floor, boolean debuff, boolean key, boolean respawn, int far) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Auto M5 is cheat-only");
             return;
@@ -223,26 +251,45 @@ final class HxStormM51111Cases {
         int base = HxAlerts1025Cases.LIVID_ID_BASE;
         String[] names = HxAlerts1025Cases.LIVIDS;
         double[][] spots = HxAlerts1025Cases.LIVID_AT;
-        c.server().command("forceload add 0 40 11 56");
+        int zMax = far > 0 ? 90 : 56;
+        c.server().command("forceload add 0 40 11 " + zMax);
         c.ctx().waitTicks(10);
-        c.server().command("fill 0 105 40 11 105 56 minecraft:stone");
-        c.server().command("fill 0 106 40 11 112 56 minecraft:air");
+        c.server().command("fill 0 105 40 11 105 " + zMax + " minecraft:stone");
+        c.server().command("fill 0 106 40 11 112 " + zMax + " minecraft:air");
+        if (far == 2) {
+            c.server().command("fill 0 105 60 11 105 71 minecraft:air");
+        }
         c.server().command("setblock 5 108 43 minecraft:red_wool");
-        c.server().command("tp @a 1.5 106 45.5 0 0");
+        c.server().command(far > 0 ? "tp @a 4.5 106 50.5 180 0" : debuff ? "tp @a 4.5 106 50.5 0 0" : "tp @a 1.5 106 45.5 0 0");
+        java.util.List<String> inTrace = new java.util.ArrayList<>();
+        java.util.function.Consumer<Packet<?>> prevIn = PacketTrace.inTap;
+        c.onClient(mc -> {
+            PacketTrace.inTap = p -> {
+                String n = p.getClass().getSimpleName();
+                if ((n.contains("PlayerPosition") || n.contains("Respawn") || n.contains("Teleport") || (n.contains("SystemChat") && p.toString().contains("Simulation")))) {
+                    if (inTrace.size() >= 400) inTrace.remove(0);
+                    inTrace.add((mc.player == null ? -1 : mc.player.tickCount) + " < " + n + " " + (n.contains("SystemChat") ? "SIMFLAG" : p));
+                }
+            };
+            return null;
+        });
         SameTick st = null;
         java.util.function.Consumer<Packet<?>> prev = PacketTrace.tap;
+        java.util.List<String> trace = new java.util.ArrayList<>();
         int[] wire = new int[3]; // [attacks, rag uses (held slot 3), set_carried 3]
         try (Settings set = new Settings(c).with(cfg, "Enabled", true).with(cfg, "AutoM5", true)
                 .with(cfg, "M5Mid", true).with(cfg, "M5ArmorSwap", false).with(cfg, "M5Buff", true)
                 .with(cfg, "M5Aim", true).with(cfg, "M5AimHead", true).with(cfg, "M5Kill", true)
                 .with(cfg, "M5Smoothing", 1)
+                .with(cfg, "M5Mode", Mod.enumValue("boss.LividSolverConfig$M5Mode", debuff ? "DEBUFF_ONLY" : "FULL_AUTO"))
                 .custom(() -> Mod.call(Mod.cfg(cfg), "setM5MidSpot", new BlockPos(4, 106, 50)),
                         () -> Mod.call(Mod.cfg(cfg), "setM5MidSpot", (Object) null))) {
             c.hx().give(0, SWORD);
             c.hx().give(1, SWORD);
             c.hx().give(3, RAG);
-            sidebar(c, "template", "dungeon", "floor", "F5");
-            c.waitUntil("in F5", mc -> "F5".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
+            c.hx().give(2, ICE);
+            sidebar(c, "template", "dungeon", "floor", floor);
+            c.waitUntil("in " + floor, mc -> floor.equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
             c.waitUntil("the client sees the red wool", mc -> mc.level != null
                     && mc.level.getBlockState(new BlockPos(5, 108, 43)).getBlock().getDescriptionId().endsWith("red_wool"), 200);
             c.onClient(mc -> {
@@ -256,6 +303,17 @@ final class HxStormM51111Cases {
                 }
                 return null;
             });
+            if (far > 0) {
+                // The far end is only sent to the client once he is near; teleporting there first made him fall client-side (Simulation).
+                c.waitUntil("the client sees the far floor", mc -> mc.level != null
+                        && !mc.level.getBlockState(new BlockPos(4, 105, 88)).isAir(), 200);
+                c.server().command("tp @a 4.5 106 85.5 180 0");
+                c.ctx().waitTicks(10);
+            }
+            if (far == 2) {
+                c.waitUntil("the client sees the gap", mc -> mc.level != null
+                        && mc.level.getBlockState(new BlockPos(5, 105, 65)).isAir(), 200);
+            }
             c.waitUntil("the solver names Hockey Livid", mc -> "Hockey Livid".equals(Mod.staticCall(lividCls, "currentLividName")), 100);
             // The previous case ends with a far teleport out of the arena; let him land and stand before the run
             // starts, as he would on entering the boss room (a walk begun in the tick after a teleport read as a
@@ -263,25 +321,70 @@ final class HxStormM51111Cases {
             c.waitUntil("standing in the arena", mc -> mc.player.onGround() && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-6, 100);
             c.ctx().waitTicks(10);
             int runs0 = c.onClient(mc -> intOf(M5, "runs"));
+            int walks0 = c.onClient(mc -> intOf(M5, "walks"));
             int hits0 = c.onClient(mc -> intOf(M5, "hits"));
             int casts0 = c.onClient(mc -> intOf(M5, "casts"));
+            int sprays0 = c.onClient(mc -> intOf(M5, "sprays"));
+            int castSlot = debuff ? 2 : 3;
             // With his own attacks in the case, an attack packet cannot be told apart by type, so the feature's
             // marker there is the Ragnarock cast and its swaps; the hits still count on the wire.
             Predicate<Packet<?>> feature = act == SameTick.Act.ATTACK
                     ? p -> p instanceof ServerboundUseItemPacket || p instanceof ServerboundSetCarriedItemPacket
-                    : p -> attack(p) || (p instanceof ServerboundSetCarriedItemPacket h && h.getSlot() == 3);
+                    : p -> attack(p) || (p instanceof ServerboundSetCarriedItemPacket h && h.getSlot() == (debuff ? 2 : 3));
             c.onClient(mc -> {
                 PacketTrace.tap = p -> {
                     if (prev != null) prev.accept(p);
                     if (attack(p)) wire[0]++;
-                    if (p instanceof ServerboundUseItemPacket && mc.player.getInventory().getSelectedSlot() == 3) wire[1]++;
-                    if (p instanceof ServerboundSetCarriedItemPacket h && h.getSlot() == 3) wire[2]++;
+                    if (trace.size() < 120 && !(p instanceof net.minecraft.network.protocol.common.ServerboundKeepAlivePacket)) trace.add(mc.player.tickCount + " > " + p.getClass().getSimpleName() + (p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket m ? String.format(java.util.Locale.ROOT, " %.3f %.3f %.3f g=%b", m.getX(0), m.getY(0), m.getZ(0), m.isOnGround()) : p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket ? " " + p : ""));
+                    if (p instanceof ServerboundUseItemPacket && mc.player.getInventory().getSelectedSlot() == castSlot) wire[1]++;
+                    if (p instanceof ServerboundSetCarriedItemPacket h && h.getSlot() == castSlot) wire[2]++;
                 };
                 return null;
             });
+            long chatMark = dev.testkit.gametest.LogTap.mark();
             c.hx().chat("[BOSS] Livid: Welcome, you've arrived right on time. I am Livid, the Master of Shadows.");
             c.waitUntil("Auto M5 started", mc -> intOf(M5, "runs") > runs0, 40);
             run(c, () -> Mod.setField(lividCls, "invulnTicks", 90));
+            if (far == 2) {
+                c.ctx().waitTicks(30);
+                boolean said = dev.testkit.gametest.LogTap.since(chatMark).stream()
+                        .anyMatch(l -> l.contains("no way on foot to mid, fighting from here"));
+                c.check(said, "no chat line said there was no way to mid");
+                c.check(!"WALK".equals(c.onClient(mc -> (String) Mod.staticCall(M5, "phaseName"))), "he started a walk with no way");
+                c.check(!"IDLE".equals(c.onClient(mc -> (String) Mod.staticCall(M5, "phaseName"))), "the run did not carry on");
+                c.ctx().waitTicks(10);
+                for (String f : c.scenario().flags()) {
+                    c.check(f.contains("InvalidInteractTarget") && f.contains("entityId=7725"), "anticheat flagged: " + f);
+                }
+                return;
+            }
+            if (key) {
+                c.waitUntil("walking to mid", mc -> "WALK".equals(Mod.staticCall(M5, "phaseName")), 20);
+                c.onClient(mc -> Mod.staticCall("macrostop.MacroStop", "onPress", 87, "W", true, false));
+                c.ctx().waitTicks(2);
+                c.check(!"IDLE".equals(c.onClient(mc -> (String) Mod.staticCall(M5, "phaseName")))
+                        && !"DONE".equals(c.onClient(mc -> (String) Mod.staticCall(M5, "phaseName"))),
+                        "his movement key ended the whole run");
+            }
+            if (respawn) {
+                c.waitUntil("the first hit", mc -> intOf(M5, "hits") > hits0, 400);
+                c.onClient(mc -> {
+                    mc.level.removeEntity(base, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+                    return null;
+                });
+                c.ctx().waitTicks(3);
+                c.onClient(mc -> {
+                    net.minecraft.client.player.RemotePlayer p = new net.minecraft.client.player.RemotePlayer(mc.level,
+                            new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), names[0]));
+                    p.setId(base + 10);
+                    p.setPos(spots[0][0], 106, spots[0][1]);
+                    mc.level.addEntity(p);
+                    return null;
+                });
+                c.ctx().waitTicks(15);
+                c.check(!"DONE".equals(c.onClient(mc -> (String) Mod.staticCall(M5, "phaseName"))),
+                        "Auto Livid ended (Livid gone) when the real Livid entity was replaced");
+            }
             if (act == SameTick.Act.ATTACK) {
                 // His sprinting hit on a Livid the server never sent slows him on the client only (Simulation); on
                 // Hypixel the server knows the Livid and slows him too. So his clicks start once the walk is over.
@@ -291,7 +394,7 @@ final class HxStormM51111Cases {
             if (act != null) {
                 st = c.onClient(mc -> SameTick.start(act, 3, feature, 0, 1));
             }
-            for (int i = 0; i < 30 && c.onClient(mc -> intOf(M5, "hits")) < hits0 + 3; i++) {
+            for (int i = 0; i < 30 && c.onClient(mc -> debuff ? intOf(M5, "sprays") - sprays0 : intOf(M5, "hits") - hits0) < (debuff ? 1 : 3); i++) {
                 if (act == SameTick.Act.TP && "FIGHT".equals(c.onClient(mc -> Mod.staticCall(M5, "phaseName")))) {
                     double[] at = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
                     c.server().command(String.format(java.util.Locale.ROOT, "tp @p %.3f %.3f %.3f ~ ~", at[0], at[1], at[2]));
@@ -304,14 +407,25 @@ final class HxStormM51111Cases {
             double[] pos = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getZ(), mc.player.getXRot()});
             int held = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
             double fromMid = Math.hypot(pos[0] - 4.5, pos[1] - 50.5);
+            if (far == 1) {
+                c.check(c.onClient(mc -> intOf(M5, "walks")) > walks0, "he never started the walk to a mid spot 35 blocks away");
+            }
             c.note("phase " + phase + "; hits " + hits + ", casts " + casts + "; wire attacks " + wire[0] + ", rag uses "
                     + wire[1] + ", swaps to rag " + wire[2] + "; " + String.format(java.util.Locale.ROOT,
                     "%.2f from mid, pitch %.1f", fromMid, pos[2]) + "; held " + held);
-            c.check(casts == 1 && wire[1] >= 1 && wire[2] >= 1, "the Ragnarock cast did not reach the wire (casts "
-                    + casts + ", uses " + wire[1] + ", swaps " + wire[2] + ")");
-            c.check(hits >= 1 && wire[0] >= hits, "no hit on the real Livid reached the wire (hits " + hits + ", wire " + wire[0] + ")");
+            if (debuff) {
+                int sprays = c.onClient(mc -> intOf(M5, "sprays")) - sprays0;
+                c.check(sprays >= 1 && wire[1] >= 1 && wire[2] >= 1, "the Ice Spray did not reach the wire (sprays "
+                        + sprays + ", uses " + wire[1] + ", swaps " + wire[2] + ")");
+                c.check(hits == 0 && casts == 0 && (act == SameTick.Act.ATTACK || wire[0] == 0),
+                        "Debuff Only did more than spray (hits " + hits + ", rag casts " + casts + ", attacks " + wire[0] + ")");
+            } else {
+                c.check(casts == 1 && wire[1] >= 1 && wire[2] >= 1, "the Ragnarock cast did not reach the wire (casts "
+                        + casts + ", uses " + wire[1] + ", swaps " + wire[2] + ")");
+                c.check(key || hits >= 1 && wire[0] >= hits, "no hit on the real Livid reached the wire (hits " + hits + ", wire " + wire[0] + ")");
+            }
             c.check(pos[2] >= -90 && pos[2] <= 90, "pitch out of range: " + pos[2]);
-            if (act != SameTick.Act.SWAP) {
+            if (act != SameTick.Act.SWAP && !debuff && !key) {
                 c.check(held == 0, "held slot is " + held + ", want the sword back in 0");
                 c.check(fromMid < 2.5, "he did not walk to mid (" + fromMid + " blocks off)");
             }
@@ -319,7 +433,7 @@ final class HxStormM51111Cases {
             // InvalidInteractTarget; any other flag fails the case.
             c.ctx().waitTicks(10);
             for (String f : c.scenario().flags()) {
-                c.check(f.contains("InvalidInteractTarget") && f.contains("entityId=7725"), "anticheat flagged: " + f);
+                c.check(f.contains("InvalidInteractTarget") && f.contains("entityId=7725"), "anticheat flagged: " + f + " | trace " + String.join(" ; ", trace.subList(0, Math.min(40, trace.size()))) + " | in " + String.join(" ; ", inTrace.subList(Math.max(0, inTrace.size() - 60), inTrace.size())));
             }
             if (st != null) {
                 SameTick cur = st;
@@ -336,10 +450,14 @@ final class HxStormM51111Cases {
             }
             c.onClient(mc -> {
                 PacketTrace.tap = prev;
+                PacketTrace.inTap = prevIn;
                 for (int i = 0; i < names.length; i++) {
                     if (mc.level != null && mc.level.getEntity(base + i) != null) {
                         mc.level.removeEntity(base + i, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
                     }
+                }
+                if (mc.level != null && mc.level.getEntity(base + 10) != null) {
+                    mc.level.removeEntity(base + 10, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
                 }
                 return null;
             });
