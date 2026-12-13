@@ -45,6 +45,10 @@ final class Commissions1103MenuCases {
 
     static void register(Session s) {
         MenuSuite.test(s, "1103-menu-commissions-done", Commissions1103MenuCases::commissions);
+    }
+
+    /** Not Mining: registered in every jar (Remove for 2.0 drops only {@link #register}). */
+    static void registerLoadouts(Session s) {
         MenuSuite.test(s, "1103-menu-loadout-selected", Commissions1103MenuCases::loadout);
         MenuSuite.test(s, "1103-menu-search-click", Commissions1103MenuCases::searchClick);
         MenuSuite.test(s, "1213-menu-loadout-equipped", Commissions1103MenuCases::loadoutReal);
