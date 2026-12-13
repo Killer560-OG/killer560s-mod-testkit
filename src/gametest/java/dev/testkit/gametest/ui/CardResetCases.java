@@ -194,7 +194,8 @@ final class CardResetCases {
                             }
                             flipped = true;
                             if (f.field.getBoolean(cur(f)) != f.old) {
-                                return name + ": " + f.field.getName() + " is not back to its default after Reset";
+                                return name + ": " + f.field.getName() + " is not back to its default after Reset (was " + f.old + ", now "
+                                        + f.field.getBoolean(cur(f)) + ", switches " + was + ", files " + saved(cur(f)) + ")";
                             }
                             load(cur(f));
                             if (f.field.getBoolean(cur(f)) != f.old || !switches(tab).equals(was)) {
