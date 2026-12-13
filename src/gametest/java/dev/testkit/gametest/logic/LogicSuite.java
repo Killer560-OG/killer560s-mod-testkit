@@ -146,6 +146,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "781-logic-autoupdate-off", AutoUpdateCases::off);
         LogicCase.runOffClient(ctx, "782-logic-autoupdate-gates", AutoUpdateCases::gates);
         LogicCase.runOffClient(ctx, "783-logic-autoupdate-source", AutoUpdateCases::source);
+        LogicCase.runOffClient(ctx, "787-logic-autoupdate-signature", AutoUpdateCases::signature);
         LogicCase.runOffClient(ctx, "784-logic-autoupdate-helper", AutoUpdateCases::helper);
         LogicCase.runOffClient(ctx, "785-logic-autoupdate-helper-refuse", AutoUpdateCases::helperRefuse);
         LogicCase.runOffClient(ctx, "786-logic-autoupdate-stall", AutoUpdateCases::stall);
@@ -271,6 +272,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1202-logic-twoautos-counts", TwoAutos1202Cases::counts);
         LogicCase.run(ctx, "1104-logic-leapcore", LeapCore1104Cases::leapCore);
         LogicCase.run(ctx, "1104-logic-leapcore-suppress", LeapCore1104Cases::suppress);
+        LogicCase.run(ctx, "1125-logic-leapclassmode", LeapClassMode1125Cases::classMode);
         LogicCase.run(ctx, "1105-logic-mapinfer-pit", MapInfer1105Cases::pit);
         LogicCase.run(ctx, "1105-logic-mapinfer-ambiguous", MapInfer1105Cases::ambiguous);
         LogicCase.run(ctx, "1105-logic-mapinfer-override", MapInfer1105Cases::override);
@@ -298,7 +300,7 @@ public class LogicSuite implements FabricClientGameTest {
         // ItemStacks need item components, which are bound only once a world's registries load ("Components not
         // bound yet" at the title screen). The two cases that build stacks run in a throwaway singleplayer world.
         if (!Scenario.skip("354-logic-terminals") || !Scenario.skip("1129-logic-trap-missing-item") || !Scenario.skip("1121-logic-stall-keeps-trust") || !Scenario.skip("357-logic-items-ap3-routes")
-                || !Scenario.skip("362-logic-boss-timers") || !Scenario.skip("1201-logic-i4-solver") || !Scenario.skip("1205-logic-i4-popup") || !Scenario.skip("363-logic-roof-cover") || !Scenario.skip("1130-logic-shotcd-auto") || !Scenario.skip("1130-logic-shotcd-latency") || !Scenario.skip("1204-logic-shotcd-alternate")
+                || !Scenario.skip("362-logic-boss-timers") || !Scenario.skip("1201-logic-i4-solver") || !Scenario.skip("1205-logic-i4-popup") || !Scenario.skip("1206-logic-safefix") || !Scenario.skip("363-logic-roof-cover") || !Scenario.skip("1130-logic-shotcd-auto") || !Scenario.skip("1130-logic-shotcd-latency") || !Scenario.skip("1204-logic-shotcd-alternate")
                 || !Scenario.skip("1206-logic-i4-popup-chat") || !Scenario.skip("1209-logic-p4platform-per-block")
                 || !Scenario.skip("1102-logic-goldor-tick") || !Scenario.skip("1102-logic-storm-line")
                 || !Scenario.skip("1102-logic-f7hud-config") || !Scenario.skip("1102-logic-f7hud-slots")
@@ -333,6 +335,7 @@ public class LogicSuite implements FabricClientGameTest {
                 LogicCase.run(ctx, "1201-logic-i4-solver", I4Solver1201Cases::solver);
                 LogicCase.run(ctx, "1205-logic-i4-popup", I4Popup1205Cases::popup);
                 LogicCase.run(ctx, "1206-logic-i4-popup-chat", I4Popup1205Cases::popupChat);
+                LogicCase.run(ctx, "1206-logic-safefix", SafeFix1206Cases::safefix);
                 LogicCase.run(ctx, "1101-logic-bloodcamp-clock", BossTimerCases::bloodCampClock);
                 LogicCase.run(ctx, "1121-logic-stall-keeps-trust", BossTimerCases::stallKeepsTrust);
                 LogicCase.run(ctx, "1102-logic-goldor-tick", BossTimerCases::goldorTick);
