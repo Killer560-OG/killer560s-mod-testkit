@@ -68,6 +68,8 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
     static final String MENU = "1109-mp-menu";
     static final String HOST = "1109-mp-host";
     static final String UPNP = "1109-mp-upnp";
+    /** coopgate-1213: the gateway opens no session without a relay ticket; a not-yet-admitted guest is refused every request. */
+    static final String GATE = "1213-mp-gate";
     static final String TWO = "1109-mp-two";
     /** Phase 3: invites through a local wrangler dev relay (run-coop.sh -w). */
     static final String INVITE = "1109-mp-invite";
@@ -105,7 +107,7 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
             return;
         }
         List<String> failed = new ArrayList<>();
-        for (String name : new String[]{MENU, UPNP, HOST, TWO, INVITE, PROXY, FULL, SHARE, PERSIST, STARTAT, TWO_CLEAR, TWO_TERM}) {
+        for (String name : new String[]{MENU, UPNP, HOST, GATE, TWO, INVITE, PROXY, FULL, SHARE, PERSIST, STARTAT, TWO_CLEAR, TWO_TERM}) {
             CoopSync.scope(name);
             if (Scenario.skip(name)) {
                 continue;
@@ -134,6 +136,7 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
                     case UPNP -> upnp(ctx, problems, facts);
                     case HOST -> host(ctx, problems, facts);
                     case STARTAT -> startAt(ctx, problems, facts);
+                    case GATE -> gate(ctx, problems, facts);
                     case INVITE -> {
                         if (CoopSync.role().equals("host")) {
                             inviteHost(ctx, problems, facts);
@@ -507,6 +510,85 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
             stub.stop();
             gw.stop();
         }
+    }
+
+    // ============================================================================================ 1213-mp-gate
+
+    private static void gate(ClientGameTestContext ctx, List<String> f, List<String> facts) throws Exception {
+        SimRoomsStub stub = new SimRoomsStub();
+        FakeGateway gw = new FakeGateway();
+        List<java.net.Socket> open = new ArrayList<>();
+        try {
+            String hostUuid = relay(ctx, stub);
+            System.setProperty(SSDP, "127.0.0.1:" + gw.ssdpPort());
+            if (!createRoom(ctx, f, facts, "Tk Gate Room", "pw-gate", 3)) {
+                return;
+            }
+            expect(f, facts, "listed and probed", paceUntil(ctx, () -> ModUnderTest.staticCall(HOSTC, "roomIdForTest") != null
+                    && (Boolean) ModUnderTest.staticCall(HOSTC, "reachable"), 20_000), true);
+            int coop = (Integer) ModUnderTest.staticCall(HOSTC, "coopPort");
+
+            // A stranger on the mapped port: a well-formed hello with a made-up ticket.
+            expect(f, facts, "made-up ticket refused", knock(ctx, open, coop, "0123456789abcdef".repeat(2), "a".repeat(32)), "K5NO");
+            expect(f, facts, "no session for the stranger", ModUnderTest.staticCall(R + "SimProxy", "hostSessionsForTest"), 0);
+
+            // An invited guest: the ticket was issued a moment ago, the host has not refreshed since.
+            String nonce = stub.issue(hostUuid, java.util.UUID.randomUUID().toString(), "TkInvited");
+            expect(f, facts, "fresh relay ticket opens a session", knock(ctx, open, coop, nonce, "b".repeat(32)), "K5OK 0");
+            expect(f, facts, "a ticket opens one session only", knock(ctx, open, coop, nonce, "c".repeat(32)), "K5NO");
+            expect(f, facts, "its own session resumes", knock(ctx, open, coop, nonce, "b".repeat(32)), "K5OK 0");
+            expect(f, facts, "one session held", ModUnderTest.staticCall(R + "SimProxy", "hostSessionsForTest"), 1);
+
+            MinecraftServer s = ctx.computeOnClient(Minecraft::getSingleplayerServer);
+            UUID host = ctx.computeOnClient(mc -> mc.player.getUUID());
+            Vec3 at = ctx.computeOnClient(mc -> mc.player.position());
+
+            // In the server but without a ticket: nothing is done for him before the 12 s kick.
+            GuestPlayer a = GuestPlayer.joinBesideHost(ctx, s, host, "TkStranger", at.add(-2, 0, 0));
+            double speed = GuestPlayer.onServer(ctx, s, () -> a.entity().getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue());
+            int[] counts = (int[]) ModUnderTest.staticCall(REQ, "countsForTest");
+            expect(f, facts, "speed refused", request(ctx, s, a, "SPEED", "300"), "Join through the Multiplayer menu first.");
+            expect(f, facts, "item refused", request(ctx, s, a, "ITEM", "SUPERBOOM_TNT"), "Join through the Multiplayer menu first.");
+            expect(f, facts, "host command refused", request(ctx, s, a, "COMMAND", "simscore"), "Join through the Multiplayer menu first.");
+            expect(f, facts, "nothing honored", ((int[]) ModUnderTest.staticCall(REQ, "countsForTest"))[0], counts[0]);
+            expect(f, facts, "speed unchanged", GuestPlayer.onServer(ctx, s, () -> a.entity().getAttribute(Attributes.MOVEMENT_SPEED)
+                    .getBaseValue()), speed);
+
+            // With a ticket: served at once, before the host's next admission pass.
+            GuestPlayer b = GuestPlayer.joinBesideHost(ctx, s, host, "TkTicket", at.add(2, 0, 0));
+            String n2 = stub.issue(hostUuid, b.entity().getUUID().toString(), "TkTicket");
+            expect(f, facts, "its ticket passes the gateway", knock(ctx, open, coop, n2, "d".repeat(32)), "K5OK 0");
+            GuestPlayer.onServer(ctx, s, () -> ModUnderTest.staticCall(HOSTC, "acked", new Class<?>[]{ServerPlayer.class, String.class},
+                    new Object[]{b.entity(), n2}));
+            expect(f, facts, "admitted guest served", request(ctx, s, b, "SPEED", "300"), "Speed set to 300.");
+        } finally {
+            for (java.net.Socket c : open) c.close();
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(HOSTC, "close", new Class<?>[]{Minecraft.class}, new Object[]{mc}));
+            ctx.waitTicks(10);
+            stub.stop();
+            gw.stop();
+        }
+    }
+
+    /** The gateway's answer line to {@code K5G1 nonce sid 0}, waited for off the client thread (the host refreshes on a tick). */
+    private static String knock(ClientGameTestContext ctx, List<java.net.Socket> open, int port, String nonce, String sid)
+            throws Exception {
+        java.net.Socket c = new java.net.Socket(InetAddress.getLoopbackAddress(), port);
+        open.add(c);
+        c.setSoTimeout(15_000);
+        c.getOutputStream().write(("K5G1 " + nonce + " " + sid + " 0\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        c.getOutputStream().flush();
+        var answer = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            try {
+                StringBuilder line = new StringBuilder();
+                for (int b; (b = c.getInputStream().read()) >= 0 && b != '\n'; ) line.append((char) b);
+                return line.toString();
+            } catch (java.io.IOException e) {
+                return "no answer: " + e.getMessage();
+            }
+        });
+        paceUntil(ctx, answer::isDone, 16_000);
+        return answer.getNow("no answer");
     }
 
     private static String request(ClientGameTestContext ctx, MinecraftServer s, GuestPlayer g, String kind, String arg) {
@@ -1518,7 +1600,7 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
         SimRoomsStub stub = new SimRoomsStub();
         FakeGateway gw = new FakeGateway();
         try {
-            relay(ctx, stub);
+            String hostUuid = relay(ctx, stub);
             System.setProperty(SSDP, "127.0.0.1:" + gw.ssdpPort());
             ctx.runOnClient(mc -> McCompat.setScreen(mc, multiplayer(new TitleScreen())));
             ctx.waitTicks(3);
@@ -1552,6 +1634,11 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
             expect(f, facts, "a floor map is loaded", code0 != null && !code0.isEmpty(), true);
             GuestPlayer g = GuestPlayer.joinBesideHost(ctx, s, host, "TkClearGuest", at.add(2, 0, 0));
             expect(f, facts, "fake guest present in the clear", g.listed(), true);
+            // The room is listed: the guest is served only with its ticket (coopgate-1213).
+            String ticket = stub.issue(hostUuid, g.entity().getUUID().toString(), "TkClearGuest");
+            GuestPlayer.onServer(ctx, s, () -> ModUnderTest.staticCall(HOSTC, "acked", new Class<?>[]{ServerPlayer.class, String.class},
+                    new Object[]{g.entity(), ticket}));
+            expect(f, facts, "clear guest admitted", paceUntil(ctx, () -> guestsKey().equals("TkClearGuest:true"), 15_000), true);
             expect(f, facts, "Take Items request answered", request(ctx, s, g, "ITEM", "SUPERBOOM_TNT"), "Gave SUPERBOOM_TNT.");
             expect(f, facts, "Superboom TNT comes as a full stack", GuestPlayer.onServer(ctx, s, () -> {
                 int n = 0;
