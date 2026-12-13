@@ -34,7 +34,12 @@ final class HxEspDepth1103Cases {
 
     static void register(Session s) {
         for (String fam : FAMILIES) {
-            s.test("1103-esp-depth-" + fam, c -> run(c, fam));
+            s.test("1103-esp-depth-" + fam, c -> run(c, fam, false));
+        }
+        // highlight-water-1212 (killer560, 2026-12-12: the pink Fairy door box read blue): a through-walls shape behind a
+        // stone wall, without and with water between the wall and the shape. That water is hidden by the wall.
+        for (String fam : new String[]{"thru-fill", "thru-outline", "thru-line", "waypoint-fill"}) {
+            s.test("1212-esp-thru-wallwater-" + fam, c -> run(c, fam, true));
         }
     }
 
@@ -88,11 +93,11 @@ final class HxEspDepth1103Cases {
         return ((a >> 8) & 255) - Math.max((a >> 16) & 255, a & 255);
     }
 
-    private static void run(Session c, String family) throws Exception {
+    private static void run(Session c, String family, boolean walled) throws Exception {
         BlockPos f = c.onClient(mc -> mc.player.blockPosition());
         boolean hideGui = c.onClient(mc -> dev.testkit.compat.McCompat.hudHidden(mc));
         Boolean itBefore = c.onClient(mc -> improvedTransparency(mc));
-        String[] scenes = {"control", "behind", "front", "around"};
+        String[] scenes = walled ? new String[]{"control", "wallwater"} : new String[]{"control", "behind", "front", "around"};
         List<String> fails = new ArrayList<>();
         boolean oitClass;
         try {
@@ -135,8 +140,12 @@ final class HxEspDepth1103Cases {
                         case "behind" -> water(c, f, -10, -10);
                         case "front" -> water(c, f, -2, -2);
                         case "around" -> water(c, f, -8, -4);
+                        case "wallwater" -> water(c, f, -4, -4);
                         default -> {
                         }
+                    }
+                    if (walled) {
+                        fill(c, f, -6, 0, -2, 6, 9, -2, "minecraft:stone");
                     }
                     c.ctx().waitTicks(30);
                     c.ctx().runOnClient(mc -> {
@@ -223,7 +232,7 @@ final class HxEspDepth1103Cases {
                     if (scene.equals("control")) {
                         control = new int[]{avg, worst};
                         c.check(avg >= (outline ? 30 : 60), "control (no water) only " + avg + "% tinted: the scene or the shape is wrong");
-                    } else if (scene.equals("behind") || (scene.equals("around") && (m.equals("off") || oitClass))) {
+                    } else if (scene.equals("behind") || scene.equals("wallwater") || (scene.equals("around") && (m.equals("off") || oitClass))) {
                         if (!(control != null && (outline ? worst >= control[1] * 0.85 : worst >= control[1] - 15))) {
                             fails.add(family + ", Improved Transparency " + m + ", water " + scene + ": tinted " + avg
                                     + "% (worst " + worst + "%), control " + control[0] + "%");
