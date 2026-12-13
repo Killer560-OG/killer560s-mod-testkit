@@ -131,6 +131,10 @@ final class SimonSaysCases {
                 Mod.set(CONFIG, "setEnabled", false);
                 return null;
             });
+            if (use) {
+                // A held item stops a later case's sneak-click from pressing its button.
+                c.server().command("item replace entity @a weapon.mainhand with minecraft:air");
+            }
             c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", 0f, "pitch", 0f);
             c.ctx().waitTicks(5);
             c.hx().call("boss.ss.clear");
