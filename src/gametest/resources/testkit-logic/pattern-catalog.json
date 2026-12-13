@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T01:04:52",
- "modSource": "lane-doorfall-1213",
- "modGitSha": "ac4c61e4e144d7ab021307869caa356428789078",
+ "generatedAt": "2026-12-13T01:35:36",
+ "modSource": "lane-mapmini-1213",
+ "modGitSha": "cc7e2a9c5ed3096516935820cf76e42fafab25af",
  "modSourceDirty": false,
  "count": 1031,
  "byKind": {
