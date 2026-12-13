@@ -230,14 +230,18 @@ final class LeapCoreMenuCases {
         } finally {
             c.onClient(mc -> {
                 mc.player.setPos(home.x, home.y, home.z);
-                Object config = Mod.cfg(CFG);
-                for (int slot = 0; slot < 2; slot++) {
-                    Mod.call(config, "setCoreColor", true, slot, 0);
-                    Mod.call(config, "setCoreColor", false, slot, 0);
+                try {
+                    Object config = Mod.cfg(CFG);
+                    for (int slot = 0; slot < 2; slot++) {
+                        Mod.call(config, "setCoreColor", true, slot, 0);
+                        Mod.call(config, "setCoreColor", false, slot, 0);
+                    }
+                    Mod.call(config, "setCoreColorMode", Mod.enumValue(CFG + "$CoreColorMode", "CLASS"));
+                    Mod.call(config, "setCoreFillTransparency", 75);
+                    Mod.call(config, "save");
+                } catch (AssertionError e) { // a jar without these settings: keep the case's own failure
+                    System.out.println("[menu] core color reset skipped: " + e.getMessage());
                 }
-                Mod.call(config, "setCoreColorMode", Mod.enumValue(CFG + "$CoreColorMode", "CLASS"));
-                Mod.call(config, "setCoreFillTransparency", 75);
-                Mod.call(config, "save");
                 return null;
             });
             unparty(c);
