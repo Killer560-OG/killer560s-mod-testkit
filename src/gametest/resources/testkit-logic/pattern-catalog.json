@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T05:35:08",
- "modSource": "lane-sim-watcher-spawn-height",
- "modGitSha": "057b12fa0cc40262032e6f5f669eea446cd0c2cd",
+ "generatedAt": "2026-12-13T06:16:55",
+ "modSource": "lane-corefill-1213",
+ "modGitSha": "fd528ea7b752b6494b8fc125024bdc9ba8bd3beb",
  "modSourceDirty": false,
  "count": 1031,
  "byKind": {
