@@ -32,6 +32,7 @@ final class HxAutoMeowChannelCases {
     }
 
     static void register(Session s) {
+        s.test("1213-hx-automeow-noloop", HxAutoMeowChannelCases::noLoop);
         s.test("874-hx-automeow-channel", HxAutoMeowChannelCases::channelCase);
     }
 
@@ -93,12 +94,7 @@ final class HxAutoMeowChannelCases {
             c.check(lines.contains(reply), "Mod Chat reply '" + reply + "' is not an AutoMeow line");
             assertNothingToHypixel(c, head, "the Mod Chat meow");
             seen.append("Mod Chat meow -> relay '").append(reply).append("'; ");
-            // A second meow inside the Mod Chat minute, then his own echo with the cooldown cleared: neither is answered.
             int before = fake.chats().size();
-            run(c, () -> Mod.setField(AMF, "lastReplyAtMs", 0L));
-            fake.chat("HxMateB", "meow");
-            c.ctx().waitTicks(25);
-            c.check(fake.chats().size() == before, "a second Mod Chat meow within a minute was answered: " + fake.chats());
             head = resetAndHead(c);
             fake.chat(self, reply);
             fake.chat(self, "meow");
@@ -162,6 +158,66 @@ final class HxAutoMeowChannelCases {
         }
     }
 
+    // ---- no loop between two Auto Meows ----------------------------------------------------------------------------
+
+    private static void noLoop(Session c) {
+        String[][] channels = {
+                {"§9Party §8> §b[MVP§c+§b] HxMateA§f: ", "§9Party §8> §b[MVP§c+§b] HxMateB§f: ", "pc "},
+                {"§2Guild > §b[MVP§c+§b] HxMateA§f: ", "§2Guild > §b[MVP§c+§b] HxMateB§f: ", "gc "},
+                {"§3Officer > §a[VIP] HxMateA§f: ", "§3Officer > §a[VIP] HxMateB§f: ", "oc "},
+                {"§bCo-op > §a[VIP] HxMateA§f: ", "§bCo-op > §a[VIP] HxMateB§f: ", "cc "},
+                {"§dFrom §b[MVP§c+§b] HxMateB§7: ", "§dFrom §b[MVP§c+§b] HxMateB§7: ", "msg HxMateB "},
+                {"§7[312] §b[MVP§c+§b] HxMateA§f: ", "§7[312] §b[MVP§c+§b] HxMateB§f: ", "ac "},
+        };
+        try (Settings set = new Settings(c).with("automeow.AutoMeowConfig", "Enabled", true)
+                .with("automeow.AutoMeowConfig", "PlayCatNoises", false)
+                .with("emotes.ChatEmoteConfig", "Enabled", false)
+                .with("autocorrect.AutoCorrectConfig", "Enabled", false)
+                .with("translate.TranslateConfig", "Enabled", false)
+                .with("modchat.ModChatConfig", "Enabled", true)
+                .with("modchat.ModChatConfig", "LogToChat", true)) {
+            c.ctx().waitTicks(120);
+            for (String[] ch : channels) {
+                trigger(c, ch[0] + "meow", ch[2]);
+                long head = resetAndHead(c);
+                c.hx().chat(ch[1] + "meow!"); // the other player's Auto Meow answering
+                c.ctx().waitTicks(20);
+                c.check(chatCommands(c, head).isEmpty(), ch[2] + ": answered an automatic reply: " + chatCommands(c, head));
+                trigger(c, ch[1] + "meow", ch[2]); // a person's plain meow still gets one
+            }
+            // His own private meow, then their automatic answer.
+            resetAndHead(c);
+            c.hx().chat("§dTo §b[MVP§c+§b] HxMateC§7: meow");
+            long sent = resetAndHead(c);
+            c.hx().chat("§dFrom §b[MVP§c+§b] HxMateC§7: purr~");
+            c.ctx().waitTicks(20);
+            c.check(chatCommands(c, sent).isEmpty(), "answered the automatic reply to his own whisper: " + chatCommands(c, sent));
+            // A listed cat noise out of the blue is a person.
+            c.ctx().waitTicks(110);
+            trigger(c, channels[0][0] + "meow!", "pc ");
+
+            // Mod Chat: flagged lines and unflagged cat noises after a meow are left alone; its own reply is flagged.
+            c.waitUntil("the Mod Chat socket wanted", mc -> (Boolean) Mod.field("modchat.ModChatDm", "wanted"), 100);
+            FakeDm fake = FakeDm.install(c);
+            run(c, () -> Mod.setField(AMF, "lastReplyAtMs", 0L));
+            fake.deliver("{\"type\":\"chat\",\"from\":\"HxMateA\",\"text\":\"meow\",\"auto\":true}");
+            c.ctx().waitTicks(20);
+            c.check(fake.chats().isEmpty(), "answered a flagged Mod Chat line: " + fake.chats());
+            fake.chat("HxMateA", "meow");
+            awaitRelay(c, fake, 0, "the Mod Chat meow's reply");
+            c.check(fake.sent.get(0).has("auto"), "the automatic reply went out unflagged: " + fake.sent);
+            run(c, () -> Mod.setField(AMF, "lastReplyAtMs", 0L));
+            fake.chat("HxMateB", "meow!");
+            c.ctx().waitTicks(20);
+            c.check(fake.chats().size() == 1, "answered an unflagged automatic Mod Chat reply: " + fake.chats());
+            type(c, "/kc meow!");
+            c.waitUntil("the typed line", mc -> fake.chats().size() == 2, 40);
+            c.check(!fake.sent.get(1).has("auto"), "a typed line was flagged: " + fake.sent);
+            c.note("no reply to an automatic reply in party, guild, officer, co-op, private, all and Mod Chat");
+            fake.close(c);
+        }
+    }
+
     /** Clears Auto Meow's cooldown, sends {@code line} as Hypixel chat, and returns the one reply command. */
     private static String trigger(Session c, String line, String prefix) {
         long head = resetAndHead(c);
@@ -181,7 +237,6 @@ final class HxAutoMeowChannelCases {
 
     private static long resetAndHead(Session c) {
         run(c, () -> Mod.setField(AMF, "lastReplyAtMs", 0L));
-        run(c, () -> Mod.setField(AMF, "lastModChatReplyAtMs", 0L));
         return c.hx().head();
     }
 
