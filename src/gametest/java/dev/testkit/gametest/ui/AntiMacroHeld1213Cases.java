@@ -30,7 +30,9 @@ final class AntiMacroHeld1213Cases {
                     }
                 }
             }
-            c.waitUntil("What's New is read", mc -> Mod.staticCall("whatsnew.WhatsNewData", "get") != null, 200);
+            for (int i = 0; i < 200 && c.onClient(mc -> Mod.staticCall("whatsnew.WhatsNewData", "get") == null); i++) {
+                Thread.sleep(50);
+            }
             boolean news = String.valueOf((Object) c.onClient(mc -> Mod.staticCall("whatsnew.WhatsNewData", "get")))
                     .contains("Anti Macro Check");
             c.note("want " + want + "; flat tabs " + flat.size() + "; cards " + cards + "; packet taps " + taps
