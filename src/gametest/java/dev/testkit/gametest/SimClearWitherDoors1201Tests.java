@@ -26,6 +26,10 @@ import java.util.List;
  *   <li>1201-sim-clearwitherdoors-off: with the switch off X's 12 blocks read COAL again on the client and the count is 0;</li>
  *   <li>1201-sim-clearwitherdoors-entrance: back on, the green room gate's 12 blocks read GLASS on the client (infested bricks
  *       on the server), and when the gate drops they end as AIR.</li>
+ *   <li>1201-sim-clearwitherdoors-fall-packet (doorfall-1213): Hypixel's opening animation, a falling block of COAL spawned in X's
+ *       column by its spawn packet, reads GLASS;</li>
+ *   <li>1201-sim-clearwitherdoors-fall: D opening in the sim drops its blocks as falling blocks riding bats, sinking, every one
+ *       GLASS on every tick of the fall.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -38,6 +42,8 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
     private static final String R_ENTRANCE = NAME + "-entrance";
     private static final String R_CLICK = NAME + "-click";
     private static final String R_RESEND = NAME + "-click-resend";
+    private static final String R_FALL = NAME + "-fall";
+    private static final String R_FALL_PACKET = NAME + "-fall-packet";
     private static final String CWD = "com.killer560.hub.doorhelpers.ClearWitherDoors";
     private static final String SIM_DOORS = "com.killer560.hub.roomsim.SimDoors";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
@@ -53,7 +59,7 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
-        List<String> rows = List.of(R_WITHER, R_COLLISION, R_OPEN, R_OFF, R_ENTRANCE, R_CLICK, R_RESEND);
+        List<String> rows = List.of(R_WITHER, R_COLLISION, R_OPEN, R_OFF, R_ENTRANCE, R_CLICK, R_RESEND, R_FALL, R_FALL_PACKET);
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             rows.forEach(Scenario::skip); // a legit jar: one SKIP row for each selected row
             return;
@@ -207,9 +213,57 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         row(R_RESEND, bad[0] == 0 && bad[1] == 0 && glassAfterResend == 36,
                 "36 blocks x left+right: coal seen after a block update " + bad[0] + ", after the ack " + bad[1] + ", glass left " + glassAfterResend + "/36");
 
+        // Hypixel's animation as it arrives: a falling block of the door's coal spawned in X's column by its packet.
+        BlockPos fx = x.get(0);
+        String fallPacket = ctx.computeOnClient(mc -> {
+            int id = 2_000_000_001;
+            mc.getConnection().handleAddEntity(new net.minecraft.network.protocol.game.ClientboundAddEntityPacket(id, java.util.UUID.randomUUID(),
+                    fx.getX() + 0.5, fx.getY() - 0.66, fx.getZ() + 0.5, 0f, 0f, net.minecraft.world.entity.EntityTypes.FALLING_BLOCK,
+                    net.minecraft.world.level.block.Block.getId(Blocks.COAL_BLOCK.defaultBlockState()), net.minecraft.world.phys.Vec3.ZERO, 0d));
+            String st = mc.level.getEntity(id) instanceof net.minecraft.world.entity.item.FallingBlockEntity f ? f.getBlockState().toString() : "no entity";
+            mc.level.removeEntity(id, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            return st;
+        });
+        row(R_FALL_PACKET, fallPacket.contains("glass"), "falling coal spawned in X's column reads " + fallPacket);
+
         // D opens on the server: barrier, then air. The client must end on air, with X left alone.
         boolean opened = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_DOORS, "openForTest",
                 new Class<?>[]{Minecraft.class, BlockPos.class}, new Object[]{mc, d.get(0)}));
+        // The fall: every falling block in D's column reads glass on every tick, rides a bat and sinks.
+        int[] fall = {0, 0, 0, 0}; // most seen at once, ticks a non-glass one was seen, riding a bat, ticks seen
+        double[] topY = {Double.NaN, Double.NaN};
+        for (int i = 0; i < 30; i++) {
+            ctx.runOnClient(mc -> {
+                int n = 0;
+                double minY = Double.MAX_VALUE;
+                boolean notGlass = false;
+                for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+                    if (e instanceof net.minecraft.world.entity.item.FallingBlockEntity f
+                            && Math.abs(f.getX() - (dBase.getX() + 0.5)) < 2.6 && Math.abs(f.getZ() - (dBase.getZ() + 0.5)) < 2.6) {
+                        n++;
+                        minY = Math.min(minY, f.getY());
+                        notGlass |= !f.getBlockState().is(Blocks.GLASS);
+                        if (f.getVehicle() instanceof net.minecraft.world.entity.ambient.Bat) {
+                            fall[2]++;
+                        }
+                    }
+                }
+                if (n > 0) {
+                    fall[3]++;
+                    if (Double.isNaN(topY[0])) {
+                        topY[0] = minY;
+                    }
+                    topY[1] = minY;
+                }
+                fall[0] = Math.max(fall[0], n);
+                fall[1] += notGlass ? 1 : 0;
+            });
+            ctx.waitTicks(1);
+        }
+        double sank = Double.isNaN(topY[0]) ? 0 : topY[0] - topY[1];
+        row(R_FALL, fall[0] >= 12 && fall[1] == 0 && fall[2] > 0 && sank >= 2.5,
+                "falling blocks at once " + fall[0] + " (want >= 12), ticks a non-glass one showed " + fall[1] + ", bat rides seen " + fall[2]
+                        + ", ticks seen " + fall[3] + ", sank " + String.format("%.2f", sank));
         openSides(ctx, d);
         boolean dAir = true;
         try {
