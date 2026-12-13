@@ -7039,6 +7039,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         writeRoute(ctx, n);
         int flags0 = c.scenario().flags().size();
         int ticks = -1;
+        List<dev.testkit.harness.WireCapture.Sent> wireAll = new ArrayList<>();
         try {
             ctx.runOnClient(mc -> {
                 arChain(true, !off);
@@ -7107,7 +7108,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             int wire = 0;
             int inTick = 0;
             int uses = 0;
-            for (dev.testkit.harness.WireCapture.Sent x : dev.testkit.harness.WireCapture.snapshot()) {
+            wireAll.addAll(dev.testkit.harness.WireCapture.snapshot());
+            for (dev.testkit.harness.WireCapture.Sent x : wireAll) {
                 if (x.type().equals("minecraft:use_item")) {
                     uses++;
                     wire = Math.max(wire, ++inTick);
@@ -7183,10 +7185,21 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.server().command("execute as @p at @s run tp @s ~ ~ ~");
         ctx.waitTicks(40);
         List<String> flags = c.scenario().flags();
+        int problems0 = problems.size();
         for (String f : flags.subList(Math.min(flags0, flags.size()), flags.size())) {
             if (!nb || !f.contains("BadPacketsJ")) {
                 problems.add(tag + " GrimAC: " + f);
             }
+        }
+        if (problems.size() > problems0 && !wireAll.isEmpty()) { // a flag: the wire, to read the order it saw
+            long t0 = wireAll.get(0).nanos();
+            StringBuilder sb = new StringBuilder();
+            for (dev.testkit.harness.WireCapture.Sent x : wireAll) {
+                String t = x.text() == null ? "" : x.text();
+                sb.append(String.format(Locale.ROOT, "%n  %7.1f %s %s", (x.nanos() - t0) / 1e6,
+                        x.type().replace("minecraft:", ""), t.length() > 90 ? t.substring(0, 90) : t));
+            }
+            println("mwproof " + tag + " wire at the flag (" + wireAll.size() + " packets):" + sb);
         }
         return ticks < 0 ? 9999 : ticks;
     }
