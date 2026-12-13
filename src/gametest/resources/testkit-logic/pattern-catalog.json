@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T13:30:12",
- "modSource": "lane-face-door-1212",
- "modGitSha": "eda30bdf63f99ff66076ebae0531d0913713ef55",
+ "generatedAt": "2026-12-13T13:33:12",
+ "modSource": "lane-freecamco-1213",
+ "modGitSha": "8d398a47e14790e38892f51aca4d25a06e7a69a8",
  "modSourceDirty": false,
  "count": 1038,
  "byKind": {
