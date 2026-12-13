@@ -59,19 +59,21 @@ final class TooltipStyle1213Cases {
             });
             c.ctx().getInput().setCursorPos(at[0], at[1]);
             c.ticks(8);
-            Object lines = c.onClient(mc -> String.valueOf(Mod.staticField("pricetooltip.PriceTooltipFeature",
+            // The screenshot renders a frame, so the hover is read after it.
+            Path shot = c.ctx().takeScreenshot("tooltipstyle-1213");
+            c.note("screenshot " + shot.toAbsolutePath());
+            String lines = c.onClient(mc -> String.valueOf(Mod.staticField("pricetooltip.PriceTooltipFeature",
                     "lastDrawnLines")));
             String state = c.onClient(mc -> {
                 Object s = McCompat.screen(mc);
-                return s == null ? "no screen" : s.getClass().getSimpleName() + " results "
+                return s == null ? "no screen" : s.getClass().getSimpleName() + " " + s.hashCode() + " results "
                         + ((java.util.List<?>) Mod.field(s, "results")).size() + " list " + Mod.field(s, "listX") + ","
-                        + Mod.field(s, "listY") + " mouse " + mc.mouseHandler.xpos() + "," + mc.mouseHandler.ypos();
+                        + Mod.field(s, "listY") + " gui " + mc.getWindow().getGuiScaledWidth() + "x"
+                        + mc.getWindow().getGuiScaledHeight() + " mouse " + mc.mouseHandler.xpos() + ","
+                        + mc.mouseHandler.ypos();
             });
             c.note(state);
-            Path shot = c.ctx().takeScreenshot("tooltipstyle-1213");
-            c.note("screenshot " + shot.toAbsolutePath());
-            c.check(String.valueOf(lines).contains(NAME), "no tooltip was drawn for the hovered row: " + lines + " / "
-                    + state);
+            c.check(lines.contains(NAME), "no tooltip was drawn for the hovered row: " + lines + " / " + state);
             BufferedImage img = ImageIO.read(shot.toFile());
             int magenta = 0;
             for (int y = 0; y < img.getHeight(); y++) {
