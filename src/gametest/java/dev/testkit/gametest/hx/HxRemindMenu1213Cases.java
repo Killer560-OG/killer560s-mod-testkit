@@ -48,15 +48,15 @@ final class HxRemindMenu1213Cases {
     }
 
     private static String text(Session c, int i) {
-        return c.onClient(mc -> (String) Mod.call(list(c).get(i), "text"));
+        return (String) Mod.call(list(c).get(i), "text");
     }
 
     private static long due(Session c, int i) {
-        return c.onClient(mc -> (Long) Mod.call(list(c).get(i), "dueMs"));
+        return (Long) Mod.call(list(c).get(i), "dueMs");
     }
 
     private static boolean hudFlag(Session c, int i) {
-        return c.onClient(mc -> (Boolean) Mod.call(list(c).get(i), "hud"));
+        return (Boolean) Mod.call(list(c).get(i), "hud");
     }
 
     private static List<AbstractWidget> widgets(Screen s) {
@@ -114,9 +114,11 @@ final class HxRemindMenu1213Cases {
     }
 
     private static void fill(Session c, String note, String when) {
+        EditBox n = box(c, "Note");
+        EditBox t = box(c, "Time");
         c.ctx().runOnClient(mc -> {
-            box(c, "Note").setValue(note);
-            box(c, "Time").setValue(when);
+            n.setValue(note);
+            t.setValue(when);
         });
     }
 
@@ -136,13 +138,15 @@ final class HxRemindMenu1213Cases {
 
         Path file = c.onClient(mc -> (Path) Mod.field(REM, "LIST_PATH"));
         try (Settings set = new Settings(c).with(REM, "Enabled", true).with(REM, "Title", false).with(REM, "Sound", false)) {
-            type(c, "/remind");
+            // Words typed after /remind only fill the form.
+            type(c, "/remind 30m check the forge");
             c.waitUntil("the Reminders menu", mc -> McCompat.screen(mc) != null
                     && McCompat.screen(mc).getClass().getSimpleName().equals("RemindersScreen"), 60);
             Screen s = menuScreen(c);
 
+            c.check(list(c).isEmpty() && "30m".equals(box(c, "Time").getValue())
+                    && "check the forge".equals(box(c, "Note").getValue()), "the typed words did not fill the form");
             // Add, In mode.
-            fill(c, "check the forge", "30m");
             click(c, "Add", 0);
             c.check(list(c).size() == 1 && "check the forge".equals(text(c, 0)), "Add kept no reminder: " + list(c));
             long left = due(c, 0) - System.currentTimeMillis();
@@ -157,7 +161,8 @@ final class HxRemindMenu1213Cases {
 
             // Enter in the time box adds.
             fill(c, "via enter", "2h");
-            c.ctx().runOnClient(mc -> Mod.call(box(c, "Time"), "commit"));
+            EditBox timeBox = box(c, "Time");
+            c.ctx().runOnClient(mc -> Mod.call(timeBox, "commit"));
             c.ctx().waitTicks(2);
             c.check(list(c).size() == 2, "Enter added nothing: " + list(c));
 
@@ -174,7 +179,7 @@ final class HxRemindMenu1213Cases {
             // Edit the second row (check the forge) and Save.
             click(c, "Edit", 1);
             c.check((Integer) c.onClient(mc -> Mod.call(s, "editingForTest")) == 1, "Edit did not load row 2");
-            c.check("check the forge".equals(c.onClient(mc -> box(c, "Note").getValue())), "Edit did not fill the note");
+            c.check("check the forge".equals(box(c, "Note").getValue()), "Edit did not fill the note");
             shot(c, "editing");
             fill(c, "forge edited", "45m");
             click(c, "Save", 0);
@@ -200,12 +205,28 @@ final class HxRemindMenu1213Cases {
             click(c, "Clear All", 0);
             c.check(list(c).isEmpty(), "Clear All left " + list(c));
 
-            // One added in the menu goes off.
+            // One added in the menu goes off, and an edit open meanwhile still saves onto the right reminder (review-b:
+            // the index-based edit removed the row after it once the first fired).
             int f0 = c.onClient(mc -> (Integer) Mod.staticCall(REM_F, "fired"));
-            fill(c, "fires now", "2s");
+            fill(c, "fires first", "4s");
             click(c, "Add", 0);
+            c.ctx().runOnClient(mc -> {
+                Mod.staticCall(REM_F, "put", null, "20m", false, "edit me");
+                Mod.staticCall(REM_F, "put", null, "40m", false, "keep me");
+            });
+            c.ctx().waitTicks(3);
+            click(c, "Edit", 1);
+            c.check("edit me".equals(box(c, "Note").getValue()), "Edit #2 did not load edit me");
             c.waitUntil("the reminder going off", mc -> (Integer) Mod.staticCall(REM_F, "fired") == f0 + 1, 200);
-            c.check("fires now".equals(c.onClient(mc -> (String) Mod.staticCall(REM_F, "lastFired"))), "fired text");
+            c.check("fires first".equals(c.onClient(mc -> (String) Mod.staticCall(REM_F, "lastFired"))), "fired text");
+            c.ctx().waitTicks(3);
+            fill(c, "edited", "25m");
+            click(c, "Save", 0);
+            List<String> after = new ArrayList<>();
+            for (int i = 0; i < list(c).size(); i++) {
+                after.add(text(c, i));
+            }
+            c.check(after.equals(List.of("edited", "keep me")), "Save after a fire changed the wrong reminder: " + after);
             c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
         } finally {
             c.ctx().runOnClient(mc -> {
@@ -226,9 +247,11 @@ final class HxRemindMenu1213Cases {
         try (Settings set = new Settings(c).with(REM, "Enabled", true).with(REM, "Hud", true)
                 .with(REM, "HudShows", c.onClient(mc -> Mod.enumValue(REM + "$HudShows", "ALL")))) {
             c.ctx().runOnClient(mc -> {
-                Mod.staticCall(REM_F, "put", -1, "10m", false, "picked one", true);
-                Mod.staticCall(REM_F, "put", -1, "1h", false, "not picked", false);
+                Mod.staticCall(REM_F, "put", null, "10m", false, "picked one");
+                Mod.staticCall(REM_F, "put", null, "1h", false, "not picked");
             });
+            Object picked = list(c).get(0);
+            c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "toggleHud", picked));
             c.waitUntil("All lists both", mc -> {
                 List<String> l = hudLines(c);
                 return l.size() == 3 && l.get(1).startsWith("picked one  ") && l.get(2).startsWith("not picked  ");
@@ -253,7 +276,8 @@ final class HxRemindMenu1213Cases {
                     "HUD Shows was not kept");
 
             // Nothing selected: hidden.
-            c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "toggleHud", 0));
+            Object top = list(c).get(0);
+            c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "toggleHud", top));
             c.waitUntil("hidden with nothing to show", mc -> hudLines(c).isEmpty(), 60);
         } finally {
             c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "clear"));

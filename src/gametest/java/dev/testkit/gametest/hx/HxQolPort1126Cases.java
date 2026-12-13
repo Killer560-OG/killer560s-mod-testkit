@@ -283,9 +283,9 @@ final class HxQolPort1126Cases {
         try (Settings set = new Settings(c).with(REM, "Enabled", true).with(REM, "Title", true).with(REM, "Sound", false)) {
             long mark = LogTap.mark();
             int f0 = fired(c);
-            String bad = c.onClient(mc -> (String) Mod.staticCall(REM_F, "put", -1, "abc", false, "nope", false));
+            String bad = c.onClient(mc -> (String) Mod.staticCall(REM_F, "put", null, "abc", false, "nope"));
             c.check(bad != null && bad.contains("is not a time") && pending(c) == 0, "a bad time made a reminder: " + bad);
-            c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "put", -1, "3s", false, "check the forge", false));
+            c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "put", null, "3s", false, "check the forge"));
             c.waitUntil("a reminder kept", mc -> pending(c) == 1, 60);
             c.check(Files.exists(list) && Files.readString(list, StandardCharsets.UTF_8).contains("check the forge"),
                     "the list file does not hold the reminder");
@@ -308,7 +308,7 @@ final class HxQolPort1126Cases {
             c.waitUntil("the overdue reminder", mc -> fired(c) == f0 + 2, 100);
             c.check("while closed".equals(c.onClient(mc -> (String) Mod.staticCall(REM_F, "lastFired"))), "overdue text");
 
-            c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "put", -1, "1h", false, "later", false));
+            c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "put", null, "1h", false, "later"));
             c.waitUntil("a long reminder kept", mc -> pending(c) == 1, 60);
             c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "clear"));
             c.waitUntil("cleared", mc -> pending(c) == 0, 60);
