@@ -16,6 +16,7 @@
     "gui.tab.GardenPlotMenuTab": "Items > Garden Plot Menu"
   },
   "newCheatLeaves": {
+    "gui.tab.AutoReclaimTab": "Items > Auto Reclaim",
     "gui.tab.FreelookTab": "Misc > Freelook",
     "gui.tab.MiningPigeonDrillTab": "Mining > Swap To Drill On Pigeon",
     "gui.tab.PowderChestTriggerbotTab": "Mining > Powder Chest Triggerbot",
@@ -35,7 +36,6 @@
     "gui.tab.RelicHelpersTab": "Dungeons > Relics",
     "gui.tab.RoomNameTab": "Dungeons > Current Room Name",
     "gui.tab.ItemQualityTab": "Dungeons > Item Quality",
-    "gui.tab.AutoReclaimTab": "Items > Auto Reclaim",
     "gui.tab.IcedMobsTab": "Dungeons > Iced Mob Boxes",
     "gui.tab.AutoCloseChestTab": "Dungeons > Auto Close Chest",
     "gui.tab.ChatChannelTab": "Chat > Chat Channel",
