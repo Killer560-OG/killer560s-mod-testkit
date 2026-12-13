@@ -241,15 +241,17 @@ final class InvEquipment1130Cases {
         c.ctx().waitTicks(4);
     }
 
+    /** A real click on the recipe book button: the toggle lives in the button's own action, not in a screen method. */
     private static void toggleRecipeBook(Session c) {
-        c.ctx().runOnClient(mc -> {
-            try {
-                var m = net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen.class.getDeclaredMethod("onRecipeBookButtonClick");
-                m.setAccessible(true);
-                m.invoke(McCompat.screen(mc));
-            } catch (ReflectiveOperationException e) {
-                throw new AssertionError(e);
-            }
+        c.onClient(mc -> {
+            var s = McCompat.screen(mc);
+            var button = s.children().stream()
+                    .filter(w -> w instanceof net.minecraft.client.gui.components.ImageButton)
+                    .map(w -> (net.minecraft.client.gui.components.ImageButton) w)
+                    .findFirst().orElseThrow(() -> new AssertionError("no recipe book button"));
+            s.mouseClicked(new MouseButtonEvent(button.getX() + button.getWidth() / 2.0, button.getY() + button.getHeight() / 2.0,
+                    new MouseButtonInfo(dev.testkit.compat.McKeys.mouse(0), 0)), false);
+            return null;
         });
         c.ctx().waitTicks(4);
     }
