@@ -1556,8 +1556,6 @@ public class BlinkTests implements FabricClientGameTest {
                     // He can only run with a menu open through Inventory Walk; its clicks go at once (no Stop To Click).
                     ctx.runOnClient(mc -> {
                         Mod.set("invwalk.InventoryWalkConfig", "setEnabled", true);
-                        Mod.set("invwalk.InventoryWalkConfig", "setScreens",
-                                Mod.enumValue("invwalk.InventoryWalkConfig$Screens", "CONTAINERS"));
                         Mod.set("invwalk.InventoryWalkConfig", "setSprint", true);
                         Mod.set("invwalk.InventoryWalkConfig", "setPauseAfterClickTicks", 0);
                         Mod.set("invwalk.InventoryWalkConfig", "setStopToClick", false);

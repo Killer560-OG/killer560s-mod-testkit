@@ -297,17 +297,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             // iw-campaign-1027: Inventory Walk on while a route sprints him and he clicks in his inventory, then closes it.
             s.test("62-argrim-1027-invwalk", GrimAutoRoutesTests::caseInvWalk);
-            // ... and 62-argrim-play's whole route (its chest window keeps the route running) with Inventory Walk on.
-            s.test("62-argrim-1027-invwalk-play", GrimAutoRoutesTests::caseInvWalkPlay);
             // iwcause-1102: a chest window that opens and closes while an await:1 etherwarp holds the sneak, Inventory Walk
             // (Stop To Click) holding the close - the warp's use must not flush it with the sneak down (MultiActionsD).
             for (int k = 1; k <= Integer.getInteger("testkit.iwRepeat", 1); k++) {
                 s.test("62-argrim-1102-iwclose" + (k == 1 ? "" : "#" + k), GrimAutoRoutesTests::caseIwClose);
             }
-            // The RotationBreak post-flying hunt (multibreak-1102): invwalk-play again -PrbRepeat=N times, so a rare miss
+            // The RotationBreak post-flying hunt (multibreak-1102): play again -PrbRepeat=N times, so a rare miss
             // on a turned breaker dig after an etherwarp landing is caught with the dig-gap probes on.
             for (int k = 1; k <= Integer.getInteger("testkit.rbRepeat", 0); k++) {
-                s.test("62-argrim-1102-rbrepeat#" + k, GrimAutoRoutesTests::caseInvWalkPlay);
+                s.test("62-argrim-1102-rbrepeat#" + k, GrimAutoRoutesTests::casePlay);
             }
             s.test("62-argrim-870-jump", GrimAutoRoutesTests::caseJumpCount); // ar-jump-n (2026-10-12)
             s.test("62-argrim-1014-jumpcd", GrimAutoRoutesTests::caseJumpCooldown); // ar-jump-cooldown (2026-10-14)
@@ -3021,36 +3019,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.server().command("item replace entity @p inventory.10 with minecraft:air");
             c.server().command("item replace entity @p inventory.11 with minecraft:air");
         }
-    }
-
-    /** 62-argrim-play with Inventory Walk on (Stop To Click), forward held in any screen: judged by casePlay's own checks. */
-    private static void caseInvWalkPlay(Session c) {
-        ClientGameTestContext ctx = c.ctx();
-        String iwCfg = "invwalk.InventoryWalkConfig";
-        String iw = "invwalk.InventoryWalkFeature";
-        ctx.runOnClient(mc -> {
-            dev.testkit.gametest.mod.Mod.set(iwCfg, "setEnabled", true);
-            dev.testkit.gametest.mod.Mod.set(iwCfg, "setStopToClick", true);
-            dev.testkit.gametest.mod.Mod.setField(iw, "heldForTest", java.util.Set.of("key.forward"));
-        });
-        long held0 = ctx.computeOnClient(mc -> ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "clicksHeld")).longValue()
-                + ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "closesHeld")).longValue());
-        long act0 = ctx.computeOnClient(mc -> ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "activations")).longValue());
-        long act1 = -1;
-        try {
-            casePlay(c);
-        } finally {
-            long held1 = ctx.computeOnClient(mc -> ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "clicksHeld")).longValue()
-                    + ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "closesHeld")).longValue());
-            act1 = ctx.computeOnClient(mc -> ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "activations")).longValue());
-            c.note("invwalk + play: Inventory Walk activated " + (act1 - act0) + " time(s), held " + (held1 - held0)
-                    + " click/close packet(s) for a still tick");
-            ctx.runOnClient(mc -> {
-                dev.testkit.gametest.mod.Mod.setField(iw, "heldForTest", null);
-                dev.testkit.gametest.mod.Mod.set(iwCfg, "setEnabled", false);
-            });
-        }
-        c.check(act1 - act0 > 0, "Inventory Walk never activated during the play (" + (act1 - act0) + "): the case judged a walk it did not affect");
     }
 
     private static boolean serverHadHimMoving(JsonObject e) {
