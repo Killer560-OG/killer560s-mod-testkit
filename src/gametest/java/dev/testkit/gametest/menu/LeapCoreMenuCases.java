@@ -37,6 +37,7 @@ final class LeapCoreMenuCases {
 
     static void register(Session s) {
         MenuSuite.test(s, "1202-menu-leap-core", LeapCoreMenuCases::core);
+        MenuSuite.test(s, "1213-menu-leap-core-fill", LeapCoreMenuCases::fill);
     }
 
     /** Mates standing in the core box ({@code in}) or far from it; a name missing from both is not in the world. */
@@ -102,6 +103,155 @@ final class LeapCoreMenuCases {
     }
 
     @SuppressWarnings("unchecked")
+    private static void party(Session c) {
+        c.onClient(mc -> {
+            Mod.staticCall(TRACKER, "resetRun"); // a new run: not yet been in Core
+            Mod.staticCall(PT, "noteTeammates", PARTY);
+            Map<String, Object> classes = (Map<String, Object>) Mod.field(PT, "CLASSES");
+            classes.put("loanna", Mod.enumValue("dungeonclass.DungeonClass", "MAGE"));
+            classes.put("loben", Mod.enumValue("dungeonclass.DungeonClass", "TANK"));
+            classes.put("locara", Mod.enumValue("dungeonclass.DungeonClass", "HEALER"));
+            classes.put("lodev", Mod.enumValue("dungeonclass.DungeonClass", "BERSERKER"));
+            Mod.staticCall("secrets.DungeonState", "setRoomSim", true);
+            return null;
+        });
+    }
+
+    /** Takes out of the world what {@link #party} and {@link #place} put in. */
+    @SuppressWarnings("unchecked")
+    private static void unparty(Session c) {
+        c.onClient(mc -> {
+            Mod.staticCall(TRACKER, "resetRun");
+            ((Map<String, Object>) Mod.field(PT, "CLASSES")).clear();
+            ((Collection<String>) Mod.field(PT, "DEAD")).clear();
+            Mod.staticCall("secrets.DungeonState", "setRoomSim", false);
+            for (int i = 0; i < PARTY.size(); i++) {
+                if (mc.level != null && mc.level.getEntity(BASE + i) != null) {
+                    mc.level.removeEntity(BASE + i, Entity.RemovalReason.DISCARDED);
+                }
+            }
+            return null;
+        });
+    }
+
+    /** The RGB of the frame at a point given in GUI pixels. */
+    private static int pixel(Session c, BufferedImage img, int guiX, int guiY) {
+        int scale = img.getWidth() / c.onClient(mc -> mc.getWindow().getGuiScaledWidth());
+        return img.getRGB(guiX * scale, guiY * scale) & 0xFFFFFF;
+    }
+
+    private static boolean near(int a, int b) {
+        return Math.abs((a >> 16 & 255) - (b >> 16 & 255)) < 8 && Math.abs((a >> 8 & 255) - (b >> 8 & 255)) < 8
+                && Math.abs((a & 255) - (b & 255)) < 8;
+    }
+
+    /**
+     * The highlight outlasts section 4 until you have been in Core (then stays off), fills the whole quarter, and takes
+     * class, custom or per spot colors at the set transparency.
+     */
+    static void fill(Session c) throws Exception {
+        MenuKit.reset(c);
+        LeapBatchMenuCases.Saved sv = LeapBatchMenuCases.setUp(c);
+        int gui = LeapBatchMenuCases.gui2(c);
+        net.minecraft.world.phys.Vec3 home = c.onClient(mc -> mc.player.position());
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "Enabled", true).set(CFG, "ShowCore", true).set(CFG, "CoreHighlight", true)
+                    .set(CFG, "CoreOnly", false);
+            party(c);
+            c.ctx().waitTicks(3);
+            c.onClient(mc -> Mod.call(Mod.cfg("leapmenu.LeapMenuConfig"), "setDefaultOrder",
+                    Mod.enumValue("leapmenu.LeapOrderMode", "HYPIXEL")));
+            boolean[] topLeft = {true, false, false, false};
+            place(c, Set.of("LoAnna"), Set.of("LoBen", "LoCara", "LoDev"));
+            section(c, 4);
+            awaitLit(c, topLeft, "S4, LoAnna in core");
+            section(c, 5);
+            c.ctx().waitTicks(25);
+            c.check(Arrays.equals(lit(c), topLeft), "S4 over and you are not in Core: must still show, lit " + Arrays.toString(lit(c)));
+            // the teammate goes on to the fight below the box: still counted as through
+            place(c, Set.of(), Set.copyOf(PARTY));
+            c.ctx().waitTicks(25);
+            c.check(Arrays.equals(lit(c), topLeft), "a teammate seen in Core after it opened left the box, lit " + Arrays.toString(lit(c)));
+
+            c.onClient(mc -> {
+                Mod.with(CFG, "CoreColorMode", Mod.enumValue(CFG + "$CoreColorMode", "CLASS"));
+                Mod.with(CFG, "CoreFillTransparency", 0);
+                return null;
+            });
+            c.ctx().waitTicks(25);
+            int[] wh = c.onClient(mc -> new int[]{mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight()});
+            int mx = wh[0] / 4;
+            int my = wh[1] / 4;
+            BufferedImage solid = LeapBatchMenuCases.shot(c, "core-fill-class");
+            c.check(near(pixel(c, solid, mx, my), 0x3B82F6), "class fill in the middle of the quarter: "
+                    + Integer.toHexString(pixel(c, solid, mx, my)));
+            for (String mode : List.of("CUSTOM", "PER_SPOT")) {
+                int slot = mode.equals("CUSTOM") ? 0 : 1;
+                c.onClient(mc -> {
+                    Object config = Mod.cfg(CFG);
+                    Mod.call(config, "setCoreColor", true, slot, 0xFFFF0000);
+                    Mod.call(config, "setCoreColor", false, slot, 0xFF00FF00);
+                    Mod.with(CFG, "CoreColorMode", Mod.enumValue(CFG + "$CoreColorMode", mode));
+                    return null;
+                });
+                c.ctx().waitTicks(25);
+                BufferedImage img = LeapBatchMenuCases.shot(c, "core-fill-" + mode);
+                c.check(near(pixel(c, img, mx, my), 0xFF0000), mode + " fill " + Integer.toHexString(pixel(c, img, mx, my)));
+                c.check(near(pixel(c, img, 1, my), 0x00FF00), mode + " outline " + Integer.toHexString(pixel(c, img, 1, my)));
+            }
+            c.onClient(mc -> Mod.with(CFG, "CoreFillTransparency", 100));
+            c.ctx().waitTicks(25);
+            BufferedImage clear = LeapBatchMenuCases.shot(c, "core-fill-clear");
+            c.check(!near(pixel(c, clear, mx, my), 0xFF0000), "100% transparency still filled");
+            c.check(near(pixel(c, clear, 1, my), 0x00FF00), "100% transparency lost the outline");
+
+            // colors and transparency survive a reload
+            c.onClient(mc -> {
+                Mod.call(Mod.cfg(CFG), "save");
+                Mod.staticCall(CFG, "load");
+                return null;
+            });
+            Object kept = c.onClient(mc -> Mod.call(Mod.cfg(CFG), "getCoreFillTransparency") + " "
+                    + Mod.call(Mod.cfg(CFG), "getCoreColorMode") + " " + Mod.call(Mod.cfg(CFG), "getCoreColor", true, 1));
+            c.check(kept.equals("100 PER_SPOT -65536"), "after a reload: " + kept);
+
+            // you reach the Core: gone, and it stays gone after you leave it
+            c.onClient(mc -> {
+                mc.player.setPos(55, 120, 80);
+                return null;
+            });
+            awaitLit(c, new boolean[4], "you are in Core");
+            c.onClient(mc -> {
+                mc.player.setPos(home.x, home.y, home.z);
+                return null;
+            });
+            c.ctx().waitTicks(25);
+            c.check(count(lit(c)) == 0, "back outside after being in Core: lit " + Arrays.toString(lit(c)));
+        } finally {
+            c.onClient(mc -> {
+                mc.player.setPos(home.x, home.y, home.z);
+                try {
+                    Object config = Mod.cfg(CFG);
+                    for (int slot = 0; slot < 2; slot++) {
+                        Mod.call(config, "setCoreColor", true, slot, 0);
+                        Mod.call(config, "setCoreColor", false, slot, 0);
+                    }
+                    Mod.call(config, "setCoreColorMode", Mod.enumValue(CFG + "$CoreColorMode", "CLASS"));
+                    Mod.call(config, "setCoreFillTransparency", 75);
+                    Mod.call(config, "save");
+                } catch (AssertionError e) { // a jar without these settings: keep the case's own failure
+                    System.out.println("[menu] core color reset skipped: " + e.getMessage());
+                }
+                return null;
+            });
+            unparty(c);
+            LeapBatchMenuCases.guiBack(c, gui);
+            MenuKit.reset(c);
+            LeapBatchMenuCases.restore(c, sv);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
     static void core(Session c) throws Exception {
         MenuKit.reset(c);
         LeapBatchMenuCases.Saved sv = LeapBatchMenuCases.setUp(c);
@@ -109,16 +259,7 @@ final class LeapCoreMenuCases {
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
             cfg.set(CFG, "Enabled", true).set(CFG, "ShowHeads", false).set(CFG, "ShowCore", true)
                     .set(CFG, "CoreHighlight", true).set(CFG, "CoreOnly", false);
-            c.onClient(mc -> {
-                Mod.staticCall(PT, "noteTeammates", PARTY);
-                Map<String, Object> classes = (Map<String, Object>) Mod.field(PT, "CLASSES");
-                classes.put("loanna", Mod.enumValue("dungeonclass.DungeonClass", "MAGE"));
-                classes.put("loben", Mod.enumValue("dungeonclass.DungeonClass", "TANK"));
-                classes.put("locara", Mod.enumValue("dungeonclass.DungeonClass", "HEALER"));
-                classes.put("lodev", Mod.enumValue("dungeonclass.DungeonClass", "BERSERKER"));
-                Mod.staticCall("secrets.DungeonState", "setRoomSim", true);
-                return null;
-            });
+            party(c);
             c.ctx().waitTicks(3); // the tick has polled the tracker once (a new world resets it), now set the section
             for (String mode : List.of("ODIN", "CLASS_AZ", "CLASS_ZA", "HYPIXEL")) {
                 c.onClient(mc -> Mod.call(Mod.cfg("leapmenu.LeapMenuConfig"), "setDefaultOrder",
@@ -196,11 +337,8 @@ final class LeapCoreMenuCases {
             c.check(rest < tl / 4, "the other quarters changed " + rest + " pixel(s) against " + tl + " in the lit one");
             c.note("Highlight Core Quadrant: " + tl + " pixel(s) differ in the lit quarter, " + rest + " elsewhere");
 
-            // S4 over: gone
             c.onClient(mc -> Mod.with(CFG, "CoreHighlight", true));
             awaitLit(c, new boolean[]{true, false, false, false}, "back on");
-            section(c, 5);
-            awaitLit(c, new boolean[4], "section 5 (core opening)");
 
             // settings survive a reload
             c.onClient(mc -> {
