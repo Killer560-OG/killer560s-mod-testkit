@@ -195,6 +195,14 @@ final class Ap3SameTick1105Cases {
                 });
             }
             st = start(c, act, feature);
+            if (act == SameTick.Act.USE_CLICK) {
+                // Clicks every tick from just before the node, then stop: the node fires among them and may wait them out.
+                SameTick clicks = st;
+                onClient(ctx, mc -> {
+                    clicks.armedBy(() -> mc.player.getX() >= LANE_X0 + 8.0).allow(8);
+                    return null;
+                });
+            }
             if (act == SameTick.Act.KEY_OPEN_CLICK) {
                 // E goes in the tick the node fires: actPending is set at its START and the packets go at the head of that tick's movement packet (actFired is only set after the key binds ran)
                 SameTick armed = st;
