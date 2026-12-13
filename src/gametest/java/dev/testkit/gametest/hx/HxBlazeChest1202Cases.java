@@ -21,8 +21,9 @@ import java.util.Locale;
  * the close's tick, GrimAC (default and experimental) silent, then send an etherwarp through the map's executor that must land.
  * <ul>
  *   <li>1202-same-blazechest-use / -swap / -click / -attack / -tp: his right click, scroll 4-5, container click on the chest
- *       window, left click on an entity, teleport accept, in every tick. A server tick must carry the close AND his packet
- *       (tp: his accept reached the wire).</li>
+ *       window, left click on an entity, teleport accept, in every tick. A server tick must carry the close AND his packet.
+ *       tp repeats the click until one close shares a tick with an accept: the accepts arrive as the server's teleports do,
+ *       and the server drops a chest click while a teleport is unanswered.</li>
  *   <li>1202-same-blazechest-twice: a second Blaze chest click from the very tick the close goes out (the action gate
  *       holds it a tick): it goes out after the close and its window is shut too.</li>
  *   <li>1202-blazechest-his-window: a chest window he opens himself a second after the click is never closed by the mod.</li>
@@ -233,6 +234,8 @@ final class HxBlazeChest1202Cases {
                 "the etherwarp after the secret chest did not land on its block");
     }
 
+    private static final int TP_TRIALS = 15;
+
     private static void same(Session c, SameTick.Act act, boolean twice) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: the auto puzzles are cheat-only");
@@ -269,15 +272,25 @@ final class HxBlazeChest1202Cases {
                     his = st;
                 }
             }
-            for (int trial = 0; trial < 1; trial++) {
+            // TP: which tick an accept lands in is the server's timing, so the click is repeated until one close shares its tick
+            int trials = tpAct ? TP_TRIALS : 1;
+            boolean anyOpened = false;
+            for (int trial = 0; trial < trials; trial++) {
                 boolean[] opened = {false};
+                sawOpen = false;
+                tpLeft = 40;
                 again = twice;
                 boolean closed = clickAndClose(c, opened);
                 again = false;
-                c.check(opened[0], "trial " + trial + ": the chest window never opened (nothing tested)");
-                c.check(closed, "trial " + trial + ": the secret chest's window is still open");
+                anyOpened |= opened[0];
+                // TP: a click that reaches the server while a teleport is unanswered is dropped, so no window then
+                c.check(!opened[0] || closed, "trial " + trial + ": the secret chest's window is still open");
                 c.ctx().waitTicks(20); // the lid shuts before the next click
+                if (tpAct && st.both() > 0) {
+                    break;
+                }
             }
+            c.check(anyOpened, "the chest window never opened (nothing tested)");
             if (twice) {
                 c.check(secondClickAndClose(), "the second chest click did not go out after the first close, or its window was not shut");
             }
