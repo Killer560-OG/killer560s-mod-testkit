@@ -51,11 +51,11 @@ final class TooltipStyle1213Cases {
             });
             c.ticks(8);
             double[] at = c.onClient(mc -> {
-                Object screen = McCompat.screen(mc);
+                Screen screen = McCompat.screen(mc);
                 double x = (Integer) Mod.field(screen, "listX") + 60;
                 double y = (Integer) Mod.field(screen, "listY") + 8;
-                return new double[]{x * mc.getWindow().getScreenWidth() / (double) mc.getWindow().getGuiScaledWidth(),
-                        y * mc.getWindow().getScreenHeight() / (double) mc.getWindow().getGuiScaledHeight()};
+                return new double[]{x * mc.getWindow().getScreenWidth() / (double) screen.width,
+                        y * mc.getWindow().getScreenHeight() / (double) screen.height};
             });
             c.ctx().getInput().setCursorPos(at[0], at[1]);
             c.ticks(8);
