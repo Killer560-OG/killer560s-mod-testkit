@@ -150,13 +150,15 @@ final class HxDoorAura1213Cases {
             });
             // Use and swap: looking up, his use meets the air. Attack: on a husk behind him (an attack into the air sends
             // nothing). Either way the door click needs the body turned to it first.
+            // Attack every 3 ticks: each attack tick hands a turned body back (Grim judges his hit by it), so at every 2
+            // a turn-first click never gets its tick (as Ap3AuraLook/BossAuraTurn).
             boolean attack = act == SameTick.Act.ATTACK;
             if (attack) {
                 c.server().command("summon husk " + (DX + 0.5) + " 69 " + (DZ - 4.5) + " {NoAI:1b,Invulnerable:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"dooraura\"]}");
             }
             door(c, 2.5, attack ? 180f : 0f, attack ? 0f : -90f);
             long since = c.hx().head();
-            st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.ATTACK ? 2 : 1,
+            st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.ATTACK ? 3 : 1,
                     p -> p instanceof ServerboundUseItemOnPacket u && doorZ(u), 4, 5));
             c.hx().chat(HxKit.self(c) + " has obtained Wither Key!");
             c.ctx().waitTicks(60);
