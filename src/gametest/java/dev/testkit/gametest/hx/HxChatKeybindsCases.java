@@ -28,11 +28,11 @@ final class HxChatKeybindsCases {
     private static final String KB = "commandkeybinds.CommandKeybindsConfig";
     private static final String CFG = "commandshortcuts.CommandShortcutsConfig";
     private static final String FEAT = "commandshortcuts.CommandShortcutsFeature";
-    /** GLFW keypad 7, 8, 9, decimal, +, multiply (pressed through McKeys.nat): bound to nothing in vanilla or the mod's defaults. */
+    /** GLFW keypad 7, 8, 9, 6, +, multiply (pressed through McKeys.nat): bound to nothing in vanilla or the mod's defaults. */
     private static final int K1 = 327;
     private static final int K2 = 328;
     private static final int K3 = 329;
-    private static final int K4 = 330;
+    private static final int K4 = 326; // not keypad decimal (330): 26.3 McKeys presses a key Windows never sends
     private static final int K5 = 334; // GLFW keypad + (keypad divide, 331, has no InputConstants name to map to 26.3)
     private static final int K6 = 332;
 
