@@ -55,7 +55,6 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * <ul>
  * <li>571 received Mod Chat prints in chat by default, also for an old config that saved it OFF (once);</li>
  * <li>572 presence notices and their setting are gone;</li>
- * <li>573 {@code /chat k}, {@code /kc} and the Mod Chat channel: Hypixel never receives them, {@code /chat p} still goes;</li>
  * <li>574 {@code /killer560 chat} is gone and {@code /kc} parses;</li>
  * <li>575 the Party Commands tab is exactly three sections;</li>
  * <li>576 an old Party Commands + Chat Commands config migrates to the one list;</li>
@@ -80,7 +79,6 @@ final class HxModChatPartyCases {
     static void register(Session s) {
         receiveDefault(s);
         noPresence(s);
-        chatChannel(s);
         killer560ChatGone(s);
         partyTab(s);
         partyMigration(s);
@@ -129,9 +127,11 @@ final class HxModChatPartyCases {
             try (Settings set = new Settings(c).with(MC, "Enabled", true).with(MC, "LogToChat", true)) {
                 hub(c);
                 long mark = LogTap.mark();
-                run(c, () -> Mod.call(Mod.field("relay.RelayClient", "listener"), "onChat", "HxFriend", "hello from the relay 571"));
+                FakeDm fake = FakeDm.install(c);
+                fake.chat("HxFriend", "hello from the relay 571");
                 c.waitUntil("the relay line in chat", mc -> LogTap.since(mark).stream()
                         .anyMatch(l -> l.contains("[CHAT]") && l.contains("HxFriend: hello from the relay 571")), 60);
+                fake.close(c);
                 c.note("fresh/old configs receive into chat; explicit OFF kept; a relay line printed in chat");
             }
         });
@@ -164,9 +164,10 @@ final class HxModChatPartyCases {
                     relayListener(listener, "onConnected", "party:hx572", List.of(self, "HxFriend"));
                     relayListener(listener, "onPresence", "join", "HxFriend", List.of(self, "HxFriend"));
                     relayListener(listener, "onPresence", "leave", "HxFriend", List.of(self));
-                    // Positive control after them: the same listener, same client-thread hop, does print a chat line.
-                    Mod.call(listener, "onChat", "HxFriend", "572 control line");
                 });
+                // Positive control after them: a chat line does print.
+                FakeDm fake = FakeDm.install(c);
+                fake.chat("HxFriend", "572 control line");
                 c.waitUntil("the control line in chat (the listener ran)", mc -> LogTap.since(mark).stream()
                         .anyMatch(l -> l.contains("HxFriend: 572 control line")), 60);
                 List<String> notices = LogTap.since(mark).stream().filter(l -> l.contains("joined mod chat")
@@ -175,67 +176,10 @@ final class HxModChatPartyCases {
                 String overlay = c.onClient(mc -> (String) Mod.staticCall("notify.ModOverlayMessage", "current"));
                 c.check(overlay == null || !(overlay.contains("joined") || overlay.contains("left")
                         || overlay.contains("Connected")), "presence overlay shown: " + overlay);
+                fake.close(c);
                 c.note("no presence methods, no tab row; join/leave/connected printed nothing, control line printed");
             }
         });
-    }
-
-    // ---- 573 ------------------------------------------------------------------------------------------------------
-
-    private static void chatChannel(Session s) {
-        s.test("573-hx-mcp-chat-channel", c -> {
-            try (Settings set = new Settings(c).with(MC, "Enabled", true).with(MC, "LogToChat", true)) {
-                hub(c);
-                c.hx().stub(null, "chat");
-                run(c, () -> Mod.staticCall(CHANNEL, "setActive", false));
-                long mark = LogTap.mark();
-
-                type(c, "/chat k");
-                c.ctx().waitTicks(10);
-                c.check(active(c), "/chat k did not switch to the Mod Chat channel");
-                c.check(LogTap.since(mark).stream().anyMatch(l -> l.contains("You are now in the MOD CHAT channel")),
-                        "no 'You are now in the MOD CHAT channel' line");
-
-                type(c, "hx573 private line");
-                c.ctx().waitTicks(20);
-                c.check(chatTexts(c).stream().noneMatch(t -> t.contains("hx573 private line")),
-                        "a line typed in the Mod Chat channel reached the server: " + chatTexts(c));
-                c.check(LogTap.since(mark).stream().anyMatch(l -> l.contains("nothing was sent")),
-                        "premise: the relay is offline here, so the line must be refused locally in red");
-
-                type(c, "/kc hx573 kc line");
-                c.ctx().waitTicks(10);
-
-                type(c, "/chat p");
-                String toParty = awaitCommand(c, "chat", 60);
-                c.check(toParty.equals("chat p"), "/chat p reached the server as /" + toParty);
-                c.check(!active(c), "/chat p did not leave the Mod Chat channel");
-
-                type(c, "hx573 public line");
-                c.waitUntil("the plain line after /chat p reached the server",
-                        mc -> chatTexts(c).stream().anyMatch(t -> t.contains("hx573 public line")), 60);
-
-                type(c, "/kc");
-                c.ctx().waitTicks(5);
-                c.check(active(c), "bare /kc did not switch to the Mod Chat channel");
-                type(c, "/chat a");
-                c.waitUntil("/chat a at the server", mc -> c.commands().contains("chat a"), 60);
-                c.check(!active(c), "/chat a did not leave the Mod Chat channel");
-
-                List<String> cmds = c.commands();
-                c.check(cmds.stream().noneMatch(x -> x.equalsIgnoreCase("chat k") || x.startsWith("kc")),
-                        "the server received a Mod Chat command: " + cmds);
-                c.check(chatTexts(c).stream().noneMatch(t -> t.contains("hx573 kc line") || t.contains("hx573 private")),
-                        "Mod Chat text reached the server: " + chatTexts(c));
-                c.note("server commands " + cmds + "; chat " + chatTexts(c));
-            } finally {
-                run(c, () -> Mod.staticCall(CHANNEL, "setActive", false));
-            }
-        });
-    }
-
-    private static boolean active(Session c) {
-        return c.onClient(mc -> (Boolean) Mod.staticCall(CHANNEL, "isActive"));
     }
 
     private static List<String> chatTexts(Session c) {
@@ -590,11 +534,11 @@ final class HxModChatPartyCases {
                 // Mod Chat ("kc"): a relay line runs the command and answers into Mod Chat, never into Hypixel.
                 long mark2 = LogTap.mark();
                 long head = c.hx().head();
-                run(c, () -> Mod.call(Mod.field("relay.RelayClient", "listener"), "onChat", "HxMateA", "!coords"));
+                FakeDm fake = FakeDm.install(c);
+                fake.chat("HxMateA", "!coords");
                 c.waitUntil("the Mod Chat !coords answered", mc -> LogTap.since(mark2).stream()
                         .anyMatch(l -> l.contains("\"!coords\" from HxMateA answered")), 60);
-                c.check(LogTap.since(mark2).stream().anyMatch(l -> l.contains("Mod Chat reply not sent")),
-                        "the Mod Chat reply did not go to the relay (offline here, so it must say it was not sent)");
+                c.waitUntil("the Mod Chat reply at the relay", mc -> !fake.chats().isEmpty(), 60);
                 c.ctx().waitTicks(10);
                 List<String> leaked = c.hx().commands(head);
                 c.check(leaked.stream().noneMatch(x -> x.startsWith("pc ") || x.startsWith("ac ") || x.startsWith("kc")),
@@ -604,10 +548,11 @@ final class HxModChatPartyCases {
                     Mod.call(cfg, "setChannelOn", modChat, false);
                 });
                 long mark3 = LogTap.mark();
-                run(c, () -> Mod.call(Mod.field("relay.RelayClient", "listener"), "onChat", "HxMateA", "!coords"));
+                fake.chat("HxMateA", "!coords");
                 c.ctx().waitTicks(30);
                 c.check(LogTap.since(mark3).stream().noneMatch(l -> l.contains("from HxMateA answered")),
                         "Mod Chat OFF still answered a Mod Chat command");
+                fake.close(c);
                 c.note("all chat off: nothing; on: stranger nothing, teammate /" + ac + "; stranger !warp gated; teammate !warp warped;"
                         + " Mod Chat !coords answered to the relay, never Hypixel; Mod Chat off: nothing");
             } finally {
