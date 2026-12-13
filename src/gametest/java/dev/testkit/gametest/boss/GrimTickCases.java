@@ -848,8 +848,18 @@ final class GrimTickCases {
             c.waitUntil("a priority dragon spawning", mc -> Mod.staticCall("witherdragons.WitherDragonsFeature",
                     "priorityDragon") != null, 60);
             boolean sprayed = false;
+            String seen = "";
             for (int i = 0; i < 200 && !sprayed; i++) {
                 c.ctx().waitTicks(1);
+                String now = c.onClient(mc -> {
+                    Object d = Mod.staticCall("witherdragons.WitherDragonsFeature", "priorityDragon");
+                    return (d == null ? "none" : d + " " + Mod.call(d, "state")) + " p5=" + Mod.staticCall("witherdragons.P5State", "inP5")
+                            + " y=" + String.format(Locale.ROOT, "%.1f", mc.player.getY()) + " hp=" + (int) mc.player.getHealth();
+                });
+                if (!now.equals(seen)) {
+                    seen = now;
+                    c.note("tick " + i + ": " + now);
+                }
                 sprayed = c.hx().events(mark, "use_item").stream()
                         .anyMatch(e -> "minecraft:blaze_rod".equals(e.get("item").getAsString()));
             }
