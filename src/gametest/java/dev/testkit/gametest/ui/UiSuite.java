@@ -847,6 +847,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1108-ui-chestclick", FeatE1108Cases::chestClick);
                     UiCase.run(ctx, "1109-ui-autoclose-migrate", FeatE1108Cases::chestMigrate);
                     UiCase.run(ctx, "1108-ui-icedmobs", FeatE1108Cases::icedMobs);
+                    UiCase.run(ctx, "1213-ui-iced-over-esp", FeatE1108Cases::icedOverEsp);
                     UiCase.run(ctx, "1108-ui-roomname", FeatE1108Cases::roomName);
                     UiCase.run(ctx, "1109-ui-ub-menumerges", UntestBugs1109Cases::menuMerges);
                     UiCase.run(ctx, "1109-ui-ub-darkchat", UntestBugs1109Cases::darkChat);

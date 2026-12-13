@@ -324,6 +324,132 @@ final class FeatE1108Cases {
         }
     }
 
+    private static final String ESP_CFG = "mobesp.MobEspConfig";
+    private static final String ESP = "mobesp.MobEspFeature";
+    private static final int ICE_COLOR = 0xFF55FFFF;
+
+    /** Boxes the last frame drew in Dungeon Mob Highlight's outline batches, those around {@code e} only. */
+    private static int espBoxesOn(net.minecraft.world.entity.Entity e) {
+        int n = 0;
+        for (String f : new String[]{"LINE_WALLS", "LINE_DEPTH"}) {
+            Object batch = Mod.staticField(ESP, f);
+            float[] d = (float[]) Mod.field(batch, "data");
+            for (int i = 0, count = (Integer) Mod.call(batch, "size"); i < count; i++) {
+                if (Math.abs((d[i * 10] + d[i * 10 + 3]) / 2 - e.getX()) < 0.3
+                        && Math.abs((d[i * 10 + 2] + d[i * 10 + 5]) / 2 - e.getZ()) < 0.3) {
+                    n++;
+                }
+            }
+        }
+        return n;
+    }
+
+    /** What is drawn on the mob at x,z (zombie) or on {@code other}: "esp N, iced N RRGGBB, glow B". */
+    private static String drawnOn(net.minecraft.client.Minecraft mc, net.minecraft.world.entity.Entity e) {
+        Object lines = Mod.staticField("dungeonqol.IcedMobsFeature", "LINES");
+        float[] d = (float[]) Mod.field(lines, "data");
+        int iced = 0;
+        String color = "-";
+        for (int i = 0, n = (Integer) Mod.staticCall("dungeonqol.IcedMobsFeature", "drawnCount"); i < n; i++) {
+            if (Math.abs((d[i * 10] + d[i * 10 + 3]) / 2 - e.getX()) < 0.3
+                    && Math.abs((d[i * 10 + 2] + d[i * 10 + 5]) / 2 - e.getZ()) < 0.3) {
+                iced++;
+                color = String.format("%02X%02X%02X", Math.round(d[i * 10 + 6] * 255), Math.round(d[i * 10 + 7] * 255),
+                        Math.round(d[i * 10 + 8] * 255));
+            }
+        }
+        return "esp " + espBoxesOn(e) + ", iced " + iced + " " + color + ", glow " + mc.shouldEntityAppearGlowing(e);
+    }
+
+    /** iced-box-over-esp: with Dungeon Mob Highlight on the same mobs, the iced one draws only the iced box (no regular box
+     *  and no regular glow), the other starred mob keeps its own, and a thaw brings the regular one back. The player-model
+     *  miniboss is boxed too. */
+    static void icedOverEsp(UiCase c) throws Exception {
+        Map<Path, byte[]> saved = DungeonB2Cases.snapshotConfig(c, QOL);
+        Map<Path, byte[]> savedEsp = DungeonB2Cases.snapshotConfig(c, ESP_CFG);
+        boolean wasDungeon = c.onClient(mc -> (Boolean) Mod.staticCall("secrets.DungeonState", "isInDungeon"));
+        String stand = "{Tags:[\"feiced\"],Invisible:1b,NoGravity:1b,Marker:1b,CustomNameVisible:1b,CustomName:\"\u272f Zombie 100\u2764\"}";
+        net.minecraft.client.player.RemotePlayer[] mini = new net.minecraft.client.player.RemotePlayer[1];
+        try {
+            server(c, "kill @e[tag=feiced]", "tp @a 0.5 -60 0.5 0 0",
+                    "summon zombie 0.5 -60 4.5 " + ZOMBIE.replace("[\"feiced\"]", "[\"feiced\",\"feicedA\"]"),
+                    "summon zombie 4.5 -60 4.5 " + ZOMBIE,
+                    "summon armor_stand 0.5 -58.0 4.5 " + stand, "summon armor_stand 4.5 -58.0 4.5 " + stand);
+            roomSim(c, true);
+            set(c, QOL, "setIcedBoxes", true);
+            set(c, QOL, "setIcedColor", ICE_COLOR);
+            set(c, ESP_CFG, "setStarredMobs", true);
+            set(c, ESP_CFG, "setStarredColor", 0xFFFF0000);
+            set(c, ESP_CFG, "setThroughWalls", true);
+            c.onClient(mc -> {
+                var p = new net.minecraft.client.player.RemotePlayer(mc.level, new com.mojang.authlib.GameProfile(
+                        new java.util.UUID(0x1111111111112111L, 0x8111111111111111L), "Shadow Assassin"));
+                p.setId(987654);
+                p.setPos(-4.5, -60, 4.5);
+                p.setOldPosAndRot();
+                mc.level.addEntity(p);
+                mini[0] = p;
+                return null;
+            });
+            for (String style : new String[]{"OUTLINE", "FILLED", "GLOW"}) {
+                c.onClient(mc -> {
+                    Object cfg = Mod.cfg(ESP_CFG);
+                    Object[] styles = Mod.cls(ESP_CFG + "$Style").getEnumConstants();
+                    for (Object s : styles) {
+                        if (((Enum<?>) s).name().startsWith(style.substring(0, 4))) {
+                            Mod.call(cfg, "setStyle", s);
+                        }
+                    }
+                    return null;
+                });
+                boolean glow = style.equals("GLOW");
+                String regular = glow ? "esp 0, iced 0 -, glow true" : "esp 1, iced 0 -, glow false";
+                String frozen = "esp 0, iced 1 55FFFF, glow false";
+                c.ticks(30);
+                String a = c.onClient(mc -> drawnOn(mc, zombieAt(mc, 0.5, 4.5)));
+                String m = c.onClient(mc -> drawnOn(mc, mini[0]));
+                c.note(style + " before: " + a + " | miniboss " + m);
+                c.check(a.equals(regular) && m.equals(regular), style + ": the regular highlight did not act: " + a + " | " + m);
+                server(c, "item replace entity @e[tag=feicedA] armor.head with minecraft:packed_ice");
+                c.onClient(mc -> {
+                    mini[0].setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.PACKED_ICE));
+                    Mod.staticCall("dungeonqol.IcedMobsFeature", "onEquipment", mini[0]);
+                    return null;
+                });
+                c.ctx().waitFor(mc -> headIce(mc, 0.5, 4.5), 100);
+                c.ticks(5);
+                a = c.onClient(mc -> drawnOn(mc, zombieAt(mc, 0.5, 4.5)));
+                m = c.onClient(mc -> drawnOn(mc, mini[0]));
+                String b = c.onClient(mc -> drawnOn(mc, zombieAt(mc, 4.5, 4.5)));
+                c.note(style + " iced: " + a + " | miniboss " + m + " | other " + b);
+                c.check(a.equals(frozen), style + ": iced zombie draws " + a + ", expected " + frozen);
+                c.check(m.equals(frozen), style + ": iced miniboss draws " + m + ", expected " + frozen);
+                c.check(b.equals(regular), style + ": the mob with no ice draws " + b + ", expected " + regular);
+                server(c, "item replace entity @e[tag=feicedA] armor.head with minecraft:air");
+                c.onClient(mc -> {
+                    mini[0].setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY);
+                    Mod.staticCall("dungeonqol.IcedMobsFeature", "onEquipment", mini[0]);
+                    return null;
+                });
+                c.ctx().waitFor(mc -> !headIce(mc, 0.5, 4.5), 100);
+                c.ticks(5);
+                a = c.onClient(mc -> drawnOn(mc, zombieAt(mc, 0.5, 4.5)));
+                c.check(a.equals(regular), style + ": after the thaw the zombie draws " + a + ", expected " + regular);
+            }
+        } finally {
+            server(c, "kill @e[tag=feiced]");
+            c.onClient(mc -> {
+                if (mini[0] != null) {
+                    mc.level.removeEntity(987654, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+                }
+                return null;
+            });
+            roomSim(c, wasDungeon);
+            DungeonB2Cases.restoreConfig(c, saved, QOL);
+            DungeonB2Cases.restoreConfig(c, savedEsp, ESP_CFG);
+        }
+    }
+
     // ---- Current Room Name -----------------------------------------------------------------------------------------
 
     private static String shown(UiCase c) {
