@@ -131,10 +131,16 @@ final class HxRemindMenu1213Cases {
     }
 
     private static void menu(Session c) throws Exception {
-        c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "clear"));
-        type(c, "/remind");
-        awaitCommand(c, "remind", 60);
-        c.check(list(c).isEmpty(), "Reminders OFF kept a reminder");
+        c.ctx().runOnClient(mc -> {
+            McCompat.setScreen(mc, null);
+            Mod.staticCall(REM_F, "clear");
+        });
+        try (Settings off = new Settings(c).with(REM, "Enabled", false)) {
+            type(c, "/remind");
+            awaitCommand(c, "remind", 60);
+            c.check(list(c).isEmpty(), "Reminders OFF kept a reminder");
+            c.check(c.onClient(mc -> McCompat.screen(mc) == null), "Reminders OFF opened a screen");
+        }
 
         Path file = c.onClient(mc -> (Path) Mod.field(REM, "LIST_PATH"));
         try (Settings set = new Settings(c).with(REM, "Enabled", true).with(REM, "Title", false).with(REM, "Sound", false)) {
@@ -243,7 +249,10 @@ final class HxRemindMenu1213Cases {
 
     private static void hud(Session c) throws Exception {
         c.check(!(Boolean) c.onClient(mc -> Mod.call(Mod.cfg(REM), "isHud")), "a fresh config has the HUD ON");
-        c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "clear"));
+        c.ctx().runOnClient(mc -> {
+            McCompat.setScreen(mc, null);
+            Mod.staticCall(REM_F, "clear");
+        });
         try (Settings set = new Settings(c).with(REM, "Enabled", true).with(REM, "Hud", true)
                 .with(REM, "HudShows", c.onClient(mc -> Mod.enumValue(REM + "$HudShows", "ALL")))) {
             c.ctx().runOnClient(mc -> {
