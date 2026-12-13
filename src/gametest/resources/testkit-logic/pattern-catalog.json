@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T13:03:44",
- "modSource": "lane-blinklanes-2230",
- "modGitSha": "7a6fc66c575173afacc3a6fa1895ee53537f3992",
+ "generatedAt": "2026-12-13T13:30:12",
+ "modSource": "lane-face-door-1212",
+ "modGitSha": "eda30bdf63f99ff66076ebae0531d0913713ef55",
  "modSourceDirty": false,
  "count": 1038,
  "byKind": {
