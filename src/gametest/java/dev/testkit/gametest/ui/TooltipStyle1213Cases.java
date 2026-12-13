@@ -61,9 +61,17 @@ final class TooltipStyle1213Cases {
             c.ticks(8);
             Object lines = c.onClient(mc -> String.valueOf(Mod.staticField("pricetooltip.PriceTooltipFeature",
                     "lastDrawnLines")));
-            c.check(String.valueOf(lines).contains(NAME), "no tooltip was drawn for the hovered row: " + lines);
+            String state = c.onClient(mc -> {
+                Object s = McCompat.screen(mc);
+                return s == null ? "no screen" : s.getClass().getSimpleName() + " results "
+                        + ((java.util.List<?>) Mod.field(s, "results")).size() + " list " + Mod.field(s, "listX") + ","
+                        + Mod.field(s, "listY") + " mouse " + mc.mouseHandler.xpos() + "," + mc.mouseHandler.ypos();
+            });
+            c.note(state);
             Path shot = c.ctx().takeScreenshot("tooltipstyle-1213");
             c.note("screenshot " + shot.toAbsolutePath());
+            c.check(String.valueOf(lines).contains(NAME), "no tooltip was drawn for the hovered row: " + lines + " / "
+                    + state);
             BufferedImage img = ImageIO.read(shot.toFile());
             int magenta = 0;
             for (int y = 0; y < img.getHeight(); y++) {
