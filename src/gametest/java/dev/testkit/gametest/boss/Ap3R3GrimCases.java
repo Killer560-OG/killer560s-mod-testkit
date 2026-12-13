@@ -61,6 +61,9 @@ final class Ap3R3GrimCases {
      *  when the refused dig was the block he stands on: the zero-ping prediction drops him a hair, the server puts the block back). */
     private static final Predicate<String> BURST_FLAG = l -> l.contains("MultiBreak") || l.contains("RotationBreak") || l.contains("Simulation") || l.contains("GroundSpoof");
     private static final boolean EXP_BURST = !"0".equals(System.getenv("KM_AP3R3_BURST"));
+    /** leap-tp cases: the tick the server puts him 9 blocks up mid-walk (a leap AP3 sees as one), -1 = none; vanilla = his own keys, AP3 off. */
+    private static int leapAt = -1;
+    private static boolean leapVanilla;
 
     private Ap3R3GrimCases() {
     }
@@ -72,6 +75,26 @@ final class Ap3R3GrimCases {
                 add(s, name, c -> run(c, spec, a, 1));
             }
             add(s, spec.prefix + "twice", c -> run(c, spec, null, 2));
+        }
+        add(s, R2.prefix + "leap-tp", c -> leap(c, false));
+        add(s, R2.prefix + "leap-tp-vanilla", c -> leap(c, true));
+    }
+
+    /** A server teleport of 9 blocks while the walk holds its keys (AP3's, or the same keys held by hand with AP3 off): GrimAC must stay silent. */
+    private static void leap(Session c, boolean vanilla) throws Exception {
+        leapAt = 8;
+        leapVanilla = vanilla;
+        try {
+            run(c, R2, null, 1);
+        } finally {
+            leapAt = -1;
+            leapVanilla = false;
+            c.onClient(mc -> {
+                mc.options.keyUp.setDown(false);
+                mc.options.keyRight.setDown(false);
+                mc.options.keySprint.setDown(false);
+                return null;
+            });
         }
     }
 
@@ -297,6 +320,12 @@ final class Ap3R3GrimCases {
             long m1 = LogTap.mark();
             c.onClient(mc -> {
                 // his crystal start: the first node waits for one crystal phase; here it is released as the phase would
+                if (leapVanilla) {
+                    mc.options.keyUp.setDown(true);
+                    mc.options.keyRight.setDown(true);
+                    mc.options.keySprint.setDown(true);
+                    return null;
+                }
                 Mod.set("ap3.Ap3Config", "setEnabled", true); // turning AP3 on clears the release, so the release comes second
                 if (spec.crystalStart) {
                     Mod.setField("ap3.Ap3Executor", "gateCrystalSkipped", true);
@@ -314,8 +343,19 @@ final class Ap3R3GrimCases {
             double[] prev = null;
             int lastTp = -99;
             int tps = 0;
-            for (int t = 0; t < 450 && arrive < 0; t++) {
+            for (int t = 0; t < 450 && arrive < 0 && (leapAt < 0 || t < leapAt + 40); t++) {
                 c.ctx().waitTick();
+                if (t == leapAt) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~9 ~");
+                }
+                if (leapVanilla && t == leapAt + 2) {
+                    c.onClient(mc -> {
+                        mc.options.keyUp.setDown(false);
+                        mc.options.keyRight.setDown(false);
+                        mc.options.keySprint.setDown(false);
+                        return null;
+                    });
+                }
                 if (spec.crystalStart && t < 20) {
                     c.onClient(mc -> { // the node engages its gate when reached and clears the release: release for the first ticks
                         Mod.setField("ap3.Ap3Executor", "gateCrystalSkipped", true);
@@ -384,7 +424,7 @@ final class Ap3R3GrimCases {
                     arrive < 0 || t0 < 0 ? -1 : arrive - t0, minY, digs.report(), remaining, solid, stopwatch,
                     flags.isEmpty() ? "silent" : flags.size() + " line(s) " + flags));
             // The feature acted: the Breaker dug the route's picks on the wire and they are gone from the world.
-            c.check(exp && !EXP_BURST || digs.distinct() >= (exp ? 1 : spec.minDigs), "the Breaker Aura dug only " + digs.distinct() + " of " + picks.size() + " picks (" + digs.report() + ")");
+            c.check(leapAt >= 0 || exp && !EXP_BURST || digs.distinct() >= (exp ? 1 : spec.minDigs), "the Breaker Aura dug only " + digs.distinct() + " of " + picks.size() + " picks (" + digs.report() + ")");
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
@@ -396,7 +436,7 @@ final class Ap3R3GrimCases {
                 // Experimental GrimAC refuses unaimed Burst digs (RotationBreak*, the owner's exception): the picks stay and the walk
                 // stops at them, so there only the flags and the feature's acting are judged; the arrival is the default run's.
                 c.note("experimental GrimAC: arrival not required (arrive " + arrive + ", picks still solid " + remaining + ")");
-            } else if (act == null) {
+            } else if (act == null && leapAt < 0) {
                 // Alone the route must run through: arrive, no stop, no lava, every pick gone.
                 c.check(fell == null, "fell off the route (path above)");
                 c.check(arrive >= 0, "the route never reached its end (lowest y " + minY + ")");
