@@ -47,6 +47,16 @@ final class InvEquipment1130Cases {
         c.ctx().runOnClient(mc -> Mod.set(CFG, "setEnabled", on));
     }
 
+    private static void onSkyblock(Session c) {
+        c.hx().sidebar("SKYBLOCK", "Late Winter 3rd", "\u23e3 Village", "Purse: 0");
+        c.waitUntil("on SkyBlock", mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isOnSkyblock"), 200);
+    }
+
+    private static void offSkyblock(Session c) {
+        c.hx().sidebar("HYPIXEL", "Rank: VIP", "www.hypixel.net");
+        c.waitUntil("off SkyBlock", mc -> !(Boolean) Mod.staticCall("util.SkyblockGate", "isOnSkyblock"), 200);
+    }
+
     private static void openInventory(Session c) {
         c.onClient(mc -> {
             McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
@@ -105,6 +115,7 @@ final class InvEquipment1130Cases {
 
     private static void clean(Session c) {
         MenuKit.reset(c);
+        offSkyblock(c);
         c.ctx().runOnClient(mc -> {
             Mod.staticCall(ARM, "clearCacheForTest");
             Mod.set(CFG, "setEnabled", false);
@@ -118,6 +129,7 @@ final class InvEquipment1130Cases {
         MenuKit.reset(c);
         try {
             c.ctx().runOnClient(mc -> Mod.staticCall(ARM, "clearCacheForTest"));
+            onSkyblock(c);
             setOn(c, true);
             // Nothing known yet: the panel draws four empty slots, and says what to do.
             openInventory(c);
@@ -250,6 +262,15 @@ final class InvEquipment1130Cases {
             c.ctx().waitTicks(3);
             c.ctx().runOnClient(mc -> Mod.staticCall(ARM, "clearCacheForTest"));
             setOn(c, true);
+            // Not on SkyBlock, Skyblock Only off: no column, and the offhand is still there.
+            offSkyblock(c);
+            openInventory(c);
+            c.ctx().waitTicks(8);
+            c.check(box(c, 0) == null, "the column is shown outside SkyBlock");
+            c.check(hoveredAt(c, leftPos(c) + 85, topPos(c) + 70) != null, "the offhand is hidden outside SkyBlock");
+            MenuKit.reset(c);
+            MenuKit.awaitNoScreen(c, 40);
+            onSkyblock(c);
             openInventory(c);
             awaitFrames(c, "the column drawn");
             for (int gui = 1; gui <= 4; gui++) {
@@ -317,6 +338,7 @@ final class InvEquipment1130Cases {
         MenuKit.reset(c);
         AtomicInteger stats = new AtomicInteger();
         try {
+            onSkyblock(c);
             setOn(c, true);
             openInventory(c);
             awaitFrames(c, "the panel drawn");
