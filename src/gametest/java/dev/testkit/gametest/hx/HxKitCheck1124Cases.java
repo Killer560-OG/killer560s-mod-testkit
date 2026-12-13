@@ -30,6 +30,7 @@ final class HxKitCheck1124Cases {
         s.test("1208-kitcheck-late-data", HxKitCheck1124Cases::lateData);
         s.test("1208-kitcheck-class-warn", HxKitCheck1124Cases::classWarn);
         s.test("1210-kitcheck-dupclass-only", HxKitCheck1124Cases::dupOnly);
+        s.test("1213-kitshort-wrap", HxKitCheck1124Cases::wrap);
     }
 
     private static int checks(Session c) {
@@ -63,6 +64,79 @@ final class HxKitCheck1124Cases {
         } else {
             c.ctx().waitTicks(15);
             c.check(checks(c) == base, what + ": a check ran (" + checks(c) + " vs " + base + ")");
+        }
+    }
+
+    /** A long "Kit short" subtitle stays within 60% of the screen at every GUI scale, as do other long mod titles. */
+    private static void wrap(Session c) {
+        int oldGui = c.onClient(mc -> mc.options.guiScale().get());
+        int[] oldWindow = c.onClient(mc -> new int[] {mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight()});
+        c.ctx().getInput().resizeWindow(1920, 1080);
+        c.ctx().waitTicks(5);
+        List<String> bad = new java.util.ArrayList<>();
+        try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "Leaps", 16)
+                .with(CFG, "Boom", 64).with(CFG, "Decoys", 64).with(CFG, "Arrows", 300).with(CFG, "GodPotion", true)
+                .with(CFG, "Cookie", true)) {
+            HxKit.dungeon(c);
+            for (int gui = 1; gui <= 4; gui++) {
+                final int g = gui;
+                c.onClient(mc -> {
+                    mc.options.guiScale().set(g);
+                    mc.resizeGui();
+                    return null;
+                });
+                kit(c, 2, 1, NO_GOD);
+                countdown(c, 1, true, "the long short-kit check");
+                c.ctx().waitTicks(10);
+                if (gui == 2 || gui == 4) {
+                    c.ctx().takeScreenshot("1213-kitshort-gui" + gui);
+                }
+                String r = report(c);
+                c.check(r != null && r.contains("God Potion"), "report was '" + r + "'");
+                wrapped(c, bad, g, true, "§e" + r);
+                c.onClient(mc -> {
+                    Mod.staticCall("util.Alerts", "showTitle", "§cA very long reminder title that the player typed to remember things",
+                            "", 0, 40, 5);
+                    return null;
+                });
+                c.ctx().waitTicks(10);
+                wrapped(c, bad, g, false, "§cA very long reminder title that the player typed to remember things");
+            }
+            c.check(bad.isEmpty(), String.join("; ", bad));
+        } finally {
+            c.onClient(mc -> {
+                mc.options.guiScale().set(oldGui);
+                return null;
+            });
+            c.ctx().getInput().resizeWindow(oldWindow[0], oldWindow[1]);
+            c.ctx().waitTicks(5);
+            c.onClient(mc -> {
+                mc.resizeGui();
+                return null;
+            });
+        }
+    }
+
+    private static void wrapped(Session c, List<String> bad, int gui, boolean subtitle, String full) {
+        String why = c.onClient(mc -> {
+            int w = mc.getWindow().getGuiScaledWidth();
+            int h = mc.getWindow().getGuiScaledHeight();
+            float limit = w * 0.6f;
+            try {
+                Class.forName("com.killer560.hub.util.TitleWrap");
+            } catch (ClassNotFoundException e) {
+                return "one line " + mc.font.width(full) * (subtitle ? 2 : 4) + " px wide, limit " + limit;
+            }
+            int lines = (Integer) Mod.staticCall("util.TitleWrap", "lines", subtitle);
+            float wide = (Float) Mod.staticCall("util.TitleWrap", "widestLine", mc.font, subtitle);
+            float tall = (Float) Mod.staticCall("util.TitleWrap", "height", subtitle);
+            System.out.println("[1213-kitshort-wrap] gui " + gui + " " + w + "x" + h + (subtitle ? " sub " : " title ")
+                    + lines + " lines, widest " + wide + " of " + limit + ", tall " + tall);
+            return lines >= 2 && wide <= limit && tall <= h / 2f ? null
+                    : lines + " lines, widest " + wide + " of " + limit + ", tall " + tall + " of " + h / 2f;
+        });
+        if (why != null) {
+            bad.add("gui " + gui + (subtitle ? " subtitle: " : " title: ") + why);
         }
     }
 
