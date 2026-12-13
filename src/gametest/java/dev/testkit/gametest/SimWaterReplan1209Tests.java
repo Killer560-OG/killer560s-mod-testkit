@@ -10,8 +10,8 @@ import java.util.regex.Pattern;
 /**
  * Water Board live replan (mod waterreplan-1209, killer560 12-09: "look at what is left once it fails and where everything
  * is then find a good solution for how it is currently set that is still fast"). The sim's Water Board (board 0, the room's
- * own geometry) is judged by its real water here ({@code SimWaterPuzzle.judgeByWaterForTest}): a color's wool moves when
- * water reaches its outlet, so a board finished with other clicks than the bundled ones is solved too.
+ * own geometry) is judged by its real water: a color's door flips each time water enters its outlet, so a board finished
+ * with other clicks than the bundled ones is solved too.
  * <ul>
  *   <li>93-solve-waterboard-model1209a/b/c: Auto Water Board plays the bundled clicks of wool 023 / 124 / 013; the solver's
  *       water model, built from the board as read, is checked every 20 ticks against the real water. The board must solve
@@ -80,7 +80,6 @@ public final class SimWaterReplan1209Tests {
         void begin(String name, long mark) {
             super.begin(name, mark);
             ModUnderTest.staticCall(SIM, "forceBoardForTest", new Class<?>[]{int.class, String.class}, new Object[]{-1, slots});
-            ModUnderTest.staticCall(SIM, "judgeByWaterForTest", new Class<?>[]{boolean.class}, new Object[]{true});
             resets0 = (Integer) ModUnderTest.staticCall(SOLVER, "recoverySerial");
             plans0 = (Integer) ModUnderTest.staticCall(SOLVER, "planSerial");
             plansSeen = plans0;
@@ -223,7 +222,6 @@ public final class SimWaterReplan1209Tests {
             int resets = (Integer) ModUnderTest.staticCall(SOLVER, "recoverySerial") - resets0;
             int plans = (Integer) ModUnderTest.staticCall(SOLVER, "planSerial") - plans0;
             String plan = (String) ModUnderTest.staticCall(SOLVER, "lastPlanForTest");
-            ModUnderTest.staticCall(SIM, "judgeByWaterForTest", new Class<?>[]{boolean.class}, new Object[]{false});
             ModUnderTest.staticCall(SIM, "clearForTest");
             String checks = model == null ? "no model checks" : "model checked " + model[0] + "x against the real water, "
                     + model[1] + " off, worst " + model[2] + " blocks";
