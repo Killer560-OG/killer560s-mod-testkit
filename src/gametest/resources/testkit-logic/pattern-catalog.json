@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T06:55:40",
- "modSource": "lane-corefill-1213",
- "modGitSha": "3fa11f1e4061f831d0af42f9df62d5f6b00c8c47",
+ "generatedAt": "2026-12-13T07:13:29",
+ "modSource": "lane-icefill-protect-1213",
+ "modGitSha": "9ebc995d28c5487b5aabd57b6a2b2819a21a6fca",
  "modSourceDirty": false,
  "count": 1037,
  "byKind": {
