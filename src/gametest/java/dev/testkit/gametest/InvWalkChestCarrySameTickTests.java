@@ -132,9 +132,9 @@ public class InvWalkChestCarrySameTickTests implements FabricClientGameTest {
                 why = "his action never went in";
             } else if (s.featureWindows() == 0) {
                 why = "the replayed clicks never went out";
-            } else if (act == SameTick.Act.CLICK ? s.both() == 0 && s.playerWindows() > 0 : s.both() == 0) {
-                // CLICK: a click of his either shares a tick with the replay or rides in the held batch (then it is never
-                // on the wire as his outside it); a click of his alone in another tick while the replay was due is a miss.
+            } else if (act == SameTick.Act.CLICK ? s.both() == 0 && s.playerWindows() >= s.done() : s.both() == 0) {
+                // CLICK: some click of his shares a tick with the replay or rides in the held batch; the batch goes after one
+                // keyless tick, so later clicks of his go alone while he is still (the row checks none went while moving).
                 why = "no server tick carried both the replayed clicks and his action";
             }
             if (act == SameTick.Act.CLICK && why == null && s.both() == 0) {
