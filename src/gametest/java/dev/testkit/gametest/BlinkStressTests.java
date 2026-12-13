@@ -4,6 +4,7 @@ import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.LagSpike;
 import dev.testkit.harness.Latency;
 import dev.testkit.harness.PacketTrace;
+import dev.testkit.harness.WireCapture;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -71,7 +72,8 @@ public class BlinkStressTests implements FabricClientGameTest {
                 BlinkStressTests::longHolds, BlinkStressTests::longShots, BlinkStressTests::longCharge,
                 BlinkStressTests::releaseLog, BlinkStressTests::controls, BlinkStressTests::setbackVariants, BlinkStressTests::tab,
                 BlinkStressTests::keepWarp, BlinkStressTests::keepMisc, BlinkStressTests::hudBar,
-                BlinkStressTests::hypDouble, BlinkStressTests::hypQuiet)) {
+                BlinkStressTests::hypDouble, BlinkStressTests::hypQuiet, BlinkStressTests::hypGapCharge,
+                BlinkStressTests::hypGapHold, BlinkStressTests::hypGapFreeze, BlinkStressTests::hypUncovered)) {
             try {
                 c.accept(ctx);
             } catch (AssertionError e) {
@@ -1901,6 +1903,232 @@ public class BlinkStressTests implements FabricClientGameTest {
                 tearDown(ctx, gate);
             }
             rows.finish(scenario, "1111-blink-hyp-quiet");
+        });
+    }
+
+    /** The longest time between two move or tick-end packets the client really sent since {@code from} (System.nanoTime). */
+    private static long maxFlyingGapMs(long from) {
+        long last = 0L;
+        long max = 0L;
+        for (WireCapture.Sent s : WireCapture.snapshot()) {
+            if (s.nanos() < from || !(s.className().contains("MovePlayer") || s.className().contains("ClientTickEnd"))) {
+                continue;
+            }
+            if (last != 0L) {
+                max = Math.max(max, (s.nanos() - last) / 1_000_000L);
+            }
+            last = s.nanos();
+        }
+        return max;
+    }
+
+    private static void freezeClient(ClientGameTestContext ctx, long ms) {
+        ctx.runOnClient(mc -> {
+            try {
+                Thread.sleep(ms);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+    }
+
+    /**
+     * 1213-blink-hypgap-charge (blinkset-1213, his 12-13 Hypixel log shots #40 #42 #49): Hypixel re-syncs him once about a
+     * second passes with no tick of his, and a 19-tick bank (1000 ms between sent ticks) was re-synced 17 of 33 times. On
+     * Hypixel (forced) a 20-tick Charge now banks 17, never leaves more than ~900 ms between sent ticks, and its shot runs.
+     */
+    private static void hypGapCharge(ClientGameTestContext ctx) {
+        int x = -10100;
+        int z = -7300;
+        Scenario.runExpectingFlags(ctx, "1213-blink-hypgap-charge", (server, scenario) -> arena(server, x, z), (server, scenario) -> {
+            boolean gate = setUp(ctx, 20);
+            Rows rows = new Rows();
+            try {
+                ctx.runOnClient(mc -> Mod.setField(CHARGE, "hypixelForTest", Boolean.TRUE));
+                tp(server, ctx, x - 15.5, SURFACE_Y, z + 0.5, -90f);
+                ctx.runOnClient(mc -> WireCapture.start());
+                long from = System.nanoTime();
+                chargeOn(ctx);
+                ctx.waitTicks(60);
+                long banked = cnum(ctx, "banked");
+                long gap = maxFlyingGapMs(from);
+                rows.add(server, scenario, "bank on hypixel", banked == 17 && gap <= 1000L, String.format(Locale.ROOT,
+                        "banked %d of Charge Ticks 20 (want 17; 19 was re-synced on Hypixel), longest gap between sent ticks %d ms (want <= 1000)",
+                        banked, gap));
+                long shots0 = cnum(ctx, "shots");
+                ctx.getInput().holdKey(o -> o.keyUp);
+                ctx.getInput().holdKey(o -> o.keySprint);
+                pressCharge(ctx);
+                for (int t = 0; t < 40 && cnum(ctx, "shots") == shots0; t++) {
+                    ctx.waitTicks(1);
+                }
+                long ran = cnum(ctx, "lastShotTicks");
+                releaseKeys(ctx);
+                ctx.waitTicks(45);
+                rows.add(server, scenario, "shot", cnum(ctx, "shots") == shots0 + 1 && ran >= 15, String.format(Locale.ROOT,
+                        "shots %d, ran %d tick(s)", cnum(ctx, "shots") - shots0, ran));
+            } finally {
+                ctx.runOnClient(mc -> WireCapture.stop());
+                ctx.runOnClient(mc -> Mod.setField(CHARGE, "hypixelForTest", null));
+                releaseKeys(ctx);
+                chargeOff(ctx);
+                tearDown(ctx, gate);
+            }
+            rows.finish(scenario, "1213-blink-hypgap-charge");
+        });
+    }
+
+    /**
+     * 1213-blink-hypgap-hold (blinkset-1213, his "if it ever gets to max it needs to insta release it so i dont get lagged
+     * back"): 20-tick holds were re-synced 12 of 21 times on Hypixel. With Hold Ticks 20 and the key kept down, a hold on
+     * Hypixel (forced) lets go by itself at 18 and starts no new hold until the key comes up and goes down again; off
+     * Hypixel it still holds the full 20.
+     */
+    private static void hypGapHold(ClientGameTestContext ctx) {
+        int x = -10200;
+        int z = -7300;
+        Scenario.runExpectingFlags(ctx, "1213-blink-hypgap-hold", (server, scenario) -> arena(server, x, z), (server, scenario) -> {
+            boolean gate = setUp(ctx, 20);
+            Rows rows = new Rows();
+            try {
+                for (Boolean hyp : new Boolean[]{Boolean.TRUE, null}) {
+                    ctx.runOnClient(mc -> Mod.setField(CHARGE, "hypixelForTest", hyp));
+                    tp(server, ctx, x - 15.5, SURFACE_Y, z + 0.5 + (hyp == null ? 6 : 0), -90f);
+                    long holds0 = num(ctx, "releasedHolds");
+                    holdDown(ctx);
+                    for (int t = 0; t < 5 && !holding(ctx); t++) {
+                        ctx.waitTicks(1);
+                    }
+                    for (int t = 0; t < 40 && holding(ctx); t++) {
+                        ctx.waitTicks(1);
+                    }
+                    long ticks = num(ctx, "lastHoldTicks");
+                    ctx.waitTicks(20); // key still down
+                    boolean restarted = holding(ctx) || num(ctx, "releasedHolds") != holds0 + 1;
+                    holdUp(ctx);
+                    ctx.waitTicks(2);
+                    holdDown(ctx);
+                    ctx.waitTicks(3);
+                    boolean again = holding(ctx);
+                    holdUp(ctx);
+                    ctx.waitTicks(30);
+                    boolean ok = (hyp != null ? ticks >= 14 && ticks <= 18 : ticks == 20) && !restarted && again;
+                    rows.add(server, scenario, hyp != null ? "hypixel" : "grim", ok, String.format(Locale.ROOT,
+                            "held %d tick(s) (want %s), new hold with the key still down %s, new hold after a fresh press %s",
+                            ticks, hyp != null ? "18 at most" : "20", restarted, again));
+                }
+            } finally {
+                ctx.runOnClient(mc -> Mod.setField(CHARGE, "hypixelForTest", null));
+                holdUp(ctx);
+                tearDown(ctx, gate);
+            }
+            rows.finish(scenario, "1213-blink-hypgap-hold");
+        });
+    }
+
+    /**
+     * 1213-blink-hypgap-freeze (blinkset-1213): a 500 ms client freeze in the middle of a Charge or a Hold on Hypixel
+     * (forced). Counting ticks alone, the bank went on to 17-19 and the hold to 20 after it, 1.3-1.5 s with no tick sent;
+     * now both stop once ~875 ms have passed since the last tick that left.
+     */
+    private static void hypGapFreeze(ClientGameTestContext ctx) {
+        int x = -10300;
+        int z = -7300;
+        Scenario.runExpectingFlags(ctx, "1213-blink-hypgap-freeze", (server, scenario) -> arena(server, x, z), (server, scenario) -> {
+            boolean gate = setUp(ctx, 20);
+            Rows rows = new Rows();
+            try {
+                ctx.runOnClient(mc -> Mod.setField(CHARGE, "hypixelForTest", Boolean.TRUE));
+                ctx.runOnClient(mc -> WireCapture.start());
+                tp(server, ctx, x - 15.5, SURFACE_Y, z + 0.5, -90f);
+                long from = System.nanoTime();
+                chargeOn(ctx);
+                for (int t = 0; t < 40 && cnum(ctx, "banked") < 4; t++) {
+                    ctx.waitTicks(1);
+                }
+                freezeClient(ctx, 500L);
+                ctx.waitTicks(40);
+                long banked = cnum(ctx, "banked");
+                long gap = maxFlyingGapMs(from);
+                rows.add(server, scenario, "charge", banked <= 13 && gap <= 1100L, String.format(Locale.ROOT,
+                        "banked %d after the freeze (want <= 13), longest gap %d ms (want <= 1100)", banked, gap));
+                chargeOff(ctx);
+                ctx.waitTicks(10);
+                tp(server, ctx, x - 15.5, SURFACE_Y, z + 6.5, -90f);
+                from = System.nanoTime();
+                holdDown(ctx);
+                ctx.waitTicks(5);
+                freezeClient(ctx, 500L);
+                for (int t = 0; t < 30 && holding(ctx); t++) {
+                    ctx.waitTicks(1);
+                }
+                holdUp(ctx);
+                long ticks = num(ctx, "lastHoldTicks");
+                ctx.waitTicks(10);
+                gap = maxFlyingGapMs(from);
+                rows.add(server, scenario, "hold", ticks <= 14 && gap <= 1100L, String.format(Locale.ROOT,
+                        "held %d tick(s) with the freeze (want <= 14), longest gap %d ms (want <= 1100)", ticks, gap));
+            } finally {
+                ctx.runOnClient(mc -> WireCapture.stop());
+                ctx.runOnClient(mc -> Mod.setField(CHARGE, "hypixelForTest", null));
+                holdUp(ctx);
+                chargeOff(ctx);
+                tearDown(ctx, gate);
+            }
+            rows.finish(scenario, "1213-blink-hypgap-freeze");
+        });
+    }
+
+    /**
+     * 1213-blink-hyp-uncovered (blinkset-1213, his 12-13 shot #37): on Hypixel a key shot fires after 50 ms whatever the
+     * cover, and 10 ticks with 5 not backed were set back. Now it fires only the covered ticks and keeps the rest.
+     */
+    private static void hypUncovered(ClientGameTestContext ctx) {
+        int x = -10400;
+        int z = -7300;
+        Scenario.runExpectingFlags(ctx, "1213-blink-hyp-uncovered", (server, scenario) -> arena(server, x, z), (server, scenario) -> {
+            boolean gate = setUp(ctx, 20);
+            Rows rows = new Rows();
+            try {
+                ctx.runOnClient(mc -> {
+                    Mod.setField(CHARGE, "hypixelForTest", Boolean.TRUE);
+                    Mod.set(CFG, "setChargeTicks", 10);
+                });
+                tp(server, ctx, x - 15.5, SURFACE_Y, z + 0.5, -90f);
+                chargeOn(ctx);
+                waitBank(ctx, 10);
+                ctx.waitTicks(20);
+                ctx.runOnClient(mc -> Mod.staticCall(CHARGE, "answersWentEarly", "test: answers sent early"));
+                ctx.waitTicks(7);
+                long b0 = cnum(ctx, "banked");
+                long u0 = cnum(ctx, "unbacked");
+                long shots0 = cnum(ctx, "shots");
+                long mark = LogTap.mark();
+                ctx.getInput().holdKey(o -> o.keyUp);
+                ctx.getInput().holdKey(o -> o.keySprint);
+                pressCharge(ctx);
+                for (int t = 0; t < 30 && cnum(ctx, "shots") == shots0; t++) {
+                    ctx.waitTicks(1);
+                }
+                long ran = cnum(ctx, "lastShotTicks");
+                long shots = cnum(ctx, "shots") - shots0;
+                releaseKeys(ctx);
+                ctx.waitTicks(45);
+                long want = b0 - u0;
+                boolean ok = u0 > 0 && want > 0 && shots == 1 && ran < b0 && ran >= want && ran <= want + 1
+                        && hasLog(mark, "covered tick(s) of");
+                rows.add(server, scenario, "uncovered shot", ok, String.format(Locale.ROOT,
+                        "bank %d with %d not backed: shot ran %d tick(s) (want %d, the covered part), shots %d", b0, u0, ran, want, shots));
+            } finally {
+                ctx.runOnClient(mc -> {
+                    Mod.setField(CHARGE, "hypixelForTest", null);
+                    Mod.set(CFG, "setChargeTicks", 20);
+                });
+                releaseKeys(ctx);
+                chargeOff(ctx);
+                tearDown(ctx, gate);
+            }
+            rows.finish(scenario, "1213-blink-hyp-uncovered");
         });
     }
 
