@@ -122,6 +122,18 @@ final class HxRemindMenu1213Cases {
         });
     }
 
+    /** Types a chat line and, as vanilla's chat does, closes the chat only if the command left it open. */
+    private static void chat(Session c, String line) {
+        c.ctx().runOnClient(mc -> {
+            net.minecraft.client.gui.screens.ChatScreen screen = new net.minecraft.client.gui.screens.ChatScreen("", false);
+            McCompat.setScreen(mc, screen);
+            screen.handleChatInput(line, true);
+            if (McCompat.screen(mc) == screen) {
+                McCompat.setScreen(mc, null);
+            }
+        });
+    }
+
     private static void shot(Session c, String what) {
         c.ctx().waitTicks(3);
         String name = c.name() + "-" + what;
@@ -136,7 +148,7 @@ final class HxRemindMenu1213Cases {
             Mod.staticCall(REM_F, "clear");
         });
         try (Settings off = new Settings(c).with(REM, "Enabled", false)) {
-            type(c, "/remind");
+            chat(c, "/remind");
             awaitCommand(c, "remind", 60);
             c.check(list(c).isEmpty(), "Reminders OFF kept a reminder");
             c.check(c.onClient(mc -> McCompat.screen(mc) == null), "Reminders OFF opened a screen");
@@ -145,7 +157,7 @@ final class HxRemindMenu1213Cases {
         Path file = c.onClient(mc -> (Path) Mod.field(REM, "LIST_PATH"));
         try (Settings set = new Settings(c).with(REM, "Enabled", true).with(REM, "Title", false).with(REM, "Sound", false)) {
             // Words typed after /remind only fill the form.
-            type(c, "/remind 30m check the forge");
+            chat(c, "/remind 30m check the forge");
             c.waitUntil("the Reminders menu", mc -> McCompat.screen(mc) != null
                     && McCompat.screen(mc).getClass().getSimpleName().equals("RemindersScreen"), 60);
             Screen s = menuScreen(c);
@@ -253,6 +265,10 @@ final class HxRemindMenu1213Cases {
             McCompat.setScreen(mc, null);
             Mod.staticCall(REM_F, "clear");
         });
+        // The in-game HUD layer draws this element on SkyBlock only.
+        sidebar(c, "template", "hub");
+        c.hx().tab(List.of("Area: Hub", "Profile: Test", ""), null, null);
+        c.waitUntil("on SkyBlock", mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isOnSkyblock"), 200);
         try (Settings set = new Settings(c).with(REM, "Enabled", true).with(REM, "Hud", true)
                 .with(REM, "HudShows", c.onClient(mc -> Mod.enumValue(REM + "$HudShows", "ALL")))) {
             c.ctx().runOnClient(mc -> {
