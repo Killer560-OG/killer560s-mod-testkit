@@ -27,6 +27,8 @@ import java.util.Map;
  *       counts the refused one, one click a tick, items back in the inventory.</li>
  *   <li>1117-menu-reclaim-same-{click,swap,use}: the same run with his own container click, hotbar swap or right click
  *       landing in the ticks of the automated clicks (SameTick); the harness fails any GrimAC flag.</li>
+ *   <li>1213-menu-reclaim-lore: items known only by Hypixel's "This item can be reclaimed" lore line; the inventory's
+ *       own first, then two on a page with room for one at a time, each put back into the page (reclaimall-1213).</li>
  * </ul>
  */
 final class AutoReclaim1117Cases {
@@ -41,6 +43,7 @@ final class AutoReclaim1117Cases {
     static void register(Session s) {
         MenuSuite.test(s, "1117-menu-reclaim-rules", AutoReclaim1117Cases::rules);
         MenuSuite.test(s, "1117-menu-reclaim-flow", c -> flow(c, null));
+        MenuSuite.test(s, "1213-menu-reclaim-lore", AutoReclaim1117Cases::lore);
         MenuSuite.test(s, "1122-menu-reclaim-boosters", AutoReclaim1117Cases::boosters);
         MenuSuite.test(s, "1122-menu-reclaim-boosters-rules", AutoReclaim1117Cases::boostersRules);
         MenuSuite.test(s, "1117-menu-reclaim-same-click", c -> flow(c, SameTick.Act.SCREEN_CLICK));
@@ -129,8 +132,16 @@ final class AutoReclaim1117Cases {
         return c.onClient(mc -> (String) Mod.staticCall(RULES, "reason", s));
     }
 
+    private static ItemStack reclaimLore(Item item) {
+        ItemStack s = st(item, "HYPERION", 0, "MYTHIC DUNGEON SWORD");
+        s.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(
+                List.of(net.minecraft.network.chat.Component.literal("\u00a7cThis item can be reclaimed! Use"))));
+        return s;
+    }
+
     static void rules(Session c) throws Exception {
         Object[][] rows = {
+                {reclaimLore(Items.IRON_SWORD), "Reclaimable"},
                 {st(Items.GOLDEN_APPLE, "A1", 1, "VERY SPECIAL ACCESSORY"), "Recombobulator"},
                 {st(Items.GOLDEN_APPLE, "A2", 1, "SPECIAL ACCESSORY"), "Recombobulator"},
                 {st(Items.GOLDEN_APPLE, "A3", 1, "a VERY SPECIAL ACCESSORY a"), "Recombobulator"},
@@ -158,7 +169,7 @@ final class AutoReclaim1117Cases {
             }
         }
         c.note(rows.length + " stacks judged, " + matched + " matched; wrong " + wrong);
-        c.check(matched == 9, "the rules matched " + matched + " stacks, want 9 (nothing was judged if 0)");
+        c.check(matched == 10, "the rules matched " + matched + " stacks, want 10 (nothing was judged if 0)");
         c.check(wrong.isEmpty(), "wrong answers: " + wrong);
     }
 
@@ -168,6 +179,98 @@ final class AutoReclaim1117Cases {
             + "lore=[{text:\"LEGENDARY SWORD\",italic:false}]]";
     private static final String BOOK = "minecraft:enchanted_book[custom_data={id:\"R_BOOK\",enchantments:{chance:3}},"
             + "lore=[{text:\"EPIC\",italic:false}]]";
+
+    private static String loreItem(String id) {
+        return "minecraft:iron_sword[custom_data={id:\"HYPERION\",uuid:\"" + id + "\"},lore=[{text:\"This item can be reclaimed! Use\",italic:false},"
+                + "{text:\"/reclaim to take back what's\",italic:false}]]";
+    }
+
+    /** reclaimall-1213: lore-line items, "pull what fits", and each pulled item back in the page it came from. */
+    static void lore(Session c) throws Exception {
+        MenuKit.reset(c);
+        InventoryCases.clearInv(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Pull And Reclaim does not exist");
+            return;
+        }
+        String key = c.onClient(mc -> (String) Mod.staticCall(Mod.storagePages(), "storageKeyForTitle",
+                "Ender Chest (1/9)"));
+        Object cache = c.onClient(mc -> Mod.staticCall("storageoverlay.StorageOverlayCache", "getInstance"));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "Enabled", true).set(CFG, "PullAndReclaim", true);
+            c.hx().give(0, loreItem("u-inv"));
+            for (int i = 1; i <= 33; i++) { // two free slots: only one of the page's two fits at a time
+                c.hx().give(i, "minecraft:dirt");
+            }
+            c.waitUntil("the filled inventory", mc -> mc.player.getInventory().getItem(33).is(Items.DIRT)
+                    && mc.player.getInventory().getItem(0).is(Items.IRON_SWORD), 80);
+            c.ctx().runOnClient(mc -> {
+                List<ItemStack> page = new ArrayList<>();
+                for (int i = 0; i < 45; i++) {
+                    ItemStack s = ItemStack.EMPTY;
+                    if (i == 3) {
+                        s = new ItemStack(Items.IRON_SWORD);
+                        s.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(
+                                List.of(net.minecraft.network.chat.Component.literal("This item can be reclaimed! Use"))));
+                    }
+                    page.add(s);
+                }
+                Mod.call(cache, "put", key, page);
+            });
+            c.hx().stub(null, "enderchest", "backpack", "accessories");
+            JsonObject menu = MenuKit.obj("{\"title\":\"Reclaim Menu\",\"rows\":6,\"reclaim\":true,"
+                    + "\"slots\":{\"49\":{\"item\":\"minecraft:barrier\",\"name\":\"Close\"}}}");
+            c.hx().call("menu.onCommand", "name", "reclaim", "menu", menu);
+            long since = c.hx().head();
+            c.ctx().runOnClient(mc -> mc.player.connection.sendCommand("autoreclaim"));
+            String glass = "minecraft:black_stained_glass_pane";
+            // What the page holds at each opening, as the server would after the run's own shift-clicks.
+            List<Map<Integer, String>> pages = List.of(Map.of(0, glass, 12, loreItem("u-a"), 13, loreItem("u-b")),
+                    Map.of(0, glass, 13, loreItem("u-b")), Map.of(0, glass, 9, loreItem("u-a"), 13, loreItem("u-b")),
+                    Map.of(0, glass, 9, loreItem("u-a")));
+            int opens = 0;
+            boolean ended = false;
+            java.util.Set<Integer> backAt = new java.util.HashSet<>(); // openings in which a sword landed back in the page
+            for (int i = 0; i < 1600 && !ended; i++) {
+                c.ctx().waitTicks(1);
+                long asked = c.hx().commands(since).stream().filter(cmd -> cmd.startsWith("enderchest 1")).count();
+                if (asked > opens && opens < pages.size()) {
+                    c.hx().menu("Ender Chest (1/9)", 6, pages.get(opens++), "storage");
+                }
+                int slot = opens == 2 ? 9 : opens == 4 ? 10 : -1;
+                if (slot >= 0 && c.onClient(mc -> mc.player.containerMenu.slots.size() > 54
+                        && mc.player.containerMenu.getSlot(slot).getItem().is(Items.IRON_SWORD))) {
+                    backAt.add(opens);
+                }
+                ended = i > 5 && !(Boolean) c.onClient(mc -> Mod.staticCall(MENU, "isRunning"));
+            }
+            c.ctx().waitTicks(5);
+            int[] counts = c.onClient(mc -> (int[]) Mod.staticCall(MENU, "counts"));
+            List<String> cmds = c.hx().commands(since);
+            int swords = c.onClient(mc -> {
+                int n = 0;
+                for (int i = 0; i < 36; i++) {
+                    n += mc.player.getInventory().getItem(i).is(Items.IRON_SWORD) ? 1 : 0;
+                }
+                return n;
+            });
+            c.note("counts [pulled, reclaimed, refused] " + java.util.Arrays.toString(counts) + "; commands " + cmds
+                    + "; put back in openings " + backAt + "; swords in inventory " + swords + "; chat " + chat(c));
+            c.check(ended, "the run never ended");
+            c.check(java.util.Arrays.equals(counts, new int[]{2, 3, 0}),
+                    "want pulled 2, reclaimed 3, refused 0; got " + java.util.Arrays.toString(counts));
+            c.check(count(c, "reclaim.claim", null, null) == 3, "the server saw " + count(c, "reclaim.claim", null, null) + " claims");
+            c.check(cmds.stream().filter(cmd -> cmd.startsWith("enderchest 1")).count() == 4, "want the page opened 4 times: " + cmds);
+            c.check(backAt.size() == 2, "each pulled item should land back in the page: " + backAt);
+            c.check(swords == 1, "only the inventory's own sword should stay, found " + swords);
+            c.check(MenuKit.maxPerTick(MenuKit.clicksPerTick(c)) <= 1, "more than one click in a tick: " + MenuKit.cadence(c));
+        } finally {
+            c.hx().call("menu.onCommand", "name", "reclaim", "menu", null);
+            c.ctx().runOnClient(mc -> Mod.call(cache, "put", key, new ArrayList<ItemStack>()));
+            MenuKit.reset(c);
+            InventoryCases.clearInv(c);
+        }
+    }
 
     private static List<String> chat(Session c) {
         return c.onClient(mc -> {
@@ -230,13 +333,19 @@ final class AutoReclaim1117Cases {
                 mc.player.connection.sendCommand("autoreclaim");
             });
             boolean opened = false;
+            int opens = 0;
+            boolean putBack = false;
             boolean ended = false;
             for (int i = 0; i < 1200 && !ended; i++) {
                 c.ctx().waitTicks(1);
-                if (!opened && c.hx().commands(since).stream().anyMatch(cmd -> cmd.startsWith("enderchest 1"))) {
-                    c.hx().menu("Ender Chest (1/9)", 6, Map.of(0, "minecraft:black_stained_glass_pane", 12, BOOK), "storage");
+                if (c.hx().commands(since).stream().filter(cmd -> cmd.startsWith("enderchest 1")).count() > opens) {
+                    // The second opening is the put-back: the server's page no longer holds the book.
+                    c.hx().menu("Ender Chest (1/9)", 6, opens++ == 0 ? Map.of(0, "minecraft:black_stained_glass_pane", 12, BOOK)
+                            : Map.of(0, "minecraft:black_stained_glass_pane"), "storage");
                     opened = true;
                 }
+                putBack |= opens == 2 && c.onClient(mc -> mc.player.containerMenu.slots.size() > 54
+                        && mc.player.containerMenu.getSlot(9).getItem().is(Items.ENCHANTED_BOOK));
                 ended = i > 5 && !(Boolean) c.onClient(mc -> Mod.staticCall(MENU, "isRunning"));
             }
             c.ctx().waitTicks(5);
@@ -272,7 +381,8 @@ final class AutoReclaim1117Cases {
                 }
                 return n;
             });
-            c.check(strict ? back == 3 : back >= 3, "the three reclaim items should be back in the inventory, found " + back);
+            c.check(!strict || putBack, "the pulled book never went back into the Ender Chest page");
+            c.check(strict ? back == 2 : back >= 2, "the two inventory reclaim items should be in the inventory, the book in its page; found " + back);
             if (tick != null) {
                 SameTick.judge(c, tick, "reclaim " + act, SameTick.Expect.SHARE);
                 tick = null;
