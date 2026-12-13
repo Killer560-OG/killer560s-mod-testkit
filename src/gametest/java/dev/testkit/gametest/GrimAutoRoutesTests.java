@@ -297,6 +297,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             // iw-campaign-1027: Inventory Walk on while a route sprints him and he clicks in his inventory, then closes it.
             s.test("62-argrim-1027-invwalk", GrimAutoRoutesTests::caseInvWalk);
+            s.test("62-argrim-1213-invwalk-ew", GrimAutoRoutesTests::caseInvWalkEw);
             // iwcause-1102: a chest window that opens and closes while an await:1 etherwarp holds the sneak, Inventory Walk
             // (Stop To Click) holding the close - the warp's use must not flush it with the sneak down (MultiActionsD).
             for (int k = 1; k <= Integer.getInteger("testkit.iwRepeat", 1); k++) {
@@ -1329,6 +1330,57 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     // ============================================================================================ cases
+
+    /** An etherwarp node fires under his own inventory (Inventory Walk on), with his click in the tick of its use. */
+    private static void caseInvWalkEw(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+            return;
+        }
+        resetRoutes(ctx);
+        arena(ctx, false);
+        String iwCfg = "com.killer560.hub.invwalk.InventoryWalkConfig";
+        tpRel(ctx, 6.5, 6.5, relYawTo(6, 6, 14, 6), pitchTo(6, 6, 14, 6));
+        ctx.runOnClient(mc -> {
+            dev.testkit.gametest.mod.Mod.set(iwCfg, "setEnabled", true);
+            dev.testkit.gametest.mod.Mod.set(iwCfg, "setStopToClick", true);
+            dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+        });
+        SameTick st = null;
+        try {
+            startSampling(ctx);
+            st = ctx.computeOnClient(mc -> {
+                SameTick s = SameTick.start(SameTick.Act.CLICK, 1,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8);
+                s.allow(1);
+                return s;
+            });
+            cmd(ctx, "/ar add ew start");
+            Vec3 landed = waitLanded(ctx, 14, 6, 60);
+            ctx.waitTicks(20);
+            List<Sample> s = stopSampling(ctx);
+            List<JsonObject> cl = c.events("container.click");
+            long moving = cl.stream().filter(GrimAutoRoutesTests::serverHadHimMoving).count();
+            boolean open = ctx.computeOnClient(mc -> dev.testkit.compat.McCompat.screen(mc)
+                    instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen);
+            c.note("invwalk ew: landed " + landed + ", " + useTicks(s).size() + " use(s), " + cl.size() + " click(s) (" + moving
+                    + " moving), inventory open " + open + "; " + st.report());
+            check(landed != null && open, "the etherwarp node did not fire under his inventory; he is at " + relPos(ctx));
+            check(useTicks(s).size() == 1 && st.done() == 1, "uses " + useTicks(s).size() + ", his clicks " + st.done());
+            check(cl.size() == 1 && moving == 0, "his click did not reach the server once, standing: " + cl.size());
+            noteFlags(c, s);
+            check(c.scenario().flags().isEmpty(), "GrimAC flagged");
+        } finally {
+            SameTick done = st;
+            ctx.runOnClient(mc -> {
+                if (done != null) {
+                    done.close();
+                }
+                dev.testkit.compat.McCompat.setScreen(mc, null);
+                dev.testkit.gametest.mod.Mod.set(iwCfg, "setEnabled", false);
+            });
+        }
+    }
 
     /** /ar add ew start fires on add: one use, a server-made etherwarp, landing on (14,6). */
     private static void caseEwAdd(Session c) {
@@ -2990,10 +3042,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             + "moving); inventory 19=%s 20=%s", runningInScreen, runningAtClose, opened.z - from.z,
                     atClose.z - opened.z, after.z - from.z, cl.size(), movingClicks, cc.size(), movingCloses, inv19, inv20));
             printTrace("invwalk", s);
-            // A route stops when a screen it did not open comes up (RouteExecutor: "a screen opened"; only a route chest's
-            // window keeps it running), so here Inventory Walk is his own walking, not the route's.
+            // With Inventory Walk on the route keeps running under his own inventory, yielding one still tick per click.
             check(opened.z - from.z > 1.0, "the route never moved him before the screen - the case proves nothing");
-            check(!runningInScreen, "the route kept running under his inventory (it stops on a screen it did not open)");
+            check(runningInScreen && atClose.z - opened.z > 1.0, "the route did not carry on under his inventory: running "
+                    + runningInScreen + ", moved " + (atClose.z - opened.z));
             // Inventory Walk closes container 0 after each batch of clicks it flushes (invwalkclean-1109: own-inventory clicks, then
             // a close, while the screen stays open client-side), so one close per batch plus his own: at least one, never more than
             // a close per click (argrimiw-1110; the old 1-close expectation was from when clicks waited for his real close).
