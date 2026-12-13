@@ -236,13 +236,13 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
             ctx.runOnClient(mc -> {
                 int n = 0;
                 double minY = Double.MAX_VALUE;
-                boolean bad = false;
+                boolean notGlass = false;
                 for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
                     if (e instanceof net.minecraft.world.entity.item.FallingBlockEntity f
                             && Math.abs(f.getX() - (dBase.getX() + 0.5)) < 2.6 && Math.abs(f.getZ() - (dBase.getZ() + 0.5)) < 2.6) {
                         n++;
                         minY = Math.min(minY, f.getY());
-                        bad |= !f.getBlockState().is(Blocks.GLASS);
+                        notGlass |= !f.getBlockState().is(Blocks.GLASS);
                         if (f.getVehicle() instanceof net.minecraft.world.entity.ambient.Bat) {
                             fall[2]++;
                         }
@@ -256,7 +256,7 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
                     topY[1] = minY;
                 }
                 fall[0] = Math.max(fall[0], n);
-                fall[1] += bad ? 1 : 0;
+                fall[1] += notGlass ? 1 : 0;
             });
             ctx.waitTicks(1);
         }
