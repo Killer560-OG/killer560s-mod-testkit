@@ -10,6 +10,7 @@ import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -22,8 +23,8 @@ import java.util.Locale;
  *   <li>1202-same-blazechest-use / -swap / -click / -attack / -tp: his right click, scroll 4-5, container click on the chest
  *       window, left click on an entity, teleport accept, in every tick. A server tick must carry the close AND his packet
  *       (tp: his accept reached the wire).</li>
- *   <li>1202-same-blazechest-twice: a second Blaze chest click in the very client tick the close goes out: both on the wire in
- *       that tick, and the second window is closed too.</li>
+ *   <li>1202-same-blazechest-twice: a second Blaze chest click from the very tick the close goes out (the action gate
+ *       holds it a tick): it goes out after the close and its window is shut too.</li>
  *   <li>1202-blazechest-his-window: a chest window he opens himself a second after the click is never closed by the mod.</li>
  * </ul>
  * Each ends with the etherwarp from the spot: it must be sent and land on its block (the symptom: "the sneak never reached
@@ -83,6 +84,7 @@ final class HxBlazeChest1202Cases {
         Identifier early = Identifier.parse("testkit:blazechest_early");
         ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(early, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
         ClientTickEvents.START_CLIENT_TICK.register(early, mc -> {
+            tickNo++;
             if (!driving || mc.player == null) {
                 return;
             }
@@ -102,7 +104,6 @@ final class HxBlazeChest1202Cases {
             }
         });
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
-            tickNo++;
             if (driving && mc.player != null) {
                 if (pendingClick && hisAfter == 0) {
                     hisAfter = -2;
@@ -118,7 +119,6 @@ final class HxBlazeChest1202Cases {
                     tpLeft--; // from the tick the click went out, one a tick: his teleport accept lands in the close's tick
                     tpSession.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
-                boolean open = windowOpen(mc);
                 Mod.staticCall(BLAZE, "closeTickForTest");
                 if (hisDelay == 0) {
                     hisClick(mc);
@@ -126,9 +126,8 @@ final class HxBlazeChest1202Cases {
                 if (hisDelay > 0) {
                     hisDelay--;
                 }
-                if (again && open && !windowOpen(mc)) {
-                    again = false; // the second Blaze chest click, in the tick the close just went out
-                    Mod.staticCall(BLAZE, "secretClickForTest", chestPos);
+                if (again && sawOpen && !windowOpen(mc)) { // closed this tick: the second Blaze chest click, retried while the gate holds it
+                    again = !Boolean.TRUE.equals(Mod.staticCall(BLAZE, "secretClickForTest", chestPos));
                 }
             }
         });
@@ -162,19 +161,13 @@ final class HxBlazeChest1202Cases {
         });
     }
 
-    private static boolean sameWireTick() {
+    /** Two chest clicks and two closes on the wire, the second click no earlier than the first close. */
+    private static boolean secondClickAndClose() {
         synchronized (WIRE) {
-            for (int[] a : WIRE) {
-                if (a[0] == 1) {
-                    for (int[] b : WIRE) {
-                        if (b[0] == 2 && b[1] == a[1]) {
-                            return true;
-                        }
-                    }
-                }
-            }
+            List<Integer> clicks = WIRE.stream().filter(w -> w[0] == 2).map(w -> w[1]).toList();
+            List<Integer> closes = WIRE.stream().filter(w -> w[0] == 1).map(w -> w[1]).toList();
+            return clicks.size() == 2 && closes.size() == 2 && clicks.get(1) >= closes.get(0);
         }
-        return false;
     }
 
     private static void setup(Session c, boolean sticks) {
@@ -286,7 +279,7 @@ final class HxBlazeChest1202Cases {
                 c.ctx().waitTicks(20); // the lid shuts before the next click
             }
             if (twice) {
-                c.check(sameWireTick(), "the second chest click and the close never shared a client tick on the wire");
+                c.check(secondClickAndClose(), "the second chest click did not go out after the first close, or its window was not shut");
             }
             if (st != null) {
                 boolean atk = act == SameTick.Act.ATTACK;
