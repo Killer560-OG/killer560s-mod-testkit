@@ -61,6 +61,7 @@
     "gui.tab.LeapCounterTab": "New > Leap Counter",
     "gui.tab.LiveMapTab": "New > Dungeon Map",
     "gui.tab.LoadoutKeybindsTab": "New > Loadout Keybinds",
+    "gui.tab.MaxorAggroSphereTab": "New > Maxor Aggro Sphere",
     "gui.tab.MaxorTab": "New > Maxor's Crystals",
     "gui.tab.MobEspTab": "New > Dungeon Mob Highlight",
     "gui.tab.ModChatTab": "New > Mod Chat",
@@ -248,7 +249,6 @@
       "start autopilot": "Cheat build: Dungeon Autopilot - Auto Secret, Auto Clear and Auto Puzzles under one planner. Each step it re-reads the map and score and picks the next route, clear, puzzle or door. Any movement key takes over; a server correction only warns you.",
       "autopilot hud": "A status line: the mode, what it is doing, the score estimate and why it chose it.",
       "autopilot key": "Starts or stops Dungeon Autopilot (Esc clears it). Works only in a dungeon, outside the boss.",
-      "blood first": "First clear the Blood Rush Split path and open its doors (wither doors with a key, then the blood door), then the rest of the floor by the Run Mode. Without the key it does the rest meanwhile.",
       "chat feedback": "Chat lines for each room Auto Secret goes to or skips. Stops and server corrections are always said.",
       "do puzzles": "Treat puzzles like rooms: go to one and let its Auto Puzzles auto do it. Only puzzles whose auto is switched on.",
       "dungeon autopilot": "",
@@ -604,14 +604,15 @@
     "Loadout Keybinds": {
       "loadout keybinds": "Lets keys click loadout slots and change pages on the Loadout screen."
     },
-    "Maxor's Crystals": {
-      "active crystal counter": "Shows how many of the five crystals are currently active.",
+    "Maxor Aggro Sphere": {
       "aggro color": "Color of the Aggro Sphere while someone else is closest to Maxor.",
       "aggro color (you closest)": "Color of the Aggro Sphere while you are the closest, when it shows your margin to the 2nd closest.",
       "aggro match theme": "Colors the Aggro Sphere with the menu theme's accent. Turn off to use your own color.",
       "aggro sphere": "In Phase 1, a see-through sphere around Maxor out to the closest player: step inside it and you take his aggro. While you are the closest it reaches the 2nd closest, your margin.",
-      "aggro sphere (p1)": "",
-      "aggro through walls": "Draws the Aggro Sphere through walls instead of hiding it behind them.",
+      "aggro through walls": "Draws the Aggro Sphere through walls instead of hiding it behind them."
+    },
+    "Maxor's Crystals": {
+      "active crystal counter": "Shows how many of the five crystals are currently active.",
       "crystal highlight": "",
       "crystal timers (p1)": "",
       "filled boxes": "Also fills the crystal boxes instead of drawing only the outline.",

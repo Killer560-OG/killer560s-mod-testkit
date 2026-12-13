@@ -303,7 +303,7 @@ public class SimSavedRunTests implements FabricClientGameTest {
     }
 
     /** The floor's map as Run Summary stores it: its own snapshot when the jar has one, else built the old way. */
-    private static Object snapshot(Minecraft mc) {
+    static Object snapshot(Minecraft mc) {
         Object layout = ModUnderTest.staticCall(LAYOUT, "current");
         try {
             Class<?> feature = Class.forName("com.killer560.hub.runsummary.RunSummaryFeature");
@@ -366,6 +366,11 @@ public class SimSavedRunTests implements FabricClientGameTest {
 
     /** A run record over {@code snapshot}, with a two-player party, built by component name for any jar. */
     private static Object makeRun(Object snapshot) {
+        return makeRun(snapshot, "F7");
+    }
+
+    /** {@code floor} "M7" makes a Master Mode run. */
+    static Object makeRun(Object snapshot, String floor) {
         try {
             Class<?> memberClass = Class.forName(RECORD + "$PartyMember");
             Map<String, Object> one = new LinkedHashMap<>();
@@ -393,8 +398,8 @@ public class SimSavedRunTests implements FabricClientGameTest {
             Map<String, Object> run = new LinkedHashMap<>();
             run.put("startedAtMs", now - 192_000L);
             run.put("endedAtMs", now);
-            run.put("floor", "F7");
-            run.put("masterMode", false);
+            run.put("floor", floor);
+            run.put("masterMode", floor.startsWith("M"));
             run.put("totalMs", 192_000L);
             run.put("hypixelTime", "3m 12s");
             run.put("secretsFound", 26);

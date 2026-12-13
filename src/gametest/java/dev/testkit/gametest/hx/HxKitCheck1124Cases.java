@@ -27,6 +27,9 @@ final class HxKitCheck1124Cases {
 
     static void register(Session s) {
         s.test("1124-kitcheck", HxKitCheck1124Cases::kitCheck);
+        s.test("1208-kitcheck-late-data", HxKitCheck1124Cases::lateData);
+        s.test("1208-kitcheck-class-warn", HxKitCheck1124Cases::classWarn);
+        s.test("1210-kitcheck-dupclass-only", HxKitCheck1124Cases::dupOnly);
     }
 
     private static int checks(Session c) {
@@ -47,6 +50,8 @@ final class HxKitCheck1124Cases {
 
     /** One countdown line through the real chat path; waits for the check (or, when {@code expect} is false, for nothing). */
     private static void countdown(Session c, int secs, boolean expect, String what) {
+        // ChatObserver drops an identical line seen within 250 ms, so two runs back to back need a gap.
+        c.ctx().waitTicks(8);
         int base = checks(c);
         c.onClient(mc -> {
             Mod.staticCall(F, "resetForTest");
@@ -62,7 +67,7 @@ final class HxKitCheck1124Cases {
     }
 
     private static void kitCheck(Session c) {
-        try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "MinFloor", 7).with(CFG, "Leaps", 4)
+        try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "Leaps", 4)
                 .with(CFG, "Boom", 2).with(CFG, "Decoys", 0).with(CFG, "Arrows", 0).with(CFG, "GodPotion", true)
                 .with(CFG, "Cookie", false)) {
             HxKit.dungeon(c);
@@ -87,7 +92,8 @@ final class HxKitCheck1124Cases {
             c.check(checks(c) == base, "the same countdown checked twice (" + checks(c) + " vs " + base + ")");
             // A footer that has not loaded never reports a God Potion.
             kit(c, 4, 2, "");
-            countdown(c, 5, true, "the empty-footer check");
+            countdown(c, 5, false, "the empty-footer first line (waits for the footer)");
+            countdown(c, 1, true, "the empty-footer last line");
             c.check(report(c) == null, "an empty footer reported '" + report(c) + "'");
             // A Booster Cookie that is not active.
             try (Settings cookie = new Settings(c).with(CFG, "Cookie", true)) {
@@ -102,6 +108,204 @@ final class HxKitCheck1124Cases {
             // Outside a dungeon nothing runs.
             HxKit.hub(c);
             countdown(c, 5, false, "the hub countdown");
+        }
+    }
+
+    /** The switch is on at the first run and the floor is unknown at the first lines: no silent skip, one warning once it is known. */
+    private static void lateData(Session c) {
+        try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "Leaps", 4).with(CFG, "Boom", 0)
+                .with(CFG, "Decoys", 0).with(CFG, "Arrows", 0).with(CFG, "GodPotion", false).with(CFG, "Cookie", false)) {
+            HxKit.hub(c);
+            countdown(c, 5, false, "a countdown line with no floor yet");
+            HxKit.dungeon(c);
+            kit(c, 2, 0, NO_GOD);
+            int base = checks(c);
+            c.onClient(mc -> {
+                mc.player.sendSystemMessage(Component.literal("Starting in 4 seconds."));
+                return null;
+            });
+            c.waitUntil("the check once the floor is known", mc -> (Integer) Mod.staticCall(F, "checks") == base + 1, 20);
+            String r = report(c);
+            c.check(r != null && r.contains("Spirit Leap 2/4"), "late-floor report was '" + r + "'");
+            c.onClient(mc -> {
+                mc.player.sendSystemMessage(Component.literal("Starting in 3 seconds."));
+                mc.player.sendSystemMessage(Component.literal("Starting in 1 second."));
+                return null;
+            });
+            c.ctx().waitTicks(15);
+            c.check(checks(c) == base + 1, "the same countdown checked twice (" + checks(c) + " vs " + (base + 1) + ")");
+            // Floor still unknown through the whole countdown: the last line checks anyway.
+            HxKit.hub(c);
+            int base2 = checks(c);
+            c.onClient(mc -> {
+                Mod.staticCall(F, "resetForTest");
+                mc.player.sendSystemMessage(Component.literal("Starting in 1 second."));
+                return null;
+            });
+            c.waitUntil("the last-line check with no floor", mc -> (Integer) Mod.staticCall(F, "checks") == base2 + 1, 20);
+        }
+    }
+
+    private static void party(Session c, String a, String b) {
+        HxKit.sidebar(c, "template", "dungeon", "floor", "F7");
+        HxKit.tab(c, "template", "dungeon", "players", List.of(HxKit.player("HxMateA", a, "[MVP+]"),
+                HxKit.player("HxMateB", b, null), HxKit.player(HxKit.self(c), "Archer", null)));
+        c.waitUntil("in F7", mc -> "F7".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
+        c.waitUntil("the tab classes " + a + "/" + b, mc -> {
+            String ca = String.valueOf(Mod.staticCall("leapmenu.PartyTracker", "classOf", "HxMateA"));
+            String cb = String.valueOf(Mod.staticCall("leapmenu.PartyTracker", "classOf", "HxMateB"));
+            return ca.equalsIgnoreCase(a.startsWith("Bers") ? "BERSERKER" : a) && cb.equalsIgnoreCase(b.startsWith("Bers") ? "BERSERKER" : b);
+        }, 100);
+        c.ctx().waitTicks(5);
+    }
+
+    private static String notes(Session c) {
+        return c.onClient(mc -> (String) Mod.staticCall(F, "lastNotes"));
+    }
+
+    private static int sounds(Session c) {
+        return c.onClient(mc -> (Integer) Mod.staticCall("dungeonalerts.DungeonAlertsFeature", "soundsPlayed"));
+    }
+
+    private static long partyLines(Session c) {
+        return c.commands().stream().filter(s -> s.startsWith("pc Duplicate class - Mage: HxMateA and HxMateB")).count();
+    }
+
+    private static void forget(Session c) {
+        c.onClient(mc -> {
+            Mod.staticCall(F, "resetPartyForTest");
+            return null;
+        });
+    }
+
+    /**
+     * The one duplicate class warning: it runs with Kit Check off, warns once (a pling, a party line only when asked),
+     * and a duplicate class switch saved ON by the old Dungeon Alerts copy comes across once.
+     */
+    private static void dupOnly(Session c) {
+        try (Settings set = new Settings(c).with(CFG, "Enabled", false).with(CFG, "ClassChange", true)
+                .with(CFG, "DupeClass", true).with(CFG, "DupeSound", true).with(CFG, "DupeParty", false)) {
+            forget(c);
+            party(c, "Mage", "Mage");
+            int p0 = sounds(c);
+            countdown(c, 1, true, "the duplicate check with Kit Check off");
+            String n = notes(c);
+            c.check(n != null && n.equals("Mage is a duplicate: HxMateA and HxMateB"), "notes were '" + n + "'");
+            c.check(report(c) == null, "kit items were checked with Kit Check off: '" + report(c) + "'");
+            c.ctx().waitTicks(40);
+            c.check(sounds(c) == p0 + 1, "expected one pling, got " + (sounds(c) - p0));
+            c.check(partyLines(c) == 0, "the party line went with its switch OFF: " + c.commands());
+            try (Settings loud = new Settings(c).with(CFG, "DupeSound", false).with(CFG, "DupeParty", true)) {
+                forget(c);
+                int p1 = sounds(c);
+                countdown(c, 1, true, "the party-line check");
+                c.ctx().waitTicks(40);
+                c.check(partyLines(c) == 1, "expected one party line, sent " + c.commands());
+                c.check(sounds(c) == p1, "a pling played with Duplicate Class Sound OFF");
+            }
+            try (Settings off = new Settings(c).with(CFG, "DupeClass", false)) {
+                forget(c);
+                countdown(c, 1, false, "both switches off");
+            }
+        }
+        migration(c);
+    }
+
+    private static void migration(Session c) {
+        c.onClient(mc -> {
+            java.nio.file.Path kit = (java.nio.file.Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-kitcheck.json");
+            java.nio.file.Path alerts = (java.nio.file.Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-dungeonalerts.json");
+            try {
+                byte[] kitWas = java.nio.file.Files.exists(kit) ? java.nio.file.Files.readAllBytes(kit) : null;
+                byte[] alertsWas = java.nio.file.Files.exists(alerts) ? java.nio.file.Files.readAllBytes(alerts) : null;
+                try {
+                    java.nio.file.Files.createDirectories(kit.getParent());
+                    java.nio.file.Files.createDirectories(alerts.getParent());
+                    java.nio.file.Files.writeString(alerts,
+                            "{\"duplicateClassAlert\":true,\"duplicateClassParty\":true,\"duplicateClassSound\":false}");
+                    java.nio.file.Files.writeString(kit, "{\"enabled\":false,\"dupeClass\":false}");
+                    expect(c, "old alert ON", true, false, true);
+                    // Turned off afterwards, it stays off although the old key is still in the other file.
+                    Object cfg = Mod.cfg(CFG);
+                    Mod.call(cfg, "setDupeClass", false);
+                    Mod.call(cfg, "save");
+                    expect(c, "turned off after the move", false, false, true);
+                    // ON in Kit Check only, the old alert off: stays ON, no party line appears.
+                    java.nio.file.Files.writeString(alerts, "{\"duplicateClassAlert\":false,\"duplicateClassParty\":true}");
+                    java.nio.file.Files.writeString(kit, "{\"dupeClass\":true}");
+                    expect(c, "Kit Check switch ON only", true, true, false);
+                } finally {
+                    restore(kit, kitWas);
+                    restore(alerts, alertsWas);
+                    Mod.staticCall(CFG, "load");
+                }
+            } catch (java.io.IOException e) {
+                throw new AssertionError(e);
+            }
+            return null;
+        });
+    }
+
+    private static void expect(Session c, String what, boolean on, boolean sound, boolean partyLine) {
+        Mod.staticCall(CFG, "load");
+        Object cfg = Mod.cfg(CFG);
+        c.check(Boolean.valueOf(on).equals(Mod.call(cfg, "isDupeClass")), what + ": Warn On Duplicate Class is not " + on);
+        c.check(Boolean.valueOf(sound).equals(Mod.call(cfg, "isDupeSound")), what + ": the sound is not " + sound);
+        c.check(Boolean.valueOf(partyLine).equals(Mod.call(cfg, "isDupeParty")), what + ": the party message is not " + partyLine);
+    }
+
+    private static void restore(java.nio.file.Path p, byte[] was) throws java.io.IOException {
+        if (was == null) {
+            java.nio.file.Files.deleteIfExists(p);
+        } else {
+            java.nio.file.Files.write(p, was);
+        }
+    }
+
+    /** A two-run sequence: a duplicate warns once and not again for the same players, a class change is named, a new duplicate warns, a custom Leap Order says nothing. */
+    private static void classWarn(Session c) {
+        try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "Leaps", 0).with(CFG, "Boom", 0)
+                .with(CFG, "Decoys", 0).with(CFG, "Arrows", 0).with(CFG, "GodPotion", false).with(CFG, "Cookie", false)
+                .with(CFG, "ClassChange", true).with(CFG, "DupeClass", true)) {
+            c.onClient(mc -> {
+                Mod.staticCall(F, "resetPartyForTest");
+                return null;
+            });
+            party(c, "Mage", "Mage");
+            countdown(c, 1, true, "run 1");
+            String n = notes(c);
+            c.check(n != null && n.contains("Mage is a duplicate: HxMateA and HxMateB") && !n.contains("changed"), "run 1 notes were '" + n + "'");
+            party(c, "Mage", "Mage");
+            countdown(c, 1, true, "run 2 (same duplicate)");
+            c.check(notes(c) == null, "the same duplicate warned again: '" + notes(c) + "'");
+            party(c, "Healer", "Mage");
+            countdown(c, 1, true, "run 3 (class change)");
+            n = notes(c);
+            c.check(n != null && n.contains("HxMateA changed class: Mage -> Healer") && !n.contains("duplicate"), "run 3 notes were '" + n + "'");
+            party(c, "Mage", "Mage");
+            countdown(c, 1, true, "run 4 (a new duplicate)");
+            n = notes(c);
+            c.check(n != null && n.contains("HxMateA changed class: Healer -> Mage") && n.contains("Mage is a duplicate"), "run 4 notes were '" + n + "'");
+            // A custom Leap Order: duplicates are expected, nothing is said; a class change still is.
+            c.onClient(mc -> {
+                Mod.call(Mod.staticCall("leapmenu.LeapMenuConfig", "getInstance"), "setDefaultOrder", Mod.enumValue("leapmenu.LeapOrderMode", "CLASS_AZ"));
+                Mod.staticCall(F, "resetPartyForTest");
+                return null;
+            });
+            try {
+                party(c, "Berserk", "Berserk");
+                countdown(c, 1, true, "run 5 (custom order, duplicate)");
+                c.check(notes(c) == null, "a duplicate was reported under a custom Leap Order: '" + notes(c) + "'");
+                party(c, "Healer", "Berserk");
+                countdown(c, 1, true, "run 6 (custom order, class change)");
+                n = notes(c);
+                c.check(n != null && n.contains("HxMateA changed class: Berserker -> Healer"), "run 6 notes were '" + n + "'");
+            } finally {
+                c.onClient(mc -> {
+                    Mod.call(Mod.staticCall("leapmenu.LeapMenuConfig", "getInstance"), "setDefaultOrder", Mod.enumValue("leapmenu.LeapOrderMode", "ODIN"));
+                    return null;
+                });
+            }
         }
     }
 }

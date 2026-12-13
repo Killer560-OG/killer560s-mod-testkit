@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import static dev.testkit.gametest.SimKit.copyDir;
 
 /**
  * Build every floor size for real and land in it.
@@ -257,27 +258,4 @@ public class SimFloorSizeTests implements FabricClientGameTest {
         ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
     }
 
-    private static int copyDir(String from, String into, String suffix) {
-        try {
-            Path source = Path.of(from);
-            if (!Files.isDirectory(source)) {
-                return 0;
-            }
-            Path target = ModUnderTest.modConfig(into);
-            Files.createDirectories(target);
-            int n = 0;
-            try (var s = Files.list(source)) {
-                for (Path f : s.toList()) {
-                    if (Files.isRegularFile(f) && f.toString().endsWith(suffix)) {
-                        Files.copy(f, target.resolve(f.getFileName()),
-                                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                        n++;
-                    }
-                }
-            }
-            return n;
-        } catch (Exception e) {
-            return 0;
-        }
-    }
 }

@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import static dev.testkit.gametest.SimKit.creativeFlying;
 
 /**
  * 1996-sim-key-door (mod dungeonmap-1103, commit 43f7cb865): killer560, 2026-11-03: "the wither door highlight once i have a key
@@ -111,7 +112,7 @@ public class SimKeyDoorTests implements FabricClientGameTest {
             ModUnderTest.set(cfg, "setCustomFillColor", false);
             ModUnderTest.set(cfg, "setWitherReadyColor", GREEN);
             ModUnderTest.set(cfg, "setWitherLockedColor", RED);
-            ModUnderTest.set(cfg, "setRenderDistance", 256);
+            try { ModUnderTest.set(cfg, "setRenderDistance", 256); } catch (Throwable removed) { /* slider removed */ }
         });
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class},
                 new Object[]{"gametest"}));
@@ -409,23 +410,6 @@ public class SimKeyDoorTests implements FabricClientGameTest {
     }
 
     // ------------------------------------------------------------------------------------------------- acting
-
-    private static void creativeFlying(ClientGameTestContext ctx) {
-        ctx.runOnClient(mc -> {
-            var server = mc.getSingleplayerServer();
-            var uuid = mc.player.getUUID();
-            server.execute(() -> {
-                ServerPlayer sp = server.getPlayerList().getPlayer(uuid);
-                if (sp != null) {
-                    sp.setGameMode(GameType.CREATIVE);
-                    sp.getAbilities().mayfly = true;
-                    sp.getAbilities().flying = true;
-                    sp.onUpdateAbilities();
-                }
-            });
-        });
-        ctx.waitFor(mc -> mc.player.getAbilities().flying, 200);
-    }
 
     static void place(ClientGameTestContext ctx, double[] at) {
         ctx.runOnClient(mc -> {

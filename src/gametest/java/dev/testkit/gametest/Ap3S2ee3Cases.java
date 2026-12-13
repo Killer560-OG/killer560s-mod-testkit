@@ -13,6 +13,7 @@ import static dev.testkit.gametest.Ap3RuntimeTests.contains;
 import static dev.testkit.gametest.Ap3RuntimeTests.onClient;
 import static dev.testkit.gametest.Ap3RuntimeTests.set;
 import static dev.testkit.gametest.Ap3RuntimeTests.setChain;
+import static dev.testkit.gametest.SimKit.logSince;
 
 /**
  * mod ap3-s2ee3-1027 - killer560, 2026-10-27 on main 3011406a: "my s2 to ee3 ap3 is working now but for some reason the
@@ -160,16 +161,6 @@ final class Ap3S2ee3Cases {
             }
         }
         return new Watch(seen, minY, last, closest, after < 0 ? -1 : t);
-    }
-
-    private static List<String> logSince(long mark, String needle) {
-        List<String> out = new ArrayList<>();
-        for (String l : LogTap.since(mark)) {
-            if (l.contains(needle)) {
-                out.add(l);
-            }
-        }
-        return out;
     }
 
     private static void judge(Session c, String what, Watch w, long mark) {

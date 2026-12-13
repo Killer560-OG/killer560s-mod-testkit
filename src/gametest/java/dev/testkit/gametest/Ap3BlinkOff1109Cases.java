@@ -12,6 +12,7 @@ import static dev.testkit.gametest.Ap3RuntimeTests.LANE_X0;
 import static dev.testkit.gametest.Ap3RuntimeTests.node;
 import static dev.testkit.gametest.Ap3RuntimeTests.onClient;
 import static dev.testkit.gametest.Ap3RuntimeTests.set;
+import static dev.testkit.gametest.SimKit.cheat;
 
 /**
  * mod ap3blinkoff-1109 (killer560, 2026-11-09: "if blink is off but i step on a blink node just have that node do nothing.
@@ -30,14 +31,6 @@ final class Ap3BlinkOff1109Cases {
     }
 
     private record Tick(double x, double y, double z, String keys, String active, int banked) {
-    }
-
-    private static boolean cheat() {
-        try {
-            return Class.forName("com.killer560.hub.BuildVariant").getField("CHEAT_FEATURES_ENABLED").getBoolean(null);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("no BuildVariant in the mod under test", e);
-        }
     }
 
     static void run(Session c) {

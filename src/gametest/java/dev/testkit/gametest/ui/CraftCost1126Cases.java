@@ -566,8 +566,19 @@ final class CraftCost1126Cases {
             close(c);
             c.check(lines(c).isEmpty(), "the panel stayed after closing the menu: " + lines(c));
 
-            open(c, "Craft Item");
-            c.check(!lines(c).isEmpty(), "the Craft Item menu showed no panel");
+            // 12-02: the normal crafting table ("Craft Item", craftable items in the grid, result in 23) shows no panel.
+            open(c, "Craft Item", 1);
+            Object tableOpen = c.onClient(mc -> McCompat.screen(mc) instanceof ContainerScreen cs
+                    && cs.getTitle().getString().equals("Craft Item") && !cs.getMenu().getSlot(10).getItem().isEmpty()
+                    && !cs.getMenu().getSlot(25).getItem().isEmpty());
+            c.check(Boolean.TRUE.equals(tableOpen), "the Craft Item menu with a craftable item is not open");
+            c.check(lines(c).isEmpty(), "the Craft Item crafting table showed a panel: " + lines(c));
+            close(c);
+            // A recipe view opened from the crafting table still shows the priced panel.
+            open(c, "Craft Item", 1);
+            open(c, "Omega Recipe");
+            got = lines(c);
+            c.check(got.size() > 2 && got.get(0).startsWith("Craft Cost"), "a recipe view opened from the crafting table shows no panel: " + got);
             close(c);
 
             layout(c, price);

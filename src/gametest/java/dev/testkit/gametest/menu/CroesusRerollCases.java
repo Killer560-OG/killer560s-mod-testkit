@@ -34,6 +34,7 @@ final class CroesusRerollCases {
         MenuSuite.test(s, "1093-menu-croesus-kismet-count", CroesusRerollCases::kismets);
         MenuSuite.test(s, "1094-menu-croesus-chests-hud", CroesusRerollCases::chestsHud);
         MenuSuite.test(s, "1124-menu-croesus-reroll-advice", CroesusRerollCases::advice);
+        Croesus1210Cases.register(s);
     }
 
     static final String CFG = "croesus.CroesusConfig";

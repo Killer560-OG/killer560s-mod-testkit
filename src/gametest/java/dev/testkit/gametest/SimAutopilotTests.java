@@ -29,6 +29,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import static dev.testkit.gametest.SimKit.solid;
 
 /**
  * 141-sim-autopilot: Dungeon Autopilot (mod 2026-10-06, cheat build) on a generated sim F7, judged on what it did.
@@ -82,7 +83,7 @@ public class SimAutopilotTests implements FabricClientGameTest {
     private static final int CASE_TICKS = 20 * 240;
 
     /** "pick CLEAR Mushroom 4.67/9.0s=0.519" and each "; "-separated ranked entry. */
-    private static final Pattern CAND = Pattern.compile("(SECRET|CLEAR|PUZZLE|EXPLORE|KEY) (.+?) (-?[\\d.]+)/([\\d.]+)s=(-?[\\d.]+)( \\(teammate\\))?$");
+    private static final Pattern CAND = Pattern.compile("(SECRET|CLEAR|PUZZLE|EXPLORE|KEY) (.+?) (-?[\\d.]+)/([\\d.]+)s=(-?[\\d.]+)((?: \\([a-z -]+\\))*)$");   // "(teammate)", "(go-back)"
 
     record Room(String name, String type, boolean mob, boolean cleared, boolean rush, int x, int z) {
         static Room parse(String line) {
@@ -103,7 +104,7 @@ public class SimAutopilotTests implements FabricClientGameTest {
                 return null;
             }
             return new Cand(m.group(1), m.group(2), Double.parseDouble(m.group(3)), Double.parseDouble(m.group(4)),
-                    Double.parseDouble(m.group(5)), m.group(6) != null);
+                    Double.parseDouble(m.group(5)), m.group(6).contains("(teammate)"));
         }
     }
 
@@ -502,10 +503,12 @@ public class SimAutopilotTests implements FabricClientGameTest {
         if (!clicked || !bloodOpen) {
             failures.add("solo: it did not open the blood door (clicked " + clicked + ", air " + bloodOpen + ")");
         }
-        // autopilot-pauses-1130: the blood door may go mid-clear, but only as the planner's own "blood any time" pick.
-        boolean anyTime = solo.log.stream().anyMatch(l -> l.contains("blood any time"));
-        if (bloodLine >= 0 && lastPick > bloodLine && !anyTime) {
-            failures.add("solo: it picked more work after going to the blood door without a \"blood any time\" pick");
+        // killer560, 2026-12-02: Solo 300 plans no blood door and no Watcher time, so the door is always the last thing.
+        if (solo.log.stream().anyMatch(l -> l.contains("blood any time") || l.contains("blood key first"))) {
+            failures.add("solo: Solo 300 planned the blood door or its key around the Watcher");
+        }
+        if (bloodLine >= 0 && lastPick > bloodLine) {
+            failures.add("solo: it picked more work after going to the blood door");
         }
         if (solo.stopReason == null || !solo.stopReason.contains("blood camp")) {
             failures.add("solo: did not hand back for the blood camp (" + solo.stopReason + ")");
@@ -1278,10 +1281,6 @@ public class SimAutopilotTests implements FabricClientGameTest {
                 new Object[]{room.name()}));
         ctx.waitTicks(30);
         return id;
-    }
-
-    private static boolean solid(ServerLevel level, BlockPos p) {
-        return !level.getBlockState(p).getCollisionShape(level, p).isEmpty();
     }
 
     /** Every non-air block in the blood door's 5x5x5 box around its lock block, to put the door back later. */

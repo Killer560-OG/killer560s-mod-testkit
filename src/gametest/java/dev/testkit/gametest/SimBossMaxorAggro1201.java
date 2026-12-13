@@ -18,7 +18,8 @@ import static dev.testkit.gametest.SimBossTests.until;
 /**
  * {@code 1201-boss-maxoraggro} (maxor-aggro-1201): the Aggro Sphere draws only in Phase 1. In the real sim at P1 with a
  * remote party member beside Maxor: another member closest gives the sphere out to that member (not "you closest"); with
- * the player closest it reaches the 2nd closest and says "you closest"; before the switch is on, and after Storm's line
+ * the player closest it reaches the 2nd closest and says "you closest"; alone (no other player) it reaches the player
+ * (maxoraggro-1209: it drew nothing, so a solo or sim fight showed no sphere); before the switch is on, and after Storm's line
  * (Phase 2), no frame is drawn. Every drawn check needs the frame counter to have moved, so a sphere that never drew fails.
  */
 final class SimBossMaxorAggro1201 {
@@ -84,17 +85,28 @@ final class SimBossMaxorAggro1201 {
                 f.add("P1 or Maxor's wither never came");
                 return;
             }
-            ctx.runOnClient(mc -> {
-                RemotePlayer mate = new RemotePlayer(mc.level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "TkAggroMate"));
-                mate.setId(ID);
-                mc.level.addEntity(mate);
-            });
             hold(ctx, 4, 12, 5);
             long off = frames(ctx);
             hold(ctx, 4, 12, 10);
             expect(f, "no sphere drawn while the switch is off", frames(ctx), off);
 
+            // Alone (solo or the sim, no other player): the sphere reaches the player himself, in the "you closest" color.
             ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setAggroSphere", true));
+            hold(ctx, 4, 7, 25);
+            long s0 = frames(ctx);
+            hold(ctx, 4, 7, 10);
+            println(NAME, "alone: frames " + s0 + " -> " + frames(ctx) + " radius " + radius(ctx) + " self " + self(ctx));
+            expect(f, "the sphere drew in Phase 1 with nobody else in the party", frames(ctx) > s0, true);
+            if (Math.abs(radius(ctx) - 7.0) > 0.8) {
+                f.add("radius alone was " + radius(ctx) + ", wanted about 7 (to the player)");
+            }
+            expect(f, "alone is 'you closest'", self(ctx), true);
+
+            ctx.runOnClient(mc -> {
+                RemotePlayer mate = new RemotePlayer(mc.level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "TkAggroMate"));
+                mate.setId(ID);
+                mc.level.addEntity(mate);
+            });
             // Another member closest (4 vs 12): the sphere reaches him and it is not the "you closest" one.
             hold(ctx, 4, 12, 25);
             long f0 = frames(ctx);

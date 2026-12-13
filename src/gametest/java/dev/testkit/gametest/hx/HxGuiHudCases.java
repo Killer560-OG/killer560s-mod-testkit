@@ -322,6 +322,14 @@ final class HxGuiHudCases {
     }
 
     /** Overlaps between any two widgets, and buttons without a tooltip. */
+    private static void shot(Session c, String what) {
+        c.ctx().waitTicks(3);
+        String name = c.name() + "-" + what;
+        java.nio.file.Path taken = c.ctx().takeScreenshot(dev.testkit.harness.Report.fileName(name));
+        java.nio.file.Path kept = dev.testkit.harness.Report.screenshot(name, taken);
+        c.note("picture " + name + " -> " + (kept != null ? kept : taken));
+    }
+
     private static void layoutCheck(Session c, Screen s, String where) {
         List<String> problems = c.onClient(mc -> {
             List<String> out = new ArrayList<>();
@@ -374,6 +382,7 @@ final class HxGuiHudCases {
             c.note("Mayor Perks " + before + " -> " + after);
             c.check(after != before, "pressing Mayor Perks did not flip it");
             layoutCheck(c, s, "Board page, Mayor selected");
+            shot(c, "board");
 
             int[] events = rect(c, s, "blockRectOf", "EVENTS");
             click(c, s, cx(events), cy(events));
@@ -395,6 +404,15 @@ final class HxGuiHudCases {
             c.check(widget(c, s, "Theme:") != null, "the Settings page has no 'Theme'");
             c.check(widget(c, s, "Background Color") == null, "'Background Color' shows with Advanced closed");
             layoutCheck(c, s, "Settings page, Advanced closed");
+            shot(c, "settings");
+            // The rows draw as the menu's rows: Hide With Tab List is a real switch, Text Align a value pill.
+            AbstractWidget tabRow = widget(c, s, "Hide With Tab List:");
+            AbstractWidget alignRow = widget(c, s, "Text Align:");
+            c.check(c.onClient(mc -> (Boolean) Mod.call(s, "rowLook")), "the editor does not draw its rows as the menu's rows");
+            c.check(tabRow != null && c.onClient(mc -> (Boolean) Mod.call(tabRow, "isSwitch")),
+                    "'Hide With Tab List' is not drawn as a switch row");
+            c.check(alignRow != null && c.onClient(mc -> (Boolean) Mod.call(alignRow, "isCycling")),
+                    "'Text Align' is not a cycling row");
             AbstractWidget adv = widget(c, s, "▶ §6§lAdvanced"); // CollapsibleSection: arrow, amber header codes, title
             c.check(adv != null, "the Settings page has no closed Advanced row");
             click(c, s, adv.getX() + adv.getWidth() / 2.0, adv.getY() + adv.getHeight() / 2.0);
@@ -403,6 +421,7 @@ final class HxGuiHudCases {
             HxScoreboardCases.wheelPanel(c, s, -1000);
             c.check(widget(c, s, "Background Color") != null, "Advanced opened without 'Background Color' (Box)");
             layoutCheck(c, s, "Settings page, Advanced open, scrolled to the Box");
+            shot(c, "settings-box");
             HxScoreboardCases.wheelPanel(c, s, 1000);
             layoutCheck(c, s, "Settings page, Advanced open");
             AbstractWidget boardBtn = widget(c, s, "Board");
@@ -655,6 +674,7 @@ final class HxGuiHudCases {
         Object filled = Mod.enumValue("dungeonalerts.DungeonAlertsConfig$BoxStyle", "FILLED");
         Object both = Mod.enumValue("dungeonalerts.DungeonAlertsConfig$BoxStyle", "FILLED_OUTLINE");
         float[] look = c.onClient(mc -> new float[]{mc.player.getXRot(), mc.player.getYRot()});
+        boolean hudHidden = c.onClient(mc -> dev.testkit.compat.McCompat.hudHidden(mc));
         try (Settings set = new Settings(c).field(DA_CFG, "springBootsEnabled", true)
                 .field(DA_CFG, "springBootsBox", false)
                 .field(DA_CFG, "springBootsColor", 0xFFFF0000)
@@ -688,6 +708,9 @@ final class HxGuiHudCases {
                 } catch (Throwable t) {
                     Mod.call(Mod.field(mc.gui, "hud"), "clearTitles");
                 }
+                // A join toast sliding out, or a chat line fading, between two frames changes far more pixels than the box.
+                HxStutterCases.toastManager(mc).clear();
+                dev.testkit.compat.McCompat.setHudHidden(mc, true);
                 return null;
             });
             c.ctx().waitTicks(5);
@@ -735,6 +758,7 @@ final class HxGuiHudCases {
             c.onClient(mc -> {
                 mc.player.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
                 mc.player.setXRot(look[0]);
+                dev.testkit.compat.McCompat.setHudHidden(mc, hudHidden);
                 return null;
             });
         }

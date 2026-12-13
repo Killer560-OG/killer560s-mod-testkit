@@ -1,0 +1,322 @@
+package dev.testkit.gametest;
+
+import dev.testkit.gametest.mod.Mod;
+
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.TreeMap;
+import java.util.function.Consumer;
+
+/**
+ * 1208-freecam-* (killer560, 2026-12-08: "add in freecam as well please"). Freecam detaches the camera: the keys and the
+ * mouse fly it, the player stands still and his look is untouched, and the wire carries what a vanilla client sends.
+ * All three fail on a jar without the feature: {@code freecam.FreecamConfig} does not exist there.
+ */
+@dev.testkit.harness.RequiresMod("killer560smod")
+public class Freecam1208Tests implements FabricClientGameTest {
+
+    private static final String CFG = "freecam.FreecamConfig";
+    private static final String FEATURE = "freecam.FreecamFeature";
+    private static final int SURFACE_Y = 151;
+    private static final int BASE_X = -2800;
+    private static final int BASE_Z = -2600;
+
+    @Override
+    public void runTest(ClientGameTestContext ctx) {
+        AssertionError first = null;
+        for (Consumer<ClientGameTestContext> c : List.<Consumer<ClientGameTestContext>>of(
+                Freecam1208Tests::setting, Freecam1208Tests::fly, Freecam1208Tests::wire)) {
+            try {
+                c.accept(ctx);
+            } catch (AssertionError e) {
+                first = first == null ? e : first;
+            }
+        }
+        if (first != null) {
+            throw first;
+        }
+    }
+
+    private static void arena(TestServer server, int x, int z, boolean wall) {
+        TestMap m = TestMap.on(server)
+                .platform(x, SURFACE_Y - 1, z, 8)
+                .catchFloor(120)
+                .survival()
+                .clearInventory();
+        if (wall) {
+            for (int dx = -3; dx <= 3; dx++) {
+                for (int dy = 0; dy <= 3; dy++) {
+                    m.command("setblock " + (x + dx) + " " + (SURFACE_Y + dy) + " " + (z + 7) + " minecraft:stone");
+                }
+            }
+        }
+        m.spawn(x + 0.5, z + 0.5, 0f).build();
+    }
+
+    /** 1208-freecam-setting: default OFF; saved and loaded from disk. */
+    private static void setting(ClientGameTestContext ctx) {
+        Scenario.run(ctx, "1208-freecam-setting", (server, scenario) -> arena(server, BASE_X, BASE_Z, false), (server, scenario) -> {
+            String[] got = ctx.computeOnClient(mc -> {
+                boolean defaultOn = (Boolean) Mod.call(Mod.cfg(CFG), "isEnabled");
+                Mod.set(CFG, "setEnabled", true);
+                Mod.set(CFG, "setSpeed", 37f);
+                Mod.set(CFG, "setPassThroughBlocks", true);
+                Mod.set(CFG, "setStartAtPlayer", false);
+                Mod.call(Mod.cfg(CFG), "save");
+                Mod.set(CFG, "setEnabled", false);
+                Mod.set(CFG, "setSpeed", 10f);
+                Mod.set(CFG, "setPassThroughBlocks", false);
+                Mod.set(CFG, "setStartAtPlayer", true);
+                Mod.staticCall(CFG, "load");
+                Object l = Mod.cfg(CFG);
+                String r = Mod.call(l, "isEnabled") + " " + Mod.call(l, "getSpeed") + " " + Mod.call(l, "isPassThroughBlocks")
+                        + " " + Mod.call(l, "isStartAtPlayer");
+                Mod.set(CFG, "setEnabled", false);
+                Mod.set(CFG, "setSpeed", 10f);
+                Mod.set(CFG, "setPassThroughBlocks", false);
+                Mod.set(CFG, "setStartAtPlayer", true);
+                Mod.call(Mod.cfg(CFG), "save");
+                return new String[]{String.valueOf(defaultOn), r};
+            });
+            scenario.log("setting: default enabled " + got[0] + "; after save, change and load: " + got[1]);
+            check(got[0].equals("false"), "Freecam was not OFF by default");
+            check(got[1].equals("true 37.0 true false"), "the saved settings did not come back from disk: " + got[1]);
+        });
+    }
+
+    /**
+     * 1208-freecam-fly: keys fly the camera (it starts at his eyes and moves about speed/20 a tick), the player's position,
+     * yaw and pitch do not change, the mouse turns the camera and not him, a wall stops the camera until Pass Through Blocks
+     * is on, and OFF puts the view back on the player.
+     */
+    private static void fly(ClientGameTestContext ctx) {
+        Scenario.run(ctx, "1208-freecam-fly", (server, scenario) -> arena(server, BASE_X - 60, BASE_Z, true), (server, scenario) -> {
+            try {
+                ctx.waitTicks(10);
+                ctx.getInput().moveCursor(1, 0); // the first move after joining is dropped by MouseHandler
+                ctx.waitTicks(2);
+                double[] p0 = player(ctx);
+                ctx.runOnClient(mc -> {
+                    Mod.set(CFG, "setSpeed", 10f);
+                    Mod.set(CFG, "setPassThroughBlocks", false);
+                    Mod.set(CFG, "setEnabled", true);
+                });
+                ctx.waitTicks(3);
+                boolean active = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(FEATURE, "isActive"));
+                double[] c0 = freecam(ctx);
+                double[] r0 = rendered(ctx);
+                ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", new Input(true, false, false, false, false, false, false)));
+                ctx.waitTicks(10);
+                double[] c1 = freecam(ctx);
+                // Up with jump, then stop.
+                ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", new Input(false, false, false, false, true, false, false)));
+                ctx.waitTicks(10);
+                ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", null));
+                ctx.waitTicks(3);
+                double[] c2 = freecam(ctx);
+                double[] r2 = rendered(ctx);
+                double[] pMid = player(ctx);
+                float yawBefore = freecamYaw(ctx);
+                ctx.getInput().moveCursor(120, 0);
+                ctx.waitTicks(4);
+                float yawAfter = freecamYaw(ctx);
+                double[] pAfterMouse = player(ctx);
+                // Back down to the floor so the wall is in the way.
+                ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", new Input(false, false, false, false, false, true, false)));
+                ctx.waitTicks(14);
+                // Wall: fly forward 25 ticks (about 12 blocks) with Pass Through off, stopped by the wall at z+7.
+                ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", new Input(true, false, false, false, false, false, false)));
+                ctx.getInput().moveCursor(-120, 0);
+                ctx.waitTicks(25);
+                double[] cw = freecam(ctx);
+                // The turn went to the camera, so aim it back at +z before the wall test would have started.
+                ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", null));
+                scenario.log(String.format(Locale.ROOT, "fly: active %s; start camera %.2f,%.2f,%.2f (eye %.2f,%.2f,%.2f, rendered %.2f,%.2f,%.2f); "
+                                + "after forward %.2f,%.2f,%.2f; after up %.2f,%.2f,%.2f (rendered %.2f,%.2f,%.2f); player %.3f,%.3f,%.3f -> %.3f,%.3f,%.3f; "
+                                + "camera yaw %.1f -> %.1f; after wall run %.2f,%.2f,%.2f",
+                        active, c0[0], c0[1], c0[2], p0[3], p0[4], p0[5], r0[0], r0[1], r0[2], c1[0], c1[1], c1[2],
+                        c2[0], c2[1], c2[2], r2[0], r2[1], r2[2], p0[0], p0[1], p0[2], pAfterMouse[0], pAfterMouse[1], pAfterMouse[2],
+                        yawBefore, yawAfter, cw[0], cw[1], cw[2]));
+                check(active, "Freecam did not become active");
+                check(Math.abs(c0[0] - p0[3]) < 0.01 && Math.abs(c0[1] - p0[4]) < 0.01 && Math.abs(c0[2] - p0[5]) < 0.01,
+                        "the camera did not start at the player's eyes");
+                check(Math.abs(r0[0] - c0[0]) < 0.05 && Math.abs(r0[1] - c0[1]) < 0.05 && Math.abs(r0[2] - c0[2]) < 0.05,
+                        "the rendered camera was not at the Freecam position");
+                double dz = c1[2] - c0[2];
+                check(dz > 3.5 && dz < 5.5, "forward for 10 ticks at 10 blocks/s did not move the camera about 5 blocks: " + dz);
+                check(Math.abs(c1[0] - c0[0]) < 0.05, "forward moved the camera sideways");
+                check(c2[1] - c1[1] > 3.5, "jump did not fly the camera up: " + (c2[1] - c1[1]));
+                check(Math.abs(r2[0] - c2[0]) < 0.05 && Math.abs(r2[1] - c2[1]) < 0.05 && Math.abs(r2[2] - c2[2]) < 0.05,
+                        "the rendered camera did not follow Freecam");
+                check(same(p0, pMid) && same(p0, pAfterMouse), "the player moved or turned while Freecam flew the camera");
+                check(Math.abs(yawAfter - yawBefore) > 5f, "the mouse did not turn the camera");
+                // The wall test: by now the camera has been turned by -120 and +120 mouse units, so it faces +z again.
+                check(cw[2] < BASE_Z + 7 && cw[2] > BASE_Z + 5, "the wall did not stop the camera (z " + cw[2] + ", wall at " + (BASE_Z + 7) + ")");
+                ctx.runOnClient(mc -> {
+                    Mod.set(CFG, "setPassThroughBlocks", true);
+                    Mod.setField(FEATURE, "inputForTest", new Input(true, false, false, false, false, false, false));
+                });
+                ctx.waitTicks(30);
+                double[] cp = freecam(ctx);
+                ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", null));
+                scenario.log(String.format(Locale.ROOT, "pass through: camera z %.2f (wall z %d)", cp[2], BASE_Z + 7));
+                check(cp[2] > BASE_Z + 8.5, "Pass Through Blocks did not let the camera through the wall: " + cp[2]);
+                ctx.runOnClient(mc -> Mod.set(CFG, "setEnabled", false));
+                ctx.waitTicks(4);
+                boolean off = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(FEATURE, "isActive"));
+                double[] rOff = rendered(ctx);
+                double[] pOff = player(ctx);
+                check(!off, "Freecam stayed active after OFF");
+                check(Math.abs(rOff[0] - pOff[3]) < 0.1 && Math.abs(rOff[2] - pOff[5]) < 0.1,
+                        "the view did not return to the player after OFF");
+            } finally {
+                reset(ctx);
+            }
+        });
+    }
+
+    /**
+     * 1208-freecam-wire: Freecam switched ON in the same tick as a hotbar swap and an item use sends exactly the packets a
+     * vanilla client sends for the same two actions (same classes, same counts), and no position that is not his own.
+     * Grim (default or experimental, whichever the server runs) must stay silent, which Scenario.run asserts.
+     */
+    private static void wire(ClientGameTestContext ctx) {
+        Scenario.run(ctx, "1208-freecam-wire", (server, scenario) -> arena(server, BASE_X - 120, BASE_Z, false), (server, scenario) -> {
+            dev.testkit.harness.WireCapture.describe = p -> p.getClass().getSimpleName();
+            try {
+                ctx.waitTicks(10);
+                TreeMap<String, Integer> off = phase(ctx, 3, false);
+                ctx.waitTicks(10);
+                TreeMap<String, Integer> on = phase(ctx, 5, true);
+                boolean active = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(FEATURE, "isActive"));
+                scenario.log("wire: Freecam off " + off + "; Freecam switched on in the same tick " + on + "; active " + active);
+                check(active, "Freecam was not active after being switched on");
+                check(count(off, "UseItem") >= 1 && count(on, "UseItem") >= 1, "the use never went out: " + off + " / " + on);
+                check(count(off, "CarriedItem") >= 1 && count(on, "CarriedItem") >= 1, "the hotbar swap never went out: " + off + " / " + on);
+                check(count(off, "UseItem") == count(on, "UseItem") && count(off, "CarriedItem") == count(on, "CarriedItem")
+                        && count(off, "Swing") == count(on, "Swing") && count(off, "Attack") == count(on, "Attack"),
+                        "the packets differ with Freecam on: " + off + " vs " + on);
+            } finally {
+                dev.testkit.harness.WireCapture.stop();
+                dev.testkit.harness.WireCapture.describe = null;
+                reset(ctx);
+            }
+        });
+    }
+
+    /** One swap + use in a single client tick, optionally with Freecam switched on in that same tick; the class counts that went out. */
+    private static TreeMap<String, Integer> phase(ClientGameTestContext ctx, int slot, boolean freecam) {
+        dev.testkit.harness.WireCapture.start();
+        ctx.runOnClient(mc -> {
+            mc.player.getInventory().setSelectedSlot(slot);
+            mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+            if (freecam) {
+                Mod.set(CFG, "setEnabled", true);
+            }
+        });
+        ctx.waitTicks(12);
+        TreeMap<String, Integer> out = new TreeMap<>();
+        for (dev.testkit.harness.WireCapture.Sent s : dev.testkit.harness.WireCapture.snapshot()) {
+            String n = s.text();
+            if (n != null && !n.contains("MovePlayer") && !n.contains("KeepAlive") && !n.contains("Pong")) {
+                out.merge(n, 1, Integer::sum);
+            }
+        }
+        dev.testkit.harness.WireCapture.stop();
+        return out;
+    }
+
+    private static int count(TreeMap<String, Integer> m, String part) {
+        int n = 0;
+        for (var e : m.entrySet()) {
+            if (e.getKey().contains(part)) {
+                n += e.getValue();
+            }
+        }
+        return n;
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    /** {x, y, z, eyeX, eyeY, eyeZ, yaw, pitch}. */
+    private static double[] player(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            Vec3 e = mc.player.getEyePosition();
+            return new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ(), e.x, e.y, e.z, mc.player.getYRot(), mc.player.getXRot()};
+        });
+    }
+
+    private static boolean same(double[] a, double[] b) {
+        return a[0] == b[0] && a[1] == b[1] && a[2] == b[2] && a[6] == b[6] && a[7] == b[7];
+    }
+
+    /** The Freecam camera position this frame ({@code pos(i, 1f)}). */
+    private static double[] freecam(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> new double[]{(Double) Mod.staticCall(FEATURE, "pos", 0, 1f),
+                (Double) Mod.staticCall(FEATURE, "pos", 1, 1f), (Double) Mod.staticCall(FEATURE, "pos", 2, 1f)});
+    }
+
+    private static float freecamYaw(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (Float) Mod.staticCall(FEATURE, "yaw"));
+    }
+
+    /** The position of the rendered {@code Camera}. */
+    private static double[] rendered(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            Object cam = camera(mc);
+            for (String name : new String[]{"position", "getPosition"}) {
+                try {
+                    Vec3 v = (Vec3) cam.getClass().getMethod(name).invoke(cam);
+                    return new double[]{v.x, v.y, v.z};
+                } catch (NoSuchMethodException ignored) {
+                    // the other version's name
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+            }
+            throw new AssertionError("Camera has no position accessor");
+        });
+    }
+
+    private static Object camera(Minecraft mc) {
+        for (String name : new String[]{"getMainCamera", "mainCamera"}) {
+            try {
+                return mc.gameRenderer.getClass().getMethod(name).invoke(mc.gameRenderer);
+            } catch (NoSuchMethodException ignored) {
+                // try the other name
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        }
+        throw new AssertionError("GameRenderer has no camera accessor");
+    }
+
+    private static void reset(ClientGameTestContext ctx) {
+        try {
+            ctx.runOnClient(mc -> {
+                if (Mod.has(FEATURE)) {
+                    Mod.setField(FEATURE, "inputForTest", null);
+                    Mod.set(CFG, "setEnabled", false);
+                    Mod.set(CFG, "setPassThroughBlocks", false);
+                }
+            });
+            ctx.waitTicks(2);
+        } catch (Throwable ignored) {
+            // cleanup must not become the failure
+        }
+    }
+
+    private static void check(boolean ok, String message) {
+        if (!ok) {
+            throw new AssertionError(message);
+        }
+    }
+}
