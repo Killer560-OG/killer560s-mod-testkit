@@ -5,18 +5,18 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import java.util.List;
 
 /**
- * Water Board failed on Hypixel (killer560 2026-11-29, board 1, wool 014): a 1.85 s server stall fell between two timed
+ * Water Board failed on Hypixel (killer560 2026-11-29, board 0, wool 013): a 1.85 s server stall fell between two timed
  * levers, the solver timed them on client ticks, so the last two went ~37 water ticks early and the board never finished.
  * Mod waterboard-fail-1129 times the levers on server ticks and puts a failed board back (levers clicked back, water
  * drained, solved again), up to two resets a visit for the auto. Played by {@link SimPuzzleSolveTests.Base} on the sim's
- * Water Board with wool 014 forced ({@code SimWaterPuzzle.forceBoardForTest}; the stall case also on board 1):
+ * Water Board with wool 013 forced ({@code SimWaterPuzzle.forceBoardForTest}; all on the room's own board 0):
  * <ul>
  *   <li>93-solve-waterboard-stall1129: a 37-tick server stall ({@code PerTickServerClock.holdForTest}, the sim's water
  *       holds with it) right after the third counted click. Must solve with no reset, and the stall must have happened
  *       (the clock 30+ ticks behind the client 60 ticks later).</li>
  *   <li>93-solve-waterboard-recover1129: the first timed click of the first run is not counted (as an early one is not,
  *       {@code spoilRunsForTest(1)}): the solver must call the board failed, the auto reset it and the board solve.</li>
- *   <li>93-solve-waterboard-otherset1205: as recover on board 1, and the retry must use the other bundled set (live
+ *   <li>93-solve-waterboard-otherset1205: as recover on board 0, and the retry must use the other bundled set (live
  *       12-05: board 2 / 234 failed three runs on the same clicks); the sim follows the mod's set.</li>
  *   <li>93-solve-waterboard-giveup1129: every run spoiled ({@code spoilRunsForTest(3)}): after two resets the auto must
  *       give up (its "stopping for this room" line), click nothing more, and the room stays unsolved.</li>
@@ -46,7 +46,7 @@ public final class SimWaterRecover1129Tests {
 
         @Override
         SolveExtra extra() {
-            return new Extra(1, 0) {
+            return new Extra(-1, 0) {
                 long heldAt = -1;
                 long clockAt;
                 long lag = -1;
@@ -73,7 +73,7 @@ public final class SimWaterRecover1129Tests {
                     if (heldAt < 0) return "the stall never started (3 clicks never counted)";
                     if (lag < 30) return "the stall did not hold the server clock (" + lag + " ticks behind, want 30+)";
                     if (resets != 0) return resets + " board reset(s): the stall should be absorbed by the timing alone";
-                    if (solvedAt < 0) return "board 1 / 014 not solved through a 37-tick stall";
+                    if (solvedAt < 0) return "board 0 / 013 not solved through a 37-tick stall";
                     return null;
                 }
             };
@@ -109,7 +109,7 @@ public final class SimWaterRecover1129Tests {
 
         @Override
         SolveExtra extra() {
-            return new Extra(1, 1) {
+            return new Extra(-1, 1) {
                 @Override
                 String check(ClientGameTestContext ctx, int solvedAt, int resets) {
                     if (resets < 1) return "the solver never called the spoiled board failed";
@@ -162,7 +162,7 @@ public final class SimWaterRecover1129Tests {
     }
 
     /**
-     * 93-solve-waterboard-stray1208 (mod wbfail-1208): the case plays the player (auto off) on board 1 / 014. It clicks
+     * 93-solve-waterboard-stray1208 (mod wbfail-1208): the case plays the player (auto off) on board 0 / 013. It clicks
      * the first planned lever (counted), clicks it again at once (an extra click: not counted, the plan must ask for that
      * lever back first), clicks it back (counted, plan goes on), opens the water and then clicks nothing: the soonest timed
      * click goes overdue, and the solver must call the board lost and start the reset instead of sitting on "CLICK ME".
@@ -174,7 +174,7 @@ public final class SimWaterRecover1129Tests {
 
         @Override
         SolveExtra extra() {
-            return new Extra(1, 0) {
+            return new Extra(-1, 0) {
                 private static final String AUTO = "com.killer560.hub.autopuzzles.AutoWater";
                 int step;
                 int at;
@@ -317,7 +317,7 @@ public final class SimWaterRecover1129Tests {
         }
     }
 
-    /** Forces board 1 / 014 and spoils the first {@code spoil} runs; {@link #check} judges with the resets seen. */
+    /** Forces board 0 / 013 and spoils the first {@code spoil} runs; {@link #check} judges with the resets seen. */
     private abstract static class Extra extends SolveExtra {
         private final int board;
         private final int spoil;
@@ -333,7 +333,7 @@ public final class SimWaterRecover1129Tests {
         @Override
         void begin(String name, long mark) {
             super.begin(name, mark);
-            ModUnderTest.staticCall(SIM, "forceBoardForTest", new Class<?>[]{int.class, String.class}, new Object[]{board, "014"});
+            ModUnderTest.staticCall(SIM, "forceBoardForTest", new Class<?>[]{int.class, String.class}, new Object[]{board, "013"});
             ModUnderTest.staticCall(SIM, "spoilRunsForTest", new Class<?>[]{int.class}, new Object[]{spoil});
             resetsBefore = (Integer) ModUnderTest.staticCall(SOLVER, "recoverySerial");
             noReplan(true);
@@ -384,7 +384,7 @@ public final class SimWaterRecover1129Tests {
             ModUnderTest.staticCall(SIM, "clearForTest");
             noReplan(false);
             List<String> lines = LogTap.since(mark);
-            String want = "solution computed: board " + (board < 0 ? 0 : board) + " wool slots 014";
+            String want = "solution computed: board " + (board < 0 ? 0 : board) + " wool slots 013";
             boolean read = lines.stream().anyMatch(l -> l.contains(want));
             summary = want.substring(20) + (read ? " read" : " NOT read") + ", " + resets + " failed board(s) seen, solved "
                     + (solvedAt >= 0);
@@ -398,7 +398,7 @@ public final class SimWaterRecover1129Tests {
         }
     }
     /**
-     * Plays the player (auto off) on board 1 / 014 for the recovery cases of waterfix-1209. {@link #step} runs one lever at
+     * Plays the player (auto off) on board 0 / 013 for the recovery cases of waterfix-1209. {@link #step} runs one lever at
      * a time: walk to it, wait 15 ticks, click, wait 6; subclasses say what to do with the board each time it is idle.
      */
     private abstract static class Play extends Extra {
@@ -411,7 +411,7 @@ public final class SimWaterRecover1129Tests {
         Object target;
 
         Play() {
-            super(1, 0);
+            super(-1, 0);
         }
 
         @Override
