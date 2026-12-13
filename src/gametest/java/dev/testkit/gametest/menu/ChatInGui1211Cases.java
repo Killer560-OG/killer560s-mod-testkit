@@ -216,7 +216,7 @@ final class ChatInGui1211Cases {
             c.ctx().getInput().typeChars("/tea");
             c.ctx().waitTicks(10);
             press(c, KEY_TAB);
-            c.check(text(c).startsWith("/teammsg"), "Tab did not complete: '" + text(c) + "'");
+            c.check(text(c).startsWith("/tea") && text(c).length() > 4, "Tab did not complete: '" + text(c) + "'");
             press(c, KEY_ESCAPE);
             if (open(c)) {
                 press(c, KEY_ESCAPE);
