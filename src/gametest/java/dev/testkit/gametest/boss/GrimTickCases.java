@@ -823,6 +823,10 @@ final class GrimTickCases {
             c.server().sync(20);
             c.server().command("fill 50 29 74 62 29 86 stone");
             c.server().command("clear @a");
+            // The stand drains his health: unhealed, the second of the two cases dies mid-countdown and leaves P5.
+            c.server().command("effect give @a minecraft:resistance 120 4 true");
+            c.server().command("effect give @a minecraft:instant_health 1 10 true");
+            c.server().command("effect give @a minecraft:saturation 120 0 true");
             c.server().command("item replace entity @a hotbar.1 with stick[custom_data={id:\"LAST_BREATH\"}]");
             c.server().command("item replace entity @a hotbar.2 with blaze_rod[custom_data={id:\"ICE_SPRAY_WAND\"}]");
             c.hx().call("dungeon.tp", "x", 56.5, "y", 30.0, "z", 80.5, "yaw", 0f, "pitch", 0f);
@@ -892,6 +896,7 @@ final class GrimTickCases {
             c.server().command("clear @a");
             c.server().command("fill 50 29 74 62 29 86 air");
             c.server().command("forceload remove 48 72 64 88");
+            c.server().command("effect clear @a");
             home(c);
         }
     }
