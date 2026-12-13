@@ -1,5 +1,6 @@
 package dev.testkit.gametest.hx;
 
+import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.mod.Mod;
 
@@ -38,6 +39,7 @@ final class HxAcDoorOnly1115Cases {
         s.test("1115-ac-dooronly-same-swap", c -> same(c, "swap"));
         s.test("1115-ac-dooronly-same-tp", c -> same(c, "tp"));
         s.test("1115-ac-dooronly-same-rerun", HxAcDoorOnly1115Cases::rerun);
+        s.test("1212-ac-door-keytaken-shut", HxAcDoorOnly1115Cases::keyTakenShut);
     }
 
     /** The door column, the floor, the key and the dungeon sidebar; he stands 3 blocks south of the door. */
@@ -173,6 +175,45 @@ final class HxAcDoorOnly1115Cases {
             }
             c.note("door clicks the server saw: run 1 " + runs[0] + ", run 2 " + runs[1]);
             c.check(runs[0] > 0 && runs[1] > 0, "a run sent no door click (" + runs[0] + ", " + runs[1] + ")");
+        } finally {
+            clean(c, door);
+        }
+    }
+
+    /**
+     * 1212-ac-door-keytaken-shut: the key leaves after the first click (the count drops) but the door stands. The wait for
+     * a taken key's door is bounded: within DOOR_OPEN_MAX_TICKS (100) plus slack the "stayed shut" line must come.
+     */
+    private static void keyTakenShut(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Clear Door Only is cheat-only");
+            return;
+        }
+        BlockPos door = null;
+        try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "DoorOnly", true)) {
+            door = stage(c, false);
+            long since = c.hx().head();
+            long mark = LogTap.mark();
+            startAc(c);
+            c.waitUntil("Door Only running", mc -> (Boolean) Mod.staticCall(AC, "isBusy"), 40);
+            int t = 0;
+            while (blockUses(c, since) == 0 && t++ < 120) {
+                c.ctx().waitTick();
+            }
+            c.check(blockUses(c, since) > 0, "the server saw no door click (nothing tested)");
+            c.hx().give(0, "minecraft:air");
+            boolean taken = false;
+            boolean shut = false;
+            for (int i = 0; i < 220 && !shut; i++) {
+                c.ctx().waitTick();
+                for (String l : LogTap.since(mark)) {
+                    taken |= l.contains("the server took the key");
+                    shut |= l.contains("[AutoClear] wither door") && l.contains("still shut") && l.contains("key taken true");
+                }
+            }
+            c.note("key taken seen " + taken + ", stayed-shut line " + shut);
+            c.check(taken, "Auto Clear never read the key as taken (nothing tested)");
+            c.check(shut, "with the key taken and the door standing, Auto Clear waited with no stayed-shut line for 220 ticks");
         } finally {
             clean(c, door);
         }
