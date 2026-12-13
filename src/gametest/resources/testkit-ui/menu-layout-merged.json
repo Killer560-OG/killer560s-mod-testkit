@@ -34,6 +34,7 @@
     "gui.tab.AutoArrowAlignTab": "Dungeons > Auto Arrow Align"
   },
   "newLeaves": {
+    "gui.tab.WardrobeKeybindsTab": "Items > Wardrobe Keybinds",
     "gui.tab.ProfitTrackerTab": "Misc > Profit Tracker",
     "gui.tab.RelicHelpersTab": "Dungeons > Relics",
     "gui.tab.RoomNameTab": "Dungeons > Current Room Name",

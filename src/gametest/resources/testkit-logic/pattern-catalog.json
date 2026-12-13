@@ -1,15 +1,15 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T15:50:08",
- "modSource": "lane-water-center-title-1213",
- "modGitSha": "91774cdaa2ba45d0745e576997b9eb6d6e3a8a6b",
+ "generatedAt": "2026-12-13T17:01:40",
+ "modSource": "wardrobekeys-1213",
+ "modGitSha": "c455c49e59cd7c7170e2296631aaab67b4e3c8d1",
  "modSourceDirty": false,
- "count": 1038,
+ "count": 1039,
  "byKind": {
   "dynamic": 12,
   "element": 63,
   "field": 917,
-  "local": 46
+  "local": 47
  },
  "unresolved": 175,
  "patterns": [
@@ -5556,6 +5556,18 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^\\\\s*Puzzles: \\\\((\\\\d{1,2})\\\\)\\\\s*$\""
+  },
+  {
+   "id": "loadoutkeybinds.KeyMenu@16",
+   "cls": "loadoutkeybinds.KeyMenu",
+   "field": null,
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/loadoutkeybinds/KeyMenu.java",
+   "line": 16,
+   "regex": "^Wardrobe(?: ✦)?(?: \\((\\d)/(\\d)\\))?$",
+   "flags": null,
+   "kind": "local",
+   "expr": "\"^Wardrobe(?: ✦)?(?: \\\\((\\\\d)/(\\\\d)\\\\))?$\""
   },
   {
    "id": "loadoutkeybinds.LoadoutHighlight#EQUIPPED",
