@@ -124,7 +124,7 @@ final class ChatKeybindsMergeCases {
                 Integer b = headerY.get(ORDER.get(i));
                 c.check(a != null && b != null && a < b, ORDER.get(i - 1) + " is not above " + ORDER.get(i));
             }
-            c.check(String.valueOf(CmdShortcutsCases.labels(ws)).contains("Toggle Keybind"),
+            c.check(String.valueOf(CmdShortcutsCases.labels(ws)).contains("Reparty Toggle Keybind"),
                     "no Reparty toggle key row while Reparty is off: " + CmdShortcutsCases.labels(ws));
             c.check(name != null && "k5merge".equals(name.getValue()), "custom row missing");
             CmdShortcutsCases.overlaps(c, ws);
