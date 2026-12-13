@@ -79,6 +79,25 @@ final class HxConnectedTextures1213Cases {
         });
     }
 
+    /** Median-ish cost of one emitQuads call at {@code p}: the best of 5 rounds of 2000 calls. */
+    private static long emitCost(Session c, BlockPos p) {
+        return c.onClient(mc -> {
+            BlockState st = mc.level.getBlockState(p);
+            FabricBlockStateModel m = (FabricBlockStateModel) mc.getModelManager().getBlockStateModelSet().get(st);
+            QuadEmitter e = Renderer.get().quadEmitter(q -> { });
+            RandomSource r = RandomSource.create(42L);
+            long best = Long.MAX_VALUE;
+            for (int round = 0; round < 5; round++) {
+                long t0 = System.nanoTime();
+                for (int i = 0; i < 2000; i++) {
+                    m.emitQuads(e, mc.level, p, st, r, d -> false);
+                }
+                best = Math.min(best, (System.nanoTime() - t0) / 2000);
+            }
+            return best;
+        });
+    }
+
     private static String sig(List<float[]> qs) {
         StringBuilder sb = new StringBuilder().append(qs.size()).append(':');
         for (float[] f : qs) {
@@ -130,14 +149,23 @@ final class HxConnectedTextures1213Cases {
             float edge = (uo[1] - uo[0]) / 64f;
             c.note(String.format(Locale.ROOT, "north u off %.5f..%.5f on %.5f..%.5f", uo[0], uo[1], un[0], un[1]));
             c.check(un[0] > uo[0] + edge && un[1] < uo[1] - edge, "the joined glass face still samples its side frame");
+            long nsOn = emitCost(c, glass);
             c.onClient(mc -> {
                 Mod.set(CT, "setEnabled", false);
                 return null;
             });
+            long nsOff = emitCost(c, glass);
+            c.note("mesh cost of the middle glass block, ns per block: off " + nsOff + ", on " + nsOn);
             c.check(sig(quads(c, glass)).equals(sig(off.get(0))), "the glass did not go back to its plain mesh when switched off");
         } finally {
             clear(c);
         }
+    }
+
+    private static void shot(Session c, String name) {
+        java.nio.file.Path p = c.ctx().takeScreenshot(dev.testkit.harness.Report.fileName(name));
+        dev.testkit.harness.Report.screenshot(name, p);
+        c.note("screenshot " + p);
     }
 
     /** The real chunk mesher goes through the feature after the switch, and stops going through it when off. */
@@ -162,11 +190,14 @@ final class HxConnectedTextures1213Cases {
             }
             c.note("faces split by the mesher after switching on: " + (b - a));
             c.check(b > a, "switching on did not re-mesh the glass through Connected Textures");
+            c.ctx().waitTicks(20);
+            shot(c, "1213-hx-ctm-on");
             c.onClient(mc -> {
                 Mod.set(CT, "setEnabled", false);
                 return null;
             });
             c.ctx().waitTicks(20);
+            shot(c, "1213-hx-ctm-off");
             long d = (Long) Mod.staticCall(CORE, "splitCount");
             c.server().command(String.format("setblock -419 151 %d glass", Z));
             c.ctx().waitTicks(40);
