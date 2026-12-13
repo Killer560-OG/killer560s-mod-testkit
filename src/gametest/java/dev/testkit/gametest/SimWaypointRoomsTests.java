@@ -374,7 +374,7 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
             ModUnderTest.staticCall(EW + "EtherwarpWaypointsConfig", "load");
         });
         Object cfg = ModUnderTest.config(EW + "EtherwarpWaypointsConfig");
-        String started = String.valueOf(ctx.computeOnClient(mc -> ModUnderTest.call(cfg, "getSet", new Class<?>[0], new Object[0])));
+        String started = String.valueOf((Object) ctx.computeOnClient(mc -> ModUnderTest.call(cfg, "getSet", new Class<?>[0], new Object[0])));
         check(started.equals("CUSTOM"), "a player with waypoints started on " + started);
         ctx.runOnClient(mc -> ewSet(cfg, "DEFAULT"));
         try {
@@ -425,7 +425,7 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
                 ModUnderTest.staticCall(EW + "EtherwarpWaypointsConfig", "load");
             });
             Object fresh = ModUnderTest.config(EW + "EtherwarpWaypointsConfig");
-            String set = String.valueOf(ctx.computeOnClient(mc -> ModUnderTest.call(fresh, "getSet", new Class<?>[0], new Object[0])));
+            String set = String.valueOf((Object) ctx.computeOnClient(mc -> ModUnderTest.call(fresh, "getSet", new Class<?>[0], new Object[0])));
             check(set.equals("DEFAULT"), "a fresh config started on " + set);
             check(!ctx.computeOnClient(mc -> (Boolean) ModUnderTest.call(fresh, "isHighlightBlocks", new Class<?>[0], new Object[0])), "a fresh config is not off");
         } finally {
