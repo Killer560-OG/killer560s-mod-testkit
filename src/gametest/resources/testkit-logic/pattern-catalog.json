@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T09:37:33",
- "modSource": "lane-highlightwater-1212",
- "modGitSha": "9149a8c83ebbb736781b3bd72b1005060268cfd6",
+ "generatedAt": "2026-12-13T10:12:19",
+ "modSource": "lane-modgate-1213",
+ "modGitSha": "dc3cafdf843de6605ebee775ab6d63b803c7dd9f",
  "modSourceDirty": false,
  "count": 1038,
  "byKind": {
