@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T12:56:54",
- "modSource": "lane-antimacro-hold",
- "modGitSha": "27f5da78b80f496bee1f597eda084cabded255a0",
+ "generatedAt": "2026-12-13T13:03:44",
+ "modSource": "lane-blinklanes-2230",
+ "modGitSha": "7a6fc66c575173afacc3a6fa1895ee53537f3992",
  "modSourceDirty": false,
  "count": 1038,
  "byKind": {
