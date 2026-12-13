@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-12T22:09:37",
- "modSource": "lane-a2core-1212",
- "modGitSha": "53e1b153acc9e065e0a60b3b98721b34f510e1a5",
+ "generatedAt": "2026-12-12T22:37:25",
+ "modSource": "lane-routes-1700-oldtrap",
+ "modGitSha": "a8c3dd1d96346a5de446d037d78a571cbd2199c2",
  "modSourceDirty": false,
  "count": 1031,
  "byKind": {
@@ -1927,7 +1927,7 @@
    "field": "TEAM_ROW",
    "index": null,
    "file": "src/main/java/com/killer560/hub/bugreport/ReportPrivacy.java",
-   "line": 60,
+   "line": 59,
    "regex": "(\\[(?:\\\\u00a7.)*[ABHMT](?:\\\\u00a7.)*\\] (?:\\\\u00a7.)*)[A-Za-z0-9_]{2,16}",
    "flags": null,
    "kind": "field",
