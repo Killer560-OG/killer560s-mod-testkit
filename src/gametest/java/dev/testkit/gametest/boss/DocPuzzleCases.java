@@ -1244,7 +1244,7 @@ final class DocPuzzleCases {
         try {
             ssSetUp(c, undo);
             c.ctx().runOnClient(mc -> cells.forEach(p -> before.put(p, mc.level.getBlockState(p))));
-            int skipped0 = c.onClient(mc -> (Integer) Mod.field(SS, "staleDarkSkipped"));
+            int skipped0 = staleSkipped(c);
             // The state after an override press: one click counted, round 1's corrections off.
             c.ctx().runOnClient(mc -> {
                 ((List<?>) Mod.field(SS, "clickInOrder")).clear();
@@ -1258,7 +1258,7 @@ final class DocPuzzleCases {
             // A show whose first lantern came one tick before its grid batch: nothing stale, it stays step 1.
             BlockPos a = A, d = C;
             List<BlockPos> split = show(c, null, a, d, 1);
-            int skipped = c.onClient(mc -> (Integer) Mod.field(SS, "staleDarkSkipped")) - skipped0;
+            int skipped = staleSkipped(c) - skipped0;
             c.note("stray " + s.toShortString() + " cut off by the round 2 show: " + stray + "; split first lantern: " + split
                     + "; stale lanterns skipped " + skipped);
             c.check(stray.equals(List.of(p0, p1)), "round 2 should read " + List.of(p0, p1) + ", got " + stray);
@@ -1268,6 +1268,17 @@ final class DocPuzzleCases {
             c.ctx().runOnClient(mc -> before.forEach((p, st) -> mc.level.setServerVerifiedBlockState(p, st, 19)));
             ssTearDown(c, undo);
         }
+    }
+
+    /** 0 on a jar without the counter, so the recorded steps are what fails there. */
+    private static int staleSkipped(Session c) {
+        return c.onClient(mc -> {
+            try {
+                return (Integer) Mod.field(SS, "staleDarkSkipped");
+            } catch (Throwable absent) {
+                return 0;
+            }
+        });
     }
 
     /**
