@@ -269,7 +269,7 @@ public class CoopMultiplayerTests implements FabricClientGameTest {
             clickRow(ctx, "Tk Old Room");
             expect(f, facts, "other protocol", message(ctx), "That room runs a different sim version (protocol " + (protocol - 1) + ").");
             // Join by address validates first.
-            setBox(ctx, "Address (host:port)", "host:notaport");
+            setBox(ctx, "IP address", "host:notaport");
             List<String> joins = labels(ctx, "Join");
             facts.add("Join buttons: " + joins.size());
             clickLast(ctx, "Join");

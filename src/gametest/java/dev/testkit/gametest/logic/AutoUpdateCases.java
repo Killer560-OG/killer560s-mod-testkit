@@ -44,6 +44,8 @@ import java.util.stream.Stream;
  * 784-logic-autoupdate-helper      the real installer process, against a dummy parent: nothing moves while the parent
  *                                  runs; afterwards mods/ holds exactly one mod jar, the new one
  * 785-logic-autoupdate-helper-refuse a name collision leaves mods/ untouched; this test client itself never updates
+ * 787-logic-autoupdate-signature  SHA256SUMS.txt.sig missing, made with another key, over a changed SHA256SUMS.txt or
+ *                                  over another commit: refused with BAD_SIGNATURE and no jar fetched; a good one stages
  * 786-logic-autoupdate-stall       a slow download that keeps moving stages; one that stops sending gives up after the
  *                                  stall limit with "download stalled"
  * </pre>
@@ -61,6 +63,29 @@ final class AutoUpdateCases {
     static final String REPO = "Killer560-OG/killer560s-mod";
     static final String CUR = "a".repeat(40);
     static final String REMOTE = "b".repeat(40);
+    /** Stands in for the owner's release key: the fake signs with it and the mod is told its public half. */
+    static final java.security.KeyPair TEST_KEY = newKey();
+    static final String TEST_KEY_PROPERTY = "killer560.autoupdate.testPubKey";
+
+    static java.security.KeyPair newKey() {
+        try {
+            return java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** What AutoUpdater.signedMessage signs: SHA256SUMS.txt, then "commit <commit>\n". */
+    static String signSums(java.security.PrivateKey key, String sums, String commit) {
+        try {
+            java.security.Signature sg = java.security.Signature.getInstance("Ed25519");
+            sg.initSign(key);
+            sg.update((sums + "commit " + commit + "\n").getBytes(StandardCharsets.UTF_8));
+            return java.util.Base64.getEncoder().encodeToString(sg.sign()) + "\n";
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
     static final List<String[]> COMBOS = List.of(new String[]{"26.1.2", "cheat"}, new String[]{"26.1.2", "legit"},
             new String[]{"26.2", "cheat"}, new String[]{"26.2", "legit"});
 
@@ -81,6 +106,7 @@ final class AutoUpdateCases {
         final java.util.concurrent.CountDownLatch closed = new java.util.concurrent.CountDownLatch(1);
         private final String oldApi;
         private final String oldDl;
+        private final String oldKey;
 
         Fake() throws IOException {
             HttpServer s = null;
@@ -164,6 +190,9 @@ final class AutoUpdateCases {
             oldDl = System.getProperty("killer560.net.github-download");
             System.setProperty("killer560.net.github-api", base());
             System.setProperty("killer560.net.github-download", base());
+            oldKey = System.getProperty(TEST_KEY_PROPERTY);
+            System.setProperty(TEST_KEY_PROPERTY,
+                    java.util.Base64.getEncoder().encodeToString(TEST_KEY.getPublic().getEncoded()));
         }
 
         String base() {
@@ -203,6 +232,7 @@ final class AutoUpdateCases {
             server.stop(0);
             restore("killer560.net.github-api", oldApi);
             restore("killer560.net.github-download", oldDl);
+            restore(TEST_KEY_PROPERTY, oldKey);
         }
 
         private static void restore(String key, String old) {
@@ -222,6 +252,9 @@ final class AutoUpdateCases {
         final Map<String, String> urlOverride = new LinkedHashMap<>();
         String commit = REMOTE;
         boolean withSums = true;
+        /** 787: GOOD, NONE (no .sig asset), WRONG_KEY, OTHER_COMMIT (signed for another commit.txt), TAMPERED (a line
+         *  added to SHA256SUMS.txt after signing). */
+        String sig = "GOOD";
         boolean withCommit = true;
         final Map<String, String> sumOverride = new LinkedHashMap<>();
 
@@ -259,9 +292,19 @@ final class AutoUpdateCases {
                         .append('\n');
             }
             if (withSums) {
+                String signed = signSums(sig.equals("WRONG_KEY") ? newKey().getPrivate() : TEST_KEY.getPrivate(),
+                        sums.toString(), sig.equals("OTHER_COMMIT") ? "c".repeat(40) : commit);
+                if (sig.equals("TAMPERED")) {
+                    sums.append("0".repeat(64)).append("  killer560smod-extra.jar\n");
+                }
                 String path = f.dlPath(tag, "SHA256SUMS.txt");
                 f.files.put(path, sums.toString().getBytes(StandardCharsets.UTF_8));
                 assets.add(asset("SHA256SUMS.txt", f.base() + path));
+                if (!sig.equals("NONE")) {
+                    String sigPath = f.dlPath(tag, "SHA256SUMS.txt.sig");
+                    f.files.put(sigPath, signed.getBytes(StandardCharsets.UTF_8));
+                    assets.add(asset("SHA256SUMS.txt.sig", f.base() + sigPath));
+                }
             }
             if (withCommit) {
                 String path = f.dlPath(tag, "commit.txt");
@@ -673,6 +716,38 @@ final class AutoUpdateCases {
                 c.check("old version-less names are never installed", out.startsWith("NO_ASSET"), out);
                 c.eq("and no jar fetched", 0, f.jarHits());
                 c.eq("nothing staged by any of them", List.of(), list(staging));
+            } finally {
+                deleteTree(staging);
+            }
+        }
+    }
+
+    // ---- 787: the release signature (answers-1212) ----------------------------------------------------------------------
+
+    static void signature(LogicCase c) throws Exception {
+        try (Fake f = new Fake()) {
+            Path staging = tempDir("signature");
+            try {
+                long seed = 40;
+                String api = "/repos/" + REPO + "/releases/tags/dev-latest";
+                for (String mode : new String[]{"NONE", "WRONG_KEY", "TAMPERED", "OTHER_COMMIT"}) {
+                    Release rel = new Release("dev-latest", true, seed++);
+                    rel.sig = mode;
+                    rel.publish(f);
+                    f.reset();
+                    String out = check("BETA", false, null, "26.2", "cheat", CUR, staging);
+                    c.check(mode + ": refused as BAD_SIGNATURE", out.startsWith("BAD_SIGNATURE"), out);
+                    c.eq(mode + ": the release was asked for", 1, f.hits(api));
+                    c.eq(mode + ": no jar fetched", 0, f.jarHits());
+                }
+                c.eq("nothing staged by any of them", List.of(), list(staging));
+                Release good = new Release("dev-latest", true, seed);
+                good.publish(f);
+                f.reset();
+                String out = check("BETA", false, null, "26.2", "cheat", CUR, staging);
+                c.check("a good signature stages the jar", out.startsWith("STAGED"), out);
+                c.eq("the .sig was read", 1, f.hits(f.dlPath("dev-latest", "SHA256SUMS.txt.sig")));
+                c.eq("exactly one jar fetched", 1, f.jarHits());
             } finally {
                 deleteTree(staging);
             }

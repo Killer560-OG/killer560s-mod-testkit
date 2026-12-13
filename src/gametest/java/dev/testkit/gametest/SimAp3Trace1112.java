@@ -701,13 +701,15 @@ final class SimAp3Trace1112 {
                             case "s4" -> {
                                 realBreaker = realBurst = verify = s4Alone = true;
                                 noBlink = List.of(p).contains("off");
+                                s4Ping = "1".equals(opt(p, "ping", "0")); // talismanB-s4-1212: "ping 1" puts his 40 ms on, as 1203-sim-s4-blink does
                                 verifyTrace = p[1];
                                 try {
-                                    route(ctx, f, ("route " + p[1] + " sec S4 start 54.5," + (List.of(p).contains("y116") ? "116.0" : "115.0625") + ",50.5,-90,0 levers 84,121,34/86,128,46 term PANES miny 90 maxt 330").split(" "));
+                                    route(ctx, f, ("route " + p[1] + " sec S4 start 54.5," + (List.of(p).contains("y116") ? "116.0" : "115.0625") + ",50.5,-90,0 levers 84,121,34/86,128,46 term PANES miny 90 maxt 330 autostep " + opt(p, "autostep", "0") + " gravity " + opt(p, "gravity", "0")).split(" "));
                                 } finally {
                                     breakerOff(ctx);
+                                    ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
                                     verifyTrace = null;
-                                    realBreaker = realBurst = verify = s4Alone = noBlink = false;
+                                    realBreaker = realBurst = verify = s4Alone = s4Ping = noBlink = false;
                                 }
                             }
                             case "route" -> {

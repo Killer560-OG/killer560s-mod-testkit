@@ -1,17 +1,17 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-12T03:30:35",
- "modSource": "lane-preexist2-beams-1212",
- "modGitSha": "9c7db5115400e2ed2b1cec3ac78d954d9ed33350",
+ "generatedAt": "2026-12-13T00:09:13",
+ "modSource": "lane-text-1212",
+ "modGitSha": "9d458169d2fae8e12d5e949bb0bab360292b3aca",
  "modSourceDirty": false,
- "count": 1030,
+ "count": 1031,
  "byKind": {
   "dynamic": 12,
   "element": 63,
-  "field": 909,
+  "field": 910,
   "local": 46
  },
- "unresolved": 168,
+ "unresolved": 174,
  "patterns": [
   {
    "id": "abilitycooldown.AbilityCooldownState#ABILITY_USE",
@@ -787,7 +787,7 @@
    "field": "BLOCKS_IN_THE_WAY",
    "index": null,
    "file": "src/main/java/com/killer560/hub/autopuzzles/AutoBeams.java",
-   "line": 460,
+   "line": 463,
    "regex": "^There are blocks in the way!$",
    "flags": null,
    "kind": "field",
@@ -1927,7 +1927,7 @@
    "field": "TEAM_ROW",
    "index": null,
    "file": "src/main/java/com/killer560/hub/bugreport/ReportPrivacy.java",
-   "line": 59,
+   "line": 60,
    "regex": "(\\[(?:\\\\u00a7.)*[ABHMT](?:\\\\u00a7.)*\\] (?:\\\\u00a7.)*)[A-Za-z0-9_]{2,16}",
    "flags": null,
    "kind": "field",
@@ -2803,7 +2803,7 @@
    "field": "CRAFTS",
    "index": null,
    "file": "src/main/java/com/killer560/hub/craftcost/CraftCost.java",
-   "line": 55,
+   "line": 56,
    "regex": "\\((\\d+)x crafts?\\)",
    "flags": null,
    "kind": "field",
@@ -2815,7 +2815,7 @@
    "field": "NEED",
    "index": null,
    "file": "src/main/java/com/killer560/hub/craftcost/CraftCost.java",
-   "line": 56,
+   "line": 57,
    "regex": "\\d+/(\\d+) (.+)$",
    "flags": null,
    "kind": "field",
@@ -4346,12 +4346,24 @@
    "expr": "\"\\\\s*\\\\((?i)cheat build[^)]*\\\\)\""
   },
   {
+   "id": "gui.HostPortBoxes#WITH_PORT",
+   "cls": "gui.HostPortBoxes",
+   "field": "WITH_PORT",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/gui/HostPortBoxes.java",
+   "line": 15,
+   "regex": "^(\\[[^\\]]*\\]|[^:\\[]*):([^:]*)$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^(\\\\[[^\\\\]]*\\\\]|[^:\\\\[]*):([^:]*)$\""
+  },
+  {
    "id": "gui.SettingsButtonWidget#SWITCH_TEXT",
    "cls": "gui.SettingsButtonWidget",
    "field": "SWITCH_TEXT",
    "index": null,
    "file": "src/main/java/com/killer560/hub/gui/SettingsButtonWidget.java",
-   "line": 250,
+   "line": 255,
    "regex": "^(.+?):\\s*(ON|OFF)(?:\\s+(.*))?$",
    "flags": null,
    "kind": "field",
@@ -12266,16 +12278,28 @@
    "expr": "\"^Command Failed: This command is on cooldown!.*$\""
   },
   {
+   "id": "witherdoors.WitherDoorsFeature#MORT_START",
+   "cls": "witherdoors.WitherDoorsFeature",
+   "field": "MORT_START",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/witherdoors/WitherDoorsFeature.java",
+   "line": 320,
+   "regex": "^\\[NPC\\] Mort: (?:Here, I found this map when I first entered the dungeon\\.|Right-click the Orb for spells, and Left-click \\(or Drop\\) to use your Ultimate!)$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^\\\\[NPC\\\\] Mort: (?:Here, I found this map when I first entered the dungeon\\\\.|Right-click the Orb for spells, and Left-click \\\\(or Drop\\\\) to use your Ultimate!)$\""
+  },
+  {
    "id": "witherdoors.WitherDoorsFeature#KEY_OBTAINED_WITHER",
    "cls": "witherdoors.WitherDoorsFeature",
    "field": "KEY_OBTAINED_WITHER",
    "index": null,
    "file": "src/main/java/com/killer560/hub/witherdoors/WitherDoorsFeature.java",
-   "line": 89,
-   "regex": "^[A-Za-z0-9_]{1,16} has obtained Wither Key!?$",
+   "line": 88,
+   "regex": null,
    "flags": null,
    "kind": "field",
-   "expr": "\"^[A-Za-z0-9_]{1,16} has obtained Wither Key!?$\""
+   "expr": "com.killer560.hub.doorkeys.DungeonKeys.WITHER_OBTAINED"
   },
   {
    "id": "witherdoors.WitherDoorsFeature#WITHER_KEY_PICKED_UP",
@@ -12283,11 +12307,11 @@
    "field": "WITHER_KEY_PICKED_UP",
    "index": null,
    "file": "src/main/java/com/killer560/hub/witherdoors/WitherDoorsFeature.java",
-   "line": 93,
-   "regex": "^(?:A )?Wither Key was picked up!?$",
+   "line": 89,
+   "regex": null,
    "flags": null,
    "kind": "field",
-   "expr": "\"^(?:A )?Wither Key was picked up!?$\""
+   "expr": "com.killer560.hub.doorkeys.DungeonKeys.WITHER_PICKED_UP"
   },
   {
    "id": "witherdoors.WitherDoorsFeature#KEY_OBTAINED_BLOOD",
@@ -12295,11 +12319,11 @@
    "field": "KEY_OBTAINED_BLOOD",
    "index": null,
    "file": "src/main/java/com/killer560/hub/witherdoors/WitherDoorsFeature.java",
-   "line": 97,
-   "regex": "^[A-Za-z0-9_]{1,16} has obtained Blood Key!?$",
+   "line": 90,
+   "regex": null,
    "flags": null,
    "kind": "field",
-   "expr": "\"^[A-Za-z0-9_]{1,16} has obtained Blood Key!?$\""
+   "expr": "com.killer560.hub.doorkeys.DungeonKeys.BLOOD_OBTAINED"
   },
   {
    "id": "witherdoors.WitherDoorsFeature#BLOOD_KEY_PICKED_UP",
@@ -12307,11 +12331,11 @@
    "field": "BLOOD_KEY_PICKED_UP",
    "index": null,
    "file": "src/main/java/com/killer560/hub/witherdoors/WitherDoorsFeature.java",
-   "line": 100,
-   "regex": "^(?:A )?Blood Key was picked up!?$",
+   "line": 91,
+   "regex": null,
    "flags": null,
    "kind": "field",
-   "expr": "\"^(?:A )?Blood Key was picked up!?$\""
+   "expr": "com.killer560.hub.doorkeys.DungeonKeys.BLOOD_PICKED_UP"
   },
   {
    "id": "witherdoors.WitherDoorsFeature#WITHER_DOOR_OPENED",
@@ -12319,11 +12343,11 @@
    "field": "WITHER_DOOR_OPENED",
    "index": null,
    "file": "src/main/java/com/killer560/hub/witherdoors/WitherDoorsFeature.java",
-   "line": 104,
-   "regex": "^[A-Za-z0-9_]{1,16} opened a WITHER door!?$",
+   "line": 92,
+   "regex": null,
    "flags": null,
    "kind": "field",
-   "expr": "\"^[A-Za-z0-9_]{1,16} opened a WITHER door!?$\""
+   "expr": "com.killer560.hub.doorkeys.DungeonKeys.WITHER_DOOR_OPENED"
   },
   {
    "id": "witherdoors.WitherDoorsFeature#BLOOD_DOOR_OPENED",
@@ -12331,23 +12355,11 @@
    "field": "BLOOD_DOOR_OPENED",
    "index": null,
    "file": "src/main/java/com/killer560/hub/witherdoors/WitherDoorsFeature.java",
-   "line": 107,
-   "regex": "^The BLOOD DOOR has been opened!?$",
+   "line": 93,
+   "regex": null,
    "flags": null,
    "kind": "field",
-   "expr": "\"^The BLOOD DOOR has been opened!?$\""
-  },
-  {
-   "id": "witherdoors.WitherDoorsFeature#MORT_START",
-   "cls": "witherdoors.WitherDoorsFeature",
-   "field": "MORT_START",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/witherdoors/WitherDoorsFeature.java",
-   "line": 334,
-   "regex": "^\\[NPC\\] Mort: (?:Here, I found this map when I first entered the dungeon\\.|Right-click the Orb for spells, and Left-click \\(or Drop\\) to use your Ultimate!)$",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"^\\\\[NPC\\\\] Mort: (?:Here, I found this map when I first entered the dungeon\\\\.|Right-click the Orb for spells, and Left-click \\\\(or Drop\\\\) to use your Ultimate!)$\""
+   "expr": "com.killer560.hub.doorkeys.DungeonKeys.BLOOD_DOOR_OPENED"
   },
   {
    "id": "witherdragons.KingRelicsFeature#PICKUP",

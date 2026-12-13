@@ -115,8 +115,8 @@ final class AccBag1117Cases {
             c.check(panel(c).equals(p), "the Rift bag changed the panel: " + panel(c));
             close(c);
 
-            // The old "Accessory Bag (1/2)" order is gone with 0.27.3: not a bag title any more.
-            c.check(c.onClient(mc -> Mod.staticCall(ADV, "page", "Accessory Bag (1/2)")) == null, "old title order still read as a bag");
+            // The mod reads both title orders since 11-29.
+            c.check(c.onClient(mc -> Mod.staticCall(ADV, "page", "Accessory Bag (1/2)")) != null, "old title order no longer read as a bag");
             int[] pg = (int[]) c.onClient(mc -> Mod.staticCall(ADV, "page", "(5/6) Accessory Bag"));
             c.check(pg != null && pg[0] == 5 && pg[1] == 6, "page of '(5/6) Accessory Bag' was not 5 of 6");
         } finally {
