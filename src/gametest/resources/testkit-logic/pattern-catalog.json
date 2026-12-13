@@ -1,9 +1,9 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T16:00:45",
+ "generatedAt": "2026-12-13T16:08:42",
  "modSource": "modchat-kc",
- "modGitSha": "ada1d6535464f0f5321e6e46f71c96e537dfdb5f",
- "modSourceDirty": true,
+ "modGitSha": "4cc8f9e1787ef4879dd90613a66e30b209f914e9",
+ "modSourceDirty": false,
  "count": 1039,
  "byKind": {
   "dynamic": 12,
