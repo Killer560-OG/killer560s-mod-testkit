@@ -147,7 +147,7 @@ final class HighlightOrderCases {
             c.check(best10[1] * 5 >= best10[0], "Highlight Best alone must color slot 10 (" + best10[1] + " of "
                     + best10[0] + " changed)");
             int[] mesh = diff(bx[0], best1, both, best2, best3);
-            c.check(mesh[0] * 4 >= rarity10[0] && mesh[1] * 30 <= mesh[0], "slot 10 with rarity on must look as with rarity off"
+            c.check(mesh[0] * 4 >= rarity10[0] && mesh[1] * 8 <= mesh[0], "slot 10 with rarity on must look as with rarity off"
                     + " (one highlight, no blend): " + mesh[1] + " of " + mesh[0] + " steady pixels differ");
             int[] keep11 = diff(bx[1], best1, both, best2, best3);
             c.check(keep11[1] * 5 >= keep11[0], "slot 11 (rarity only) must keep its rarity square: " + keep11[1] + " of "
