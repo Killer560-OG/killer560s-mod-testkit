@@ -287,6 +287,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1202-logic-br-minimap-draw", BrMiniMap1202Cases::draw);
         LogicCase.run(ctx, "1202-logic-br-minimap-clear", BrMiniMap1202Cases::cleared);
         LogicCase.run(ctx, "1202-logic-br-minimap-off", BrMiniMap1202Cases::off);
+        LogicCase.run(ctx, "1213-logic-br-minimap-stairs", BrMiniMap1202Cases::stairs);
         LogicCase.run(ctx, "1117-logic-maplabel-shape", MapLabel1117Cases::shape);
         LogicCase.run(ctx, "1117-logic-maplabel-museum", MapLabel1117Cases::museum);
         LogicCase.run(ctx, "1128-logic-map-names-inferred", MapLabel1128Cases::inferred);
