@@ -57,6 +57,10 @@ final class CommandOffSuggest1213Cases {
             check(c, rows, false, "switches off from the start");
             all(c, rows, true);
             check(c, rows, true, "switched on in this session");
+            // A root the mod shadows still takes Hypixel's arguments while it is the mod's.
+            for (String line : List.of("bz Recombobulator 3000", "ah Technoblade")) {
+                c.check(c.onClient(mc -> takes(mc, line)), "/" + line + " does not parse while its switch is on");
+            }
             all(c, rows, false);
             check(c, rows, false, "switched off again");
         } finally {
@@ -68,9 +72,14 @@ final class CommandOffSuggest1213Cases {
         }
     }
 
+    /** Configs with static accessors and no instance. */
+    private static boolean statics(Row r) {
+        return r.config().equals("gfs.LegitGfs") || r.config().equals("termism.TermismConfig");
+    }
+
     private static Object get(Row r) {
         String getter = "is" + r.property();
-        if (r.config().equals("gfs.LegitGfs")) {
+        if (statics(r)) {
             return Mod.staticCall(r.config(), getter);
         }
         // The raw flag where the config has one: isEnabled() also folds in the build and Skyblock gates.
@@ -83,7 +92,7 @@ final class CommandOffSuggest1213Cases {
     }
 
     private static Object set(Row r, Object value) {
-        if (r.config().equals("gfs.LegitGfs")) {
+        if (statics(r)) {
             return Mod.staticCall(r.config(), "set" + r.property(), value);
         }
         Mod.set(r.config(), "set" + r.property(), value);
@@ -95,6 +104,19 @@ final class CommandOffSuggest1213Cases {
             c.onClient(mc -> set(r, on));
         }
         c.ctx().waitTicks(3);
+    }
+
+    /** Whether Fabric's client dispatcher reads the whole line. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static boolean takes(net.minecraft.client.Minecraft mc, String line) {
+        try {
+            Class<?> ccm = Class.forName("net.fabricmc.fabric.impl.command.client.ClientCommandInternals");
+            com.mojang.brigadier.CommandDispatcher d =
+                    (com.mojang.brigadier.CommandDispatcher) ccm.getMethod("getActiveDispatcher").invoke(null);
+            return !d.parse(line, mc.getConnection().getSuggestionsProvider()).getReader().canRead();
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -120,17 +142,7 @@ final class CommandOffSuggest1213Cases {
             }
         }
         c.check(wrong.isEmpty(), when + ": auto-fill " + (on ? "does not list " : "still lists ") + wrong);
-        boolean parsed = c.onClient(mc -> {
-            try {
-                Class<?> ccm = Class.forName("net.fabricmc.fabric.impl.command.client.ClientCommandInternals");
-                com.mojang.brigadier.CommandDispatcher d =
-                        (com.mojang.brigadier.CommandDispatcher) ccm.getMethod("getActiveDispatcher").invoke(null);
-                var p = d.parse("calc 2+2", mc.getConnection().getSuggestionsProvider());
-                return !p.getReader().canRead();
-            } catch (ReflectiveOperationException e) {
-                throw new AssertionError(e);
-            }
-        });
+        boolean parsed = c.onClient(mc -> takes(mc, "calc 2+2"));
         c.check(parsed == on, when + ": the client dispatcher " + (parsed ? "still takes" : "does not take") + " /calc 2+2");
     }
 }
