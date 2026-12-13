@@ -61,11 +61,22 @@ final class PickedJarCases {
         skipped(UPDATE, "needs the full jar");
         skipped(FULL, "needs the full jar");
         LogicCase.run(ctx, BOOT, PickedJarCases::boot);
-        if (!Mod.staticCall("modules.Modules", "picked").toString().equals("[zoom]")) {
+        if (!pickedZoom()) {
             skipped(SCREEN, "needs a jar built from Zoom alone (mod build -Pmodules=zoom)");
             return;
         }
         LogicCase.runOffClient(ctx, SCREEN, c -> screen(ctx, c));
+    }
+
+    /** By the jar's own list, else its file name: a jar from before picks were recorded must still run (and fail) the screen case. */
+    private static boolean pickedZoom() {
+        try {
+            JsonObject inst = json(ownJar(), "killer560smod/installed-modules.json");
+            return inst.has("picked") ? "[\"zoom\"]".equals(String.valueOf(inst.get("picked")))
+                    : ownJar().getFileName().toString().contains("-only-zoom");
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
     }
 
     private static void skipped(String name, String why) {
