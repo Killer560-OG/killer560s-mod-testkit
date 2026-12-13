@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-12T16:58:20",
- "modSource": "lane-invwalk-click-1212",
- "modGitSha": "250e38b2aa765aa442d0c49ff8014f2e805b882d",
+ "generatedAt": "2026-12-12T17:21:47",
+ "modSource": "lane-answers-acchat-1212",
+ "modGitSha": "42f33d9fe0fd1a5b82f8ad037702591e38134022",
  "modSourceDirty": false,
  "count": 1031,
  "byKind": {
