@@ -150,6 +150,9 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             if (Scenario.named(ATDOOR)) rows.put(ATDOOR, true);
             if (Scenario.named(UNMADE_AP)) rows.put(UNMADE_AP, true);
             if (Scenario.named(UNMADE_AC)) rows.put(UNMADE_AC, false);
+            if (Scenario.named(SimDoorFace1213.AP)) rows.put(SimDoorFace1213.AP, true);
+            if (Scenario.named(SimDoorFace1213.AC)) rows.put(SimDoorFace1213.AC, false);
+            if (Scenario.named(SimDoorFace1213.IMAP)) rows.put(SimDoorFace1213.IMAP, false);
         }
         if (rows.isEmpty()) {
             return;
@@ -406,6 +409,10 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         if (label.equals(ATDOOR)) {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "flipAtClickForTest", new Class<?>[]{boolean.class},
                     new Object[]{true}));
+        }
+        if (SimDoorFace1213.named(label)) {
+            SimDoorFace1213.run(ctx, failures, label, setup, pilot);
+            return;
         }
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> {
