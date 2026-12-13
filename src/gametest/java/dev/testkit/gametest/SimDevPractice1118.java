@@ -10,6 +10,7 @@ import net.minecraft.world.phys.AABB;
 
 import dev.testkit.compat.McCompat;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -33,6 +34,8 @@ import static dev.testkit.gametest.SimBossTests.waitChat;
 final class SimDevPractice1118 {
 
     static final String NAME = "1118-sim-devpractice";
+    /** A wrong press whose re-show is the stray round 1 then round 2: Auto SS finishes with no second break. */
+    static final String STRAY = "1213-sim-ss-stray";
     private static final String B = "com.killer560.hub.bosssim.";
     private static final String PRACTICE = B + "BossPractice";
     private static final String DEVICES = B + "BossDevices";
@@ -202,6 +205,61 @@ final class SimDevPractice1118 {
         }
         ctx.waitTicks(3);
         return flag("finished");
+    }
+
+    static void strayRecover(ClientGameTestContext ctx, List<String> f) {
+        String cfg = "simonsays.SimonSaysConfig";
+        List<AutoCloseable> undo = new ArrayList<>();
+        ctx.runOnClient(mc -> {
+            for (String[] s : new String[][]{{"SolverEnabled", "true"}, {"Enabled", "true"}, {"AutoSimonSaysEnabled", "true"},
+                    {"AutoSolveRotate", "true"}, {"AutoSolveEnabled", "false"}, {"AutoStartEnabled", "false"},
+                    {"AutoRestartEnabled", "false"}, {"TriggerBotEnabled", "false"}, {"PreventMisclicksEnabled", "false"}}) {
+                undo.add(dev.testkit.gametest.mod.Mod.with(cfg, s[0], Boolean.parseBoolean(s[1])));
+            }
+        });
+        try {
+            ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(SIM, "startPractice",
+                    new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, 1})));
+            waitRunning(ctx, 1);
+            int tried = 0;
+            // Seeds whose first boolean is false: the stray round 1, at four different gaps before the round 2.
+            for (long seed = 1; tried < 4; seed++) {
+                if (new java.util.Random(seed).nextBoolean()) {
+                    continue;
+                }
+                tried++;
+                if (tried > 1) {
+                    pressRestart(ctx);
+                }
+                long mark = LogTap.mark();
+                useBlock(ctx, SS_START, Direction.EAST);
+                until(ctx, "SS input", mc -> (Boolean) call(DEVICES, "ssInput"), 200);
+                ctx.waitTicks(3);
+                @SuppressWarnings("unchecked")
+                List<int[]> seq = (List<int[]>) call(DEVICES, "ssSequence");
+                int y = seq.get(0)[1] == 120 ? 121 : 120;
+                long s = seed;
+                ctx.runOnClient(mc -> ((java.util.Random) dev.testkit.gametest.mod.Mod.field("bosssim.BossDevices", "RNG")).setSeed(s));
+                useBlock(ctx, new BlockPos(110, y, 92), Direction.EAST);
+                ctx.waitTicks(4);
+                ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.set(cfg, "setAutoSolveEnabled", true));
+                boolean done = until(ctx, "Auto SS finishing", mc -> flag("finished"), 1200);
+                ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.set(cfg, "setAutoSolveEnabled", false));
+                expect(f, "seed " + seed + ": Auto SS finished after the wrong press", done, true);
+                expect(f, "seed " + seed + ": presses counted wrong (1 = only the forced one)", num("wrong"), 1);
+                println(STRAY, "seed " + seed + " " + call(PRACTICE, "stats") + " log lines since: " + (LogTap.mark() - mark));
+            }
+        } finally {
+            ctx.runOnClient(mc -> {
+                for (int i = undo.size() - 1; i >= 0; i--) {
+                    try {
+                        undo.get(i).close();
+                    } catch (Exception e) {
+                        System.out.println("[1213] restore failed: " + e);
+                    }
+                }
+            });
+        }
     }
 
     private static void ss(ClientGameTestContext ctx, List<String> f) {
