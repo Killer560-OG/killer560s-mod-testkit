@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-12T23:34:20",
- "modSource": "lane-freeze-2130",
- "modGitSha": "b5db6703e53da4cdc3070b71d01d5810a80daaf9",
+ "generatedAt": "2026-12-12T23:47:03",
+ "modSource": "lane-routes-1700-ap3grim",
+ "modGitSha": "0401590e5cfd31ab53babc330e2f4a30dd0b8d02",
  "modSourceDirty": false,
  "count": 1031,
  "byKind": {
