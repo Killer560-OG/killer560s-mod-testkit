@@ -344,6 +344,7 @@ public class MenuSuite implements FabricClientGameTest {
                     Autopilot1126MenuCases.register(s);
                     HideLow1129MenuCases.register(s);   // 1129-menu-autopilot-hidelow (ac-hide-low-1129)
                     DvdSearch1216Cases.register(s);   // 1216-menu-dvd-search-off (dvdsearch-1216)
+                    SearchOffSwitch1212Cases.register(s);   // 1212-menu-search-offswitch
                     // ---- 1124-menu-gaps-colors-*: the missing color and line-width rows ----
                     GapsColors1124Cases.register(s);
                     P4Style1129Cases.register(s);
