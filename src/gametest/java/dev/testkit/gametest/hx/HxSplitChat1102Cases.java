@@ -47,6 +47,91 @@ final class HxSplitChat1102Cases {
         s.test("1102-splitchat-core0ticks", c -> coreZero(c, true));
         s.test("1104-logic-core-dead", HxSplitChat1102Cases::coreDead);
         s.test("1201-split300-line", HxSplitChat1102Cases::score300);
+        s.test("1204-splits-hud-draws", HxSplitChat1102Cases::hudDraws);
+    }
+
+    // ---- the HUD draws through a whole run (splitshud-1204) ---------------------------------------------------------
+
+    /** The split lines of a real F7 run as Hypixel sends them (killer560's log, 12-04 3:39 PM): the HUD element must draw at
+     *  every stage, in game, with his config (Lagless Times, Tick Counting, Core Entry). */
+    private static void hudDraws(Session c) {
+        try (Settings set = new Settings(c).with(SPLIT_CFG, "Enabled", true).with(SPLIT_CFG, "LaglessTimes", true)
+                .with(SPLIT_CFG, "TickCounting", true).with(SPLIT_CFG, "CoreEntryTimes", true)
+                .with(SPLIT_CFG, "CoreEntryOnlySlowest", true).with(SPLIT_CFG, "CoreEntrySlowestHud", true)) {
+            dungeon(c);
+            c.onClient(mc -> {
+                Object cfg = Mod.staticCall("hud.HudConfig", "getInstance");
+                Mod.call(cfg, "setPosition", "live_map", 1, -4);
+                Mod.call(cfg, "setScale", "live_map", 1.3f);
+                Mod.call(cfg, "setPosition", "split_timers", 0, 202);
+                Mod.call(cfg, "setScale", "split_timers", 1.0f);
+                return null;
+            });
+            c.onClient(mc -> Mod.staticCall("hud.HudSeen", "forget", "split_timers"));
+            long t0 = System.currentTimeMillis() - 200_000L;
+            String[][] stages = {
+                    {"before the run", null},
+                    {"Mort", "[NPC] Mort: Here, I found this map when I first entered the dungeon."},
+                    {"blood open", "[BOSS] The Watcher: Ah, we meet again. As I foresaw..."},
+                    {"watcher mobs", "[BOSS] The Watcher: Let's see how you can handle this."},
+                    {"portal entry", "[BOSS] The Watcher: You have proven yourself. You may pass."},
+                    {"Maxor", "[BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!"},
+                    {"Storm", "[BOSS] Storm: Pathetic Maxor, just like expected."},
+                    {"Goldor", "[BOSS] Goldor: Who dares trespass into my domain?"},
+                    {"core", "The Core entrance is opening!"},
+                    {"Necron", "[BOSS] Necron: Finally, I heard so much about you. The Eye likes you very much."}};
+            List<String> notDrawn = new ArrayList<>();
+            long t = t0;
+            for (String[] st : stages) {
+                if (st[1] == null) {
+                    c.onClient(mc -> Mod.staticCall(SPLITS, "onLine", "Starting in 1 second.", t0));
+                } else {
+                    t += 15_000L;
+                    long at = t;
+                    c.onClient(mc -> Mod.staticCall(SPLITS, "onLine", st[1], at));
+                }
+                if ("before the run".equals(st[0])) {
+                    continue;   // nothing is timed yet
+                }
+                c.onClient(mc -> Mod.staticCall("hud.HudSeen", "forget", "split_timers"));
+                c.ctx().waitTicks(6);
+                long since = c.onClient(mc -> (Long) Mod.staticCall("hud.HudSeen", "msSince", "split_timers", System.currentTimeMillis()));
+                if (since > 400L) {
+                    notDrawn.add(st[0] + " (" + (since == Long.MAX_VALUE ? "never" : since + " ms ago") + ")");
+                }
+            }
+            // Where it draws: wholly on screen and clear of the Dungeon Map (his layout: map top-left at 1.3, splits under it).
+            String geo = c.onClient(mc -> {
+                Object split = Mod.staticCall("hud.HudElementRegistry", "byId", "split_timers");
+                Object map = Mod.staticCall("hud.HudElementRegistry", "byId", "live_map");
+                int[] p = (int[]) Mod.staticCall("hud.HudElementRegistry", "resolvePosition", split);
+                float sc = (Float) Mod.staticCall("hud.HudElementRegistry", "resolveScale", split);
+                int w = Math.round((Integer) Mod.call(split, "width") * sc);
+                int h = Math.round((Integer) Mod.call(split, "height") * sc);
+                int sw = mc.getWindow().getGuiScaledWidth();
+                int sh = mc.getWindow().getGuiScaledHeight();
+                String out = "split box " + p[0] + "," + p[1] + " " + w + "x" + h + " screen " + sw + "x" + sh;
+                if (map != null) {
+                    int[] m = (int[]) Mod.staticCall("hud.HudElementRegistry", "resolvePosition", map);
+                    float ms = (Float) Mod.staticCall("hud.HudElementRegistry", "resolveScale", map);
+                    int mw = Math.round((Integer) Mod.call(map, "width") * ms);
+                    int mh = Math.round((Integer) Mod.call(map, "height") * ms);
+                    boolean mapSeen = (Boolean) Mod.staticCall("hud.HudSeen", "drawnRecently", "live_map");
+                    out += "; map box " + m[0] + "," + m[1] + " " + mw + "x" + mh + " seen " + mapSeen;
+                    if (mapSeen && p[0] < m[0] + mw && m[0] < p[0] + w && p[1] < m[1] + mh && m[1] < p[1] + h) {
+                        out += " OVERLAP";
+                    }
+                }
+                if (p[0] < 0 || p[1] < 0 || p[0] + w > sw || p[1] + h > sh) {
+                    out += " OFFSCREEN";
+                }
+                return out;
+            });
+            c.note(geo);
+            c.check(!geo.contains("OVERLAP") && !geo.contains("OFFSCREEN"), "Split Timers box: " + geo);
+            c.note("stages the Split Timers HUD did not draw: " + notDrawn);
+            c.check(notDrawn.isEmpty(), "Split Timers HUD did not draw at: " + notDrawn);
+        }
     }
 
     // ---- segment colors -------------------------------------------------------------------------------------------

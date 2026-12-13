@@ -37,13 +37,16 @@ final class MasterSweepCases {
     static {
         PINNED.put("ArchitectDraftTab", new String[]{"Click Message On Puzzle Fail", "!Auto Get From Sack",
                 "!Auto Restart Failed Puzzles"});
+        PINNED.put("AutoI4Tab", new String[]{"!Auto i4", "!I4 Leap"});
+        PINNED.put("I4SensorsTab", new String[]{"Solver"});
         PINNED.put("AuctionHouseTab", new String[]{"Auction House Browser", "Listing Helper"});
         PINNED.put("AutoCorrectTab", new String[]{"Auto Correct Enabled", "Correct Commands"});
-        PINNED.put("ArrowAlignTab", new String[]{"Solver", "Prevent Misclicks", "Solve Time", "!Trigger Bot", "!Aura"});
+        PINNED.put("ArrowAlignTab", new String[]{"Solver", "Prevent Misclicks", "Solve Time"});
+        PINNED.put("AutoArrowAlignTab", new String[]{"!Trigger Bot", "!Aura"});
         PINNED.put("CosmeticsTab", new String[]{"Supporter Names", "Supporter Sizes", "Show Others' Trails",
                 "Show Others' Mobs", "My Name in F5"});
         PINNED.put("GifPlayerTab", new String[]{"GIFs", "Audio"});
-        PINNED.put("HealthAndManaBarsTab", new String[]{"Stat Bars", "XP Bar And Level", "Hypixel Stat Text", "Drill Fuel Text"});
+        PINNED.put("HealthAndManaBarsTab", new String[]{"Stat Bars", "XP Bar And Level", "Hypixel Stat Text"});
         PINNED.put("TeamMelodyTab", new String[]{"Team Melody HUD", "Share My Progress"});
         PINNED.put("TerminalSolverTab", new String[]{"Terminal Solver", "Terminal Protection", "Terminal Drop Key",
                 "Melody Keys", "Hide Completion Titles", "Hide Completion Chat"});

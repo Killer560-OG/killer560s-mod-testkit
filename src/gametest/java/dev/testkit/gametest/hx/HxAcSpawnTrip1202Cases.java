@@ -1,0 +1,506 @@
+package dev.testkit.gametest.hx;
+
+import dev.testkit.gametest.SameTick;
+import dev.testkit.gametest.mod.Mod;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+
+import static dev.testkit.gametest.hx.HxKit.*;
+
+/**
+ * SAME-TICK GRIM CASES for Auto Clear's spawn spot trip (ac-roompredict-1202, cheat jar only): with a Hyperion, a room none
+ * of whose mobs is in sight is reached at the block its spawn spots are cleared from. The Hx server has no dungeon, so two
+ * one-tile rooms 32 blocks apart are written into the live map's grid (identity, rotation, spawn boxes by putForTest) over a
+ * real flat floor, and {@code AutoClearFeature.clearRoom} sends him from one to the other and back.
+ * <ul>
+ *   <li>1202-hx-spawntrip-same-&lt;idle|use|attack|swap|click|tp&gt;: his right click, a hit on an interaction entity round
+ *       him, a hotbar scroll, an inventory click or the server's teleport accept in the trip's ticks.</li>
+ *   <li>1202-hx-spawntrip-same-rerun: the clear is stopped and the next one started inside the same tick.</li>
+ * </ul>
+ * Each wants: {@code AutoClearFeature.spawnTrips} rose by 3 or more, 3 or more warps landed on the server, one server tick
+ * or more carried both the feature's packet and his (SHARE), and GrimAC (default and experimental checkouts) silent.
+ * Names: 1202-hx-spawntrip-same-idle, 1202-hx-spawntrip-same-use, 1202-hx-spawntrip-same-attack,
+ * 1202-hx-spawntrip-same-swap, 1202-hx-spawntrip-same-click, 1202-hx-spawntrip-same-tp, 1202-hx-spawntrip-same-rerun.
+ *
+ * <p>1202-hx-doorlook-same-&lt;the same seven&gt; (ac-doorpredict-1202): the same stage and player actions round Dungeons
+ * Autopilot's look at a predicted door, sent with the calls AutoSecretFeature.etherPathTo makes (ClearExecutor.etherPath,
+ * then endOnLanding). Names: 1202-hx-doorlook-same-idle, 1202-hx-doorlook-same-use, 1202-hx-doorlook-same-attack,
+ * 1202-hx-doorlook-same-swap, 1202-hx-doorlook-same-click, 1202-hx-doorlook-same-tp, 1202-hx-doorlook-same-rerun.
+ */
+final class HxAcSpawnTrip1202Cases {
+
+    private static final String AC = "autoclear.AutoClearFeature";
+    private static final String CFG = "autoclear.AutoClearConfig";
+    private static final String EXEC = "livemap.autoclear.ClearExecutor";
+    private static final String MAP = "livemap.LiveMapFeature";
+    private static final String BRD = "bloodrush.BloodRushData";
+    private static final String[] ROOMS = {"Testkit Trip A", "Testkit Trip B"};
+    /** Cells of the 11x11 grid: the two tiles (cell 1 is the door gap between them). */
+    private static final int[] TILES = {0, 2};
+    private static final String AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,"
+            + "tuned_transmission:4},unbreakable={}]";
+    private static final String HYPE = "minecraft:iron_sword[custom_data={id:\"HYPERION\"},unbreakable={}]";
+
+    private HxAcSpawnTrip1202Cases() {
+    }
+
+    static void register(Session s) {
+        for (String a : new String[]{"idle", "use", "attack", "swap", "click", "tp", "rerun"}) {
+            s.test("1202-hx-spawntrip-same-" + a, c -> same(c, a, false));
+            s.test("1202-hx-doorlook-same-" + a, c -> same(c, a, true));
+        }
+    }
+
+    private static BlockPos center(int i) {
+        return ((BlockPos) Mod.staticCall("livemap.DungeonLayout", "doorBlock", TILES[i])).atY(69);
+    }
+
+    private static void stage(Session c, boolean target) {
+        dungeon(c);
+        BlockPos a = center(0);
+        BlockPos b = center(1);
+        int z = a.getZ();
+        int x0 = a.getX() - 14;
+        int x1 = b.getX() + 14;
+        c.server().command("forceload add " + x0 + " " + (z - 8) + " " + x1 + " " + (z + 8));
+        c.server().command(String.format("fill %d 67 %d %d 68 %d stone", x0, z - 7, x1, z + 7));
+        // The world's terrain differs per run (empty seed): cleared up to y 129 (a fill takes 32768 blocks), so no gravel
+        // falls into the lane afterwards and stops a warp short (trip-arrive-short-1202).
+        for (int y = 129; y >= 69; y -= 31) {
+            c.server().command(String.format("fill %d %d %d %d %d %d air", x0, Math.max(69, y - 30), z - 7, x1, y, z + 7));
+        }
+        c.ctx().waitTicks(5);
+        c.hx().call("dungeon.tp", "x", a.getX() + 0.5, "y", 69.0, "z", z + 0.5, "yaw", -90f, "pitch", 0f);
+        c.hx().give(2, AOTV);
+        c.hx().give(3, HYPE);
+        c.hx().give(4, "minecraft:stick");
+        c.hx().give(5, "minecraft:stick");
+        c.hx().call("dungeon.abilities", "enabled", true);
+        c.server().command("kill @e[tag=sametick]");
+        if (target) {
+            for (BlockPos p : new BlockPos[]{a, b}) {
+                c.server().command(String.format(java.util.Locale.ROOT, "summon minecraft:interaction %.2f 66 %.2f "
+                        + "{width:24f,height:8f,response:true,Tags:[\"sametick\"]}", p.getX() + 0.5, p.getZ() + 0.5));
+            }
+        }
+        c.waitUntil("the floor on the client", mc -> !mc.level.getBlockState(a.below()).isAir()
+                && !mc.level.getBlockState(b.below()).isAir(), 200);
+        c.hx().chat("[NPC] Mort: Here, I found this map when I first entered the dungeon.");
+        c.waitUntil("the run read as started", mc -> (Boolean) Mod.staticCall("witherdoors.WitherDoorsFeature", "runStarted"), 40);
+        c.ctx().waitTicks(10);
+        c.onClient(mc -> {
+            mc.player.getInventory().setSelectedSlot(4);
+            map();
+            return null;
+        });
+        c.waitUntil("standing in room A of the written map", mc -> mc.player.onGround() && ROOMS[0].equals(here()), 100);
+    }
+
+    /** Writes the two rooms, their rotation and the door between them into the live map, and their spawn boxes. Client thread. */
+    private static void map() {
+        Object[] grid = (Object[]) Mod.field(MAP, "grid");
+        Object[] entries = (Object[]) Mod.field(MAP, "roomEntryGrid");
+        for (int i = 0; i < 2; i++) {
+            int t = TILES[i];
+            BlockPos at = center(i);
+            int cx = at.getX() - 15;
+            int cz = at.getZ() - 15;
+            Object frame;
+            try {
+                Object e = Mod.cls("roomdatabase.RoomEntry").getConstructor().newInstance();
+                e.getClass().getField("name").set(e, ROOMS[i]);
+                e.getClass().getField("type").set(e, "NORMAL");
+                e.getClass().getField("shape").set(e, "1x1");
+                entries[t] = e;
+                frame = Mod.cls("autoroutes.RouteCoords$Frame").getConstructors()[0].newInstance(ROOMS[i], cx, cz, 0);
+            } catch (ReflectiveOperationException x) {
+                throw new AssertionError(x);
+            }
+            grid[t] = Mod.enumValue(MAP + "$Tile", "ROOM");
+            ((int[]) Mod.field(MAP, "rotationGrid"))[t] = 0;
+            ((int[]) Mod.field(MAP, "clayXGrid"))[t] = cx;
+            ((int[]) Mod.field(MAP, "clayZGrid"))[t] = cz;
+            int[][] boxes = new int[2][];
+            for (int k = 0; k < 2; k++) {
+                BlockPos r = (BlockPos) Mod.staticCall("autoroutes.RouteCoords", "toRelativeBlock", frame,
+                        at.offset(k * 6 - 3, 0, 3));
+                boxes[k] = new int[]{r.getX(), r.getY(), r.getZ(), r.getX(), r.getY() + 1, r.getZ()};
+            }
+            Mod.staticCall(BRD, "putForTest", ROOMS[i], boxes);
+        }
+        grid[1] = Mod.enumValue(MAP + "$Tile", "DOOR_NORMAL");
+        Mod.setField(MAP, "rotationVersion", (Integer) Mod.field(MAP, "rotationVersion") + 1);
+        Mod.setField(MAP, "groupsDirty", true);
+    }
+
+    private static String here() {
+        Object l = Mod.staticCall("livemap.DungeonLayout", "capture");
+        int r = (Integer) Mod.call(l, "currentRoom");
+        return r < 0 ? null : String.valueOf(Mod.call(l, "name", r));
+    }
+
+    private static void clean(Session c) {
+        c.onClient(mc -> {
+            Mod.staticCall(AC, "cancel");
+            Mod.staticCall(EXEC, "cancel");
+            Mod.staticCall(EXEC, "setExternalOwner", false);
+            Mod.staticCall(BRD, "resetForTest");
+            Mod.staticCall(MAP, "resetGrid", "testkit");
+            return null;
+        });
+        c.hx().call("dungeon.abilities", "enabled", false);
+        c.server().command("kill @e[tag=sametick]");
+        c.server().command("forceload remove all");
+        for (int s : new int[]{2, 3, 4, 5}) {
+            c.hx().give(s, "minecraft:air");
+        }
+        hub(c);
+    }
+
+    private static int warps(Session c) {
+        return c.hx().call("dungeon.stats").getAsJsonObject().get("etherwarps").getAsInt();
+    }
+
+    private static int trips(Session c) {
+        return c.onClient(mc -> (Integer) Mod.staticCall(AC, "spawnTrips"));
+    }
+
+    /** use_item packets that were not his own (SameTick asks the predicate only about those). */
+    private static final java.util.concurrent.atomic.AtomicInteger FEATURE_USES = new java.util.concurrent.atomic.AtomicInteger();
+
+    private static int dashes(Session c) {
+        return c.hx().call("dungeon.stats").getAsJsonObject().get("transmissions").getAsInt();
+    }
+
+    /** Off both rooms' floor: his own right click with the Void still in hand is an Instant Transmission along his look. */
+    private static boolean offRooms(net.minecraft.client.Minecraft mc) {
+        BlockPos a = center(0);
+        BlockPos b = center(1);
+        return mc.player.getX() < a.getX() - 14 || mc.player.getX() > b.getX() + 15 || mc.player.getY() < 68
+                || Math.abs(mc.player.getZ() - a.getZ() - 0.5) > 7.5;
+    }
+
+    /** His clicks paused and the clear stopped, he is put back in room A with the stick in hand; then his clicks go on. */
+    private static void wayBack(Session c, SameTick st) {
+        c.onClient(mc -> {
+            st.allow(0);
+            Mod.staticCall(AC, "cancel");
+            Mod.staticCall("livemap.autoclear.ClearExecutor", "cancel");
+            mc.player.getInventory().setSelectedSlot(4);
+            return null;
+        });
+        c.ctx().waitTicks(6);   // a use already on its way is answered before he is moved
+        BlockPos a = center(0);
+        c.hx().call("dungeon.tp", "x", a.getX() + 0.5, "y", 69.0, "z", a.getZ() + 0.5, "yaw", -90f, "pitch", 0f);
+        c.waitUntil("back in room A", mc -> mc.player.onGround() && !offRooms(mc) && ROOMS[0].equals(here()), 100);
+        c.ctx().waitTicks(4);
+        c.onClient(mc -> {
+            st.allow(-1);
+            return null;
+        });
+    }
+
+    private static boolean feature(Packet<?> p) {
+        if (p instanceof ServerboundUseItemPacket) {
+            FEATURE_USES.incrementAndGet();
+        }
+        return p instanceof ServerboundUseItemPacket || p instanceof ServerboundPlayerInputPacket in && in.input().shift();
+    }
+
+    private static void same(Session c, String a, boolean look) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Clear is cheat-only");
+            return;
+        }
+        SameTick.Act act = switch (a) {
+            case "use" -> SameTick.Act.USE_CLICK;
+            case "attack" -> SameTick.Act.ATTACK;
+            case "swap" -> SameTick.Act.SWAP;
+            case "click" -> SameTick.Act.SCREEN_CLICK;
+            case "tp" -> SameTick.Act.TP;
+            default -> null;
+        };
+        boolean rerun = a.equals("rerun");
+        SameTick st = null;
+        try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "DoorOnly", false)
+                .with(CFG, "Weapon", Mod.enumValue(CFG + "$Weapon", "HYPERION"))) {
+            stage(c, act == SameTick.Act.ATTACK);
+            int warps0 = warps(c);
+            int trips0 = trips(c);
+            if (act != null) {
+                // His inventory click goes every tick the menu is up: only the last one before it closes can meet the trip.
+                st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.SCREEN_CLICK ? 1 : 2,
+                        HxAcSpawnTrip1202Cases::feature, 4, 5));
+            }
+            FEATURE_USES.set(0);
+            int dashes0 = dashes(c);
+            int backs = 0;
+            Menu menu = act == SameTick.Act.SCREEN_CLICK ? Menu.start(c) : null;
+            int off = 0;
+            int legs = 0;
+            int arrived = 0;
+            int restarts = 0;
+            int legTicks = 0;
+            int pause = 0;
+            String want = null;
+            for (int i = 0; i < 320; i++) {
+                if (act == SameTick.Act.USE_CLICK) {
+                    off = c.onClient(mc -> offRooms(mc)) ? off + 1 : 0;
+                    if (off >= 3) {
+                        wayBack(c, st);
+                        backs++;
+                        off = 0;
+                        want = null;
+                    }
+                }
+                if (look && want != null) {
+                    // AutoSecretFeature.tickTravel asks this every tick of its trip.
+                    c.onClient(mc -> Mod.staticCall(EXEC, "finishArrivalEarly", mc));
+                }
+                String now = c.onClient(mc -> here());
+                boolean there = want != null && want.equals(now);
+                if (want != null && (there && ++pause > 4 || ++legTicks > 60)) {
+                    arrived += there ? 1 : 0;
+                    want = null;
+                }
+                if (want == null && now != null) {
+                    String next = now.equals(ROOMS[0]) ? ROOMS[1] : ROOMS[0];
+                    boolean busy = c.onClient(mc -> {
+                        boolean b = (Boolean) Mod.staticCall(look ? EXEC : AC, "isBusy");
+                        Mod.staticCall(look ? EXEC : AC, "cancel");
+                        if (rerun) {
+                            // A second run of the feature itself, inside the first one's tick: start, stop, start.
+                            start(next, look);
+                            Mod.staticCall(look ? EXEC : AC, "cancel");
+                        }
+                        start(next, look);
+                        return b;
+                    });
+                    restarts += busy ? 1 : 0;
+                    if (menu != null) {
+                        c.onClient(mc -> {
+                            menu.arm();
+                            return null;
+                        });
+                    }
+                    want = next;
+                    legs++;
+                    legTicks = 0;
+                    pause = 0;
+                } else if (rerun && want != null && !there && legTicks == 3) {
+                    // ... and once more in the middle of the trip.
+                    String w = want;
+                    c.onClient(mc -> {
+                        Mod.staticCall(look ? EXEC : AC, "cancel");
+                        start(w, look);
+                        return null;
+                    });
+                    restarts++;
+                }
+                if (act == SameTick.Act.TP && i % 4 == 1) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+                c.ctx().waitTick();
+            }
+            int landed = warps(c) - warps0;
+            int went = trips(c) - trips0;
+            c.note((look ? "door look " : "spawn trip ") + a + ": " + legs + " leg(s), " + arrived + " arrived, " + went + " spawn spot trip(s), "
+                    + landed + " warp(s) landed on the server, " + restarts + " restart(s) of a running clear");
+            if (act != null) {
+                c.note("uses: " + FEATURE_USES.get() + " the feature's, " + st.done() + " action(s) of his; server: " + landed
+                        + " etherwarp(s), " + (dashes(c) - dashes0) + " Instant Transmission(s); put back in room A " + backs + " time(s)");
+            }
+            if (menu != null) {
+                menu.report(c);
+            }
+            c.check(look ? arrived >= 3 : went >= 3, "only " + (look ? arrived + " arrival(s)" : went + " spawn spot trip(s)")
+                    + " (nothing tested)");
+            c.check(landed >= 3, "only " + landed + " warp(s) landed (nothing tested)");
+            if (rerun) {
+                c.check(restarts >= 3, "only " + restarts + " second run(s) (nothing tested)");
+            }
+            if (st != null) {
+                SameTick.judge(c, st, look ? "door look" : "spawn spot trip", SameTick.Expect.SHARE);
+                st = null;
+                if (act == SameTick.Act.SCREEN_CLICK) {
+                    c.check(SameTick.lastBoth() >= 5, "only " + SameTick.lastBoth() + " server tick(s) carried his click and the trip (want 5)");
+                }
+            }
+        } finally {
+            if (st != null) {
+                SameTick st2 = st;
+                c.onClient(mc -> {
+                    st2.close();
+                    return null;
+                });
+            }
+            Menu.stop();
+            clean(c);
+        }
+    }
+
+    /**
+     * His menu in the trip's ticks, opened and closed inside the client tick (from the test thread it came a tick or more
+     * late, babaee122). An EARLY leg opens it at START the tick the trip is first searched or running, where his key would;
+     * a LATE leg at END once the path runs (the old timing). It closes at END 1 to 3 ticks later, after that tick's click, so
+     * the next tick's input is the first the mod can sneak in. WireCapture then says, leg by leg, how many server ticks lie
+     * between his last click and the trip's next sneak and use.
+     * <p>What can meet (ClearExecutor): canNext holds the warp while his inventory is up, forceSneakNow gives no sneak there,
+     * and an etherwarp goes only once the server has heard the sneak. So the sneak comes in the first input after the menu
+     * closes, in the server tick of his last click, and the use a tick or more later: the use
+     * cannot share a tick with a menu click, and the shared ticks counted are the sneak's. A LATE leg whose use had
+     * already gone has nothing left to meet (a2807a46c: 24 of 26 legs met on default, 15 of 25 on experimental); it is read
+     * no further, because the next clicks on the wire belong to the next leg.
+     */
+    private static final class Menu {
+        private static final net.minecraft.resources.Identifier LATE = net.minecraft.resources.Identifier.parse("testkit:spawntrip_late");
+        private static volatile Menu on;
+        private static boolean hooked;
+        private final java.util.List<long[]> legs = new java.util.ArrayList<>();   // early (1/0), opened at, closed at (nanos)
+        private int armed;
+        private int left = -1;
+        private int n;
+
+        static Menu start(Session c) {
+            return c.onClient(mc -> {
+                if (!hooked) {
+                    hooked = true;
+                    var start = net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK;
+                    var end = net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK;
+                    start.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, LATE);
+                    end.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, LATE);
+                    start.register(LATE, m -> {
+                        if (on != null) {
+                            on.tick(m, true);
+                        }
+                    });
+                    end.register(LATE, m -> {
+                        if (on != null) {
+                            on.tick(m, false);
+                        }
+                    });
+                }
+                dev.testkit.harness.WireCapture.describe = p -> p instanceof ServerboundPlayerInputPacket in
+                        ? (in.input().shift() ? "S" : "-") : "";
+                dev.testkit.harness.WireCapture.start();
+                on = new Menu();
+                return on;
+            });
+        }
+
+        static void stop() {
+            on = null;
+            dev.testkit.harness.WireCapture.stop();
+            dev.testkit.harness.WireCapture.describe = null;
+        }
+
+        void arm() {
+            armed = ++n;
+        }
+
+        private void tick(net.minecraft.client.Minecraft mc, boolean start) {
+            if (left >= 0) {
+                if (!start && left-- == 0) {
+                    dev.testkit.compat.McCompat.setScreen(mc, null);
+                    legs.get(legs.size() - 1)[2] = System.nanoTime();
+                }
+                return;
+            }
+            boolean early = armed % 2 == 1;
+            if (armed == 0 || start != early || mc.player == null || dev.testkit.compat.McCompat.screen(mc) != null) {
+                return;
+            }
+            String ex = "livemap.autoclear.ClearExecutor";
+            if ((Boolean) Mod.field(ex, "active") || early && (Boolean) Mod.field(ex, "pathPending")) {
+                left = (armed / 2) % 3 + (early ? 0 : 1);
+                armed = 0;
+                legs.add(new long[]{early ? 1 : 0, System.nanoTime(), Long.MAX_VALUE});
+                dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+            }
+        }
+
+        /** One note a leg, from the bytes that left: | ends a client tick, [ and ] are the menu opening and closing. */
+        void report(Session c) {
+            var wire = dev.testkit.harness.WireCapture.snapshot();
+            java.util.Map<String, Integer> gaps = new java.util.TreeMap<>();
+            int after = 0;
+            int met = 0;
+            for (long[] leg : legs) {
+                StringBuilder line = new StringBuilder();
+                boolean opened = false;
+                boolean closed = false;
+                int tick = 0;
+                int click = -1;
+                int sneak = -1;
+                int use = -1;
+                int before = 0;
+                for (var s : wire) {
+                    if (!s.phase().equals("play") || s.nanos() < leg[1] - 150_000_000L) {
+                        continue;
+                    }
+                    if (!opened && s.nanos() >= leg[1]) {
+                        opened = true;
+                        line.append(" [");
+                    }
+                    if (!closed && s.nanos() >= leg[2]) {
+                        closed = true;
+                        line.append(" ]");
+                    }
+                    String t = s.type().substring(s.type().indexOf(':') + 1);
+                    if (t.endsWith("client_tick_end")) {
+                        tick++;
+                        line.append(" |");
+                    } else if (t.endsWith("container_click")) {
+                        click = opened ? tick : -1;
+                        sneak = -1;
+                        line.append(" click");
+                    } else if (t.endsWith("player_input")) {
+                        sneak = sneak < 0 && click >= 0 && s.text().equals("S") ? tick : sneak;
+                        line.append(" input").append(s.text());
+                    } else if (t.endsWith("use_item")) {
+                        line.append(" use");
+                        if (opened && click >= 0) {
+                            use = tick;
+                            break;
+                        }
+                        before++;
+                        break;
+                    } else if (t.endsWith("set_carried_item")) {
+                        line.append(" slot");
+                    }
+                    if (s.nanos() > leg[1] + 1_500_000_000L) {
+                        break;
+                    }
+                }
+                String gap = (leg[0] == 1 ? "early" : "late") + ": last click to sneak " + (click < 0 ? "no click" : sneak < 0 ? "none" : sneak - click)
+                        + ", to use " + (use < 0 || click < 0 ? "none" : use - click) + ", uses before his click " + before;
+                gaps.merge(gap, 1, Integer::sum);
+                if (use >= 0) {
+                    after++;
+                    met += use == click ? 1 : 0;
+                }
+                c.note("wire " + gap + " :" + line);
+            }
+            c.note("menu legs: " + legs.size() + " " + gaps);
+            c.check(after >= 5, "only " + after + " use(s) followed a menu click (nothing tested)");
+            c.check(met == 0, met + " of " + after + " use(s) went in the server tick of his menu click: the warp must wait for the sneak to be heard");
+        }
+    }
+
+
+    /** One clear of {@code room}, or one look trip onto its floor. Client thread. */
+    private static void start(String room, boolean look) {
+        if (look) {
+            Mod.staticCall(EXEC, "setExternalOwner", true);
+            Mod.staticCall(EXEC, "etherPath", center(room.equals(ROOMS[0]) ? 0 : 1).below(), null);
+            Mod.staticCall(EXEC, "endOnLanding");
+            return;
+        }
+        Runnable done = () -> { };
+        java.util.function.Consumer<String> gaveUp = why -> { };
+        Mod.staticCall(AC, "clearRoom", room, done, gaveUp);
+    }
+}

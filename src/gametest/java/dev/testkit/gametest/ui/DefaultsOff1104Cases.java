@@ -38,6 +38,9 @@ final class DefaultsOff1104Cases {
             {"splittimers.WatcherHelperConfig", "enabled"},
             {"carrytracker.CarryTrackerConfig", "enabled"},
             {"missingenchants.MissingEnchantsConfig", "enabled", "belowMax"},
+            {"itemcompare.ItemCompareConfig", "enabled"},
+            {"shareextra.ShareExtraConfig", "enabled", "shareIdent"},
+            {"chatingui.ChatInGuiConfig", "enabled"},
             {"dungeonqueue.DungeonQueueConfig", "enabled", "pvLinkOnJoin"},
             {"partyfinder.PartyFinderOverlayConfig", "enabled"},
             // espname-1118: a mob type's Color row and the Style rows are built only while its switch is on.
@@ -74,8 +77,9 @@ final class DefaultsOff1104Cases {
             {"bazaar.BazaarOrderHelperConfig", "enabled"},
             {"hideeffects.HideEffectsConfig", "hidePotionEffects"},
             {"experiments.ExperimentsConfig", "enabled", "profitTrackerEnabled"},
-            {"dungeonalerts.DungeonAlertsConfig", "rareRoomAlert", "rareDropAlert", "duplicateClassAlert", "duplicateClassParty",
+            {"dungeonalerts.DungeonAlertsConfig", "rareRoomAlert", "rareDropAlert",
                     "witherKingStatueBox", "dimensionalSlashAlert"},
+            {"kitcheck.KitCheckConfig", "dupeClass", "dupeParty"},
             {"dungeonqol.DungeonQolConfig", "itemQuality", "icedBoxes", "roomHud"},
             {"autoclosechest.AutoCloseChestConfig", "enabled"},
             {"accadvisor.AccessoryAdvisorConfig", "enabled"},
@@ -84,6 +88,7 @@ final class DefaultsOff1104Cases {
             {"f7spots.F7SpotsConfig", "stormBow", "stormBowTerminator", "stormBowWalk"},
             {"boss.LividSolverConfig", "autoM5", "m5ArmorSwap"},
             {"mapcycler.MapCyclerConfig", "enabled"},
+            {"qolvisuals.QolVisualsConfig", "enabled"},
     };
 
     /**
@@ -101,6 +106,10 @@ final class DefaultsOff1104Cases {
                     R.set(cfg, row[i], true);
                 }
             }
+            // Profile Viewer's own switch: OFF on a fresh install, and its rows hide while it is off
+            Object pv = Mod.cfg("profileviewer.ProfileViewerConfig");
+            undo.add(new Object[] {pv, "enabled", Mod.field(pv, "enabled")});
+            R.set(pv, "enabled", true);
             undo.add(new Object[] {null, "enabled", Mod.field("gfs.LegitGfs", "enabled")});
             R.setStatic(Mod.cls("gfs.LegitGfs"), "enabled", true);
             return null;

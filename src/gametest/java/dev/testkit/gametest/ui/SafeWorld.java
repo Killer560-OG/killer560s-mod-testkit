@@ -26,6 +26,7 @@ final class SafeWorld {
             if (server == null || mc.player == null) {
                 return;
             }
+            sidebar(mc, "SKYBLOCK");
             var uuid = mc.player.getUUID();
             server.execute(() -> {
                 server.overworld().getGameRules().set(GameRules.FALL_DAMAGE, false, server);
@@ -41,6 +42,19 @@ final class SafeWorld {
         });
         ctx.waitFor(mc -> mc.player != null && mc.player.getAbilities().invulnerable
                 && mc.player.getAbilities().flying, 100);
+    }
+
+    /** Shows a sidebar titled {@code title} on the client's scoreboard (the mod reads SkyBlock from it); the world starts as SkyBlock. */
+    static void sidebar(net.minecraft.client.Minecraft mc, String title) {
+        var sb = mc.level.getScoreboard();
+        var old = sb.getObjective("k560sbpin");
+        if (old != null) {
+            sb.removeObjective(old);
+        }
+        var obj = sb.addObjective("k560sbpin", net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY,
+                net.minecraft.network.chat.Component.literal(title),
+                net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER, false, null);
+        sb.setDisplayObjective(net.minecraft.world.scores.DisplaySlot.SIDEBAR, obj);
     }
 
     /** If the client is on the death screen, respawn and re-apply; returns true if it had to. */

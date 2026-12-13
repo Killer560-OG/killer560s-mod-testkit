@@ -20,6 +20,7 @@ final class HxFeatC1108Cases {
     private static final String RP_CFG = "reparty.RepartyConfig";
     private static final String WH = "splittimers.WatcherHelper";
     private static final String WH_CFG = "splittimers.WatcherHelperConfig";
+    private static final String BC_CFG = "bloodcamp.BloodCampConfig";
     private static final String TIDY = "chattidy.ChatTidy";
     private static final String DONE = "\u2714";
     private static final String FAIL = "\u2716";
@@ -35,6 +36,8 @@ final class HxFeatC1108Cases {
         s.test("1127-puzzlehud-blaze-alias", HxFeatC1108Cases::puzzleBlazeAlias);
         s.test("1126-puzzlehud-tabnames", HxFeatC1108Cases::puzzleTabNames);
         s.test("1201-puzzlehud-boss-hide", HxFeatC1108Cases::puzzleBossHide);
+        s.test("1208-puzzlehud-blaze-lastkill", c -> blazeLastKill(c, false));
+        s.test("1208-puzzlehud-blaze-who", c -> blazeLastKill(c, true));
         s.test("1108-reparty-run", HxFeatC1108Cases::repartyRun);
         s.test("1108-reparty-notleader", HxFeatC1108Cases::repartyNotLeader);
         s.test("1109-reparty-delay", HxFeatC1108Cases::repartyDelay);
@@ -42,6 +45,8 @@ final class HxFeatC1108Cases {
         s.test("1109-reparty-settings", HxFeatC1108Cases::repartySettings);
         s.test("1108-reparty-moving", HxFeatC1108Cases::repartyMoving);
         s.test("1108-watcher-helper", HxFeatC1108Cases::watcherHelper);
+        s.test("1208-watcher-predict-end", HxFeatC1108Cases::watcherPredictEnd);
+        s.test("1210-campends-timelines", HxFeatC1108Cases::campEndsTimelines);
     }
 
     // ---- Puzzle HUD ---------------------------------------------------------------------------------------------------
@@ -136,6 +141,60 @@ final class HxFeatC1108Cases {
             c.waitUntil("blaze done", mc -> rowOf(c, "Higher Blaze").contains(DONE), 80);
             c.check(rows(c).size() == 3 && header(c).equals("Puzzles 1/3"), "after solve: " + rows(c) + " " + header(c));
         } finally {
+            hub(c);
+        }
+    }
+
+    /**
+     * puzzlehud-1208: the last blaze dies while the tab list still reads open: the row finishes that tick (timer frozen), a stale
+     * open poll right after does not restart it, and with {@code who} the nearest player (here the test player, standing at the
+     * blaze) is named though Hypixel sends no solved line for this puzzle.
+     */
+    private static void blazeLastKill(Session c, boolean who) {
+        String solver = "puzzlesolvers.BlazeSolverFeature";
+        try (Settings set = new Settings(c).with(PUZZLE_CFG, "Enabled", true)) {
+            List<Map<String, String>> open = List.of(Map.of("name", "Higher Or Lower", "state", "§r§e" + OPEN));
+            dungeon(c, "puzzles", open);
+            c.waitUntil("blaze row open", mc -> ((List<?>) Mod.staticCall(PUZZLE, "rowsForTest")).size() == 1, 80);
+            c.check(rowOf(c, "Higher Or Lower").contains(OPEN), "row not open: " + rows(c));
+            c.ctx().waitTicks(25);
+            String name = c.onClient(mc -> {
+                var stand = new net.minecraft.world.entity.decoration.ArmorStand(mc.level, 0, 0, 0);
+                stand.setPos(mc.player.position());
+                stand.setId(987650);
+                mc.level.addEntity(stand);
+                Mod.setField(solver, "orderedBlazes", new java.util.ArrayList<>(List.of(stand)));
+                Mod.setField(solver, "settled", true);
+                Mod.setField(solver, "sawList", false);
+                Mod.setField(solver, "lastKillSent", false);
+                Mod.staticCall(solver, "checkLastKill");
+                Object stillOpen = Mod.field(solver, "lastKillSent");
+                stand.discard();
+                Mod.staticCall(solver, "checkLastKill");
+                Object sent = Mod.field(solver, "lastKillSent");
+                return stillOpen + "/" + sent + "/" + mc.player.getName().getString();
+            });
+            String[] parts = name.split("/");
+            c.check(parts[0].equals("false") && parts[1].equals("true"), "last-kill hook did not act: " + name);
+            String row = rowOf(c, "Higher Or Lower");
+            c.check(row.contains(DONE), "row not finished by the kill while the tab says open: " + rows(c));
+            c.check(!who || row.contains(parts[2]), "completer " + parts[2] + " not shown: " + row);
+            // A stale open tab poll right after the kill must not restart the clock.
+            dungeon(c, "puzzles", open);
+            c.ctx().waitTicks(30);
+            String later = rowOf(c, "Higher Or Lower");
+            c.check(later.contains(DONE) && later.equals(row), "stale open poll changed the row: " + row + " -> " + later);
+        } finally {
+            run(c, () -> {
+                Mod.setField("puzzlesolvers.BlazeSolverFeature", "orderedBlazes", new java.util.ArrayList<>());
+                Mod.setField("puzzlesolvers.BlazeSolverFeature", "settled", false);
+                Mod.setField("puzzlesolvers.BlazeSolverFeature", "sawList", false);
+                try {
+                    Mod.setField("puzzlesolvers.BlazeSolverFeature", "lastAlive", null);
+                } catch (AssertionError ignored) {
+                    // a jar without the completer name has no such field
+                }
+            });
             hub(c);
         }
     }
@@ -527,6 +586,123 @@ final class HxFeatC1108Cases {
                 String t = HxAlerts1025Cases.guiTitle(mc);
                 return t != null && t.contains("Vroom");
             }, 60);
+        }
+    }
+
+    /** Predict End Camp Time: a 15-mob F7 camp (bar reads fed per kill) re-estimated on every kill; it narrows to the real end. */
+    private static void watcherPredictEnd(Session c) {
+        dungeon(c);
+        long t0 = 2_000_000L;
+        long speak = 16_000L;
+        long[] kills = {18000, 20300, 22900, 25100, 27800, 30000, 32600, 35100, 37300, 40100, 42400, 44900, 47600, 50000, 52700};
+        long done = 53_900L;
+        try (Settings set = new Settings(c).with(BC_CFG, "Enabled", true).with(BC_CFG, "PredictEnd", true)) {
+            run(c, () -> {
+                Mod.staticCall(WH, "onLine", "Starting in 1 second.", t0 - 1000L);
+                Mod.staticCall(WH, "onLine", "[BOSS] The Watcher: Ah, you've finally arrived.", t0);
+            });
+            long door = ((Number) c.onClient(mc -> Mod.staticCall(WH, "predictForTest", -1, 15, t0 + 1000L))).longValue();
+            c.check(door > t0 + speak, "no estimate from the door line: " + door);
+            run(c, () -> Mod.staticCall(WH, "onLine", "[BOSS] The Watcher: Let's see how you can handle this.", t0 + speak));
+            long[] err = new long[kills.length + 1];
+            long first = ((Number) c.onClient(mc -> Mod.staticCall(WH, "predictForTest", 15, 15, t0 + speak))).longValue();
+            err[0] = Math.abs(first - (t0 + done));
+            String text0 = c.onClient(mc -> (String) Mod.staticCall(WH, "predictTextForTest", t0 + speak));
+            c.check(text0.matches("Camp Ends: ~[0-9]+s"), "first estimate text: " + text0);
+            for (int i = 0; i < kills.length; i++) {
+                int left = 14 - i;
+                long now = t0 + kills[i];
+                long est = ((Number) c.onClient(mc -> Mod.staticCall(WH, "predictForTest", left, 15, now))).longValue();
+                err[i + 1] = Math.abs(est - (t0 + done));
+                if (i == 9) {
+                    String txt = c.onClient(mc -> (String) Mod.staticCall(WH, "predictTextForTest", now));
+                    c.check(txt.matches("Camp Ends: ~[0-9]+s"), "mid-camp text: " + txt);
+                }
+            }
+            c.check(err[0] > 0, "the first estimate was exactly the end (nothing predicted): " + err[0]);
+            long late = Math.max(err[11], Math.max(err[12], err[13]));
+            c.check(late < err[0] || err[0] < 4000L, "the estimate did not tighten: first error " + err[0] + " ms, last kills " + late + " ms");
+            c.check(err[kills.length] <= 3000L, "estimate after the last kill is " + err[kills.length] + " ms from the real end");
+            c.check(err[3] <= 12_000L, "estimate after kill 3 is " + err[3] + " ms off");
+            run(c, () -> Mod.staticCall(WH, "onLine", "[BOSS] The Watcher: You have proven yourself. You may pass.", t0 + done));
+            String after = c.onClient(mc -> (String) Mod.staticCall(WH, "predictTextForTest", t0 + done));
+            c.check(after.isEmpty(), "prediction still shown after the camp ended: " + after);
+        }
+        // OFF (default): the HUD is not enabled in settings.
+        c.check(!((Boolean) c.onClient(mc -> Mod.call(Mod.cfg(BC_CFG), "isPredictEnd"))), "Predict End Camp Time is on by default");
+    }
+
+    /** Ten recorded camps: floor, speak line, camp end, then "ms:mobs left" off the bar; times in ms from the blood door. */
+    private static final String[][] CAMPS = {
+            {"F7", "16040", "48744", "22000:15 23000:12 24000:11 26000:10 30000:9 32000:8 34000:7 35000:6 36000:5 40000:4 42000:3 43000:2 46000:1"},
+            {"F7", "17449", "55094", "9500:15 23500:13 24500:12 28500:10 31500:9 34500:7 47500:4 48500:3 49500:2 53500:1"},
+            {"F7", "14771", "61550", "21000:15 25000:12 27000:11 28000:10 36000:9 38000:8 40000:7 41000:6 45000:5 50000:4 52000:3 56000:2"},
+            {"F7", "18659", "59680", "22500:15 23500:13 29500:12 30500:11 31500:10 32500:9 33500:8 49500:4 54500:2 57500:1"},
+            {"F7", "17714", "49845", "14000:15 25000:13 26000:11 27000:12 30000:11 31000:10 32000:9 36000:7 40000:6 42000:5 44000:4 46000:3 48000:2 49000:1"},
+            {"F7", "18464", "59776", "24000:15 26000:13 27000:12 30000:11 34000:10 35000:9 37000:8 39000:7 40000:6 43000:5 46000:4 48000:3 56000:1"},
+            {"M7", "14773", "57631", "27500:15 29500:13 30500:10 31500:9 34500:8 35500:7 38500:6 40500:5 43500:4 45500:3 51500:2 54500:1"},
+            {"M7", "15005", "60738", "33500:15 38500:14 45500:12 48500:10 49500:9 50500:7 52500:5 54500:2 59500:1"},
+            {"M7", "13842", "49728", "22500:15 24500:14 25500:13 26500:11 27500:10 28500:9 33500:8 35500:7 38500:6 40500:5 43500:4 46500:3 47500:2 49500:1"},
+            {"M7", "14983", "64308", "18000:15 26000:14 27000:13 29000:11 30000:10 32000:9 37000:8 38000:7 43000:6 46000:5 47000:4 50000:3 54000:2 58000:1"},
+    };
+
+    /** Replays the recorded camps through the predictor every 0.5 s and bounds the mean error of what the HUD would say. */
+    private static void campEndsTimelines(Session c) {
+        dungeon(c);
+        String pred = "splittimers.WatcherEndPredictor";
+        long t0 = 5_000_000L;
+        try (Settings set = new Settings(c).with(BC_CFG, "Enabled", true).with(BC_CFG, "PredictEnd", true)) {
+            double[] sum = new double[2];
+            int[] count = new int[2];
+            for (String[] camp : CAMPS) {
+                int m = camp[0].equals("M7") ? 1 : 0;
+                long speak = Long.parseLong(camp[1]);
+                long done = Long.parseLong(camp[2]);
+                String[] bar = camp[3].split(" ");
+                double[] r = c.onClient(mc -> {
+                    Mod.staticCall(pred, "reset");
+                    Mod.staticCall(pred, "onDoor", t0, camp[0]);
+                    double err = 0;
+                    int n = 0;
+                    int next = 0;
+                    int left = -1;
+                    boolean spoke = false;
+                    for (long t = 0; t < done; t += 500, n++) {
+                        if (!spoke && speak <= t) {
+                            Mod.staticCall(pred, "onSpeak", t0 + speak);
+                            spoke = true;
+                        }
+                        while (next < bar.length && Long.parseLong(bar[next].split(":")[0]) <= t) {
+                            left = Integer.parseInt(bar[next++].split(":")[1]);
+                            Mod.staticCall(WH, "predictForTest", left, 15, t0 + t);
+                        }
+                        long end = ((Number) Mod.staticCall(WH, "predictForTest", left, 15, t0 + t)).longValue();
+                        err += Math.abs(end - (t0 + done));
+                    }
+                    return new double[]{err, n};
+                });
+                sum[m] += r[0];
+                count[m] += (int) r[1];
+            }
+            double f7 = sum[0] / count[0];
+            double m7 = sum[1] / count[1];
+            double all = (sum[0] + sum[1]) / (count[0] + count[1]);
+            String got = String.format(java.util.Locale.ROOT, "mean error all %.0f ms, F7 %.0f ms, M7 %.0f ms", all, f7, m7);
+            System.out.println("[1210-campends-timelines] " + got);
+            c.check(all < 5500, "recorded camps: " + got);
+            c.check(m7 < 6000, "recorded M7 camps: " + got);
+            c.check(f7 < 5500, "recorded F7 camps: " + got);
+            // The long intro line moves the estimate 8 s later while he is still talking.
+            long[] door = c.onClient(mc -> {
+                Mod.staticCall(pred, "reset");
+                Mod.staticCall(pred, "onDoor", t0, "F7");
+                long plain = ((Number) Mod.staticCall(WH, "predictForTest", -1, 15, t0 + 2000L)).longValue();
+                Mod.staticCall(WH, "onLine", "[BOSS] The Watcher: I've knocked down those pillars to go for a more...open concept.", t0 + 3000L);
+                long intro = ((Number) Mod.staticCall(WH, "predictForTest", -1, 15, t0 + 3000L)).longValue();
+                Mod.staticCall(pred, "reset");
+                return new long[]{plain - t0, intro - t0};
+            });
+            c.check(door[1] - door[0] == 8000L, "long intro moved the estimate " + (door[1] - door[0]) + " ms, not 8000 (" + door[0] + " ms before)");
         }
     }
 }

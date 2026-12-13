@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * 1126-menu-autopilot-order (mod autopilot-menu-1126, killer560 2026-11-26): the Dungeons Autopilot tab has no status
- * line; its Order rows read Blood First, Clear Room Before Secreting, Allow Insta Clearing, Do Puzzles, Ice Fill First,
+ * line; its Order rows read Clear Room Before Secreting, Allow Insta Clearing, Do Puzzles, Ice Fill First,
  * Quiz First, Skip Unnecessary Secrets, Face Door on Arrival in that order, with no Clear First, Insta Clear First or Key
  * Range; Secret Room Before Blood, Puzzle Stall Timeout and Route Stall Timeout are renamed; Room Order offers Fastest
  * Time, Largest To Smallest, Smallest To Largest, Edges In; One-Tap Warp shows only with the Spirit Sceptre and keeps its
@@ -125,15 +125,15 @@ final class Autopilot1126MenuCases {
             c.ctx().runOnClient(mc -> Mod.set(AC, "setWeapon", Mod.enumValue(AC + "$Weapon", "HYPERION")));
             List<String> l = labels(c, false);
             c.note("tab: " + l);
-            String[] order = {"Blood First", "Clear Room Before Secreting", "Allow Insta Clearing", "Do Puzzles",
-                    "Ice Fill First", "Quiz First", "Skip Unnecessary Secrets", "Face Door on Arrival"};
+            String[] order = {"Clear Room Before Secreting", "Allow Insta Clearing", "Do Puzzles",
+                    "Ice Fill First", "Quiz First", "Skip Unnecessary Secrets", "Face Door on Arrival", "Auto Crypt"};
             int last = -1;
             for (String o : order) {
                 int i = at(l, o);
                 c.check(i > last, o + " should come after the row before it (at " + i + ", previous " + last + "): " + l);
                 last = Math.max(last, i);
             }
-            for (String gone : new String[]{"Clear First", "Insta Clear First", "Key Range", "Room Before Blood",
+            for (String gone : new String[]{"Blood First", "Clear First", "Insta Clear First", "Key Range", "Room Before Blood",
                     "Puzzle Wait", "Route Stall:", "Stopped", "Idle"}) {
                 c.check(at(l, gone) < 0, "\"" + gone + "\" should be gone from the tab: " + l);
             }
@@ -143,7 +143,7 @@ final class Autopilot1126MenuCases {
                     "Room Order:"}) {
                 c.check(at(l, now) >= 0, "\"" + now + "\" should be on the tab: " + l);
             }
-            c.check(at(l, "Blood First") < at(l, "Secret Room Before Blood:"), "the Order switches come before the selectors");
+            c.check(at(l, "Clear Room Before Secreting") < at(l, "Secret Room Before Blood:"), "the Order switches come before the selectors");
 
             // ---- Room Order: four options in order, each shown on the row ---------------------------------------------
             Object orderWas = c.onClient(mc -> Mod.get(AS, "getSecretOrder"));

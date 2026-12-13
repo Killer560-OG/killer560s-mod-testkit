@@ -37,6 +37,9 @@ final class IceFillGrim1118Cases {
     private static volatile int sentTo = -1; // point the last hop was sent to, until the test thread answers it
     private static volatile int hops;
     private static volatile boolean landed = true;
+    private static volatile boolean chaining; // hops go ahead of their landings, as with Zero Ping Etherwarp
+    private static volatile int sentHi;       // chain rows: the path point the newest hop was sent to
+    private static volatile int mostAhead;
 
     private IceFillGrim1118Cases() {
     }
@@ -45,7 +48,7 @@ final class IceFillGrim1118Cases {
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             return; // Auto Ice Fill is cheat build only
         }
-        for (String act : new String[]{"use", "swap", "tp", "move", "again"}) {
+        for (String act : new String[]{"use", "swap", "tp", "move", "again", "chain", "chain-use", "chain-swap", "chain-tp"}) {
             s.test(PREFIX + act, c -> run(c, act));
         }
     }
@@ -60,6 +63,16 @@ final class IceFillGrim1118Cases {
         }
         hooked = true;
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+            if (chaining) {
+                if (driving && mc.player != null && sentHi < TILES - 1 && sentHi - at < 4
+                        && mc.player.getInventory().getSelectedSlot() == 0
+                        && (Boolean) Mod.staticCall(AUTO, "hopForTest", mc, point(sentHi), point(sentHi + 1))) {
+                    hops++;
+                    sentHi++;
+                    mostAhead = Math.max(mostAhead, sentHi - at);
+                }
+                return;
+            }
             if (!driving || mc.player == null || !landed || at >= TILES - 1 || sentTo >= 0) {
                 return;
             }
@@ -80,7 +93,9 @@ final class IceFillGrim1118Cases {
 
     private static void run(Session c, String act) throws Exception {
         SameTick st = null;
-        SameTick.Act a = switch (act) {
+        chaining = act.startsWith("chain");
+        mostAhead = 0;
+        SameTick.Act a = switch (act.startsWith("chain-") ? act.substring(6) : act) {
             case "use" -> SameTick.Act.USE;
             case "swap" -> SameTick.Act.SWAP;
             case "tp" -> SameTick.Act.TP;
@@ -118,6 +133,8 @@ final class IceFillGrim1118Cases {
                 at = 0;
                 sentTo = -1;
                 landed = true;
+                sentHi = 0;
+                int lag = 0; // ticks the oldest unanswered hop has waited: the server's round trip
                 // Keys and the drive go on together: a tick between them walks him off the tile before the first hop.
                 boolean move = "move".equals(act);
                 c.onClient(mc -> {
@@ -129,6 +146,12 @@ final class IceFillGrim1118Cases {
                 for (int k = 0; k < 120 && at < TILES - 1; k++) {
                     if (a == SameTick.Act.TP && k % 2 == 0) {
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                    }
+                    if (chaining && sentHi > at && ++lag >= 3) {
+                        Vec3 p = point(at + 1);
+                        c.server().command(String.format(Locale.ROOT, "tp @a %.2f %.2f %.2f", p.x, (double) Y + 1, p.z));
+                        c.waitUntil("chained hop landed", mc -> Math.abs(mc.player.getX() - p.x) < 0.01, 40);
+                        at++;
                     }
                     int to = sentTo;
                     if (to >= 0) {
@@ -164,6 +187,10 @@ final class IceFillGrim1118Cases {
             WireCapture.stop();
             c.note(String.format(Locale.ROOT, "%s: %d hop(s) sent over %d lap(s)", act, hops, laps));
             c.check(hops >= ("move".equals(act) ? 1 : 4), "only " + hops + " hop(s) went - the feature did not act");
+            if (chaining) {
+                c.note("most hops out ahead of their landings: " + mostAhead);
+                c.check(mostAhead >= 2, "no hop went before the last one landed - not chained");
+            }
             if (st != null) {
                 SameTick s2 = st;
                 st = null;
@@ -173,6 +200,7 @@ final class IceFillGrim1118Cases {
             c.check(c.scenario().flags().size() == flags0, "GrimAC flagged Auto Ice Fill's hops (" + act + ")");
         } finally {
             driving = false;
+            chaining = false;
             WireCapture.stop();
             if (st != null) {
                 SameTick s2 = st;

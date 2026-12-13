@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicReference;
+import static dev.testkit.gametest.SimKit.copyDir;
 
 /**
  * Loading ONE room after a floor: does the last floor go away, in the world AND on the map?
@@ -272,27 +273,4 @@ public class SimSingleRoomTests implements FabricClientGameTest {
         return got.get();
     }
 
-    private static int copyDir(String from, String into, String suffix) {
-        try {
-            Path source = Path.of(from);
-            if (!Files.isDirectory(source)) {
-                return 0;
-            }
-            Path target = ModUnderTest.modConfig(into);
-            Files.createDirectories(target);
-            int n = 0;
-            try (var s = Files.list(source)) {
-                for (Path f : s.toList()) {
-                    if (Files.isRegularFile(f) && f.toString().endsWith(suffix)) {
-                        Files.copy(f, target.resolve(f.getFileName()),
-                                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                        n++;
-                    }
-                }
-            }
-            return n;
-        } catch (Exception e) {
-            return 0;
-        }
-    }
 }

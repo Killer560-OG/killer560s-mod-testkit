@@ -58,9 +58,15 @@ final class SimFastLeap1120 {
                 new Object[]{ModUnderTest.enumValue(TARGET, target), ModUnderTest.enumValue(CLASS, cls)});
     }
 
+    private static void classRow(Object cfg, String row, String cls, String mode) {
+        ModUnderTest.call(cfg, "setClassRowMode", new Class<?>[]{classOf(TARGET), classOf(CLASS), classOf(CFG + "$LeapMode")},
+                new Object[]{ModUnderTest.enumValue(TARGET, row), ModUnderTest.enumValue(CLASS, cls),
+                        mode == null ? null : ModUnderTest.enumValue(CFG + "$LeapMode", mode)});
+    }
+
     /** Every P3 row ON in Auto, or OFF (each row has its own switch since leap-p3-rowswitch-1124). */
     private static void rows(Object cfg, boolean on) {
-        for (String t : new String[]{"I3", "S1", "S2", "S3", "S4"}) {
+        for (String t : new String[]{"I3", "I4", "S1", "S2", "S3", "S4"}) {
             ModUnderTest.call(cfg, "setRowOn", new Class<?>[]{classOf(TARGET), boolean.class}, new Object[]{ModUnderTest.enumValue(TARGET, t), on});
             ModUnderTest.call(cfg, "setRowMode", new Class<?>[]{classOf(TARGET), classOf(CFG + "$LeapMode")},
                     new Object[]{ModUnderTest.enumValue(TARGET, t), ModUnderTest.enumValue(CFG + "$LeapMode", "AUTO")});
@@ -114,6 +120,24 @@ final class SimFastLeap1120 {
             completed(ctx, "S3");
             expect(f, "outside S1-S4: no leap", leaps(ctx) - l2, 0);
             expect(f, "outside S1-S4: no teleport line", chatSince(mark3, "You have teleported to"), false);
+            // Per-class modes (Targets: Set Class): my class's Off stops the leap, another class's Off does not.
+            ModUnderTest.call(cfg, "setUseClassTargets", new Class<?>[]{boolean.class}, new Object[]{true});
+            SimBossTests.tp(ctx, 60, 115, 130, 0f, 0f);
+            ctx.waitTicks(60);
+            expect(f, "the sim plays me as Mage", ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(
+                    "com.killer560.hub.leapmenu.PartyTracker", "selfClass", new Class<?>[]{}, new Object[]{}))), "MAGE");
+            classRow(cfg, "S2", "MAGE", "OFF");
+            long mark4 = LogTap.mark();
+            int l3 = leaps(ctx);
+            completed(ctx, "S3");
+            expect(f, "S2 row Off for Mage (overall Auto): no leap", leaps(ctx) - l3, 0);
+            expect(f, "S2 row Off for Mage: no teleport line", chatSince(mark4, "You have teleported to"), false);
+            classRow(cfg, "S2", "MAGE", null);
+            classRow(cfg, "S2", "TANK", "OFF");
+            int l4 = leaps(ctx);
+            completed(ctx, "S3");
+            expect(f, "S2 row Off for Tank only: Mage still leaps", leaps(ctx) - l4, 1);
+            classRow(cfg, "S2", "TANK", null);
             println(NAME, "done");
         } finally {
             ctx.runOnClient(mc -> mc.player.closeContainer());

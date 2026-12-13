@@ -22,6 +22,7 @@
     {"input": "breakeraura config list", "expect": "ok", "source": "dungeonextras/BreakerAuraCommands.java:82 (prints to chat; list is under config)"}
   ],
   "parseOnly": [
+    {"root": "denick", "why": "looks up the players around you on Mojang (network); 1209-logic-denick-* cover what it finds (denicker/DenickerFeature.java)"},
     {"root": "k560screenshot", "why": "screenshot-edit-1126: only k560screenshot edit FILE, run by the chat Edit click; it opens the editor on a screenshot file; testkit 1126-ui-screenshot-edit"},
     {"root": "k", "why": "Command Prefixes (mod cmdprefix-1109): a second name for /killer560, OFF by default (requires), so a sweep cannot run it; testkit 1109-ui-cmdprefix-names runs each"},
     {"root": "k5", "why": "Command Prefixes (mod cmdprefix-1109): same as k"},
@@ -83,6 +84,7 @@
     {"root": "next", "why": "sim only: loads the next room of the All Rooms set, and only while All Rooms is running (roomsim/SimRoomCycle.isActive)"},
     {"root": "back", "why": "sim only: loads the previous room of the All Rooms set, and only while All Rooms is running (roomsim/SimRoomCycle.isActive)"},
     {"root": "tpto", "why": "sim only: teleports (roomsim/SimTeleportCommands)"},
+    {"root": "route", "why": "Secret Routes own waypoints (secrets/SecretRoutes command), gated by requires; testkit 1211-wp-own-routes runs it"},
     {"root": "ar", "why": "Auto Routes editing and automation (autoroutes/AutoRoutesCommands)"},
     {"root": "autoroutes", "why": "Auto Routes editing and automation (autoroutes/AutoRoutesCommands)"},
     {"root": "search", "why": "executed only bare (see execute); 'search <text>' is parse-only (/k560search was removed, mod cmdclean-1101)"},
@@ -111,6 +113,7 @@
     {"root": "fcc", "why": "Fabric API's own, not the mod's"},
     {"root": "ah", "why": "auction browser: network (AuctionHouseFeature.java:45)"},
     {"root": "bz", "why": "bazaar browser: network (BazaarFeature.java:45)"},
+    {"root": "fullblock", "why": "ignore list edits write secretsignore.json (FullBlockIgnore)"},
     {"root": "ap3", "why": "AP3 route editing/recording writes route files and drives automation (Ap3Commands.java:229)"},
     {"root": "autokick", "why": "populate sends party kicks (AutoKickCommands.java:31)"},
     {"root": "autosell", "why": "on/start drive selling; only 'autosell list' is executed"},
