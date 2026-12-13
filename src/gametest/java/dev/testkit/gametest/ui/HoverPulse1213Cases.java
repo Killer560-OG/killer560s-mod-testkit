@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 1213-ui-hover-pulse (mod hlpulse-1213): the hovered slot's highlight in a themed inventory breathes. Pixels of the
+ * 1213-ui-hover-pulse (mod hlpulse-1213; the shared highlight pulse): the hovered slot's highlight in a themed inventory breathes. Pixels of the
  * slot's middle over one period: changing under the cursor, still with the cursor elsewhere.
  */
 final class HoverPulse1213Cases {
@@ -34,6 +34,9 @@ final class HoverPulse1213Cases {
             Mod.set(ICFG, "setEnabled", true);
             Mod.set(ICFG, "setHypixelOnly", false);
             InvStorageCases.awaitNoLoadingOverlay(c);
+            if (Mod.has("util.HighlightPulse")) {
+                Mod.setField("util.HighlightPulse", "clockForTest", -1L); // every other case runs with it held
+            }
             c.onClient(mc -> {
                 mc.player.getInventory().setItem(SLOT, ItemStack.EMPTY);
                 McCompat.setScreen(mc, new InventoryScreen(mc.player));

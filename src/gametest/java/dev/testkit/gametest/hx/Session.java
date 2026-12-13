@@ -268,6 +268,7 @@ public final class Session {
             System.getenv("KM_HX_LAG_MS") == null ? 0 : Integer.parseInt(System.getenv("KM_HX_LAG_MS").trim()));
 
     private void runCase(String caseName, Case body, boolean expectFlags) {
+        Mod.freezePulse();
         if (gated) {
             if (caseSelected(caseName)) {
                 ModGate.skip(caseName);
