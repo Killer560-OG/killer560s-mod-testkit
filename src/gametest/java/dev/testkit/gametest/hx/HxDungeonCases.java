@@ -235,6 +235,87 @@ final class HxDungeonCases {
                 c.note("Stats block 'Secrets Found: 8' -> own count 8, row secrets " + secrets + " (no API read)");
             }
         });
+        s.test("1212-hx-runstats-shared-secrets", HxDungeonCases::sharedSecrets);
+    }
+
+    // ---- 1212 shared secret counts (runstats-share-1212) ---------------------------------------------------------
+
+    private static final String PLAYER_SECRETS = "dg.v1.playerSecrets";
+
+    private static JsonObject secretsPayload(int n) {
+        JsonObject o = new JsonObject();
+        o.addProperty("secrets", n);
+        return o;
+    }
+
+    /** That player's count in Party Interop, or -1. */
+    private static int sharedCount(String name) {
+        Object fact = Mod.staticCall("interop.PartyInteropState", "playerSecrets", name);
+        return fact == null ? -1 : ((Number) Mod.call(fact, "value")).intValue();
+    }
+
+    /**
+     * 1212-hx-runstats-shared-secrets: each mod user sends only its own Stats block count to the party room, a teammate's
+     * count lands in Party Interop and Run Stats shows it exact with the API off; the last teammate is the team total minus
+     * the rest. A sender not on the team, a malformed count and anything with Use Mod Relay off are dropped.
+     */
+    private static void sharedSecrets(Session c) throws Exception {
+        FakeRelay fake = null;
+        try (Settings set = new Settings(c).with("runstats.RunStatsConfig", "Enabled", true)
+                .with("runstats.RunStatsConfig", "FetchSecrets", false)
+                .with("interop.InteropConfig", "Enabled", true).with("interop.InteropConfig", "RelayData", true)
+                .with("interop.InteropConfig", "SelfDerivation", true)
+                .with("partydata.PartyDataConfig", "ShareEnabled", true)) {
+            dungeon(c);
+            run(c, () -> Mod.staticCall("runstats.RunStatsTracker", "resetRun"));
+            run(c, () -> Mod.setField("runstats.RunStatsFeature", "summarisedThisRun", true));
+            run(c, () -> Mod.staticCall("interop.PartyInteropState", "reset"));
+            c.waitUntil("ModChatFeature to want this party's relay room", mc -> FakeRelay.wantedRoom().startsWith("party:"), 200);
+            fake = FakeRelay.install(List.of(self(c), "HxMateA", "HxMateB"));
+            final FakeRelay room = fake;
+            c.waitUntil("a party relay room", mc -> (Boolean) Mod.staticCall("relay.RelayClient", "isConnected")
+                    && String.valueOf(Mod.staticCall("relay.RelayClient", "room")).startsWith("party:"), 40);
+            c.check(fake.sentData(PLAYER_SECRETS).isEmpty(), "premise: a secret count went out before the Stats block");
+
+            send(c, "chat.own-secrets-found");
+            c.waitUntil("this client to send its own count 8 as dg.v1.playerSecrets",
+                    mc -> room.sentData(PLAYER_SECRETS).contains(secretsPayload(8)), 100);
+            List<JsonObject> wire = fake.sentData(PLAYER_SECRETS);
+            for (JsonObject v : wire) {
+                c.check(v.keySet().equals(java.util.Set.of("secrets")), "a dg.v1.playerSecrets payload carries more than the count: " + v);
+            }
+
+            fake.deliver("HxMateA", PLAYER_SECRETS, secretsPayload(4));
+            fake.deliver("Intruder_Z", PLAYER_SECRETS, secretsPayload(3));
+            fake.deliver("HxMateB", PLAYER_SECRETS, secretsPayload(-1));
+            c.waitUntil("HxMateA's shared count in Party Interop", mc -> sharedCount("HxMateA") == 4, 60);
+            c.ctx().waitTicks(5);
+            c.check(c.onClient(mc -> sharedCount("Intruder_Z")) == -1, "a count from Intruder_Z (not on the team) was taken");
+            c.check(c.onClient(mc -> sharedCount("HxMateB")) == -1, "a malformed count (-1) from HxMateB was taken");
+
+            List<?> rows = c.onClient(mc -> {
+                Mod.staticCall("runstats.RunStatsTracker", "endRun", mc, 15);
+                return (List<?>) Mod.staticCall("runstats.RunStatsTracker", "buildRows", mc);
+            });
+            Map<String, Integer> got = new java.util.LinkedHashMap<>();
+            for (Object row : rows) {
+                got.put(String.valueOf(Mod.call(row, "name")), ((Number) Mod.call(row, "secrets")).intValue());
+            }
+            String me = self(c);
+            c.check(Integer.valueOf(8).equals(got.get(me)), "own row is not the Stats block's 8: " + got);
+            c.check(Integer.valueOf(4).equals(got.get("HxMateA")), "HxMateA's row is not the shared 4: " + got);
+            c.check(Integer.valueOf(3).equals(got.get("HxMateB")), "HxMateB's row is not team 15 - 8 - 4 = 3: " + got);
+
+            run(c, () -> Mod.call(Mod.staticCall("interop.InteropConfig", "getInstance"), "setRelayData", false));
+            fake.deliver("HxMateB", PLAYER_SECRETS, secretsPayload(5));
+            c.ctx().waitTicks(10);
+            c.check(c.onClient(mc -> sharedCount("HxMateB")) == -1, "HxMateB's count was taken with Use Mod Relay off");
+            c.note("sent " + wire + "; rows " + got + " (API off); intruder, malformed and relay-off counts dropped");
+        } finally {
+            if (fake != null) {
+                fake.close();
+            }
+        }
     }
 
     // ---- 107 runsummary -----------------------------------------------------------------------------------
