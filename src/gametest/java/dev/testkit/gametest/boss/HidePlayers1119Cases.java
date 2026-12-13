@@ -101,7 +101,7 @@ final class HidePlayers1119Cases {
             c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
             c.waitUntil("DungeonState F7", mc -> Boolean.TRUE.equals(Mod.staticCall("secrets.DungeonState", "isF7OrM7")), 100);
             c.check(!(Boolean) c.onClient(mc -> Mod.staticCall("dungeon.DungeonModel", "isInBoss"))
-                    && "UNKNOWN".equals(String.valueOf(Mod.staticCall(TerminalAuraCases.TRACKER, "getPhase"))),
+                    && "UNKNOWN".equals(c.onClient(mc -> String.valueOf(Mod.staticCall(TerminalAuraCases.TRACKER, "getPhase")))),
                     "premise: not in the clear");
             RemotePlayer[] p = spawn(c);
             c.ctx().waitTicks(2);
@@ -225,7 +225,7 @@ final class HidePlayers1119Cases {
             c.waitUntil("Floor7Tracker phase P3",
                     mc -> "P3".equals(String.valueOf(Mod.staticCall(TerminalAuraCases.TRACKER, "getPhase"))), 100);
             c.ctx().waitTicks(2);
-            int here = c.onClient(mc -> (Integer) Mod.staticCall("ap3.Ap3Feature", "currentSectionNumber"));
+            int here = c.onClient(mc -> (Integer) Mod.staticCall("fastleap.Floor7Tracker", "currentSectionNumber"));
             c.check(here >= 1 && here <= 4, "premise: not standing in a P3 section S1..S4 (" + here + ")");
             for (int i = 1; i <= 4; i++) {
                 Mod.call(cfg, "setHidePlayersSection", i, true);
