@@ -868,6 +868,9 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1114-ui-accadv-drag", AccAdvisor1114Cases::drag);
                     UiCase.run(ctx, "1114-ui-accadv-mode", AccAdvisor1114Cases::mode);
                     UiCase.run(ctx, "1114-ui-accadv-copy", AccAdvisor1114Cases::copy);
+                    UiCase.run(ctx, "1202-ui-accadv-costs", AccAdvisor1202Cases::costs);
+                    UiCase.run(ctx, "1202-ui-accadv-options", AccAdvisor1202Cases::options);
+                    UiCase.run(ctx, "1202-ui-accadv-plan", AccAdvisor1202Cases::plan);
                     UiCase.run(ctx, "1126-ui-testjar-no-mining-foraging", TestJarNoMiningForaging1126Cases::check);
                     UiCase.run(ctx, "1126-ui-craftcost", CraftCost1126Cases::craftCost);
                     UiCase.run(ctx, "1126-ui-screenshot-edit", ScreenshotEdit1126Cases::edit);
