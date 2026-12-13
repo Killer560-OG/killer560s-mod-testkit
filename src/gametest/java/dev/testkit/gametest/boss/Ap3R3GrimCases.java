@@ -48,7 +48,7 @@ final class Ap3R3GrimCases {
                         double endR, double endDy, double fellY, int minDigs, int maxTicks, boolean crystalStart) {
     }
 
-    /** His route 3 as in his file on 12-12 (r3live2: 66 nodes, 61 picks: the Breaker picks along the walk, flat then the drop at each lower node); -Dtestkit.ap3r3.route=r3live runs the 12-03 one on its own fills. */
+    /** His route 3 as in his file on 12-12 (r3live2: 66 nodes, 63 picks: his Breaker picks along the walk, flat then the drop at each lower node); -Dtestkit.ap3r3.route=r3live runs the 12-03 one on its own fills. */
     private static final boolean R3_OLD = "r3live".equals(System.getProperty("testkit.ap3r3.route"));
     private static final Spec R3 = new Spec("1203-boss-ap3r3-", R3_OLD ? "r3live" : "r3live2", R3_OLD ? "arena-fills.txt.gz" : "arena-fills-r3b.txt.gz",
             new int[]{-8, 30, 62, 105}, new double[]{51.8, 224.0, 40.8}, -90f, new double[]{-1.7, 120.0, 77.5}, 1.7, 1.6, 112, 40, 450, true);
