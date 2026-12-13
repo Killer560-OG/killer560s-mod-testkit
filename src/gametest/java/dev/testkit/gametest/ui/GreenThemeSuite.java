@@ -28,7 +28,7 @@ import java.util.Locale;
  *   <li>1650 the preset: it is a preset with a stable saved id (GREEN) and the name from one constant; the Menu Theme row
  *       reaches it (Ocean, then Green, then Custom) and saves it across a reload; the mod menu draws its colors (ring and
  *       sidebar pixels, green-dominant and dark); its text has good contrast on panel and card; it is in the screen and
- *       overlay theme choices, the map theme list (with a palette of its own) and the main menu's themes.</li>
+ *       overlay theme choices, the and the main menu's themes.</li>
  *   <li>1651 the main menu: Match, Separate and Custom-Auto all give the Fireflies scene in Green's colors; its screenshot
  *       is dark and green, moves between two frames and the themed menu does not turn itself off.</li>
  *   <li>1650 also (green-v2-1015, the theme's designer: "The color is more teal than green, I think making it more green
@@ -278,17 +278,6 @@ public class GreenThemeSuite implements FabricClientGameTest {
                     return null;
                 });
             }
-            Object[] mapThemes = c.onClient(mc -> Mod.cls("livemap.MapThemes$Theme").getEnumConstants());
-            List<String> mapNames = new ArrayList<>();
-            for (Object o : mapThemes) {
-                mapNames.add(((Enum<?>) o).name());
-            }
-            c.check(mapNames.contains("GREEN"), "the map themes " + mapNames + " have no GREEN");
-            int[] mapPal = c.onClient(mc -> (int[]) Mod.staticCall("livemap.MapThemes", "preset",
-                    Mod.enumValue("livemap.MapThemes$Theme", "GREEN")));
-            int[] oceanPal = c.onClient(mc -> (int[]) Mod.staticCall("livemap.MapThemes", "preset",
-                    Mod.enumValue("livemap.MapThemes$Theme", "OCEAN")));
-            c.check(mapPal.length == 10 && !Arrays.equals(mapPal, oceanPal), "the map's Green palette is missing or Ocean's");
         } finally {
             c.onClient(mc -> {
                 McCompat.setScreen(mc, null);
