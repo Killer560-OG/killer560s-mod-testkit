@@ -2,6 +2,7 @@ package dev.testkit.gametest.ui;
 
 import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.Report;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
