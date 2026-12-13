@@ -171,6 +171,10 @@ public class PerfBitsTest implements FabricClientGameTest {
                     report.add("bit '" + name + "' belongs to a cheat-only feature: not registered in this legit jar, as it should");
                     continue;
                 }
+                if (name.equals("Waypoint Routes render") && dev.testkit.gametest.mod.Mod.removedFor20()) {
+                    report.add("bit '" + name + "' is on the Remove-for-2.0 list: not registered");
+                    continue;
+                }
                 failures.add("bit '" + name + "' is not registered");
                 continue;
             }
