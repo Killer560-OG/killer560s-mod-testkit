@@ -389,10 +389,10 @@ public class ImagePreviewSuite implements FabricClientGameTest {
     }
 
     /** One chat row as vanilla lays it out: its plain text, its pose, its text origin, its characters. */
-    record Placed(String text, Matrix3x2f pose, int x, int y, FormattedCharSequence seq) {
+    public record Placed(String text, Matrix3x2f pose, int x, int y, FormattedCharSequence seq) {
     }
 
-    static List<Placed> placed(Minecraft mc) {
+    public static List<Placed> placed(Minecraft mc) {
         ChatComponent chat = (ChatComponent) Mod.staticCall("compat.McCompat", "chat", mc);
         List<Placed> out = new ArrayList<>();
         ActiveTextCollector.ClickableStyleFinder rec = new ActiveTextCollector.ClickableStyleFinder(mc.font, 0, 0) {
