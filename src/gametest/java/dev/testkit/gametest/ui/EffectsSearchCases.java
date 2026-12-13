@@ -1322,7 +1322,7 @@ final class EffectsSearchCases {
             java.util.function.Predicate<Object> guest = (java.util.function.Predicate<Object>) Mod.field("relay.HypixelLocation", "simGuest");
             if (guest.test(mc) != Boolean.TRUE.equals(Mod.staticCall("roomsim.SimState", "isGuest", mc))) bad.append(" guest");
             Object hello = ((java.util.function.Supplier<?>) Mod.field("relay.RelayTap", "hello")).get();
-            String want = "hello/" + Mod.staticCall("modusers.ModUserConfig", "ownVariant");
+            String want = "hello/" + Mod.call(Mod.cfg("modusers.ModUserConfig"), "helloVariant");
             String got = hello == null ? "null" : String.valueOf(Mod.call(Mod.call(hello, "get", "type"), "getAsString")) + "/"
                     + Mod.call(Mod.call(hello, "get", "variant"), "getAsString");
             if (!want.equals(got)) bad.append(" hello ").append(got);

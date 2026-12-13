@@ -93,6 +93,12 @@ final class BrMiniMap1202Cases {
         }
     }
 
+    /** map-mini-ignore-stairs: Stairs' marker is its lower miniboss (never the upper one Auto Clear leaves alone). */
+    static void stairs(LogicCase c) {
+        String spot = (String) Mod.staticCall(MK, "testWorldSpot", "Stairs", 0, 0, 0);
+        c.check("Stairs marks the lower miniboss's spot", "12,47".equals(spot), spot);
+    }
+
     static void off(LogicCase c) throws Exception {
         try (AutoCloseable a = Mod.with(CFG, "Enabled", true)) {
             try (AutoCloseable b = Mod.with(CFG, "MiniMap", true)) {
