@@ -33,7 +33,8 @@ public class Freecam1208Tests implements FabricClientGameTest {
     public void runTest(ClientGameTestContext ctx) {
         AssertionError first = null;
         for (Consumer<ClientGameTestContext> c : List.<Consumer<ClientGameTestContext>>of(
-                Freecam1208Tests::setting, Freecam1208Tests::fly, Freecam1208Tests::wire)) {
+                Freecam1208Tests::legitAbsent, Freecam1208Tests::setting, Freecam1208Tests::fly,
+                Freecam1208Tests::wire)) {
             try {
                 c.accept(ctx);
             } catch (AssertionError e) {
@@ -59,6 +60,23 @@ public class Freecam1208Tests implements FabricClientGameTest {
             }
         }
         m.spawn(x + 0.5, z + 0.5, 0f).build();
+    }
+
+    /**
+     * 1213-freecam-legit-absent (killer560, 2026-12-13: "freecam is a cheat only"): a legit jar holds no Freecam class,
+     * tab or mixin config; a cheat jar holds all three.
+     */
+    private static void legitAbsent(ClientGameTestContext ctx) {
+        Scenario.run(ctx, "1213-freecam-legit-absent", (server, scenario) -> arena(server, BASE_X + 60, BASE_Z, false), (server, scenario) -> {
+            boolean cheat = ctx.computeOnClient(mc -> (Boolean) Mod.field("BuildVariant", "CHEAT_FEATURES_ENABLED"));
+            var jar = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("killer560smod").orElseThrow();
+            for (String path : new String[]{"com/killer560/hub/freecam", "com/killer560/hub/gui/tab/FreecamTab.class",
+                    "killer560smod-freecam.mixins.json"}) {
+                boolean there = jar.findPath(path).isPresent();
+                scenario.log((cheat ? "cheat" : "legit") + " jar, " + path + ": " + (there ? "present" : "absent"));
+                check(there == cheat, path + (there ? " is in the legit jar" : " is missing from the cheat jar"));
+            }
+        });
     }
 
     /** 1208-freecam-setting: default OFF; saved and loaded from disk. */
