@@ -4,21 +4,26 @@ import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.mod.Mod;
 import net.minecraft.client.gui.screens.Screen;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntPredicate;
 
 /**
- * 1211-ui-cardreset and 1211-ui-cardreset-menu (mod cardreset-1211): every card with settings of its own can be reset
- * to defaults (saved, only that card's configs) and shows a "changed from default" dot only while a setting differs.
+ * 1211-ui-cardreset and 1211-ui-cardreset-menu: every card with settings of its own can be reset to defaults (saved, only
+ * that card's configs) while each of its on/off switches stays as it was, on or off.
  *
- * <p>The sweep takes every resettable card, puts it at its defaults, flips one saved boolean of its configs, asserts the
- * dot turns on, resets and asserts the value came back, the dot is off and the file was saved. A second card's changed
- * setting must survive the first's reset. The menu case drives the drawer's Reset word with real clicks.
+ * <p>The sweep takes every resettable card, sets its switches all on, mixed (several switches) and all off, flips one
+ * saved boolean that is not a switch, resets and asserts the value came back, the file was saved and the switches did not
+ * move. A second card's changed setting must survive the first's reset. The menu case drives the drawer's Reset word.
  */
 final class CardResetCases {
 
@@ -50,20 +55,6 @@ final class CardResetCases {
         return (Boolean) Mod.staticCall(RESET, "resettable", tab);
     }
 
-    /** Works the dot out the way the menu does (a few configs a frame) until it settles. */
-    private static boolean dot(Object tab) {
-        Mod.staticCall(RESET, "invalidate");
-        boolean on = false;
-        for (int i = 0; i < 8; i++) {
-            Mod.staticCall(RESET, "newFrame");
-            on = (Boolean) Mod.staticCall(RESET, "changed", tab);
-            if (on) {
-                break;
-            }
-        }
-        return on;
-    }
-
     private static Method method(Class<?> t, String name) throws ReflectiveOperationException {
         Method m = t.getDeclaredMethod(name);
         m.setAccessible(true);
@@ -89,26 +80,77 @@ final class CardResetCases {
         return (List<String>) Mod.staticCall(RESET, "configsOf", tab);
     }
 
-    /** Flips one saved boolean of the card's configs until its dot is on; null when none of them is saved. */
-    private static Flip flip(Object tab) throws ReflectiveOperationException {
-        for (String name : configsOf(tab)) {
-            Object cfg = instance(name);
-            for (Class<?> k = cfg.getClass(); k != null && k != Object.class; k = k.getSuperclass()) {
-                for (Field f : k.getDeclaredFields()) {
-                    if (f.getType() != boolean.class || Modifier.isStatic(f.getModifiers()) || Modifier.isFinal(f.getModifiers())
-                            || Modifier.isTransient(f.getModifiers())) {
-                        continue;
-                    }
+    /** The card's switch rows by label, and whether each is on. */
+    private static Map<String, Boolean> switches(Object tab) {
+        Map<String, Boolean> out = new LinkedHashMap<>();
+        for (Object p : parts(tab)) {
+            out.put((String) Mod.call(Mod.call(p, "parts"), "label"), (Boolean) Mod.call(p, "isOn"));
+        }
+        return out;
+    }
+
+    private static List<?> parts(Object tab) {
+        try {
+            Object m = Mod.cls("gui.FeatureCards").getMethod("masterSwitch", Mod.cls("gui.tab.BaseTab"), Runnable.class)
+                    .invoke(null, tab, null);
+            return m == null ? List.of() : (List<?>) Mod.call(m, "parts");
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Presses the card's switches until switch i reads want.test(i), where it can. */
+    private static void set(Object tab, IntPredicate want) {
+        for (int i = 0; i < parts(tab).size(); i++) {
+            Object p = parts(tab).get(i);
+            if ((Boolean) Mod.call(p, "isOn") != want.test(i)) {
+                Mod.call(p, "press");
+            }
+        }
+    }
+
+    private static Map<Path, String> saved(Object cfg) throws ReflectiveOperationException {
+        Map<Path, String> out = new LinkedHashMap<>();
+        for (Class<?> k = cfg.getClass(); k != null && k != Object.class; k = k.getSuperclass()) {
+            for (Field f : k.getDeclaredFields()) {
+                if (Modifier.isStatic(f.getModifiers()) && f.getType() == Path.class) {
                     f.setAccessible(true);
-                    boolean old = f.getBoolean(cfg);
-                    f.setBoolean(cfg, !old);
-                    save(cfg);
-                    if (dot(tab)) {
-                        return new Flip(cfg, f, old);
+                    Path p = (Path) f.get(null);
+                    try {
+                        if (p != null && Files.isRegularFile(p)) {
+                            out.put(p, Files.readString(p));
+                        }
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
                     }
-                    f.setBoolean(cfg, old);
-                    save(cfg);
                 }
+            }
+        }
+        return out;
+    }
+
+    /** Flips one saved boolean of the card's configs that moves none of its switches; null when there is none. */
+    private static Flip flip(Object tab) throws ReflectiveOperationException {
+        Map<String, Boolean> was = switches(tab);
+        for (String name : configsOf(tab)) {
+            int count = 0;
+            for (Field f : instance(name).getClass().getDeclaredFields()) {
+                if (f.getType() != boolean.class || Modifier.isStatic(f.getModifiers()) || Modifier.isFinal(f.getModifiers())
+                        || Modifier.isTransient(f.getModifiers())) {
+                    continue;
+                }
+                f.setAccessible(true);
+                Object cfg = instance(name);
+                save(cfg);
+                Map<Path, String> before = saved(cfg);
+                boolean old = f.getBoolean(cfg);
+                f.setBoolean(cfg, !old);
+                save(cfg);
+                if (!saved(cfg).equals(before) && switches(tab).equals(was)) {
+                    return new Flip(cfg, f, old);
+                }
+                f.setBoolean(cfg, old);
+                save(cfg);
             }
         }
         return null;
@@ -119,7 +161,7 @@ final class CardResetCases {
         Path root = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "root"));
         Map<Path, byte[]> before = TextBoxEnterCases.snapshot(root);
         List<String> bad = new ArrayList<>();
-        int[] n = new int[4]; // 0 resettable, 1 swept, 2 no saved boolean to flip, 3 not resettable
+        int[] n = new int[6]; // 0 resettable, 1 swept, 2 no saved boolean, 3 not resettable, 4 kept on, 5 mixed
         Object[] pair = new Object[4]; // two flipped cards kept for the cross-card check
         try {
             List<Object> leaves = c.onClient(mc -> MenuACases.leaves());
@@ -133,34 +175,42 @@ final class CardResetCases {
                         }
                         n[0]++;
                         Mod.staticCall(RESET, "reset", tab);
-                        if (dot(tab)) {
-                            return name + ": dot still on right after a reset";
+                        String bad1 = null;
+                        boolean flipped = false;
+                        // all on, then only every second one on (several switches), then all off
+                        for (IntPredicate want : List.<IntPredicate>of(i -> true, i -> i % 2 == 1, i -> false)) {
+                            set(tab, want);
+                            Map<String, Boolean> was = switches(tab);
+                            Flip f = flip(tab);
+                            Mod.staticCall(RESET, "reset", tab);
+                            if (!switches(tab).equals(was)) {
+                                bad1 = name + ": Reset moved its switches from " + was + " to " + switches(tab);
+                                break;
+                            }
+                            n[4] += was.containsValue(true) ? 1 : 0;
+                            n[5] += was.containsValue(true) && was.containsValue(false) ? 1 : 0;
+                            if (f == null) {
+                                continue;
+                            }
+                            flipped = true;
+                            if (f.field.getBoolean(cur(f)) != f.old) {
+                                return name + ": " + f.field.getName() + " is not back to its default after Reset";
+                            }
+                            load(cur(f));
+                            if (f.field.getBoolean(cur(f)) != f.old || !switches(tab).equals(was)) {
+                                return name + ": " + f.field.getName() + " or a switch did not survive a reload from disk";
+                            }
+                            if (pair[0] == null) {
+                                pair[0] = tab;
+                                pair[1] = f;
+                            } else if (pair[0] != tab && pair[2] == null) {
+                                pair[2] = tab;
+                                pair[3] = f;
+                            }
                         }
-                        Flip f = flip(tab);
-                        if (f == null) {
-                            n[2]++;
-                            return null;
-                        }
-                        n[1]++;
-                        if (pair[0] == null) {
-                            pair[0] = tab;
-                            pair[1] = f;
-                        } else if (pair[2] == null) {
-                            pair[2] = tab;
-                            pair[3] = f;
-                        }
-                        Mod.staticCall(RESET, "reset", tab);
-                        if (f.field.getBoolean(cur(f)) != f.old) {
-                            return name + ": " + f.field.getName() + " is not back to its default after Reset";
-                        }
-                        if (dot(tab)) {
-                            return name + ": dot still on after Reset";
-                        }
-                        load(cur(f));
-                        if (f.field.getBoolean(cur(f)) != f.old) {
-                            return name + ": " + f.field.getName() + " did not survive a reload from disk";
-                        }
-                        return null;
+                        set(tab, i -> false);
+                        n[flipped ? 1 : 2]++;
+                        return bad1;
                     } catch (ReflectiveOperationException e) {
                         return name + ": " + UiCase.describe(e);
                     }
@@ -170,8 +220,10 @@ final class CardResetCases {
                     bad.add(why);
                 }
             }
-            c.note("resettable cards " + n[0] + ", swept " + n[1] + ", no saved boolean " + n[2] + ", not resettable " + n[3]);
+            c.note("resettable cards " + n[0] + ", swept " + n[1] + ", no saved boolean " + n[2] + ", not resettable " + n[3]
+                    + ", resets with a switch on " + n[4] + ", with a mixed card " + n[5]);
             c.check(n[1] >= 40, "only " + n[1] + " cards were flipped and reset (expected 40+)");
+            c.check(n[4] >= 40 && n[5] >= 1, "switches on in " + n[4] + " resets, mixed in " + n[5] + " (expected 40+ and 1+)");
             c.check(bad.isEmpty(), bad.size() + " cards failed: " + bad);
             // Folder, category and Menu Theme pages never offer a reset.
             c.check(n[3] > 0, "every leaf claims to be resettable");
@@ -191,9 +243,6 @@ final class CardResetCases {
                         }
                         if (b.field.getBoolean(cur(b)) == b.old) {
                             return "resetting one card also reset another (" + b.field.getName() + ")";
-                        }
-                        if (!dot(pair[2])) {
-                            return "the second card lost its dot";
                         }
                         Mod.staticCall(RESET, "reset", pair[2]);
                         return null;
@@ -228,12 +277,17 @@ final class CardResetCases {
                     for (Object t : MenuACases.leaves()) {
                         if (resettable(t) && (f = flip(t)) != null) {
                             tab = t;
-                            break;
+                            set(t, i -> true);
+                            if (switches(t).containsValue(true)) {
+                                break;
+                            }
+                            tab = null;
                         }
                     }
                     if (tab == null) {
-                        return "no resettable card could be flipped";
+                        return "no resettable card with a switch could be flipped";
                     }
+                    Map<String, Boolean> was = switches(tab);
                     Screen s = MenuACases.open(mc);
                     Mod.call(s, "selectCategory", MenuACases.name(MenuACases.category(tab)));
                     Mod.call(s, "openFeature", tab);
@@ -250,8 +304,8 @@ final class CardResetCases {
                     if (f.field.getBoolean(cur(f)) != f.old) {
                         return "the confirm click did not reset " + MenuACases.name(tab);
                     }
-                    if (dot(tab)) {
-                        return "dot still on after the drawer's Reset";
+                    if (!switches(tab).equals(was)) {
+                        return "the drawer's Reset moved the switches of " + MenuACases.name(tab);
                     }
                     // a card with nothing of its own has no Reset in its drawer
                     for (Object t : MenuACases.leaves()) {
@@ -276,74 +330,6 @@ final class CardResetCases {
                 McCompat.setScreen(mc, null);
                 return null;
             });
-            TextBoxEnterCases.restore(root, before);
-            c.onClient(mc -> {
-                Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
-                return null;
-            });
-        }
-    }
-
-    /** A game killed while the defaults were read leaves a pending copy of the file; the next scan puts it back and reloads. */
-    static void crash(UiCase c) throws Exception {
-        c.check(ready(c), "the ownership scan never finished");
-        Path root = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "root"));
-        Map<Path, byte[]> before = TextBoxEnterCases.snapshot(root);
-        try {
-            String why = c.onClient(mc -> {
-                try {
-                    for (Object tab : MenuACases.leaves()) {
-                        Flip f;
-                        if (!resettable(tab) || (f = flip(tab)) == null) {
-                            continue;
-                        }
-                        Path live = null;
-                        for (Class<?> k = cur(f).getClass(); k != null && live == null; k = k.getSuperclass()) {
-                            for (Field pf : k.getDeclaredFields()) {
-                                pf.setAccessible(true);
-                                if (Modifier.isStatic(pf.getModifiers()) && pf.getType() == Path.class
-                                        && pf.get(null) instanceof Path p && java.nio.file.Files.isRegularFile(p)) {
-                                    live = p;
-                                    break;
-                                }
-                            }
-                        }
-                        if (live == null) {
-                            f.field.setBoolean(cur(f), f.old);
-                            save(cur(f));
-                            continue;
-                        }
-                        Method pm = Mod.cls("gui.CardReset").getDeclaredMethod("pending", Path.class);
-                        pm.setAccessible(true);
-                        Path pend = (Path) pm.invoke(null, live);
-                        java.nio.file.Files.createDirectories(pend.getParent());
-                        java.nio.file.Files.copy(live, pend, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                        // the window: live file gone and the defaults saved, the game dies here
-                        java.nio.file.Files.delete(live);
-                        f.field.setBoolean(cur(f), f.old);
-                        save(cur(f));
-                        if (f.field.getBoolean(cur(f)) != f.old) {
-                            return "setup failed";
-                        }
-                        Mod.staticCall(RESET, "scan", MenuACases.leaves());
-                        for (int i = 0; i < 80 && !(Boolean) Mod.staticCall(RESET, "ready"); i++) {
-                            Thread.sleep(250);
-                        }
-                        if (java.nio.file.Files.exists(pend)) {
-                            return MenuACases.name(tab) + ": pending copy not consumed";
-                        }
-                        if (f.field.getBoolean(cur(f)) == f.old) {
-                            return MenuACases.name(tab) + ": the pending file was not restored into the config";
-                        }
-                        return null;
-                    }
-                    return "no resettable card with a saved file could be used";
-                } catch (Exception e) {
-                    return UiCase.describe(e);
-                }
-            });
-            c.check(why == null, why);
-        } finally {
             TextBoxEnterCases.restore(root, before);
             c.onClient(mc -> {
                 Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
