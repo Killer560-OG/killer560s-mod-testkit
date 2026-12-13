@@ -188,6 +188,13 @@ public class SimBeamsHide1213Tests implements FabricClientGameTest {
         if (worst != 0) {
             staysFail.add("drew " + worst + " pair(s) again after lanterns were resent");
         }
+        // The sim arming the same room again: the latch has to let go.
+        ctx.runOnClient(mc -> Mod.staticCall(CREEPER, "reset"));
+        ctx.waitTicks(20);
+        System.out.println("[" + STAYS + "] drawn after the room was armed again " + drawn(ctx));
+        if (drawn(ctx) < 5) {
+            staysFail.add("drew " + drawn(ctx) + " pair(s) after the room was armed again, want the solver back");
+        }
     }
 
     private static void beams(ClientGameTestContext ctx, List<BlockPos[]> pairs, List<String> fails) {
