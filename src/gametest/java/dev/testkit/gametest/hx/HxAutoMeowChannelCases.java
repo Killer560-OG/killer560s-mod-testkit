@@ -92,6 +92,9 @@ final class HxAutoMeowChannelCases {
             seen.append("own party / own reply echo / outgoing whisper: no reply; ");
 
             // ---- Mod Chat: a relay meow is answered in Mod Chat ----
+            // No party, so Mod Chat's main socket is the lobby room (the forged "Party >" lines above can leave a party).
+            c.onClient(mc -> Mod.staticCall("leapmenu.PartyTracker", "clearParty"));
+            c.ctx().waitTicks(45);
             List<String> relay = new CopyOnWriteArrayList<>();
             Object fake = fakeSocket(relay);
             Object connected = c.onClient(mc -> Mod.enumValue("relay.RelayClient$State", "CONNECTED"));
