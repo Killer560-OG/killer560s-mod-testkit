@@ -51,9 +51,9 @@ final class HxDoorAura1213Cases {
     }
 
     /** Builds the door, puts him {@code dz} blocks in front of it and waits until Door Helpers has it as locked. */
-    private static void door(Session c, double dz, float pitch) {
+    private static void door(Session c, double dz, float yaw, float pitch) {
         HxTriggerDelayCases.buildDoor(c);
-        tp(c, dz, pitch);
+        tp(c, dz, yaw, pitch);
         c.waitUntil("the client to have the door", mc -> mc.level.getBlockState(new BlockPos(DX, 73, DZ))
                 .is(net.minecraft.world.level.block.Blocks.STONE) && !mc.level.getBlockState(new BlockPos(DX, 69, DZ)).isAir(), 300);
         c.onClient(mc -> {
@@ -64,8 +64,8 @@ final class HxDoorAura1213Cases {
                 "doorhelpers.DoorScanner", "lockedDoors", mc)).isEmpty(), 100);
     }
 
-    private static void tp(Session c, double dz, float pitch) {
-        c.hx().call("dungeon.tp", "x", DX + 0.5, "y", 69.0, "z", DZ - dz, "yaw", 0f, "pitch", pitch);
+    private static void tp(Session c, double dz, float yaw, float pitch) {
+        c.hx().call("dungeon.tp", "x", DX + 0.5, "y", 69.0, "z", DZ - dz, "yaw", yaw, "pitch", pitch);
         c.waitUntil("him " + dz + " blocks from the door", mc -> Math.abs(mc.player.getZ() - (DZ - dz)) < 0.1
                 && mc.player.onGround(), 200);
     }
@@ -94,13 +94,13 @@ final class HxDoorAura1213Cases {
             return;
         }
         try (HxKit.Settings d = HxTriggerDelayCases.dungeon(c); HxKit.Settings on = settings(c, 500)) {
-            door(c, 5.5, 0f); // 5.5 blocks to the door's face: out of Range 4.5
+            door(c, 5.5, 0f, 0f); // 5.5 blocks to the door's face: out of Range 4.5
             long since = c.hx().head();
             c.hx().chat(HxKit.self(c) + " has obtained Wither Key!");
             c.hx().chat("RIGHT CLICK on a WITHER door to open it. This key can only be used to open 1 door!");
             c.ctx().waitTicks(80); // past the 60-tick pickup window
             c.check(clicks(c, since) == 0, "a door out of Range was clicked");
-            tp(c, 2.5, 0f);
+            tp(c, 2.5, 0f, 0f);
             long near = c.hx().head();
             int first = waitClicks(c, near, 1, 40);
             c.note("first click " + first + " tick(s) after he came in range (key picked up 80+ ticks before)");
@@ -148,8 +148,13 @@ final class HxDoorAura1213Cases {
                 mc.player.getInventory().setSelectedSlot(4);
                 return null;
             });
-            // Looking up: his use and attack meet the air, and the door click needs the body turned to it first.
-            door(c, 2.5, -90f);
+            // Use and swap: looking up, his use meets the air. Attack: on a husk behind him (an attack into the air sends
+            // nothing). Either way the door click needs the body turned to it first.
+            boolean attack = act == SameTick.Act.ATTACK;
+            if (attack) {
+                c.server().command("summon husk " + (DX + 0.5) + " 69 " + (DZ - 4.5) + " {NoAI:1b,Invulnerable:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"dooraura\"]}");
+            }
+            door(c, 2.5, attack ? 180f : 0f, attack ? 0f : -90f);
             long since = c.hx().head();
             st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.ATTACK ? 2 : 1,
                     p -> p instanceof ServerboundUseItemOnPacket u && doorZ(u), 4, 5));
@@ -178,6 +183,7 @@ final class HxDoorAura1213Cases {
             c.hx().chat(HxKit.self(c) + " opened a WITHER door!");
             HxTriggerDelayCases.clearDoor(c);
             c.server().command("clear @a stick");
+            c.server().command("kill @e[tag=dooraura]");
             c.hx().call("dungeon.tp", "x", -419.5, "y", 151.0, "z", -419.5, "yaw", 0f, "pitch", 0f);
         }
     }
