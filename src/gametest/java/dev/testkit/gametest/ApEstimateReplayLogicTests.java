@@ -152,8 +152,10 @@ public class ApEstimateReplayLogicTests implements FabricClientGameTest {
                 if (call(EST, "factor", s, "ZzCLEAR:No Such Room") != 1.0) {
                     problems.add("a room never done has a factor");
                 }
+                // Every sample queued a whole-file save; under load they outlast resetForTest's own 5 s drain.
+                ModUnderTest.staticCall("com.killer560.hub.shared.SharedWriter", "drain", new Class<?>[]{long.class}, new Object[]{60000L});
                 ModUnderTest.staticCall(EST, "resetForTest", new Class<?>[0], new Object[0]);
-                double kept = call(EST, "factor", s, "ZzCLEAR:Layers");
+                double kept =call(EST, "factor", s, "ZzCLEAR:Layers");
                 if (Math.abs(kept - pit) > 0.02) {
                     problems.add("CLEAR Layers' factor was " + pit + " and reads " + kept + " after a reload from the store");
                 }

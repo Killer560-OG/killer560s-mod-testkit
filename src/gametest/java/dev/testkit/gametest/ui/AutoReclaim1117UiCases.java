@@ -26,8 +26,8 @@ import java.util.Map;
 /**
  * autoreclaim-1117: Auto Reclaim's highlight and report. 1117-ui-reclaim-highlight fills a slot holding a recombobulated
  * VERY SPECIAL accessory (and not a Special accessory with no recombobulator) with the theme accent, only while the switch is
- * ON; 1117-ui-reclaim-report runs /autoreclaim and reads the chat; 1117-ui-reclaim-legit-no-cheat checks the cheat switch has
- * no effect on a legit jar.
+ * ON; 1117-ui-reclaim-report runs /autoreclaim and reads the chat; 1117-ui-reclaim-legit-no-cheat checks a legit jar has no
+ * card, command or grid marks.
  */
 public final class AutoReclaim1117UiCases {
 
@@ -113,6 +113,10 @@ public final class AutoReclaim1117UiCases {
     }
 
     static void highlight(UiCase c) throws Exception {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Reclaim does not exist");
+            return;
+        }
         Path path = InvBatchCases.configPath(c, CFG);
         byte[] old = InvBatchCases.read(path);
         int[] window = HudEditorCases.windowSize(c);
@@ -174,6 +178,10 @@ public final class AutoReclaim1117UiCases {
     }
 
     static void report(UiCase c) throws Exception {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Reclaim does not exist");
+            return;
+        }
         Path path = InvBatchCases.configPath(c, CFG);
         byte[] old = InvBatchCases.read(path);
         try {
@@ -208,19 +216,25 @@ public final class AutoReclaim1117UiCases {
         }
     }
 
-    static void legitNoCheat(UiCase c) throws Exception {
-        Path path = InvBatchCases.configPath(c, CFG);
-        byte[] old = InvBatchCases.read(path);
-        try {
-            boolean cheat = Mod.isCheat();
-            boolean on = c.onClient(mc -> {
-                Mod.call(Mod.cfg(CFG), "setPullAndReclaim", true);
-                return (Boolean) Mod.call(Mod.cfg(CFG), "isPullAndReclaim");
-            });
-            c.note("cheat jar " + cheat + ", Pull And Reclaim reads " + on);
-            c.check(on == cheat, "Pull And Reclaim reads " + on + " on a " + (cheat ? "cheat" : "legit") + " jar");
-        } finally {
-            InvBatchCases.restoreConfig(c, CFG, path, old);
-        }
+    /** Auto Reclaim is cheat only: a legit jar has no card, no command and no storage grid marks. */
+    static void legitNoCheat(UiCase c) {
+        boolean cheat = Mod.isCheat();
+        String seen = c.onClient(mc -> {
+            boolean card = false;
+            for (Object t : (List<?>) Mod.staticCall("gui.tab.MenuCategories", "build")) {
+                if (String.valueOf(Mod.field(t, "name")).equals("Items")) {
+                    for (Object leaf : (List<?>) Mod.call(t, "subTabs")) {
+                        card |= "Auto Reclaim".equals(String.valueOf(Mod.field(leaf, "name")));
+                    }
+                }
+            }
+            boolean command = net.fabricmc.fabric.impl.command.client.ClientCommandInternals.getActiveDispatcher()
+                    .getRoot().getChild("autoreclaim") != null;
+            boolean marks = Mod.field(Mod.storagePages(), "gridMarks").getClass().getName().contains("AutoReclaimModule");
+            return "card " + card + ", command " + command + ", grid marks " + marks;
+        });
+        c.note("cheat jar " + cheat + ": " + seen);
+        c.check(seen.equals("card " + cheat + ", command " + cheat + ", grid marks " + cheat),
+                "Auto Reclaim on a " + (cheat ? "cheat" : "legit") + " jar: " + seen);
     }
 }
