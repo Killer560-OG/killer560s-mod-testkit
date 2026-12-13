@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-12T18:57:04",
- "modSource": "lane-ac-keyroom-stop-1210b",
- "modGitSha": "4714b1860c92f8d11e8abd2af67f358ddfe9a16c",
+ "generatedAt": "2026-12-12T22:01:36",
+ "modSource": "lane-routes-1700-oldtrap",
+ "modGitSha": "f2f28fef9f1dc23891b31effa2b9ec3f79757d98",
  "modSourceDirty": false,
  "count": 1031,
  "byKind": {
