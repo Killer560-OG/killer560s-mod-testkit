@@ -58,7 +58,7 @@ final class HxSocialCases {
     private static void chatCommands(Session s) {
         // 1111-pc-discord: every Discord trigger answers with the code, never a link Hypixel censors to ****.
         s.test("1111-pc-discord-triggers", c -> {
-            for (String w : new String[] {"odin", "od", "killer", "killer560", "k560"}) {
+            for (String w : new String[] {"discord", "dc", "odin", "od", "killer", "killer560", "k560"}) {
                 Object cmd = c.onClient(mc -> Mod.staticCall("partycommands.PartyCommandsFeature", "commandFor", w));
                 c.check(cmd != null && cmd.toString().equals("DISCORD"), "!" + w + " -> " + cmd);
             }
@@ -66,7 +66,26 @@ final class HxSocialCases {
             String reply = (String) c.onClient(mc -> Mod.staticCall("partycommands.InfoReplies", "reply", discord));
             c.check(reply != null && reply.contains("hkQMF5fE84") && !reply.contains("http") && !reply.contains(".gg"),
                     "Discord reply: " + reply);
-            c.note("5 triggers -> DISCORD; reply: " + reply);
+            c.note("7 triggers -> DISCORD; reply: " + reply);
+        });
+        // bangdiscord-1213: "!discord" answers, also when Hypixel appends its link warning to the same chat message.
+        s.test("1213-hx-pc-discord", c -> {
+            Object partyCh = c.onClient(mc -> Mod.enumValue("partycommands.PartyCommandsConfig$Channel", "PARTY"));
+            Object cfg = c.onClient(mc -> Mod.cfg("partycommands.PartyCommandsConfig"));
+            boolean wasCh = c.onClient(mc -> (Boolean) Mod.call(cfg, "isChannelOn", partyCh));
+            String head = "§9Party §8> §a[VIP] HxMateA§f: §r";
+            try (Settings set = new Settings(c).with("partycommands.PartyCommandsConfig", "Enabled", true)
+                    .custom(() -> Mod.call(cfg, "setChannelOn", partyCh, true), () -> Mod.call(cfg, "setChannelOn", partyCh, wasCh))) {
+                dungeon(c);
+                for (String line : new String[] {head + "!discord§r\n§r§cPlease be mindful of Discord links in chat as they may pose a security risk",
+                        head + "!dc"}) {
+                    c.hx().chat(line);
+                    String cmd = awaitCommand(c, "pc ", 60);
+                    c.check(cmd.contains("hkQMF5fE84") && !cmd.contains("http") && !cmd.contains(".gg"), "reply /" + cmd);
+                    c.note("answered /" + cmd);
+                    c.ctx().waitTicks(30);
+                }
+            }
         });
         // catfact-1130: !catfact is an INFO command, ON by default, and answers a one-line plain-ASCII cat fact.
         s.test("1130-pc-catfact", c -> {
