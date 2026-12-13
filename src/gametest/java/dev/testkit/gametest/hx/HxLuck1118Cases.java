@@ -20,6 +20,8 @@ import java.util.Map;
  *       an Enderman 30 blocks away: the two near ones count one kill each, the far one nothing; a corpse named by a second
  *       ability line is not counted twice; killsCounted equals the mobs killed.</li>
  *   <li>1118-luck-bow: a bow use aimed at a Zealot marks it (its kill counts one); the same use aimed away counts nothing.</li>
+ *   <li>1213-luck-leftshot: the same with a shortbow's left click; a plain bow's left click shoots nothing and counts
+ *       nothing.</li>
  *   <li>1118-luck-dropfirst: the drop line (Premium Flesh, which three mobs drop) arrives BEFORE the kill is read and still
  *       lands on the mob that died, not on "other".</li>
  *   <li>1118-luck-dropforms: two identical drop lines a few ms apart count twice; an armor piece counts on its Armor Piece
@@ -39,6 +41,7 @@ final class HxLuck1118Cases {
     static void register(Session s) {
         s.test("1118-luck-ability", HxLuck1118Cases::ability);
         s.test("1118-luck-bow", HxLuck1118Cases::bow);
+        s.test("1213-luck-leftshot", HxLuck1118Cases::leftShot);
         s.test("1118-luck-dropfirst", HxLuck1118Cases::dropFirst);
         s.test("1118-luck-dropforms", HxLuck1118Cases::dropForms);
     }
@@ -157,7 +160,7 @@ final class HxLuck1118Cases {
             killAll(c);
             long z0 = attempts(c, "mob:Zealot");
             long h0 = attempts(c, "mob:Water Hydra");
-            long e0 = attempts(c, "mob:Enderman");
+            long e0 = attempts(c, "mob:Enderman:L45");
             int k0 = kills(c);
             summon(c, ZEALOT, 2.2);
             summon(c, HYDRA, 4.5);
@@ -169,7 +172,7 @@ final class HxLuck1118Cases {
                     && attempts(c, "mob:Water Hydra") == h0 + 1, 100);
             c.ctx().waitTicks(30);
             c.note("kills " + k0 + " -> " + kills(c) + "; " + c.onClient(mc -> Mod.field(LK, "lastKill")));
-            c.check(attempts(c, "mob:Enderman") == e0, "the Enderman 30 blocks away, outside Implosion's reach, counted");
+            c.check(attempts(c, "mob:Enderman:L45") == e0, "the Enderman 30 blocks away, outside Implosion's reach, counted");
             c.check(kills(c) == k0 + 2, "killsCounted moved by " + (kills(c) - k0) + ", want 2 (two mobs killed in reach)");
             // A second line while the corpses still stand must not count them again.
             c.hx().chat(implosion(2));
@@ -205,6 +208,29 @@ final class HxLuck1118Cases {
             c.ctx().waitTicks(6);
             c.server().command("kill @e[type=minecraft:husk]");
             c.waitUntil("the shot Zealot was counted", mc -> attempts(c, "mob:Zealot") == z0 + 1, 100);
+            c.hx().give(0, "minecraft:air");
+        });
+    }
+
+    private static void leftShot(Session c) {
+        skyblock(c);
+        withMf(c, () -> {
+            killAll(c);
+            long z0 = attempts(c, "mob:Zealot");
+            for (boolean shortbow : new boolean[]{false, true}) {
+                c.hx().give(0, shortbow ? "minecraft:bow[lore=['Shortbow: Instantly shoots!']]" : "minecraft:bow");
+                c.ctx().runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+                int id = summon(c, ZEALOT, 6);
+                aim(c, id, false);
+                c.ctx().getInput().pressKey(o -> o.keyAttack);
+                c.ctx().waitTicks(6);
+                c.server().command("kill @e[type=minecraft:husk]");
+                c.ctx().waitTicks(40);
+                long got = attempts(c, "mob:Zealot") - z0;
+                c.note((shortbow ? "shortbow" : "plain bow") + " left click: " + got + " kill(s)");
+                c.check(got == (shortbow ? 1 : 0), shortbow ? "a shortbow's left click did not mark the Zealot it shot"
+                        : "a plain bow's left click, which shoots nothing, counted a kill");
+            }
             c.hx().give(0, "minecraft:air");
         });
     }
