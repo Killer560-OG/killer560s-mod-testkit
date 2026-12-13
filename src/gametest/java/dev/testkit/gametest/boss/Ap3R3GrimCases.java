@@ -310,6 +310,7 @@ final class Ap3R3GrimCases {
             StringBuilder path = new StringBuilder();
             StringBuilder fine = new StringBuilder();
             int firstFlag = -1;
+            List<String> preParkFlags = null;
             double[] prev = null;
             int lastTp = -99;
             int tps = 0;
@@ -351,6 +352,14 @@ final class Ap3R3GrimCases {
                 if (s[1] < spec.fellY) {
                     fell = s;
                     c.note(String.format(Locale.ROOT, "fell below y %.0f at t%d (%.2f %.2f %.2f)", spec.fellY, t, s[0], s[1], s[2]));
+                    // AP3 off and the server's lines in before the park: the park's tp of a falling, still-walking player is the
+                    // test's own act, so only what came before it is judged.
+                    c.onClient(mc -> {
+                        Mod.set("ap3.Ap3Config", "setEnabled", false);
+                        return null;
+                    });
+                    c.ctx().waitTicks(5);
+                    preParkFlags = c.scenario().flags();
                     park(c);
                     break;
                 }
@@ -363,6 +372,10 @@ final class Ap3R3GrimCases {
                     .map(q -> q.toShortString() + " " + mc.level.getBlockState(q).getBlock()).toList());
             int remaining = solid.size();
             List<String> flags = c.scenario().flags();
+            if (preParkFlags != null && flags.size() > preParkFlags.size()) {
+                c.note("GrimAC after the test's park of the falling player (not judged): " + flags.subList(preParkFlags.size(), flags.size()));
+                flags = preParkFlags;
+            }
             if (!flags.isEmpty()) {
                 System.out.println("[ap3r3] first flag seen at t" + firstFlag + "; every tick (pos, vel, ground, slot, hard collision, sprint):" + fine);
             }
