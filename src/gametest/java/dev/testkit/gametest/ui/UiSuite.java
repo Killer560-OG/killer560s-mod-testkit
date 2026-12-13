@@ -804,6 +804,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1118-ui-esp-rows", DungeonB2Cases::espRows);
                     // ---- small-dungeon (1051-1053) ----
                     UiCase.run(ctx, "1051-ui-thorn-through-walls", SmallDungeonCases::thornThroughWalls);
+                    UiCase.run(ctx, "1213-ui-thorn-adaptive-spots", SmallDungeonCases::thornAdaptiveSpots);
                     UiCase.run(ctx, "1052-ui-esp-colour-tracer", SmallDungeonCases::espColourTracer);
                     UiCase.run(ctx, "1053-ui-secrets-hud-colour", SmallDungeonCases::secretsHudColour);
                     // ---- autokick-2 (801-805) ----

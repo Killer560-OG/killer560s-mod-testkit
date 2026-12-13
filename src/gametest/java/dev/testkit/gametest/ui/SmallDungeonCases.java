@@ -169,6 +169,89 @@ final class SmallDungeonCases {
         }
     }
 
+    // =================================================================================================================
+    // 1213 Thorn stun spot 3 position and Class Adaptive Spots
+    // =================================================================================================================
+
+    @SuppressWarnings("unchecked")
+    static void thornAdaptiveSpots(UiCase c) throws Exception {
+        Map<Path, byte[]> saved = DungeonB2Cases.snapshotConfig(c, TH_CFG);
+        Path file = saved.keySet().iterator().next();
+        Map<String, Object> classes = (Map<String, Object>) Mod.field("leapmenu.PartyTracker", "CLASSES");
+        String me = c.onClient(mc -> mc.player.getGameProfile().name().toLowerCase(java.util.Locale.US));
+        Object oldClass = c.onClient(mc -> classes.get(me));
+        try {
+            Files.deleteIfExists(file);
+            c.onClient(mc -> Mod.staticCall(TH_CFG, "load"));
+            String fresh = stunSpots(c, false);
+            c.check(fresh.equals("Stun 1@-5,83,27 Stun 2@27,81,18 Stun 3@5,68,4"), "built-in spots: " + fresh);
+
+            // A list saved by an older jar holds the old third spot.
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, "{\"stunSpotList\":[{\"x\":-5,\"y\":83,\"z\":27,\"label\":\"Stun 1\",\"floor\":\"ANY\"},"
+                    + "{\"x\":27,\"y\":81,\"z\":18,\"label\":\"Stun 2\",\"floor\":\"ANY\"},"
+                    + "{\"x\":6,\"y\":68,\"z\":4,\"label\":\"Stun 3\",\"floor\":\"ANY\"}]}");
+            c.onClient(mc -> Mod.staticCall(TH_CFG, "load"));
+            String loaded = stunSpots(c, false);
+            c.check(loaded.equals(fresh), "an old saved list was not moved: " + loaded);
+
+            Screen s = DungeonB2Cases.openTab(c, "Thorn (F4)");
+            List<String> rows = DungeonB2Cases.labels(c, s);
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                return null;
+            });
+            c.check(rows.stream().anyMatch(l -> l.startsWith("Class Adaptive Spots:") && l.contains("OFF")),
+                    "no Class Adaptive Spots row that starts OFF: " + rows);
+
+            String[][] want = {
+                    {"TANK", "Stun 1@5,68,4 Stun 2@27,81,18"},
+                    {"HEALER", "Stun 1@-5,83,27 Stun 2@27,81,18"},
+                    {"BERSERKER", "Stun 1@27,81,18"},
+                    {"MAGE", ""},
+                    {"ARCHER", ""},
+                    {null, ""}};
+            for (String[] w : want) {
+                c.onClient(mc -> w[0] == null ? classes.remove(me)
+                        : classes.put(me, Mod.enumValue("dungeonclass.DungeonClass", w[0])));
+                String off = stunSpots(c, false);
+                String on = stunSpots(c, true);
+                c.note("class " + w[0] + ": off [" + off + "] adaptive [" + on + "]");
+                c.check(off.equals(fresh), "adaptive off, class " + w[0] + ": " + off);
+                c.check(on.equals(w[1]), "adaptive on, class " + w[0] + ": " + on + ", wanted " + w[1]);
+            }
+            Object cfg = c.onClient(mc -> Mod.cfg(TH_CFG));
+            c.onClient(mc -> Mod.call(cfg, "save"));
+            c.onClient(mc -> Mod.staticCall(TH_CFG, "load"));
+            c.check(c.onClient(mc -> (Boolean) Mod.get(TH_CFG, "isStunSpotsAdaptive")), "the switch did not survive a reload");
+        } finally {
+            c.onClient(mc -> oldClass == null ? classes.remove(me) : classes.put(me, oldClass));
+            DungeonB2Cases.restoreConfig(c, saved, TH_CFG);
+        }
+    }
+
+    /** The spots the renderer draws with the switch set as given, as "label@x,y,z". */
+    private static String stunSpots(UiCase c, boolean adaptive) {
+        return c.onClient(mc -> {
+            Object cfg = Mod.cfg(TH_CFG);
+            if (adaptive) {
+                Mod.call(cfg, "setStunSpotsAdaptive", true);
+            }
+            Object list = adaptive ? Mod.staticCall("thorn.StunSpotWaypoints", "shown", cfg) : Mod.call(cfg, "getStunSpots");
+            StringBuilder out = new StringBuilder();
+            for (Object o : (List<?>) list) {
+                out.append(out.isEmpty() ? "" : " ").append(Mod.call(o, "label")).append('@')
+                        .append(((Double) Mod.call(o, "x")).intValue()).append(',')
+                        .append(((Double) Mod.call(o, "y")).intValue()).append(',')
+                        .append(((Double) Mod.call(o, "z")).intValue());
+            }
+            if (adaptive) {
+                Mod.call(cfg, "setStunSpotsAdaptive", false);
+            }
+            return out.toString();
+        });
+    }
+
     /** The test wall (x 42, y -60..-52, z 24..37), set on the server block by block: a /fill typed after case 687 did nothing
      *  (the server kept air, 1051 failed its premise on merged main 2026-10-15) while setBlock worked. Waits for the client to
      *  show the change before returning. */
