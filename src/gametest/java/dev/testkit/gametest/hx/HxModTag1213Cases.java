@@ -140,8 +140,8 @@ final class HxModTag1213Cases {
         HxCosmeticNameCases.camera(c, CameraType.FIRST_PERSON);
         HxCosmeticNameCases.look(c, 0f, -12f);
         HxCosmeticNameCases.clearChat(c);
-        TestEnemy mate = TestEnemy.named("Mp", "N").at(at[0] + 8, at[1], at[2] - 8).frozen(true).spawn(c.ctx(), c.server());
-        TestEnemy friend = TestEnemy.named("Mf", "N").at(at[0], at[1], at[2] + 5).frozen(true).spawn(c.ctx(), c.server());
+        TestEnemy mate = TestEnemy.named("Mp", "P").at(at[0] + 8, at[1], at[2] - 8).frozen(true).spawn(c.ctx(), c.server());
+        TestEnemy friend = TestEnemy.named("Mf", "F").at(at[0], at[1], at[2] + 5).frozen(true).spawn(c.ctx(), c.server());
         String mateName = mate.name();
         String friendName = friend.name();
         FakeRelay party = null;
