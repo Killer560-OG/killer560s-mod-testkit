@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T01:13:15",
- "modSource": "lane-relicleap-1213",
- "modGitSha": "8f56187e3676df587de6aff92017da216715061c",
+ "generatedAt": "2026-12-13T01:35:36",
+ "modSource": "lane-mapmini-1213",
+ "modGitSha": "cc7e2a9c5ed3096516935820cf76e42fafab25af",
  "modSourceDirty": false,
  "count": 1031,
  "byKind": {
@@ -4843,7 +4843,7 @@
    "field": "SELF_LEAP",
    "index": null,
    "file": "src/main/java/com/killer560/hub/leapcounter/LeapTracker.java",
-   "line": 64,
+   "line": 63,
    "regex": "^You have teleported to \\w{1,16}!$",
    "flags": null,
    "kind": "field",
