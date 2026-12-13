@@ -164,6 +164,10 @@ final class HxLuck1202Cases {
         summon(c, "[Lv73] Zealot 13,000/13,000❤", 2.2, "luckidle", "20.0");
         summon(c, "[Lv100] Water Hydra 500k/500k❤", 5, "luckhurt", "20.0");
         c.server().command("damage @e[tag=luckhurt,limit=1] 1 minecraft:magic");
+        // Hypixel's hurt packets come before its ability line; here the line is injected, so wait for the hurt first.
+        c.waitUntil("the client sees the Hydra hurt", mc -> java.util.stream.StreamSupport
+                .stream(mc.level.entitiesForRendering().spliterator(), false)
+                .anyMatch(e -> e instanceof net.minecraft.world.entity.LivingEntity l && l.hurtTime > 0), 40);
         implosion(c, 1);
         c.ctx().waitTicks(5);
         c.server().command("kill @e[type=minecraft:husk]");
