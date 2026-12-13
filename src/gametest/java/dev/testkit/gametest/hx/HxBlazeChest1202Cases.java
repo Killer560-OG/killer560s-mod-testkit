@@ -126,7 +126,7 @@ final class HxBlazeChest1202Cases {
                 if (hisDelay > 0) {
                     hisDelay--;
                 }
-                if (again && open) {
+                if (again && open && !windowOpen(mc)) {
                     again = false; // the second Blaze chest click, in the tick the close just went out
                     Mod.staticCall(BLAZE, "secretClickForTest", chestPos);
                 }
