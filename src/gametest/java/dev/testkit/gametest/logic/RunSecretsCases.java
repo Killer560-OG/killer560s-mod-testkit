@@ -59,6 +59,7 @@ final class RunSecretsCases {
         // 3. A start that stayed stale-low can never be fixed by an end read: hopeless, shown as "?", never a wrong number.
         Object r3 = fresh("PsMe3");
         Mod.call(r3, "gotStart", "PsA3", 100L);
+        Mod.call(r3, "gotStart", "PsB3", 50L); // a third player, so 9 - 5 cannot be pinned on PsA3 alone
         Mod.call(r3, "markEnded", 9);
         Mod.call(r3, "setOwn", 5);
         Mod.call(r3, "gotEnd", "PsA3", 130L);
