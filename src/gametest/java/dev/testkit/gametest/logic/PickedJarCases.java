@@ -33,10 +33,10 @@ import java.util.zip.ZipFile;
  *                                 an unpicked one absent
  * 1213-ui-picked-change-features  PICKED jar with Zoom: the Auto Update card shows Change Features and Tell Me About New
  *                                 Features; the screen lists Zoom ticked; unticking it stages a jar without Zoom (no
- *                                 download); adding a feature downloads the release (k560-full-source.jar in the game
- *                                 folder) and stages a jar with it
+ *                                 download); adding a feature downloads the release and stages a jar with it
  * </pre>
- * The staged jars are copied to {@code <game dir>/k560-picked-out/} so a second run can boot them ("after a restart").
+ * The staged jars are copied to the testkit's {@code build/k560-picked-out/} so a second run can boot them ("after a
+ * restart"); 1213-ui-picked-change-features serves {@code build/k560-full-source.jar} as the release.
  */
 final class PickedJarCases {
 
@@ -111,8 +111,13 @@ final class PickedJarCases {
         }
     }
 
+    /** The testkit's build folder (the game folder build/run/clientGameTest is wiped at every start). */
+    static Path buildDir() {
+        return FabricLoader.getInstance().getGameDir().toAbsolutePath().getParent().getParent();
+    }
+
     static Path out() throws Exception {
-        Path dir = FabricLoader.getInstance().getGameDir().resolve("k560-picked-out");
+        Path dir = buildDir().resolve("k560-picked-out");
         Files.createDirectories(dir);
         return dir;
     }
@@ -314,7 +319,7 @@ final class PickedJarCases {
         sound(c, "the jar without Zoom", removed);
         Files.copy(removed, out().resolve("remove-zoom.jar"), StandardCopyOption.REPLACE_EXISTING);
 
-        Path full = FabricLoader.getInstance().getGameDir().resolve("k560-full-source.jar");
+        Path full = buildDir().resolve("k560-full-source.jar");
         c.check("the full jar to serve as the release is in the game folder", Files.isRegularFile(full), String.valueOf(full));
         if (!Files.isRegularFile(full)) {
             return;
