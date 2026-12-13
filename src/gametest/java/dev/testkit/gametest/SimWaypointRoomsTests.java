@@ -59,7 +59,7 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
     private static final String NAME = "1101-wp";
     private static final String[] CASES = {"1101-wp-pressure-levers", "1101-wp-mines-levers", "1101-wp-waterboard",
             "1101-wp-prison-crypt", "1101-wp-teleport-nocrypt", "1101-wp-item-walkaway", "1101-wp-flags",
-            "1102-diag-wp-roomchange", "1102-diag-wp-gold", "1113-wp-community", "1113-wp-community-fetch", "1118-wp-gold-essence", "1211-wp-own-routes"};
+            "1102-diag-wp-roomchange", "1102-diag-wp-gold", "1113-wp-community", "1113-wp-community-fetch", "1118-wp-gold-essence", "1211-wp-own-routes", "1213-wp-ether-default"};
 
     private static final String BUILDER = "com.killer560.hub.roomsim.SimBuilder";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
@@ -123,6 +123,7 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
                         case "1113-wp-community" -> communityRoute(ctx);
                         case "1113-wp-community-fetch" -> communityFetch();
                         case "1211-wp-own-routes" -> ownRoutes(ctx);
+                        case "1213-wp-ether-default" -> etherDefault(ctx);
                         case "1118-wp-gold-essence" -> goldEssence(ctx);
                         default -> throw new AssertionError("no such case " + c);
                     }
@@ -343,6 +344,129 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
                 ModUnderTest.staticCall(BUILDER, "setSingleRoomRotationForTest", new Class<?>[]{int.class}, new Object[]{0});
             });
         }
+    }
+
+    private static final String EW = "com.killer560.hub.etherwarp.";
+
+    /** Etherwarp Waypoints' Default set: the secret routes' etherwarp blocks of the room, once each, on solid blocks in two
+     *  rotations; add/delete/clear refused; the player's own waypoints untouched and drawn again on Custom. */
+    private void etherDefault(ClientGameTestContext ctx) {
+        Object ew = ModUnderTest.config(EW + "EtherwarpWaypointsConfig");
+        String fixture = "{\"Andesite-2\":[{\"etherwarps\":[[2,68,26]]},{\"etherwarps\":[[10,68,27],[2,68,26]]}]}";
+        ctx.runOnClient(mc -> {
+            ModUnderTest.staticCall(COMMUNITY, "loadForTest", new Class<?>[]{String.class}, new Object[]{fixture});
+            for (Object w : new ArrayList<>((List<?>) ModUnderTest.staticCall(EW + "EtherwarpWaypointsStore", "all"))) {
+                ewStore("remove", String.class, ewId(w));
+            }
+            try {
+                Class<?> type = Class.forName(EW + "EtherwarpWaypoint");
+                ewStore("add", type, type.getConstructor(String.class, String.class, String.class, int.class, int.class,
+                        int.class, int.class).newInstance("tk-ew", "mine", "Andesite", 3, 68, 3, 1));
+                ewStore("save");
+                // A file from before the Set option, with waypoints of his own: starts on Custom.
+                java.nio.file.Path file = (java.nio.file.Path) ModUnderTest.staticCall("com.killer560.hub.util.ModPaths", "config",
+                        new Class<?>[]{String.class}, new Object[]{"killer560smod-etherwarp.json"});
+                java.nio.file.Files.createDirectories(file.getParent());
+                java.nio.file.Files.writeString(file, "{\"highlightBlocks\":true}");
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+            ModUnderTest.staticCall(EW + "EtherwarpWaypointsConfig", "load");
+        });
+        Object cfg = ModUnderTest.config(EW + "EtherwarpWaypointsConfig");
+        String started = String.valueOf(ctx.computeOnClient(mc -> ModUnderTest.call(cfg, "getSet", new Class<?>[0], new Object[0])));
+        check(started.equals("CUSTOM"), "a player with waypoints started on " + started);
+        ctx.runOnClient(mc -> ewSet(cfg, "DEFAULT"));
+        try {
+            String[] shapes = new String[2];
+            for (int i = 0; i < 2; i++) {
+                int rot = i * 90;
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(BUILDER, "setSingleRoomRotationForTest",
+                        new Class<?>[]{int.class}, new Object[]{rot}));
+                build(ctx, "Andesite");
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(COMMUNITY, "loadForTest",
+                        new Class<?>[]{String.class}, new Object[]{fixture}));
+                List<BlockPos> drawn = List.of();
+                for (int t = 0; t < 200 && drawn.size() != 2; t++) {
+                    ctx.waitTicks(2);
+                    drawn = ewDrawn(ctx);
+                }
+                check(drawn.size() == 2, "rotation " + rot + ": Default draws " + drawn + ", want the 2 route blocks once each");
+                standNear(ctx, drawn.get(0));
+                for (BlockPos p : drawn) {
+                    check(ctx.computeOnClient(mc -> !mc.level.getBlockState(p).isAir()),
+                            "rotation " + rot + ": default block " + p.toShortString() + " is air");
+                }
+                shapes[i] = (drawn.get(1).getX() - drawn.get(0).getX()) + "," + (drawn.get(1).getZ() - drawn.get(0).getZ());
+                say("rotation " + rot + ": default blocks " + drawn);
+            }
+            check(!shapes[0].equals(shapes[1]), "the default blocks did not turn with the room: " + shapes[0]);
+            command(ctx, "ew waypoint add nope");
+            command(ctx, "ew clear");
+            command(ctx, "ew undo");
+            command(ctx, "ew delete 1");
+            ctx.waitTicks(5);
+            check(ewDrawn(ctx).size() == 2, "the Default set changed: " + ewDrawn(ctx));
+            int mine = ctx.computeOnClient(mc -> ((List<?>) ModUnderTest.staticCall(EW + "EtherwarpWaypointsStore", "all")).size());
+            check(mine == 1, "his own waypoints changed while on Default: " + mine);
+            ctx.runOnClient(mc -> ewSet(cfg, "CUSTOM"));
+            ctx.waitTicks(10);
+            check(ewDrawn(ctx).size() == 1, "Custom draws " + ewDrawn(ctx) + ", want his 1 waypoint");
+            // A fresh config with no waypoints starts on Default.
+            ctx.runOnClient(mc -> {
+                ewStore("remove", String.class, "tk-ew");
+                ewStore("save");
+                try {
+                    java.nio.file.Files.delete((java.nio.file.Path) ModUnderTest.staticCall("com.killer560.hub.util.ModPaths",
+                            "config", new Class<?>[]{String.class}, new Object[]{"killer560smod-etherwarp.json"}));
+                } catch (java.io.IOException e) {
+                    throw new AssertionError(e);
+                }
+                ModUnderTest.staticCall(EW + "EtherwarpWaypointsConfig", "load");
+            });
+            Object fresh = ModUnderTest.config(EW + "EtherwarpWaypointsConfig");
+            String set = String.valueOf(ctx.computeOnClient(mc -> ModUnderTest.call(fresh, "getSet", new Class<?>[0], new Object[0])));
+            check(set.equals("DEFAULT"), "a fresh config started on " + set);
+            check(!ctx.computeOnClient(mc -> (Boolean) ModUnderTest.call(fresh, "isHighlightBlocks", new Class<?>[0], new Object[0])), "a fresh config is not off");
+        } finally {
+            ctx.runOnClient(mc -> {
+                ewStore("remove", String.class, "tk-ew");
+                ewStore("save");
+                ModUnderTest.set(ModUnderTest.config(EW + "EtherwarpWaypointsConfig"), "setHighlightBlocks", false);
+                ModUnderTest.staticCall(BUILDER, "setSingleRoomRotationForTest", new Class<?>[]{int.class}, new Object[]{0});
+            });
+        }
+    }
+
+    private static String ewId(Object waypoint) {
+        try {
+            return (String) waypoint.getClass().getField("id").get(waypoint);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static void ewStore(String method) {
+        ModUnderTest.staticCall(EW + "EtherwarpWaypointsStore", method);
+    }
+
+    private static void ewStore(String method, Class<?> type, Object arg) {
+        ModUnderTest.staticCall(EW + "EtherwarpWaypointsStore", method, new Class<?>[]{type}, new Object[]{arg});
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void ewSet(Object cfg, String name) {
+        try {
+            Class<?> type = Class.forName(EW + "EtherwarpWaypointsConfig$WaypointSet");
+            cfg.getClass().getMethod("setSet", type).invoke(cfg, Enum.valueOf((Class) type, name));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("no Default set on this jar: " + e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<BlockPos> ewDrawn(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (List<BlockPos>) ModUnderTest.staticCall(EW + "EtherwarpFeature", "drawnForTest"));
     }
 
     private static final String OWN = "com.killer560.hub.secretwaypoints.OwnRoutes";
