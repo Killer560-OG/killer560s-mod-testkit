@@ -39,6 +39,7 @@ final class RngBestCases {
     static void register(Session s) {
         MenuSuite.test(s, "1118-menu-rng-highlight-best", RngBestCases::best);
         MenuSuite.test(s, "1130-menu-rng-best-allpages", RngBestCases::allPages);
+        MenuSuite.test(s, "1213-menu-rng-best-pointer", RngBestCases::pointer);
     }
 
     private static JsonObject menu(String title) {
@@ -282,6 +283,79 @@ final class RngBestCases {
             c.ctx().waitTicks(40);
             boolean[] tb = marked(c, BazaarReskinCases.shot(c, "tie-page2"));
             c.check(ta[10] && count(ta) == 1 && count(tb) == 0, "tie across pages: only the first name is marked, page 1 " + which(ta) + ", page 2 " + which(tb));
+        } finally {
+            clock(c, -1L);
+            prices(c, 0L, false);
+            MenuKit.reset(c);
+        }
+    }
+
+    /** The real menus' shape: 6 rows, a header icon in slot 4, Previous Page in 45, Next Page in 53. */
+    private static JsonObject page(String title, Map<Integer, JsonObject> slots) {
+        return FlipCroesusCases.menu(title, 6, slots, Map.of());
+    }
+
+    private static JsonObject icon(String item, String name) {
+        return FlipCroesusCases.item(item, name, "§7Click to view!");
+    }
+
+    private static boolean[] shown(Session c, JsonObject menu, String title, String label) {
+        MenuKit.reset(c);
+        MenuKit.show(c, menu);
+        MenuKit.awaitScreen(c, title, 100);
+        c.ctx().waitTicks(40);
+        return marked(c, BazaarReskinCases.shot(c, label));
+    }
+
+    /**
+     * rngmeter-best-pulse: the best is on another page, or a reward Hypixel no longer lists is still logged; the arrow that
+     * leads on pulses, the best's own slot and ranking row are marked on its page, and a list of floors marks the floor.
+     */
+    private static void pointer(Session c) throws Exception {
+        String group = "Catacombs (Pointer) RNG Meter";
+        String p1 = "(1/2) " + group;
+        String p2 = "(2/2) " + group;
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "Enabled", true).set(CFG, "HighlightBest", true);
+            c.hx().sidebar("§e§lSKYBLOCK", "§710/31/26 §8m12AB", "", " §7⏣ §bHub", "", "§ewww.hypixel.net");
+            prices(c, 9_000_000L, true);
+            clock(c, 750L);
+            c.ctx().runOnClient(mc -> {
+                // Stale: on neither page, and far above both real rewards.
+                Mod.staticCall("rngmeter.RngItemLog", "merge", group, Map.of("Lethality VI", 10L));
+                Mod.staticCall("rngmeter.RngItemLog", "merge", "Catacombs (Other) RNG Meter", Map.of("Cleave VI", 9_000L));
+            });
+            Map<Integer, JsonObject> one = new LinkedHashMap<>();
+            one.put(4, icon("minecraft:wither_skeleton_skull", group));
+            one.put(10, FlipCroesusCases.item("minecraft:enchanted_book", "§9Cleave VI", "§7Dungeon Score: §d11,725§5/§d2,000"));
+            one.put(53, FlipCroesusCases.item("minecraft:arrow", "§aNext Page", "§ePage 2"));
+            Map<Integer, JsonObject> two = new LinkedHashMap<>();
+            two.put(4, icon("minecraft:wither_skeleton_skull", group));
+            // The selected reward has no Score line, only Progress and a bare fraction.
+            two.put(11, FlipCroesusCases.item("minecraft:stick", "§6Critical VII", "§7Progress: §d4.2§5%", "§f     §d11,725§5/§d10k", "", "§a§lSELECTED"));
+            two.put(45, FlipCroesusCases.item("minecraft:arrow", "§aPrevious Page", "§ePage 1"));
+
+            boolean[] first = shown(c, page(p1, one), p1, "p1-first");
+            c.check(first[53] && count(first) == 1, "page 2 not seen yet: only Next Page pulses, " + which(first));
+            boolean[] second = shown(c, page(p2, two), p2, "p2");
+            c.check(second[11] && count(second) == 1, "both pages seen: the stale reward is forgotten and the best is marked, " + which(second));
+            List<String> rows = c.onClient(mc -> {
+                List<String> out = new ArrayList<>();
+                for (Object line : (List<?>) Mod.field(OVERLAY, "memoLines")) {
+                    out.add((String) Mod.call(line, "text"));
+                }
+                return out;
+            });
+            c.check(rows.stream().anyMatch(r -> r.contains("»") && r.contains("Critical VII")), "the ranking marks the best's row: " + rows);
+            boolean[] again = shown(c, page(p1, one), p1, "p1-again");
+            c.check(again[53] && count(again) == 1, "best on page 2: Next Page pulses, " + which(again));
+
+            Map<Integer, JsonObject> floors = new LinkedHashMap<>();
+            floors.put(4, icon("minecraft:player_head", "Catacombs RNG Meters"));
+            floors.put(24, icon("minecraft:player_head", "Catacombs (Other) RNG Meter"));
+            floors.put(25, icon("minecraft:wither_skeleton_skull", group));
+            boolean[] list = shown(c, page("Catacombs RNG Meters", floors), "Catacombs RNG Meters", "floors");
+            c.check(list[25] && count(list) == 1, "the floor list marks the floor with the best, " + which(list));
         } finally {
             clock(c, -1L);
             prices(c, 0L, false);
