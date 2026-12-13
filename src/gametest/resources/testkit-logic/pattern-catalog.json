@@ -4,11 +4,11 @@
  "modSource": "lane-water-center-title-1213",
  "modGitSha": "91774cdaa2ba45d0745e576997b9eb6d6e3a8a6b",
  "modSourceDirty": false,
- "count": 1038,
+ "count": 1037,
  "byKind": {
   "dynamic": 12,
   "element": 63,
-  "field": 917,
+  "field": 916,
   "local": 46
  },
  "unresolved": 175,
@@ -4800,18 +4800,6 @@
    "flags": null,
    "kind": "field",
    "expr": "\"%%([a-z_]+)%%\""
-  },
-  {
-   "id": "itemcompare.ItemCompareFeature#STAT",
-   "cls": "itemcompare.ItemCompareFeature",
-   "field": "STAT",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/itemcompare/ItemCompareFeature.java",
-   "line": 33,
-   "regex": "^([A-Z][A-Za-z' ]*?): ([+-])(\\d[\\d,]*(?:\\.\\d+)?)(%?)",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"^([A-Z][A-Za-z' ]*?): ([+-])(\\\\d[\\\\d,]*(?:\\\\.\\\\d+)?)(%?)\""
   },
   {
    "id": "itemhighlight.DungeonItemHighlighter#GEAR",
