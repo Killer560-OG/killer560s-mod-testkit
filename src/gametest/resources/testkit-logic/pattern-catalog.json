@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T12:07:16",
- "modSource": "lane-online-anywhere-1213",
- "modGitSha": "5d5140f41ae6bb649fc020d317e41ea01cc2a8e0",
+ "generatedAt": "2026-12-13T12:56:54",
+ "modSource": "lane-antimacro-hold",
+ "modGitSha": "27f5da78b80f496bee1f597eda084cabded255a0",
  "modSourceDirty": false,
  "count": 1038,
  "byKind": {
