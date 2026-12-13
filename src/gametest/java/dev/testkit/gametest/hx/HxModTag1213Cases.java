@@ -106,6 +106,7 @@ final class HxModTag1213Cases {
         String botName = bot.name();
         FakeRelay relay = null;
         try (Settings s = base(c, false)) {
+            c.waitUntil("the bot in the client world", mc -> mc.level.players().stream().anyMatch(p -> p.getGameProfile().name().equals(botName)), 100);
             UUID id = uuidOf(c, botName);
             c.check(id != null, "the bot is not in the world (premise)");
             String self = c.onClient(mc -> mc.player.getGameProfile().name());
@@ -146,6 +147,7 @@ final class HxModTag1213Cases {
         FakeRelay party = null;
         FakeRelay lobby = null;
         try (Settings s = base(c, true)) {
+            c.waitUntil("the friend in the client world", mc -> mc.level.players().stream().anyMatch(p -> p.getGameProfile().name().equals(friendName)), 100);
             UUID friendId = uuidOf(c, friendName);
             c.check(friendId != null, "the friend is not in the world (premise)");
             String self = c.onClient(mc -> mc.player.getGameProfile().name());
