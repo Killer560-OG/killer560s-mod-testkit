@@ -20,13 +20,16 @@ import java.util.UUID;
  */
 public class SimStairsMini1202Tests implements FabricClientGameTest {
 
-    static final String CASE = "1202-sim-stairs-mini";
     private static final Set<String> NAMES = Set.of("Lost Adventurer", "Shadow Assassin");
     private static final String LIB = "com.killer560.hub.roomsim.RoomLibrary";
 
+    String name() {
+        return "1202-sim-stairs-mini";
+    }
+
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(CASE)) {
+        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name())) {
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -36,7 +39,7 @@ public class SimStairsMini1202Tests implements FabricClientGameTest {
         List<String> problems = new ArrayList<>();
         List<String> facts = new ArrayList<>();
         if (SimMapTests.copyRoomsForOthers() < 20) {
-            Scenario.skipped(CASE, "needs real room captures and room database");
+            Scenario.skipped(name(), "needs real room captures and room database");
             return;
         }
         Scenario.ensureRoomDatabase(ctx);
@@ -46,7 +49,7 @@ public class SimStairsMini1202Tests implements FabricClientGameTest {
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig"), "setAutoPuzzlesMasterEnabled", false);
             ModUnderTest.set(ModUnderTest.config("com.killer560.hub.livemap.LiveMapConfig"), "setEnabled", true);
         });
-        Report.caseStarted(CASE);
+        Report.caseStarted(name());
         try {
             body(ctx, problems, facts);
         } catch (Throwable t) {
@@ -59,11 +62,11 @@ public class SimStairsMini1202Tests implements FabricClientGameTest {
             });
             SimMobFloorTests.leave(ctx);
         }
-        Report.caseFinished(CASE, problems.isEmpty() ? "PASS" : "FAIL", "n/a (singleplayer)",
+        Report.caseFinished(name(), problems.isEmpty() ? "PASS" : "FAIL", "n/a (singleplayer)",
                 problems.isEmpty() ? String.join("; ", facts) : String.join("; ", problems), List.of(), List.of());
-        SuiteVerdict.finished(CASE);
+        SuiteVerdict.finished(name());
         if (!problems.isEmpty()) {
-            throw new AssertionError(CASE + ": " + String.join("; ", problems));
+            throw new AssertionError(name() + ": " + String.join("; ", problems));
         }
         System.out.println("PASS " + facts);
     }
@@ -83,7 +86,7 @@ public class SimStairsMini1202Tests implements FabricClientGameTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static void body(ClientGameTestContext ctx, List<String> problems, List<String> facts) {
+    private void body(ClientGameTestContext ctx, List<String> problems, List<String> facts) {
         for (int cell : new int[]{14, 15, 20, 9, 21, 8, 3, 10}) {
             String code = ctx.computeOnClient(mc -> SimMiniSpawn1121Tests.plan("Stairs", cell));
             if (code == null) {
@@ -124,7 +127,7 @@ public class SimStairsMini1202Tests implements FabricClientGameTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static void check(ClientGameTestContext ctx, double[] low, double[] high, List<String> problems, List<String> facts) {
+    void check(ClientGameTestContext ctx, double[] low, double[] high, List<String> problems, List<String> facts) {
         Object name = ModUnderTest.enumValue("com.killer560.hub.roomsim.SimMiniboss$Name", "LOST_ADVENTURER");
         Object name2 = ModUnderTest.enumValue("com.killer560.hub.roomsim.SimMiniboss$Name", "SHADOW_ASSASSIN");
         SimBloodRushTests.onServer(ctx, (level, sp) -> {
