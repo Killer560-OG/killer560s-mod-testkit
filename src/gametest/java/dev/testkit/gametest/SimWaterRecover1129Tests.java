@@ -452,8 +452,30 @@ public final class SimWaterRecover1129Tests {
             return (Integer) ctx.computeOnClient(mc -> ModUnderTest.staticCall(SOLVER, "recoverySerial"));
         }
 
-        String status(ClientGameTestContext ctx) {
-            return ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall(SOLVER, "statusForTest"));
+        /** The mod's centre-screen popup, if it is a Water Board one. */
+        boolean centreWater(ClientGameTestContext ctx) {
+            return ctx.computeOnClient(mc -> {
+                String o = (String) ModUnderTest.staticCall("com.killer560.hub.notify.ModOverlayMessage", "current");
+                return o != null && o.contains("[Water]");
+            });
+        }
+
+        /** What stands over the named lever now; a jar from before labelForTest only has the time-only labelFor. */
+        String lever(ClientGameTestContext ctx, String name) {
+            return ctx.computeOnClient(mc -> {
+                try {
+                    Class<?> type = Class.forName("com.killer560.hub.puzzlesolvers.WaterBoards$LeverBlock");
+                    Object lever = java.util.Arrays.stream(type.getEnumConstants()).filter(e -> ((Enum<?>) e).name().equals(name))
+                            .findFirst().orElseThrow();
+                    try {
+                        return (String) ModUnderTest.staticCall(SOLVER, "labelForTest", new Class<?>[]{type}, new Object[]{lever});
+                    } catch (AssertionError old) {
+                        return (String) ModUnderTest.staticCall(SOLVER, "labelFor", new Class<?>[]{int.class}, new Object[]{0});
+                    }
+                } catch (ClassNotFoundException e) {
+                    throw new AssertionError(e);
+                }
+            });
         }
 
         @SuppressWarnings("unchecked")
@@ -547,7 +569,6 @@ public final class SimWaterRecover1129Tests {
                         return;
                     }
                     if (phase == 1) {
-                        String s = status(ctx);
                         List<net.minecraft.core.BlockPos> list = planned(ctx);
                         Object n = next(ctx);
                         if (!resetting(ctx)) {
@@ -556,12 +577,12 @@ public final class SimWaterRecover1129Tests {
                         }
                         if (n == null || !Boolean.TRUE.equals(ModUnderTest.call(n, "water", new Class<?>[0], new Object[0]))) {
                             fail("the first lever to click back is not the water lever (" + n + "): the water keeps flowing meanwhile");
-                        } else if (s == null || !s.startsWith("Reset: click 1 WATER")) {
-                            fail("the status line does not give the numbered reset (" + s + ")");
-                        } else if (!logged("numbered at each lever") || logged("highlighted levers")) {
+                        } else if (centreWater(ctx)) {
+                            fail("the reset is written in the middle of the screen");
+                        } else if (!logged("Board failed") || logged("highlighted levers")) {
                             fail("the failure line is missing its click list or still says 'highlighted levers'");
-                        } else if (!label(ctx).contains("1. WATER")) {
-                            fail("the water lever's highlight is not numbered 1");
+                        } else if (!String.valueOf(lever(ctx, "WATER")).contains("CLICK ME")) {
+                            fail("the water lever is not marked to click first (" + lever(ctx, "WATER") + ")");
                         } else {
                             listBefore = list.size();
                             phase = 2;
@@ -594,11 +615,8 @@ public final class SimWaterRecover1129Tests {
                         }
                         if (t < at + 8) return;
                         List<net.minecraft.core.BlockPos> list = planned(ctx);
-                        String s = status(ctx);
                         if (!list.contains((net.minecraft.core.BlockPos) target)) {
                             fail("the lever he clicked by himself is not in the list");
-                        } else if (s == null || !s.startsWith("Reset: click")) {
-                            fail("the status line did not follow his own click (" + s + ")");
                         } else {
                             phase = 3;
                             stage = 0;
@@ -616,13 +634,12 @@ public final class SimWaterRecover1129Tests {
                             step(ctx, t, (net.minecraft.core.BlockPos) target);
                             return;
                         }
-                        String s = status(ctx);
-                        if (s != null && s.contains("wait for the water to drain")) {
+                        if (logged("Levers are back - wait for the water to drain")) {
                             sawDrain = true;
                             phase = 4;
                             waitSince = t;
                         } else if (t > at + 200) {
-                            fail("every lever is back but the status line does not say to wait (" + s + ")");
+                            fail("every lever is back but no chat line says to wait");
                         }
                         return;
                     }
@@ -695,10 +712,9 @@ public final class SimWaterRecover1129Tests {
                         }
                         if (t < at + 8) return;
                         Object n = next(ctx);
-                        String s = status(ctx);
                         if (counted(ctx) != base) fail("the click on an unused lever was counted as a planned click");
                         else if (n == null || !lever.equals(ModUnderTest.call(n, "pos", new Class<?>[0], new Object[0]))) fail("the next step is not that lever back (" + n + ")");
-                        else if (s == null || !s.startsWith("Click the ") || !s.endsWith(" lever back")) fail("the status line does not ask for it back (" + s + ")");
+                        else if (centreWater(ctx)) fail("the off-plan warning is drawn in the middle of the screen");
                         else if (!logged("not part of this board")) fail("the solver never named the unused lever");
                         else {
                             phase = 2;
@@ -721,6 +737,118 @@ public final class SimWaterRecover1129Tests {
                         else if (n != null && lever.equals(ModUnderTest.call(n, "pos", new Class<?>[0], new Object[0]))) fail("the lever is still asked for after it was put back");
                         else done = true;
                     }
+                }
+            };
+        }
+    }
+
+    /**
+     * 93-solve-waterboard-labels1213: before anything is clicked the water lever is never marked ready while another lever
+     * is due first, one tracer is drawn with Crosshair Tracer off and on, and the bundled plans are run on the board read.
+     */
+    public static final class Labels extends SimPuzzleSolveTests.Base {
+        public Labels() {
+            super(spec("waterboard-labels1213", 60));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new Play() {
+                int phase;
+
+                @Override
+                void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+                    if (done || t < 60 || next(ctx) == null) return;
+                    Object cfg = ModUnderTest.config("com.killer560.hub.puzzlesolvers.WaterSolverConfig");
+                    if (phase == 0) {
+                        if (planned(ctx).size() < 2) fail("fewer than two clicks planned, the water gate is not tested");
+                        String water = lever(ctx, "WATER");
+                        if (water != null && water.contains("CLICK ME")) {
+                            fail("the water lever reads ready before the others are clicked");
+                            return;
+                        }
+                        if (tracers(ctx) != 1) fail(tracers(ctx) + " tracer lines with Crosshair Tracer off");
+                        StringBuilder held = new StringBuilder();
+                        for (int board = 0; board < 4; board++) {
+                            int ok = 0, all = 0;
+                            for (String slots : new String[]{"012", "013", "014", "023", "024", "034", "123", "124", "134", "234"}) {
+                                for (boolean set : new boolean[]{false, true}) {
+                                    final int id = board;
+                                    Boolean r = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SOLVER, "doorsForTest",
+                                            new Class<?>[]{boolean.class, int.class, String.class}, new Object[]{set, id, slots}));
+                                    if (r != null) all++;
+                                    if (Boolean.TRUE.equals(r)) ok++;
+                                }
+                            }
+                            held.append(" board ").append(board).append(": ").append(ok).append('/').append(all);
+                        }
+                        SimPuzzleRoundTests.say(name, "bundled plans holding every door open on this layout:" + held);
+                        ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setCrosshairTracer", true));
+                        phase = t;
+                    } else if (t >= phase + 10) {
+                        int drawn = tracers(ctx);
+                        ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setCrosshairTracer", false));
+                        if (drawn != 1) fail(drawn + " tracer lines with Crosshair Tracer on");
+                        done = true;
+                    }
+                }
+
+                int tracers(ClientGameTestContext ctx) {
+                    return (Integer) ctx.computeOnClient(mc -> ModUnderTest.staticCall(SOLVER, "tracersForTest"));
+                }
+            };
+        }
+    }
+
+    /**
+     * 93-solve-waterboard-stuck1213: a new plan has run out, the solver's model says every outlet got water, and the wool
+     * is still up (his run of 12-13). The solver must call the board failed, not sit there as if solved.
+     */
+    public static final class Stuck extends SimPuzzleSolveTests.Base {
+        public Stuck() {
+            super(spec("waterboard-stuck1213", 60));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new Play() {
+                long at = -1;
+
+                @Override
+                void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+                    if (done || t < 60) return;
+                    if (at < 0) {
+                        if (next(ctx) == null) return;
+                        serial0 = serial(ctx);
+                        ctx.runOnClient(mc -> {
+                            try {
+                                Class<?> solver = Class.forName(SOLVER);
+                                long now = (Long) ModUnderTest.staticCall(SOLVER, "getTickCounter");
+                                field(solver, "replanned").set(null, true);
+                                field(solver, "openedWaterTick").set(null, now - 400);
+                                field(solver, "lastClickTick").set(null, now - 200);
+                                ((java.util.Map<?, ?>) field(solver, "solutions").get(null)).clear();
+                                field(solver, "remainingCache").set(null, null);
+                                Object live = field(solver, "live").get(null);
+                                String slots = (String) field(solver, "boardSlots").get(null);
+                                int mask = 0;
+                                for (char ch : slots.toCharArray()) mask |= 1 << (ch - '0');
+                                field(live.getClass(), "reached").set(live, mask);
+                            } catch (ReflectiveOperationException e) {
+                                throw new AssertionError(e);
+                            }
+                        });
+                        at = t;
+                        return;
+                    }
+                    if (serial(ctx) > serial0) done = true;
+                    else if (t > at + 100) fail("the plan ran out with the wool still up and the solver did nothing");
+                }
+
+                private java.lang.reflect.Field field(Class<?> type, String name) throws NoSuchFieldException {
+                    java.lang.reflect.Field f = type.getDeclaredField(name);
+                    f.setAccessible(true);
+                    return f;
                 }
             };
         }
