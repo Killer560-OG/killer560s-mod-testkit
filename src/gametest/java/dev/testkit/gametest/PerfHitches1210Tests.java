@@ -14,6 +14,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 /**
@@ -26,6 +28,8 @@ import java.util.stream.Stream;
  *   <li>1210-sim-hitch-snapshot: AP3's world snapshot must read each block once, judged by the memory it allocates
  *       (the same under any load, unlike its time); SNAPHASH lines must match between jars.</li>
  *   <li>1210-sim-hitch-crypts: Secret Waypoints rebuilds in a room with crypts; later rebuilds must not rescan.</li>
+ *   <li>1212-logic-sessionrec-offthread: with the writer thread held, Session Recorder lines and their flush leave the
+ *       file untouched; every line is there once the writer is free.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -33,6 +37,7 @@ public class PerfHitches1210Tests implements FabricClientGameTest {
 
     private static final String INSTA = "1210-logic-hitch-instaclear";
     private static final String MAPLOG = "1210-logic-hitch-maplog";
+    private static final String SESSION = "1212-logic-sessionrec-offthread";
     private static final String SNAP = "1210-sim-hitch-snapshot";
     private static final String CRYPTS = "1210-sim-hitch-crypts";
     private static final String TRACKER = "com.killer560.hub.autosecret.InstaClearTracker";
@@ -49,6 +54,7 @@ public class PerfHitches1210Tests implements FabricClientGameTest {
         List<String> failed = new ArrayList<>();
         one(ctx, INSTA, true, PerfHitches1210Tests::insta, failed);
         one(ctx, MAPLOG, false, PerfHitches1210Tests::maplog, failed);
+        one(ctx, SESSION, false, PerfHitches1210Tests::sessionLog, failed);
         boolean snap = !Scenario.skip(SNAP) && !Scenario.legitSkip(SNAP);
         boolean crypts = !Scenario.skip(CRYPTS);
         if (snap || crypts) {
@@ -160,20 +166,7 @@ public class PerfHitches1210Tests implements FabricClientGameTest {
         Class<?> writer = Class.forName("com.killer560.hub.shared.SharedWriter");
         Path dir = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("killer560/dungeons/maplog");
         String mark = "Hitch1210-" + System.nanoTime();
-        Object lock = new Object();
-        boolean[] release = {false};
-        invoke(writer, "submit", new Class<?>[]{Runnable.class}, (Runnable) () -> {
-            synchronized (lock) {
-                long end = System.currentTimeMillis() + 20_000;
-                while (!release[0] && System.currentTimeMillis() < end) {
-                    try {
-                        lock.wait(100);
-                    } catch (InterruptedException e) {
-                        return;
-                    }
-                }
-            }
-        });
+        CountDownLatch release = holdWriter(writer);
         double[] ms = new double[50];
         boolean early;
         try {
@@ -187,10 +180,7 @@ public class PerfHitches1210Tests implements FabricClientGameTest {
             }
             early = linesWith(dir, mark) > 0;
         } finally {
-            synchronized (lock) {
-                release[0] = true;
-                lock.notifyAll();
-            }
+            release.countDown();
         }
         invoke(writer, "drain", new Class<?>[]{long.class}, 5000L);
         long lines = linesWith(dir, mark);
@@ -198,6 +188,54 @@ public class PerfHitches1210Tests implements FabricClientGameTest {
                 + "; after: " + lines + " of " + ms.length);
         check(lines == ms.length, "map log lines lost: " + lines + " of " + ms.length);
         check(!early, "the map log was written on the game thread");
+    }
+
+    /** Parks the shared writer thread until the latch is counted down (20 s at most). */
+    private static CountDownLatch holdWriter(Class<?> writer) {
+        CountDownLatch release = new CountDownLatch(1);
+        invoke(writer, "submit", new Class<?>[]{Runnable.class}, (Runnable) () -> {
+            try {
+                release.await(20, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        return release;
+    }
+
+    private static void sessionLog(ClientGameTestContext ctx) throws Exception {
+        Class<?> sink = Class.forName("com.killer560.hub.util.SessionRecorderSink");
+        Class<?> writer = Class.forName("com.killer560.hub.shared.SharedWriter");
+        Path file = Files.createTempDirectory("sessionrec1212").resolve("session.log");
+        String mark = "Hitch1212-" + System.nanoTime();
+        int count = 50;
+        CountDownLatch release = holdWriter(writer);
+        long early;
+        double ms;
+        try {
+            ms = ctx.computeOnClient(mc -> {
+                long t0 = System.nanoTime();
+                invoke(sink, "open", new Class<?>[]{Path.class, String.class}, file, "test");
+                for (int i = 0; i < count; i++) {
+                    invoke(sink, "record", new Class<?>[]{String.class, String.class, String.class, Throwable.class},
+                            "test", "INFO", "[T] " + mark + " " + i, null);
+                }
+                invoke(sink, "flush", new Class<?>[]{});
+                return (System.nanoTime() - t0) / 1e6;
+            });
+            early = Files.size(file);
+        } finally {
+            release.countDown();
+        }
+        ctx.runOnClient(mc -> invoke(sink, "close", new Class<?>[]{String.class}, "test done"));
+        invoke(writer, "drain", new Class<?>[]{long.class}, 5000L);
+        List<String> lines = Files.readAllLines(file);
+        long marked = lines.stream().filter(l -> l.contains(mark)).count();
+        say(SESSION, String.format("tick cost of %d lines and a flush: %.2f ms; bytes on disk while the writer was held:"
+                + " %d; after: %d of %d lines, last: %s", count, ms, early, marked, count, lines.get(lines.size() - 1)));
+        check(marked == count, "session lines lost: " + marked + " of " + count);
+        check(lines.get(lines.size() - 1).contains("recorder stop test done"), "no stop line at the end");
+        check(early == 0, "the session file was written on the game thread");
     }
 
     private static long linesWith(Path dir, String mark) throws IOException {
