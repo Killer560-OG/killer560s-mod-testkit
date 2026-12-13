@@ -744,21 +744,23 @@ final class DocPuzzleCases {
             Object[] wrongTile = warp(c, skip);
             c.server().command("setblock -620 " + y + " " + z + " minecraft:stone");
             c.waitUntil("stone under him", mc -> mc.level.getBlockState(new BlockPos(-620, y, z)).is(Blocks.STONE), 60);
-            Object[] offIce = warp(c, skip);
+            Object[] offIceAhead = warp(c, skip);
+            Object[] offIce = warp(c, next);
             c.server().command("setblock -620 " + y + " " + z + " minecraft:ice");
             c.waitUntil("ice under him again", mc -> mc.level.getBlockState(new BlockPos(-620, y, z)).is(Blocks.ICE), 60);
             c.ctx().runOnClient(mc -> Mod.set(ICE_CFG, "setEtherwarpProtection", false));
             Object[] off = warp(c, next);
             ClickGuardCases.sneak(c, false);
             String report = "unregistered tile -> next: " + str(unreg) + "; packed -> next: " + str(good)
-                    + "; packed -> two ahead: " + str(wrongTile) + "; stone -> anywhere: " + str(offIce)
+                    + "; packed -> two ahead: " + str(wrongTile) + "; stone -> two ahead: " + str(offIceAhead) + "; stone -> next: " + str(offIce)
                     + "; protection off, unregistered: " + str(off);
             c.note(report);
             System.out.println("[1101-pz-icefill] " + report);
             c.check((Integer) unreg[0] == 0 && (Integer) unreg[2] == 1, "a warp off an unregistered tile was sent");
             c.check((Integer) good[0] >= 1 && (Integer) good[2] == 0, "the warp to the next spot from packed ice was dropped");
             c.check((Integer) wrongTile[0] == 0 && (Integer) wrongTile[2] == 1, "a warp to the wrong tile was sent");
-            c.check((Integer) offIce[0] >= 1 && (Integer) offIce[2] == 0, "a warp from off the ice was dropped");
+            c.check((Integer) offIce[0] >= 1 && (Integer) offIce[2] == 0, "the warp from off the ice onto the next spot was dropped");
+            c.check((Integer) offIceAhead[0] == 0 && (Integer) offIceAhead[2] == 1, "a warp from off the ice past the next spot was sent");
             c.check((Integer) off[0] >= 1 && (Integer) off[2] == 0, "with protection off a warp was dropped");
         } finally {
             ClickGuardCases.sneak(c, false);
@@ -855,9 +857,9 @@ final class DocPuzzleCases {
     }
 
     /**
-     * 1208-pz-icefill-route. Etherwarp Protection on a 5x2 slab, the drawn path along z -620: his own route onto the touching
-     * tile beside him is sent, a tile already used and a tile that cuts him off from the exit are dropped, no chat line is
-     * written, and five clicks in one client task send ONE warp (the rest are judged from where the first puts him).
+     * 1208-pz-icefill-route. Etherwarp Protection on a 5x2 slab, the drawn path along z -620: the touching tile beside him
+     * (off the line), the tile two ahead and a tile already used are dropped, no chat line is written, and five clicks onto
+     * the next spot in one client task send ONE warp (the rest are judged from where the first puts him).
      */
     static void iceFillRoute(Session c) throws Exception {
         List<AutoCloseable> undo = new ArrayList<>();
@@ -897,16 +899,12 @@ final class DocPuzzleCases {
             BlockPos beside = new BlockPos(-620, y, z + 1);
             BlockPos next = new BlockPos(-619, y, z);
 
-            Object[] own = warp(c, beside);
-            c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", -90f, "pitch", 30f);
-            c.waitUntil("back on the packed tile", mc -> mc.player.position().distanceToSqr(-619.5, 151.0, -619.5) < 0.1, 60);
+            Object[] side = warp(c, beside);
+            Object[] ahead = warp(c, new BlockPos(-618, y, z));
             c.server().command("setblock -619 " + y + " " + z + " minecraft:packed_ice");
             c.waitUntil("the used tile on the client", mc -> mc.level.getBlockState(next).is(Blocks.PACKED_ICE), 60);
             String w1 = where(c);
             Object[] used = warp(c, next);
-            c.server().command("setblock -619 " + y + " " + (z + 1) + " minecraft:stone");
-            c.waitUntil("the wall on the client", mc -> mc.level.getBlockState(new BlockPos(-619, y, z + 1)).is(Blocks.STONE), 60);
-            Object[] cutOff = warp(c, beside);
             c.server().command("setblock -619 " + y + " " + z + " minecraft:ice");
             c.server().command("setblock -619 " + y + " " + (z + 1) + " minecraft:ice");
             c.waitUntil("the tiles restored", mc -> mc.level.getBlockState(next).is(Blocks.ICE)
@@ -918,13 +916,13 @@ final class DocPuzzleCases {
             String w2 = where(c);
             ClickGuardCases.sneak(c, false);
             long lines = ClickGuardCases.chatLines(mark, "Etherwarp blocked");
-            String report = "touching tile beside him: " + str(own) + "; used tile: " + str(used) + "; cut off: " + str(cutOff)
+            String report = "touching tile beside him: " + str(side) + "; two ahead: " + str(ahead) + "; used tile: " + str(used)
                     + "; at used " + w1 + "; at burst " + w2 + "; five clicks in one task: " + burst[0] + " sent, " + burst[2] + " blocked (" + burst[1] + "); chat lines " + lines;
             c.note(report);
             System.out.println("[1208-pz-icefill-route] " + report);
-            c.check((Integer) own[0] >= 1 && (Integer) own[2] == 0, "his own route onto the touching tile was dropped");
+            c.check((Integer) side[0] == 0 && (Integer) side[2] == 1, "a warp onto the touching tile off the line was sent");
+            c.check((Integer) ahead[0] == 0 && (Integer) ahead[2] == 1, "a warp two ahead was sent");
             c.check((Integer) used[0] == 0 && (Integer) used[2] == 1, "a warp onto a used tile was sent");
-            c.check((Integer) cutOff[0] == 0 && (Integer) cutOff[2] == 1, "a warp that cuts him off from the exit was sent");
             c.check((Integer) burst[0] >= 1 && (Integer) burst[0] <= 3 && (Integer) burst[2] == 4, "five clicks in one task did not send exactly one warp");
             c.check(lines == 0, "a blocked warp wrote a chat line");
         } finally {
