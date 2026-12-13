@@ -200,8 +200,8 @@
     {
       "owner": "(unscoped)",
       "key": "mod chat",
-      "text": "A private chat with other mod users: /kc <message> sends one line, /chat k makes your typed chat go there.",
-      "why": "modchat-party 76cf2846: /killer560 chat removed, /kc and /chat k"
+      "text": "A private chat with other mod users: /kc <message> reaches the mod users in your lobby (only your party's while you are in party chat), /chat k makes your typed chat go there, /kc msg <name> <message> messages one player anywhere.",
+      "why": "modchat-dm-1213: no room setting, lobby or party by chat channel, direct messages; rewritten again: modchat-party 76cf2846"
     },
     {
       "owner": "Armor Recolor",
@@ -277,8 +277,8 @@
     {
       "owner": "Mod Chat",
       "key": "mod chat",
-      "text": "A private chat with other mod users: /kc <message> sends one line, /chat k makes your typed chat go there.",
-      "why": "modchat-party 76cf2846: /killer560 chat removed, /kc and /chat k"
+      "text": "A private chat with other mod users: /kc <message> reaches the mod users in your lobby (only your party's while you are in party chat), /chat k makes your typed chat go there, /kc msg <name> <message> messages one player anywhere.",
+      "why": "modchat-dm-1213: no room setting, lobby or party by chat channel, direct messages; rewritten again: modchat-party 76cf2846"
     },
     {
       "owner": "(unscoped)",
