@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T06:45:06",
- "modSource": "lane-reclaimcheat-1213",
- "modGitSha": "c5bffc82141ba275362a0bb78308c546283dd014",
+ "generatedAt": "2026-12-13T06:55:40",
+ "modSource": "lane-corefill-1213",
+ "modGitSha": "3fa11f1e4061f831d0af42f9df62d5f6b00c8c47",
  "modSourceDirty": false,
  "count": 1037,
  "byKind": {
