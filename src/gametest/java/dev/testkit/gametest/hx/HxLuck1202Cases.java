@@ -196,8 +196,12 @@ final class HxLuck1202Cases {
             implosion(c, 1);
             c.ctx().waitTicks(6);
             if (away) {
-                c.server().command("tp @p " + (at[0] + 200) + " " + at[1] + " " + at[2]); // absolute: the server's own idea of where he stands is not his client's
-                c.waitUntil("he is 200 blocks away", mc -> mc.player.getX() > at[0] + 150, 60);
+                int x = (int) Math.floor(at[0]) + 60;
+                int y = (int) Math.floor(at[1]) - 1;
+                int z = (int) Math.floor(at[2]);
+                c.server().command("fill " + (x - 3) + " " + y + " " + (z - 3) + " " + (x + 3) + " " + y + " " + (z + 3) + " stone keep");
+                c.server().command("tp @p " + (at[0] + 60) + " " + at[1] + " " + at[2]); // absolute: the server's own idea of where he stands is not his client's
+                c.waitUntil("he is 60 blocks away", mc -> mc.player.getX() > at[0] + 50, 60);
             }
             c.ctx().runOnClient(mc -> mc.level.removeEntity(ID_MOB, Entity.RemovalReason.DISCARDED));
             c.ctx().waitTicks(6);

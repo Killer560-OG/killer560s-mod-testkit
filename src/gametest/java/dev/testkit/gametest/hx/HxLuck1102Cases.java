@@ -20,7 +20,7 @@ import java.util.Map;
  * <ul>
  *   <li>1102-luck-mobkill: a "[Lv73] Zealot" nametag mob hit with a Looting IV sword at 100% Magic Find counts one
  *       mob:Zealot attempt and adds Enchanted Ender Pearl at 0.025 x 2; a Water Hydra (sea creature) killed with no
- *       Looting adds Aquamarine Dye at 2e-5 x 2; a Zealot killed by the server without his hit counts nothing.</li>
+ *       Looting adds Aquamarine Dye at 4e-5 x 2; a Zealot killed by the server without his hit counts nothing.</li>
  *   <li>1102-luck-slayerlevel: Hypixel's "Zombie Slayer LVL 2" line after a Revenant V kill leaves Warden Heart (needs
  *       LVL 7) out of the expectation and keeps Pestilence Rune (LVL 2) in; the same line in party chat sets nothing.</li>
  *   <li>1102-luck-meter: the Revenant RNG Meter menu (Selected Drop Warden Heart, 50%) makes the next kill add Warden
@@ -245,8 +245,8 @@ final class HxLuck1102Cases {
             hit(c, hid);
             c.waitUntil("the Water Hydra kill was counted", mc -> attempts(c, hydra) == h0 + 1, 80);
             double de = expected(c, dye) - de0;
-            c.note("Aquamarine Dye added " + de + ", want 2e-5 x 2 = 4e-5; " + decision(c));
-            c.check(Math.abs(de - 4e-5) < 1e-12, "no-Looting 100% MF Hydra added " + de + ", want 4e-5");
+            c.note("Aquamarine Dye added " + de + ", want 4e-5 x 2 = 8e-5 (wiki, SkyBlock 0.28); " + decision(c));
+            c.check(Math.abs(de - 8e-5) < 1e-12, "no-Looting 100% MF Hydra added " + de + ", want 8e-5");
             c.check(attempts(c, zealot) == z0 + 1, "the Hydra kill also counted a Zealot");
 
             // A drop line right after the Hydra kill is the Hydra's.
