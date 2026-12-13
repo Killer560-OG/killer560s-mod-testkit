@@ -75,6 +75,7 @@ final class DocPuzzleCases {
         s.test("1101-pz-tpmaze", DocPuzzleCases::teleportMaze);
         s.test("1101-ss-skip-relight", DocPuzzleCases::ssRelight);
         s.test("1101-ss-skip-second", DocPuzzleCases::ssSecond);
+        s.test("1213-ss-skip-old-first", DocPuzzleCases::ssOldFirst);
         s.test("1101-ss-override-rescan", DocPuzzleCases::ssOverrideRescan);
     }
 
@@ -1187,6 +1188,34 @@ final class DocPuzzleCases {
             c.check(beforeRelight.equals(List.of(A, B)), "the first two lights were not recorded in order: " + beforeRelight);
             c.check(drops == 1, "the re-light rule fired " + drops + " times, expected once");
             c.check(after.equals(List.of(B, C)), "after a landed skip the sequence should be B, C, got " + after);
+        } finally {
+            ssTearDown(c, undo);
+        }
+    }
+
+    /**
+     * A skip attempt, then lights A (the old pattern's first), B, A: the new pattern holds the old first light as its second
+     * step, so nothing replays after it and it stays a step (B, A). Dropping it lost the round (the sim run of 12-13).
+     */
+    static void ssOldFirst(Session c) throws Exception {
+        List<AutoCloseable> undo = new ArrayList<>();
+        try {
+            ssSetUp(c, undo);
+            c.ctx().runOnClient(mc -> {
+                ((List<?>) Mod.field(SS, "clickInOrder")).clear();
+                Mod.setField(SS, "clickNeeded", 0);
+                Mod.setField(SS, "firstPhase", true);
+                Mod.setField(SS, "autoStartClickedThisPhase", true);
+                Mod.setField(SS, "skipDropped", false);
+                Mod.setField(SS, "totalClicksThisAttempt", 0);
+            });
+            light(c, A);
+            light(c, B);
+            light(c, A);
+            c.ctx().waitTicks(14);
+            List<BlockPos> after = order(c);
+            c.note("after A, B, A: " + after);
+            c.check(after.equals(List.of(B, A)), "the sequence should be B, A, got " + after);
         } finally {
             ssTearDown(c, undo);
         }
