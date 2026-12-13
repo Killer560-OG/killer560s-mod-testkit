@@ -843,6 +843,8 @@ final class GrimTickCases {
             long mark = c.hx().head();
             c.ctx().runOnClient(mc -> PacketTrace.start());
             c.onClient(mc -> {
+                // The case before leaves "already jumped and sprayed" for the same dragon; a real run clears it between spawns.
+                Mod.staticCall("autodebuff.AutoDebuffFeature", "reset");
                 Mod.set(AD_CFG, "setEnabled", true);
                 return null;
             });
