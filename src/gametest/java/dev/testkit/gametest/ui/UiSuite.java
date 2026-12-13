@@ -877,6 +877,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1125-ui-chestvalue-scroll", ChestValue1119Cases::scroll);
                     UiCase.run(ctx, "1125-ui-chestvalue-minion", ChestValue1119Cases::minion);
                     UiCase.run(ctx, "1212-ui-valuehover", ValueHover1212Cases::hover);
+                    UiCase.run(ctx, "1213-ui-tooltipstyle", TooltipStyle1213Cases::missing);
                     UiCase.run(ctx, "1117-accbag-owned-missing", AccBag1117Cases::ownedMissing);
                     UiCase.run(ctx, "1115-ui-bugcmd", BugCmd1115Cases::bugCmd);
                     UiCase.run(ctx, "1124-ui-gardencopper", GardenCopper1124Cases::copper);
