@@ -1,7 +1,6 @@
 package dev.testkit.gametest.ui;
 
 import dev.testkit.gametest.mod.Mod;
-import dev.testkit.gametest.mod.ModScreenDriver;
 
 import java.util.ArrayList;
 import java.util.List;
