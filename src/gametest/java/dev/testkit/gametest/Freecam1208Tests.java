@@ -34,7 +34,7 @@ public class Freecam1208Tests implements FabricClientGameTest {
         AssertionError first = null;
         for (Consumer<ClientGameTestContext> c : List.<Consumer<ClientGameTestContext>>of(
                 Freecam1208Tests::legitAbsent, Freecam1208Tests::setting, Freecam1208Tests::fly,
-                Freecam1208Tests::wire, Freecam1208Tests::scroll)) {
+                Freecam1208Tests::wire, Freecam1208Tests::scroll, Freecam1208Tests::speeds)) {
             try {
                 c.accept(ctx);
             } catch (AssertionError e) {
@@ -111,7 +111,7 @@ public class Freecam1208Tests implements FabricClientGameTest {
     }
 
     /**
-     * 1208-freecam-fly: keys fly the camera (it starts at his eyes and moves about speed/20 a tick), the player's position,
+     * 1208-freecam-fly: keys fly the camera (it starts at his eyes and moves up to speed/20 a tick), the player's position,
      * yaw and pitch do not change, the mouse turns the camera and not him, a wall stops the camera until Pass Through Blocks
      * is on, and OFF puts the view back on the player.
      */
@@ -132,11 +132,11 @@ public class Freecam1208Tests implements FabricClientGameTest {
                 double[] c0 = freecam(ctx);
                 double[] r0 = rendered(ctx);
                 ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", new Input(true, false, false, false, false, false, false)));
-                ctx.waitTicks(10);
+                ctx.waitTicks(20);
                 double[] c1 = freecam(ctx);
                 // Up with jump, then stop.
                 ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", new Input(false, false, false, false, true, false, false)));
-                ctx.waitTicks(10);
+                ctx.waitTicks(20);
                 ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", null));
                 ctx.waitTicks(3);
                 double[] c2 = freecam(ctx);
@@ -149,11 +149,11 @@ public class Freecam1208Tests implements FabricClientGameTest {
                 double[] pAfterMouse = player(ctx);
                 // Back down to the floor so the wall is in the way.
                 ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", new Input(false, false, false, false, false, true, false)));
-                ctx.waitTicks(14);
+                ctx.waitTicks(60);
                 // Wall: fly forward 25 ticks (about 12 blocks) with Pass Through off, stopped by the wall at z+7.
                 ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", new Input(true, false, false, false, false, false, false)));
                 ctx.getInput().moveCursor(-120, 0);
-                ctx.waitTicks(25);
+                ctx.waitTicks(45);
                 double[] cw = freecam(ctx);
                 // The turn went to the camera, so aim it back at +z before the wall test would have started.
                 ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", null));
@@ -169,7 +169,7 @@ public class Freecam1208Tests implements FabricClientGameTest {
                 check(Math.abs(r0[0] - c0[0]) < 0.05 && Math.abs(r0[1] - c0[1]) < 0.05 && Math.abs(r0[2] - c0[2]) < 0.05,
                         "the rendered camera was not at the Freecam position");
                 double dz = c1[2] - c0[2];
-                check(dz > 3.5 && dz < 5.5, "forward for 10 ticks at 10 blocks/s did not move the camera about 5 blocks: " + dz);
+                check(dz > 4.0 && dz < 6.5, "forward for 20 ticks from rest at 10 blocks/s did not move the camera about 5.3 blocks: " + dz);
                 check(Math.abs(c1[0] - c0[0]) < 0.05, "forward moved the camera sideways");
                 check(c2[1] - c1[1] > 3.5, "jump did not fly the camera up: " + (c2[1] - c1[1]));
                 check(Math.abs(r2[0] - c2[0]) < 0.05 && Math.abs(r2[1] - c2[1]) < 0.05 && Math.abs(r2[2] - c2[2]) < 0.05,
@@ -285,9 +285,9 @@ public class Freecam1208Tests implements FabricClientGameTest {
                         + down + ", slot " + slotOn + ", slot packets " + carried + ", readout '" + shown + "', in chat " + inScreen
                         + ", saved " + saved);
                 check(slotOff != 4 && speedOff == 10f, "with the switch off the wheel did not just change the hotbar slot");
-                check(up == 12f && down == 8f, "the wheel did not raise and lower the speed: " + up + " then " + down);
+                check(up == 11f && down == 9.1f, "the wheel did not raise and lower the speed: " + up + " then " + down);
                 check(slotOn == 4 && carried == 0, "the hotbar moved or a slot packet went out: slot " + slotOn + ", " + carried);
-                check(shown.contains("12 blocks/s"), "no speed readout: " + shown);
+                check(!shown.contains("Freecam"), "the wheel still shows a speed message: " + shown);
                 check(inScreen == down && saved == down, "a screen's wheel changed the speed, or it was not saved");
             } finally {
                 dev.testkit.harness.WireCapture.stop();
@@ -305,6 +305,70 @@ public class Freecam1208Tests implements FabricClientGameTest {
                 reset(ctx);
             }
         });
+    }
+
+    /**
+     * 1213-freecam-speed (killer560, 2026-12-13: "the speeds for freecam do not feel right"): default is vanilla spectator
+     * flight (10.9 blocks/s, sprint doubles, up matches forward, forward stays level when looking down) and the distance
+     * flown in a fixed number of ticks is the same at two frame rate limits.
+     */
+    private static void speeds(ClientGameTestContext ctx) {
+        Scenario.run(ctx, "1213-freecam-speed", (server, scenario) -> arena(server, BASE_X - 240, BASE_Z, false), (server, scenario) -> {
+            int limit = ctx.computeOnClient(mc -> mc.options.framerateLimit().get());
+            try {
+                ctx.waitTicks(10);
+                float def = ctx.computeOnClient(mc -> (Float) Mod.field(CFG, "DEFAULT_SPEED"));
+                check(def == 10.9f, "default speed is not vanilla spectator's: " + def);
+                Input forward = new Input(true, false, false, false, false, false, false);
+                double[][] slow = flight(ctx, 30, forward);
+                double[][] fast = flight(ctx, 260, forward);
+                double[][] sprint = flight(ctx, 260, new Input(true, false, false, false, false, false, true));
+                double[][] up = flight(ctx, 260, new Input(false, false, false, false, true, false, false));
+                double a = dist(slow), b = dist(fast), s = dist(sprint), v = dist(up);
+                scenario.log(String.format(Locale.ROOT, "speed: 40 ticks from steady: at 30 fps limit %.3f, at 260 %.3f, sprint %.3f, up %.3f; "
+                        + "forward rise looking down %.3f", a, b, s, v, fast[1][1] - fast[0][1]));
+                check(Math.abs(a - b) < 0.01, "distance depends on the frame rate: " + a + " vs " + b);
+                check(Math.abs(b / 2 - 10.9) < 0.2, "not 10.9 blocks/s: " + b / 2);
+                check(Math.abs(s / 2 - 21.8) < 0.4, "sprint did not double it: " + s / 2);
+                check(Math.abs(v / 2 - 10.9) < 0.2, "up is not the same speed as forward: " + v / 2);
+                check(Math.abs(fast[1][1] - fast[0][1]) < 0.01, "forward while looking down changed height");
+            } finally {
+                ctx.runOnClient(mc -> {
+                    mc.options.framerateLimit().set(limit);
+                    Mod.set(CFG, "setStartAtPlayer", true);
+                });
+                reset(ctx);
+            }
+        });
+    }
+
+    /** Looking down 45 degrees, holds {@code keys} 60 ticks, then returns the camera before and after 40 more. */
+    private static double[][] flight(ClientGameTestContext ctx, int fps, Input keys) {
+        ctx.runOnClient(mc -> {
+            mc.options.framerateLimit().set(fps);
+            mc.player.setXRot(45f);
+            Mod.set(CFG, "setSpeed", 10.9f);
+            Mod.set(CFG, "setPassThroughBlocks", true);
+            Mod.set(CFG, "setStartAtPlayer", true);
+            Mod.set(CFG, "setEnabled", true);
+        });
+        ctx.waitTicks(3);
+        ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", keys));
+        ctx.waitTicks(60);
+        double[] from = freecam(ctx);
+        ctx.waitTicks(40);
+        double[] to = freecam(ctx);
+        ctx.runOnClient(mc -> {
+            Mod.setField(FEATURE, "inputForTest", null);
+            Mod.set(CFG, "setEnabled", false);
+        });
+        ctx.waitTicks(3);
+        return new double[][]{from, to};
+    }
+
+    private static double dist(double[][] p) {
+        double dx = p[1][0] - p[0][0], dy = p[1][1] - p[0][1], dz = p[1][2] - p[0][2];
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
     private static int slot(ClientGameTestContext ctx) {
