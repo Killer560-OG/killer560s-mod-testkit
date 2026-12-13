@@ -5,7 +5,6 @@ import dev.testkit.gametest.mod.Mod;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
-import java.lang.ref.WeakReference;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -70,7 +69,14 @@ final class MapInfoBatCases {
     /** A run in progress on M7 (the sim's floor): 54 of 60 secrets, 5 crypts, a death, mimic yes, prince no, bat as given. */
     private static void fill(UiCase c, boolean bat) {
         c.onClient(mc -> {
-            Mod.setField(SCF, "runLevel", new WeakReference<>(mc.level));
+            Object tracker = Mod.staticField(SCF, "RUN");
+            try {
+                java.lang.reflect.Field lv = tracker.getClass().getDeclaredField("level");
+                lv.setAccessible(true);
+                lv.set(tracker, mc.level);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("[mod] cannot set the run tracker's level", e);
+            }
             Mod.setField(SCF, "secretsPercent", 90.0);
             Mod.setField(SCF, "secretsFound", 54);
             Mod.setField(SCF, "crypts", 5);

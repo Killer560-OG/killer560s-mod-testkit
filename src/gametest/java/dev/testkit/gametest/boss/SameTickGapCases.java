@@ -45,7 +45,9 @@ final class SameTickGapCases {
         }
         for (SameTick.Act a : ACTS) {
             String n = a.name().toLowerCase(Locale.ROOT);
-            s.test("1105-same-autoss-" + n, c -> autoSs(c, a));
+            s.test("1105-same-autoss-" + n, c -> autoSs(c, a, false));
+            // Fixed Delay at 0 ms with a little randomization: the fastest Auto Solve can click.
+            s.test("1210-same-autoss-fast-" + n, c -> autoSs(c, a, true));
             s.test("1105-same-goldor-" + n, c -> goldor(c, a, false));
             // Wither bot: his right click as a real key press, so the bot can see it coming (USE_KEY).
             s.test("1105-same-witherbot-" + n, c -> goldor(c, a == SameTick.Act.USE ? SameTick.Act.USE_KEY : a, true));
@@ -85,7 +87,7 @@ final class SameTickGapCases {
 
     // ---- Simon Says Auto Solve -------------------------------------------------------------------------------------
 
-    private static void autoSs(Session c, SameTick.Act act) throws Exception {
+    private static void autoSs(Session c, SameTick.Act act, boolean fastest) throws Exception {
         String cfg = SimonSaysCases.CONFIG;
         List<AutoCloseable> undo = new ArrayList<>();
         SameTick st = null;
@@ -100,6 +102,11 @@ final class SameTickGapCases {
             undo.add(c.onClient(mc -> Mod.with(cfg, "AutoSimonSaysEnabled", true))); // the master switch (1a4e48f60)
             undo.add(c.onClient(mc -> Mod.with(cfg, "AutoSolveEnabled", true)));
             undo.add(c.onClient(mc -> Mod.with(cfg, "DiagnosticLoggingEnabled", true)));
+            if (fastest) {
+                undo.add(c.onClient(mc -> Mod.with(cfg, "AutoSolveFixedDelayMode", true)));
+                undo.add(c.onClient(mc -> Mod.with(cfg, "AutoSolveFixedDelayMs", 0)));
+                undo.add(c.onClient(mc -> Mod.with(cfg, "AutoSolveFixedDelayRandomMs", 50)));
+            }
             c.hx().call("boss.ss.build", "rounds", 4, "line", true, "seed", 31 + act.ordinal());
             SimonSaysCases.tpToDevice(c);
             c.waitUntil("the client to have the device wall and start button", mc ->

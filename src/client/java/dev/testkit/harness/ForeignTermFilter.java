@@ -38,7 +38,8 @@ import java.util.regex.Pattern;
  */
 public final class ForeignTermFilter {
 
-    public enum Mode { OFF, ODIN, NOFRILLS }
+    /** CANCEL: every slotClicked on an open terminal is canceled and nothing is re-sent (a mod that blocks clicks outright). */
+    public enum Mode { OFF, ODIN, NOFRILLS, CANCEL }
 
     public static volatile Mode mode = Mode.OFF;
     /** NoFrills type switches that are ON (Panes, InOrder, StartsWith, Select, Colors). */
@@ -130,6 +131,10 @@ public final class ForeignTermFilter {
         Minecraft mc = Minecraft.getInstance();
         if (mode == Mode.OFF || !live(mc) || menu != mc.player.containerMenu) {
             return false;
+        }
+        if (mode == Mode.CANCEL) {
+            canceled++;
+            return true;
         }
         if (mode == Mode.ODIN) {
             if (odin == null) {

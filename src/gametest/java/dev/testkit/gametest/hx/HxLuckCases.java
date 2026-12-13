@@ -332,7 +332,7 @@ final class HxLuckCases {
         c.check(rows > 0, "the screen lists no drops after the slayer and chest cases");
         c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
         Object card = c.onClient(mc -> Mod.staticCall("gui.profit.ProfitTracker", "byWord", "luck"));
-        c.check(card != null, "/profit luck names no tracker");
+        c.check(card == null, "/profit luck still names a tracker (How Lucky Are You is not a /profit card since smalllist-1202)");
     }
 
     // ---- 1117-luck-mf-all / 1117-acc-special-power (patch 0.27.3) ------------------------------------------------------
@@ -462,7 +462,7 @@ final class HxLuckCases {
                 Mod.staticCall(CFG, "load");
             });
             c.check("NEARBY".equals(c.onClient(mc -> Mod.call(cfg(), "getMobKills").toString())), "Mob Kills did not survive a reload");
-            for (String label : List.of("RNG Tracker", "Open How Lucky Are You", "Drop Chat Line", "Count Dye Pickups",
+            for (String label : List.of("How Lucky Are You", "Open How Lucky Are You", "Drop Chat Line", "Count Dye Pickups",
                     "Chest Odds", "Magic Find", "Share My Luck", "Mob Kills")) {
                 String tip = c.onClient(mc -> (String) Mod.staticCall("gui.SettingTooltips", "describe", "How Lucky Are You", label));
                 c.check(tip != null && !tip.isBlank(), "no tooltip for " + label);

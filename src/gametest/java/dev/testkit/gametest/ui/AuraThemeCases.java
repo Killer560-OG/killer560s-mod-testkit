@@ -114,13 +114,13 @@ final class AuraThemeCases {
                 c.note("both off: " + off);
                 c.check(hasRow(off, "Secret Aura") && hasRow(off, "In Boss"),
                         "the tab should show Secret Aura and In Boss while both are off: " + off);
-                c.check(!hasRow(off, "S2 Section Levers") && !hasRow(off, "Boss Lever Cooldown"),
+                c.check(!hasRow(off, "P3 Levers") && !hasRow(off, "Boss Lever Cooldown"),
                         "the boss-lever options show with In Boss off: " + off);
                 // In Boss on, Secret Aura still off: In Boss is its own feature
                 Mod.call(cu, "setAuraBossLevers", true);
                 List<String> boss = c.onClient(mc -> labels(build(tab)));
                 c.note("In Boss on: " + boss);
-                for (String row : new String[]{"S2 Section Levers",
+                for (String row : new String[]{"P3 Levers",
                         "Boss Lever Range", "Boss Lever Cooldown", "Boss Lever Swing Hand", "Boss Lever Chat Feedback"}) {
                     c.check(hasRow(boss, row), "In Boss on but no '" + row + "' row: " + boss);
                 }
@@ -200,7 +200,7 @@ final class AuraThemeCases {
         TABS.put("inventory_hud", new String[]{"gui.tab.InventoryHudTab", "Menu Theme", "inventoryhud.InventoryHudConfig", "Default"});
         TABS.put("chest_profit", new String[]{"gui.tab.CroesusTab", "Theme", null, "Theme Default"});
         TABS.put("start_buttons", new String[]{"gui.tab.CroesusTab", "Theme", null, "Theme Default"});
-        TABS.put("experiments_start", new String[]{"gui.tab.ExperimentsTab", "Theme", null, "Theme Default"});
+        TABS.put("experiments_start", new String[]{"gui.tab.ProfitTrackerTab", "Theme", null, "Theme Default"});
         TABS.put("leap_menu", new String[]{"gui.tab.LeapMenuTab", "Theme", "spiritleap.SpiritLeapOverlayConfig", "Theme Default"});
         TABS.put("item_browser", new String[]{"gui.tab.ItemBrowserTab", "Menu Theme", "itembrowser.ItemBrowserConfig", "Default"});
         TABS.put("terminal_solver", new String[]{"gui.tab.TerminalSolverTab", "Menu Theme", "terminals.TerminalSolverConfig", "Default"});

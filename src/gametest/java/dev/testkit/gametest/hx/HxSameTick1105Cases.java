@@ -42,10 +42,10 @@ final class HxSameTick1105Cases {
     static void register(Session s) {
         String[] acts = {"idle", "use", "attack", "swap"};
         for (String a : acts) {
-            s.test("1105-same-pigeondrill-" + a, c -> pigeon(c, act(a)));
+            s.register20(r -> r.test("1105-same-pigeondrill-" + a, c -> pigeon(c, act(a))));
             s.test("1105-same-autoult-" + a, c -> autoUlt(c, act(a)));
         }
-        s.test("1110-pigeondrill-block", HxSameTick1105Cases::pigeonBlock);
+        s.register20(r -> r.test("1110-pigeondrill-block", HxSameTick1105Cases::pigeonBlock));
     }
 
     private static SameTick.Act act(String a) {

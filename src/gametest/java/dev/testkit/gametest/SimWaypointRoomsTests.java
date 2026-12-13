@@ -18,6 +18,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import static dev.testkit.gametest.SimKit.enumClass;
 
 /**
  * 1101-wp-*: Secret Waypoints' lever, crypt and prince waypoints against his to-do Doc of 2026-11-01 (mod branch
@@ -58,7 +59,7 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
     private static final String NAME = "1101-wp";
     private static final String[] CASES = {"1101-wp-pressure-levers", "1101-wp-mines-levers", "1101-wp-waterboard",
             "1101-wp-prison-crypt", "1101-wp-teleport-nocrypt", "1101-wp-item-walkaway", "1101-wp-flags",
-            "1102-diag-wp-roomchange", "1102-diag-wp-gold", "1113-wp-community", "1113-wp-community-fetch", "1118-wp-gold-essence"};
+            "1102-diag-wp-roomchange", "1102-diag-wp-gold", "1113-wp-community", "1113-wp-community-fetch", "1118-wp-gold-essence", "1211-wp-own-routes"};
 
     private static final String BUILDER = "com.killer560.hub.roomsim.SimBuilder";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
@@ -104,8 +105,6 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
                 ModUnderTest.set(cfg, "setEnabled", true);
                 ModUnderTest.set(cfg, "setShowCrypts", true);
                 ModUnderTest.set(cfg, "setShowPrinces", true);
-                ModUnderTest.call(cfg, "setBoxSize", new Class<?>[]{enumClass(CFG + "$BoxSize")},
-                        new Object[]{ModUnderTest.enumValue(CFG + "$BoxSize", "HITBOX")});
             });
             for (String c : selected) {
                 long mark = LogTap.mark();
@@ -123,6 +122,7 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
                         case "1102-diag-wp-gold" -> goldPrince(ctx);
                         case "1113-wp-community" -> communityRoute(ctx);
                         case "1113-wp-community-fetch" -> communityFetch();
+                        case "1211-wp-own-routes" -> ownRoutes(ctx);
                         case "1118-wp-gold-essence" -> goldEssence(ctx);
                         default -> throw new AssertionError("no such case " + c);
                     }
@@ -295,7 +295,7 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
 
     private void communityRoute(ClientGameTestContext ctx) {
         Object cfg = ModUnderTest.config(CFG);
-        check(ctx.computeOnClient(mc -> ModUnderTest.getBoolean(cfg, "isCommunityRoutes")), "Community Routes is not ON by default");
+        ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setCommunityRoutes", true));
         double[] endToStart = new double[2];
         double[] endToEther = new double[2];
         try {
@@ -339,10 +339,75 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
                     && boxes(ctx, "ROUTE").isEmpty(), "the route still draws with Community Routes OFF");
         } finally {
             ctx.runOnClient(mc -> {
-                ModUnderTest.set(cfg, "setCommunityRoutes", true);
+                ModUnderTest.set(cfg, "setCommunityRoutes", false);
                 ModUnderTest.staticCall(BUILDER, "setSingleRoomRotationForTest", new Class<?>[]{int.class}, new Object[]{0});
             });
         }
+    }
+
+    private static final String OWN = "com.killer560.hub.secretwaypoints.OwnRoutes";
+
+    /** /route: own waypoints replace the community route of that room, survive a reload, undo and clear, and draw with Secret Waypoints OFF. */
+    private void ownRoutes(ClientGameTestContext ctx) {
+        Object cfg = ModUnderTest.config(CFG);
+        ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setCommunityRoutes", true));
+        try {
+            build(ctx, "Andesite");
+            ctx.runOnClient(mc -> {
+                ModUnderTest.staticCall(COMMUNITY, "loadForTest", new Class<?>[]{String.class}, new Object[]{COMMUNITY_FIXTURE});
+                ModUnderTest.staticCall(OWN, "clear", new Class<?>[]{String.class}, new Object[]{"Andesite"});
+            });
+            List<BlockPos> wither = waitFor(ctx, "WITHER", l -> !l.isEmpty(), 600);
+            standNear(ctx, wither.get(0));
+            int base = pointsAfterRefresh(ctx);
+            check(base == 3, "community route draws " + base + " points before any /route, want 3");
+            command(ctx, "route add first");
+            ctx.waitTicks(5);
+            command(ctx, "route add second one");
+            int own = pointsAfterRefresh(ctx);
+            check(own == 2, "two /route add draw " + own + " line points, want 2 (his route, not the community's 3)");
+            check(boxes(ctx, "ROUTE").size() == 2, "want one box per own waypoint, have " + fmtAll(boxes(ctx, "ROUTE")));
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(OWN, "reload"));
+            check(((List<?>) ctx.computeOnClient(mc -> ModUnderTest.staticCall(OWN, "forRoom", new Class<?>[]{String.class},
+                    new Object[]{"Andesite"}))).size() == 2, "own route did not survive a reload from disk");
+            ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setEnabled", false));
+            check(pointsAfterRefresh(ctx) == 2, "own route stopped drawing with Secret Waypoints OFF");
+            check(boxes(ctx, "WITHER").isEmpty(), "secret boxes still draw with Secret Waypoints OFF");
+            ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setEnabled", true));
+            command(ctx, "route undo");
+            check(pointsAfterRefresh(ctx) == 0 && boxes(ctx, "ROUTE").size() == 1, "after undo want his one waypoint and no community route");
+            command(ctx, "route clear");
+            int back = pointsAfterRefresh(ctx);
+            check(back == 3, "after /route clear the community route draws " + back + " points, want 3");
+        } finally {
+            ctx.runOnClient(mc -> {
+                ModUnderTest.staticCall(OWN, "clear", new Class<?>[]{String.class}, new Object[]{"Andesite"});
+                ModUnderTest.set(cfg, "setEnabled", true);
+                ModUnderTest.set(cfg, "setCommunityRoutes", false);
+            });
+        }
+    }
+
+    private static void command(ClientGameTestContext ctx, String cmd) {
+        String err = ctx.computeOnClient(mc -> {
+            try {
+                @SuppressWarnings({"unchecked", "rawtypes"})
+                com.mojang.brigadier.CommandDispatcher<Object> d = (com.mojang.brigadier.CommandDispatcher) Class
+                        .forName("net.fabricmc.fabric.impl.command.client.ClientCommandInternals")
+                        .getMethod("getActiveDispatcher").invoke(null);
+                d.execute(cmd, mc.player.connection.getSuggestionsProvider());
+                return "";
+            } catch (Exception e) {
+                return String.valueOf(e);
+            }
+        });
+        check(err.isEmpty(), "/" + cmd + " did not run as a client command: " + err);
+    }
+
+    private static int pointsAfterRefresh(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(FEATURE, "invalidateCache"));
+        ctx.waitTicks(25);
+        return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(FEATURE, "routePointsForTest"));
     }
 
     private void teleportMaze(ClientGameTestContext ctx, long mark) {
@@ -947,14 +1012,6 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
             throw new AssertionError("server task threw", (Throwable) box.get()[1]);
         }
         return (T) box.get()[0];
-    }
-
-    private static Class<?> enumClass(String name) {
-        try {
-            return Class.forName(name);
-        } catch (ClassNotFoundException e) {
-            throw new AssertionError("no class " + name, e);
-        }
     }
 
     private static void teardown(ClientGameTestContext ctx) {

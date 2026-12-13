@@ -35,11 +35,13 @@ final class BossAuraTurnCases {
     }
 
     static void register(Session s) {
+        FullBlockLever1202Cases.register(s); // fullblock-levers-1202; skips itself on legit
         if (!Mod.isCheat()) {
             return;
         }
         s.test("1110-boss-turnfirst-grimreach", BossAuraTurnCases::grimReach);
         HidePlayers1119Cases.register(s);
+        InstaNpcTile1204Cases.register(s);
         LeverBest1112Cases.register(s);
         ViewBack1201Cases.register(s); // viewback-1201
         s.test("421-boss-leveraura-behind", BossAuraTurnCases::leverBehind);
@@ -271,7 +273,7 @@ final class BossAuraTurnCases {
             int flags0 = c.scenario().flags().size();
             // His click every 2nd tick is phase-locked with the Aura's turn-then-click (two ticks, the click tick is the one his
             // queued click holds): it never flicks (fhA2-1111, 0 of 12). Every 3rd leaves a free tick behind each turn.
-            int every = act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK ? 1 : act == dev.testkit.gametest.SameTick.Act.ATTACK ? 3 : 2;
+            int every = act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || Boolean.TRUE.equals(noRotate) && act == dev.testkit.gametest.SameTick.Act.USE ? 1 : act == dev.testkit.gametest.SameTick.Act.ATTACK ? 3 : 2;
             st = c.onClient(mc -> dev.testkit.gametest.SameTick.start(act, every,
                     p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket, 4, 5));
             undo.add(c.onClient(mc -> Mod.with(LEVER_CONFIG, "Enabled", true)));
@@ -301,7 +303,8 @@ final class BossAuraTurnCases {
                 c.check(clicks >= 1, "the aura sent no use_item_on (the feature did not act)");
                 if (noRotate) {
                     c.check(rots == 0, "No Rotate sent " + rots + " rotation move(s)");
-                    dev.testkit.gametest.SameTick.judge(c, st, "lever aura no rotate, his " + act, dev.testkit.gametest.SameTick.Expect.ACTED);
+                    dev.testkit.gametest.SameTick.judge(c, st, "lever aura no rotate, his " + act,
+                            act == dev.testkit.gametest.SameTick.Act.USE ? dev.testkit.gametest.SameTick.Expect.SHARE : dev.testkit.gametest.SameTick.Expect.ACTED);
                     st = null;
                     return; // flags are the documented cost: listed above, never judged
                 }

@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import static dev.testkit.gametest.SimKit.call;
 
 /**
  * 75-sim-designer-load: Design a Map's one Load list (mod sim-designer-1015).
@@ -384,10 +385,6 @@ public class SimDesignerLoadTests implements FabricClientGameTest {
     @SuppressWarnings("unchecked")
     private static int historyNow(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> ((List<Object>) ModUnderTest.staticCall(HISTORY, "entries")).size());
-    }
-
-    private static Object call(ClientGameTestContext ctx, Object target, String method) {
-        return ctx.computeOnClient(mc -> ModUnderTest.call(target, method, new Class<?>[]{}, new Object[]{}));
     }
 
     private static String readQuietly(Path p) {

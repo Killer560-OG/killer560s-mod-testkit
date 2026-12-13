@@ -2,7 +2,6 @@ package dev.testkit.gametest.hx;
 
 import dev.testkit.gametest.mod.Mod;
 
-import java.lang.ref.WeakReference;
 import java.lang.reflect.Constructor;
 import java.util.List;
 import java.util.Locale;
@@ -44,6 +43,12 @@ final class HxBatCases {
         s.test("523-hx-scorecalc-bat-reset", HxBatCases::reset);
     }
 
+    /** The mod's run tracker forgets its world: bumping DungeonRun.generation makes the next tick start a fresh run. */
+    static void newRunNow() {
+        int g = ((Number) Mod.staticField("secrets.DungeonRun", "generation")).intValue();
+        Mod.setField("secrets.DungeonRun", "generation", g + 1);
+    }
+
     private static Settings settings(Session c) {
         return new Settings(c).with(CFG, "Enabled", true)
                 .with(CFG, "PrinceAlertEnabled", false)
@@ -52,7 +57,7 @@ final class HxBatCases {
 
     /** A new run as the mod sees one: its run level forgotten, so the next tick starts a fresh run. */
     private static void newRun(Session c) {
-        run(c, () -> Mod.setField(SCF, "runLevel", new WeakReference<>(null)));
+        run(c, () -> newRunNow());
         c.waitUntil("a new run tracked (bat and prince cleared)", mc -> !batKilled() && !princeKilled()
                 && batBonus() == 0, 40);
     }
@@ -216,7 +221,7 @@ final class HxBatCases {
             c.check(c.onClient(mc -> batBonus()) == 2, "batBonus before the reset " + c.onClient(mc -> batBonus()));
             String before = killers(c);
             // The next run: Hypixel puts every run in a new world, which is what the mod resets on.
-            run(c, () -> Mod.setField(SCF, "runLevel", new WeakReference<>(null)));
+            run(c, () -> newRunNow());
             c.waitUntil("the new run cleared the bat and the Prince",
                     mc -> !batKilled() && !princeKilled() && batBonus() == 0, 40);
             c.waitUntil("the estimate's bonus back to " + b0, mc -> bonus() == b0, 60);

@@ -1,6 +1,7 @@
 package dev.testkit.gametest;
 
 import dev.testkit.gametest.hx.Session;
+import dev.testkit.gametest.mod.Mod;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 import java.util.ArrayList;
@@ -44,6 +45,7 @@ final class Ap3BlinkCombo1027Cases {
             String name = "1027-ap3-blink-combo-" + String.join("", o).toLowerCase(Locale.ROOT);
             s.test(name, c -> combo(c, o));
         }
+        s.test("1204-ap3-charge-term-leave", Ap3BlinkCombo1027Cases::chargeTermLeave);
     }
 
     private static void combo(Session c, String[] order) {
@@ -125,6 +127,48 @@ final class Ap3BlinkCombo1027Cases {
             c.note(String.format(Locale.ROOT, "server: from the box (x %.2f) to x %.3f", pts.get(firstF).x(), sp[0]));
             c.check(sp[0] - pts.get(firstF).x() > 4.0, "the server did not see him carried on by the shot");
         } finally {
+            Ap3ShotSteer1027Cases.blinkOff(ctx, gate);
+        }
+    }
+
+    /**
+     * 1204-ap3-charge-term-leave (s4midair-1204, his 26.3 12:17 PM: "I just randomly started charging midair"): a Blink Charge
+     * behind a Terminal in the same box starts banking under the terminal (no completion line ever comes here). He walks on
+     * out of the box onto a Stop: the terminal is dropped, and the charge begun under it must end there. Origin: the queued
+     * charge node began outside its box and banked 20 ticks wherever he stood.
+     */
+    private static void chargeTermLeave(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: AP3 Blink is cheat-only");
+            return;
+        }
+        ClientGameTestContext ctx = c.ctx();
+        double z = Ap3RuntimeTests.lane();
+        boolean gate = Ap3ShotSteer1027Cases.blinkOn(ctx);
+        long mark = LogTap.mark();
+        double bx = LANE_X0 + 8.0;
+        try {
+            Object term = node("TERMINAL", bx, z, 0f, 0f, 2.0, 2.0);
+            Object charge = node("BLINK_CHARGE", bx, z, 0f, 0f, 2.0, 2.0);
+            set(charge, "blinkTicks", 20);
+            Object stop = node("STOP", bx + 6.0, z, 0f, 0f, 2.0, 2.0);
+            Ap3RuntimeTests.walkIntoRun(c, z, Ap3RuntimeTests.runNode(z), term, charge, stop);
+            c.waitUntil("the charge to start under the terminal", mc -> !Ap3ShotSteer1027Cases.logSince(mark,
+                    "charge started under terminal").isEmpty(), 80);
+            // The server moves him out (his lava bounce); a held key would be "you moved" and stop AP3 outright.
+            c.server().command(String.format(Locale.ROOT, "execute as @p at @s run tp @s %.1f ~ ~", bx + 6.0));
+            c.waitUntil("the server move to land", mc -> mc.player.getX() > bx + 5.3, 60);
+            c.check(onClient(ctx, mc -> mc.player.getX()) > bx + 5.3, "the push did not carry him onto the Stop beyond the box");
+            ctx.waitTicks(30);
+            boolean active = onClient(ctx, mc -> (Boolean) Mod.staticCall("blink.BlinkCharge", "isActive"));
+            List<String> late = Ap3ShotSteer1027Cases.logSince(mark, "blinkcharge #");
+            late.forEach(l -> c.note("  " + l));
+            long starts = late.stream().filter(l -> l.contains("charge started - banking")).count();
+            c.check(late.stream().anyMatch(l -> l.contains("charge started under terminal")), "the charge never started under the terminal");
+            c.check(starts == 0, "the charge node began a charge of its own after he left its box (" + starts + ")");
+            c.check(!active, "a charge is still banking after he left the box");
+        } finally {
+            ctx.getInput().releaseKey(o -> o.keyUp);
             Ap3ShotSteer1027Cases.blinkOff(ctx, gate);
         }
     }

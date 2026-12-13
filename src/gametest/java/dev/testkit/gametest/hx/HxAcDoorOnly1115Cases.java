@@ -50,6 +50,7 @@ final class HxAcDoorOnly1115Cases {
         c.server().command(String.format("fill %d 67 %d %d 68 %d stone", x - 6, z - 6, x + 6, z + 6));
         c.server().command(String.format("fill %d 69 %d %d 75 %d air", x - 6, z - 6, x + 6, z + 6));
         c.server().command(String.format("fill %d 69 %d %d 71 %d coal_block", x, z, x, z));
+        built(c);
         c.hx().call("dungeon.tp", "x", x + 0.5, "y", 69.0, "z", z + 3.5, "yaw", 180f, "pitch", 0f);
         c.hx().give(0, KEY);
         c.hx().give(4, "minecraft:stick");

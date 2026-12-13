@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerLevel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import static dev.testkit.gametest.SimKit.logHas;
 
 /**
  * 1435-sim-deuces-exact: Deuces' chest doorway is Hypixel's, block for block, at every turn (mod deuces-exact-1018).
@@ -259,15 +260,6 @@ public class SimDeucesExactTests implements FabricClientGameTest {
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitFor(mc -> McCompat.screen(mc) == null, 1200);
         ctx.waitTicks(60);
-    }
-
-    private static boolean logHas(long mark, String text) {
-        for (String l : LogTap.since(mark)) {
-            if (l.contains(text)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static void teardown(ClientGameTestContext ctx) {

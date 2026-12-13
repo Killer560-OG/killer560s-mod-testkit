@@ -96,10 +96,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/experiments/ExperimentNavigator.java",
-      "line": 55
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/experiments/ExperimentNavigator.java", "line": 55, "anchor": "private static final String MAIN_MENU_TITLE"},
     "verifiedBy": "regex",
     "notes": "Main menu (MAIN_MENU_TITLE). The navigator clicks the item whose NAME contains a game (ExperimentNavigator.java:476-487). Clicking Chronomatron opens its stakes screen; the others close. Item TYPES and any display name the mod does not match are testkit placeholders (the mod does not read them)."
   },
@@ -171,10 +168,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/experiments/ExperimentNavigator.java",
-      "line": 57
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/experiments/ExperimentNavigator.java", "line": 57, "anchor": "private static final List<String> TIER_NAMES"},
     "verifiedBy": "regex",
     "notes": "'<Game> \u279c Stakes' (ExperimentNavigator.java:31). Tier names TIER_NAMES (:57-58); the locked marker 'Enchanting level too low!' is LOCKED_LORE_MARKERS (:59-60), so the navigator must pick High, not Grand. High starts a 2-round Chronomatron whose end opens the reward screen. Item TYPES and any display name the mod does not match are testkit placeholders (the mod does not read them)."
   },
@@ -206,10 +200,7 @@
         }
       }
     },
-    "source": {
-      "file": "src/main/java/com/killer560/hub/experiments/ExperimentsProfitTracker.java",
-      "line": 54
-    },
+    "source": {"file": "src/main/java/com/killer560/hub/experiments/ExperimentsProfitTracker.java", "line": 54, "anchor": "private static final Pattern STAKES_LORE"},
     "verifiedBy": "regex",
     "notes": "Reward screen title REWARD_SCREEN_TITLE (:81). The claim item's lore is the documented shape (:54-55: Stakes:, Rewards:, ' +<reward> (Stakes)', 'Click to claim rewards!'); ENCHANTING_EXP (:90) reads '30k'. Claiming answers CLAIM_MESSAGE (:82) and closes. Item TYPES and any display name the mod does not match are testkit placeholders (the mod does not read them)."
   }
