@@ -147,6 +147,7 @@ public final class HxEvents {
         e.addProperty("menu", player.containerMenu == null ? "none" : player.containerMenu.getClass().getSimpleName());
         serverView(e, player);
         add(e);
+        dev.testkit.server.hx.menu.HxMenuModule.onInvClick(player, containerId, slot);
     }
 
     public static void containerClose(ServerPlayer player, int containerId) {
