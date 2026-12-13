@@ -23,6 +23,14 @@ final class HxAntiMacro1211Cases {
     }
 
     static void register(Session s) {
+        boolean held = Mod.removedFor20() || !Mod.isCheat();
+        String why = "Anti Macro Check is not in this jar (Remove for 2.0, then cheat only)";
+        if (held) {
+            s.shelved("1211-antimacro-triggers", why, HxAntiMacro1211Cases::triggers);
+            s.shelved("1211-antimacro-quiet", why, HxAntiMacro1211Cases::quiet);
+            s.shelved("1211-antimacro-idle", why, HxAntiMacro1211Cases::idle);
+            return;
+        }
         s.test("1211-antimacro-triggers", HxAntiMacro1211Cases::triggers);
         s.test("1211-antimacro-quiet", HxAntiMacro1211Cases::quiet);
         s.test("1211-antimacro-idle", HxAntiMacro1211Cases::idle);
