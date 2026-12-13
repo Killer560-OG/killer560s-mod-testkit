@@ -56,19 +56,22 @@ final class HxSocialCases {
     // ---- 120 chatcommands ---------------------------------------------------------------------------------------
 
     private static void chatCommands(Session s) {
-        // 1111-pc-discord: every Discord trigger answers with the code, never a link Hypixel censors to ****.
+        // 1111-pc-discord: exactly !discord, !dc, !killer and !k560 answer, each with the invite link and nothing else.
         s.test("1111-pc-discord-triggers", c -> {
-            for (String w : new String[] {"discord", "dc", "odin", "od", "killer", "killer560", "k560"}) {
+            for (String w : new String[] {"discord", "dc", "killer", "k560"}) {
                 Object cmd = c.onClient(mc -> Mod.staticCall("partycommands.PartyCommandsFeature", "commandFor", w));
                 c.check(cmd != null && cmd.toString().equals("DISCORD"), "!" + w + " -> " + cmd);
             }
+            for (String w : new String[] {"odin", "od", "killer560"}) {
+                Object cmd = c.onClient(mc -> Mod.staticCall("partycommands.PartyCommandsFeature", "commandFor", w));
+                c.check(cmd == null, "!" + w + " -> " + cmd);
+            }
             Object discord = c.onClient(mc -> Mod.enumValue("partycommands.PartyCommandsConfig$Command", "DISCORD"));
             String reply = (String) c.onClient(mc -> Mod.staticCall("partycommands.InfoReplies", "reply", discord));
-            c.check(reply != null && reply.contains("hkQMF5fE84") && !reply.contains("http") && !reply.contains(".gg"),
-                    "Discord reply: " + reply);
-            c.note("7 triggers -> DISCORD; reply: " + reply);
+            c.check("discord.gg/hkQMF5fE84".equals(reply), "Discord reply: " + reply);
+            c.note("4 triggers -> DISCORD; reply: " + reply);
         });
-        // bangdiscord-1213: "!discord" answers, also when Hypixel appends its link warning to the same chat message.
+        // bangdiscord-1213: in party chat each trigger sends exactly the link, also under Hypixel's link warning.
         s.test("1213-hx-pc-discord", c -> {
             Object partyCh = c.onClient(mc -> Mod.enumValue("partycommands.PartyCommandsConfig$Channel", "PARTY"));
             Object cfg = c.onClient(mc -> Mod.cfg("partycommands.PartyCommandsConfig"));
@@ -77,11 +80,15 @@ final class HxSocialCases {
             try (Settings set = new Settings(c).with("partycommands.PartyCommandsConfig", "Enabled", true)
                     .custom(() -> Mod.call(cfg, "setChannelOn", partyCh, true), () -> Mod.call(cfg, "setChannelOn", partyCh, wasCh))) {
                 dungeon(c);
+                for (String word : new String[] {"odin", "od", "killer560"}) {
+                    c.hx().chat(head + "!" + word);
+                    assertNoCommand(c, 30, "pc ");
+                }
                 for (String line : new String[] {head + "!discord§r\n§r§cPlease be mindful of Discord links in chat as they may pose a security risk",
-                        head + "!dc"}) {
+                        head + "!dc", head + "!killer", head + "!k560"}) {
                     c.hx().chat(line);
                     String cmd = awaitCommand(c, "pc ", 60);
-                    c.check(cmd.contains("hkQMF5fE84") && !cmd.contains("http") && !cmd.contains(".gg"), "reply /" + cmd);
+                    c.check(cmd.equals("pc discord.gg/hkQMF5fE84"), "reply /" + cmd);
                     c.note("answered /" + cmd);
                     c.ctx().waitTicks(30);
                 }
