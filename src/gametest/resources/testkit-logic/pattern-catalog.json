@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-12T22:45:34",
- "modSource": "lane-a2core-1212",
- "modGitSha": "f8a6c4ca1aa771e99946274f424760b6028548cb",
+ "generatedAt": "2026-12-12T23:19:52",
+ "modSource": "lane-routes-1700-ap3grim",
+ "modGitSha": "dced5d2d1514b29acfb9e02e6aaf9a4ca2583757",
  "modSourceDirty": false,
  "count": 1031,
  "byKind": {
