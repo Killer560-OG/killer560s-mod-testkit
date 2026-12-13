@@ -764,6 +764,13 @@ public final class SimWaterRecover1129Tests {
                 }
 
                 @Override
+                String verdict(ClientGameTestContext ctx, int solvedAt) {
+                    ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimWaterPuzzle", "clearForTest");
+                    if (!logged("solution computed: board 0 wool slots 013")) return "board 0 / 013 was never read";
+                    return bad != null ? bad : done ? null : "the labels were never checked";
+                }
+
+                @Override
                 void beforeAutoOn(ClientGameTestContext ctx) {
                     Object cfg = ModUnderTest.config("com.killer560.hub.puzzlesolvers.WaterSolverConfig");
                     ctx.runOnClient(mc -> {
