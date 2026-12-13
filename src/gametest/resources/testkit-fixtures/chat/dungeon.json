@@ -21,8 +21,8 @@
     "id": "chat.own-secrets-found",
     "kind": "chat",
     "payload": "                               Secrets Found: 8",
-    "source": {"file": "src/main/java/com/killer560/hub/runstats/RunStatsTracker.java", "line": 60, "anchor": "public static final Pattern OWN_SECRETS"},
-    "matches": ["runstats.RunStatsTracker#OWN_SECRETS"],
+    "source": {"file": "src/main/java/com/killer560/hub/interop/SelfDerivation.java", "line": 41, "anchor": "public static final Pattern OWN_SECRETS"},
+    "matches": ["interop.SelfDerivation#OWN_SECRETS"],
     "verifiedBy": "regex",
     "notes": "The viewer's own count in the end-of-run Stats block, a real M7 line from the 2026-11-08 log; the centering spaces are not from the mod and are trimmed before the match."
   },
