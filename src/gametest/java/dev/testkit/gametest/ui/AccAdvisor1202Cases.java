@@ -217,6 +217,18 @@ final class AccAdvisor1202Cases {
             List<String> row = c.onClient(mc -> (List<String>) Mod.staticCall(ADV, "tipForTest", 0));
             c.check(String.join("\n", row).contains("Needs Enderman Slayer 5"), "the Battery's requirement: " + row);
             FontsMainMenuSuite.shot(c, "costs");
+
+            // Chains the upgrade table stops short of or lacks, the items list's old name for Divine, a current recipe table.
+            Map<?, ?> fam = (Map<?, ?>) c.onClient(mc -> Mod.staticCall("accadvisor.AccessoryCatalog", "families"));
+            c.check(fam.get("MASTER_SKULL_TIER_10") != null
+                    && fam.get("MASTER_SKULL_TIER_10").equals(fam.get("MASTER_SKULL_TIER_4")), "Master Skull 10 is its own family");
+            c.check(fam.get("CRUX_TALISMAN_7") != null && fam.get("CRUX_TALISMAN_7").equals(fam.get("CRUX_TALISMAN_1")),
+                    "the Celestial Starstone is not in the Crux family");
+            Object divine = Mod.staticCall("accadvisor.AccessoryRanker", "mp", "CRUX_TALISMAN_7", "SUPREME");
+            c.check(((Number) divine).intValue() == 28, "a SUPREME (Divine) accessory counts " + divine + " power, not 28");
+            Map<?, ?> recipes = (Map<?, ?>) Mod.staticCall("accadvisor.AccessoryRecipes", "all");
+            c.check(String.valueOf(recipes.get("EXPERIENCE_ARTIFACT")).contains("EXPERIENCE_RING")
+                    && recipes.containsKey("AUTOSTEP_TALISMAN"), "the recipe table is old: " + recipes.get("EXPERIENCE_ARTIFACT"));
         });
     }
 
