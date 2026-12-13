@@ -99,8 +99,8 @@ final class HoverEveryControlCases {
         String name = (String) R.get(leaf, "name");
         R.setStatic(d.screenCls, "scrollOffset", 0);
         Mod.call(s, "openFeature", leaf);
-        boolean page = Mod.staticCall("gui.tab.MenuCategories", "category", leaf) == leaf; // a top-level page (Profiles)
-        if (!page && Mod.call(s, "openFeature") != leaf) {
+        boolean topPage = Mod.staticCall("gui.tab.MenuCategories", "category", leaf) == leaf; // a top-level page (Profiles)
+        if (!topPage && Mod.call(s, "openFeature") != leaf) {
             bad.put(name + " / (card)", "the card's drawer did not open");
             return;
         }
@@ -108,7 +108,7 @@ final class HoverEveryControlCases {
         Method hoverText = hoverMethod(s);
         Method hoveredChild = null;
         // the drawer's header: its switch, star, reset and close
-        for (String b : page ? new String[0]
+        for (String b : topPage ? new String[0]
                 : new String[]{"drawerSwitchBounds", "drawerStarBounds", "drawerResetBounds", "drawerCloseBounds"}) {
             Method m = s.getClass().getDeclaredMethod(b);
             m.setAccessible(true);
