@@ -34,6 +34,8 @@ import java.util.zip.ZipFile;
  * 1213-ui-picked-change-features  PICKED jar with Zoom: the Auto Update card shows Change Features and Tell Me About New
  *                                 Features; the screen lists Zoom ticked; unticking it stages a jar without Zoom (no
  *                                 download); adding a feature downloads the release and stages a jar with it
+ * 1213-logic-jar-has-updater      ANY jar: holds the updater and shows its card; the smallest jar it can cut (and, on a
+ *                                 picked jar given build/k560-full-source.jar, the jar its update stages) holds it too
  * </pre>
  * The staged jars are copied to the testkit's {@code build/k560-picked-out/} so a second run can boot them ("after a
  * restart"); 1213-ui-picked-change-features serves {@code build/k560-full-source.jar} as the release.
@@ -44,12 +46,19 @@ final class PickedJarCases {
     static final String FULL = "1213-logic-picked-full-jar";
     static final String BOOT = "1213-logic-picked-boot";
     static final String SCREEN = "1213-ui-picked-change-features";
+    static final String UPDATER = "1213-logic-jar-has-updater";
+    /** What a jar needs to update itself: without any one of these, a player's build is stuck on the day it was made. */
+    private static final List<String> UPDATER_FILES = List.of("com/killer560/hub/autoupdate/AutoUpdateFeature.class",
+            "com/killer560/hub/autoupdate/AutoUpdater.class", "com/killer560/hub/autoupdate/SwapHelper.class",
+            "com/killer560/hub/autoupdate/BuildInfo.class", "com/killer560/hub/gui/tab/AutoUpdateTab.class",
+            "killer560smod-build.properties");
     private static final String UPD = "autoupdate.AutoUpdater";
 
     private PickedJarCases() {
     }
 
     static void run(ClientGameTestContext ctx) {
+        LogicCase.runOffClient(ctx, UPDATER, c -> updater(ctx, c));
         boolean full = !Mod.has("modules.Modules") || (Boolean) Mod.staticCall("modules.Modules", "full");
         if (full) {
             skipped(BOOT, "needs a jar built from a pick of modules");
@@ -255,6 +264,65 @@ final class PickedJarCases {
                 new Class<?>[]{String.class, String.class, String.class, String.class, String.class, String.class,
                         String.class, boolean.class, String.class},
                 new Object[]{"BETA", null, mc, variant, AutoUpdateCases.CUR, staging.toString(), picks, changed, known});
+    }
+
+    // ---- 1213-logic-jar-has-updater -------------------------------------------------------------------------------
+
+    static List<String> lacking(Path jar) throws Exception {
+        List<String> out = new ArrayList<>();
+        for (String f : UPDATER_FILES) {
+            if (!has(jar, f)) {
+                out.add(f);
+            }
+        }
+        return out;
+    }
+
+    static void updater(ClientGameTestContext ctx, LogicCase c) throws Exception {
+        Path own = ownJar();
+        c.eq("this jar holds the whole updater", List.of(), lacking(own));
+        String labels = ctx.computeOnClient(mc -> cardText());
+        c.check("its menu has the Auto Update switch", labels.contains("Auto Update"), labels);
+        Path staging = AutoUpdateCases.tempDir("updater");
+        try {
+            // The check must be able to fail: the same jar with the updater taken out.
+            Path stripped = staging.resolve("stripped.zip");
+            try (ZipFile z = new ZipFile(own.toFile());
+                 var out = new java.util.zip.ZipOutputStream(Files.newOutputStream(stripped))) {
+                for (var e : java.util.Collections.list(z.entries())) {
+                    if (!e.getName().startsWith("com/killer560/hub/autoupdate/")) {
+                        out.putNextEntry(new ZipEntry(e.getName()));
+                        z.getInputStream(e).transferTo(out);
+                    }
+                }
+            }
+            c.check("a jar without the updater is reported", lacking(stripped).contains(UPDATER_FILES.get(0)), String.valueOf(lacking(stripped)));
+            Object channel = Mod.enumValue("autoupdate.AutoUpdateConfig$Channel", "BETA");
+            Object cut = Mod.staticCall(UPD, "stageLocalPick", own, mc(), variant(), channel, List.of(), staging);
+            c.check("the smallest jar (no feature picked) is cut", String.valueOf(cut).startsWith("STAGED"), String.valueOf(cut));
+            Path small = stagedJar(staging);
+            c.eq("and holds the whole updater", List.of(), small == null ? UPDATER_FILES : lacking(small));
+            Path release = buildDir().resolve("k560-full-source.jar");
+            if (!(Boolean) Mod.staticCall("modules.Modules", "full") && Files.isRegularFile(release)) {
+                Path dir = staging.resolve("update");
+                try (AutoUpdateCases.Fake f = new AutoUpdateCases.Fake()) {
+                    AutoUpdateCases.Release rel = new AutoUpdateCases.Release("dev-latest", true, 1215);
+                    rel.jars.put(AutoUpdateCases.jarName(mc(), variant()), Files.readAllBytes(release));
+                    rel.publish(f);
+                    f.reset();
+                    @SuppressWarnings("unchecked")
+                    List<String> picked = (List<String>) Mod.staticCall("modules.Modules", "picked");
+                    String out = picks(mc(), variant(), dir, String.join(",", picked), false, null);
+                    c.check("this picked jar's update stages", out.startsWith("STAGED"), out);
+                    Path next = stagedJar(dir);
+                    c.check("the updated jar is still a pick", next != null
+                            && !json(next, "killer560smod/installed-modules.json").get("full").getAsBoolean(), out);
+                    c.eq("and can update again", List.of(), next == null ? UPDATER_FILES : lacking(next));
+                }
+            }
+        } finally {
+            AutoUpdateCases.deleteTree(staging);
+        }
     }
 
     // ---- 1213-logic-picked-full-jar -------------------------------------------------------------------------------
