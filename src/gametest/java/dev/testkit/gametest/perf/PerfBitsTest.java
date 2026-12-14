@@ -86,6 +86,19 @@ public class PerfBitsTest implements FabricClientGameTest {
         GATED.put("Posmsg render",new String[]{"posmsg.PosmsgConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Trail render", new String[]{"trail.RibbonTrailConfig", "setEnabled|trail.TrailConfig#setEnabled",
                 "isEnabledRaw|trail.TrailConfig#isEnabledRaw"});
+        GATED.put("Fingerprint Scramble", new String[]{"privacy.Fingerprint@CFG", "setEnabled", "isEnabledRaw"});
+        GATED.put("Storm Bow tick", new String[]{"f7spots.F7SpotsConfig", "setStormBow", "getStormBowRaw"});
+        GATED.put("Maxor Aggro Sphere render", new String[]{"maxor.MaxorConfig", "setAggroSphere", "getAggroSphereRaw"});
+        GATED.put("Boss Health tick", new String[]{"bosshealth.BossHealthConfig", "setEnabled", "isEnabledRaw"});
+        GATED.put("Relic Look frame", new String[]{"witherdragons.RelicHelpersConfig", "setLookEnabled", "isLookEnabledRaw"});
+        GATED.put("Reminders tick", new String[]{"qol.RemindersConfig", "setEnabled", "isEnabled"});
+        GATED.put("Item Pickup Log tick", new String[]{"qol.PickupLogConfig", "setEnabled", "isEnabledRaw"});
+        GATED.put("Gyro Overlay render", new String[]{"gyrooverlay.GyroOverlayConfig", "setEnabled", "isEnabledRaw"});
+        GATED.put("Auto Livid tick", new String[]{"boss.LividSolverConfig", "setAutoM5", "getAutoM5Raw"});
+        GATED.put("Ender Nodes", new String[]{"endernodes.EnderNodes@CFG", "setEnabled", "isEnabledRaw"});
+        GATED.put("Auto Superboom", new String[]{"autosuperboom.AutoSuperboomConfig", "setEnabled", "isEnabledRaw"});
+        GATED.put("Auto Melody's Harp", new String[]{"islands.AutoHarpFeature@CFG", "setEnabled", "isEnabledRaw"});
+        GATED.put("Melody's Harp Helper", new String[]{"islands.HarpHelperFeature@CFG", "setEnabled", "isEnabledRaw"});
     }
 
     @Override
@@ -134,6 +147,12 @@ public class PerfBitsTest implements FabricClientGameTest {
         return h < 0 ? rowClass : token.substring(0, h);
     }
 
+    /** "Class@FIELD" is a config object held in a static field, a bare class one with getInstance(). */
+    private static Object cfg(String name) {
+        int at = name.indexOf('@');
+        return at < 0 ? Mod.cfg(name) : Mod.field(name.substring(0, at), name.substring(at + 1));
+    }
+
     private static String meth(String token) {
         int h = token.indexOf('#');
         return h < 0 ? token : token.substring(h + 1);
@@ -180,17 +199,17 @@ public class PerfBitsTest implements FabricClientGameTest {
             boolean and = c.length > 3 && c[3].equals("and");
             boolean[] was = new boolean[setters.length];
             for (int i = 0; i < setters.length; i++) {
-                was[i] = (Boolean) Mod.call(Mod.cfg(cls(c[0], getters[i])), meth(getters[i]));
+                was[i] = (Boolean) Mod.call(cfg(cls(c[0], getters[i])), meth(getters[i]));
             }
             try {
                 for (int i = 0; i < setters.length; i++) {
                     // every switch off but this one (OR) / every switch on but this one (AND)
                     for (int j = 0; j < setters.length; j++) {
-                        Mod.call(Mod.cfg(cls(c[0], setters[j])), meth(setters[j]), and);
+                        Mod.call(cfg(cls(c[0], setters[j])), meth(setters[j]), and);
                     }
-                    Mod.call(Mod.cfg(cls(c[0], setters[i])), meth(setters[i]), !and);
+                    Mod.call(cfg(cls(c[0], setters[i])), meth(setters[i]), !and);
                     boolean one = snapshot().get(name);
-                    Mod.call(Mod.cfg(cls(c[0], setters[i])), meth(setters[i]), and);
+                    Mod.call(cfg(cls(c[0], setters[i])), meth(setters[i]), and);
                     boolean other = snapshot().get(name);
                     // OR: only i on -> true, all off -> false.  AND: all on but i -> false, all on -> true.
                     boolean wantOne = !and;
@@ -206,11 +225,15 @@ public class PerfBitsTest implements FabricClientGameTest {
                     classes.add(cls(c[0], g));
                 }
                 for (String k : classes) {
-                    Mod.staticCall(k, "load");
+                    if (k.contains("@")) {
+                        Mod.call(cfg(k), "load");
+                    } else {
+                        Mod.staticCall(k, "load");
+                    }
                 }
                 boolean fileValue = and;
                 for (String g : getters) {
-                    boolean v = (Boolean) Mod.call(Mod.cfg(cls(c[0], g)), meth(g));
+                    boolean v = (Boolean) Mod.call(cfg(cls(c[0], g)), meth(g));
                     fileValue = and ? fileValue && v : fileValue || v;
                 }
                 boolean afterLoad = snapshot().get(name);
@@ -219,7 +242,7 @@ public class PerfBitsTest implements FabricClientGameTest {
                 }
             } finally {
                 for (int i = 0; i < setters.length; i++) {
-                    Mod.call(Mod.cfg(cls(c[0], setters[i])), meth(setters[i]), was[i]);
+                    Mod.call(cfg(cls(c[0], setters[i])), meth(setters[i]), was[i]);
                 }
             }
         }
@@ -278,7 +301,11 @@ public class PerfBitsTest implements FabricClientGameTest {
 
     private static void setField(Object target, String field, boolean v) {
         try {
-            Field f = target.getClass().getDeclaredField(field);
+            Class<?> k = target.getClass();
+            while (k.getSuperclass() != null && java.util.Arrays.stream(k.getDeclaredFields()).noneMatch(x -> x.getName().equals(field))) {
+                k = k.getSuperclass();
+            }
+            Field f = k.getDeclaredField(field);
             f.setAccessible(true);
             f.setBoolean(target, v);
         } catch (ReflectiveOperationException e) {

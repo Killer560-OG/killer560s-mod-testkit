@@ -117,6 +117,13 @@ final class PackDisablerCases {
         return s;
     }
 
+    /** What {@code stack} draws when its pack model is not loaded: the item's own model. */
+    static String unloaded(Minecraft mc, ItemStack stack) {
+        ItemStack plain = stack.copy();
+        plain.set(DataComponents.ITEM_MODEL, stack.getItem().components().get(DataComponents.ITEM_MODEL));
+        return drawn(mc, plain);
+    }
+
     /** What vanilla's resolver draws for {@code stack} in a GUI slot: "sprite name" or "head:<skin hash>". */
     static String drawn(Minecraft mc, ItemStack stack) {
         ItemStackRenderState state = new ItemStackRenderState();
@@ -211,7 +218,8 @@ final class PackDisablerCases {
             for (Fixture f : fixtures()) {
                 String got = c.onClient(mc -> drawn(mc, skyblockStack(f.base(), f.id(), f.model())));
                 c.note("OFF " + f.id() + " -> " + got);
-                c.check(got.equals(MISSINGNO), f.id() + " with the setting OFF drew " + got
+                c.check(got.equals(c.onClient(mc -> unloaded(mc, skyblockStack(f.base(), f.id(), f.model())))),
+                        f.id() + " with the setting OFF drew " + got
                         + " - expected Hypixel's own (unloaded) model, i.e. unchanged");
             }
             String seedsOff = c.onClient(mc -> drawn(mc, skyblockStack(Items.WHEAT_SEEDS, "ENCHANTED_SEEDS",
@@ -308,13 +316,14 @@ final class PackDisablerCases {
                 int missing = c.onClient(mc -> {
                     int n = 0;
                     for (ItemStack st : stacks) {
-                        if (drawn(mc, st).equals(MISSINGNO)) {
+                        if (drawn(mc, st).equals(on ? MISSINGNO : unloaded(mc, st))) {
                             n++;
                         }
                     }
                     return n;
                 });
-                c.note((on ? "ON" : "OFF") + ": " + missing + " of " + stacks.size() + " resolve to missingno");
+                c.note((on ? "ON" : "OFF") + ": " + missing + " of " + stacks.size()
+                        + (on ? " resolve to missingno" : " draw their own item's model"));
                 if (on) {
                     c.check(missing == 0, missing + " items still draw missingno with Pack Disabler ON");
                 } else {
@@ -712,13 +721,14 @@ final class PackDisablerCases {
             c.note("plain diamond sword on/off: " + plainOn + " / " + plainOff + "; unknown model (menu) on/off: "
                     + unknownMenuOn + " / " + unknownMenuOff + "; unknown id on: " + unknownIdOn);
             c.check(plainOn.equals(plainOff) && plainOn.endsWith("diamond_sword"), "plain item changed: " + plainOn);
-            c.check(unknownMenuOn.equals(MISSINGNO) && unknownMenuOff.equals(MISSINGNO)
-                    && unknownIdOn.equals(MISSINGNO), "an item the table does not know was changed: " + unknownMenuOn
+            String paper = c.onClient(mc -> drawn(mc, new ItemStack(Items.PAPER)));
+            c.check(unknownMenuOn.equals(paper) && unknownMenuOff.equals(paper) && unknownIdOn.equals(paper),
+                    "an item the table does not know was changed: " + unknownMenuOn
                     + " / " + unknownIdOn);
             int offChanged = 0;
             for (Fixture f : all) {
                 String off = c.onClient(mc -> drawn(mc, menuStack(f.base(), f.model(), f.id())));
-                if (!off.equals(MISSINGNO)) {
+                if (!off.equals(c.onClient(mc -> unloaded(mc, menuStack(f.base(), f.model(), f.id()))))) {
                     offChanged++;
                     c.check(false, f.id() + " (menu) with the setting OFF drew " + off);
                 }

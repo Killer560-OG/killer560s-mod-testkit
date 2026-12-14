@@ -19,8 +19,8 @@ import java.util.Locale;
  *
  * <pre>
  * 1341 the Auto sequence from a sword in slot 1 with the leap in slot 5: swap to 5, use, click the target's head, swap
- *      to Return To (Previous Slot, then Slot 3; Stay on Leap sends no swap back), each on its own client tick and in
- *      that order on the server; then
+ *      to Return To (Previous Slot, then Slot 3; Stay on Leap sends no swap back), swap and use in one tick, the rest each on
+ *      a later one, in that order on the server; then
  *      Fast and Auto both on: the trigger leaps, and so does his left click
  * 1342 the failures say which step: no leap in the hotbar (one in the inventory is never moved: nothing sent), the menu
  *      did not open (and it still swaps back), the target is not in the menu
@@ -170,7 +170,8 @@ final class LeapV2MenuCases {
         long prev = Long.MIN_VALUE;
         for (String s : steps) {
             long t = Long.parseLong(s.substring(0, s.indexOf(' ')));
-            c.check(t > prev, what + ": two steps on one tick: " + steps);
+            // the use goes in the swap's own tick, as a hotbar key then a use does; every later step is on a later one
+            c.check(steps.indexOf(s) == 1 ? t == prev : t > prev, what + ": step ticks: " + steps);
             prev = t;
         }
         return new int[]{slot, sel};
