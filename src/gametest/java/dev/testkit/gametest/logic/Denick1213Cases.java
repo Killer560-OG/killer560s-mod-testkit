@@ -37,6 +37,9 @@ import java.util.function.Consumer;
  *       second lobby; a nick seen in both lobbies is announced once in each and looked up once.</li>
  *   <li>1213-logic-denick-backoff: the mod's own lookups against a local fake Mojang: names go ten to a request, a 429
  *       holds every request back and drops nobody, and known players cost nothing in the next lobby.</li>
+ *   <li>1214-logic-denick-v1 (denicker-strangers-1214): Hypixel lists a nicked player under a version-1 UUID (seen in
+ *       his name caches: 17 nick-style names, none a Mojang account). He is announced within 3 ticks with no lookup, even
+ *       though the fake Mojang would call every name real; a version-3 fake tab row is never looked at.</li>
  * </ul>
  */
 final class Denick1213Cases {
@@ -228,6 +231,58 @@ final class Denick1213Cases {
             restore("killer560.net.mojang", oldMojang);
             restore("killer560.net.minecraftservices", oldServices);
             server.stop(0);
+        }
+    }
+
+    static void v1(LogicCase c) throws Exception {
+        List<UUID> checked = new CopyOnWriteArrayList<>();
+        List<String> lines = new CopyOnWriteArrayList<>();
+        UUID nick = UUID.fromString("92be4310-f65d-11f1-b95c-07b729cfb805");
+        UUID fake = UUID.fromString("706412cf-9ce4-3687-ab34-7f62723e6ec6");
+        Object oldSink = Mod.staticField(F, "sink"), oldCheck = Mod.staticField(F, "check"), oldTextures = Mod.staticField(F, "texturesLookup");
+        Class<?> check = Mod.cls(F + "$Check");
+        try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> {
+                Mod.staticCall(F, "resetForTest");
+                Mod.setField(F, "sink", (Consumer<String>) lines::add);
+                Mod.setField(F, "texturesLookup", (BiConsumer<String, Consumer<String>>) (name, done) -> { });
+                Mod.setField(F, "check", Proxy.newProxyInstance(check.getClassLoader(), new Class<?>[]{check}, (p, m, a) -> {
+                    checked.add((UUID) a[0]);
+                    @SuppressWarnings("unchecked") Consumer<Boolean> done = (Consumer<Boolean>) a[2];
+                    done.accept(true);
+                    return null;
+                }));
+                Mod.set(CFG, "setEnabled", true);
+            });
+            ctx.waitTicks(45);
+            c.check("test UUID versions", nick.version() == 1 && fake.version() == 3, "");
+            join(600, 1, "Real");
+            ctx.runOnClient(mc -> {
+                tab(mc.getConnection()).put(nick, new PlayerInfo(new GameProfile(nick, "Polar_Unicorn"), false));
+                tab(mc.getConnection()).put(fake, new PlayerInfo(new GameProfile(fake, "FakeRow"), false));
+            });
+            ctx.waitTicks(3);
+            c.eq("the version-1 nick is announced within 3 ticks", 1L, lines.stream().filter(l -> l.endsWith("detected: Polar_Unicorn")).count());
+            c.check("found nicked", Boolean.TRUE.equals(ctx.computeOnClient(mc -> Mod.staticCall(F, "nickedFor", "Polar_Unicorn"))), "" + lines);
+            c.check("with no Mojang lookup", !checked.contains(nick), "" + checked);
+            c.check("the real player was looked up (the scan ran)", checked.contains(v4(600)), "" + checked);
+            c.check("a version-3 row is never looked at", !checked.contains(fake)
+                    && ctx.computeOnClient(mc -> Mod.staticCall(F, "nickedFor", "FakeRow")) == null, "");
+            c.check("no other nick line", lines.stream().noneMatch(l -> l.contains("Real600") || l.contains("FakeRow")), "" + lines);
+            ctx.runOnClient(mc -> {
+                tab(mc.getConnection()).remove(nick);
+                tab(mc.getConnection()).remove(fake);
+            });
+            leaveAll(range(600, 1));
+        } finally {
+            ctx.runOnClient(mc -> {
+                Mod.set(CFG, "setEnabled", false);
+                Mod.setField(F, "sink", oldSink);
+                Mod.setField(F, "check", oldCheck);
+                Mod.setField(F, "texturesLookup", oldTextures);
+                Mod.staticCall(F, "resetForTest");
+            });
         }
     }
 
