@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T23:03:35",
- "modSource": "lane-splitcmds-1213",
- "modGitSha": "b2201252d674fefec851abb831a4f306b991ab7f",
+ "generatedAt": "2026-12-13T23:22:29",
+ "modSource": "lane-coopgate-1213",
+ "modGitSha": "3c257d5dc6f75dabf3b793932d32d57d2314db3c",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
@@ -8815,7 +8815,7 @@
    "field": "HEX32",
    "index": null,
    "file": "src/main/java/com/killer560/hub/roomsim/SimProxy.java",
-   "line": 52,
+   "line": 53,
    "regex": "[0-9a-f]{32}",
    "flags": null,
    "kind": "field",
