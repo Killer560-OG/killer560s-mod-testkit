@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T11:40:51",
- "modSource": "lane-delete-item-compare",
- "modGitSha": "51bc3facf33a5489e5ae53b9cb79799911011a82",
+ "generatedAt": "2026-12-14T11:34:13",
+ "modSource": "lane-pvstyles4-1213",
+ "modGitSha": "4d6d34fdeb281255920fc55d881633cb0c965294",
  "modSourceDirty": false,
- "count": 1042,
+ "count": 1045,
  "byKind": {
   "dynamic": 12,
   "element": 63,
-  "field": 920,
+  "field": 923,
   "local": 47
  },
  "unresolved": 175,
@@ -4778,6 +4778,18 @@
    "expr": "\"%%([a-z_]+)%%\""
   },
   {
+   "id": "itemcompare.ItemCompareFeature#STAT",
+   "cls": "itemcompare.ItemCompareFeature",
+   "field": "STAT",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/itemcompare/ItemCompareFeature.java",
+   "line": 33,
+   "regex": "^([A-Z][A-Za-z' ]*?): ([+-])(\\d[\\d,]*(?:\\.\\d+)?)(%?)",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^([A-Z][A-Za-z' ]*?): ([+-])(\\\\d[\\\\d,]*(?:\\\\.\\\\d+)?)(%?)\""
+  },
+  {
    "id": "itemhighlight.DungeonItemHighlighter#GEAR",
    "cls": "itemhighlight.DungeonItemHighlighter",
    "field": "GEAR",
@@ -8172,6 +8184,30 @@
    "flags": null,
    "kind": "field",
    "expr": "\"Value:\\\"([A-Za-z0-9+/=]{20,})\\\"\""
+  },
+  {
+   "id": "profileviewer.screen.NeuInvPage#FISHING_SPEED",
+   "cls": "profileviewer.screen.NeuInvPage",
+   "field": "FISHING_SPEED",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/profileviewer/screen/NeuInvPage.java",
+   "line": 40,
+   "regex": "^Fishing Speed: \\+(\\d+)",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^Fishing Speed: \\\\+(\\\\d+)\""
+  },
+  {
+   "id": "profileviewer.screen.NeuSacksPage#RUNE",
+   "cls": "profileviewer.screen.NeuSacksPage",
+   "field": "RUNE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/profileviewer/screen/NeuSacksPage.java",
+   "line": 37,
+   "regex": "^RUNE_(\\w+)_(\\d)$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^RUNE_(\\\\w+)_(\\\\d)$\""
   },
   {
    "id": "puzzlehud.PuzzleHudFeature#COUNT",

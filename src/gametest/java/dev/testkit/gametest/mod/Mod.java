@@ -138,6 +138,15 @@ public final class Mod {
         }
     }
 
+    /** Write an instance field (any visibility, non-final), searching superclasses. */
+    public static void setField(Object target, String field, Object value) {
+        try {
+            findField(target.getClass(), field).set(target, value);
+        } catch (IllegalAccessException e) {
+            throw new AssertionError("[mod] cannot write " + target.getClass().getName() + "." + field, e);
+        }
+    }
+
     /** Write a static field (non-final). For flags that are plain statics, e.g. SpotifyLyricsFeature.enabled. */
     public static void setField(String className, String field, Object value) {
         Field f = findField(cls(className), field);
