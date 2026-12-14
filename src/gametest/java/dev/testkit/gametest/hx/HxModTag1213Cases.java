@@ -40,7 +40,6 @@ final class HxModTag1213Cases {
 
     private static Settings base(Session c, boolean modChat) {
         return HxSpotifyDocCases.noData(new Settings(c)).with(MCC, "Enabled", modChat)
-                .with(MCC, "RoomMode", Mod.enumValue("relay.RelayRoom$Mode", "PARTY"))
                 .with(TAGC, "ShareSong", false).with(TAGC, "ShowOthers", false)
                 .with(MUC, "SeeOthers", true).with(MUC, "Share", true).with(MUC, "ShareAs", "legit")
                 .with("supporters.SupportersConfig", "ShowSupporterNames", false)
