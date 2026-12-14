@@ -202,7 +202,7 @@ final class PackDisablerOwnerCases {
             for (Expect e : all) {
                 String got = c.onClient(mc -> PackDisablerCases.drawn(mc, e.stack()));
                 boolean foil = c.onClient(mc -> e.stack().hasFoil());
-                if (!got.equals(PackDisablerCases.MISSINGNO) || foil) {
+                if (!got.equals(c.onClient(mc -> PackDisablerCases.unloaded(mc, e.stack()))) || foil) {
                     changed.add(e.label() + " drew " + got + " foil " + foil);
                 }
             }
@@ -210,7 +210,8 @@ final class PackDisablerOwnerCases {
             c.check(changed.isEmpty(), changed.size() + " stacks changed with Pack Disabler OFF; first: "
                     + (changed.isEmpty() ? "" : changed.get(0)));
             String servedOff = c.onClient(mc -> PackDisablerCases.drawn(mc, served));
-            c.check(servedOff.equals(PackDisablerCases.MISSINGNO), "OFF: the server-skinned head drew " + servedOff);
+            c.check(servedOff.equals(c.onClient(mc -> PackDisablerCases.unloaded(mc, served))),
+                    "OFF: the server-skinned head drew " + servedOff);
         } finally {
             c.onClient(mc -> {
                 McCompat.setScreen(mc, null);
