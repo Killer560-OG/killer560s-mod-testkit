@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T05:59:38",
- "modSource": "lane-chestbox-1213",
- "modGitSha": "acf92352e9ac6d5d52c7446921174a8ae0b05931",
+ "generatedAt": "2026-12-14T06:07:56",
+ "modSource": "lane-firmament-1214",
+ "modGitSha": "430d5e48e4f637b0226e8a06116d43e11ffdd1fd",
  "modSourceDirty": false,
  "count": 1040,
  "byKind": {
