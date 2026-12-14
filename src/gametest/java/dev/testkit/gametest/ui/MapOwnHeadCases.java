@@ -113,7 +113,7 @@ final class MapOwnHeadCases {
             // ---- the leap menu's map ----
             for (boolean only : new boolean[]{false, true}) {
                 set(c, has, only);
-                LeapScreen screen = new LeapScreen();
+                LeapScreen screen = c.onClient(mc -> new LeapScreen());
                 c.onClient(mc -> {
                     dev.testkit.compat.McCompat.setScreen(mc, screen);
                     return null;
