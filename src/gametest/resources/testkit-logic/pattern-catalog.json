@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T03:09:08",
- "modSource": "lane-cleardoors-no-particles",
- "modGitSha": "8ff745ac139c314afae32e5d0592a52196a346a9",
+ "generatedAt": "2026-12-14T03:23:09",
+ "modSource": "lane-etherwarp-default-1213",
+ "modGitSha": "cdee3dbc6ada0149c5bd7e3acd3457018c6cc2ad",
  "modSourceDirty": false,
  "count": 1043,
  "byKind": {
