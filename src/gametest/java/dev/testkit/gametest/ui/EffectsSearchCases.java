@@ -1279,7 +1279,7 @@ final class EffectsSearchCases {
             for (String id : List.of("blink", "zpew", "etherwarpoverlay")) {
                 if (!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", id))) bad.append(" ").append(id).append("-absent");
             }
-            for (String hook : List.of("blinkHolding", "invWalkHeld", "invWalkResync")) {
+            for (String hook : List.of("blinkHolding", "invWalkHeld")) {
                 if (!Mod.field(h, hook).getClass().getName().contains("BlinkModule")) bad.append(" ").append(hook).append("-not-module");
             }
             if (!Mod.field("util.AutoHooks", "serverStill").getClass().getName().contains("BlinkModule")) bad.append(" serverStill-not-module");
@@ -1288,11 +1288,6 @@ final class EffectsSearchCases {
             if (!Mod.field(h, "invWalkHeld").getClass().getName().contains("BlinkModule")
                     || ((java.util.function.IntSupplier) Mod.field(h, "invWalkHeld")).getAsInt()
                     != (Integer) Mod.staticCall("invwalk.InventoryWalkFeature", "heldNow")) bad.append(" held");
-            net.minecraft.world.phys.Vec3 a = new net.minecraft.world.phys.Vec3(0, 70, 0);
-            net.minecraft.world.phys.Vec3 b = new net.minecraft.world.phys.Vec3(1, 70, 0);
-            @SuppressWarnings("unchecked")
-            java.util.function.BiPredicate<Object, Object> resync = (java.util.function.BiPredicate<Object, Object>) Mod.field(h, "invWalkResync");
-            if (resync.test(a, b) != Boolean.TRUE.equals(Mod.staticCall("invwalk.InventoryWalkFeature", "isResync", a, b))) bad.append(" resync");
             for (String[] t : new String[][]{{"Blink", "Hold Key"}, {"Inventory Walk", "Look Key"}, {"Etherwarp", "Multi Warps"},
                     {"Etherwarp Overlay", "Safe Color"}}) {
                 if (Mod.staticCall("gui.SettingTooltips", "describe", t[0], t[1]) == null) bad.append(" no-tip:").append(t[1]);
