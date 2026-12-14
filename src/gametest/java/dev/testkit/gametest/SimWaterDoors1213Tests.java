@@ -134,8 +134,10 @@ public final class SimWaterDoors1213Tests {
                         done = true;
                         return;
                     }
-                    ctx.computeOnClient(mc -> ModUnderTest.staticCall(AUTO, "leverClickForTest",
+                    // False while the body still turns onto the lever: try again next tick.
+                    boolean sent = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AUTO, "leverClickForTest",
                             new Class<?>[]{BlockPos.class}, new Object[]{lever}));
+                    if (!sent) return;
                     step++;
                     stepAt = t;
                 }
