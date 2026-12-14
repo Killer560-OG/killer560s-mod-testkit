@@ -57,6 +57,12 @@ public final class SimIceFill1214Tests {
                     false, 90, SimPuzzleSolveTests.Approach.NONE, "IceFillSolverFeature.getCurrentPath"));
         }
 
+        /** No auto runs: he plays the room, so nothing ever reads "working". */
+        @Override
+        boolean workingMayBeInstant() {
+            return true;
+        }
+
         @Override
         SolveExtra extra() {
             return new SolveExtra() {
