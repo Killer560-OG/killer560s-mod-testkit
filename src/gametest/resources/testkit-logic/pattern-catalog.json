@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T04:52:01",
- "modSource": "lane-autoi4shake-1213",
- "modGitSha": "ce3eb06dd76934bdacd8bff86b958e18a950a54c",
+ "generatedAt": "2026-12-14T05:11:40",
+ "modSource": "lane-routes-replan-range-always",
+ "modGitSha": "f491ea6ca8bd55ee0ae325b1896786cbeeac7ff5",
  "modSourceDirty": false,
  "count": 1040,
  "byKind": {
