@@ -1344,7 +1344,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> {
             dev.testkit.gametest.mod.Mod.set(iwCfg, "setEnabled", true);
             dev.testkit.gametest.mod.Mod.set(iwCfg, "setStopToClick", true);
-            dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
         });
         SameTick st = null;
         try {
@@ -1356,6 +1355,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 return s;
             });
             cmd(ctx, "/ar add ew start");
+            // Opened after the command: typing it replaces and closes whatever screen was open.
+            ctx.runOnClient(mc -> dev.testkit.compat.McCompat.setScreen(mc,
+                    new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
             Vec3 landed = waitLanded(ctx, 14, 6, 60);
             ctx.waitTicks(20);
             List<Sample> s = stopSampling(ctx);
