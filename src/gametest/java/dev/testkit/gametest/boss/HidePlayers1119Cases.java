@@ -114,6 +114,15 @@ final class HidePlayers1119Cases {
             Mod.staticCall(OHC, "load");
             cfg = Mod.cfg(OHC);
             boolean kept = (Boolean) Mod.call(cfg, "isHidePlayersClear");
+            cleanup(c);
+            // Into the boss arena: boss lines are only read there.
+            c.server().command("forceload add 21 123 30 131");
+            c.server().sync(20);
+            c.server().command("fill 21 123 123 30 123 131 minecraft:stone");
+            c.server().command("fill 21 124 123 30 129 131 minecraft:air");
+            c.ctx().waitTicks(10);
+            TerminalAuraCases.tp(c, 25.5, 124, 127.5, 90f);
+            p = spawn(c);
             c.hx().chat("[BOSS] Storm: Pathetic Maxor, just like expected.");
             c.waitUntil("Floor7Tracker phase P2",
                     mc -> "P2".equals(String.valueOf(Mod.staticCall(TerminalAuraCases.TRACKER, "getPhase"))), 100);
