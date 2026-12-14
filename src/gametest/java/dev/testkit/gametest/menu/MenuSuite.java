@@ -215,6 +215,7 @@ public class MenuSuite implements FabricClientGameTest {
                     AnvilCases.register(s);
                     s.register20(InvisibugTracer1125Cases::register); // 1125-menu-invisibug-tracer (invibug-tracer-1125)
                     EnderNode1128Cases.register(s); // 1128-menu-endernode-switches (endernode-1128)
+                    BoxStyle1214Cases.register(s); // 1214-menu-boxstyle-* (outline-sweep-1214)
                     BazaarReskinCases.register(s);
                     PolishMenuCases.register(s); // 472, polish
                     // 491-499: the unified Auction House (API browser + reskinned real AH menus).
