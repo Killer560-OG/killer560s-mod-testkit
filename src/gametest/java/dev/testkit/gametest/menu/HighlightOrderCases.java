@@ -14,8 +14,7 @@ import java.util.Map;
 /**
  * hlorder-1213: one highlight per slot (util/SlotHighlights). Slot 10 holds the RNG Meter's best item and a RARE book, so
  * both RNG Meter Highlight Best and Item Rarity want it: it must look exactly as with rarity off (no blend), while slot 11
- * (rarity only) keeps its rarity square. Pixels are compared only where three shots of one state agree (the book's glint
- * moves).
+ * (rarity only) keeps its rarity square. Pixels are compared only where three shots of one state agree (a plain book: a glint would move between shots)
  */
 final class HighlightOrderCases {
 
@@ -38,7 +37,7 @@ final class HighlightOrderCases {
     private static JsonObject menu() {
         Map<Integer, JsonObject> slots = new LinkedHashMap<>();
         for (Object[] it : ITEMS) {
-            slots.put((Integer) it[1], FlipCroesusCases.item("minecraft:enchanted_book", "§9" + it[0],
+            slots.put((Integer) it[1], FlipCroesusCases.item("minecraft:book", "§9" + it[0],
                     "§7Dungeon Score: §a0§7/§a" + String.format("%,d", it[3]), "", "§9§lRARE"));
         }
         return FlipCroesusCases.menu(TITLE, 3, slots, Map.of());
