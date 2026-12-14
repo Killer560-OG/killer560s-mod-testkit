@@ -146,6 +146,7 @@ final class ChatBatchUiCases {
             "Hide Ban Announcements",
             // mod mining2-1103 / mining reminders and sack lines (the mod lists them right after the ban switch)
             "Hide Mining Reminders", "Hide Sack Messages", "Hide Already Looted Chests", "Hide Unknown Command Message",
+            "Hide Kill Combo Messages",
             // Chat Hider's dungeon pack (mod p3-chat-1025, 2026-10-25): six switches under the rest
             "Hide Boss Dialogue", "Hide Mort", "Hide Blessings", "Hide Others' Pickups", "Hide Ability Spam",
             "Hide Dungeon Breaker Spam",
