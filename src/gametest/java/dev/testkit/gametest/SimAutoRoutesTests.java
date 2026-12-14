@@ -200,8 +200,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "1203-ar-stack-late-node", "1126-ar-node-number-jump-later", "1126-ar-node-number-jump-skipped", "1126-ar-node-number-jump-control",
             // sim-secrets-1018: an await beside a Redstone Key spot the key never spawned at starts one secret on
             "1018-ar-keyspot-empty", "1122-ar-steporder",
-            // ar-range-1026: Replan For My Range - a saved path warp longer than his etherwarp reaches is planned again
-            "96-ar-1026-range-off", "96-ar-1026-range-on", "96-ar-1026-range-noitem",
+            // ar-range-1026: a saved path warp longer than his etherwarp reaches is planned again (no setting)
+            "96-ar-1026-range-savedoff", "96-ar-1026-range-on", "96-ar-1026-range-noitem",
             // simbreakrules-1112: the sim breaker leaves smooth granite, pistons and blocks with a torch, button or fire
             "96-ar-1112-breakrules",
             // simfire-1201: fire protects only the two blocks under it, not its sides, the block above it or the third below
@@ -450,7 +450,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1017-bridges" -> caseBridges(ctx);
                         case "1018-ar-keyspot-empty" -> caseKeySpotEmpty(ctx);
                         case "1122-ar-steporder" -> caseStepOrder(ctx);
-                        case "96-ar-1026-range-off" -> ArRangeCases.off(ctx);
+                        case "96-ar-1026-range-savedoff" -> ArRangeCases.savedOff(ctx);
                         case "96-ar-1026-range-on" -> ArRangeCases.on(ctx);
                         case "96-ar-1026-range-noitem" -> ArRangeCases.noItem(ctx);
                         case "1115-acslow-blocked" -> ArRangeCases.acslowBlocked(ctx);
@@ -12825,13 +12825,12 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
-     * {@code 96-ar-1026-range-off / -on / -noitem} (mod ar-range-1026, "(c) Replan For My Range"). killer560's friend,
-     * 2026-10-26: a routes file shared with a player who has fewer Transmission Tuners kept path warps his item cannot
-     * reach, and the route stopped. With Auto Routes' {@code replanForRange} on and an etherwarp item in the hotbar,
-     * {@code RoutePathPlanner.withinReach} makes a pair stale when a saved hop's target block is farther than
-     * {@code ClearExecutor.hopRange() + 0.5} from the hop origin's sneaking eye, so the pair is planned again for his range.
+     * {@code 96-ar-1026-range-savedoff / -on / -noitem} (mod ar-range-1026, routes-replan-range). A routes file shared
+     * with a player who has fewer Transmission Tuners keeps path warps his item cannot reach. With an etherwarp item
+     * in the hotbar, {@code RoutePathPlanner.withinReach} makes a pair stale when a saved hop's target block is farther
+     * than {@code ClearExecutor.hopRange() + 0.5} from the hop origin's sneaking eye, so it is planned again.
      *
-     * <p>The off and on cases fly in Museum (2x2): a 1x1 room holds no straight line of 57.5 blocks. A strip on relative
+     * <p>The savedoff and on cases fly in Museum (2x2): a 1x1 room holds no straight line of 57.5 blocks. A strip on relative
      * x 4..8, z 3..61 is cleared on a stone floor, and the pair is PATH #1 at (6.5, 3.5), start, and PATH #2 at (6.5, 61.5),
      * with ONE saved warp from #1 onto block (6, F-1, 61): 57.51 from the eye to the block's nearest point - what the
      * floor planner saves with the sim's fully tuned Aspect of the Void (57 + 4 = 61, hop range 60), and out of reach of
@@ -12850,75 +12849,71 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
         // ------------------------------------------------------------------------------------------- cases
 
-        /** Setting OFF: the long saved warp is kept whatever the item's range, and it is what the route flies. */
-        static void off(ClientGameTestContext ctx) {
+        /** A saved "replanForRange": false is ignored: a tuned item flies the warp as saved, a short one replans it. */
+        static void savedOff(ClientGameTestContext ctx) {
             if (!dev.testkit.gametest.mod.Mod.isCheat()) {
                 caseSkip = "Auto Routes fires nodes only in a cheat build";
                 return;
             }
             inMuseum(ctx, () -> {
-                setReplan(ctx, false);
+                loadSavedReplanOff(ctx);
+                giveAotv(ctx, 4);
                 writeLongPair(ctx);
-                // ---- untuned AOTV (57): the hop is out of its reach, and with the setting off it is still kept ----
-                giveAotv(ctx, 0);
-                check(longHopReach() > 56.5 && longHopReach() < 60.0, "premise: the saved hop reaches "
-                        + fmt(longHopReach()) + ", not between 56.5 and 60");
-                check(!withinReachWith(ctx, true), "premise: with the setting ON this hop must be out of a 57-range item's "
-                        + "reach (withinReach true) - the control that makes the OFF answer mean something");
-                setReplan(ctx, false);
-                check(withinReach(ctx), "setting OFF, 57-range AOTV: withinReach said false for the saved hop");
-                check(valid(ctx), "setting OFF, 57-range AOTV: the pair's saved warps are not valid");
+                // ---- tuned AOTV (61): the saved warp is kept and flown ----
+                check(withinReach(ctx) && valid(ctx), "61-range AOTV: the saved warp is not kept");
                 int plans0 = plans(ctx);
                 long m = LogTap.mark();
-                Flight f = replay(ctx, 80);
-                println("range-off 57: landed " + (f.landed != null) + ", uses " + f.uses + ", plans " + plans0 + " -> "
-                        + plans(ctx) + ", at " + relPos(ctx));
-                for (String l : LogTap.since(m)) {
-                    if (l.contains("PATH") || l.contains("etherwarp refused") || l.contains("Etherwarp (") || l.contains("Stopped")) {
-                        println("range-off 57 log: " + l);
-                    }
-                }
-                check(logHas(m, "PATH: flying 1 saved warp(s)"), "setting OFF: the route did not fly its 1 saved warp");
-                check(!logHas(m, "planning them once") && plans(ctx) == plans0, "setting OFF: the pair was planned again");
-                check(f.landed == null, "setting OFF, 57-range AOTV: he reached #2 along a 57.5-block warp - the premise "
-                        + "(out of this item's reach) is wrong");
-                check(hopCount(ctx) == 1, "setting OFF: the saved warps changed (" + hopCount(ctx) + " now)");
-                stopRoute(ctx);
-                // ---- tuned AOTV (61): the same saved warp, flown as saved, lands on #2 ----
-                giveAotv(ctx, 4);
-                check(withinReach(ctx) && valid(ctx), "setting OFF, 61-range AOTV: the saved warp is not kept");
-                long m2 = LogTap.mark();
                 Flight g = replay(ctx, 200);
-                println("range-off 61: landed " + (g.landed != null) + ", uses " + g.uses + ", plans " + plans0 + " -> "
-                        + plans(ctx));
-                check(g.landed != null, "setting OFF, 61-range AOTV: the saved warp did not land him on #2 (at " + relPos(ctx)
-                        + ")");
-                check(logHas(m2, "PATH: flying 1 saved warp(s)"), "61-range replay did not fly the 1 saved warp");
-                check(g.uses == 1, "61-range replay sent " + g.uses + " use_item, expected the 1 saved warp");
-                check(plans(ctx) == plans0, "61-range replay planned");
-                check(hopCount(ctx) == 1, "61-range replay changed the saved warps");
+                println("range-savedoff 61: landed " + (g.landed != null) + ", uses " + g.uses + ", plans " + plans(ctx));
+                check(g.landed != null && logHas(m, "PATH: flying 1 saved warp(s)"), "61-range AOTV: the saved warp was "
+                        + "not flown onto #2 (at " + relPos(ctx) + ")");
+                check(g.uses == 1 && plans(ctx) == plans0, "61-range replay sent " + g.uses + " use_item or planned");
+                stopRoute(ctx);
+                // ---- untuned AOTV (57): out of its reach, so planned again although the file said off ----
+                giveAotv(ctx, 0);
+                check(!withinReach(ctx) && !valid(ctx), "saved replanForRange=false, 57-range AOTV: the warp of "
+                        + fmt(longHopReach()) + " is still kept");
+                long m2 = LogTap.mark();
+                Flight f = replay(ctx, 600);
+                println("range-savedoff 57: landed " + (f.landed != null) + ", uses " + f.uses + ", plans " + plans(ctx));
+                check(logHas(m2, "planning them once") && plans(ctx) == plans0 + 1, "57-range AOTV: not planned once");
+                check(f.landed != null, "57-range AOTV: the replanned path did not land on #2 (at " + relPos(ctx) + ")");
             });
         }
 
-        /** Setting ON with a 57-range AOTV: the long warp makes the pair stale, it is planned again within 56.5, and lands. */
+        /** Writes the old off switch into the settings file and loads it, as a player who saved it off would. */
+        private static void loadSavedReplanOff(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> {
+                ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "save", new Class<?>[]{}, new Object[]{});
+                java.nio.file.Path p = (java.nio.file.Path) dev.testkit.gametest.mod.Mod.field(AR_CONFIG, "CONFIG_PATH");
+                try {
+                    JsonObject o = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(p)).getAsJsonObject();
+                    o.addProperty("replanForRange", false);
+                    java.nio.file.Files.writeString(p, o.toString());
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+                ModUnderTest.staticCall(AR_CONFIG, "load", new Class<?>[]{}, new Object[]{});
+            });
+        }
+
+        /** A 57-range AOTV: the long warp makes the pair stale, it is planned again within 56.5, and lands. */
         static void on(ClientGameTestContext ctx) {
             if (!dev.testkit.gametest.mod.Mod.isCheat()) {
                 caseSkip = "Auto Routes fires nodes only in a cheat build";
                 return;
             }
             inMuseum(ctx, () -> {
-                setReplan(ctx, false);
-                writeLongPair(ctx);
-                setReplan(ctx, true);
-                // ---- control: a 61-range item reaches the hop, so ON keeps it ----
+                // ---- control: a 61-range item reaches the hop, so it is kept ----
                 giveAotv(ctx, 4);
-                check(withinReach(ctx) && valid(ctx), "setting ON, 61-range AOTV: the saved 57.5 warp is within 60.5 and "
+                writeLongPair(ctx);
+                check(withinReach(ctx) && valid(ctx), "61-range AOTV: the saved 57.5 warp is within 60.5 and "
                         + "must be kept");
                 // ---- 57-range item: stale ----
                 giveAotv(ctx, 0);
-                check(!withinReach(ctx), "setting ON, 57-range AOTV: withinReach kept a warp of " + fmt(longHopReach())
+                check(!withinReach(ctx), "57-range AOTV: withinReach kept a warp of " + fmt(longHopReach())
                         + " against 56.5");
-                check(!valid(ctx), "setting ON, 57-range AOTV: the pair is still valid");
+                check(!valid(ctx), "57-range AOTV: the pair is still valid");
                 int plans0 = plans(ctx);
                 long m = LogTap.mark();
                 Flight f = replay(ctx, 600);
@@ -12938,7 +12933,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         println("range-on 57 log: " + l);
                     }
                 }
-                check(logHas(m, "planning them once"), "setting ON, 57-range AOTV: the route did not plan the pair again");
+                check(logHas(m, "planning them once"), "57-range AOTV: the route did not plan the pair again");
                 check(plans(ctx) == plans0 + 1, "planned " + (plans(ctx) - plans0) + " time(s), expected once");
                 check(f.landed != null, "setting ON: the replanned path did not land him on #2 (6, " + TZ + "); at "
                         + relPos(ctx));
@@ -12964,24 +12959,22 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             });
         }
 
-        /** Setting ON, no etherwarp item in the hotbar: the long warp is kept (his range is unknown). */
+        /** No etherwarp item in the hotbar: the long warp is kept (his range is unknown). */
         static void noItem(ClientGameTestContext ctx) {
             resetRoutes(ctx);
             giveHotbar(ctx);
             tpRel(ctx, 20.5, 20.5, 0f, 0f);   // off the pair's tiles: nothing here may fire
             ctx.waitTicks(5);
             try {
-                setReplan(ctx, false);
                 writeLongPair(ctx);
-                setReplan(ctx, true);
                 int plans0 = plans(ctx);
                 long m = LogTap.mark();
                 giveSlot(ctx, 0, null);
                 boolean none = waitFor(ctx, 40, () -> hopperRange(ctx) == 0.0);
                 println("range-noitem: EtherwarpHopper.range() " + hopperRange(ctx) + ", hop reach " + fmt(longHopReach()));
                 check(none, "premise: an etherwarp item is still in the hotbar (range " + hopperRange(ctx) + ")");
-                check(withinReach(ctx), "setting ON, no etherwarp item: withinReach said false - the unknown range replans");
-                check(valid(ctx), "setting ON, no etherwarp item: the pair is not valid");
+                check(withinReach(ctx), "no etherwarp item: withinReach said false - the unknown range replans");
+                check(valid(ctx), "no etherwarp item: the pair is not valid");
                 // ---- control on the same node: with a 57-range item the same warp IS stale, with 61 it is kept ----
                 giveAotv(ctx, 0);
                 check(!withinReach(ctx), "control: a 57-range AOTV did not make the " + fmt(longHopReach())
@@ -12995,7 +12988,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 check(plans(ctx) == plans0 && !logHas(m, "planning"), "something planned the pair during the case");
                 check(hopCount(ctx) == 1, "the saved warp changed (" + hopCount(ctx) + " now)");
             } finally {
-                setReplan(ctx, false);
                 resetRoutes(ctx);
                 giveHotbar(ctx);
             }
@@ -13076,7 +13068,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 return;
             }
             inMuseum(ctx, () -> {
-                setReplan(ctx, false);
                 giveAotv(ctx, 0);
                 // ---- on the block: PATH #1 + PATH #2 on one tile finish where he stands ----
                 JsonObject a = node("PATH", OX, OZ, 0f, 0f);
@@ -13213,7 +13204,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 return;
             }
             inMuseum(ctx, () -> {
-                setReplan(ctx, false);
                 writeTwoHopPair(ctx);
                 giveAotv(ctx, 0);
                 check(valid(ctx) && hopCount(ctx) == 2, "premise: the written pair is not 2 valid saved warps");
@@ -13317,7 +13307,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 } catch (Throwable ignored) {
                     // the rebuild below matters more
                 }
-                setReplan(ctx, false);
                 resetRoutes(ctx);
                 room = saved;
                 buildRoom(ctx, 0);
@@ -13397,12 +13386,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
 
         // ------------------------------------------------------------------------------------------- mod reads
 
-        private static void setReplan(ClientGameTestContext ctx, boolean on) {
-            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setReplanForRange", on));
-            check(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.call(ModUnderTest.config(AR_CONFIG), "isReplanForRange",
-                    new Class<?>[]{}, new Object[]{})) == on, "isReplanForRange did not read " + on);
-        }
-
         /** The sim's Aspect of the Void in slot 0 with {@code tuners} Transmission Tuners; waits for the client's range. */
         private static void giveAotv(ClientGameTestContext ctx, int tuners) {
             AtomicReference<Boolean> given = new AtomicReference<>();
@@ -13452,18 +13435,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 return (Boolean) ModUnderTest.staticCall(PLANNER, "withinReach", new Class<?>[]{rn[1].getClass()},
                         new Object[]{rn[1]});
             });
-        }
-
-        /** withinReach with the setting forced to {@code on} for the call, then put back. */
-        private static boolean withinReachWith(ClientGameTestContext ctx, boolean on) {
-            boolean was = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.call(ModUnderTest.config(AR_CONFIG),
-                    "isReplanForRange", new Class<?>[]{}, new Object[]{}));
-            setReplan(ctx, on);
-            try {
-                return withinReach(ctx);
-            } finally {
-                setReplan(ctx, was);
-            }
         }
 
         private static boolean valid(ClientGameTestContext ctx) {

@@ -551,7 +551,7 @@ public class JoinFingerprintTest implements FabricClientGameTest {
         return out;
     }
 
-    private static int readVarInt(byte[] b, int[] p) {
+    static int readVarInt(byte[] b, int[] p) {
         int value = 0;
         int shift = 0;
         while (true) {
@@ -567,7 +567,7 @@ public class JoinFingerprintTest implements FabricClientGameTest {
         }
     }
 
-    private static String readString(byte[] b, int[] p) {
+    static String readString(byte[] b, int[] p) {
         int len = readVarInt(b, p);
         String s = new String(b, p[0], len, StandardCharsets.UTF_8);
         p[0] += len;

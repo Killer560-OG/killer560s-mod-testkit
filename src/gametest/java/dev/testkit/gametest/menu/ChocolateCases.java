@@ -3,8 +3,11 @@ package dev.testkit.gametest.menu;
 import com.google.gson.JsonObject;
 
 import dev.testkit.gametest.LogTap;
+import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
+
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,6 +42,7 @@ final class ChocolateCases {
     static void register(Session s) {
         MenuSuite.test(s, "754-menu-choc-auto", ChocolateCases::auto);
         MenuSuite.test(s, "755-menu-choc-legit", ChocolateCases::legit);
+        MenuSuite.test(s, "1213-same-choc-drop", ChocolateCases::sameTick);
     }
 
     private static JsonObject slot(String item, String name, String... lore) {
@@ -124,12 +128,13 @@ final class ChocolateCases {
             c.note("server saw " + seq.size() + " click(s): " + seq + "; " + MenuKit.cadence(c));
             c.check(seq.size() >= 6, "only " + seq.size() + " click(s) in 100 ticks");
             c.check(!seq.isEmpty() && seq.get(0).equals("38/1/PICKUP"), "first click was not the Time Tower right-click on 38: " + seq);
-            c.check(seq.size() > 1 && seq.get(1).equals("5/0/PICKUP"), "second click was not the stray on slot 5: " + seq);
+            c.check(seq.size() > 1 && seq.get(1).equals("5/0/THROW"), "second click was not the stray on slot 5: " + seq);
             long towers = seq.stream().filter(x -> x.startsWith("38/")).count();
             long strays = seq.stream().filter(x -> x.startsWith("5/")).count();
-            long cookies = seq.stream().filter(x -> x.equals("13/1/PICKUP")).count();
-            long buys = seq.stream().filter(x -> x.endsWith("/2/CLONE")).count();
-            long goodBuys = seq.stream().filter(x -> x.equals("31/2/CLONE")).count();
+            long cookies = seq.stream().filter(x -> x.equals("13/0/THROW")).count();
+            long buys = seq.stream().filter(x -> x.startsWith("31/") || x.startsWith("28/") || x.startsWith("29/") || x.startsWith("30/")
+                    || x.startsWith("32/") || x.startsWith("33/") || x.startsWith("34/") || x.startsWith("41/")).count();
+            long goodBuys = seq.stream().filter(x -> x.equals("31/0/THROW")).count();
             long traps = seq.stream().filter(x -> x.startsWith("39/") || x.startsWith("42/") || x.startsWith("43/")
                     || x.startsWith("47/") || x.startsWith("48/") || x.startsWith("49/") || x.startsWith("50/")
                     || x.startsWith("51/") || x.startsWith("53/")).count();
@@ -138,12 +143,52 @@ final class ChocolateCases {
             c.check(cookies >= 3, "only " + cookies + " chocolate click(s)");
             c.check(buys >= 1 && buys == goodBuys, buys + " purchase(s), " + goodBuys + " on slot 31 (the best value)");
             c.check(traps == 0, traps + " click(s) on the Shrine or a menu button: " + seq);
+            c.check(seq.stream().skip(1).allMatch(x -> x.endsWith("/0/THROW")), "a click that was not a drop-key click: " + seq);
+            c.check(c.onClient(mc -> mc.player.containerMenu.getCarried().isEmpty()), "something is left on the cursor");
             c.check(MenuKit.maxPerTick(MenuKit.clicksPerTick(c)) <= 1, "more than one click per tick");
             int[] counts = c.onClient(mc -> (int[]) Mod.staticCall("cheatutils.ChocolateFactoryFeature", "clickCounts"));
             c.note(String.format("mod counters: chocolate %d, stray %d, tower %d, upgrade %d", counts[0], counts[1],
                     counts[2], counts[3]));
         } finally {
             MenuKit.reset(c);
+        }
+    }
+
+    /** His click lands in every client tick while the auto drop-clicks; a tick carries both and Grim stays silent. */
+    static void sameTick(Session c) throws Exception {
+        MenuKit.reset(c);
+        InventoryCases.clearInv(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Auto Chocolate Factory does not exist");
+            return;
+        }
+        SameTick st = null;
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CU, "ChocolateEnabled", true).set(CU, "CfClickCookie", true).set(CU, "CfAutoUpgrade", true)
+                    .set(CU, "CfClaimStrays", true).set(CU, "CfAutoTimeTower", true)
+                    .set(CU, "CfMinDelayMs", 100).set(CU, "CfMaxDelayMs", 150).set(CU, "CfUpgradeDelayMs", 400)
+                    .set(CF, "Enabled", false);
+            st = c.onClient(mc -> SameTick.start(SameTick.Act.SCREEN_CLICK, 1,
+                    p -> p instanceof ServerboundContainerClickPacket, 4, 5));
+            MenuKit.show(c, factory(true));
+            MenuKit.awaitScreen(c, "Chocolate Factory", 100);
+            c.ctx().waitTicks(100);
+            long drops = c.events("container.click").stream()
+                    .filter(e -> e.get("input").getAsString().equals("THROW")).count();
+            c.note(drops + " drop-key click(s); " + MenuKit.cadence(c));
+            c.check(drops >= 3, "only " + drops + " drop-key click(s)");
+            SameTick.judge(c, st, "auto chocolate factory", SameTick.Expect.SHARE);
+            st = null;
+        } finally {
+            if (st != null) {
+                SameTick done = st;
+                c.onClient(mc -> {
+                    done.close();
+                    return null;
+                });
+            }
+            MenuKit.reset(c);
+            InventoryCases.clearInv(c);
         }
     }
 
