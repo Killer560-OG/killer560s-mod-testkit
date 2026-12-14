@@ -20,14 +20,14 @@ import java.util.zip.GZIPInputStream;
 /**
  * 1213-ui-itemlist-textures: every entry of the item list (Hypixel's whole catalog as of 2026-12-13, bundled here) is
  * built with Pack Disabler ON and must not be a placeholder: no blank paper, no skinless head, no unloaded Hypixel
- * model, and the legacy damage values give their own item. NO_TEXTURE are items that exist only in Hypixel's pack.
+ * model, and the legacy damage values give their own item. NO_TEXTURE are items that exist only in Hypixel's pack, plus ones that really were paper before it.
  */
 final class ItemListTexCases {
 
     private static final String REPO = "itembrowser.SkyblockItemRepository";
 
     /** No pre-pack look, skin or vanilla form anywhere (Hypixel items resource and NEU name them paper). */
-    private static final Set<String> NO_TEXTURE = Set.of(("DIAMOND_FLESH COD_SINKER EPIC_HOOK UNCOMMON_HOOK RARE_HOOK "
+    private static final Set<String> NO_TEXTURE = Set.of(("ARCHITECT_FIRST_DRAFT DIAMOND_FLESH COD_SINKER EPIC_HOOK UNCOMMON_HOOK RARE_HOOK "
             + "BOX_OF_FISHING_BAIT_BASIC BOX_OF_FISHING_BAIT_CARROT BOX_OF_FISHING_BAIT_COMMON "
             + "BOX_OF_FISHING_BAIT_LEGENDARY BOX_OF_FISHING_BAIT_UNCOMMON BOX_OF_FISHING_BAIT_ICE "
             + "BOX_OF_FISHING_BAIT_RARE BOX_OF_FISHING_BAIT_FISH BOX_OF_FISHING_BAIT_EPIC BOX_OF_FISHING_BAIT_MYTHIC "
