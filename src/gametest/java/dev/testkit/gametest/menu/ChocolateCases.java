@@ -149,6 +149,7 @@ final class ChocolateCases {
             MenuKit.show(c, captured("29,011,728"));
             MenuKit.awaitScreen(c, "Chocolate Factory", 100);
             c.ctx().waitTicks(40);
+            c.ctx().takeScreenshot(dev.testkit.harness.Report.fileName("choc-overlay-1214"));
             List<String> lines = box(c, "stats");
             String all = String.join(" | ", lines);
             c.note("panel: " + all);
