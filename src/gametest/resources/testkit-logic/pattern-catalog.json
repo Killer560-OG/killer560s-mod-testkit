@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T03:40:18",
- "modSource": "lane-autolivid-middle-mage",
- "modGitSha": "264d2fd391e267d3686f169bd452a02069f3f864",
+ "generatedAt": "2026-12-14T03:37:43",
+ "modSource": "lane-etherwarp-default-1213",
+ "modGitSha": "5a59197075d9d344c60e81494f31161ff331bc1f",
  "modSourceDirty": false,
  "count": 1043,
  "byKind": {
