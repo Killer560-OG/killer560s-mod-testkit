@@ -175,8 +175,10 @@ public final class HxSigns {
             menu.add("on", on);
             if (a.has("confirmAgain") && a.get("confirmAgain").getAsBoolean()) {
                 // As Hypixel can: after the purchase the same Confirm page comes back (a new window), and buys again.
+                // Hypixel's order (his log 12-14): Bought line, the page again, then the units.
                 JsonObject again = deliver.deepCopy();
                 again.add("reopen", menu.deepCopy());
+                again.addProperty("giveTicks", 10);
                 JsonObject buyAgain = new JsonObject();
                 buyAgain.add("deliver", again);
                 JsonObject onAgain = new JsonObject();
@@ -200,7 +202,13 @@ public final class HxSigns {
         // his inventory over more than one tick (his "Bought 1,472x Gravel" first read 832, 2026-10-30; ahrelist-1101).
         long stacks = (n + stack - 1) / stack;
         long firstUnits = a.has("splitTicks") && stacks > 1 ? Math.min(n, ((stacks + 1) / 2) * stack) : n;
-        give(server, player, a, firstUnits, stack);
+        // "giveTicks": T - the units T server ticks after the click (the Bought line and reopen come first).
+        if (a.has("giveTicks")) {
+            laterTicks(a.get("giveTicks").getAsInt(), () -> give(server, player, a, n, stack));
+            firstUnits = n;
+        } else {
+            give(server, player, a, firstUnits, stack);
+        }
         if (firstUnits < n) {
             long rest = n - firstUnits;
             laterTicks(a.get("splitTicks").getAsInt(), () -> give(server, player, a, rest, stack));
