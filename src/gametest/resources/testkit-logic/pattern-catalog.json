@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T01:25:39",
- "modSource": "lane-autosellshop-1213",
- "modGitSha": "581c7b3943baca865a6f25be6bb00ba2b76889f9",
+ "generatedAt": "2026-12-14T01:46:53",
+ "modSource": "lane-freecam-speeds",
+ "modGitSha": "ea53eed1f29fb341e5bd713f1cac9624b3aea665",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
