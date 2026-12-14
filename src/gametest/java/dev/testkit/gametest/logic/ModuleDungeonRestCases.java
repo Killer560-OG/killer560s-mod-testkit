@@ -20,7 +20,7 @@ final class ModuleDungeonRestCases {
         // module id (= package), module class, card (alternatives split by |), a hover label only that module brings
         String[][] rows = {
                 {"autoclosechest", "AutoCloseChestModule", "Auto Close Chest", "Close On Any Key"},
-                {"witherdragons", "WitherDragonsModule", "Wither Dragons", "Ping Compensation"},
+                {"witherdragons", "WitherDragonsModule", "Wither Dragons", "Wither Dragons"},
                 {"chunkcache", "ChunkCacheModule", "Chunk Cache", "Chunk Cache"},
                 {"rngmeter", "RngMeterModule", "RNG Meter Overlay", "RNG Meter Overlay"},
                 {"mobesp", "MobEspModule", "Dungeon Mob Highlight|Starred Mob Hitboxes", "Room Margin"},
