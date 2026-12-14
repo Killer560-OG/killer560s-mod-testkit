@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T04:00:17",
- "modSource": "lane-remove-image-preview",
- "modGitSha": "6eadb269c47bdd5dcd564fa915966ef381cdaf8f",
+ "generatedAt": "2026-12-14T04:04:27",
+ "modSource": "lane-remind-menu-1213",
+ "modGitSha": "9f1dee85f5548a1275e0f1f0ce6863d62a52ca29",
  "modSourceDirty": false,
- "count": 1039,
+ "count": 1044,
  "byKind": {
   "dynamic": 12,
   "element": 63,
-  "field": 918,
+  "field": 923,
   "local": 46
  },
  "unresolved": 175,
@@ -4538,6 +4538,54 @@
    "expr": "\"^([A-Za-z0-9_]{1,16}) completed a device! \\\\(\\\\d/\\\\d\\\\)(?:\\\\s.*)?$\""
   },
   {
+   "id": "imagepreview.ImageFetcher#OG_IMAGE",
+   "cls": "imagepreview.ImageFetcher",
+   "field": "OG_IMAGE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/imagepreview/ImageFetcher.java",
+   "line": 66,
+   "regex": "(?i)<meta[^>]{0,200}?(?:property|name)\\s*=\\s*[\"'](?:og:image|og:image:url|og:image:secure_url|twitter:image)[\"'][^>]{0,200}?content\\s*=\\s*[\"']([^\"'<>]{1,2000})[\"']",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"(?i)<meta[^>]{0,200}?(?:property|name)\\\\s*=\\\\s*[\\\"'](?:og:image|og:image:url|og:image:secure_url|twitter:image)[\\\"'][^>]{0,200}?content\\\\s*=\\\\s*[\\\"']([^\\\"'<>]{1,2000})[\\\"']\""
+  },
+  {
+   "id": "imagepreview.ImageFetcher#OG_IMAGE_REV",
+   "cls": "imagepreview.ImageFetcher",
+   "field": "OG_IMAGE_REV",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/imagepreview/ImageFetcher.java",
+   "line": 68,
+   "regex": "(?i)<meta[^>]{0,200}?content\\s*=\\s*[\"']([^\"'<>]{1,2000})[\"'][^>]{0,200}?(?:property|name)\\s*=\\s*[\"'](?:og:image|og:image:url|og:image:secure_url|twitter:image)[\"']",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"(?i)<meta[^>]{0,200}?content\\\\s*=\\\\s*[\\\"']([^\\\"'<>]{1,2000})[\\\"'][^>]{0,200}?(?:property|name)\\\\s*=\\\\s*[\\\"'](?:og:image|og:image:url|og:image:secure_url|twitter:image)[\\\"']\""
+  },
+  {
+   "id": "imagepreview.ImageLinks#URL",
+   "cls": "imagepreview.ImageLinks",
+   "field": "URL",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/imagepreview/ImageLinks.java",
+   "line": 37,
+   "regex": "(?i)(?:https?://)?(?:(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.){1,10}[a-z]{2,24}|(?:\\d{1,3}\\.){3}\\d{1,3})(?::\\d{1,5})?(?:/[^\\s<>\"]{0,2000})?",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"(?i)(?:https?://)?(?:(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\\\.){1,10}[a-z]{2,24}|(?:\\\\d{1,3}\\\\.){3}\\\\d{1,3})\" + \"(?::\\\\d{1,5})?(?:/[^\\\\s<>\\\"]{0,2000})?\""
+  },
+  {
+   "id": "imagepreview.ImageLinks#IMGUR_ID",
+   "cls": "imagepreview.ImageLinks",
+   "field": "IMGUR_ID",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/imagepreview/ImageLinks.java",
+   "line": 40,
+   "regex": "[A-Za-z0-9]{5,10}",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"[A-Za-z0-9]{5,10}\""
+  },
+  {
    "id": "interop.InteropChatParser#PARTY_LINE",
    "cls": "interop.InteropChatParser",
    "field": "PARTY_LINE",
@@ -8551,11 +8599,23 @@
    "field": "TIME",
    "index": null,
    "file": "src/main/java/com/killer560/hub/qol/RemindersFeature.java",
-   "line": 29,
+   "line": 37,
    "regex": "^(?:(\\d{1,3})d)?(?:(\\d{1,3})h)?(?:(\\d{1,4})m)?(?:(\\d{1,5})s)?$",
    "flags": null,
    "kind": "field",
    "expr": "\"^(?:(\\\\d{1,3})d)?(?:(\\\\d{1,3})h)?(?:(\\\\d{1,4})m)?(?:(\\\\d{1,5})s)?$\""
+  },
+  {
+   "id": "qol.RemindersFeature#CLOCK",
+   "cls": "qol.RemindersFeature",
+   "field": "CLOCK",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/qol/RemindersFeature.java",
+   "line": 38,
+   "regex": "^(\\d{1,2})(?::(\\d{2}))?(am|pm|a|p)?$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^(\\\\d{1,2})(?::(\\\\d{2}))?(am|pm|a|p)?$\""
   },
   {
    "id": "qol.WikiLookupFeature#PET_LEVEL",
