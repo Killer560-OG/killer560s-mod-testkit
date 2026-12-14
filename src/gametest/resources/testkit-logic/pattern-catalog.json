@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T08:13:49",
- "modSource": "lane-m7card-1213",
- "modGitSha": "1d11b6ce7e02debf44d0b2e9ac33e6c3b5cef729",
+ "generatedAt": "2026-12-14T08:45:14",
+ "modSource": "lane-custom-open-command",
+ "modGitSha": "0c594cc40baf4eb1690771bf7434ae834b1d34c1",
  "modSourceDirty": false,
  "count": 1040,
  "byKind": {
