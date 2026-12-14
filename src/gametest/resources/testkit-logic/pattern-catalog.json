@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T05:48:16",
- "modSource": "lane-routes-replan-range-always",
- "modGitSha": "926683e15038c1b6763fe5f4c79168796d79bdd1",
+ "generatedAt": "2026-12-14T06:00:05",
+ "modSource": "lane-firmament-1214",
+ "modGitSha": "a0dc111a8ae2ae662bbfffd62b71f2089668d151",
  "modSourceDirty": false,
  "count": 1040,
  "byKind": {
