@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T03:20:18",
- "modSource": "lane-packdisabler-tex-1213",
- "modGitSha": "ff62fe799a158f638d9cb1f95c86f490ef4983e2",
+ "generatedAt": "2026-12-14T03:29:20",
+ "modSource": "lane-mapmini-1214",
+ "modGitSha": "a31b9b80129bc487af11c796a176217ed7400782",
  "modSourceDirty": false,
  "count": 1043,
  "byKind": {
