@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T01:17:00",
- "modSource": "lane-pingshows-1213",
- "modGitSha": "23bdd90280cfa4da8694e62547ce1be87ad4a7b6",
+ "generatedAt": "2026-12-14T01:29:00",
+ "modSource": "lane-hideplayers-clear-phase",
+ "modGitSha": "9be6acff02e6c78d56d174db74ed7e532e15f30d",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
