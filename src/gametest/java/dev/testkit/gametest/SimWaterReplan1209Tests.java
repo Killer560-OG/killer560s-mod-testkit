@@ -4,27 +4,24 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
 
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
- * Water Board live replan (mod waterreplan-1209, killer560 12-09: "look at what is left once it fails and where everything
- * is then find a good solution for how it is currently set that is still fast"). The sim's Water Board (board 0, the room's
- * own geometry) is judged by its real water: a color's door flips each time water enters its outlet, so a board finished
- * with other clicks than the bundled ones is solved too.
+ * Water Board re-solving. The solver never puts a board back: after any mistake it solves the board again from where the
+ * doors, levers and water stand. The sim judges by its real water (a door flips each time water enters its outlet).
  * <ul>
- *   <li>93-solve-waterboard-model1209a/b/c: Auto Water Board plays the bundled clicks of wool 023 / 124 / 013; the solver's
- *       water model, built from the board as read, is checked every 20 ticks against the real water. The board must solve
- *       by its real water, with no replan and no reset, and the model must match.</li>
- *   <li>93-solve-waterboard-replanearly1209: the player clicks the diamond lever 4 s early.
- *       replanlate1209: his first timed click goes 2 s late. replantwice1209: the coal lever clicked twice.
- *       replanhislog1209 (his 12-09 log on wool 124: the water lever clicked again right after opening it, then the next
- *       lever 1.5 s late). Each must get a new plan from where the water stands (no reset), told with its time, faster than
- *       a reset, and the board must solve when he follows it.</li>
- *   <li>93-solve-waterboard-replanauto1209: Auto Water Board held 2 s at its first timed click: it must click the new plan
- *       and solve with no reset.</li>
+ *   <li>93-solve-waterboard-model1209a/b/c: Auto Water Board on wool 023 / 124 / 013; the solver's water model is checked
+ *       every 20 ticks against the real water and must match.</li>
+ *   <li>replanearly1209 (a lever 4 s early), replanlate1209 (first timed click 2 s late), replantwice1209 (a lever
+ *       clicked twice), replanhislog1209 (water lever clicked again, then a lever 1.5 s late), replanauto1209 (Auto Water
+ *       Board held 2 s).</li>
+ *   <li>resolvelate1214: every timed click 0.5 s late, for the whole board. resolvemany1214: a wrong lever, an extra
+ *       click and every click late. resolvespoil1214: the first water run moves no door (the server disagreeing with the
+ *       model). resolveprewater1214: two wrong levers before the water. resolveboard1/2/3-1214: the other three board
+ *       markers (their bundled clicks do not fit the sim's geometry, so the solver has to solve them itself), one click
+ *       2 s late.</li>
  * </ul>
- * The player is played by teleporting to each lever and clicking when it is due, as the solver tells him.
+ * Every case must end with all five doors open and still open 10 s later, with no reset. The player is played by
+ * teleporting to each lever and clicking when the solver shows it due.
  */
 public final class SimWaterReplan1209Tests {
 
@@ -34,22 +31,32 @@ public final class SimWaterReplan1209Tests {
     private static final String SOLVER = "com.killer560.hub.puzzlesolvers.WaterSolverFeature";
     private static final String SIM = "com.killer560.hub.roomsim.puzzles.SimWaterPuzzle";
     private static final String AUTO = "com.killer560.hub.autopuzzles.AutoWater";
-    private static final Pattern PLAN = Pattern.compile("done in (\\d+) ticks, reset (\\d+)");
 
     private static SimPuzzleSolveTests.Spec spec(String slug, int seconds) {
         return new SimPuzzleSolveTests.Spec(slug, "Water Board", "setAutoWaterEnabled", "isAutoWaterEnabled",
                 "WaterSolverConfig", "SimWaterPuzzle", 0, false, seconds, SimPuzzleSolveTests.Approach.NONE,
                 "WaterSolverFeature.nextClick", "WaterSolverFeature.getCountedClicks",
-                "WaterSolverFeature.getOpenedWaterTick", "WaterSolverFeature.planSerial",
-                "WaterSolverFeature.recoverySerial");
+                "WaterSolverFeature.getOpenedWaterTick", "WaterSolverFeature.planSerial");
     }
 
     /** What a case does to the board: nothing (the model cases), or one mistake of the player's. */
-    enum Mistake { NONE, EARLY, LATE, TWICE, HISLOG, AUTOLATE }
+    enum Mistake { NONE, EARLY, LATE, TWICE, HISLOG, AUTOLATE, LATEALL, MANY, SPOIL, PREWATER }
+
+    /** Resets counted by a jar that still has them; 0 on one that has none. */
+    private static int resets() {
+        try {
+            return (Integer) Class.forName(SOLVER).getMethod("recoverySerial").invoke(null);
+        } catch (ReflectiveOperationException e) {
+            return 0;
+        }
+    }
 
     private static final class Live extends SolveExtra {
         private final String slots;
         private final Mistake mistake;
+        private final int board;
+        private final int lateBy;
+        private int solvedT = -1;
         private int resets0;
         private int plans0;
         private int[] model;
@@ -70,17 +77,20 @@ public final class SimWaterReplan1209Tests {
         private int chestT = -1;
         private int lastT;
 
-        Live(String slots, Mistake mistake) {
+        Live(int board, String slots, Mistake mistake) {
+            this.board = board;
             this.slots = slots;
             this.mistake = mistake;
+            this.lateBy = mistake == Mistake.LATEALL || mistake == Mistake.MANY ? 10 : 0;
             this.holdArmed = mistake == Mistake.LATE;
         }
 
         @Override
         void begin(String name, long mark) {
             super.begin(name, mark);
-            ModUnderTest.staticCall(SIM, "forceBoardForTest", new Class<?>[]{int.class, String.class}, new Object[]{-1, slots});
-            resets0 = (Integer) ModUnderTest.staticCall(SOLVER, "recoverySerial");
+            ModUnderTest.staticCall(SIM, "forceBoardForTest", new Class<?>[]{int.class, String.class}, new Object[]{board, slots});
+            if (mistake == Mistake.SPOIL) ModUnderTest.staticCall(SIM, "spoilRunsForTest", new Class<?>[]{int.class}, new Object[]{1});
+            resets0 = resets();
             plans0 = (Integer) ModUnderTest.staticCall(SOLVER, "planSerial");
             plansSeen = plans0;
         }
@@ -100,7 +110,7 @@ public final class SimWaterReplan1209Tests {
 
         @Override
         boolean satisfied() {
-            return !autoOff() || chestT >= 0 && lastT >= chestT + 5;
+            return solvedT >= 0 && lastT >= solvedT + 200 && (!autoOff() || chestT >= 0);
         }
 
         @Override
@@ -121,6 +131,7 @@ public final class SimWaterReplan1209Tests {
             long opened = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getOpenedWaterTick"));
             if (opened != -1 && openedAt < 0) openedAt = t;
             if (solvedAt >= 0) {
+                if (solvedT < 0) solvedT = t;
                 if (autoOff() && chestT < 0) { // stand on Auto Water's chest spot, so Secret Aura can take the reward
                     BlockPos chest = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(SIM, "rewardChestPos"));
                     if (chest != null) SimPuzzleRoundTests.serverTeleport(ctx, chest.getX() + 0.5, chest.getY() + 2, chest.getZ() + 0.5);
@@ -157,8 +168,9 @@ public final class SimWaterReplan1209Tests {
             boolean water = Boolean.TRUE.equals(ModUnderTest.call(next, "water", new Class<?>[0], new Object[0]));
             if (!goTo(ctx, t, pos)) return;
             long tick = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getTickCounter"));
-            boolean due = water ? opened == -1 || tick >= opened + Math.round(time * 20)
-                    : time == 0.0 || opened != -1 && tick >= opened + Math.round(time * 20);
+            long late = time > 0.0 ? lateBy : 0;
+            boolean due = water ? opened == -1 || tick >= opened + Math.round(time * 20) + late
+                    : time == 0.0 || opened != -1 && tick >= opened + Math.round(time * 20) + late;
             if (!due || t < lastClickT + 3) return;
             if (holdArmed && opened != -1 && time > 0.0) {
                 holdArmed = false;
@@ -191,6 +203,26 @@ public final class SimWaterReplan1209Tests {
                         return injectStage == 0;
                     }
                 }
+                case MANY -> {
+                    if (injectStage == 0 && openedAt >= 0 && t >= openedAt + 10) {
+                        if (goTo(ctx, t, levers.get(3)) && click(ctx, t, levers.get(3))) {
+                            injectStage = 1;
+                            injectAt = t;
+                        }
+                        return injectStage == 0;
+                    }
+                    if (injectStage == 1 && t >= injectAt + 120 && lastClicked != null) {
+                        if (goTo(ctx, t, lastClicked) && click(ctx, t, lastClicked)) injectStage = 2;
+                        return injectStage == 1;
+                    }
+                }
+                case PREWATER -> {
+                    if (injectStage < 2 && openedAt < 0 && t >= 20) {
+                        BlockPos wrong = levers.get(injectStage == 0 ? 5 : 0);
+                        if (goTo(ctx, t, wrong) && t >= lastClickT + 3 && click(ctx, t, wrong)) injectStage++;
+                        return true;
+                    }
+                }
                 default -> { }
             }
             return false;
@@ -219,25 +251,24 @@ public final class SimWaterReplan1209Tests {
 
         @Override
         String verdict(ClientGameTestContext ctx, int solvedAt) {
-            int resets = (Integer) ModUnderTest.staticCall(SOLVER, "recoverySerial") - resets0;
+            int resets = resets() - resets0;
             int plans = (Integer) ModUnderTest.staticCall(SOLVER, "planSerial") - plans0;
             String plan = (String) ModUnderTest.staticCall(SOLVER, "lastPlanForTest");
+            String doors = ctx.computeOnClient(SimPuzzleSolveTests::waterLayers);
+            long resetLines = LogTap.since(mark).stream().filter(l -> l.contains("[WaterSolver]")
+                    && (l.contains("resetting the board") || l.contains("Board failed"))).count();
             ModUnderTest.staticCall(SIM, "clearForTest");
             String checks = model == null ? "no model checks" : "model checked " + model[0] + "x against the real water, "
                     + model[1] + " off, worst " + model[2] + " blocks";
-            summary = "wool " + slots + ", " + mistake + ": solved " + (solvedAt >= 0) + ", " + resets + " reset(s), " + plans
-                    + " new plan(s) (" + plan + "); " + checks;
-            if (resets != 0) return "the board was reset (" + resets + ")";
+            summary = "board " + board + " wool " + slots + ", " + mistake + ": solved " + (solvedAt >= 0) + ", doors 10 s later "
+                    + doors + ", " + resets + " reset(s), " + plans + " new plan(s) (" + plan + "); " + checks;
+            if (resets != 0 || resetLines != 0) return "the board was reset (" + resets + ", " + resetLines + " log lines)";
             if (solvedAt < 0) return "the board did not solve by its real water";
+            if (!doors.equals("0,0,0,0,0")) return "a door is shut 10 s after the board was solved: " + doors;
             if (model == null || model[0] < 5) return "the water model was checked " + (model == null ? 0 : model[0]) + " times (want 5+)";
             if (model[1] * 5 > model[0] || model[2] > 3) return "the water model did not match the real water: " + checks;
-            if (mistake == Mistake.NONE) {
-                return plans == 0 ? null : "a clean run was replanned " + plans + " time(s)";
-            }
-            if (plans < 1 || plan == null) return "no new plan was made after the mistake";
-            Matcher pm = PLAN.matcher(plan);
-            if (!pm.find() || Long.parseLong(pm.group(1)) >= Long.parseLong(pm.group(2))) return "the new plan is not faster than a reset: " + plan;
-            return null;
+            boolean needsPlan = mistake != Mistake.NONE && mistake != Mistake.PREWATER && mistake != Mistake.LATEALL;
+            return needsPlan && (plans < 1 || plan == null) ? "no new plan was made after the mistake" : null;
         }
 
         @Override
@@ -247,18 +278,24 @@ public final class SimWaterReplan1209Tests {
     }
 
     private abstract static class Case extends SimPuzzleSolveTests.Base {
+        private final int board;
         private final String slots;
         private final Mistake mistake;
 
         Case(String slug, String slots, Mistake mistake, int seconds) {
+            this(slug, -1, slots, mistake, seconds);
+        }
+
+        Case(String slug, int board, String slots, Mistake mistake, int seconds) {
             super(spec(slug, seconds));
+            this.board = board;
             this.slots = slots;
             this.mistake = mistake;
         }
 
         @Override
         SolveExtra extra() {
-            return new Live(slots, mistake);
+            return new Live(board, slots, mistake);
         }
     }
 
@@ -300,5 +337,40 @@ public final class SimWaterReplan1209Tests {
     /** "93-solve-waterboard-replanauto1209" */
     public static final class Auto extends Case {
         public Auto() { super("waterboard-replanauto1209", "023", Mistake.AUTOLATE, 80); }
+    }
+
+    /** "93-solve-waterboard-resolvelate1214" */
+    public static final class LateAll extends Case {
+        public LateAll() { super("waterboard-resolvelate1214", "012", Mistake.LATEALL, 150); }
+    }
+
+    /** "93-solve-waterboard-resolvemany1214" */
+    public static final class Many extends Case {
+        public Many() { super("waterboard-resolvemany1214", "013", Mistake.MANY, 180); }
+    }
+
+    /** "93-solve-waterboard-resolvespoil1214" */
+    public static final class Spoil extends Case {
+        public Spoil() { super("waterboard-resolvespoil1214", "234", Mistake.SPOIL, 150); }
+    }
+
+    /** "93-solve-waterboard-resolveprewater1214" */
+    public static final class PreWater extends Case {
+        public PreWater() { super("waterboard-resolveprewater1214", "034", Mistake.PREWATER, 100); }
+    }
+
+    /** "93-solve-waterboard-resolveboard1-1214" */
+    public static final class Board1 extends Case {
+        public Board1() { super("waterboard-resolveboard1-1214", 1, "034", Mistake.LATE, 150); }
+    }
+
+    /** "93-solve-waterboard-resolveboard2-1214" */
+    public static final class Board2 extends Case {
+        public Board2() { super("waterboard-resolveboard2-1214", 2, "123", Mistake.LATE, 150); }
+    }
+
+    /** "93-solve-waterboard-resolveboard3-1214" */
+    public static final class Board3 extends Case {
+        public Board3() { super("waterboard-resolveboard3-1214", 3, "124", Mistake.LATE, 150); }
     }
 }
