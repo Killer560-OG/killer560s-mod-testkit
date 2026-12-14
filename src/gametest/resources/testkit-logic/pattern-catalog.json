@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T03:37:10",
- "modSource": "lane-remind-menu-1213",
- "modGitSha": "f89d3218d5c65691aac93dbe86fd261d8fb9b273",
+ "generatedAt": "2026-12-14T03:37:43",
+ "modSource": "lane-etherwarp-default-1213",
+ "modGitSha": "5a59197075d9d344c60e81494f31161ff331bc1f",
  "modSourceDirty": false,
- "count": 1044,
+ "count": 1043,
  "byKind": {
   "dynamic": 12,
   "element": 63,
-  "field": 923,
+  "field": 922,
   "local": 46
  },
  "unresolved": 175,
@@ -8599,23 +8599,11 @@
    "field": "TIME",
    "index": null,
    "file": "src/main/java/com/killer560/hub/qol/RemindersFeature.java",
-   "line": 37,
+   "line": 29,
    "regex": "^(?:(\\d{1,3})d)?(?:(\\d{1,3})h)?(?:(\\d{1,4})m)?(?:(\\d{1,5})s)?$",
    "flags": null,
    "kind": "field",
    "expr": "\"^(?:(\\\\d{1,3})d)?(?:(\\\\d{1,3})h)?(?:(\\\\d{1,4})m)?(?:(\\\\d{1,5})s)?$\""
-  },
-  {
-   "id": "qol.RemindersFeature#CLOCK",
-   "cls": "qol.RemindersFeature",
-   "field": "CLOCK",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/qol/RemindersFeature.java",
-   "line": 38,
-   "regex": "^(\\d{1,2})(?::(\\d{2}))?(am|pm|a|p)?$",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"^(\\\\d{1,2})(?::(\\\\d{2}))?(am|pm|a|p)?$\""
   },
   {
    "id": "qol.WikiLookupFeature#PET_LEVEL",
