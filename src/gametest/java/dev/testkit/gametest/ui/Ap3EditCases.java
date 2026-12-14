@@ -6,7 +6,6 @@ import com.google.gson.JsonParser;
 import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.mod.Mod;
 
-import com.mojang.blaze3d.platform.Window;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -483,19 +482,7 @@ final class Ap3EditCases {
     }
 
     private static void click(UiCase c, Screen s, AbstractWidget w) {
-        c.check(w != null, "no such control on the AP3 editor");
-        double[] a = c.onClient(mc -> {
-            float f = ((Number) Mod.staticCall("hud.AutoScale", "appliedFactor", s)).floatValue();
-            Window win = mc.getWindow();
-            double sx = w.getX() + w.getWidth() / 2.0;
-            double sy = w.getY() + w.getHeight() / 2.0;
-            return new double[]{sx * f * win.getScreenWidth() / (double) win.getGuiScaledWidth(),
-                    sy * f * win.getScreenHeight() / (double) win.getGuiScaledHeight()};
-        });
-        c.ctx().getInput().setCursorPos(a[0], a[1]);
-        c.ticks(2);
-        c.ctx().getInput().pressMouse(dev.testkit.compat.McKeys.mouse(0));
-        c.ticks(3);
+        c.clickWidget(s, w);
     }
 
     private static String box(AbstractWidget w) {

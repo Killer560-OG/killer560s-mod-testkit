@@ -321,12 +321,9 @@ final class HxModChatPartyCases {
                 if (rows.isEmpty() || !rows.get(0).startsWith("Party Commands: ")) {
                     problems.add("first row is not the general toggle: " + (rows.isEmpty() ? "none" : rows.get(0)));
                 }
-                if (rows.size() < 2 || !rows.get(1).equals("Reply Delay: 200 ms")) {
-                    problems.add("second row is not 'Reply Delay: 200 ms': " + (rows.size() < 2 ? "none" : rows.get(1)));
-                }
-                int want = 2 + channels.length + commands.length;
+                int want = 1 + channels.length + commands.length;
                 if (rows.size() != want) {
-                    problems.add(rows.size() + " rows, want " + want + " (toggle, delay, " + channels.length + " chats, "
+                    problems.add(rows.size() + " rows, want " + want + " (toggle, " + channels.length + " chats, "
                             + commands.length + " commands)");
                 }
                 for (Object ch : channels) {
@@ -346,7 +343,7 @@ final class HxModChatPartyCases {
                         problems.add("no command row for " + label);
                     }
                 }
-                for (String gone : List.of("destructive", "confirm", "racism", "joke", "info commands", "party management")) {
+                for (String gone : List.of("reply delay", "destructive", "confirm", "racism", "joke", "info commands", "party management")) {
                     for (String r : rows) {
                         if (r.toLowerCase(Locale.ROOT).contains(gone)) {
                             problems.add("removed row still there: " + r);
