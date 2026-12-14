@@ -47,6 +47,11 @@ final class HxRemindMenu1213Cases {
         return c.onClient(mc -> new ArrayList<>((List<Object>) Mod.call(Mod.cfg(REM), "reminders")));
     }
 
+    @SuppressWarnings("unchecked")
+    private static List<Object> past(Session c) {
+        return c.onClient(mc -> new ArrayList<>((List<Object>) Mod.call(Mod.cfg(REM), "past")));
+    }
+
     private static String text(Session c, int i) {
         return (String) Mod.call(list(c).get(i), "text");
     }
@@ -155,6 +160,14 @@ final class HxRemindMenu1213Cases {
         }
 
         Path file = c.onClient(mc -> (Path) Mod.field(REM, "LIST_PATH"));
+        // Pictures at the owner's window size and GUI scale.
+        int[] window = c.onClient(mc -> new int[]{mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight(),
+                mc.options.guiScale().get()});
+        c.ctx().getInput().resizeWindow(2000, 1126);
+        c.ctx().runOnClient(mc -> {
+            mc.options.guiScale().set(3);
+            mc.resizeGui();
+        });
         try (Settings set = new Settings(c).with(REM, "Enabled", true).with(REM, "Title", false).with(REM, "Sound", false)) {
             // Words typed after /remind only fill the form.
             chat(c, "/remind 30m check the forge");
@@ -185,7 +198,7 @@ final class HxRemindMenu1213Cases {
             c.check(list(c).size() == 2, "Enter added nothing: " + list(c));
 
             // At mode with a 12-hour clock time.
-            click(c, "When: In", 0);
+            click(c, "At", 0);
             long target = System.currentTimeMillis() + 5 * 60_000L;
             String clock = DateTimeFormatter.ofPattern("h:mm a", Locale.US).format(Instant.ofEpochMilli(target).atZone(ZoneId.systemDefault()));
             fill(c, "clock one", clock);
@@ -245,12 +258,51 @@ final class HxRemindMenu1213Cases {
                 after.add(text(c, i));
             }
             c.check(after.equals(List.of("edited", "keep me")), "Save after a fire changed the wrong reminder: " + after);
+
+            // The one that went off is under Past, and survives a reload.
+            c.ctx().runOnClient(mc -> Mod.staticCall(REM, "load"));
+            c.check(past(c).size() == 1 && "fires first".equals(Mod.call(past(c).get(0), "text"))
+                    && "4s".equals(Mod.call(past(c).get(0), "when")), "Past lacks it after a reload: " + past(c));
+            click(c, "Past", 0);
+            shot(c, "past");
+            // Restart: the same 4s from now, off the Past list, and it goes off again.
+            click(c, "Restart", 0);
+            c.check(past(c).isEmpty() && list(c).size() == 3 && "fires first".equals(text(c, 0)), "Restart: " + list(c));
+            long again = due(c, 0) - System.currentTimeMillis();
+            c.check(again > 0 && again <= 4000, "Restart is due in " + again + " ms");
+            c.waitUntil("it going off again", mc -> (Integer) Mod.staticCall(REM_F, "fired") == f0 + 2, 200);
+            c.ctx().waitTicks(3);
+            // Edit, then start.
+            click(c, "Edit", 0);
+            c.check("4s".equals(box(c, "Time").getValue()), "Edit did not fill the old time");
+            fill(c, "changed and restarted", "50m");
+            click(c, "Start", 0);
+            c.check(past(c).isEmpty() && list(c).size() == 3 && "changed and restarted".equals(text(c, 1)),
+                    "edit and restart: " + list(c));
+            // Clear Past.
+            c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "put", null, "1s", false, "gone soon"));
+            c.waitUntil("another going off", mc -> (Integer) Mod.staticCall(REM_F, "fired") == f0 + 3, 100);
+            c.ctx().waitTicks(3);
+            click(c, "Clear Past", 0);
+            c.check(past(c).isEmpty(), "Clear Past left " + past(c));
+            // No limit: far more than the old 20, and more than 7 days out.
+            c.ctx().runOnClient(mc -> {
+                for (int i = 0; i < 150; i++) {
+                    c.check(Mod.staticCall(REM_F, "put", null, "30d", false, "bulk " + i) == null, "refused number " + i);
+                }
+            });
+            click(c, "Active", 0);
+            c.check(list(c).size() == 153, "150 more reminders: " + list(c).size());
+            shot(c, "many");
             c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
         } finally {
             c.ctx().runOnClient(mc -> {
                 McCompat.setScreen(mc, null);
                 Mod.staticCall(REM_F, "clear");
+                Mod.staticCall(REM_F, "clearPast");
+                mc.options.guiScale().set(window[2]);
             });
+            c.ctx().getInput().resizeWindow(window[0], window[1]);
         }
     }
 
@@ -269,38 +321,32 @@ final class HxRemindMenu1213Cases {
         sidebar(c, "template", "hub");
         c.hx().tab(List.of("Area: Hub", "Profile: Test", ""), null, null);
         c.waitUntil("on SkyBlock", mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isOnSkyblock"), 200);
-        try (Settings set = new Settings(c).with(REM, "Enabled", true).with(REM, "Hud", true)
-                .with(REM, "HudShows", c.onClient(mc -> Mod.enumValue(REM + "$HudShows", "ALL")))) {
+        try (Settings set = new Settings(c).with(REM, "Enabled", true).with(REM, "Hud", true)) {
             c.ctx().runOnClient(mc -> {
                 Mod.staticCall(REM_F, "put", null, "10m", false, "picked one");
                 Mod.staticCall(REM_F, "put", null, "1h", false, "not picked");
             });
+            // Only reminders whose own HUD button is on show.
+            c.ctx().waitTicks(30);
+            c.check(hudLines(c).isEmpty(), "unmarked reminders show: " + hudLines(c));
             Object picked = list(c).get(0);
             c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "toggleHud", picked));
-            c.waitUntil("All lists both", mc -> {
+            c.waitUntil("only the marked one", mc -> {
                 List<String> l = hudLines(c);
-                return l.size() == 3 && l.get(1).startsWith("picked one  ") && l.get(2).startsWith("not picked  ");
+                return l.size() == 2 && l.get(1).startsWith("picked one  ");
             }, 100);
             String first = hudLines(c).get(1);
             c.waitUntil("the time left ticking", mc -> !hudLines(c).get(1).equals(first), 60);
-            shot(c, "all");
+            shot(c, "marked");
 
-            c.ctx().runOnClient(mc -> Mod.call(Mod.cfg(REM), "setHudShows", Mod.enumValue(REM + "$HudShows", "SELECTED")));
-            c.waitUntil("Selected lists only the picked one", mc -> {
-                List<String> l = hudLines(c);
-                return l.size() == 2 && l.get(1).startsWith("picked one  ");
-            }, 60);
-            shot(c, "selected");
-
-            // Saved and reloaded: the mode and the mark stay.
+            // Saved and reloaded: the mark stays.
             c.ctx().runOnClient(mc -> {
                 Mod.call(Mod.cfg(REM), "save");
                 Mod.staticCall(REM, "load");
             });
-            c.check("SELECTED".equals(c.onClient(mc -> ((Enum<?>) Mod.call(Mod.cfg(REM), "getHudShows")).name())),
-                    "HUD Shows was not kept");
+            c.check(hudFlag(c, 0), "the HUD mark was not kept");
 
-            // Nothing selected: hidden.
+            // Unmarked: hidden.
             Object top = list(c).get(0);
             c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "toggleHud", top));
             c.waitUntil("hidden with nothing to show", mc -> hudLines(c).isEmpty(), 60);
