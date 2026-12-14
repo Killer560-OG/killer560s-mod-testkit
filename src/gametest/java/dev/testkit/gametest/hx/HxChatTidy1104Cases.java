@@ -32,6 +32,7 @@ final class HxChatTidy1104Cases {
         s.test("1104-chattidy-looted", HxChatTidy1104Cases::looted);
         s.register20(r -> r.test("1104-chattidy-treasure", HxChatTidy1104Cases::treasure));
         s.test("1209-chattidy-unknowncmd", HxChatTidy1104Cases::unknownCommand);
+        s.test("1213-chattidy-killcombo", HxChatTidy1104Cases::killCombo);
     }
 
     @SuppressWarnings("unchecked")
@@ -182,6 +183,42 @@ final class HxChatTidy1104Cases {
             long h0 = hiddenCount(c);
             say(c, "§c" + line);
             c.check(hiddenCount(c) == h0 && shown(c, line), "OFF: the line was hidden: " + lines(c));
+        });
+    }
+
+    /** Every Grandma Wolf line shape from his logs (\uE01A is the game's Magic Find glyph). */
+    private static void killCombo(Session c) {
+        hub(c);
+        skyblock(c);
+        List<String> real = List.of("+5 Kill Combo +3% \uE01A Magic Find", "+10 Kill Combo +10 coins per kill",
+                "+20 Kill Combo +15\u262F Combat Wisdom", "+50 Kill Combo",
+                "Your Kill Combo has expired! You reached a 37 Kill Combo!");
+        Object cfg = c.onClient(mc -> Mod.cfg(CFG));
+        c.check(!c.onClient(mc -> (Boolean) Mod.call(cfg, "getHideKillComboRaw")), "the switch is not off by default");
+        withSwitch(c, "HideKillCombo", true, () -> {
+            for (String line : real) {
+                long h0 = hiddenCount(c);
+                say(c, "§a" + line);
+                c.check(hiddenCount(c) - h0 == 1 && !shown(c, line), "ON: not hidden: " + line + " in " + lines(c));
+                say(c, "§7[VIP] Bob§f: " + line);
+                c.check(shown(c, "[VIP] Bob: " + line), "ON: a player's copy was hidden: " + lines(c));
+            }
+            c.ctx().runOnClient(mc -> Mod.call(cfg, "save"));
+            String saved = c.onClient(mc -> {
+                try {
+                    return java.nio.file.Files.readString((java.nio.file.Path) Mod.staticCall("util.ModPaths", "config",
+                            "killer560smod-chattidy.json"));
+                } catch (java.io.IOException e) {
+                    return e.toString();
+                }
+            });
+            c.check(saved.replace(" ", "").contains("\"hideKillCombo\":true"), "the switch was not saved: " + saved);
+        });
+        c.ctx().runOnClient(mc -> Mod.call(cfg, "save"));
+        withSwitch(c, "HideKillCombo", false, () -> {
+            long h0 = hiddenCount(c);
+            say(c, "§a" + real.get(0));
+            c.check(hiddenCount(c) == h0 && shown(c, real.get(0)), "OFF: the line was hidden: " + lines(c));
         });
     }
 

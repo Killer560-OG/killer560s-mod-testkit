@@ -120,7 +120,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-07 menu layout report ({@link MenuLayoutCases}): structure, cheat order, tooltips, screenshots.
      *  Own block for merges. */
     static final String[] MENU_LAYOUT_CASES = {"511-ui-menu-layout", "512-ui-menu-cheat-order", "513-ui-menu-tooltips",
-            "514-ui-menu-shots", "1209-ui-tooltips-all"};
+            "514-ui-menu-shots", "1209-ui-tooltips-all", "1213-ui-hover-every-control"};
     /** Map Extra Info in two rows with M/P/B (mod map-info-bat, {@link MapInfoBatCases}). Own block for merges. */
     static final String[] MAPINFO_CASES = {"524-ui-map-info-rows"};
     /** killer560's 2026-10-08 chat batch, the menu half ({@link ChatBatchUiCases}; the chat half is
@@ -243,7 +243,8 @@ public class UiSuite implements FabricClientGameTest {
     static final String[] CHROMA_WAVE_CASES = {"971-ui-chroma-enchant-waterfall", "972-ui-chroma-scoreboard-border",
             "973-ui-chroma-crosshair"};
     /** Every Turbo-Crop VII tiers as Perfect chroma (mod turbo-chroma, {@link ChromaWaveCases#turboCrops}). Own block. */
-    static final String[] TURBO_CHROMA_CASES = {"974-ui-chroma-turbo-crops", "1204-ui-enchant-hyperion-lore"};
+    static final String[] TURBO_CHROMA_CASES = {"974-ui-chroma-turbo-crops", "1204-ui-enchant-hyperion-lore",
+            "1213-ui-enchant-chat-show"};
     /** Item Protect's star on locked player heads (mod lockstar-heads, {@link LockStarHeadCases}). Own block. */
     static final String[] LOCKSTAR_HEAD_CASES = {"961-ui-lockstar-heads"};
     /** killer560's 2026-10-13 doc list, misc items ({@link DocMiscCases}). Own block for merges. */
@@ -679,6 +680,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "513-ui-menu-tooltips", c -> MenuLayoutCases.tooltips(c, deny));
                     UiCase.run(ctx, "514-ui-menu-shots", MenuLayoutCases::screenshots);
                     UiCase.run(ctx, "1209-ui-tooltips-all", c -> MenuLayoutCases.tooltipsAll(c, deny));
+                    UiCase.run(ctx, "1213-ui-hover-every-control", c -> HoverEveryControlCases.run(c, deny));
                     // ---- map info rows (524) ----
                     UiCase.run(ctx, "524-ui-map-info-rows", MapInfoBatCases::rows);
                     // ---- chat batch (565, 569) ----
@@ -1019,6 +1021,7 @@ public class UiSuite implements FabricClientGameTest {
                     // ---- every Turbo-Crop VII is Perfect chroma (974) ----
                     UiCase.run(ctx, "974-ui-chroma-turbo-crops", ChromaWaveCases::turboCrops);
                     UiCase.run(ctx, "1204-ui-enchant-hyperion-lore", ChromaWaveCases::hyperionLore);
+                    UiCase.run(ctx, "1213-ui-enchant-chat-show", ChatShowEnch1213Cases::chatShow);
                     // ---- screen sweep, part C (975-976) ----
                     UiCase.run(ctx, "975-ui-screen-sweep-c-themes", ScreenThemeCases::sweep);
                     UiCase.run(ctx, "976-ui-screen-own-theme", ScreenThemeCases::ownTheme);
