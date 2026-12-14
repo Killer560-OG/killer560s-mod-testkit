@@ -450,6 +450,7 @@ final class ProfitAccountCases {
             runOn(c, mc -> account(B_NAME, B_ID));
             long expOther = c.onClient(mc -> shownSessions());
             runOn(c, mc -> account(null, null));
+            runOn(c, mc -> Mod.staticCall("shared.SharedWriter", "drain", 10_000L));
             String written = Files.readString(epath, StandardCharsets.UTF_8);
             c.note("Experiments old pot: this account " + expMine + " sessions, another account " + expOther
                     + "; file now names the account: " + written.contains(myId));
