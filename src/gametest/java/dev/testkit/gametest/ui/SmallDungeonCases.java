@@ -245,7 +245,8 @@ final class SmallDungeonCases {
             Screen tab = DungeonB2Cases.openTab(c, "Thorn (F4)");
             List<String> rows = DungeonB2Cases.labels(c, tab);
             c.check(rows.stream().noneMatch(l -> l.startsWith("Remove Last Stun Spot")), "the old button is still there: " + rows);
-            c.clickWidget(tab, button(c, tab, "Remove Stun Spots: 3 saved", 0));
+            double[] open = DungeonB2Cases.widget(c, tab, "Remove Stun Spots: 3 saved", false);
+            DungeonB2Cases.realClick(c, tab, open[0] + open[2] / 2, open[1] + open[3] / 2, 0);
             Screen menu = c.onClient(mc -> McCompat.screen(mc));
             c.check(menu.getClass().getSimpleName().equals("StunSpotListScreen"), "opened " + menu.getClass().getName());
             // The middle spot's Remove.
@@ -273,7 +274,7 @@ final class SmallDungeonCases {
     }
 
     private static AbstractWidget button(UiCase c, Screen s, String label, int nth) {
-        AbstractWidget found = c.onClient(mc -> (s.getClass().getSimpleName().equals("ModScreen") ? MenuACases.paneRows(s) : s.children()).stream()
+        AbstractWidget found = c.onClient(mc -> s.children().stream()
                 .filter(w -> w instanceof AbstractWidget a && ModScreenDriver.label(a).equals(label))
                 .map(AbstractWidget.class::cast).skip(nth).findFirst().orElse(null));
         c.check(found != null, "no button '" + label + "' #" + nth);
