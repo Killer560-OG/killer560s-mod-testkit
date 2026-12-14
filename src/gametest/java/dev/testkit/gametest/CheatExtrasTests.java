@@ -563,7 +563,7 @@ public class CheatExtrasTests implements FabricClientGameTest {
                 for (String what : new String[]{"swap", "screen", "use", "key"}) {
                     startEvents(ctx);
                     ctx.getInput().pressKey(o -> o.keyAttack);
-                    ctx.waitTicks(what.equals("use") ? 7 : 3);
+                    ctx.waitTicks(what.equals("use") ? 6 : 3); // sneak comes up 6 ticks after the warp
                     switch (what) {
                         case "swap" -> ctx.getInput().pressKey(o -> o.keyHotbarSlots[1]);
                         case "screen" -> ctx.getInput().pressKey(o -> o.keyInventory);
