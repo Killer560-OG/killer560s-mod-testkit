@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T03:30:28",
- "modSource": "lane-etherwarp-default-1213",
- "modGitSha": "abdadad87c0d421d32af826e2c4499360ec936d7",
+ "generatedAt": "2026-12-14T03:29:20",
+ "modSource": "lane-mapmini-1214",
+ "modGitSha": "a31b9b80129bc487af11c796a176217ed7400782",
  "modSourceDirty": false,
  "count": 1043,
  "byKind": {
