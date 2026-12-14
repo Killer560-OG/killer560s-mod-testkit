@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T11:54:16",
- "modSource": "lane-blazebottom-1214",
- "modGitSha": "59060c226f846c78f91d81d6e0d7f3c63ce93555",
+ "generatedAt": "2026-12-14T12:02:08",
+ "modSource": "lane-delete-item-compare",
+ "modGitSha": "31dcf8692391c3211de4377e33c8689228e9eaa4",
  "modSourceDirty": false,
- "count": 1045,
+ "count": 1044,
  "byKind": {
   "dynamic": 12,
   "element": 63,
-  "field": 923,
+  "field": 922,
   "local": 47
  },
  "unresolved": 175,
@@ -4776,18 +4776,6 @@
    "flags": null,
    "kind": "field",
    "expr": "\"%%([a-z_]+)%%\""
-  },
-  {
-   "id": "itemcompare.ItemCompareFeature#STAT",
-   "cls": "itemcompare.ItemCompareFeature",
-   "field": "STAT",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/itemcompare/ItemCompareFeature.java",
-   "line": 33,
-   "regex": "^([A-Z][A-Za-z' ]*?): ([+-])(\\d[\\d,]*(?:\\.\\d+)?)(%?)",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"^([A-Z][A-Za-z' ]*?): ([+-])(\\\\d[\\\\d,]*(?:\\\\.\\\\d+)?)(%?)\""
   },
   {
    "id": "itemhighlight.DungeonItemHighlighter#GEAR",
