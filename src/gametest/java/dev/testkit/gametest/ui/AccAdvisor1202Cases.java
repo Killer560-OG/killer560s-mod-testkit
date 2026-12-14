@@ -469,6 +469,37 @@ final class AccAdvisor1202Cases {
         });
     }
 
+    /** The panel's padding and gaps at his GUI scale: no footer hint, room round every part, clear of the bag. */
+    static void layout(UiCase c) throws Exception {
+        int oldGui = c.onClient(mc -> mc.options.guiScale().get());
+        int[] oldWindow = c.onClient(mc -> new int[]{mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight()});
+        with(c, () -> {
+            try {
+                c.ctx().getInput().resizeWindow(1920, 1080);
+                c.ticks(3);
+                realFixture(c);
+                guiScale(c, 3);
+                FontsMainMenuSuite.shot(c, "layout-gui3");
+                besideBag(c, "layout, GUI scale 3");
+                String p = panel(c);
+                c.note(p);
+                c.check(!p.contains("Drag the title"), "the footer hint is still drawn: " + p);
+                int[] s = c.onClient(mc -> (int[]) Mod.staticCall(ADV, "spacingForTest"));
+                c.check(s[0] >= 8 && s[1] >= 8 && s[2] >= 5 && s[3] >= 7 && s[4] >= 3,
+                        "cramped: {left, right, filter gap, row gap, separators} " + java.util.Arrays.toString(s));
+            } finally {
+                c.onClient(mc -> {
+                    McCompat.setScreen(mc, null);
+                    mc.options.guiScale().set(oldGui);
+                    mc.resizeGui();
+                    return null;
+                });
+                c.ctx().getInput().resizeWindow(oldWindow[0], oldWindow[1]);
+                c.ticks(3);
+            }
+        });
+    }
+
     static void plan(UiCase c) throws Exception {
         with(c, () -> {
             // Families X (Talisman 3, Artifact 8), Y, Z, W; nothing owned of them. Millions.
