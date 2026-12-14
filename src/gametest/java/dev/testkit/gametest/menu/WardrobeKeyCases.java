@@ -38,6 +38,7 @@ final class WardrobeKeyCases {
     /** GLFW number-row codes: 1 is 49. */
     private static final int KEY_1 = 49;
     private static final int RIGHT = 262;
+    private static final int LEFT = 263;
 
     private WardrobeKeyCases() {
     }
@@ -50,6 +51,7 @@ final class WardrobeKeyCases {
         MenuSuite.test(s, "1370-menu-wardrobe-settings", WardrobeKeyCases::settings);
         MenuSuite.test(s, "1371-menu-wardrobe-same-osc", c -> sameTick(c, true));
         MenuSuite.test(s, "1372-menu-wardrobe-same-autoclose", c -> sameTick(c, false));
+        MenuSuite.test(s, "1373-menu-wardrobe-armorsets", WardrobeKeyCases::armorSets);
     }
 
     // ---- fixtures ------------------------------------------------------------------------------------------------
@@ -234,6 +236,58 @@ final class WardrobeKeyCases {
                     > c.events("container.click").get(before).get("tick").getAsLong(), "close not after the click");
             c.note("off: stayed open; on: closed after the equip line");
         });
+    }
+
+    /** Hypixel's renamed menu as captured on 12-14: "(1/3) Armor Sets", gray Ready dyes, previous 45, next 53. */
+    private static JsonObject armorSets(int page) {
+        String worn = dye("lime_dye", "§7Slot 2: §aEquipped", "§eClick to unequip!");
+        return MenuKit.obj("{\"title\":\"(" + page + "/3) Armor Sets\",\"rows\":6,\"fill\":true,"
+                + "\"on\":{\"37\":{\"set\":{\"37\":" + worn + "}}},\"slots\":{"
+                + "\"36\":" + dye("lime_dye", "§7Slot 1: §aEquipped", "§eClick to unequip!") + ","
+                + "\"37\":" + dye("gray_dye", "§7Slot 2: §aReady", "§eClick to equip!") + ","
+                + "\"38\":" + dye("gray_dye", "§7Slot 3: §cEmpty", "§7This slot contains no items.") + ","
+                + "\"40\":" + dye("red_dye", "§7Slot 5: §cLocked", "§7Unlock more slots from:") + ","
+                + "\"45\":{\"item\":\"minecraft:arrow\",\"name\":\"§aPrevious Page\"},"
+                + "\"49\":{\"item\":\"minecraft:barrier\",\"name\":\"§cClose\"},"
+                + "\"53\":{\"item\":\"minecraft:arrow\",\"name\":\"§aNext Page\"}}}");
+    }
+
+    static void armorSets(Session c) throws Exception {
+        with(c, WCFG, "wardrobe", false, "OPEN_SWAP_CLOSE", s -> {
+            c.hx().call("menu.onCommand", "name", "wardrobe", "menu", armorSets(1));
+            c.ctx().waitTicks(3);
+            key(c, 2);
+            awaitClosed(c);
+            closedAfterClick(c, 37);
+        });
+        with(c, WCFG, "wardrobe", false, "ONLY_IN_MENU", s -> {
+            int before = clicks(c);
+            open(c, armorSets(2));
+            for (int slot : new int[] {1, 3, 5}) {
+                key(c, slot);
+                c.ctx().waitTicks(8);
+            }
+            c.check(clicks(c) == before, "an equipped/empty/locked slot was clicked: " + c.events("container.click"));
+            key(c, 2);
+            c.waitUntil("the click on slot 2", mc -> clicks(c) == before + 1, 60);
+            c.ctx().waitTicks(8);
+            press(c, RIGHT);
+            c.waitUntil("next page", mc -> clicks(c) == before + 2, 60);
+            press(c, LEFT);
+            c.waitUntil("previous page", mc -> clicks(c) == before + 3, 60);
+            List<JsonObject> got = c.events("container.click");
+            int[] want = {37, 53, 45};
+            for (int i = 0; i < 3; i++) {
+                c.check(got.get(before + i).get("slot").getAsInt() == want[i], "click " + i + ": " + got.get(before + i));
+            }
+        });
+        String[][] keys = {{"(2/3) Armor Sets", "|wardrobe_2"}, {"(1/3) Pets", "|pets_1"},
+                {"(2/2) Equipment Sets", "|eqwardrobe_2"}};
+        for (String[] k : keys) {
+            String got = c.onClient(mc -> (String) Mod.staticCall("storagesearch.StorageSearchFeature", "extraKeyForTitle", k[0]));
+            c.check(got != null && got.endsWith(k[1]), "Storage Search does not read '" + k[0] + "': " + got);
+        }
+        c.note("Armor Sets: Ready clicked (menu slot 37), others never, arrows 53/45; Storage Search reads the new titles");
     }
 
     static void settings(Session c) throws Exception {
