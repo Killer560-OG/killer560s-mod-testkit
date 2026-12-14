@@ -1,17 +1,17 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T14:54:40",
+ "generatedAt": "2026-12-14T15:07:30",
  "modSource": "batch",
- "modGitSha": "03358bdae6f83cfcb8ed896dda68a7a69d87bb9e",
+ "modGitSha": "f7439adbf2316912c49032f609a37910208d049b",
  "modSourceDirty": false,
- "count": 1046,
+ "count": 1045,
  "byKind": {
-  "dynamic": 12,
+  "dynamic": 13,
   "element": 63,
-  "field": 924,
-  "local": 47
+  "field": 923,
+  "local": 46
  },
- "unresolved": 175,
+ "unresolved": 179,
  "patterns": [
   {
    "id": "abilitycooldown.AbilityCooldownState#ABILITY_USE",
@@ -5520,18 +5520,6 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^\\\\s*Puzzles: \\\\((\\\\d{1,2})\\\\)\\\\s*$\""
-  },
-  {
-   "id": "loadoutkeybinds.KeyMenu@16",
-   "cls": "loadoutkeybinds.KeyMenu",
-   "field": null,
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/loadoutkeybinds/KeyMenu.java",
-   "line": 16,
-   "regex": "^Wardrobe(?: ✦)?(?: \\((\\d)/(\\d)\\))?$",
-   "flags": null,
-   "kind": "local",
-   "expr": "\"^Wardrobe(?: ✦)?(?: \\\\((\\\\d)/(\\\\d)\\\\))?$\""
   },
   {
    "id": "loadoutkeybinds.LoadoutHighlight#EQUIPPED",
@@ -12127,7 +12115,7 @@
    "field": "ENDER_CHEST_TITLE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/storageoverlay/StoragePages.java",
-   "line": 32,
+   "line": 33,
    "regex": "^Ender Chest (?:✦ )?\\(([1-9])/[1-9]\\)$",
    "flags": null,
    "kind": "field",
@@ -12139,23 +12127,11 @@
    "field": "BACKPACK_TITLE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/storageoverlay/StoragePages.java",
-   "line": 33,
+   "line": 34,
    "regex": "^.+Backpack (?:✦ )?\\(Slot #([0-9]+)\\)$",
    "flags": null,
    "kind": "field",
    "expr": "\"^.+Backpack (?:✦ )?\\\\(Slot #([0-9]+)\\\\)$\""
-  },
-  {
-   "id": "storageoverlay.StoragePages#WARDROBE_TITLE",
-   "cls": "storageoverlay.StoragePages",
-   "field": "WARDROBE_TITLE",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/storageoverlay/StoragePages.java",
-   "line": 37,
-   "regex": "^\\(([1-9][0-9]*)/[1-9][0-9]*\\) Armor Sets$",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"^\\\\(([1-9][0-9]*)/[1-9][0-9]*\\\\) Armor Sets$\""
   },
   {
    "id": "storageoverlay.StoragePages#PROFILE_LINE",
@@ -12163,35 +12139,11 @@
    "field": "PROFILE_LINE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/storageoverlay/StoragePages.java",
-   "line": 47,
+   "line": 44,
    "regex": "(?i)profile:\\s*(\\S+)",
    "flags": null,
    "kind": "field",
    "expr": "\"(?i)profile:\\\\s*(\\\\S+)\""
-  },
-  {
-   "id": "storagesearch.StorageSearchFeature#WARDROBE_TITLE",
-   "cls": "storagesearch.StorageSearchFeature",
-   "field": "WARDROBE_TITLE",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/storagesearch/StorageSearchFeature.java",
-   "line": 54,
-   "regex": "^Wardrobe(?: ✦)?(?: \\((\\d+)/(\\d+)\\))?$",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"^Wardrobe(?: ✦)?(?: \\\\((\\\\d+)/(\\\\d+)\\\\))?$\""
-  },
-  {
-   "id": "storagesearch.StorageSearchFeature#PETS_TITLE",
-   "cls": "storagesearch.StorageSearchFeature",
-   "field": "PETS_TITLE",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/storagesearch/StorageSearchFeature.java",
-   "line": 55,
-   "regex": "^Pets(?: ✦)?(?: \\((\\d+)/(\\d+)\\))?$",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"^Pets(?: ✦)?(?: \\\\((\\\\d+)/(\\\\d+)\\\\))?$\""
   },
   {
    "id": "storagesearch.StorageSearchFeature#EQUIPMENT_TITLE",
@@ -12199,23 +12151,11 @@
    "field": "EQUIPMENT_TITLE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/storagesearch/StorageSearchFeature.java",
-   "line": 56,
+   "line": 55,
    "regex": "^(?:Your Equipment and Stats|Stats & Equipment|Equipment)$",
    "flags": null,
    "kind": "field",
    "expr": "\"^(?:Your Equipment and Stats|Stats & Equipment|Equipment)$\""
-  },
-  {
-   "id": "storagesearch.StorageSearchFeature#EQUIPMENT_SETS_TITLE",
-   "cls": "storagesearch.StorageSearchFeature",
-   "field": "EQUIPMENT_SETS_TITLE",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/storagesearch/StorageSearchFeature.java",
-   "line": 58,
-   "regex": "^Equipment Sets(?: ✦)?(?: \\((\\d{1,2})/(\\d{1,2})\\))?$",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"^Equipment Sets(?: ✦)?(?: \\\\((\\\\d{1,2})/(\\\\d{1,2})\\\\))?$\""
   },
   {
    "id": "supporters.SupportersChatRewriter#SENDER",
@@ -12432,6 +12372,54 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^(?:(?:Party|Guild|Officer|Co-op) > |From |To )?(?:\\\\[\\\\d{1,4}] )?(?:[^\\\\x00-\\\\x7F]{1,3} )?(?:\\\\[[^\\\\]]{1,24}] )?\" + \"[A-Za-z0-9_]{1,16}(?: [^\\\\x00-\\\\x7F]{1,2})?(?: \\\\[[^\\\\]]{1,24}])?: \""
+  },
+  {
+   "id": "util.MenuTitles@21",
+   "cls": "util.MenuTitles",
+   "field": null,
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/util/MenuTitles.java",
+   "line": 21,
+   "regex": null,
+   "flags": null,
+   "kind": "dynamic",
+   "expr": "PREFIX + name + SUFFIX"
+  },
+  {
+   "id": "util.MenuTitles#WARDROBE",
+   "cls": "util.MenuTitles",
+   "field": "WARDROBE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/util/MenuTitles.java",
+   "line": 13,
+   "regex": null,
+   "flags": null,
+   "kind": "field",
+   "expr": "paged(\"(?:Armor Sets|Wardrobe)\")"
+  },
+  {
+   "id": "util.MenuTitles#PETS",
+   "cls": "util.MenuTitles",
+   "field": "PETS",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/util/MenuTitles.java",
+   "line": 14,
+   "regex": null,
+   "flags": null,
+   "kind": "field",
+   "expr": "paged(\"Pets\")"
+  },
+  {
+   "id": "util.MenuTitles#EQUIPMENT_SETS",
+   "cls": "util.MenuTitles",
+   "field": "EQUIPMENT_SETS",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/util/MenuTitles.java",
+   "line": 15,
+   "regex": null,
+   "flags": null,
+   "kind": "field",
+   "expr": "paged(\"Equipment Sets\")"
   },
   {
    "id": "util.SackCommands#UNKNOWN_COMMAND",
