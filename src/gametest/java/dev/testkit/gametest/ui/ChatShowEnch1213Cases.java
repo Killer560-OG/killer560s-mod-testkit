@@ -1,7 +1,6 @@
 package dev.testkit.gametest.ui;
 
 import dev.testkit.compat.McCompat;
-import dev.testkit.gametest.chat.ImagePreviewSuite;
 import dev.testkit.gametest.mod.Mod;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -140,10 +139,34 @@ final class ChatShowEnch1213Cases {
         c.ticks(3);
     }
 
+    /** One chat row as vanilla lays it out: its plain text, its pose, its text origin. */
+    private record Placed(String text, org.joml.Matrix3x2f pose, int x, int y) {
+    }
+
+    private static java.util.List<Placed> placed(net.minecraft.client.Minecraft mc) {
+        var chat = (net.minecraft.client.gui.components.ChatComponent) Mod.staticCall("compat.McCompat", "chat", mc);
+        java.util.List<Placed> out = new java.util.ArrayList<>();
+        var rec = new net.minecraft.client.gui.ActiveTextCollector.ClickableStyleFinder(mc.font, 0, 0) {
+            @Override
+            public void accept(net.minecraft.client.gui.TextAlignment a, int x, int y,
+                    net.minecraft.client.gui.ActiveTextCollector.Parameters p, net.minecraft.util.FormattedCharSequence t) {
+                StringBuilder sb = new StringBuilder();
+                t.accept((i, style, cp) -> {
+                    sb.appendCodePoint(cp);
+                    return true;
+                });
+                out.add(new Placed(sb.toString(), new org.joml.Matrix3x2f(p.pose()), x, y));
+            }
+        };
+        chat.captureClickableText(rec, mc.getWindow().getGuiScaledHeight(), 0,
+                net.minecraft.client.gui.components.ChatComponent.DisplayMode.FOREGROUND);
+        return out;
+    }
+
     /** GUI point over the middle of the newest chat row's link, or null. */
     private static double[] pointOf(UiCase c) {
         return c.onClient(mc -> {
-            for (ImagePreviewSuite.Placed p : ImagePreviewSuite.placed(mc)) {
+            for (Placed p : placed(mc)) {
                 int idx = p.text().indexOf(LINK);
                 if (idx >= 0) {
                     float before = mc.font.width(p.text().substring(0, idx + LINK.length() / 2));

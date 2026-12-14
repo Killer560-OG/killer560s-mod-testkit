@@ -1152,7 +1152,7 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
   cases on 26.2, 2026-10-25); `HxAlerts1025Cases.guiTitle` reads `gui.hud` first.
 - A chest or lever click as the mod sees it, with nothing sent: invoke `UseBlockCallback.EVENT.invoker().interact(...)` on the
   client, so the anticheat has no interaction to judge (1025-alerts-secretclicked).
-- **96-ar-1026-range-off / -on / -noitem** (`SimAutoRoutesTests.ArRangeCases`, mod ar-range-1026, Replan For My Range).
+- **96-ar-1026-range-savedoff / -on / -noitem** (`SimAutoRoutesTests.ArRangeCases`, mod ar-range-1026; no setting since routes-replan-range).
   The sim's AOTV is fully tuned (`SimItems.DEFAULT_TUNERS` 4: range 61, hop range 60), so a 57-range item needs
   `tuned_transmission` 0 written into its CUSTOM_DATA (`giveAotv`), then a wait for `EtherwarpHopper.range()` to read it.
   A 1x1 room has no straight 57.5-block line: the long warp needs Museum (2x2) and a cleared strip (x 3..9, z 2..62).
@@ -1169,13 +1169,6 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
 - 62-argrim-1027-zpew-map: after a map warp onto a route's START node with the map open, the route's etherwarp fires once
   the screen closes, so the run's server etherwarps include one Auto Routes warp: count the map's warps as the server's
   minus Auto Routes' seen uses, never the server's total (the first run read 3 map warps against 2 predicted).
-- 1070-1081 imgprev (Image Preview): `HxKit.Settings.custom`'s restore already runs inside `runOnClient`; a restore that calls
-  `runOnClient` again throws "runOnClient can only be called from the client gametest thread" and fails every later case.
-  The real cursor stays where the last case left it, so opening the chat again hovers whatever older link now sits under
-  it (a refused-file case counted another case's texture): move the cursor off the chat before `openChat`. A filter part
-  `1070-imgprev-session+` starts the session with NO cases; use `-imgprev-`. Pictures come from an in-JVM `HttpServer` on
-  an ephemeral 127.0.0.1 port, named trusted through `killer560.test.imagePreviewHosts` and standing in for imgur through
-  the `imgur-api` / `imgur-i` service overrides (which also let it through `killer560.net.offline`).
 - Sim Auto Secret cases (102, 144-147): the room in front of the blood door is held by Auto Secret until every other room
   with secrets is done, the closed door's room included (killer560 2026-10-18, mod 1e31ca30). A case that routes it, or
   picks it as the far or no-route room, judges that rule instead of its own (102 "the route in Flags never started", 145

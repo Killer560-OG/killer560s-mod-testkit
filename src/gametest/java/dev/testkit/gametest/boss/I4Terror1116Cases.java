@@ -28,6 +28,8 @@ import java.util.Locale;
 final class I4Terror1116Cases {
 
     static final String PREFIX = "1116-same-i4terror-";
+    /** The same acts with Aim Shake at its highest (autoi4shake-1213): the camera never still, every target still shot. */
+    static final String SHAKE = "1213-same-autoi4shake-";
     private static final String CFG = GrimTickCases.I4_CFG;
     private static final String[][] BOWS = {{"term", "TERMINATOR", "TERMINATOR"}, {"mg", "MACHINE_GUN_BOW", "MACHINE_GUN_SHORTBOW"}};
     private static final SameTick.Act[] ACTS = {SameTick.Act.USE, SameTick.Act.ATTACK, SameTick.Act.SWAP, SameTick.Act.OPEN_CLICK,
@@ -39,13 +41,17 @@ final class I4Terror1116Cases {
     static void register(Session s) {
         for (String[] bow : BOWS) {
             for (SameTick.Act a : ACTS) {
-                s.test(PREFIX + bow[0] + "-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""), c -> run(c, bow, a));
+                s.test(PREFIX + bow[0] + "-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""), c -> run(c, bow, a, 0));
             }
-            s.test(PREFIX + bow[0] + "-again", c -> run(c, bow, null));
+            s.test(PREFIX + bow[0] + "-again", c -> run(c, bow, null, 0));
         }
+        for (SameTick.Act a : ACTS) {
+            s.test(SHAKE + a.name().toLowerCase(Locale.ROOT).replace("_", ""), c -> run(c, BOWS[0], a, 100));
+        }
+        s.test(SHAKE + "again", c -> run(c, BOWS[0], null, 100));
     }
 
-    private static void run(Session c, String[] bow, SameTick.Act act) throws Exception {
+    private static void run(Session c, String[] bow, SameTick.Act act, int shake) throws Exception {
         SameTick st = null;
         try (HxKit.Settings off = GrimTickCases.gateOff(c);
              HxKit.Settings ip = GrimTickCases.hypixelIp(c);
@@ -55,7 +61,8 @@ final class I4Terror1116Cases {
                      .with(CFG, "AutoI4Rotate", true).with(CFG, "AutoI4RotationTimeMs", 150)
                      .with(CFG, "AutoI4TerrorAim", true)
                      .custom(() -> Mod.call(Mod.cfg(CFG), "setDelayRange", 143, 143), GrimTickCases.restoreCps(c))
-                     .with(CFG, "AutoI4Enabled", false)) {
+                     .with(CFG, "AutoI4Enabled", false);
+             HxKit.Settings shaken = shake > 0 ? new HxKit.Settings(c).with(CFG, "AimShakePercent", shake) : new HxKit.Settings(c)) {
             GrimTickCases.i4Platform(c, bow[1]);
             // A second bow in slot 1: his SWAP moves between two bows, so Auto i4 always holds one.
             c.server().command("item replace entity @a hotbar.1 with bow[custom_data={id:\"" + bow[1] + "\"}]");
@@ -93,6 +100,8 @@ final class I4Terror1116Cases {
             BlockPos[] targets = GrimTickCases.I4_TARGETS;
             int rounds = act == null ? 2 : 1;
             List<String> perTarget = new ArrayList<>();
+            java.util.Set<String> looks = new java.util.HashSet<>();
+            int samples = 0;
             boolean allShot = true;
             for (int r = 0; r < rounds; r++) {
                 for (BlockPos t : targets) {
@@ -112,6 +121,8 @@ final class I4Terror1116Cases {
                             c.server().command("setblock " + at + " emerald_block");
                         }
                         c.ctx().waitTick();
+                        looks.add(c.onClient(mc -> mc.player.getYRot() + "/" + mc.player.getXRot()));
+                        samples++;
                     }
                     int shots = c.hx().events(mark, "use_item").size();
                     perTarget.add(at + ":" + shots);
@@ -132,6 +143,11 @@ final class I4Terror1116Cases {
             c.note(String.format(Locale.ROOT, "%s %s: shots per lit target %s, Terror Aim points %d of %d weighed, wire: %d server ticks with a use_item, %d with his %s in the same tick",
                     bow[2], act == null ? "again" : act, perTarget, aims, weighed, wire[0], wire[1], act == null ? "second use" : act));
             c.check(allShot, "a lit target got no shot: " + perTarget);
+            if (shake > 0) {
+                c.note("Aim Shake " + shake + "%: " + looks.size() + " different looks over " + samples + " ticks");
+                c.check(looks.size() * 2 >= samples, "Aim Shake " + shake + "%: the look sat still (" + looks.size()
+                        + " different looks over " + samples + " ticks)");
+            }
             c.check(weighed > 0, "Terror Aim never weighed a shot (with Terror and 10 stacks): the feature did not act");
             // The Terminator's usual between-column aim already reaches the whole row with 5 arrows, so it keeps it; the
             // Machine Gun Shortbow's 3 arrows gain from an aim of their own.
