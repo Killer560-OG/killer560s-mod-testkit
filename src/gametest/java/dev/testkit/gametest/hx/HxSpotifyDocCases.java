@@ -997,24 +997,19 @@ final class HxSpotifyDocCases {
                     c.waitUntil("the relay wanted for " + sw, mc -> (Boolean) Mod.field("relay.RelayClient", "wantOn")
                             && String.valueOf(Mod.field("relay.RelayClient", "wantRoom")).startsWith("lobby:"), 80);
                     String r = c.onClient(mc -> (String) Mod.field("relay.RelayClient", "wantRoom"));
-                    Object mode = c.onClient(mc -> Mod.field("modchat.ModChatFeature", "lastMode"));
-                    c.note(sw + " on: relay on, room '" + r + "', mode " + mode);
-                    c.check(String.valueOf(mode).equals("LOBBY"), sw + " on: mode " + mode);
+                    c.note(sw + " on: relay on, room '" + r + "'");
                 }
             }
-            // His case (killer560, 2026-11-04, "26.3 Default"): Mod Chat ON in Party mode, its default, and no party. Party
-            // mode had no room, so the relay stayed shut and no song went either way.
+            // His case (killer560, 2026-11-04, "26.3 Default"): Mod Chat ON and no party. Once that had no room, so the relay
+            // stayed shut and no song went either way.
             try (Settings on = new Settings(c).with("modchat.ModChatConfig", "Enabled", true)
-                    .with("modchat.ModChatConfig", "RoomMode", Mod.enumValue("relay.RelayRoom$Mode", "PARTY"))
                     .with(TAGC, "ShowOthers", true)) {
                 noParty(c);
                 c.ctx().waitTicks(45); // past the next room check (every 40 ticks), so the wanted room is not the block above's
-                c.waitUntil("the lobby room wanted with Mod Chat on in Party mode", mc -> (Boolean) Mod.field("relay.RelayClient", "wantOn")
+                c.waitUntil("the lobby room wanted with Mod Chat on and no party", mc -> (Boolean) Mod.field("relay.RelayClient", "wantOn")
                         && String.valueOf(Mod.field("relay.RelayClient", "wantRoom")).startsWith("lobby:"), 80);
                 String r = c.onClient(mc -> (String) Mod.field("relay.RelayClient", "wantRoom"));
-                String said = c.onClient(mc -> (String) Mod.staticCall("modchat.ModChatFeature", "send", "hello lobby"));
-                c.note("Mod Chat on, Party, no party: room '" + r + "'; /kc says: " + said);
-                c.check(said.contains("not in a party"), "Mod Chat would send into the Song Tag lobby room: " + said);
+                c.note("Mod Chat on, no party: room '" + r + "'");
             }
         }
         c.ctx().waitTicks(30);
@@ -1075,7 +1070,6 @@ final class HxSpotifyDocCases {
                 line(4.0, "<00:04.00>shared <00:04.50>through <00:05.00>relay"), line(600.0, "end")));
         Object snap = c.onClient(mc -> snapshot("TRACK", 0, base0, lines));
         try (Settings s = noData(new Settings(c)).with("modchat.ModChatConfig", "Enabled", true)
-                .with("modchat.ModChatConfig", "RoomMode", Mod.enumValue("relay.RelayRoom$Mode", "PARTY"))
                 .with(TAGC, "ShareSong", true).with(TAGC, "ShowOthers", true).with(MUC, "Share", true).with(SC, "ShowSupporterNames", false)
                 .with(NC, "RandomizeOthers", false)
                 .with(TAGC, "ShareWhat", Mod.enumValue(TAGC + "$ShareWhat", "BOTH")).with(TAGC, "ShareWord", true)
@@ -1261,7 +1255,6 @@ final class HxSpotifyDocCases {
         Object savedMap = c.onClient(mc -> Mod.field(SF, "byUuid"));
         net.minecraft.client.User savedUser = c.onClient(mc -> mc.getUser());
         try (Settings s = noData(new Settings(c)).with("modchat.ModChatConfig", "Enabled", true)
-                .with("modchat.ModChatConfig", "RoomMode", Mod.enumValue("relay.RelayRoom$Mode", "LOBBY"))
                 .with(TAGC, "ShareSong", false).with(TAGC, "ShowOthers", true).with(MUC, "Share", true).with(SC, "ShowSupporterNames", false)
                 .with(NC, "RandomizeOthers", false)
                 .custom(() -> { }, () -> Mod.setField("relay.HypixelLocation", "serverId", null))) {
