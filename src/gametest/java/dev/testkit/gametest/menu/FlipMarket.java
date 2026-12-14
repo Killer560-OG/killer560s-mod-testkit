@@ -66,8 +66,7 @@ final class FlipMarket {
                 .set(adv, "BuyMethod", Mod.enumValue(adv + "$BuyMethod", "INSTA_BUY"))
                 .set(adv, "SellMethod", Mod.enumValue(adv + "$SellMethod", "INSTA_SELL"))
                 .set("bazaarflip.BazaarFlipConfig", "AutopilotReservePercent", 0)
-                .set("bazaarflip.BazaarFlipConfig", "AutopilotMaxOrdersOn", false)
-                .set("bazaarflip.BazaarFlipConfig", "SellSpeed", 10);
+                .set("bazaarflip.BazaarFlipConfig", "AutopilotMaxOrdersOn", false);
         LogTap.install();
         String repo = "itembrowser.SkyblockItemRepository";
         Object[] was = c.onClient(mc -> {
