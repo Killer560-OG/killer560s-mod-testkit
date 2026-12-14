@@ -14,6 +14,9 @@ import dev.testkit.gametest.mod.Mod;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 
+import java.util.Arrays;
+import java.nio.file.Path;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -52,6 +55,7 @@ final class Flip1101MenuCases {
         MenuSuite.test(s, "2794-menu-ah-price-copier", Flip1101MenuCases::priceCopier);
         MenuSuite.test(s, "2795-menu-ah-flipper-chat", c -> ahFlipper(c, false));
         MenuSuite.test(s, "2796-menu-ah-flipper-macro", c -> ahFlipper(c, true));
+        MenuSuite.test(s, "2797-menu-ah-split-migrate", Flip1101MenuCases::splitMigrate);
     }
 
     static boolean newMod(Session c) {
@@ -357,6 +361,59 @@ final class Flip1101MenuCases {
         }
     }
 
+    // ---- 2797 -------------------------------------------------------------------------------------------------------
+
+    /** The one-card file (Run Mode) splits into the two switches; nothing that buys comes on that was not on. */
+    static void splitMigrate(Session c) throws Exception {
+        if (!newMod(c)) {
+            return;
+        }
+        String problems = c.onClient(mc -> {
+            try {
+                Mod.staticCall("ahflip.AhFlipConfig", "getInstance");
+                Path file = (Path) Mod.field("ahflip.AhFlipConfig", "CONFIG_PATH");
+                byte[] kept = Files.exists(file) ? Files.readAllBytes(file) : null;
+                int advisorKey = (Integer) Mod.staticCall("gui.ModuleKeybinds", "get", "AhAdvisorTab");
+                int flipperKey = (Integer) Mod.staticCall("gui.ModuleKeybinds", "get", "AhFlipperTab");
+                StringBuilder bad = new StringBuilder();
+                // enabled, Run Mode, saved max buys -> advisor, flipper, auto relist, max buys, key moved
+                Object[][] rows = {
+                        {true, "BACKGROUND", 50, true, false, true, 10, true},
+                        {true, "MAIN", 3, true, true, true, 3, false},
+                        {false, "MAIN", 0, false, false, false, 0, false}};
+                for (Object[] r : rows) {
+                    Mod.staticCall("gui.ModuleKeybinds", "set", "AhAdvisorTab", -1);
+                    Mod.staticCall("gui.ModuleKeybinds", "set", "AhFlipperTab", 75);
+                    Files.createDirectories(file.getParent());
+                    Files.writeString(file, "{\"flipperEnabled\":" + r[0] + ",\"runMode\":\"" + r[1]
+                            + "\",\"macroMaxBuys\":" + r[2] + ",\"autoRelist\":true}");
+                    Mod.staticCall("ahflip.AhFlipConfig", "load");
+                    Object cfg = Mod.staticCall("ahflip.AhFlipConfig", "getInstance");
+                    boolean moved = (Integer) Mod.staticCall("gui.ModuleKeybinds", "get", "AhAdvisorTab") == 75;
+                    Object[] got = {Mod.call(cfg, "isAdvisorEnabledRaw"), Mod.call(cfg, "isFlipperEnabledRaw"),
+                            Mod.call(cfg, "isAutoRelist"), Mod.call(cfg, "getMacroMaxBuys"), moved};
+                    // The keybind column: a Main file keeps its key on the cheat card.
+                    Object[] want = {r[3], r[4], r[5], r[6], r[1].equals("MAIN") ? !Mod.isCheat() : r[7]};
+                    if (!Arrays.equals(want, got)) {
+                        bad.append(Arrays.toString(r)).append(" got ").append(Arrays.toString(got)).append("; ");
+                    }
+                }
+                Mod.staticCall("gui.ModuleKeybinds", "set", "AhAdvisorTab", advisorKey);
+                Mod.staticCall("gui.ModuleKeybinds", "set", "AhFlipperTab", flipperKey);
+                if (kept == null) {
+                    Files.deleteIfExists(file);
+                } else {
+                    Files.write(file, kept);
+                }
+                Mod.staticCall("ahflip.AhFlipConfig", "load");
+                return bad.toString();
+            } catch (Exception e) {
+                return e.toString();
+            }
+        });
+        c.check(problems.isEmpty(), "split migration: " + problems);
+    }
+
     // ---- 2795 / 2796 ------------------------------------------------------------------------------------------------
 
     static void ahFlipper(Session c, boolean macro) throws Exception {
@@ -364,13 +421,12 @@ final class Flip1101MenuCases {
             return;
         }
         if (macro && !Mod.isCheat()) {
-            c.note("legit jar: no macro (Run Mode reads Background)");
+            c.note("legit jar: no macro");
             boolean main = c.onClient(mc -> {
-                Mod.staticCall("ahflip.AhFlipConfig", "getInstance");
                 Object cfg = Mod.staticCall("ahflip.AhFlipConfig", "getInstance");
-                Mod.call(cfg, "setRunMode", Mod.enumValue("ahflip.AhFlipConfig$RunMode", "MAIN"));
-                boolean active = (Boolean) Mod.call(cfg, "isMacroActive");
-                Mod.call(cfg, "setRunMode", Mod.enumValue("ahflip.AhFlipConfig$RunMode", "BACKGROUND"));
+                Mod.call(cfg, "setFlipperEnabled", true);
+                boolean active = (Boolean) Mod.call(cfg, "isFlipperEnabled");
+                Mod.call(cfg, "setFlipperEnabled", false);
                 return active;
             });
             c.check(!main, "the legit jar's macro is active");
@@ -407,10 +463,11 @@ final class Flip1101MenuCases {
                     .set("ahflip.AhFlipConfig", "MinProfit", 0L)
                     .set("ahflip.AhFlipConfig", "MinProfitPercent", 2)
                     .set("ahflip.AhFlipConfig", "MaxBuyPrice", 0L)
-                    .set("ahflip.AhFlipConfig", "RunMode", Mod.enumValue("ahflip.AhFlipConfig$RunMode",
-                            macro ? "MAIN" : "BACKGROUND"));
+                    // Each card alone: the macro buys with the Advisor off.
+                    .set("ahflip.AhFlipConfig", "AdvisorEnabled", false)
+                    .set("ahflip.AhFlipConfig", "FlipperEnabled", false);
             if (macro) {
-                cfg.set("ahflip.AhFlipConfig", "MacroMaxBuys", 3);
+                cfg.set("ahflip.AhFlipConfig", "MacroMaxBuys", 0); // Infinite: a buy must not halt it
                 JsonObject confirm = FlipCroesusCases.menu("Confirm Purchase", 3, Map.of(
                         11, FlipCroesusCases.item("minecraft:green_terracotta", "§aConfirm"),
                         13, FlipCroesusCases.item("minecraft:paper", "§f" + name),
@@ -433,15 +490,15 @@ final class Flip1101MenuCases {
             c.check(found == 1, "flips found in a page with one BIN at half its lowest (" + price + " vs " + lowest + "): "
                     + found);
             long mark = LogTap.mark();
-            cfg.set("ahflip.AhFlipConfig", "FlipperEnabled", true);
-            c.waitUntil("the flip announced", mc -> Mod.staticCall("ahflip.AhFlipper", "lastOpenForTest") != null, 100);
-            Component open = c.onClient(mc -> (Component) Mod.staticCall("ahflip.AhFlipper", "lastOpenForTest"));
-            ClickEvent click = open == null ? null : open.getStyle().getClickEvent();
-            String command = click instanceof ClickEvent.RunCommand rc ? rc.command() : String.valueOf(click);
-            c.check(("/viewauction " + id).equals(command), "the [Open] runs \"" + command + "\", want /viewauction " + id);
-            c.check(LogTap.since(mark).stream().anyMatch(l -> l.contains("[CHAT]") && l.contains("[Open]")),
-                    "no chat line with [Open]");
+            cfg.set("ahflip.AhFlipConfig", macro ? "FlipperEnabled" : "AdvisorEnabled", true);
             if (!macro) {
+                c.waitUntil("the flip announced", mc -> Mod.staticCall("ahflip.AhFlipper", "lastOpenForTest") != null, 100);
+                Component open = c.onClient(mc -> (Component) Mod.staticCall("ahflip.AhFlipper", "lastOpenForTest"));
+                ClickEvent click = open == null ? null : open.getStyle().getClickEvent();
+                String command = click instanceof ClickEvent.RunCommand rc ? rc.command() : String.valueOf(click);
+                c.check(("/viewauction " + id).equals(command), "the [Open] runs \"" + command + "\", want /viewauction " + id);
+                c.check(LogTap.since(mark).stream().anyMatch(l -> l.contains("[CHAT]") && l.contains("[Open]")),
+                        "no chat line with [Open]");
                 // His click: the chat link runs the command.
                 c.ctx().runOnClient(mc -> mc.player.connection.sendCommand("viewauction " + id));
                 c.waitUntil("the auction to open", mc -> McCompat.screen(mc) != null
@@ -454,7 +511,7 @@ final class Flip1101MenuCases {
             c.waitUntil("the macro to buy", mc -> String.valueOf(Mod.staticCall("ahflip.AhFlipMacro", "statusForTest"))
                     .startsWith("1|"), 400);
             String status = c.onClient(mc -> String.valueOf(Mod.staticCall("ahflip.AhFlipMacro", "statusForTest")));
-            c.check(status.startsWith("1|"), "macro status " + status + "; clicks " + FlipCroesusCases.allClicks(c)
+            c.check(status.startsWith("1|false|"), "macro status " + status + "; clicks " + FlipCroesusCases.allClicks(c)
                     + "; commands " + c.commands());
             c.check(c.commands().contains("viewauction " + id), "server commands " + c.commands());
             c.check(FlipCroesusCases.clicksOn(c, "BIN Auction View").equals(List.of(31)),
@@ -464,7 +521,9 @@ final class Flip1101MenuCases {
             String key = (String) m[0];
             long relist = c.onClient(mc -> (Long) Mod.staticCall("ahflip.AhPriceCopier", "remembered", key));
             c.check(relist > price, "relist price left for the copier: " + relist);
-            c.note("Main: bought " + name + " at " + price + " (lowest " + lowest + "), clicks "
+            c.check(c.onClient(mc -> Mod.staticCall("ahflip.AhFlipper", "lastOpenForTest")) == null,
+                    "a flip line was announced with the AH Advisor off");
+            c.note("Macro: bought " + name + " at " + price + " (lowest " + lowest + "), clicks "
                     + FlipCroesusCases.allClicks(c) + "; relist at " + relist);
         } finally {
             c.ctx().runOnClient(mc -> {
