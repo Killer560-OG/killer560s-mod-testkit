@@ -68,7 +68,7 @@
     "gui.tab.PickupLogTab": "HUD > Item Pickup Log",
     "gui.tab.PuzzleHudTab": "Dungeons > Puzzle HUD",
     "gui.tab.AutoAcceptInvitesTab": "Social > Auto Accept Invites",
-    "gui.tab.RepartyTab": "Dungeons > Reparty",
+    "gui.tab.CustomCommandsTab": "Chat > Custom Commands",
     "gui.tab.WatcherHelperTab": "Dungeons > Watcher Helper",
     "gui.tab.CarryTrackerTab": "Dungeons > Carry Tracker",
     "gui.tab.TeammateLedgerTab": "Dungeons > Teammate Ledger",
@@ -122,6 +122,8 @@
     "gui.tab.QolVisualsTab": "HUD > QoL Visuals"
   },
   "tooltips": [
+    {"owner": "(unscoped)", "key": "chat keybinds", "text": "Keys or mouse buttons that send a command or chat message you set.", "why": "splitcmds-1213: the typed commands are their own card"},
+    {"owner": "Chat Keybinds", "key": "chat keybinds", "text": "Turns your key binds on or off.", "why": "splitcmds-1213: the typed commands have their own switch"},
     {
       "owner": "Screenshot Copy",
       "key": "copy screenshots to clipboard",
