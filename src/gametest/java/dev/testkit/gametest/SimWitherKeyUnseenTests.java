@@ -150,6 +150,12 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             if (Scenario.named(ATDOOR)) rows.put(ATDOOR, true);
             if (Scenario.named(UNMADE_AP)) rows.put(UNMADE_AP, true);
             if (Scenario.named(UNMADE_AC)) rows.put(UNMADE_AC, false);
+            if (Scenario.named(SimDoorFace1213.AP)) rows.put(SimDoorFace1213.AP, true);
+            if (Scenario.named(SimDoorFace1213.AC)) rows.put(SimDoorFace1213.AC, false);
+            if (Scenario.named(SimDoorFace1213.IMAP)) rows.put(SimDoorFace1213.IMAP, false);
+            if (Scenario.named(SimDoorFace1213.AC_UNMADE)) rows.put(SimDoorFace1213.AC_UNMADE, false);
+            if (Scenario.named(SimDoorFace1213.AC_OFF)) rows.put(SimDoorFace1213.AC_OFF, false);
+            if (Scenario.named(SimDoorFace1213.AP_OFF)) rows.put(SimDoorFace1213.AP_OFF, true);
         }
         if (rows.isEmpty()) {
             return;
@@ -331,7 +337,8 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
             return;
         }
 
-        boolean unmade = label.equals(UNMADE_AP) || label.equals(UNMADE_AC);
+        boolean unmade = label.equals(UNMADE_AP) || label.equals(UNMADE_AC) || label.equals(SimDoorFace1213.AC_UNMADE)
+                || label.equals(SimDoorFace1213.AC_OFF) || label.equals(SimDoorFace1213.AP_OFF);
         if (unmade && !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_KEY_ROOM, "madeAfterForTest",
                 new Class<?>[]{String.class, int.class}, new Object[]{setup.leaf(), UNMADE_TICKS}))) {
             failures.add(label + ": the premise failed (no tile in front of door " + setup.door() + ")");
@@ -406,6 +413,10 @@ public class SimWitherKeyUnseenTests implements FabricClientGameTest {
         if (label.equals(ATDOOR)) {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "flipAtClickForTest", new Class<?>[]{boolean.class},
                     new Object[]{true}));
+        }
+        if (SimDoorFace1213.named(label)) {
+            SimDoorFace1213.run(ctx, failures, label, setup, pilot);
+            return;
         }
         long mark = LogTap.mark();
         ctx.runOnClient(mc -> {
