@@ -4,8 +4,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -15,8 +17,9 @@ import java.util.regex.Pattern;
  * live starred mobs a tile) with Multi Warp OFF, in Blink mode (Auto Charge, Charge Ticks 10) and in No Blink mode, so a
  * jar's floor times can be compared mode by mode. Prints one {@code FLOOR <mode> <n> run <s> s, rooms <ticks>} line a
  * floor and a {@code TOTAL <mode>} line. Floors: 1127-sim-ac-hypehops', 1122-sim-ac-killplan's and 1127-sim-ac-presneak's
- * (-PacpFloors=1,2 picks some; -PacpModes=off,blink,noblink picks modes). Asserts every floor cleared; the times are
- * read against another jar's run of the same case (killer560s-mod-logs/acplan-mw-1203/report.md).
+ * (-PacpFloors=1,2 picks some; -PacpModes=off,blink,noblink picks modes). Each floor and mode runs three times,
+ * interleaved. Asserts every floor cleared, both Multi Warp modes acted, and per floor the median run time holds
+ * No Blink <= Blink <= Off within {@link #NOISE}.
  */
 public class SimAcPlanMw1203Tests implements FabricClientGameTest {
 
@@ -26,6 +29,9 @@ public class SimAcPlanMw1203Tests implements FabricClientGameTest {
     private static final String BLINK_CFG = "com.killer560.hub.blink.BlinkConfig";
     private static final String[] FLOORS = {SimAcHypeHops1127Tests.CODE, SimAcKillPlanTests.CODE, SimAcPreSneakTests.CODE};
     private static final Pattern RUN = Pattern.compile("run ([0-9.]+) s");
+    private static final int REPS = 3;
+    /** Repeat runs of one floor and mode differ by about this much (the sim's fights). */
+    private static final double NOISE = 1.03;
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -75,32 +81,53 @@ public class SimAcPlanMw1203Tests implements FabricClientGameTest {
         List<String> problems = new ArrayList<>();
         int run = 0;
         try {
-            for (String mode : modes) {
-                String m = mode.trim();
-                setMode(ctx, m);
-                double total = 0;
-                int roomTotal = 0;
+            Map<String, List<Double>> times = new LinkedHashMap<>();
+            Map<String, Long> acted = new LinkedHashMap<>();
+            for (int r = 0; r < REPS; r++) {
                 for (int f : floors) {
-                    run++;
-                    List<SimAutoClearSpeedTests.RoomTime> rooms = new ArrayList<>();
-                    String sum = SimAutoClearSpeedTests.oneFloor(ctx, run, FLOORS[f - 1], rooms, problems);
-                    Matcher rm = RUN.matcher(sum);
-                    double secs = rm.find() ? Double.parseDouble(rm.group(1)) : -1;
-                    int roomTicks = rooms.stream().mapToInt(SimAutoClearSpeedTests.RoomTime::ticks).sum();
-                    long notCleared = rooms.stream().filter(r -> !r.cleared()).count();
-                    println(String.format(Locale.US, "FLOOR %s %d run %.1f s, rooms %d ticks, %d room(s), %d not cleared",
-                            m, f, secs, roomTicks, rooms.size(), notCleared));
-                    // Floor 1 (1127-sim-ac-hypehops') has Temple and Cages give up on origin too ("a mob may have left the
-                    // room", WORKQUEUE acsim-giveup-1203): up to those two are let through there.
-                    if (secs < 0 || rooms.size() < 8 || notCleared > (f == 1 ? 2 : 0)) {
-                        problems.add(m + " floor " + f + ": " + rooms.size() + " room line(s), " + notCleared
-                                + " not cleared");
+                    for (String mode : modes) {
+                        String m = mode.trim();
+                        setMode(ctx, m);
+                        run++;
+                        long mark = LogTap.mark();
+                        long nbBefore = noBlinkTicks(ctx);
+                        List<SimAutoClearSpeedTests.RoomTime> rooms = new ArrayList<>();
+                        String sum = SimAutoClearSpeedTests.oneFloor(ctx, run, FLOORS[f - 1], rooms, problems);
+                        Matcher rm = RUN.matcher(sum);
+                        double secs = rm.find() ? Double.parseDouble(rm.group(1)) : -1;
+                        int roomTicks = rooms.stream().mapToInt(SimAutoClearSpeedTests.RoomTime::ticks).sum();
+                        long notCleared = rooms.stream().filter(x -> !x.cleared()).count();
+                        long bursts = LogTap.since(mark).stream().filter(l -> l.contains("warp(s) fired in one tick from Blink's bank")).count();
+                        long nbTicks = noBlinkTicks(ctx) - nbBefore;
+                        acted.merge(m, m.equals("noblink") ? nbTicks : bursts, Long::sum);
+                        println(String.format(Locale.US, "FLOOR %s %d run %.1f s, rooms %d ticks, %d room(s), %d not cleared,"
+                                + " %d bank burst(s), %d No Blink tick(s)", m, f, secs, roomTicks, rooms.size(), notCleared,
+                                bursts, nbTicks));
+                        // Floor 1 (1127-sim-ac-hypehops') has Temple and Cages give up on origin too ("a mob may have left the
+                        // room", WORKQUEUE acsim-giveup-1203): up to those two are let through there.
+                        if (secs < 0 || rooms.size() < 8 || notCleared > (f == 1 ? 2 : 0)) {
+                            problems.add(m + " floor " + f + ": " + rooms.size() + " room line(s), " + notCleared
+                                    + " not cleared");
+                        }
+                        times.computeIfAbsent(m + " " + f, k -> new ArrayList<>()).add(secs);
+                        SimAutoClearSpeedTests.leave(ctx);
                     }
-                    total += Math.max(0, secs);
-                    roomTotal += roomTicks;
-                    SimAutoClearSpeedTests.leave(ctx);
                 }
-                println(String.format(Locale.US, "TOTAL %s run %.1f s, rooms %d ticks", m, total, roomTotal));
+            }
+            for (String mode : List.of("blink", "noblink")) {
+                if (acted.containsKey(mode) && acted.get(mode) == 0) {
+                    problems.add(mode + " never acted (no " + (mode.equals("blink") ? "bank burst" : "No Blink tick") + ")");
+                }
+            }
+            for (int f : floors) {
+                Map<String, Double> med = new LinkedHashMap<>();
+                for (String mode : modes) {
+                    List<Double> t = times.get(mode.trim() + " " + f);
+                    med.put(mode.trim(), t.stream().sorted().toList().get(t.size() / 2));
+                }
+                println("MEDIAN floor " + f + " " + med);
+                slower(problems, f, med, "blink", "off");
+                slower(problems, f, med, "noblink", "blink");
             }
         } finally {
             setMode(ctx, "off");
@@ -117,6 +144,18 @@ public class SimAcPlanMw1203Tests implements FabricClientGameTest {
             throw new AssertionError(problems.size() + " problem(s): " + String.join("; ", problems));
         }
         println("PASS");
+    }
+
+    private static void slower(List<String> problems, int floor, Map<String, Double> med, String fast, String slow) {
+        if (med.containsKey(fast) && med.containsKey(slow) && med.get(fast) > med.get(slow) * NOISE) {
+            problems.add(String.format(Locale.US, "floor %d: %s %.1f s is slower than %s %.1f s", floor, fast, med.get(fast),
+                    slow, med.get(slow)));
+        }
+    }
+
+    private static long noBlinkTicks(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> ((Number) ModUnderTest.staticCall("com.killer560.hub.blink.BlinkCharge",
+                "noBlinkTicks")).longValue());
     }
 
     /** Multi Warp for Auto Routes (Auto Clear's trips) off, Blink (Auto Charge, Charge Ticks 10) or No Blink. */
