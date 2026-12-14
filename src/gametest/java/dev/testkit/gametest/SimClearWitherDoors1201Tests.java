@@ -430,11 +430,12 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
             Object handler = g.invoke(mc.level);
             java.lang.reflect.Method start = handler.getClass().getDeclaredMethod("startPredicting");
             start.setAccessible(true);
+            Class<?>[] at = {BlockPos.class};
+            ModUnderTest.staticCall(CWD, "beforeDig", at, new Object[]{pos});
             try (AutoCloseable prediction = (AutoCloseable) start.invoke(handler)) {
-                ModUnderTest.staticCall(CWD, "beforeDig", new Class<?>[]{BlockPos.class}, new Object[]{pos});
                 mc.level.setBlock(pos, Blocks.AIR.defaultBlockState(), 11);
-                ModUnderTest.staticCall(CWD, "afterDig", new Class<?>[]{BlockPos.class}, new Object[]{pos});
             }
+            ModUnderTest.staticCall(CWD, "afterDig", at, new Object[]{pos});
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
