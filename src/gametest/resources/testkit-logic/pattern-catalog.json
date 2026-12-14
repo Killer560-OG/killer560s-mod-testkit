@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T07:31:18",
- "modSource": "lane-lyrics-hide-dungeons",
- "modGitSha": "55888515c8e6d42b0e5e64d8feaf3eb9bb629ee1",
+ "generatedAt": "2026-12-14T07:23:04",
+ "modSource": "lane-routestest-1214",
+ "modGitSha": "ea4a87ec7874cfb83308f73b98da9cd95ddfbfc5",
  "modSourceDirty": false,
  "count": 1040,
  "byKind": {
