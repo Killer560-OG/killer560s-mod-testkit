@@ -60,7 +60,6 @@ final class HxSongTagParty1105Cases {
         FakeRelay party = null;
         FakeRelay lobby = null;
         try (Settings s = HxSpotifyDocCases.noData(new Settings(c)).with("modchat.ModChatConfig", "Enabled", true)
-                .with("modchat.ModChatConfig", "RoomMode", Mod.enumValue("relay.RelayRoom$Mode", "PARTY"))
                 .with(TAGC, "ShareSong", true).with(TAGC, "ShowOthers", true).with("modusers.ModUserConfig", "Share", true)
                 .with("supporters.SupportersConfig", "ShowSupporterNames", false)
                 .with("namechanger.NameChangerConfig", "RandomizeOthers", false).with(TAGC, "CustomF5Colors", false)
@@ -163,7 +162,6 @@ final class HxSongTagParty1105Cases {
         Object savedMap = c.onClient(mc -> Mod.field(SF, "byUuid"));
         FakeRelay relay = null;
         try (Settings s = HxSpotifyDocCases.noData(new Settings(c)).with("modchat.ModChatConfig", "Enabled", true)
-                .with("modchat.ModChatConfig", "RoomMode", Mod.enumValue("relay.RelayRoom$Mode", "PARTY"))
                 .with(TAGC, "ShareSong", false).with(TAGC, "ShowOthers", true)
                 .with("supporters.SupportersConfig", "ShowSupporterNames", false)
                 .with("namechanger.NameChangerConfig", "RandomizeOthers", false).with(TAGC, "CustomF5Colors", false)) {
