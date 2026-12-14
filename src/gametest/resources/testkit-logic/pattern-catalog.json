@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T09:33:55",
- "modSource": "lane-autodialogue-susan2",
- "modGitSha": "041fc78b803e4d4dbe083687a02d180e079ac046",
+ "generatedAt": "2026-12-14T09:44:01",
+ "modSource": "lane-map-own-head-only",
+ "modGitSha": "c18d97c4a1f3d294b6c29acc37961def6b6e2e61",
  "modSourceDirty": false,
  "count": 1043,
  "byKind": {
