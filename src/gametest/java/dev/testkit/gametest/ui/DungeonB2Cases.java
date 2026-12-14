@@ -1280,9 +1280,10 @@ final class DungeonB2Cases {
             Mod.call(rag, "setEnabled", true);
             Mod.call(Mod.cfg("abilitycooldown.AbilityCooldownConfig"), "setEnabled", true);
             mc.options.guiScale().set(1);
-            mc.resizeGui();
             return null;
         });
+        c.ctx().getInput().resizeWindow(900, 1200);
+        c.ticks(5);
         List<String> abilities = labels(c, openTab(c, "Ability Cooldowns"));
         c.check(abilities.stream().noneMatch(l -> l.contains("Mage")), "Ability Cooldowns still has a Mage row: " + abilities);
         Screen s = openTab(c, "Rag Axe");
@@ -1298,6 +1299,7 @@ final class DungeonB2Cases {
             c.check(i > m7 && i < m5, m7Row + " is not in the M7 section: " + rows);
         }
         widget(c, s, "F5/M5 Livid", false);
+        c.ctx().getInput().setCursorPos(1, 1);
         c.ticks(5);
         Path taken = c.ctx().takeScreenshot(dev.testkit.harness.Report.fileName(c.name() + "-card"));
         dev.testkit.harness.Report.screenshot(c.name() + "-card", taken);
@@ -1307,6 +1309,8 @@ final class DungeonB2Cases {
             McCompat.setScreen(mc, null);
             return null;
         });
+        c.ctx().getInput().resizeWindow(854, 480);
+        c.ticks(5);
     }
 
     private static int indexOf(List<String> rows, String part) {

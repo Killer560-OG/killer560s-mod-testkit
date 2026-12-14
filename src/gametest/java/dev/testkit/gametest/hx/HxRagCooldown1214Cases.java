@@ -43,6 +43,8 @@ final class HxRagCooldown1214Cases {
             return null;
         });
         c.ctx().waitTicks(5);
+        // An earlier cast's timer must not pass for this one.
+        c.onClient(mc -> Mod.staticCall("ragaxe.RagAxeState", "reset"));
         c.hx().sound("minecraft:entity.wolf.death", 1.0, 1.4920635);
         c.waitUntil("the Rag cooldown started", mc -> left() > 0, 40);
     }
