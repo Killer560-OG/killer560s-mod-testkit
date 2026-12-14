@@ -380,7 +380,7 @@ final class AccAdvisor1202Cases {
                 c.check(p.contains("Earned at Dark Auctions.") && p.contains("No known way"), "how each is earned: " + p);
                 @SuppressWarnings("unchecked")
                 List<String> tip = c.onClient(mc -> (List<String>) Mod.staticCall(ADV, "tipForTest", 0));
-                c.check(String.join(" ", tip).contains("perfectly frozen hearts after the quest."), "the hover cuts the text: " + tip);
+                c.check(String.join(" ", tip).replaceAll("\u00a7.", "").contains("perfectly frozen hearts after the quest."), "the hover cuts the text: " + tip);
                 c.check(String.join(" ", (List<String>) c.onClient(mc -> Mod.staticCall(ADV, "tipForTest", 1)))
                         .contains("Needs Zombie Slayer 5"), "the requirement is missing");
                 for (int scale : new int[]{4, 3, 2}) {
