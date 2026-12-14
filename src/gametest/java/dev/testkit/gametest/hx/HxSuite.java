@@ -60,6 +60,7 @@ public class HxSuite implements FabricClientGameTest {
                     // Mod Chat + Party Commands (571-580, branch nt-modchat-party), before the hostile case that
                     // deliberately pollutes party state.
                     HxModChatPartyCases.register(s);
+                    HxModChatDm1213Cases.register(s); // 1213-hx-modchat-* (modchat-dm-1213)
                     HxHostileCases.register(s);
                     // Command Shortcuts' custom rows (544), own block.
                     HxCmdShortcutsCases.register(s);
