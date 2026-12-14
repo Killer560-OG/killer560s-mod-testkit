@@ -30,6 +30,8 @@ final class HxAlerts1025Cases {
         s.test("1118-alerts-lowhealth-self", HxAlerts1025Cases::lowHealthSelf);
         s.test("1025-alerts-scorewarning", HxAlerts1025Cases::scoreWarning);
         s.test("1025-alerts-livid", HxAlerts1025Cases::livid);
+        s.test("1213-livid-announce-blind", c -> announceLate(c, true));
+        s.test("1213-livid-announce-moving", c -> announceLate(c, false));
         s.test("1025-alerts-secretclicked", HxAlerts1025Cases::secretClicked);
         // doc-auto-1101: the chest secret sound waits out "That chest is locked!"
         s.test("1025-alerts-secretsound-locked", HxAlerts1025Cases::secretSoundLocked);
@@ -791,6 +793,20 @@ final class HxAlerts1025Cases {
             });
             c.waitUntil("the solver names Hockey Livid", mc -> "Hockey Livid".equals(Mod.staticCall(LIVID, "currentLividName")), 100);
 
+            // lividearly-1204: during clear the wool is already placed and resolved, but Announce Color stays silent until the
+            // Livid fight's welcome line.
+            int pcBefore = commandsStarting(c, "pc ").size();
+            c.ctx().waitTicks(100);
+            c.check(commandsStarting(c, "pc ").size() == pcBefore, "the color was announced to the party before the Livid fight started");
+            c.hx().chat("[BOSS] Livid: Welcome, you've arrived right on time. I am Livid, the Master of Shadows.");
+            moveLivids(c, 0, 1, 2);
+            // Announce Color: one party message once the answer has held 2 s.
+            String pc = awaitCommand(c, "pc ", 120);
+            c.check("pc Livid is Red (Hockey Livid)".equals(pc), "announcement was '/" + pc + "'");
+            c.ctx().waitTicks(60);
+            int sent = commandsStarting(c, "pc ").size();
+            c.check(sent == 1, "the color was announced " + sent + " times for one answer");
+
             // Hide Wrong Livids: through the real render hook (EntityRenderDispatcher.shouldRender). A hidden entity
             // returns false at HEAD before the frustum is touched, so a null frustum is safe for it.
             String hidden = c.onClient(mc -> {
@@ -812,19 +828,6 @@ final class HxAlerts1025Cases {
             c.check(hidden.contains("Arcade Livid hide=true drawn=false tagHide=true tagDrawn=false")
                     && hidden.contains("Smile Livid hide=true drawn=false tagHide=true tagDrawn=false"),
                     "a wrong Livid (or its tag) still renders: " + hidden);
-
-            // lividearly-1204: during clear the wool is already placed and resolved, but Announce Color stays silent until the
-            // Livid fight's welcome line.
-            int pcBefore = commandsStarting(c, "pc ").size();
-            c.ctx().waitTicks(100);
-            c.check(commandsStarting(c, "pc ").size() == pcBefore, "the color was announced to the party before the Livid fight started");
-            c.hx().chat("[BOSS] Livid: Welcome, you've arrived right on time. I am Livid, the Master of Shadows.");
-            // Announce Color: one party message once the answer has held 2 s.
-            String pc = awaitCommand(c, "pc ", 120);
-            c.check("pc Livid is Red (Hockey Livid)".equals(pc), "announcement was '/" + pc + "'");
-            c.ctx().waitTicks(60);
-            int sent = commandsStarting(c, "pc ").size();
-            c.check(sent == 1, "the color was announced " + sent + " times for one answer");
 
             // Ice Spray: Livid's real welcome line starts the invulnerability countdown; its end shows the title.
             int iceBase = c.onClient(mc -> (Integer) Mod.staticCall(LIVID, "iceSprayAlerts"));
@@ -859,6 +862,105 @@ final class HxAlerts1025Cases {
             c.server().command("tp @a -419.5 151 -419.5");
             c.server().command("forceload remove 0 40 11 56");
             // Standing at x 5, z 50 latched LiveMap's boss check; the session goes on in the clear.
+            run(c, () -> Mod.setField("livemap.LiveMapFeature", "bossLatched", false));
+            dungeon(c);
+        }
+    }
+
+    /** Every listed Livid (and its tag) 1.5 blocks further along x: what the clones do once the fight is on. */
+    private static void moveLivids(Session c, int... which) {
+        c.onClient(mc -> {
+            for (int i : which) {
+                for (int id : new int[]{LIVID_ID_BASE + i, LIVID_ID_BASE + 10 + i}) {
+                    net.minecraft.world.entity.Entity e = mc.level.getEntity(id);
+                    if (e != null) {
+                        e.setPos(e.getX() + 1.5, e.getY(), e.getZ());
+                    }
+                }
+            }
+            return null;
+        });
+    }
+
+    /**
+     * His 12-13 F5: the welcome line with the wool already red and no clones yet, then the clones with Blindness, the
+     * wool turning purple behind it. {@code blind} false: never blinded, a ceiling that never changes.
+     */
+    private static void announceLate(Session c, boolean blind) {
+        String[] names = {"Hockey Livid", "Purple Livid"};
+        c.server().command("forceload add 0 40 11 56");
+        c.ctx().waitTicks(10);
+        c.server().command("fill 0 105 44 11 105 56 minecraft:stone");
+        c.server().command("fill 0 106 44 11 112 56 minecraft:air");
+        c.server().command("setblock 5 108 43 minecraft:red_wool");
+        c.server().command("setblock 5 108 40 minecraft:air");
+        c.server().command("tp @a 5.5 106 50.5");
+        try (Settings set = new Settings(c).with(LIVID_CFG, "Enabled", true).with(LIVID_CFG, "AnnounceColor", true)) {
+            sidebar(c, "template", "dungeon", "floor", "F5");
+            c.waitUntil("in F5", mc -> "F5".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
+            c.waitUntil("the client sees the red wool", mc -> mc.level != null
+                    && mc.level.getBlockState(new net.minecraft.core.BlockPos(5, 108, 43)).getBlock().getDescriptionId().endsWith("red_wool"), 200);
+            int before = commandsStarting(c, "pc ").size();
+            c.hx().chat("[BOSS] Livid: Welcome, you've arrived right on time. I am Livid, the Master of Shadows.");
+            c.ctx().waitTicks(80);
+            c.check(commandsStarting(c, "pc ").size() == before, "announced before any Livid moved: " + commandsStarting(c, "pc "));
+            if (blind) {
+                c.server().command("effect give @a minecraft:blindness 100 0 true");
+                c.waitUntil("blinded", mc -> mc.player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS), 60);
+            }
+            c.onClient(mc -> {
+                for (int i = 0; i < names.length; i++) {
+                    net.minecraft.client.player.RemotePlayer p = new net.minecraft.client.player.RemotePlayer(mc.level,
+                            new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), names[i]));
+                    p.setId(LIVID_ID_BASE + i);
+                    p.setPos(3.5 + 4 * i, 106, 52.5);
+                    mc.level.addEntity(p);
+                }
+                return null;
+            });
+            if (blind) {
+                c.ctx().waitTicks(15);
+                moveLivids(c, 0, 1);
+                c.ctx().waitTicks(60);
+                c.server().command("setblock 5 108 43 minecraft:purple_wool");
+                c.ctx().waitTicks(30);
+                moveLivids(c, 0, 1);
+                c.ctx().waitTicks(60);
+                c.check(commandsStarting(c, "pc ").size() == before, "announced while blinded: " + commandsStarting(c, "pc "));
+                c.check(c.<Object>onClient(mc -> Mod.staticCall(LIVID, "realLivid")) == null,
+                        "a real Livid was named to the other features while blinded");
+                c.server().command("effect clear @a minecraft:blindness");
+                c.waitUntil("blindness over", mc -> !mc.player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS), 60);
+                c.ctx().waitTicks(60);
+                c.check(commandsStarting(c, "pc ").size() == before, "announced before they moved again");
+            } else {
+                c.ctx().waitTicks(60);
+                c.check(commandsStarting(c, "pc ").size() == before, "announced while the Livids stood still");
+            }
+            moveLivids(c, 0, 1);
+            for (int i = 0; i < 24 && commandsStarting(c, "pc ").size() == before; i++) {
+                c.ctx().waitTicks(5);
+            }
+            c.ctx().waitTicks(80);
+            java.util.List<String> sent = commandsStarting(c, "pc ");
+            sent = sent.subList(before, sent.size());
+            String want = blind ? "pc Livid is Purple (Purple Livid)" : "pc Livid is Red (Hockey Livid)";
+            c.check(sent.size() == 1 && sent.get(0).equals(want), "sent " + sent + ", want only '" + want + "'");
+            c.check(c.<Object>onClient(mc -> Mod.staticCall(LIVID, "realLivid")) != null, "no real Livid after the announcement");
+            c.note("announced " + sent);
+        } finally {
+            c.onClient(mc -> {
+                for (int i = 0; i < names.length; i++) {
+                    if (mc.level != null && mc.level.getEntity(LIVID_ID_BASE + i) != null) {
+                        mc.level.removeEntity(LIVID_ID_BASE + i, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+                    }
+                }
+                return null;
+            });
+            c.server().command("effect clear @a");
+            c.server().command("setblock 5 108 43 minecraft:air");
+            c.server().command("tp @a -419.5 151 -419.5");
+            c.server().command("forceload remove 0 40 11 56");
             run(c, () -> Mod.setField("livemap.LiveMapFeature", "bossLatched", false));
             dungeon(c);
         }

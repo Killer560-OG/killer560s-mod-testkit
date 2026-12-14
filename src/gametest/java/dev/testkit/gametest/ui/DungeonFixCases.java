@@ -124,6 +124,8 @@ final class DungeonFixCases {
         int gui = c.onClient(mc -> mc.options.guiScale().get());
         try {
             c.onClient(mc -> {
+                // a run an earlier case left mid-dungeon is held for 10 minutes and hides the Split Timers
+                Mod.staticCall("secrets.DungeonRun", "resetForTest");
                 Object st = Mod.cfg(SPLITS);
                 Mod.call(st, "setEnabled", true);
                 Mod.call(st, "setAnnounceInChat", true);

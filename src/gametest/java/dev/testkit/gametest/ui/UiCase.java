@@ -1,7 +1,9 @@
 package dev.testkit.gametest.ui;
 
+import com.mojang.blaze3d.platform.Window;
 import dev.testkit.compat.McCompat;
 
+import dev.testkit.compat.McKeys;
 import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.Scenario;
 import dev.testkit.gametest.mod.Mod;
@@ -12,6 +14,8 @@ import dev.testkit.harness.SuiteVerdict;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.components.AbstractWidget;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -196,6 +200,39 @@ public final class UiCase {
         if (!condition) {
             throw new AssertionError("[" + name + "] " + message);
         }
+    }
+
+    /**
+     * A real left click on a widget's middle, after checking the click can land on it: the widget exists, is shown,
+     * its middle is in the window and nothing else on the screen takes that point. Fails here, naming what is in the
+     * way, instead of a later assertion failing because nothing happened.
+     */
+    public void clickWidget(Screen s, AbstractWidget w) {
+        check(w != null, "no such control on the screen");
+        String blocked = onClient(mc -> {
+            double x = w.getX() + w.getWidth() / 2.0;
+            double y = w.getY() + w.getHeight() / 2.0;
+            if (!w.visible || !w.active) {
+                return "it is hidden or inactive";
+            }
+            if (x < 0 || y < 0 || x >= s.width || y >= s.height) {
+                return "its middle (" + x + ", " + y + ") is outside the screen";
+            }
+            Object hit = s.getChildAt(x, y).orElse(null);
+            return hit == w ? null : "its middle is taken by " + (hit instanceof AbstractWidget o
+                    ? "\"" + o.getMessage().getString() + "\"" : String.valueOf(hit));
+        });
+        check(blocked == null, "cannot click \"" + onClient(mc -> w.getMessage().getString()) + "\": " + blocked);
+        double[] a = onClient(mc -> {
+            float f = ((Number) Mod.staticCall("hud.AutoScale", "appliedFactor", s)).floatValue();
+            Window win = mc.getWindow();
+            return new double[]{(w.getX() + w.getWidth() / 2.0) * f * win.getScreenWidth() / (double) win.getGuiScaledWidth(),
+                    (w.getY() + w.getHeight() / 2.0) * f * win.getScreenHeight() / (double) win.getGuiScaledHeight()};
+        });
+        ctx().getInput().setCursorPos(a[0], a[1]);
+        ticks(2);
+        ctx().getInput().pressMouse(McKeys.mouse(0));
+        ticks(3);
     }
 
     public <T> T onClient(Function<Minecraft, T> fn) {
