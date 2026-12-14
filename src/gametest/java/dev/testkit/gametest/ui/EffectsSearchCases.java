@@ -470,6 +470,9 @@ final class EffectsSearchCases {
             {"chat keybinds", "!", "CommandKeybindsTab"},
             {"chat commands", "", "CommandKeybindsTab"},
             {"chat hotkey", "", "CommandKeybindsTab"},
+            {"custom commands", "!", "CustomCommandsTab"},
+            {"command shortcuts", "", "CustomCommandsTab"},
+            {"reparty", "", "CustomCommandsTab"},
             {"zpew", "", "ZeroPingEtherwarpTab"},
             {"etherwarp overlay", "!", "EtherwarpOverlayTab"},
             {"ew overlay", "", "EtherwarpOverlayTab"},
@@ -1004,7 +1007,8 @@ final class EffectsSearchCases {
             for (String hook : new String[]{"itemTooltip", "searchBarRect", "gridMarks"}) {
                 String by = Mod.field(pages, hook).getClass().getName();
                 // Auto Reclaim answers gridMarks from its own module (ms1210-items-c6).
-                boolean own = hook.equals("gridMarks") && by.contains("AutoReclaimModule");
+                boolean own = hook.equals("gridMarks") && (by.contains("AutoReclaimModule")
+                        || !Mod.isCheat() && by.contains("StoragePages")); // Auto Reclaim is cheat only
                 if (!own && !by.matches(".*(Legacy|Feature)InventoryHooks.*")) bad.append(" ").append(hook).append(":").append(by);
             }
             if (!"Scan All".equals(Mod.staticCall(feat, "scanButtonLabel"))) bad.append(" scan-label");

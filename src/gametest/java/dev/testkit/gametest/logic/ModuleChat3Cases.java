@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 1209-modules-chat (mod ms1209-chat-C3): Image Preview and Chat Mention Alert are modules. Each
+ * 1209-modules-chat (mod ms1209-chat-C3): Chat Mention Alert is a module. Each
  * module's presence must agree with what it brings: its Chat card and its hover text; a jar without one still builds the
  * Chat category.
  */
@@ -18,7 +18,7 @@ final class ModuleChat3Cases {
     }
 
     static void run(LogicCase c) {
-        if (!Mod.has("imagepreview.ImagePreviewModule") && !Mod.has("qol.MentionAlertModule")) {
+        if (!Mod.has("qol.MentionAlertModule")) {
             c.note("SKIP: needs a jar from ms1209-chat-C3 on (no such modules)");
             return;
         }
@@ -32,7 +32,6 @@ final class ModuleChat3Cases {
         }
         // module id, its class, the cards it adds, one scoped hover (tab, label)
         String[][] rows = {
-                {"imagepreview", "imagepreview.ImagePreviewModule", "Image Preview", "Image Preview", "Max Preview Size"},
                 {"mentionalert", "qol.MentionAlertModule", "Chat Mention Alert", "Chat Mention Alert", "Mention Title"}};
         int present = 0;
         for (String[] r : rows) {

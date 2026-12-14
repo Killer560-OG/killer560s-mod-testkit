@@ -164,6 +164,30 @@ The scenarios added after the upstream set, one line each: [docs/scenario-lesson
 
 Moved to [docs/solve.md](docs/solve.md): how the puzzle suite runs, its flags and its traps.
 
+## Writing a case
+
+Each of these has cost a full run, a dropped branch or days of "flaky".
+
+- **Prove the feature acted** (packets, blocks, distance, a chat line) before asserting that nothing bad happened, and
+  see the case fail with the feature broken or on the old jar.
+- **A case that fails in the group and passes alone is deterministic.** Read the group's first `[suite] FAILED` line: it
+  has been an exhausted resource (AP3 lanes), a yaw left by the case before, or a queue another case's tick had filled.
+  Run it after its neighbors, not alone, before calling it fixed.
+- **Set every setting and log the case depends on**, and wait a tick after resetting one before starting the feature.
+- **A cheat-only case skips on legit**: add its name prefix to `Scenario.CHEAT_ONLY` and run it once on the legit jar.
+- **Click widgets with `UiCase.clickWidget(screen, widget)`**, never by computing a cursor point: it fails at the click,
+  naming what is in the way. For a point that is not a widget (chat text, a HUD), clear what may be drawn over it
+  (`McCompat.chat(mc).clearMessages(false)`) and assert the hover or click arrived.
+- **Measure before asserting a layout**: a wrap, a cut or a scrollbar needs text the font measures as longer than the box
+  (`font.width(text) > width`, asserted in the case), not text that looks long.
+- **Bookkeeping the menu cases check**, so do it with the change: a new card needs a description (1060), a new client
+  command a `SearchCommands` card or `NO_CARD` reason in the mod (306), a new or renamed row or tooltip its entry in
+  `menu-layout-merged.json` (511, 513), a new screen a place in the screen sweep (305), a new fixture its source line (351).
+- **Do not wait out a production timer.** Assert the schedule the mod holds, then move it (1202-logic-odinmap skips a
+  30 s reconnect backoff this way). A case in every base run is paid for hundreds of times a day.
+- **Timing under load**: an exact count that assumes no ping gap or stall fails on a busy PC. Read the mod's stall
+  counter and retry or widen only when it moved.
+
 ## What a clean run means
 
 GrimAC is not Hypixel's Watchdog. A clean run means the traffic is not obviously impossible and survives a
