@@ -138,7 +138,7 @@ public class Freecam1208Tests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", new Input(false, false, false, false, true, false, false)));
                 ctx.waitTicks(20);
                 ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", null));
-                ctx.waitTicks(3);
+                ctx.waitTicks(80); // the glide has to stop before the rendered camera equals pos(1)
                 double[] c2 = freecam(ctx);
                 double[] r2 = rendered(ctx);
                 double[] pMid = player(ctx);
