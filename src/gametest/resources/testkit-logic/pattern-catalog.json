@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T02:18:32",
- "modSource": "lane-autoi4stop-1213",
- "modGitSha": "036d2cb0138df3ad741a7accffc9385959de1a23",
+ "generatedAt": "2026-12-14T02:32:08",
+ "modSource": "lane-lbaim-1213",
+ "modGitSha": "d4b3b2f529048eed5d692dd152bfeda0d13cbd2f",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
