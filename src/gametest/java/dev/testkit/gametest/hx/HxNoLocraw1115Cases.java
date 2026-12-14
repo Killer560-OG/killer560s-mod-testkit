@@ -38,8 +38,7 @@ final class HxNoLocraw1115Cases {
         HxSpotifyDocCases.noParty(c);
         WireCapture.describe = p -> p.getClass().getSimpleName().contains("Command") ? p.getClass().getSimpleName() + " " + p
                 : p.getClass().getSimpleName();
-        try (Settings s = HxSpotifyDocCases.noData(new Settings(c)).with("modchat.ModChatConfig", "Enabled", true)
-                .with("modchat.ModChatConfig", "RoomMode", Mod.enumValue("relay.RelayRoom$Mode", "LOBBY"))) {
+        try (Settings s = HxSpotifyDocCases.noData(new Settings(c)).with("modchat.ModChatConfig", "Enabled", true)) {
             c.check(id(c) == null || !id(c).startsWith("mini107"), "an old lobby id was left over (premise)");
             WireCapture.start();
             sidebar(c, "m107F");

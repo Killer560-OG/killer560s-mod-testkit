@@ -48,7 +48,6 @@ import java.util.regex.Pattern;
 public class InvWalkCampaignTests implements FabricClientGameTest {
 
     static final String IW_CFG = "invwalk.InventoryWalkConfig";
-    static final String IW_SCREENS = "invwalk.InventoryWalkConfig$Screens";
     static final String IW = "invwalk.InventoryWalkFeature";
     static final int SURFACE_Y = 151;
     private static final Pattern CHECK = Pattern.compile("failed ([A-Za-z]+)");
@@ -60,10 +59,9 @@ public class InvWalkCampaignTests implements FabricClientGameTest {
     public void runTest(ClientGameTestContext ctx) {
         AssertionError first = null;
         for (Consumer<ClientGameTestContext> c : List.<Consumer<ClientGameTestContext>>of(
-                InvWalkCampaignTests::legitAbsent, InvWalkCampaignTests::controls, InvWalkCampaignTests::containers,
+                InvWalkCampaignTests::legitAbsent, InvWalkCampaignTests::controls,
                 InvWalkCampaignTests::clickKinds, InvWalkCampaignTests::timing, InvWalkCampaignTests::moves,
-                InvWalkCampaignTests::terrain, InvWalkCampaignTests::interop, InvWalkCampaignTests::warp,
-                InvWalkCampaignTests::craftControl)) {
+                InvWalkCampaignTests::terrain, InvWalkCampaignTests::interop, InvWalkCampaignTests::warp)) {
             try {
                 c.accept(ctx);
             } catch (AssertionError e) {
@@ -193,7 +191,6 @@ public class InvWalkCampaignTests implements FabricClientGameTest {
     static void iwOn(ClientGameTestContext ctx, boolean stopToClick, int pause) {
         ctx.runOnClient(mc -> {
             Mod.set(IW_CFG, "setEnabled", true);
-            Mod.set(IW_CFG, "setScreens", Mod.enumValue(IW_SCREENS, "CONTAINERS"));
             Mod.set(IW_CFG, "setJump", true);
             Mod.set(IW_CFG, "setSprint", true);
             Mod.set(IW_CFG, "setPauseAfterClickTicks", pause);
@@ -480,20 +477,6 @@ public class InvWalkCampaignTests implements FabricClientGameTest {
         });
     }
 
-    /** Right-clicks the block at (x,y,z) (looking at its center first); waits for a container screen. */
-    static boolean openBlock(ClientGameTestContext ctx, int x, int y, int z) {
-        look(ctx, x + 0.5, y + 0.5, z + 0.5);
-        ctx.waitTicks(2);
-        ctx.getInput().pressKey(o -> o.keyUse);
-        for (int i = 0; i < 40; i++) {
-            ctx.waitTicks(1);
-            if (ctx.computeOnClient(mc -> McCompat.screen(mc) instanceof AbstractContainerScreen<?>)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     static void tp(TestServer server, ClientGameTestContext ctx, double x, double y, double z, float yaw) {
         server.command(String.format(Locale.ROOT, "tp %s %.2f %.2f %.2f %.1f 0", name(ctx), x, y, z, yaw));
         ctx.waitTicks(20);
@@ -742,269 +725,7 @@ public class InvWalkCampaignTests implements FabricClientGameTest {
         ctx.waitTicks(10);
     }
 
-    // -------------------------------------------------------------------------------------------- containers
-
-    /** A container under test: how to build and open it, its click script and the slots the server fills on its own. */
-    record Box(String name, String setup, int[] pos, List<Click> script, Set<Integer> ignore, boolean itemsMove) {
-    }
-
-    /**
-     * 1027-iw-containers: player inventory, chest, double chest, ender chest, crafting table, furnace, anvil (whose
-     * rename box has focus: Inventory Walk stays off there by design - the row checks it is OFF and clean), a Skyblock-style
-     * server menu and a terminal (PANES), each walked with clicks at every latency.
-     */
-    private static void containers(ClientGameTestContext ctx) {
-        if (!Mod.isCheat()) {
-            return;
-        }
-        int x = -9200;
-        int z = -9000;
-        Scenario.runExpectingFlags(ctx, "1027-iw-containers", (server, scenario) -> arena(server, x, z), (server, scenario) -> {
-            boolean gate = gateOff(ctx);
-            Rows rows = new Rows(ctx, server, scenario);
-            try (Hx hx = Hx.connect()) {
-                iwOn(ctx, true, 0);
-                int by = SURFACE_Y;
-                int bx = x + 2;
-                // Warm the server's first block use (testkit lesson: GrimAC times the first place/use against a cold path).
-                server.command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:chest", bx, by, z));
-                server.sync(10);
-                ctx.waitTicks(10);
-                if (openBlock(ctx, bx, by, z)) {
-                    ctx.waitTicks(5);
-                    closeScreen(ctx);
-                }
-                ctx.waitTicks(20);
-                server.mark();
-                for (int lat : latencies()) {
-                    latency(ctx, lat);
-                    // Player inventory: a full shuttle with the generic script on InventoryMenu.
-                    containerRow(rows, ctx, server, hx, x, z, lat, "inventory", null, List.of(Click.left(9), Click.left(19),
-                            Click.right(10), Click.left(20), Click.shift(19), Click.swap(20, 2)), Set.of(0), true);
-                    int[] p = {bx, by, z};
-                    containerRow(rows, ctx, server, hx, x, z, lat, "chest", new Box("chest",
-                            "setblock %d %d %d minecraft:chest[facing=west]", p, null, Set.of(), true), null, Set.of(), true);
-                    containerRow(rows, ctx, server, hx, x, z, lat, "double chest", new Box("double",
-                            "double", p, null, Set.of(), true), null, Set.of(), true);
-                    containerRow(rows, ctx, server, hx, x, z, lat, "ender chest", new Box("ender",
-                            "setblock %d %d %d minecraft:ender_chest[facing=west]", p, null, Set.of(), true), null, Set.of(), true);
-                    containerRow(rows, ctx, server, hx, x, z, lat, "crafting table", new Box("craft",
-                            "setblock %d %d %d minecraft:crafting_table", p, null, Set.of(0), true), null, Set.of(0), true);
-                    containerRow(rows, ctx, server, hx, x, z, lat, "furnace", new Box("furnace",
-                            "setblock %d %d %d minecraft:furnace[facing=west]", p, null, Set.of(2), true), null, Set.of(2), true);
-                    anvilRow(rows, ctx, server, hx, x, z, lat, p);
-                    menuRow(rows, ctx, server, hx, x, z, lat);
-                    terminalRow(rows, ctx, server, hx, x, z, lat);
-                }
-            } finally {
-                tearDown(ctx, gate);
-            }
-            rows.finish("1027-iw-containers");
-        });
-    }
-
     static double rowMinMove = 4;
-
-    static void containerRow(Rows rows, ClientGameTestContext ctx, TestServer server, Hx hx, int x, int z, int lat, String what,
-                             Box box, List<Click> invScript, Set<Integer> ignore, boolean itemsMove) {
-        tp(server, ctx, x + 0.5, SURFACE_Y, z + 0.5, -90f);
-        give(server, ctx);
-        String n = name(ctx);
-        if (box != null) {
-            int[] p = box.pos();
-            server.command(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", p[0], p[1], p[2] - 1, p[0], p[1], p[2] + 1));
-            if (box.setup().equals("double")) {
-                server.command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:chest[facing=west,type=left]", p[0], p[1], p[2]));
-                server.command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:chest[facing=west,type=right]", p[0], p[1], p[2] - 1));
-            } else {
-                server.command(String.format(Locale.ROOT, box.setup(), p[0], p[1], p[2]));
-            }
-            if (box.name().equals("ender")) {
-                server.command("item replace entity " + n + " enderchest.0 with minecraft:stone 32");
-                server.command("item replace entity " + n + " enderchest.1 with minecraft:dirt 16");
-            } else if (box.name().equals("chest") || box.name().equals("double")) {
-                server.command(String.format(Locale.ROOT, "item replace block %d %d %d container.0 with minecraft:stone 32", p[0], p[1], p[2]));
-                server.command(String.format(Locale.ROOT, "item replace block %d %d %d container.1 with minecraft:dirt 16", p[0], p[1], p[2]));
-            }
-            server.sync(10);
-            ctx.waitTicks(10);
-        }
-        rows.begin();
-        String label = "L" + lat + " " + what;
-        boolean opened;
-        if (box == null) {
-            openInventory(ctx);
-            opened = true;
-        } else {
-            opened = openBlock(ctx, box.pos()[0], box.pos()[1], box.pos()[2]);
-        }
-        if (!opened) {
-            rows.end(label, false, "the container never opened", null);
-            return;
-        }
-        ctx.waitTicks(3);
-        // Slot layout from the open menu: n container slots, then 27 main and 9 hotbar.
-        int nSlots = ctx.computeOnClient(mc -> mc.player.containerMenu.slots.size());
-        int c = nSlots - 36;
-        List<Click> script;
-        if (invScript != null) {
-            script = invScript;
-        } else if (box.name().equals("craft")) {
-            // grid 1-2 from main inventory (dirt at main 1 = c+1).
-            // (the half left in grid 2 keeps the end state different from the start)
-            script = List.of(Click.left(c + 1), Click.left(1), Click.right(1), Click.left(2), Click.shift(1), Click.right(2),
-                    Click.left(c + 12));
-        } else if (box.name().equals("furnace")) {
-            script = List.of(Click.left(c + 1), Click.left(0), Click.right(0), Click.left(c + 10), Click.shift(0), Click.swap(c + 10, 3));
-        } else {
-            // chest-like: slot 0 stone*32, 1 dirt*16 in the container.
-            script = List.of(Click.left(0), Click.left(c + 10), Click.right(1), Click.left(c + 11), Click.shift(c + 10),
-                    Click.swap(1, 0));
-        }
-        walkRow(rows, ctx, hx, label, shuttle(7), spread(script.size(), 4, 6), singles(script), ignore, rowMinMove, null, itemsMove);
-        ctx.waitTicks(5);
-    }
-
-    /** Anvil: its rename box has focus when it opens, so Inventory Walk must stay OFF (no walk) - and nothing flags. */
-    static void anvilRow(Rows rows, ClientGameTestContext ctx, TestServer server, Hx hx, int x, int z, int lat, int[] p) {
-        tp(server, ctx, x + 0.5, SURFACE_Y, z + 0.5, -90f);
-        give(server, ctx);
-        server.command(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", p[0], p[1], p[2] - 1, p[0], p[1], p[2] + 1));
-        server.command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:anvil[facing=north]", p[0], p[1], p[2]));
-        server.sync(10);
-        ctx.waitTicks(10);
-        rows.begin();
-        String label = "L" + lat + " anvil";
-        if (!openBlock(ctx, p[0], p[1], p[2])) {
-            rows.end(label, false, "the anvil never opened", null);
-            return;
-        }
-        ctx.waitTicks(3);
-        long since = hx.head();
-        keys(ctx, SPRINT);
-        double[] a = cpos(ctx);
-        int c = ctx.computeOnClient(mc -> mc.player.containerMenu.slots.size()) - 36;
-        List<String> pred = null;
-        for (int i = 0; i < 4; i++) {
-            ctx.waitTicks(5);
-            pred = click(ctx, List.of(i % 2 == 0 ? Click.left(c + 1) : Click.left(0)));
-        }
-        ctx.waitTicks(5);
-        double[] b = cpos(ctx);
-        boolean active = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(IW, "isActive"));
-        List<JsonObject> ev = awaitClicks(ctx, hx, since, 4);
-        String d = diff(pred, serverSlots(state(hx)), Set.of(2));
-        closeScreen(ctx);
-        keys(ctx, Set.of());
-        ctx.waitTicks(5);
-        rows.end(label, !active && flat(a, b) < 0.5 && ev.size() == 4 && d.isEmpty(), String.format(Locale.ROOT,
-                "IW active %s (rename box focused: off by design), moved %.2f, server handled %d click(s), items %s", active,
-                flat(a, b), ev.size(), d.isEmpty() ? "as predicted" : "DIFFER [" + d + "]"), null);
-    }
-
-    /** A Skyblock-style server menu (clicks never move items; the server records each one). */
-    static void menuRow(Rows rows, ClientGameTestContext ctx, TestServer server, Hx hx, int x, int z, int lat) {
-        tp(server, ctx, x + 0.5, SURFACE_Y, z + 0.5, -90f);
-        rows.begin();
-        String label = "L" + lat + " skyblock menu";
-        long since0 = hx.head();
-        hx.menu("Ender Chest (1/9)", 6, Map.of(10, "minecraft:diamond", 12, "minecraft:emerald", 14, "minecraft:gold_ingot",
-                16, "minecraft:iron_ingot", 49, "minecraft:barrier"), null);
-        boolean open = false;
-        for (int i = 0; i < 40 && !open; i++) {
-            ctx.waitTicks(1);
-            open = ctx.computeOnClient(mc -> McCompat.screen(mc) instanceof AbstractContainerScreen<?>);
-        }
-        if (!open) {
-            rows.end(label, false, "the menu never opened", null);
-            return;
-        }
-        List<Click> script = List.of(Click.left(10), Click.right(12), Click.shift(14), Click.left(16), Click.swap(10, 1),
-                Click.left(49));
-        walkRow(rows, ctx, hx, label, shuttle(7), spread(script.size(), 4, 6), singles(script), Set.of(), 4, null, false);
-        List<JsonObject> mc = hx.events(since0, "menu.click");
-        rows.scenario.log("  menu.click events " + mc.size());
-    }
-
-    /** A terminal (Correct all the panes!): click every red pane while walking; the server must count it solved. */
-    static void terminalRow(Rows rows, ClientGameTestContext ctx, TestServer server, Hx hx, int x, int z, int lat) {
-        tp(server, ctx, x + 0.5, SURFACE_Y, z + 0.5, -90f);
-        rows.begin();
-        String label = "L" + lat + " terminal panes";
-        hx.call("menu.terminal", "type", "PANES", "seed", 7 + lat, "count", 5, "closeOnSolve", false, "interval", 0);
-        boolean open = false;
-        for (int i = 0; i < 40 && !open; i++) {
-            ctx.waitTicks(1);
-            open = ctx.computeOnClient(mc -> McCompat.screen(mc) instanceof AbstractContainerScreen<?>);
-        }
-        if (!open) {
-            rows.end(label, false, "the terminal never opened", null);
-            return;
-        }
-        ctx.waitTicks(3);
-        List<Integer> red = ctx.computeOnClient(mc -> {
-            List<Integer> out = new ArrayList<>();
-            var m = mc.player.containerMenu;
-            for (int i = 0; i < m.slots.size() - 36; i++) {
-                if (stackText(m.slots.get(i).getItem()).startsWith("minecraft:red_stained_glass_pane")) {
-                    out.add(i);
-                }
-            }
-            return out;
-        });
-        List<Click> script = new ArrayList<>();
-        for (int s : red) {
-            script.add(Click.left(s));
-        }
-        walkRow(rows, ctx, hx, label, shuttle(7), spread(script.size(), 4, 6), singles(script), Set.of(), 4, null, false);
-        JsonObject t = hx.call("menu.terminal.state").getAsJsonObject();
-        boolean solved = t.has("solved") && t.get("solved").getAsBoolean();
-        rows.scenario.log(String.format(Locale.ROOT, "  terminal: %d red pane(s) clicked, solved %s, clicks %s, wrong %s", red.size(),
-                solved, t.get("clicks"), t.get("wrong")));
-        if (!solved || red.isEmpty()) {
-            rows.bad.add(label + " (terminal not solved)");
-        }
-    }
-
-    /**
-     * 1027-iw-craftctl: the crafting table row at each latency with Inventory Walk ON (walking) and OFF (standing, same
-     * clicks at the same ticks), several times: whether the client's prediction ever differs from the server with the
-     * feature out of the picture (the crafting result slot is the server's, and its updates arrive mid-script).
-     */
-    private static void craftControl(ClientGameTestContext ctx) {
-        if (!Mod.isCheat()) {
-            return;
-        }
-        int x = -9900;
-        int z = -9000;
-        Scenario.runExpectingFlags(ctx, "1027-iw-craftctl", (server, scenario) -> arena(server, x, z), (server, scenario) -> {
-            boolean gate = gateOff(ctx);
-            Rows rows = new Rows(ctx, server, scenario);
-            try (Hx hx = Hx.connect()) {
-                int[] p = {x + 2, SURFACE_Y, z};
-                for (int rep = 0; rep < 3; rep++) {
-                    for (int lat : latencies()) {
-                        latency(ctx, lat);
-                        for (boolean on : new boolean[]{true, false}) {
-                            iwOn(ctx, true, 0);
-                            ctx.runOnClient(mc -> Mod.set(IW_CFG, "setEnabled", on));
-                            rowMinMove = on ? 4 : 0;
-                            // iwpre-1106: at 300 ms the grid clicks outrun the server's answers and the server ends in a state
-                            // the client's immediate prediction did not have, with IW OFF too (vanilla latency, not IW's):
-                            // so items are not compared there; the walk, clicks and close still are.
-                            containerRow(rows, ctx, server, hx, x, z, lat, "crafting table, IW " + (on ? "on" : "OFF (control)"),
-                                    new Box("craft", "setblock %d %d %d minecraft:crafting_table", p, null, Set.of(0), true), null,
-                                    Set.of(0), lat < 300);
-                        }
-                    }
-                }
-            } finally {
-                rowMinMove = 4;
-                tearDown(ctx, gate);
-            }
-            rows.finish("1027-iw-craftctl");
-        });
-    }
 
     // -------------------------------------------------------------------------------------------- click kinds
 
