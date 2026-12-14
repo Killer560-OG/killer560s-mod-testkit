@@ -305,6 +305,10 @@ final class HudBoxCases {
             GuiRenderState state = new GuiRenderState();
             GuiGraphicsExtractor g = new GuiGraphicsExtractor(mc, state, -1, -1);
             McCompat.screen(mc).extractRenderStateWithTooltipAndSubtitles(g, -1, -1, 0.5f);
+            // Live container panels draw from Fabric's after-extract event, which the screen call above does not fire.
+            net.minecraft.client.gui.screens.Screen screen = McCompat.screen(mc);
+            net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterExtract(screen).invoker()
+                    .afterExtract(screen, g, -1, -1, 0.5f);
             int[] b = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
             state.forEachElement(el -> {
                 try {
