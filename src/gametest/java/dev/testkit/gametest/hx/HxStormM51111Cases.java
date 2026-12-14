@@ -4,6 +4,8 @@ import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.PacketTrace;
 
+import net.minecraft.client.Minecraft;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
@@ -61,6 +63,7 @@ final class HxStormM51111Cases {
             beam(c, null, false, 50.5);
             beam(c, null, false, 57.5);
         });
+        s.testExpectingFlags("1214-autolivid-debuff-range", c -> beam(c, null, false, 50.5, true));
         s.testExpectingFlags("1111-autom5-fight", c -> m5(c, null));
         s.testExpectingFlags("1111-same-autom5-use", c -> m5(c, SameTick.Act.USE));
         s.testExpectingFlags("1111-same-autom5-swap", c -> m5(c, SameTick.Act.SWAP));
@@ -101,8 +104,12 @@ final class HxStormM51111Cases {
         beam(c, act, mageOnly, 0);
     }
 
-    /** {@code sprayZ} non-zero: the Ice Spray switch is on, the wand in slot 2, and Livid stands there. */
     private static void beam(Session c, SameTick.Act act, boolean mageOnly, double sprayZ) {
+        beam(c, act, mageOnly, sprayZ, false);
+    }
+
+    /** {@code sprayZ} non-zero: the wand in slot 2 and Livid there, with the Ice Spray switch on or ({@code debuff}) Debuff Only. */
+    private static void beam(Session c, SameTick.Act act, boolean mageOnly, double sprayZ, boolean debuff) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Auto Livid is cheat-only");
             return;
@@ -124,8 +131,10 @@ final class HxStormM51111Cases {
         try (Settings set = new Settings(c).with(cfg, "Enabled", true).with(cfg, "AutoM5", true)
                 .with(cfg, "M5Mid", false).with(cfg, "M5ArmorSwap", false).with(cfg, "M5Buff", false)
                 .with(cfg, "M5Aim", true).with(cfg, "M5AimHead", true).with(cfg, "M5Kill", true).with(cfg, "M5Smoothing", 1)
-                .with(cfg, "M5Spray", spraying)
-                .with(cfg, "M5Mode", Mod.enumValue("boss.LividSolverConfig$M5Mode", "FULL_AUTO"))) {
+                .with(cfg, "M5Mode", Mod.enumValue("boss.LividSolverConfig$M5Mode", debuff ? "DEBUFF_ONLY" : "FULL_AUTO"))) {
+            if (spraying && !debuff) {
+                set.with(cfg, "M5Spray", true);
+            }
             if (mageOnly) {
                 run(c, () -> Mod.call(Mod.cfg(cfg), "setM5MageOnly", true));
             }
@@ -169,7 +178,7 @@ final class HxStormM51111Cases {
                 int held = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
                 c.note("Livid at z " + z + ": sprays " + sprays + ", held " + held);
                 c.check(sprays == (z < 52 ? 1 : 0), "sprays " + sprays + " with Livid " + (z - 45.5) + " blocks out");
-                c.check(held == 0, "the weapon did not come back (held " + held + ")");
+                c.check(debuff || held == 0, "the weapon did not come back (held " + held + ")");
                 return;
             }
             c.check(wire[0] == 0 && wire[1] == 0, "an Archer " + (mageOnly ? "with Kill Only As Mage on" : "out of reach")
@@ -496,6 +505,7 @@ final class HxStormM51111Cases {
             // marker there is the Ragnarock cast and its swaps; the hits still count on the wire.
             Predicate<Packet<?>> feature = spray > 0
                     ? p -> p instanceof ServerboundSetCarriedItemPacket h && h.getSlot() == 2
+                            || p instanceof ServerboundUseItemPacket && Minecraft.getInstance().player.getInventory().getSelectedSlot() == 2
                     : act == SameTick.Act.ATTACK
                     ? p -> p instanceof ServerboundUseItemPacket || p instanceof ServerboundSetCarriedItemPacket
                     : p -> attack(p) || (p instanceof ServerboundSetCarriedItemPacket h && h.getSlot() == (debuff ? 2 : 3));
@@ -570,7 +580,8 @@ final class HxStormM51111Cases {
                         && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-4, 100);
             }
             if (act != null) {
-                st = c.onClient(mc -> SameTick.start(act, 3, feature, 0, 1));
+                int every = spray == 0 ? 3 : act == SameTick.Act.USE ? 1 : 2;
+                st = c.onClient(mc -> SameTick.start(act, every, feature, 0, 1));
             }
             for (int i = 0; i < 30 && c.onClient(mc -> debuff ? intOf(M5, "sprays") - sprays0 < 1
                     : intOf(M5, "hits") - hits0 < 3 || spray == 1 && intOf(M5, "sprays") == sprays0); i++) {
