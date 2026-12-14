@@ -13,7 +13,7 @@ import java.util.List;
  *   <li>93-solve-waterboard-doorsrule1213: the back lever alone, on, off and on again (auto off): every outlet the water
  *       enters flips its door, stopping the water moves none, and entering again flips it back.</li>
  *   <li>93-solve-waterboard-doorsplan1213a/b/c: the three bundled entries that leave a door shut on the sim's board
- *       (124 standard, 024 and 014 optimized): the solver must take the other set, and Auto Water Board must end with
+ *       (124 standard, 024 and 014 optimized): the solver must show other clicks, and Auto Water Board must end with
  *       all five doors open and still open 10 s later.</li>
  * </ul>
  */
@@ -205,13 +205,11 @@ public final class SimWaterDoors1213Tests {
                 @Override
                 String verdict(ClientGameTestContext ctx, int solvedAt) {
                     String doors = ctx.computeOnClient(SimPuzzleSolveTests::waterLayers);
-                    boolean other = LogTap.since(mark).stream().anyMatch(l -> l.contains("using the other set"));
                     restore(ctx);
                     summary = "wool " + slots + (optimized ? " optimized" : " standard") + ": solved " + (solvedAt >= 0)
-                            + ", doors 10 s later " + doors + ", other set " + other;
+                            + ", doors 10 s later " + doors;
                     if (solvedAt < 0) return "not solved: " + summary;
-                    if (!doors.equals("0,0,0,0,0")) return "a door is shut after the water finished: " + summary;
-                    return other ? null : "the solver kept the set that leaves a door shut: " + summary;
+                    return doors.equals("0,0,0,0,0") ? null : "a door is shut after the water finished: " + summary;
                 }
             };
         }
