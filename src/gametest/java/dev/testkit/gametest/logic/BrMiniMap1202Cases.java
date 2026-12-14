@@ -1,5 +1,6 @@
 package dev.testkit.gametest.logic;
 
+import java.util.List;
 import dev.testkit.gametest.mod.Mod;
 
 /**
@@ -8,7 +9,7 @@ import dev.testkit.gametest.mod.Mod;
  * a quarter turn, an ordinary room (Slime) beside it, and Wizard (a room Auto Clear ignores the mini of).
  * 1202-logic-br-minimap-draw: the marker is at the right map pixel for the rotated frame, the ordinary room and the ignored room get none.
  * 1202-logic-br-minimap-clear: the room shown cleared, its mini seen dead, loses the marker; a mini in sight moves it.
- * 1202-logic-br-minimap-off: switch OFF (and the helper off) draws nothing.
+ * 1202-logic-br-minimap-off: switch OFF draws nothing; the Blood Rush Helper off changes nothing.
  */
 final class BrMiniMap1202Cases {
 
@@ -99,6 +100,29 @@ final class BrMiniMap1202Cases {
         c.check("Stairs marks the lower miniboss's spot", "12,47".equals(spot), spot);
     }
 
+    /** mapmini-1214: the switch and color sit on the Dungeon Map card (helper off), not on the Blood Rush Helper's. */
+    static void tab(LogicCase c) throws Exception {
+        try (AutoCloseable h = Mod.with(CFG, "Enabled", false)) {
+            String map = labels("com.killer560.hub.gui.tab.LiveMapTab");
+            c.check("Dungeon Map has the switch and color", map.contains("Dungeon Map Mini Boss") && map.contains("Mini Boss Map Color"), map);
+        }
+        try (AutoCloseable h = Mod.with(CFG, "Enabled", true)) {
+            String rush = labels("com.killer560.hub.gui.tab.BloodRushHelperTab");
+            c.check("Blood Rush Helper has neither", rush.contains("Hide Secret Waypoints") && !rush.contains("Mini Boss"), rush);
+        }
+    }
+
+    private static String labels(String tabClass) throws Exception {
+        Class<?> k = Class.forName(tabClass);
+        List<?> widgets = (List<?>) k.getMethod("buildWidgets", int.class, int.class, int.class, Runnable.class)
+                .invoke(k.getConstructor().newInstance(), 0, 0, 300, (Runnable) () -> { });
+        StringBuilder sb = new StringBuilder();
+        for (Object w : widgets) {
+            sb.append(((net.minecraft.client.gui.components.AbstractWidget) w).getMessage().getString()).append('|');
+        }
+        return sb.toString();
+    }
+
     static void off(LogicCase c) throws Exception {
         try (AutoCloseable a = Mod.with(CFG, "Enabled", true)) {
             try (AutoCloseable b = Mod.with(CFG, "MiniMap", true)) {
@@ -109,7 +133,7 @@ final class BrMiniMap1202Cases {
                 c.check("switch off draws nothing", pixels().isEmpty(), pixels());
             }
             try (AutoCloseable b = Mod.with(CFG, "MiniMap", true); AutoCloseable h = Mod.with(CFG, "Enabled", false)) {
-                c.check("helper off draws nothing", pixels().isEmpty(), pixels());
+                c.check("draws with the Blood Rush Helper off", expected().equals(pixels()), pixels());
             }
         } finally {
             unload();

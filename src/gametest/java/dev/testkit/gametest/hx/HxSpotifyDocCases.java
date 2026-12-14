@@ -96,6 +96,7 @@ final class HxSpotifyDocCases {
 
     static void register(Session s) {
         s.test("2860-hx-spotify-tab-1101", HxSpotifyDocCases::tab);
+        s.test("1213-hx-lyrics-hide-dungeons", HxSpotifyDocCases::hideInDungeons);
         s.test("2861-hx-spotify-hud-row-1101", HxSpotifyDocCases::hudRow);
         s.test("2862-hx-spotify-pause-1101", HxSpotifyDocCases::pause);
         s.test("2863-hx-spotify-censor-1101", HxSpotifyDocCases::censor);
@@ -323,6 +324,67 @@ final class HxSpotifyDocCases {
 
     private static String hex(int argb) {
         return String.format("%06X", argb & 0xFFFFFF);
+    }
+
+    // ---- 1213: Hide Lyrics In Dungeons ----------------------------------------------------------------------------
+
+    private static void hideInDungeons(Session c) throws Exception {
+        c.check(has(c), "no Spotify settings in this jar");
+        long now = System.currentTimeMillis();
+        List<Object> lines = c.onClient(mc -> List.of(line(0.0, "sing this line"), line(600.0, "later")));
+        Object snap = c.onClient(mc -> snapshot("TRACK", 5000, now, lines));
+        try (FileGuard g = new FileGuard(c, HC);
+             Settings s = new Settings(c).with(HC, "HudEnabled", true).with(HC, "ShowLyrics", true)
+                     .with(TAGC, "LyricsOverHead", true).with(TAGC, "HighlightWordInF5", false).with(TAGC, "ShareSong", false)) {
+            c.onClient(mc -> {
+                Mod.setField(SLF, "testSnapshot", snap);
+                return null;
+            });
+            HxCosmeticNameCases.camera(c, CameraType.THIRD_PERSON_BACK);
+            int[] tall = new int[1];
+            try (Settings off = new Settings(c).with(HC, "HideLyricsInDungeons", false)) {
+                dungeon(c, true);
+                c.ctx().waitTicks(5);
+                tall[0] = hudHeight(c);
+                c.check("\u266b sing this line".equals(ownState(c, "killer560smod$lyricTag")), "switch off: no F5 lyric in a dungeon");
+            }
+            try (Settings on = new Settings(c).with(HC, "HideLyricsInDungeons", true)) {
+                c.ctx().waitTicks(5);
+                int small = hudHeight(c);
+                String f5 = ownState(c, "killer560smod$lyricTag");
+                c.note("in a dungeon: HUD " + tall[0] + " -> " + small + ", F5 lyric '" + f5 + "'");
+                c.check(small < tall[0], "the Spotify HUD did not shrink: " + tall[0] + " -> " + small);
+                c.check(f5 == null, "the F5 lyric still shows in a dungeon: " + f5);
+                dungeon(c, false);
+                c.ctx().waitTicks(5);
+                c.check(hudHeight(c) == tall[0], "outside a dungeon the HUD lyrics did not come back");
+                c.check(ownState(c, "killer560smod$lyricTag") != null, "outside a dungeon the F5 lyric did not come back");
+                c.onClient(mc -> {
+                    Mod.call(Mod.staticCall(HC, "getInstance"), "save");
+                    Mod.staticCall(HC, "load");
+                    return null;
+                });
+                c.check(c.onClient(mc -> (Boolean) Mod.get(HC, "isHideLyricsInDungeons")), "the switch did not survive a reload");
+            }
+        } finally {
+            dungeon(c, false);
+            c.onClient(mc -> {
+                Mod.setField(SLF, "testSnapshot", null);
+                return null;
+            });
+            HxCosmeticNameCases.camera(c, CameraType.FIRST_PERSON);
+        }
+    }
+
+    private static void dungeon(Session c, boolean on) {
+        c.onClient(mc -> {
+            Mod.staticCall("secrets.DungeonState", "setRoomSim", on);
+            return null;
+        });
+    }
+
+    private static int hudHeight(Session c) {
+        return c.onClient(mc -> (Integer) Mod.call(Mod.field(HUD, "INSTANCE"), "height"));
     }
 
     // ---- 2860: the tab --------------------------------------------------------------------------------------------
