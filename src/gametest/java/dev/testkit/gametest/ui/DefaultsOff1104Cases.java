@@ -66,7 +66,6 @@ final class DefaultsOff1104Cases {
             {"commandprefix.CommandPrefixConfig", "altOn"},
             {"commandprefix.CommandPrefixConfig", "openOn"},
             {"translate.TranslateConfig", "enabled"},
-            {"imagepreview.ImagePreviewConfig", "enabled"},
             {"storageoverlay.StorageOverlayConfig", "enabled"},
             {"automeow.AutoMeowConfig", "enabled"},
             {"instaclearwarning.InstaClearWarningConfig", "enabled"},
@@ -111,6 +110,9 @@ final class DefaultsOff1104Cases {
             Object pv = Mod.cfg("profileviewer.ProfileViewerConfig");
             undo.add(new Object[] {pv, "enabled", Mod.field(pv, "enabled")});
             R.set(pv, "enabled", true);
+            Object cc = Mod.cfg("commandshortcuts.CommandShortcutsConfig"); // no file of its own, so not in TABLE
+            undo.add(new Object[] {cc, "enabled", Mod.field(cc, "enabled")});
+            R.set(cc, "enabled", true);
             undo.add(new Object[] {null, "enabled", Mod.field("gfs.LegitGfs", "enabled")});
             R.setStatic(Mod.cls("gfs.LegitGfs"), "enabled", true);
             return null;
