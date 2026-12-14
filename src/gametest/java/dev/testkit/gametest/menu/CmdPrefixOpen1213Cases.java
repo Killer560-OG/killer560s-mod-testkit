@@ -67,7 +67,7 @@ final class CmdPrefixOpen1213Cases {
     }
 
     private static List<String> wire() {
-        return WireCapture.snapshot().stream().map(WireCapture.Sent::text).filter(t -> !t.equals("-")).toList();
+        return WireCapture.snapshot().stream().map(WireCapture.Sent::text).filter(t -> !t.equals("-") && !t.equals("cmd:pl")).toList();   // /pl is the Leap Order screen asking for the party
     }
 
     private static void expect(Session c, String line, String screen) {
