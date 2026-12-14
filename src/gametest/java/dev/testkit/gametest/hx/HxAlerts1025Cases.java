@@ -1016,6 +1016,11 @@ final class HxAlerts1025Cases {
             o.addProperty("classOverride", "MAGE");
             java.nio.file.Files.writeString(wdFile, o.toString());
             c.onClient(mc -> Mod.staticCall(wd, "load"));
+            // Both cards list their rows only while on.
+            c.onClient(mc -> Mod.call(Mod.cfg(wd), "setEnabled", true));
+            if (Mod.isCheat()) {
+                set.with(CU_CFG, "AutoUltEnabled", true);
+            }
             dungeon(c);
             HxKit.selfClass(c, "Healer");
             String got = String.valueOf(c.<Object>onClient(mc -> Mod.staticCall("witherdragons.P5State", "selfClass")));
