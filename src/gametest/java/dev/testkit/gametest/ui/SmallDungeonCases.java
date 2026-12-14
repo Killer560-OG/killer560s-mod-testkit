@@ -221,6 +221,7 @@ final class SmallDungeonCases {
                 c.check(on.equals(w[1]), "adaptive on, class " + w[0] + ": " + on + ", wanted " + w[1]);
             }
             Object cfg = c.onClient(mc -> Mod.cfg(TH_CFG));
+            c.onClient(mc -> Mod.call(cfg, "setStunSpotsAdaptive", true));
             c.onClient(mc -> Mod.call(cfg, "save"));
             c.onClient(mc -> Mod.staticCall(TH_CFG, "load"));
             c.check(c.onClient(mc -> (Boolean) Mod.get(TH_CFG, "isStunSpotsAdaptive")), "the switch did not survive a reload");
