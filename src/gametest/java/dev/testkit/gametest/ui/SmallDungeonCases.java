@@ -273,8 +273,8 @@ final class SmallDungeonCases {
     }
 
     private static AbstractWidget button(UiCase c, Screen s, String label, int nth) {
-        AbstractWidget found = c.onClient(mc -> s.children().stream()
-                .filter(w -> w instanceof AbstractWidget a && a.getMessage().getString().equals(label))
+        AbstractWidget found = c.onClient(mc -> (s.getClass().getSimpleName().equals("ModScreen") ? MenuACases.paneRows(s) : s.children()).stream()
+                .filter(w -> w instanceof AbstractWidget a && ModScreenDriver.label(a).equals(label))
                 .map(AbstractWidget.class::cast).skip(nth).findFirst().orElse(null));
         c.check(found != null, "no button '" + label + "' #" + nth);
         return found;
