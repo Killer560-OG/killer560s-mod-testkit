@@ -52,7 +52,8 @@ final class ProfileReloadCases {
 
     /** True when rel names a class of a removed-for-2.0 package that the jar never loads (RemoveFor20.ACTIVE false). */
     static boolean removedNotLoaded(String rel) throws ReflectiveOperationException {
-        return !(Boolean) Mod.cls("util.RemoveFor20").getField("ACTIVE").get(null) && REMOVED_FOR_20.stream().anyMatch(rel::startsWith);
+        boolean held = !(Boolean) Mod.cls("util.RemoveFor20").getField("ACTIVE").get(null);
+        return held && REMOVED_FOR_20.stream().anyMatch(rel::startsWith) || (held || !Mod.isCheat()) && rel.startsWith("antimacro.");
     }
 
     private ProfileReloadCases() {

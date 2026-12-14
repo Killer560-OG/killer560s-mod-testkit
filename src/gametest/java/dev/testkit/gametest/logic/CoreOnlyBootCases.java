@@ -57,7 +57,7 @@ final class CoreOnlyBootCases {
         one(ctx, ITEMS_NAME, "lib-items", "[core, lib-dungeon, lib-items]");
         one(ctx, SOCIAL_NAME, "lib-social", "[core, lib-dungeon, lib-items, lib-social]");
         one(ctx, SCANNER_NAME, "lib-dungeon", "[core, lib-dungeon]");
-        one(ctx, MOVE_NAME, "lib-movement", "[core, lib-dungeon, lib-movement]");
+        one(ctx, MOVE_NAME, "lib-movement", "[core, lib-dungeon, lib-items, lib-movement]");
         one(ctx, MARKET_NAME, "lib-market", "[core, lib-dungeon, lib-items, lib-social, lib-market]");
     }
 
@@ -86,13 +86,19 @@ final class CoreOnlyBootCases {
     /** {@code modules} sorted, with the always-included ones when this jar has Player Cosmetics. */
     private static String expected(String modules) {
         var ids = new java.util.TreeSet<>(List.of(modules.substring(1, modules.length() - 1).split(", ")));
-        if (FabricLoader.getInstance().getModContainer("killer560smod").orElseThrow()
-                .findPath("com/killer560/hub/supporters/CosmeticsModule.class").isPresent()) {
+        ModContainer mod = FabricLoader.getInstance().getModContainer("killer560smod").orElseThrow();
+        // Since modsplit-slim-base a library comes only when a picked module requires it (the room captures left
+        // the dungeon library for lib-rooms then), and Player Cosmetics needs only Held Item.
+        if (mod.findPath("com/killer560/hub/FeatureHooks.class").isPresent()
+                && mod.findPath("com/killer560/hub/roomsim/RoomLibrary.class").isEmpty()) {
+            ids.addAll(List.of("cosmetics", "helditem"));
+            return ids.toString();
+        }
+        if (mod.findPath("com/killer560/hub/supporters/CosmeticsModule.class").isPresent()) {
             ids.addAll(FORCED);
         }
-        // From ms1210-final on every base library is in every picked jar.
-        if (FabricLoader.getInstance().getModContainer("killer560smod").orElseThrow()
-                .findPath("com/killer560/hub/FeatureHooks.class").isPresent()) {
+        // From ms1210-final to modsplit-slim-base every base library is in every picked jar.
+        if (mod.findPath("com/killer560/hub/FeatureHooks.class").isPresent()) {
             ids.addAll(List.of("lib-dungeon", "lib-items", "lib-social", "lib-movement", "lib-inventory", "lib-market"));
         }
         return ids.toString();

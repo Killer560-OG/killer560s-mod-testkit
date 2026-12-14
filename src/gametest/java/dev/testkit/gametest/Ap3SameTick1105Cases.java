@@ -49,6 +49,7 @@ final class Ap3SameTick1105Cases {
 
     static void register(Session s) {
         if (!Mod.isCheat()) {
+            Scenario.skipped("1212-ap3-same-block-airuse", "AP3 is cheat-only (legit jar)");
             return;
         }
         for (String type : new String[]{"USE", "BLOCK", "BOOM"}) {
@@ -63,6 +64,9 @@ final class Ap3SameTick1105Cases {
         // key path: the inventory opens at the tick's START, so the server hears his keys released before the click).
         s.test("1201-ap3-same-use-attack", c -> node1(c, "USE", SameTick.Act.ATTACK));
         s.test("1201-ap3-same-use-click", c -> node1(c, "USE", SameTick.Act.KEY_OPEN_CLICK));
+        // burn1212: a BLOCK node with its slab already in hand (no swap) in the tick his right click on a mob went out as a bare
+        // use_item: a place after it in one server tick is experimental PacketOrderN, so the act must wait a tick.
+        s.test("1212-ap3-same-block-airuse", c -> node1(c, "BLOCK", SameTick.Act.USE_CLICK));
         s.test("1105-ap3-same-align-camera-use", c -> align(c, "CAMERA"));
         s.test("1105-ap3-same-align-sentyaw-use", c -> align(c, "SENT_YAW"));
     }
@@ -152,7 +156,8 @@ final class Ap3SameTick1105Cases {
         int slot = type.equals("USE") ? 3 : type.equals("BLOCK") ? 5 : 6;
         // The node's packets: its hotbar change and its click (a BOOM's dig only once it has fired, so his own dig on
         // the same block before it in that tick is his).
-        Predicate<Packet<?>> feature = p -> (p instanceof ServerboundSetCarriedItemPacket h && h.getSlot() == slot)
+        java.util.concurrent.atomic.AtomicInteger swaps = new java.util.concurrent.atomic.AtomicInteger();
+        Predicate<Packet<?>> feature = p -> (p instanceof ServerboundSetCarriedItemPacket h && h.getSlot() == slot && swaps.incrementAndGet() > 0)
                 || switch (type) {
                     case "USE" -> p instanceof ServerboundUseItemPacket;
                     case "BLOCK" -> p instanceof ServerboundUseItemOnPacket;
@@ -161,7 +166,14 @@ final class Ap3SameTick1105Cases {
         SameTick st = null;
         try {
             rods(c);
-            if (act == SameTick.Act.ATTACK) {
+            if (act == SameTick.Act.USE_CLICK) {
+                onClient(ctx, mc -> {
+                    mc.player.getInventory().setSelectedSlot(slot);
+                    return null;
+                });
+                ctx.waitTicks(3);
+            }
+            if (act == SameTick.Act.ATTACK || act == SameTick.Act.USE_CLICK) {
                 // A real mob for his left click to hit (an interaction entity's own attack handling leaves the client's sprint
                 // slowdown out of step with the server, which GrimAC cannot know: Simulation on a plain sprint attack): a scale-16
                 // husk (9.6 blocks wide, no AI, unhurtable) round the node, on a no-collision team with him so it never pushes him.
@@ -183,6 +195,14 @@ final class Ap3SameTick1105Cases {
                 });
             }
             st = start(c, act, feature);
+            if (act == SameTick.Act.USE_CLICK) {
+                // Clicks every tick from just before the node, then stop: the node fires among them and may wait them out.
+                SameTick clicks = st;
+                onClient(ctx, mc -> {
+                    clicks.armedBy(() -> mc.player.getX() >= LANE_X0 + 8.0).allow(8);
+                    return null;
+                });
+            }
             if (act == SameTick.Act.KEY_OPEN_CLICK) {
                 // E goes in the tick the node fires: actPending is set at its START and the packets go at the head of that tick's movement packet (actFired is only set after the key binds ran)
                 SameTick armed = st;
@@ -216,8 +236,13 @@ final class Ap3SameTick1105Cases {
             // His right click comes first in a tick, so the node's hotbar change waits for the next one (PacketOrderE); ActionGate
             // keeps one quiet tick after any server position packet, so a node click never rides beside the teleport accept
             // (flaghunt-1110 B: RotationPlace) and a TP case's two go out apart.
+            if (act == SameTick.Act.USE_CLICK) {
+                // His clicks met the mob, so each was a bare use_item, and the node never needed a swap.
+                c.check(done.hisEntityPackets() > 0, "his right clicks never met the mob (" + done.report() + ")");
+                c.check(swaps.get() == 0, "the node swapped to slot " + slot + ": not the no-swap path");
+            }
             String why = done.verdict(type, act == SameTick.Act.USE_KEY || act == SameTick.Act.DIG || act == SameTick.Act.TP
-                    || act == SameTick.Act.ATTACK);
+                    || act == SameTick.Act.ATTACK || act == SameTick.Act.USE_CLICK);
             c.check(why == null, why);
             return true;
         } finally {

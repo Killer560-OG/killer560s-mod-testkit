@@ -73,6 +73,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPingAutomationCases.register(s);
                     // Per-trigger-bot delays (797-798, branch nt-trigger-delays), own block.
                     HxTriggerDelayCases.register(s);
+                    HxDoorAura1213Cases.register(s); // dooraura-1213
                     HxChestLockedCases.register(s); // chestwp-1212
                     HxFlagHuntB1110Cases.register(s);
                     // Secret Aura after a teleport landing (tickledger-1127), own block.
@@ -89,6 +90,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxSpotifyControlsCases.register(s); HxSpotifyLyrics1108Cases.register(s);
                     HxSpotifyDocCases.register(s);
                     HxSongTagParty1105Cases.register(s); // spotshare-1105: the party room survives a warp
+                    HxModTag1213Cases.register(s); // modtag-1213: Mod Tag in the lobby room whatever Mod Chat does
                     HxPartyState1118Cases.register(s); // partystate-1118: one party tracker, every line form, the tab widget
                     HxSongFix1106Cases.register(s); // songfix-1106: a non-supporter sees a supporter's song and name
                     HxYtLyrics1108Cases.register(s);
@@ -263,6 +265,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxLuck1102Cases.register(s);
                     // Ability, bow and drop-first kill counting, armor pieces, identical drop lines (1118-luck-*, luckcount-1118).
                     HxLuck1118Cases.register(s);
+                    // Starred and player-model kills, books by id, Magic Find per mob, overall luck, old records (1202-luck-*).
+                    HxLuck1202Cases.register(s);
                     // Dark Mode: world / HUD tint by framebuffer pixels, screens untouched, settings reload (1102-darkmode-*,
                     // mod branch darkmode-1102), own block.
                     HxDarkMode1102Cases.register(s);
@@ -306,6 +310,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxMapStale1203Cases.register(s); // 1203-hx-mapstale-held-transfer (mod mapstale-1203)
                     // mod qol-port-1126: Calculator, Wiki Lookup, Chat Mention Alert, Reminders, Item Pickup Log (1126-hx-qol-*).
                     HxQolPort1126Cases.register(s);
+                    HxRemindMenu1213Cases.register(s); // 1213-hx-remind-menu, -hud (mod remind-menu-1213)
                     HxSecretsNeeded1202Cases.register(s); // 1202-hx-secretsneeded-early (mod secretsneeded-early-1202)
                 });
     }

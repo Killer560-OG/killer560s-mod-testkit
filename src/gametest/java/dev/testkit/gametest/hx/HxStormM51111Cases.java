@@ -64,9 +64,131 @@ final class HxStormM51111Cases {
         s.testExpectingFlags("1209-autolivid-no-way-chat", c -> m5(c, null, "M5", false, false, false, 2));
         s.testExpectingFlags("1209-same-autolivid-far-use", c -> m5(c, SameTick.Act.USE, "M5", false, false, false, 1));
         s.testExpectingFlags("1209-same-autolivid-far-tp", c -> m5(c, SameTick.Act.TP, "M5", false, false, false, 1));
+        s.testExpectingFlags("1213-autolivid-late-floor", c -> m5(c, null, "M5", false, false, false, 3));
+        s.testExpectingFlags("1213-autolivid-mage-beam", c -> beam(c, null, false));
+        s.testExpectingFlags("1213-autolivid-mage-only", c -> beam(c, null, true));
+        s.testExpectingFlags("1213-same-autolivid-beam-use", c -> beam(c, SameTick.Act.USE, false));
+        s.testExpectingFlags("1213-same-autolivid-beam-tp", c -> beam(c, SameTick.Act.TP, false));
         s.testExpectingFlags("1208-autolivid-debuff-f5", c -> m5(c, null, "F5", true, false));
         s.testExpectingFlags("1208-same-autolivid-debuff-use", c -> m5(c, SameTick.Act.USE, "M5", true, false));
         s.testExpectingFlags("1208-same-autolivid-debuff-swap", c -> m5(c, SameTick.Act.SWAP, "M5", true, false));
+    }
+
+    private static void asClass(Session c, String cls) {
+        dev.testkit.gametest.hx.HxKit.tab(c, "template", "dungeon", "players", java.util.List.of(
+                dev.testkit.gametest.hx.HxKit.player("HxMateA", "Healer", null),
+                dev.testkit.gametest.hx.HxKit.player(dev.testkit.gametest.hx.HxKit.self(c), cls, null)));
+        String want = cls.toUpperCase(java.util.Locale.ROOT);
+        c.waitUntil("playing " + cls, mc -> want.equals(String.valueOf(Mod.staticCall("leapmenu.PartyTracker", "selfClass"))), 60);
+    }
+
+    /**
+     * Livid beyond melee reach (12 blocks): an Archer's crosshair on him sends nothing, a Mage's left click is the beam
+     * (a swing, no attack packet). {@code mageOnly}: Kill Only As Mage with him in reach: nothing as Archer, hits as Mage.
+     */
+    private static void beam(Session c, SameTick.Act act, boolean mageOnly) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Livid is cheat-only");
+            return;
+        }
+        String cfg = HxAlerts1025Cases.LIVID_CFG;
+        int id = HxAlerts1025Cases.LIVID_ID_BASE;
+        double z = mageOnly ? 47.7 : 57.5;
+        c.server().command("forceload add 0 40 11 64");
+        c.ctx().waitTicks(10);
+        c.server().command("fill 0 105 40 11 105 64 minecraft:stone");
+        c.server().command("fill 0 106 40 11 112 64 minecraft:air");
+        c.server().command("setblock 5 108 43 minecraft:red_wool");
+        c.server().command("tp @a 4.5 106 45.5 0 0");
+        java.util.function.Consumer<Packet<?>> prev = PacketTrace.tap;
+        int[] wire = new int[2]; // [swings, attacks]
+        SameTick st = null;
+        Predicate<Packet<?>> swing = p -> p.getClass().getSimpleName().contains("Punch") || p.getClass().getSimpleName().contains("Swing");
+        try (Settings set = new Settings(c).with(cfg, "Enabled", true).with(cfg, "AutoM5", true)
+                .with(cfg, "M5Mid", false).with(cfg, "M5ArmorSwap", false).with(cfg, "M5Buff", false)
+                .with(cfg, "M5Aim", true).with(cfg, "M5AimHead", true).with(cfg, "M5Kill", true).with(cfg, "M5Smoothing", 1)
+                .with(cfg, "M5Mode", Mod.enumValue("boss.LividSolverConfig$M5Mode", "FULL_AUTO"))) {
+            if (mageOnly) {
+                run(c, () -> Mod.call(Mod.cfg(cfg), "setM5MageOnly", true));
+            }
+            c.hx().give(0, SWORD);
+            sidebar(c, "template", "dungeon", "floor", "M5");
+            c.waitUntil("in M5", mc -> "M5".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
+            asClass(c, "Archer");
+            c.waitUntil("the client sees the red wool", mc -> mc.level != null
+                    && mc.level.getBlockState(new BlockPos(5, 108, 43)).getBlock().getDescriptionId().endsWith("red_wool"), 200);
+            c.onClient(mc -> {
+                mc.player.getInventory().setSelectedSlot(0);
+                net.minecraft.client.player.RemotePlayer p = new net.minecraft.client.player.RemotePlayer(mc.level,
+                        new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Hockey Livid"));
+                p.setId(id);
+                p.setPos(4.5, 106, z);
+                mc.level.addEntity(p);
+                return null;
+            });
+            c.waitUntil("standing", mc -> mc.player.onGround(), 100);
+            c.ctx().waitTicks(10);
+            c.onClient(mc -> {
+                PacketTrace.tap = p -> {
+                    if (prev != null) prev.accept(p);
+                    if (swing.test(p)) wire[0]++;
+                    if (attack(p)) wire[1]++;
+                };
+                return null;
+            });
+            int runs0 = c.onClient(mc -> intOf(M5, "runs"));
+            c.hx().chat("[BOSS] Livid: Welcome, you've arrived right on time. I am Livid, the Master of Shadows.");
+            c.waitUntil("Auto Livid started", mc -> intOf(M5, "runs") > runs0, 40);
+            run(c, () -> Mod.setField(HxAlerts1025Cases.LIVID, "invulnTicks", 5));
+            c.ctx().waitTicks(100);
+            c.check(wire[0] == 0 && wire[1] == 0, "an Archer " + (mageOnly ? "with Kill Only As Mage on" : "out of reach")
+                    + " clicked (swings " + wire[0] + ", attacks " + wire[1] + ")");
+            asClass(c, "Mage");
+            if (act != null) {
+                st = c.onClient(mc -> SameTick.start(act, 3, swing, 0, 1));
+            }
+            for (int i = 0; i < 20 && wire[0] < 4; i++) {
+                if (act == SameTick.Act.TP) {
+                    double[] at = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
+                    c.server().command(String.format(java.util.Locale.ROOT, "tp @p %.3f %.3f %.3f ~ ~", at[0], at[1], at[2]));
+                }
+                c.ctx().waitTicks(10);
+            }
+            c.note("as Mage: swings " + wire[0] + ", attacks " + wire[1]);
+            c.check(wire[0] >= 2, "the Mage did not left click Livid (swings " + wire[0] + ")");
+            c.check(mageOnly ? wire[1] >= 1 : wire[1] == 0, mageOnly ? "no hit as Mage in reach" : "an attack packet beyond reach: " + wire[1]);
+            c.ctx().waitTicks(10);
+            for (String f : c.scenario().flags()) {
+                c.check(f.contains("InvalidInteractTarget") && f.contains("entityId=7725"), "anticheat flagged: " + f);
+            }
+            if (st != null) {
+                SameTick cur = st;
+                st = null;
+                SameTick.judge(c, cur, "auto livid beam", SameTick.Expect.ACTED);
+            }
+        } finally {
+            if (st != null) {
+                SameTick s2 = st;
+                c.onClient(mc -> {
+                    s2.close();
+                    return null;
+                });
+            }
+            c.onClient(mc -> {
+                PacketTrace.tap = prev;
+                if (mc.level != null && mc.level.getEntity(id) != null) {
+                    mc.level.removeEntity(id, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+                }
+                return null;
+            });
+            run(c, () -> Mod.call(Mod.cfg(cfg), "setM5MageOnly", false));
+            c.hx().give(0, "minecraft:air");
+            c.server().command("setblock 5 108 43 minecraft:air");
+            c.server().command("tp @a -419.5 151 -419.5");
+            c.server().command("forceload remove 0 40 11 64");
+            run(c, () -> Mod.setField("livemap.LiveMapFeature", "bossLatched", false));
+            dungeon(c);
+        }
     }
 
     /** An entity attack on the wire: ServerboundAttackPacket on 26.3, an interact packet on 26.2. */
@@ -256,7 +378,7 @@ final class HxStormM51111Cases {
         c.ctx().waitTicks(10);
         c.server().command("fill 0 105 40 11 105 " + zMax + " minecraft:stone");
         c.server().command("fill 0 106 40 11 112 " + zMax + " minecraft:air");
-        if (far == 2) {
+        if (far >= 2) {
             c.server().command("fill 0 105 60 11 105 71 minecraft:air");
         }
         c.server().command("setblock 5 108 43 minecraft:red_wool");
@@ -310,7 +432,7 @@ final class HxStormM51111Cases {
                 c.server().command("tp @a 4.5 106 85.5 180 0");
                 c.ctx().waitTicks(10);
             }
-            if (far == 2) {
+            if (far >= 2) {
                 c.waitUntil("the client sees the gap", mc -> mc.level != null
                         && mc.level.getBlockState(new BlockPos(5, 105, 65)).isAir(), 200);
             }
@@ -345,8 +467,13 @@ final class HxStormM51111Cases {
             c.hx().chat("[BOSS] Livid: Welcome, you've arrived right on time. I am Livid, the Master of Shadows.");
             c.waitUntil("Auto M5 started", mc -> intOf(M5, "runs") > runs0, 40);
             run(c, () -> Mod.setField(lividCls, "invulnTicks", 90));
-            if (far == 2) {
+            if (far == 3) {
+                // The arena arrives after the welcome line: the walk is planned again and goes.
                 c.ctx().waitTicks(30);
+                c.server().command("fill 0 105 60 11 105 71 minecraft:stone");
+            }
+            if (far == 2) {
+                c.ctx().waitTicks(150);
                 boolean said = dev.testkit.gametest.LogTap.since(chatMark).stream()
                         .anyMatch(l -> l.contains("no way on foot to mid, fighting from here"));
                 c.check(said, "no chat line said there was no way to mid");
@@ -407,7 +534,7 @@ final class HxStormM51111Cases {
             double[] pos = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getZ(), mc.player.getXRot()});
             int held = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
             double fromMid = Math.hypot(pos[0] - 4.5, pos[1] - 50.5);
-            if (far == 1) {
+            if (far == 1 || far == 3) {
                 c.check(c.onClient(mc -> intOf(M5, "walks")) > walks0, "he never started the walk to a mid spot 35 blocks away");
             }
             c.note("phase " + phase + "; hits " + hits + ", casts " + casts + "; wire attacks " + wire[0] + ", rag uses "

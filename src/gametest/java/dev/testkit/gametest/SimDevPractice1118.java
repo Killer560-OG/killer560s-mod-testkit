@@ -10,6 +10,7 @@ import net.minecraft.world.phys.AABB;
 
 import dev.testkit.compat.McCompat;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -33,6 +34,8 @@ import static dev.testkit.gametest.SimBossTests.waitChat;
 final class SimDevPractice1118 {
 
     static final String NAME = "1118-sim-devpractice";
+    /** A wrong press whose re-show is the stray round 1 then round 2: Auto SS finishes with no second break. */
+    static final String STRAY = "1213-sim-ss-stray";
     private static final String B = "com.killer560.hub.bosssim.";
     private static final String PRACTICE = B + "BossPractice";
     private static final String DEVICES = B + "BossDevices";
@@ -91,7 +94,7 @@ final class SimDevPractice1118 {
         expect(f, what + ": " + (ss ? "two" : "one") + " Restart button(s)", all.length, ss ? 2 : 1);
         for (int[] b : all) {
             BlockPos pos = new BlockPos(b[0], b[1], b[2]);
-            Direction want = ss ? Direction.SOUTH : Direction.NORTH;
+            Direction want = ss ? Direction.SOUTH : Direction.WEST;
             expect(f, what + ": button " + pos.toShortString() + " is a stone button on a wall facing " + want,
                     ctx.computeOnClient(mc -> {
                         var st = mc.level.getBlockState(pos);
@@ -119,8 +122,57 @@ final class SimDevPractice1118 {
             // lowered: the label stand's feet are at or below the button's block (was 0.45 above it)
             double y = ctx.computeOnClient(mc -> mc.level.getEntitiesOfClass(ArmorStand.class, new AABB(near).inflate(3.0)).stream()
                     .filter(s -> s.getCustomName() != null && s.getCustomName().getString().contains("Restart")).findFirst().get().getY());
-            expect(f, what + ": the label sits lower (" + y + " vs button " + near.getY() + ")", y - near.getY() < 0.2, true);
+            expect(f, what + ": the label sits lower (" + y + " vs button " + near.getY() + ")", y - near.getY() < -0.5, true);
+            expect(f, "i4: the button is at 65, 128, 35 on a stone brick one east of it", near.toShortString() + " "
+                    + ctx.computeOnClient(mc -> mc.level.getBlockState(near.east()).is(Blocks.STONE_BRICKS)), "65, 128, 35 true");
         }
+    }
+
+    /** What a clip from an eye spot on the plate to {@code to} strikes. */
+    private static BlockPos clip(ClientGameTestContext ctx, double ex, double ez, net.minecraft.world.phys.Vec3 to) {
+        return ctx.computeOnClient(mc -> mc.level.clip(new net.minecraft.world.level.ClipContext(
+                new net.minecraft.world.phys.Vec3(ex, 128.62, ez), to, net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player)).getBlockPos());
+    }
+
+    /** From across the plate: every target is in sight past the Restart block, and the button can be aimed at. */
+    private static void sightLines(ClientGameTestContext ctx, List<String> f) {
+        int[] b = buttonAt();
+        for (double ex : new double[]{63.3, 63.5, 63.7}) {
+            for (double ez : new double[]{35.3, 35.5, 35.7}) {
+                for (int i = 0; i < 9; i++) {
+                    BlockPos t = new BlockPos(64 + 2 * (i % 3), 126 + 2 * (i / 3), 50);
+                    BlockPos hit = clip(ctx, ex, ez, new net.minecraft.world.phys.Vec3(t.getX() + 0.5, t.getY() + 0.5, 50.05));
+                    if (hit.getZ() < 45) {
+                        f.add("i4: target " + t.toShortString() + " from " + ex + "," + ez + " is blocked at " + hit.toShortString());
+                    }
+                }
+                expect(f, "i4: aiming at the button from " + ex + "," + ez + " strikes it", clip(ctx, ex, ez,
+                        new net.minecraft.world.phys.Vec3(b[0] + 0.95, b[1] + 0.5, b[2] + 0.5)).equals(new BlockPos(b[0], b[1], b[2])), true);
+            }
+        }
+    }
+
+    private static int popups() {
+        return (Integer) ModUnderTest.staticCall("com.killer560.hub.i4sensors.I4SensorsFeature", "solvedPopups", new Class<?>[]{}, new Object[]{});
+    }
+
+    /** His popup settings (Bers Only, sim class Berserk) and the Solver on, for this case. */
+    private static void i4Settings(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            try {
+                Class<?> cfg = Class.forName("com.killer560.hub.i4sensors.I4SensorsConfig");
+                Object c = cfg.getMethod("getInstance").invoke(null);
+                for (String s : new String[]{"setSolverEnabled", "setSolvedPopup", "setSolvedPopupBersOnly"}) {
+                    cfg.getMethod(s, boolean.class).invoke(c, true);
+                }
+                Class<?> cls = Class.forName("com.killer560.hub.dungeonclass.DungeonClass");
+                Class.forName("com.killer560.hub.roomsim.SimClasses").getMethod("pick", cls)
+                        .invoke(null, Enum.valueOf((Class) cls, "BERSERKER"));
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
     }
 
     /** Puts a fake attempt into the client solvers, so a restart that really clears them is visible. */
@@ -163,7 +215,7 @@ final class SimDevPractice1118 {
     private static void pressRestart(ClientGameTestContext ctx, int which) {
         int[] b = buttonsAt()[which];
         boolean ss = num("dev") == 1;
-        useBlock(ctx, new BlockPos(b[0], b[1], b[2]), ss ? Direction.SOUTH : Direction.NORTH);
+        useBlock(ctx, new BlockPos(b[0], b[1], b[2]), ss ? Direction.SOUTH : Direction.WEST);
         // Wait for the server to take the press (under load it came after a fixed 6 ticks, and the next step read the old run):
         // a restart clears the counts and the finish, and Simon Says' timer (i4 starts its next attempt at once).
         until(ctx, "the restart taken", mc -> {
@@ -202,6 +254,61 @@ final class SimDevPractice1118 {
         }
         ctx.waitTicks(3);
         return flag("finished");
+    }
+
+    static void strayRecover(ClientGameTestContext ctx, List<String> f) {
+        String cfg = "simonsays.SimonSaysConfig";
+        List<AutoCloseable> undo = new ArrayList<>();
+        ctx.runOnClient(mc -> {
+            for (String[] s : new String[][]{{"SolverEnabled", "true"}, {"Enabled", "true"}, {"AutoSimonSaysEnabled", "true"},
+                    {"AutoSolveRotate", "true"}, {"AutoSolveEnabled", "false"}, {"AutoStartEnabled", "false"},
+                    {"AutoRestartEnabled", "false"}, {"TriggerBotEnabled", "false"}, {"PreventMisclicksEnabled", "false"}}) {
+                undo.add(dev.testkit.gametest.mod.Mod.with(cfg, s[0], Boolean.parseBoolean(s[1])));
+            }
+        });
+        try {
+            ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(SIM, "startPractice",
+                    new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, 1})));
+            waitRunning(ctx, 1);
+            int tried = 0;
+            // Seeds whose first boolean is false: the stray round 1, at four different gaps before the round 2.
+            for (long seed = 1; tried < 4; seed++) {
+                if (new java.util.Random(seed).nextBoolean()) {
+                    continue;
+                }
+                tried++;
+                if (tried > 1) {
+                    pressRestart(ctx);
+                }
+                long mark = LogTap.mark();
+                useBlock(ctx, SS_START, Direction.EAST);
+                until(ctx, "SS input", mc -> (Boolean) call(DEVICES, "ssInput"), 200);
+                ctx.waitTicks(3);
+                @SuppressWarnings("unchecked")
+                List<int[]> seq = (List<int[]>) call(DEVICES, "ssSequence");
+                int y = seq.get(0)[1] == 120 ? 121 : 120;
+                long s = seed;
+                ctx.runOnClient(mc -> ((java.util.Random) dev.testkit.gametest.mod.Mod.field("bosssim.BossDevices", "RNG")).setSeed(s));
+                useBlock(ctx, new BlockPos(110, y, 92), Direction.EAST);
+                ctx.waitTicks(4);
+                ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.set(cfg, "setAutoSolveEnabled", true));
+                boolean done = until(ctx, "Auto SS finishing", mc -> flag("finished"), 1200);
+                ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.set(cfg, "setAutoSolveEnabled", false));
+                expect(f, "seed " + seed + ": Auto SS finished after the wrong press", done, true);
+                expect(f, "seed " + seed + ": presses counted wrong (1 = only the forced one)", num("wrong"), 1);
+                println(STRAY, "seed " + seed + " " + call(PRACTICE, "stats") + " log lines since: " + (LogTap.mark() - mark));
+            }
+        } finally {
+            ctx.runOnClient(mc -> {
+                for (int i = undo.size() - 1; i >= 0; i--) {
+                    try {
+                        undo.get(i).close();
+                    } catch (Exception e) {
+                        System.out.println("[1213] restore failed: " + e);
+                    }
+                }
+            });
+        }
     }
 
     private static void ss(ClientGameTestContext ctx, List<String> f) {
@@ -330,6 +437,18 @@ final class SimDevPractice1118 {
         expect(f, "i4 practice: he stands on the plate (" + String.format(Locale.ROOT, "%.1f %.1f %.1f", at[0], at[1], at[2]) + ")",
                 Math.abs(at[0] - 63.5) < 1.5 && Math.abs(at[2] - 35.5) < 1.5 && Math.abs(at[1] - 127) < 1.5, true);
         checkButton(ctx, f, "i4");
+        sightLines(ctx, f);
+        for (float yaw : new float[]{-63f, -90f}) { // his own view of the block, then square on the button
+            ctx.runOnClient(mc -> {
+                mc.player.setYRot(yaw);
+                mc.player.setXRot(0f);
+            });
+            ctx.waitTicks(4);
+            shot(ctx, "i4-button-yaw" + (int) -yaw);
+        }
+        ctx.runOnClient(mc -> mc.player.setYRot(0f));
+        i4Settings(ctx);
+        int popupsBefore = popups();
         ctx.runOnClient(mc -> mc.player.setXRot(10f));
         ctx.waitTicks(4);
         shot(ctx, "i4-start");
@@ -350,6 +469,9 @@ final class SimDevPractice1118 {
         }
         ctx.waitTicks(4);
         expect(f, "i4 finished", flag("finished"), true);
+        expect(f, "i4: Hypixel's device line is said", waitChat(ctx, mark, "completed a device! (", 40), true);
+        expect(f, "i4: the I4 Solved popup shows once", popups() - popupsBefore, 1);
+        expect(f, "i4: a completed device leaves no hit marks", solverSize(ctx, false), 0);
         expect(f, "i4: 9/9 targets on the device", String.valueOf(call(DEVICES, "describe")).contains("target=9/9"), true);
         expect(f, "i4: 10 arrows, 9 hit, 1 miss", num("shots") + "/" + num("arrowHits") + "/" + num("lastMisses"), "10/9/1");
         int ms = num("lastMs");
@@ -380,6 +502,29 @@ final class SimDevPractice1118 {
         expect(f, "i4 mid-attempt restart: back to 0/9", String.valueOf(call(DEVICES, "describe")).contains("target=0/9"), true);
         expect(f, "i4 mid-attempt restart: counts cleared", num("arrowHits") + "/" + num("targets"), "0/0");
         expect(f, "i4 mid-attempt restart: the attempt starts over", until(ctx, "first target", mc -> call(DEVICES, "litTarget") != null, 200), true);
+        // /start s4 over a marked attempt: the old marks go
+        fakeSolverState(ctx, false);
+        fakeSolverState(ctx, true);
+        ctx.runOnClient(mc -> mc.player.connection.sendCommand("start s4"));
+        ctx.waitTicks(5);
+        expect(f, "start s4: the fight built", until(ctx, "S4 running", mc -> !(Boolean) call(SIM, "isBuilding")
+                && (Boolean) call(FIGHT, "running") && num("dev") == 0, 2400), true);
+        ctx.waitTicks(20);
+        expect(f, "start s4: no i4 hit marks left", solverSize(ctx, false), 0);
+        expect(f, "start s4: no Simon Says solver progress left", solverSize(ctx, true), 0);
+        ctx.runOnClient(mc -> {
+            try {
+                Class<?> cfg = Class.forName("com.killer560.hub.i4sensors.I4SensorsConfig");
+                Object c = cfg.getMethod("getInstance").invoke(null);
+                cfg.getMethod("setSolvedPopup", boolean.class).invoke(c, false);
+                cfg.getMethod("setSolvedPopupBersOnly", boolean.class).invoke(c, false);
+                Class<?> cls = Class.forName("com.killer560.hub.dungeonclass.DungeonClass");
+                Class.forName("com.killer560.hub.roomsim.SimClasses").getMethod("pick", cls)
+                        .invoke(null, Enum.valueOf((Class) cls, "MAGE"));
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
         println(NAME, "i4 and SS practice done");
     }
 
