@@ -57,6 +57,71 @@ final class HxOnline1102Cases {
         s.test("1104-online-menu", HxOnline1102Cases::menu);
         s.test("1113-online-screen", HxOnline1102Cases::screen);
         s.test("1112-online-sim", HxOnline1102Cases::otherServer);
+        s.test("1213-online-anywhere", HxOnline1102Cases::anywhere);
+    }
+
+    // ---- 1213-online-anywhere (he wants /online to show Limbo, SkyWars and so on, not one "not Skyblock" line) ----------
+
+    /** Lobbies, a game with its mode, an unknown title and Limbo each send their own place; the status API's game, mode, map. */
+    private static void anywhere(Session c) throws Exception {
+        Mod.Mark mark = Mod.mark();
+        try (Stub stub = new Stub()) {
+            hub(c);
+            on(stub);
+            awaitLocation(c, stub, 0, "Hub", 300);
+            c.hx().tab(List.of("Bob", "Alice"), null, null);
+            run(c, () -> {
+                net.minecraft.world.item.ItemStack compass = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COMPASS);
+                compass.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                        net.minecraft.network.chat.Component.literal("§aGame Menu §7(Right Click)"));
+                net.minecraft.client.Minecraft.getInstance().player.getInventory().setItem(0, compass);
+            });
+            int from = stub.beats.size();
+            c.hx().sidebar("HYPIXEL", "Rank: MVP+");
+            awaitLocation(c, stub, from, "Main Lobby", 400);
+            from = stub.beats.size();
+            c.hx().sidebar("SKYWARS", "Coins: 10");
+            awaitLocation(c, stub, from, "SkyWars Lobby", 400);
+            run(c, () -> net.minecraft.client.Minecraft.getInstance().player.getInventory().setItem(0, net.minecraft.world.item.ItemStack.EMPTY));
+            from = stub.beats.size();
+            c.hx().sidebar("SKYWARS", "Map: Siege", "Mode: Insane");
+            awaitLocation(c, stub, from, "SkyWars (Insane)", 400);
+            from = stub.beats.size();
+            c.hx().sidebar("SOME NEW GAME", "Players: 4");
+            awaitLocation(c, stub, from, "Hypixel (not Skyblock)", 400);
+            // A player quoting the line is not Limbo; Hypixel's own line is.
+            from = stub.beats.size();
+            c.hx().chat("§7Bob: You were spawned in Limbo.");
+            c.ctx().waitTicks(100);
+            c.check(stub.since(from).stream().noneMatch(b -> "Limbo".equals(location(b))), "a player's chat line read as Limbo");
+            from = stub.beats.size();
+            c.hx().chat("§cYou were spawned in Limbo.");
+            Beat limbo = awaitLocation(c, stub, from, "Limbo", 400);
+            c.check(json(limbo).keySet().equals(Set.of("session", "location")), "limbo body keys: " + limbo.body());
+            // Leaving (a new world) ends it.
+            c.scenario().toTitle();
+            c.scenario().join();
+            hub(c);
+            from = stub.beats.size();
+            awaitLocation(c, stub, from, "Hub", 800);
+
+            String[][] api = {
+                    {"BEDWARS", "BEDWARS_FOUR_FOUR", "Lighthouse", "Bed Wars: Four Four - Lighthouse"},
+                    {"SKYWARS", "LOBBY", "", "SkyWars Lobby"},
+                    {"SKYWARS", "solo_insane", "Siege", "SkyWars: Solo Insane - Siege"},
+                    {"SKYBLOCK", "dungeon_hub", "", "SkyBlock: Dungeon Hub"},
+            };
+            for (String[] a : api) {
+                JsonObject o = JsonParser.parseString("{\"session\":{\"online\":true,\"gameType\":\"" + a[0] + "\",\"mode\":\""
+                        + a[1] + "\",\"map\":\"" + a[2] + "\"}}").getAsJsonObject();
+                Object where = Mod.call(Mod.staticCall("profileviewer.api.ProfileViewerApi", "parseStatus", o), "where");
+                c.check(a[3].equals(where), "status " + a[0] + "/" + a[1] + " reads " + where + ", not " + a[3]);
+            }
+        } finally {
+            off();
+            hub(c);
+        }
+        Mod.assertHealthy(mark);
     }
 
     // ---- 1113-online-screen (onlineisland-1113: /online opens the Discord counts in a screen) --------------------------
@@ -332,7 +397,7 @@ final class HxOnline1102Cases {
             from = stub.beats.size();
             c.hx().sidebar("BED WARS", "Players: 4", "Mode: Solo");
             c.hx().tab(List.of("Bob", "Alice"), null, null);
-            Beat other = awaitLocation(c, stub, from, "Hypixel (not Skyblock)", 400);
+            Beat other = awaitLocation(c, stub, from, "Bed Wars (Solo)", 400);
             c.note("off Skyblock beat: " + other.body());
             for (Beat b : stub.beats) {
                 c.check(json(b).keySet().equals(Set.of("session", "location")), "body keys are " + json(b).keySet());

@@ -16,8 +16,10 @@
     "gui.tab.GardenPlotMenuTab": "Items > Garden Plot Menu"
   },
   "newCheatLeaves": {
+    "gui.tab.AntiMacroTab": "Misc > Anti Macro Check",
     "gui.tab.AutoReclaimTab": "Items > Auto Reclaim",
     "gui.tab.FreelookTab": "Misc > Freelook",
+    "gui.tab.FreecamTab": "Misc > Freecam",
     "gui.tab.MiningPigeonDrillTab": "Mining > Swap To Drill On Pigeon",
     "gui.tab.PowderChestTriggerbotTab": "Mining > Powder Chest Triggerbot",
     "gui.tab.LeftClickSecretsTab": "Dungeons > Secrets > Left Click Opens Secrets",
@@ -56,7 +58,6 @@
     "gui.tab.SweepOptimalTab": "Foraging > Highlight Optimal Blocks",
     "gui.tab.KitCheckTab": "Dungeons > Kit Check",
     "gui.tab.KickRejoinTab": "Misc > Kick Rejoin Timer",
-    "gui.tab.AntiMacroTab": "Misc > Anti Macro Check",
     "gui.tab.TradeTotalTab": "Items > Trade Total",
     "gui.tab.ShareExtraDataTab": "Misc > Share Extra Data",
     "gui.tab.CalculatorTab": "Misc > Calculator",
@@ -114,7 +115,6 @@
     "gui.tab.AutoSprintTab": "Misc > Auto Sprint",
     "gui.tab.DarkModeTab": "Misc > Dark Mode",
     "gui.tab.DenickerTab": "Misc > Denicker",
-    "gui.tab.FreecamTab": "Misc > Freecam",
     "gui.tab.SoundDisablerTab": "Misc > Sound Disabler",
     "gui.tab.CollectionTrackerTab": "Misc > Collection Tracker",
     "gui.tab.HarpHelperTab": "Items > Melody's Harp Helper",

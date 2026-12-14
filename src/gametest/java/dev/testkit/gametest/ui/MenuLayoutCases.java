@@ -387,9 +387,9 @@ final class MenuLayoutCases {
         }
     }
 
-    /** True for a tab path in the Mining or Foraging category: absent from every testing jar. */
+    /** True for a Remove-for-2.0 tab path (Mining, Foraging, Anti Macro Check): absent while the mod holds those. */
     static boolean removedForTesting(String path) {
-        return path.startsWith("Mining") || path.startsWith("Foraging");
+        return path.startsWith("Mining") || path.startsWith("Foraging") || path.equals("Misc > Anti Macro Check");
     }
 
     // ---- 512 ------------------------------------------------------------------------------------------------------
