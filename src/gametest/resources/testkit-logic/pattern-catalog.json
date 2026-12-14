@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T07:51:59",
- "modSource": "lane-highlight-hierarchy",
- "modGitSha": "1a9b65ed1ac95798d418fc63214c089e017f37d7",
+ "generatedAt": "2026-12-14T08:18:12",
+ "modSource": "lane-tooltipstyle-1213",
+ "modGitSha": "780962362a6d23156c811d4ffeb6eda30a215192",
  "modSourceDirty": false,
  "count": 1040,
  "byKind": {
