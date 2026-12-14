@@ -280,18 +280,18 @@ public class SimMapDoorColorTests implements FabricClientGameTest {
     // ------------------------------------------------------------------------------------------------- geometry
 
     /** The 11x11 cell of the door east of ({@code east}) or below room (col, row). */
-    private static int cell(int col, int row, boolean east) {
+    static int cell(int col, int row, boolean east) {
         int gx = col * 2 + (east ? 1 : 0);
         int gz = row * 2 + (east ? 0 : 1);
         return gz * 11 + gx;
     }
 
-    private static int[] roomCentre(int[] o, int col, int row) {
+    static int[] roomCentre(int[] o, int col, int row) {
         return new int[]{o[0] + (col - 1) * o[2] + o[3] / 2, o[1] + (row - 1) * o[2] + o[3] / 2};
     }
 
     /** The middle of the gap east of (or below) room (col, row). */
-    private static int[] gapCentre(int[] o, int col, int row, boolean east) {
+    static int[] gapCentre(int[] o, int col, int row, boolean east) {
         int x0 = o[0] + (col - 1) * o[2];
         int y0 = o[1] + (row - 1) * o[2];
         int gap = o[2] - o[3];
@@ -299,7 +299,7 @@ public class SimMapDoorColorTests implements FabricClientGameTest {
     }
 
     /** The color of the last fill covering point p (rooms: room-sized only; doors: any smaller fill). */
-    private static Integer at(List<int[]> fills, int[] p, boolean room) {
+    static Integer at(List<int[]> fills, int[] p, boolean room) {
         Integer c = null;
         for (int[] f : fills) {
             int w = f[2] - f[0];
@@ -328,7 +328,7 @@ public class SimMapDoorColorTests implements FabricClientGameTest {
     }
 
     /** Red and blue both well above green: the Fairy pink, darkened or not. */
-    private static boolean pinkish(int argb) {
+    static boolean pinkish(int argb) {
         int r = (argb >> 16) & 0xFF;
         int g = (argb >> 8) & 0xFF;
         int b = argb & 0xFF;
