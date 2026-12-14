@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T20:23:39",
- "modSource": "lane-loadouthl-1213",
- "modGitSha": "7b1b3334e2747d601bda0271286d376ce563e9b0",
+ "generatedAt": "2026-12-13T20:38:55",
+ "modSource": "lane-pickuplog-icon-1213",
+ "modGitSha": "5dc1777181410b96427af50ece79dc97dd3c63fc",
  "modSourceDirty": false,
  "count": 1038,
  "byKind": {
