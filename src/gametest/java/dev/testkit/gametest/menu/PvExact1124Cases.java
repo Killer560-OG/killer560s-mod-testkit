@@ -647,9 +647,25 @@ final class PvExact1124Cases {
         BazaarReskinCases.pressAt(c, new int[]{x0 + step + 2, ty + 2, tw - 4, th - 4}, 0);
         int pg = c.onClient(mc -> (Integer) Mod.field(s, "page"));
         PvStyle1104Cases.look(bad, pg == 1, style + ": the Combat tab opened page " + pg + ", expected Dungeons (1)");
+        // Chrome: no Switch/Recent column, a 100 x 20 name box under the panel's right corner, icon buttons at the
+        // top left, and the category tabs hanging off the panel's left edge (tabs/left).
+        PvStyle1104Cases.look(bad, !c.onClient(mc -> Boolean.TRUE.equals(Mod.field(s, "sidebarVisible"))), style + ": the Switch/Recent column is drawn");
+        int[] box = c.onClient(mc -> (int[]) Mod.call(Mod.field(s, "switchBox"), "outer"));
+        PvStyle1104Cases.look(bad, java.util.Arrays.equals(box, new int[]{g[0] + g[2] - 100, g[1] + g[3], 100, 20}),
+                style + ": name box " + java.util.Arrays.toString(box));
+        int[] sb = c.onClient(mc -> ((int[]) Mod.field(s, "styleButton")).clone());
+        PvStyle1104Cases.look(bad, java.util.Arrays.equals(sb, new int[]{30, 5, 20, 20}), style + ": theme button " + java.util.Arrays.toString(sb));
+        BufferedImage left = BazaarReskinCases.shot(c, style.toLowerCase() + "-combat-left-tabs");
+        BufferedImage sel = res("sbpv/" + style.substring(5).toLowerCase() + "/side_tab_on.png");
+        if (!style.endsWith("CLEAR")) {
+            int[] op = opaque(sel, 0, 0, 8, sel.getHeight());
+            int drawn = gp(left, scale, g[0] - 22 + op[0], g[1] + 20 + op[1]);
+            PvStyle1104Cases.look(bad, op[2] != 0 && near(drawn, op[2]),
+                    style + ": left category tab pixel " + String.format("%06X, expected %06X", drawn, op[2]));
+        }
         int[][] side = {{1, 6}, {2, 7}, {3, 18}, {0, 1}};
         for (int[] k : side) {
-            BazaarReskinCases.pressAt(c, new int[]{g[0] + g[2] - 9 + 12, g[1] + 20 + 22 * k[0] + 4, 14, 12}, 0);
+            BazaarReskinCases.pressAt(c, new int[]{g[0] - 22 + 4, g[1] + 20 + 22 * k[0] + 4, 14, 12}, 0);
             int got2 = c.onClient(mc -> (Integer) Mod.field(s, "page"));
             PvStyle1104Cases.look(bad, got2 == k[1], style + ": Combat category tab " + k[0] + " opened page " + got2 + ", expected " + k[1]);
         }
