@@ -189,6 +189,10 @@ final class Flip1101MenuCases {
                             12, FlipCroesusCases.open(BazaarFlipCustomCases.productPage(b, bInstant)))));
             c.hx().call("menu.onCommand", Hx.args("name", "bz", "menu", search));
             c.hx().call("menu.onCommand", Hx.args("name", "trades", "menu", BazaarFlipCustomCases.trades(120.0, 0, null)));
+            // The Advisor's own tip obeys the same Min Profit Per Cycle.
+            Object tip = c.onClient(mc -> Mod.staticCall("bazaaradvisor.BazaarAdvisorFeature", "recommend",
+                    Mod.staticCall("auction.BazaarApi", "getProducts"), Mod.staticCall(adv, "getInstance"), null, null));
+            c.check(tip != null && b.id().equals(Mod.call(tip, "productId")), "the Advisor's tip: " + tip);
             int before = BazaarFlipCustomCases.profitCycles(c);
             BazaarFlipCustomCases.startAndAwaitSale(c, before, 1200);
             FlipCroesusCases.requestStop(c);
