@@ -418,6 +418,7 @@
 			"dev.testkit.gametest.SimAcPuzzles1121Tests$TeleportMaze",
 			"dev.testkit.gametest.SimIceFill1118Tests$Recovery",
 			"dev.testkit.gametest.SimIceFill1118Tests$Sweep",
+			"dev.testkit.gametest.SimIceFill1214Tests$Protect",
 			"dev.testkit.gametest.SimPuzzleSolveTests$IcePath",
 			"dev.testkit.gametest.SimPuzzleSolveTests$IceFill",
 			"dev.testkit.gametest.SimPuzzleSolveTests$HigherBlaze",
