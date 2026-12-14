@@ -109,7 +109,7 @@ public class UiSuite implements FabricClientGameTest {
             "425-ui-bazaar-icons", "427-ui-pack-disabler-models",
             "428-ui-pack-disabler-pack-push", "430-ui-pack-disabler-screens",
             "431-ui-pack-disabler-user-pack", "432-ui-pack-disabler-bazaar", "1105-ui-goblin-egg-look", "1105-ui-boss-chooser",
-            "433-ui-pack-disabler-refresh", "434-ui-pack-disabler-menu-maps", "1213-ui-pack-disabler-028",
+            "433-ui-pack-disabler-refresh", "434-ui-pack-disabler-menu-maps", "1213-ui-pack-disabler-028", "1214-ui-pack-disabler-accessory-heads",
             "451-ui-hotbar-theme", "452-ui-inventory-theme-settings", "453-ui-storage-overlay-centre",
             "454-ui-storage-overlay-themes",
             "441-ui-bars-under-screens", "1104-ui-barsedit-panel", "1209-ui-drillfuel-mining", "1110-ui-skillxp-text", "1104-ui-maniac-mana", "1117-ui-maniac-replay", "442-ui-bars-absorption", "443-ui-bars-predefined-scale", "444-ui-bars-padding",
