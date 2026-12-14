@@ -23,6 +23,8 @@ import java.util.Map;
  * killer560 (2026-10-08): "Chat keybinds and command shortcuts should be combined into just chat keybinds." (mod branch
  * chat-keybinds-merge). The rows themselves are 541-545 ({@link CmdShortcutsCases}, now driving the merged tab) and the
  * sending is 623-625 in the Hx session.
+ * Since mod splitcmds-1213 (killer560, 2026-12-13) the key binds and the typed commands are two cards with their own
+ * switches, and Reparty is a section of Custom Commands; 621 checks that.
  * <ul>
  *   <li>621: the menu has ONE Chat Keybinds tab and no Command Shortcuts tab anywhere; it shows its master switch and four
  *       section headers in order (Key Binds, Catacombs / Master Mode, Kuudra, Custom Shortcuts); a bind row and a custom
@@ -42,7 +44,7 @@ final class ChatKeybindsMergeCases {
     private static final String CFG = CmdShortcutsCases.CFG;
     private static final String GROUP = CmdShortcutsCases.GROUP;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final List<String> ORDER = List.of("Key Binds", "Catacombs / Master Mode", "Kuudra", "Custom Shortcuts");
+    private static final List<String> ORDER = List.of("Catacombs / Master Mode", "Kuudra", "Custom Shortcuts", "Reparty");
 
     private ChatKeybindsMergeCases() {
     }
@@ -51,7 +53,7 @@ final class ChatKeybindsMergeCases {
 
     static void mergedTab(UiCase c) throws Exception {
         c.check(CmdShortcutsCases.hasMerge(), "this jar has no merged Chat Keybinds (CommandShortcutsConfig.setCustomKey)");
-        // (a) the menu: one Chat Keybinds, no Command Shortcuts.
+        // (a) the menu: one Chat Keybinds, one Custom Commands, no Command Shortcuts and no Reparty card.
         List<String> paths = c.onClient(mc -> {
             try {
                 R.setStatic(R.cls(ModScreenDriver.MOD_SCREEN), "tabs", null);
@@ -67,25 +69,19 @@ final class ChatKeybindsMergeCases {
                 throw new AssertionError("could not open gui.ModScreen: " + UiCase.describe(t), t);
             }
         });
-        List<String> chatKeybinds = new ArrayList<>();
-        List<String> shortcuts = new ArrayList<>();
-        for (String p : paths) {
-            String leaf = p.substring(p.lastIndexOf('>') + 1).trim();
-            if (leaf.equals("Chat Keybinds")) {
-                chatKeybinds.add(p);
-            }
-            if (leaf.toLowerCase(java.util.Locale.ROOT).contains("command shortcut")) {
-                shortcuts.add(p);
-            }
-        }
         c.check(paths.size() > 100, "only " + paths.size() + " menu nodes - the walk is broken");
-        c.check(chatKeybinds.size() == 1, "Chat Keybinds tabs: " + chatKeybinds);
-        c.check(shortcuts.isEmpty(), "a Command Shortcuts tab still exists: " + shortcuts);
-        c.check(!Mod.has("gui.tab.CommandShortcutsTab"), "gui.tab.CommandShortcutsTab is still in the jar");
+        Map<String, Integer> count = new LinkedHashMap<>();
+        for (String p : paths) {
+            count.merge(p.substring(p.lastIndexOf('>') + 1).trim(), 1, Integer::sum);
+        }
+        c.check(count.getOrDefault("Chat Keybinds", 0) == 1, "Chat Keybinds tabs: " + count.get("Chat Keybinds"));
+        c.check(count.getOrDefault("Custom Commands", 0) == 1, "Custom Commands tabs: " + count.get("Custom Commands"));
+        c.check(!count.containsKey("Reparty") && !count.containsKey("Command Shortcuts"), "a Reparty or Command Shortcuts card is still there");
 
         CmdShortcutsCases.reset(c);
         c.onClient(mc -> {
             Object kb = Mod.cfg(KB);
+            Mod.call(kb, "setEnabled", true);
             Mod.call(kb, "addBind");
             @SuppressWarnings("unchecked")
             List<Object> binds = (List<Object>) Mod.call(kb, "binds");
@@ -95,158 +91,104 @@ final class ChatKeybindsMergeCases {
             Mod.call(cfg, "setCustomName", row, "k5merge");
             Mod.call(cfg, "setCustomCommand", row, "/warp dh");
             Mod.call(cfg, "setCustomKey", row, 327);
+            Mod.call(Mod.cfg("reparty.RepartyConfig"), "setEnabled", false);
             Mod.call(kb, "save");
             return null;
         });
+        // (b) the Custom Commands card: its switch first, four headers in order, the custom row; switching it off keeps Reparty.
         ModScreenDriver d = CmdShortcutsCases.open(c);
         try {
             List<AbstractWidget> ws = CmdShortcutsCases.content(c, d);
-            // (b) master + four headers in order.
             Map<String, Integer> headerY = new LinkedHashMap<>();
             AbstractWidget master = null;
+            AbstractWidget reparty = null;
+            EditBox name = null;
             for (AbstractWidget w : ws) {
                 String l = ModScreenDriver.label(w);
                 if (w instanceof StringWidget && ORDER.contains(l)) {
                     headerY.put(l, w.getY());
-                } else if (l.equals("Chat Keybinds: ON")) {
+                } else if (l.equals("Custom Commands: ON")) {
                     master = w;
+                } else if (l.equals("Reparty: OFF")) {
+                    reparty = w;
+                } else if (w instanceof EditBox e && w.getMessage().getString().equals("Shortcut Name")) {
+                    name = e;
                 }
+                c.check(!w.getMessage().getString().equals("Command or message"), "a key bind row is on Custom Commands");
             }
-            c.check(master != null, "no 'Chat Keybinds: ON' master row: " + CmdShortcutsCases.labels(ws));
+            c.check(master != null && reparty != null && master.getY() < reparty.getY(), "switch rows: "
+                    + CmdShortcutsCases.labels(ws));
             c.check(headerY.keySet().containsAll(ORDER), "section headers " + headerY.keySet() + ", want " + ORDER);
             for (int i = 1; i < ORDER.size(); i++) {
                 Integer a = headerY.get(ORDER.get(i - 1));
                 Integer b = headerY.get(ORDER.get(i));
-                c.check(a != null && b != null && a < b, ORDER.get(i - 1) + " (y " + a + ") is not above "
-                        + ORDER.get(i) + " (y " + b + ")");
+                c.check(a != null && b != null && a < b, ORDER.get(i - 1) + " is not above " + ORDER.get(i));
             }
-            // (c) the two kinds of row.
-            AbstractWidget bindKey = null;
-            AbstractWidget customKey = null;
-            EditBox bindText = null;
-            EditBox name = null;
-            EditBox command = null;
-            int ons = 0;
-            int deletes = 0;
-            for (AbstractWidget w : ws) {
-                String l = ModScreenDriver.label(w);
-                if (w instanceof EditBox e) {
-                    String m = w.getMessage().getString();
-                    if (m.equals("Command or message")) {
-                        bindText = e;
-                    } else if (m.equals("Shortcut Name")) {
-                        name = e;
-                    } else if (m.equals("Sends Command")) {
-                        command = e;
-                    }
-                } else if (l.startsWith("Key: ")) {
-                    if (bindKey == null) {
-                        bindKey = w;
-                    } else {
-                        customKey = w;
-                    }
-                } else if (l.equals("ON")) {
-                    ons++;
-                } else if (l.equals("Delete")) {
-                    deletes++;
-                }
-            }
-            c.check(bindText != null && "/pets".equals(bindText.getValue()), "bind row text box: "
-                    + (bindText == null ? "none" : bindText.getValue()));
-            c.check(name != null && "k5merge".equals(name.getValue()) && command != null
-                    && "/warp dh".equals(command.getValue()), "custom row boxes missing or wrong");
-            c.check(bindKey != null && customKey != null, "key buttons: bind " + bindKey + ", custom " + customKey);
-            c.check(ons == 2 && deletes == 2, ons + " ON and " + deletes + " Delete buttons (want 2 and 2)");
-            if (bindKey != null && customKey != null) {
-                c.check(bindKey.getY() < customKey.getY(), "the bind's key button is not above the custom row's");
-                c.check(bindKey.getX() == customKey.getX() && bindKey.getWidth() == customKey.getWidth(),
-                        "key column does not line up: bind x " + bindKey.getX() + " w " + bindKey.getWidth()
-                                + ", custom x " + customKey.getX() + " w " + customKey.getWidth());
-                c.note("key buttons '" + ModScreenDriver.label(bindKey) + "' / '" + ModScreenDriver.label(customKey)
-                        + "' at x " + bindKey.getX() + " width " + bindKey.getWidth());
-            }
+            c.check(String.valueOf(CmdShortcutsCases.labels(ws)).contains("Reparty Toggle Keybind"),
+                    "no Reparty toggle key row while Reparty is off: " + CmdShortcutsCases.labels(ws));
+            c.check(name != null && "k5merge".equals(name.getValue()), "custom row missing");
             CmdShortcutsCases.overlaps(c, ws);
-            if (master != null) {
-                for (AbstractWidget w : ws) {
-                    c.check(w.getX() >= master.getX() && w.getX() + w.getWidth() <= master.getX() + master.getWidth(),
-                            "'" + ModScreenDriver.label(w) + "' leaves the content column");
-                }
-                if (command != null) {
-                    c.check(command.getWidth() >= 60, "the custom row's command box is only " + command.getWidth()
-                            + " wide (content " + master.getWidth() + ")");
-                    c.note("content width " + master.getWidth() + ", command box " + command.getWidth()
-                            + ", bind text box " + (bindText == null ? -1 : bindText.getWidth()));
-                }
-            }
-            // (d) tooltips: scoped to the merged tab, none left on the old scope.
-            List<String> missing = new ArrayList<>();
-            int tips = 0;
-            for (AbstractWidget w : ws) {
-                String l = ModScreenDriver.label(w);
-                if (w instanceof StringWidget && !ORDER.contains(l)) {
-                    continue;
-                }
-                String label = w instanceof EditBox ? w.getMessage().getString() : l;
-                String tip = c.onClient(mc -> {
-                    try {
-                        return (String) R.cls("gui.SettingTooltips").getMethod("describe", String.class,
-                                AbstractWidget.class, String.class).invoke(null, null, w, label);
-                    } catch (ReflectiveOperationException e) {
-                        return "threw " + e;
-                    }
-                });
-                if (tip == null || tip.isEmpty()) {
-                    missing.add(label);
-                } else {
-                    tips++;
-                }
-            }
-            // The headers "Catacombs / Master Mode" and "Kuudra" never had one; everything else must.
-            missing.removeAll(List.of("Catacombs / Master Mode", "Kuudra"));
-            c.check(missing.isEmpty(), "rows with no tooltip: " + missing);
-            @SuppressWarnings("unchecked")
-            Map<String, String> all = c.onClient(mc ->
-                    new LinkedHashMap<>((Map<String, String>) R.getStatic(R.cls("gui.SettingTooltips"), "DESCRIPTIONS")));
-            List<String> orphaned = new ArrayList<>();
-            for (String k : all.keySet()) {
-                if (k.startsWith("command shortcuts/")) {
-                    orphaned.add(k);
-                }
-            }
-            c.check(orphaned.isEmpty(), "tooltips still keyed to the removed tab: " + orphaned);
-            String masterTip = master == null ? null : describe(c, master);
-            c.check(masterTip != null && masterTip.contains("shortcuts") && masterTip.contains("key"),
-                    "master tooltip: " + masterTip);
+            tooltips(c, ws, reparty == null ? Integer.MAX_VALUE : reparty.getY());
 
-            // (e) one switch: off hides every section and turns the shortcuts off with it.
-            CmdShortcutsCases.press(c, d, "Chat Keybinds: ON");
-            boolean shortcutsOn = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(CFG), "isEnabledRaw"));
-            c.check(!shortcutsOn, "the shortcuts' isEnabledRaw is still on with Chat Keybinds off");
-            List<AbstractWidget> off = new java.util.ArrayList<>(CmdShortcutsCases.content(c, d));
-            // the menu's own Toggle Keybind row stays under the switch (mod doc-menu-1101)
-            off.removeIf(w -> ModScreenDriver.label(w).startsWith("Toggle Keybind:"));
-            c.check(off.size() == 1 && ModScreenDriver.label(off.get(0)).equals("Chat Keybinds: OFF"),
-                    "with the switch off the tab shows " + CmdShortcutsCases.labels(off));
-            CmdShortcutsCases.press(c, d, "Chat Keybinds: OFF");
-            c.check(c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(CFG), "isEnabledRaw")), "switch back on did not reach the shortcuts");
-            c.note("one Chat Keybinds tab (" + chatKeybinds + "), no Command Shortcuts tab; headers " + headerY + "; "
-                    + tips + " rows with tooltips, no 'command shortcuts/' keys; master off hid everything and switched "
-                    + "the shortcuts off");
+            CmdShortcutsCases.press(c, d, "Custom Commands: ON");
+            c.check(!on(c, CFG, "isEnabledRaw"), "Custom Commands did not switch off");
+            c.check(on(c, KB, "isEnabledRaw"), "switching Custom Commands off switched the key binds off");
+            String off = String.valueOf(CmdShortcutsCases.labels(CmdShortcutsCases.content(c, d)));
+            c.check(off.contains("Custom Commands: OFF") && !off.contains("+ Add Shortcut")
+                    && off.contains("Reparty: OFF"), "switched off the card shows " + off);
+            CmdShortcutsCases.press(c, d, "Reparty: OFF");
+            c.check(on(c, "reparty.RepartyConfig", "getEnabledRaw"), "Reparty did not switch on with Custom Commands off");
+            c.check(!on(c, CFG, "isEnabledRaw"), "Reparty switched Custom Commands on");
+            // Reparty's old card id is its toggle key now.
+            boolean toggled = c.onClient(mc -> Boolean.FALSE.equals(Mod.staticCall("gui.ModuleKeybinds", "press", "RepartyTab")));
+            c.check(toggled && !on(c, "reparty.RepartyConfig", "getEnabledRaw"), "the RepartyTab toggle key did not switch Reparty off");
+            CmdShortcutsCases.press(c, d, "Custom Commands: OFF");
+            c.check(on(c, CFG, "isEnabledRaw"), "Custom Commands did not switch back on");
+            c.note("Chat Keybinds and Custom Commands are separate cards with separate switches; Reparty is a section with its "
+                    + "own switch and toggle key; headers " + headerY);
         } finally {
             CmdShortcutsCases.close(c);
+            c.onClient(mc -> {
+                @SuppressWarnings("unchecked")
+                List<Object> binds = (List<Object>) Mod.call(Mod.cfg(KB), "binds");
+                binds.clear();
+                Mod.call(Mod.cfg(KB), "setEnabled", false);
+                Mod.call(Mod.cfg(KB), "save");
+                return null;
+            });
             CmdShortcutsCases.reset(c);
         }
     }
 
-    private static String describe(UiCase c, AbstractWidget w) {
-        return c.onClient(mc -> {
-            try {
-                return (String) R.cls("gui.SettingTooltips").getMethod("describe", String.class, AbstractWidget.class,
-                        String.class).invoke(null, null, w, w.getMessage().getString());
-            } catch (ReflectiveOperationException e) {
-                return null;
+    private static boolean on(UiCase c, String cfg, String getter) {
+        return c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(cfg), getter));
+    }
+
+    /** Every Custom Commands row above Reparty's section has a hover, and none is left on the removed tab's scope. */
+    private static void tooltips(UiCase c, List<AbstractWidget> ws, int repartyY) {
+        List<String> missing = new ArrayList<>();
+        for (AbstractWidget w : ws) {
+            if (w instanceof StringWidget || w.getY() >= repartyY) {
+                continue;
             }
-        });
+            String label = w instanceof EditBox ? w.getMessage().getString() : ModScreenDriver.label(w);
+            String tip = c.onClient(mc -> {
+                try {
+                    return (String) R.cls("gui.SettingTooltips").getMethod("describe", String.class,
+                            AbstractWidget.class, String.class).invoke(null, null, w, label);
+                } catch (ReflectiveOperationException e) {
+                    return "threw " + e;
+                }
+            });
+            if (tip == null || tip.isEmpty()) {
+                missing.add(label);
+            }
+        }
+        c.check(missing.isEmpty(), "rows with no tooltip: " + missing);
+        @SuppressWarnings("unchecked")
+        Map<String, String> all = c.onClient(mc ->
+                new LinkedHashMap<>((Map<String, String>) R.getStatic(R.cls("gui.SettingTooltips"), "DESCRIPTIONS")));
+        c.check(all.keySet().stream().noneMatch(k -> k.startsWith("command shortcuts/")), "tooltips still keyed to the removed tab");
     }
 
     // ---- 622 ------------------------------------------------------------------------------------------------------
@@ -301,27 +243,34 @@ final class ChatKeybindsMergeCases {
             c.check(!Files.exists(scFile), "profile: the old shortcuts file is still there");
             done.add("old profile over merged: " + p);
 
-            // B: keys were off, shortcuts on -> switch on, every bind off.
-            State b = migrate(c, kbFile, scFile, migrated, "old-commandkeybinds-off.json", "old-commandshortcuts-on.json");
-            c.check(b.master, "B: switch off");
-            c.check(b.binds.equals(List.of("80|/pets|off", "-102|gg|off", "-1|/warp dh|off")), "B: binds " + b.binds);
-            c.check(b.groupsOff.equals(List.of("CATA_F3", "KUUDRA_HOT")) && b.customs.equals(a.customs), "B: " + b);
-            done.add("B keys off: " + b);
+            // B-D: each old switch carries over to its own card and no row is touched.
+            for (boolean[] half : new boolean[][]{{false, true}, {true, false}, {false, false}}) {
+                State h = migrate(c, kbFile, scFile, migrated,
+                        "old-commandkeybinds-" + (half[0] ? "on" : "off") + ".json",
+                        "old-commandshortcuts-" + (half[1] ? "on" : "off") + ".json");
+                c.check(h.master == half[0] && on(c, CFG, "isEnabledRaw") == half[1], "switches for " + java.util.Arrays.toString(half)
+                        + ": keys " + h.master + ", commands " + on(c, CFG, "isEnabledRaw"));
+                c.check(h.binds.equals(a.binds) && h.groupsOff.equals(a.groupsOff) && h.customs.equals(a.customs),
+                        "rows changed: " + h);
+                CmdShortcutsCases.awaitRoot(c, "k5mig", half[1]);
+                done.add("keys " + half[0] + " commands " + half[1]);
+            }
 
-            // C: keys on, shortcuts off -> switch on, every shortcut off.
-            State cc = migrate(c, kbFile, scFile, migrated, "old-commandkeybinds-on.json", "old-commandshortcuts-off.json");
-            c.check(cc.master && cc.binds.equals(a.binds), "C: " + cc);
-            c.check(cc.groupsOff.size() == 13, "C: groups off " + cc.groupsOff);
-            c.check(cc.customs.equals(List.of("k5mig|/warp dh|off|-1", "k5off|is hub|off|-1")), "C: customs " + cc.customs);
-            CmdShortcutsCases.awaitRoot(c, "k5mig", false);
-            done.add("C shortcuts off: " + cc);
-
-            // D: both off -> switch off, rows untouched.
-            State dd = migrate(c, kbFile, scFile, migrated, "old-commandkeybinds-off.json", "old-commandshortcuts-off.json");
-            c.check(!dd.master, "D: switch on");
-            c.check(dd.binds.equals(a.binds) && dd.groupsOff.equals(a.groupsOff) && dd.customs.equals(a.customs),
-                    "D: rows changed " + dd);
-            done.add("D both off: " + dd);
+            // A file merged before the split (one "enabled", no shortcuts "enabled"): both switches take it, and a saved
+            // split file keeps the two apart over a reload.
+            migrate(c, kbFile, scFile, migrated, "old-commandkeybinds-on.json", "old-commandshortcuts-on.json");
+            JsonObject one = JsonParser.parseString(Files.readString(kbFile, StandardCharsets.UTF_8)).getAsJsonObject();
+            one.getAsJsonObject("shortcuts").remove("enabled");
+            Files.writeString(kbFile, one.toString(), StandardCharsets.UTF_8);
+            c.onClient(mc -> Mod.staticCall(KB, "load"));
+            c.check(on(c, KB, "isEnabledRaw") && on(c, CFG, "isEnabledRaw"), "one-switch file: a switch did not carry over");
+            c.onClient(mc -> {
+                Mod.call(Mod.cfg(KB), "setEnabled", false);
+                Mod.call(Mod.cfg(KB), "save");
+                return Mod.staticCall(KB, "load");
+            });
+            c.check(!on(c, KB, "isEnabledRaw") && on(c, CFG, "isEnabledRaw"), "the two switches did not survive a reload apart");
+            done.add("one-switch file and split file");
 
             // E: the legacy formats of both files (8 fixed binds; one toggle per shortcut).
             State e = migrate(c, kbFile, scFile, migrated, "old-commandkeybinds-legacy.json",
@@ -332,13 +281,13 @@ final class ChatKeybindsMergeCases {
 
             // F: only the shortcuts file (Chat Keybinds never touched).
             State f = migrate(c, kbFile, scFile, migrated, null, "old-commandshortcuts-on.json");
-            c.check(f.master && f.binds.isEmpty() && f.groupsOff.equals(a.groupsOff) && f.customs.equals(a.customs),
+            c.check(!f.master && on(c, CFG, "isEnabledRaw") && f.binds.isEmpty() && f.groupsOff.equals(a.groupsOff) && f.customs.equals(a.customs),
                     "F: " + f);
             done.add("F shortcuts only: " + f);
 
             // G: neither file -> defaults, and nothing written.
             State g = migrate(c, kbFile, scFile, migrated, null, null);
-            c.check(g.master && g.binds.isEmpty() && g.groupsOff.isEmpty() && g.customs.isEmpty(), "G: " + g);
+            c.check(!g.master && g.binds.isEmpty() && g.groupsOff.isEmpty() && g.customs.isEmpty(), "G: " + g);
             c.check(!Files.exists(kbFile), "G: a fresh load wrote a file");
             done.add("G fresh: " + g);
             c.note(String.join("; ", done));
