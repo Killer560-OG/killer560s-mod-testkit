@@ -1538,9 +1538,9 @@ public class BlinkTests implements FabricClientGameTest {
             try {
                 check(full > 0, "the jar has no BlinkCharge.HYPIXEL_MAX_TICKS: Charge Ticks 20 banks 20 on Hypixel, where it "
                         + "is pulled back (before blinkbreak-1205)");
-                // blink20b-1206: a full Hypixel shot is 20 moves, the bank plus the firing tick.
-                check(!hyp || full == 19, "Hypixel banks " + full + ": a full shot there is " + (full + 1)
-                        + " move packets, not 20 (before blink20b-1206 it banked 18)");
+                // A full Hypixel shot is 18 moves, the bank plus the firing tick (blinkset-1213).
+                check(!hyp || full == 17, "Hypixel banks " + full + ": a full shot there is " + (full + 1)
+                        + " move packets, want 18 (19 banked were re-synced on Hypixel, blinkset-1213)");
                 if (lag > 0) {
                     ctx.runOnClient(mc -> Latency.install(lag));
                     ctx.waitTicks(20);
@@ -1556,8 +1556,6 @@ public class BlinkTests implements FabricClientGameTest {
                     // He can only run with a menu open through Inventory Walk; its clicks go at once (no Stop To Click).
                     ctx.runOnClient(mc -> {
                         Mod.set("invwalk.InventoryWalkConfig", "setEnabled", true);
-                        Mod.set("invwalk.InventoryWalkConfig", "setScreens",
-                                Mod.enumValue("invwalk.InventoryWalkConfig$Screens", "CONTAINERS"));
                         Mod.set("invwalk.InventoryWalkConfig", "setSprint", true);
                         Mod.set("invwalk.InventoryWalkConfig", "setPauseAfterClickTicks", 0);
                         Mod.set("invwalk.InventoryWalkConfig", "setStopToClick", false);

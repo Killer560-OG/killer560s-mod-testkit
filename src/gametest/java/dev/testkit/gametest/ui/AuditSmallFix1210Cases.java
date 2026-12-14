@@ -47,11 +47,11 @@ final class AuditSmallFix1210Cases {
     @SuppressWarnings("unchecked")
     static void noPathingRow(UiCase c) throws Exception {
         List<String> rows = c.onClient(mc -> {
-            Object tab = MenuACases.leaf("WitherDragonsTab");
+            Object tab = MenuACases.leaf("AutoDebuffTab");
             return ((List<AbstractWidget>) Mod.call(tab, "searchScanWidgets")).stream()
                     .map(w -> w.getMessage().getString().replaceAll("§.", "")).toList();
         });
-        c.note("Wither Dragons rows: " + rows);
+        c.note("Auto Debuff rows: " + rows);
         c.check(!Mod.isCheat() || rows.stream().anyMatch(r -> r.startsWith("Auto Debuff")), "the Auto Debuff rows were not built");
         c.check(rows.stream().noneMatch(r -> r.startsWith("Auto Pathing")), "the Auto Pathing switch, which does nothing, is still there");
     }

@@ -193,6 +193,7 @@ final class LeapEditorCases {
         return c.onClient(mc -> {
             Map<String, String> out = new java.util.TreeMap<>();
             ((Map<?, ?>) Mod.staticCall(OVR, "all")).forEach((k, v) -> out.put(String.valueOf(k), String.valueOf(v)));
+            out.remove(mc.getUser().getName());
             return out;
         });
     }

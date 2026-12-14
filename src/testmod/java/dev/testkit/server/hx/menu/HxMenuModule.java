@@ -47,11 +47,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * menu.anvil.state                     -&gt; the last anvil: combines [{left,right,result}], inserts, claims
  * menu.onUse {id, menu, delay=0}      using an item whose custom_data.id is {@code id} opens {@code menu} (a
  *                                      menu.show spec) - e.g. a Spirit Leap. {id:null} clears it.
+ * menu.onInvClick {id, menu}           a click on that item in his own inventory (container 0) opens {@code menu}
+ *                                      at once, as main opens the SkyBlock Menu from its star; a close of 0 after it shuts it.
  * menu.onEntity {name, menu}           using an entity custom-named {@code name} opens {@code menu} (an NPC)
  * menu.onCommand {name, menu}          /name (with any args) opens {@code menu}; the command is still recorded
- * menu.mainClose {on, age, inputClose} Hypixel main's menu close rules (HxMainClose); menu.mainClose.stats
- * </pre>
- * Events added to the stream: menu.opened, terminal.opened/click/solved, experiment.opened/click/round/pair/over,
  * menu.action, sell.sold, menu.use, anvil.insert/combine/claim.
  */
 public final class HxMenuModule implements HxModule {
@@ -77,7 +76,6 @@ public final class HxMenuModule implements HxModule {
         HxBeacon.register();
         HxAnvil.register();
         HxStorage.register();
-        HxMainClose.register();
         ServerTickEvents.END_SERVER_TICK.register(HxMenus::tick);
         UseItemCallback.EVENT.register((player, level, hand) -> {
             if (player instanceof ServerPlayer sp && !level.isClientSide()) {
@@ -202,6 +200,29 @@ public final class HxMenuModule implements HxModule {
             return new JsonPrimitive(ON_USE.size());
         });
         HxBridge.register("menu.onCommand", HxMenuModule::onCommand);
+        HxBridge.register("menu.onInvClick", (s, a) -> {
+            String id = a.get("id").getAsString();
+            if (a.has("menu") && !a.get("menu").isJsonNull()) {
+                ON_INV_CLICK.put(id, a.getAsJsonObject("menu").deepCopy());
+            } else {
+                ON_INV_CLICK.remove(id);
+            }
+            return new JsonPrimitive(ON_INV_CLICK.size());
+        });
+    }
+
+    private static final Map<String, JsonObject> ON_INV_CLICK = new ConcurrentHashMap<>();
+
+    /** From the container-click hook (server thread, before the click is handled): see menu.onInvClick. */
+    public static void onInvClick(ServerPlayer sp, int containerId, int slot) {
+        if (containerId != 0 || ON_INV_CLICK.isEmpty() || slot < 0 || slot >= sp.inventoryMenu.slots.size()) {
+            return;
+        }
+        var data = sp.inventoryMenu.slots.get(slot).getItem().get(DataComponents.CUSTOM_DATA);
+        JsonObject spec = data == null ? null : ON_INV_CLICK.get(data.copyTag().getStringOr("id", ""));
+        if (spec != null) {
+            HxMenuSpec.open(sp.level().getServer(), sp, spec);
+        }
     }
 
     /** From a menu action {@code rebind: {name, menu}}: what /name opens from now on (null menu: nothing). Lets one click
