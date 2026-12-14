@@ -265,6 +265,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxLuck1102Cases.register(s);
                     // Ability, bow and drop-first kill counting, armor pieces, identical drop lines (1118-luck-*, luckcount-1118).
                     HxLuck1118Cases.register(s);
+                    // Starred and player-model kills, books by id, Magic Find per mob, overall luck, old records (1202-luck-*).
+                    HxLuck1202Cases.register(s);
                     // Dark Mode: world / HUD tint by framebuffer pixels, screens untouched, settings reload (1102-darkmode-*,
                     // mod branch darkmode-1102), own block.
                     HxDarkMode1102Cases.register(s);
