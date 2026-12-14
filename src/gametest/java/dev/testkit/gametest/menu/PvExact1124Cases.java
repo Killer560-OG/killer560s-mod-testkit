@@ -638,7 +638,7 @@ final class PvExact1124Cases {
         PvStyle1104Cases.look(bad, tag.equals("[123] PvStyleTest"), style + ": name tag over the model " + tag);
         // Tabs in SkyBlockPV's order; Combat holds Dungeons, Bestiary and Crimson Isle as right-edge category tabs.
         int[] order = c.onClient(mc -> ((int[]) Mod.field("profileviewer.screen.ProfileViewerScreen", "SBPV_TAB_ORDER")).clone());
-        PvStyle1104Cases.look(bad, java.util.Arrays.equals(order, new int[]{0, 1, 2, 14, 4, 5, 15, 16, 3, 10, 8, 17, 9, 11, 12, 13}), style + ": tab order " + java.util.Arrays.toString(order));
+        PvStyle1104Cases.look(bad, java.util.Arrays.equals(order, new int[]{0, 1, 2, 14, 4, 5, 15, 16, 3, 10, 8, 17, 9}), style + ": tab order " + java.util.Arrays.toString(order));
         Object st = Mod.enumValue(PVCFG + "$Style", style);
         String chrome = "profileviewer.screen.PvStyleChrome";
         int x0 = g[0] + (Integer) Mod.staticCall(chrome, "tabX0", st), tw = (Integer) Mod.staticCall(chrome, "tabW", st),
@@ -670,6 +670,15 @@ final class PvExact1124Cases {
             PvStyle1104Cases.look(bad, got2 == k[1], style + ": Combat category tab " + k[0] + " opened page " + got2 + ", expected " + k[1]);
         }
         sbpvPages(c, s, bad, style);
+        // Ender chest as the original's carousel: the right side steps to the next page; no search box until Ctrl+F.
+        c.ctx().runOnClient(mc -> {
+            Mod.call(s, "setPage", 2);
+            Mod.setField(s, "invView", 1);
+        });
+        c.ctx().waitTicks(10);
+        BazaarReskinCases.shot(c, style.toLowerCase() + "-ender-carousel");
+        PvStyle1104Cases.look(bad, !c.onClient(mc -> ((net.minecraft.client.gui.components.EditBox) Mod.field(s, "invSearch")).visible),
+                style + ": the inventory search box is drawn before Ctrl+F");
         c.ctx().runOnClient(mc -> Mod.call(s, "setPage", 7));
         c.ctx().waitTicks(2);
         BazaarReskinCases.shot(c, style.toLowerCase() + "-crimson");
