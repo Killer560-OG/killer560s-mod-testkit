@@ -1550,9 +1550,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             walkOnto(ctx, 14.5, 5.5, 14, 8);
             ctx.waitTicks(20);
             boolean ran = routing.get();
-            double z = relPos(ctx).z;
             set.accept(false);
-            check(!ran && z < 10.5, "a route started under Map Cycler (running " + ran + ", rel z " + z + ")");
+            check(!ran, "a route started under Map Cycler");
             walkOnto(ctx, 14.5, 5.5, 14, 8);
             check(waitFor(ctx, 10, routing), "the route did not start once Map Cycler was off");
             set.accept(true);

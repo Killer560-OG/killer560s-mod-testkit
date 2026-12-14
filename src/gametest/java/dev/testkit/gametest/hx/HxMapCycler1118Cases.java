@@ -62,6 +62,13 @@ final class HxMapCycler1118Cases {
         s.test("1209-hx-mapcycler-undersized-same-click", c -> undersizedSame(c, dev.testkit.gametest.SameTick.Act.CLICK));
     }
 
+    /** A run not yet begun: the template's "Time Elapsed: 01m 23s" reads as a run already going. */
+    private static void dungeon(Session c) {
+        HxKit.dungeon(c);
+        sidebar(c, "template", "dungeon", "floor", "F7", "time", "00s");
+        c.ctx().waitTicks(12);
+    }
+
     private static boolean running(Session c) {
         return c.onClient(mc -> (Boolean) Mod.staticCall(FEAT, "isRunning"));
     }
@@ -724,7 +731,9 @@ final class HxMapCycler1118Cases {
     }
 
     private static void drawn(Session c, String part) {
-        c.waitUntil("the Rooms HUD reads " + part, mc -> String.valueOf(Mod.field(HUD, "lastDrawn")).contains(part), 40);
+        c.ctx().waitTicks(10);
+        String got = c.onClient(mc -> String.valueOf(Mod.field(HUD, "lastDrawn")));
+        c.check(got.contains(part), "the Rooms HUD reads '" + got + "', want '" + part + "'");
     }
 
     private static void reset(Session c) {
