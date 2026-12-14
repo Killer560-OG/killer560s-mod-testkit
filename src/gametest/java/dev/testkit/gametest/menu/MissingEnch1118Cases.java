@@ -36,6 +36,7 @@ final class MissingEnch1118Cases {
         MenuSuite.test(s, "1118-missingench-logic", MissingEnch1118Cases::logic);
         MenuSuite.test(s, "1118-missingench-tooltip", MissingEnch1118Cases::tooltip);
         MenuSuite.test(s, "1210-missingench-hover", MissingEnch1118Cases::hover);
+        MenuSuite.test(s, "1213-missingench-key", MissingEnch1118Cases::showKey);
     }
 
     private static String stack(String id, String enchants, String rarityLine) {
@@ -142,6 +143,79 @@ final class MissingEnch1118Cases {
             c.note("missingench tooltip: OFF " + off.size() + " lines, the same with Shift up, " + down.size() + " lines with Shift down");
         } finally {
             Mod.setField(FEATURE, "shiftForTest", null);
+            ItemCases.clear(c, 0);
+        }
+    }
+
+    /** The tooltip lines read with the real keys ({@code shiftForTest} null). */
+    private static boolean shows(Session c, ItemStack stack) {
+        c.ctx().waitTicks(3);
+        return c.onClient(mc -> Screen.getTooltipFromItem(mc, stack).stream().anyMatch(l -> l.getString().equals("Missing Enchants")));
+    }
+
+    private static boolean showsHolding(Session c, ItemStack stack, int glfw) {
+        c.ctx().getInput().holdKey(dev.testkit.compat.McKeys.nat(glfw));
+        try {
+            return shows(c, stack);
+        } finally {
+            c.ctx().getInput().releaseKey(dev.testkit.compat.McKeys.nat(glfw));
+        }
+    }
+
+    /** What the card's Show Key row stores for {@code code}, through the tab's own capture. */
+    private static int bind(Session c, int code) {
+        return c.onClient(mc -> {
+            try {
+                Object tab = Class.forName("com.killer560.hub.gui.tab.MissingEnchantsTab").getConstructor().newInstance();
+                Mod.call(tab, "onKeyCaptured", code);
+                Object cfg = Mod.staticCall(CFG, "getInstance");
+                Mod.staticCall(CFG, "load"); // saved: a restart reads the same key
+                Object again = Mod.staticCall(CFG, "getInstance");
+                int kept = (Integer) Mod.call(again, "getKeyCode");
+                return kept == (Integer) Mod.call(cfg, "getKeyCode") ? kept : Integer.MIN_VALUE;
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("no Show Key row on the Missing Enchants card: " + e);
+            }
+        });
+    }
+
+    /** missing-enchants-key: the Show Key (default either Shift, any key or mouse button, cleared = always), with a screen open. */
+    static void showKey(Session c) throws Exception {
+        final int lshift = 340, rshift = 344, k = 75, mouse4 = -103, none = -1;
+        c.onClient(mc -> Mod.staticCall(FEATURE, "loadNow"));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "Enabled", true).set(CFG, "BelowMax", false).set(CFG, "KeyCode", lshift);
+            Mod.setField(FEATURE, "shiftForTest", null);
+            ItemStack sword = give(c, stack("HYPERION", "sharpness:5", "LEGENDARY DUNGEON SWORD"));
+            c.ctx().runOnClient(mc -> McCompat.setScreen(mc, new InventoryScreen(mc.player)));
+            c.waitUntil("inventory open", mc -> McCompat.screen(mc) instanceof InventoryScreen, 40);
+            c.check(!shows(c, sword), "default: section shown with nothing held");
+            c.check(showsHolding(c, sword, lshift), "default: Left Shift does not show it");
+            c.check(showsHolding(c, sword, rshift), "default: Right Shift does not show it");
+
+            c.check(bind(c, k) == k, "K was not stored and saved");
+            c.check(!showsHolding(c, sword, lshift), "bound to K: Shift still shows it");
+            c.check(showsHolding(c, sword, k), "bound to K: holding K does not show it");
+            c.check(!shows(c, sword), "bound to K: shown after K was released");
+
+            c.check(bind(c, mouse4) == mouse4, "Mouse 4 was not stored and saved");
+            c.check(!shows(c, sword), "bound to Mouse 4: shown with nothing held");
+            c.ctx().getInput().holdMouse(dev.testkit.compat.McKeys.mouse(3));
+            try {
+                c.check(shows(c, sword), "bound to Mouse 4: holding it does not show it");
+            } finally {
+                c.ctx().getInput().releaseMouse(dev.testkit.compat.McKeys.mouse(3));
+            }
+
+            c.check(bind(c, none) == none, "a cleared key was not stored and saved");
+            c.check(shows(c, sword), "cleared: not shown with nothing held");
+
+            c.check(bind(c, rshift) == lshift, "Right Shift must be stored as Shift (either)");
+            c.check(!shows(c, sword), "back on Shift: shown with nothing held");
+            c.check(showsHolding(c, sword, rshift), "back on Shift: Right Shift does not show it");
+            c.note("missingench key: Shift (either), K, Mouse 4 and cleared all read with the inventory open");
+        } finally {
+            c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
             ItemCases.clear(c, 0);
         }
     }

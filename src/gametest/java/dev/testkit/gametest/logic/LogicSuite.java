@@ -93,6 +93,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1117-logic-onejar", OneJarCases::run);
         LogicCase.run(ctx, "1117-logic-rngmeter-superpairs", RngMeterListCases::superpairs);
         LogicCase.run(ctx, "1118-logic-runsecrets", RunSecretsCases::run);
+        LogicCase.run(ctx, "1212-logic-sharedsecrets", RunSecretsCases::shared);
         LogicCase.run(ctx, "1120-logic-magicfind-plus", MagicFindCases::plus);
         LogicCase.run(ctx, "1120-logic-maxor-respawn", MagicFindCases::maxorRespawn);
         LogicCase.run(ctx, "1118-logic-patchprep-6172091", PatchPrep6172091Cases::run);
@@ -177,6 +178,9 @@ public class LogicSuite implements FabricClientGameTest {
         // ---- long-trip pathfinding (mod pathfind-bench-1126): exact-aim shortcut, exact Fairy Soul route order
         LogicCase.run(ctx, "1126-logic-pathfind-shortcut", PathfindBenchCases::shortcut);
         LogicCase.run(ctx, "1126-logic-pathfind-tour", PathfindBenchCases::tour);
+        Denick1213Cases.ctx = ctx;
+        LogicCase.runOffClient(ctx, "1213-logic-denick-everyone", Denick1213Cases::everyone);
+        LogicCase.runOffClient(ctx, "1213-logic-denick-backoff", Denick1213Cases::backoff);
         ManaResetCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "2776-logic-mana-world-reset", ManaResetCases::worldReset);
         LogicCase.run(ctx, "1202-logic-mana-lore-cost", ManaResetCases::loreCost);
@@ -287,6 +291,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1202-logic-br-minimap-draw", BrMiniMap1202Cases::draw);
         LogicCase.run(ctx, "1202-logic-br-minimap-clear", BrMiniMap1202Cases::cleared);
         LogicCase.run(ctx, "1202-logic-br-minimap-off", BrMiniMap1202Cases::off);
+        LogicCase.run(ctx, "1214-logic-br-minimap-tab", BrMiniMap1202Cases::tab);
+        LogicCase.run(ctx, "1213-logic-br-minimap-stairs", BrMiniMap1202Cases::stairs);
         LogicCase.run(ctx, "1117-logic-maplabel-shape", MapLabel1117Cases::shape);
         LogicCase.run(ctx, "1117-logic-maplabel-museum", MapLabel1117Cases::museum);
         LogicCase.run(ctx, "1128-logic-map-names-inferred", MapLabel1128Cases::inferred);
