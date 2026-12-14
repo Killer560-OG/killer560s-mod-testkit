@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T09:52:04",
- "modSource": "lane-connected-textures-1213",
- "modGitSha": "65ba1f335e353b0df44effaf709d5d28b1b06502",
+ "generatedAt": "2026-12-14T10:13:35",
+ "modSource": "lane-pvstyles4-1213",
+ "modGitSha": "aa21c85fc9e2d5bffe1d9c6f9f010e2be79462b1",
  "modSourceDirty": false,
- "count": 1043,
+ "count": 1045,
  "byKind": {
   "dynamic": 12,
   "element": 63,
-  "field": 921,
+  "field": 923,
   "local": 47
  },
  "unresolved": 175,
@@ -8184,6 +8184,30 @@
    "flags": null,
    "kind": "field",
    "expr": "\"Value:\\\"([A-Za-z0-9+/=]{20,})\\\"\""
+  },
+  {
+   "id": "profileviewer.screen.NeuInvPage#FISHING_SPEED",
+   "cls": "profileviewer.screen.NeuInvPage",
+   "field": "FISHING_SPEED",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/profileviewer/screen/NeuInvPage.java",
+   "line": 40,
+   "regex": "^Fishing Speed: \\+(\\d+)",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^Fishing Speed: \\\\+(\\\\d+)\""
+  },
+  {
+   "id": "profileviewer.screen.NeuSacksPage#RUNE",
+   "cls": "profileviewer.screen.NeuSacksPage",
+   "field": "RUNE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/profileviewer/screen/NeuSacksPage.java",
+   "line": 37,
+   "regex": "^RUNE_(\\w+)_(\\d)$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^RUNE_(\\\\w+)_(\\\\d)$\""
   },
   {
    "id": "puzzlehud.PuzzleHudFeature#COUNT",
