@@ -492,6 +492,12 @@
     },
     {
       "owner": "Etherwarp Waypoints",
+      "key": "number waypoints",
+      "text": "Shows each Default waypoint's number above its box, in the order to use them. Your own are always numbered.",
+      "why": "ew-waypoints-numbers-1214: new Number Waypoints switch"
+    },
+    {
+      "owner": "Etherwarp Waypoints",
       "key": "set",
       "text": "Default: the built-in etherwarp waypoints, read-only. Custom: your own waypoints.",
       "why": "etherwarp-default-1213: new Set row (Default / Custom)"
