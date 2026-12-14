@@ -2,6 +2,7 @@ package dev.testkit.gametest;
 
 import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.Latency;
 import dev.testkit.harness.WireCapture;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -41,6 +42,10 @@ import java.util.UUID;
  *   Brand must read "vanilla", no other custom payload may go out in any phase, every client_information must be the
  *   vanilla defaults, sign readback must come back as a vanilla en_us client with default keys answers, ping and debug
  *   requests never go out, chunk_batch_received carries a scrambled rate and a resource pack answer is held past its floor.</li>
+ *   <li>{@code 1213-fpscramble-ping} (both builds): switched on, the mod's own ping request goes out, its pong is
+ *   measured and the Performance HUD and automation ping follow an injected 200 ms; another ping request stays dropped.</li>
+ *   <li>{@code 1213-fpscramble-coopchan} (both builds): on a private-address server that is not Hypixel (where a sim
+ *   co-op host would be) the channel registration naming the sim's hello channel still goes out.</li>
  *   <li>{@code 1208-fpscramble-look-<act>} (cheat build): mouse turns driven through vanilla's {@code turnPlayer} every
  *   tick must be rounded to the session's fake sensitivity step, never stray from the mouse's look by more than one
  *   step, hide the real step, and draw no GrimAC flag with his own action in the same tick.</li>
@@ -57,6 +62,13 @@ public class FingerprintScrambleTests implements FabricClientGameTest {
     public void runTest(ClientGameTestContext ctx) {
         // each case runs whatever an earlier one did; the first failure is thrown at the end
         AssertionError first = null;
+        for (Runnable extra : List.<Runnable>of(() -> ping(ctx), () -> coopChannels(ctx))) {
+            try {
+                extra.run();
+            } catch (AssertionError e) {
+                first = first == null ? e : first;
+            }
+        }
         for (String act : List.of("join", "serverlist", "none", "use", "attack", "swap", "click", "tp")) {
             try {
                 if (act.equals("join")) {
@@ -134,6 +146,127 @@ public class FingerprintScrambleTests implements FabricClientGameTest {
                         });
                     }
                 });
+    }
+
+    // ---------------------------------------------------------------- ping and co-op channels
+
+    private static final long PROBE_PING = 1208L;
+    private static final String PING = "util.PingTracker";
+
+    private static long pingTime(WireCapture.Sent s) {
+        return java.nio.ByteBuffer.wrap(s.bytes(), s.bytes().length - 8, 8).getLong();
+    }
+
+    private static int num(ClientGameTestContext ctx, String method) {
+        return ((Number) ctx.computeOnClient(m -> Mod.staticCall(PING, method))).intValue();
+    }
+
+    private void ping(ClientGameTestContext ctx) {
+        String name = "1213-fpscramble-ping";
+        if (Scenario.skip(name)) {
+            return;
+        }
+        boolean gate = ctx.computeOnClient(m -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
+        ctx.runOnClient(m -> {
+            Object lag = Mod.staticCall("lagdisplay.LagDisplayConfig", "getInstance");
+            Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+            Mod.call(lag, "setEnabled", true);
+            Mod.call(lag, "setShowPing", true);
+            Mod.staticCall(FP, "setForTest", true);
+        });
+        WireCapture.start();
+        try {
+            Scenario.run(ctx, name,
+                    (server, scenario) -> TestMap.on(server).platform(CX, Y, CZ, 6).survival().clearInventory()
+                            .spawn(CX + 0.5, CZ + 0.5, 180f, 20f).build(),
+                    (server, scenario) -> pingBody(ctx, scenario));
+        } finally {
+            WireCapture.stop();
+            ctx.runOnClient(m -> {
+                Latency.remove();
+                Mod.staticCall(FP, "setForTest", false);
+                Mod.call(Mod.staticCall("lagdisplay.LagDisplayConfig", "getInstance"), "setEnabled", false);
+                Mod.staticCall("util.SkyblockGate", "setEnabled", gate);
+            });
+        }
+    }
+
+    private static void pingBody(ClientGameTestContext ctx, Scenario scenario) {
+        int pongs = num(ctx, "pongsReceived");
+        ctx.waitTicks(100);
+        int got = num(ctx, "pongsReceived") - pongs;
+        scenario.log(got + " pongs in 100 ticks with Fingerprint Scramble on, automation " + num(ctx, "automationMs") + " ms");
+        if (got < 3) {
+            throw new AssertionError("only " + got + " pongs in 100 ticks: the mod's ping request never reached the server");
+        }
+        ctx.runOnClient(m -> Latency.install(200));
+        ctx.waitFor(m -> (Integer) Mod.staticCall(PING, "measuredMs") >= 180, 400);
+        ctx.waitFor(m -> (Integer) Mod.staticCall(PING, "automationMs") >= 180, 400);
+        ctx.waitTicks(5);
+        String[] hud = ctx.computeOnClient(m -> {
+            String line = null;
+            for (Object l : (List<?>) Mod.staticCall("lagdisplay.LagDisplayFeature$LagHudElement", "lines")) {
+                String t = String.valueOf(Mod.call(l, "text"));
+                if (t.startsWith("Ping")) {
+                    line = t;
+                }
+            }
+            return new String[]{line, "Ping: " + Mod.staticCall(PING, "measuredMs") + "ms"};
+        });
+        scenario.log("with +200 ms: automation " + num(ctx, "automationMs") + " ms, HUD '" + hud[0] + "'");
+        if (!hud[1].equals(hud[0])) {
+            throw new AssertionError("the HUD line is '" + hud[0] + "', not '" + hud[1] + "'");
+        }
+        ctx.runOnClient(m -> {
+            Latency.remove();
+            m.getConnection().send(new ServerboundPingRequestPacket(PROBE_PING));
+        });
+        ctx.waitTicks(5);
+        long own = 0, probe = 0;
+        for (WireCapture.Sent s : WireCapture.snapshot()) {
+            if (s.type().equals("minecraft:ping_request")) {
+                if (pingTime(s) == PROBE_PING) {
+                    probe++;
+                } else {
+                    own++;
+                }
+            }
+        }
+        if (own < 3 || probe != 0) {
+            throw new AssertionError(own + " own ping requests and " + probe + " other ones on the wire (want 3 or more, and 0)");
+        }
+        scenario.log("PASS: own ping measured, another ping request dropped");
+    }
+
+    private void coopChannels(ClientGameTestContext ctx) {
+        String name = "1213-fpscramble-coopchan";
+        if (Scenario.skip(name)) {
+            return;
+        }
+        ctx.runOnClient(m -> Mod.staticCall(FP, "setForTest", true));
+        WireCapture.start();
+        try {
+            Scenario.run(ctx, name,
+                    (server, scenario) -> TestMap.on(server).platform(CX, Y, CZ, 6).survival().clearInventory()
+                            .spawn(CX + 0.5, CZ + 0.5, 180f, 20f).build(),
+                    (server, scenario) -> {
+                        ctx.waitTicks(40);
+                        boolean told = WireCapture.snapshot().stream()
+                                .filter(s -> s.type().equals("minecraft:custom_payload"))
+                                .anyMatch(s -> {
+                                    String t = new String(s.bytes(), StandardCharsets.UTF_8);
+                                    return t.contains("minecraft:register") && t.contains("killer560smod:sim_hello");
+                                });
+                        if (!told) {
+                            throw new AssertionError("no channel registration naming killer560smod:sim_hello went out: "
+                                    + "a sim co-op host could not reach this guest");
+                        }
+                        scenario.log("PASS: the sim's channels were registered with a private-address host");
+                    });
+        } finally {
+            WireCapture.stop();
+            ctx.runOnClient(m -> Mod.staticCall(FP, "setForTest", false));
+        }
     }
 
     // ---------------------------------------------------------------- join
@@ -220,7 +353,7 @@ public class FingerprintScrambleTests implements FabricClientGameTest {
         ctx.runOnClient(m -> m.options.broadcastOptions());
         // F3 chart requests
         ctx.runOnClient(m -> {
-            m.getConnection().send(new ServerboundPingRequestPacket(net.minecraft.util.Util.getMillis()));
+            m.getConnection().send(new ServerboundPingRequestPacket(PROBE_PING));
             m.getConnection().send(new ServerboundDebugSubscriptionRequestPacket(Set.of()));
         });
         // a pack push with a bad URL: vanilla answers INVALID_URL in the same call
@@ -283,7 +416,12 @@ public class FingerprintScrambleTests implements FabricClientGameTest {
                         fails.add(s.phase() + " client_information was " + s.text());
                     }
                 }
-                case "minecraft:ping_request", "minecraft:debug_subscription_request" -> fails.add(s.type() + " went out");
+                case "minecraft:ping_request" -> {
+                    if (pingTime(s) == PROBE_PING) {
+                        fails.add("a ping request that was not the mod's own went out");
+                    }
+                }
+                case "minecraft:debug_subscription_request" -> fails.add(s.type() + " went out");
                 case "minecraft:chunk_batch_received" -> {
                     rates++;
                     String t = s.text();

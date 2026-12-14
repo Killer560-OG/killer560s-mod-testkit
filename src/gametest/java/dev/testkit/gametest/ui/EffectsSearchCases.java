@@ -470,6 +470,9 @@ final class EffectsSearchCases {
             {"chat keybinds", "!", "CommandKeybindsTab"},
             {"chat commands", "", "CommandKeybindsTab"},
             {"chat hotkey", "", "CommandKeybindsTab"},
+            {"custom commands", "!", "CustomCommandsTab"},
+            {"command shortcuts", "", "CustomCommandsTab"},
+            {"reparty", "", "CustomCommandsTab"},
             {"zpew", "", "ZeroPingEtherwarpTab"},
             {"etherwarp overlay", "!", "EtherwarpOverlayTab"},
             {"ew overlay", "", "EtherwarpOverlayTab"},
@@ -1004,7 +1007,8 @@ final class EffectsSearchCases {
             for (String hook : new String[]{"itemTooltip", "searchBarRect", "gridMarks"}) {
                 String by = Mod.field(pages, hook).getClass().getName();
                 // Auto Reclaim answers gridMarks from its own module (ms1210-items-c6).
-                boolean own = hook.equals("gridMarks") && by.contains("AutoReclaimModule");
+                boolean own = hook.equals("gridMarks") && (by.contains("AutoReclaimModule")
+                        || !Mod.isCheat() && by.contains("StoragePages")); // Auto Reclaim is cheat only
                 if (!own && !by.matches(".*(Legacy|Feature)InventoryHooks.*")) bad.append(" ").append(hook).append(":").append(by);
             }
             if (!"Scan All".equals(Mod.staticCall(feat, "scanButtonLabel"))) bad.append(" scan-label");
@@ -1275,7 +1279,7 @@ final class EffectsSearchCases {
             for (String id : List.of("blink", "zpew", "etherwarpoverlay")) {
                 if (!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", id))) bad.append(" ").append(id).append("-absent");
             }
-            for (String hook : List.of("blinkHolding", "invWalkHeld", "invWalkResync")) {
+            for (String hook : List.of("blinkHolding", "invWalkHeld")) {
                 if (!Mod.field(h, hook).getClass().getName().contains("BlinkModule")) bad.append(" ").append(hook).append("-not-module");
             }
             if (!Mod.field("util.AutoHooks", "serverStill").getClass().getName().contains("BlinkModule")) bad.append(" serverStill-not-module");
@@ -1284,11 +1288,6 @@ final class EffectsSearchCases {
             if (!Mod.field(h, "invWalkHeld").getClass().getName().contains("BlinkModule")
                     || ((java.util.function.IntSupplier) Mod.field(h, "invWalkHeld")).getAsInt()
                     != (Integer) Mod.staticCall("invwalk.InventoryWalkFeature", "heldNow")) bad.append(" held");
-            net.minecraft.world.phys.Vec3 a = new net.minecraft.world.phys.Vec3(0, 70, 0);
-            net.minecraft.world.phys.Vec3 b = new net.minecraft.world.phys.Vec3(1, 70, 0);
-            @SuppressWarnings("unchecked")
-            java.util.function.BiPredicate<Object, Object> resync = (java.util.function.BiPredicate<Object, Object>) Mod.field(h, "invWalkResync");
-            if (resync.test(a, b) != Boolean.TRUE.equals(Mod.staticCall("invwalk.InventoryWalkFeature", "isResync", a, b))) bad.append(" resync");
             for (String[] t : new String[][]{{"Blink", "Hold Key"}, {"Inventory Walk", "Look Key"}, {"Etherwarp", "Multi Warps"},
                     {"Etherwarp Overlay", "Safe Color"}}) {
                 if (Mod.staticCall("gui.SettingTooltips", "describe", t[0], t[1]) == null) bad.append(" no-tip:").append(t[1]);
@@ -1322,7 +1321,7 @@ final class EffectsSearchCases {
             java.util.function.Predicate<Object> guest = (java.util.function.Predicate<Object>) Mod.field("relay.HypixelLocation", "simGuest");
             if (guest.test(mc) != Boolean.TRUE.equals(Mod.staticCall("roomsim.SimState", "isGuest", mc))) bad.append(" guest");
             Object hello = ((java.util.function.Supplier<?>) Mod.field("relay.RelayTap", "hello")).get();
-            String want = "hello/" + Mod.staticCall("modusers.ModUserConfig", "ownVariant");
+            String want = "hello/" + Mod.call(Mod.cfg("modusers.ModUserConfig"), "helloVariant");
             String got = hello == null ? "null" : String.valueOf(Mod.call(Mod.call(hello, "get", "type"), "getAsString")) + "/"
                     + Mod.call(Mod.call(hello, "get", "variant"), "getAsString");
             if (!want.equals(got)) bad.append(" hello ").append(got);

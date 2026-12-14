@@ -67,6 +67,9 @@ final class StatBarsLayoutCases {
         Path configDir = c.onClient(mc -> mc.gameDirectory.toPath().resolve("config"));
         Path seeded = findSeed(configDir);
         Map<Path, byte[]> saved = HudEditorCases.snapshot(c);
+        for (Path p : saved.keySet()) {
+            Files.createDirectories(p.getParent());
+        }
         int[] window = HudEditorCases.windowSize(c);
         int gui = c.onClient(mc -> mc.options.guiScale().get());
         Class<?> feature = R.cls("playerstats.PlayerStatsFeature");

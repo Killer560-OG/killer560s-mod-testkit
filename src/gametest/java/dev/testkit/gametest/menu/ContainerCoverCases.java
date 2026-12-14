@@ -645,7 +645,16 @@ final class ContainerCoverCases {
             c.ctx().waitTicks(6);
             List<double[]> rects = new ArrayList<>();
             rects.add(probePanel(c, "itembrowser.panel", "Item Browser (centered over the chest)", failures));
-            rects.add(probePanel(c, "inventorysearch.bar", "Inventory Search bar", failures));
+            // The bar sits under the menu's slots where there is room (menus lay out around it): probe it only when a
+            // slot is under it, and either way its rect counts for the free-slot control.
+            c.waitUntil("inventorysearch.bar to report its rect", mc -> Mod.staticCall(COVER, "rectOf", "inventorysearch.bar") != null, 60);
+            double[] bar = rectOf(c, "inventorysearch.bar");
+            if (slotInside(c, bar)[0] < 0) {
+                c.note("Inventory Search bar covers no slot on this screen - nothing under it to protect");
+                rects.add(bar);
+            } else {
+                rects.add(probePanel(c, "inventorysearch.bar", "Inventory Search bar", failures));
+            }
             // Control: a slot no panel touches still hovers, so the probes above could have seen a hover.
             int free = slotOutside(c, rects);
             if (free < 0) {

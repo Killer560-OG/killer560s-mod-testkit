@@ -34,12 +34,12 @@ import java.util.zip.GZIPInputStream;
  * 1211-logic-shareextra-default    a fresh config is OFF and writes no file; profile imports can never change it
  * 1211-logic-shareextra-sig        good signature: the wish is active; bad, tampered body, missing header, other key: nothing
  * 1211-logic-shareextra-inactive   a wish for a collector this jar lacks: the gate stays false, an offer collects nothing
- * 1211-logic-shareextra-upload     one item: one POST /share/upload, gzip ndjson, headers, X-Hash, "h", no X-Ident
+ * 1211-logic-shareextra-upload     one item: one POST /share/upload, gzip ndjson, headers, X-Hash, "h", no X-Ident-Token
  * 1211-logic-shareextra-dedupe     the same item (and the same map at another time) twice: one upload line
  * 1211-logic-shareextra-daily      a second item the same day waits; the next day it goes; maxItemsPerDay caps the queue
  * 1211-logic-shareextra-blocklist  items carrying an email, a token key, the live access token, a .claude path: dropped
  * 1211-logic-shareextra-off        OFF: the gate is false, nothing is collected, fetched or uploaded
- * 1211-logic-shareextra-delete     Delete: POST /share/delete with X-Install, and the waiting queue is forgotten
+ * 1211-logic-shareextra-delete     Delete: POST /share/delete with X-Install-Token, and the waiting queue is forgotten
  * 1211-logic-shareextra-perf       no active wish: 200k offers collect nothing and cost one boolean read each
  * 1211-logic-shareextra-map        the dungeon-map collector is registered (jar with the map) and its item has the fields
  * </pre>
@@ -294,14 +294,14 @@ public final class ShareExtra1211Cases {
             }
             Call u = up.get(0);
             String id = (String) Mod.staticCall(FEATURE, "installIdForTest");
-            c.eq("X-Install is the install id", id, u.header("X-Install"));
+            c.eq("X-Install is the install id", id, u.header("X-Install-Token"));
             c.eq("X-Wish", "tk-wish", u.header("X-Wish"));
             c.check("X-Variant is cheat or legit", "cheat".equals(u.header("X-Variant")) || "legit".equals(u.header("X-Variant")),
                     u.header("X-Variant"));
             c.check("X-Mod is set", u.header("X-Mod") != null && !u.header("X-Mod").isBlank());
             c.eq("X-Hash is the sha256 of the body", HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(u.body())),
                     u.header("X-Hash"));
-            c.check("no X-Ident while the account switch is off", u.header("X-Ident") == null);
+            c.check("no X-Ident while the account switch is off", u.header("X-Ident-Token") == null);
             c.check("no Authorization header (anonymous)", u.header("Authorization") == null);
             List<JsonObject> lines = u.lines();
             c.eq("one ndjson line", 1, lines.size());
@@ -438,7 +438,7 @@ public final class ShareExtra1211Cases {
             c.eq("the relay answered the delete", 200, status);
             List<Call> del = s.to("/share/delete");
             c.check("one POST /share/delete", del.size() == 1 && del.get(0).method().equals("POST"), s.calls.toString());
-            c.eq("with the install id", Mod.staticCall(FEATURE, "installIdForTest"), del.isEmpty() ? null : del.get(0).header("X-Install"));
+            c.eq("with the install id", Mod.staticCall(FEATURE, "installIdForTest"), del.isEmpty() ? null : del.get(0).header("X-Install-Token"));
             c.eq("the waiting item is forgotten", 0, count("pending"));
             List<String> lines = (List<String>) Mod.staticCall(FEATURE, "statusLines");
             c.check("the card says it was deleted", String.join(" | ", lines).toLowerCase().contains("delet"), lines.toString());
