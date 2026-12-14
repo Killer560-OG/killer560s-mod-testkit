@@ -277,7 +277,7 @@ final class HxRemindMenu1213Cases {
             c.check("4s".equals(box(c, "Time").getValue()), "Edit did not fill the old time");
             fill(c, "changed and restarted", "50m");
             click(c, "Start", 0);
-            c.check(past(c).isEmpty() && list(c).size() == 3 && "changed and restarted".equals(text(c, 1)),
+            c.check(past(c).isEmpty() && list(c).size() == 3 && "changed and restarted".equals(text(c, 2)),
                     "edit and restart: " + list(c));
             // Clear Past.
             c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "put", null, "1s", false, "gone soon"));
