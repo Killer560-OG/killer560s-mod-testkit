@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T08:43:01",
- "modSource": "lane-tooltipstyle-1213",
- "modGitSha": "6b302d592c99877d11ca123d3c2bd356d8bbb705",
+ "generatedAt": "2026-12-14T08:56:45",
+ "modSource": "lane-invwalk-inventory-only",
+ "modGitSha": "c0ec7737dd62b7c0981b554fb862030cc12ce597",
  "modSourceDirty": false,
  "count": 1040,
  "byKind": {
