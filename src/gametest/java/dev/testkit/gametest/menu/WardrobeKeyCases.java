@@ -254,6 +254,10 @@ final class WardrobeKeyCases {
             }
             Mod.call(cfg, "setEnabled", true);
             Mod.call(cfg, "setAutoClose", false);
+            // A tab leaves its key rows out while its feature is off.
+            Object loadout = Mod.cfg("loadoutkeybinds.LoadoutKeybindsConfig");
+            boolean loadoutOn = (Boolean) Mod.call(loadout, "isEnabled");
+            Mod.call(loadout, "setEnabled", true);
             for (String tabName : new String[]{"WardrobeKeybindsTab", "LoadoutKeybindsTab"}) {
                 Object tab;
                 try {
@@ -278,6 +282,7 @@ final class WardrobeKeyCases {
                     }
                 }
             }
+            Mod.call(Mod.cfg("loadoutkeybinds.LoadoutKeybindsConfig"), "setEnabled", loadoutOn);
             Object now = Mod.cfg(WCFG);
             Mod.call(now, "setAutoClose", wasOn);
             Mod.call(now, "setEnabled", false);
