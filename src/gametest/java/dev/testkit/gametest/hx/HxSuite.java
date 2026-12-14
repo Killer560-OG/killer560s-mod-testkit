@@ -188,6 +188,7 @@ public class HxSuite implements FabricClientGameTest {
                     // Chat Hider custom list, alert sounds, mask proc sound, Terracotta style, HUD text store (1124-*, mod gaps-sounds-hud-1124).
                     HxGapsSoundsHud1124Cases.register(s);
                     // Auto Dialogue answers a prompt whose option is nested (1122-autodialogue-*, mod autodialogue-1122).
+                    HxAutoDialogue1213Cases.register(s);
                     HxAutoDialogue1122Cases.register(s);
                     // Garden Plot Menu (1126-gardenplot-menu, mod garden-plot-menu-1126).
                     HxGardenPlot1126Cases.register(s);
