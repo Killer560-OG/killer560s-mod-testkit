@@ -192,6 +192,7 @@ final class PvPanorama1124Cases {
                 }
             }
             status(c, "hub");
+            c.ctx().runOnClient(mc -> Mod.setField(s2, "statusFor", null));
             c.waitUntil("the hub panorama is up", mc -> String.valueOf(Mod.call(s2, "panoramaForTest")).matches("hub_(day|night) ready.*"), 200);
             c.ctx().waitTicks(5);
             c.note("hub status: " + pano(c, s2));
@@ -199,6 +200,7 @@ final class PvPanorama1124Cases {
 
             // 5. A status in mode mining_3 shows that set (not placed: waiting, the unknown textures released).
             status(c, "mining_3");
+            c.ctx().runOnClient(mc -> Mod.setField(s2, "statusFor", null));
             c.ctx().waitTicks(5);
             String st2 = pano(c, s2);
             c.note("mining_3 status: " + st2);

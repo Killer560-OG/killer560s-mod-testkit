@@ -889,6 +889,12 @@ public final class SimPuzzleSolveTests {
             return false;
         }
 
+        /** Blaze only: the seed of the sim's blaze layout, or null to leave it random. A random layout decides whether
+         *  the auto warps at all (flake-blaze-1212), so a case that judges warps or moves pins it. */
+        Long blazeSeed() {
+            return null;
+        }
+
         /** Boulder only (with {@link #mapWarp}): brought onto the doorway spot by a plain teleport instead of a map trip -
          *  what an etherwarp of his own does - so ClearExecutor's arrival counter never moves. */
         boolean ownWarp() {
@@ -1054,6 +1060,17 @@ public final class SimPuzzleSolveTests {
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(BUILDER, "setSingleRoomRotationForTest",
                         new Class<?>[]{int.class}, new Object[]{turn}));
                 println(name, "single-room build at rotation " + turn);
+            }
+            Long seed = blazeSeed();
+            if (seed != null) {
+                ctx.runOnClient(mc -> {
+                    try {
+                        ((java.util.Random) dev.testkit.gametest.mod.Mod.field(
+                                "roomsim.puzzles.SimBlazePuzzle", "RNG")).setSeed(seed);
+                    } catch (AssertionError e) {
+                        println(name, "this jar cannot seed the blaze layout - it is random");
+                    }
+                });
             }
             long before = Scenario.simBuildCount(ctx);
             ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(BUILDER, "buildSingleRoom",
@@ -3386,7 +3403,8 @@ public final class SimPuzzleSolveTests {
             } else if (finishedLine == null) {
                 bad.add("the auto never said it finished walking out");
             }
-            if (end == null || end[1] < roofY - 0.6 || doorDistance() > 4.0) {
+            // He lets go once out of the room; at sim sprint speed he coasts on 2.5-4.1 blocks past the doorway.
+            if (end == null || end[1] < roofY - 0.6 || doorDistance() > 5.0) {
                 bad.add(String.format("did not end at the doorway (%.1f from it, feet y %s)", doorDistance(),
                         end == null ? "?" : String.format("%.2f", end[1])));
             }
