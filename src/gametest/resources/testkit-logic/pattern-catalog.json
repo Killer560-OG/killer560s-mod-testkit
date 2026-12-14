@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T01:29:00",
- "modSource": "lane-hideplayers-clear-phase",
- "modGitSha": "9be6acff02e6c78d56d174db74ed7e532e15f30d",
+ "generatedAt": "2026-12-14T01:25:39",
+ "modSource": "lane-autosellshop-1213",
+ "modGitSha": "581c7b3943baca865a6f25be6bb00ba2b76889f9",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
