@@ -33,7 +33,8 @@ public class Freecam1208Tests implements FabricClientGameTest {
     public void runTest(ClientGameTestContext ctx) {
         AssertionError first = null;
         for (Consumer<ClientGameTestContext> c : List.<Consumer<ClientGameTestContext>>of(
-                Freecam1208Tests::setting, Freecam1208Tests::fly, Freecam1208Tests::wire)) {
+                Freecam1208Tests::legitAbsent, Freecam1208Tests::setting, Freecam1208Tests::fly,
+                Freecam1208Tests::wire, Freecam1208Tests::scroll)) {
             try {
                 c.accept(ctx);
             } catch (AssertionError e) {
@@ -59,6 +60,23 @@ public class Freecam1208Tests implements FabricClientGameTest {
             }
         }
         m.spawn(x + 0.5, z + 0.5, 0f).build();
+    }
+
+    /**
+     * 1213-freecam-legit-absent (killer560, 2026-12-13: "freecam is a cheat only"): a legit jar holds no Freecam class,
+     * tab or mixin config; a cheat jar holds all three.
+     */
+    private static void legitAbsent(ClientGameTestContext ctx) {
+        Scenario.run(ctx, "1213-freecam-legit-absent", (server, scenario) -> arena(server, BASE_X + 60, BASE_Z, false), (server, scenario) -> {
+            boolean cheat = ctx.computeOnClient(mc -> (Boolean) Mod.field("BuildVariant", "CHEAT_FEATURES_ENABLED"));
+            var jar = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("killer560smod").orElseThrow();
+            for (String path : new String[]{"com/killer560/hub/freecam", "com/killer560/hub/gui/tab/FreecamTab.class",
+                    "killer560smod-freecam.mixins.json"}) {
+                boolean there = jar.findPath(path).isPresent();
+                scenario.log((cheat ? "cheat" : "legit") + " jar, " + path + ": " + (there ? "present" : "absent"));
+                check(there == cheat, path + (there ? " is in the legit jar" : " is missing from the cheat jar"));
+            }
+        });
     }
 
     /** 1208-freecam-setting: default OFF; saved and loaded from disk. */
@@ -210,6 +228,91 @@ public class Freecam1208Tests implements FabricClientGameTest {
                 reset(ctx);
             }
         });
+    }
+
+    /**
+     * 1213-freecam-scroll (killer560: "scroll to speed up/slow down"): switch OFF the wheel changes the hotbar slot as
+     * ever; switch ON and flying it changes the speed, the slot stays and no slot packet goes out; a screen keeps it.
+     */
+    private static void scroll(ClientGameTestContext ctx) {
+        Scenario.run(ctx, "1213-freecam-scroll", (server, scenario) -> arena(server, BASE_X - 180, BASE_Z, false), (server, scenario) -> {
+            dev.testkit.harness.WireCapture.describe = p -> p.getClass().getSimpleName();
+            try {
+                ctx.waitTicks(10);
+                check(!(Boolean) ctx.computeOnClient(mc -> Mod.call(Mod.cfg(CFG), "isScrollSpeed")),
+                        "Scroll Changes Speed was not OFF by default");
+                ctx.runOnClient(mc -> {
+                    Mod.set(CFG, "setSpeed", 10f);
+                    Mod.set(CFG, "setEnabled", true);
+                    mc.player.getInventory().setSelectedSlot(4);
+                });
+                ctx.waitTicks(5);
+                ctx.getInput().scroll(1.0);
+                ctx.waitTicks(3);
+                int slotOff = slot(ctx);
+                float speedOff = speed(ctx);
+                ctx.runOnClient(mc -> {
+                    Mod.set(CFG, "setScrollSpeed", true);
+                    mc.player.getInventory().setSelectedSlot(4);
+                });
+                ctx.waitTicks(5);
+                dev.testkit.harness.WireCapture.start();
+                ctx.getInput().scroll(1.0);
+                ctx.waitTicks(3);
+                float up = speed(ctx);
+                String shown = ctx.computeOnClient(mc -> String.valueOf(Mod.staticCall("notify.ModOverlayMessage", "current")));
+                ctx.getInput().scroll(-1.0);
+                ctx.waitTicks(3);
+                ctx.getInput().scroll(-1.0);
+                ctx.waitTicks(3);
+                float down = speed(ctx);
+                int slotOn = slot(ctx);
+                long carried = dev.testkit.harness.WireCapture.snapshot().stream()
+                        .filter(s -> s.text() != null && s.text().contains("CarriedItem")).count();
+                dev.testkit.harness.WireCapture.stop();
+                ctx.runOnClient(mc -> dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.ChatScreen("", false)));
+                ctx.waitTicks(3);
+                ctx.getInput().scroll(1.0);
+                ctx.waitTicks(3);
+                float inScreen = speed(ctx);
+                ctx.runOnClient(mc -> dev.testkit.compat.McCompat.setScreen(mc, null));
+                ctx.waitTicks(25);
+                float saved = ctx.computeOnClient(mc -> {
+                    Mod.staticCall(CFG, "load");
+                    return (Float) Mod.call(Mod.cfg(CFG), "getSpeed");
+                });
+                scenario.log("scroll: switch off slot 4 -> " + slotOff + ", speed " + speedOff + "; on: speed 10 -> " + up + " -> "
+                        + down + ", slot " + slotOn + ", slot packets " + carried + ", readout '" + shown + "', in chat " + inScreen
+                        + ", saved " + saved);
+                check(slotOff != 4 && speedOff == 10f, "with the switch off the wheel did not just change the hotbar slot");
+                check(up == 12f && down == 8f, "the wheel did not raise and lower the speed: " + up + " then " + down);
+                check(slotOn == 4 && carried == 0, "the hotbar moved or a slot packet went out: slot " + slotOn + ", " + carried);
+                check(shown.contains("12 blocks/s"), "no speed readout: " + shown);
+                check(inScreen == down && saved == down, "a screen's wheel changed the speed, or it was not saved");
+            } finally {
+                dev.testkit.harness.WireCapture.stop();
+                dev.testkit.harness.WireCapture.describe = null;
+                ctx.runOnClient(mc -> {
+                    if (Mod.has(FEATURE)) {
+                        Mod.set(CFG, "setSpeed", 10f);
+                        try {
+                            Mod.set(CFG, "setScrollSpeed", false);
+                        } catch (Throwable ignored) {
+                            // origin jar
+                        }
+                    }
+                });
+                reset(ctx);
+            }
+        });
+    }
+
+    private static int slot(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot());
+    }
+
+    private static float speed(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (Float) Mod.call(Mod.cfg(CFG), "getSpeed"));
     }
 
     /** One swap + use in a single client tick, optionally with Freecam switched on in that same tick; the class counts that went out. */
