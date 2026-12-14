@@ -68,7 +68,6 @@
     {"class": "screenshotcopy.ScreenshotEditorScreen", "why": "mod screenshot-edit-1126: constructor takes the path of a real screenshot file (decoded off-thread); testkit 1126-ui-screenshot-edit opens it on a written PNG and drives every tool"},
     {"class": "fastleap.QueueLeapScreen", "why": "mod queueleap-1119 (cheat only): package-private constructor taking the party's names; Queue Leap opens it on a Spirit Leap right click (testkit 1119-queueleap-* open and pick in it for real)"},
     {"class": "roomsim.SimSessionEndedScreen", "why": "package-private constructor; a co-op guest sees it only when the owner drops the session (testkit 1109-coop-two opens it for real)"},
-    {"class": "imagepreview.ImageViewerScreen", "why": "Image Preview's viewer needs a hovered chat link's resolved pictures (a package-private Entry), and opens only by a middle click on one; testkit 1077-imgprev-imgur opens it for real and steps it"},
     {"class": "accounts.gui.AccountProxyConfigScreen", "why": "needs a real PrismAccount (accounts/gui/AccountProxyConfigScreen.java:24); the accounts store is the empty fixture"},
     {"class": "autoroutes.AutoRoutesEditScreen", "why": "needs a Route and RouteNode of the dungeon room the player stands in (autoroutes/AutoRoutesCommands.java:390 refuses to open it otherwise)"},
     {"class": "bosssim.BossStartScreen", "why": "mod doc-adm-boss-1101: the F7 boss sim start menu (/simboss); SimBossTests 1101-boss-* open and run it"},
