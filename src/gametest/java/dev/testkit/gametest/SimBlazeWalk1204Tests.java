@@ -227,5 +227,10 @@ public final class SimBlazeWalk1204Tests {
         String scenarioName() {
             return "1204-sim-blazewalk-lower";
         }
+
+        @Override
+        Long blazeSeed() {
+            return 4L; // first blaze mid-shaft: the auto moves to standing spots, which is what gets blocked
+        }
     }
 }
