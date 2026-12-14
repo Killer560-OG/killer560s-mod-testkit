@@ -2,6 +2,7 @@ package dev.testkit.gametest.ui;
 
 import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.Report;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -37,11 +38,11 @@ import java.util.Set;
  *       theme is Custom (then only a scheme pill and Edit Scheme); Funny Map only on the cheat jar, at the bottom under a
  *       red header, Show Mimic Room and Mimic Room Color only with it on; a fresh config has Mark Reported Rooms and
  *       Color Rooms by Type ON and Funny Map OFF.</li>
- *   <li><b>1015-ui-map-themes</b> - Map Theme steps through Real Map, Amber, Dark, Light, Ocean, Viridian, Match Menu Theme and
- *       Custom; each preset paints a palette other than Real Map's; Match Menu Theme follows the menu's theme when that
- *       changes; New Custom Scheme opens the scheme editor on a new scheme; a color and a name set in it are on disk
- *       (re-read with load()), the map paints with them, and the editor's sample map draws that color; a second scheme
- *       can be made, both are kept, and deleting one leaves the other.</li>
+ *   <li><b>1015-ui-map-themes</b> - the Map Theme choices are exactly Real Map, NoammAddons, Odin, Devonian, Custom, in
+ *       that order; each paints its own colors (rooms, doors, text, background, border); a picked border color stays; a
+ *       saved removed theme (and the old Amber number) loads as Real Map; New Custom Scheme opens the scheme editor; a
+ *       color and a name set in it are on disk, painted and drawn by the sample map; deleting one scheme leaves the other.
+ *       Screenshots the scheme editor's sample floor in each theme.</li>
  *   <li><b>1015-ui-door-key-style</b> - Door Keys' Pickup Range: Radius draws the circle at the key's height (not the floor under it), Sphere draws a shaded
  *       ball centered on the key's stand with the pickup radius; the Sphere picture has far more changed pixels around the
  *       key than the Radius one.</li>
@@ -336,29 +337,101 @@ final class MapOverhaulCases {
 
     static void mapThemes(UiCase c) throws Exception {
         Map<Path, byte[]> saved = DungeonB2Cases.snapshotConfig(c, MAP);
-        Map<Path, byte[]> menuSaved = DungeonB2Cases.snapshotConfig(c, "gui.MenuConfig");
         try {
             c.onClient(mc -> {
                 Mod.call(Mod.cfg(MAP), "setMapThemeName", "REAL");
                 return null;
             });
-            // GREEN (the Viridian menu theme's map palette) sits between Ocean and Match since mod 765563c6.
-            String[] themes = {"REAL", "AMBER", "DARK", "LIGHT", "OCEAN", "GREEN", "MATCH", "CUSTOM"};
-            int[] real = palette(c);
-            for (String t : themes) {
+            String[] themes = {"REAL", "NOAMM", "ODIN", "DEVONIAN", "CUSTOM"};
+            String listed = c.onClient(mc -> {
+                StringBuilder sb = new StringBuilder();
+                for (Object t : Mod.cls("livemap.MapThemes$Theme").getEnumConstants()) {
+                    sb.append(((Enum<?>) t).name()).append('=').append(R.get(t, "label")).append(';');
+                }
+                return sb.toString();
+            });
+            c.check(listed.equals("REAL=Real Map;NOAMM=NoammAddons;ODIN=Odin;DEVONIAN=Devonian;CUSTOM=Custom;"),
+                    "the Map Theme choices are " + listed);
+            // Slots: 0 Normal, 8 Unexplored, 9 Wither Door, 10 Normal Door, 16 Failed Text, 19 Background, 20 Border.
+            int[][] want = {
+                    {0xFF794600, 0xFF414141, 0xFF000000, 0xFF794600, 0xFFFF0000},
+                    {0xFF72431B, 0xFF414141, 0xFF101010, 0xFF72431B, 0xFFFF0000},
+                    {0xFF6B3A11, 0xFF282828, 0xFF000000, 0xFF4B290C, 0xFFFF5555},
+                    {0xFF6B3A11, 0xFF414141, 0xFF000000, 0xFF6B3A11, 0xFFFF5555}};
+            int[] slots = {0, 8, 9, 10, 16};
+            for (int i = 0; i < want.length; i++) {
+                String t = themes[i];
                 c.onClient(mc -> {
                     Mod.call(Mod.cfg(MAP), "setMapThemeName", t);
                     return null;
                 });
-                int[] p = palette(c);
-                String got = c.onClient(mc -> String.valueOf(Mod.call(Mod.cfg(MAP), "getMapTheme")));
-                c.note(t + " -> " + got + ", Normal #" + hex(p[0]) + ", Entrance #" + hex(p[1]) + ", Unexplored #" + hex(p[8]));
-                c.check(got.equals(t), "Map Theme " + t + " reads back as " + got);
-                if (!t.equals("REAL") && !t.equals("CUSTOM") && !t.equals("MATCH")) {
-                    c.check(!java.util.Arrays.equals(p, real), t + " paints Real Map's palette");
+                StringBuilder got = new StringBuilder();
+                for (int k = 0; k < slots.length; k++) {
+                    int slot = slots[k];
+                    int col = c.onClient(mc -> (Integer) Mod.call(Mod.cfg(MAP), "color", slot));
+                    got.append(hex(col)).append(' ');
+                    c.check(col == want[i][k], t + " slot " + slot + " paints " + hex(col) + ", not " + hex(want[i][k]));
                 }
+                c.note(t + ": " + got);
             }
-            // The theme pill steps through all eight, in order, and wraps.
+            // Odin's background and border are the theme's; a picked border color stays.
+            int[] odin = c.onClient(mc -> {
+                Object cfg = Mod.cfg(MAP);
+                Mod.call(cfg, "setMapThemeName", "ODIN");
+                int bg = (Integer) Mod.call(cfg, "getMapBackground");
+                int border = (Integer) Mod.call(cfg, "drawnBorderColor");
+                Mod.call(cfg, "setMapBorderColor", 0xFF123456);
+                int picked = (Integer) Mod.call(cfg, "drawnBorderColor");
+                Mod.call(cfg, "setMapBorderColor", 0xFFFFFFFF);
+                return new int[]{bg, border, picked};
+            });
+            c.check(odin[0] == 0x19000000 && odin[1] == 0xFF000000 && odin[2] == 0xFF123456, "Odin background "
+                    + hex(odin[0]) + ", border " + hex(odin[1]) + ", with a picked border " + hex(odin[2]));
+            // A theme that no longer exists, saved, loads as Real Map; so does the old Amber number.
+            for (String old : new String[]{"\"mapThemeName\":\"AMBER\",\"mapSchemes\":[]",
+                    "\"mapThemeName\":\"DARK\",\"mapSchemes\":[]", "\"mapThemeName\":\"LIGHT\",\"mapSchemes\":[]",
+                    "\"mapThemeName\":\"OCEAN\",\"mapSchemes\":[]", "\"mapThemeName\":\"GREEN\",\"mapSchemes\":[]",
+                    "\"mapThemeName\":\"MATCH\",\"mapSchemes\":[]", "\"mapTheme\":1,\"colorNormal\":-9750255"}) {
+                String loaded = c.onClient(mc -> {
+                    try {
+                        java.lang.reflect.Field f = Mod.cls(MAP).getDeclaredField("CONFIG_PATH");
+                        f.setAccessible(true);
+                        Path path = (Path) f.get(null);
+                        java.nio.file.Files.createDirectories(path.getParent());
+                        java.nio.file.Files.writeString(path, "{" + old + "}");
+                    } catch (ReflectiveOperationException | java.io.IOException e) {
+                        throw new AssertionError(e);
+                    }
+                    Mod.staticCall(MAP, "load");
+                    Object cfg = Mod.cfg(MAP);
+                    return Mod.call(cfg, "getMapTheme") + " " + ((List<?>) Mod.call(cfg, "getSchemes")).size();
+                });
+                c.check("REAL 0".equals(loaded), "a saved {" + old + "} loads as " + loaded);
+            }
+            // One picture of the sample floor per theme: a scheme copied from the theme, opened in the editor.
+            for (int i = 0; i < 4; i++) {
+                String t = themes[i];
+                int made = c.onClient(mc -> {
+                    Object cfg = Mod.cfg(MAP);
+                    Mod.call(cfg, "setMapThemeName", t);
+                    int n = (Integer) Mod.call(cfg, "newScheme");
+                    try {
+                        McCompat.setScreen(mc, (Screen) Mod.cls("livemap.MapSchemeEditorScreen")
+                                .getConstructor(Screen.class, int.class).newInstance(null, n));
+                    } catch (ReflectiveOperationException e) {
+                        throw new AssertionError(e);
+                    }
+                    return n;
+                });
+                c.ctx().waitTicks(5);
+                c.ctx().takeScreenshot(Report.fileName("mapthemes-" + t));
+                c.onClient(mc -> {
+                    McCompat.setScreen(mc, null);
+                    Mod.call(Mod.cfg(MAP), "deleteScheme", made);
+                    return null;
+                });
+            }
+            // The theme pill steps through all five, in order, and wraps.
             List<String> stepped = c.onClient(mc -> {
                 Object cfg = Mod.cfg(MAP);
                 Mod.call(cfg, "setMapThemeName", "REAL");
@@ -377,29 +450,8 @@ final class MapOverhaulCases {
                 return out;
             });
             c.note("stepping forward from Real Map: " + stepped);
-            c.check(stepped.equals(List.of("AMBER", "DARK", "LIGHT", "OCEAN", "GREEN", "MATCH", "CUSTOM", "REAL")),
-                    "Map Theme does not step Real > Amber > Dark > Light > Ocean > Viridian > Match > Custom > Real");
-
-            // Match Menu Theme follows the menu.
-            int[][] match = new int[2][];
-            for (int k = 0; k < 2; k++) {
-                String menu = k == 0 ? "DARK" : "OCEAN";
-                c.onClient(mc -> {
-                    Object mcfg = Mod.cfg("gui.MenuConfig");
-                    Mod.call(mcfg, "setTheme", Mod.enumValue("gui.MenuTheme", menu));
-                    Mod.call(Mod.cfg(MAP), "setMapThemeName", "MATCH");
-                    return null;
-                });
-                match[k] = palette(c);
-                c.onClient(mc -> {
-                    Mod.call(Mod.cfg(MAP), "setMapThemeName", menu);
-                    return null;
-                });
-                int[] preset = palette(c);
-                c.check(java.util.Arrays.equals(match[k], preset), "Match Menu Theme with the menu on " + menu
-                        + " does not paint the " + menu + " map palette");
-            }
-            c.check(!java.util.Arrays.equals(match[0], match[1]), "Match Menu Theme did not change when the menu's did");
+            c.check(stepped.equals(List.of("NOAMM", "ODIN", "DEVONIAN", "CUSTOM", "REAL")),
+                    "Map Theme does not step Real > NoammAddons > Odin > Devonian > Custom > Real");
 
             // New Custom Scheme opens the editor on a new scheme; edits are saved.
             c.onClient(mc -> {
@@ -486,7 +538,6 @@ final class MapOverhaulCases {
                 return null;
             });
             DungeonB2Cases.restoreConfig(c, saved, MAP);
-            DungeonB2Cases.restoreConfig(c, menuSaved, "gui.MenuConfig");
         }
     }
 
