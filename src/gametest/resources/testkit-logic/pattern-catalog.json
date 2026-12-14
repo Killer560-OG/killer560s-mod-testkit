@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T00:32:22",
- "modSource": "lane-kitshort-wrap",
- "modGitSha": "9ec24ca6521282741856d78612ce76b402eb8e3e",
+ "generatedAt": "2026-12-14T00:29:49",
+ "modSource": "lane-beamsbubbles-1213",
+ "modGitSha": "8f76ffeb8e83c023b57ca2c429c1f1fc9d8a50e5",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
