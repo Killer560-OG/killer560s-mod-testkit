@@ -243,7 +243,8 @@ public class UiSuite implements FabricClientGameTest {
     static final String[] CHROMA_WAVE_CASES = {"971-ui-chroma-enchant-waterfall", "972-ui-chroma-scoreboard-border",
             "973-ui-chroma-crosshair"};
     /** Every Turbo-Crop VII tiers as Perfect chroma (mod turbo-chroma, {@link ChromaWaveCases#turboCrops}). Own block. */
-    static final String[] TURBO_CHROMA_CASES = {"974-ui-chroma-turbo-crops", "1204-ui-enchant-hyperion-lore"};
+    static final String[] TURBO_CHROMA_CASES = {"974-ui-chroma-turbo-crops", "1204-ui-enchant-hyperion-lore",
+            "1213-ui-enchant-chat-show"};
     /** Item Protect's star on locked player heads (mod lockstar-heads, {@link LockStarHeadCases}). Own block. */
     static final String[] LOCKSTAR_HEAD_CASES = {"961-ui-lockstar-heads"};
     /** killer560's 2026-10-13 doc list, misc items ({@link DocMiscCases}). Own block for merges. */
@@ -1020,6 +1021,7 @@ public class UiSuite implements FabricClientGameTest {
                     // ---- every Turbo-Crop VII is Perfect chroma (974) ----
                     UiCase.run(ctx, "974-ui-chroma-turbo-crops", ChromaWaveCases::turboCrops);
                     UiCase.run(ctx, "1204-ui-enchant-hyperion-lore", ChromaWaveCases::hyperionLore);
+                    UiCase.run(ctx, "1213-ui-enchant-chat-show", ChatShowEnch1213Cases::chatShow);
                     // ---- screen sweep, part C (975-976) ----
                     UiCase.run(ctx, "975-ui-screen-sweep-c-themes", ScreenThemeCases::sweep);
                     UiCase.run(ctx, "976-ui-screen-own-theme", ScreenThemeCases::ownTheme);
