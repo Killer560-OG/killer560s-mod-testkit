@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T02:11:47",
- "modSource": "lane-lbaim-1213",
- "modGitSha": "c3b72b62f36e688f55072b50580c1bf1235cbcb5",
+ "generatedAt": "2026-12-14T02:07:55",
+ "modSource": "lane-freecam-speeds",
+ "modGitSha": "200ea1417dca7e2f17b0e68c091a1d66d0316413",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
