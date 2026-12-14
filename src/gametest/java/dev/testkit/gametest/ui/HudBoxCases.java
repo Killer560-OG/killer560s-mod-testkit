@@ -294,6 +294,12 @@ final class HudBoxCases {
         c.onClient(mc -> Mod.call(hud, "setScale", id, 1f));
     }
 
+    /** A panel's solid backing; vanilla's screen dim starts with the same color but is a gradient. */
+    private static boolean panelFill(Object el) throws ReflectiveOperationException {
+        return (Integer) el.getClass().getMethod("col1").invoke(el) == 0xC0101010
+                && (Integer) el.getClass().getMethod("col2").invoke(el) == 0xC0101010;
+    }
+
     private static String liveMismatch(UiCase c, String id) {
         return c.onClient(mc -> {
             GuiRenderState state = new GuiRenderState();
@@ -302,7 +308,7 @@ final class HudBoxCases {
             int[] b = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
             state.forEachElement(el -> {
                 try {
-                    if ((Integer) el.getClass().getMethod("col1").invoke(el) == 0xC0101010) {
+                    if (panelFill(el)) {
                         grow(b, el.bounds());
                     }
                 } catch (ReflectiveOperationException ignored) {
@@ -365,7 +371,7 @@ final class HudBoxCases {
                 int[] panels = {0};
                 state.forEachElement(el -> {
                     try {
-                        if ((Integer) el.getClass().getMethod("col1").invoke(el) != 0xC0101010) {
+                        if (!panelFill(el)) {
                             return;
                         }
                     } catch (ReflectiveOperationException ex) {
