@@ -460,8 +460,8 @@
       "log pickups": "Prints each piece of party info into chat as it is picked up.",
       "party interop": "Shares and receives dungeon run info with your party; turn off to stop both.",
       "read party chat": "Reads the announcements other dungeon mods make in party chat.",
-      "share dungeon data with party": "Shares your dungeon info (rooms, secrets, mimic, dragons) with your party over the mod relay.",
-      "use mod relay": "Accepts dungeon info from other players running this mod.",
+      "share dungeon data with party": "Shares your dungeon info (rooms, secrets, mimic, dragons) with your party over the mod relay. At the end of a run it also sends your own secret count, only the number, to party members running this mod.",
+      "use mod relay": "Accepts dungeon info from party members running this mod, including the secret count each one shares for Run Stats.",
       "work it out myself": "Works out dungeon run info on its own from what Hypixel already sends you."
     },
     "Performance HUD": {
