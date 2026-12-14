@@ -386,7 +386,9 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
                     }
                 }
                 check(drawn.size() == 8, "rotation " + rot + ": Default draws " + drawn.size() + " blocks, the set has 8 here");
-                for (BlockPos p : drawn) {
+                // The plain stone-like targets; the others are chests, levers and heads, which the sim places per run.
+                for (int at : new int[]{0, 3, 5, 6}) {
+                    BlockPos p = drawn.get(at);
                     check(ctx.computeOnClient(mc -> !mc.level.getBlockState(p).isAir()),
                             "rotation " + rot + ": default block " + p.toShortString() + " is air");
                 }
@@ -444,6 +446,7 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
             ewClear();
             ewAdd("tk-ew", "Redstone Crypt", 3, 90, 3);
         });
+        build(ctx, "Redstone Crypt");
         try {
             command(ctx, "ew import " + file);
             ctx.waitTicks(5);
