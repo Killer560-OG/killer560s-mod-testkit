@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T15:50:08",
- "modSource": "lane-water-center-title-1213",
- "modGitSha": "91774cdaa2ba45d0745e576997b9eb6d6e3a8a6b",
+ "generatedAt": "2026-12-13T18:00:38",
+ "modSource": "lane-hovertext-1213",
+ "modGitSha": "f7a3bbac23d7c9f2ff8c82ad65e8774054429ad0",
  "modSourceDirty": false,
  "count": 1038,
  "byKind": {
