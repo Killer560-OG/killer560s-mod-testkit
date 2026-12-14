@@ -4,8 +4,6 @@ import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.PacketTrace;
 
-import net.minecraft.client.Minecraft;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
@@ -503,9 +501,11 @@ final class HxStormM51111Cases {
             int castSlot = debuff ? 2 : 3;
             // With his own attacks in the case, an attack packet cannot be told apart by type, so the feature's
             // marker there is the Ragnarock cast and its swaps; the hits still count on the wire.
+            // With the spray, his action goes once, right behind the first swap to the wand (hotbar key then use, as vanilla
+            // orders them); a swap of his takes the wand away, and it must come out again.
+            java.util.concurrent.atomic.AtomicBoolean first = new java.util.concurrent.atomic.AtomicBoolean(true);
             Predicate<Packet<?>> feature = spray > 0
-                    ? p -> p instanceof ServerboundSetCarriedItemPacket h && h.getSlot() == 2
-                            || p instanceof ServerboundUseItemPacket && Minecraft.getInstance().player.getInventory().getSelectedSlot() == 2
+                    ? p -> p instanceof ServerboundSetCarriedItemPacket h && h.getSlot() == 2 && first.getAndSet(false)
                     : act == SameTick.Act.ATTACK
                     ? p -> p instanceof ServerboundUseItemPacket || p instanceof ServerboundSetCarriedItemPacket
                     : p -> attack(p) || (p instanceof ServerboundSetCarriedItemPacket h && h.getSlot() == (debuff ? 2 : 3));
@@ -580,8 +580,8 @@ final class HxStormM51111Cases {
                         && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-4, 100);
             }
             if (act != null) {
-                int every = spray == 0 ? 3 : act == SameTick.Act.USE ? 1 : 2;
-                st = c.onClient(mc -> SameTick.start(act, every, feature, 0, 1));
+                st = c.onClient(mc -> spray == 0 ? SameTick.start(act, 3, feature, 0, 1)
+                        : SameTick.start(act, 1, feature, 0, 1).behindFeature());
             }
             for (int i = 0; i < 30 && c.onClient(mc -> debuff ? intOf(M5, "sprays") - sprays0 < 1
                     : intOf(M5, "hits") - hits0 < 3 || spray == 1 && intOf(M5, "sprays") == sprays0); i++) {
