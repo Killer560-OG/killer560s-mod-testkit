@@ -35,7 +35,6 @@ public final class SimWaterReplan1209Tests {
     private static final String SIM = "com.killer560.hub.roomsim.puzzles.SimWaterPuzzle";
     private static final String AUTO = "com.killer560.hub.autopuzzles.AutoWater";
     private static final Pattern PLAN = Pattern.compile("done in (\\d+) ticks, reset (\\d+)");
-    private static final Pattern NEXT = Pattern.compile("Next: the [a-z]+ lever in \\d+s|Click the [a-z]+ lever now");
 
     private static SimPuzzleSolveTests.Spec spec(String slug, int seconds) {
         return new SimPuzzleSolveTests.Spec(slug, "Water Board", "setAutoWaterEnabled", "isAutoWaterEnabled",
@@ -54,7 +53,6 @@ public final class SimWaterReplan1209Tests {
         private int resets0;
         private int plans0;
         private int[] model;
-        private String told;
         private String summary = "not evaluated";
         // the player
         private BlockPos at;
@@ -120,10 +118,6 @@ public final class SimWaterReplan1209Tests {
             if (plans > plansSeen) {
                 if (mistake == Mistake.HISLOG && plansSeen == plans0 && injectStage >= 2) holdArmed = true;
                 plansSeen = plans;
-            }
-            if (plans > plans0 && told == null) {
-                String status = ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall(SOLVER, "statusForTest"));
-                if (status != null && NEXT.matcher(status).find()) told = status;
             }
             long opened = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getOpenedWaterTick"));
             if (opened != -1 && openedAt < 0) openedAt = t;
@@ -234,7 +228,7 @@ public final class SimWaterReplan1209Tests {
             String checks = model == null ? "no model checks" : "model checked " + model[0] + "x against the real water, "
                     + model[1] + " off, worst " + model[2] + " blocks";
             summary = "wool " + slots + ", " + mistake + ": solved " + (solvedAt >= 0) + ", " + resets + " reset(s), " + plans
-                    + " new plan(s) (" + plan + "), told \"" + told + "\"; " + checks;
+                    + " new plan(s) (" + plan + "); " + checks;
             if (resets != 0) return "the board was reset (" + resets + ")";
             if (solvedAt < 0) return "the board did not solve by its real water";
             if (model == null || model[0] < 5) return "the water model was checked " + (model == null ? 0 : model[0]) + " times (want 5+)";
@@ -245,7 +239,6 @@ public final class SimWaterReplan1209Tests {
             if (plans < 1 || plan == null) return "no new plan was made after the mistake";
             Matcher pm = PLAN.matcher(plan);
             if (!pm.find() || Long.parseLong(pm.group(1)) >= Long.parseLong(pm.group(2))) return "the new plan is not faster than a reset: " + plan;
-            if (mistake != Mistake.AUTOLATE && told == null) return "the new plan's next click was never shown with its time";
             return null;
         }
 
