@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T00:07:16",
- "modSource": "lane-termaura-slider",
- "modGitSha": "5754d29bc0bc300e1218c5e5d39c411a38688efd",
+ "generatedAt": "2026-12-14T00:40:41",
+ "modSource": "lane-pingshows-1213",
+ "modGitSha": "1d79a7e014d08a3f36315bec700baeebfb91a572",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
