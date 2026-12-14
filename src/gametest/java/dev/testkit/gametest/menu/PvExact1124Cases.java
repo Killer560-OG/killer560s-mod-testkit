@@ -672,11 +672,27 @@ final class PvExact1124Cases {
         sbpvPages(c, s, bad, style);
         // Ender chest as the original's carousel: the right side steps to the next page; no search box until Ctrl+F.
         c.ctx().runOnClient(mc -> {
+            try {
+                // Two ender chest pages, so the carousel has something to step to.
+                java.util.function.Function<net.minecraft.world.item.Item, List<net.minecraft.world.item.ItemStack>> page =
+                        item -> java.util.Collections.nCopies(45, new net.minecraft.world.item.ItemStack(item));
+                Object inventories = Mod.cls("profileviewer.data.SbProfile$Inventories").getDeclaredConstructors()[0].newInstance(
+                        List.of(), List.of(), List.of(),
+                        List.of(page.apply(net.minecraft.world.item.Items.EMERALD), page.apply(net.minecraft.world.item.Items.GOLD_INGOT)),
+                        List.of(), List.of(), 0, List.of(), List.of(), List.of(), List.of(), List.of());
+                Mod.setField((Object) Mod.call(s, "profile"), "inventories", java.util.concurrent.CompletableFuture.completedFuture(inventories));
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("cannot seed the ender chest: " + e, e);
+            }
             Mod.call(s, "setPage", 2);
             Mod.setField(s, "invView", 1);
         });
         c.ctx().waitTicks(10);
         BazaarReskinCases.shot(c, style.toLowerCase() + "-ender-carousel");
+        BazaarReskinCases.pressAt(c, new int[]{g[0] + (g[2] - 246) / 2 + 222, g[1] + (g[3] - 144) / 2 + 55, 6, 6}, 0);
+        c.ctx().waitTicks(3);
+        int stepped = c.onClient(mc -> (Integer) Mod.field(s, "invPage"));
+        PvStyle1104Cases.look(bad, stepped == 1, style + ": a click on the carousel's right side left it on page " + stepped);
         PvStyle1104Cases.look(bad, !c.onClient(mc -> ((net.minecraft.client.gui.components.EditBox) Mod.field(s, "invSearch")).visible),
                 style + ": the inventory search box is drawn before Ctrl+F");
         c.ctx().runOnClient(mc -> Mod.call(s, "setPage", 7));
