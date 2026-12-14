@@ -284,6 +284,9 @@ final class ItemUiCases {
                 Object is = Mod.cfg(ISC);
                 Mod.call(is, "setEnabled", true);
                 Mod.call(is, "setSearchLore", false);
+            if (dev.testkit.gametest.mod.Mod.has("util.HighlightPulse")) {
+                dev.testkit.gametest.mod.Mod.setField("util.HighlightPulse", "clockForTest", 250L); // near its strongest
+            }
                 Mod.call(is, "setHighlightColor", 0xFF000000 | MAGENTA);
                 Mod.call(Mod.cfg(IBC), "setEnabled", false);
                 return null;

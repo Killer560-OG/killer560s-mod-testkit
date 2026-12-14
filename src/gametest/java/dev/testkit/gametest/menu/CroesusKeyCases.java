@@ -143,6 +143,9 @@ final class CroesusKeyCases {
 
     static void states(Session c) throws Exception {
         try (AutoCloseable w = world(c, false)) {
+            if (dev.testkit.gametest.mod.Mod.has("util.HighlightPulse")) {
+                dev.testkit.gametest.mod.Mod.setField("util.HighlightPulse", "clockForTest", 250L); // near its strongest
+            }
             byte[] st = states(c, 10, 11, 12, 13, 14);
             c.check(st[0] == 1 && st[1] == 2 && st[2] == 3 && st[3] == 4 && st[4] == 5,
                     "states 10..14 = " + java.util.Arrays.toString(st) + ", want [1 unclaimed, 2 needs key, 3 opened, 4 done, 5 not looked at]");
