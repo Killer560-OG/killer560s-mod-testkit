@@ -19,8 +19,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * mod through what Hypixel sends (system chat, the sidebar, real inventory items, a real Q drop and pickup) and asserts the
  * tracker's own counters moved - or, for the forged and re-picked cases, did NOT move while a control in the same case did.
  * <ul>
- *   <li>1101-luck-table: the shipped drop table loads (over 1,000 entries), with Warden Heart at 2/14,697 per Revenant
- *       Horror V (the wiki's weights) and Necron's Handle at the wiki's F7 Bedrock average; the luck math is sane.</li>
+ *   <li>1101-luck-table: the shipped drop table loads (over 1,000 entries), with Warden Heart at 0.02% per Revenant
+ *       Horror V (flat since 2026/Nov 17) and Necron's Handle at the wiki's F7 Bedrock average; the luck math is sane.</li>
  *   <li>1101-luck-slayer: a slayer quest on the sidebar plus SLAYER QUEST COMPLETE and NICE! SLAYER BOSS SLAIN (one boss)
  *       counts ONE Revenant Horror V attempt at the set Magic Find; the bracketed slayer drop lines (with "2x" and the
  *       Magic Find suffix) count; the same words in party chat and all chat count nothing.</li>
@@ -72,8 +72,7 @@ final class HxLuckCases {
     private static Object row(Session c, String key) {
         return c.onClient(mc -> {
             @SuppressWarnings("unchecked")
-            List<Object> rows = (List<Object>) Mod.staticCall(LS, "rows", null,
-                    Mod.enumValue(CFG + "$ChestOdds", "BASE"), false);
+            List<Object> rows = (List<Object>) Mod.staticCall(LS, "rows", null, false);
             for (Object r : rows) {
                 if (key.equals(Mod.call(r, "key"))) {
                     return r;
@@ -117,8 +116,8 @@ final class HxLuckCases {
         Object warden = c.onClient(mc -> Mod.call(t, "byKey", "slayer:revenant:5|Warden Heart"));
         c.check(warden != null, "no Warden Heart for Revenant Horror V in the table");
         double wc = c.onClient(mc -> (Double) Mod.call(warden, "chance"));
-        c.note("Warden Heart chance " + wc + " (2/14697 = " + 2.0 / 14697 + ")");
-        c.check(Math.abs(wc - 2.0 / 14697) < 1e-9, "Warden Heart chance " + wc + ", want 2/14,697 from the wiki's weights");
+        c.note("Warden Heart chance " + wc + " (want 0.0002)");
+        c.check(Math.abs(wc - 0.0002) < 1e-9, "Warden Heart chance " + wc + ", want the wiki's flat 0.02%");
         Object handle = c.onClient(mc -> Mod.call(t, "byKey", "chest:F7:Bedrock|Necron's Handle"));
         c.check(handle != null, "no Necron's Handle in chest:F7:Bedrock");
         double hc = c.onClient(mc -> (Double) Mod.call(handle, "chance"));
@@ -178,8 +177,8 @@ final class HxLuckCases {
             double exp = ((Number) Mod.call(wr, "expected")).doubleValue();
             double base = ((Number) Mod.call(wr, "expectedBase")).doubleValue();
             c.note("Warden Heart expected after one kill at 100% MF: " + exp + " (base " + base + ")");
-            c.check(Math.abs(base - 2.0 / 14697) < 1e-9 && Math.abs(exp - 2 * 2.0 / 14697) < 1e-9,
-                    "one kill added expected " + exp + " / base " + base + ", want 2x and 1x the 2/14,697 chance");
+            c.check(Math.abs(base - 0.0002) < 1e-9 && Math.abs(exp - 2 * 0.0002) < 1e-9,
+                    "one kill added expected " + exp + " / base " + base + ", want 2x and 1x the 0.02% chance");
 
             // The drop lines, as SkyHanni's regex tests show Hypixel's slayer drops.
             c.hx().chat("§5§lPRAY TO RNGESUS DROP!  §r§7(§r§f§r§6Warden Heart§r§7) §r§b(+250% §r§b✯ Magic Find§r§b)");
@@ -219,7 +218,7 @@ final class HxLuckCases {
                 for (int i = 0; i < 2; i++) {
                     Object v = value.getConstructors()[0].newInstance(bedrock, 0, 4_000_000L,
                             i == 0 ? List.of(handle, book) : List.of(book), 100_000_000L, 96_000_000L, false, 0, false);
-                    Mod.staticCall("croesus.CroesusProfitLog", "record", "F7", v, "test");
+                    Mod.staticCall("croesus.CroesusProfitLog", "record", "F7", v, "test", "t-" + System.nanoTime(), 299);
                 }
             } catch (ReflectiveOperationException e) {
                 throw new AssertionError(e);
@@ -320,10 +319,10 @@ final class HxLuckCases {
         c.check(lines.stream().anyMatch(l -> l.contains("F7 Bedrock Chest") && l.contains("10.67 expected")),
                 "/luck calc 10000 0 Necron's Handle did not give 10.67 expected for F7 Bedrock: " + lines);
         @SuppressWarnings("unchecked")
-        List<String> warden = c.onClient(mc -> (List<String>) Mod.staticCall("luck.LuckFeature", "calcLines", 7348, 100,
+        List<String> warden = c.onClient(mc -> (List<String>) Mod.staticCall("luck.LuckFeature", "calcLines", 10000, 100,
                 "Warden Heart"));
         c.note(String.join(" | ", warden));
-        c.check(warden.size() == 1 && warden.get(0).contains("2.00 expected"), "Warden Heart at 100% MF over 7,348: " + warden);
+        c.check(warden.size() == 1 && warden.get(0).contains("4.00 expected"), "Warden Heart at 100% MF over 10,000: " + warden);
         c.ctx().runOnClient(mc -> Mod.staticCall("luck.LuckFeature", "open"));
         c.waitUntil("the How Lucky Are You screen opened",
                 mc -> McCompat.screen(mc) != null && McCompat.screen(mc).getClass().getSimpleName().equals("LuckScreen"), 40);
@@ -443,7 +442,6 @@ final class HxLuckCases {
         try {
             c.ctx().runOnClient(mc -> {
                 Mod.call(cfg, "setAnnounce", false);
-                Mod.call(cfg, "setChestOdds", Mod.enumValue(CFG + "$ChestOdds", "MAX"));
                 Mod.call(cfg, "setManualMagicFind", 345);
                 Mod.call(cfg, "setShareMyLuck", true);
                 Mod.call(cfg, "save");
@@ -451,7 +449,6 @@ final class HxLuckCases {
             });
             Object back = c.onClient(mc -> cfg());
             c.check(!(Boolean) c.onClient(mc -> Mod.call(back, "isAnnounce")), "Drop Chat Line did not survive a reload");
-            c.check("MAX".equals(c.onClient(mc -> Mod.call(back, "getChestOdds").toString())), "Chest Odds did not survive");
             c.check((Integer) c.onClient(mc -> Mod.call(back, "getManualMagicFind")) == 345, "Magic Find did not survive");
             c.ctx().runOnClient(mc -> Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs"));
             Object after = c.onClient(mc -> cfg());
@@ -463,7 +460,7 @@ final class HxLuckCases {
             });
             c.check("NEARBY".equals(c.onClient(mc -> Mod.call(cfg(), "getMobKills").toString())), "Mob Kills did not survive a reload");
             for (String label : List.of("How Lucky Are You", "Open How Lucky Are You", "Drop Chat Line", "Count Dye Pickups",
-                    "Chest Odds", "Magic Find", "Share My Luck", "Mob Kills")) {
+                    "Magic Find", "Share My Luck", "Mob Kills", "Hide Old Mob Kills")) {
                 String tip = c.onClient(mc -> (String) Mod.staticCall("gui.SettingTooltips", "describe", "How Lucky Are You", label));
                 c.check(tip != null && !tip.isBlank(), "no tooltip for " + label);
             }
@@ -471,7 +468,6 @@ final class HxLuckCases {
             c.ctx().runOnClient(mc -> {
                 Object o = cfg();
                 Mod.call(o, "setAnnounce", true);
-                Mod.call(o, "setChestOdds", Mod.enumValue(CFG + "$ChestOdds", "BASE"));
                 Mod.call(o, "setManualMagicFind", 0);
                 Mod.call(o, "setShareMyLuck", false);
                 Mod.call(o, "setMobKills", Mod.enumValue(CFG + "$MobKills", "HIT"));
