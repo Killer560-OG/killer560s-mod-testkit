@@ -206,7 +206,7 @@ final class HoverEveryControlCases {
 
     /** The mod's own screens a card opens: class (from the mod root) and the constructor's arguments after the parent. */
     private static final Object[][] SCREENS = {
-            {"ap3.Ap3ConfigScreen"}, {"dungeonextras.BreakerAuraConfigScreen"}, {"autosell.AutoSellListScreen"},
+            {"ap3.Ap3ConfigScreen"}, {"dungeonextras.BreakerAuraConfigScreen"}, {"autosell.AutoSellListScreen"}, {"thorn.StunSpotListScreen"},
             {"social.BestFriendsScreen"}, {"social.FriendsListScreen"}, {"gui.CapeDesignerScreen"},
             {"sounddisabler.CustomSoundsScreen"}, {"inventorytheme.InventoryCustomizeScreen"}, {"lfg.LfgScreen"},
             {"luck.LuckScreen"}, {"livemap.MapSchemeEditorScreen", 0}, {"modlist.ModsScreen"},
