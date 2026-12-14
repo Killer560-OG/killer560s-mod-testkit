@@ -17,7 +17,7 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *   <li>623: a key bind still sends - a "/" line as a command, a plain line as chat, once per press; a bind switched off
  *       on its own row sends nothing, nor does any bind with the one switch off.</li>
  *   <li>624: /f7 still sends {@code joininstance catacombs_floor_seven} (never /f7), /kuudra infernal its Kuudra id, and
- *       the Chat Keybinds switch is the shortcuts' switch: off, /kuudra hot sends nothing.</li>
+ *       Chat Keybinds off leaves them working; Custom Commands off stops them and leaves the key binds working.</li>
  *   <li>625: a custom shortcut made through the config registers LIVE on the quiet-timer path the tab uses (no
  *       syncNow), sends its command when typed, and its key sends the same; a key on a row with no name sends too, a
  *       switched-off row's key does not.</li>
@@ -28,11 +28,11 @@ final class HxChatKeybindsCases {
     private static final String KB = "commandkeybinds.CommandKeybindsConfig";
     private static final String CFG = "commandshortcuts.CommandShortcutsConfig";
     private static final String FEAT = "commandshortcuts.CommandShortcutsFeature";
-    /** GLFW keypad 7, 8, 9, decimal, +, multiply (pressed through McKeys.nat): bound to nothing in vanilla or the mod's defaults. */
+    /** GLFW keypad 7, 8, 9, 6, +, multiply (pressed through McKeys.nat): bound to nothing in vanilla or the mod's defaults. */
     private static final int K1 = 327;
     private static final int K2 = 328;
     private static final int K3 = 329;
-    private static final int K4 = 330;
+    private static final int K4 = 326; // not keypad decimal (330): 26.3 McKeys presses a key Windows never sends
     private static final int K5 = 334; // GLFW keypad + (keypad divide, 331, has no InputConstants name to map to 26.3)
     private static final int K6 = 332;
 
@@ -112,10 +112,12 @@ final class HxChatKeybindsCases {
         c.check(merged(c), "this jar has no merged Chat Keybinds (CommandShortcutsConfig.setCustomKey)");
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
         boolean masterWas = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(KB), "isEnabledRaw"));
+        boolean commandsWas = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(CFG), "isEnabledRaw"));
         try {
             run(c, () -> {
                 Mod.staticCall("util.SkyblockGate", "setEnabled", false);
                 Mod.call(Mod.cfg(KB), "setEnabled", true);
+                Mod.call(Mod.cfg(CFG), "setEnabled", true);
             });
             type(c, "/f7");
             String f7 = awaitCommand(c, "joininstance catacombs", 40);
@@ -126,20 +128,39 @@ final class HxChatKeybindsCases {
             c.check(commandsStarting(c, "f7").isEmpty() && commandsStarting(c, "kuudra").isEmpty(),
                     "a shortcut's own word reached the server: " + c.commands());
 
-            // The one switch: off in Chat Keybinds is off for the shortcuts.
-            run(c, () -> Mod.call(Mod.cfg(KB), "setEnabled", false));
-            boolean raw = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(CFG), "isEnabledRaw"));
-            c.check(!raw, "CommandShortcutsConfig.isEnabledRaw is still on with Chat Keybinds off");
+            // Two switches, each on its own.
+            run(c, () -> {
+                Object kb = Mod.cfg(KB);
+                Mod.call(kb, "setEnabled", false);
+                binds(kb).clear();
+                addBind(kb, K1, "/warp dh", true);
+                McCompat.setScreen(net.minecraft.client.Minecraft.getInstance(), null);
+            });
             type(c, "/kuudra hot");
+            c.waitUntil("/kuudra hot with Chat Keybinds off",
+                    mc -> !commandsStarting(c, "joininstance kuudra_hot").isEmpty(), 40);
+            c.ctx().getInput().holdKeyFor(dev.testkit.compat.McKeys.nat(K1), 3);
+            assertNoCommand(c, 20, "warp dh");
+            run(c, () -> {
+                Mod.call(Mod.cfg(CFG), "setEnabled", false);
+                Mod.call(Mod.cfg(KB), "setEnabled", true);
+            });
+            type(c, "/kuudra basic");
             c.ctx().waitTicks(20);
-            c.check(commandsStarting(c, "joininstance kuudra_hot").isEmpty(), "/kuudra hot sent with the switch off: "
+            c.check(commandsStarting(c, "joininstance kuudra_normal").isEmpty(), "/kuudra basic sent with Custom Commands off: "
                     + c.commands());
-            c.note("/f7 -> /" + f7 + ", /kuudra infernal -> /" + inf + "; Chat Keybinds OFF -> /kuudra hot sent nothing; "
-                    + "server saw " + c.commands());
+            c.ctx().getInput().holdKeyFor(dev.testkit.compat.McKeys.nat(K1), 3);
+            String bind = awaitCommand(c, "warp", 40);
+            c.check(bind.equals("warp dh"), "with Custom Commands off the bind sent /" + bind);
+            c.note("/f7 -> /" + f7 + ", /kuudra infernal -> /" + inf + "; keys off: commands work, bind silent; commands off: "
+                    + "bind works, /kuudra silent; server saw " + c.commands());
         } finally {
             run(c, () -> {
-                Mod.call(Mod.cfg(KB), "setEnabled", masterWas);
-                Mod.call(Mod.cfg(KB), "save");
+                Object kb = Mod.cfg(KB);
+                binds(kb).clear();
+                Mod.call(kb, "setEnabled", masterWas);
+                Mod.call(Mod.cfg(CFG), "setEnabled", commandsWas);
+                Mod.call(kb, "save");
                 Mod.staticCall("util.SkyblockGate", "setEnabled", gateWas);
             });
         }
@@ -151,13 +172,15 @@ final class HxChatKeybindsCases {
         c.check(merged(c), "this jar has no merged Chat Keybinds (CommandShortcutsConfig.setCustomKey)");
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
         boolean masterWas = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(KB), "isEnabledRaw"));
+        boolean commandsWas = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(CFG), "isEnabledRaw"));
         try {
             run(c, () -> {
                 Mod.staticCall("util.SkyblockGate", "setEnabled", false);
                 Object kb = Mod.cfg(KB);
-                Mod.call(kb, "setEnabled", true);
+                Mod.call(kb, "setEnabled", false);
                 binds(kb).clear();
                 Object cfg = Mod.cfg(CFG);
+                Mod.call(cfg, "setEnabled", true);
                 clearCustoms(cfg);
                 Object row = Mod.call(cfg, "addCustom");
                 Mod.call(cfg, "setCustomName", row, "k5live");
@@ -206,6 +229,7 @@ final class HxChatKeybindsCases {
                 clearCustoms(cfg);
                 Object kb = Mod.cfg(KB);
                 Mod.call(kb, "setEnabled", masterWas);
+                Mod.call(cfg, "setEnabled", commandsWas);
                 Mod.call(kb, "save");
                 Mod.staticCall("util.SkyblockGate", "setEnabled", gateWas);
             });

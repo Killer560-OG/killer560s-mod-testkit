@@ -299,6 +299,7 @@ public class MenuSuite implements FabricClientGameTest {
                     CroesusRerollCases.register(s);
                     // ---- 1103-menu-* commissions-1103: Completed Commissions and Highlight Selected Loadout slots ----
                     s.register20(Commissions1103MenuCases::register);
+                    Commissions1103MenuCases.registerLoadouts(s);
                     CompactorHl1117MenuCases.register(s);
                     s.register20(GlaciteCommMenuA1114Cases::register);
                     // ---- 1103-menu-armorhud-*, 1103-menu-wrongarmor armorhud-1103: Armor HUD, Wrong Armor Alert ----
