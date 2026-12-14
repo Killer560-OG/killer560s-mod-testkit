@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T00:31:14",
- "modSource": "lane-endernode-legit",
- "modGitSha": "ea4fa4e830ad240141ba9477d8c95509190279af",
+ "generatedAt": "2026-12-14T00:29:49",
+ "modSource": "lane-beamsbubbles-1213",
+ "modGitSha": "8f76ffeb8e83c023b57ca2c429c1f1fc9d8a50e5",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
