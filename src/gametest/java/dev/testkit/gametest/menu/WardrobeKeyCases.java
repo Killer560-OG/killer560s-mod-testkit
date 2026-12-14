@@ -52,6 +52,7 @@ final class WardrobeKeyCases {
         MenuSuite.test(s, "1371-menu-wardrobe-same-osc", c -> sameTick(c, true));
         MenuSuite.test(s, "1372-menu-wardrobe-same-autoclose", c -> sameTick(c, false));
         MenuSuite.test(s, "1373-menu-wardrobe-armorsets", WardrobeKeyCases::armorSets);
+        MenuSuite.test(s, "1374-menu-wardrobe-armor-cache", WardrobeKeyCases::armorCache);
     }
 
     // ---- fixtures ------------------------------------------------------------------------------------------------
@@ -288,6 +289,54 @@ final class WardrobeKeyCases {
             c.check(got != null && got.endsWith(k[1]), "Storage Search does not read '" + k[0] + "': " + got);
         }
         c.note("Armor Sets: Ready clicked (menu slot 37), others never, arrows 53/45; Storage Search reads the new titles");
+    }
+
+    private static String piece(String item, String name) {
+        return "{\"item\":\"minecraft:" + item + "\",\"name\":\"" + name + "\"}";
+    }
+
+    /** The captured layout: armor in rows 0-35 (a set per column), panes for empty/locked sets, dyes in 36-44. */
+    static void armorCache(Session c) throws Exception {
+        MenuKit.reset(c);
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set("storagesearch.StorageSearchConfig", "Enabled", true);
+            MenuKit.show(c, MenuKit.obj("{\"title\":\"(1/3) Armor Sets\",\"rows\":6,\"fill\":true,\"slots\":{"
+                    + "\"0\":" + piece("leather_helmet", "Zorpal Helm") + ","
+                    + "\"9\":" + piece("leather_chestplate", "Zorpal Plate") + ","
+                    + "\"18\":" + piece("leather_leggings", "Zorpal Legs") + ","
+                    + "\"27\":" + piece("leather_boots", "Zorpal Boots") + ","
+                    + "\"2\":" + piece("yellow_stained_glass_pane", "Slot 3 Helmet") + ","
+                    + "\"36\":" + dye("lime_dye", "§7Slot 1: §aEquipped", "§eClick to unequip!") + ","
+                    + "\"37\":" + dye("gray_dye", "§7Slot 2: §aReady", "§eClick to equip!") + "}}"));
+            MenuKit.awaitScreen(c, "(1/3) Armor Sets", 100);
+            c.ctx().waitTicks(10);
+            MenuKit.reset(c); // the close is what records the search's page
+            String cached = c.onClient(mc -> {
+                Object key = Mod.staticCall("storageoverlay.StoragePages", "storageKey", "wardrobe_1");
+                List<?> page = (List<?>) Mod.call(Mod.staticCall("storageoverlay.StorageOverlayCache", "getInstance"),
+                        "get", key);
+                if (page == null) return "nothing";
+                StringBuilder b = new StringBuilder().append(page.size());
+                for (int i = 0; i < page.size(); i++) {
+                    net.minecraft.world.item.ItemStack st = (net.minecraft.world.item.ItemStack) page.get(i);
+                    if (!st.isEmpty()) b.append(' ').append(i).append('=').append(st.getHoverName().getString());
+                }
+                return b.toString();
+            });
+            c.check(cached.equals("36 0=Zorpal Helm 9=Zorpal Plate 18=Zorpal Legs 27=Zorpal Boots"),
+                    "the overlay's wardrobe page: " + cached);
+            c.check(hits(c, "zorpal") == 4, "Storage Search armor hits: " + hits(c, "zorpal"));
+            c.check(hits(c, "slot") == 0 && hits(c, "ready") == 0,
+                    "Storage Search lists dyes or panes: " + hits(c, "slot") + " / " + hits(c, "ready"));
+            c.note("overlay cache: " + cached);
+        } finally {
+            MenuKit.reset(c);
+        }
+    }
+
+    private static int hits(Session c, String query) {
+        return c.onClient(mc -> ((List<?>) Mod.call(Mod.staticCall("storagesearch.StorageSearchIndex", "build", false),
+                "filter", query, false, false)).size());
     }
 
     static void settings(Session c) throws Exception {
