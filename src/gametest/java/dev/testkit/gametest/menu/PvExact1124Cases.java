@@ -656,7 +656,7 @@ final class PvExact1124Cases {
         int[] sb = c.onClient(mc -> ((int[]) Mod.field(s, "styleButton")).clone());
         PvStyle1104Cases.look(bad, java.util.Arrays.equals(sb, new int[]{30, 5, 20, 20}), style + ": theme button " + java.util.Arrays.toString(sb));
         BufferedImage left = BazaarReskinCases.shot(c, style.toLowerCase() + "-combat-left-tabs");
-        BufferedImage sel = res("sbpv/" + style.substring(5).toLowerCase() + "/side_tab_on.png");
+        BufferedImage sel = res("sbpv/light/side_tab_on.png");
         if (!style.endsWith("CLEAR")) {
             int[] op = opaque(sel, 0, 0, 8, sel.getHeight());
             int drawn = gp(left, scale, g[0] - 22 + op[0], g[1] + 20 + op[1]);
