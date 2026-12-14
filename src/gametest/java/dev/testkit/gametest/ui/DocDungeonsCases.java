@@ -246,10 +246,10 @@ final class DocDungeonsCases {
             if (oneSwitch()) {
                 // mod leapmenu-1102: "Crystal Leap: Off / Fast / Auto", one row per leap, no Fast/Auto toggles
                 long switches = labels.stream().filter(l -> l.matches(".+ Leap: (Off|Fast|Auto)")).count();
-                c.check(fasts == 0 && autos == 0 && switches == 12, fasts + " Fast and " + autos + " Auto rows, "
-                        + switches + " Off/Fast/Auto rows; want 0, 0 and 12: " + labels);
-                fasts = 12;
-                autos = 12;
+                c.check(fasts == 0 && autos == 0 && switches == 17, fasts + " Fast and " + autos + " Auto rows, "
+                        + switches + " Off/Fast/Auto rows; want 0, 0 and 17: " + labels);
+                fasts = 17;
+                autos = 17;
             }
             long targets = labels.stream().filter(l -> pages() ? l.matches(LEAP_TARGET) : l.startsWith("Target: ")).count();
             long sections = labels.stream().filter(l -> l.matches("P3 S[1-4] Target: .*")).count();
@@ -259,8 +259,9 @@ final class DocDungeonsCases {
                     "no \"Crystal Leap\" row");
             c.check(labels.stream().noneMatch(l -> l.startsWith("P1 Leap")), "a \"P1 Leap\" row is still there");
             c.check(modes == targets + sections, modes + " Mode buttons, one per leap target (" + (targets + sections) + ") expected");
-            c.check(fasts == 12 && autos == 12, fasts + " Fast and " + autos + " Auto toggles, one each per leap is 12");
-            c.check(targets == 10 && sections == 4, targets + " Target and " + sections + " S1-S4 buttons, want 10 and 4");
+            c.check(fasts == 17 && autos == 17, fasts + " Fast and " + autos + " Auto toggles, one each per leap is 17");
+            // every leap but Door Opener has a target; P3 is six leaps of their own, not one with section buttons
+            c.check(targets == 16 && sections == 0, targets + " Target and " + sections + " S1-S4 buttons, want 16 and 0");
             c.check(labels.contains("After Blood Off: OFF") || labels.contains("After Blood Off: ON"), "Door Opener lost After Blood Off");
             if (oneSwitch()) {
                 crystalSwitch(c, ws, labels, file);
@@ -443,7 +444,7 @@ final class DocDungeonsCases {
         return pages() ? "Crystal Target: " : "Target: ";
     }
 
-    private static final String LEAP_TARGET = "(Crystal|Predev|Green Pad|Yellow Pad|Purple Pad|PY Healer|Storm Death|Middle|P4|Relic) Target: .*";
+    private static final String LEAP_TARGET = "(Crystal|Predev|Green Pad|Yellow Pad|Purple Pad|PY Healer|Storm Death|I3 Leap|I4 Leap|S[1-4] to (S[2-4]|Core)|Middle|P4|Relic) Target: .*";
 
     static List<String> labels(List<AbstractWidget> ws) {
         List<String> out = new ArrayList<>();

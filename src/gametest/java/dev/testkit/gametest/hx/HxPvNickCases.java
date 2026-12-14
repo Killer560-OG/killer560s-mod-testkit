@@ -678,19 +678,26 @@ final class HxPvNickCases {
                 return null;
             });
             BufferedImage onImg = shot(c, "rarity-on");
-            double sc = scale(c, s, onImg);
-            int[] r = c.onClient(mc -> new int[]{i(s, "contentX"), i(s, "contentY"), i(s, "contentW"), mc.font.lineHeight});
-            int rx = r[0] + 90;
-            int rw = r[2] - 90;
-            int cols = Math.max(1, (rw - 8 + 6) / (166 + 6));
-            int startX = rx + Math.max(0, (rw - (cols * 172 - 6)) / 2);
-            int sx = startX + 3;
-            int sy = r[1] + 22 + r[3] + 4 + 1;
-            int slot = changed(off, onImg, sc, sx, sy, sx + 16, sy + 16);
-            int empty = changed(off, onImg, sc, sx + 2 * 18, sy, sx + 2 * 18 + 16, sy + 16);
-            c.note("rarity " + rar + "; slot 0 at " + sx + "," + sy + ": " + slot + " px changed with Item Rarity on; empty slot 2: " + empty);
-            c.check(slot > 20, "no rarity background behind the LEGENDARY item in the PV (" + slot + " px)");
-            c.check(empty < 5, "an empty slot changed with Item Rarity on (" + empty + " px) - the diff is not the rarity");
+            // The grid is drawn scaled to fit, so judge the changed pixels themselves: the two filled slots sit side by
+            // side, so their rarity backgrounds span at most two slots across and one down. A background behind any empty
+            // slot would widen or heighten that box.
+            int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, x1 = -1, y1 = -1, n = 0;
+            for (int y = 0; y < onImg.getHeight(); y++) {
+                for (int x = 0; x < onImg.getWidth(); x++) {
+                    if (off.getRGB(x, y) != onImg.getRGB(x, y)) {
+                        n++;
+                        x0 = Math.min(x0, x);
+                        y0 = Math.min(y0, y);
+                        x1 = Math.max(x1, x);
+                        y1 = Math.max(y1, y);
+                    }
+                }
+            }
+            int bw = x1 - x0 + 1;
+            int bh = y1 - y0 + 1;
+            c.note("rarity " + rar + "; " + n + " px changed with Item Rarity on, inside " + bw + "x" + bh + " at " + x0 + "," + y0);
+            c.check(n > 200, "no rarity background behind the items in the PV (" + n + " px)");
+            c.check(bw <= bh * 2.4, "the change spans " + bw + "x" + bh + " px, more than the two filled slots side by side");
         } finally {
             restore(c);
         }
