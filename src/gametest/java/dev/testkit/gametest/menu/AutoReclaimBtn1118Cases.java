@@ -241,6 +241,7 @@ final class AutoReclaimBtn1118Cases {
                     String at = w[0] + "x" + w[1] + " gui " + w[2] + (w[3] == 1 ? "" : " no auto scale") + " rows " + rows;
                     c.hx().call("menu.onCommand", "name", "reclaim", "menu",
                             MenuKit.obj("{\"title\":\"Reclaim Menu\",\"rows\":" + rows + "}"));
+                    c.ctx().waitTicks(20); // 48 commands back to back get the player kicked for spamming
                     c.ctx().runOnClient(mc -> mc.player.connection.sendCommand("reclaim"));
                     MenuKit.awaitScreen(c, "Reclaim Menu", 80);
                     c.ctx().waitTicks(8); // the clamp memo re-measures after 250 ms
