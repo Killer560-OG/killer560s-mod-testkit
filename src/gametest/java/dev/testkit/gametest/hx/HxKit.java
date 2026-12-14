@@ -286,6 +286,15 @@ public final class HxKit {
         }, 100);
     }
 
+    /** Shows his own tab row with this class (after {@link #dungeon}) and waits for the mod to read it. */
+    public static void selfClass(Session c, String cls) {
+        String me = self(c);
+        tab(c, "template", "dungeon", "players", java.util.List.of(player("HxMateA", "Mage", "[MVP+]"),
+                player("HxMateB", "Berserk", null), player(me, cls, null)));
+        c.waitUntil("his tab class to read " + cls, mc -> cls.equalsIgnoreCase(String.valueOf(
+                Mod.staticCall("leapmenu.PartyTracker", "detectedClassOf", me))), 100);
+    }
+
     /**
      * Between a stage's forceload/fill commands and its teleport. Console commands are queued and a teleport is answered
      * at once, so under load he arrived first, in the raw terrain, and the floor built around him drew GrimAC AntiKB.
