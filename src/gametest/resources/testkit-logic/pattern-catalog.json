@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T18:00:38",
- "modSource": "lane-hovertext-1213",
- "modGitSha": "f7a3bbac23d7c9f2ff8c82ad65e8774054429ad0",
+ "generatedAt": "2026-12-13T18:21:09",
+ "modSource": "lane-loadouthl-1213",
+ "modGitSha": "b780a594591444ec3e07e5344e7714b2b710279f",
  "modSourceDirty": false,
  "count": 1038,
  "byKind": {
