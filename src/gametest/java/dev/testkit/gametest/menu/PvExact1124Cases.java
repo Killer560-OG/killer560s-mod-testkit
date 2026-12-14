@@ -35,6 +35,7 @@ final class PvExact1124Cases {
     }
 
     static void register(Session s) {
+        MenuSuite.test(s, "1213-menu-pvstyle-sacks", PvExact1124Cases::sacks);
         MenuSuite.test(s, "1124-menu-pvexact-neu", c -> run(c, "NEU"));
         MenuSuite.test(s, "1124-menu-pvexact-sbpvlight", c -> run(c, "SBPV_LIGHT"));
         MenuSuite.test(s, "1124-menu-pvexact-sbpvdark", c -> run(c, "SBPV_DARK"));
@@ -67,6 +68,81 @@ final class PvExact1124Cases {
                     + "{\"amount\":1000,\"timestamp\":1700000500000,\"action\":\"WITHDRAW\",\"initiator_name\":\"§bPvStyleTest\"}]}")
             .replace("\"inv_contents\":{\"type\":0,\"data\":\"\"}", "\"inv_contents\":{\"type\":0,\"data\":\"\"},\"inv_armor\":{\"type\":0,\"data\":\""
                     + armorB64() + "\"}");
+
+    /** NEU Classic's Sacks page: the sack list from a fake item repo, the counts from the profile; one sack opened. */
+    private static void sacks(Session c) throws Exception {
+        byte[] body = ("{\"sacks\":{\"Mining\":{\"item\":\"LARGE_MINING_SACK\",\"contents\":[\"COBBLESTONE\",\"COAL\",\"INK_SACK-4\"]},"
+                + "\"Combat\":{\"item\":\"LARGE_COMBAT_SACK\",\"contents\":[\"ROTTEN_FLESH\"]}}}").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", ex -> {
+            boolean hit = ex.getRequestURI().getPath().endsWith("sacks.json");
+            ex.sendResponseHeaders(hit ? 200 : 404, hit ? body.length : -1);
+            if (hit) ex.getResponseBody().write(body);
+            ex.close();
+        });
+        server.start();
+        String key = "killer560.net.github-raw";
+        String old = System.getProperty(key);
+        Object oldStyle = c.onClient(mc -> Mod.call(Mod.cfg(PVCFG), "getStyle"));
+        try (SocialCases.Env env = new SocialCases.Env(c)) {
+            System.setProperty(key, "http://127.0.0.1:" + server.getAddress().getPort());
+            BazaarV3Cases.setWindow(c, 1600, 900, 2);
+            c.ctx().runOnClient(mc -> {
+                Object cfg = Mod.cfg(PVCFG);
+                Mod.call(cfg, "setStyle", Mod.enumValue(PVCFG + "$Style", "NEU"));
+                try {
+                    java.lang.reflect.Field f = Mod.cls("profileviewer.screen.NeuSacksPage").getDeclaredField("repo");
+                    f.setAccessible(true);
+                    f.set(null, null);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+            });
+            String json = EXACT_PROFILE.replace("\"inv_contents\":{\"type\":0,\"data\":\"\"}",
+                    "\"sacks_counts\":{\"COBBLESTONE\":5000,\"COAL\":100,\"INK_SACK:4\":7,\"ROTTEN_FLESH\":31},\"inv_contents\":{\"type\":0,\"data\":\"\"}");
+            c.check(json.contains("sacks_counts"), "the sacks seed did not apply");
+            seedWith(c, json);
+            Screen s = c.onClient(mc -> {
+                try {
+                    Object target = Mod.cls("profileviewer.ProfileViewerFeature$Target")
+                            .getDeclaredConstructor(String.class, UUID.class).newInstance("PvStyleTest", ID);
+                    Screen pv = (Screen) Mod.cls("profileviewer.screen.ProfileViewerScreen")
+                            .getDeclaredConstructor(Screen.class, target.getClass()).newInstance(null, target);
+                    McCompat.setScreen(mc, pv);
+                    return pv;
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError("cannot open the PV: " + e, e);
+                }
+            });
+            c.waitUntil("the PV shows the offline profile", mc -> "READY".equals(String.valueOf(Mod.field(s, "state"))), 100);
+            c.ctx().runOnClient(mc -> {
+                Mod.call(s, "setPage", 2);
+                Mod.setField(s, "subView", 1);
+            });
+            c.waitUntil("the Sacks page built its sack list", mc -> Mod.field(Mod.field(s, "neuSacks"), "model") != null, 400);
+            c.ctx().waitTicks(4);
+            BazaarReskinCases.shot(c, "neu-sacks-all");
+            String all = c.onClient(mc -> String.valueOf(Mod.field(Mod.field(s, "neuSacks"), "model")));
+            c.check(all.contains("items=5138") && all.contains("name=Mining") && all.contains("amount=5107")
+                    && all.contains("name=Combat") && all.contains("amount=31"), "wrong sack list: " + all);
+            c.ctx().runOnClient(mc -> Mod.setField(Mod.field(s, "neuSacks"), "sack", "Mining"));
+            c.ctx().waitTicks(4);
+            BazaarReskinCases.shot(c, "neu-sacks-mining");
+            String one = c.onClient(mc -> String.valueOf(Mod.field(Mod.field(s, "neuSacks"), "model")));
+            c.check(one.contains("items=5107") && one.contains("id=INK_SACK:4") && !one.contains("ROTTEN_FLESH"),
+                    "wrong Mining sack: " + one);
+        } finally {
+            if (old == null) System.clearProperty(key);
+            else System.setProperty(key, old);
+            c.ctx().runOnClient(mc -> {
+                McCompat.setScreen(mc, null);
+                ((java.util.Map<?, ?>) Mod.field("profileviewer.api.ProfileViewerApi", "CACHE")).remove(ID);
+                Mod.call(Mod.cfg(PVCFG), "setStyle", oldStyle);
+                Mod.call(Mod.cfg(PVCFG), "save");
+            });
+            server.stop(0);
+        }
+    }
 
     /** Hypixel's legacy inventory blob for a worn diamond set, boots first: {i:[{id, Count, Damage}...]} gzipped, base64. */
     private static String armorB64() {
