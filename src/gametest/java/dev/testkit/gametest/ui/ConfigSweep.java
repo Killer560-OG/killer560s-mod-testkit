@@ -52,6 +52,25 @@ final class ConfigSweep {
             // its switch starts the cycle and always loads OFF
             "mapcycler.MapCyclerConfig");
 
+    /**
+     * Keys (file) and setter properties the mod does not keep across load() on purpose: AH Flip's first three auto-copy
+     * picks exclude each other; Auto Routes' Legit Mode cannot be selected; Blood Camp's Trigger Bot yields to Aura
+     * when both are on; Breaker Aura Edit Mode and Map Cycler's switch load OFF; Auto Clear's switch is the Autopilot's;
+     * Auto Secret's key base range is the game's own.
+     */
+    private static final Map<String, Set<String>> NOT_KEPT = Map.of(
+            "ahflip.AhFlipConfig", Set.of("autoCopy-price-lbin", "autoCopy-price-average"),
+            "autoroutes.AutoRoutesConfig", Set.of("legitMode"),
+            "bloodcamp.BloodCampConfig", Set.of("triggerBotEnabled"),
+            "dungeonextras.DungeonExtrasConfig", Set.of("breakerAuraEditMode", "BreakerAuraEditMode"),
+            "mapcycler.MapCyclerConfig", Set.of("enabled"),
+            "autoclear.AutoClearConfig", Set.of("Enabled"),
+            "autosecret.AutoSecretConfig", Set.of("KeyBaseRange"));
+
+    private static boolean notKept(String rel, String key) {
+        return NOT_KEPT.getOrDefault(rel, Set.of()).contains(key);
+    }
+
     record Singleton(String rel, Class<?> cls) {
     }
 
@@ -176,7 +195,7 @@ final class ConfigSweep {
                     continue;
                 }
                 JsonPrimitive v = e.getValue().getAsJsonPrimitive();
-                if (isMarker(s.rel(), e.getKey()) || isVersionKey(e.getKey())) {
+                if (isMarker(s.rel(), e.getKey()) || isVersionKey(e.getKey()) || notKept(s.rel(), e.getKey())) {
                     // left as saved: flipping a migration marker or a file version makes the file read as an OLD one,
                     // so load() re-runs that migration and resets the real settings it covers (run 1, 2026-10-22:
                     // LiveMap noammLook1019 -> textShadow/playerHeadMarkers, Pathfinding version 2->1 -> autoWalk,
@@ -322,7 +341,7 @@ final class ConfigSweep {
                 }
                 String prop = setter.getName().substring(3);
                 Method getter = getter(inst0.getClass(), prop, t);
-                if (getter == null) {
+                if (getter == null || notKept(s.rel(), prop)) {
                     continue;
                 }
                 Object inst = instance(s.cls());
