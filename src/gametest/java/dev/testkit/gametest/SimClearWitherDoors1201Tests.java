@@ -244,6 +244,7 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         row(R_FALL_PACKET, fallPacket.contains("glass"), "falling coal spawned in X's column reads " + fallPacket);
 
         connected(ctx, true);
+        serverSet(ctx, d.subList(12, d.size()), Blocks.AIR); // only the falling sheet in front of the camera
         BlockPos mid = dBase.above(2);
         ctx.runOnClient(mc -> {
             net.minecraft.world.phys.Vec3 v = net.minecraft.world.phys.Vec3.atCenterOf(mid).subtract(0, 1, 0).subtract(mc.player.getEyePosition());
@@ -270,6 +271,7 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
                         n++;
                         minY = Math.min(minY, f.getY());
                         notGlass |= !f.getBlockState().is(Blocks.GLASS);
+                        notGlass |= f.getVehicle() != null && !f.getVehicle().isInvisible(); // nor a visible bat
                         if (f.getVehicle() instanceof net.minecraft.world.entity.ambient.Bat) {
                             fall[2]++;
                         }
@@ -299,7 +301,7 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         row(R_FALL_CTM, sheet[0] != null && sheet[0].startsWith("ok"), sheet[0] == null ? "never saw 12 falling blocks" : sheet[0]);
         double sank = Double.isNaN(topY[0]) ? 0 : topY[0] - topY[1];
         row(R_FALL, fall[0] >= 12 && fall[1] == 0 && fall[2] > 0 && sank >= 2.5,
-                "falling blocks at once " + fall[0] + " (want >= 12), ticks a non-glass one showed " + fall[1] + ", bat rides seen " + fall[2]
+                "falling blocks at once " + fall[0] + " (want >= 12), ticks a non-glass one or a visible bat showed " + fall[1] + ", bat rides seen " + fall[2]
                         + ", ticks seen " + fall[3] + ", sank " + String.format("%.2f", sank));
         openSides(ctx, d);
         boolean dAir = true;
