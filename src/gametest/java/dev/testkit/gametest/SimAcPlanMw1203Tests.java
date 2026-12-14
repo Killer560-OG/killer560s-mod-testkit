@@ -97,7 +97,7 @@ public class SimAcPlanMw1203Tests implements FabricClientGameTest {
                         double secs = rm.find() ? Double.parseDouble(rm.group(1)) : -1;
                         int roomTicks = rooms.stream().mapToInt(SimAutoClearSpeedTests.RoomTime::ticks).sum();
                         long notCleared = rooms.stream().filter(x -> !x.cleared()).count();
-                        long bursts = LogTap.since(mark).stream().filter(l -> l.contains("warp(s) fired in one tick from Blink's bank")).count();
+                        long bursts = LogTap.since(mark).stream().filter(l -> l.matches(".*chain, ([2-9]|\\d\\d) warp\\(s\\) sent in one tick \\(Blink Charge bank.*")).count();
                         long nbTicks = noBlinkTicks(ctx) - nbBefore;
                         acted.merge(m, m.equals("noblink") ? nbTicks : bursts, Long::sum);
                         println(String.format(Locale.US, "FLOOR %s %d run %.1f s, rooms %d ticks, %d room(s), %d not cleared,"
