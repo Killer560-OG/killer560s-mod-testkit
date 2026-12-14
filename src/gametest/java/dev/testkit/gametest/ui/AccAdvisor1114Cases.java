@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * 1114-ui-accadv-drag / -mode / -copy (accadv2-1114): the Accessory Advisor panel is dragged by its header with real mouse
  * events (it saves where it was dropped, keeps its place across a reopen and a config reload, is pulled back on screen,
- * and Reset Position puts it beside the bag), its header button steps the mode both ways and wraps, and a click on a name
+ * and forgetting the spot puts it beside the bag), its header button steps the mode both ways and wraps, and a click on a name
  * copies that plain name. In every case the press must not reach the slots under the panel: the bag is filled so a leaked
  * click would pick an accessory up.
  */
@@ -35,16 +35,20 @@ final class AccAdvisor1114Cases {
             AccAdvisor1113Cases.fixture(c);
             Mod.set(CFG, "setEnabled", true);
             Mod.set(CFG, "setMode", Mod.enumValue(CFG + "$Mode", "BEST_OVERALL"));
-            Mod.staticCall(ADV, "resetPosition");
+            forget(c);
             body.run();
         } finally {
             AccAdvisor1113Cases.close(c);
-            Mod.staticCall(ADV, "resetPosition");
+            forget(c);
             Mod.set(CFG, "setEnabled", was);
             Mod.set(CFG, "setMode", modeWas);
             c.onClient(mc -> Mod.staticCall(ADV, "clearForTest"));
             Mod.staticCall("pricetooltip.PriceData", "clearForTest");
         }
+    }
+
+    private static void forget(UiCase c) {
+        c.onClient(mc -> Mod.call(Mod.staticCall("hud.HudConfig", "getInstance"), "clearPosition", "accessory_advisor_panel"));
     }
 
     private static int[] panel(UiCase c) {
@@ -144,9 +148,9 @@ final class AccAdvisor1114Cases {
             int[] neg = panel(c);
             c.check(neg[0] >= 0 && neg[1] >= 0, "a negative spot stays off screen: " + java.util.Arrays.toString(neg));
 
-            Mod.staticCall(ADV, "resetPosition");
+            forget(c);
             reopen(c, 2);
-            same(c, panel(c), r0, "Reset Position");
+            same(c, panel(c), r0, "forgotten spot");
         });
     }
 
