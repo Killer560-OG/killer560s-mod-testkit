@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T00:57:54",
- "modSource": "lane-blinkset-1213",
- "modGitSha": "e3a31ef6a2c2fd89aeb4c7cd441841bdbcd575cf",
+ "generatedAt": "2026-12-14T01:07:36",
+ "modSource": "lane-kitshort-wrap",
+ "modGitSha": "167a49d30fbc73a280929fb32db8ea0726e579df",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
