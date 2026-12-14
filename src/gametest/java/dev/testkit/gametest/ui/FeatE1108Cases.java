@@ -373,8 +373,9 @@ final class FeatE1108Cases {
         try {
             server(c, "kill @e[tag=feiced]", "tp @a 0.5 -60 0.5 0 0",
                     "summon zombie 0.5 -60 4.5 " + ZOMBIE.replace("[\"feiced\"]", "[\"feiced\",\"feicedA\"]"),
-                    "summon zombie 4.5 -60 4.5 " + ZOMBIE,
-                    "summon armor_stand 0.5 -58.0 4.5 " + stand, "summon armor_stand 4.5 -58.0 4.5 " + stand);
+                    // A tag is matched to the entity id before its own: each stand right after its zombie.
+                    "summon armor_stand 0.5 -58.0 4.5 " + stand,
+                    "summon zombie 4.5 -60 4.5 " + ZOMBIE, "summon armor_stand 4.5 -58.0 4.5 " + stand);
             roomSim(c, true);
             set(c, QOL, "setIcedBoxes", true);
             set(c, QOL, "setIcedColor", ICE_COLOR);
