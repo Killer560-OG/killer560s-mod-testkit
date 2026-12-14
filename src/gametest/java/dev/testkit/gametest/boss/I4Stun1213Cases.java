@@ -38,6 +38,7 @@ final class I4Stun1213Cases {
                      .with(CFG, "StunGoldor", true).with(CFG, "AutoI4Enabled", false)) {
             GrimTickCases.i4Platform(c, "TERMINATOR");
             c.server().command("item replace entity @a hotbar.1 with bow[custom_data={id:\"LAST_BREATH\"}]");
+            c.server().command("give @a arrow 64");
             if (act == SameTick.Act.ATTACK) {
                 // All round him: the body turns for the shot, his camera (and so his crosshair) does not.
                 c.server().command("summon interaction 63.5 125.5 40.5 {width:6f,height:6f,response:1b,Tags:[\"i4stun\"]}");
