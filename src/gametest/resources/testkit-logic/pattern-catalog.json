@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T18:00:38",
- "modSource": "lane-hovertext-1213",
- "modGitSha": "f7a3bbac23d7c9f2ff8c82ad65e8774054429ad0",
+ "generatedAt": "2026-12-13T19:44:13",
+ "modSource": "lane-ss-rebreak-1213",
+ "modGitSha": "4aa69f91a6922022af071236e80d74cef999fc2b",
  "modSourceDirty": false,
  "count": 1038,
  "byKind": {
@@ -11527,7 +11527,7 @@
    "field": "DEVICE_COMPLETE_PATTERN",
    "index": null,
    "file": "src/main/java/com/killer560/hub/simonsays/SimonSaysFeature.java",
-   "line": 115,
+   "line": 121,
    "regex": "^[A-Za-z0-9_]{1,16} completed a device! \\(\\d{1,2}/\\d{1,2}\\)(?:\\s.*)?$",
    "flags": null,
    "kind": "field",
