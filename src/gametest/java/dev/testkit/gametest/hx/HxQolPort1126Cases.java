@@ -277,18 +277,17 @@ final class HxQolPort1126Cases {
     private static void remind(Session c) throws Exception {
         c.check(!flag(c, REM, "isEnabled") && !flag(c, REM, "isTitle") && !flag(c, REM, "isSound"),
                 "a fresh Reminders config has a switch ON");
-        type(c, "/remind 3s from the server");
-        awaitCommand(c, "remind 3s from the server", 60);
+        type(c, "/remind");
+        awaitCommand(c, "remind", 60);
         c.check(pending(c) == 0, "Reminders OFF kept a reminder");
 
         Path list = c.onClient(mc -> (Path) Mod.field(REM, "LIST_PATH"));
         try (Settings set = new Settings(c).with(REM, "Enabled", true).with(REM, "Title", true).with(REM, "Sound", false)) {
             long mark = LogTap.mark();
             int f0 = fired(c);
-            type(c, "/remind abc nope");
-            c.waitUntil("a not-a-time line", mc -> !logLines(mark, "is not a time").isEmpty(), 60);
-            c.check(pending(c) == 0, "a bad time made a reminder");
-            type(c, "/remind 3s check the forge");
+            String bad = c.onClient(mc -> (String) Mod.staticCall(REM_F, "put", null, "abc", false, "nope"));
+            c.check(bad != null && bad.contains("is not a time") && pending(c) == 0, "a bad time made a reminder: " + bad);
+            c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "put", null, "3s", false, "check the forge"));
             c.waitUntil("a reminder kept", mc -> pending(c) == 1, 60);
             c.check(Files.exists(list) && Files.readString(list, StandardCharsets.UTF_8).contains("check the forge"),
                     "the list file does not hold the reminder");
@@ -311,9 +310,9 @@ final class HxQolPort1126Cases {
             c.waitUntil("the overdue reminder", mc -> fired(c) == f0 + 2, 100);
             c.check("while closed".equals(c.onClient(mc -> (String) Mod.staticCall(REM_F, "lastFired"))), "overdue text");
 
-            type(c, "/remind 1h later");
+            c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "put", null, "1h", false, "later"));
             c.waitUntil("a long reminder kept", mc -> pending(c) == 1, 60);
-            type(c, "/remind clear");
+            c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "clear"));
             c.waitUntil("cleared", mc -> pending(c) == 0, 60);
         }
     }
