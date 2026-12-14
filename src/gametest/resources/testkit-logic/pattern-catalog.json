@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T21:30:33",
- "modSource": "lane-invequip-1213",
- "modGitSha": "a753c3b347c420152babe91b0d850dcb41cf3da4",
+ "generatedAt": "2026-12-13T21:52:29",
+ "modSource": "lane-chocolate-drop-1213",
+ "modGitSha": "6f2522db52e7ea31763b001d0db61a8e4732cd68",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
