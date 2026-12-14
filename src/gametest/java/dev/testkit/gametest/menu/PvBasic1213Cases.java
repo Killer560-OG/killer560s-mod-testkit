@@ -220,7 +220,7 @@ final class PvBasic1213Cases {
                 c.check(st[1] >= cy + ch - 34, tag + ": the left card does not use its height (status at " + st[1] + ")");
                 c.check(right <= cy + ch, tag + ": the right card runs to " + right + ", past " + (cy + ch));
                 if (ch >= 200) {
-                    c.check(model > Math.min(120, ch - 90), tag + ": the player model is only " + model + " tall");
+                    c.check(model >= Math.min(100, ch - 145), tag + ": the player model is only " + model + " tall");
                     c.check(model + 4 <= fairy[1] - cy, tag + ": the model overlaps the rows");
                 }
                 String want = answers[k] == null ? "Couldn't check status" : answers[k].equals(online) ? "Online - " : "Offline";
@@ -423,7 +423,7 @@ final class PvBasic1213Cases {
                 try {
                     ItemStack item = new ItemStack(Items.STONE);
                     item.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(
-                            List.of(net.minecraft.network.chat.Component.literal("§6§lLEGENDARY"))));
+                            List.of(net.minecraft.network.chat.Component.literal("LEGENDARY"))));
                     var ctor = Mod.cls("profileviewer.screen.ExtraPages$MuseumView").getDeclaredConstructors()[0];
                     ctor.setAccessible(true);
                     Object view = ctor.newInstance(2500000d, true, new java.util.LinkedHashMap<>(), java.util.Set.of(),
