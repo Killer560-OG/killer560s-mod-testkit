@@ -209,6 +209,7 @@ public class MenuSuite implements FabricClientGameTest {
                     PvItems1128Cases.register(s); // 1128-logic-pv-item-looks (pv-item-textures-1128)
                     PvStyle1104Cases.register(s); // 1104-menu-pvstyle: the Profile Viewer's Styles (pvstyle-1104)
                     PvExact1124Cases.register(s); // 1124-menu-pvexact-*: each PV Style against its original (pv-styles-exact-1124)
+                    PvBasic1213Cases.register(s); // 1213-menu-pvbasic-*
                     PvList1202Cases.register(s); // 1202-menu-pvlist-*: Bank row shapes, no stripe flicker (pvlist-1202)
                     PvPanorama1124Cases.register(s); // 1124-menu-pvexact-neupano: NEU Classic's panorama (pv-styles-exact-1124k)
                     HotmTree1118Cases.register(s); // 1118-menu-hotmtree: the HOTM perk tree (hotmtree-1118)
@@ -221,6 +222,7 @@ public class MenuSuite implements FabricClientGameTest {
                     AuctionHouseCases.register(s);
                     BazaarV3Cases.register(s);
                     RngBestCases.register(s); // 1118-menu-rng-highlight-best (rngbest-1118)
+                    HighlightOrderCases.register(s); // 1213-menu-highlight-order (hlorder-1213)
                     BazaarOrderHelperCases.register(s); // 2810: Bazaar Order Helper colors in Manage Orders (bzorders-1102)
                     ReforgeHelperCases.register(s); // 2851: Reforge Helper panel and Block When Wanted (reforge-1104)
                     // ---- 591-596 social (Best Friends, Friends List), killer560 2026-10-08 ----
@@ -296,6 +298,7 @@ public class MenuSuite implements FabricClientGameTest {
                     AutoMaskCases.register(s);
                     AutoReclaim1117Cases.register(s);
                     AutoReclaimBtn1118Cases.register(s);
+                    CmdPrefixOpen1213Cases.register(s); // 1213-menu-cmdprefix-opencommand
                     // ---- 1092-1094 clickguards-1025: Reroll Protection, Kismet Count, Croesus Chests HUD ----
                     CroesusRerollCases.register(s);
                     // ---- 1103-menu-* commissions-1103: Completed Commissions and Highlight Selected Loadout slots ----
