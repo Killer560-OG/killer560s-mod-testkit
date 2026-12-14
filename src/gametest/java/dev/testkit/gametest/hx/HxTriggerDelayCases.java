@@ -103,10 +103,30 @@ final class HxTriggerDelayCases {
 
     // ---- 798 --------------------------------------------------------------------------------------------------------
 
-    private static final String DOOR_CFG = "doorhelpers.DoorHelpersConfig";
+    static final String DOOR_CFG = "doorhelpers.DoorHelpersConfig";
     /** A door cell of Door Helpers' grid (gx 1, gz 0): x = -185 + 16, z = -185. */
-    private static final int DX = -169;
-    private static final int DZ = -185;
+    static final int DX = -169;
+    static final int DZ = -185;
+
+    /** A wither door where Door Helpers scans for one: coal 3 wide and 4 tall at y 69-72 with its roof at 73, on a stone floor. */
+    static void buildDoor(Session c) {
+        // Loaded first (forceload): the console's fill refuses an area nobody has loaded, and putting him there in
+        // mid-air to load it drew a GrimAC Simulation line when the floor appeared under his fall.
+        c.server().command("forceload add " + (DX - 4) + " " + (DZ - 6) + " " + (DX + 4) + " " + (DZ + 2));
+        c.ctx().waitTicks(20);
+        // The session's world has terrain here (stone up past y 76 on 2026-10-11): clear the air above, or the
+        // door's column tops out above 73 and Door Helpers never calls it a door.
+        c.server().command("fill " + (DX - 4) + " 69 " + (DZ - 6) + " " + (DX + 4) + " 140 " + (DZ + 2) + " air");
+        c.server().command("fill " + (DX - 4) + " 68 " + (DZ - 6) + " " + (DX + 4) + " 68 " + (DZ + 2) + " stone");
+        c.server().command("fill " + (DX - 1) + " 69 " + DZ + " " + (DX + 1) + " 72 " + DZ + " coal_block");
+        c.server().command("fill " + (DX - 1) + " 73 " + DZ + " " + (DX + 1) + " 73 " + DZ + " stone");
+        c.ctx().waitTicks(10);
+    }
+
+    static void clearDoor(Session c) {
+        c.server().command("fill " + (DX - 4) + " 68 " + (DZ - 6) + " " + (DX + 4) + " 73 " + (DZ + 2) + " air");
+        c.server().command("forceload remove " + (DX - 4) + " " + (DZ - 6) + " " + (DX + 4) + " " + (DZ + 2));
+    }
 
     private static void door(Session c) {
         try (HxKit.Settings d = dungeon(c);
@@ -118,17 +138,7 @@ final class HxTriggerDelayCases {
                             Mod.enumValue("doorhelpers.DoorHelpersConfig$OpenerMode", "TRIGGERBOT")),
                     () -> Mod.call(Mod.cfg(DOOR_CFG), "setAutoDoorMode", modeWas));
             on.with(DOOR_CFG, "AutoDoorTriggerDelayMs", 0);
-            // Loaded first (forceload): the console's fill refuses an area nobody has loaded, and putting him there in
-            // mid-air to load it drew a GrimAC Simulation line when the floor appeared under his fall.
-            c.server().command("forceload add " + (DX - 4) + " " + (DZ - 6) + " " + (DX + 4) + " " + (DZ + 2));
-            c.ctx().waitTicks(20);
-            // The session's world has terrain here (stone up past y 76 on 2026-10-11): clear the air above, or the
-            // door's column tops out above 73 and Door Helpers never calls it a door.
-            c.server().command("fill " + (DX - 4) + " 69 " + (DZ - 6) + " " + (DX + 4) + " 140 " + (DZ + 2) + " air");
-            c.server().command("fill " + (DX - 4) + " 68 " + (DZ - 6) + " " + (DX + 4) + " 68 " + (DZ + 2) + " stone");
-            c.server().command("fill " + (DX - 1) + " 69 " + DZ + " " + (DX + 1) + " 72 " + DZ + " coal_block");
-            c.server().command("fill " + (DX - 1) + " 73 " + DZ + " " + (DX + 1) + " 73 " + DZ + " stone");
-            c.ctx().waitTicks(10);
+            buildDoor(c);
             c.hx().call("dungeon.tp", "x", DX + 0.5, "y", 69.0, "z", DZ - 2.5, "yaw", 0f, "pitch", -90f);
             c.waitUntil("the player at the door", mc -> mc.player.position().distanceTo(new Vec3(DX + 0.5, 69.0, DZ - 2.5))
                     < 0.1 && mc.player.onGround(), 200);
@@ -202,8 +212,7 @@ final class HxTriggerDelayCases {
                 c.check(t[0] < 0 && t[1] < 0, "legit jar: a door was clicked by itself");
             }
         } finally {
-            c.server().command("fill " + (DX - 4) + " 68 " + (DZ - 6) + " " + (DX + 4) + " 73 " + (DZ + 2) + " air");
-            c.server().command("forceload remove " + (DX - 4) + " " + (DZ - 6) + " " + (DX + 4) + " " + (DZ + 2));
+            clearDoor(c);
             c.hx().call("dungeon.tp", "x", -419.5, "y", 151.0, "z", -419.5, "yaw", 0f, "pitch", 0f);
         }
     }
