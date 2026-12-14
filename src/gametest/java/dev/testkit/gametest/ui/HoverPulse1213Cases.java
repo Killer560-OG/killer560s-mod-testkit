@@ -34,6 +34,7 @@ final class HoverPulse1213Cases {
             Mod.set(ICFG, "setEnabled", true);
             Mod.set(ICFG, "setHypixelOnly", false);
             InvStorageCases.awaitNoLoadingOverlay(c);
+            InvBatchCases.survival(c); // creative swaps InventoryScreen for the creative one
             if (Mod.has("util.HighlightPulse")) {
                 Mod.setField("util.HighlightPulse", "clockForTest", -1L); // every other case runs with it held
             }
