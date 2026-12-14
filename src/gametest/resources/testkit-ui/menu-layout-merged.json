@@ -485,6 +485,18 @@
     },
     {
       "owner": "Etherwarp Waypoints",
+      "key": "import odin from clipboard",
+      "text": "Adds an Odin waypoint export to your own waypoints: copy the export, its JSON or the file's path first.",
+      "why": "etherwarp-default-1213: new import button"
+    },
+    {
+      "owner": "Etherwarp Waypoints",
+      "key": "set",
+      "text": "Default: the built-in etherwarp waypoints, read-only. Custom: your own waypoints.",
+      "why": "etherwarp-default-1213: new Set row (Default / Custom)"
+    },
+    {
+      "owner": "Etherwarp Waypoints",
       "key": "style",
       "text": "How this highlight is drawn: filled, outline only, or both.",
       "why": "menu-a (Option A menu, 2026-10-12): the category key dungeon/style (Simon Says' own text, which Simon Says also has as simon says/style) is gone, so Etherwarp Waypoints' Style row shows the generic style text instead of Simon Says'"
