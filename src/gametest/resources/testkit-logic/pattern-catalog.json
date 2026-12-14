@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T01:51:06",
- "modSource": "lane-chat-in-menus-real",
- "modGitSha": "0fd7c42a5c1d19b25647284c253ed6c97d59ecb9",
+ "generatedAt": "2026-12-14T02:07:55",
+ "modSource": "lane-freecam-speeds",
+ "modGitSha": "200ea1417dca7e2f17b0e68c091a1d66d0316413",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
