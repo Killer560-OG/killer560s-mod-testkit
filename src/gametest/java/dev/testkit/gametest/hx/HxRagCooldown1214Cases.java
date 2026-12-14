@@ -1,6 +1,6 @@
 package dev.testkit.gametest.hx;
 
-import dev.testkit.gametest.Mod;
+import dev.testkit.gametest.mod.Mod;
 
 import java.util.List;
 import java.util.Map;
