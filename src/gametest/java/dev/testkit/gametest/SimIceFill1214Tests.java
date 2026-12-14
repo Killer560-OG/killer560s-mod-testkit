@@ -117,16 +117,27 @@ public final class SimIceFill1214Tests {
                         BlockPos p = tiles.get(i);
                         if (p.getX() == here.getX() && p.getZ() == here.getZ() && Math.abs(p.getY() - here.getY()) <= 1) at = i;
                     }
+                    // Like a player following the line: the path tile after his own (off it, the first still ice).
                     BlockPos next = null;
-                    for (int j = at + 1; j < tiles.size() && next == null; j++) {
+                    if (at >= 0) {
+                        if (at + 1 >= tiles.size()) return;
+                        next = tiles.get(at + 1).below();
+                    }
+                    for (int j = 0; j < tiles.size() && next == null; j++) {
                         if (mc.level.getBlockState(tiles.get(j).below()).is(Blocks.ICE)) next = tiles.get(j).below();
                     }
                     if (next == null) return;
                     Vec3 d = Vec3.atCenterOf(next).add(0, 0.5, 0).subtract(mc.player.getEyePosition());
                     float want = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+                    float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
                     float now = mc.player.getYRot();
-                    mc.player.setYRot(now + net.minecraft.util.Mth.wrapDegrees(want - now));
-                    mc.player.setXRot((float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));
+                    float turn = net.minecraft.util.Mth.wrapDegrees(want - now);
+                    if (Math.abs(turn) > 0.5f || Math.abs(pitch - mc.player.getXRot()) > 0.5f) {
+                        // Crosshair onto the tile this tick, spam clicks from the next (the server has the look by then).
+                        mc.player.setYRot(now + turn);
+                        mc.player.setXRot(pitch);
+                        return;
+                    }
                     try {
                         Method m = Minecraft.class.getDeclaredMethod("startUseItem");
                         m.setAccessible(true);
