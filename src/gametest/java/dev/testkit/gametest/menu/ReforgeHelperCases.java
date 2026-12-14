@@ -16,7 +16,7 @@ import java.util.Map;
  * carrying the Sharp reforge, the panel left of the menu lists exactly the nine NEU sword reforges and Sharp's Legendary
  * stats; a Reforge press with nothing wanted reaches the server; a real mouse click on the Sharp row saves "Sharp" as
  * wanted (on disk too) and the next Reforge press never reaches the server (the block counter goes up); a second click on
- * the row takes it off again and the press goes through; wanting Spicy (not the item's) lets it through. An Epic Dungeon
+ * the row takes it off again and the press goes through (rows sit under category headings); wanting Spicy (not the item's) lets it through. An Epic Dungeon
  * Chestplate lists the nine armor reforges instead.
  */
 final class ReforgeHelperCases {
@@ -24,16 +24,18 @@ final class ReforgeHelperCases {
     private static final String CFG = "reforge.ReforgeHelperConfig";
     private static final String FEATURE = "reforge.ReforgeHelperFeature";
     private static final String TITLE = "Reforge Item";
-    private static final List<String> SWORD = List.of("Epic", "Fair", "Fast", "Gentle", "Heroic", "Legendary", "Odd",
-            "Sharp", "Spicy");
-    private static final List<String> ARMOR = List.of("Clean", "Fierce", "Heavy", "Light", "Mythic", "Pure", "Smart",
-            "Titanic", "Wise");
+    private static final List<String> SWORD = List.of("Epic", "Sharp", "Spicy", "Odd", "Fast", "Gentle", "Heroic",
+            "Fair", "Legendary");
+    private static final List<String> ARMOR = List.of("Fierce", "Titanic", "Heavy", "Clean", "Wise", "Smart", "Pure",
+            "Mythic", "Light");
 
     private ReforgeHelperCases() {
     }
 
     static void register(Session s) {
         MenuSuite.test(s, "2851-menu-reforge-helper", ReforgeHelperCases::helper);
+        MenuSuite.test(s, "2851-menu-reforge-noname", ReforgeHelperCases::noReforge);
+        MenuSuite.test(s, "2851-menu-reforge-tab", ReforgeHelperCases::tab);
     }
 
     private static JsonObject screen(String item, String name, String rarityLine) {
@@ -87,15 +89,64 @@ final class ReforgeHelperCases {
         return c.onClient(mc -> (String) Mod.call(Mod.cfg(CFG), "getWanted"));
     }
 
+    @SuppressWarnings("unchecked")
+    private static List<String> categories(Session c) {
+        return c.onClient(mc -> (List<String>) Mod.staticCall(FEATURE, "categoriesForTest"));
+    }
+
+    private static String hint(Session c) {
+        return c.onClient(mc -> (String) Mod.staticCall(FEATURE, "hintForTest"));
+    }
+
+    /** An item with no modifier: no label over its slot, whatever its name starts with. */
+    static void noReforge(Session c) throws Exception {
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "Enabled", true).set(CFG, "Wanted", "");
+            open(c, screen("minecraft:diamond_shovel[minecraft:custom_data={id:\"ASPECT_OF_THE_VOID\"}]",
+                    "§5Aspect of the Void", "§5§lEPIC SWORD"));
+            String label = c.onClient(mc -> (String) Mod.field(FEATURE, "slotText"));
+            CroesusUiCases.shot(c, "noreforge");
+            c.check(label.isEmpty(), "an unreforged Aspect of the Void is labeled '" + label + "'");
+            MenuKit.reset(c);
+        }
+    }
+
+    /** The tab has no wanted-list text box and no Block When Wanted switch, and keeps Wanted Color. */
+    static void tab(Session c) throws Exception {
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "Enabled", true);
+            String widgets = c.onClient(mc -> {
+                try {
+                    Object tab = Mod.cls("gui.tab.ReforgeHelperTab").getDeclaredConstructor().newInstance();
+                    Runnable none = () -> {
+                    };
+                    StringBuilder sb = new StringBuilder();
+                    for (Object w : (List<?>) Mod.call(tab, "buildWidgets", 0, 0, 320, none)) {
+                        var a = (net.minecraft.client.gui.components.AbstractWidget) w;
+                        sb.append(w instanceof net.minecraft.client.gui.components.EditBox ? "EditBox:" : "")
+                                .append(a.getMessage().getString()).append(';');
+                    }
+                    return sb.toString();
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            c.note("tab widgets " + widgets);
+            c.check(!widgets.contains("EditBox:") && !widgets.contains("Block When Wanted"), "tab still has " + widgets);
+            c.check(widgets.contains("Wanted Color"), "no Wanted Color in " + widgets);
+        }
+    }
+
     static void helper(Session c) throws Exception {
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
-            cfg.set(CFG, "Enabled", true).set(CFG, "BlockWanted", true).set(CFG, "Wanted", "");
+            cfg.set(CFG, "Enabled", true).set(CFG, "Wanted", "");
             open(c, screen("minecraft:diamond_sword[minecraft:custom_data={id:\"LIVID_DAGGER\",modifier:\"sharp\"}]",
                     "§6Sharp Livid Dagger", "§6§lLEGENDARY DUNGEON SWORD"));
-            String header = c.onClient(mc -> (String) Mod.staticCall(FEATURE, "headerForTest"));
             List<String> rows = rows(c);
-            c.note("header '" + header + "', rows " + rows);
-            c.check("Legendary Sword".equals(header), "header '" + header + "', want 'Legendary Sword'");
+            List<String> cats = categories(c);
+            c.note("hint '" + hint(c) + "', categories " + cats + ", rows " + rows);
+            c.check("Click a reforge to want it".equals(hint(c)), "hint '" + hint(c) + "'");
+            c.check(cats.equals(List.of("Damage", "Critical", "Attack Speed", "Mana", "All-Round")), "categories " + cats);
             c.check(rows.stream().map(r -> r.substring(0, r.indexOf('|'))).toList().equals(SWORD),
                     "the sword's rows are " + rows + ", want " + SWORD);
             c.check(rows.contains("Sharp|+20☣ +75☠"), "Sharp's Legendary stats are not +20 Crit Chance +75 Crit Damage: " + rows);
@@ -143,10 +194,10 @@ final class ReforgeHelperCases {
 
             open(c, screen("minecraft:diamond_chestplate[minecraft:custom_data={id:\"POWER_WITHER_CHESTPLATE\"}]",
                     "§5Necron's Chestplate", "§5§lEPIC DUNGEON CHESTPLATE"));
-            String h2 = c.onClient(mc -> (String) Mod.staticCall(FEATURE, "headerForTest"));
             List<String> armor = rows(c).stream().map(r -> r.substring(0, r.indexOf('|'))).toList();
-            c.note("chestplate: header '" + h2 + "', rows " + armor);
-            c.check("Epic Chestplate".equals(h2), "header '" + h2 + "', want 'Epic Chestplate'");
+            c.note("chestplate: categories " + categories(c) + ", rows " + armor);
+            c.check(categories(c).equals(List.of("Damage", "Health and Defense", "Mana", "All-Round")),
+                    "chestplate categories " + categories(c));
             c.check(armor.equals(ARMOR), "the chestplate's rows are " + armor + ", want " + ARMOR);
             MenuKit.reset(c);
         }
