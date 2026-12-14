@@ -192,6 +192,10 @@ final class Denick1213Cases {
                 Mod.staticCall(F, "resetForTest");
                 Mod.staticCall(BUDGET, "resetForTest");
                 Mod.setField(F, "sink", (Consumer<String>) line -> { });
+                // An earlier case (1209) leaves its fake account check installed: this case needs the real one.
+                Class<?> check = Mod.cls(F + "$Check");
+                Mod.setField(F, "check", java.lang.reflect.Proxy.newProxyInstance(check.getClassLoader(), new Class<?>[]{check},
+                        (p, m, a) -> Mod.staticCall("players.PlayerNames", "checkAccountAsync", a[0], a[1], a[2])));
                 Mod.set(CFG, "setEnabled", true);
             });
             join(500, 24, "R");
