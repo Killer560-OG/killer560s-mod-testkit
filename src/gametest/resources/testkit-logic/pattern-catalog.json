@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T04:04:27",
- "modSource": "lane-remind-menu-1213",
- "modGitSha": "9f1dee85f5548a1275e0f1f0ce6863d62a52ca29",
+ "generatedAt": "2026-12-14T04:14:17",
+ "modSource": "lane-livid-announce-late",
+ "modGitSha": "acfc99ef0452a89688d7981ad925189ab3a2aca6",
  "modSourceDirty": false,
  "count": 1044,
  "byKind": {
