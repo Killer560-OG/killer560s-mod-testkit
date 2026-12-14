@@ -330,9 +330,10 @@ final class HxEnderNode1128Cases {
     private static void seen(Session c) {
         boolean cheat = Mod.isCheat();
         BlockPos p = c.onClient(mc -> mc.player.blockPosition());
-        BlockPos n = p.offset(0, 2, -6), m = p.offset(8, 2, 1);
+        // both beyond 8 blocks: a node is not dropped for silent particles there
+        BlockPos n = p.offset(0, 2, -11), m = p.offset(10, 2, 1);
         int x = p.getX(), y = p.getY(), z = p.getZ();
-        for (BlockPos q : BlockPos.betweenClosed(x - 3, y, z - 6, x + 3, y + 5, z - 3)) {
+        for (BlockPos q : BlockPos.betweenClosed(x - 3, y, z - 11, x + 3, y + 5, z - 3)) {
             if (!air(c, q) || !air(c, m)) {
                 c.check(false, "the test spot " + q + " or " + m + " is not air here");
                 return;
@@ -405,7 +406,8 @@ final class HxEnderNode1128Cases {
     }
 
     private static int drawnParticles(Session c) {
-        return c.onClient(mc -> Integer.parseInt(mc.particleEngine.countParticles()));
+        // "SQ <drawn quads> T <emitters>"
+        return c.onClient(mc -> Integer.parseInt(mc.particleEngine.countParticles().split(" ")[1]));
     }
 
     /** How many particles the client's engine gained from one packet of 30 at the spot (old ones are left to die first). */
