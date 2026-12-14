@@ -52,6 +52,7 @@ final class QuickDrop1130Cases {
         MenuSuite.test(s, "1204-menu-quickdrop-notyet", QuickDrop1130Cases::notYet);
         MenuSuite.test(s, "1208-menu-quickdrop-restore", QuickDrop1130Cases::restored);
         MenuSuite.test(s, "1210-menu-quickdrop-chat", QuickDrop1130Cases::playerChat);
+        MenuSuite.test(s, "1214-menu-quickdrop-doubletap", QuickDrop1130Cases::doubleTap);
     }
 
     private static void fill(Session c, int listed) {
@@ -232,6 +233,51 @@ final class QuickDrop1130Cases {
             int before = throwsSince(c).size();
             openInventory(c);
             c.waitUntil("the diamond thrown again after a player's 'cannot drop' message", mc -> throwsSince(c).size() > before, 100);
+        } finally {
+            unlist(c, cfgObj);
+            MenuKit.reset(c);
+            InventoryCases.clearInv(c);
+        }
+    }
+
+    private static void serverSays(Session c, String line) {
+        c.ctx().runOnClient(mc -> net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.invoker()
+                .onReceiveGameMessage(net.minecraft.network.chat.Component.literal(line), false));
+    }
+
+    private static long slotThrows(Session c, int menuSlot) {
+        return throwsSince(c).stream().filter(e -> e.get("slot").getAsInt() == menuSlot).count();
+    }
+
+    /** His 12-14 log: the first throw meets "cannot drop items yet", the retry meets "double tap"; that stack stays, asked no more. */
+    static void doubleTap(Session c) throws Exception {
+        MenuKit.reset(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Quick Drop does not exist");
+            return;
+        }
+        Object cfgObj = c.onClient(mc -> Mod.cfg(CFG));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "QuickDropEnabled", true).set(CFG, "QuickDropDelayTenths", 0);
+            list(c, cfgObj);
+            fill(c, 2);
+            openInventory(c);
+            c.waitUntil("the first throw", mc -> slotThrows(c, 36) >= 1, 60);
+            serverSays(c, "You cannot drop items yet!");
+            c.hx().give(0, "minecraft:diamond");
+            c.waitUntil("the retry after the hold", mc -> slotThrows(c, 36) >= 2, 100);
+            serverSays(c, "You must double tap the drop button to drop this item!");
+            c.hx().give(0, "minecraft:diamond");
+            c.ctx().waitTicks(100);
+            c.check(slotThrows(c, 36) == 2, "a double-tap stack was thrown again: " + slotThrows(c, 36) + " throws of slot 0");
+            c.check(count(c, 0, 1) == 1, "the double-tap stack is gone");
+            c.check(count(c, 1, 2) == 0, "the other listed stack was not dropped");
+            c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
+            c.ctx().waitTicks(5);
+            openInventory(c);
+            c.ctx().waitTicks(40);
+            c.check(slotThrows(c, 36) == 2, "reopening threw the double-tap stack again (a second tap drops it)");
+            c.note("yet, then double tap: 2 throws of slot 0, left in place; the other listed stack dropped");
         } finally {
             unlist(c, cfgObj);
             MenuKit.reset(c);
