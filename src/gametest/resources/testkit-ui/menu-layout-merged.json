@@ -35,6 +35,7 @@
     "gui.tab.AutoArrowAlignTab": "Dungeons > Auto Arrow Align"
   },
   "newLeaves": {
+    "gui.tab.WardrobeKeybindsTab": "Items > Wardrobe Keybinds",
     "gui.tab.ProfitTrackerTab": "Misc > Profit Tracker",
     "gui.tab.RelicHelpersTab": "Dungeons > Relics",
     "gui.tab.RoomNameTab": "Dungeons > Current Room Name",
@@ -203,8 +204,8 @@
     {
       "owner": "(unscoped)",
       "key": "mod chat",
-      "text": "A private chat with other mod users: /kc <message> sends one line, /chat k makes your typed chat go there.",
-      "why": "modchat-party 76cf2846: /killer560 chat removed, /kc and /chat k"
+      "text": "A chat with every mod user: /kc <message> reaches all of them wherever they are, /kc msg <name> <message> messages one player.",
+      "why": "modchat-kc-1213: one channel for every mod user, /chat k removed; rewritten again: modchat-party 76cf2846"
     },
     {
       "owner": "Armor Recolor",
@@ -280,8 +281,8 @@
     {
       "owner": "Mod Chat",
       "key": "mod chat",
-      "text": "A private chat with other mod users: /kc <message> sends one line, /chat k makes your typed chat go there.",
-      "why": "modchat-party 76cf2846: /killer560 chat removed, /kc and /chat k"
+      "text": "A chat with every mod user: /kc <message> reaches all of them wherever they are, /kc msg <name> <message> messages one player.",
+      "why": "modchat-kc-1213: one channel for every mod user, /chat k removed; rewritten again: modchat-party 76cf2846"
     },
     {
       "owner": "(unscoped)",
