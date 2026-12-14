@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T02:40:49",
- "modSource": "lane-i4restart-1213",
- "modGitSha": "6c6ec8bdaa5b8180f4390739110fb40e231f46da",
+ "generatedAt": "2026-12-14T02:57:16",
+ "modSource": "lane-mapmini-1214",
+ "modGitSha": "b8a4ef8a747dd265405c28b122a956ac331b676c",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
