@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T02:50:54",
- "modSource": "lane-howlucky-indepth",
- "modGitSha": "c743559d73d74341b1668d59d11a95d6a3b4173b",
+ "generatedAt": "2026-12-14T03:07:54",
+ "modSource": "lane-packdisabler-tex-1213",
+ "modGitSha": "31af128414d6808da5a61b32e8973778ded538c6",
  "modSourceDirty": false,
  "count": 1043,
  "byKind": {
