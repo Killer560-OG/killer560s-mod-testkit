@@ -59,7 +59,7 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
     private static final String NAME = "1101-wp";
     private static final String[] CASES = {"1101-wp-pressure-levers", "1101-wp-mines-levers", "1101-wp-waterboard",
             "1101-wp-prison-crypt", "1101-wp-teleport-nocrypt", "1101-wp-item-walkaway", "1101-wp-flags",
-            "1102-diag-wp-roomchange", "1102-diag-wp-gold", "1113-wp-community", "1113-wp-community-fetch", "1118-wp-gold-essence", "1211-wp-own-routes"};
+            "1102-diag-wp-roomchange", "1102-diag-wp-gold", "1113-wp-community", "1113-wp-community-fetch", "1118-wp-gold-essence", "1211-wp-own-routes", "1213-wp-ether-default", "1213-wp-ether-odin-import"};
 
     private static final String BUILDER = "com.killer560.hub.roomsim.SimBuilder";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
@@ -123,6 +123,8 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
                         case "1113-wp-community" -> communityRoute(ctx);
                         case "1113-wp-community-fetch" -> communityFetch();
                         case "1211-wp-own-routes" -> ownRoutes(ctx);
+                        case "1213-wp-ether-default" -> etherDefault(ctx);
+                        case "1213-wp-ether-odin-import" -> etherImport(ctx);
                         case "1118-wp-gold-essence" -> goldEssence(ctx);
                         default -> throw new AssertionError("no such case " + c);
                     }
@@ -343,6 +345,227 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
                 ModUnderTest.staticCall(BUILDER, "setSingleRoomRotationForTest", new Class<?>[]{int.class}, new Object[]{0});
             });
         }
+    }
+
+    private static final String EW = "com.killer560.hub.etherwarp.";
+
+    /** Etherwarp Waypoints' Default set: the bundled waypoints of the room, on solid blocks in two rotations;
+     *  add/delete/clear refused; the player's own waypoints untouched and drawn again on Custom. */
+    private void etherDefault(ClientGameTestContext ctx) {
+        ModUnderTest.config(EW + "EtherwarpWaypointsConfig");
+        ctx.runOnClient(mc -> {
+            ewClear();
+            ewAdd("tk-ew", "Redstone Crypt", 3, 90, 3);
+            // A file from before the Set option, with waypoints of his own: starts on Custom.
+            try {
+                java.nio.file.Path file = ewConfigFile();
+                java.nio.file.Files.createDirectories(file.getParent());
+                java.nio.file.Files.writeString(file, "{\"highlightBlocks\":true}");
+            } catch (java.io.IOException e) {
+                throw new AssertionError(e);
+            }
+            ModUnderTest.staticCall(EW + "EtherwarpWaypointsConfig", "load");
+        });
+        Object cfg = ModUnderTest.config(EW + "EtherwarpWaypointsConfig");
+        String started = String.valueOf((Object) ctx.computeOnClient(mc -> ModUnderTest.call(cfg, "getSet", new Class<?>[0], new Object[0])));
+        check(started.equals("CUSTOM"), "a player with waypoints started on " + started);
+        ctx.runOnClient(mc -> ewSet(cfg, "DEFAULT"));
+        try {
+            String[] shapes = new String[2];
+            for (int i = 0; i < 2; i++) {
+                int rot = i * 90;
+                ctx.runOnClient(mc -> ModUnderTest.staticCall(BUILDER, "setSingleRoomRotationForTest",
+                        new Class<?>[]{int.class}, new Object[]{rot}));
+                build(ctx, "Redstone Crypt");
+                List<BlockPos> drawn = List.of();
+                for (int t = 0; t < 200 && drawn.size() != 8; t++) {
+                    ctx.waitTicks(2);
+                    drawn = ewDrawn(ctx);
+                    if (t == 10 && drawn.isEmpty()) {
+                        standNear(ctx, capW(ctx, 16, 69, 16));
+                    }
+                }
+                check(drawn.size() == 8, "rotation " + rot + ": Default draws " + drawn.size() + " blocks, the set has 8 here");
+                // The plain stone-like targets; the others are chests, levers and heads, which the sim places per run.
+                for (int at : new int[]{0, 3, 5, 6}) {
+                    BlockPos p = drawn.get(at);
+                    check(ctx.computeOnClient(mc -> !mc.level.getBlockState(p).isAir()),
+                            "rotation " + rot + ": default block " + p.toShortString() + " is air");
+                }
+                shapes[i] = (drawn.get(1).getX() - drawn.get(0).getX()) + "," + (drawn.get(1).getZ() - drawn.get(0).getZ());
+                say("rotation " + rot + ": default blocks " + drawn);
+            }
+            check(!shapes[0].equals(shapes[1]), "the default blocks did not turn with the room: " + shapes[0]);
+            command(ctx, "ew waypoint add nope");
+            command(ctx, "ew clear");
+            command(ctx, "ew undo");
+            command(ctx, "ew delete 1");
+            ctx.waitTicks(5);
+            check(ewDrawn(ctx).size() == 8, "the Default set changed: " + ewDrawn(ctx));
+            check(ctx.computeOnClient(mc -> ewAll().size()) == 1, "his own waypoints changed while on Default");
+            ctx.runOnClient(mc -> ewSet(cfg, "CUSTOM"));
+            ctx.waitTicks(10);
+            check(ewDrawn(ctx).size() == 1, "Custom draws " + ewDrawn(ctx) + ", want his 1 waypoint");
+            // A fresh config with no waypoints starts on Default.
+            ctx.runOnClient(mc -> {
+                ewClear();
+                try {
+                    java.nio.file.Files.delete(ewConfigFile());
+                } catch (java.io.IOException e) {
+                    throw new AssertionError(e);
+                }
+                ModUnderTest.staticCall(EW + "EtherwarpWaypointsConfig", "load");
+            });
+            Object fresh = ModUnderTest.config(EW + "EtherwarpWaypointsConfig");
+            String set = String.valueOf((Object) ctx.computeOnClient(mc -> ModUnderTest.call(fresh, "getSet", new Class<?>[0], new Object[0])));
+            check(set.equals("DEFAULT"), "a fresh config started on " + set);
+            check(!ctx.computeOnClient(mc -> (Boolean) ModUnderTest.call(fresh, "isHighlightBlocks", new Class<?>[0], new Object[0])),
+                    "a fresh config is not off");
+        } finally {
+            ewReset(ctx);
+        }
+    }
+
+    /** /ew import of a real Odin export (file, then export string): counts, positions, his own waypoint kept, a second
+     *  import adds nothing, undo takes it back. */
+    private void etherImport(ClientGameTestContext ctx) {
+        ModUnderTest.config(EW + "EtherwarpWaypointsConfig");
+        java.nio.file.Path file;
+        com.google.gson.JsonObject odin;
+        try (var in = SimWaypointRoomsTests.class.getResourceAsStream("/testkit-ew/odin-clay.json")) {
+            byte[] bytes = in.readAllBytes();
+            file = java.nio.file.Files.createTempFile("odin export ", ".json");
+            java.nio.file.Files.write(file, bytes);
+            odin = com.google.gson.JsonParser.parseString(new String(bytes, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
+        int total = odin.entrySet().stream().mapToInt(e -> e.getValue().getAsJsonArray().size()).sum();
+        int rooms = (int) odin.entrySet().stream().filter(e -> !e.getValue().getAsJsonArray().isEmpty()).count();
+        ctx.runOnClient(mc -> {
+            ewClear();
+            ewAdd("tk-ew", "Redstone Crypt", 3, 90, 3);
+        });
+        build(ctx, "Redstone Crypt");
+        try {
+            command(ctx, "ew import " + file);
+            ctx.waitTicks(5);
+            int now = ctx.computeOnClient(mc -> ewAll().size());
+            check(total == 851 && now == total + 1, "after importing " + total + " (in " + rooms + " rooms) he has " + now);
+            for (String room : new String[]{"Andesite", "Melon", "Criss Cross"}) {
+                String key = room.replace("Criss Cross", "Criss-Cross");
+                java.util.Set<String> want = new java.util.TreeSet<>();
+                for (var el : odin.getAsJsonArray(key)) {
+                    var o = el.getAsJsonObject();
+                    want.add(o.get("x").getAsInt() + " " + o.get("y").getAsInt() + " " + o.get("z").getAsInt());
+                }
+                java.util.Set<String> have = ctx.computeOnClient(mc -> ewRoom(room));
+                check(have.equals(want), room + ": saved " + have + ", the export has " + want);
+            }
+            check(ctx.computeOnClient(mc -> ewRoom("Redstone Crypt")).contains("3 90 3"), "his own waypoint is gone");
+            command(ctx, "ew import " + file);
+            ctx.waitTicks(5);
+            check(ctx.computeOnClient(mc -> ewAll().size()) == total + 1, "a second import added waypoints");
+            command(ctx, "ew undo");
+            ctx.waitTicks(5);
+            check(ctx.computeOnClient(mc -> ewAll().size()) == 1, "undo left " + ctx.computeOnClient(mc -> ewAll().size()));
+            String json = "{\"Nope Room\":[{\"x\":1.0,\"y\":70.0,\"z\":2.0,\"color\":\"#00FF00FF\",\"filled\":true,\"depth\":true}]}";
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            try (var gz = new java.util.zip.GZIPOutputStream(out)) {
+                gz.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            } catch (java.io.IOException e) {
+                throw new AssertionError(e);
+            }
+            String export = java.util.Base64.getEncoder().encodeToString(out.toByteArray());
+            String line = (String) ctx.computeOnClient(mc -> ModUnderTest.staticCall(EW + "EtherwarpFeature", "importOdin",
+                    new Class<?>[]{String.class}, new Object[]{export}));
+            say("export string import said: " + line);
+            check(line.contains("Imported 1 waypoints in 1 rooms") && line.contains("Unknown rooms: Nope Room"),
+                    "export string import said: " + line);
+        } finally {
+            ewReset(ctx);
+        }
+    }
+
+    private static List<?> ewAll() {
+        return (List<?>) ModUnderTest.staticCall(EW + "EtherwarpWaypointsStore", "all");
+    }
+
+    private static java.util.Set<String> ewRoom(String room) {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        for (Object w : ewAll()) {
+            try {
+                if (room.equals(w.getClass().getField("roomName").get(w))) {
+                    out.add(w.getClass().getField("relX").get(w) + " " + w.getClass().getField("relY").get(w) + " "
+                            + w.getClass().getField("relZ").get(w));
+                }
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        }
+        return out;
+    }
+
+    private static void ewClear() {
+        for (Object w : new ArrayList<>(ewAll())) {
+            ewStore("remove", String.class, ewId(w));
+        }
+        ewStore("save");
+    }
+
+    private static void ewAdd(String id, String room, int x, int y, int z) {
+        try {
+            Class<?> type = Class.forName(EW + "EtherwarpWaypoint");
+            ewStore("add", type, type.getConstructor(String.class, String.class, String.class, int.class, int.class,
+                    int.class, int.class).newInstance(id, "mine", room, x, y, z, 1));
+            ewStore("save");
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static java.nio.file.Path ewConfigFile() {
+        return (java.nio.file.Path) ModUnderTest.staticCall("com.killer560.hub.util.ModPaths", "config",
+                new Class<?>[]{String.class}, new Object[]{"killer560smod-etherwarp.json"});
+    }
+
+    private static void ewReset(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            ewClear();
+            ModUnderTest.set(ModUnderTest.config(EW + "EtherwarpWaypointsConfig"), "setHighlightBlocks", false);
+            ModUnderTest.staticCall(BUILDER, "setSingleRoomRotationForTest", new Class<?>[]{int.class}, new Object[]{0});
+        });
+    }
+
+    private static String ewId(Object waypoint) {
+        try {
+            return (String) waypoint.getClass().getField("id").get(waypoint);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static void ewStore(String method) {
+        ModUnderTest.staticCall(EW + "EtherwarpWaypointsStore", method);
+    }
+
+    private static void ewStore(String method, Class<?> type, Object arg) {
+        ModUnderTest.staticCall(EW + "EtherwarpWaypointsStore", method, new Class<?>[]{type}, new Object[]{arg});
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void ewSet(Object cfg, String name) {
+        try {
+            Class<?> type = Class.forName(EW + "EtherwarpWaypointsConfig$WaypointSet");
+            cfg.getClass().getMethod("setSet", type).invoke(cfg, Enum.valueOf((Class) type, name));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("no Default set on this jar: " + e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<BlockPos> ewDrawn(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (List<BlockPos>) ModUnderTest.staticCall(EW + "EtherwarpFeature", "drawnForTest"));
     }
 
     private static final String OWN = "com.killer560.hub.secretwaypoints.OwnRoutes";
