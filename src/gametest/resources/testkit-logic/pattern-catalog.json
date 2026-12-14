@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T04:41:04",
- "modSource": "lane-remove-image-preview",
- "modGitSha": "599892c12a8e87da2a68f69f68734ba723beff33",
+ "generatedAt": "2026-12-14T04:52:01",
+ "modSource": "lane-autoi4shake-1213",
+ "modGitSha": "ce3eb06dd76934bdacd8bff86b958e18a950a54c",
  "modSourceDirty": false,
  "count": 1040,
  "byKind": {
