@@ -104,8 +104,9 @@ public class UiSuite implements FabricClientGameTest {
             "399-ui-hud-editor-resize", "399-ui-hud-editor-snap",
             "399-ui-stat-bars-vitality-xp", "407-ui-stat-bars-layout", "401-ui-scoreboard-editor",
             "1104-ui-mining-pulled-jar", "1104-ui-mining-pulled-menu", "1104-ui-mining-pulled-tabs",
-            "1118-ui-sounddisabler-tab", "1118-ui-sounddisabler-screen", "1104-ui-mining-pulled-profit", "1104-ui-mining-chmap", "1105-ui-chmap-tab", "1104-ui-themematch-pixels", "1104-ui-themematch-audit", "1108-ui-lightcontrast", "1108-ui-salvage-highlight", "1113-ui-accadvisor", "1114-ui-accadv-drag", "1114-ui-accadv-mode", "1114-ui-accadv-copy", "1115-ui-bugcmd", "1124-ui-gardencopper", "1124-ui-gaps-rows", "1210-ui-dupclass-one-tab", "1211-ui-cardreset", "1211-ui-cardreset-menu", "1122-ui-bugreport-menu", "1122-ui-bugreport-parts", "1205-ui-bugreport-content", "1210-ui-bugreport-private", "1122-ui-bugreport-text", "1122-ui-bugreport-bg", "1118-ui-ttt-walkout-gone", "412-ui-no-new-tab", "413-ui-testing-variant",
-            "1126-ui-testjar-no-mining-foraging", "1213-ui-antimacro-held", "1213-ui-aura-delay-slider", "1126-ui-craftcost", "1126-ui-craftcost-real", "1126-ui-screenshot-edit", "1213-ui-screenshot-editor-cover", "1213-ui-screenshot-delete", "1211-ui-tradetotal", "1119-ui-chestvalue", "1125-ui-chestvalue-scroll", "1125-ui-chestvalue-minion", "1212-ui-valuehover", "1108-ui-itemquality", "1108-ui-chestclick", "1108-ui-icedmobs", "1213-ui-iced-over-esp", "1108-ui-roomname",
+            "1118-ui-sounddisabler-tab", "1118-ui-sounddisabler-screen", "1104-ui-mining-pulled-profit", "1104-ui-mining-chmap", "1105-ui-chmap-tab", "1104-ui-themematch-pixels", "1104-ui-themematch-audit", "1108-ui-lightcontrast", "1108-ui-salvage-highlight", "1113-ui-accadvisor", "1114-ui-accadv-drag", "1114-ui-accadv-mode", "1114-ui-accadv-copy", "1115-ui-bugcmd", "1124-ui-gardencopper", "1124-ui-gaps-rows", "1210-ui-dupclass-one-tab", "1211-ui-cardreset", "1211-ui-cardreset-menu", "1211-ui-cardreset-crash", "1122-ui-bugreport-menu", "1122-ui-bugreport-parts", "1205-ui-bugreport-content", "1210-ui-bugreport-private", "1122-ui-bugreport-text", "1122-ui-bugreport-bg", "1118-ui-ttt-walkout-gone", "412-ui-no-new-tab", "413-ui-testing-variant",
+            "1126-ui-testjar-no-mining-foraging", "1213-ui-antimacro-held", "1213-ui-aura-delay-slider", "1126-ui-craftcost", "1126-ui-craftcost-real", "1126-ui-screenshot-edit", "1211-ui-tradetotal", "1119-ui-chestvalue", "1125-ui-chestvalue-scroll", "1125-ui-chestvalue-minion", "1212-ui-valuehover", "1213-ui-tooltipstyle", "1108-ui-itemquality", "1108-ui-chestclick", "1108-ui-icedmobs", "1213-ui-iced-over-esp", "1108-ui-roomname",
+            "1213-ui-screenshot-editor-cover", "1213-ui-screenshot-delete",
             "425-ui-bazaar-icons", "427-ui-pack-disabler-models",
             "428-ui-pack-disabler-pack-push", "430-ui-pack-disabler-screens",
             "431-ui-pack-disabler-user-pack", "432-ui-pack-disabler-bazaar", "1105-ui-goblin-egg-look", "1105-ui-boss-chooser",
@@ -620,6 +621,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "399-ui-stat-bars-vitality-xp", HudEditorCases::vitalityXp);
                     UiCase.run(ctx, "407-ui-stat-bars-layout", StatBarsLayoutCases::run);
                     UiCase.run(ctx, "395-ui-map-heads", MapHeadCases::run);
+                    UiCase.run(ctx, "1213-ui-map-own-head", MapOwnHeadCases::run);
                     UiCase.run(ctx, "401-ui-scoreboard-editor", ScoreboardEditorCases::run);
                     // 411-ui-mining-shelved retired: mining was pulled onto main (mod chport-1104, 2026-11-04).
                     UiCase.run20(ctx, "1104-ui-mining-pulled-jar", MiningPulledCases::jar);
@@ -889,6 +891,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1125-ui-chestvalue-scroll", ChestValue1119Cases::scroll);
                     UiCase.run(ctx, "1125-ui-chestvalue-minion", ChestValue1119Cases::minion);
                     UiCase.run(ctx, "1212-ui-valuehover", ValueHover1212Cases::hover);
+                    UiCase.run(ctx, "1213-ui-tooltipstyle", TooltipStyle1213Cases::missing);
                     UiCase.run(ctx, "1117-accbag-owned-missing", AccBag1117Cases::ownedMissing);
                     UiCase.run(ctx, "1115-ui-bugcmd", BugCmd1115Cases::bugCmd);
                     UiCase.run(ctx, "1124-ui-gardencopper", GardenCopper1124Cases::copper);
@@ -1029,6 +1032,8 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "974-ui-chroma-turbo-crops", ChromaWaveCases::turboCrops);
                     UiCase.run(ctx, "1204-ui-enchant-hyperion-lore", ChromaWaveCases::hyperionLore);
                     UiCase.run(ctx, "1213-ui-enchant-chat-show", ChatShowEnch1213Cases::chatShow);
+                    UiCase.run(ctx, "1214-ui-chat-show-price", ChatShowEnch1213Cases::chatPrice);
+                    UiCase.run(ctx, "1214-ui-chat-show-scroll", ChatShowEnch1213Cases::chatScroll);
                     // ---- screen sweep, part C (975-976) ----
                     UiCase.run(ctx, "975-ui-screen-sweep-c-themes", ScreenThemeCases::sweep);
                     UiCase.run(ctx, "976-ui-screen-own-theme", ScreenThemeCases::ownTheme);

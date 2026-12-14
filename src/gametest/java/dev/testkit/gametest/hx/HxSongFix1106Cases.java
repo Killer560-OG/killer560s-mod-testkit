@@ -55,7 +55,6 @@ final class HxSongFix1106Cases {
     /** The lobby room, Mod Chat at its default (on, Party mode) with no party. */
     private static Settings lobby(Session c) {
         return HxSpotifyDocCases.noData(new Settings(c)).with("modchat.ModChatConfig", "Enabled", true)
-                .with("modchat.ModChatConfig", "RoomMode", Mod.enumValue("relay.RelayRoom$Mode", "PARTY"))
                 .with("namechanger.NameChangerConfig", "RandomizeOthers", false).with(TAGC, "CustomF5Colors", false)
                 .custom(() -> {
                     Mod.setField("relay.HypixelLocation", "lastLevel", net.minecraft.client.Minecraft.getInstance().level);

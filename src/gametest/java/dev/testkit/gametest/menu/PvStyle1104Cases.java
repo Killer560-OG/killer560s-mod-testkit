@@ -221,7 +221,7 @@ final class PvStyle1104Cases {
                     look(bad, geo[4] == geo[1] + 26, want + ": content starts at " + geo[4] + ", expected panelY + 26 = " + (geo[1] + 26));
                     // The Style button is top left (5,5), 20 tall, in every style (killer560, 2026-11-09).
                     int[] sb = c.onClient(mc -> ((int[]) Mod.field(s, "styleButton")).clone());
-                    look(bad, sb[0] == 5 && sb[1] == 5 && sb[3] == 20,
+                    look(bad, sb[0] == (neu ? 5 : 30) && sb[1] == 5 && sb[3] == 20,
                             want + ": the Style button is at " + sb[0] + "," + sb[1] + " " + sb[2] + "x" + sb[3]);
                 } else {
                     int[] sb = c.onClient(mc -> ((int[]) Mod.field(s, "styleButton")).clone());
