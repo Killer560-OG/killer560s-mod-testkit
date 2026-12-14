@@ -426,7 +426,8 @@ final class HxEnderNode1128Cases {
      */
     private static void hideParticles(Session c) {
         BlockPos p = c.onClient(mc -> mc.player.blockPosition());
-        BlockPos a = p.offset(3, 2, 0), b = p.offset(-3, 2, 2), plain = p.offset(0, 2, 4);
+        // the nodes are beyond 8 blocks: not dropped for silence while old particles die out
+        BlockPos a = p.offset(10, 2, 0), b = p.offset(-10, 2, 2), plain = p.offset(0, 2, 4);
         for (BlockPos q : new BlockPos[]{a, b, plain}) {
             if (!air(c, q)) {
                 c.check(false, "the test spot " + q + " is not air here");
@@ -450,6 +451,7 @@ final class HxEnderNode1128Cases {
             set(c, "hideParticles", true);
             c.ctx().waitTicks(2);
             for (String kind : new String[]{"portal", "witch"}) {
+                c.check(has(nodes(c), a), "the node went before the " + kind + " burst");
                 dropped = num(c, "hiddenParticles");
                 int drawn = burst(c, kind, x, y, z);
                 c.note(kind + " on the node with the switch on: drawn " + drawn + " of 30");
