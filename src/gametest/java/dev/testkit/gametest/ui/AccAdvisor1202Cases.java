@@ -5,6 +5,8 @@ import com.google.gson.JsonParser;
 import dev.testkit.compat.McCompat;
 import dev.testkit.compat.McKeys;
 import dev.testkit.gametest.mod.Mod;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
@@ -26,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Accessory Advisor rework (accadvisor-1202, killer560 2026-12-02: "It should only be in the actual accessory bag", "It's
@@ -321,6 +324,31 @@ final class AccAdvisor1202Cases {
         return c.onClient(mc -> (List<String>) Mod.staticCall(ADV, "rowNamesForTest"));
     }
 
+    /** Whether a tooltip is waiting to be drawn when the container's own render pass ends. */
+    private static boolean tooltipPending(UiCase c) {
+        AtomicBoolean seen = new AtomicBoolean();
+        c.onClient(mc -> {
+            try {
+                var pending = GuiGraphicsExtractor.class.getDeclaredField("deferredTooltip");
+                pending.setAccessible(true);
+                ScreenEvents.AfterExtract probe = (s, g, mx, my, delta) -> {
+                    try {
+                        seen.compareAndSet(false, pending.get(g) != null);
+                    } catch (IllegalAccessException e) {
+                        throw new IllegalStateException(e);
+                    }
+                };
+                Mod.cls("gui.BelowTooltip").getMethod("register", Screen.class, ScreenEvents.AfterExtract.class)
+                        .invoke(null, McCompat.screen(mc), probe);
+                return null;
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        c.ticks(5);
+        return seen.get();
+    }
+
     private static void moveToRow(UiCase c, int row) {
         int[] at = c.onClient(mc -> (int[]) Mod.staticCall(ADV, "rowCenterForTest", row));
         Screen s = c.onClient(mc -> McCompat.screen(mc));
@@ -389,6 +417,7 @@ final class AccAdvisor1202Cases {
                     FontsMainMenuSuite.shot(c, "soulbound-gui" + scale);
                 }
                 moveToRow(c, 0);
+                c.check(tooltipPending(c), "the hover draws no tooltip");
                 FontsMainMenuSuite.shot(c, "soulbound-hover");
                 c.ctx().getInput().pressMouse(McKeys.mouse(0));
                 c.ticks(3);
@@ -418,11 +447,15 @@ final class AccAdvisor1202Cases {
 
                 Mod.staticCall(CFG, "load");
                 c.check((Boolean) Mod.get(CFG, "isSoulbound"), "Soulbound did not survive a reload");
+                Mod.set(CFG, "setMode", Mod.enumValue(CFG + "$Mode", "CHEAPEST_PER_MP"));
+                c.ticks(3);
                 click(c, 4, 0);
                 c.check(!(Boolean) Mod.get(CFG, "isSoulbound") && panel(c).contains("Soulflow Battery"), "off again: " + panel(c));
             } finally {
-                if (R.field(Mod.cls(CFG), "soulbound") != null) {
+                try {
                     Mod.set(CFG, "setSoulbound", false);
+                } catch (RuntimeException | AssertionError ignored) {
+                    // A jar without the switch: keep the case's own failure.
                 }
                 c.onClient(mc -> {
                     McCompat.setScreen(mc, null);
