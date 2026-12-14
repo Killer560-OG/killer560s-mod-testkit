@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
 import dev.testkit.gametest.LogTap;
+import dev.testkit.gametest.hx.HxKit;
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
 
@@ -48,6 +49,97 @@ final class SimonSaysCases {
         s.test("1123-boss-ss-teammate-done-no-broke", c -> broke(c, true));
         // A real break (lit lantern, then blank with no completed line) is still announced.
         s.test("1123-boss-ss-real-break-announced", c -> broke(c, false));
+        // 1213: after the 4th click of a 4-round device the camera never goes back to the first button, though the
+        // "completed a device!" line is still on its way; the second case lands a use in every tick of that window.
+        if (Mod.isCheat()) {
+            s.test("1213-ss-done-look", c -> doneLook(c, false, 14));
+            s.test("1213-same-ss-done-use", c -> doneLook(c, true, 15));
+        }
+    }
+
+    static void doneLook(Session c, boolean use, int seed) throws Exception {
+        boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
+        HxKit.Settings on = new HxKit.Settings(c)
+                .custom(() -> Mod.staticCall("util.SkyblockGate", "setEnabled", false),
+                        () -> Mod.staticCall("util.SkyblockGate", "setEnabled", gateWas))
+                .with(CONFIG, "SolverEnabled", true).with(CONFIG, "AutoRestartEnabled", false)
+                .with(CONFIG, "AutoStartEnabled", false).with(CONFIG, "TriggerBotEnabled", false)
+                .with(CONFIG, "AutoSimonSaysEnabled", true).with(CONFIG, "AutoSolveEnabled", false)
+                .with(CONFIG, "AutoSolveRotate", true).with(CONFIG, "AutoSolveStim", true);
+        try (on) {
+            c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
+            c.waitUntil("DungeonState F7", mc -> "F7".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
+            c.onClient(mc -> {
+                Mod.set(CONFIG, "setEnabled", false);
+                Mod.staticCall(LAYOUTS, "resetSeen");
+                return null;
+            });
+            c.hx().call("boss.ss.build", "rounds", 4, "line", false, "seed", seed);
+            tpToDevice(c);
+            c.waitUntil("the client to have the device", mc ->
+                    mc.level.getBlockState(new BlockPos(111, 120, 92)).is(net.minecraft.world.level.block.Blocks.OBSIDIAN)
+                            && mc.level.getBlockState(START).is(net.minecraft.world.level.block.Blocks.STONE_BUTTON), 200);
+            c.ctx().waitTicks(5);
+            c.onClient(mc -> {
+                Mod.set(CONFIG, "setEnabled", true);
+                return null;
+            });
+            c.waitUntil("Simon Says at the device", mc -> (Boolean) Mod.field(FEATURE, "wasActive"), 200);
+            // Idle look only runs after Goldor's line.
+            c.hx().chat("[BOSS] Goldor: Who dares trespass into my domain?");
+            c.waitUntil("the mod to see Goldor's line", mc -> (Boolean) Mod.field(FEATURE, "goldorLineSeenThisPhase"), 60);
+            if (use) {
+                c.server().command("item replace entity @a weapon.mainhand with minecraft:stick");
+            }
+            long since = c.hx().head();
+            click(c, START);
+            c.waitUntil("the device to start (Hx)", mc -> !"IDLE".equals(state(c).get("phase").getAsString()), 60);
+            c.onClient(mc -> {
+                Mod.set(CONFIG, "setAutoSolveEnabled", true);
+                return null;
+            });
+            c.waitUntil("the mod to book the 4th round's last click",
+                    mc -> (Boolean) Mod.field(FEATURE, "roundVerdictPending"), 1600);
+            float[] from = c.onClient(mc -> new float[] {mc.player.getYRot(), mc.player.getXRot()});
+            double moved = 0;
+            for (int t = 0; t < 80; t++) {
+                if (t == 30) {
+                    c.hx().chat("p3wr completed a device! (3/7) (5.66s | 5.66s)");
+                }
+                if (use) {
+                    c.ctx().runOnClient(mc -> mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND));
+                }
+                c.ctx().waitTick();
+                float[] now = c.onClient(mc -> new float[] {mc.player.getYRot(), mc.player.getXRot()});
+                moved = Math.max(moved, Math.max(Math.abs(now[0] - from[0]), Math.abs(now[1] - from[1])));
+            }
+            int uses = c.hx().events(since, "use_block").size();
+            int items = c.hx().events(since, "use_item").size();
+            String record = "look moved " + String.format("%.3f", moved) + " deg in the 80 ticks after the 4th click, "
+                    + "server use_block " + uses + " (1 by the test), use_item " + items + ", completed "
+                    + c.events("ss.completed").size() + ", breaks " + c.events("ss.broke").size();
+            c.note(record);
+            System.out.println("[1213-ss] " + record);
+            c.check(!c.events("ss.completed").isEmpty(), "the device did not complete");
+            c.check(c.events("ss.broke").isEmpty(), "the device broke: " + c.events("ss.broke"));
+            c.check(uses == 11, uses + " use_block packets, expected exactly 11 (10 presses + the start press)");
+            c.check(!use || items >= 60, "only " + items + " use_item packets landed in the window");
+            c.check(moved < 0.05, "the camera moved " + moved + " degrees after the device was finished");
+            c.check(!(Boolean) c.onClient(mc -> Mod.field(FEATURE, "roundVerdictPending")), "verdict still pending");
+        } finally {
+            c.onClient(mc -> {
+                Mod.set(CONFIG, "setEnabled", false);
+                return null;
+            });
+            if (use) {
+                // A held item stops a later case's sneak-click from pressing its button.
+                c.server().command("item replace entity @a weapon.mainhand with minecraft:air");
+            }
+            c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", 0f, "pitch", 0f);
+            c.ctx().waitTicks(5);
+            c.hx().call("boss.ss.clear");
+            c.hx().sidebarClear();
+        }
     }
 
     /** Lights one lantern (the mod arms its break check), optionally sends a teammate's completed line, blanks the grid and counts "Device broke." chat. */

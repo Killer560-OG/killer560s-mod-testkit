@@ -287,7 +287,7 @@ final class CycleButtonCases {
         c.ctx().getInput().setCursorPos(s.wx(), s.wy());
         c.ticks(1);
         c.ctx().getInput().pressMouse(dev.testkit.compat.McKeys.mouse(button));
-        c.ticks(1);
+        c.ticks(2); // one tick can read the label before the click is handled
         return c.onClient(mc -> {
             if (McCompat.screen(mc) != d.screen) {
                 return "<the menu closed or another screen opened>";
