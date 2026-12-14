@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T03:37:43",
- "modSource": "lane-etherwarp-default-1213",
- "modGitSha": "5a59197075d9d344c60e81494f31161ff331bc1f",
+ "generatedAt": "2026-12-14T04:00:17",
+ "modSource": "lane-remove-image-preview",
+ "modGitSha": "6eadb269c47bdd5dcd564fa915966ef381cdaf8f",
  "modSourceDirty": false,
- "count": 1043,
+ "count": 1039,
  "byKind": {
   "dynamic": 12,
   "element": 63,
-  "field": 922,
+  "field": 918,
   "local": 46
  },
  "unresolved": 175,
