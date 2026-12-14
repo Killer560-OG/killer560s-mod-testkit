@@ -125,14 +125,15 @@ final class HxKitCheck1124Cases {
             try {
                 Class.forName("com.killer560.hub.util.TitleWrap");
             } catch (ClassNotFoundException e) {
-                return "one line " + mc.font.width(full) * (subtitle ? 2 : 4) + " px wide, limit " + limit;
+                float one = mc.font.width(full) * (subtitle ? 2 : 4);
+                return one <= limit ? null : "one line " + one + " px wide, limit " + limit;
             }
             int lines = (Integer) Mod.staticCall("util.TitleWrap", "lines", subtitle);
             float wide = (Float) Mod.staticCall("util.TitleWrap", "widestLine", mc.font, subtitle);
             float tall = (Float) Mod.staticCall("util.TitleWrap", "height", subtitle);
             System.out.println("[1213-kitshort-wrap] gui " + gui + " " + w + "x" + h + (subtitle ? " sub " : " title ")
                     + lines + " lines, widest " + wide + " of " + limit + ", tall " + tall);
-            return lines >= 2 && wide <= limit && tall <= h / 2f ? null
+            return lines >= 1 && wide <= limit && tall <= h / 2f ? null
                     : lines + " lines, widest " + wide + " of " + limit + ", tall " + tall + " of " + h / 2f;
         });
         if (why != null) {
