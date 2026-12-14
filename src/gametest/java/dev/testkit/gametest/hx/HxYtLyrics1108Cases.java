@@ -20,6 +20,7 @@ final class HxYtLyrics1108Cases {
 
     static void register(Session s) {
         s.test("2874-hx-yt-lyrics-names-1108", HxYtLyrics1108Cases::names);
+        s.test("1213-hx-lyrics-apos-entity", HxYtLyrics1108Cases::entities);
     }
 
     private static void names(Session c) throws Exception {
@@ -84,5 +85,55 @@ final class HxYtLyrics1108Cases {
                 return null;
             });
         }
+    }
+
+    /** lyrics-apos-entity: every source of song text decodes HTML entities, and word times stay aligned. */
+    private static void entities(Session c) throws Exception {
+        c.check(c.onClient(mc -> Mod.has(E)), "this jar has no LyricsEngine");
+        String bad = c.onClient(mc -> {
+            StringBuilder b = new StringBuilder();
+            // lrclib: the listing's names and its synced lines (one word-timed)
+            Mod.setField(E, "testLrclib", (Function<String, String>) u -> "[{\"trackName\":\"Rock &amp; Roll\","
+                    + "\"artistName\":\"A&#39;s\",\"duration\":100,\"syncedLyrics\":\""
+                    + "[00:01.00]<00:01.00>They <00:01.50>sendin&apos; <00:02.00>&amp;apos;em &#x27;&quot;&lt;&gt;\"}]");
+            try {
+                Object eng = Mod.cls(E).getDeclaredConstructor().newInstance();
+                Object found = Mod.call(eng, "fetchLyrics", "http://x", "A's", "Rock & Roll");
+                Object cand = ((List<?>) Mod.call(found, "candidates")).get(0);
+                expect(b, "lrclib artist", "A's", Mod.call(cand, "artist"));
+                expect(b, "lrclib title", "Rock & Roll", Mod.call(cand, "title"));
+                Object line = ((List<?>) Mod.call(cand, "lines")).get(0);
+                expect(b, "lrclib line", "They sendin' 'em '\"<>", Mod.call(line, "text"));
+                Object parsed = Mod.call(line, "parsed");
+                expect(b, "lrclib words", "[They, sendin', 'em, '\"<>]", Mod.call(parsed, "words"));
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            } finally {
+                Mod.setField(E, "testLrclib", null);
+            }
+            // Kugou KRC
+            Object k = ((List<?>) Mod.staticCall("spotify.KugouLyrics", "parse",
+                    "[1000,2000]<0,500,0>They <500,500,0>sendin&apos; <1000,500,0>all <1500,200,0>&#39;em")).get(0);
+            expect(b, "kugou line", "They sendin' all 'em", Mod.call(k, "text"));
+            expect(b, "kugou words", "[They, sendin', all, 'em]", Mod.call(Mod.call(k, "parsed"), "words"));
+            expect(b, "kugou word starts", 4, ((double[]) Mod.call(Mod.call(k, "parsed"), "wordStarts")).length);
+            // Spotify's window title, Windows' media session, a shared song tag
+            Object np = Mod.staticCall("spotify.NowPlaying", "track", "A&amp;apos;s", "Don&#x27;t&nbsp;Stop");
+            expect(b, "window artist", "A's", Mod.call(np, "artist"));
+            expect(b, "window title", "Don't Stop", Mod.call(np, "title"));
+            Object tl = Mod.staticCall("spotify.SpotifyMediaSession", "parse",
+                    "S\tA&apos;s\tDon&#39;t\t4\t0\t1000\t0\t0", 0L);
+            expect(b, "media artist", "A's", Mod.call(tl, "artist"));
+            expect(b, "media title", "Don't", Mod.call(tl, "title"));
+            expect(b, "song tag", "Don't Stop & Go", Mod.staticCall("spotify.RemoteSongs", "clean",
+                    "Don&apos;t Stop &amp; Go", 80));
+            expect(b, "section sign kept as text", "&#167;c", Mod.staticCall("spotify.RemoteSongs", "clean", "&#167;c", 80));
+            return b.toString();
+        });
+        c.check(bad.isEmpty(), "entities not decoded: " + bad);
+    }
+
+    private static void expect(StringBuilder b, String what, Object want, Object got) {
+        if (!String.valueOf(want).equals(String.valueOf(got))) b.append('[').append(what).append(": ").append(got).append("] ");
     }
 }

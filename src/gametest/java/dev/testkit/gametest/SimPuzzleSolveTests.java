@@ -3386,7 +3386,8 @@ public final class SimPuzzleSolveTests {
             } else if (finishedLine == null) {
                 bad.add("the auto never said it finished walking out");
             }
-            if (end == null || end[1] < roofY - 0.6 || doorDistance() > 4.0) {
+            // He lets go once out of the room; at sim sprint speed he coasts on 2.5-4.1 blocks past the doorway.
+            if (end == null || end[1] < roofY - 0.6 || doorDistance() > 5.0) {
                 bad.add(String.format("did not end at the doorway (%.1f from it, feet y %s)", doorDistance(),
                         end == null ? "?" : String.format("%.2f", end[1])));
             }

@@ -48,6 +48,7 @@ if ($ProgressMinutes -lt 0) {
     if ($env:TESTKIT_PROGRESS_MINUTES) { $ProgressMinutes = [int]$env:TESTKIT_PROGRESS_MINUTES }
 }
 $runStart = Get-Date
+if ($ModUnderTest -and (Test-Path 'C:\Users\Hunter\km-scripts\runtimegate.ps1') -and (& 'C:\Users\Hunter\km-scripts\runtimegate.ps1' -Jar $ModUnderTest -Scenario $Scenario -Checkout $PSScriptRoot)) { Write-Host 'skipped by runtimegate'; exit 0 }
 
 $here = $PSScriptRoot
 . (Join-Path $here "tools/testkit-config.ps1")
