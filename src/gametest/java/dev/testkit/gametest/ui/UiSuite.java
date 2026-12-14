@@ -1029,6 +1029,8 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "974-ui-chroma-turbo-crops", ChromaWaveCases::turboCrops);
                     UiCase.run(ctx, "1204-ui-enchant-hyperion-lore", ChromaWaveCases::hyperionLore);
                     UiCase.run(ctx, "1213-ui-enchant-chat-show", ChatShowEnch1213Cases::chatShow);
+                    UiCase.run(ctx, "1214-ui-chat-show-price", ChatShowEnch1213Cases::chatPrice);
+                    UiCase.run(ctx, "1214-ui-chat-show-scroll", ChatShowEnch1213Cases::chatScroll);
                     // ---- screen sweep, part C (975-976) ----
                     UiCase.run(ctx, "975-ui-screen-sweep-c-themes", ScreenThemeCases::sweep);
                     UiCase.run(ctx, "976-ui-screen-own-theme", ScreenThemeCases::ownTheme);
