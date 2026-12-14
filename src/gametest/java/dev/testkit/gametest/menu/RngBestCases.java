@@ -40,6 +40,7 @@ final class RngBestCases {
         MenuSuite.test(s, "1118-menu-rng-highlight-best", RngBestCases::best);
         MenuSuite.test(s, "1130-menu-rng-best-allpages", RngBestCases::allPages);
         MenuSuite.test(s, "1213-menu-rng-best-pointer", RngBestCases::pointer);
+        MenuSuite.test(s, "1213-menu-rng-overview-nohighlight", RngBestCases::overview);
     }
 
     private static JsonObject menu(String title) {
@@ -309,7 +310,7 @@ final class RngBestCases {
 
     /**
      * rngmeter-best-pulse: the best is on another page, or a reward Hypixel no longer lists is still logged; the arrow that
-     * leads on pulses, the best's own slot and ranking row are marked on its page, and a list of floors marks the floor.
+     * leads on pulses, and the best's own slot and ranking row are marked on its page.
      */
     private static void pointer(Session c) throws Exception {
         String group = "Catacombs (Pointer) RNG Meter";
@@ -349,13 +350,57 @@ final class RngBestCases {
             c.check(rows.stream().anyMatch(r -> r.contains("»") && r.contains("Critical VII")), "the ranking marks the best's row: " + rows);
             boolean[] again = shown(c, page(p1, one), p1, "p1-again");
             c.check(again[53] && count(again) == 1, "best on page 2: Next Page pulses, " + which(again));
+        } finally {
+            clock(c, -1L);
+            prices(c, 0L, false);
+            MenuKit.reset(c);
+        }
+    }
+
+    /**
+     * rngmeter-wrong-highlight: the menus that list meters ("RNG Meter", "Catacombs RNG Meters") never highlight, even
+     * with a logged, priced best for a meter they list.
+     */
+    private static void overview(Session c) throws Exception {
+        String floor = "Catacombs (F7) RNG Meter";
+        String nucleus = "Crystal Nucleus RNG Meter";
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "Enabled", true).set(CFG, "HighlightBest", true);
+            c.hx().sidebar("\u00a7e\u00a7lSKYBLOCK", "\u00a7710/31/26 \u00a78m12AB", "", " \u00a77\u23e3 \u00a7bHub", "", "\u00a7ewww.hypixel.net");
+            prices(c, 9_000_000L, true);
+            clock(c, 750L);
+            c.ctx().runOnClient(mc -> {
+                Mod.staticCall("rngmeter.RngItemLog", "merge", floor, Map.of("Cleave VI", 2_000L));
+                Mod.staticCall("rngmeter.RngItemLog", "merge", nucleus, Map.of("Critical VII", 10_000L));
+            });
+            Map<Integer, JsonObject> top = new LinkedHashMap<>();
+            top.put(11, icon("minecraft:player_head", "Experimentation Table RNG Meter"));
+            top.put(12, icon("minecraft:player_head", "Slayer RNG Meters"));
+            top.put(13, icon("minecraft:player_head", "Catacombs RNG Meters"));
+            top.put(14, icon("minecraft:paper", nucleus));
+            top.put(15, icon("minecraft:player_head", "Frozen Corpses RNG Meter"));
+            top.put(31, icon("minecraft:barrier", "Close"));
+            top.put(32, icon("minecraft:emerald", "Pity Tracker"));
+            MenuKit.reset(c);
+            MenuKit.show(c, FlipCroesusCases.menu("RNG Meter", 4, top, Map.of()));
+            MenuKit.awaitScreen(c, "RNG Meter", 100);
+            c.ctx().waitTicks(40);
+            boolean[] a = marked(c, BazaarReskinCases.shot(c, "overview-top"));
+            c.check(count(a) == 0, "the RNG Meter menu highlights nothing, " + which(a));
 
             Map<Integer, JsonObject> floors = new LinkedHashMap<>();
             floors.put(4, icon("minecraft:player_head", "Catacombs RNG Meters"));
-            floors.put(24, icon("minecraft:player_head", "Catacombs (Other) RNG Meter"));
-            floors.put(25, icon("minecraft:wither_skeleton_skull", group));
-            boolean[] list = shown(c, page("Catacombs RNG Meters", floors), "Catacombs RNG Meters", "floors");
-            c.check(list[25] && count(list) == 1, "the floor list marks the floor with the best, " + which(list));
+            floors.put(19, icon("minecraft:player_head", "Catacombs (F1) RNG Meter"));
+            floors.put(25, icon("minecraft:wither_skeleton_skull", floor));
+            boolean[] b = shown(c, page("Catacombs RNG Meters", floors), "Catacombs RNG Meters", "overview-floors");
+            c.check(count(b) == 0, "the Catacombs RNG Meters menu highlights nothing, " + which(b));
+
+            // The same best inside its own drop list is still marked.
+            Map<Integer, JsonObject> drops = new LinkedHashMap<>();
+            drops.put(4, icon("minecraft:player_head", floor));
+            drops.put(10, FlipCroesusCases.item("minecraft:enchanted_book", "\u00a79Cleave VI", "\u00a77Dungeon Score: \u00a7d0\u00a75/\u00a7d2,000"));
+            boolean[] d = shown(c, page(floor, drops), floor, "overview-drops");
+            c.check(d[10] && count(d) == 1, "the drop list still marks its best, " + which(d));
         } finally {
             clock(c, -1L);
             prices(c, 0L, false);
