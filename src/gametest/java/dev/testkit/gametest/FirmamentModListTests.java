@@ -179,10 +179,6 @@ public class FirmamentModListTests implements FabricClientGameTest {
                             throw new AssertionError("[" + name + "] expected the mod and its library jars, got " + own);
                         }
                         if (!real) {
-                            boolean armed = ctx.computeOnClient(m -> (Boolean) Mod.staticCall(GUARD, "armForTest"));
-                            if (!armed) {
-                                throw new AssertionError("[" + name + "] the backstop is not woven or a container lacks " + HIDE);
-                            }
                             ctx.runOnClient(m -> m.getConnection().send(new ServerboundCustomPayloadPacket(new StandIn(firmamentsList()))));
                         }
                         List<List<String>> lists = List.of();
@@ -202,8 +198,12 @@ public class FirmamentModListTests implements FabricClientGameTest {
                         if (!leaked.isEmpty()) {
                             throw new AssertionError("[" + name + "] the mod list names the mod: " + leaked);
                         }
+                        // the tag alone kept the mod out: a real Firmament's list passed the armed backstop untouched
+                        if (!real && !ctx.computeOnClient(m -> (Boolean) Mod.staticCall(GUARD, "armForTest"))) {
+                            throw new AssertionError("[" + name + "] the backstop is not woven or a container lacks " + HIDE);
+                        }
                         int[] stats = ctx.computeOnClient(m -> (int[]) Mod.staticCall(GUARD, "stats"));
-                        if (stats[0] < 1 || stats[1] != 0) {
+                        if (real && stats[0] < 1 || stats[1] != 0) {
                             throw new AssertionError("[" + name + "] the guard saw " + stats[0] + " list(s) and dropped "
                                     + stats[1] + "; expected the tag alone to keep the mod out");
                         }
@@ -211,7 +211,7 @@ public class FirmamentModListTests implements FabricClientGameTest {
                         ctx.runOnClient(m -> m.getConnection().send(new ServerboundCustomPayloadPacket(namingList(real))));
                         ctx.waitTicks(20);
                         int[] after = ctx.computeOnClient(m -> (int[]) Mod.staticCall(GUARD, "stats"));
-                        if (sentLists().size() != 1 || after[1] != 1) {
+                        if (sentLists().size() != 1 || after[0] != stats[0] + 1 || after[1] != 1) {
                             throw new AssertionError("[" + name + "] a list naming the mod reached the wire (" + sentLists().size()
                                     + " lists sent, " + after[1] + " dropped)");
                         }
