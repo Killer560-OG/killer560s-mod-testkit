@@ -117,8 +117,6 @@ final class MenuLayoutCases {
             "gui.tab.CustomPartyFinderTab",
             // Chat History (mod menu-hud-1018, killer560 2026-10-18): its own Chat tab, unlimited history.
             "gui.tab.ChatHistoryTab",
-            // Image Preview (mod imagepreview-1027, killer560 2026-10-27): pictures from chat links, its own Chat tab.
-            "gui.tab.ImagePreviewTab",
             // Streamer Mode (mod 23ef23da, 2026-10-19): its own Home tab, cheat build only.
             "gui.tab.StreamerModeTab",
             // Tabs added 2026-10-18/19, found by the menu run of 2026-10-22 (mod integrate-1021):
@@ -175,13 +173,13 @@ final class MenuLayoutCases {
     /** Sub-tabs renamed by this change: old scope -> new scope. */
     static final Map<String, String> RENAMED = Map.of("Crosshair", "Custom Crosshair",
             // Merged into Chat Keybinds (mod chat-keybinds-merge, killer560 2026-10-08): its rows are now built there.
-            "Command Shortcuts", "Chat Keybinds",
+            "Command Shortcuts", "Custom Commands",
             // Croesus / Chest Profit is "Croesus" since mod hud-key-2 (2026-10-12); its Auto rows are in Auto Croesus.
             "Croesus / Chest Profit", "Croesus",
             // One cheat card since mod apmenu-1121 (killer560 2026-11-21): Auto Clear's rows are on Dungeons Autopilot.
             "Auto Clear", "Dungeons Autopilot");
     /** Tabs merged into another since the fixture: old leaf class -> the class that now holds its rows. */
-    static final Map<String, String> MERGED = Map.of("gui.tab.CommandShortcutsTab", "gui.tab.CommandKeybindsTab",
+    static final Map<String, String> MERGED = Map.of("gui.tab.CommandShortcutsTab", "gui.tab.CustomCommandsTab",
             // The Secrets HUD is a section of the one Secret tab (mod doc-auto-1101, killer560 2026-11-01); 511 lists it
             // in goneLeaves, 412 (whose New fixture had it) finds its rows there.
             "gui.tab.DungeonInfoTab", "gui.tab.SecretTab",
