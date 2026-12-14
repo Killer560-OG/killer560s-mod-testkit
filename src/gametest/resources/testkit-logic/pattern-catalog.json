@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T11:55:42",
- "modSource": "ljr-delcmp",
- "modGitSha": "a93af5de8b3b4a6630ac0708a50cc16e971470c8",
+ "generatedAt": "2026-12-14T12:17:03",
+ "modSource": "lane-delete-item-compare",
+ "modGitSha": "ee3f5d0ac89b178023c5289a118962cc23078976",
  "modSourceDirty": false,
  "count": 1044,
  "byKind": {
