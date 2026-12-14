@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T12:21:21",
- "modSource": "lane-blazebottom-1214",
- "modGitSha": "63eb0c808e6dd8c9056a4ad9fc13034b343e11b1",
+ "generatedAt": "2026-12-14T12:51:37",
+ "modSource": "lane-delete-item-compare",
+ "modGitSha": "de8b4ac167560ea500baaa9b080ab086cbb83053",
  "modSourceDirty": false,
  "count": 1044,
  "byKind": {
