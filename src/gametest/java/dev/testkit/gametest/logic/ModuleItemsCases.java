@@ -74,9 +74,9 @@ final class ModuleItemsCases {
             boolean in = has(r);
             present += in ? 1 : 0;
             c.eq("Modules.installed(" + r[0] + ") agrees with its class", in, Mod.staticCall("modules.Modules", "installed", r[0]));
-            boolean card = in && (cheat || !r[0].equals("autoanvil"));
+            boolean card = in && (cheat || !(r[0].equals("autoanvil") || r[0].equals("autoreclaim")));
             c.eq("the " + r[2] + " card is in Items iff " + r[0] + " is in the jar", card, items.contains(r[2]));
-            c.eq(r[0] + " hover text comes with the module", in,
+            c.eq(r[0] + " hover text comes with the module", r[0].equals("autoreclaim") ? card : in,
                     Mod.staticCall("gui.SettingTooltips", "describeScoped", r[2], "Items", r[3]) != null);
         }
         if (Mod.has("slottext.SlotTextModule")) {

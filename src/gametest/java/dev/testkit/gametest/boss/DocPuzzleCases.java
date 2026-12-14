@@ -75,6 +75,8 @@ final class DocPuzzleCases {
         s.test("1101-pz-tpmaze", DocPuzzleCases::teleportMaze);
         s.test("1101-ss-skip-relight", DocPuzzleCases::ssRelight);
         s.test("1101-ss-skip-second", DocPuzzleCases::ssSecond);
+        s.test("1213-ss-skip-old-first", DocPuzzleCases::ssOldFirst);
+        s.test("1213-ss-stray-stale-dark", DocPuzzleCases::ssStrayStaleDark);
         s.test("1101-ss-override-rescan", DocPuzzleCases::ssOverrideRescan);
     }
 
@@ -744,21 +746,23 @@ final class DocPuzzleCases {
             Object[] wrongTile = warp(c, skip);
             c.server().command("setblock -620 " + y + " " + z + " minecraft:stone");
             c.waitUntil("stone under him", mc -> mc.level.getBlockState(new BlockPos(-620, y, z)).is(Blocks.STONE), 60);
-            Object[] offIce = warp(c, skip);
+            Object[] offIceAhead = warp(c, skip);
+            Object[] offIce = warp(c, next);
             c.server().command("setblock -620 " + y + " " + z + " minecraft:ice");
             c.waitUntil("ice under him again", mc -> mc.level.getBlockState(new BlockPos(-620, y, z)).is(Blocks.ICE), 60);
             c.ctx().runOnClient(mc -> Mod.set(ICE_CFG, "setEtherwarpProtection", false));
             Object[] off = warp(c, next);
             ClickGuardCases.sneak(c, false);
             String report = "unregistered tile -> next: " + str(unreg) + "; packed -> next: " + str(good)
-                    + "; packed -> two ahead: " + str(wrongTile) + "; stone -> anywhere: " + str(offIce)
+                    + "; packed -> two ahead: " + str(wrongTile) + "; stone -> two ahead: " + str(offIceAhead) + "; stone -> next: " + str(offIce)
                     + "; protection off, unregistered: " + str(off);
             c.note(report);
             System.out.println("[1101-pz-icefill] " + report);
             c.check((Integer) unreg[0] == 0 && (Integer) unreg[2] == 1, "a warp off an unregistered tile was sent");
             c.check((Integer) good[0] >= 1 && (Integer) good[2] == 0, "the warp to the next spot from packed ice was dropped");
             c.check((Integer) wrongTile[0] == 0 && (Integer) wrongTile[2] == 1, "a warp to the wrong tile was sent");
-            c.check((Integer) offIce[0] >= 1 && (Integer) offIce[2] == 0, "a warp from off the ice was dropped");
+            c.check((Integer) offIce[0] >= 1 && (Integer) offIce[2] == 0, "the warp from off the ice onto the next spot was dropped");
+            c.check((Integer) offIceAhead[0] == 0 && (Integer) offIceAhead[2] == 1, "a warp from off the ice past the next spot was sent");
             c.check((Integer) off[0] >= 1 && (Integer) off[2] == 0, "with protection off a warp was dropped");
         } finally {
             ClickGuardCases.sneak(c, false);
@@ -855,9 +859,9 @@ final class DocPuzzleCases {
     }
 
     /**
-     * 1208-pz-icefill-route. Etherwarp Protection on a 5x2 slab, the drawn path along z -620: his own route onto the touching
-     * tile beside him is sent, a tile already used and a tile that cuts him off from the exit are dropped, no chat line is
-     * written, and five clicks in one client task send ONE warp (the rest are judged from where the first puts him).
+     * 1208-pz-icefill-route. Etherwarp Protection on a 5x2 slab, the drawn path along z -620: the touching tile beside him
+     * (off the line), the tile two ahead and a tile already used are dropped, no chat line is written, and five clicks onto
+     * the next spot in one client task send ONE warp (the rest are judged from where the first puts him).
      */
     static void iceFillRoute(Session c) throws Exception {
         List<AutoCloseable> undo = new ArrayList<>();
@@ -897,16 +901,12 @@ final class DocPuzzleCases {
             BlockPos beside = new BlockPos(-620, y, z + 1);
             BlockPos next = new BlockPos(-619, y, z);
 
-            Object[] own = warp(c, beside);
-            c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", -90f, "pitch", 30f);
-            c.waitUntil("back on the packed tile", mc -> mc.player.position().distanceToSqr(-619.5, 151.0, -619.5) < 0.1, 60);
+            Object[] side = warp(c, beside);
+            Object[] ahead = warp(c, new BlockPos(-618, y, z));
             c.server().command("setblock -619 " + y + " " + z + " minecraft:packed_ice");
             c.waitUntil("the used tile on the client", mc -> mc.level.getBlockState(next).is(Blocks.PACKED_ICE), 60);
             String w1 = where(c);
             Object[] used = warp(c, next);
-            c.server().command("setblock -619 " + y + " " + (z + 1) + " minecraft:stone");
-            c.waitUntil("the wall on the client", mc -> mc.level.getBlockState(new BlockPos(-619, y, z + 1)).is(Blocks.STONE), 60);
-            Object[] cutOff = warp(c, beside);
             c.server().command("setblock -619 " + y + " " + z + " minecraft:ice");
             c.server().command("setblock -619 " + y + " " + (z + 1) + " minecraft:ice");
             c.waitUntil("the tiles restored", mc -> mc.level.getBlockState(next).is(Blocks.ICE)
@@ -918,13 +918,13 @@ final class DocPuzzleCases {
             String w2 = where(c);
             ClickGuardCases.sneak(c, false);
             long lines = ClickGuardCases.chatLines(mark, "Etherwarp blocked");
-            String report = "touching tile beside him: " + str(own) + "; used tile: " + str(used) + "; cut off: " + str(cutOff)
+            String report = "touching tile beside him: " + str(side) + "; two ahead: " + str(ahead) + "; used tile: " + str(used)
                     + "; at used " + w1 + "; at burst " + w2 + "; five clicks in one task: " + burst[0] + " sent, " + burst[2] + " blocked (" + burst[1] + "); chat lines " + lines;
             c.note(report);
             System.out.println("[1208-pz-icefill-route] " + report);
-            c.check((Integer) own[0] >= 1 && (Integer) own[2] == 0, "his own route onto the touching tile was dropped");
+            c.check((Integer) side[0] == 0 && (Integer) side[2] == 1, "a warp onto the touching tile off the line was sent");
+            c.check((Integer) ahead[0] == 0 && (Integer) ahead[2] == 1, "a warp two ahead was sent");
             c.check((Integer) used[0] == 0 && (Integer) used[2] == 1, "a warp onto a used tile was sent");
-            c.check((Integer) cutOff[0] == 0 && (Integer) cutOff[2] == 1, "a warp that cuts him off from the exit was sent");
             c.check((Integer) burst[0] >= 1 && (Integer) burst[0] <= 3 && (Integer) burst[2] == 4, "five clicks in one task did not send exactly one warp");
             c.check(lines == 0, "a blocked warp wrote a chat line");
         } finally {
@@ -1193,6 +1193,134 @@ final class DocPuzzleCases {
         } finally {
             ssTearDown(c, undo);
         }
+    }
+
+    /**
+     * A skip attempt, then lights A (the old pattern's first), B, A: the new pattern holds the old first light as its second
+     * step, so nothing replays after it and it stays a step (B, A). Dropping it lost the round (the sim run of 12-13).
+     */
+    static void ssOldFirst(Session c) throws Exception {
+        List<AutoCloseable> undo = new ArrayList<>();
+        try {
+            ssSetUp(c, undo);
+            c.ctx().runOnClient(mc -> {
+                ((List<?>) Mod.field(SS, "clickInOrder")).clear();
+                Mod.setField(SS, "clickNeeded", 0);
+                Mod.setField(SS, "firstPhase", true);
+                Mod.setField(SS, "autoStartClickedThisPhase", true);
+                Mod.setField(SS, "skipDropped", false);
+                Mod.setField(SS, "totalClicksThisAttempt", 0);
+            });
+            light(c, A);
+            light(c, B);
+            light(c, A);
+            c.ctx().waitTicks(14);
+            List<BlockPos> after = order(c);
+            c.note("after A, B, A: " + after);
+            c.check(after.equals(List.of(B, A)), "the sequence should be B, A, got " + after);
+        } finally {
+            ssTearDown(c, undo);
+        }
+    }
+
+    /**
+     * After a wrong press the device may show a stray round 1 (lantern S) and cut it off with the round 2 show 4-8 ticks
+     * later: one batch takes the buttons away, lights round 2's first lantern and puts S out (his sim run of 12-13 01:00:26,
+     * S out after the reset edge). S went dark after the reset, so it was recorded as step 1 and pressed: broken again.
+     * Second half: a show whose first lantern lights one tick before its grid batch (a split packet) keeps that lantern.
+     */
+    static void ssStrayStaleDark(Session c) throws Exception {
+        List<AutoCloseable> undo = new ArrayList<>();
+        BlockPos s = new BlockPos(111, 122, 95), p0 = new BlockPos(111, 121, 95), p1 = new BlockPos(111, 121, 92);
+        List<BlockPos> cells = new ArrayList<>();
+        for (int y = 120; y <= 123; y++) {
+            for (int z = 92; z <= 95; z++) {
+                cells.add(new BlockPos(111, y, z));
+                cells.add(new BlockPos(110, y, z));
+            }
+        }
+        java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> before = new java.util.LinkedHashMap<>();
+        try {
+            ssSetUp(c, undo);
+            c.ctx().runOnClient(mc -> cells.forEach(p -> before.put(p, mc.level.getBlockState(p))));
+            int skipped0 = staleSkipped(c);
+            // The state after an override press: one click counted, round 1's corrections off.
+            c.ctx().runOnClient(mc -> {
+                ((List<?>) Mod.field(SS, "clickInOrder")).clear();
+                Mod.setField(SS, "clickNeeded", 0);
+                Mod.setField(SS, "firstPhase", false);
+                Mod.setField(SS, "autoStartClickedThisPhase", false);
+                Mod.setField(SS, "skipDropped", false);
+                Mod.setField(SS, "totalClicksThisAttempt", 1);
+            });
+            List<BlockPos> stray = show(c, s, p0, p1, 6);
+            // A show whose first lantern came one tick before its grid batch: nothing stale, it stays step 1.
+            BlockPos a = A, d = C;
+            List<BlockPos> split = show(c, null, a, d, 1);
+            int skipped = staleSkipped(c) - skipped0;
+            c.note("stray " + s.toShortString() + " cut off by the round 2 show: " + stray + "; split first lantern: " + split
+                    + "; stale lanterns skipped " + skipped);
+            c.check(stray.equals(List.of(p0, p1)), "round 2 should read " + List.of(p0, p1) + ", got " + stray);
+            c.check(split.equals(List.of(a, d)), "a split first lantern should stay step 1: got " + split);
+            c.check(skipped == 1, "the stale lantern was skipped " + skipped + " times, expected once");
+        } finally {
+            c.ctx().runOnClient(mc -> before.forEach((p, st) -> mc.level.setServerVerifiedBlockState(p, st, 19)));
+            ssTearDown(c, undo);
+        }
+    }
+
+    /** 0 on a jar without the counter, so the recorded steps are what fails there. */
+    private static int staleSkipped(Session c) {
+        return c.onClient(mc -> {
+            try {
+                return (Integer) Mod.field(SS, "staleDarkSkipped");
+            } catch (Throwable absent) {
+                return 0;
+            }
+        });
+    }
+
+    /**
+     * The grid up; {@code early} (or with none, {@code first}) lit {@code litAhead} ticks before one batch that takes every
+     * button away, in which, with early set, {@code first} lights after the grid is gone and early goes dark last. Then
+     * first dark, second lit and dark. Client side only, in the order a section update applies them.
+     */
+    private static List<BlockPos> show(Session c, BlockPos early, BlockPos first, BlockPos second, int litAhead) {
+        List<BlockPos> buttons = new ArrayList<>();
+        for (int y = 120; y <= 123; y++) {
+            for (int z = 92; z <= 95; z++) {
+                buttons.add(new BlockPos(110, y, z));
+            }
+        }
+        setClient(c, buttons, Blocks.STONE_BUTTON);
+        c.ctx().waitTicks(2);
+        BlockPos ahead = early != null ? early : first;
+        setClient(c, List.of(ahead), Blocks.SEA_LANTERN);
+        c.ctx().waitTicks(litAhead);
+        c.ctx().runOnClient(mc -> {
+            var air = Blocks.AIR.defaultBlockState();
+            for (int i = 0; i < buttons.size(); i++) {
+                mc.level.setServerVerifiedBlockState(buttons.get(i), air, 19);
+                if (i == 9 && early != null) {
+                    mc.level.setServerVerifiedBlockState(first, Blocks.SEA_LANTERN.defaultBlockState(), 19);
+                }
+            }
+            if (early != null) {
+                mc.level.setServerVerifiedBlockState(early, Blocks.OBSIDIAN.defaultBlockState(), 19);
+            }
+        });
+        c.ctx().waitTicks(4);
+        setClient(c, List.of(first), Blocks.OBSIDIAN);
+        c.ctx().waitTicks(2);
+        setClient(c, List.of(second), Blocks.SEA_LANTERN);
+        c.ctx().waitTicks(2);
+        setClient(c, List.of(second), Blocks.OBSIDIAN);
+        c.ctx().waitTicks(4);
+        return order(c);
+    }
+
+    private static void setClient(Session c, List<BlockPos> at, net.minecraft.world.level.block.Block block) {
+        c.ctx().runOnClient(mc -> at.forEach(p -> mc.level.setServerVerifiedBlockState(p, block.defaultBlockState(), 19)));
     }
 
     /** A skip attempt and lights A, B: Prevent Misclicks lets the second light through until the first click lands. */

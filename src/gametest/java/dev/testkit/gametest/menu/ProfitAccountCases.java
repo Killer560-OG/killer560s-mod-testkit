@@ -150,6 +150,13 @@ final class ProfitAccountCases {
         return w.getMessage().getString().replaceAll("§.", "");
     }
 
+    /** The experiments record in the shared store (the sandbox one in a test client). */
+    private static Path experimentsFile(Session c) throws Exception {
+        Object kind = Mod.field("shared.RecordCatalog", "EXPERIMENTS");
+        return c.onClient(mc -> (Path) Mod.staticCall("shared.SharedRecords", "pathOf", kind));
+    }
+
+
     // ---- 1640 ------------------------------------------------------------------------------------------------------
 
     static void twoAccounts(Session c) throws Exception {
@@ -178,7 +185,8 @@ final class ProfitAccountCases {
                 }
                 return out;
             });
-            Path file = c.onClient(mc -> (Path) Mod.field(PROFIT, "DATA_PATH"));
+            Path file = experimentsFile(c);
+            runOn(c, mc -> Mod.staticCall("shared.SharedWriter", "drain", 10_000L));
             String json = Files.readString(file, StandardCharsets.UTF_8);
             boolean fileA = json.contains(hex(A_ID));
             boolean fileB = json.contains(hex(B_ID));
@@ -385,7 +393,7 @@ final class ProfitAccountCases {
 
     static void migration(Session c) throws Exception {
         Path cpath = c.onClient(mc -> TrackerCases.croesusPath());
-        Path epath = c.onClient(mc -> (Path) Mod.field(PROFIT, "DATA_PATH"));
+        Path epath = experimentsFile(c);
         Saved clog = Saved.of(cpath);
         Saved elog = Saved.of(epath);
         Saved cfgFile = savedConfig(c);
@@ -442,6 +450,7 @@ final class ProfitAccountCases {
             runOn(c, mc -> account(B_NAME, B_ID));
             long expOther = c.onClient(mc -> shownSessions());
             runOn(c, mc -> account(null, null));
+            runOn(c, mc -> Mod.staticCall("shared.SharedWriter", "drain", 10_000L));
             String written = Files.readString(epath, StandardCharsets.UTF_8);
             c.note("Experiments old pot: this account " + expMine + " sessions, another account " + expOther
                     + "; file now names the account: " + written.contains(myId));

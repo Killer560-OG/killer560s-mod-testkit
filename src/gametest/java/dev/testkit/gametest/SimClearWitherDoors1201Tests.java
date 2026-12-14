@@ -26,6 +26,12 @@ import java.util.List;
  *   <li>1201-sim-clearwitherdoors-off: with the switch off X's 12 blocks read COAL again on the client and the count is 0;</li>
  *   <li>1201-sim-clearwitherdoors-entrance: back on, the green room gate's 12 blocks read GLASS on the client (infested bricks
  *       on the server), and when the gate drops they end as AIR.</li>
+ *   <li>1201-sim-clearwitherdoors-fall-packet (doorfall-1213): Hypixel's opening animation, a falling block of COAL spawned in X's
+ *       column by its spawn packet, reads GLASS;</li>
+ *   <li>1201-sim-clearwitherdoors-fall: D opening in the sim drops its blocks as falling blocks riding bats, sinking, every one
+ *       GLASS on every tick of the fall.</li>
+ *   <li>1201-sim-clearwitherdoors-particles: with Hide Door Break Particles on (glass off, then on) no terrain particle comes
+ *       from a door block's destroy effect or dig effect while another block's still do; off, the door's come back.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -38,6 +44,9 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
     private static final String R_ENTRANCE = NAME + "-entrance";
     private static final String R_CLICK = NAME + "-click";
     private static final String R_RESEND = NAME + "-click-resend";
+    private static final String R_FALL = NAME + "-fall";
+    private static final String R_FALL_PACKET = NAME + "-fall-packet";
+    private static final String R_PARTICLES = NAME + "-particles";
     private static final String CWD = "com.killer560.hub.doorhelpers.ClearWitherDoors";
     private static final String SIM_DOORS = "com.killer560.hub.roomsim.SimDoors";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
@@ -53,7 +62,7 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
-        List<String> rows = List.of(R_WITHER, R_COLLISION, R_OPEN, R_OFF, R_ENTRANCE, R_CLICK, R_RESEND);
+        List<String> rows = List.of(R_WITHER, R_COLLISION, R_OPEN, R_OFF, R_ENTRANCE, R_CLICK, R_RESEND, R_FALL, R_FALL_PACKET, R_PARTICLES);
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             rows.forEach(Scenario::skip); // a legit jar: one SKIP row for each selected row
             return;
@@ -207,9 +216,57 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         row(R_RESEND, bad[0] == 0 && bad[1] == 0 && glassAfterResend == 36,
                 "36 blocks x left+right: coal seen after a block update " + bad[0] + ", after the ack " + bad[1] + ", glass left " + glassAfterResend + "/36");
 
+        // Hypixel's animation as it arrives: a falling block of the door's coal spawned in X's column by its packet.
+        BlockPos fx = x.get(0);
+        String fallPacket = ctx.computeOnClient(mc -> {
+            int id = 2_000_000_001;
+            mc.getConnection().handleAddEntity(new net.minecraft.network.protocol.game.ClientboundAddEntityPacket(id, java.util.UUID.randomUUID(),
+                    fx.getX() + 0.5, fx.getY() - 0.66, fx.getZ() + 0.5, 0f, 0f, net.minecraft.world.entity.EntityTypes.FALLING_BLOCK,
+                    net.minecraft.world.level.block.Block.getId(Blocks.COAL_BLOCK.defaultBlockState()), net.minecraft.world.phys.Vec3.ZERO, 0d));
+            String st = mc.level.getEntity(id) instanceof net.minecraft.world.entity.item.FallingBlockEntity f ? f.getBlockState().toString() : "no entity";
+            mc.level.removeEntity(id, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            return st;
+        });
+        row(R_FALL_PACKET, fallPacket.contains("glass"), "falling coal spawned in X's column reads " + fallPacket);
+
         // D opens on the server: barrier, then air. The client must end on air, with X left alone.
         boolean opened = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_DOORS, "openForTest",
                 new Class<?>[]{Minecraft.class, BlockPos.class}, new Object[]{mc, d.get(0)}));
+        // The fall: every falling block in D's column reads glass on every tick, rides a bat and sinks.
+        int[] fall = {0, 0, 0, 0}; // most seen at once, ticks a non-glass one was seen, riding a bat, ticks seen
+        double[] topY = {Double.NaN, Double.NaN};
+        for (int i = 0; i < 30; i++) {
+            ctx.runOnClient(mc -> {
+                int n = 0;
+                double minY = Double.MAX_VALUE;
+                boolean notGlass = false;
+                for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+                    if (e instanceof net.minecraft.world.entity.item.FallingBlockEntity f
+                            && Math.abs(f.getX() - (dBase.getX() + 0.5)) < 2.6 && Math.abs(f.getZ() - (dBase.getZ() + 0.5)) < 2.6) {
+                        n++;
+                        minY = Math.min(minY, f.getY());
+                        notGlass |= !f.getBlockState().is(Blocks.GLASS);
+                        if (f.getVehicle() instanceof net.minecraft.world.entity.ambient.Bat) {
+                            fall[2]++;
+                        }
+                    }
+                }
+                if (n > 0) {
+                    fall[3]++;
+                    if (Double.isNaN(topY[0])) {
+                        topY[0] = minY;
+                    }
+                    topY[1] = minY;
+                }
+                fall[0] = Math.max(fall[0], n);
+                fall[1] += notGlass ? 1 : 0;
+            });
+            ctx.waitTicks(1);
+        }
+        double sank = Double.isNaN(topY[0]) ? 0 : topY[0] - topY[1];
+        row(R_FALL, fall[0] >= 12 && fall[1] == 0 && fall[2] > 0 && sank >= 2.5,
+                "falling blocks at once " + fall[0] + " (want >= 12), ticks a non-glass one showed " + fall[1] + ", bat rides seen " + fall[2]
+                        + ", ticks seen " + fall[3] + ", sank " + String.format("%.2f", sank));
         openSides(ctx, d);
         boolean dAir = true;
         try {
@@ -239,6 +296,8 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         int swappedOff = swapped(ctx);
         row(R_OFF, back && xCoal == 36 && dAirOff == 36 && swappedOff == 0,
                 "X coal " + xCoal + "/36, D still air " + dAirOff + "/36, swapped " + swappedOff);
+
+        particles(ctx, x);
 
         // The green room gate.
         BlockPos gate = ctx.computeOnClient(mc -> (BlockPos) ModUnderTest.staticCall(SIM_BUILDER, "entranceDoor"));
@@ -289,6 +348,87 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         row(R_ENTRANCE, gGlass && gGlassN == 36 && gServer && gAir && gAirN == 36 && gGlassLeft == 0,
                 "gate cell " + gIdx + ": glass " + gGlassN + "/36, server still infested bricks " + gServer + ", after the drop air "
                         + gAirN + "/36, glass left " + gGlassLeft);
+    }
+
+    /** Hide Door Break Particles. Starts and ends with both switches off and X's coal standing. */
+    private void particles(ClientGameTestContext ctx, List<BlockPos> x) {
+        BlockPos door = x.get(5);
+        // A stone block of our own, off the door column (the scanner reads the column top as the door roof).
+        BlockPos other = door.offset(3, 8, 3);
+        serverSet(ctx, List.of(other), Blocks.STONE);
+        ctx.waitFor(mc -> mc.level.getBlockState(other).is(Blocks.STONE), 200);
+        ctx.waitTicks(20);
+        int[] off = made(ctx, door, other);
+        setParticles(ctx, true); // glass off: the particle switch alone must find the doors
+        ctx.waitTicks(30);
+        int[] alone = made(ctx, door, other);
+        setSwitch(ctx, true);
+        ctx.waitTicks(30);
+        int glass = ctx.computeOnClient(mc -> count(mc, x, Blocks.GLASS));
+        int[] both = made(ctx, door, other);
+        setSwitch(ctx, false); // the particle switch keeps the scan running: the coal must still come back
+        ctx.waitTicks(30);
+        int coal = ctx.computeOnClient(mc -> count(mc, x, Blocks.COAL_BLOCK));
+        setParticles(ctx, false);
+        ctx.waitTicks(20);
+        int[] again = made(ctx, door, other);
+        boolean ok = off[0] > 0 && off[1] > 0 && off[2] > 0 && off[3] > 0
+                && alone[0] == 0 && alone[1] == 0 && alone[2] > 0 && alone[3] > 0
+                && glass == 36 && both[0] == 0 && both[1] == 0 && both[2] > 0 && both[3] > 0
+                && coal == 36 && again[0] > 0 && again[1] > 0;
+        row(R_PARTICLES, ok, "particles [door burst, door specks, other burst, other specks] off " + java.util.Arrays.toString(off)
+                + ", on with glass off " + java.util.Arrays.toString(alone) + ", on with glass " + java.util.Arrays.toString(both)
+                + " (glass " + glass + "/36, coal back " + coal + "/36), off again " + java.util.Arrays.toString(again));
+    }
+
+    private static int[] made(ClientGameTestContext ctx, BlockPos door, BlockPos other) {
+        return ctx.computeOnClient(mc -> new int[]{burst(mc, door), specks(mc, door), burst(mc, other), specks(mc, other)});
+    }
+
+    private static int burst(Minecraft mc, BlockPos pos) {
+        int before = queued(mc);
+        mc.level.addDestroyBlockEffect(pos, mc.level.getBlockState(pos));
+        return queued(mc) - before;
+    }
+
+    /** One tick's dig specks: 26.3 addBreakingBlockEffects(pos, face, sound), 26.2 addBreakingBlockEffect(pos, face). */
+    private static int specks(Minecraft mc, BlockPos pos) {
+        int before = queued(mc);
+        for (java.lang.reflect.Method m : mc.level.getClass().getMethods()) {
+            if (m.getName().equals("addBreakingBlockEffects") || m.getName().equals("addBreakingBlockEffect")) {
+                try {
+                    Object[] args = m.getParameterCount() == 3 ? new Object[]{pos, net.minecraft.core.Direction.UP, false}
+                            : new Object[]{pos, net.minecraft.core.Direction.UP};
+                    m.invoke(mc.level, args);
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+                return queued(mc) - before;
+            }
+        }
+        throw new IllegalStateException("no dig particle method on the client level");
+    }
+
+    /** Particles waiting to join the engine (read inside one client task, so nothing ticks in between). */
+    private static int queued(Minecraft mc) {
+        try {
+            java.lang.reflect.Field f = net.minecraft.client.particle.ParticleEngine.class.getDeclaredField("particlesToAdd");
+            f.setAccessible(true);
+            return ((java.util.Collection<?>) f.get(mc.particleEngine)).size();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void setParticles(ClientGameTestContext ctx, boolean on) {
+        ctx.runOnClient(mc -> {
+            try {
+                Object cfg = dev.testkit.gametest.mod.Mod.field(CWD, "CFG");
+                cfg.getClass().getMethod("set", String.class, Object.class).invoke(cfg, "hidebreakparticles", on);
+            } catch (Throwable t) {
+                throw new IllegalStateException(t);
+            }
+        });
     }
 
     /** The 12 blocks a door of 11x11 cell {@code idx} fills (SimDoors.carveDoorway: 3 wide, 4 tall, 1 thick), from its base block. */
