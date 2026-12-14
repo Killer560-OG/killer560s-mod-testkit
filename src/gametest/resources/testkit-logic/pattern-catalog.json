@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T08:56:28",
- "modSource": "lane-custom-open-command",
- "modGitSha": "7a7f3dc1402df2a4a29ac92743e69901bff6f5cd",
+ "generatedAt": "2026-12-14T09:17:00",
+ "modSource": "lane-map-own-head-only",
+ "modGitSha": "1eab4a04c8d221ffcfbd3347a6c1d84460304417",
  "modSourceDirty": false,
  "count": 1040,
  "byKind": {
