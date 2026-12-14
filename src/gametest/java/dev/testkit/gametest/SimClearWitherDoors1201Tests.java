@@ -353,8 +353,8 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
     /** Hide Door Break Particles. Starts and ends with both switches off and X's coal standing. */
     private void particles(ClientGameTestContext ctx, List<BlockPos> x) {
         BlockPos door = x.get(5);
-        // A stone block of our own, above the door column, so it is outside every door volume and surely makes particles.
-        BlockPos other = door.above(8);
+        // A stone block of our own, off the door column (the scanner reads the column top as the door roof).
+        BlockPos other = door.offset(3, 8, 3);
         serverSet(ctx, List.of(other), Blocks.STONE);
         ctx.waitFor(mc -> mc.level.getBlockState(other).is(Blocks.STONE), 200);
         ctx.waitTicks(20);
