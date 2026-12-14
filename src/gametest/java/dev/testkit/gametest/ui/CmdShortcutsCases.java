@@ -45,12 +45,12 @@ import java.util.Set;
  */
 final class CmdShortcutsCases {
 
-    static final String TAB = "Chat Keybinds";
+    static final String TAB = "Custom Commands";
     static final String KB = "commandkeybinds.CommandKeybindsConfig";
     static final String FEAT = "commandshortcuts.CommandShortcutsFeature";
     static final String CFG = "commandshortcuts.CommandShortcutsConfig";
     static final String GROUP = "commandshortcuts.CommandShortcutsFeature$Group";
-    static final Set<String> HEADERS = Set.of("Key Binds", "Catacombs / Master Mode", "Kuudra", "Custom Shortcuts");
+    static final Set<String> HEADERS = Set.of("Catacombs / Master Mode", "Kuudra", "Custom Shortcuts", "Reparty");
     /** The Key Binds section's line while it has no rows (reset() clears them). */
     static final String NO_BINDS = "No binds yet - hit \"+ Add Bind\".";
     private static final int REFUSED = 0xFFFF5555;
@@ -718,12 +718,18 @@ final class CmdShortcutsCases {
         c.ticks(1);
     }
 
-    /** The Custom section's status line: the lowest text widget of the tab. */
+    /** The Custom section's status line: the lowest text widget above the Reparty section. */
     private static String status(UiCase c, ModScreenDriver d) {
         return c.onClient(mc -> {
             StringWidget last = null;
+            int end = Integer.MAX_VALUE;
             for (AbstractWidget w : contentNow(d)) {
-                if (w instanceof StringWidget s && (last == null || s.getY() > last.getY())) {
+                if (w instanceof StringWidget && ModScreenDriver.label(w).contains("Reparty")) {
+                    end = Math.min(end, w.getY());
+                }
+            }
+            for (AbstractWidget w : contentNow(d)) {
+                if (w instanceof StringWidget s && s.getY() < end && (last == null || s.getY() > last.getY())) {
                     last = s;
                 }
             }
