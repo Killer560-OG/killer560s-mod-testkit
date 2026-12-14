@@ -363,6 +363,7 @@ final class DocSmall1101Cases {
         Map<Path, byte[]> saved = DungeonB2Cases.snapshotConfig(c, cls);
         try {
             Object[] r = c.onClient(mc -> {
+                Mod.call(Mod.cfg(cls), "setDvdEnabled", true);
                 Object e = Mod.call(Mod.cfg(cls), "addNew");
                 String sound = String.valueOf(Mod.field(e, "cornerHitSoundFile"));
                 String label = String.valueOf(Mod.staticCall("dvd.DvdFeature", "soundLabel", sound));
