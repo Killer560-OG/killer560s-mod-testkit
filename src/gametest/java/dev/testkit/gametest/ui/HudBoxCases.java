@@ -237,8 +237,8 @@ final class HudBoxCases {
             });
             for (float s : new float[]{1f, 2f}) {
                 for (String[] box : new String[][]{{"Chest", "chest_value_panel"},
-                        {"Ender Chest (1/9)", "chest_value_storage_panel"},
-                        {"Greater Backpack (Slot 2)", "chest_value_storage_panel"}}) {
+                        {"Ender Chest (1/9)", "chest_value_storage"},
+                        {"Greater Backpack (Slot 2)", "chest_value_storage"}}) {
                     live(c, hud, box[0], box[1], s, ChestValue1119Cases.chest());
                     live(c, hud, box[0], box[1], s, ChestValue1119Cases.chest().subList(0, 1));
                 }
@@ -346,7 +346,7 @@ final class HudBoxCases {
             Mod.staticCall("pricetooltip.PriceData", "markStartedForTest");
             R.setStatic(Mod.cls("pricetooltip.PriceData"), "lowestBin", java.util.Map.of("ALPHA", price, "BETA", price));
             TradeTotal1211Cases.open(c, "You       Bob");
-            String live = liveMismatch(c, "trade_total");
+            String live = liveMismatch(c, "trade_total_panel");
             c.check(live.isEmpty(), "live trade, price " + price + ": " + live);
             Object lag = Mod.staticCall("hud.HudElementRegistry", "byId", "lag_display");
             String name = (String) Mod.call(lag, "displayName");
@@ -366,7 +366,7 @@ final class HudBoxCases {
                 GuiRenderState state = new GuiRenderState();
                 GuiGraphicsExtractor g = new GuiGraphicsExtractor(mc, state, -1, -1);
                 McCompat.screen(mc).extractRenderStateWithTooltipAndSubtitles(g, -1, -1, 0.5f);
-                Object e = Mod.staticCall("hud.HudElementRegistry", "byId", "trade_total");
+                Object e = Mod.staticCall("hud.HudElementRegistry", "byId", "trade_total_panel");
                 int[] at = (int[]) Mod.staticCall("hud.HudElementRegistry", "resolvePosition", e);
                 float s = (Float) Mod.staticCall("hud.HudElementRegistry", "resolveScale", e);
                 int[] box = {at[0], at[1], at[0] + Math.round((Integer) Mod.call(e, "width") * s),
