@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T09:44:01",
- "modSource": "lane-map-own-head-only",
- "modGitSha": "c18d97c4a1f3d294b6c29acc37961def6b6e2e61",
+ "generatedAt": "2026-12-14T09:52:04",
+ "modSource": "lane-connected-textures-1213",
+ "modGitSha": "65ba1f335e353b0df44effaf709d5d28b1b06502",
  "modSourceDirty": false,
  "count": 1043,
  "byKind": {
