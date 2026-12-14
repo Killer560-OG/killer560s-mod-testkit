@@ -40,6 +40,8 @@ import java.util.function.Consumer;
  *   <li>1214-logic-denick-v1 (denicker-strangers-1214): Hypixel lists a nicked player under a version-1 UUID (seen in
  *       his name caches: 17 nick-style names, none a Mojang account). He is announced within 3 ticks with no lookup, even
  *       though the fake Mojang would call every name real; a version-3 fake tab row is never looked at.</li>
+ *   <li>1214-logic-denick-ownskin (denicker-ownskin-1214): 30 players whose signed skin blob names their own UUID and name
+ *       are decided real within 3 ticks with no lookup; a blob naming another account, or an unsigned one, is looked up.</li>
  * </ul>
  */
 final class Denick1213Cases {
@@ -275,6 +277,55 @@ final class Denick1213Cases {
                 tab(mc.getConnection()).remove(fake);
             });
             leaveAll(range(600, 1));
+        } finally {
+            ctx.runOnClient(mc -> {
+                Mod.set(CFG, "setEnabled", false);
+                Mod.setField(F, "sink", oldSink);
+                Mod.setField(F, "check", oldCheck);
+                Mod.setField(F, "texturesLookup", oldTextures);
+                Mod.staticCall(F, "resetForTest");
+            });
+        }
+    }
+
+    private static PlayerInfo withBlob(UUID id, String name, UUID owner, String ownerName, String signature) {
+        String json = "{\"timestamp\":1797276620539,\"profileId\":\"" + owner.toString().replace("-", "") + "\",\"profileName\":\""
+                + ownerName + "\",\"textures\":{\"SKIN\":{\"url\":\"http://textures.minecraft.net/texture/ab" + id.hashCode() + "\"}}}";
+        String value = java.util.Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8));
+        com.google.common.collect.Multimap<String, com.mojang.authlib.properties.Property> backing = com.google.common.collect.LinkedHashMultimap.create();
+        backing.put("textures", new com.mojang.authlib.properties.Property("textures", value, signature));
+        return new PlayerInfo(new GameProfile(id, name, new com.mojang.authlib.properties.PropertyMap(backing)), false);
+    }
+
+    static void ownSkin(LogicCase c) throws Exception {
+        List<UUID> checked = new CopyOnWriteArrayList<>();
+        Object oldSink = Mod.staticField(F, "sink"), oldCheck = Mod.staticField(F, "check"), oldTextures = Mod.staticField(F, "texturesLookup");
+        Class<?> check = Mod.cls(F + "$Check");
+        try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> {
+                Mod.staticCall(F, "resetForTest");
+                Mod.setField(F, "sink", (Consumer<String>) line -> { });
+                Mod.setField(F, "texturesLookup", (BiConsumer<String, Consumer<String>>) (name, done) -> { });
+                Mod.setField(F, "check", Proxy.newProxyInstance(check.getClassLoader(), new Class<?>[]{check}, (p, m, a) -> {
+                    checked.add((UUID) a[0]);
+                    return null;
+                }));
+                Mod.set(CFG, "setEnabled", true);
+            });
+            ctx.waitTicks(45);
+            ctx.runOnClient(mc -> {
+                for (int i = 700; i < 730; i++) tab(mc.getConnection()).put(v4(i), withBlob(v4(i), "Own" + i, v4(i), "own" + i, "c2lnbmVk"));
+                tab(mc.getConnection()).put(v4(730), withBlob(v4(730), "Other730", v4(999), "SomeoneElse", "c2lnbmVk"));
+                tab(mc.getConnection()).put(v4(731), withBlob(v4(731), "Unsigned731", v4(731), "Unsigned731", null));
+            });
+            ctx.waitTicks(3);
+            c.eq("own signed blobs decided real within 3 ticks", 0L, ctx.computeOnClient(mc -> range(700, 30).stream()
+                    .filter(i -> !Boolean.FALSE.equals(Mod.staticCall(F, "nickedFor", "Own" + i))).count()));
+            c.eq("with no lookup", 0L, range(700, 30).stream().filter(i -> checked.contains(v4(i))).count());
+            c.check("a blob naming another account is looked up", checked.contains(v4(730)), "" + checked.size());
+            c.check("an unsigned blob is looked up", checked.contains(v4(731)), "" + checked.size());
+            ctx.runOnClient(mc -> range(700, 32).forEach(i -> tab(mc.getConnection()).remove(v4(i))));
         } finally {
             ctx.runOnClient(mc -> {
                 Mod.set(CFG, "setEnabled", false);
