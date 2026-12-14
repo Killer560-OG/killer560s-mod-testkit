@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T19:54:40",
- "modSource": "lane-chatshow-ench-1213",
- "modGitSha": "1a7ac8dc513b6227cb427efa194a5f8889a6236f",
+ "generatedAt": "2026-12-13T20:11:10",
+ "modSource": "lane-modsplit-slim-base",
+ "modGitSha": "df8bd95d0fc87cecd375288f83df0d83c2bb0d5e",
  "modSourceDirty": false,
  "count": 1038,
  "byKind": {
