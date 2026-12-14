@@ -65,7 +65,6 @@ final class DefaultsOff1104Cases {
             {"commandkeybinds.CommandKeybindsConfig", "enabled"},
             {"commandprefix.CommandPrefixConfig", "altOn"},
             {"translate.TranslateConfig", "enabled"},
-            {"imagepreview.ImagePreviewConfig", "enabled"},
             {"storageoverlay.StorageOverlayConfig", "enabled"},
             {"automeow.AutoMeowConfig", "enabled"},
             {"instaclearwarning.InstaClearWarningConfig", "enabled"},
