@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T21:15:16",
- "modSource": "lane-chathider-wolf-1213",
- "modGitSha": "fad83954e3981c4428776c38331b32100871dad9",
+ "generatedAt": "2026-12-13T21:39:30",
+ "modSource": "lane-splitcmds-1213",
+ "modGitSha": "e2105068e87f86e8cdd0418f5d6149737401e782",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
