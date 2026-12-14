@@ -22,10 +22,15 @@ import java.util.Map;
  *       45%, "Click to claim rewards!", "Progress: 100%", 10%. The mod's own answer is slots 11, 13, 14; the screenshot
  *       with Completed Commissions on, diffed against the same menu with it off, changes pixels in exactly those three
  *       slots (and none of the 33 others), and the changed pixels are green.</li>
- *   <li>1103-menu-loadout-selected: "(1/3) Loadouts" (his log) with loadouts in 14, 15, 16, 23: slot 15's lore "SELECTED",
- *       the others "Click to equip!"; the mod answers 15 and only slot 15's pixels change. Then a menu with no lore mark:
+ *   <li>1103-menu-loadout-selected: "(1/3) Loadouts" (his log) with loadouts in 14, 15, 16, 23: slot 15 alone lacks
+ *       "Left-click to equip!"; the mod answers 15 and only slot 15's pixels change. Then a menu with no lore mark:
  *       a player's "[VIP] Bob: You equipped Loadout 7!" sets nothing, Hypixel's "You equipped Loadout 5!" picks slot 24
  *       (the fifth loadout slot), and on page 2 "You equipped Loadout 14!" picks slot 15.</li>
+ *   <li>1213-menu-loadout-equipped: the menu as Hypixel sent it 12-13 01:38 (logger capture: saved loadouts end in
+ *       "Left-click to equip!" / "Right-click to edit", the one he has on has no equip line, Loadouts 1 and 3 hold the
+ *       same gear so both lose it, an empty one "You must customize this loadout", locked ones red dye). With no chat line
+ *       Loadout 2 on gives slot 15 (pixels only there); Loadout 1 on gives 14, "You equipped Loadout 3!" moves it to 16
+ *       at once, "You equipped Loadout 1!" back to 14; then the menu with Loadout 2 on wins over that stale chat line.</li>
  * </ul>
  */
 final class Commissions1103MenuCases {
@@ -40,8 +45,13 @@ final class Commissions1103MenuCases {
 
     static void register(Session s) {
         MenuSuite.test(s, "1103-menu-commissions-done", Commissions1103MenuCases::commissions);
+    }
+
+    /** Not Mining: registered in every jar (Remove for 2.0 drops only {@link #register}). */
+    static void registerLoadouts(Session s) {
         MenuSuite.test(s, "1103-menu-loadout-selected", Commissions1103MenuCases::loadout);
         MenuSuite.test(s, "1103-menu-search-click", Commissions1103MenuCases::searchClick);
+        MenuSuite.test(s, "1213-menu-loadout-equipped", Commissions1103MenuCases::loadoutReal);
     }
 
     private static JsonObject book(String name, String... lore) {
@@ -122,16 +132,16 @@ final class Commissions1103MenuCases {
             cfg.set(LK, "Enabled", true).set(LK, "HighlightSelected", true);
             c.ctx().runOnClient(mc -> Mod.staticCall(LH, "setLastEquippedForTest", 0));
             Map<Integer, JsonObject> slots = new LinkedHashMap<>();
-            slots.put(14, FlipCroesusCases.item("minecraft:iron_chestplate", "§aLoadout 1", "§7Armor: Iron", "", "§eClick to equip!"));
-            slots.put(15, FlipCroesusCases.item("minecraft:diamond_chestplate", "§aLoadout 2", "§7Armor: Diamond", "", "§a§lSELECTED"));
-            slots.put(16, FlipCroesusCases.item("minecraft:golden_chestplate", "§aLoadout 3", "§7Armor: Gold", "", "§eClick to equip!"));
-            slots.put(23, FlipCroesusCases.item("minecraft:leather_chestplate", "§aLoadout 4", "§7Armor: Leather", "", "§eClick to equip!"));
+            slots.put(14, FlipCroesusCases.item("minecraft:iron_chestplate", "§aLoadout 1", "§7Armor: Iron", "", "§eLeft-click to equip!", "§eRight-click to edit"));
+            slots.put(15, FlipCroesusCases.item("minecraft:diamond_chestplate", "§aLoadout 2", "§7Armor: Diamond", "", "§eRight-click to edit"));
+            slots.put(16, FlipCroesusCases.item("minecraft:golden_chestplate", "§aLoadout 3", "§7Armor: Gold", "", "§eLeft-click to equip!", "§eRight-click to edit"));
+            slots.put(23, FlipCroesusCases.item("minecraft:leather_chestplate", "§aLoadout 4", "§7Armor: Leather", "", "§eLeft-click to equip!", "§eRight-click to edit"));
             MenuKit.show(c, FlipCroesusCases.menu("(1/3) Loadouts", 6, slots, Map.of()));
             MenuKit.awaitScreen(c, "(1/3) Loadouts", 100);
             c.ctx().getInput().setCursorPos(2, 2);
             c.ctx().waitTicks(5);
             int lore = selected(c);
-            c.check(lore == 15, "lore SELECTED: the mod picks slot " + lore + ", want 15");
+            c.check(lore == 15, "lore without the equip line: the mod picks slot " + lore + ", want 15");
             pixelCheck(c, "loadout", List.of(15), 54,
                     () -> Mod.set(LK, "setHighlightSelected", false),
                     () -> Mod.set(LK, "setHighlightSelected", true));
@@ -187,6 +197,88 @@ final class Commissions1103MenuCases {
             c.check(none == -1, "a name on no slot of the page still highlights slot " + none + ", want none");
             c.check(c.events("container.click").isEmpty(), "a draw-only highlight clicked: " + c.events("container.click"));
             c.note("Loadouts: lore -> 15 (pixels only there); a player's line ignored; chat 5 -> 24; page 2 chat 14 -> 15; renamed -> 25; unknown name -> none; no click");
+        } finally {
+            c.ctx().runOnClient(mc -> Mod.staticCall(LH, "setLastEquippedForTest", was));
+            MenuKit.reset(c);
+        }
+    }
+
+    /** A saved loadout as Hypixel lists it (12-13 capture): its gear, then the equip line unless it is on. */
+    private static JsonObject saved(String item, int n, String helmet, boolean on) {
+        List<String> lore = new ArrayList<>(List.of("§7Helmet: " + helmet, "§7Chestplate: §dLoving Storm's Chestplate §6✪✪✪✪",
+                "§7Leggings: §dNecrotic Storm's Leggings §6✪✪✪✪", "§7Boots: §dNecrotic Maxor's Boots §6✪✪✪✪✪", "",
+                "§7Necklace: §5 Bone Necklace §6✪✪✪✪✪", "§7Cloak: §5Shadow Assassin Cloak §6✪✪✪✪✪",
+                "§7Belt: §5Brilliant Implosion Belt", "§7Gloves/Bracelet: §5Brilliant Gauntlet of Contagion", "",
+                "§7Pet: [Lvl 100] §6Sheep", "§7HOTM: §8None", "§7HOTF: §8None", "§7Power Stone: §8None",
+                "§7Tuning Template Slot: §8None", "§7Favored Bait: §8None", ""));
+        if (!on) {
+            lore.add("§eLeft-click to equip!");
+        }
+        lore.add("§eRight-click to edit");
+        return FlipCroesusCases.item(item, "§aLoadout " + n, lore.toArray(String[]::new));
+    }
+
+    /** "(1/3) Loadouts" with Loadout {@code on1} (and {@code on2}, same gear) on; 0 = none. */
+    private static JsonObject realMenu(int on1, int on2) {
+        Map<Integer, JsonObject> m = new LinkedHashMap<>();
+        m.put(14, saved("minecraft:player_head", 1, "§6Necrotic Wither Goggles ✪✪✪✪✪", on1 == 1 || on2 == 1));
+        m.put(15, saved("minecraft:player_head", 2, "§9Bonzo's Mask", on1 == 2 || on2 == 2));
+        m.put(16, saved("minecraft:player_head", 3, "§6Necrotic Wither Goggles ✪✪✪✪✪", on1 == 3 || on2 == 3));
+        m.put(23, FlipCroesusCases.item("minecraft:gray_dye", "§aLoadout 4", "§7Helmet: §8None", "§7Chestplate: §8None", "",
+                "§cYou must customize this loadout", "§cbefore you can equip it!"));
+        int[] locked = {24, 25, 32, 33, 34, 41, 42, 43};
+        for (int i = 0; i < locked.length; i++) {
+            m.put(locked[i], FlipCroesusCases.item("minecraft:red_dye", "§cLoadout " + (i + 5) + " Locked",
+                    "§7Unlock more slots from:", "§8▶ §a[VIP] §8- §66 Slots"));
+        }
+        m.put(44, FlipCroesusCases.item("minecraft:arrow", "§aNext Page", "§ePage 2"));
+        m.put(49, FlipCroesusCases.item("minecraft:barrier", "§cClose"));
+        return FlipCroesusCases.menu("(1/3) Loadouts", 6, m, Map.of());
+    }
+
+    static void loadoutReal(Session c) throws Exception {
+        MenuKit.reset(c);
+        int was = c.onClient(mc -> ((Number) Mod.staticCall(LH, "lastEquippedLoadout")).intValue());
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(LK, "Enabled", true).set(LK, "HighlightSelected", true);
+            c.ctx().runOnClient(mc -> Mod.staticCall(LH, "setLastEquippedForTest", 0));
+            MenuKit.show(c, realMenu(2, 0));
+            MenuKit.awaitScreen(c, "(1/3) Loadouts", 100);
+            c.ctx().getInput().setCursorPos(2, 2);
+            c.ctx().waitTicks(5);
+            int two = selected(c);
+            c.check(two == 15, "Loadout 2 on (no equip line on slot 15), no chat line: the mod picks " + two + ", want 15");
+            pixelCheck(c, "loadout-real", List.of(15), 54,
+                    () -> Mod.set(LK, "setHighlightSelected", false),
+                    () -> Mod.set(LK, "setHighlightSelected", true));
+
+            MenuKit.show(c, realMenu(1, 3));
+            MenuKit.awaitScreen(c, "(1/3) Loadouts", 100);
+            c.ctx().waitTicks(3);
+            int one = selected(c);
+            c.check(one == 14, "Loadouts 1 and 3 same gear, no chat line: the mod picks " + one + ", want 14");
+            c.hx().chat("§aYou equipped Loadout 3!");
+            c.waitUntil("Loadout 3 read", mc -> ((Number) Mod.staticCall(LH, "lastEquippedLoadout")).intValue() == 3, 60);
+            int three = selected(c);
+            c.check(three == 16, "after 'You equipped Loadout 3!' with the menu open the mod picks " + three + ", want 16");
+            c.ctx().waitTicks(50);
+            c.hx().chat("§aYou equipped Loadout 1!");
+            c.waitUntil("Loadout 1 read", mc -> ((Number) Mod.staticCall(LH, "lastEquippedLoadout")).intValue() == 1, 60);
+            int back = selected(c);
+            c.check(back == 14, "after 'You equipped Loadout 1!' the mod picks " + back + ", want 14");
+
+            MenuKit.show(c, realMenu(2, 0));
+            MenuKit.awaitScreen(c, "(1/3) Loadouts", 100);
+            c.ctx().waitTicks(3);
+            int stale = selected(c);
+            c.check(stale == 15, "menu shows Loadout 2 on after a 'Loadout 1' line: the mod picks " + stale + ", want 15");
+            MenuKit.show(c, realMenu(0, 0));
+            MenuKit.awaitScreen(c, "(1/3) Loadouts", 100);
+            c.ctx().waitTicks(3);
+            int off = selected(c);
+            c.check(off == -1, "every saved loadout offers 'Left-click to equip!' (his gear is another page's): the mod picks " + off + ", want none");
+            c.check(c.events("container.click").isEmpty(), "a draw-only highlight clicked: " + c.events("container.click"));
+            c.note("Real Loadouts menu: 2 on -> 15 (pixels only there); 1+3 same gear -> 14, chat 3 -> 16, chat 1 -> 14; 2 on after chat 1 -> 15; none on -> none; no click");
         } finally {
             c.ctx().runOnClient(mc -> Mod.staticCall(LH, "setLastEquippedForTest", was));
             MenuKit.reset(c);
