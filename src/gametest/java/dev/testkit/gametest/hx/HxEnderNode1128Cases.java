@@ -1,6 +1,7 @@
 package dev.testkit.gametest.hx;
 
 import dev.testkit.gametest.mod.Mod;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
@@ -19,7 +20,10 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *       forgets everything and nothing is read outside it or with the switch off</li>
  *   <li>1128-endernode-render: each part draws only while its own switch is on (boxes; through walls and tracers in the cheat
  *       jar only, the nearest N first), nothing is drawn with every part off, outside The End or with the feature off</li>
+ *   <li>1213-endernode-seen: legit shows a node only once it has been on screen (not behind the camera, not behind a wall)
+ *       and keeps it after looking away; cheat shows it at once</li>
  * </ul>
+ * A legit jar looks at each block it marks ({@link #mark}), so the other cases see their nodes on both builds.
  */
 final class HxEnderNode1128Cases {
 
@@ -34,6 +38,7 @@ final class HxEnderNode1128Cases {
         s.test("1128-endernode-render", HxEnderNode1128Cases::render);
         s.test("1128-endernode-path", HxEnderNode1128Cases::path); // endernode-path-1128
         s.test("1128-endernode-style", HxEnderNode1128Cases::style); // endernode-style-1128
+        s.test("1213-endernode-seen", HxEnderNode1128Cases::seen); // endernode-legit
     }
 
     private static Object cfg(Session c) {
@@ -96,8 +101,24 @@ final class HxEnderNode1128Cases {
         c.server().command(String.format(Locale.ROOT, "particle %s %.3f %.3f %.3f 0 0 0 0 1 force", kind, x, y, z));
     }
 
-    /** {@code portal} portal and {@code witch} witch particles a quarter block off {@code face} of the block. */
+    /** Turns the player to the point and gives the mod a few ticks of frames to see it. */
+    private static void look(Session c, double x, double y, double z) {
+        c.onClient(mc -> {
+            mc.player.lookAt(EntityAnchorArgument.Anchor.EYES, new Vec3(x, y, z));
+            return null;
+        });
+        c.ctx().waitTicks(8);
+    }
+
     private static void mark(Session c, BlockPos b, int face, int portal, int witch) {
+        particles(c, b, face, portal, witch);
+        if (!Mod.isCheat()) {
+            look(c, b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5);
+        }
+    }
+
+    /** {@code portal} portal and {@code witch} witch particles a quarter block off {@code face} of the block. */
+    private static void particles(Session c, BlockPos b, int face, int portal, int witch) {
         double x = b.getX() + 0.5, y = b.getY() + 0.5, z = b.getZ() + 0.5;
         if (face == UP) {
             y = b.getY() + 1.25;
@@ -237,6 +258,7 @@ final class HxEnderNode1128Cases {
             c.check(!c.onClient(mc -> (Boolean) Mod.staticCall(K, "lastThroughWalls")),
                     "the boxes were drawn through walls with Through Walls off");
             c.check(num(c, "tracerFrames") == line, "tracers were drawn with only Highlight Boxes on");
+            look(c, n1.getX() + 0.5, n1.getY() + 0.5, n1.getZ() + 0.5);
 
             set(c, "throughWalls", true);
             c.ctx().waitTicks(10);
@@ -251,7 +273,7 @@ final class HxEnderNode1128Cases {
             set(c, "tracers", true);
             c.ctx().waitTicks(12);
             c.check(num(c, "boxFrames") == box, "boxes were drawn with only Tracer Lines on");
-            if (cheat) {
+            {
                 c.note("tracer frames in 12 ticks with Tracer Lines on: " + (num(c, "tracerFrames") - line));
                 c.check(num(c, "tracerFrames") > line, "Tracer Lines on drew no line");
                 Vec3[] pts = c.onClient(mc -> (Vec3[]) Mod.staticCall(K, "tracerPoints"));
@@ -265,8 +287,6 @@ final class HxEnderNode1128Cases {
                 // the nearest is mined: its line goes with it
                 block(c, n1, "air");
                 c.waitUntil("the mined node's tracer is gone", mc -> ((Vec3[]) Mod.staticCall(K, "tracerPoints")).length == 2, 30);
-            } else {
-                c.check(num(c, "tracerFrames") == line, "a legit jar drew tracer lines");
             }
 
             // every part on: nothing outside The End, nothing with the feature off
@@ -298,6 +318,61 @@ final class HxEnderNode1128Cases {
             for (BlockPos q : mine) {
                 block(c, q, "air");
             }
+            island(c, "Hub", "HUB");
+        }
+    }
+
+    /**
+     * 1213-endernode-seen: a node 6 blocks behind the player. Legit: known but not shown and nothing drawn; still not shown
+     * when he faces it through a stone wall; shown once the wall goes; still shown and drawn after he looks away, the tracer
+     * with it. Cheat: shown the moment it is marked, behind him.
+     */
+    private static void seen(Session c) {
+        boolean cheat = Mod.isCheat();
+        BlockPos p = c.onClient(mc -> mc.player.blockPosition());
+        BlockPos n = p.offset(0, 2, -6);
+        int x = p.getX(), y = p.getY(), z = p.getZ();
+        for (BlockPos q : BlockPos.betweenClosed(x - 3, y, z - 6, x + 3, y + 5, z - 3)) {
+            if (!air(c, q)) {
+                c.check(false, "the test spot " + q + " is not air here");
+                return;
+            }
+        }
+        try (Settings set = on(c)) {
+            set(c, "boxes", true);
+            set(c, "tracers", true);
+            look(c, x + 0.5, y + 1.6, z + 20);
+            block(c, n, "end_stone");
+            c.waitUntil("the test block is placed", mc -> !mc.level.getBlockState(n).isAir(), 60);
+            int box = num(c, "boxFrames"), line = num(c, "tracerFrames");
+            particles(c, n, UP, 5, 5);
+            c.ctx().waitTicks(8);
+            c.check(num(c, "trackedCount") == 1, "the particles did not reach the mod: " + num(c, "trackedCount"));
+            if (cheat) {
+                c.check(has(nodes(c), n), "cheat: the node behind the player was not found at once");
+                c.check(num(c, "boxFrames") > box && num(c, "tracerFrames") > line, "cheat: the node behind him drew nothing");
+                return;
+            }
+            c.check(!has(nodes(c), n), "legit: a node behind the player was shown");
+            c.check(num(c, "boxFrames") == box && num(c, "tracerFrames") == line, "legit: a node never seen was drawn");
+
+            fill(c, x - 3, y, z - 3, x + 3, y + 5, z - 3, "stone");
+            c.waitUntil("the wall is placed", mc -> !mc.level.getBlockState(new BlockPos(x, y + 2, z - 3)).isAir(), 60);
+            look(c, n.getX() + 0.5, n.getY() + 0.5, n.getZ() + 0.5);
+            c.check(!has(nodes(c), n), "legit: a node behind a wall was shown");
+
+            fill(c, x - 3, y, z - 3, x + 3, y + 5, z - 3, "air");
+            c.waitUntil("the node in plain view is shown", mc -> ((long[]) Mod.staticCall(K, "nodePositions")).length == 1, 40);
+            look(c, x + 0.5, y + 1.6, z + 20);
+            box = num(c, "boxFrames");
+            line = num(c, "tracerFrames");
+            c.ctx().waitTicks(10);
+            c.check(has(nodes(c), n), "legit: the seen node was dropped after looking away");
+            c.check(num(c, "boxFrames") > box && num(c, "tracerFrames") > line && num(c, "lastBoxes") == 1,
+                    "legit: the seen node is no longer drawn after looking away");
+        } finally {
+            fill(c, x - 3, y, z - 3, x + 3, y + 5, z - 3, "air");
+            block(c, n, "air");
             island(c, "Hub", "HUB");
         }
     }
@@ -345,10 +420,9 @@ final class HxEnderNode1128Cases {
      * 1128-endernode-path: on a platform built 20 blocks up (stone, 15 x 7, nothing around it) with a node 10 blocks along
      * it. Path Line off: no search, no line. On (cheat jar): a line from the player to beside the node, every quarter block
      * of it a place to stand, and it is drawn. A wall across the whole platform: no line (never through solid blocks). A
-     * door in the wall: the line comes back and goes through the door. Off again: nothing drawn. A legit jar never searches.
+     * door in the wall: the line comes back and goes through the door. Off again: nothing drawn. Both builds.
      */
     private static void path(Session c) {
-        boolean cheat = Mod.isCheat();
         BlockPos p = c.onClient(mc -> mc.player.blockPosition());
         Vec3 home = c.onClient(mc -> mc.player.position());
         int x0 = p.getX(), y0 = p.getY() + 20, z0 = p.getZ();
@@ -379,12 +453,6 @@ final class HxEnderNode1128Cases {
             c.ctx().waitTicks(15);
             c.check(num(c, "pathSearches") == searches && pathPoints(c).length == 0, "a path was searched with Path Line off");
             set(c, "path", true);
-            if (!cheat) {
-                c.ctx().waitTicks(30);
-                c.check(num(c, "pathSearches") == searches && num(c, "pathFrames") == frames && pathPoints(c).length == 0,
-                        "a legit jar searched or drew a path");
-                return;
-            }
             c.waitUntil("a line to the node", mc -> ((Vec3[]) Mod.staticCall(K, "pathPoints")).length >= 2, 60);
             Vec3[] pts = pathPoints(c);
             String bad = walkable(c, pts);
@@ -458,11 +526,10 @@ final class HxEnderNode1128Cases {
     /**
      * 1128-endernode-style: one node, Highlight Boxes on. Outline (the default) draws only the outline pass in the theme
      * color; Fill only the filled pass at Fill Opacity; Fill + Outline both. A picked Box Color is what the next frames
-     * draw with, and Auto (0) goes back to the theme color. Cheat jar: tracer lines are always in the Box Color (no
+     * draw with, and Auto (0) goes back to the theme color. Tracer lines are always in the Box Color (no
      * Tracer Color option, doorkeys-tracer-1209). Style, opacity and colors survive a re-read of the file.
      */
     private static void style(Session c) {
-        boolean cheat = Mod.isCheat();
         Object cfg = cfg(c);
         String[] keys = {"style", "fillOpacity", "color", "pathColor"};
         int[] was = new int[keys.length];
@@ -521,13 +588,11 @@ final class HxEnderNode1128Cases {
             c.check(is(rgb(c, "lastBoxRgb"), green), "the picked Box Color is not what the boxes are drawn with");
             c.check(num(c, "lastBoxes") == 1, "boxes drawn after the color change: " + num(c, "lastBoxes"));
 
-            if (cheat) {
-                int frames = num(c, "tracerFrames");
-                set(c, "tracers", true);
-                c.ctx().waitTicks(12);
-                c.check(num(c, "tracerFrames") > frames, "Tracer Lines on drew no line");
-                c.check(is(rgb(c, "lastTracerRgb"), green), "the tracer lines are not in the Box Color");
-            }
+            int frames = num(c, "tracerFrames");
+            set(c, "tracers", true);
+            c.ctx().waitTicks(12);
+            c.check(num(c, "tracerFrames") > frames, "Tracer Lines on drew no line");
+            c.check(is(rgb(c, "lastTracerRgb"), green), "the tracer lines are not in the Box Color");
 
             c.onClient(mc -> Mod.call(cfg, "save"));
             set(c, "style", 0);
