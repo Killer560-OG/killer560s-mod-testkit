@@ -117,8 +117,6 @@ final class MenuLayoutCases {
             "gui.tab.CustomPartyFinderTab",
             // Chat History (mod menu-hud-1018, killer560 2026-10-18): its own Chat tab, unlimited history.
             "gui.tab.ChatHistoryTab",
-            // Image Preview (mod imagepreview-1027, killer560 2026-10-27): pictures from chat links, its own Chat tab.
-            "gui.tab.ImagePreviewTab",
             // Streamer Mode (mod 23ef23da, 2026-10-19): its own Home tab, cheat build only.
             "gui.tab.StreamerModeTab",
             // Tabs added 2026-10-18/19, found by the menu run of 2026-10-22 (mod integrate-1021):
