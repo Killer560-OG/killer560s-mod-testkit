@@ -620,6 +620,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "399-ui-stat-bars-vitality-xp", HudEditorCases::vitalityXp);
                     UiCase.run(ctx, "407-ui-stat-bars-layout", StatBarsLayoutCases::run);
                     UiCase.run(ctx, "395-ui-map-heads", MapHeadCases::run);
+                    UiCase.run(ctx, "1213-ui-map-own-head", MapOwnHeadCases::run);
                     UiCase.run(ctx, "401-ui-scoreboard-editor", ScoreboardEditorCases::run);
                     // 411-ui-mining-shelved retired: mining was pulled onto main (mod chport-1104, 2026-11-04).
                     UiCase.run20(ctx, "1104-ui-mining-pulled-jar", MiningPulledCases::jar);
