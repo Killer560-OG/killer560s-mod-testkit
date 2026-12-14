@@ -39,10 +39,6 @@ final class I4Stun1213Cases {
             GrimTickCases.i4Platform(c, "TERMINATOR");
             c.server().command("item replace entity @a hotbar.1 with bow[custom_data={id:\"LAST_BREATH\"}]");
             c.server().command("give @a arrow 64");
-            if (act == SameTick.Act.ATTACK) {
-                // All round him: the body turns for the shot, his camera (and so his crosshair) does not.
-                c.server().command("summon interaction 63.5 125.5 40.5 {width:6f,height:6f,response:1b,Tags:[\"i4stun\"]}");
-            }
             c.onClient(mc -> {
                 mc.player.getInventory().setSelectedSlot(0);
                 Mod.set(CFG, "setAutoI4Enabled", true);
@@ -56,13 +52,19 @@ final class I4Stun1213Cases {
                 SameTick s = SameTick.start(act, 1, p -> p instanceof ServerboundPlayerActionPacket, 1, 4);
                 if (act == SameTick.Act.ATTACK) {
                     // His click is queued a few ticks around the release (planned near tick 58 at no ping).
-                    s.armedBy(() -> since() >= 56).allow(6);
+                    // Vanilla drops a click made while drawing, so they go on past the release.
+                    s.armedBy(() -> since() >= 56).allow(20);
                 } else {
                     s.behindFeature().allow(1);
                 }
                 return s;
             });
             c.hx().chat("[BOSS] Storm: I should have known that I stood no chance.");
+            if (act == SameTick.Act.ATTACK) {
+                for (int i = 0; i < 70 && c.onClient(mc -> since()) < 40; i++) c.ctx().waitTicks(1);
+                // All round him, only once he is drawing (it would take his right click): the body turns, his crosshair does not.
+                c.server().command("summon interaction 63.5 125.5 40.5 {width:6f,height:6f,response:1b,Tags:[\"i4stun\"]}");
+            }
             c.ctx().waitTicks(80);
             WireCapture.stop();
             int shots = c.onClient(mc -> (Integer) Mod.staticCall("i4sensors.GoldorStun", "shots")) - shots0;
