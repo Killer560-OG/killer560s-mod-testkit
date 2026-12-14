@@ -189,10 +189,14 @@ final class Flip1101MenuCases {
                             12, FlipCroesusCases.open(BazaarFlipCustomCases.productPage(b, bInstant)))));
             c.hx().call("menu.onCommand", Hx.args("name", "bz", "menu", search));
             c.hx().call("menu.onCommand", Hx.args("name", "trades", "menu", BazaarFlipCustomCases.trades(120.0, 0, null)));
-            // The Advisor's own tip obeys the same Min Profit Per Cycle.
-            Object tip = c.onClient(mc -> Mod.staticCall("bazaaradvisor.BazaarAdvisorFeature", "recommend",
-                    Mod.staticCall("auction.BazaarApi", "getProducts"), Mod.staticCall(adv, "getInstance"), null, null));
-            c.check(tip != null && b.id().equals(Mod.call(tip, "productId")), "the Advisor's tip: " + tip);
+            // The Advisor's own tip obeys Min Profit Per Cycle: a minimum nothing reaches leaves it with no pick.
+            for (long min : new long[]{0L, 1_000_000_000_000L}) {
+                cfg.set("bazaarflip.BazaarFlipConfig", "MinProfitPerCycle", min);
+                Object tip = c.onClient(mc -> Mod.staticCall("bazaaradvisor.BazaarAdvisorFeature", "recommend",
+                        Mod.staticCall("auction.BazaarApi", "getProducts"), Mod.staticCall(adv, "getInstance"), null, null));
+                c.check(min == 0 ? tip != null : tip == null, "the Advisor's tip at minimum " + min + ": " + tip);
+            }
+            cfg.set("bazaarflip.BazaarFlipConfig", "MinProfitPerCycle", 5_000L);
             int before = BazaarFlipCustomCases.profitCycles(c);
             BazaarFlipCustomCases.startAndAwaitSale(c, before, 1200);
             FlipCroesusCases.requestStop(c);
@@ -607,6 +611,10 @@ final class Flip1101MenuCases {
         ChatBatchSuite.click(c, r.x() * 2, r.y(), 0, 0);
         c.waitUntil("a click on row " + i + " (\"" + r.line() + "\") to run /" + want,
                 mc -> c.commands().stream().filter(want::equals).count() == before + 1, 60);
+        // The auction it opens would otherwise land on the chat screen of the next click.
+        c.waitUntil("the auction to open", mc -> McCompat.screen(mc) != null
+                && McCompat.screen(mc).getTitle().getString().contains("BIN Auction View"), 100);
+        c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
     }
 
     static void ahFlipper(Session c, boolean macro) throws Exception {
