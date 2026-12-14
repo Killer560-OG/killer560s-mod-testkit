@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T01:07:36",
- "modSource": "lane-kitshort-wrap",
- "modGitSha": "167a49d30fbc73a280929fb32db8ea0726e579df",
+ "generatedAt": "2026-12-14T01:17:03",
+ "modSource": "lane-autosellshop-1213",
+ "modGitSha": "22cd8a69a4ebf36a3e5a7a2a7807a7cbfe2cea42",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
