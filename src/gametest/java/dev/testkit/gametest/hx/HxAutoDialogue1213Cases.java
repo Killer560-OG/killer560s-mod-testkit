@@ -68,7 +68,7 @@ final class HxAutoDialogue1213Cases {
                 acted[0] = true;
                 Minecraft mc = Minecraft.getInstance();
                 mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
-                mc.player.swing(InteractionHand.MAIN_HAND);
+                dev.testkit.compat.McCompat.swingArm(mc.player);
             }
         };
         try {
