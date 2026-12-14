@@ -73,6 +73,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPingAutomationCases.register(s);
                     // Per-trigger-bot delays (797-798, branch nt-trigger-delays), own block.
                     HxTriggerDelayCases.register(s);
+                    HxDoorAura1213Cases.register(s); // dooraura-1213
                     HxChestLockedCases.register(s); // chestwp-1212
                     HxFlagHuntB1110Cases.register(s);
                     // Secret Aura after a teleport landing (tickledger-1127), own block.
@@ -309,6 +310,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxMapStale1203Cases.register(s); // 1203-hx-mapstale-held-transfer (mod mapstale-1203)
                     // mod qol-port-1126: Calculator, Wiki Lookup, Chat Mention Alert, Reminders, Item Pickup Log (1126-hx-qol-*).
                     HxQolPort1126Cases.register(s);
+                    HxRemindMenu1213Cases.register(s); // 1213-hx-remind-menu, -hud (mod remind-menu-1213)
                     HxSecretsNeeded1202Cases.register(s); // 1202-hx-secretsneeded-early (mod secretsneeded-early-1202)
                 });
     }
