@@ -246,7 +246,7 @@ final class ChatInGui1211Cases {
                 menuClicks.incrementAndGet();
                 return consumed;
             }));
-            click(c, width / 2.0 + 60, c.onClient(mc -> mc.getWindow().getGuiScaledHeight()) / 2.0 - 75);
+            click(c, width - 10, 10);
             c.check(menuClicks.get() == 1 && open(c), "a click off the chat did not reach the menu");
 
             List<String> wire = new ArrayList<>();
