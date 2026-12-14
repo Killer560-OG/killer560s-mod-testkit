@@ -190,7 +190,18 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
 
             // 5. Drop: the bridge reconnects after its 30 s backoff and resends the room.
             odin.dropAll();
-            if (!until(ctx, 1600, () -> odin.connections() == 2)) {
+            // The 30 s is asserted from the adapter's own schedule and then skipped, not waited out in every base run.
+            long[] wait = {0};
+            Object ad = adapter;
+            if (!until(ctx, 100, () -> (wait[0] = retryAt(ad).get() - System.currentTimeMillis()) > 0)) {
+                problems.add("no retry was scheduled after the drop");
+            } else if (wait[0] < 25_000) {
+                problems.add("the retry after a drop is " + wait[0] + " ms away, wanted the 30 s backoff");
+            }
+            until(ctx, 40, () -> false);
+            check(problems, "reconnected before the backoff ran out", 1, odin.connections());
+            retryAt(ad).set(0);
+            if (!until(ctx, 200, () -> odin.connections() == 2)) {
                 problems.add("no reconnect after a drop (connections " + odin.connections() + ")");
             } else {
                 until(ctx, 40, () -> false);
@@ -218,6 +229,35 @@ public class OdinMapSync1202LogicTests implements FabricClientGameTest {
         count.invoke(null, by, "kind0");
         check(problems, "counter kinds bounded", 16, by.size());
         check(problems, "counter counts", 2, by.get("kind0")[0]);
+    }
+
+    /** SocketAdapter.nextAttemptAtMs, read and written through reflection. */
+    private static RetryAt retryAt(Object adapter) {
+        try {
+            java.lang.reflect.Field f = Mod.cls("bridge.SocketAdapter").getDeclaredField("nextAttemptAtMs");
+            f.setAccessible(true);
+            return new RetryAt(f, adapter);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("SocketAdapter.nextAttemptAtMs: " + e, e);
+        }
+    }
+
+    private record RetryAt(java.lang.reflect.Field field, Object adapter) {
+        long get() {
+            try {
+                return field.getLong(adapter);
+            } catch (IllegalAccessException e) {
+                throw new AssertionError(e);
+            }
+        }
+
+        void set(long at) {
+            try {
+                field.setLong(adapter, at);
+            } catch (IllegalAccessException e) {
+                throw new AssertionError(e);
+            }
+        }
     }
 
     private static long tile(int x, int z) {
