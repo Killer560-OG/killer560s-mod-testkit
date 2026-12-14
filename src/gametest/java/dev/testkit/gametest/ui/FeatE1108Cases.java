@@ -394,11 +394,8 @@ final class FeatE1108Cases {
             for (String style : new String[]{"OUTLINE", "FILLED", "GLOW"}) {
                 c.onClient(mc -> {
                     Object cfg = Mod.cfg(ESP_CFG);
-                    Object[] styles = Mod.cls(ESP_CFG + "$Style").getEnumConstants();
-                    for (Object s : styles) {
-                        if (((Enum<?>) s).name().startsWith(style.substring(0, 4))) {
-                            Mod.call(cfg, "setStyle", s);
-                        }
+                    for (int i = 0; i < 3 && !((Enum<?>) Mod.call(cfg, "getStyle")).name().equals(style); i++) {
+                        Mod.call(cfg, "cycleStyle");
                     }
                     return null;
                 });
