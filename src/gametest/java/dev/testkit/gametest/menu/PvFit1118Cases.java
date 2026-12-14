@@ -223,28 +223,19 @@ final class PvFit1118Cases {
             BazaarV3Cases.setWindow(c, 1600, 900, 2);
             Screen s = open(c, close);
             c.ctx().waitTicks(20);
-            c.check(asked.get() == 0, "a status request went out before any click (" + asked.get() + ")");
-            c.ctx().runOnClient(mc -> Mod.call(s, "toggleStatus"));
-            c.waitUntil("the status answer", mc -> asked.get() >= 1, 60);
-            c.ctx().waitTicks(4);
+            c.waitUntil("the status answer", mc -> ((List<?>) Mod.call(s, "statusLines")).toString().contains("Online"), 60);
             List<?> lines = c.onClient(mc -> (List<?>) Mod.call(s, "statusLines"));
             c.check(lines.size() == 1 && String.valueOf(lines.get(0)).startsWith("Online - "), "online line: " + lines);
-            c.ctx().runOnClient(mc -> Mod.call(s, "toggleStatus")); // close
-            c.ctx().runOnClient(mc -> Mod.call(s, "toggleStatus")); // open again inside the cache window
-            c.ctx().waitTicks(4);
-            c.check(asked.get() == 1, "the second click inside 30 s asked again (" + asked.get() + ")");
+            c.ctx().waitTicks(20);
+            c.check(asked.get() == 1, "one viewed player asked " + asked.get() + " times");
             BazaarReskinCases.shot(c, "status-online");
             // a 404 reads "Status unavailable" (a new source also empties the 30 s cache)
-            c.ctx().runOnClient(mc -> Mod.call(s, "toggleStatus")); // close
             c.ctx().runOnClient(mc -> Mod.staticCall(API, "setStatusSourceForTest", (java.util.function.Function<UUID, CompletableFuture<JsonObject>>) u -> {
                 asked.incrementAndGet();
                 return CompletableFuture.failedFuture(new RuntimeException("404"));
             }));
-            c.ctx().runOnClient(mc -> Mod.call(s, "toggleStatus"));
-            c.waitUntil("the 404 answer", mc -> asked.get() >= 2, 60);
-            c.ctx().waitTicks(4);
-            List<?> bad = c.onClient(mc -> (List<?>) Mod.call(s, "statusLines"));
-            c.check(String.valueOf(bad).contains("Status unavailable"), "404 line: " + bad);
+            Screen again = open(c, close);
+            c.waitUntil("the 404 answer", mc -> ((List<?>) Mod.call(again, "statusLines")).toString().contains("Status unavailable"), 60);
         } finally {
             closeAll(close);
         }
@@ -265,24 +256,22 @@ final class PvFit1118Cases {
                     c.ctx().runOnClient(mc -> Mod.call(Mod.cfg(cfg), "setStyle", Mod.enumValue(cfg + "$Style", st)));
                     Screen s = open(c, close, json);
                     c.ctx().waitTicks(6);
-                    int[] b = c.onClient(mc -> ((int[]) Mod.field(s, "statusButton")).clone());
+                    c.waitUntil("the status answer", mc -> ((List<?>) Mod.call(s, "statusLines")).toString().contains("Online"), 60);
+                    c.ctx().waitTicks(4);
+                    int[] b = c.onClient(mc -> ((int[]) Mod.field(s, "statusBox")).clone());
                     int px = c.onClient(mc -> PvStyle1104Cases.i(s, "panelX")), py = c.onClient(mc -> PvStyle1104Cases.i(s, "panelY"));
                     int pw = c.onClient(mc -> PvStyle1104Cases.i(s, "panelW")), ph = c.onClient(mc -> PvStyle1104Cases.i(s, "panelH"));
                     int cx = c.onClient(mc -> PvStyle1104Cases.i(s, "contentX")), cy = c.onClient(mc -> PvStyle1104Cases.i(s, "contentY"));
                     c.note(st + " status box " + java.util.Arrays.toString(b) + " panel " + px + "," + py + " " + pw + "x" + ph + " content " + cx + "," + cy);
                     c.check(b[0] >= px && b[0] + b[2] <= px + pw && b[1] >= py && b[1] + b[3] <= py + ph, st + ": the status control is outside the window");
                     if (st.equals("DEFAULT")) {
-                        c.check(b[1] >= cy + 56, "DEFAULT: Status is not below the Joined row (y " + b[1] + ", content y " + cy + ")");
+                        c.check(b[1] >= cy + 56, "DEFAULT: the status is not below the rows (y " + b[1] + ", content y " + cy + ")");
                         c.check(b[0] >= cx && b[0] + b[2] <= cx + 118, "DEFAULT: Status is outside the left panel");
                     } else if (st.equals("NEU")) {
                         c.check(b[1] >= py + 152 && b[0] >= px + 23 && b[0] + b[2] <= px + 23 + 81, "NEU: Status is not under the model box " + java.util.Arrays.toString(b));
                     } else {
                         c.check(b[3] == 20 && b[2] == (int) (pw * 0.2), st + ": Status is not the player's box " + java.util.Arrays.toString(b));
                     }
-                    c.ctx().runOnClient(mc -> Mod.call(s, "toggleStatus"));
-                    c.waitUntil("the status answer", mc -> ((List<?>) Mod.call(s, "statusLines")).toString().contains("Online"), 60);
-                    c.ctx().waitTicks(4);
-                    c.check(b[1] + b[3] >= cy || st.startsWith("SBPV"), st + ": Status sits over the tab row");
                     if (st.equals("DEFAULT") || st.equals("NEU") || st.equals("SBPV_LIGHT")) {
                         BazaarReskinCases.shot(c, "pv-status-" + st.toLowerCase());
                     }

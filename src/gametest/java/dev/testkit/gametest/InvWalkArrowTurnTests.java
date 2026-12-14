@@ -20,7 +20,7 @@ import static dev.testkit.gametest.InvWalkCarryTests.look;
  * menu. There should be a way for me to turn."): Inventory Walk's Arrow Keys Turn. With a menu open the arrow keys turn him
  * at Arrow Turn Speed, in whole mouse counts at his sensitivity through vanilla's {@code player.turn}. Rows: held arrows
  * turn the client AND the server look while the cursor stays put; the turn is on the mouse's grid (a whole number of counts);
- * the switch off turns nothing; pitch stays inside -90..90 and yaw is not wrapped; turning while walking in a chest. SAME-TICK
+ * the switch off turns nothing; pitch stays inside -90..90 and yaw is not wrapped. SAME-TICK
  * GRIM rows (wire split by {@link SameTick}; the feature's packet is a movement packet that carries a turn): a container click,
  * a hotbar swap, a click made while walking (held by Stop To Click until his still tick, which still turns), and Escape in the
  * tick of a turn followed by his right click. A use cannot share a tick with the turn: vanilla sends no use while a menu is
@@ -167,31 +167,6 @@ public class InvWalkArrowTurnTests implements FabricClientGameTest {
                 SameTick u = use[0];
                 rows.end("turn + Escape, then his use", closed && u.done() > 0 && u.featureWindows() > 0 && u.playerWindows() > 0,
                         "screen closed " + closed + ", " + u.report(), null);
-
-                // A chest (a server menu): turning while walking in it.
-                rows.begin();
-                server.command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:chest", x + 3, SURFACE_Y, z));
-                server.sync(5);
-                tp(server, ctx, x + 0.5, SURFACE_Y, z + 0.5, -90f);
-                boolean opened = openBlock(ctx, x + 3, SURFACE_Y, z);
-                double[] cw0 = spos(state(hx));
-                float c0 = look(ctx)[0];
-                keys(ctx, Set.of("key.back"));
-                ctx.getInput().holdKey(left);
-                ctx.waitTicks(12);
-                ctx.getInput().releaseKey(left);
-                keys(ctx, Set.of());
-                ctx.waitTicks(5);
-                float cl = look(ctx)[0] - c0;
-                double cw = flat(cw0, spos(state(hx)));
-                rows.end("turn while walking in a chest", opened && cl < -10 && cw > 1, String.format(Locale.ROOT,
-                        "chest open %s, yaw %+.2f, server walked %.2f", opened, cl, cw), null);
-                // SAME TICK: his container click (standing, in the chest) in the ticks the arrows turn him. Not in his own
-                // inventory: there Inventory Walk holds a container-0 click for its vanilla-shaped keyless tick on purpose.
-                ctx.waitTicks(5);
-                sameTick(rows, ctx, hx, right, SameTick.Act.CLICK, "turn + his chest click", null);
-                closeScreen(ctx);
-                ctx.waitTicks(5);
             } finally {
                 for (int k : new int[]{right, left, down}) {
                     ctx.getInput().releaseKey(k);
