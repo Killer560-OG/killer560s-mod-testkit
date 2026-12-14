@@ -753,12 +753,13 @@ final class DocPuzzleCases {
             c.ctx().runOnClient(mc -> Mod.set(ICE_CFG, "setEtherwarpProtection", false));
             Object[] off = warp(c, next);
             ClickGuardCases.sneak(c, false);
-            String report = "unregistered tile -> next: " + str(unreg) + "; packed -> next: " + str(good)
+            String report = "tile that never turned -> next: " + str(unreg) + "; packed -> next: " + str(good)
                     + "; packed -> two ahead: " + str(wrongTile) + "; stone -> two ahead: " + str(offIceAhead) + "; stone -> next: " + str(offIce)
                     + "; protection off, unregistered: " + str(off);
             c.note(report);
             System.out.println("[1101-pz-icefill] " + report);
-            c.check((Integer) unreg[0] == 0 && (Integer) unreg[2] == 1, "a warp off an unregistered tile was sent");
+            c.check((Integer) unreg[0] >= 1 && (Integer) unreg[2] == 0,
+                    "a warp off a tile that stayed ice long after he got on it was refused (it can hold him there for good)");
             c.check((Integer) good[0] >= 1 && (Integer) good[2] == 0, "the warp to the next spot from packed ice was dropped");
             c.check((Integer) wrongTile[0] == 0 && (Integer) wrongTile[2] == 1, "a warp to the wrong tile was sent");
             c.check((Integer) offIce[0] >= 1 && (Integer) offIce[2] == 0, "the warp from off the ice onto the next spot was dropped");
@@ -981,6 +982,11 @@ final class DocPuzzleCases {
             PacketTrace.start();
             Mod.setField(ICE, "inIceFill", true);
             try {
+                // The test server never lands these warps: each click starts with none on its way.
+                Mod.setField(ICE, "pendFrom", null);
+            } catch (RuntimeException | AssertionError ignored) {
+            }
+            try {
                 Method m = Minecraft.class.getDeclaredMethod("startUseItem");
                 m.setAccessible(true);
                 m.invoke(mc);
@@ -1027,6 +1033,11 @@ final class DocPuzzleCases {
             PacketTrace.start();
             // The tick has just said where he is; the solver's own tick sets this only in the real room.
             Mod.setField(ICE, "inIceFill", true);
+            try {
+                // The test server never lands these warps: each click starts with none on its way.
+                Mod.setField(ICE, "pendFrom", null);
+            } catch (RuntimeException | AssertionError ignored) {
+            }
             try {
                 Method m = Minecraft.class.getDeclaredMethod("startUseItem");
                 m.setAccessible(true);
