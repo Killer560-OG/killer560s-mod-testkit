@@ -60,6 +60,7 @@ public class HxSuite implements FabricClientGameTest {
                     // Mod Chat + Party Commands (571-580, branch nt-modchat-party), before the hostile case that
                     // deliberately pollutes party state.
                     HxModChatPartyCases.register(s);
+                    HxModChatDm1213Cases.register(s); // 1213-hx-modchat-* (modchat-dm-1213)
                     HxHostileCases.register(s);
                     // Command Shortcuts' custom rows (544), own block.
                     HxCmdShortcutsCases.register(s);
@@ -73,6 +74,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPingAutomationCases.register(s);
                     // Per-trigger-bot delays (797-798, branch nt-trigger-delays), own block.
                     HxTriggerDelayCases.register(s);
+                    HxDoorAura1213Cases.register(s); // dooraura-1213
                     HxChestLockedCases.register(s); // chestwp-1212
                     HxFlagHuntB1110Cases.register(s);
                     // Secret Aura after a teleport landing (tickledger-1127), own block.
@@ -117,6 +119,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxAlerts1025Cases.register(s);
                     HxRagStrength1201Cases.register(s);
                     HxHideArmor1205Cases.register(s); // hidearmor-1205
+                    HxConnectedTextures1213Cases.register(s); // connected-textures-1213
                     HxSpeedMeter1211Cases.register(s); // speedmeter-1211
                     HxDropGuard1211Cases.register(s); // dropguard-1211
                     HxQolVisuals1211Cases.register(s); // qolvisuals-1211
@@ -187,6 +190,7 @@ public class HxSuite implements FabricClientGameTest {
                     // Chat Hider custom list, alert sounds, mask proc sound, Terracotta style, HUD text store (1124-*, mod gaps-sounds-hud-1124).
                     HxGapsSoundsHud1124Cases.register(s);
                     // Auto Dialogue answers a prompt whose option is nested (1122-autodialogue-*, mod autodialogue-1122).
+                    HxAutoDialogue1213Cases.register(s);
                     HxAutoDialogue1122Cases.register(s);
                     // Garden Plot Menu (1126-gardenplot-menu, mod garden-plot-menu-1126).
                     HxGardenPlot1126Cases.register(s);
@@ -264,6 +268,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxLuck1102Cases.register(s);
                     // Ability, bow and drop-first kill counting, armor pieces, identical drop lines (1118-luck-*, luckcount-1118).
                     HxLuck1118Cases.register(s);
+                    // Starred and player-model kills, books by id, Magic Find per mob, overall luck, old records (1202-luck-*).
+                    HxLuck1202Cases.register(s);
                     // Dark Mode: world / HUD tint by framebuffer pixels, screens untouched, settings reload (1102-darkmode-*,
                     // mod branch darkmode-1102), own block.
                     HxDarkMode1102Cases.register(s);
@@ -307,6 +313,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxMapStale1203Cases.register(s); // 1203-hx-mapstale-held-transfer (mod mapstale-1203)
                     // mod qol-port-1126: Calculator, Wiki Lookup, Chat Mention Alert, Reminders, Item Pickup Log (1126-hx-qol-*).
                     HxQolPort1126Cases.register(s);
+                    HxRemindMenu1213Cases.register(s); // 1213-hx-remind-menu, -hud (mod remind-menu-1213)
                     HxSecretsNeeded1202Cases.register(s); // 1202-hx-secretsneeded-early (mod secretsneeded-early-1202)
                 });
     }
