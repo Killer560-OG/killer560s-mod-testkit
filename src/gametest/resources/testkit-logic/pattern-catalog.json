@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T04:31:10",
- "modSource": "lane-iced-box-over-esp",
- "modGitSha": "93beb7a498087dc9998f23a2f9c6efc7d6042f71",
+ "generatedAt": "2026-12-14T04:42:13",
+ "modSource": "lane-autoi4shake-1213",
+ "modGitSha": "83f81db45027286f68329ea4cf8bfdcf33e3747d",
  "modSourceDirty": false,
  "count": 1044,
  "byKind": {
