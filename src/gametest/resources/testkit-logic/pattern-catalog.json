@@ -1,15 +1,15 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T08:56:28",
- "modSource": "lane-custom-open-command",
- "modGitSha": "7a7f3dc1402df2a4a29ac92743e69901bff6f5cd",
+ "generatedAt": "2026-12-14T09:15:07",
+ "modSource": "lane-wardrobe-keybinds",
+ "modGitSha": "7d52b1da50180ff9c48d1459e24611296c97849f",
  "modSourceDirty": false,
- "count": 1040,
+ "count": 1041,
  "byKind": {
   "dynamic": 12,
   "element": 63,
   "field": 919,
-  "local": 46
+  "local": 47
  },
  "unresolved": 175,
  "patterns": [
@@ -5520,6 +5520,18 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^\\\\s*Puzzles: \\\\((\\\\d{1,2})\\\\)\\\\s*$\""
+  },
+  {
+   "id": "loadoutkeybinds.KeyMenu@16",
+   "cls": "loadoutkeybinds.KeyMenu",
+   "field": null,
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/loadoutkeybinds/KeyMenu.java",
+   "line": 16,
+   "regex": "^Wardrobe(?: ✦)?(?: \\((\\d)/(\\d)\\))?$",
+   "flags": null,
+   "kind": "local",
+   "expr": "\"^Wardrobe(?: ✦)?(?: \\\\((\\\\d)/(\\\\d)\\\\))?$\""
   },
   {
    "id": "loadoutkeybinds.LoadoutHighlight#EQUIPPED",
