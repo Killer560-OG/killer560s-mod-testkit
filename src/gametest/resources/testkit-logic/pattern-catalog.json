@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T13:19:53",
- "modSource": "lane-lb-aimpoint-waypoints-1214",
- "modGitSha": "522de56e370afe986d8253659e28825ed2e7643e",
+ "generatedAt": "2026-12-14T14:21:32",
+ "modSource": "batch",
+ "modGitSha": "375d3fa2b6630d402cf90c62756b3594b0d75175",
  "modSourceDirty": false,
  "count": 1044,
  "byKind": {
