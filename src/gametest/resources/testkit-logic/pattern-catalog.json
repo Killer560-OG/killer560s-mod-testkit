@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T15:35:28",
+ "generatedAt": "2026-12-14T16:04:13",
  "modSource": "batch",
- "modGitSha": "f00bbf93097386a58becb59a611ad7e04491ca00",
+ "modGitSha": "575d30aa7e4a7cb00a1ea7ab830c6734b77ebe10",
  "modSourceDirty": false,
  "count": 1045,
  "byKind": {
@@ -12115,7 +12115,7 @@
    "field": "ENDER_CHEST_TITLE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/storageoverlay/StoragePages.java",
-   "line": 33,
+   "line": 34,
    "regex": "^Ender Chest (?:✦ )?\\(([1-9])/[1-9]\\)$",
    "flags": null,
    "kind": "field",
@@ -12127,7 +12127,7 @@
    "field": "BACKPACK_TITLE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/storageoverlay/StoragePages.java",
-   "line": 34,
+   "line": 35,
    "regex": "^.+Backpack (?:✦ )?\\(Slot #([0-9]+)\\)$",
    "flags": null,
    "kind": "field",
