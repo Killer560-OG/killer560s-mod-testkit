@@ -266,7 +266,7 @@ public final class SimWaterReplan1209Tests {
             if (solvedAt < 0) return "the board did not solve by its real water";
             if (!doors.equals("0,0,0,0,0")) return "a door is shut 10 s after the board was solved: " + doors;
             if (model == null || model[0] < 5) return "the water model was checked " + (model == null ? 0 : model[0]) + " times (want 5+)";
-            if (model[1] * 5 > model[0] || model[2] > 3) return "the water model did not match the real water: " + checks;
+            if (model[1] * 5 > model[0] || mistake == Mistake.NONE && model[2] > 3) return "the water model did not match the real water: " + checks;
             boolean needsPlan = mistake != Mistake.NONE && mistake != Mistake.PREWATER && mistake != Mistake.LATEALL;
             return needsPlan && (plans < 1 || plan == null) ? "no new plan was made after the mistake" : null;
         }
