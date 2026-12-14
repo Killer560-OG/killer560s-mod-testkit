@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T03:07:54",
- "modSource": "lane-packdisabler-tex-1213",
- "modGitSha": "31af128414d6808da5a61b32e8973778ded538c6",
+ "generatedAt": "2026-12-14T03:09:08",
+ "modSource": "lane-cleardoors-no-particles",
+ "modGitSha": "8ff745ac139c314afae32e5d0592a52196a346a9",
  "modSourceDirty": false,
  "count": 1043,
  "byKind": {
