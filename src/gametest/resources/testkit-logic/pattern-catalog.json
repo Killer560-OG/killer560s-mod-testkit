@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T09:23:35",
- "modSource": "lane-wardrobe-keybinds",
- "modGitSha": "72c4723cfdd253c281778d54fa2675f205fdbdfa",
+ "generatedAt": "2026-12-14T09:39:32",
+ "modSource": "lane-connected-textures-1213",
+ "modGitSha": "7be93c22596ddf995d89c03fb6d13ca52218b36b",
  "modSourceDirty": false,
  "count": 1043,
  "byKind": {
