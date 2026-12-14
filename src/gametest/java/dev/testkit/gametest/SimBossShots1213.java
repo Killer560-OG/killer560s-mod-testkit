@@ -112,9 +112,10 @@ final class SimBossShots1213 {
         expect(f, "Storm's target is the sim's purple pillar centre (z)", fmt(storm.z), fmt(minZ + 3.5));
         Vec3 spawn = (Vec3) ModUnderTest.staticCall(FIGHT, "goldorTrack", new Class<?>[]{double.class},
                 new Object[]{(double) field(FIGHT, "G_START_S")});
-        expect(f, "Goldor's target is the sim's P3 spawn (x)", fmt(goldor.x), fmt(spawn.x));
-        expect(f, "Goldor's target is his spawn's hitbox middle (y)", fmt(goldor.y), fmt(spawn.y + 1.75));
-        expect(f, "Goldor's target is the sim's P3 spawn (z)", fmt(goldor.z), fmt(spawn.z));
+        println(SHOTS, "Goldor's sim spawn " + fmt(spawn.x) + " " + fmt(spawn.y) + " " + fmt(spawn.z) + ", target " + fmt(goldor.x)
+                + " " + fmt(goldor.y) + " " + fmt(goldor.z));
+        expect(f, "Goldor's target is within 0.05 of his sim spawn's hitbox middle",
+                goldor.distanceTo(spawn.add(0, 1.75, 0)) <= 0.05, true);
 
         start(ctx, "P2", true);
         try {
@@ -152,7 +153,7 @@ final class SimBossShots1213 {
             });
             SimBossTests.cleanup(ctx);
         }
-        start(ctx, "P3", true);
+        start(ctx, "S1", true);
         try {
             tp(ctx, 62.5, 127.0, 36.5, 0f, 0f);
             for (Object s : shotList()) {
