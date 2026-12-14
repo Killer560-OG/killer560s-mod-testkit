@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T06:29:13",
- "modSource": "lane-lyrics-apos-entity",
- "modGitSha": "e80d7783ddb48aa8eda791b53e4c8ddcd05cdb33",
+ "generatedAt": "2026-12-14T06:35:44",
+ "modSource": "lane-reclaim-buttons-overlap",
+ "modGitSha": "447288cfdb71e51a1c975a1cad5c0074048c5b94",
  "modSourceDirty": false,
  "count": 1040,
  "byKind": {
@@ -3931,7 +3931,7 @@
    "field": "XP_AMOUNT_LABEL",
    "index": null,
    "file": "src/main/java/com/killer560/hub/experiments/ExperimentsFeature.java",
-   "line": 374,
+   "line": 378,
    "regex": "^([\\d,.]+[kKmM]?)\\s+Enchanting Exp$",
    "flags": null,
    "kind": "field",
