@@ -1,14 +1,19 @@
 package dev.testkit.gametest.logic;
 
+import com.sun.net.httpserver.HttpServer;
 import dev.testkit.gametest.mod.Mod;
 
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * quizserver-1203: Hypixel alpha and main answer some Quiz questions differently (total Fairy Souls is 295 on alpha, 291 on
- * main). 1203-logic-quizserver: the alpha table answers only on alpha, main keeps the bundled answer, an answer learned on
+ * quizserver-1203: Hypixel alpha and main answer some Quiz questions differently. 1203-logic-quizserver: the alpha table
+ * answers only on alpha, main keeps the bundled answer, an answer learned on
  * one server never answers on the other, and an old unprefixed learned entry that equals the alpha answer moves to alpha.
  */
 final class QuizServer1203Cases {
@@ -24,7 +29,7 @@ final class QuizServer1203Cases {
     }
 
     static void quizServer(LogicCase c) {
-        c.check("main answers total Fairy Souls 291", List.of("291 Fairy Souls").equals(answers(FAIRY, false)), String.valueOf(answers(FAIRY, false)));
+        c.check("main answers total Fairy Souls 295", List.of("295 Fairy Souls").equals(answers(FAIRY, false)), String.valueOf(answers(FAIRY, false)));
         c.check("alpha answers total Fairy Souls 295", List.of("295 Fairy Souls").equals(answers(FAIRY, true)), String.valueOf(answers(FAIRY, true)));
         String hub = "How many Fairy Souls are there in Hub?";
         c.check("alpha falls back to the main table for a question it does not override",
@@ -45,6 +50,85 @@ final class QuizServer1203Cases {
         Mod.staticCall(Q, "migrateAlpha", main, alpha, mainTable, alphaTable);
         c.check("an old learned 295 moves to alpha", "295 Fairy Souls".equals(alpha.get(FAIRY)) && !main.containsKey(FAIRY), main + " / " + alpha);
         c.check("an agreeing entry stays on main", main.containsKey(hub) && alpha.size() == 1, main + " / " + alpha);
+    }
+
+    private static final String HUB = "How many Fairy Souls are there in Hub?";
+
+    private static String file(long version, String main, String alpha) {
+        return "{\"version\":" + version + ",\"main\":{" + main + "},\"alpha\":{" + alpha + "}}";
+    }
+
+    private static String entry(String question, String answer) {
+        return "\"" + question + "\":[" + (answer == null ? "" : "\"" + answer + "\"") + "]";
+    }
+
+    /** 1214-logic-quizremote: the website's answer file beats the jar's only when newer, a bad one changes nothing. */
+    static void remote(LogicCase c) throws Exception {
+        String table = "puzzlesolvers.QuizAnswers";
+        long bundled = (Long) Mod.field(table, "BUNDLED_VERSION");
+        String own = "Zzz remote only question?";
+        String[] body = {""};
+        int[] status = {200};
+        int[] hits = {0};
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", ex -> {
+            hits[0]++;
+            byte[] out = body[0].getBytes(StandardCharsets.UTF_8);
+            ex.sendResponseHeaders(status[0], out.length);
+            ex.getResponseBody().write(out);
+            ex.close();
+        });
+        server.start();
+        String property = "killer560.net.quiz-answers";
+        Path cache = (Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-quizsolver-remote.txt");
+        try {
+            Files.deleteIfExists(cache);
+            System.setProperty(property, "http://127.0.0.1:" + server.getAddress().getPort());
+            Mod.staticCall(table, "resetForTest");
+
+            body[0] = file(bundled - 1, entry(HUB, "1 Fairy Souls"), "");
+            Mod.staticCall(table, "updateForTest");
+            c.check("the fake was asked", hits[0] == 1, hits[0] + " requests");
+            c.check("an older file is ignored", List.of("81 Fairy Souls").equals(answers(HUB, false)) && !Files.exists(cache), String.valueOf(answers(HUB, false)));
+
+            Mod.staticCall(Q, "learn", false, HUB, "79 Fairy Souls");
+            c.check("a learned answer beats the jar's", List.of("79 Fairy Souls").equals(answers(HUB, false)), String.valueOf(answers(HUB, false)));
+            body[0] = file(bundled + 1, entry(HUB, "90 Fairy Souls") + "," + entry(own, "Yes") + "," + entry(FAIRY, null),
+                    entry(HUB, "91 Fairy Souls"));
+            Mod.staticCall(table, "updateForTest");
+            c.check("a newer file overrides the jar and the older learned answer", List.of("90 Fairy Souls").equals(answers(HUB, false)), String.valueOf(answers(HUB, false)));
+            c.check("alpha keeps its own answer", List.of("91 Fairy Souls").equals(answers(HUB, true)), String.valueOf(answers(HUB, true)));
+            c.check("an empty list withdraws an answer on main", answers(FAIRY, false) == null, String.valueOf(answers(FAIRY, false)));
+            c.check("and not alpha's", List.of("295 Fairy Souls").equals(answers(FAIRY, true)), String.valueOf(answers(FAIRY, true)));
+            Mod.staticCall(Q, "clearForNewQuestion");
+            quizRound(false, own, new String[] {"No", "Yes", "Maybe"});
+            c.check("the solver answers from the fetched table", List.of("Yes").equals(Mod.field(Q, "triviaAnswers"))
+                    && !(Boolean) Mod.staticCall(Q, "noKnownAnswer"), String.valueOf(Mod.field(Q, "triviaAnswers")));
+            Mod.staticCall(Q, "clearForNewQuestion");
+
+            String[] bad = {"<html>nope</html>", "{\"version\":" + (bundled + 2) + "}", file(bundled + 2, entry("short", "x"), ""),
+                    file(bundled + 2, entry(HUB, "5 Fairy Souls"), "") + " ".repeat(70_000)};
+            for (String b : bad) {
+                body[0] = b;
+                Mod.staticCall(table, "updateForTest");
+                c.check("a bad file changes nothing", List.of("90 Fairy Souls").equals(answers(HUB, false)), b.substring(0, Math.min(40, b.length())));
+            }
+
+            Mod.staticCall(table, "resetForTest");
+            status[0] = 404;
+            Mod.staticCall(table, "updateForTest");
+            c.check("with the site failing the cached copy answers", List.of("90 Fairy Souls").equals(answers(HUB, false)), String.valueOf(answers(HUB, false)));
+            Files.writeString(cache, "{broken");
+            Mod.staticCall(table, "resetForTest");
+            Mod.staticCall(table, "updateForTest");
+            c.check("a broken cache and site fall back to the jar", List.of("295 Fairy Souls").equals(answers(FAIRY, false)), String.valueOf(answers(FAIRY, false)));
+        } finally {
+            System.clearProperty(property);
+            server.stop(0);
+            Files.deleteIfExists(cache);
+            Mod.staticCall(table, "resetForTest");
+            ((Map<?, ?>) Mod.field(Q, "LEARNED")).remove(HUB);
+        }
     }
 
     private static void quizRound(boolean alpha, String q, String[] opts) {
