@@ -636,6 +636,8 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1210-ui-dupclass-one-tab", GapsSoundsHud1124Cases::dupClassOneTab);
                     UiCase.run(ctx, "1211-ui-cardreset", CardResetCases::sweep);
                     UiCase.run(ctx, "1211-ui-cardreset-menu", CardResetCases::menu);
+                    UiCase.run(ctx, "1214-ui-noresetpos", MenuRemovals1214Cases::noResetPosition);
+                    UiCase.run(ctx, "1214-ui-reset-spots", MenuRemovals1214Cases::resetSpots);
                     UiCase.run(ctx, "1104-ui-themematch-pixels", ThemeMatchCases::pixels);
                     UiCase.run(ctx, "1104-ui-themematch-audit", ThemeMatchCases::audit);
                     UiCase.run(ctx, "1108-ui-map-border-theme", MapSplitThemeCases::mapBorder);
