@@ -19,18 +19,18 @@ import java.util.Map;
  * control in the same case that must NOT move them.
  * <ul>
  *   <li>1102-luck-mobkill: a "[Lv73] Zealot" nametag mob hit with a Looting IV sword at 100% Magic Find counts one
- *       mob:Zealot attempt and adds Enchanted Ender Pearl at 0.02 x 1.6 x 2; a Water Hydra (sea creature) killed with no
- *       Looting adds Aquamarine Dye at 2e-5 x 2; a Zealot killed by the server without his hit counts nothing.</li>
+ *       mob:Zealot attempt and adds Enchanted Ender Pearl at 0.025 x 2; a Water Hydra (sea creature) killed with no
+ *       Looting adds Aquamarine Dye at 4e-5 x 2; a Zealot killed by the server without his hit counts nothing.</li>
  *   <li>1102-luck-slayerlevel: Hypixel's "Zombie Slayer LVL 2" line after a Revenant V kill leaves Warden Heart (needs
- *       LVL 7) out of the expectation and keeps Foul Flesh in; the same line in party chat sets nothing.</li>
+ *       LVL 7) out of the expectation and keeps Pestilence Rune (LVL 2) in; the same line in party chat sets nothing.</li>
  *   <li>1102-luck-meter: the Revenant RNG Meter menu (Selected Drop Warden Heart, 50%) makes the next kill add Warden
  *       Heart at 2x its chance, and the kill adds 1,500 meter XP.</li>
  *   <li>1102-luck-kuudra: a click on an Infernal Paid Chest's open button (real cursor) counts one kuudra:Infernal attempt
  *       with Wheel of Fate and Fatal Tempo as drops; a second chest answered "You cannot afford this!" counts nothing.</li>
  *   <li>1102-luck-nucleus: the CRYSTAL NUCLEUS LOOT BUNDLE message counts one bundle with Divan's Alloy and Jade Dye; the
  *       same header typed by a player starts nothing.</li>
- *   <li>1102-luck-experiment: a Superpairs (Metaphysical) claim with Looting V counts one experiment:Metaphysical attempt
- *       (1/3,700 per ultra-rare book) and the book as a drop.</li>
+ *   <li>1102-luck-experiment: a Superpairs (Metaphysical) claim with Sharpness VII counts one experiment:Metaphysical attempt
+ *       (1/3,400 per ultra-rare book) and the book as a drop.</li>
  *   <li>1102-luck-unknownfloor: a Croesus claim logged with floor Unknown holding a Dark Claymore counts as M7 Bedrock; one
  *       with only a book counts under chest:Unknown:Bedrock with no expectation.</li>
  * </ul>
@@ -68,8 +68,7 @@ final class HxLuck1102Cases {
     private static Object row(Session c, String key) {
         return c.onClient(mc -> {
             @SuppressWarnings("unchecked")
-            List<Object> rows = (List<Object>) Mod.staticCall(LS, "rows", null,
-                    Mod.enumValue(CFG + "$ChestOdds", "BASE"), false);
+            List<Object> rows = (List<Object>) Mod.staticCall(LS, "rows", null, false);
             for (Object r : rows) {
                 if (key.equals(Mod.call(r, "key"))) {
                     return r;
@@ -138,7 +137,16 @@ final class HxLuck1102Cases {
     /** A one-health, no-AI husk named like a Hypixel mob, 2.2 blocks in front of him; returns its client entity id. */
     private static int summon(Session c, String name, String tag) {
         c.server().command("kill @e[type=minecraft:husk]");
-        c.server().command("execute as @p at @s run summon minecraft:husk ^ ^ ^2.2 {NoAI:1b,Silent:1b,"
+        // A dying husk stays pickable for ~20 ticks and would take the next swing: wait until the client has dropped it.
+        c.waitUntil("the old husk left the client", mc -> {
+            for (Entity e : mc.level.entitiesForRendering()) {
+                if (e.hasCustomName()) {
+                    return false;
+                }
+            }
+            return true;
+        }, 60);
+        c.server().command("execute as @p at @s rotated ~ 0 run summon minecraft:husk ^ ^ ^2.2 {NoAI:1b,Silent:1b,"
                 + "PersistenceRequired:1b,CustomNameVisible:1b,CustomName:\"" + name + "\",Health:1.0f,"
                 + "attributes:[{id:\"minecraft:max_health\",base:1.0d}],Tags:[\"" + tag + "\"]}");
         String plain = name.substring(0, Math.min(12, name.length()));
@@ -227,9 +235,9 @@ final class HxLuck1102Cases {
             c.check((Integer) c.onClient(mc -> Mod.field(LK, "killsCounted")) == k0 + 1, "killsCounted did not move once");
             double pe = expected(c, pearl) - pe0;
             double pb = base(c, pearl) - pb0;
-            c.note("Enchanted Ender Pearl added " + pe + " (base " + pb + "), want 0.02 x 2 = 0.04 (patch 0.27.3: Looting no longer raises rare drops, it is Magic Find)");
-            c.check(Math.abs(pb - 0.02) < 1e-9, "base expectation added " + pb + ", want 0.02");
-            c.check(Math.abs(pe - 0.04) < 1e-9, "Looting IV + 100% MF added " + pe + ", want 0.04 (Looting ignored)");
+            c.note("Enchanted Ender Pearl added " + pe + " (base " + pb + "), want 0.025 x 2 = 0.05 (patch 0.27.3: Looting no longer raises rare drops, it is Magic Find)");
+            c.check(Math.abs(pb - 0.025) < 1e-9, "base expectation added " + pb + ", want 0.025");
+            c.check(Math.abs(pe - 0.05) < 1e-9, "Looting IV + 100% MF added " + pe + ", want 0.05 (Looting ignored)");
 
             // 2. Water Hydra (a sea creature), no Looting: Magic Find only.
             c.hx().give(0, "minecraft:iron_sword");
@@ -237,8 +245,8 @@ final class HxLuck1102Cases {
             hit(c, hid);
             c.waitUntil("the Water Hydra kill was counted", mc -> attempts(c, hydra) == h0 + 1, 80);
             double de = expected(c, dye) - de0;
-            c.note("Aquamarine Dye added " + de + ", want 2e-5 x 2 = 4e-5; " + decision(c));
-            c.check(Math.abs(de - 4e-5) < 1e-12, "no-Looting 100% MF Hydra added " + de + ", want 4e-5");
+            c.note("Aquamarine Dye added " + de + ", want 4e-5 x 2 = 8e-5 (wiki, SkyBlock 0.28); " + decision(c));
+            c.check(Math.abs(de - 8e-5) < 1e-12, "no-Looting 100% MF Hydra added " + de + ", want 8e-5");
             c.check(attempts(c, zealot) == z0 + 1, "the Hydra kill also counted a Zealot");
 
             // A drop line right after the Hydra kill is the Hydra's.
@@ -267,7 +275,7 @@ final class HxLuck1102Cases {
         withMf(c, 0, () -> {
             String act = "slayer:revenant:5";
             String warden = act + "|Warden Heart";
-            String flesh = act + "|Foul Flesh";
+            String flesh = act + "|Pestilence Rune";
             try {
                 // Forged first: a level line in party chat sets nothing.
                 c.ctx().runOnClient(mc -> Mod.staticCall(LS, "setSlayerLevel", "revenant", 9));
@@ -284,16 +292,16 @@ final class HxLuck1102Cases {
                 int lvl = c.onClient(mc -> (Integer) Mod.staticCall(LS, "slayerLevel", "revenant"));
                 double dw = base(c, warden) - w0;
                 double df = base(c, flesh) - f0;
-                c.note("level " + lvl + "; Warden added " + dw + ", Foul Flesh added " + df + "; " + decision(c));
+                c.note("level " + lvl + "; Warden added " + dw + ", Pestilence Rune added " + df + "; " + decision(c));
                 c.check(lvl == 2, "the level line set level " + lvl + ", want 2");
                 c.check(dw == 0, "Warden Heart (needs LVL 7) was expected at slayer level 2: +" + dw);
-                c.check(Math.abs(df - 0.1360821936) < 1e-9, "Foul Flesh (no level) added " + df);
+                c.check(Math.abs(df - 0.0025) < 1e-9, "Pestilence Rune (LVL 2) added " + df);
 
                 // Maxed: everything back in.
                 bossKill(c, "  Zombie Slayer LVL 9 - LVL MAXED OUT!");
                 c.waitUntil("the second kill counted", mc -> attempts(c, act) == a0 + 2, 30);
                 double dw2 = base(c, warden) - w0;
-                c.check(Math.abs(dw2 - 2.0 / 14697) < 1e-9, "at LVL 9 Warden Heart added " + dw2);
+                c.check(Math.abs(dw2 - 0.0002) < 1e-9, "at LVL 9 Warden Heart added " + dw2);
 
                 // No level line at all: counted after 3 s with the last level seen.
                 bossKill(c, null);
@@ -340,8 +348,8 @@ final class HxLuck1102Cases {
                 double de = expected(c, warden) - e0;
                 double db = base(c, warden) - b0;
                 c.note("Warden added " + de + " with the meter at 50% (base " + db + "); " + decision(c));
-                c.check(Math.abs(db - 2.0 / 14697) < 1e-9, "base added " + db);
-                c.check(Math.abs(de - 2 * 2.0 / 14697) < 1e-9, "a 50% meter added " + de + ", want 2x the chance");
+                c.check(Math.abs(db - 0.0002) < 1e-9, "base added " + db);
+                c.check(Math.abs(de - 2 * 0.0002) < 1e-9, "a 50% meter added " + de + ", want 2x the chance");
                 Object m1 = c.onClient(mc -> Mod.staticCall(LS, "meter", "slayer:revenant"));
                 c.check(((Number) Mod.call(m1, "xp")).longValue() == 1_001_500, "a Tier V kill left meter XP at "
                         + Mod.call(m1, "xp") + ", want 1,001,500");
@@ -541,7 +549,7 @@ final class HxLuck1102Cases {
         skyblock(c);
         c.ctx().runOnClient(mc -> Mod.staticCall(LD, "resetForTest"));
         String act = "experiment:Metaphysical";
-        String book = act + "|Enchanted Book (Looting V)";
+        String book = act + "|Enchanted Book (Sharpness VII)";
         long a0 = attempts(c, act);
         long g0 = got(c, book);
         double e0 = base(c, book);
@@ -552,13 +560,13 @@ final class HxLuck1102Cases {
             c.ctx().waitTicks(10);
             c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
             c.hx().chat("§aYou claimed the Superpairs rewards!");
-            c.hx().chat("  +Looting V");
+            c.hx().chat("  +Sharpness VII");
             c.hx().chat("  +2x Titanic Experience Bottle");
             c.waitUntil("the Superpairs claim was counted", mc -> attempts(c, act) == a0 + 1, 120);
             c.note(decision(c));
-            c.check(got(c, book) == g0 + 1, "Looting V was not counted as an ultra-rare drop");
+            c.check(got(c, book) == g0 + 1, "Sharpness VII was not counted as an ultra-rare drop");
             double de = base(c, book) - e0;
-            c.check(Math.abs(de - 0.01 / 37) < 1e-9, "one Metaphysical experiment added " + de + ", want 1/3,700");
+            c.check(Math.abs(de - 0.01 / 34) < 1e-9, "one Metaphysical experiment added " + de + ", want 1/3,400");
         } finally {
             c.ctx().runOnClient(mc -> {
                 McCompat.setScreen(mc, null);
@@ -640,8 +648,8 @@ final class HxLuck1102Cases {
                         100_000_000L, 96_000_000L, false, 0, false);
                 Object v2 = value.getConstructors()[0].newInstance(bedrock, 0, 4_000_000L, List.of(bk),
                         0L, -4_000_000L, false, 0, false);
-                Mod.staticCall("croesus.CroesusProfitLog", "record", null, v1, "test");
-                Mod.staticCall("croesus.CroesusProfitLog", "record", null, v2, "test");
+                Mod.staticCall("croesus.CroesusProfitLog", "record", null, v1, "test", "t-" + System.nanoTime(), 299);
+                Mod.staticCall("croesus.CroesusProfitLog", "record", null, v2, "test", "t-" + System.nanoTime(), 299);
             } catch (ReflectiveOperationException e) {
                 throw new AssertionError(e);
             }
@@ -667,14 +675,13 @@ final class HxLuck1102Cases {
         String key = "mob:Zealot|Enchanted Ender Pearl";
         long got0 = got(c, key);
         c.onClient(mc -> Mod.staticCall(LS, "drop", key, 1, "chat", 100));
-        Object odds = c.onClient(mc -> Mod.enumValue(CFG + "$ChestOdds", "BASE"));
         String result = c.onClient(mc -> {
             @SuppressWarnings("unchecked")
-            List<Object> rows = (List<Object>) Mod.staticCall(LS, "rows", null, odds, false);
+            List<Object> rows = (List<Object>) Mod.staticCall(LS, "rows", null, false);
             int compared = 0;
             for (Object r : rows) {
                 String k = (String) Mod.call(r, "key");
-                Object one = Mod.staticCall(LS, "row", null, k, odds, false);
+                Object one = Mod.staticCall(LS, "row", null, k, false);
                 if (one == null) {
                     return "row() gave null for " + k;
                 }
@@ -690,7 +697,7 @@ final class HxLuck1102Cases {
         c.note("rows compared: " + result);
         c.check(result.startsWith("ok"), result);
         c.check(got(c, key) == got0 + 1, "the drop did not count (got " + got(c, key) + ", was " + got0 + ")");
-        Object one = c.onClient(mc -> Mod.staticCall(LS, "row", null, key, odds, false));
+        Object one = c.onClient(mc -> Mod.staticCall(LS, "row", null, key, false));
         c.check(one != null && ((Number) Mod.call(one, "got")).longValue() == got0 + 1, "row() did not see the drop");
     }
 }

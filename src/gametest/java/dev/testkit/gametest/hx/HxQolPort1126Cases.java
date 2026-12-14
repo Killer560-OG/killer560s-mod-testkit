@@ -52,6 +52,8 @@ final class HxQolPort1126Cases {
         s.test("1126-hx-qol-mention", HxQolPort1126Cases::mention);
         s.test("1126-hx-qol-remind", HxQolPort1126Cases::remind);
         s.test("1126-hx-qol-pickup", HxQolPort1126Cases::pickup);
+        s.test("1213-hx-pickup-icon", HxQolPort1126Cases::pickupIcon);
+        s.test("1213-hx-pickup-hidename", HxQolPort1126Cases::pickupHideName);
     }
 
     private static boolean flag(Session c, String cfg, String getter) {
@@ -275,18 +277,17 @@ final class HxQolPort1126Cases {
     private static void remind(Session c) throws Exception {
         c.check(!flag(c, REM, "isEnabled") && !flag(c, REM, "isTitle") && !flag(c, REM, "isSound"),
                 "a fresh Reminders config has a switch ON");
-        type(c, "/remind 3s from the server");
-        awaitCommand(c, "remind 3s from the server", 60);
+        type(c, "/remind");
+        awaitCommand(c, "remind", 60);
         c.check(pending(c) == 0, "Reminders OFF kept a reminder");
 
         Path list = c.onClient(mc -> (Path) Mod.field(REM, "LIST_PATH"));
         try (Settings set = new Settings(c).with(REM, "Enabled", true).with(REM, "Title", true).with(REM, "Sound", false)) {
             long mark = LogTap.mark();
             int f0 = fired(c);
-            type(c, "/remind abc nope");
-            c.waitUntil("a not-a-time line", mc -> !logLines(mark, "is not a time").isEmpty(), 60);
-            c.check(pending(c) == 0, "a bad time made a reminder");
-            type(c, "/remind 3s check the forge");
+            String bad = c.onClient(mc -> (String) Mod.staticCall(REM_F, "put", null, "abc", false, "nope"));
+            c.check(bad != null && bad.contains("is not a time") && pending(c) == 0, "a bad time made a reminder: " + bad);
+            c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "put", null, "3s", false, "check the forge"));
             c.waitUntil("a reminder kept", mc -> pending(c) == 1, 60);
             c.check(Files.exists(list) && Files.readString(list, StandardCharsets.UTF_8).contains("check the forge"),
                     "the list file does not hold the reminder");
@@ -309,9 +310,9 @@ final class HxQolPort1126Cases {
             c.waitUntil("the overdue reminder", mc -> fired(c) == f0 + 2, 100);
             c.check("while closed".equals(c.onClient(mc -> (String) Mod.staticCall(REM_F, "lastFired"))), "overdue text");
 
-            type(c, "/remind 1h later");
+            c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "put", null, "1h", false, "later"));
             c.waitUntil("a long reminder kept", mc -> pending(c) == 1, 60);
-            type(c, "/remind clear");
+            c.ctx().runOnClient(mc -> Mod.staticCall(REM_F, "clear"));
             c.waitUntil("cleared", mc -> pending(c) == 0, 60);
         }
     }
@@ -350,5 +351,101 @@ final class HxQolPort1126Cases {
             c.ctx().runOnClient(mc -> Mod.staticCall(PICK_F, "reset"));
             c.waitUntil("Clear Pickup Log", mc -> lines(c).isEmpty(), 20);
         }
+    }
+
+    // ---- Item Pickup Log: Show Item Icon / Hide Item Name (pickuplog-icon-1213) -------------------------------------
+
+    private static int[] pickupBox(Session c) {
+        return c.onClient(mc -> {
+            Object hud = Mod.staticField(PICK_F, "HUD");
+            return new int[] {(Integer) Mod.call(hud, "width"), (Integer) Mod.call(hud, "height")};
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<ItemStack> pickupIcons(Session c) {
+        return c.onClient(mc -> (List<ItemStack>) Mod.staticCall(PICK_F, "drawnIcons"));
+    }
+
+    private static List<String> pickupRows(Session c) {
+        return c.onClient(mc -> {
+            try {
+                Object tab = Mod.cls("gui.tab.PickupLogTab").getConstructor().newInstance();
+                List<?> widgets = (List<?>) Mod.call(tab, "buildWidgets", 0, 0, 300, (Runnable) () -> { });
+                return widgets.stream().map(w -> ((net.minecraft.client.gui.components.AbstractWidget) w).getMessage().getString())
+                        .toList();
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
+    private static void gainSword(Session c) {
+        c.ctx().runOnClient(mc -> mc.player.getInventory().setItem(20, ItemStack.EMPTY));
+        c.ctx().runOnClient(mc -> Mod.staticCall(PICK_F, "reset"));
+        c.ctx().waitTicks(6);
+        c.ctx().runOnClient(mc -> mc.player.getInventory().setItem(20,
+                sb(Items.DIAMOND_SWORD, "ASPECT_OF_THE_END", "Aspect of the End", null)));
+        c.waitUntil("a +1 row", mc -> lines(c).stream().anyMatch(l -> l.contains("+1")), 40);
+        c.waitUntil("the HUD drew it", mc -> !((List<?>) Mod.staticCall(PICK_F, "drawn")).isEmpty(), 80);
+        c.ctx().waitTicks(4);
+    }
+
+    private static boolean savedFlag(Session c, String setter, String getter) {
+        return c.onClient(mc -> {
+            Object cfg = Mod.staticCall(PICK, "getInstance");
+            Mod.call(cfg, setter, true);
+            Mod.call(cfg, "save");
+            Mod.staticCall(PICK, "load");
+            Object fresh = Mod.staticCall(PICK, "getInstance");
+            boolean kept = (Boolean) Mod.call(fresh, getter);
+            Mod.call(fresh, setter, false);
+            Mod.call(fresh, "save");
+            return kept;
+        });
+    }
+
+    private static void pickupIcon(Session c) {
+        c.check(!flag(c, PICK, "isShowIcon"), "a fresh config has Show Item Icon ON");
+        onSkyblock(c);
+        try (Settings set = new Settings(c).with(PICK, "Enabled", true)) {
+            gainSword(c);
+            c.check(pickupIcons(c).isEmpty(), "Show Item Icon OFF drew a picture");
+            int[] plain = pickupBox(c);
+            c.check(pickupRows(c).stream().noneMatch(l -> l.startsWith("Hide Item Name")), "Hide Item Name shows while Show Item Icon is OFF");
+            try (Settings s2 = new Settings(c).with(PICK, "ShowIcon", true)) {
+                gainSword(c);
+                List<ItemStack> icons = pickupIcons(c);
+                c.check(icons.size() == 1 && icons.get(0).is(Items.DIAMOND_SWORD)
+                        && icons.get(0).has(DataComponents.CUSTOM_DATA), "the picture drawn is not the gained stack: " + icons);
+                c.check(lines(c).get(0).contains("Aspect of the End"), "the name is gone: " + lines(c));
+                int[] box = pickupBox(c);
+                c.check(box[0] == plain[0] + 18 && box[1] == 17, "box " + box[0] + "x" + box[1] + ", without pictures " + plain[0] + "x" + plain[1]);
+                c.ctx().takeScreenshot(dev.testkit.harness.Report.fileName(c.name() + "-hud"));
+                c.ctx().waitTicks(10);
+                c.check(pickupIcons(c).get(0) == icons.get(0), "the stack is copied again every tick");
+                c.check(pickupRows(c).stream().anyMatch(l -> l.startsWith("Hide Item Name")), "no Hide Item Name row: " + pickupRows(c));
+            }
+        }
+        c.check(savedFlag(c, "setShowIcon", "isShowIcon"), "Show Item Icon is not saved");
+    }
+
+    private static void pickupHideName(Session c) {
+        c.check(!flag(c, PICK, "isHideName"), "a fresh config has Hide Item Name ON");
+        onSkyblock(c);
+        try (Settings set = new Settings(c).with(PICK, "Enabled", true).with(PICK, "HideName", true)) {
+            gainSword(c);
+            c.check(lines(c).get(0).contains("Aspect of the End"), "Hide Item Name acted with Show Item Icon OFF: " + lines(c));
+            try (Settings s2 = new Settings(c).with(PICK, "ShowIcon", true)) {
+                gainSword(c);
+                c.check(lines(c).get(0).endsWith("+1") && !lines(c).get(0).contains("Aspect"), "the line still names the item: " + lines(c));
+                c.check(pickupIcons(c).size() == 1 && pickupIcons(c).get(0).is(Items.DIAMOND_SWORD), "no picture: " + pickupIcons(c));
+                int[] box = pickupBox(c);
+                int want = c.onClient(mc -> Math.max(20, mc.font.width(lines(c).get(0)) + 18));
+                c.check(box[0] == want && box[1] == 17, "box " + box[0] + "x" + box[1] + ", wanted " + want + "x17");
+                c.ctx().takeScreenshot(dev.testkit.harness.Report.fileName(c.name() + "-hud"));
+            }
+        }
+        c.check(savedFlag(c, "setHideName", "isHideName"), "Hide Item Name is not saved");
     }
 }

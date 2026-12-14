@@ -16,7 +16,10 @@
     "gui.tab.GardenPlotMenuTab": "Items > Garden Plot Menu"
   },
   "newCheatLeaves": {
+    "gui.tab.AntiMacroTab": "Misc > Anti Macro Check",
+    "gui.tab.AutoReclaimTab": "Items > Auto Reclaim",
     "gui.tab.FreelookTab": "Misc > Freelook",
+    "gui.tab.FreecamTab": "Misc > Freecam",
     "gui.tab.MiningPigeonDrillTab": "Mining > Swap To Drill On Pigeon",
     "gui.tab.PowderChestTriggerbotTab": "Mining > Powder Chest Triggerbot",
     "gui.tab.LeftClickSecretsTab": "Dungeons > Secrets > Left Click Opens Secrets",
@@ -35,7 +38,6 @@
     "gui.tab.RelicHelpersTab": "Dungeons > Relics",
     "gui.tab.RoomNameTab": "Dungeons > Current Room Name",
     "gui.tab.ItemQualityTab": "Dungeons > Item Quality",
-    "gui.tab.AutoReclaimTab": "Items > Auto Reclaim",
     "gui.tab.IcedMobsTab": "Dungeons > Iced Mob Boxes",
     "gui.tab.AutoCloseChestTab": "Dungeons > Auto Close Chest",
     "gui.tab.ChatChannelTab": "Chat > Chat Channel",
@@ -56,7 +58,6 @@
     "gui.tab.SweepOptimalTab": "Foraging > Highlight Optimal Blocks",
     "gui.tab.KitCheckTab": "Dungeons > Kit Check",
     "gui.tab.KickRejoinTab": "Misc > Kick Rejoin Timer",
-    "gui.tab.AntiMacroTab": "Misc > Anti Macro Check",
     "gui.tab.TradeTotalTab": "Items > Trade Total",
     "gui.tab.ShareExtraDataTab": "Misc > Share Extra Data",
     "gui.tab.CalculatorTab": "Misc > Calculator",
@@ -67,7 +68,7 @@
     "gui.tab.PickupLogTab": "HUD > Item Pickup Log",
     "gui.tab.PuzzleHudTab": "Dungeons > Puzzle HUD",
     "gui.tab.AutoAcceptInvitesTab": "Social > Auto Accept Invites",
-    "gui.tab.RepartyTab": "Dungeons > Reparty",
+    "gui.tab.CustomCommandsTab": "Chat > Custom Commands",
     "gui.tab.WatcherHelperTab": "Dungeons > Watcher Helper",
     "gui.tab.CarryTrackerTab": "Dungeons > Carry Tracker",
     "gui.tab.TeammateLedgerTab": "Dungeons > Teammate Ledger",
@@ -114,7 +115,6 @@
     "gui.tab.AutoSprintTab": "Misc > Auto Sprint",
     "gui.tab.DarkModeTab": "Misc > Dark Mode",
     "gui.tab.DenickerTab": "Misc > Denicker",
-    "gui.tab.FreecamTab": "Misc > Freecam",
     "gui.tab.SoundDisablerTab": "Misc > Sound Disabler",
     "gui.tab.CollectionTrackerTab": "Misc > Collection Tracker",
     "gui.tab.HarpHelperTab": "Items > Melody's Harp Helper",
@@ -122,6 +122,8 @@
     "gui.tab.QolVisualsTab": "HUD > QoL Visuals"
   },
   "tooltips": [
+    {"owner": "(unscoped)", "key": "chat keybinds", "text": "Keys or mouse buttons that send a command or chat message you set.", "why": "splitcmds-1213: the typed commands are their own card"},
+    {"owner": "Chat Keybinds", "key": "chat keybinds", "text": "Turns your key binds on or off.", "why": "splitcmds-1213: the typed commands have their own switch"},
     {
       "owner": "Screenshot Copy",
       "key": "copy screenshots to clipboard",
@@ -480,6 +482,18 @@
       "owner": "Croesus / Chest Profit",
       "key": "second best with key",
       "gone": "croesus-colors2 2026-10-13: Highlight Best and Second Best With Key became Highlight Free Chest (green) and Highlight Key Chest (orange) in the run chest view (killer560: \"in a chest menu if something is worth coming back and buying with a key, highlight it yellow or orange\")"
+    },
+    {
+      "owner": "Etherwarp Waypoints",
+      "key": "import odin from clipboard",
+      "text": "Adds an Odin waypoint export to your own waypoints: copy the export, its JSON or the file's path first.",
+      "why": "etherwarp-default-1213: new import button"
+    },
+    {
+      "owner": "Etherwarp Waypoints",
+      "key": "set",
+      "text": "Default: the built-in etherwarp waypoints, read-only. Custom: your own waypoints.",
+      "why": "etherwarp-default-1213: new Set row (Default / Custom)"
     },
     {
       "owner": "Etherwarp Waypoints",
@@ -1270,6 +1284,34 @@
       "key": "profile viewer",
       "text": "ON: /pv, the open key and the viewer are this mod's. OFF: this mod steps aside completely, so /pv reaches another mod's viewer or the server. Style, networth view and pricing are changed inside the viewer.",
       "why": "pvlist-1202: the Profile Viewer switch replaces the /pv option"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "aim spots",
+      "text": "Draws Last Breath aim markers for your class: Storm crush and Goldor shots (stand in the box, put the crosshair on the marker), the P5 dragon spots for Mage, Healer and Tank, and any you add.",
+      "why": "lbaim-1213: built-in Storm/Goldor Last Breath shots, dragon LB points part of Aim Spots by class, one built-in walk-to spot, no waypoint beam"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "arrow stack spots",
+      "text": "Adds the arrow-stack aim points for the five P5 dragons, for Berserker and Archer (needs Aim Spots on).",
+      "why": "lbaim-1213: built-in Storm/Goldor Last Breath shots, dragon LB points part of Aim Spots by class, one built-in walk-to spot, no waypoint beam"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "walk waypoints",
+      "text": "Draws walk-to spots in the F7/M7 boss arena: the built-in P2 spot by the purple pad, plus any you add with Add Waypoint Here.",
+      "why": "lbaim-1213: built-in Storm/Goldor Last Breath shots, dragon LB points part of Aim Spots by class, one built-in walk-to spot, no waypoint beam"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "devonian lb spots",
+      "gone": "lbaim-1213: built-in Storm/Goldor Last Breath shots, dragon LB points part of Aim Spots by class, one built-in walk-to spot, no waypoint beam"
+    },
+    {
+      "owner": "F7 Spots",
+      "key": "waypoint beam",
+      "gone": "lbaim-1213: built-in Storm/Goldor Last Breath shots, dragon LB points part of Aim Spots by class, one built-in walk-to spot, no waypoint beam"
     }
   ]
 }

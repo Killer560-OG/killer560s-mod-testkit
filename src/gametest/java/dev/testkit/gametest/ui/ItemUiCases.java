@@ -780,6 +780,7 @@ final class ItemUiCases {
             closeScreen(c);
             boolean openNone = c.onClient(mc -> (Boolean) Mod.staticCall("hud.GuiOverlays", "containerOpen"));
             String id = c.onClient(mc -> {
+                Mod.call(Mod.staticCall("dvd.DvdConfig", "getInstance"), "setDvdEnabled", true);
                 Object e = Mod.call(Mod.staticCall("dvd.DvdConfig", "getInstance"), "addNew");
                 Mod.staticCall("dvd.DvdFeature", "reload");
                 return (String) Mod.field(e, "id");
