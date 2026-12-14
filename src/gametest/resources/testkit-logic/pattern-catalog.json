@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T01:40:01",
- "modSource": "lane-hideplayers-clear-phase",
- "modGitSha": "62c371e77747514b5f30d8c8c8a147df2be0366f",
+ "generatedAt": "2026-12-14T01:51:06",
+ "modSource": "lane-chat-in-menus-real",
+ "modGitSha": "0fd7c42a5c1d19b25647284c253ed6c97d59ecb9",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
