@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-13T21:04:54",
- "modSource": "lane-ss-four-1213",
- "modGitSha": "356948ec7b0c5aea9b7e6e5dab15d3228d71ddd5",
+ "generatedAt": "2026-12-13T21:17:41",
+ "modSource": "lane-mapfairydoor-1213",
+ "modGitSha": "be506b25e5e8427410b6e70f7731f898ad3e973b",
  "modSourceDirty": false,
  "count": 1038,
  "byKind": {
