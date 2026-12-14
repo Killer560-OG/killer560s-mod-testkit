@@ -112,7 +112,7 @@ final class CmdPrefix1109Cases {
             c.check(screenName(c).equals("none"), "alternate prefix OFF ran .leaporder: " + screenName(c));
             c.check(chat(mark, ".leaporder") >= 1, "alternate prefix OFF: .leaporder never reached chat");
             c.onClient(mc -> Mod.call(Mod.cfg(CFG), "setAltOn", true));
-            for (String ch : new String[]{".", ",", "!", "-", "#", "~"}) {
+            for (String ch : new String[]{".", ",", "!", "-", "#"}) {
                 c.onClient(mc -> Mod.call(Mod.cfg(CFG), "setAltChar", ch));
                 long m2 = LogTap.mark();
                 say(c, ch + "leaporder");
@@ -144,8 +144,8 @@ final class CmdPrefix1109Cases {
                 c.check(chat(m3, line) >= 1, "'" + line + "' was swallowed, not sent as chat");
                 closeScreen(c);
             }
-            // The setter takes one non-space character that is not "/".
-            for (String bad : new String[]{"", " ", "/", "ab"}) {
+            // The setter takes a preset only.
+            for (String bad : new String[]{"", " ", "/", "ab", "~", "f"}) {
                 boolean ok = (Boolean) c.onClient(mc -> Mod.call(Mod.cfg(CFG), "setAltChar", bad));
                 c.check(!ok, "setAltChar('" + bad + "') was accepted");
             }
@@ -225,7 +225,7 @@ final class CmdPrefix1109Cases {
             typeChar(c, '!');
             c.check(c.onClient(mc -> McCompat.screen(mc)) == first, "a '!' with a chat screen open replaced the screen");
             closeScreen(c);
-            // Other characters, then OFF states, then a letter prefix and a prefix of its own character set.
+            // Other characters, then OFF states and OFF states.
             typeChar(c, 'a');
             c.check(screenName(c).equals("none"), "a character that is not the prefix opened " + screenName(c));
             c.onClient(mc -> Mod.call(Mod.cfg(CFG), "setOpensChat", false));
@@ -239,16 +239,6 @@ final class CmdPrefix1109Cases {
             });
             typeChar(c, '!');
             c.check(screenName(c).equals("none"), "Alternate Prefix OFF still opened " + screenName(c));
-            for (String ch : new String[]{"f", "7"}) {
-                c.onClient(mc -> {
-                    Object cfg = Mod.cfg(CFG);
-                    Mod.call(cfg, "setAltOn", true);
-                    Mod.call(cfg, "setAltChar", ch);
-                    return null;
-                });
-                typeChar(c, ch.charAt(0));
-                c.check(screenName(c).equals("none"), "letter/digit prefix '" + ch + "' opened " + screenName(c));
-            }
             // Persisted.
             c.onClient(mc -> {
                 Object cfg = Mod.cfg(CFG);
@@ -258,7 +248,7 @@ final class CmdPrefix1109Cases {
                 return null;
             });
             c.check(!(Boolean) c.onClient(mc -> Mod.call(Mod.cfg(CFG), "isOpensChat")), "Prefix Key Opens Chat OFF did not survive save and load");
-            c.note("'.' and '!' typed with no screen opened the chat with the prefix once; screen open, row OFF, feature OFF, letter and digit did nothing");
+            c.note("'.' and '!' typed with no screen opened the chat with the prefix once; screen open, row OFF, feature OFF did nothing");
         } finally {
             DungeonB2Cases.restoreConfig(c, saved, CFG);
         }

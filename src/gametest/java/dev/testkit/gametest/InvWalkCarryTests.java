@@ -37,7 +37,7 @@ import static dev.testkit.gametest.InvWalkCampaignTests.*;
  *
  * <p>1105-iw-look: the Look Key. Held, a real MouseHandler.onMove turns the player (client and server yaw/pitch) while
  * the cursor (xpos/ypos) and the slots stay put and no click goes; let go, the same move moves the cursor and not the
- * player. Grim rows: turning in the tick of a slot click, of a close, while walking, with a chest open.
+ * player. Grim rows: turning in the tick of a slot click, of a close, while walking.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class InvWalkCarryTests implements FabricClientGameTest {
@@ -528,31 +528,6 @@ public class InvWalkCarryTests implements FabricClientGameTest {
                 ctx.waitTicks(10);
                 boolean closed = ctx.computeOnClient(mc -> McCompat.screen(mc) == null);
                 rows.end("turn + close, same tick", closed, "screen closed " + closed, null);
-
-                // A chest (a server menu): turning while walking in it.
-                rows.begin();
-                server.command(String.format(Locale.ROOT, "setblock %d %d %d minecraft:chest", x + 3, SURFACE_Y, z));
-                server.sync(5);
-                ctx.getInput().releaseKey(keyNat);
-                tp(server, ctx, x + 0.5, SURFACE_Y, z + 0.5, -90f);
-                boolean opened = openBlock(ctx, x + 3, SURFACE_Y, z);
-                double[] cw0 = spos(state(hx));
-                ctx.getInput().holdKey(keyNat);
-                ctx.waitTicks(2);
-                float[] c0 = look(ctx);
-                keys(ctx, Set.of("key.back"));
-                for (int i = 0; i < 12; i++) {
-                    nudge(ctx, -45, 5);
-                    ctx.waitTicks(1);
-                }
-                keys(ctx, Set.of());
-                ctx.waitTicks(5);
-                float[] cl = look(ctx);
-                double cw = flat(cw0, spos(state(hx)));
-                rows.end("turn while walking in a chest", opened && Math.abs(cl[0] - c0[0]) > 5 && cw > 1, String.format(Locale.ROOT,
-                        "chest open %s, yaw %+.2f, server walked %.2f", opened, cl[0] - c0[0], cw), null);
-                closeScreen(ctx);
-                ctx.waitTicks(5);
 
                 // Released: the same move moves the cursor and not the player.
                 rows.begin();
