@@ -331,6 +331,9 @@ final class FeatE1108Cases {
     /** Boxes the last frame drew in Dungeon Mob Highlight's outline batches, those around {@code e} only. */
     private static int espBoxesOn(net.minecraft.world.entity.Entity e) {
         int n = 0;
+        if (((Map<?, ?>) Mod.staticField(ESP, "boxTargets")).isEmpty()) {
+            return 0; // nothing to box: the render returns early and leaves the last frame's batches as they were
+        }
         for (String f : new String[]{"LINE_WALLS", "LINE_DEPTH"}) {
             Object batch = Mod.staticField(ESP, f);
             float[] d = (float[]) Mod.field(batch, "data");
