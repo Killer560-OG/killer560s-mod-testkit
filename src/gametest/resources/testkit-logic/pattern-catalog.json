@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T01:51:06",
- "modSource": "lane-chat-in-menus-real",
- "modGitSha": "0fd7c42a5c1d19b25647284c253ed6c97d59ecb9",
+ "generatedAt": "2026-12-14T02:11:47",
+ "modSource": "lane-lbaim-1213",
+ "modGitSha": "c3b72b62f36e688f55072b50580c1bf1235cbcb5",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
