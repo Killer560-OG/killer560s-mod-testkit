@@ -469,8 +469,8 @@ final class Flip1101MenuCases {
             if (macro) {
                 cfg.set("ahflip.AhFlipConfig", "MacroMaxBuys", 0); // Infinite: a buy must not halt it
                 JsonObject confirm = FlipCroesusCases.menu("Confirm Purchase", 3, Map.of(
-                        11, FlipCroesusCases.item("minecraft:green_terracotta", "§aConfirm"),
-                        13, FlipCroesusCases.item("minecraft:paper", "§f" + name),
+                        11, FlipCroesusCases.item("minecraft:green_terracotta", "§aConfirm Purchase"),
+                        13, FlipCroesusCases.item("minecraft:paper", "§eBUYING ITEM:"),
                         15, FlipCroesusCases.item("minecraft:red_terracotta", "§cCancel")),
                         Map.of(11, FlipCroesusCases.closeWith(String.format("You purchased %s for %,d coins!", name, price))));
                 JsonObject view = FlipCroesusCases.menu("BIN Auction View", 6, Map.of(
