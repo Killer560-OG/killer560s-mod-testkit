@@ -48,7 +48,7 @@ final class TradeTotal1211Cases {
         return s;
     }
 
-    private static void open(UiCase c, String title) {
+    static void open(UiCase c, String title) {
         c.onClient(mc -> {
             SimpleContainer box = new SimpleContainer(54);
             box.setItem(0, item("ALPHA", "Alpha", 2));
