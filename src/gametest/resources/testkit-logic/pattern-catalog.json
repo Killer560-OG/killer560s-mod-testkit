@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T02:59:14",
- "modSource": "lane-thorn-stunspot-adaptive",
- "modGitSha": "2aada72051d795bdca4407fdd815dbc3670a8525",
+ "generatedAt": "2026-12-14T03:15:56",
+ "modSource": "lane-etherwarp-default-1213",
+ "modGitSha": "f924d3fb6ba14284b93255c3df6b22aa061af9f0",
  "modSourceDirty": false,
  "count": 1043,
  "byKind": {
