@@ -794,20 +794,25 @@ final class HxMapCycler1118Cases {
             cooldown(c, 120_000L);
             bounds(c, 3, 3);
             set(c, "setAutoEnable", true);
+            newWorld(c);
             dungeon(c);
             awaitStopLine(c, "Found a map: 3");
             c.ctx().waitTicks(30);
             c.check(!running(c), "it started again in the run it kept");
 
             bounds(c, 0, Integer.MAX_VALUE);
-            newRun(c);
+            hub(c);
+            newWorld(c);
+            dungeon(c);
             c.waitUntil("on in the new run", mc -> (Boolean) Mod.staticCall(FEAT, "isRunning"), 40);
             run(c, () -> Mod.staticCall(FEAT, "toggle"));
             c.ctx().waitTicks(30);
             c.check(!running(c), "it came back after he switched it off");
 
             run(c, () -> Mod.setField(FEAT, "entranceForTest", false));
-            newRun(c);
+            hub(c);
+            newWorld(c);
+            dungeon(c);
             c.hx().chat(MORT);
             c.ctx().waitTicks(5);
             run(c, () -> Mod.setField(FEAT, "entranceForTest", true));
@@ -817,6 +822,11 @@ final class HxMapCycler1118Cases {
         } finally {
             reset(c);
         }
+    }
+
+    /** A real new run is a new world; the fake hub keeps it, so forget the one the cycler already handled. */
+    private static void newWorld(Session c) {
+        run(c, () -> Mod.setField(FEAT, "handledLevel", null));
     }
 
     private static void awaitStopLine(Session c, String part) {
