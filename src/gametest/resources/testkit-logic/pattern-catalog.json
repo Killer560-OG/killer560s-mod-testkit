@@ -1,15 +1,15 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T07:43:39",
- "modSource": "lane-lyrics-hide-dungeons",
- "modGitSha": "d0a8790f15f5420462df74448a571a30789c8d7a",
+ "generatedAt": "2026-12-14T06:45:47",
+ "modSource": "wardrobekeys-1213",
+ "modGitSha": "354349ef78cd10ddc3ed82fa988bb25e2fe93230",
  "modSourceDirty": false,
- "count": 1040,
+ "count": 1041,
  "byKind": {
   "dynamic": 12,
   "element": 63,
   "field": 919,
-  "local": 46
+  "local": 47
  },
  "unresolved": 175,
  "patterns": [
@@ -5520,6 +5520,18 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^\\\\s*Puzzles: \\\\((\\\\d{1,2})\\\\)\\\\s*$\""
+  },
+  {
+   "id": "loadoutkeybinds.KeyMenu@16",
+   "cls": "loadoutkeybinds.KeyMenu",
+   "field": null,
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/loadoutkeybinds/KeyMenu.java",
+   "line": 16,
+   "regex": "^Wardrobe(?: ✦)?(?: \\((\\d)/(\\d)\\))?$",
+   "flags": null,
+   "kind": "local",
+   "expr": "\"^Wardrobe(?: ✦)?(?: \\\\((\\\\d)/(\\\\d)\\\\))?$\""
   },
   {
    "id": "loadoutkeybinds.LoadoutHighlight#EQUIPPED",
