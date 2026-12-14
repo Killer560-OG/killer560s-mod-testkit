@@ -51,9 +51,6 @@ import java.util.concurrent.ConcurrentHashMap;
  *                                      at once, as main opens the SkyBlock Menu from its star; a close of 0 after it shuts it.
  * menu.onEntity {name, menu}           using an entity custom-named {@code name} opens {@code menu} (an NPC)
  * menu.onCommand {name, menu}          /name (with any args) opens {@code menu}; the command is still recorded
- * menu.mainClose {on, age, inputClose} Hypixel main's menu close rules (HxMainClose); menu.mainClose.stats
- * </pre>
- * Events added to the stream: menu.opened, terminal.opened/click/solved, experiment.opened/click/round/pair/over,
  * menu.action, sell.sold, menu.use, anvil.insert/combine/claim.
  */
 public final class HxMenuModule implements HxModule {
@@ -79,7 +76,6 @@ public final class HxMenuModule implements HxModule {
         HxBeacon.register();
         HxAnvil.register();
         HxStorage.register();
-        HxMainClose.register();
         ServerTickEvents.END_SERVER_TICK.register(HxMenus::tick);
         UseItemCallback.EVENT.register((player, level, hand) -> {
             if (player instanceof ServerPlayer sp && !level.isClientSide()) {

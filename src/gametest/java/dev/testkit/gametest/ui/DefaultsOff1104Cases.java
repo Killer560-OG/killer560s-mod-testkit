@@ -63,6 +63,7 @@ final class DefaultsOff1104Cases {
             {"clicktranslate.ClickTranslateConfig", "enabled"},
             {"commandkeybinds.CommandKeybindsConfig", "enabled"},
             {"commandprefix.CommandPrefixConfig", "altOn"},
+            {"commandprefix.CommandPrefixConfig", "openOn"},
             {"translate.TranslateConfig", "enabled"},
             {"storageoverlay.StorageOverlayConfig", "enabled"},
             {"automeow.AutoMeowConfig", "enabled"},
