@@ -45,7 +45,7 @@ final class ModuleChatRestCases {
                 {"trading", "auction.TradingModule", "Items", "Bazaar", "", ""},
                 {"trading", "auction.TradingModule", "Items", "Order Helper", "", ""},
                 {"trading", "auction.TradingModule", "Items", "Bazaar Advisor", "", ""},
-                {"trading", "auction.TradingModule", "Items", "AH Flipper", "", "Max Buy Price"},
+                {"trading", "auction.TradingModule", "Items", "AH Advisor", "", "Max Buy Price"},
                 {"trading", "auction.TradingModule", "Items", "AH Price Buttons", "", ""},
                 {"trading", "auction.TradingModule", "Items", "Bazaar Flipper", "cheat", ""}};
         if (java.util.Arrays.stream(rows).noneMatch(r -> Mod.has(r[1]))) {
