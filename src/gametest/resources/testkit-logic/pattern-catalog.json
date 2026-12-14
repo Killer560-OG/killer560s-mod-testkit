@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T04:31:10",
- "modSource": "lane-iced-box-over-esp",
- "modGitSha": "93beb7a498087dc9998f23a2f9c6efc7d6042f71",
+ "generatedAt": "2026-12-14T04:41:17",
+ "modSource": "lane-routes-replan-range-always",
+ "modGitSha": "3c68dadc2b2ac05e8870ec7552c935fb146feaf2",
  "modSourceDirty": false,
  "count": 1044,
  "byKind": {
