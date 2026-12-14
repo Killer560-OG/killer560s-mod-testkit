@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T08:20:09",
- "modSource": "lane-map-own-head-only",
- "modGitSha": "e4331f851ee4383d928c5d9b9f57bfef8384159d",
+ "generatedAt": "2026-12-14T08:43:01",
+ "modSource": "lane-tooltipstyle-1213",
+ "modGitSha": "6b302d592c99877d11ca123d3c2bd356d8bbb705",
  "modSourceDirty": false,
  "count": 1040,
  "byKind": {
@@ -12487,7 +12487,7 @@
    "field": "WITHER_KING_REGEX",
    "index": null,
    "file": "src/main/java/com/killer560/hub/witherdragons/WitherDragonsFeature.java",
-   "line": 71,
+   "line": 73,
    "regex": "^\\[BOSS] (?:The )?Wither King: (Oh, this one hurts!|I have more of those\\.|My soul is disposable\\.)$",
    "flags": null,
    "kind": "field",
