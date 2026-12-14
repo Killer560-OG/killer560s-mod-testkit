@@ -1016,8 +1016,13 @@ final class InvStorageCases {
         int oldGui = c.onClient(mc -> mc.options.guiScale().get());
         int[][] sizes = {{1280, 720, 2}, {854, 480, 2}, {1920, 1080, 3}, {2560, 1440, 3}, {1600, 900, 4},
                 {1920, 1080, 2}};
+        boolean oldFollow = c.onClient(mc -> (Boolean) Mod.call(scfg, "isFollowMenu"));
         try {
             seedStorages(c);
+            c.onClient(mc -> {
+                Mod.call(scfg, "setFollowMenu", false); // judge the overlay's own theme colors, not the menu theme's
+                return null;
+            });
             c.onClient(mc -> {
                 Mod.call(scfg, "setEnabled", true);
                 Mod.call(scfg, "setScale", 1.0f);
@@ -1092,6 +1097,7 @@ final class InvStorageCases {
                 Mod.call(scfg, "setEnabled", oldEnabled);
                 Mod.call(scfg, "setScale", oldScale);
                 Mod.call(scfg, "setColumns", oldColumns);
+                Mod.call(scfg, "setFollowMenu", oldFollow);
                 if (hadPos) {
                     Mod.call(hud, "setPosition", "storage_overlay", oldPos[0], oldPos[1]);
                 }
@@ -1117,6 +1123,7 @@ final class InvStorageCases {
         Runnable inv = saveInventory(c);
         int[] window = HudEditorCases.windowSize(c);
         int oldGui = c.onClient(mc -> mc.options.guiScale().get());
+        boolean oldFollow = c.onClient(mc -> (Boolean) Mod.call(scfg, "isFollowMenu"));
         try {
             seedStorages(c);
             clearHotbar(c);
@@ -1124,6 +1131,7 @@ final class InvStorageCases {
             themeDefaults(c, icfg);
             c.onClient(mc -> {
                 Mod.call(scfg, "setEnabled", true);
+                Mod.call(scfg, "setFollowMenu", false); // the Amber / Dark / Light picks below are its own theme
                 Mod.call(scfg, "setScale", 1.0f);
                 Mod.call(scfg, "setColumns", 3);
                 return null;
@@ -1202,6 +1210,7 @@ final class InvStorageCases {
                 McCompat.setScreen(mc, null);
                 Mod.call(scfg, "setTheme", oldTheme);
                 Mod.call(scfg, "setEnabled", oldEnabled);
+                Mod.call(scfg, "setFollowMenu", oldFollow);
                 return null;
             });
             restore.run(c);
