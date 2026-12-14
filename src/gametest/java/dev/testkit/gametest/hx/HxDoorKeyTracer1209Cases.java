@@ -25,6 +25,7 @@ final class HxDoorKeyTracer1209Cases {
 
     /** Through Walls off: the tracer is drawn only while nothing is between the eye and the key; on (cheat), always. */
     private static void sight(Session c) throws Exception {
+        net.minecraft.world.phys.Vec3 home = c.onClient(mc -> mc.player.position());
         c.server().command("forceload add -320 -320 -280 -280");
         c.server().command("gamemode creative @p");
         c.server().command("attribute @p minecraft:gravity base set 0");
@@ -55,7 +56,15 @@ final class HxDoorKeyTracer1209Cases {
         } finally {
             wall(c, "air");
             c.server().command("kill @e[tag=ktrace]");
+            land(c, home);
         }
+    }
+
+    private static void land(Session c, net.minecraft.world.phys.Vec3 home) {
+        c.server().command("attribute @p minecraft:gravity base reset");
+        c.ctx().runOnClient(mc -> mc.player.getAbilities().flying = false);
+        c.server().command("tp @p " + home.x + " " + home.y + " " + home.z);
+        c.ctx().waitTicks(20);
     }
 
     private static void wall(Session c, String block) {
@@ -70,6 +79,7 @@ final class HxDoorKeyTracer1209Cases {
     }
 
     private static void body(Session c) throws Exception {
+        net.minecraft.world.phys.Vec3 home = c.onClient(mc -> mc.player.position());
         c.check(Mod.cfg(KEYS).getClass().getMethods().length > 0
                         && java.util.Arrays.stream(Mod.cfg(KEYS).getClass().getMethods()).noneMatch(m -> m.getName().toLowerCase().contains("tracercolor")),
                 "Door Keys still has a tracer color option");
@@ -108,6 +118,7 @@ final class HxDoorKeyTracer1209Cases {
         } finally {
             c.server().command("kill @e[tag=ktrace]");
             run(c, () -> Mod.call(Mod.cfg(KEYS), "resetColors"));
+            land(c, home);
         }
     }
 }
