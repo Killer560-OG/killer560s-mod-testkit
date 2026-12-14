@@ -279,31 +279,27 @@ final class HxItemAlerts1118Cases {
             c.check(fired(c) == f0 && active(c, true) == 0, "first sight of the Runebook alerted");
             give(c, 3, runebookStack("rb-1", "COMMON"));
             c.check(fired(c) == f0, "the same rarity alerted");
-            give(c, 3, runebookStack("rb-1", "UNCOMMON"));
-            c.check(fired(c) == f0 + 1, "UNCOMMON fired " + (fired(c) - f0) + " alerts, wanted 1");
-            waitDrawn(c, true, "Runebook upgraded to UNCOMMON!");
-            give(c, 3, runebookStack("rb-1", "UNCOMMON"));
-            c.check(fired(c) == f0 + 1, "an unchanged UNCOMMON re-fired");
-            // Moved to another slot: not an upgrade.
-            move(c, 3, 6, runebookStack("rb-1", "UNCOMMON"));
-            c.check(fired(c) == f0 + 1, "moving the Runebook fired");
-            give(c, 6, runebookStack("rb-1", "RARE"));
-            c.check(fired(c) == f0 + 2, "RARE fired " + (fired(c) - f0 - 1) + " alerts, wanted 1");
-            waitDrawn(c, true, "Runebook upgraded to RARE!");
-            give(c, 6, runebookStack("rb-1", "EPIC"));
-            waitDrawn(c, true, "Runebook upgraded to EPIC!");
+            // Upgrades below Legendary are silent.
+            for (String tier : new String[]{"UNCOMMON", "RARE", "EPIC"}) {
+                give(c, 3, runebookStack("rb-1", tier));
+                c.check(fired(c) == f0 && active(c, true) == 0, tier + " alerted");
+            }
+            move(c, 3, 6, runebookStack("rb-1", "EPIC"));
             give(c, 6, runebookStack("rb-1", "LEGENDARY"));
+            c.check(fired(c) == f0 + 1 && active(c, true) == 1, "LEGENDARY fired " + (fired(c) - f0) + " alerts, wanted 1");
             waitDrawn(c, true, "Runebook upgraded to LEGENDARY!");
-            c.check(fired(c) == f0 + 4 && active(c, true) == 1, "each tier is one alert and a new tier replaces the line: fired " + (fired(c) - f0)
-                    + ", live " + active(c, true));
+            give(c, 6, runebookStack("rb-1", "LEGENDARY"));
+            move(c, 6, 3, runebookStack("rb-1", "LEGENDARY"));
+            move(c, 3, 6, runebookStack("rb-1", "LEGENDARY"));
+            c.check(fired(c) == f0 + 1, "an unchanged or moved LEGENDARY re-fired");
             // A lower rarity never fires.
             give(c, 6, runebookStack("rb-1", "RARE"));
-            c.check(fired(c) == f0 + 4, "a rarity going down fired");
+            c.check(fired(c) == f0 + 1, "a rarity going down fired");
             // Persistent until the Runebook leaves.
             give(c, 6, ItemStack.EMPTY);
             c.waitUntil("the Runebook alert leaves with the item", mc -> (Integer) Mod.staticCall(F, "activeCount", true) == 0, 40);
-            c.note("first sight and the same rarity silent; UNCOMMON, RARE, EPIC, LEGENDARY one alert each with the rarity in the text; "
-                    + "moving it and a lower rarity silent; the alert leaves with the item");
+            c.note("first sight, the same rarity, UNCOMMON, RARE, EPIC, moving it and a lower rarity silent; LEGENDARY one alert; "
+                    + "the alert leaves with the item");
         } finally {
             finish(c);
         }
@@ -314,10 +310,10 @@ final class HxItemAlerts1118Cases {
             give(c, 0, bottle("HURRICANE", "b-1", false, "1", "5,000,000"));
             give(c, 3, runebookStack("rb-2", "COMMON"));
             give(c, 0, bottle("HURRICANE", "b-1", false, "5,000,000", "5,000,000"));
-            give(c, 3, runebookStack("rb-2", "UNCOMMON"));
+            give(c, 3, runebookStack("rb-2", "LEGENDARY"));
             c.check(active(c, false) == 1 && active(c, true) == 1, "two alerts at once: bottle " + active(c, false) + ", runebook " + active(c, true));
             waitDrawn(c, false, "Hurricane in a Bottle is full!");
-            waitDrawn(c, true, "Runebook upgraded to UNCOMMON!");
+            waitDrawn(c, true, "Runebook upgraded to LEGENDARY!");
             // The HUD editor lists both elements and draws them (example lines when nothing is live).
             run(c, () -> Mod.staticCall(F, "resetForTest"));
             c.ctx().waitTicks(3);

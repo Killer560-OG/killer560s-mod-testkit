@@ -198,6 +198,277 @@ final class HudBoxCases {
                 + " judged, " + c.problemCount() + " problem(s))");
     }
 
+    /** Settings that put the container panels on screen, beside {@link #SWITCH_ON}. */
+    private static final Object[][] PANELS_ON = {
+            {"chestvalue.ChestValueConfig", "Enabled", true},
+            {"chestvalue.ChestValueConfig", "Chests", true},
+            {"chestvalue.ChestValueConfig", "EnderChest", true},
+            {"chestvalue.ChestValueConfig", "Backpacks", true},
+            {"chestvalue.ChestValueConfig", "MaxLines", 10},
+            {"chestvalue.TradeTotalConfig", "Enabled", true},
+    };
+
+    /** Element units (GUI pixels at scale 1) the box and the drawing may differ by on any side. */
+    private static final float USED_SLACK = 2f;
+
+    /**
+     * 1213-ui-hud-boxes-used (killer560, 2026-12-13: "The chest value box is very different between the two for
+     * sizes"): the same walk as 394 after the elements have been used, judging every element that draws, listed or
+     * not. The Chest Value panels are driven live (both boxes, one row and six, at two scales) and their drawn backing
+     * compared with where the element says it is; then every element's editor box is measured with that state left
+     * behind, and once more after each container element has had a live frame of an unrelated size.
+     */
+    static void used(UiCase c) throws Exception {
+        List<AutoCloseable> restore = new ArrayList<>();
+        Object hud = Mod.cfg("hud.HudConfig");
+        try {
+            c.onClient(mc -> {
+                readoutsOn(c, restore);
+                for (Object[][] set : List.of(SWITCH_ON, PANELS_ON)) {
+                    for (Object[] on : set) {
+                        try {
+                            restore.add(0, Mod.with((String) on[0], (String) on[1], on[2]));
+                        } catch (RuntimeException | AssertionError e) {
+                            c.note("could not set " + on[0] + "." + on[1] + ": " + UiCase.describe(e));
+                        }
+                    }
+                }
+                return null;
+            });
+            for (float s : new float[]{1f, 2f}) {
+                for (String[] box : new String[][]{{"Chest", "chest_value_panel"},
+                        {"Ender Chest (1/9)", "chest_value_storage"},
+                        {"Greater Backpack (Slot #2)", "chest_value_storage"}}) {
+                    live(c, hud, box[0], box[1], s, ChestValue1119Cases.chest());
+                    live(c, hud, box[0], box[1], s, ChestValue1119Cases.chest().subList(0, 1));
+                }
+            }
+            trades(c, hud);
+            editor(c, "after use", new float[]{1f, 2f, 3f});
+            c.onClient(mc -> {
+                try {
+                    Class<?> over = R.cls("hud.ContainerOverlayElement");
+                    Class<?> drawer = R.cls("hud.ContainerOverlayElement$Drawer");
+                    Object nothing = java.lang.reflect.Proxy.newProxyInstance(drawer.getClassLoader(),
+                            new Class<?>[]{drawer}, (p, m, a) -> null);
+                    Method draw = over.getMethod("draw", GuiGraphicsExtractor.class, int.class, int.class, int.class,
+                            int.class, drawer);
+                    for (Object e : new ArrayList<>((List<?>) Mod.staticCall("hud.HudElementRegistry", "all"))) {
+                        if (over.isInstance(e)) {
+                            draw.invoke(e, new GuiGraphicsExtractor(mc, new GuiRenderState(), -1, -1), 0, 0, 231, 17,
+                                    nothing);
+                        }
+                    }
+                } catch (ReflectiveOperationException e) {
+                    throw new RuntimeException(e);
+                }
+                return null;
+            });
+            editor(c, "after another size", new float[]{2f});
+        } finally {
+            ChestValue1119Cases.close(c);
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                for (AutoCloseable r : restore) {
+                    try {
+                        r.close();
+                    } catch (Exception e) {
+                        c.note("restore failed: " + UiCase.describe(e));
+                    }
+                }
+                return null;
+            });
+        }
+        System.out.println("[1213-ui-hud-boxes-used] " + (c.problemCount() == 0 ? "PASS" : "FAIL") + " ("
+                + c.problemCount() + " problem(s))");
+    }
+
+    /** One live Chest Value panel: the fill it draws behind its list against the element's drawn box. */
+    private static void live(UiCase c, Object hud, String title, String id, float scale,
+            List<net.minecraft.world.item.ItemStack> items) {
+        c.onClient(mc -> Mod.call(hud, "setScale", id, scale));
+        ChestValue1119Cases.open(c, title, items);
+        String bad = liveMismatch(c, id);
+        c.check(bad.isEmpty(), "live " + title + ", " + items.size() + " item(s), scale " + scale + ": " + bad);
+        ChestValue1119Cases.close(c);
+        c.onClient(mc -> Mod.call(hud, "setScale", id, 1f));
+    }
+
+    /** A panel's solid backing; vanilla's screen dim starts with the same color but is a gradient. */
+    private static boolean panelFill(Object el) throws ReflectiveOperationException {
+        return (Integer) el.getClass().getMethod("col1").invoke(el) == 0xC0101010
+                && (Integer) el.getClass().getMethod("col2").invoke(el) == 0xC0101010;
+    }
+
+    private static String liveMismatch(UiCase c, String id) {
+        return c.onClient(mc -> {
+            GuiRenderState state = new GuiRenderState();
+            GuiGraphicsExtractor g = new GuiGraphicsExtractor(mc, state, -1, -1);
+            McCompat.screen(mc).extractRenderStateWithTooltipAndSubtitles(g, -1, -1, 0.5f);
+            // Live container panels draw from Fabric's after-extract event, which the screen call above does not fire.
+            net.minecraft.client.gui.screens.Screen screen = McCompat.screen(mc);
+            net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterExtract(screen).invoker()
+                    .afterExtract(screen, g, -1, -1, 0.5f);
+            int[] b = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+            state.forEachElement(el -> {
+                try {
+                    if (panelFill(el)) {
+                        grow(b, el.bounds());
+                    }
+                } catch (ReflectiveOperationException ignored) {
+                    // not a plain fill
+                }
+            }, GuiRenderState.TraverseRange.ALL);
+            Object e = Mod.staticCall("hud.HudElementRegistry", "byId", id);
+            float s = (Float) Mod.call(e, "drawnScale");
+            int x = (Integer) Mod.call(e, "drawnX");
+            int y = (Integer) Mod.call(e, "drawnY");
+            int[] box = {x, y, x + Math.round((Integer) Mod.call(e, "width") * s),
+                    y + Math.round((Integer) Mod.call(e, "height") * s)};
+            if (b[0] == Integer.MAX_VALUE) {
+                return "drew no panel";
+            }
+            for (int i = 0; i < 4; i++) {
+                if (Math.abs(box[i] - b[i]) > Math.max(2f, USED_SLACK * s)) {
+                    return "box " + java.util.Arrays.toString(box) + " vs drawn " + java.util.Arrays.toString(b);
+                }
+            }
+            return "";
+        });
+    }
+
+    /**
+     * The Trade Total on an open trade at a narrow and a wide list, then Edit HUD opened over that trade, as he does:
+     * the panel drawn there must be the edit box, and a name at the screen's top right stays whole and on screen.
+     */
+    private static void trades(UiCase c, Object hud) throws Exception {
+        for (double price : new double[]{1.0, 9.0e8}) {
+            Mod.staticCall("pricetooltip.PriceData", "markStartedForTest");
+            R.setStatic(Mod.cls("pricetooltip.PriceData"), "lowestBin", java.util.Map.of("ALPHA", price, "BETA", price));
+            TradeTotal1211Cases.open(c, "You       Bob");
+            String live = liveMismatch(c, "trade_total_panel");
+            c.check(live.isEmpty(), "live trade, price " + price + ": " + live);
+            Object lag = Mod.staticCall("hud.HudElementRegistry", "byId", "lag_display");
+            String name = (String) Mod.call(lag, "displayName");
+            int[] was = c.onClient(mc -> (int[]) Mod.call(hud, "savedPosition", "lag_display"));
+            c.onClient(mc -> {
+                Mod.call(hud, "setPosition", "lag_display", mc.getWindow().getGuiScaledWidth() - 30, 0);
+                try {
+                    McCompat.setScreen(mc, (Screen) R.cls("hud.HudEditorScreen").getConstructor(Screen.class)
+                            .newInstance(McCompat.screen(mc)));
+                } catch (ReflectiveOperationException e) {
+                    throw new RuntimeException(e);
+                }
+                return null;
+            });
+            c.ticks(4);
+            String bad = c.onClient(mc -> {
+                GuiRenderState state = new GuiRenderState();
+                GuiGraphicsExtractor g = new GuiGraphicsExtractor(mc, state, -1, -1);
+                McCompat.screen(mc).extractRenderStateWithTooltipAndSubtitles(g, -1, -1, 0.5f);
+                Object e = Mod.staticCall("hud.HudElementRegistry", "byId", "trade_total_panel");
+                int[] at = (int[]) Mod.staticCall("hud.HudElementRegistry", "resolvePosition", e);
+                float s = (Float) Mod.staticCall("hud.HudElementRegistry", "resolveScale", e);
+                int[] box = {at[0], at[1], at[0] + Math.round((Integer) Mod.call(e, "width") * s),
+                        at[1] + Math.round((Integer) Mod.call(e, "height") * s)};
+                List<String> off = new ArrayList<>();
+                int[] panels = {0};
+                state.forEachElement(el -> {
+                    try {
+                        if (!panelFill(el)) {
+                            return;
+                        }
+                    } catch (ReflectiveOperationException ex) {
+                        return;
+                    }
+                    ScreenRectangle r = el.bounds();
+                    if (Math.abs(r.left() - box[0]) <= 3 && Math.abs(r.top() - box[1]) <= 3) {
+                        panels[0]++;
+                        if (Math.abs(r.right() - box[2]) > 2 || Math.abs(r.bottom() - box[3]) > 2) {
+                            off.add("box " + java.util.Arrays.toString(box) + " vs panel " + r);
+                        }
+                    }
+                }, GuiRenderState.TraverseRange.ALL);
+                boolean[] named = {false};
+                state.forEachText(t -> {
+                    ScreenRectangle r = dev.testkit.gametest.TextRuns.box(t);
+                    String text = dev.testkit.gametest.TextRuns.string(t);
+                    if (text.startsWith(name.substring(0, 4)) && r.top() < 40) {
+                        named[0] = true;
+                        if (!text.startsWith(name) || r.top() < 0 || r.right() > mc.getWindow().getGuiScaledWidth() + 1) {
+                            off.add("name '" + text + "' at " + r);
+                        }
+                    }
+                });
+                if (panels[0] == 0) {
+                    off.add("no Trade Total panel at its box " + java.util.Arrays.toString(box));
+                }
+                if (!named[0]) {
+                    off.add("no " + name + " name near the top");
+                }
+                return String.join("; ", off);
+            });
+            if (!bad.isEmpty()) {
+                c.problem("Edit HUD over a trade, price " + price + ": " + bad);
+            }
+            c.onClient(mc -> {
+                if (was == null) {
+                    ((java.util.Map<?, ?>) R.get(hud, "positions")).remove("lag_display");
+                } else {
+                    Mod.call(hud, "setPosition", "lag_display", was[0], was[1]);
+                }
+                McCompat.setScreen(mc, null);
+                return null;
+            });
+            c.ticks(2);
+        }
+    }
+
+    private static void editor(UiCase c, String when, float[] scales) throws Exception {
+        c.onClient(mc -> {
+            try {
+                McCompat.setScreen(mc, (Screen) R.cls("hud.HudEditorScreen").getConstructor(Screen.class)
+                        .newInstance((Object) null));
+            } catch (ReflectiveOperationException e) {
+                throw new RuntimeException(e);
+            }
+            return null;
+        });
+        c.ticks(3);
+        for (float scale : scales) {
+            List<Measured> all = c.onClient(mc -> measureAll(mc, scale));
+            int judged = 0;
+            for (Measured m : all) {
+                if (m.drawn() == null) {
+                    c.note(when + " x" + scale + ": " + m.id() + " drew nothing");
+                    continue;
+                }
+                judged++;
+                int[] d = m.drawn();
+                float[] gap = {(d[0] - X0) / scale, (d[1] - Y0) / scale,
+                        (Math.round(m.w() * scale) + X0 - d[2]) / scale, (Math.round(m.h() * scale) + Y0 - d[3]) / scale};
+                String centred = CENTRED.getOrDefault(m.id(), "");
+                boolean bad = false;
+                for (int i = 0; i < 4; i++) {
+                    bad |= !centred.contains(i % 2 == 0 ? "x" : "y") && Math.abs(gap[i]) > USED_SLACK;
+                }
+                if (bad) {
+                    c.problem(when + " x" + scale + ": " + m.id() + " box " + m.w() + "x" + m.h() + " vs drawn "
+                            + (d[2] - d[0]) / scale + "x" + (d[3] - d[1]) / scale + " gaps L,T,R,B "
+                            + java.util.Arrays.toString(gap));
+                }
+            }
+            c.note(when + " x" + scale + ": judged " + judged + " of " + all.size());
+            c.check(all.stream().anyMatch(m -> m.id().equals("chest_value_panel") && m.drawn() != null),
+                    "chest_value_panel drew nothing");
+        }
+        c.onClient(mc -> {
+            McCompat.setScreen(mc, null);
+            return null;
+        });
+        c.ticks(2);
+    }
+
     /** Every Stat Bars readout on (Stat Bars itself is in {@link #SWITCH_ON}), each put back after. */
     private static void readoutsOn(UiCase c, List<AutoCloseable> restore) {
         try {
@@ -215,6 +486,10 @@ final class HudBoxCases {
 
     @SuppressWarnings("unchecked")
     private static List<Measured> measureAll(net.minecraft.client.Minecraft mc) {
+        return measureAll(mc, SCALE);
+    }
+
+    private static List<Measured> measureAll(net.minecraft.client.Minecraft mc, float scale) {
         List<Measured> out = new ArrayList<>();
         try {
             Class<?> reg = R.cls("hud.HudElementRegistry");
@@ -239,7 +514,7 @@ final class HudBoxCases {
                 g.pose().pushMatrix();
                 try {
                     g.pose().translate(X0, Y0);
-                    g.pose().scale(SCALE, SCALE);
+                    g.pose().scale(scale, scale);
                     render.invoke(e, g, 0, 0);
                 } catch (ReflectiveOperationException | RuntimeException ex) {
                     out.add(new Measured(id + " (render threw)", listed, w, h, null));

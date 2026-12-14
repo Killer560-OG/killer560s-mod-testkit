@@ -22,6 +22,7 @@ final class HidePlayers1119Cases {
     }
 
     static void register(Session s) {
+        s.test("1213-boss-hideplayers-clear", HidePlayers1119Cases::clear);
         s.test("1119-boss-hideplayers-sa", HidePlayers1119Cases::shadowAssassin);
         s.test("1119-boss-hideplayers-phases", HidePlayers1119Cases::phases);
         s.test("1130-boss-hideplayers-sections", HidePlayers1119Cases::sections);
@@ -79,6 +80,74 @@ final class HidePlayers1119Cases {
             cleanup(c);
             Mod.call(cfg, "setHidePlayers", was);
             Mod.call(cfg, "setObjectHiderEnabled", wasMaster);
+            Mod.staticCall("util.SkyblockGate", "setEnabled", gate);
+        }
+    }
+
+    /** Only In Chosen Phases + Clear: hidden in the clear only with Clear on; a boss phase follows its own row only. */
+    static void clear(Session c) throws Exception {
+        Object cfg = Mod.cfg(OHC);
+        boolean wasMaster = (Boolean) Mod.call(cfg, "isObjectHiderEnabled");
+        boolean was = (Boolean) Mod.call(cfg, "getHidePlayersRaw");
+        boolean gate = (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled");
+        try {
+            Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+            Mod.call(cfg, "setObjectHiderEnabled", true);
+            Mod.call(cfg, "setHidePlayers", true);
+            Mod.call(cfg, "setHidePlayersPhases", true);
+            for (int i = 1; i <= 5; i++) {
+                Mod.call(cfg, "setHidePlayersPhase", i, false);
+            }
+            c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
+            c.waitUntil("DungeonState F7", mc -> Boolean.TRUE.equals(Mod.staticCall("secrets.DungeonState", "isF7OrM7")), 100);
+            c.check(!(Boolean) c.onClient(mc -> Mod.staticCall("dungeon.DungeonModel", "isInBoss"))
+                    && "UNKNOWN".equals(c.onClient(mc -> String.valueOf(Mod.staticCall(TerminalAuraCases.TRACKER, "getPhase")))),
+                    "premise: not in the clear");
+            RemotePlayer[] p = spawn(c);
+            c.ctx().waitTicks(2);
+            boolean clearOff = hides(c, p[0]);
+            Mod.call(cfg, "setHidePlayersClear", true);
+            c.ctx().waitTicks(2);
+            boolean clearOn = hides(c, p[0]);
+            boolean saClear = hides(c, p[1]);
+            Mod.call(cfg, "save");
+            Mod.staticCall(OHC, "load");
+            cfg = Mod.cfg(OHC);
+            boolean kept = (Boolean) Mod.call(cfg, "isHidePlayersClear");
+            cleanup(c);
+            // Into the boss arena: boss lines are only read there.
+            c.server().command("forceload add 21 123 30 131");
+            c.server().sync(20);
+            c.server().command("fill 21 123 123 30 123 131 minecraft:stone");
+            c.server().command("fill 21 124 123 30 129 131 minecraft:air");
+            c.ctx().waitTicks(10);
+            TerminalAuraCases.tp(c, 25.5, 124, 127.5, 90f);
+            p = spawn(c);
+            c.hx().chat("[BOSS] Storm: Pathetic Maxor, just like expected.");
+            c.waitUntil("Floor7Tracker phase P2",
+                    mc -> "P2".equals(String.valueOf(Mod.staticCall(TerminalAuraCases.TRACKER, "getPhase"))), 100);
+            c.ctx().waitTicks(2);
+            boolean bossUnchosen = hides(c, p[0]);
+            Mod.call(cfg, "setHidePlayersPhase", 2, true);
+            c.ctx().waitTicks(2);
+            boolean bossChosen = hides(c, p[0]);
+            c.note("clear: option off " + clearOff + ", on " + clearOn + " (SA " + saClear + "), kept after load " + kept
+                    + "; P2: unchosen " + bossUnchosen + ", chosen " + bossChosen);
+            c.check(!clearOff, "hidden in the clear with Clear off");
+            c.check(clearOn, "not hidden in the clear with Clear on");
+            c.check(!saClear, "the Shadow Assassin style player was hidden in the clear");
+            c.check(kept, "Clear not saved and reloaded");
+            c.check(!bossUnchosen, "hidden in P2 with only Clear chosen");
+            c.check(bossChosen, "not hidden in P2 with P2 chosen");
+        } finally {
+            cleanup(c);
+            cfg = Mod.cfg(OHC);
+            Mod.call(cfg, "setHidePlayersClear", false);
+            Mod.call(cfg, "setHidePlayersPhase", 2, false);
+            Mod.call(cfg, "setHidePlayersPhases", false);
+            Mod.call(cfg, "setHidePlayers", was);
+            Mod.call(cfg, "setObjectHiderEnabled", wasMaster);
+            Mod.call(cfg, "save");
             Mod.staticCall("util.SkyblockGate", "setEnabled", gate);
         }
     }
@@ -165,7 +234,7 @@ final class HidePlayers1119Cases {
             c.waitUntil("Floor7Tracker phase P3",
                     mc -> "P3".equals(String.valueOf(Mod.staticCall(TerminalAuraCases.TRACKER, "getPhase"))), 100);
             c.ctx().waitTicks(2);
-            int here = c.onClient(mc -> (Integer) Mod.staticCall("ap3.Ap3Feature", "currentSectionNumber"));
+            int here = c.onClient(mc -> (Integer) Mod.staticCall("fastleap.Floor7Tracker", "currentSectionNumber"));
             c.check(here >= 1 && here <= 4, "premise: not standing in a P3 section S1..S4 (" + here + ")");
             for (int i = 1; i <= 4; i++) {
                 Mod.call(cfg, "setHidePlayersSection", i, true);
