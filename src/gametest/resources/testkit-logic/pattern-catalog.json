@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T02:07:55",
- "modSource": "lane-freecam-speeds",
- "modGitSha": "200ea1417dca7e2f17b0e68c091a1d66d0316413",
+ "generatedAt": "2026-12-14T02:26:19",
+ "modSource": "lane-thorn-stunspot-adaptive",
+ "modGitSha": "e42adb49b248d9243f1df3de1998805f52044663",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
