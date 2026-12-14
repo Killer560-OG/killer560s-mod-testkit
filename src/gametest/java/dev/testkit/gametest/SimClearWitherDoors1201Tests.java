@@ -32,6 +32,11 @@ import java.util.List;
  *       GLASS on every tick of the fall.</li>
  *   <li>1201-sim-clearwitherdoors-fall-connected (ctm-falling-door-1214): with Connected Textures on, the falling glass of D
  *       draws no face between two falling blocks and its inner faces lose the frame; off, each block draws its six faces;</li>
+ *   <li>1201-sim-clearwitherdoors-ghost (cleardoors-ghost-while-mining): two door blocks dug one after the other with the air
+ *       predicted, then the server refuses the first (coal back, then the ack) and only acks a third: every one reads GLASS at once;
+ *       and a resent chunk reads GLASS as it loads;</li>
+ *   <li>1201-sim-clearwitherdoors-glass-particles: with the glass on, the burst and dig specks of a door block are glass ones, and
+ *       none with Hide Door Break Particles on; with the glass off they are coal;</li>
  *   <li>1201-sim-clearwitherdoors-particles: with Hide Door Break Particles on (glass off, then on) no terrain particle comes
  *       from a door block's destroy effect or dig effect while another block's still do; off, the door's come back.</li>
  * </ul>
@@ -50,6 +55,8 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
     private static final String R_FALL_PACKET = NAME + "-fall-packet";
     private static final String R_PARTICLES = NAME + "-particles";
     private static final String R_FALL_CTM = NAME + "-fall-connected";
+    private static final String R_GHOST = NAME + "-ghost";
+    private static final String R_GLASS_PARTICLES = NAME + "-glass-particles";
     private static final String CT = "connectedtextures.ConnectedTexturesConfig";
     private static final String CWD = "com.killer560.hub.doorhelpers.ClearWitherDoors";
     private static final String SIM_DOORS = "com.killer560.hub.roomsim.SimDoors";
@@ -66,7 +73,7 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
-        List<String> rows = List.of(R_WITHER, R_COLLISION, R_OPEN, R_OFF, R_ENTRANCE, R_CLICK, R_RESEND, R_FALL, R_FALL_PACKET, R_FALL_CTM, R_PARTICLES);
+        List<String> rows = List.of(R_WITHER, R_COLLISION, R_OPEN, R_OFF, R_ENTRANCE, R_CLICK, R_RESEND, R_FALL, R_FALL_PACKET, R_FALL_CTM, R_GHOST, R_GLASS_PARTICLES, R_PARTICLES);
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             rows.forEach(Scenario::skip); // a legit jar: one SKIP row for each selected row
             return;
@@ -220,6 +227,9 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         row(R_RESEND, bad[0] == 0 && bad[1] == 0 && glassAfterResend == 36,
                 "36 blocks x left+right: coal seen after a block update " + bad[0] + ", after the ack " + bad[1] + ", glass left " + glassAfterResend + "/36");
 
+        ghost(ctx, x);
+        glassParticles(ctx, x);
+
         // Hypixel's animation as it arrives: a falling block of the door's coal spawned in X's column by its packet.
         BlockPos fx = x.get(0);
         String fallPacket = ctx.computeOnClient(mc -> {
@@ -372,6 +382,110 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         row(R_ENTRANCE, gGlass && gGlassN == 36 && gServer && gAir && gAirN == 36 && gGlassLeft == 0,
                 "gate cell " + gIdx + ": glass " + gGlassN + "/36, server still infested bricks " + gServer + ", after the drop air "
                         + gAirN + "/36, glass left " + gGlassLeft);
+    }
+
+    /** His 12-14 report: instant digs on a locked door, the server refusing them after the next dig has started. */
+    private void ghost(ClientGameTestContext ctx, List<BlockPos> x) {
+        BlockPos a = x.get(1), b = x.get(2), c = x.get(6);
+        String[] seen = ctx.computeOnClient(mc -> {
+            var conn = mc.getConnection();
+            var coal = Blocks.COAL_BLOCK.defaultBlockState();
+            predictBreak(mc, a);
+            predictBreak(mc, b);
+            conn.handleBlockUpdate(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(a, coal));
+            conn.handleBlockChangedAck(new net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket(ackSequence(mc)));
+            String updated = mc.level.getBlockState(a).getBlock() + " / acked only " + mc.level.getBlockState(b).getBlock();
+            boolean ok = mc.level.getBlockState(a).is(Blocks.GLASS) && mc.level.getBlockState(b).is(Blocks.GLASS);
+            predictBreak(mc, c);
+            predictBreak(mc, a);
+            conn.handleBlockChangedAck(new net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket(ackSequence(mc)));
+            ok &= mc.level.getBlockState(c).is(Blocks.GLASS) && mc.level.getBlockState(a).is(Blocks.GLASS);
+            return new String[]{ok ? "ok" : "bad", "refused " + updated + ", rolled back without an update "
+                    + mc.level.getBlockState(c).getBlock()};
+        });
+        // The server sends the door's chunk again (real coal in it): read as it loads, before any tick.
+        String[] loaded = {null};
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.CHUNK_LOAD.register((level, chunk) -> {
+            if (loaded[0] == null && chunk.getPos().x() == a.getX() >> 4 && chunk.getPos().z() == a.getZ() >> 4) {
+                loaded[0] = chunk.getBlockState(a).getBlock().toString();
+            }
+        });
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            var id = mc.player.getUUID();
+            server.execute(() -> server.getPlayerList().getPlayer(id).connection.send(
+                    new net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket(
+                            server.overworld().getChunkAt(a), server.overworld().getLightEngine(), null, null)));
+        });
+        ctx.waitFor(mc -> loaded[0] != null, 200);
+        row(R_GHOST, seen[0].equals("ok") && loaded[0].contains("glass"), seen[1] + ", resent chunk loaded as " + loaded[0]);
+        ctx.waitTicks(10);
+    }
+
+    /** What an instant break does on the client: the mod's dig hooks around vanilla's predicted air. */
+    private static void predictBreak(Minecraft mc, BlockPos pos) {
+        try {
+            java.lang.reflect.Method g = mc.level.getClass().getDeclaredMethod("getBlockStatePredictionHandler");
+            g.setAccessible(true);
+            Object handler = g.invoke(mc.level);
+            java.lang.reflect.Method start = handler.getClass().getDeclaredMethod("startPredicting");
+            start.setAccessible(true);
+            try (AutoCloseable prediction = (AutoCloseable) start.invoke(handler)) {
+                ModUnderTest.staticCall(CWD, "beforeDig", new Class<?>[]{BlockPos.class}, new Object[]{pos});
+                mc.level.setBlock(pos, Blocks.AIR.defaultBlockState(), 11);
+                ModUnderTest.staticCall(CWD, "afterDig", new Class<?>[]{BlockPos.class}, new Object[]{pos});
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Glass particles while the glass is on, none with hide on, coal with the glass off. */
+    private void glassParticles(ClientGameTestContext ctx, List<BlockPos> x) {
+        BlockPos door = x.get(5);
+        String on = ctx.computeOnClient(mc -> sprites(mc, door));
+        setParticles(ctx, true);
+        ctx.waitTicks(10);
+        String hidden = ctx.computeOnClient(mc -> sprites(mc, door));
+        setParticles(ctx, false);
+        setSwitch(ctx, false);
+        ctx.waitFor(mc -> mc.level.getBlockState(door).is(Blocks.COAL_BLOCK), 200);
+        String off = ctx.computeOnClient(mc -> sprites(mc, door));
+        setSwitch(ctx, true);
+        ctx.waitFor(mc -> all(mc, x, Blocks.GLASS), 200);
+        row(R_GLASS_PARTICLES, on.equals("[minecraft:block/glass] [minecraft:block/glass]") && hidden.equals("[] []")
+                        && off.equals("[minecraft:block/coal_block] [minecraft:block/coal_block]"),
+                "[burst] [specks] glass on " + on + ", hide on " + hidden + ", glass off " + off);
+    }
+
+    /** The sprite names of one burst and of one tick's dig specks, both as a dig of the real block asks for them. */
+    private static String sprites(Minecraft mc, BlockPos pos) {
+        return made(mc, () -> mc.level.addDestroyBlockEffect(pos, Blocks.COAL_BLOCK.defaultBlockState()))
+                + " " + made(mc, () -> specks(mc, pos));
+    }
+
+    private static java.util.Set<String> made(Minecraft mc, Runnable spawn) {
+        try {
+            java.lang.reflect.Field q = net.minecraft.client.particle.ParticleEngine.class.getDeclaredField("particlesToAdd");
+            q.setAccessible(true);
+            java.util.Collection<?> queue = (java.util.Collection<?>) q.get(mc.particleEngine);
+            queue.clear();
+            spawn.run();
+            java.util.Set<String> names = new java.util.TreeSet<>();
+            for (Object particle : queue) {
+                for (Class<?> k = particle.getClass(); k != null; k = k.getSuperclass()) {
+                    for (java.lang.reflect.Field f : k.getDeclaredFields()) {
+                        if (f.getType() == net.minecraft.client.renderer.texture.TextureAtlasSprite.class) {
+                            f.setAccessible(true);
+                            names.add(((net.minecraft.client.renderer.texture.TextureAtlasSprite) f.get(particle)).contents().name().toString());
+                        }
+                    }
+                }
+            }
+            return names;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static void connected(ClientGameTestContext ctx, boolean on) {
