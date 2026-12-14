@@ -64,13 +64,15 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
     static final int LANE_X0 = 0;
     private static final int LANE_LEN = 48;
     private static final int LANE_DZ = 8;
-    /** Enough for every case in the session: lane() must never wrap. With 32 the 33rd lane (1018-ap3-run-centre) went
+    /** Lanes built up front; lane() builds more past it, since it must never wrap. With 32 the 33rd lane (1018-ap3-run-centre) went
      *  back to lane 0, a 248-block teleport into chunks the client no longer had - it fell into them, the server put
      *  it back, and about one run in four Grim set back the case's own hand walk (Simulation .150944, before AP3 ran). */
     private static final int LANES = 240;
     private static final String WAND = "AP3_TEST_WAND";
 
     private static int nextLane;
+    private static int builtLanes;
+    private static Session session;
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -193,22 +195,9 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
         LogTap.install();
         TestMap map = TestMap.on(s.server());
         nextLane = 0; // the floor below is new: every lane is fresh again
-        int zMax = LANES * LANE_DZ;
-        // One long floor for every lane, in slices (a fill is capped at 32768 blocks).
-        for (int z = -4; z <= zMax + 4; z += 16) {
-            map.fill(LANE_X0 - 8, FLOOR, z, LANE_X0 + LANE_LEN + 8, FLOOR, Math.min(z + 15, zMax + 4), "smooth_stone");
-            // Up to FLOOR + 12: a USE node looks up at pitch -35 and must meet air within reach. Cleared only to + 4,
-            // a normal-world seed with terrain at y 125 over a lane turned 63-ap3-use-walk/-swap into a block click
-            // (final-1027, 26.2: "useon 7, 125, 19", "expected exactly one use packet, saw 0").
-            map.fill(LANE_X0 - 8, FLOOR + 1, z, LANE_X0 + LANE_LEN + 8, FLOOR + 12, Math.min(z + 15, zMax + 4), "air");
-            // The test server runs every queued console command in ONE tick: all 86 slices at once held it ~30 s on 26.2
-            // (c262 only, 11-12..14), the client's keep-alive timed out ("Client disconnected") and the warm-up place below
-            // read mc.player null. A few slices per batch, built (and synced) before the next, keep each tick short.
-            if (((z + 4) / 16 + 1) % 6 == 0) {
-                map.build();
-                map = TestMap.on(s.server());
-            }
-        }
+        session = s;
+        builtLanes = LANES;
+        map = floor(s, map, -4, LANES * LANE_DZ + 4);
         map.surface(FLOOR + 1)
                 .catchFloor(FLOOR - 20)
                 .survival()
@@ -472,13 +461,33 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
 
     // ------------------------------------------------------------------------------------------------- driving
 
-    /** A fresh lane: z of its center line. */
+    /** A fresh lane: z of its center line. A group that outgrows the floor gets more of it, never a reused lane. */
     static double lane() {
-        if (nextLane >= LANES) {
-            throw new AssertionError("out of lanes (" + LANES + "): raise LANES rather than reuse one - a reused lane is a"
-                    + " long teleport into chunks the client has dropped");
+        if (nextLane >= builtLanes) {
+            int from = builtLanes * LANE_DZ + 5;
+            builtLanes += 24;
+            floor(session, TestMap.on(session.server()), from, builtLanes * LANE_DZ + 4).build();
         }
         return nextLane++ * LANE_DZ + 0.5;
+    }
+
+    /** One long floor for lanes from z0 to z1, in slices (a fill is capped at 32768 blocks). */
+    private static TestMap floor(Session s, TestMap map, int z0, int z1) {
+        for (int z = z0; z <= z1; z += 16) {
+            map.fill(LANE_X0 - 8, FLOOR, z, LANE_X0 + LANE_LEN + 8, FLOOR, Math.min(z + 15, z1), "smooth_stone");
+            // Up to FLOOR + 12: a USE node looks up at pitch -35 and must meet air within reach. Cleared only to + 4,
+            // a normal-world seed with terrain at y 125 over a lane turned 63-ap3-use-walk/-swap into a block click
+            // (final-1027, 26.2: "useon 7, 125, 19", "expected exactly one use packet, saw 0").
+            map.fill(LANE_X0 - 8, FLOOR + 1, z, LANE_X0 + LANE_LEN + 8, FLOOR + 12, Math.min(z + 15, z1), "air");
+            // The test server runs every queued console command in ONE tick: all 86 slices at once held it ~30 s on 26.2
+            // (c262 only, 11-12..14), the client's keep-alive timed out ("Client disconnected") and the warm-up place in
+            // setup read mc.player null. A few slices per batch, built (and synced) before the next, keep each tick short.
+            if (((z - z0) / 16 + 1) % 6 == 0) {
+                map.build();
+                map = TestMap.on(s.server());
+            }
+        }
+        return map;
     }
 
     /**
