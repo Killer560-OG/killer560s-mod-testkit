@@ -175,11 +175,11 @@ final class CmdPrefixOpen1213Cases {
             cfg(c, "setOpenCommand", ".hi");
             List<String> chat = List.of(".hello there", ". lol", ".hix", "hello .hi", "zzmenu", "...", "!nothing here");
             for (String line : chat) {
-                expect(c, line, "none");
+                expect(c, line, "ChatScreen"); // say() does not close the chat it typed in; a sent line leaves it up
             }
-            expect(c, "/help", "none");
+            expect(c, "/help", "ChatScreen");
             cfg(c, "setOpenOn", false);
-            expect(c, ".hi", "none");
+            expect(c, ".hi", "ChatScreen");
             List<String> want = new ArrayList<>(chat.stream().map(l -> "chat:" + l).toList());
             want.add("cmd:help");
             want.add("chat:.hi");
