@@ -30,6 +30,8 @@ import java.util.List;
  *       column by its spawn packet, reads GLASS;</li>
  *   <li>1201-sim-clearwitherdoors-fall: D opening in the sim drops its blocks as falling blocks riding bats, sinking, every one
  *       GLASS on every tick of the fall.</li>
+ *   <li>1201-sim-clearwitherdoors-fall-connected (ctm-falling-door-1214): with Connected Textures on, the falling glass of D
+ *       draws no face between two falling blocks and its inner faces lose the frame; off, each block draws its six faces;</li>
  *   <li>1201-sim-clearwitherdoors-particles: with Hide Door Break Particles on (glass off, then on) no terrain particle comes
  *       from a door block's destroy effect or dig effect while another block's still do; off, the door's come back.</li>
  * </ul>
@@ -47,6 +49,8 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
     private static final String R_FALL = NAME + "-fall";
     private static final String R_FALL_PACKET = NAME + "-fall-packet";
     private static final String R_PARTICLES = NAME + "-particles";
+    private static final String R_FALL_CTM = NAME + "-fall-connected";
+    private static final String CT = "connectedtextures.ConnectedTexturesConfig";
     private static final String CWD = "com.killer560.hub.doorhelpers.ClearWitherDoors";
     private static final String SIM_DOORS = "com.killer560.hub.roomsim.SimDoors";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
@@ -62,7 +66,7 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
-        List<String> rows = List.of(R_WITHER, R_COLLISION, R_OPEN, R_OFF, R_ENTRANCE, R_CLICK, R_RESEND, R_FALL, R_FALL_PACKET, R_PARTICLES);
+        List<String> rows = List.of(R_WITHER, R_COLLISION, R_OPEN, R_OFF, R_ENTRANCE, R_CLICK, R_RESEND, R_FALL, R_FALL_PACKET, R_FALL_CTM, R_PARTICLES);
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             rows.forEach(Scenario::skip); // a legit jar: one SKIP row for each selected row
             return;
@@ -229,6 +233,16 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         });
         row(R_FALL_PACKET, fallPacket.contains("glass"), "falling coal spawned in X's column reads " + fallPacket);
 
+        connected(ctx, true);
+        BlockPos mid = dBase.above(2);
+        ctx.runOnClient(mc -> {
+            net.minecraft.world.phys.Vec3 v = net.minecraft.world.phys.Vec3.atCenterOf(mid).subtract(0, 1, 0).subtract(mc.player.getEyePosition());
+            mc.player.setYRot((float) Math.toDegrees(Math.atan2(-v.x, v.z)));
+            mc.player.setXRot((float) -Math.toDegrees(Math.atan2(v.y, Math.hypot(v.x, v.z))));
+        });
+        ctx.waitTicks(20);
+        String[] sheet = {null};
+
         // D opens on the server: barrier, then air. The client must end on air, with X left alone.
         boolean opened = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_DOORS, "openForTest",
                 new Class<?>[]{Minecraft.class, BlockPos.class}, new Object[]{mc, d.get(0)}));
@@ -262,7 +276,17 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
                 fall[1] += notGlass ? 1 : 0;
             });
             ctx.waitTicks(1);
+            if (i >= 2 && sheet[0] == null) {
+                sheet[0] = ctx.computeOnClient(mc -> sheet(mc, dBase));
+                if (sheet[0] != null) {
+                    java.nio.file.Path shot = ctx.takeScreenshot(Report.fileName("ctm-falling-1214"));
+                    Report.screenshot("ctm-falling-1214", shot);
+                    System.out.println("[" + NAME + "] screenshot " + shot);
+                }
+            }
         }
+        connected(ctx, false);
+        row(R_FALL_CTM, sheet[0] != null && sheet[0].startsWith("ok"), sheet[0] == null ? "never saw 12 falling blocks" : sheet[0]);
         double sank = Double.isNaN(topY[0]) ? 0 : topY[0] - topY[1];
         row(R_FALL, fall[0] >= 12 && fall[1] == 0 && fall[2] > 0 && sank >= 2.5,
                 "falling blocks at once " + fall[0] + " (want >= 12), ticks a non-glass one showed " + fall[1] + ", bat rides seen " + fall[2]
@@ -348,6 +372,58 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         row(R_ENTRANCE, gGlass && gGlassN == 36 && gServer && gAir && gAirN == 36 && gGlassLeft == 0,
                 "gate cell " + gIdx + ": glass " + gGlassN + "/36, server still infested bricks " + gServer + ", after the drop air "
                         + gAirN + "/36, glass left " + gGlassLeft);
+    }
+
+    private static void connected(ClientGameTestContext ctx, boolean on) {
+        ctx.runOnClient(mc -> {
+            try {
+                dev.testkit.gametest.mod.Mod.set(CT, "setEnabled", on);
+            } catch (Throwable t) {
+                throw new IllegalStateException(t);
+            }
+        });
+    }
+
+    /**
+     * The falling sheet of D as the renderer draws it (render state extracted by the real renderer, meshed by the block's
+     * model): "ok ..." or "bad ...", null until all 12 blocks exist.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static String sheet(Minecraft mc, BlockPos base) {
+        java.util.Map<BlockPos, net.minecraft.world.entity.item.FallingBlockEntity> blocks = new java.util.HashMap<>();
+        for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+            if (e instanceof net.minecraft.world.entity.item.FallingBlockEntity f
+                    && Math.abs(f.getX() - (base.getX() + 0.5)) < 2.6 && Math.abs(f.getZ() - (base.getZ() + 0.5)) < 2.6) {
+                blocks.put(f.getStartPos(), f);
+            }
+        }
+        if (blocks.size() < 12) {
+            return null;
+        }
+        int hidden = 0, inner = 0, outer = 0, connectedFaces = 0;
+        for (var entry : blocks.entrySet()) {
+            net.minecraft.client.renderer.entity.EntityRenderer renderer = mc.getEntityRenderDispatcher().getRenderer(entry.getValue());
+            var state = ((net.minecraft.client.renderer.entity.state.FallingBlockRenderState)
+                    renderer.createRenderState(entry.getValue(), 1f)).movingBlockRenderState;
+            int[] perFace = new int[6];
+            var emitter = net.fabricmc.fabric.api.client.renderer.v1.Renderer.get().quadEmitter(q -> perFace[q.lightFace().ordinal()]++);
+            ((net.fabricmc.fabric.api.client.renderer.v1.model.FabricBlockStateModel) mc.getModelManager().getBlockStateModelSet()
+                    .get(state.blockState)).emitQuads(emitter, state, state.blockPos, state.blockState,
+                    net.minecraft.util.RandomSource.create(42L), dir -> false);
+            for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.values()) {
+                int n = perFace[dir.ordinal()];
+                if (blocks.containsKey(entry.getKey().relative(dir))) {
+                    hidden++;
+                    inner += n;
+                } else {
+                    outer += n > 0 ? 1 : 0;
+                    connectedFaces += n > 1 ? 1 : 0;
+                }
+            }
+        }
+        boolean ok = hidden == 34 && inner == 0 && outer == 12 * 6 - 34 && connectedFaces >= 24;
+        return (ok ? "ok" : "bad") + ": " + blocks.size() + " falling blocks, shared faces " + hidden + " (want 34) drawing " + inner
+                + " quads (want 0), outer faces drawn " + outer + "/38, of them joined " + connectedFaces;
     }
 
     /** Hide Door Break Particles. Starts and ends with both switches off and X's coal standing. */
