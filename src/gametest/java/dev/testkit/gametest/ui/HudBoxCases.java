@@ -238,7 +238,7 @@ final class HudBoxCases {
             for (float s : new float[]{1f, 2f}) {
                 for (String[] box : new String[][]{{"Chest", "chest_value_panel"},
                         {"Ender Chest (1/9)", "chest_value_storage"},
-                        {"Greater Backpack (Slot 2)", "chest_value_storage"}}) {
+                        {"Greater Backpack (Slot #2)", "chest_value_storage"}}) {
                     live(c, hud, box[0], box[1], s, ChestValue1119Cases.chest());
                     live(c, hud, box[0], box[1], s, ChestValue1119Cases.chest().subList(0, 1));
                 }
