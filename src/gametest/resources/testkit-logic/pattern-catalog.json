@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T00:13:23",
- "modSource": "lane-beamsbubbles-1213",
- "modGitSha": "9ab4cc745183767484911d7b47c9482dafe9c999",
+ "generatedAt": "2026-12-14T00:07:16",
+ "modSource": "lane-termaura-slider",
+ "modGitSha": "5754d29bc0bc300e1218c5e5d39c411a38688efd",
  "modSourceDirty": false,
  "count": 1039,
  "byKind": {
