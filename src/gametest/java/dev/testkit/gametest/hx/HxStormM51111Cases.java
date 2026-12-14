@@ -25,6 +25,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *       click or teleport accept in the release ticks; the release still goes out and so does his action.</li>
  *   <li>1111-autom5-fight: Livid's welcome line, then the walk to mid by keys, the Ragnarock cast (swap, use, swap back
  *       after invulnerability) and hits on the real Livid with the aim on its head.</li>
+ *   <li>1214-autolivid-spray (autolivid-icespray-1214): the Ice Spray switch swaps to the wand, uses it once, swaps back and
+ *       hits on; -off and -nowand; -range: a Mage 5 blocks out sprays, 12 blocks out does not; -same-*-use / -swap.</li>
  *   <li>1111-same-autom5-use / -swap / -tp / -attack: the same fight with his use, scroll, teleport accept or attack in
  *       the feature's ticks.</li>
  * </ul>
@@ -50,6 +52,15 @@ final class HxStormM51111Cases {
         s.test("1111-same-stormbow-usekey", c -> stormSame(c, SameTick.Act.USE_KEY));
         s.test("1111-same-stormbow-tp", c -> stormSame(c, SameTick.Act.TP));
         // Flags are judged in m5: only experimental Grim's InvalidInteractTarget on the client-only Livids is allowed.
+        s.testExpectingFlags("1214-autolivid-spray", c -> spray(c, null, 1));
+        s.testExpectingFlags("1214-autolivid-spray-off", c -> spray(c, null, 0));
+        s.testExpectingFlags("1214-autolivid-spray-nowand", c -> spray(c, null, 2));
+        s.testExpectingFlags("1214-same-autolivid-spray-use", c -> spray(c, SameTick.Act.USE, 1));
+        s.testExpectingFlags("1214-same-autolivid-spray-swap", c -> spray(c, SameTick.Act.SWAP, 1));
+        s.testExpectingFlags("1214-autolivid-spray-range", c -> {
+            beam(c, null, false, 50.5);
+            beam(c, null, false, 57.5);
+        });
         s.testExpectingFlags("1111-autom5-fight", c -> m5(c, null));
         s.testExpectingFlags("1111-same-autom5-use", c -> m5(c, SameTick.Act.USE));
         s.testExpectingFlags("1111-same-autom5-swap", c -> m5(c, SameTick.Act.SWAP));
@@ -87,13 +98,19 @@ final class HxStormM51111Cases {
      * (a swing, no attack packet). {@code mageOnly}: Kill Only As Mage with him in reach: nothing as Archer, hits as Mage.
      */
     private static void beam(Session c, SameTick.Act act, boolean mageOnly) {
+        beam(c, act, mageOnly, 0);
+    }
+
+    /** {@code sprayZ} non-zero: the Ice Spray switch is on, the wand in slot 2, and Livid stands there. */
+    private static void beam(Session c, SameTick.Act act, boolean mageOnly, double sprayZ) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Auto Livid is cheat-only");
             return;
         }
         String cfg = HxAlerts1025Cases.LIVID_CFG;
         int id = HxAlerts1025Cases.LIVID_ID_BASE;
-        double z = mageOnly ? 47.7 : 57.5;
+        boolean spraying = sprayZ != 0;
+        double z = spraying ? sprayZ : mageOnly ? 47.7 : 57.5;
         c.server().command("forceload add 0 40 11 64");
         c.ctx().waitTicks(10);
         c.server().command("fill 0 105 40 11 105 64 minecraft:stone");
@@ -107,11 +124,15 @@ final class HxStormM51111Cases {
         try (Settings set = new Settings(c).with(cfg, "Enabled", true).with(cfg, "AutoM5", true)
                 .with(cfg, "M5Mid", false).with(cfg, "M5ArmorSwap", false).with(cfg, "M5Buff", false)
                 .with(cfg, "M5Aim", true).with(cfg, "M5AimHead", true).with(cfg, "M5Kill", true).with(cfg, "M5Smoothing", 1)
+                .with(cfg, "M5Spray", spraying)
                 .with(cfg, "M5Mode", Mod.enumValue("boss.LividSolverConfig$M5Mode", "FULL_AUTO"))) {
             if (mageOnly) {
                 run(c, () -> Mod.call(Mod.cfg(cfg), "setM5MageOnly", true));
             }
             c.hx().give(0, SWORD);
+            if (spraying) {
+                c.hx().give(2, ICE);
+            }
             sidebar(c, "template", "dungeon", "floor", "M5");
             c.waitUntil("in M5", mc -> "M5".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
             asClass(c, "Archer");
@@ -137,10 +158,20 @@ final class HxStormM51111Cases {
                 return null;
             });
             int runs0 = c.onClient(mc -> intOf(M5, "runs"));
+            int sprays0 = c.onClient(mc -> intOf(M5, "sprays"));
             c.hx().chat("[BOSS] Livid: Welcome, you've arrived right on time. I am Livid, the Master of Shadows.");
             c.waitUntil("Auto Livid started", mc -> intOf(M5, "runs") > runs0, 40);
             run(c, () -> Mod.setField(HxAlerts1025Cases.LIVID, "invulnTicks", 5));
             c.ctx().waitTicks(100);
+            if (spraying) {
+                // Any class: within 7 blocks (past melee reach, so the crosshair holds no entity) one cast, beyond it none.
+                int sprays = c.onClient(mc -> intOf(M5, "sprays")) - sprays0;
+                int held = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
+                c.note("Livid at z " + z + ": sprays " + sprays + ", held " + held);
+                c.check(sprays == (z < 52 ? 1 : 0), "sprays " + sprays + " with Livid " + (z - 45.5) + " blocks out");
+                c.check(held == 0, "the weapon did not come back (held " + held + ")");
+                return;
+            }
             c.check(wire[0] == 0 && wire[1] == 0, "an Archer " + (mageOnly ? "with Kill Only As Mage on" : "out of reach")
                     + " clicked (swings " + wire[0] + ", attacks " + wire[1] + ")");
             asClass(c, "Mage");
@@ -183,6 +214,7 @@ final class HxStormM51111Cases {
             });
             run(c, () -> Mod.call(Mod.cfg(cfg), "setM5MageOnly", false));
             c.hx().give(0, "minecraft:air");
+            c.hx().give(2, "minecraft:air");
             c.server().command("setblock 5 108 43 minecraft:air");
             c.server().command("tp @a -419.5 151 -419.5");
             c.server().command("forceload remove 0 40 11 64");
@@ -364,6 +396,15 @@ final class HxStormM51111Cases {
 
     /** {@code far}: 1 = he starts 35 blocks from the saved mid spot (past the normal 24-block search) and must walk there; 2 = the way there has a 12-block gap, so the run says so in chat and fights from where he stands. */
     private static void m5(Session c, SameTick.Act act, String floor, boolean debuff, boolean key, boolean respawn, int far) {
+        m5(c, act, floor, debuff, key, respawn, far, 0);
+    }
+
+    private static void spray(Session c, SameTick.Act act, int spray) {
+        m5(c, act, "M5", false, false, false, 0, spray);
+    }
+
+    /** {@code spray}: Full Auto's Ice Spray switch; 0 off, 1 on with the wand in slot 2, 2 on with no wand. */
+    private static void m5(Session c, SameTick.Act act, String floor, boolean debuff, boolean key, boolean respawn, int far, int spray) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Auto M5 is cheat-only");
             return;
@@ -399,17 +440,20 @@ final class HxStormM51111Cases {
         java.util.function.Consumer<Packet<?>> prev = PacketTrace.tap;
         java.util.List<String> trace = new java.util.ArrayList<>();
         int[] wire = new int[3]; // [attacks, rag uses (held slot 3), set_carried 3]
+        int[] ice = new int[3]; // [uses with the wand held, swaps to it, attacks with it held]
         try (Settings set = new Settings(c).with(cfg, "Enabled", true).with(cfg, "AutoM5", true)
                 .with(cfg, "M5Mid", true).with(cfg, "M5ArmorSwap", false).with(cfg, "M5Buff", true)
                 .with(cfg, "M5Aim", true).with(cfg, "M5AimHead", true).with(cfg, "M5Kill", true)
-                .with(cfg, "M5Smoothing", 1)
+                .with(cfg, "M5Smoothing", 1).with(cfg, "M5Spray", spray > 0)
                 .with(cfg, "M5Mode", Mod.enumValue("boss.LividSolverConfig$M5Mode", debuff ? "DEBUFF_ONLY" : "FULL_AUTO"))
                 .custom(() -> Mod.call(Mod.cfg(cfg), "setM5MidSpot", new BlockPos(4, 106, 50)),
                         () -> Mod.call(Mod.cfg(cfg), "setM5MidSpot", (Object) null))) {
             c.hx().give(0, SWORD);
             c.hx().give(1, SWORD);
             c.hx().give(3, RAG);
-            c.hx().give(2, ICE);
+            if (spray != 2) {
+                c.hx().give(2, ICE);
+            }
             sidebar(c, "template", "dungeon", "floor", floor);
             c.waitUntil("in " + floor, mc -> floor.equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
             c.waitUntil("the client sees the red wool", mc -> mc.level != null
@@ -450,7 +494,9 @@ final class HxStormM51111Cases {
             int castSlot = debuff ? 2 : 3;
             // With his own attacks in the case, an attack packet cannot be told apart by type, so the feature's
             // marker there is the Ragnarock cast and its swaps; the hits still count on the wire.
-            Predicate<Packet<?>> feature = act == SameTick.Act.ATTACK
+            Predicate<Packet<?>> feature = spray > 0
+                    ? p -> p instanceof ServerboundSetCarriedItemPacket h && h.getSlot() == 2
+                    : act == SameTick.Act.ATTACK
                     ? p -> p instanceof ServerboundUseItemPacket || p instanceof ServerboundSetCarriedItemPacket
                     : p -> attack(p) || (p instanceof ServerboundSetCarriedItemPacket h && h.getSlot() == (debuff ? 2 : 3));
             c.onClient(mc -> {
@@ -460,6 +506,11 @@ final class HxStormM51111Cases {
                     if (trace.size() < 120 && !(p instanceof net.minecraft.network.protocol.common.ServerboundKeepAlivePacket)) trace.add(mc.player.tickCount + " > " + p.getClass().getSimpleName() + (p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket m ? String.format(java.util.Locale.ROOT, " %.3f %.3f %.3f g=%b", m.getX(0), m.getY(0), m.getZ(0), m.isOnGround()) : p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket ? " " + p : ""));
                     if (p instanceof ServerboundUseItemPacket && mc.player.getInventory().getSelectedSlot() == castSlot) wire[1]++;
                     if (p instanceof ServerboundSetCarriedItemPacket h && h.getSlot() == castSlot) wire[2]++;
+                    if (mc.player.getInventory().getSelectedSlot() == 2) {
+                        if (p instanceof ServerboundUseItemPacket) ice[0]++;
+                        if (p instanceof ServerboundSetCarriedItemPacket) ice[1]++;
+                        if (attack(p)) ice[2]++;
+                    }
                 };
                 return null;
             });
@@ -521,7 +572,8 @@ final class HxStormM51111Cases {
             if (act != null) {
                 st = c.onClient(mc -> SameTick.start(act, 3, feature, 0, 1));
             }
-            for (int i = 0; i < 30 && c.onClient(mc -> debuff ? intOf(M5, "sprays") - sprays0 : intOf(M5, "hits") - hits0) < (debuff ? 1 : 3); i++) {
+            for (int i = 0; i < 30 && c.onClient(mc -> debuff ? intOf(M5, "sprays") - sprays0 < 1
+                    : intOf(M5, "hits") - hits0 < 3 || spray == 1 && intOf(M5, "sprays") == sprays0); i++) {
                 if (act == SameTick.Act.TP && "FIGHT".equals(c.onClient(mc -> Mod.staticCall(M5, "phaseName")))) {
                     double[] at = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
                     c.server().command(String.format(java.util.Locale.ROOT, "tp @p %.3f %.3f %.3f ~ ~", at[0], at[1], at[2]));
@@ -547,6 +599,23 @@ final class HxStormM51111Cases {
                 c.check(hits == 0 && casts == 0 && (act == SameTick.Act.ATTACK || wire[0] == 0),
                         "Debuff Only did more than spray (hits " + hits + ", rag casts " + casts + ", attacks " + wire[0] + ")");
             } else {
+                int sprays = c.onClient(mc -> intOf(M5, "sprays")) - sprays0;
+                c.note("sprays " + sprays + ", wire wand uses " + ice[0] + ", swaps to wand " + ice[1] + ", attacks with wand " + ice[2]);
+                c.check(ice[2] == 0, "a hit went with the wand in hand");
+                if (spray == 1) {
+                    // Once per cooldown, and the fight goes on with the weapon (held 0 is checked below).
+                    c.check(sprays == 1 && ice[0] >= 1 && ice[1] >= 1, "want one Ice Spray on the wire");
+                    if (act != SameTick.Act.USE) {
+                        c.check(ice[0] == 1, "the wand was used " + ice[0] + " times");
+                    }
+                } else {
+                    c.check(sprays == 0 && ice[0] == 0 && ice[1] == 0, "the wand was touched with " + (spray == 0 ? "the switch off" : "no wand"));
+                }
+                if (spray == 2) {
+                    long said = dev.testkit.gametest.LogTap.since(chatMark).stream()
+                            .filter(l -> l.contains("No Ice Spray Wand in the hotbar")).count();
+                    c.check(said == 1, "want one missing-wand message, got " + said);
+                }
                 c.check(casts == 1 && wire[1] >= 1 && wire[2] >= 1, "the Ragnarock cast did not reach the wire (casts "
                         + casts + ", uses " + wire[1] + ", swaps " + wire[2] + ")");
                 c.check(key || hits >= 1 && wire[0] >= hits, "no hit on the real Livid reached the wire (hits " + hits + ", wire " + wire[0] + ")");
@@ -565,7 +634,7 @@ final class HxStormM51111Cases {
             if (st != null) {
                 SameTick cur = st;
                 st = null;
-                SameTick.judge(c, cur, "auto m5", SameTick.Expect.ACTED);
+                SameTick.judge(c, cur, "auto m5", spray > 0 ? SameTick.Expect.SHARE : SameTick.Expect.ACTED);
             }
         } finally {
             if (st != null) {
@@ -588,7 +657,7 @@ final class HxStormM51111Cases {
                 }
                 return null;
             });
-            for (int s : new int[]{0, 1, 3}) {
+            for (int s : new int[]{0, 1, 2, 3}) {
                 c.hx().give(s, "minecraft:air");
             }
             c.server().command("setblock 5 108 43 minecraft:air");
