@@ -456,6 +456,11 @@ public class SimBloodCampTests implements FabricClientGameTest {
         Map<Integer, Integer> firstSeen = new HashMap<>(); // a mob is hit only once the ESP had a chance to tag it
         boolean earlyHitSurvived = false, earlyHitTried = false;
         int kills = 0;
+        // Heights over the floor he stands on: where each mob is first seen, and where it is 40 ticks later.
+        double floor = c[1] - 1;
+        Map<Integer, Double> appeared = new HashMap<>();
+        Map<Integer, Integer> appearedAt = new HashMap<>();
+        Map<Integer, Double> rested = new HashMap<>();
         for (int t = 0; t < 2400 && st[5] == 0; t++) {
             ctx.waitTicks(1);
             ctx.runOnClient(mc -> {
@@ -482,6 +487,23 @@ public class SimBloodCampTests implements FabricClientGameTest {
             });
             List<Integer> live = ctx.computeOnClient(mc -> (List<Integer>) ModUnderTest.staticCall(CAMP_CLS, "liveMobIds"));
             st = state(ctx);
+            final int tick = t;
+            List<Integer> look = live.stream().filter(id -> !appeared.containsKey(id)
+                    || !rested.containsKey(id) && tick - appearedAt.get(id) >= 40).toList();
+            if (!look.isEmpty()) {
+                Map<Integer, Double> ys = SimBloodRushTests.onServer(ctx, (level, sp) -> {
+                    Map<Integer, Double> out = new HashMap<>();
+                    for (int id : look) {
+                        Entity e = level.getEntity(id);
+                        if (e != null) out.put(id, e.getY() - floor);
+                    }
+                    return out;
+                });
+                ys.forEach((id, y) -> {
+                    if (appeared.putIfAbsent(id, y) == null) appearedAt.put(id, tick);
+                    else rested.put(id, y);
+                });
+            }
             if (live.isEmpty() || t % 5 != 0) {
                 continue;
             }
@@ -560,6 +582,15 @@ public class SimBloodCampTests implements FabricClientGameTest {
                 paths.size() - 4, predicted.size(), matched, paths.size(), worst, tagged.size(), seenMobs.size(), earlyHitSurvived,
                 census.replaceAll("^.*\\[BloodCamp\\] ", ""), portal == null ? "null" : portal[0] + "," + portal[1] + "," + portal[2],
                 portalByLine));
+        double endLow = paths.stream().mapToDouble(p -> p[4] - floor).min().orElse(0);
+        double endHigh = paths.stream().mapToDouble(p -> p[4] - floor).max().orElse(0);
+        double appearLow = appeared.values().stream().mapToDouble(y -> y).min().orElse(0);
+        double restHigh = rested.values().stream().mapToDouble(y -> y).max().orElse(99);
+        facts.add(String.format(Locale.ROOT, "heights over the floor: skulls stop %.2f-%.2f, %d mobs first seen at %.2f or higher,"
+                + " %d resting at %.2f or lower", endLow, endHigh, appeared.size(), appearLow, rested.size(), restHigh));
+        if (endLow < 3 || endHigh > 7) problems.add("skulls stop " + endLow + "-" + endHigh + " over the floor, real camps 3.6");
+        if (appeared.isEmpty() || appearLow < 4) problems.add("a mob appeared " + appearLow + " over the floor, real camps 5.8");
+        if (rested.isEmpty() || restHigh > 0.1) problems.add("a mob did not drop to the floor (" + restHigh + ", " + rested.size() + " seen)");
         if (total != 16) problems.add("F7 camp has " + total + " mobs, want 16 (9 + floor)");
         if (st[5] != 1 || st[3] != total || st[2] != total) problems.add("the camp did not finish: " + java.util.Arrays.toString(st));
         if (!greeted || !moveLine || !pass) problems.add("Watcher lines missing (greeting " + greeted + ", move " + moveLine + ", pass " + pass + ")");
