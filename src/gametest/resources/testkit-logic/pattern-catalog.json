@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T16:23:46",
+ "generatedAt": "2026-12-14T16:38:55",
  "modSource": "batch",
- "modGitSha": "601292bfaa03a4beae1d9475c59b25ed52e5ca09",
+ "modGitSha": "1da645217f22f11332cab56e663632b554b6ccd4",
  "modSourceDirty": false,
  "count": 1046,
  "byKind": {
@@ -3235,7 +3235,7 @@
    "field": "NAME",
    "index": null,
    "file": "src/main/java/com/killer560/hub/denicker/DenickerFeature.java",
-   "line": 48,
+   "line": 50,
    "regex": "[A-Za-z0-9_]{3,16}",
    "flags": null,
    "kind": "field",
