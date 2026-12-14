@@ -25,12 +25,14 @@ import java.util.List;
  * turns to air about 1.5 s before the tab list says done) and may resend lanterns; the solver must draw nothing on any tick.
  * {@code 1213-sim-beams-hide-beam}: Hide Completed Beams drops the game's beam (an invisible guardian at one lantern aiming at an
  * armor stand half a block under the other, as his logger recorded it) for a pair as the solver pairs them and keeps any other.
+ * {@code 1213-sim-beams-hide-bubbles}: the bubbles the client strews along such a beam go and stay with it.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimBeamsHide1213Tests implements FabricClientGameTest {
 
     static final String STAYS = "1213-sim-beams-stays-done";
     static final String BEAM = "1213-sim-beams-hide-beam";
+    static final String BUBBLES = "1213-sim-beams-hide-bubbles";
     private static final String CREEPER = "roomsim.puzzles.SimCreeperPuzzle";
     private static final String BEAMS = "puzzlesolvers.BeamsSolverFeature";
     private static final String CFG = "puzzlesolvers.BeamsSolverConfig";
@@ -39,13 +41,15 @@ public class SimBeamsHide1213Tests implements FabricClientGameTest {
     public void runTest(ClientGameTestContext ctx) {
         boolean stays = !Scenario.skip(STAYS);
         boolean beam = !Scenario.skip(BEAM);
-        if (!stays && !beam) {
+        boolean bubbles = !Scenario.skip(BUBBLES);
+        if (!stays && !beam && !bubbles) {
             return;
         }
         ModUnderTest.require("killer560smod");
         if (!Mod.isCheat()) {
             if (stays) Scenario.skipped(STAYS, "legit jar: the sim floor graph is cheat-only");
             if (beam) Scenario.skipped(BEAM, "legit jar: the sim floor graph is cheat-only");
+            if (bubbles) Scenario.skipped(BUBBLES, "legit jar: the sim floor graph is cheat-only");
             return;
         }
         LogTap.install();
@@ -54,6 +58,7 @@ public class SimBeamsHide1213Tests implements FabricClientGameTest {
         if (SimMapTests.copyRoomsForOthers() < 20) {
             if (stays) Scenario.skipped(STAYS, "needs real room captures and room database");
             if (beam) Scenario.skipped(BEAM, "needs real room captures and room database");
+            if (bubbles) Scenario.skipped(BUBBLES, "needs real room captures and room database");
             return;
         }
         Scenario.ensureRoomDatabase(ctx);
@@ -68,12 +73,14 @@ public class SimBeamsHide1213Tests implements FabricClientGameTest {
         });
         List<String> staysFail = new ArrayList<>();
         List<String> beamFail = new ArrayList<>();
+        List<String> bubbleFail = new ArrayList<>();
         try {
             SimPlannerGapsTests.buildFloor(ctx, STAYS, SimBeamsExit1129Tests.floorCode());
-            body(ctx, staysFail, beamFail);
+            body(ctx, staysFail, beamFail, bubbleFail);
         } catch (Throwable t) {
             staysFail.add("scenario threw: " + t);
             beamFail.add("scenario threw: " + t);
+            bubbleFail.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
             ctx.runOnClient(mc -> {
@@ -97,6 +104,7 @@ public class SimBeamsHide1213Tests implements FabricClientGameTest {
         List<String> failed = new ArrayList<>();
         if (stays) report(STAYS, staysFail, failed);
         if (beam) report(BEAM, beamFail, failed);
+        if (bubbles) report(BUBBLES, bubbleFail, failed);
         if (!failed.isEmpty()) {
             throw new AssertionError(String.join(" | ", failed));
         }
@@ -120,7 +128,8 @@ public class SimBeamsHide1213Tests implements FabricClientGameTest {
         }
     }
 
-    private static void body(ClientGameTestContext ctx, List<String> staysFail, List<String> beamFail) {
+    private static void body(ClientGameTestContext ctx, List<String> staysFail, List<String> beamFail,
+                             List<String> bubbleFail) {
         BlockPos start = ctx.computeOnClient(mc -> {
             Object layout = ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "capture");
             int r = SimAcDomeLever1128Tests.roomNamed(layout, "Creeper Beams");
@@ -133,6 +142,7 @@ public class SimBeamsHide1213Tests implements FabricClientGameTest {
         if (start == null || !SimPlannerGapsTests.place(ctx, Vec3.atBottomCenterOf(start.above()))) {
             staysFail.add("could not put him on the Creeper Beams platform " + start);
             beamFail.add("could not put him on the Creeper Beams platform " + start);
+            bubbleFail.add("could not put him on the Creeper Beams platform " + start);
             return;
         }
         List<BlockPos[]> pairs = ctx.computeOnClient(mc -> {
@@ -151,9 +161,10 @@ public class SimBeamsHide1213Tests implements FabricClientGameTest {
         if (pairs.size() < 5 || drawn(ctx) < 5) {
             staysFail.add("the solver drew " + drawn(ctx) + " of " + pairs.size() + " pairs before the first beam");
             beamFail.add("fewer than 5 pairs drawn");
+            bubbleFail.add("fewer than 5 pairs drawn");
             return;
         }
-        beams(ctx, pairs, beamFail);
+        beams(ctx, pairs, beamFail, bubbleFail);
 
         for (int i = 0; i < 4; i++) {
             BlockPos[] pair = pairs.get(i);
@@ -197,7 +208,7 @@ public class SimBeamsHide1213Tests implements FabricClientGameTest {
         }
     }
 
-    private static void beams(ClientGameTestContext ctx, List<BlockPos[]> pairs, List<String> fails) {
+    private static void beams(ClientGameTestContext ctx, List<BlockPos[]> pairs, List<String> fails, List<String> bubbleFail) {
         BlockPos[] p = pairs.get(0);
         // {guardian lantern, target lantern}: as paired, as paired the other way round, joined to another pair's lantern.
         BlockPos[][] ends = {{p[0], p[1]}, {p[1], p[0]}, {pairs.get(1)[0], pairs.get(2)[1]}};
@@ -210,6 +221,12 @@ public class SimBeamsHide1213Tests implements FabricClientGameTest {
         List<Entity> guardians = new ArrayList<>();
         for (int i = 1; i < made.size(); i += 2) guardians.add(made.get(i));
         ctx.waitTicks(3);
+        Vec3[][] lines = {line(p[0], p[1]), line(ends[2][0], ends[2][1])};
+        int[] offBubbles = bubbles(ctx, lines);
+        System.out.println("[" + BUBBLES + "] switch off: bubbles on the joined / other beam " + offBubbles[0] + " / " + offBubbles[1]);
+        if (offBubbles[0] == 0 || offBubbles[1] == 0) {
+            bubbleFail.add("with the switch off a beam had no bubbles: " + offBubbles[0] + " / " + offBubbles[1]);
+        }
         String off = shown(ctx, guardians);
         System.out.println("[" + BEAM + "] switch off (default): beams shown " + off);
         if (!off.equals("111")) fails.add("with the switch off the beams read " + off + ", want 111");
@@ -219,6 +236,11 @@ public class SimBeamsHide1213Tests implements FabricClientGameTest {
         String on = shown(ctx, guardians);
         System.out.println("[" + BEAM + "] switch on: beams shown " + on);
         if (!on.equals("001")) fails.add("with the switch on the beams read " + on + ", want 001");
+        int[] onBubbles = bubbles(ctx, lines);
+        System.out.println("[" + BUBBLES + "] switch on: bubbles on the joined / other beam " + onBubbles[0] + " / " + onBubbles[1]);
+        if (!has) bubbleFail.add("the Hide Completed Beams switch does not exist in this jar");
+        if (onBubbles[0] != 0) bubbleFail.add(onBubbles[0] + " bubbles along the hidden beam");
+        if (onBubbles[1] == 0) bubbleFail.add("the unfinished beam lost its bubbles");
         if (has) {
             boolean kept = ctx.computeOnClient(mc -> {
                 Object cfg = Mod.cfg(CFG);
@@ -229,6 +251,55 @@ public class SimBeamsHide1213Tests implements FabricClientGameTest {
             if (!kept) fails.add("the switch did not survive a save and load");
         }
         ctx.runOnClient(mc -> made.forEach(Entity::discard));
+    }
+
+    /** The ends of the line the client strews a beam's bubbles along: between the two lantern centers. */
+    private static Vec3[] line(BlockPos from, BlockPos to) {
+        return new Vec3[]{Vec3.atCenterOf(from), Vec3.atCenterOf(to)};
+    }
+
+    /**
+     * Bubbles spawned over 40 ticks near each of the two lines, leaving out those too near the other line to tell apart. A
+     * bubble out of water lives one tick, so the particle engine is read every tick.
+     */
+    @SuppressWarnings("unchecked")
+    private static int[] bubbles(ClientGameTestContext ctx, Vec3[][] lines) {
+        ctx.runOnClient(mc -> {
+            mc.options.particles().set(net.minecraft.server.level.ParticleStatus.ALL);
+            mc.particleEngine.clearParticles();
+        });
+        java.util.Set<Object> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        int[] out = new int[2];
+        for (int i = 0; i < 40; i++) {
+            ctx.waitTicks(1);
+            ctx.runOnClient(mc -> {
+                try {
+                    var groups = net.minecraft.client.particle.ParticleEngine.class.getDeclaredField("particles");
+                    groups.setAccessible(true);
+                    var members = net.minecraft.client.particle.ParticleGroup.class.getDeclaredField("particles");
+                    members.setAccessible(true);
+                    for (Object g : ((java.util.Map<Object, Object>) groups.get(mc.particleEngine)).values()) {
+                        for (Object q : (java.util.Collection<Object>) members.get(g)) {
+                            if (!(q instanceof net.minecraft.client.particle.BubbleParticle) || !seen.add(q)) continue;
+                            Vec3 at = ((net.minecraft.client.particle.Particle) q).getBoundingBox().getCenter();
+                            double a = distance(at, lines[0]);
+                            double b = distance(at, lines[1]);
+                            if (a < 0.7 && b > 1.2) out[0]++;
+                            if (b < 0.7 && a > 1.2) out[1]++;
+                        }
+                    }
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+            });
+        }
+        return out;
+    }
+
+    private static double distance(Vec3 p, Vec3[] line) {
+        Vec3 d = line[1].subtract(line[0]);
+        double t = Math.max(0, Math.min(1, p.subtract(line[0]).dot(d) / d.lengthSqr()));
+        return p.distanceTo(line[0].add(d.scale(t)));
     }
 
     /** Adds the armor stand to {@code made} and returns the guardian aiming at it. */

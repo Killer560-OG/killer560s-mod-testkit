@@ -27,7 +27,6 @@ final class ModuleDungeonACases {
                 {"dungeonqueue", "DungeonQueueModule", "Dungeon Queue", "party finder style preview"},
                 {"lfg", "LfgModule", "Custom Party Finder", "custom party finder"},
                 {"autokick", "AutoKickModule", "Auto Kick", "auto kick"},
-                {"reparty", "RepartyModule", "Reparty", "reparty"},
                 {"teammates", "TeammatesModule", "Teammate Highlight", "teammate highlight"},
                 {"melody", "MelodyModule", "Team Melody", "share my progress"},
                 {"kitcheck", "KitCheckModule", "Kit Check", "kit check"},
