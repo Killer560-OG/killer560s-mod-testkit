@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T10:13:35",
- "modSource": "lane-blazeseed-1212",
- "modGitSha": "c48d78c5cc73161ce311afc7952acc6f6d142087",
+ "generatedAt": "2026-12-14T10:35:36",
+ "modSource": "lane-invwalk-inventory-only",
+ "modGitSha": "8cde3c62db426de6bab5490d491925df193cc9d1",
  "modSourceDirty": false,
  "count": 1043,
  "byKind": {
