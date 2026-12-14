@@ -253,6 +253,8 @@ public class MenuSuite implements FabricClientGameTest {
                     BazaarFlipCustomCases.register(s);
                     // ---- 2790-2796 doc-flip-1101: Bazaar Flipper sizing/reserve/min profit/rounds, AH Flipper, AH Price Copier ----
                     Flip1101MenuCases.register(s);
+                    // ---- 1214 bzflip-nosell-1214: confirm once, sell before stop, NPC pace, order slider ----
+                    BzNoSell1214Cases.register(s);
                     // ---- 2798-2799 ahrelist-1101: AH Flipper's Auto Relist cycle, its stop ----
                     Relist1102MenuCases.register(s);
                     // ---- 2802-2804 ahbuttons-1103: AH Price Buttons (normal menu, reskin, switch) ----
