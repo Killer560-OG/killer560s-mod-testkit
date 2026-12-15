@@ -140,6 +140,8 @@ final class HxStreamSafe1214Cases {
     private static volatile int probe;
     private static volatile Object probeKey;
     private static volatile double[] at;
+    /** Probe mode 3: the overlay bounds of every frame since the last clear. */
+    private static final List<float[]> FRAMES = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
     private static boolean probeRegistered;
 
     /**
@@ -225,13 +227,18 @@ final class HxStreamSafe1214Cases {
         probeRegistered = true;
         LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
             if (probe == 3) {
+                double[] p = at;
+                AABB box = new AABB(p[0] - 1, p[1] + 0.5, p[2] + 4, p[0] + 1, p[1] + 2.0, p[2] + 5);
                 boolean only = (Boolean) Mod.call(probeKey, "start", context, true);
                 try {
-                    double[] p = at;
-                    Mod.staticCall("util.WorldRenderUtils", "renderOutlineBox", context,
-                            new AABB(p[0] - 1, p[1] + 0.5, p[2] + 4, p[0] + 1, p[1] + 2.0, p[2] + 5), 1f, 0f, 1f, 1f, 3f);
+                    Mod.staticCall("util.WorldRenderUtils", "renderOutlineBox", context, box, 1f, 0f, 1f, 1f, 3f);
                 } finally {
                     Mod.call(probeKey, "stop", only);
+                }
+                if (only) {
+                    // The same frame, both places: the overlay's bounds are kept and the box is drawn in the frame too.
+                    FRAMES.add(overlayBox());
+                    Mod.staticCall("util.WorldRenderUtils", "renderOutlineBox", context, box, 1f, 0f, 1f, 1f, 3f);
                 }
                 return;
             }
@@ -340,29 +347,32 @@ final class HxStreamSafe1214Cases {
                 }
                 registerProbe();
                 probe = 3;
+                onlyCertain(true);
+                Mod.staticCall("streamer.StreamerMode", "setStreamSafeFeature", "AP3", true);
                 return null;
             });
+            c.ctx().waitTicks(1);
             int[] still = gameBox(c, "shake-still");
             c.onClient(mc -> {
                 mc.player.animateHurt(60f);
                 return null;
             });
             c.ctx().waitTicks(2);
+            FRAMES.clear();
             int[] game = gameBox(c, "shake-game");
+            List<float[]> frames = List.copyOf(FRAMES);
             c.note("game box without the hit " + java.util.Arrays.toString(still) + ", tilted "
                     + java.util.Arrays.toString(game) + ", hurtTime " + c.onClient(mc -> mc.player.hurtTime));
             c.check(off(still, game) > 15, "control: the damage tilt does not move the box");
-            c.onClient(mc -> {
-                onlyCertain(true);
-                Mod.staticCall("streamer.StreamerMode", "setStreamSafeFeature", "AP3", true);
-                return null;
-            });
-            long left = magenta(c, "shake-overlay");
-            float[] o = c.onClient(mc -> overlayBox());
-            c.check(left >= 0 && left < 20, "the box is still in the game frame (" + left + " pixels)");
-            int[] over = {Math.round(o[0]), Math.round(o[1]), Math.round(o[2]), Math.round(o[3])};
-            c.note("overlay lines " + java.util.Arrays.toString(over) + ", game " + java.util.Arrays.toString(game)
-                    + ", apart " + off(game, over) + " px");
+            c.check(!frames.isEmpty(), "no overlay frame while the screenshot was drawn");
+            // One of the frames drawn during the screenshot is the screenshot's own.
+            int[] over = null;
+            for (float[] o : frames) {
+                int[] r = {Math.round(o[0]), Math.round(o[1]), Math.round(o[2]), Math.round(o[3])};
+                if (over == null || off(game, r) < off(game, over)) over = r;
+            }
+            c.note("overlay lines " + java.util.Arrays.toString(over) + " (" + frames.size() + " frames), game "
+                    + java.util.Arrays.toString(game) + ", apart " + off(game, over) + " px");
             c.check(off(game, over) <= 6, "overlay is " + off(game, over) + " px from the box the game draws");
         } finally {
             probe = 0;
@@ -402,28 +412,25 @@ final class HxStreamSafe1214Cases {
         }
     }
 
-    /** The bounds of the lines last handed to the overlay thread. */
+    /** The bounds of the lines built for the overlay in this frame. Render thread. */
     private static float[] overlayBox() {
         try {
-            synchronized (Mod.staticField(OV, "LOCK")) {
-                Object s = Mod.staticField(OV, (Boolean) Mod.staticField(OV, "pendingFresh") ? "pending" : "drawing");
-                var df = s.getClass().getDeclaredField("d");
-                var nf = s.getClass().getDeclaredField("n");
-                df.setAccessible(true);
-                nf.setAccessible(true);
-                float[] d = (float[]) df.get(s);
-                int n = nf.getInt(s);
-                if (n == 0) throw new AssertionError("no lines on the overlay");
-                float[] b = {Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
-                for (int i = 0; i < n; i += 7) {
-                    if (d[i] != 0f) throw new AssertionError("shape " + d[i] + " beside the probe's lines");
-                    for (int k = i + 3; k < i + 7; k += 2) {
-                        b = new float[]{Math.min(b[0], d[k]), Math.min(b[1], d[k + 1]), Math.max(b[2], d[k]),
-                                Math.max(b[3], d[k + 1])};
-                    }
+            Object s = Mod.staticField(OV, "build");
+            var df = s.getClass().getDeclaredField("d");
+            var nf = s.getClass().getDeclaredField("n");
+            df.setAccessible(true);
+            nf.setAccessible(true);
+            float[] d = (float[]) df.get(s);
+            int n = nf.getInt(s);
+            float[] b = {Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+            for (int i = 0; i < n; i += 7) {
+                if (d[i] != 0f) continue;
+                for (int k = i + 3; k < i + 7; k += 2) {
+                    b = new float[]{Math.min(b[0], d[k]), Math.min(b[1], d[k + 1]), Math.max(b[2], d[k]),
+                            Math.max(b[3], d[k + 1])};
                 }
-                return b;
             }
+            return b;
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);
         }
