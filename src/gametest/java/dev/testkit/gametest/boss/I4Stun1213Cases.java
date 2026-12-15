@@ -73,10 +73,8 @@ final class I4Stun1213Cases {
             SameTick s2 = st;
             st = null;
             SameTick.judge(c, s2, "auto stun goldor " + act, SameTick.Expect.ACTED);
-            // Auto i4's own shots release in the tick of the use (PacketOrderI, its own job); everything else counts.
             List<String> flags = c.scenario().flags();
-            List<String> mine = flags.subList(flags0, flags.size()).stream().filter(f -> !(f.contains("PacketOrderI")
-                    && f.contains("type=release") && f.contains("rightClicking=true"))).toList();
+            List<String> mine = List.copyOf(flags.subList(flags0, flags.size()));
             c.check(mine.isEmpty(), "GrimAC flagged Auto Stun Goldor (" + act + "): " + mine);
         } finally {
             WireCapture.stop();

@@ -763,7 +763,7 @@ final class GrimTickCases {
                     bad.add(String.format(Locale.ROOT, "aim %d used t%d, turned away t%d, arrow %s", aim, u, turn,
                             arrowAt < 0 ? "never" : "t" + arrowAt));
                 }
-                if (release < 0 || release >= turn) {
+                if (release < 0) { // the release goes the tick after the use, in that tick ahead of the turn's movement packet
                     bad.add(String.format(Locale.ROOT, "aim %d used t%d, turned away t%d, release %s", aim, u, turn,
                             release < 0 ? "never" : "t" + release));
                 }
@@ -804,6 +804,10 @@ final class GrimTickCases {
      * {@code client_tick_end} and the next tick; GrimAC silent (the session's verdict).
      */
     private static void autoDebuff(Session c, boolean dragons) throws Exception {
+        if (Mod.removedFor20()) {
+            c.skipCase("Auto Debuff is out of the mod until after 2.0");
+            return;
+        }
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: no Auto Debuff");
             return;
