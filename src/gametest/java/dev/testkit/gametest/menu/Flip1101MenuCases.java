@@ -546,6 +546,9 @@ final class Flip1101MenuCases {
         ChatBatchSuite.click(c, r.x() * 2, r.y(), 0, 0);
         c.waitUntil("a click on row " + i + " (\"" + r.line() + "\") to run /" + want,
                 mc -> c.commands().stream().filter(want::equals).count() == before + 1, 60);
+        // Wait for the auction menu too, or it opens over the next click's chat screen.
+        c.waitUntil("the auction to open", mc -> McCompat.screen(mc) != null
+                && McCompat.screen(mc).getTitle().getString().contains("BIN Auction View"), 100);
     }
 
     static void ahFlipper(Session c, boolean macro) throws Exception {
