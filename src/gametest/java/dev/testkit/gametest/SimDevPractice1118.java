@@ -594,7 +594,7 @@ final class SimDevPractice1118 {
             try {
                 Class<?> cfg = Class.forName("com.killer560.hub.i4sensors.I4SensorsConfig");
                 Object c = cfg.getMethod("getInstance").invoke(null);
-                cfg.getMethod("setSolvedPopup", boolean.class).invoke(c, false);
+                cfg.getMethod("setSolvedPopup", boolean.class).invoke(c, true);
                 cfg.getMethod("setSolvedPopupBersOnly", boolean.class).invoke(c, false);
                 p3Status(false);
                 Class<?> cls = Class.forName("com.killer560.hub.dungeonclass.DungeonClass");
