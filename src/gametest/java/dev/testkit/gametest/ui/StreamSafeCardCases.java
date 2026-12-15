@@ -59,7 +59,16 @@ final class StreamSafeCardCases {
             long ticked = rows.entrySet().stream().filter(e -> e.getValue() && !GROUPS.contains(e.getKey())
                     && !e.getKey().equals(ONLY)).count();
             c.check(rows.get("HUD Elements") && rows.get("Funny Map") && rows.get("AP3 HUD") && rows.get("Blink HUD")
-                    && rows.get("Auto Routes HUD") && ticked == 4, "HUD Elements ticked " + ticked + " rows: " + rows);
+                    && rows.get("Auto Routes HUD") && Boolean.TRUE.equals(rows.get("Auto Clear Status HUD"))
+                    && Boolean.TRUE.equals(rows.get("Map Cycler HUD")) && ticked == 6, "HUD Elements ticked " + ticked + " rows: " + rows);
+            // streamsafe-more-1215: the two block swaps have rows too, in Blocks and Waypoints.
+            c.check(rows.containsKey("Clear Wither Doors") && rows.containsKey("I Hate Diorite") && !rows.get("I Hate Diorite"),
+                    "no Clear Wither Doors / I Hate Diorite rows: " + rows.keySet());
+            press(c, "Blocks and Waypoints");
+            c.check(rows(c).get("Clear Wither Doors") && rows(c).get("I Hate Diorite") && rows(c).get("AP3"),
+                    "Blocks and Waypoints did not tick the block swaps: " + rows(c));
+            press(c, "Blocks and Waypoints");
+            c.check(!rows(c).get("Clear Wither Doors") && !rows(c).get("AP3"), "unticking Blocks and Waypoints left ticks");
             c.check(!rows.get("Mobs") && !rows.get("Mob ESP") && !rows.get("AP3"), "HUD Elements ticked others: " + rows);
             press(c, "Mobs");
             c.check(rows(c).get("Mob ESP") && rows(c).get("Teammates"), "Mobs did not tick its features");
