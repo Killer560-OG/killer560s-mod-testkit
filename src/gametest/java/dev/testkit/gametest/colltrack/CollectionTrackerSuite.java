@@ -27,6 +27,9 @@ import java.util.UUID;
  *   <li>1104-colltrack-pickup: 10 Wheat given into the inventory raise it by 10; putting them into the sack (inventory
  *       loss, then "+10 Wheat") is not counted again.</li>
  *   <li>1104-colltrack-persist: the switch, Show Rate and both picks survive save and load.</li>
+ *   <li>1214-colltrack-anything: with no picks, Anything mode lists what is gained (sack, pickup, enchanted form,
+ *       gemstone tier, profile rise), ignores non-collection items, and caps the HUD at the 10 newest.</li>
+ *   <li>1214-colltrack-mode: the default follows the picks, the choice is saved, and Anything hides the picker rows.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -64,6 +67,8 @@ public class CollectionTrackerSuite implements FabricClientGameTest {
                     s.test("1116-colltrack-enchanted", CollectionTrackerSuite::enchanted);
                     s.test("1116-colltrack-once", CollectionTrackerSuite::once);
                     s.test("1116-colltrack-hide-empty", CollectionTrackerSuite::hideEmpty);
+                    s.test("1214-colltrack-anything", CollectionTrackerSuite::anything);
+                    s.test("1214-colltrack-mode", CollectionTrackerSuite::mode);
                 });
     }
 
@@ -600,6 +605,149 @@ public class CollectionTrackerSuite implements FabricClientGameTest {
         net.minecraft.world.item.ItemStack st = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLD_INGOT, n);
         st.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag));
         return st;
+    }
+
+    // ------------------------------------------------------------------ colltrack-modes-1214
+
+    private static void clearPicks(Object cfg) {
+        for (Object id : List.copyOf((List<?>) ModUnderTest.call(cfg, "getSelected", new Class<?>[0], new Object[0]))) {
+            ModUnderTest.call(cfg, "setSelected", new Class<?>[]{String.class, boolean.class}, new Object[]{id, false});
+        }
+    }
+
+    private static void setMode(Object cfg, boolean anything) {
+        ModUnderTest.call(cfg, "setAnything", new Class<?>[]{boolean.class}, new Object[]{anything});
+    }
+
+    private static void anything(Session c) throws Exception {
+        c.server().command("clear @a");
+        c.onClient(mc -> {
+            ModUnderTest.staticCall(GATE, "setEnabled", new Class<?>[]{boolean.class}, new Object[]{false});
+            Object cfg = ModUnderTest.config(CFG);
+            clearPicks(cfg);
+            setMode(cfg, true);
+            ModUnderTest.set(cfg, "setEnabled", true);
+            ModUnderTest.set(cfg, "setShowRate", false);
+            ModUnderTest.staticCall(CT, "resetForTest");
+            return null;
+        });
+        c.waitUntil("the collection list is loaded", mc -> ModUnderTest.staticCall(CT, "catalog") != null, 100);
+        c.ctx().waitTicks(30);
+        c.check(lines(c).isEmpty(), "nothing gained yet, but the HUD lists: " + lines(c));
+        spacedSack(c, "+100 Carrot (Farming Sack)");
+        c.waitUntil("an unpicked Carrot gain is listed", mc -> linesIn().toString().contains("Carrot"), 100);
+        c.server().command("give @a minecraft:wheat[custom_data={id:\"WHEAT\"}] 10");
+        c.server().command("give @a minecraft:stick[custom_data={id:\"ASPECT_OF_THE_END\"}] 1");
+        c.waitUntil("a pickup is listed", mc -> linesIn().toString().contains("Wheat"), 100);
+        c.check(lines(c).size() == 3 && lines(c).get(1).startsWith("Wheat"), "newest first, only collection items: " + lines(c));
+        spacedSack(c, "+2 Enchanted Gold (Mining Sack)");
+        c.waitUntil("an enchanted form counts as its base", mc -> linesIn().toString().contains("Gold Ingot"), 100);
+        c.check(amountGained(c, "GOLD_INGOT") == 320, "2 Enchanted Gold are 320 Gold Ingot: " + amountGained(c, "GOLD_INGOT"));
+        spacedSack(c, "+3 Flawed Ruby Gemstone (Gemstones Sack)");
+        c.waitUntil("a gemstone counts toward Gemstone", mc -> linesIn().toString().contains("Gemstone"), 100);
+        c.check(amountGained(c, "GEMSTONE_COLLECTION") == 240, "3 Flawed are 240 rough: " + amountGained(c, "GEMSTONE_COLLECTION"));
+        // A rise between two profile reads is a gain too.
+        for (int coal : new int[]{5, 9}) {
+            c.onClient(mc -> {
+                String self = mc.getUser().getProfileId().toString().replace("-", "");
+                String body = "{\"success\":true,\"profiles\":[{\"profile_id\":\"p\",\"cute_name\":\"Apple\",\"selected\":true,"
+                        + "\"members\":{\"" + self + "\":{\"collection\":{\"COAL\":" + coal + "}}}}]}";
+                ModUnderTest.staticCall(CT, "applyProfilesForTest", new Class<?>[]{String.class, UUID.class},
+                        new Object[]{body, mc.getUser().getProfileId()});
+                return null;
+            });
+            c.ctx().waitTicks(10);
+        }
+        c.waitUntil("the profile rise is listed", mc -> linesIn().toString().contains("Coal"), 100);
+        c.check(amountGained(c, "COAL") == 4, "Coal rose by 4: " + amountGained(c, "COAL"));
+        String[] more = {"Melon", "Pumpkin", "Cactus", "Leather", "Feather", "Cobblestone", "Obsidian"};
+        for (String name : more) {
+            spacedSack(c, "+1 " + name + " (Farming Sack)");
+            c.waitUntil(name + " listed first", mc -> linesIn().size() > 1 && linesIn().get(1).startsWith(name), 100);
+        }
+        List<String> all = lines(c);
+        c.note("HUD: " + all);
+        c.check(all.size() == 11, "the HUD should be a title and the 10 newest of 12: " + all);
+        c.check(!all.toString().contains("Carrot"), "the oldest gain should have dropped off: " + all);
+        off(c);
+    }
+
+    /** ChatObserver drops an identical line within 250 ms, and every test sack line has the same text. */
+    private static void spacedSack(Session c, String item) {
+        c.ctx().waitTicks(10);
+        sack(c, item);
+    }
+
+    private static long amountGained(Session c, String id) {
+        return c.onClient(mc -> (Long) ModUnderTest.staticCall(CT, "gainedForTest", new Class<?>[]{String.class}, new Object[]{id}));
+    }
+
+    private static void off(Session c) {
+        c.onClient(mc -> {
+            Object cfg = ModUnderTest.config(CFG);
+            setMode(cfg, false);
+            clearPicks(cfg);
+            ModUnderTest.set(cfg, "setEnabled", false);
+            ModUnderTest.set(cfg, "setShowRate", true);
+            ModUnderTest.call(cfg, "save", new Class<?>[0], new Object[0]);
+            ModUnderTest.staticCall(GATE, "setEnabled", new Class<?>[]{boolean.class}, new Object[]{true});
+            return null;
+        });
+    }
+
+    /** Saves a fresh config (mode never chosen) with these picks, loads it and returns the mode. */
+    private static boolean loadedDefault(String... picks) {
+        try {
+            var ctor = Class.forName(CFG).getDeclaredConstructor();
+            ctor.setAccessible(true);
+            Object cfg = ctor.newInstance();
+            @SuppressWarnings("unchecked")
+            List<String> sel = (List<String>) ModUnderTest.call(cfg, "getSelected", new Class<?>[0], new Object[0]);
+            sel.addAll(List.of(picks));
+            ModUnderTest.call(cfg, "save", new Class<?>[0], new Object[0]);
+            ModUnderTest.staticCall(CFG, "load");
+            return ModUnderTest.getBoolean(ModUnderTest.config(CFG), "isAnything");
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static List<String> tabRows() {
+        try {
+            Object tab = Class.forName("com.killer560.hub.gui.tab.CollectionTrackerTab").getConstructor().newInstance();
+            Runnable rebuild = () -> { };
+            @SuppressWarnings("unchecked")
+            List<net.minecraft.client.gui.components.AbstractWidget> w = (List<net.minecraft.client.gui.components.AbstractWidget>)
+                    ModUnderTest.call(tab, "buildWidgets", new Class<?>[]{int.class, int.class, int.class, Runnable.class},
+                            new Object[]{0, 0, 300, rebuild});
+            return w.stream().map(x -> x.getMessage().getString().replaceAll("§.", "")).toList();
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static void mode(Session c) {
+        c.check(c.onClient(mc -> loadedDefault()), "with no picks the default mode should be Anything");
+        c.check(!c.onClient(mc -> loadedDefault("WHEAT")), "with picks the default mode should be Specific");
+        c.waitUntil("the collection list is loaded", mc -> ModUnderTest.staticCall(CT, "catalog") != null, 100);
+        for (boolean anything : new boolean[]{true, false}) {
+            boolean loaded = c.onClient(mc -> {
+                Object cfg = ModUnderTest.config(CFG);
+                ModUnderTest.set(cfg, "setEnabled", true);
+                setMode(cfg, anything);
+                ModUnderTest.call(cfg, "save", new Class<?>[0], new Object[0]);
+                ModUnderTest.staticCall(CFG, "load");
+                return ModUnderTest.getBoolean(ModUnderTest.config(CFG), "isAnything");
+            });
+            c.check(loaded == anything, "the chosen mode did not survive save and load");
+            List<String> rows = c.onClient(mc -> tabRows());
+            c.note(rows.size() + " rows: " + rows.subList(0, Math.min(6, rows.size())));
+            c.check(rows.stream().anyMatch(r -> r.startsWith("Mode") && r.contains(anything ? "Anything" : "Specific")),
+                    "no Mode row: " + rows);
+            c.check(rows.stream().anyMatch(r -> r.startsWith("Carrot")) != anything,
+                    "picker rows should show only in Specific mode: " + rows);
+        }
+        off(c);
     }
 
     // ------------------------------------------------------------------ helpers

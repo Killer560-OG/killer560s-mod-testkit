@@ -76,13 +76,13 @@ final class ValueHover1212Cases {
         return c.onClient(mc -> List.copyOf((List<Integer>) Mod.staticCall(HOVER, "slotsForTest")));
     }
 
-    /** The middle of line {@code row} (10 px lines, 4 px pad) of a panel as drawn, from its HUD element. */
+    /** The middle of line {@code row} of a panel as drawn: Chest Value has 8 px pad, 11 px lines and a rule under the title. */
     private static List<Integer> panelRow(UiCase c, String id, int row) {
         double[] at = c.onClient(mc -> {
             Object e = Mod.staticCall("hud.HudElementRegistry", "byId", id);
             float scale = (Float) Mod.call(e, "drawnScale");
             return new double[]{(Integer) Mod.call(e, "drawnX") + 12 * scale,
-                    (Integer) Mod.call(e, "drawnY") + (4 + row * 10 + 5) * scale, scale};
+                    (Integer) Mod.call(e, "drawnY") + (id.startsWith("chest_value") ? 8 + (row == 0 ? 0 : 7) + row * 11 + 5 : 4 + row * 10 + 5) * scale, scale};
         });
         c.note(id + " row " + row + " at " + java.util.Arrays.toString(at));
         point(c, at[0], at[1]);
