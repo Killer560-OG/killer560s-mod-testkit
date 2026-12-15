@@ -83,7 +83,8 @@ final class OffBannerCases {
                     c.note("Streamer Mode Option while OFF: " + before + " -> " + after);
                     c.check(before.startsWith("Option: ") && after.startsWith("Option: ") && !before.equals(after),
                             "Streamer Mode OFF: the Option row did not step (" + before + " -> " + after + ")");
-                    c.check("false".equals(String.valueOf(c.onClient(mc -> MenuACases.freshMaster(MenuACases.leaf(tabName))))),
+                    Boolean nowOn = c.onClient(mc -> MenuACases.freshMaster(MenuACases.leaf(tabName)));
+                    c.check(Boolean.FALSE.equals(nowOn),
                             "Streamer Mode switched on by stepping its Option");
                 }
                 shot(c, tabName.replace("Tab", "").toLowerCase(java.util.Locale.ROOT) + "-off");
