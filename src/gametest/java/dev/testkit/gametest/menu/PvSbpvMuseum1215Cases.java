@@ -255,7 +255,9 @@ final class PvSbpvMuseum1215Cases {
         String first = at(c, s, sx, sy), second = at(c, s, sx, sy + 20), last = at(c, s, sx, sy + 60);
         look(bad, first.equals("/diamond_boots") && second.equals("/diamond_leggings") && last.equals("/diamond_helmet"),
                 style + " museum: the opened set hovers '" + first + "', '" + second + "', '" + last + "' (want boots, leggings, helmet)");
-        BazaarReskinCases.shot(c, tag + "-museum-set-open");
+        // Taken with the mouse still on the set: BazaarReskinCases.shot moves it away, which closes the set.
+        String shot = c.name() + "-" + tag + "-museum-set-open";
+        dev.testkit.harness.Report.screenshot(shot, c.ctx().takeScreenshot(dev.testkit.harness.Report.fileName(shot)));
         String closed = at(c, s, sx + 20, sy + 60);
         look(bad, closed.equals("/"), style + " museum: beside the opened set the hover is '" + closed + "' (want none)");
 
