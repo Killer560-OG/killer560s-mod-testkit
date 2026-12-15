@@ -50,6 +50,7 @@ final class StreamSafeCardCases {
             // A config load makes a new instance; the card's rows must follow it.
             c.onClient(mc -> {
                 Mod.staticCall("livemap.LiveMapConfig", "load");
+                Mod.call(Mod.cfg("livemap.LiveMapConfig"), "setFunnyMap", true);
                 Mod.staticCall("mobesp.MobEspConfig", "load");
                 return null;
             });
