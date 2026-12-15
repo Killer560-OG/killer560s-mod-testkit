@@ -453,24 +453,17 @@ final class HxLuckCases {
             c.ctx().runOnClient(mc -> Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs"));
             Object after = c.onClient(mc -> cfg());
             c.check((Boolean) c.onClient(mc -> Mod.call(after, "isShareMyLuck")), "a profile reload lost Share My Luck");
-            c.ctx().runOnClient(mc -> {
-                Mod.call(cfg(), "setMobKills", Mod.enumValue(CFG + "$MobKills", "NEARBY"));
-                Mod.call(cfg(), "save");
-                Mod.staticCall(CFG, "load");
-            });
-            c.check("NEARBY".equals(c.onClient(mc -> Mod.call(cfg(), "getMobKills").toString())), "Mob Kills did not survive a reload");
-            for (String label : List.of("How Lucky Are You", "Open How Lucky Are You", "Drop Chat Line", "Count Dye Pickups",
-                    "Magic Find", "Share My Luck", "Mob Kills", "Hide Old Mob Kills")) {
+            for (String label : List.of("How Lucky Are You", "Open How Lucky Are You", "Drop Chat Line",
+                    "Magic Find", "Share My Luck")) {
                 String tip = c.onClient(mc -> (String) Mod.staticCall("gui.SettingTooltips", "describe", "How Lucky Are You", label));
                 c.check(tip != null && !tip.isBlank(), "no tooltip for " + label);
             }
         } finally {
             c.ctx().runOnClient(mc -> {
                 Object o = cfg();
-                Mod.call(o, "setAnnounce", true);
+                Mod.call(o, "setAnnounce", false);
                 Mod.call(o, "setManualMagicFind", 0);
                 Mod.call(o, "setShareMyLuck", false);
-                Mod.call(o, "setMobKills", Mod.enumValue(CFG + "$MobKills", "HIT"));
                 Mod.call(o, "save");
             });
         }

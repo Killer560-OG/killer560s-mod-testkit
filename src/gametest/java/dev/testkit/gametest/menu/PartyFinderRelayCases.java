@@ -68,6 +68,7 @@ final class PartyFinderRelayCases {
     static final String STALE_NAME = "kwyt";
     static final String SLOW_NAME = "tvue";
     static final long NEW_PB_MS = 200_123;
+    static final int CAPPED_SLOT = 30;
 
     // ---- the fake -----------------------------------------------------------------------------------------------
 
@@ -204,6 +205,9 @@ final class PartyFinderRelayCases {
     static JsonObject menu() {
         JsonObject slots = new JsonObject();
         // Case 400's slot-10 party, line for line, so its expected Style 1 lines apply.
+        slots.add(Integer.toString(CAPPED_SLOT), PartyFinderStyleCases.head("§bcorpral's Party", List.of(
+                "§7Dungeon: §bThe Catacombs", "§7Floor: §bFloor VII", "", "§7Members:",
+                " §bcorpral§f: §eTank §b(§e50§b)", "", "§eClick to join!")));
         slots.add("10", PartyFinderStyleCases.head("§bAntsRNG's Party", List.of(
                 "§7Dungeon: §bThe Catacombs", "§7Floor: §bFloor VII", "",
                 "§7Members:",
@@ -280,6 +284,11 @@ final class PartyFinderRelayCases {
             PartyFinderStatsCases.compare(c, "F7 Style 1 via relay", PartyFinderStatsCases.lines(c, 10, 3),
                     PartyFinderStatsCases.F7_STYLE1, failures);
             Map<String, String> viaRelay = snapshot(c);
+            // Hypixel's lore caps a class at 50: corpral's tank XP makes 53.
+            String capped = String.join(" / ", PartyFinderStatsCases.tooltipText(c, CAPPED_SLOT));
+            if (!capped.contains("[53 | 61]")) {
+                failures.add("class past 50: corpral's Tank (lore 50) should read 53, tooltip: " + capped);
+            }
             // Catacombs past 50 overflows (200M XP a level), as the Profile Viewer counts it: corpral 2,786,086,997 XP = 61.
             String corpral = viaRelay.get("corpral");
             if (corpral == null || !corpral.startsWith("level 61.")) {
@@ -452,7 +461,8 @@ final class PartyFinderRelayCases {
                         + ", secrets " + Mod.call(s, "secrets")
                         + ", avg " + Double.toString((Double) Mod.call(s, "averageSecrets"))
                         + ", normal " + sorted((JsonObject) Mod.call(s, "pbNormal"))
-                        + ", master " + sorted((JsonObject) Mod.call(s, "pbMaster")));
+                        + ", master " + sorted((JsonObject) Mod.call(s, "pbMaster"))
+                        + ", class xp " + sorted((JsonObject) Mod.call(s, "classXp")));
             }
             return out;
         });

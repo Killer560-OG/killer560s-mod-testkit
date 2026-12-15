@@ -465,7 +465,6 @@
     "Auto Meow": {
       "auto meow enabled": "Replies with a random cat line when a chat message says meow, purr, nya or mew.",
       "play cat noises": "Plays a cat sound each time Auto Meow replies.",
-      "set": "Applies the percent typed in the box as the cat sound volume.",
       "volume": "Loudness of the Auto Meow cat sound, 0-200%."
     },
     "Bazaar": {
@@ -730,7 +729,6 @@
       "no audio files found.": "",
       "open gif folder": "Opens the folder where you drop .gif and audio files. It is shared by every instance and Minecraft version on this PC.",
       "rescan folder": "Reloads the GIF folder so new or removed files show in the lists.",
-      "set": "Applies the number typed in the box to its left.",
       "speed": "GIF playback speed, 0.25x-4x (1 = normal).",
       "volume": "Loudness of the GIF Player audio, 0-100%."
     },
@@ -819,7 +817,6 @@
       "leap message enabled": "Sends the messages below to party chat after you leap to someone.",
       "leaping to message": "The party message sent after a leap; {name} becomes the player you leapt to.",
       "open leap order": "Opens the Leap Order editor to set which teammate goes in each of the 4 spots.",
-      "set": "Saves the leap message typed in the box to the left.",
       "{name} becomes the ign you leapt to": ""
     },
     "Livid Solver": {
@@ -1010,8 +1007,7 @@
       "last refresh error": "",
       "price refresh interval (minutes)": "How often the Bazaar and Auction House prices are re-fetched, in minutes (1 or more). Lower is fresher but heavier: the AH scan reads every auction page.",
       "refresh now": "Fetches fresh Bazaar and AH lowest-BIN prices right away.",
-      "rng meter overlay enabled": "Shows a coins-per-meter-point ranking next to Hypixel's RNG Meter menus.",
-      "save": "Saves the refresh interval typed in the Price Refresh Interval box."
+      "rng meter overlay enabled": "Shows a coins-per-meter-point ranking next to Hypixel's RNG Meter menus."
     },
     "Rag Axe": {
       "rag axe": "Ragnarock Axe helper with cast detection, timers and rag now prompts."

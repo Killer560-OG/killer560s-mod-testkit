@@ -19,9 +19,9 @@ final class EnderNode1128Cases {
 
     private static final String TAB = "gui.tab.EnderNodesTab";
     private static final String[][] LEGIT = {{"Highlight Boxes", "boxes"}, {"Tracer Lines", "tracers"},
-            {"Path Line", "path"}, {"Debug Messages", "debug"}};
+            {"Path Line", "path"}, {"Hide Node Particles", "hideParticles"}, {"Debug Messages", "debug"}};
     private static final String[][] CHEAT = {{"Through Walls", "throughWalls"}};
-    private static final String[] KEYS = {"enabled", "boxes", "debug", "throughWalls", "tracers", "path"};
+    private static final String[] KEYS = {"enabled", "boxes", "debug", "throughWalls", "tracers", "path", "hideParticles"};
 
     private EnderNode1128Cases() {
     }
@@ -167,6 +167,14 @@ final class EnderNode1128Cases {
                         return "a legit jar's card has a Cheat header";
                     }
                 }
+                if (row(widgets(true), "Reset Colors to Default") == null) {
+                    return "the card has no Reset Colors to Default button";
+                }
+                for (AbstractWidget w : widgets(true)) {
+                    if (w.getMessage().getString().endsWith(" Auto")) {
+                        return "a row still says Auto: " + w.getMessage().getString();
+                    }
+                }
                 Mod.call(cfg, "set", "enabled", true);
                 if (row(widgets(false), "Tracer Color") != null) {
                     return "the card still has a Tracer Color row";
@@ -182,7 +190,7 @@ final class EnderNode1128Cases {
                 if (((Number) Mod.call(cfg, "num", "tracerCount")).intValue() != 8) {
                     return "Tracer Count is not capped at 8: " + Mod.call(cfg, "num", "tracerCount");
                 }
-                return "ok " + (cheat ? "cheat: 5 part switches" : "legit: 4 part switches, no cheat rows");
+                return "ok " + (cheat ? "cheat: 6 part switches" : "legit: 5 part switches, no cheat rows");
             } catch (Exception e) {
                 return "threw " + e;
             } finally {

@@ -861,6 +861,11 @@ final class PvExact1124Cases {
         // 1124g: SkyBlockPV's Farming page (Main and Crop) from a seeded garden and the bundled garden tables.
         farming(c, s, pages, m, bad, style);
         c.ctx().runOnClient(mc -> setInt(s, "subView", 0));
+        // pvstyles6-1214: the Pets page lists pets rarity first, then level, and draws its Info box once the list is built.
+        c.ctx().runOnClient(mc -> Mod.call(s, "setPage", 3));
+        c.ctx().waitTicks(3);
+        List<?> sortedPets = c.onClient(mc -> (List<?>) Mod.field(s, "sbpvPetsSorted"));
+        PvStyle1104Cases.look(bad, sortedPets != null && !sortedPets.isEmpty(), style + ": the Pets page built no sorted pet list");
         for (int[] page : new int[][]{{17}, {16}, {14}}) {
             c.ctx().runOnClient(mc -> Mod.call(s, "setPage", page[0]));
             c.ctx().waitTicks(3);
@@ -1008,7 +1013,7 @@ final class PvExact1124Cases {
         c.ctx().runOnClient(mc -> setInt(s, "subView", 0));
     }
 
-    private static void setObj(Object target, String name, Object v) {
+    static void setObj(Object target, String name, Object v) {
         try {
             java.lang.reflect.Field f = target.getClass().getDeclaredField(name);
             f.setAccessible(true);

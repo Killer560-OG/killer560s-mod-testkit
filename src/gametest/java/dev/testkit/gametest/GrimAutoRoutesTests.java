@@ -209,6 +209,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         : c -> c.note("legit jar: the puzzle autos are cheat-only, nothing to judge"));
             }
 
+            s.test("62-argrim-1213-mapcycler", dev.testkit.gametest.mod.Mod.isCheat() ? GrimAutoRoutesTests::caseMapCycler
+                    : c -> c.note("SKIP: Map Cycler is cheat-only"));
             s.test("62-argrim-walk", GrimAutoRoutesTests::caseWalk);
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1110-terrain", GrimAutoRoutesTests::caseTerrain);
             // mod doc-routes-1101 (to-do Doc "AUTO ROUTES TRAP RELATED NODES"): in a trap room a walk node turns the body
@@ -1578,6 +1580,46 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(s.stream().noneMatch(Sample::shift), "the walk sent shift down");
         c.note(String.format(Locale.ROOT, "walk: %.2f blocks along +z, sprinting", after.z - from.z));
         noteFlags(c, s);
+    }
+
+    /**
+     * 62-argrim-1213-mapcycler (killer560 12-13: "make sure that it blocks other movement things while it is owrking"):
+     * with Map Cycler on, walking onto a walk start node starts nothing; off again it walks; switched on in the very tick
+     * the route is walking him, the route stops and its keys come up.
+     */
+    private static void caseMapCycler(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        String cycler = "com.killer560.hub.mapcycler.MapCyclerFeature";
+        java.util.function.Consumer<Boolean> set = on -> ctx.runOnClient(mc ->
+                ModUnderTest.staticCall(cycler, "setRunning", new Class<?>[]{boolean.class}, new Object[]{on}));
+        java.util.function.Supplier<Boolean> routing = () ->
+                ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
+        try {
+            JsonObject w = node("WALK", 14, 8, 0f, 0f);
+            w.addProperty("start", true);
+            writeRoute(ctx, List.of(w));
+            startSampling(ctx);
+            set.accept(true);
+            walkOnto(ctx, 14.5, 5.5, 14, 8);
+            ctx.waitTicks(20);
+            boolean ran = routing.get();
+            set.accept(false);
+            check(!ran, "a route started under Map Cycler");
+            walkOnto(ctx, 14.5, 5.5, 14, 8);
+            check(waitFor(ctx, 10, routing), "the route did not start once Map Cycler was off");
+            set.accept(true);
+            ctx.waitTicks(1);
+            check(!routing.get(), "the running route was not stopped by Map Cycler");
+            ctx.waitTicks(20);
+            double z1 = relPos(ctx).z;
+            ctx.waitTicks(10);
+            check(Math.abs(relPos(ctx).z - z1) < 0.05, "still walking after the stop");
+            noteFlags(c, stopSampling(ctx));
+        } finally {
+            set.accept(false);
+        }
     }
 
     private static final String AUTOTRAP = "com.killer560.hub.autotrap.AutoTrap";

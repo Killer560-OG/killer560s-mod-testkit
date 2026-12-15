@@ -3,14 +3,11 @@ package dev.testkit.gametest.ui;
 import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.mod.Mod;
 
-import net.minecraft.client.gui.components.AbstractWidget;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
 
-/** audit-smallfix-1210: Profit Tracker card, the removed Auto Pathing row, and profiles leaving the tested marks alone. */
+/** audit-smallfix-1210: Profit Tracker card and profiles leaving the tested marks alone. */
 final class AuditSmallFix1210Cases {
 
     private AuditSmallFix1210Cases() {
@@ -42,18 +39,6 @@ final class AuditSmallFix1210Cases {
                 return null;
             });
         }
-    }
-
-    @SuppressWarnings("unchecked")
-    static void noPathingRow(UiCase c) throws Exception {
-        List<String> rows = c.onClient(mc -> {
-            Object tab = MenuACases.leaf("AutoDebuffTab");
-            return ((List<AbstractWidget>) Mod.call(tab, "searchScanWidgets")).stream()
-                    .map(w -> w.getMessage().getString().replaceAll("§.", "")).toList();
-        });
-        c.note("Auto Debuff rows: " + rows);
-        c.check(!Mod.isCheat() || rows.stream().anyMatch(r -> r.startsWith("Auto Debuff")), "the Auto Debuff rows were not built");
-        c.check(rows.stream().noneMatch(r -> r.startsWith("Auto Pathing")), "the Auto Pathing switch, which does nothing, is still there");
     }
 
     /** Applying a profile neither deletes the Mark tested / Mark bugged file nor puts an older copy back. */

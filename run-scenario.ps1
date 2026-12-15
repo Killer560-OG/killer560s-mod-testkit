@@ -409,10 +409,10 @@ if (-not $ShowWindow -and $env:TESTKIT_SHOW_WINDOW -ne "1") { $gradleArgs += "-P
 # Idle Gradle daemons exit after 10 min (memgate-1123: 10 idle daemons held 9.7 GB).
 $gradleArgs += "-Dorg.gradle.daemon.idletimeout=600000"
 $gradleArgs += $Extra
-# KM_NODAEMON=1 (tknodaemon-1201): Gradle prepares the run as always, then writes the client's command line to a spec file
+# KM_NODAEMON (tknodaemon-1201; default ON since testing-best-1215, KM_NODAEMON=0 turns it off): Gradle prepares the run as always, then writes the client's command line to a spec file
 # instead of starting it (-PclientLaunchSpec, build.gradle) and exits; this script starts that java itself. The daemon is
 # then idle during the run (the next run reuses it) instead of busy holding ~1.7 GB until the client exits.
-$noDaemon = $env:KM_NODAEMON -eq "1"
+$noDaemon = $env:KM_NODAEMON -ne "0"
 $launchSpec = Join-Path $here "build/client-launch.json"
 $clientDirect = $false
 if ($noDaemon) {

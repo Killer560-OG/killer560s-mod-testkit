@@ -207,12 +207,7 @@ final class HxQolPort1126Cases {
             c.ctx().getInput().pressKey(McKeys.nat(293));
             c.ctx().waitTicks(8);
             c.check(opened(c) == n0 + 3, "an item with no Skyblock id opened a page: " + url(c));
-            try (Settings s2 = new Settings(c).with(WIKI, "Wiki", Mod.enumValue("qol.WikiLookupConfig$Wiki", "OFFICIAL"))) {
-                hoverSlot(c, 9);
-                c.ctx().getInput().pressKey(McKeys.nat(293));
-                c.waitUntil("an official page", mc -> opened(c) == n0 + 4, 40);
-                c.check("https://wiki.hypixel.net/index.php?search=Aspect+of+the+End".equals(url(c)), "official url " + url(c));
-            }
+            officialIsGone(c, n0);
         } finally {
             c.ctx().runOnClient(mc -> {
                 McCompat.setScreen(mc, null);
@@ -220,6 +215,47 @@ final class HxQolPort1126Cases {
                     mc.player.getInventory().setItem(i, ItemStack.EMPTY);
                 }
             });
+        }
+    }
+
+    /** A config saved with the removed Official choice opens the independent wiki, and the tab has no Wiki row. */
+    private static void officialIsGone(Session c, int n0) {
+        Path file = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-qol-wikilookup.json"));
+        byte[] was = null;
+        try {
+            was = Files.exists(file) ? Files.readAllBytes(file) : null;
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, "{\"enabled\":true,\"keyCode\":293,\"wiki\":\"OFFICIAL\"}", StandardCharsets.UTF_8);
+            c.onClient(mc -> Mod.staticCall(WIKI, "load"));
+            hoverSlot(c, 9);
+            c.ctx().getInput().pressKey(McKeys.nat(293));
+            c.waitUntil("a page from a saved Official config", mc -> opened(c) == n0 + 4, 40);
+            c.check("https://hypixelskyblock.minecraft.wiki/w/Special:Search?search=Aspect+of+the+End".equals(url(c)),
+                    "a saved Official opens " + url(c));
+            String rows = c.onClient(mc -> {
+                try {
+                    Object tab = Mod.cls("gui.tab.WikiLookupTab").getConstructor().newInstance();
+                    return ((List<?>) Mod.call(tab, "buildWidgets", 0, 0, 300, (Runnable) () -> { })).stream()
+                            .map(w -> ((net.minecraft.client.gui.components.AbstractWidget) w).getMessage().getString())
+                            .toList().toString();
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+            });
+            c.check(rows.contains("Chat Line") && !rows.contains("Wiki: "), "Wiki Lookup rows " + rows);
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        } finally {
+            try {
+                if (was == null) {
+                    Files.deleteIfExists(file);
+                } else {
+                    Files.write(file, was);
+                }
+            } catch (java.io.IOException e) {
+                throw new AssertionError(e);
+            }
+            c.onClient(mc -> Mod.staticCall(WIKI, "load"));
         }
     }
 
