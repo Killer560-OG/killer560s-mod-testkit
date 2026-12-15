@@ -49,6 +49,7 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
     private static final String R_OPEN = NAME + "-open";
     private static final String R_OFF = NAME + "-off";
     private static final String R_ENTRANCE = NAME + "-entrance";
+    private static final String R_ROOFED = NAME + "-entrance-roofed";
     private static final String R_CLICK = NAME + "-click";
     private static final String R_RESEND = NAME + "-click-resend";
     private static final String R_FALL = NAME + "-fall";
@@ -75,7 +76,7 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
-        List<String> rows = List.of(R_WITHER, R_COLLISION, R_STREAMSAFE, R_OPEN, R_OFF, R_ENTRANCE, R_CLICK, R_RESEND, R_FALL, R_FALL_PACKET, R_FALL_CTM, R_GHOST, R_GLASS_PARTICLES, R_PARTICLES);
+        List<String> rows = List.of(R_WITHER, R_COLLISION, R_STREAMSAFE, R_OPEN, R_OFF, R_ENTRANCE, R_ROOFED, R_CLICK, R_RESEND, R_FALL, R_FALL_PACKET, R_FALL_CTM, R_GHOST, R_GLASS_PARTICLES, R_PARTICLES);
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             rows.forEach(Scenario::skip); // a legit jar: one SKIP row for each selected row
             return;
@@ -388,6 +389,50 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         row(R_ENTRANCE, gGlass && gGlassN == 36 && gServer && gAir && gAirN == 36 && gGlassLeft == 0,
                 "gate cell " + gIdx + ": glass " + gGlassN + "/36, server still infested bricks " + gServer + ", after the drop air "
                         + gAirN + "/36, glass left " + gGlassLeft);
+
+        // A green room that roofs over its gate (the gap's top block at 98, not a doorway's 73): the gate is still glass.
+        setSwitch(ctx, false);
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            BlockPos centre = (BlockPos) ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "cellCenter",
+                    new Class<?>[]{int.class}, new Object[]{gIdx});
+            server.execute(() -> ModUnderTest.staticCall(SIM_DOORS, "carveDoorway",
+                    new Class<?>[]{net.minecraft.server.level.ServerLevel.class, BlockPos.class, boolean.class, int.class},
+                    new Object[]{server.overworld(), centre, thinX, 4}));
+        });
+        ctx.waitFor(mc -> all(mc, g.subList(0, 12), Blocks.INFESTED_CHISELED_STONE_BRICKS), 600);
+        serverSet(ctx, g.subList(12, g.size()), Blocks.INFESTED_CHISELED_STONE_BRICKS);
+        BlockPos roof = gBase.above(29);
+        serverSet(ctx, List.of(roof), Blocks.STONE_BRICKS);
+        ctx.waitFor(mc -> all(mc, g, Blocks.INFESTED_CHISELED_STONE_BRICKS) && mc.level.getBlockState(roof).is(Blocks.STONE_BRICKS), 600);
+        int top = ctx.computeOnClient(mc -> {
+            for (int y = mc.level.getMaxY(); y > gBase.getY(); y--) {
+                if (!mc.level.getBlockState(new BlockPos(gBase.getX(), y, gBase.getZ())).isAir()) {
+                    return y - gBase.getY() + 69;
+                }
+            }
+            return -1;
+        });
+        // The scanner types a cell once: forget the gate it already knew, so this one is read fresh under its roof.
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.doorhelpers.DoorScanner", "reset"));
+        setSwitch(ctx, true);
+        boolean rGlass = true;
+        try {
+            ctx.waitFor(mc -> all(mc, g, Blocks.GLASS), 400);
+        } catch (Throwable t) {
+            rGlass = false;
+        }
+        int rGlassN = ctx.computeOnClient(mc -> count(mc, g, Blocks.GLASS));
+        boolean rServer = serverAll(ctx, g, Blocks.INFESTED_CHISELED_STONE_BRICKS);
+        row(R_ROOFED, top == 98 && rGlass && rGlassN == 36 && rServer,
+                "gate cell " + gIdx + " roofed, top block at " + top + " (premise 98): glass " + rGlassN
+                        + "/36, server still infested bricks " + rServer);
+        setSwitch(ctx, false);
+        List<BlockPos> clear = new ArrayList<>(g);
+        clear.add(roof);
+        serverSet(ctx, clear, Blocks.AIR);
+        ctx.waitTicks(10);
     }
 
     /** His 12-14 report: instant digs on a locked door, the server refusing them after the next dig has started. */
