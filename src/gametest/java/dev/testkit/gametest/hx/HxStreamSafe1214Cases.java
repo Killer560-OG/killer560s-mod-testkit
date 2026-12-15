@@ -225,6 +225,8 @@ final class HxStreamSafe1214Cases {
                 mc.player.setXRot(0f);
                 return new double[]{f.getX() + 0.5, f.getY(), f.getZ() + 0.5};
             });
+            sharedPath(c, p);
+            c.note("mob line width " + Mod.call(Mod.cfg(CFG), "getLineWidth"));
             c.onClient(mc -> {
                 for (int i = 0; i < MOBS; i++) {
                     double x = p[0] - 7 + (i % 10) * 1.5, z = p[2] + 5 + (i / 10) * 3.0, y = p[1];
@@ -302,8 +304,6 @@ final class HxStreamSafe1214Cases {
                     MOBS, t[14], t[15], t[0], wall / 1e9, frameMs, fps0, fps1, renderUs, overlayMs, t[4] / 1e6, t[2], t[7],
                     latMs, t[6] / 1e6, latMs / frameMs));
             c.check(t[2] > 0 && t[7] > 0, "no overlay draws or pushes while the camera turned");
-            safe(c, false);
-            sharedPath(c, p);
         } finally {
             c.onClient(mc -> {
                 for (int i = 0; i < 2 * MOBS; i++) {
