@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-15T14:45:49",
+ "generatedAt": "2026-12-15T14:57:15",
  "modSource": "batch",
- "modGitSha": "6cb1280d1ac924ce72cbceabde9f939a3d2f0c43",
+ "modGitSha": "a15eab918fceb451e5fbd23d4d03a48bb11a614a",
  "modSourceDirty": false,
  "count": 1086,
  "byKind": {
@@ -4952,10 +4952,10 @@
    "index": null,
    "file": "src/main/java/com/killer560/hub/i4sensors/I4SensorsFeature.java",
    "line": 47,
-   "regex": "^([A-Za-z0-9_]{1,16}) completed a device! \\(\\d/\\d\\)(?:\\s.*)?$",
+   "regex": "^([A-Za-z0-9_]{1,16}) completed a device! \\((\\d)/(\\d)\\)(?:\\s.*)?$",
    "flags": null,
    "kind": "field",
-   "expr": "\"^([A-Za-z0-9_]{1,16}) completed a device! \\\\(\\\\d/\\\\d\\\\)(?:\\\\s.*)?$\""
+   "expr": "\"^([A-Za-z0-9_]{1,16}) completed a device! \\\\((\\\\d)/(\\\\d)\\\\)(?:\\\\s.*)?$\""
   },
   {
    "id": "interop.InteropChatParser#PARTY_LINE",
