@@ -804,6 +804,10 @@ final class GrimTickCases {
      * {@code client_tick_end} and the next tick; GrimAC silent (the session's verdict).
      */
     private static void autoDebuff(Session c, boolean dragons) throws Exception {
+        if (Mod.removedFor20()) {
+            c.skipCase("Auto Debuff is out of the mod until after 2.0");
+            return;
+        }
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: no Auto Debuff");
             return;
