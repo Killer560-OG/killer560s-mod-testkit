@@ -36,7 +36,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *       {@code unit} (a slot spec for one unit) is given {@code n} times in stacks of {@code stack}, and the Bazaar's
  *       {@code "[Bazaar] Bought <n>x <name> for <n*each> coins!"} is sent; with {@code confirm: true} a "Confirm Instant
  *       Buy" page comes first, whose slot 13 states {@code Amount: <n>x} and {@code Price: <n*each*1.04> coins} (Hypixel's 4% quote) and does
- *       the purchase when clicked. After the purchase {@code reopen} (a menu.show spec), if given, opens. Any other
+ *       the purchase when clicked ({@code confirmAgain: true}: that page opens once more after the purchase and buys
+ *       again if clicked). After the purchase {@code reopen} (a menu.show spec), if given, opens; {@code afterChat}
+ *       is a chat line 3 ticks after the Bought line. Any other
  *       line 1 records {@code sign.rejected} and does nothing else.</li>
  *   <li>{@code none: true}: the click does nothing at all - the sign never opens (the stop-cleanly case).</li>
  * </ul>
@@ -171,6 +173,18 @@ public final class HxSigns {
             menu.addProperty("fill", true);
             menu.add("slots", slots);
             menu.add("on", on);
+            if (a.has("confirmAgain") && a.get("confirmAgain").getAsBoolean()) {
+                // As Hypixel can: after the purchase the same Confirm page comes back (a new window), and buys again.
+                // Hypixel's order (his log 12-14): Bought line, the page again, then the units.
+                JsonObject again = deliver.deepCopy();
+                again.add("reopen", menu.deepCopy());
+                again.addProperty("giveTicks", 10);
+                JsonObject buyAgain = new JsonObject();
+                buyAgain.add("deliver", again);
+                JsonObject onAgain = new JsonObject();
+                onAgain.add("13", buyAgain);
+                menu.add("on", onAgain);
+            }
             HxMenuSpec.open(server, player, menu);
             return;
         }
@@ -188,7 +202,13 @@ public final class HxSigns {
         // his inventory over more than one tick (his "Bought 1,472x Gravel" first read 832, 2026-10-30; ahrelist-1101).
         long stacks = (n + stack - 1) / stack;
         long firstUnits = a.has("splitTicks") && stacks > 1 ? Math.min(n, ((stacks + 1) / 2) * stack) : n;
-        give(server, player, a, firstUnits, stack);
+        // "giveTicks": T - the units T server ticks after the click (the Bought line and reopen come first).
+        if (a.has("giveTicks")) {
+            laterTicks(a.get("giveTicks").getAsInt(), () -> give(server, player, a, n, stack));
+            firstUnits = n;
+        } else {
+            give(server, player, a, firstUnits, stack);
+        }
         if (firstUnits < n) {
             long rest = n - firstUnits;
             laterTicks(a.get("splitTicks").getAsInt(), () -> give(server, player, a, rest, stack));
@@ -198,6 +218,12 @@ public final class HxSigns {
         // "chatTicks": T - the Bought line T server ticks after the units (default the next tick).
         HxMenus.laterBy(a.has("chatTicks") ? a.get("chatTicks").getAsInt() : 0,
                 () -> player.connection.send(new ClientboundSystemChatPacket(Component.literal(chat), false)));
+        // "afterChat": a line 3 server ticks after the Bought line (a Bazaar warning that follows a purchase).
+        if (a.has("afterChat")) {
+            String after = a.get("afterChat").getAsString();
+            HxMenus.laterBy((a.has("chatTicks") ? a.get("chatTicks").getAsInt() : 0) + 3,
+                    () -> player.connection.send(new ClientboundSystemChatPacket(Component.literal(after), false)));
+        }
         if (a.has("reopen") && a.get("reopen").isJsonObject()) {
             JsonObject reopen = a.getAsJsonObject("reopen");
             HxMenus.later(() -> HxMenuSpec.open(server, player, reopen));
