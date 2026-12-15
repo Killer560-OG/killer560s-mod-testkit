@@ -131,10 +131,13 @@ final class AutoReclaimLegacy1215Cases {
         c.check(eaten, "the click on Reclaim All was not consumed");
         boolean opened = false;
         boolean ended = false;
+        long served = 0;
         for (int i = 0; i < 1200 && !ended; i++) {
             c.ctx().waitTicks(1);
-            if (!opened && c.hx().commands(since).stream().anyMatch(cmd -> cmd.startsWith("enderchest 1"))) {
-                c.hx().menu("Ender Chest (1/9)", 6, live, "storage");
+            long asked = c.hx().commands(since).stream().filter(cmd -> cmd.startsWith("enderchest 1")).count();
+            if (asked > served) { // the first opening holds the items, the put-back opening an empty page
+                c.hx().menu("Ender Chest (1/9)", 6, served == 0 ? live : Map.of(0, "minecraft:black_stained_glass_pane"), "storage");
+                served = asked;
                 opened = true;
             }
             ended = i > 5 && !c.onClient(mc -> (Boolean) Mod.staticCall(MENU, "isRunning"));
