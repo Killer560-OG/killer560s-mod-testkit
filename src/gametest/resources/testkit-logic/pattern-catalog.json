@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T22:05:00",
+ "generatedAt": "2026-12-14T22:17:17",
  "modSource": "batch",
- "modGitSha": "a9fd64b83c078e08f3028978f65503ebf9539934",
+ "modGitSha": "66a06a2b47d91ea6acebc2ab74eb59a872835afb",
  "modSourceDirty": false,
- "count": 1086,
+ "count": 1085,
  "byKind": {
   "dynamic": 13,
   "element": 63,
-  "field": 963,
+  "field": 962,
   "local": 47
  },
  "unresolved": 178,
@@ -2568,18 +2568,6 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^This ability is on cooldown for (\\\\d{1,3})s\\\\.$\""
-  },
-  {
-   "id": "cheatutils.AutoUltFeature#TABLIST",
-   "cls": "cheatutils.AutoUltFeature",
-   "field": "TABLIST",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/cheatutils/AutoUltFeature.java",
-   "line": 43,
-   "regex": "^\\[(\\d+)] (?:\\[\\w+] )*(\\w+) .*?\\((\\w+)(?: (\\w+))*\\)$",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"^\\\\[(\\\\d+)] (?:\\\\[\\\\w+] )*(\\\\w+) .*?\\\\((\\\\w+)(?: (\\\\w+))*\\\\)$\""
   },
   {
    "id": "chestvalue.MinionValue#TITLE",
