@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-15T08:45:01",
+ "generatedAt": "2026-12-15T09:05:23",
  "modSource": "batch",
- "modGitSha": "c253ba0c03cbbc5903910fcfdc17d96da3a4a2df",
+ "modGitSha": "a2723d638ea0df96a7d9ef92b674ac0b53a70e2d",
  "modSourceDirty": false,
  "count": 1086,
  "byKind": {
@@ -7891,7 +7891,7 @@
    "field": "PLACEHOLDER",
    "index": null,
    "file": "src/main/java/com/killer560/hub/partyfinder/PartyFinderOverlay.java",
-   "line": 61,
+   "line": 62,
    "regex": "\\$(\\w+)",
    "flags": null,
    "kind": "field",
