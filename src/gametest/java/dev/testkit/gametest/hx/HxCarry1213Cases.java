@@ -38,6 +38,7 @@ final class HxCarry1213Cases {
         s.test("1213-carry-detail", HxCarry1213Cases::detail);
         s.test("1213-carry-persist", HxCarry1213Cases::persist);
         s.test("1213-carry-migrate", HxCarry1213Cases::migrate);
+        s.test("1215-carry-dropdowns", HxCarry1213Cases::dropdowns);
     }
 
     // ---- the mod ----
@@ -184,6 +185,112 @@ final class HxCarry1213Cases {
             c.check(carry(c, "HxCarryB") != null, "second carry: " + status(c));
             shot(c, "list");
             c.note("added " + a);
+            clear(c);
+        }
+    }
+
+    /** The carry menu's drop-downs, left to right (rebuilt with the screen, so looked up fresh each time). */
+    private static List<AbstractWidget> dropdownWidgets(Session c) {
+        return c.onClient(mc -> McCompat.screen(mc).children().stream()
+                .filter(x -> x.getClass().getName().endsWith("gui.DropdownWidget")).map(x -> (AbstractWidget) x)
+                .sorted(java.util.Comparator.comparingInt(AbstractWidget::getX)).toList());
+    }
+
+    /** Opens a drop-down by a real click and returns its choices. */
+    @SuppressWarnings("unchecked")
+    private static List<String> openList(Session c, AbstractWidget dd) {
+        clickAt(c, dd.getX() + dd.getWidth() / 2.0, dd.getY() + dd.getHeight() / 2.0);
+        c.check(c.onClient(mc -> (Boolean) Mod.call(dd, "isOpen")), "a click did not open the drop-down");
+        return c.onClient(mc -> (List<String>) Mod.call(dd, "optionLabels"));
+    }
+
+    /** A real click on choice {@code index} of the open drop-down. */
+    private static void pick(Session c, AbstractWidget dd, int index) {
+        int[] at = c.onClient(mc -> (int[]) Mod.call(dd, "optionBounds", index));
+        c.check(at != null, "choice " + index + " is not in view");
+        if (at != null) {
+            clickAt(c, at[0] + at[2] / 2.0, at[1] + at[3] / 2.0);
+        }
+    }
+
+    private static String nameBox(Session c) {
+        return c.onClient(mc -> ((EditBox) widget(McCompat.screen(mc), "Player Name")).getValue());
+    }
+
+    /**
+     * Mod branch carry-dropdown-1215: beside the Player Name box a drop-down lists the party (not you; "No party" when
+     * alone; read again each time it opens) and a pick fills the box, which stays typeable; Floor is a drop-down too.
+     */
+    private static void dropdowns(Session c) {
+        try (Settings set = new Settings(c).with(CFG, "Enabled", true)) {
+            clear(c);
+            c.onClient(mc -> Mod.staticCall("leapmenu.PartyTracker", "clearParty"));
+            openMenu(c);
+            List<AbstractWidget> dds = dropdownWidgets(c);
+            c.check(dds.size() == 2, "the add form does not have a party drop-down and a Floor drop-down: " + dds.size());
+            if (dds.size() != 2) {
+                return;
+            }
+            AbstractWidget party = dds.get(0);
+            List<String> alone = openList(c, party);
+            c.check(alone.equals(List.of("No party")), "alone, the party list is not 'No party': " + alone);
+            pick(c, party, 0);
+            c.check(nameBox(c).isEmpty() && !c.onClient(mc -> (Boolean) Mod.call(party, "isOpen")),
+                    "picking 'No party' changed the name box or left the list open: '" + nameBox(c) + "'");
+
+            // A party arrives while the menu is open: the SAME widget lists it on its next open.
+            String self = c.onClient(mc -> mc.getUser().getName());
+            c.hx().chat("Party Members (4)");
+            c.hx().chat("Party Leader: [MVP+] HxLead \u25cf");
+            c.hx().chat("Party Moderators: HxMateA \u25cf");
+            c.hx().chat("Party Members: [VIP] HxMateB \u25cf " + self + " \u25cf ");
+            c.waitUntil("the party is known", mc -> ((List<?>) Mod.staticCall("leapmenu.PartyTracker", "teammates")).size() == 3, 60);
+            List<String> listed = openList(c, party);
+            c.check(listed.size() == 4 && listed.get(0).equals("Party members")
+                    && new java.util.HashSet<>(listed).containsAll(List.of("HxLead", "HxMateA", "HxMateB"))
+                    && !listed.contains(self), "the party list is not the three teammates without " + self + ": " + listed);
+            int mate = listed.indexOf("HxMateB");
+            if (mate < 0) {
+                return;
+            }
+            shot(c, "party-open");
+            pick(c, party, mate);
+            c.check("HxMateB".equals(nameBox(c)), "picking HxMateB did not fill the name box: '" + nameBox(c) + "'");
+
+            // Floor: a pick by click is what the carry is added with.
+            AbstractWidget floor = dropdownWidgets(c).get(1);
+            List<String> floors = openList(c, floor);
+            c.check(floors.size() >= 14 && floors.contains("F7"), "the Floor choices: " + floors);
+            int next = floors.indexOf(floor.getMessage().getString()) + 1;
+            pick(c, floor, next);
+            fill(c, "Runs", "4");
+            press(c, "Add");
+            Object b = carry(c, "HxMateB");
+            String saved = b == null ? null : (String) Mod.call(b, "floor");
+            c.check(b != null && num(b, "runs") == 4 && !"F7".equals(saved)
+                            && floors.get(next).equals(Mod.staticCall(CT, "floorName", saved)),
+                    "HxMateB was not added on " + floors.get(next) + ": " + b + " / " + status(c));
+
+            // The box still takes anyone typed.
+            addInMenu(c, "HxTyped", "2", "", "");
+            c.check(carry(c, "HxTyped") != null, "a typed name was not added: " + status(c));
+
+            // A carry's page: no name box, so no party list; Floor shows the saved floor.
+            int row = c.onClient(mc -> {
+                List<?> all = (List<?>) Mod.staticCall(CT, "carries");
+                for (int i = 0; i < all.size(); i++) {
+                    if ("HxMateB".equals(Mod.call(all.get(i), "name"))) {
+                        return i;
+                    }
+                }
+                return -1;
+            });
+            openRow(c, row);
+            List<AbstractWidget> page = dropdownWidgets(c);
+            c.check(page.size() == 1 && page.get(0).getMessage().getString().equals(floors.get(next)),
+                    "the carry's page Floor drop-down: " + page.stream().map(w -> w.getMessage().getString()).toList());
+            c.note("party list " + listed + ", floor " + saved);
+            c.onClient(mc -> Mod.staticCall("leapmenu.PartyTracker", "clearParty"));
             clear(c);
         }
     }
