@@ -97,7 +97,7 @@ final class AuctionHouseCases {
     // ---- shared ---------------------------------------------------------------------------------------------------
 
     /** Reskin on, AH on, Hypixel Menu key = Left Alt, Skyblock gate off; restored when the case ends. */
-    private static final class Env implements AutoCloseable {
+    static final class Env implements AutoCloseable {
         final Session c;
         final MenuKit.Cfg cfg;
         final boolean gate;
