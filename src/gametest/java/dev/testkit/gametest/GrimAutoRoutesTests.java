@@ -209,6 +209,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         : c -> c.note("legit jar: the puzzle autos are cheat-only, nothing to judge"));
             }
 
+            s.test("62-argrim-1213-mapcycler", dev.testkit.gametest.mod.Mod.isCheat() ? GrimAutoRoutesTests::caseMapCycler
+                    : c -> c.note("SKIP: Map Cycler is cheat-only"));
             s.test("62-argrim-walk", GrimAutoRoutesTests::caseWalk);
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1110-terrain", GrimAutoRoutesTests::caseTerrain);
             // mod doc-routes-1101 (to-do Doc "AUTO ROUTES TRAP RELATED NODES"): in a trap room a walk node turns the body
@@ -297,17 +299,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             // iw-campaign-1027: Inventory Walk on while a route sprints him and he clicks in his inventory, then closes it.
             s.test("62-argrim-1027-invwalk", GrimAutoRoutesTests::caseInvWalk);
-            // ... and 62-argrim-play's whole route (its chest window keeps the route running) with Inventory Walk on.
-            s.test("62-argrim-1027-invwalk-play", GrimAutoRoutesTests::caseInvWalkPlay);
+            s.test("62-argrim-1213-invwalk-ew", GrimAutoRoutesTests::caseInvWalkEw);
             // iwcause-1102: a chest window that opens and closes while an await:1 etherwarp holds the sneak, Inventory Walk
             // (Stop To Click) holding the close - the warp's use must not flush it with the sneak down (MultiActionsD).
             for (int k = 1; k <= Integer.getInteger("testkit.iwRepeat", 1); k++) {
                 s.test("62-argrim-1102-iwclose" + (k == 1 ? "" : "#" + k), GrimAutoRoutesTests::caseIwClose);
             }
-            // The RotationBreak post-flying hunt (multibreak-1102): invwalk-play again -PrbRepeat=N times, so a rare miss
+            // The RotationBreak post-flying hunt (multibreak-1102): play again -PrbRepeat=N times, so a rare miss
             // on a turned breaker dig after an etherwarp landing is caught with the dig-gap probes on.
             for (int k = 1; k <= Integer.getInteger("testkit.rbRepeat", 0); k++) {
-                s.test("62-argrim-1102-rbrepeat#" + k, GrimAutoRoutesTests::caseInvWalkPlay);
+                s.test("62-argrim-1102-rbrepeat#" + k, GrimAutoRoutesTests::casePlay);
             }
             s.test("62-argrim-870-jump", GrimAutoRoutesTests::caseJumpCount); // ar-jump-n (2026-10-12)
             s.test("62-argrim-1014-jumpcd", GrimAutoRoutesTests::caseJumpCooldown); // ar-jump-cooldown (2026-10-14)
@@ -1332,6 +1333,62 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     // ============================================================================================ cases
 
+    /** An etherwarp node fires under his own inventory (Inventory Walk on), with his click in the tick of its use. */
+    private static void caseInvWalkEw(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+            return;
+        }
+        resetRoutes(ctx);
+        arena(ctx, false);
+        String iwCfg = "com.killer560.hub.invwalk.InventoryWalkConfig";
+        tpRel(ctx, 6.5, 6.5, relYawTo(6, 6, 14, 6), pitchTo(6, 6, 14, 6));
+        ctx.runOnClient(mc -> {
+            dev.testkit.gametest.mod.Mod.set(iwCfg, "setEnabled", true);
+            dev.testkit.gametest.mod.Mod.set(iwCfg, "setStopToClick", true);
+            dev.testkit.compat.McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+        });
+        SameTick st = null;
+        try {
+            startSampling(ctx);
+            st = ctx.computeOnClient(mc -> {
+                SameTick s = SameTick.start(SameTick.Act.CLICK, 1,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 7, 8);
+                s.allow(1);
+                return s;
+            });
+            // Not typed into chat (cmd()): the chat screen would close the inventory.
+            ctx.runOnClient(mc -> {
+                mc.player.setYRot(lookYaw);
+                mc.player.setXRot(lookPitch);
+                mc.player.connection.sendCommand("ar add ew start");
+            });
+            Vec3 landed = waitLanded(ctx, 14, 6, 60);
+            ctx.waitTicks(20);
+            List<Sample> s = stopSampling(ctx);
+            List<JsonObject> cl = c.events("container.click");
+            long moving = cl.stream().filter(GrimAutoRoutesTests::serverHadHimMoving).count();
+            boolean open = ctx.computeOnClient(mc -> dev.testkit.compat.McCompat.screen(mc)
+                    instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen);
+            c.note("invwalk ew: landed " + landed + ", " + useTicks(s).size() + " use(s), " + cl.size() + " click(s) (" + moving
+                    + " moving), inventory open " + open + "; " + st.report());
+            check(landed != null && open, "the etherwarp node did not fire under his inventory; he is at " + relPos(ctx));
+            check(useTicks(s).size() == 1 && st.done() == 1, "uses " + useTicks(s).size() + ", his clicks " + st.done());
+            check(cl.size() == 1 && moving == 0, "his click did not reach the server once, standing: " + cl.size());
+            noteFlags(c, s);
+            check(c.scenario().flags().isEmpty(), "GrimAC flagged");
+        } finally {
+            SameTick done = st;
+            ctx.runOnClient(mc -> {
+                if (done != null) {
+                    done.close();
+                }
+                dev.testkit.compat.McCompat.setScreen(mc, null);
+                dev.testkit.gametest.mod.Mod.set(iwCfg, "setEnabled", false);
+            });
+        }
+    }
+
     /** /ar add ew start fires on add: one use, a server-made etherwarp, landing on (14,6). */
     private static void caseEwAdd(Session c) {
         ClientGameTestContext ctx = c.ctx();
@@ -1523,6 +1580,46 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(s.stream().noneMatch(Sample::shift), "the walk sent shift down");
         c.note(String.format(Locale.ROOT, "walk: %.2f blocks along +z, sprinting", after.z - from.z));
         noteFlags(c, s);
+    }
+
+    /**
+     * 62-argrim-1213-mapcycler (killer560 12-13: "make sure that it blocks other movement things while it is owrking"):
+     * with Map Cycler on, walking onto a walk start node starts nothing; off again it walks; switched on in the very tick
+     * the route is walking him, the route stops and its keys come up.
+     */
+    private static void caseMapCycler(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        String cycler = "com.killer560.hub.mapcycler.MapCyclerFeature";
+        java.util.function.Consumer<Boolean> set = on -> ctx.runOnClient(mc ->
+                ModUnderTest.staticCall(cycler, "setRunning", new Class<?>[]{boolean.class}, new Object[]{on}));
+        java.util.function.Supplier<Boolean> routing = () ->
+                ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
+        try {
+            JsonObject w = node("WALK", 14, 8, 0f, 0f);
+            w.addProperty("start", true);
+            writeRoute(ctx, List.of(w));
+            startSampling(ctx);
+            set.accept(true);
+            walkOnto(ctx, 14.5, 5.5, 14, 8);
+            ctx.waitTicks(20);
+            boolean ran = routing.get();
+            set.accept(false);
+            check(!ran, "a route started under Map Cycler");
+            walkOnto(ctx, 14.5, 5.5, 14, 8);
+            check(waitFor(ctx, 10, routing), "the route did not start once Map Cycler was off");
+            set.accept(true);
+            ctx.waitTicks(1);
+            check(!routing.get(), "the running route was not stopped by Map Cycler");
+            ctx.waitTicks(20);
+            double z1 = relPos(ctx).z;
+            ctx.waitTicks(10);
+            check(Math.abs(relPos(ctx).z - z1) < 0.05, "still walking after the stop");
+            noteFlags(c, stopSampling(ctx));
+        } finally {
+            set.accept(false);
+        }
     }
 
     private static final String AUTOTRAP = "com.killer560.hub.autotrap.AutoTrap";
@@ -2992,10 +3089,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                             + "moving); inventory 19=%s 20=%s", runningInScreen, runningAtClose, opened.z - from.z,
                     atClose.z - opened.z, after.z - from.z, cl.size(), movingClicks, cc.size(), movingCloses, inv19, inv20));
             printTrace("invwalk", s);
-            // A route stops when a screen it did not open comes up (RouteExecutor: "a screen opened"; only a route chest's
-            // window keeps it running), so here Inventory Walk is his own walking, not the route's.
+            // With Inventory Walk on the route keeps running under his own inventory, yielding one still tick per click.
             check(opened.z - from.z > 1.0, "the route never moved him before the screen - the case proves nothing");
-            check(!runningInScreen, "the route kept running under his inventory (it stops on a screen it did not open)");
+            check(runningInScreen && atClose.z - opened.z > 1.0, "the route did not carry on under his inventory: running "
+                    + runningInScreen + ", moved " + (atClose.z - opened.z));
             // Inventory Walk closes container 0 after each batch of clicks it flushes (invwalkclean-1109: own-inventory clicks, then
             // a close, while the screen stays open client-side), so one close per batch plus his own: at least one, never more than
             // a close per click (argrimiw-1110; the old 1-close expectation was from when clicks waited for his real close).
@@ -3021,36 +3118,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.server().command("item replace entity @p inventory.10 with minecraft:air");
             c.server().command("item replace entity @p inventory.11 with minecraft:air");
         }
-    }
-
-    /** 62-argrim-play with Inventory Walk on (Stop To Click), forward held in any screen: judged by casePlay's own checks. */
-    private static void caseInvWalkPlay(Session c) {
-        ClientGameTestContext ctx = c.ctx();
-        String iwCfg = "invwalk.InventoryWalkConfig";
-        String iw = "invwalk.InventoryWalkFeature";
-        ctx.runOnClient(mc -> {
-            dev.testkit.gametest.mod.Mod.set(iwCfg, "setEnabled", true);
-            dev.testkit.gametest.mod.Mod.set(iwCfg, "setStopToClick", true);
-            dev.testkit.gametest.mod.Mod.setField(iw, "heldForTest", java.util.Set.of("key.forward"));
-        });
-        long held0 = ctx.computeOnClient(mc -> ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "clicksHeld")).longValue()
-                + ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "closesHeld")).longValue());
-        long act0 = ctx.computeOnClient(mc -> ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "activations")).longValue());
-        long act1 = -1;
-        try {
-            casePlay(c);
-        } finally {
-            long held1 = ctx.computeOnClient(mc -> ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "clicksHeld")).longValue()
-                    + ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "closesHeld")).longValue());
-            act1 = ctx.computeOnClient(mc -> ((Number) dev.testkit.gametest.mod.Mod.staticCall(iw, "activations")).longValue());
-            c.note("invwalk + play: Inventory Walk activated " + (act1 - act0) + " time(s), held " + (held1 - held0)
-                    + " click/close packet(s) for a still tick");
-            ctx.runOnClient(mc -> {
-                dev.testkit.gametest.mod.Mod.setField(iw, "heldForTest", null);
-                dev.testkit.gametest.mod.Mod.set(iwCfg, "setEnabled", false);
-            });
-        }
-        c.check(act1 - act0 > 0, "Inventory Walk never activated during the play (" + (act1 - act0) + "): the case judged a walk it did not affect");
     }
 
     private static boolean serverHadHimMoving(JsonObject e) {

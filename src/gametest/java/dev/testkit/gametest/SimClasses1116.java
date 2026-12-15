@@ -177,9 +177,6 @@ final class SimClasses1116 {
                                 new Object[]{ModUnderTest.enumValue(DC, c), true});
                     }
                 });
-                // The ult override only matters when set; AUTO reads the class off the tab, which this case checks.
-                println(NAME, "Auto Ult override " + ctx.computeOnClient(mc -> ModUnderTest.call(ModUnderTest.config(CU_CFG),
-                        "getUltClassOverride", new Class<?>[]{}, new Object[]{})));
             }
             for (Cls c : ALL) {
                 String tag = c.name + ": ";

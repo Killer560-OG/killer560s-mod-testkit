@@ -150,8 +150,9 @@ final class CommandSweep {
             // Hypixel commands the mod shadows must still take Hypixel's arguments: "/bz rec" failed on the client
             // with "Incorrect argument for command at position 3" and never reached Hypixel (killer560, 2026-10-06).
             for (String line : List.of("bz rec", "bz Recombobulator 3000", "ah Technoblade")) {
-                if (d.getRoot().getChild(line.substring(0, line.indexOf(' '))) == null) {
-                    continue;   // not registered by this jar (legit builds may lack a root)
+                var shadow = d.getRoot().getChild(line.substring(0, line.indexOf(' ')));
+                if (shadow == null || !shadow.canUse(src)) {
+                    continue;   // not in this jar, or its switch is off (the line then goes to Hypixel unread)
                 }
                 com.mojang.brigadier.ParseResults<Object> p = d.parse(line, src);
                 c.check(!p.getReader().canRead() && p.getContext().getCommand() != null
@@ -218,8 +219,8 @@ final class CommandSweep {
             JsonObject o = e.getAsJsonObject();
             String input = o.get("input").getAsString();
             String expect = o.get("expect").getAsString();
-            if (!roots.contains(input.split(" ")[0])) {
-                c.note("'" + input + "': root not registered in this jar, skipped");
+            if (!roots.contains(input.split(" ")[0]) || GATED.contains(input.split(" ")[0])) {
+                c.note("'" + input + "': root not registered in this jar or switched off, skipped");
                 continue;
             }
             if (expect.startsWith("flip:")) {

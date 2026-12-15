@@ -1271,6 +1271,57 @@ final class DungeonB2Cases {
         });
     }
 
+    // ---- ragaxe-auto-cooldown-1214 -------------------------------------------------------------------------------
+
+    /** No Cooldown / Mage rows on Rag Axe or Ability Cooldowns; the Rag prompts sit under an M7 and an M5 header. */
+    static void ragAxeSections(UiCase c) {
+        c.onClient(mc -> {
+            Object rag = Mod.cfg("ragaxe.RagAxeConfig");
+            Mod.call(rag, "setEnabled", true);
+            Mod.call(Mod.cfg("abilitycooldown.AbilityCooldownConfig"), "setEnabled", true);
+            mc.options.guiScale().set(1);
+            return null;
+        });
+        c.ctx().getInput().resizeWindow(900, 1200);
+        c.ticks(5);
+        List<String> abilities = labels(c, openTab(c, "Ability Cooldowns"));
+        c.check(abilities.stream().noneMatch(l -> l.contains("Mage")), "Ability Cooldowns still has a Mage row: " + abilities);
+        Screen s = openTab(c, "Rag Axe");
+        List<String> rows = labels(c, s);
+        c.note("Rag Axe rows: " + rows);
+        c.check(rows.stream().noneMatch(l -> l.startsWith("Cooldown:") || l.startsWith("Mage ")),
+                "a Cooldown / Mage row is still on the card: " + rows);
+        int shared = indexOf(rows, "Also Show Title"), m7 = indexOf(rows, "M7 Prompts"), skip = indexOf(rows, "Skip Tank/Healer"),
+                m5 = indexOf(rows, "M5 Prompts"), livid = indexOf(rows, "F5/M5 Livid");
+        c.check(shared >= 0 && shared < m7 && m7 < skip && skip < m5 && m5 < livid, "sections out of order: " + rows);
+        for (String m7Row : new String[]{"M7 Wither King Line", "M7 Dragon Spawns", "M7 Necron", "M7 Storm"}) {
+            int i = indexOf(rows, m7Row);
+            c.check(i > m7 && i < m5, m7Row + " is not in the M7 section: " + rows);
+        }
+        widget(c, s, "F5/M5 Livid", false);
+        c.ctx().getInput().setCursorPos(1, 1);
+        c.ticks(5);
+        Path taken = c.ctx().takeScreenshot(dev.testkit.harness.Report.fileName(c.name() + "-card"));
+        dev.testkit.harness.Report.screenshot(c.name() + "-card", taken);
+        c.onClient(mc -> {
+            mc.options.guiScale().set(2);
+            mc.resizeGui();
+            McCompat.setScreen(mc, null);
+            return null;
+        });
+        c.ctx().getInput().resizeWindow(854, 480);
+        c.ticks(5);
+    }
+
+    private static int indexOf(List<String> rows, String part) {
+        for (int i = 0; i < rows.size(); i++) {
+            if (rows.get(i).contains(part)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     // =================================================================================================================
     // shared
     // =================================================================================================================
