@@ -1,5 +1,6 @@
 package dev.testkit.gametest.boss;
 
+import java.util.List;
 import dev.testkit.gametest.SameTick;
 import dev.testkit.harness.WireCapture;
 import dev.testkit.gametest.hx.HxKit;
@@ -49,13 +50,17 @@ final class I4Stun1213Cases {
             int shots0 = c.onClient(mc -> (Integer) Mod.staticCall("i4sensors.GoldorStun", "shots"));
             WireCapture.start();
             st = c.onClient(mc -> {
-                SameTick s = SameTick.start(act, 1, p -> p instanceof ServerboundPlayerActionPacket, 1, 4);
+                // The release goes in vanilla's own place (handleKeybinds), so his action is queued around it. His click while
+                // drawing is dropped by vanilla and the release waits on a queued one; a swap before the release would cancel the
+                // shot, so his lands with the swap back.
+                SameTick s = SameTick.start(act == SameTick.Act.USE ? SameTick.Act.USE_KEY : act, 1,
+                        p -> p instanceof ServerboundPlayerActionPacket, 1, 4);
                 if (act == SameTick.Act.ATTACK) {
-                    // His click is queued a few ticks around the release (planned near tick 58 at no ping).
-                    // Vanilla drops a click made while drawing, so they go on past the release.
                     s.digAnywhereWhen(() -> true).armedBy(() -> since() >= 56).allow(20);
+                } else if (act == SameTick.Act.USE) {
+                    s.armedBy(() -> since() >= 56).allow(3);
                 } else {
-                    s.behindFeature().allow(1);
+                    s.armedBy(() -> since() >= 58).allow(1);
                 }
                 return s;
             });
@@ -67,9 +72,12 @@ final class I4Stun1213Cases {
             c.check(shots == 1, "Auto Stun Goldor released " + shots + " times, want 1");
             SameTick s2 = st;
             st = null;
-            SameTick.judge(c, s2, "auto stun goldor " + act,
-                    act == SameTick.Act.ATTACK ? SameTick.Expect.ACTED : SameTick.Expect.SHARE);
-            c.check(c.scenario().flags().size() == flags0, "GrimAC flagged Auto Stun Goldor (" + act + ")");
+            SameTick.judge(c, s2, "auto stun goldor " + act, SameTick.Expect.ACTED);
+            // Auto i4's own shots release in the tick of the use (PacketOrderI, its own job); everything else counts.
+            List<String> flags = c.scenario().flags();
+            List<String> mine = flags.subList(flags0, flags.size()).stream().filter(f -> !(f.contains("PacketOrderI")
+                    && f.contains("type=release") && f.contains("rightClicking=true"))).toList();
+            c.check(mine.isEmpty(), "GrimAC flagged Auto Stun Goldor (" + act + "): " + mine);
         } finally {
             WireCapture.stop();
             if (st != null) {
