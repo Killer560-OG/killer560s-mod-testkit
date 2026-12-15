@@ -38,7 +38,7 @@ import java.util.Set;
  *   look the server last HEARD (Hypixel warps along it): heard on the diagonal tile, aimed at the next one -> dropped
  *   (main sent it; his run landed diagonal, "Don't move diagonally! Bad!"); the next tick it goes; heard on the next
  *   tile, aimed at the diagonal -> sent.</li>
- *   <li>1101-pz-tpmaze: the pads the renderer draws under Current Cell Only / Best Pad Only, and the tracer color saved.</li>
+ *   <li>1101-pz-tpmaze: the pads the renderer draws under Current Cell Only / Best Pad Only, and the pad color the tracer is drawn in.</li>
  *   <li>1101-ss-skip-relight / 1101-ss-skip-second / 1101-ss-override-rescan: the three Simon Says manual-solve fixes.</li>
  * </ul>
  */
@@ -1066,7 +1066,6 @@ final class DocPuzzleCases {
             undo.add(c.onClient(mc -> Mod.with(MAZE_CFG, "Enabled", true)));
             undo.add(c.onClient(mc -> Mod.with(MAZE_CFG, "CurrentCellOnly", false)));
             undo.add(c.onClient(mc -> Mod.with(MAZE_CFG, "BestPadOnly", false)));
-            undo.add(c.onClient(mc -> Mod.with(MAZE_CFG, "TracerColor", 0xFF55FFFF)));
             Object[] r = c.onClient(mc -> {
                 // Two cells of four pads and a start pad, at made-up coordinates.
                 java.util.LinkedHashSet<BlockPos> pads = new java.util.LinkedHashSet<>();
@@ -1100,11 +1099,14 @@ final class DocPuzzleCases {
                 exit.add(start);
                 Mod.setField(MAZE, "correctPortals", exit);
                 List<?> onlyExit = (List<?>) Mod.staticCall(MAZE, "padsToDraw", inCell0);
-                // Tracer color survives a save and a reload.
-                Mod.set(MAZE_CFG, "setTracerColor", 0xFFFF3300);
-                Mod.call(Mod.cfg(MAZE_CFG), "save");
-                Mod.staticCall(MAZE_CFG, "load");
-                int color = (Integer) Mod.get(MAZE_CFG, "getTracerColor");
+                // The tracer is drawn in the highlight color of the pad it points to (no color of its own).
+                Mod.setField(MAZE, "correctPortals", new java.util.LinkedHashSet<BlockPos>());
+                float green = ((float[]) Mod.staticCall(MAZE, "padColor", best))[2];
+                java.util.LinkedHashSet<BlockPos> one = new java.util.LinkedHashSet<>();
+                one.add(best);
+                Mod.setField(MAZE, "correctPortals", one);
+                float[] exitColor = (float[]) Mod.staticCall(MAZE, "padColor", best);
+                String color = green + " then " + exitColor[0] + "," + exitColor[1] + "," + exitColor[2];
                 Mod.setField(MAZE, "tpPads", new java.util.LinkedHashSet<BlockPos>());
                 Mod.setField(MAZE, "realCells", new ArrayList<Set<BlockPos>>());
                 Mod.setField(MAZE, "best", null);
@@ -1112,14 +1114,13 @@ final class DocPuzzleCases {
                 return new Object[]{all, cellIsCell0, atStart, only, best, onlyExit, start, color};
             });
             c.note("all " + r[0] + ", current cell is cell 0 " + r[1] + ", at the start pad " + r[2] + ", best only "
-                    + r[3] + " (best " + r[4] + "), exit only " + r[5] + ", tracer color after reload "
-                    + Integer.toHexString((Integer) r[7]));
+                    + r[3] + " (best " + r[4] + "), exit only " + r[5] + ", pad color " + r[7]);
             c.check((Integer) r[0] == 9, "both off should draw all 9 pads, drew " + r[0]);
             c.check(Boolean.TRUE.equals(r[1]), "Current Cell Only did not draw just his cell");
             c.check((Integer) r[2] == 9, "at the start pad (no cell) every pad should draw, drew " + r[2]);
             c.check(List.of(r[4]).equals(r[3]), "Best Pad Only drew " + r[3]);
             c.check(List.of(r[6]).equals(r[5]), "Best Pad Only with one exit candidate drew " + r[5]);
-            c.check((Integer) r[7] == 0xFFFF3300, "the tracer color did not survive a reload");
+            c.check("1.0 then 0.33,1.0,0.33".equals(r[7]), "the pad color the tracer follows was " + r[7]);
         } finally {
             restore(c, undo);
             c.ctx().runOnClient(mc -> Mod.call(Mod.cfg(MAZE_CFG), "save"));

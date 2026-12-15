@@ -28,8 +28,8 @@ final class SolverPattern1209Cases {
             {"TicTacToeSolverTab", "TIC_TAC_TOE", "Show Prediction|Solver Highlight Style", "Highlight Style:"},
             {"BeamsSolverTab", "BEAMS", "Show Tracer", ""},
             {"WaterSolverTab", "WATER", "Show Tracer", ""},
-            {"TeleportMazeSolverTab", "TELEPORT_MAZE", "Tracer To Best Pad|Tracer Color|Current Cell Only|Best Pad Only", ""},
-            {"LividSolverTab", "LIVID", "Draw Line To Livid", ""},
+            {"TeleportMazeSolverTab", "TELEPORT_MAZE", "Tracer To Best Pad|Current Cell Only|Best Pad Only", "Tracer Color"},
+            {"LividSolverTab", "LIVID", "Draw Line To Livid", "Tracer Color"},
     };
 
     private SolverPattern1209Cases() {
