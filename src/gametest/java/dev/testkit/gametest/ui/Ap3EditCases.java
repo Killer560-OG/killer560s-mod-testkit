@@ -84,11 +84,11 @@ final class Ap3EditCases {
             typeInto(c, s, "Y", "71");
             c.ticks(25);
             c.check(node(file, 0).get("y").getAsDouble() == 71.0, "a typing pause did not save Y: " + node(file, 0));
-            // A switch (the stale node has close = true).
-            c.check(node(file, 0).has("close"), "setup: close should start on");
+            // A switch.
+            c.check(!node(file, 0).has("termClose"), "setup: After terminal should start off");
             click(c, s, button(c, s, "After terminal"));
             c.ticks(2);
-            c.check(!node(file, 0).has("close"), "the After terminal switch did not save: " + node(file, 0));
+            c.check(node(file, 0).has("termClose"), "the After terminal switch did not save: " + node(file, 0));
             // Closing with a half-finished box.
             typeInto(c, s, "Z", "-12.5");
             click(c, s, button(c, s, "Done"));

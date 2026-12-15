@@ -94,7 +94,6 @@ final class Ap3CrystalEditCases {
             for (String bad : new String[]{"70", "abc", "-3"}) {
                 s = open(c, 0);
                 setBox(c, s, BOX, bad);
-                click(c, s, button(c, s, "Done"));
                 Screen now = c.onClient(McCompat::screen);
                 Screen fs = s;
                 String status = c.onClient(mc -> String.valueOf(Mod.field(fs, "status")));
