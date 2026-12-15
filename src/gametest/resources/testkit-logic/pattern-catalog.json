@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-15T01:03:30",
+ "generatedAt": "2026-12-15T01:16:58",
  "modSource": "batch",
- "modGitSha": "db73a8d6a3c68cd8a9e12a63dd823624558afe73",
+ "modGitSha": "44372e3e02f63369be6daec4908b59e4682eafbd",
  "modSourceDirty": false,
  "count": 1085,
  "byKind": {
@@ -6247,7 +6247,7 @@
    "field": "NOT_LEADER",
    "index": null,
    "file": "src/main/java/com/killer560/hub/mapcycler/MapCyclerFeature.java",
-   "line": 59,
+   "line": 63,
    "regex": "^(?:Only the instance creator can re-queue!|You are not the party leader!?|You must be the party leader.*|Only the party leader can .*)$",
    "flags": null,
    "kind": "field",
@@ -6259,7 +6259,7 @@
    "field": "THROTTLE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/mapcycler/MapCyclerFeature.java",
-   "line": 62,
+   "line": 66,
    "regex": "^(?:Command Failed: This command is on cooldown!.*|You are already queued.*|Cannot join .* for a moment!.*|There was a problem joining.*|Couldn't find a server.*)$",
    "flags": null,
    "kind": "field",
