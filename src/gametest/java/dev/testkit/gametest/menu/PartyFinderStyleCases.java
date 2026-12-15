@@ -136,6 +136,7 @@ final class PartyFinderStyleCases {
         });
         System.out.println("[236-menu-partyfinder-style] selected class before the case: " + roleWas + " (cleared)");
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "JoinableColor", 0xFF00FE00); // a picked green: the untouched default follows the menu theme
             cfg.set(CFG, "Enabled", true).set(CFG, "Tooltip", true).set(CFG, "Highlight", true)
                     .set(CFG, "MemberCount", true).set(CFG, "ShowMissing", true).set(CFG, "RankNameColors", false)
                     .set(CFG, "PbMode", Mod.enumValue(CFG + "$PbMode", "BOTH"))

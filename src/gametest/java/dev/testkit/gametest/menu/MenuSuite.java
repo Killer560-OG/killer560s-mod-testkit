@@ -288,6 +288,7 @@ public class MenuSuite implements FabricClientGameTest {
                     CroesusColorCases.register(s);
                     // ---- 903-905 croesus-colors2 (2026-10-13): a run's chest view - free claim green, key chest orange ----
                     CroesusChestViewCases.register(s);
+                    ThemeHighlights1215Cases.register(s); // 1215-menu-themehl-*: slot highlights follow the menu theme
                     // ---- 950-957 sweep-a (2026-10-13): the mod's other screens in the menu theme, per-screen Theme ----
                     ScreenSweepCases.register(s);
                     // ---- 982-984 doc-dungeons (2026-10-13): Auto E-Table stops on input, leap modes/targets, Scan All pace ----
