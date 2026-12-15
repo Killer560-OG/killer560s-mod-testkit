@@ -28,8 +28,10 @@ import static dev.testkit.gametest.SimBossTests.tp;
  * <ul>
  * <li>{@code 1213-boss-lbshots}: every arrow shot flown by the sim server's own arrow physics (a summoned arrow with the
  * look the crosshair marker gives at full charge, 3 blocks a tick from 0.1 under the eye) passes within 0.5 of its target
- * before any block stops it (Storm's pillar stepped once to y 174, as at a high crush); the beam line meets no block; the
- * targets are the sim's own purple pillar centre and Goldor's spawn; the markers draw near the stand spot only.</li>
+ * before any block stops it (Storm's purple pillar with its bottom at y 181, as at the recorded high crush); the beam line
+ * meets no block; the targets are the recorded crush spot and Goldor's spawn; every aim marker draws from anywhere.</li>
+ * <li>{@code 1214-boss-aimpoints}: standing on each stand spot (and away from them) every shot draws a "Stand: X" box in the
+ * Waypoint Color and an "Aim: X" marker in the Aim Spot Color at the point the crosshair goes, outside any block.</li>
  * <li>{@code 1213-boss-shotfilter}: which shot shows for every floor x class x Only Show On M7 x Show i4 Spot In F7, the
  * dragon Last Breath points for Mage/Healer/Tank only and the arrow-stack points for Berserker/Archer only.</li>
  * <li>{@code 1213-boss-walkbuiltin}: the one built-in walk-to spot, an old saved list cleared once into the backup file
@@ -41,6 +43,7 @@ final class SimBossShots1213 {
     static final String SHOTS = "1213-boss-lbshots";
     static final String FILTER = "1213-boss-shotfilter";
     static final String WALK = "1213-boss-walkbuiltin";
+    static final String AIMPOINTS = "1214-boss-aimpoints";
 
     private static final String P = "com.killer560.hub.f7spots.";
     private static final String SHOT = P + "BossShot";
@@ -58,6 +61,7 @@ final class SimBossShots1213 {
             case SHOTS -> shots(ctx, f);
             case FILTER -> filter(ctx, f);
             case WALK -> walk(ctx, f);
+            case AIMPOINTS -> aimPoints(ctx, f);
             default -> f.add("unknown case " + name);
         }
     }
@@ -108,8 +112,7 @@ final class SimBossShots1213 {
             }
         }
         int minX = (int) get(purple, "minX"), minZ = (int) get(purple, "minZ");
-        expect(f, "Storm's target is the sim's purple pillar centre (x)", fmt(storm.x), fmt(minX + 3.5));
-        expect(f, "Storm's target is the sim's purple pillar centre (z)", fmt(storm.z), fmt(minZ + 3.5));
+        stormInRecordedCrush(f, storm, minX, minZ);
         Vec3 spawn = (Vec3) ModUnderTest.staticCall(FIGHT, "goldorTrack", new Class<?>[]{double.class},
                 new Object[]{(double) field(FIGHT, "G_START_S")});
         println(SHOTS, "Goldor's sim spawn " + fmt(spawn.x) + " " + fmt(spawn.y) + " " + fmt(spawn.z) + ", target " + fmt(goldor.x)
@@ -124,7 +127,7 @@ final class SimBossShots1213 {
                 set("setAimAllClasses", true);
                 set("setAimAllSituations", true);
             });
-            // Drawn near the tank spot, crosshair only within 3 blocks of it.
+            // Every stand box and its aim marker draw, near a stand spot or not.
             tp(ctx, 57.3, 169.0, 64.7, -90f, 0f);
             ctx.waitTicks(10);
             int[] near = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall(RENDER, "drawnForTest"));
@@ -134,11 +137,9 @@ final class SimBossShots1213 {
             println(SHOTS, "drawn at the tank spot: " + near[0] + " shots, " + near[1] + " crosshairs; 10 blocks off: "
                     + far[0] + " shots, " + far[1] + " crosshairs");
             expect(f, "M7 P2, all classes: the three M7 shots' stand boxes draw", near[0], 3);
-            expect(f, "at the tank spot only its crosshair draws", near[1], 1);
-            expect(f, "10 blocks off the stand spots no crosshair draws", far[1], 0);
-            // Storm's purple pillar stepped once (bottom 174), as when it pins him at a high crush; the player out of the way.
-            SimBossTests.command(ctx, "fill " + minX + " 174 " + minZ + " " + (minX + 6) + " 174 " + (minZ + 6)
-                    + " minecraft:polished_diorite");
+            expect(f, "at the tank spot every shot's aim marker draws", near[1], 3);
+            expect(f, "10 blocks off the stand spots every aim marker still draws", far[1], 3);
+            highCrushPillar(ctx, minX, minZ);
             tp(ctx, 47.5, 169.0, 58.5, 0f, 0f);
             for (Object s : shotList()) {
                 if (((Vec3) get(s, "target")).equals(storm)) {
@@ -163,6 +164,129 @@ final class SimBossShots1213 {
             }
         } finally {
             SimBossTests.cleanup(ctx);
+        }
+    }
+
+    /**
+     * The recorded high crush (Hypixel M7, 2026-12-14): the purple pillar stopped with its bottom at y 181 and Storm stood
+     * still with his feet at 100.3 179.35 62.33 (wither box 0.9 x 3.5). The target must sit in his box below the pillar.
+     */
+    private static void stormInRecordedCrush(List<String> f, Vec3 storm, int minX, int minZ) {
+        println(SHOTS, "Storm's target " + fmt(storm.x) + " " + fmt(storm.y) + " " + fmt(storm.z));
+        expect(f, "Storm's target is inside his recorded crush box (x)", Math.abs(storm.x - 100.3) <= 0.45, true);
+        expect(f, "Storm's target is inside his recorded crush box (z)", Math.abs(storm.z - 62.33) <= 0.45, true);
+        expect(f, "Storm's target is in his recorded box below the pillar bottom (y 179.35-181)",
+                storm.y >= 179.35 && storm.y < 181.0, true);
+        expect(f, "Storm's target is over the purple pillar's square",
+                storm.x >= minX && storm.x <= minX + 7 && storm.z >= minZ && storm.z <= minZ + 7, true);
+    }
+
+    /** The purple pillar as at the recorded high crush: nothing under y 181, solid 181-188. */
+    private static void highCrushPillar(ClientGameTestContext ctx, int minX, int minZ) {
+        SimBossTests.command(ctx, "fill " + minX + " 170 " + minZ + " " + (minX + 6) + " 180 " + (minZ + 6) + " minecraft:air");
+        SimBossTests.command(ctx, "fill " + minX + " 181 " + minZ + " " + (minX + 6) + " 188 " + (minZ + 6)
+                + " minecraft:polished_diorite");
+    }
+
+    // ---- 1214-boss-aimpoints ----
+
+    /** Each shot's aim point, worked out on its own (vanilla full-charge arrow, low arc; marker 6 blocks flat short of target). */
+    private static final java.util.Map<String, Vec3> AIM_WANT = java.util.Map.of(
+            "Storm LB (Tank)", new Vec3(94.31, 184.21, 62.68),
+            "Storm Beam (Mage)", new Vec3(94.31, 178.87, 62.68),
+            "Storm LB (Archer)", new Vec3(96.12, 177.83, 66.65),
+            "Goldor LB (Berserker)", new Vec3(74.309, 123.984, 38.430));
+
+    private static void aimPoints(ClientGameTestContext ctx, List<String> f) throws Exception {
+        int walkDefault = (int) Class.forName(CFG).getField("DEFAULT_WALK_COLOR").get(null);
+        int aimDefault = (int) Class.forName(CFG).getField("DEFAULT_AIM_COLOR").get(null);
+        expect(f, "the default stand (Waypoint) color differs from the default Aim Spot Color", walkDefault != aimDefault, true);
+        int[] saved = ctx.computeOnClient(mc -> {
+            try {
+                Object c = cfg();
+                return new int[]{(int) c.getClass().getMethod("getWalkColor").invoke(c),
+                        (int) c.getClass().getMethod("getAimColor").invoke(c)};
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+        List<?> pillars = (List<?>) field(FIGHT, "PILLARS");
+        int minX = 0, minZ = 0;
+        for (Object p : pillars) {
+            if ("Purple".equals(get(p, "name"))) {
+                minX = (int) get(p, "minX");
+                minZ = (int) get(p, "minZ");
+            }
+        }
+        stormInRecordedCrush(f, (Vec3) Class.forName(SHOT).getField("STORM_HIGH_CRUSH").get(null), minX, minZ);
+        start(ctx, "P2", false);
+        try {
+            ctx.runOnClient(mc -> {
+                set("setAimSpots", true);
+                set("setAimAllClasses", true);
+                set("setAimAllSituations", true);
+                set("setAimLabels", true);
+                setColors(walkDefault, aimDefault);
+            });
+            highCrushPillar(ctx, minX, minZ);
+            double[][] spots = {{57.3, 169.0, 64.7}, {87.7, 169.0, 75.3}, {47.5, 169.0, 58.5}};
+            for (double[] at : spots) {
+                tp(ctx, at[0], at[1], at[2], -90f, 0f);
+                ctx.waitTicks(10);
+                checkMarks(ctx, f, "at " + at[0] + " " + at[2], walkDefault, aimDefault);
+            }
+            // A color the player set stays his: both kinds follow their own setting.
+            ctx.runOnClient(mc -> setColors(0xFF112233, 0xFF445566));
+            ctx.waitTicks(5);
+            checkMarks(ctx, f, "own colors", 0xFF112233, 0xFF445566);
+        } finally {
+            ctx.runOnClient(mc -> {
+                set("setAimSpots", false);
+                set("setAimAllClasses", false);
+                set("setAimAllSituations", false);
+                setColors(saved[0], saved[1]);
+            });
+            SimBossTests.cleanup(ctx);
+        }
+    }
+
+    private static void setColors(int walk, int aim) {
+        try {
+            Object c = cfg();
+            c.getClass().getMethod("setWalkColor", int.class).invoke(c, walk);
+            c.getClass().getMethod("setAimColor", int.class).invoke(c, aim);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static void checkMarks(ClientGameTestContext ctx, List<String> f, String where, int standArgb, int aimArgb)
+            throws Exception {
+        List<?> marks = ctx.computeOnClient(mc -> (List<?>) ModUnderTest.staticCall(RENDER, "drawnMarksForTest"));
+        println(AIMPOINTS, where + ": " + marks.size() + " markers drawn");
+        // F7: the Tank, Mage beam and Archer Storm shots and the Goldor shot, each a stand box then its aim marker.
+        expect(f, where + ": stand box + aim marker for each of the 4 F7 shots", marks.size(), 8);
+        for (int i = 0; i + 1 < marks.size(); i += 2) {
+            Object[] stand = (Object[]) marks.get(i), aim = (Object[]) marks.get(i + 1);
+            String sl = (String) stand[0], al = (String) aim[0];
+            Vec3 a = new Vec3((double) aim[1], (double) aim[2], (double) aim[3]);
+            println(AIMPOINTS, where + ": " + sl + " at " + fmt((double) stand[1]) + " " + fmt((double) stand[2]) + " "
+                    + fmt((double) stand[3]) + " / " + al + " at " + fmt(a.x) + " " + fmt(a.y) + " " + fmt(a.z) + " size "
+                    + fmt((double) aim[5]));
+            expect(f, where + ": stand label starts Stand:", sl.startsWith("Stand: "), true);
+            expect(f, where + ": aim label starts Aim:", al.startsWith("Aim: "), true);
+            String name = al.substring("Aim: ".length());
+            expect(f, where + ": the aim marker pairs with its stand box by name", sl.substring("Stand: ".length()), name);
+            expect(f, where + " " + name + ": stand box color", Integer.toHexString((int) stand[4]), Integer.toHexString(standArgb));
+            expect(f, where + " " + name + ": aim marker color", Integer.toHexString((int) aim[4]), Integer.toHexString(aimArgb));
+            Vec3 want = AIM_WANT.get(name);
+            expect(f, where + " " + name + ": a known shot", want != null, true);
+            if (want != null) {
+                expect(f, where + " " + name + ": aim marker within 0.05 of " + want, a.distanceTo(want) <= 0.05, true);
+            }
+            BlockPos b = BlockPos.containing(a);
+            boolean open = ctx.computeOnClient(mc -> mc.level.getBlockState(b).getCollisionShape(mc.level, b).isEmpty());
+            expect(f, where + " " + name + ": the aim marker is not inside a block", open, true);
         }
     }
 

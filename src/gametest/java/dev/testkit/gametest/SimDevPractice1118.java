@@ -36,6 +36,8 @@ final class SimDevPractice1118 {
     static final String NAME = "1118-sim-devpractice";
     /** A wrong press whose re-show is the stray round 1 then round 2: Auto SS finishes with no second break. */
     static final String STRAY = "1213-sim-ss-stray";
+    /** Auto SS with Auto Start on finishes the sim's device with no click from anyone, in practice and in a fight. */
+    static final String AUTOSTART = "1214-sim-ss-autostart";
     private static final String B = "com.killer560.hub.bosssim.";
     private static final String PRACTICE = B + "BossPractice";
     private static final String DEVICES = B + "BossDevices";
@@ -94,7 +96,7 @@ final class SimDevPractice1118 {
         expect(f, what + ": " + (ss ? "two" : "one") + " Restart button(s)", all.length, ss ? 2 : 1);
         for (int[] b : all) {
             BlockPos pos = new BlockPos(b[0], b[1], b[2]);
-            Direction want = ss ? Direction.SOUTH : Direction.WEST;
+            Direction want = Direction.WEST;
             expect(f, what + ": button " + pos.toShortString() + " is a stone button on a wall facing " + want,
                     ctx.computeOnClient(mc -> {
                         var st = mc.level.getBlockState(pos);
@@ -108,10 +110,10 @@ final class SimDevPractice1118 {
             expect(f, what + ": the button is within reach (" + String.format(Locale.ROOT, "%.1f", d) + ")", d < (ss ? 6.0 : 3.5), true);
         }
         if (ss) {
-            // both sit on the +z face of an emerald block (the two stacked emerald blocks at x 111, z 96)
+            // both sit on the west face of an emerald block (the two stacked emerald blocks at x 111, z 96), as the start button does
             for (int[] b : all) {
                 expect(f, what + ": the block behind " + b[1] + " is emerald",
-                        ctx.computeOnClient(mc -> mc.level.getBlockState(new BlockPos(b[0], b[1], b[2] - 1)).is(Blocks.EMERALD_BLOCK)), true);
+                        ctx.computeOnClient(mc -> mc.level.getBlockState(new BlockPos(b[0] + 1, b[1], b[2])).is(Blocks.EMERALD_BLOCK)), true);
             }
         }
         BlockPos near = new BlockPos(all[0][0], all[0][1], all[0][2]);
@@ -215,7 +217,7 @@ final class SimDevPractice1118 {
     private static void pressRestart(ClientGameTestContext ctx, int which) {
         int[] b = buttonsAt()[which];
         boolean ss = num("dev") == 1;
-        useBlock(ctx, new BlockPos(b[0], b[1], b[2]), ss ? Direction.SOUTH : Direction.WEST);
+        useBlock(ctx, new BlockPos(b[0], b[1], b[2]), Direction.WEST);
         // Wait for the server to take the press (under load it came after a fixed 6 ticks, and the next step read the old run):
         // a restart clears the counts and the finish, and Simon Says' timer (i4 starts its next attempt at once).
         until(ctx, "the restart taken", mc -> {
@@ -305,6 +307,61 @@ final class SimDevPractice1118 {
                         undo.get(i).close();
                     } catch (Exception e) {
                         System.out.println("[1213] restore failed: " + e);
+                    }
+                }
+            });
+        }
+    }
+
+    static void autoStart(ClientGameTestContext ctx, List<String> f) {
+        String cfg = "simonsays.SimonSaysConfig";
+        List<AutoCloseable> undo = new ArrayList<>();
+        ctx.runOnClient(mc -> {
+            for (String[] s : new String[][]{{"SolverEnabled", "true"}, {"Enabled", "true"}, {"AutoSimonSaysEnabled", "true"},
+                    {"AutoSolveRotate", "true"}, {"AutoSolveEnabled", "true"}, {"AutoStartEnabled", "true"},
+                    {"AutoRestartEnabled", "false"}, {"TriggerBotEnabled", "false"}, {"PreventMisclicksEnabled", "true"}}) {
+                undo.add(dev.testkit.gametest.mod.Mod.with(cfg, s[0], Boolean.parseBoolean(s[1])));
+            }
+        });
+        try {
+            long mark = LogTap.mark();
+            ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(SIM, "startPractice",
+                    new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, 1})));
+            waitRunning(ctx, 1);
+            boolean done = until(ctx, "Auto SS finishing the practice", mc -> flag("finished"), 1200);
+            expect(f, "practice: Auto Start and Auto Solve finished the device", done, true);
+            expect(f, "practice: grid clicks counted (" + num("clicks") + ")", num("clicks") >= 9, true);
+            // the three-press skip races its own first show and can cost one re-show
+            expect(f, "practice: at most one wrong press (" + num("wrong") + ")", num("wrong") <= 1, true);
+            expect(f, "practice: no 'Device BROKE'", LogTap.since(mark).stream().anyMatch(l -> l.contains("Device BROKE")), false);
+            println(AUTOSTART, "practice " + call(PRACTICE, "stats"));
+            checkButton(ctx, f, "SS");
+            shot(ctx, "autostart-practice");
+            SimBossTests.cleanup(ctx);
+
+            long fight = LogTap.mark();
+            ctx.runOnClient(mc -> mc.execute(() -> {
+                try {
+                    Class<?> start = Class.forName(FIGHT + "$Start");
+                    ModUnderTest.staticCall(SIM, "start", new Class<?>[]{Minecraft.class, start, boolean.class},
+                            new Object[]{mc, Enum.valueOf((Class) start, "S1"), true});
+                } catch (ClassNotFoundException e) {
+                    throw new AssertionError(e);
+                }
+            }));
+            waitRunning(ctx, 0);
+            SimBossTests.tp(ctx, 107.878, 120.0, 93.917, -90f, 0f);
+            expect(f, "S1 fight: Auto SS finished the device", until(ctx, "Auto SS finishing in the fight",
+                    mc -> "DONE".equals(call(DEVICES, "ssState")), 1200), true);
+            expect(f, "S1 fight: no Restart button left at its spot", ctx.computeOnClient(mc ->
+                    mc.level.getBlockState(new BlockPos(110, 121, 96)).is(Blocks.STONE_BUTTON)), false);
+        } finally {
+            ctx.runOnClient(mc -> {
+                for (int i = undo.size() - 1; i >= 0; i--) {
+                    try {
+                        undo.get(i).close();
+                    } catch (Exception e) {
+                        System.out.println("[1214] restore failed: " + e);
                     }
                 }
             });

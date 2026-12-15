@@ -59,7 +59,8 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
     private static final String NAME = "1101-wp";
     private static final String[] CASES = {"1101-wp-pressure-levers", "1101-wp-mines-levers", "1101-wp-waterboard",
             "1101-wp-prison-crypt", "1101-wp-teleport-nocrypt", "1101-wp-item-walkaway", "1101-wp-flags",
-            "1102-diag-wp-roomchange", "1102-diag-wp-gold", "1113-wp-community", "1113-wp-community-fetch", "1118-wp-gold-essence", "1211-wp-own-routes", "1213-wp-ether-default", "1213-wp-ether-odin-import"};
+            "1102-diag-wp-roomchange", "1102-diag-wp-gold", "1113-wp-community", "1113-wp-community-fetch", "1118-wp-gold-essence", "1211-wp-own-routes", "1213-wp-ether-default", "1213-wp-ether-odin-import",
+            "1214-wp-ether-numbers"};
 
     private static final String BUILDER = "com.killer560.hub.roomsim.SimBuilder";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
@@ -125,6 +126,7 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
                         case "1211-wp-own-routes" -> ownRoutes(ctx);
                         case "1213-wp-ether-default" -> etherDefault(ctx);
                         case "1213-wp-ether-odin-import" -> etherImport(ctx);
+                        case "1214-wp-ether-numbers" -> etherNumbers(ctx);
                         case "1118-wp-gold-essence" -> goldEssence(ctx);
                         default -> throw new AssertionError("no such case " + c);
                     }
@@ -485,6 +487,71 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
         } finally {
             ewReset(ctx);
         }
+    }
+
+    /** Number Waypoints: off by default, numbers the Default set #1.. in list order; the tab has no "Built-in" line. */
+    private void etherNumbers(ClientGameTestContext ctx) {
+        Object cfg = ModUnderTest.config(EW + "EtherwarpWaypointsConfig");
+        ctx.runOnClient(mc -> {
+            ewClear();
+            ewSet(cfg, "DEFAULT");
+            ModUnderTest.set(cfg, "setHighlightBlocks", true);
+        });
+        try {
+            build(ctx, "Redstone Crypt");
+            List<BlockPos> drawn = List.of();
+            for (int t = 0; t < 200 && drawn.size() != 8; t++) {
+                ctx.waitTicks(2);
+                drawn = ewDrawn(ctx);
+                if (t == 10 && drawn.isEmpty()) {
+                    standNear(ctx, capW(ctx, 16, 69, 16));
+                }
+            }
+            check(drawn.size() == 8, "Default draws " + drawn.size() + " blocks, the set has 8 here");
+            List<String> rows = ewRows(ctx);
+            check(rows.stream().noneMatch(r -> r.contains("Built-in")), "the tab still has a Built-in line: " + rows);
+            check(rows.stream().anyMatch(r -> r.contains("Number Waypoints") && r.contains("OFF")),
+                    "no Number Waypoints switch, OFF by default: " + rows);
+            check(ewNumbers(ctx).isEmpty(), "numbers drawn with the switch OFF: " + ewNumbers(ctx));
+            ctx.runOnClient(mc -> {
+                ModUnderTest.set(cfg, "setNumbered", true);
+                ModUnderTest.call(cfg, "save", new Class<?>[0], new Object[0]);
+                ModUnderTest.staticCall(EW + "EtherwarpWaypointsConfig", "load");
+            });
+            ctx.waitTicks(10);
+            List<String> want = java.util.stream.IntStream.rangeClosed(1, 8).mapToObj(i -> "#" + i).toList();
+            check(ewNumbers(ctx).equals(want), "switch ON (after a reload) draws " + ewNumbers(ctx) + ", want " + want);
+        } finally {
+            ctx.runOnClient(mc -> {
+                Object now = ModUnderTest.config(EW + "EtherwarpWaypointsConfig");
+                try {
+                    ModUnderTest.set(now, "setNumbered", false);
+                    ModUnderTest.call(now, "save", new Class<?>[0], new Object[0]);
+                } catch (Throwable missingOnAnOldJar) {
+                    say("could not reset Number Waypoints: " + missingOnAnOldJar);
+                }
+            });
+            ewReset(ctx);
+        }
+    }
+
+    private static List<String> ewRows(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            try {
+                Object tab = Class.forName("com.killer560.hub.gui.tab.EtherwarpTab").getConstructor().newInstance();
+                Object built = tab.getClass().getMethod("buildWidgets", int.class, int.class, int.class, Runnable.class)
+                        .invoke(tab, 0, 0, 300, (Runnable) () -> { });
+                return ((List<?>) built).stream()
+                        .map(w -> ((net.minecraft.client.gui.components.AbstractWidget) w).getMessage().getString()).toList();
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> ewNumbers(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> (List<String>) ModUnderTest.staticCall(EW + "EtherwarpFeature", "numbersForTest"));
     }
 
     private static List<?> ewAll() {
