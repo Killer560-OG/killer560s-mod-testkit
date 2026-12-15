@@ -190,6 +190,7 @@ public class MenuSuite implements FabricClientGameTest {
                     TermHumanCases.register(s); // 1027-menu-term-*: Stream Safe human cursor, Rubix repeats (autoterms-human-1027)
                     TermismHoverCases.register(s); // 1202-menu-termism-hover-*, -hold: Hover Terminals and Hold To Click in Termism (hoverterms-sim-1202)
                     TermismSwitch1208Cases.register(s); // 1208-menu-termism-switch (termism-1208)
+                    CommandOffSuggest1213Cases.register(s); // 1213-menu-cmd-off-suggest (cmdoff-1213)
                     TermismStreamSafeCases.register(s); // 1102-menu-termism-ss-*: Stream Safe in Termism (termismss-1102)
                     TermismRealDeal1208Cases.register(s); // 1208-menu-termism-real-deal-*: Termism deals the real boards (termismreal-1208)
                     ExperimentCases.register(s);
@@ -209,6 +210,7 @@ public class MenuSuite implements FabricClientGameTest {
                     PvStyle1104Cases.register(s); // 1104-menu-pvstyle: the Profile Viewer's Styles (pvstyle-1104)
                     PvExact1124Cases.register(s); // 1124-menu-pvexact-*: each PV Style against its original (pv-styles-exact-1124)
                     PvBasic1213Cases.register(s); // 1213-menu-pvbasic-*
+                    PvCoop1214Cases.register(s); // 1214-menu-pv-coop-socials
                     PvList1202Cases.register(s); // 1202-menu-pvlist-*: Bank row shapes, no stripe flicker (pvlist-1202)
                     PvPanorama1124Cases.register(s); // 1124-menu-pvexact-neupano: NEU Classic's panorama (pv-styles-exact-1124k)
                     HotmTree1118Cases.register(s); // 1118-menu-hotmtree: the HOTM perk tree (hotmtree-1118)
