@@ -1,6 +1,5 @@
 package dev.testkit.gametest.ui;
 
-import com.mojang.blaze3d.platform.Window;
 import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.PacketTrace;
@@ -50,7 +49,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * <li>1314 Peek Chat: the bound key (real key input) opens a read-only chat - no input line drawn (pixels, against plain
  * chat as the control), typing and Enter do nothing and send nothing, the wheel and Page Up scroll it, a link is
  * clickable, Escape and the key close it, a saved draft survives.</li>
- * <li>1315 Loadout Keybinds' Open Loadouts button, pressed with the real mouse, sends the "loadouts" command packet.</li>
+ * <li>1315 the keybind tabs have no Open button and no hint line, and Custom Commands ends with Custom Shortcuts.</li>
  * </ul>
  */
 final class DocMiscCases {
@@ -899,7 +898,7 @@ final class DocMiscCases {
     }
 
     // =================================================================================================================
-    // 1315 Open Loadouts button
+    // 1315 keybind tabs and Custom Commands order
     // =================================================================================================================
 
     @SuppressWarnings("unchecked")
@@ -909,49 +908,29 @@ final class DocMiscCases {
     }
 
     static void loadoutsButton(UiCase c) throws Exception {
-        List<String> sent = new CopyOnWriteArrayList<>();
         try {
-            Screen s = DungeonB2Cases.openTab(c, "Loadout Keybinds");
-            double[] box = c.onClient(mc -> {
-                try {
-                    R.call0(s, "rebuild");
-                } catch (Throwable t) {
-                    throw new AssertionError(UiCase.describe(t), t);
-                }
+            for (String[] tab : new String[][]{{"Loadout Keybinds", "Open Loadouts"}, {"Wardrobe Keybinds", "Open Wardrobe"}}) {
+                List<String> labels = DungeonB2Cases.labels(c, DungeonB2Cases.openTab(c, tab[0]));
+                c.check(labels.stream().noneMatch(l -> l.equals(tab[1])), tab[0] + " still has the " + tab[1] + " button: " + labels);
+                c.check(labels.stream().noneMatch(l -> l.contains("Esc clears")), tab[0] + " still has the hint line: " + labels);
+                c.note(tab[0] + ": " + labels);
+                closeScreen(c);
+            }
+            Screen s = DungeonB2Cases.openTab(c, "Custom Commands");
+            double[] y = c.onClient(mc -> {
+                double[] out = {-1, -1};
                 for (AbstractWidget w : paneChildren(s)) {
-                    if (ModScreenDriver.label(w).equals("Open Loadouts")) {
-                        return new double[]{w.getX(), w.getY(), w.getWidth(), w.getHeight()};
+                    String l = ModScreenDriver.label(w);
+                    if (l.equals("Reparty")) {
+                        out[0] = w.getY();
+                    } else if (l.equals("Custom Shortcuts")) {
+                        out[1] = w.getY();
                     }
                 }
-                return null;
+                return out;
             });
-            c.check(box != null, "no 'Open Loadouts' button in the Loadout Keybinds tab: " + DungeonB2Cases.labels(c, s));
-            String tip = c.onClient(mc -> (String) Mod.staticCall("gui.SettingTooltips", "describe", "Loadout Keybinds",
-                    "Open Loadouts"));
-            c.note("tooltip: " + tip);
-            c.check(tip != null && tip.contains("/loadouts"), "the Open Loadouts button has no tooltip naming /loadouts: " + tip);
-            PacketTrace.tap = p -> {
-                if (p instanceof ServerboundChatCommandPacket cmd) {
-                    sent.add(cmd.command());
-                }
-            };
-            double[] at = c.onClient(mc -> {
-                float f = ((Number) Mod.staticCall("hud.AutoScale", "appliedFactor", s)).floatValue();
-                Window w = mc.getWindow();
-                double sx = box[0] + box[2] / 2;
-                double sy = box[1] + box[3] / 2;
-                return new double[]{sx * f * w.getScreenWidth() / (double) w.getGuiScaledWidth(),
-                        sy * f * w.getScreenHeight() / (double) w.getGuiScaledHeight()};
-            });
-            c.ctx().getInput().setCursorPos(at[0], at[1]);
-            c.ticks(2);
-            c.ctx().getInput().pressMouse(dev.testkit.compat.McKeys.mouse(0));
-            c.ticks(5);
-            c.note("commands sent by the press: " + sent);
-            c.check(sent.contains("loadouts"), "pressing Open Loadouts did not send /loadouts: " + sent);
-            c.check(sent.size() == 1, "the press sent " + sent.size() + " commands, want exactly one: " + sent);
+            c.check(y[0] >= 0 && y[1] > y[0], "Custom Shortcuts is not below Reparty: " + y[0] + " / " + y[1]);
         } finally {
-            PacketTrace.tap = null;
             closeScreen(c);
         }
     }

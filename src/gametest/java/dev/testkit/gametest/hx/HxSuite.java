@@ -118,6 +118,7 @@ public class HxSuite implements FabricClientGameTest {
                     // charges, key spawn (1025-alerts-*, branch dungeon-alerts-1025), own block.
                     HxAlerts1025Cases.register(s);
                     HxRagStrength1201Cases.register(s);
+                    HxRagCooldown1214Cases.register(s); // ragaxe-auto-cooldown-1214
                     HxHideArmor1205Cases.register(s); // hidearmor-1205
                     HxConnectedTextures1213Cases.register(s); // connected-textures-1213
                     HxSpeedMeter1211Cases.register(s); // speedmeter-1211
@@ -190,6 +191,8 @@ public class HxSuite implements FabricClientGameTest {
                     // Chat Hider custom list, alert sounds, mask proc sound, Terracotta style, HUD text store (1124-*, mod gaps-sounds-hud-1124).
                     HxGapsSoundsHud1124Cases.register(s);
                     // Auto Dialogue answers a prompt whose option is nested (1122-autodialogue-*, mod autodialogue-1122).
+                    HxAutoDialogue1215Cases.register(s);
+                    HxAutoDialogue1214Cases.register(s);
                     HxAutoDialogue1213Cases.register(s);
                     HxAutoDialogue1122Cases.register(s);
                     // Garden Plot Menu (1126-gardenplot-menu, mod garden-plot-menu-1126).
@@ -291,6 +294,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxGhostMob1109Cases.register(s);
                     // mod highlight-random-mobs-1125: a starred tag never moves to a plain mob beside it (1125-esp-starred-*).
                     HxStarredMatch1125Cases.register(s);
+                    HxStreamSafe1214Cases.register(s); // 1214-esp-streamsafe (mod streamsafe-1214)
+                    HxStreamSafeMore1215Cases.register(s); // 1215-hx-streamsafe-* (mod streamsafe-more-1215)
                     HxArrowParticles1117Cases.register(s);
                     // mod invisibug-1122: Invisibug Highlight.
                     s.register20(HxInvisibug1122Cases::register);

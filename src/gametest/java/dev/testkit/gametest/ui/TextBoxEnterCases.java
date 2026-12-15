@@ -63,7 +63,7 @@ final class TextBoxEnterCases {
     private TextBoxEnterCases() {
     }
 
-    private record Found(String key, String label, int index, boolean commits, boolean commitClass, boolean hasSetButton) {
+    private record Found(String key, String label, int index, boolean commits, boolean commitClass) {
     }
 
     static void enterSaves(UiCase c, Deny deny) throws Exception {
@@ -127,6 +127,8 @@ final class TextBoxEnterCases {
                     c.note(tab + (switched ? " (switched on)" : "") + ": could not lay out: " + UiCase.describe(t));
                     continue;
                 }
+                String setButton = c.onClient(mc -> unchecked(() -> setButtons(d)));
+                c.check(setButton == null, tab + ": a commit button is still there: " + setButton);
                 for (Found f : boxes) {
                     if (!done.add(f.key())) {
                         continue;
@@ -141,7 +143,6 @@ final class TextBoxEnterCases {
                         c.problem(f.key() + ": Enter does not save (" + (f.commitClass() ? "no commit action" : "a plain EditBox") + ")");
                         continue;
                     }
-                    c.check(f.hasSetButton(), f.key() + ": no Set / Save / Add button beside it");
                     String typed = typedFor(f.label(), c.onClient(mc -> unchecked(() -> {
                         layout(d, leaf, switched, deny);
                         return box(d, f).getValue();
@@ -286,26 +287,21 @@ final class TextBoxEnterCases {
             int index = seen.merge(label, 1, Integer::sum) - 1;
             boolean commitClass = isCommit(b);
             boolean commits = commitClass && Boolean.TRUE.equals(Mod.call(b, "commits"));
-            out.add(new Found(tab + " / " + label + (index > 0 ? " #" + (index + 1) : ""), label, index, commits, commitClass,
-                    hasButtonBeside(b, content)));
+            out.add(new Found(tab + " / " + label + (index > 0 ? " #" + (index + 1) : ""), label, index, commits, commitClass));
         }
         return out;
     }
 
-    /** A button on the box's row, right of it, or right under it (the Profiles card puts Save below a narrow box). */
-    private static boolean hasButtonBeside(EditBox b, List<AbstractWidget> content) {
-        int[] r = drawn(b);
-        for (AbstractWidget w : content) {
-            if (w == b || w instanceof EditBox) {
-                continue;
-            }
-            boolean sameRow = w.getY() < r[1] + r[3] && w.getY() + w.getHeight() > r[1] && w.getX() >= r[0] + r[2] - 1;
-            boolean below = w.getY() >= r[1] + r[3] && w.getY() <= r[1] + r[3] + 26 && w.getX() < r[0] + r[2] && w.getX() + w.getWidth() > r[0];
-            if (sameRow || below) {
-                return true;
+    /** A button whose only job is committing a box (there are none: what is typed saves itself), or null. */
+    private static String setButtons(ModScreenDriver d) {
+        for (AbstractWidget w : d.content()) {
+            String l = ModScreenDriver.label(w);
+            if (!(w instanceof EditBox) && (l.equals("Set") || l.equals("Apply") || l.equals("Set URL") || l.startsWith("Set Speed")
+                    || l.startsWith("Set Width") || l.startsWith("Set Height") || l.startsWith("Set Scale"))) {
+                return l;
             }
         }
-        return false;
+        return null;
     }
 
     private static int[] drawn(EditBox b) {
@@ -391,7 +387,7 @@ final class TextBoxEnterCases {
                         if (l instanceof EditBox b) {
                             boolean commitClass = isCommit(b);
                             out.add(new Found(cls + " / " + ModScreenDriver.label(b), ModScreenDriver.label(b), i++,
-                                    commitClass && Boolean.TRUE.equals(Mod.call(b, "commits")), commitClass, true));
+                                    commitClass && Boolean.TRUE.equals(Mod.call(b, "commits")), commitClass));
                         }
                     }
                     return out;
@@ -480,6 +476,105 @@ final class TextBoxEnterCases {
     }
 
     // ---- type + Enter + disk -------------------------------------------------------------------------------------
+
+    // ---- saved without Enter (1214-ui-textbox-auto) ---------------------------------------------------------------
+
+    /**
+     * textbox-noset-1214 (killer560 2026-12-14: "i shouldnt need to set the value it should just be there once i finish
+     * typing"). A number box applies only on finishing (focus loss, tab change, screen close), free text also after a typing
+     * pause; typing is through the real keyboard and Enter is never pressed.
+     */
+    static void autoApply(UiCase c, Deny deny) throws Exception {
+        Path root = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "root"));
+        Map<Path, byte[]> before = snapshot(root);
+        try {
+            Object meow = c.onClient(mc -> Mod.cfg("automeow.AutoMeowConfig"));
+            Object terms = c.onClient(mc -> Mod.cfg("terminals.TerminalSolverConfig"));
+            c.onClient(mc -> unchecked(() -> {
+                Mod.call(meow, "setEnabled", true);
+                Mod.call(meow, "setCatVolume", 0.3f);
+                Mod.call(terms, "setEnabled", true);
+                Mod.call(terms, "setMelodySendProgress", true);
+                Mod.call(terms, "setMelodyProgressMessage", "");
+                return null;
+            }));
+            ModScreenDriver d = c.onClient(mc -> unchecked(() -> {
+                R.setStatic(R.cls(ModScreenDriver.MOD_SCREEN), "tabs", null);
+                ModScreenDriver dd = new ModScreenDriver(mc);
+                McCompat.setScreen(mc, dd.screen);
+                return dd;
+            }));
+            c.ticks(3);
+
+            // A number: not while typing, however long; applied when the cursor leaves the box.
+            typeInto(c, d, deny, "Auto Meow", "Volume", "150");
+            c.ticks(30);
+            c.check(volume(c, meow) == 0.3f, "a half-finished number was applied while typing: " + volume(c, meow));
+            c.onClient(mc -> {
+                ((ContainerEventHandler) R.get(d.screen, "contentPane")).setFocused(null);
+                return null;
+            });
+            c.ticks(3);
+            c.check(volume(c, meow) == 1.5f, "focus loss did not apply 150: " + volume(c, meow));
+
+            // Out of range is clamped and shown, on the screen closing.
+            typeInto(c, d, deny, "Auto Meow", "Volume", "999");
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                return null;
+            });
+            c.ticks(3);
+            c.check(volume(c, meow) == 2.0f, "closing the screen did not apply (999 clamps to 200): " + volume(c, meow));
+
+            // Changing tabs.
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, d.screen);
+                return null;
+            });
+            c.ticks(3);
+            typeInto(c, d, deny, "Auto Meow", "Volume", "40");
+            typeInto(c, d, deny, "Terminal Solver", "Melody Message", "");
+            c.check(volume(c, meow) == 0.4f, "a tab change did not apply 40: " + volume(c, meow));
+
+            // Free text: after a pause, the cursor still in the box.
+            c.ctx().getInput().typeChars("almost");
+            c.ticks(30);
+            String saved = c.onClient(mc -> (String) Mod.call(terms, "getMelodyProgressMessage"));
+            c.check("almost".equals(saved), "the pause did not apply the message: '" + saved + "'");
+            c.check(containing(root, snapshot(root), "almost") != null, "the message is not on disk");
+        } finally {
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                return null;
+            });
+            restore(root, before);
+            c.onClient(mc -> {
+                Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
+                return null;
+            });
+        }
+    }
+
+    private static float volume(UiCase c, Object meow) {
+        return c.onClient(mc -> (Float) Mod.call(meow, "getCatVolume"));
+    }
+
+    /** Opens {@code tab}'s drawer, empties and focuses its {@code label} box and types {@code text} with the keyboard. */
+    private static void typeInto(UiCase c, ModScreenDriver d, Deny deny, String tab, String label, String text) {
+        c.onClient(mc -> unchecked(() -> {
+            Object leaf = d.leaves().stream().filter(l -> tab.equals(Mod.field(l, "name"))).findFirst().orElseThrow();
+            layout(d, leaf, false, deny);
+            EditBox b = box(d, new Found(tab, label, 0, true, true));
+            Object pane = R.get(d.screen, "contentPane");
+            d.screen.setFocused((GuiEventListener) pane);
+            ((ContainerEventHandler) pane).setFocused(b);
+            b.setValue("");
+            return null;
+        }));
+        c.ticks(2);
+        c.ctx().getInput().typeChars(text);
+        c.ticks(2);
+    }
 
     private interface Opener {
         EditBox open() throws Throwable;

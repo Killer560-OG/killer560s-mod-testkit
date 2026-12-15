@@ -114,7 +114,7 @@ final class SimWardrobe1115 {
     /** /wd, /stats, /equipment, /eq open the right menus, and a mask clicked in the inventory swaps with the worn helmet. */
     private static void commandsAndMasks(ClientGameTestContext ctx, List<String> f) {
         cmd(ctx, "wd");
-        expect(f, "/wd opens the wardrobe", title(ctx), "Wardrobe (1/2)");
+        expect(f, "/wd opens the wardrobe", title(ctx), "(1/2) Armor Sets");
         Map<String, String> wd = sheet(ctx);
         expect(f, "the wardrobe has no Stats item", wd.containsKey("Stats") || wd.containsKey("Attack Speed (effective)"), false);
         expect(f, "the wardrobe still lists the sets", wd.containsKey("Slot 1"), true);
@@ -174,7 +174,7 @@ final class SimWardrobe1115 {
         start(ctx, "S1", true);
         try {
             expect(f, "wardrobe opens in the sim", open(ctx, false), true);
-            expect(f, "wardrobe title", title(ctx), "Wardrobe (1/2)");
+            expect(f, "wardrobe title", title(ctx), "(1/2) Armor Sets");
             Map<String, String> w0 = sheet(ctx);
             println(NAME, "wardrobe: " + w0.entrySet().stream().filter(e -> e.getKey().contains("Armor") || e.getKey().equals("Stats")).toList());
             expect(f, "slot 1 (Terror) waits to be equipped", w0.get("Slot 1"), "Click to equip");

@@ -100,7 +100,8 @@ final class ThemeMatchCases {
                 "mining.chmap.ChWaypointRender", 1);
         // A color that means something: rarity / Minecraft gold, a zone, a dragon or relic, a state, a warning mark.
         allow("meaning", "itemrarity.ItemRarity", 1, "profileviewer.data.LevelTables", 1, "profileviewer.screen.ExtraPages", 13, "profileviewer.screen.PvStyleChrome", 1,
-                "profileviewer.screen.SbpvPages", 2,
+                "profileviewer.screen.SbpvPages", 2, "profileviewer.screen.NeuExtraPage", 4, "profileviewer.screen.NeuSacksPage", 1, // game gold
+                "chocolatefactory.CfOverlay", 1, // level tier gold
                 "util.ChatColors", 1, "slottext.SlotTextFeature", 3, "miningqol.CrystalHollowsWalls", 1,
                 "witherdragons.KingRelic", 1, "witherdragons.WitherDragon", 1, "blessings.Blessing", 1,
                 "chocolatefactory.egg.EggEsp", 1, "chocolatefactory.ChocolateFactoryHelper", 1, "bridge.BridgeStatus", 3,

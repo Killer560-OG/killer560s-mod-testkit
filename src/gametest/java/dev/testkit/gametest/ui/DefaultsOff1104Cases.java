@@ -38,7 +38,6 @@ final class DefaultsOff1104Cases {
             {"splittimers.WatcherHelperConfig", "enabled"},
             {"carrytracker.CarryTrackerConfig", "enabled"},
             {"missingenchants.MissingEnchantsConfig", "enabled", "belowMax"},
-            {"itemcompare.ItemCompareConfig", "enabled"},
             {"shareextra.ShareExtraConfig", "enabled", "shareIdent"},
             {"chatingui.ChatInGuiConfig", "enabled"},
             {"dungeonqueue.DungeonQueueConfig", "enabled", "pvLinkOnJoin"},
@@ -88,6 +87,9 @@ final class DefaultsOff1104Cases {
             {"f7spots.F7SpotsConfig", "stormBow", "stormBowTerminator", "stormBowWalk"},
             {"boss.LividSolverConfig", "autoM5", "m5ArmorSwap"},
             {"mapcycler.MapCyclerConfig", "enabled"},
+            {"mapcycler.MapCyclerConfig", "showHud"},
+            {"mapcycler.MapCyclerConfig", "hudGreenOnly"},
+            {"mapcycler.MapCyclerConfig", "autoEnable"},
             {"qolvisuals.QolVisualsConfig", "enabled"},
     };
 

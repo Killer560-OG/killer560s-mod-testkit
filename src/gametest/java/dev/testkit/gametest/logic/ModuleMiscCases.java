@@ -51,7 +51,8 @@ final class ModuleMiscCases {
             boolean in = Mod.has(r[1]);
             present += in ? 1 : 0;
             c.eq("Modules.installed(" + r[0] + ") agrees with its class", in, Mod.staticCall("modules.Modules", "installed", r[0]));
-            c.eq("the " + r[2] + " card is in Misc iff " + r[0] + " is in the jar", in, misc.contains(r[2]));
+            boolean held = r[0].equals("routes") && Mod.removedFor20(); // Waypoint Routes is on the Remove-for-2.0 list
+            c.eq("the " + r[2] + " card is in Misc iff " + r[0] + " is in the jar", in && !held, misc.contains(r[2]));
             c.eq(r[0] + " hover text comes with the module", in,
                     Mod.staticCall("gui.SettingTooltips", "describeScoped", r[2], "Misc", r[2]) != null);
         }

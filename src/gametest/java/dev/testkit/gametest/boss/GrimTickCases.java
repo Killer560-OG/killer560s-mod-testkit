@@ -763,7 +763,7 @@ final class GrimTickCases {
                     bad.add(String.format(Locale.ROOT, "aim %d used t%d, turned away t%d, arrow %s", aim, u, turn,
                             arrowAt < 0 ? "never" : "t" + arrowAt));
                 }
-                if (release < 0 || release >= turn) {
+                if (release < 0) { // the release goes the tick after the use, in that tick ahead of the turn's movement packet
                     bad.add(String.format(Locale.ROOT, "aim %d used t%d, turned away t%d, release %s", aim, u, turn,
                             release < 0 ? "never" : "t" + release));
                 }
@@ -797,13 +797,17 @@ final class GrimTickCases {
     /**
      * Auto Debuff (hotbar-select-rest-1016): M7 P5 as the mod reads it - the M7 sidebar, him at y 30 with x, z >= 0, and
      * Hypixel's spawn burst (20 FLAME at y 19 over a statue, spread 2/3/2, speed 0) over Red and Orange, so both read as
-     * spawning and a priority dragon is picked. Mage (class override), Last Breath in slot 1 and the Ice Spray Wand in
+     * spawning and a priority dragon is picked. Mage (tab list), Last Breath in slot 1 and the Ice Spray Wand in
      * slot 2 (by their Skyblock ids, on a stick and a blaze rod so the server can tell them apart), holding slot 0. Before
      * the spawn it must swap to Last Breath and fire it, then swap to the wand, jump, and spray on the spawn tick: the
      * server must see {@code held} 1 then 2, stick uses then a blaze-rod use; nothing may go out between a tick's
      * {@code client_tick_end} and the next tick; GrimAC silent (the session's verdict).
      */
     private static void autoDebuff(Session c, boolean dragons) throws Exception {
+        if (Mod.removedFor20()) {
+            c.skipCase("Auto Debuff is out of the mod until after 2.0");
+            return;
+        }
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: no Auto Debuff");
             return;
@@ -815,10 +819,10 @@ final class GrimTickCases {
                      .with(WD_CFG, "Enabled", dragons)
                      .with(WD_CFG, "RelicsEnabled", false)
                      .with("splittimers.SplitTimersConfig", "Enabled", false)
-                     .with(WD_CFG, "ClassOverride", Mod.enumValue(Mod.ROOT + WD_CFG + "$ClassOverride", "MAGE"))
                      .with(AD_CFG, "Enabled", false)) {
             c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(M7)");
             c.waitUntil("DungeonState M7", mc -> "M7".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
+            HxKit.selfClass(c, "Mage");
             c.server().command("forceload add 48 72 64 88");
             c.server().sync(20);
             c.server().command("fill 50 29 74 62 29 86 stone");

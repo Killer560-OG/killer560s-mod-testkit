@@ -703,7 +703,9 @@ final class EtherwarpFaceCases {
             }
 
             // Waypoint Routes: the same switch on a point that sits on a cauldron
-            nonRoute(c, target, restore);
+            if (!Mod.removedFor20()) {
+                nonRoute(c, target, restore);
+            }
         } finally {
             c.onClient(mc -> {
                 mc.options.keyShift.setDown(false);

@@ -20,10 +20,10 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *       forgets everything and nothing is read outside it or with the switch off</li>
  *   <li>1128-endernode-render: each part draws only while its own switch is on (boxes; through walls and tracers in the cheat
  *       jar only, the nearest N first), nothing is drawn with every part off, outside The End or with the feature off</li>
- *   <li>1213-endernode-seen: legit shows a node only once it has been on screen (not behind the camera, not behind a wall)
- *       and keeps it after looking away; cheat shows it at once</li>
+ *   <li>1213-endernode-seen: with Through Walls off a node is shown and pointed to only while he can see it</li>
+ *   <li>1214-endernode-particles: Hide Node Particles drops a found node's particles and no others</li>
  * </ul>
- * A legit jar looks at each block it marks ({@link #mark}), so the other cases see their nodes on both builds.
+ * With Through Walls off a node shows only once looked at, so {@link #mark} looks at each block it marks.
  */
 final class HxEnderNode1128Cases {
 
@@ -38,7 +38,9 @@ final class HxEnderNode1128Cases {
         s.test("1128-endernode-render", HxEnderNode1128Cases::render);
         s.test("1128-endernode-path", HxEnderNode1128Cases::path); // endernode-path-1128
         s.test("1128-endernode-style", HxEnderNode1128Cases::style); // endernode-style-1128
-        s.test("1213-endernode-seen", HxEnderNode1128Cases::seen); // endernode-legit
+        s.test("1213-endernode-seen", HxEnderNode1128Cases::seen); // endernodes-through-walls-1214
+        s.test("1214-endernode-particles", HxEnderNode1128Cases::hideParticles);
+        s.test("1215-endernode-remember", HxEnderNode1128Cases::remember); // endernode-wpstyle-1215
     }
 
     private static Object cfg(Session c) {
@@ -56,7 +58,7 @@ final class HxEnderNode1128Cases {
     private static Settings on(Session c) {
         Object cfg = cfg(c);
         Settings s = new Settings(c);
-        for (String key : new String[]{"enabled", "boxes", "debug", "throughWalls", "tracers", "path"}) {
+        for (String key : new String[]{"enabled", "boxes", "debug", "throughWalls", "tracers", "path", "hideParticles"}) {
             boolean was = c.onClient(mc -> (Boolean) Mod.call(cfg, "on", key));
             s.custom(() -> Mod.call(cfg, "set", key, key.equals("enabled")), () -> Mod.call(cfg, "set", key, was));
         }
@@ -112,9 +114,7 @@ final class HxEnderNode1128Cases {
 
     private static void mark(Session c, BlockPos b, int face, int portal, int witch) {
         particles(c, b, face, portal, witch);
-        if (!Mod.isCheat()) {
-            look(c, b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5);
-        }
+        look(c, b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5);
     }
 
     /** {@code portal} portal and {@code witch} witch particles a quarter block off {@code face} of the block. */
@@ -187,9 +187,12 @@ final class HxEnderNode1128Cases {
             // mined: the block update drops it at once
             block(c, a, "air");
             c.waitUntil("the mined node is dropped", mc -> !has((long[]) Mod.staticCall(K, "nodePositions"), a), 15);
-            // particles stop: the near one goes (3 s + the once-a-second sweep), the far one is kept
-            c.waitUntil("the near node whose particles stopped is dropped",
-                    mc -> !has((long[]) Mod.staticCall(K, "nodePositions"), b), 120);
+            // particles stop: the near one goes (3 s + the once-a-second sweep) once he can see it has, the far one is kept
+            c.ctx().waitTicks(100);
+            c.check(has(nodes(c), b), "a seen node behind him was dropped before he could see it is gone");
+            look(c, b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5);
+            c.waitUntil("the near node whose particles stopped is dropped once looked at",
+                    mc -> !has((long[]) Mod.staticCall(K, "nodePositions"), b), 30);
             c.ctx().waitTicks(40);
             got = nodes(c);
             c.check(got.length == 1 && has(got, far), "the node 12 blocks away was not kept after its particles stopped: "
@@ -255,16 +258,15 @@ final class HxEnderNode1128Cases {
             c.note("box frames in 10 ticks with Highlight Boxes on: " + (num(c, "boxFrames") - box));
             c.check(num(c, "boxFrames") > box, "Highlight Boxes on drew no boxes");
             c.check(num(c, "lastBoxes") == 3, "boxes drawn: " + num(c, "lastBoxes") + " (want 3)");
-            c.check(!c.onClient(mc -> (Boolean) Mod.staticCall(K, "lastThroughWalls")),
-                    "the boxes were drawn through walls with Through Walls off");
+            c.check(c.onClient(mc -> (Boolean) Mod.staticCall(K, "lastThroughWalls")),
+                    "the boxes of seen nodes were not drawn through blocks (they flicker and get cut off as he walks)");
             c.check(num(c, "tracerFrames") == line, "tracers were drawn with only Highlight Boxes on");
             look(c, n1.getX() + 0.5, n1.getY() + 0.5, n1.getZ() + 0.5);
 
             set(c, "throughWalls", true);
             c.ctx().waitTicks(10);
             boolean thru = c.onClient(mc -> (Boolean) Mod.staticCall(K, "lastThroughWalls"));
-            c.check(thru == cheat, cheat ? "Through Walls on did not draw the boxes through walls"
-                    : "a legit jar drew the boxes through walls");
+            c.check(thru, "Through Walls on did not draw the boxes through walls (cheat " + cheat + ")");
             set(c, "throughWalls", false);
 
             set(c, "boxes", false);
@@ -323,18 +325,19 @@ final class HxEnderNode1128Cases {
     }
 
     /**
-     * 1213-endernode-seen: a node 6 blocks behind the player. Legit: known but not shown and nothing drawn; still not shown
-     * when he faces it through a stone wall; shown once the wall goes; still shown and drawn after he looks away, the tracer
-     * with it. Cheat: shown the moment it is marked, behind him.
+     * 1213-endernode-seen (his 12-14 report: "for the tracer atleast"): with Through Walls off, both builds. A node behind
+     * him and then behind a stone wall is never shown or pointed to, while a second node in view is; it shows once in view,
+     * and from then on stays (box and tracer) when he looks away and when the wall comes back, Through Walls on or off.
      */
     private static void seen(Session c) {
         boolean cheat = Mod.isCheat();
         BlockPos p = c.onClient(mc -> mc.player.blockPosition());
-        BlockPos n = p.offset(0, 2, -6);
+        // both beyond 8 blocks: a node is not dropped for silent particles there
+        BlockPos n = p.offset(0, 2, -11), m = p.offset(10, 2, 1);
         int x = p.getX(), y = p.getY(), z = p.getZ();
-        for (BlockPos q : BlockPos.betweenClosed(x - 3, y, z - 6, x + 3, y + 5, z - 3)) {
-            if (!air(c, q)) {
-                c.check(false, "the test spot " + q + " is not air here");
+        for (BlockPos q : BlockPos.betweenClosed(x - 3, y, z - 11, x + 3, y + 5, z - 3)) {
+            if (!air(c, q) || !air(c, m)) {
+                c.check(false, "the test spot " + q + " or " + m + " is not air here");
                 return;
             }
         }
@@ -343,36 +346,195 @@ final class HxEnderNode1128Cases {
             set(c, "tracers", true);
             look(c, x + 0.5, y + 1.6, z + 20);
             block(c, n, "end_stone");
-            c.waitUntil("the test block is placed", mc -> !mc.level.getBlockState(n).isAir(), 60);
-            int box = num(c, "boxFrames"), line = num(c, "tracerFrames");
+            block(c, m, "end_stone");
+            c.waitUntil("the test blocks are placed", mc -> !mc.level.getBlockState(n).isAir()
+                    && !mc.level.getBlockState(m).isAir(), 60);
             particles(c, n, UP, 5, 5);
-            c.ctx().waitTicks(8);
-            c.check(num(c, "trackedCount") == 1, "the particles did not reach the mod: " + num(c, "trackedCount"));
-            if (cheat) {
-                c.check(has(nodes(c), n), "cheat: the node behind the player was not found at once");
-                c.check(num(c, "boxFrames") > box && num(c, "tracerFrames") > line, "cheat: the node behind him drew nothing");
-                return;
-            }
-            c.check(!has(nodes(c), n), "legit: a node behind the player was shown");
-            c.check(num(c, "boxFrames") == box && num(c, "tracerFrames") == line, "legit: a node never seen was drawn");
+            particles(c, m, UP, 5, 5);
+            look(c, m.getX() + 0.5, m.getY() + 0.5, m.getZ() + 0.5);
+            c.check(num(c, "trackedCount") == 2, "the particles did not reach the mod: " + num(c, "trackedCount"));
+            sees(c, "behind him, never on screen", m, n, false);
 
             fill(c, x - 3, y, z - 3, x + 3, y + 5, z - 3, "stone");
             c.waitUntil("the wall is placed", mc -> !mc.level.getBlockState(new BlockPos(x, y + 2, z - 3)).isAir(), 60);
             look(c, n.getX() + 0.5, n.getY() + 0.5, n.getZ() + 0.5);
-            c.check(!has(nodes(c), n), "legit: a node behind a wall was shown");
+            sees(c, "behind a wall, never seen", m, n, false);
 
             fill(c, x - 3, y, z - 3, x + 3, y + 5, z - 3, "air");
-            c.waitUntil("the node in plain view is shown", mc -> ((long[]) Mod.staticCall(K, "nodePositions")).length == 1, 40);
+            c.waitUntil("the node in plain view is shown", mc -> ((long[]) Mod.staticCall(K, "nodePositions")).length == 2, 40);
+            c.ctx().waitTicks(8);
+            sees(c, "in plain view", m, n, true);
             look(c, x + 0.5, y + 1.6, z + 20);
-            box = num(c, "boxFrames");
-            line = num(c, "tracerFrames");
-            c.ctx().waitTicks(10);
-            c.check(has(nodes(c), n), "legit: the seen node was dropped after looking away");
-            c.check(num(c, "boxFrames") > box && num(c, "tracerFrames") > line && num(c, "lastBoxes") == 1,
-                    "legit: the seen node is no longer drawn after looking away");
+            sees(c, "looked away, nothing in between", m, n, true);
+
+            fill(c, x - 3, y, z - 3, x + 3, y + 5, z - 3, "stone");
+            c.waitUntil("the wall is back", mc -> !mc.level.getBlockState(new BlockPos(x, y + 2, z - 3)).isAir(), 60);
+            c.ctx().waitTicks(8);
+            sees(c, "seen before, now behind a wall", m, n, true);
+            if (cheat) {
+                set(c, "throughWalls", true);
+                c.ctx().waitTicks(8);
+                sees(c, "Through Walls on", m, n, true);
+                set(c, "throughWalls", false);
+                c.ctx().waitTicks(8);
+                sees(c, "Through Walls off again", m, n, true);
+            }
+            fill(c, x - 3, y, z - 3, x + 3, y + 5, z - 3, "air");
+            c.waitUntil("the node shows again once the wall goes",
+                    mc -> ((long[]) Mod.staticCall(K, "nodePositions")).length == 2, 40);
         } finally {
             fill(c, x - 3, y, z - 3, x + 3, y + 5, z - 3, "air");
             block(c, n, "air");
+            block(c, m, "air");
+            island(c, "Hub", "HUB");
+        }
+    }
+
+    /** The tracers first, then the shown nodes and drawn boxes: {@code m} always, {@code n} only when {@code both}. */
+    private static void sees(Session c, String when, BlockPos m, BlockPos n, boolean both) {
+        int box = num(c, "boxFrames"), line = num(c, "tracerFrames");
+        c.ctx().waitTicks(5);
+        Vec3[] pts = c.onClient(mc -> (Vec3[]) Mod.staticCall(K, "tracerPoints"));
+        boolean toN = false, toM = false;
+        for (Vec3 t : pts) {
+            toN |= t.distanceTo(Vec3.atCenterOf(n)) < 0.1;
+            toM |= t.distanceTo(Vec3.atCenterOf(m)) < 0.1;
+        }
+        c.note(when + ": " + pts.length + " tracers, to the far node " + toN + ", boxes " + num(c, "lastBoxes"));
+        c.check(toN == both, when + ": a tracer " + (toN ? "points at" : "is missing for") + " the node");
+        c.check(toM && num(c, "tracerFrames") > line, when + ": no tracer to the node in the open");
+        c.check(has(nodes(c), n) == both && has(nodes(c), m), when + ": nodes shown " + nodes(c).length);
+        c.check(num(c, "boxFrames") > box && num(c, "lastBoxes") == (both ? 2 : 1), when + ": boxes " + num(c, "lastBoxes"));
+    }
+
+    /**
+     * 1215-endernode-remember: with Through Walls off, both builds. A node found in view stays marked (box drawn through
+     * blocks, tracer) at every step while a wall closes in front of it and the look sweeps across it; mined behind the
+     * wall it stays, and with the wall gone it still stays while he looks away; it goes once its spot is in sight. A node
+     * mined in view goes at once.
+     */
+    private static void remember(Session c) {
+        BlockPos p = c.onClient(mc -> mc.player.blockPosition());
+        BlockPos n = p.offset(0, 2, -11), m = p.offset(10, 2, 1);
+        int x = p.getX(), y = p.getY(), z = p.getZ();
+        for (BlockPos q : BlockPos.betweenClosed(x - 3, y, z - 11, x + 3, y + 5, z - 3)) {
+            if (!air(c, q) || !air(c, m)) {
+                c.check(false, "the test spot " + q + " or " + m + " is not air here");
+                return;
+            }
+        }
+        try (Settings set = on(c)) {
+            set(c, "boxes", true);
+            set(c, "tracers", true);
+            block(c, n, "end_stone");
+            block(c, m, "end_stone");
+            c.waitUntil("the test blocks are placed", mc -> !mc.level.getBlockState(n).isAir()
+                    && !mc.level.getBlockState(m).isAir(), 60);
+            mark(c, m, UP, 5, 5);
+            mark(c, n, UP, 5, 5);
+            c.waitUntil("both nodes are found in view", mc -> ((long[]) Mod.staticCall(K, "nodePositions")).length == 2, 40);
+
+            // the wall closes one column a step while the look sweeps off the node: the marker never drops or changes.
+            // The sweep stays east of north: a look across the yaw seam there is a 360 degree turn to the anticheat.
+            for (int i = 0; i < 7; i++) {
+                fill(c, x - 3 + i, y, z - 3, x - 3 + i, y + 5, z - 3, "stone");
+                look(c, n.getX() + 0.5 + i, n.getY() + 0.5, n.getZ() + 0.5);
+                sees(c, "wall step " + i, m, n, true);
+            }
+            c.check(!air(c, new BlockPos(x, y + 2, z - 3)), "the wall is not there (the steps above would prove nothing)");
+            c.check(c.onClient(mc -> (Boolean) Mod.staticCall(K, "lastThroughWalls")),
+                    "behind the wall the boxes were not drawn through blocks");
+
+            block(c, n, "air");
+            c.waitUntil("the node behind the wall is mined", mc -> mc.level.getBlockState(n).isAir(), 60);
+            c.ctx().waitTicks(30);
+            sees(c, "mined behind the wall, not seen to be gone", m, n, true);
+            look(c, x + 0.5, y + 1.6, z + 20);
+            fill(c, x - 3, y, z - 3, x + 3, y + 5, z - 3, "air");
+            c.waitUntil("the wall is gone", mc -> mc.level.getBlockState(new BlockPos(x, y + 2, z - 3)).isAir(), 60);
+            c.ctx().waitTicks(30);
+            c.check(has(nodes(c), n), "a gone node was dropped while he looked away from it");
+            look(c, n.getX() + 0.5, n.getY() + 0.5, n.getZ() + 0.5);
+            c.waitUntil("the gone node is dropped once its spot is in sight",
+                    mc -> !has((long[]) Mod.staticCall(K, "nodePositions"), n), 20);
+            c.ctx().waitTicks(8);
+            c.check(num(c, "lastBoxes") == 1 && num(c, "lastTracers") == 1, "after the drop: boxes " + num(c, "lastBoxes")
+                    + ", tracers " + num(c, "lastTracers") + " (want 1 and 1)");
+
+            look(c, m.getX() + 0.5, m.getY() + 0.5, m.getZ() + 0.5);
+            block(c, m, "air");
+            c.waitUntil("a node mined in view is dropped", mc -> ((long[]) Mod.staticCall(K, "nodePositions")).length == 0, 15);
+        } finally {
+            fill(c, x - 3, y, z - 3, x + 3, y + 5, z - 3, "air");
+            block(c, n, "air");
+            block(c, m, "air");
+            island(c, "Hub", "HUB");
+        }
+    }
+
+    private static int drawnParticles(Session c) {
+        // "SQ <drawn quads> T <emitters>"
+        return c.onClient(mc -> Integer.parseInt(mc.particleEngine.countParticles().split(" ")[1]));
+    }
+
+    /** How many particles the client's engine gained from one packet of 30 at the spot (old ones are left to die first). */
+    private static int burst(Session c, String kind, double x, double y, double z) {
+        c.ctx().waitTicks(100);
+        int before = drawnParticles(c);
+        c.server().command(String.format(Locale.ROOT, "particle %s %.3f %.3f %.3f 0 0 0 0 30 force", kind, x, y, z));
+        c.ctx().waitTicks(4);
+        return drawnParticles(c) - before;
+    }
+
+    /**
+     * 1214-endernode-particles (his 12-14 "add an option to hide thier particles"): off, a found node's particles are drawn;
+     * on, neither kind is, while the same particles elsewhere (off a plain block) and other offsets still are, and a new node
+     * is still found from particles that are being hidden.
+     */
+    private static void hideParticles(Session c) {
+        BlockPos p = c.onClient(mc -> mc.player.blockPosition());
+        // the nodes are beyond 8 blocks: not dropped for silence while old particles die out
+        BlockPos a = p.offset(10, 2, 0), b = p.offset(-10, 2, 2), plain = p.offset(0, 2, 4);
+        for (BlockPos q : new BlockPos[]{a, b, plain}) {
+            if (!air(c, q)) {
+                c.check(false, "the test spot " + q + " is not air here");
+                return;
+            }
+        }
+        try (Settings set = on(c)) {
+            set(c, "hideParticles", false);
+            for (BlockPos q : new BlockPos[]{a, b, plain}) {
+                block(c, q, "end_stone");
+            }
+            c.waitUntil("the test blocks are placed", mc -> !mc.level.getBlockState(plain).isAir(), 60);
+            mark(c, a, UP, 5, 5);
+            c.check(has(nodes(c), a), "the node was not found");
+            double x = a.getX() + 0.5, y = a.getY() + 1.25, z = a.getZ() + 0.5;
+            int dropped = num(c, "hiddenParticles");
+            int off = burst(c, "portal", x, y, z);
+            c.check(off >= 20 && num(c, "hiddenParticles") == dropped, "switch off: drawn " + off + ", dropped "
+                    + (num(c, "hiddenParticles") - dropped));
+
+            set(c, "hideParticles", true);
+            c.ctx().waitTicks(2);
+            for (String kind : new String[]{"portal", "witch"}) {
+                c.check(has(nodes(c), a), "the node went before the " + kind + " burst");
+                dropped = num(c, "hiddenParticles");
+                int drawn = burst(c, kind, x, y, z);
+                c.note(kind + " on the node with the switch on: drawn " + drawn + " of 30");
+                c.check(drawn <= 0 && num(c, "hiddenParticles") == dropped + 1, kind + " off the node was drawn: " + drawn);
+            }
+            dropped = num(c, "hiddenParticles");
+            int other = burst(c, "portal", plain.getX() + 0.5, plain.getY() + 1.25, plain.getZ() + 0.5);
+            int loose = burst(c, "portal", x, y + 0.4, z);
+            c.check(other >= 20 && loose >= 20 && num(c, "hiddenParticles") == dropped,
+                    "unrelated particles were hidden: off a plain block " + other + ", above the node " + loose);
+            mark(c, b, UP, 5, 5);
+            c.check(has(nodes(c), b), "with Hide Node Particles on a new node was not found");
+        } finally {
+            for (BlockPos q : new BlockPos[]{a, b, plain}) {
+                block(c, q, "air");
+            }
             island(c, "Hub", "HUB");
         }
     }
@@ -478,7 +640,8 @@ final class HxEnderNode1128Cases {
             c.check(num(c, "pathSearches") == steady, "the path was searched again while nothing changed: "
                     + (num(c, "pathSearches") - steady) + " searches in 60 ticks");
 
-            // a wall across the whole platform, 3 high: no way on foot
+            // a wall across the whole platform, 3 high: no way on foot. Through Walls keeps the node behind it a target.
+            set(c, "throughWalls", true);
             fill(c, x0 + 5, y0, z0 - 3, x0 + 5, y0 + 2, z0 + 3, "stone");
             c.waitUntil("no line through the wall", mc -> ((Vec3[]) Mod.staticCall(K, "pathPoints")).length == 0, 80);
             c.ctx().waitTicks(30);

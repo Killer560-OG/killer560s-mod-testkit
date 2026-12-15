@@ -52,11 +52,21 @@ final class HxMapCycler1118Cases {
     static void register(Session s) {
         s.test("1118-hx-mapcycler-loop", HxMapCycler1118Cases::loop);
         s.test("1118-hx-mapcycler-legit-absent", HxMapCycler1118Cases::legitAbsent);
+        s.test("1213-hx-mapcycler-hud", HxMapCycler1118Cases::hud);
+        s.test("1213-hx-mapcycler-autoenable", HxMapCycler1118Cases::autoEnable);
+        s.test("1213-hx-mapcycler-blocks", HxMapCycler1118Cases::blocks);
         s.test("1209-hx-mapcycler-midrun", HxMapCycler1118Cases::midRun);
         s.test("1209-hx-mapcycler-undersized", HxMapCycler1118Cases::undersized);
         s.test("1209-hx-mapcycler-oneswitch", HxMapCycler1118Cases::oneSwitch);
         s.test("1209-hx-mapcycler-undersized-same-screen", c -> undersizedSame(c, dev.testkit.gametest.SameTick.Act.SCREEN_CLICK));
         s.test("1209-hx-mapcycler-undersized-same-click", c -> undersizedSame(c, dev.testkit.gametest.SameTick.Act.CLICK));
+    }
+
+    /** A run not yet begun: the template's "Time Elapsed: 01m 23s" reads as a run already going. */
+    private static void dungeon(Session c) {
+        HxKit.dungeon(c);
+        sidebar(c, "template", "dungeon", "floor", "F7", "time", "00s");
+        c.ctx().waitTicks(12);
     }
 
     private static boolean running(Session c) {
@@ -711,5 +721,144 @@ final class HxMapCycler1118Cases {
             run(c, () -> Mod.call(cfg, "setEnabled", false));
             hub(c);
         }
+    }
+
+    private static final String HUD = "mapcycler.MapCyclerHud";
+    private static final String MORT = "[NPC] Mort: Here, I found this map when I first entered the dungeon.";
+
+    private static void set(Session c, String setter, Object value) {
+        run(c, () -> Mod.call(Mod.cfg(CFG), setter, value));
+    }
+
+    private static void drawn(Session c, String part) {
+        c.ctx().waitTicks(10);
+        String got = c.onClient(mc -> String.valueOf(Mod.field(HUD, "lastDrawn")));
+        c.check(got.contains(part), "the Rooms HUD reads '" + got + "', want '" + part + "'");
+    }
+
+    private static void reset(Session c) {
+        run(c, () -> {
+            Mod.staticCall(FEAT, "setRunning", false);
+            Mod.call(Mod.cfg(CFG), "setShowHud", false);
+            Mod.call(Mod.cfg(CFG), "setHudGreenOnly", false);
+            Mod.call(Mod.cfg(CFG), "setAutoEnable", false);
+            Mod.setField(FEAT, "boundsForTest", null);
+            Mod.setField(FEAT, "entranceForTest", null);
+        });
+        hub(c);
+    }
+
+    /** mapcycler-hud (killer560 12-13): the Rooms HUD reads the bounds with the cycler off, proven 100 / 0, "-" without an
+     *  estimate, and Only In Green Room stops drawing it outside the Entrance. */
+    private static void hud(Session c) {
+        if (!Mod.isCheat()) {
+            c.note("SKIP: cheat-only feature");
+            return;
+        }
+        try {
+            set(c, "setMaxRooms", 5);
+            run(c, () -> Mod.setField(FEAT, "entranceForTest", true));
+            dungeon(c);
+            bounds(c, 4, 4);
+            set(c, "setShowHud", true);
+            drawn(c, "Rooms to Blood: 4 | At most 5: 100% | Cycler: Off");
+            bounds(c, 7, 9);
+            drawn(c, "Rooms to Blood: 7-9 | At most 5: 0%");
+            bounds(c, 2, Integer.MAX_VALUE);
+            drawn(c, "Rooms to Blood: 2+ | At most 5: - | Cycler: Off");
+            c.check(!running(c) && sent(c) == 0, "the HUD alone started something");
+            set(c, "setHudGreenOnly", true);
+            run(c, () -> Mod.setField(FEAT, "entranceForTest", false));
+            c.ctx().waitTicks(5);
+            long frames = c.onClient(mc -> (Long) Mod.field(HUD, "frames"));
+            c.ctx().waitTicks(20);
+            c.check(c.onClient(mc -> (Long) Mod.field(HUD, "frames")) == frames, "drawn outside the green room");
+            run(c, () -> Mod.setField(FEAT, "entranceForTest", true));
+            c.waitUntil("drawn again in the green room", mc -> (Long) Mod.field(HUD, "frames") > frames, 40);
+            c.note("HUD drew " + c.onClient(mc -> Mod.field(HUD, "lastDrawn")));
+        } finally {
+            reset(c);
+        }
+    }
+
+    /** Auto Enable On Entering A Run: on once per new run, never again after it kept the map or he switched it off, never
+     *  after the run started. */
+    private static void autoEnable(Session c) {
+        if (!Mod.isCheat()) {
+            c.note("SKIP: cheat-only feature");
+            return;
+        }
+        try {
+            set(c, "setMaxRooms", 5);
+            run(c, () -> Mod.setField(FEAT, "entranceForTest", true));
+            cooldown(c, 120_000L);
+            bounds(c, 3, 3);
+            set(c, "setAutoEnable", true);
+            newWorld(c);
+            dungeon(c);
+            awaitStopLine(c, "Found a map: 3");
+            c.ctx().waitTicks(30);
+            c.check(!running(c), "it started again in the run it kept");
+
+            bounds(c, 0, Integer.MAX_VALUE);
+            hub(c);
+            newWorld(c);
+            dungeon(c);
+            c.waitUntil("on in the new run", mc -> (Boolean) Mod.staticCall(FEAT, "isRunning"), 40);
+            run(c, () -> Mod.staticCall(FEAT, "toggle"));
+            c.ctx().waitTicks(30);
+            c.check(!running(c), "it came back after he switched it off");
+
+            run(c, () -> Mod.setField(FEAT, "entranceForTest", false));
+            hub(c);
+            newWorld(c);
+            dungeon(c);
+            c.hx().chat(MORT);
+            c.ctx().waitTicks(5);
+            run(c, () -> Mod.setField(FEAT, "entranceForTest", true));
+            c.ctx().waitTicks(30);
+            c.check(!running(c), "it started after the run began");
+            c.check(sent(c) == 0, "sent " + c.commands());
+        } finally {
+            reset(c);
+        }
+    }
+
+    /** A real new run is a new world; the fake hub keeps it, so forget the one the cycler already handled. */
+    private static void newWorld(Session c) {
+        run(c, () -> Mod.setField(FEAT, "handledLevel", null));
+    }
+
+    private static void awaitStopLine(Session c, String part) {
+        c.waitUntil("the cycler said " + part, mc -> String.valueOf(Mod.field(FEAT, "lastSaid")).contains(part), 60);
+    }
+
+    /** mapcycler-block-movement: while it works automated movement is refused, and free again after. */
+    private static void blocks(Session c) {
+        if (!Mod.isCheat()) {
+            c.note("SKIP: cheat-only feature");
+            return;
+        }
+        try {
+            run(c, () -> Mod.setField(FEAT, "entranceForTest", true));
+            dungeon(c);
+            bounds(c, 0, Integer.MAX_VALUE);
+            cooldown(c, 120_000L);
+            c.check(!held(c), "held with the cycler off");
+            start(c);
+            c.check(held(c), "automated movement is not held while the cycler works");
+            c.check(!c.onClient(mc -> (Boolean) Mod.staticCall("autosecret.AutoSecretFeature", "start")), "Auto Secret started");
+            run(c, () -> Mod.staticCall("autoclear.AutoClearFeature", "start"));
+            c.check(!c.onClient(mc -> (Boolean) Mod.staticCall("autoclear.AutoClearFeature", "isBusy")), "Auto Clear started");
+            c.hx().chat(MORT);
+            c.waitUntil("the run start stopped it", mc -> !(Boolean) Mod.staticCall(FEAT, "isRunning"), 40);
+            c.check(!held(c), "still held after the run started");
+        } finally {
+            reset(c);
+        }
+    }
+
+    private static boolean held(Session c) {
+        return c.onClient(mc -> (Boolean) Mod.staticCall("macrostop.MacroStop", "movementHeld"));
     }
 }
