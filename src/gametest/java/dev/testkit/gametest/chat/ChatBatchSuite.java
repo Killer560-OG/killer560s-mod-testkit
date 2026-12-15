@@ -175,7 +175,7 @@ public class ChatBatchSuite implements FabricClientGameTest {
     // =================================================================================================================
 
     /** One wrapped chat row on screen: its plain text, its message's plain text, and a point inside the row. */
-    record Row(String line, String message, double x, double y, double xPastText) {
+    public record Row(String line, String message, double x, double y, double xPastText) {
     }
 
     /**
@@ -186,7 +186,7 @@ public class ChatBatchSuite implements FabricClientGameTest {
      * screen = chat units * scale. The chat must be scrolled to the bottom.
      */
     @SuppressWarnings("unchecked")
-    static List<Row> rows(Session c, String marker) {
+    public static List<Row> rows(Session c, String marker) {
         return c.onClient(mc -> {
             Object chat = chat(mc);
             List<GuiMessage.Line> trimmed = (List<GuiMessage.Line>) Mod.call(chat, "killer560smod$getTrimmedMessages");
@@ -232,7 +232,7 @@ public class ChatBatchSuite implements FabricClientGameTest {
         return out == null ? s : out;
     }
 
-    static void openChat(Session c) {
+    public static void openChat(Session c) {
         c.ctx().runOnClient(mc -> {
             Object chat = chat(mc);
             ((net.minecraft.client.gui.components.ChatComponent) chat).resetChatScroll();
@@ -241,7 +241,7 @@ public class ChatBatchSuite implements FabricClientGameTest {
         c.ctx().waitTicks(2);
     }
 
-    static boolean click(Session c, double x, double y, int button, int mods) {
+    public static boolean click(Session c, double x, double y, int button, int mods) {
         return c.onClient(mc -> {
             ChatScreen screen = (ChatScreen) McCompat.screen(mc);
             return screen.mouseClicked(new MouseButtonEvent(x, y, new MouseButtonInfo(dev.testkit.compat.McKeys.mouse(button), mods)), false);
