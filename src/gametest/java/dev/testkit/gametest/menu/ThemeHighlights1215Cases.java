@@ -197,6 +197,7 @@ final class ThemeHighlights1215Cases {
         Object menuCfg = Mod.cfg("gui.MenuConfig");
         String was = c.onClient(mc -> ((Enum<?>) Mod.call(menuCfg, "getTheme")).name());
         try {
+            int rgb = amber & 0xFFFFFF;
             int amberAccent = setTheme(c, "AMBER", 0xFF000000 | amber);
             int onAmber = c.onClient(mc -> (Integer) Mod.call(Mod.cfg(cfgClass), drawnGetter)) & 0xFFFFFF;
             int accent = setTheme(c, "OCEAN", 0xFF000000 | amber);
@@ -205,8 +206,8 @@ final class ThemeHighlights1215Cases {
             int picked = c.onClient(mc -> (Integer) Mod.call(Mod.cfg(cfgClass), drawnGetter)) & 0xFFFFFF;
             c.note(what + ": Amber " + Integer.toHexString(onAmber) + ", Ocean " + Integer.toHexString(onOcean) + ", picked "
                     + Integer.toHexString(picked));
-            c.check(onAmber == amberAccent && onAmber == amber, what + " on Amber is " + Integer.toHexString(onAmber));
-            c.check(onOcean == accent && onOcean != amber, what + " on Ocean is " + Integer.toHexString(onOcean)
+            c.check(onAmber == amberAccent && onAmber == rgb, what + " on Amber is " + Integer.toHexString(onAmber));
+            c.check(onOcean == accent && onOcean != rgb, what + " on Ocean is " + Integer.toHexString(onOcean)
                     + ", not the theme accent " + Integer.toHexString(accent));
             c.check(picked == 0x123456, what + ": a picked color did not stay on Ocean (" + Integer.toHexString(picked) + ")");
         } finally {
