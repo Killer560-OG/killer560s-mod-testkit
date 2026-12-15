@@ -22,8 +22,8 @@ import java.util.UUID;
  *   <li>1202-luck-mfpermob: Auto Magic Find uses the last value printed for that mob, not the last line of all.</li>
  *   <li>1202-luck-overall: the percentile is the binomial one, and a player ahead on every one of 30 drops reads far above
  *       the plain average of their percentiles.</li>
- *   <li>1202-luck-oldmobs: new mob kills go beside the old ones; Hide Old Mob Kills (default OFF) leaves the old out, the
- *       store keeps both, and the switch survives a reload.</li>
+ *   <li>1202-luck-oldmobs: new mob kills go beside the old ones and both always show; the Hide Old Mob Kills option is
+ *       gone (no member, row or hover) and a file saved with it on hides nothing.</li>
  * </ul>
  */
 final class HxLuck1202Cases {
@@ -323,47 +323,78 @@ final class HxLuck1202Cases {
     private static void oldMobs(Session c) {
         area(c, "§bHub");
         reset(c);
-        Object cfg = c.onClient(mc -> Mod.staticCall(CFG, "getInstance"));
-        c.check(!(Boolean) c.onClient(mc -> Mod.call(cfg, "isHideOldMobs")), "Hide Old Mob Kills is on by default");
         String act = "mob:Zealot";
-        try {
-            kill(c, "[Lv73] Zealot 13,000/13,000❤", act);
-            long now = attempts(c, act);
-            // 1,000 kills as a file from before the fix holds them: in the profile's own attempts map.
-            c.ctx().runOnClient(mc -> {
-                String profile = (String) Mod.staticCall("gui.profit.ProfitScope", "currentSkyblockProfile");
-                Object bucket = Mod.staticCall(LS, "bucket", profile);
-                @SuppressWarnings("unchecked")
-                Map<String, Long> old = (Map<String, Long>) Mod.field(bucket, "attempts");
-                old.merge(act, 1_000L, Long::sum);
-            });
-            kill(c, "[Lv73] Zealot 13,000/13,000❤", act);
-            c.check(attempts(c, act) == now + 1_001, "with the switch off the Zealot kills read " + attempts(c, act) + ", want " + (now + 1_001));
-            c.ctx().runOnClient(mc -> {
-                try {
-                    Mod.staticCall(LS, "drain");
-                } catch (RuntimeException e) {
-                    throw new AssertionError(e);
+        kill(c, "[Lv73] Zealot 13,000/13,000❤", act);
+        long now = attempts(c, act);
+        // 1,000 kills as an old file holds them: in the profile's own attempts map.
+        c.ctx().runOnClient(mc -> {
+            String profile = (String) Mod.staticCall("gui.profit.ProfitScope", "currentSkyblockProfile");
+            Object bucket = Mod.staticCall(LS, "bucket", profile);
+            @SuppressWarnings("unchecked")
+            Map<String, Long> old = (Map<String, Long>) Mod.field(bucket, "attempts");
+            old.merge(act, 1_000L, Long::sum);
+        });
+        kill(c, "[Lv73] Zealot 13,000/13,000❤", act);
+        c.check(attempts(c, act) == now + 1_001, "the Zealot kills read " + attempts(c, act) + ", want " + (now + 1_001));
+
+        // The Hide Old Mob Kills option is gone: no member, no row, no hover, and a saved "on" hides nothing.
+        String members = c.onClient(mc -> {
+            StringBuilder sb = new StringBuilder();
+            for (java.lang.reflect.Method m : Mod.staticCall(CFG, "getInstance").getClass().getDeclaredMethods()) {
+                if (m.getName().contains("HideOld")) {
+                    sb.append(m.getName()).append(' ');
                 }
+            }
+            for (java.lang.reflect.Field f : Mod.staticCall(CFG, "getInstance").getClass().getDeclaredFields()) {
+                if (f.getName().contains("hideOld")) {
+                    sb.append(f.getName()).append(' ');
+                }
+            }
+            return sb.toString();
+        });
+        c.check(members.isEmpty(), "LuckConfig still has " + members);
+        String tip = c.onClient(mc -> (String) Mod.staticCall("gui.SettingTooltips", "describe", "How Lucky Are You", "Hide Old Mob Kills"));
+        c.check(tip == null || tip.isBlank(), "Hide Old Mob Kills still has a tooltip: " + tip);
+        String labels = c.onClient(mc -> {
+            StringBuilder sb = new StringBuilder();
+            Object tab;
+            try {
+                tab = Mod.cls("gui.tab.LuckTab").getDeclaredConstructor().newInstance();
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+            for (Object w : (List<?>) Mod.call(tab, "searchScanWidgets")) {
+                sb.append(((net.minecraft.client.gui.components.AbstractWidget) w).getMessage().getString()).append(" | ");
+            }
+            return sb.toString();
+        });
+        c.note("How Lucky Are You rows: " + labels);
+        c.check(labels.contains("Drop Chat Line"), "the tab scan found no Drop Chat Line row: " + labels);
+        c.check(!labels.toLowerCase(java.util.Locale.ROOT).contains("old mob"), "the tab still has the row: " + labels);
+
+        java.nio.file.Path file = c.onClient(mc -> (java.nio.file.Path) Mod.field(CFG, "CONFIG_PATH"));
+        String saved = c.onClient(mc -> {
+            try {
+                Mod.staticCall(LS, "drain");
                 Mod.staticCall(LS, "load");
-                Mod.call(cfg, "setHideOldMobs", true);
-                Mod.call(cfg, "save");
+                Mod.call(Mod.staticCall(CFG, "getInstance"), "save");
+                String json = java.nio.file.Files.readString(file);
+                java.nio.file.Files.writeString(file, json.replaceFirst("\\{", "{\"hideOldMobs\": true,"));
                 Mod.staticCall(CFG, "load");
-            });
-            c.check((Boolean) c.onClient(mc -> Mod.call(Mod.staticCall(CFG, "getInstance"), "isHideOldMobs")), "the switch did not survive a reload");
-            c.note("hidden: " + attempts(c, act) + " kills, of " + (now + 1_001));
-            c.check(attempts(c, act) == now + 1, "with the switch on the Zealot kills read " + attempts(c, act) + ", want the new " + (now + 1));
-            c.check(num(c, act + "|Enchanted Ender Pearl", "attempts") == now + 1, "the Zealot row still holds the old kills");
-            String tip = c.onClient(mc -> (String) Mod.staticCall("gui.SettingTooltips", "describe", "How Lucky Are You", "Hide Old Mob Kills"));
-            c.check(tip != null && !tip.isBlank(), "no tooltip for Hide Old Mob Kills");
-        } finally {
-            c.ctx().runOnClient(mc -> {
-                Object o = Mod.staticCall(CFG, "getInstance");
-                Mod.call(o, "setHideOldMobs", false);
-                Mod.call(o, "save");
-            });
-        }
-        c.check(attempts(c, act) > 1_000, "the old kills are gone from the store");
+                String with = java.nio.file.Files.readString(file);
+                Mod.call(Mod.staticCall(CFG, "getInstance"), "save");
+                return with + "\n----\n" + java.nio.file.Files.readString(file);
+            } catch (java.io.IOException e) {
+                throw new AssertionError(e);
+            }
+        });
+        String[] parts = saved.split("\n----\n");
+        c.check(parts[0].contains("hideOldMobs"), "the old saved value was not written for the test");
+        c.check(!parts[1].contains("hideOldMobs"), "a save still writes hideOldMobs");
+        c.check(attempts(c, act) == now + 1_001, "after loading a file with the old switch on the Zealot kills read "
+                + attempts(c, act) + ", want " + (now + 1_001));
+        c.check(num(c, act + "|Enchanted Ender Pearl", "attempts") == now + 1_001, "the Zealot row reads "
+                + num(c, act + "|Enchanted Ender Pearl", "attempts") + " kills, want " + (now + 1_001));
     }
 
     // ---- 1203-luck-score-odds / seen-chests / seen-merge (howlucky-1203) ------------------------------------------------
