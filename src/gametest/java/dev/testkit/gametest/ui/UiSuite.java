@@ -1135,6 +1135,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "529-ui-sidebar-scroll-spy", Menufix2Cases::sidebarScrollSpy);
                     // ---- a feature that can be off has a real switch; Chat History's switch (mod realswitch-1102) ----
                     UiCase.run(ctx, "530-ui-menu-real-switch", RealSwitchCases::everyRealSwitch);
+                    UiCase.run(ctx, "1215-ui-tab-name-header", TabNameHeaderCases::noNameHeader);
                     UiCase.run(ctx, "539-ui-chat-history-switch", RealSwitchCases::chatHistory);
                     UiCase.run(ctx, "540-ui-cape-switch", RealSwitchCases::capeSwitch);
                     UiCase.run(ctx, "1209-ui-off-banner", OffBannerCases::offBanner);
