@@ -255,7 +255,10 @@ final class MenuLayoutCases {
                     "the crosshair editor is not the " + CROSSHAIR_HOME + " > Custom Crosshair card: " + crosshair);
             int general = top.indexOf(CROSSHAIR_HOME);
             c.check(general >= 0, "no " + CROSSHAIR_HOME + " category");
-            List<Row> rows = section(c, d, general, "Custom Crosshair");
+            List<Row> rows;
+            try (AutoCloseable on = allRows(c)) {
+                rows = section(c, d, general, "Custom Crosshair");
+            }
             List<String> labels = new ArrayList<>();
             for (Row r : rows) {
                 if ("Custom Crosshair".equals(r.owner())) {
@@ -1008,13 +1011,30 @@ final class MenuLayoutCases {
         return null;
     }
 
+    /** {@link DefaultsOff1104Cases#allOn} plus the menu search's scan flag, so a row hidden while its switch or choice
+     *  is off (hide-dependents-1214) is built too. */
+    private static AutoCloseable allRows(UiCase c) throws Exception {
+        AutoCloseable on = DefaultsOff1104Cases.allOn(c);
+        c.onClient(mc -> {
+            R.setStatic(Mod.cls("gui.tab.BaseTab"), "searchScan", true);
+            return null;
+        });
+        return () -> {
+            c.onClient(mc -> {
+                R.setStatic(Mod.cls("gui.tab.BaseTab"), "searchScan", false);
+                return null;
+            });
+            on.close();
+        };
+    }
+
     /** owner sub-tab -> label key -> tooltip, every section of every category opened in turn (default layout). */
     private static Map<String, Map<String, String>> collect(UiCase c, ModScreenDriver d, List<ModScreenDriver.Node> tree,
                                                             Deny deny) {
         Map<String, Map<String, String>> out = new TreeMap<>();
         // The switches that start OFF since defoff-1104 are put ON for the walk: their rows hide while off, and the
         // fixtures were recorded with them on.
-        try (AutoCloseable on = DefaultsOff1104Cases.allOn(c)) {
+        try (AutoCloseable on = allRows(c)) {
             walk(c, d, tree, deny, out, null);
         } catch (Exception e) {
             throw new AssertionError(e);
@@ -1093,7 +1113,7 @@ final class MenuLayoutCases {
                     bad.put(r.owner() + " / " + r.key(), why);
                 }
             };
-            try (AutoCloseable on = DefaultsOff1104Cases.allOn(c)) {
+            try (AutoCloseable on = allRows(c)) {
                 walk(c, d, tree, deny, new TreeMap<>(), check);
                 // The menu search's own scan builds every row of every tab, also the ones a switch hides while it is off.
                 List<ModScreenDriver.Node> flat = new ArrayList<>();

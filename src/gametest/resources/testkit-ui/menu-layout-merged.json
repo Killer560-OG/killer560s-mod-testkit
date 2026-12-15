@@ -126,6 +126,9 @@
     "gui.tab.QolVisualsTab": "HUD > QoL Visuals"
   },
   "tooltips": [
+    {"owner": "Auto Fairy Souls", "key": "auto mode", "text": "How it travels: Walk Only, Walk With Pearls, Etherwarp where it saves walking, or Fast Etherwarp the whole way (needs an etherwarp item in the hotbar).", "why": "hide-dependents-1214: the walk now builds the rows Auto Fairy Souls hides while off, so it reads their current hover"},
+    {"owner": "Auto Fairy Souls", "key": "sprint", "text": "Sprints where the path is clear; it still slows for corners and the soul at any speed.", "why": "hide-dependents-1214: the walk now builds the rows Auto Fairy Souls hides while off, so it reads their current hover"},
+    {"owner": "Auto Fairy Souls", "key": "start/stop key", "text": "Starts or stops Auto Fairy Souls (it has no button).", "why": "hide-dependents-1214: the walk now builds the rows Auto Fairy Souls hides while off, so it reads their current hover"},
     {"owner": "(unscoped)", "key": "chat keybinds", "text": "Keys or mouse buttons that send a command or chat message you set.", "why": "splitcmds-1213: the typed commands are their own card"},
     {"owner": "Chat Keybinds", "key": "chat keybinds", "text": "Turns your key binds on or off.", "why": "splitcmds-1213: the typed commands have their own switch"},
     {
@@ -355,11 +358,6 @@
       "owner": "Auto Fairy Souls",
       "key": "start auto fairy souls",
       "gone": "fairy-choc (killer560 2026-10-11): \"remove the start auto fairy souls button from the menu\""
-    },
-    {
-      "owner": "Auto Fairy Souls",
-      "key": "start/stop key",
-      "gone": "e0807f88 (killer560 2026-10-17): Start/Stop Key shows only while Auto Fairy Souls is on (was: fairy-choc (killer560 2026-10-11): the Start button is gone, the key and command start it)"
     },
     {
       "owner": "Auto Fairy Souls",
@@ -718,18 +716,8 @@
     },
     {
       "owner": "Auto Fairy Souls",
-      "key": "auto mode",
-      "gone": "e0807f88 (killer560 2026-10-17): Auto Mode shows only while Auto Fairy Souls is on"
-    },
-    {
-      "owner": "Auto Fairy Souls",
       "key": "auto walk path",
       "gone": "e0807f88 (killer560 2026-10-17): one switch; Auto Walk shows only while Auto Fairy Souls is on"
-    },
-    {
-      "owner": "Auto Fairy Souls",
-      "key": "sprint",
-      "gone": "e0807f88 (killer560 2026-10-17): Sprint shows only while Auto Fairy Souls is on"
     },
     {
       "owner": "Auto GFS",
