@@ -539,14 +539,14 @@ final class HxScoreboardCases {
             c.check(closed.stream().anyMatch(l -> l.equals("▶ Advanced")), "no closed Advanced row: " + closed);
             c.check(closed.stream().noneMatch(l -> l.startsWith("Padding") || l.startsWith("Border")),
                     "box settings show with Advanced closed: " + closed);
-            c.check(closed.stream().anyMatch(l -> l.startsWith("Reset Position")), "no Reset Position: " + closed);
+            c.check(closed.stream().noneMatch(l -> l.startsWith("Reset Position")), "Reset Position is back: " + closed);
             // The editor's redesign (mod 354680fea1): every setting a row under Appearance, Background Image and
             // Visibility headers; the box (Background, Blur, Corners, Border) stays under Advanced.
             List<String> want = List.of("Board", "Settings", "Appearance", "Theme:", "Text Align:", "Numbers:",
                     "Number Style:", "Date Format:", "24h SkyBlock Time:", "Line Spacing:", "Text Shadow:",
                     "Background Image", "Image Background:", "Image Opacity:", "Reload Image", "Open Image Folder",
                     "Visibility", "Hide With Tab List:", "Hide With Chat Open:", "Hide In Menus:", "Outside Skyblock:",
-                    "Clickable Lines:", "Reset Position", "▶ Advanced", "Done");
+                    "Clickable Lines:", "▶ Advanced", "Done");
             boolean inOrder = closed.size() == want.size();
             for (int i = 0; inOrder && i < want.size(); i++) {
                 inOrder = closed.get(i).startsWith(want.get(i));

@@ -701,7 +701,12 @@ final class BazaarFlipCustomCases {
                 c.check(labels.stream().noneMatch(l -> l.contains(gone)), "the tab still shows \"" + gone + "\": " + labels);
             }
             if (Mod.has("bazaarflip.BazaarStackSizes")) {
-                c.check(labels.stream().anyMatch(l -> l.startsWith("Min Profit Per Cycle")), "no Min Profit Per Cycle: " + labels);
+                List<String> advisor = labels(c.onClient(mc -> build("gui.tab.BazaarAdvisorTab")));
+                c.check(advisor.stream().anyMatch(l -> l.startsWith("Min Profit Per Cycle"))
+                        && advisor.stream().anyMatch(l -> l.startsWith("Reserve:"))
+                        && advisor.stream().anyMatch(l -> l.startsWith("NPC Sales Today")), "Bazaar Advisor rows: " + advisor);
+                c.check(labels.stream().noneMatch(l -> l.startsWith("Min Profit Per Cycle") || l.startsWith("Reserve:")),
+                        "the Flipper still has a moved row: " + labels);
             }
             c.check(labels.stream().anyMatch(l -> l.startsWith("Target Purse")), "no Target Purse label: " + labels);
             EditBox box = (EditBox) widgets.stream().filter(x -> x instanceof EditBox).findFirst().orElse(null);
@@ -756,8 +761,13 @@ final class BazaarFlipCustomCases {
 
     @SuppressWarnings("unchecked")
     static List<AbstractWidget> build() {
+        return build("gui.tab.BazaarFlipTab");
+    }
+
+    @SuppressWarnings("unchecked")
+    static List<AbstractWidget> build(String cls) {
         try {
-            Object tab = Mod.cls("gui.tab.BazaarFlipTab").getDeclaredConstructor().newInstance();
+            Object tab = Mod.cls(cls).getDeclaredConstructor().newInstance();
             Runnable none = () -> {
             };
             return (List<AbstractWidget>) Mod.call(tab, "buildWidgets", 0, 0, 320, none);
