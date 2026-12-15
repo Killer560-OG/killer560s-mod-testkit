@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-15T12:49:44",
+ "generatedAt": "2026-12-15T13:01:02",
  "modSource": "batch",
- "modGitSha": "2b2017ac44dfda29ce878821348c263cf00e6b63",
+ "modGitSha": "15ef40d76eaabd706f3a62271cbb965afcb449b6",
  "modSourceDirty": false,
  "count": 1086,
  "byKind": {
@@ -3883,7 +3883,7 @@
    "field": "UNSAFE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/dungeonextras/AutoDialogueFeature.java",
-   "line": 44,
+   "line": 43,
    "regex": "\\b(buy|buying|purchase|pay|paying|sell|selling|trade|trading|spend|cost|costs|price|fee|faction|coins?|bits|gems|motes|copper|confirm|donate|sacrifice|salvage|delete|reset|destroy)\\b|\\b\\d+(?:\\.\\d+)?[kmb]\\b|\\b\\d{1,3}(?:,\\d{3})+\\b",
    "flags": null,
    "kind": "field",
@@ -3895,7 +3895,7 @@
    "field": "TRAILING_LAYOUT",
    "index": null,
    "file": "src/main/java/com/killer560/hub/dungeonextras/AutoDialogueFeature.java",
-   "line": 48,
+   "line": 47,
    "regex": "[^\\p{L}\\p{N}:?]+$",
    "flags": null,
    "kind": "field",
