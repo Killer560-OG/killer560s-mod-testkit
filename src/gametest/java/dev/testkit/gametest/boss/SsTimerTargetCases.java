@@ -20,8 +20,7 @@ import java.util.Locale;
  *
  * <p>Judged from the SERVER's record (hx/boss/HxSimonSays, Hypixel's reveal pacing): the device completes, every press is
  * correct, the number of presses is the device's, and the start-press to completion time lands on the mod's aim. The
- * mod aims SERVER_TIMER_COMPENSATION_MS (330 ms) under the Target, because Hypixel's own device timer reads that much
- * longer than the client's clock; on this local server the two clocks agree, so the aim here is Target - 330.
+ * mod aims its last click the learned click-to-completion-line lag (seed 100 ms here) under the Target.
  * The test presses start itself (the mod anchors the Target on any start press) and then turns Auto Solve on, as 1018.
  */
 final class SsTimerTargetCases {
@@ -29,7 +28,7 @@ final class SsTimerTargetCases {
     private static final String SS_CFG = SimonSaysCases.CONFIG;
     private static final String F = SimonSaysCases.FEATURE;
     private static final String LAYOUTS = SimonSaysCases.LAYOUTS;
-    private static final int COMPENSATION_MS = 330;
+    private static final int COMPENSATION_MS = 75;
     private static final int TOLERANCE_MS = 300;
 
     private SsTimerTargetCases() {
@@ -55,6 +54,76 @@ final class SsTimerTargetCases {
         s.test("1210-ss-target-saved-old", SsTimerTargetCases::savedOld);
         // Fixed Delay 100 ms + Delay Randomization 400 ms: the gaps between a round's presses vary inside that band.
         s.test("1210-ss-fixed-random", c -> play(c, 4, 0, 75, false, 10_000, true, false, true));
+        // sstime-1213: the Target is the SS time from S1's start (the Goldor line, skip clicks included) to the
+        // completion line, both timed on the client's clock, within 100 ms.
+        s.test("1213-ss-time-from-s1", SsTimerTargetCases::fromS1);
+    }
+
+    private static void fromS1(Session c) throws Exception {
+        String goldor = "[BOSS] Goldor: Who dares trespass into my domain?";
+        int target = 10_000;
+        long[] at = new long[2];
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.Game listener = (message, overlay) -> {
+            String text = message.getString();
+            if (text.contains(goldor)) {
+                at[0] = System.currentTimeMillis();
+            } else if (text.contains(" completed a device! (") && at[1] == 0) {
+                at[1] = System.currentTimeMillis();
+            }
+        };
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register(listener);
+        boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
+        HxKit.Settings on = new HxKit.Settings(c)
+                .custom(() -> Mod.staticCall("util.SkyblockGate", "setEnabled", false),
+                        () -> Mod.staticCall("util.SkyblockGate", "setEnabled", gateWas))
+                .with(SS_CFG, "SolverEnabled", true).with(SS_CFG, "AutoRestartEnabled", false)
+                .with(SS_CFG, "AutoStartEnabled", true).with(SS_CFG, "AutoStartClicks", 3)
+                .with(SS_CFG, "AutoStartClickDelayTicks", 3).with(SS_CFG, "TriggerBotEnabled", false)
+                .with(SS_CFG, "AutoSolveRotate", false).with(SS_CFG, "AutoSimonSaysEnabled", true)
+                .with(SS_CFG, "AutoSolveEnabled", true).with(SS_CFG, "AutoSolveFixedDelayMode", false)
+                .with(SS_CFG, "AutoSolveStim", false).with(SS_CFG, "AutoSolveMomentum", 0)
+                .with(SS_CFG, "ClickTimerTargetMs", target).with(SS_CFG, "ClickTimerVarianceMs", 0);
+        try (on) {
+            c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
+            c.waitUntil("DungeonState F7", mc -> "F7".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
+            c.onClient(mc -> {
+                Mod.set(SS_CFG, "setEnabled", false);
+                Mod.staticCall(LAYOUTS, "resetSeen");
+                return null;
+            });
+            c.hx().call("boss.ss.build", "rounds", 4, "line", true, "seed", 76);
+            c.ctx().waitTicks(10);
+            SimonSaysCases.tpToDevice(c);
+            c.ctx().waitTicks(5);
+            c.onClient(mc -> {
+                Mod.set(SS_CFG, "setEnabled", true);
+                return null;
+            });
+            c.waitUntil("Simon Says at the device", mc -> (Boolean) Mod.field(F, "wasActive"), 200);
+            c.ctx().waitTicks(5);
+            at[0] = 0;
+            at[1] = 0;
+            c.server().command("tellraw @a \"" + goldor + "\"");
+            c.waitUntil("the device completed with Auto Start and Auto Solve", mc -> at[1] != 0, 1200);
+            c.ctx().waitTicks(30);
+            long actual = at[1] - at[0];
+            String record = "Goldor line to completion line " + actual + " ms at Timer Target " + target + " ms (off by "
+                    + (actual - target) + "), start presses " + c.events("ss.start").size();
+            c.note(record);
+            System.out.println("[1213-ss-time] " + record);
+            c.check(at[0] != 0, "the Goldor line never arrived");
+            c.check(c.events("ss.broke").isEmpty(), "the device broke: " + c.events("ss.broke"));
+            c.check(Math.abs(actual - target) <= 100, "SS time " + actual + " ms, Timer Target " + target);
+        } finally {
+            c.onClient(mc -> {
+                Mod.set(SS_CFG, "setEnabled", false);
+                Mod.staticCall(LAYOUTS, "resetSeen");
+                return null;
+            });
+            c.hx().call("boss.ss.clear");
+            c.hx().sidebarClear();
+            c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", 0f, "pitch", 0f);
+        }
     }
 
     private static void savedOld(Session c) throws Exception {
