@@ -159,21 +159,38 @@ final class SimDevPractice1118 {
         return (Integer) ModUnderTest.staticCall("com.killer560.hub.i4sensors.I4SensorsFeature", "solvedPopups", new Class<?>[]{}, new Object[]{});
     }
 
-    /** His popup settings (Bers Only, sim class Berserk) and the Solver on, for this case. */
+    /** His 12-15 settings: popup on, Bers Only off, not Berserk, P3 Status with its Device Done title, the Solver on. */
     private static void i4Settings(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> {
             try {
                 Class<?> cfg = Class.forName("com.killer560.hub.i4sensors.I4SensorsConfig");
                 Object c = cfg.getMethod("getInstance").invoke(null);
-                for (String s : new String[]{"setSolverEnabled", "setSolvedPopup", "setSolvedPopupBersOnly"}) {
+                for (String s : new String[]{"setSolverEnabled", "setSolvedPopup"}) {
                     cfg.getMethod(s, boolean.class).invoke(c, true);
                 }
+                cfg.getMethod("setSolvedPopupBersOnly", boolean.class).invoke(c, false);
+                p3Status(true);
                 Class<?> cls = Class.forName("com.killer560.hub.dungeonclass.DungeonClass");
                 Class.forName("com.killer560.hub.roomsim.SimClasses").getMethod("pick", cls)
-                        .invoke(null, Enum.valueOf((Class) cls, "BERSERKER"));
+                        .invoke(null, Enum.valueOf((Class) cls, "HEALER"));
             } catch (ReflectiveOperationException e) {
                 throw new AssertionError(e);
             }
+        });
+    }
+
+    private static void p3Status(boolean on) throws ReflectiveOperationException {
+        Class<?> cfg = Class.forName("com.killer560.hub.p3status.P3StatusConfig");
+        Object c = cfg.getMethod("getInstance").invoke(null);
+        cfg.getMethod("setEnabled", boolean.class).invoke(c, on);
+        cfg.getMethod("setDeviceDoneTitle", boolean.class).invoke(c, on);
+    }
+
+    /** The title on the HUD, formatting stripped. */
+    private static String hudTitle(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            Object t = dev.testkit.gametest.mod.Mod.field(dev.testkit.compat.McCompat.hud(mc), "title");
+            return t == null ? "" : net.minecraft.ChatFormatting.stripFormatting(((net.minecraft.network.chat.Component) t).getString());
         });
     }
 
@@ -528,6 +545,10 @@ final class SimDevPractice1118 {
         expect(f, "i4 finished", flag("finished"), true);
         expect(f, "i4: Hypixel's device line is said", waitChat(ctx, mark, "completed a device! (", 40), true);
         expect(f, "i4: the I4 Solved popup shows once", popups() - popupsBefore, 1);
+        ctx.waitTicks(3); // the sim's own title for the line (empty title, subtitle) has arrived by now
+        expect(f, "i4: P3 Status raised its Device Done title for the same line", String.valueOf(ModUnderTest.staticCall(
+                "com.killer560.hub.p3status.P3StatusFeature", "testLastBigTitle", new Class<?>[]{}, new Object[]{})), "Device Done");
+        expect(f, "i4: the HUD still shows I4 Solved after the server's title and Device Done", hudTitle(ctx), "I4 Solved");
         expect(f, "i4: a completed device leaves no hit marks", solverSize(ctx, false), 0);
         expect(f, "i4: 9/9 targets on the device", String.valueOf(call(DEVICES, "describe")).contains("target=9/9"), true);
         expect(f, "i4: 10 arrows, 9 hit, 1 miss", num("shots") + "/" + num("arrowHits") + "/" + num("lastMisses"), "10/9/1");
@@ -575,6 +596,7 @@ final class SimDevPractice1118 {
                 Object c = cfg.getMethod("getInstance").invoke(null);
                 cfg.getMethod("setSolvedPopup", boolean.class).invoke(c, false);
                 cfg.getMethod("setSolvedPopupBersOnly", boolean.class).invoke(c, false);
+                p3Status(false);
                 Class<?> cls = Class.forName("com.killer560.hub.dungeonclass.DungeonClass");
                 Class.forName("com.killer560.hub.roomsim.SimClasses").getMethod("pick", cls)
                         .invoke(null, Enum.valueOf((Class) cls, "MAGE"));
