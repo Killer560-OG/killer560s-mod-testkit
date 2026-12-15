@@ -58,6 +58,7 @@
 			"dev.testkit.gametest.BreakerGuard1018Tests",
 			"dev.testkit.gametest.DbCharges1129Tests",
 			"dev.testkit.gametest.LeftClickSecrets1105Tests",
+			"dev.testkit.gametest.SecretTypes1213Tests",
 			"dev.testkit.gametest.AuraSweepTests",
 			"dev.testkit.gametest.InventoryAutomationTests",
 			"dev.testkit.gametest.FullBlockTests",
