@@ -220,8 +220,7 @@ final class HxSameTick1105Cases {
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
         String ipWas = c.onClient(mc -> mc.getCurrentServer().ip);
         SameTick st = null;
-        try (Settings set = new Settings(c).with(CU_CFG, "AutoUltEnabled", true).with(CU_CFG, "WishOnClear", true)
-                .field(CU_CFG, "ultClassOverride", "HEALER")) {
+        try (Settings set = new Settings(c).with(CU_CFG, "AutoUltEnabled", true).with(CU_CFG, "WishOnClear", true)) {
             c.onClient(mc -> {
                 Mod.staticCall("util.SkyblockGate", "setEnabled", false);
                 mc.getCurrentServer().ip = "mc.hypixel.net";
@@ -234,6 +233,7 @@ final class HxSameTick1105Cases {
                 return null;
             });
             dungeon(c);
+            HxKit.selfClass(c, "Healer");
             if (act == SameTick.Act.ATTACK) {
                 zombie(c);
             }
