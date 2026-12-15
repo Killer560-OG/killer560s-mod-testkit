@@ -102,7 +102,9 @@ final class BrMiniMap1202Cases {
 
     /** mapmini-1214: the switch and color sit on the Dungeon Map card (helper off), not on the Blood Rush Helper's. */
     static void tab(LogicCase c) throws Exception {
-        try (AutoCloseable h = Mod.with(CFG, "Enabled", false)) {
+        // The map card hides its rows while off, and the color while its switch is off.
+        try (AutoCloseable h = Mod.with(CFG, "Enabled", false); AutoCloseable m = Mod.with("livemap.LiveMapConfig", "Enabled", true);
+                AutoCloseable mm = Mod.with(CFG, "MiniMap", true)) {
             String map = labels("com.killer560.hub.gui.tab.LiveMapTab");
             c.check("Dungeon Map has the switch and color", map.contains("Dungeon Map Mini Boss") && map.contains("Mini Boss Map Color"), map);
         }

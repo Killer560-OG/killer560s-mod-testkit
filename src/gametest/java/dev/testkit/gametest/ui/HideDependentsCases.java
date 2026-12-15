@@ -24,7 +24,7 @@ final class HideDependentsCases {
     private static final String[] TABLE = {
         "AutoAcceptInvitesTab||Auto Accept Invites|*",
         "AutoChocolateFactoryTab||Buy Best Upgrade|Upgrade Delay",
-        "AutoLividTab||Walk To Mid|Set Mid Here",
+        "AutoLividTab||Armor Swap|Loadout",
         "BeaconTunerTab||Auto Tune|Click Delay",
         "BeeheemothHighlightTab||Highlight;ESP (Through Walls)|Color",
         "BlessingsTab||Blessings HUD|*",
@@ -91,6 +91,115 @@ final class HideDependentsCases {
         "WitherDragonsTab||Dragon Title|Title For;Title Sound",
         "WitherDragonsTab||Dragon Priority|First Dragon Only;Solo Priority",
         "ZoomTab||Scroll While Zoomed|Scroll Step",
+        // The 12-15 walk of every tab.
+        "AutoArrowAlignTab||Trigger Bot|Trigger Bot Only During P3;Trigger Bot Delay;Trigger Bot Clicks Per Tick;Disable Trigger Bot While Crouching",
+        "AutoArrowAlignTab||Aura|Aura Only During P3;Disable Aura While Crouching;Aura Clicks Per Tick;Turn And Click Same Tick;Aura Cooldown;Aura Range",
+        "AutoClearTab||Hide When Low|Hide Below;Wait Until",
+        "AutoExperimentsTab||Auto-Solve Superpairs|Superpairs Pairs",
+        "AutoLividTab||Armor Swap|Loadout",
+        "AutoLividTab||Auto Aim|Aim At Head;Smoothing",
+        "AutoSellTab||Quick Drop|Quick Drop Delay",
+        "BazaarOrderHelperTab||Highlight Outbid|Outbid Color",
+        "BazaarOrderHelperTab||Highlight Filled|Filled Color",
+        "BazaarOrderHelperTab||Highlight Expired|Expired Color",
+        "BeamsSolverTab||Solver Highlight|Solver Highlight Line Width",
+        "BlazeSolverTab||Solver Highlight|Solver Highlight Line Width",
+        "BoulderSolverTab||Solver Highlight|Solver Highlight Line Width",
+        "IceFillSolverTab||Solver Highlight|Solver Highlight Line Width",
+        "IcePathSolverTab||Solver Highlight|Solver Highlight Line Width",
+        "IcePathSolverTab||Show Silverfish Hitbox|Silverfish Hitbox Style",
+        "LividSolverTab||Solver Highlight|Solver Highlight Line Width",
+        "P4PlatformHighlightTab||Solver Highlight|Solver Highlight Line Width",
+        "QuizSolverTab||Solver Highlight|Solver Highlight Line Width",
+        "TeleportMazeSolverTab||Solver Highlight|Solver Highlight Line Width",
+        "TicTacToeSolverTab||Solver Highlight|Solver Highlight Line Width",
+        "WaterSolverTab||Solver Highlight|Solver Highlight Line Width",
+        "WeirdosSolverTab||Solver Highlight|Solver Highlight Line Width",
+        "BlessingsTab||Power|Power Color",
+        "BlessingsTab||Time|Time Color",
+        "BlessingsTab||Wisdom|Wisdom Color",
+        "BlessingsTab||Stone|Stone Color",
+        "BlessingsTab||Life|Life Color",
+        "BlinkTab||Show HUD|HUD Style",
+        "BloodCampTab||Spawn Line|Spawn Line Width",
+        "BloodCampTab||Kill Sound|Kill Sound Type;Sound Volume",
+        "ChocolateFactoryTab||Upgrade Warning|Warning Sound;Warn Every",
+        "ChocolateFactoryTab||Barn Full Warning|Barn Spaces Left;Barn Warning Only In Hunt",
+        "ChocolateFactoryTab||Stray Timer|Stray Timer Ding;Keep Menu Open For Timer",
+        "CollectionTrackerTab||Only Recent|Recent Window",
+        "CrosshairTab||Outline|Outline Thickness;Outline Color",
+        "CustomCommandsTab||Reparty|Invite Delay",
+        "CustomCommandsTab||Auto Rejoin|Rejoin Window",
+        "CustomCommandsTab||Rejoin After Kick|Reinv Delay",
+        "DoorKeysTab||Show Tracer|Tracer Thickness",
+        "DungeonQueueTab|Party Finder Overlay|Highlight|Joinable Color;Blocked Color",
+        "DungeonQueueTab|Party Finder Overlay|Member Count|Count Color",
+        "EtherwarpOverlayTab||Show When Failed|Failed Color",
+        "InteractiveMapTab||Interactive Map|*",
+        "ItemAlertsTab||Bottle Full Alert|Bottle Sound;Bottle Display",
+        "ItemAlertsTab||Runebook Rarity Alert|Runebook Sound;Runebook Display",
+        "LeapMenuTab||\"Leaping To\" Message|Leaping To Message",
+        "LegitGfsTab||Legit GFS|*",
+        "LiveMapTab||Dungeon Map Mini Boss|Mini Boss Map Color",
+        "LiveMapTab|Funny Map|Show Mimic Room|Mimic Room Color",
+        "LiveMapTab||Extra Info Overlay|Extra Info Scale",
+        "MenuThemeTab||Theme Music|Music;Play Preview;Music Volume",
+        "MenuThemeTab||Themed Main Menu|Main Menu Style;Main Menu Scene",
+        "MobEspTab||Wither Boss Highlight|Wither Style",
+        "ModTagTab||Show Me As A Mod User|Show As",
+        "RagAxeTab||M7 Wither King Line|M7 Wither King Line Lead",
+        "RagAxeTab||M7 Dragon Spawns|M7 Dragon Spawns Lead",
+        "RagAxeTab||M7 Necron Drop-down|M7 Necron Drop-down Lead",
+        "RagAxeTab||M7 Storm (P2)|M7 Storm (P2) Lead",
+        "RagAxeTab||F5/M5 Livid|F5/M5 Livid Lead",
+        "RelicHelpersTab||Relic Spawn Timer|Relic Spawn Ticks",
+        "RelicHelpersTab||Relic Triggerbot|Pick Up Relics;Place Relics;Swap To Relic",
+        "RelicHelpersTab||Relic Look|Look At Relic;Look At Cauldron;Look Range",
+        "RngMeterTab||RNG Meter Overlay Enabled|*",
+        "ScoreCalculatorTab||Mimic Killed Msg|Mimic Killed Msg Message",
+        "ScoreCalculatorTab||Prince Killed Msg|Prince Killed Msg Message",
+        "ScoreCalculatorTab||Bat Killed Msg|Bat Killed Msg Message",
+        "ScoreCalculatorTab||270 Title|270 Title Text",
+        "ScoreCalculatorTab||270 Party Message|Send 270 Now",
+        "ScoreCalculatorTab||300 Title|300 Title Text",
+        "ScoreCalculatorTab||300 Party Message|Send 300 Now",
+        "ScoreWarningTab||Crypt Reminder|Remind At;Tell Party",
+        "SpotifyTab||Send Lyrics To Chat|Chat Destination;Lyrics Mode;Chat Censor",
+        "SpotifyTab||My Lyrics In F5;Highlight Word In F5;Song In F5;My Name in F5|F5 Colors",
+        "SplitTimersTab||P5 Dragon Lines;P5 Relic Lines|P5 Lines Position",
+        "TerracottaTimerTab||Terracotta Timer|*",
+        "ThornTab||Thorn Highlight|Thorn Color",
+        "ThornTab||Spirit Bear Highlight|Spirit Bear Color",
+        "ThornTab||Spirit Mob Highlight|Spirit Mob Color",
+        "ThornTab||Spirit Bow Highlight|Spirit Bow Color",
+        "ThornTab||Thorn Highlight;Spirit Bear Highlight;Spirit Mob Highlight;Spirit Bow Highlight|Thorn ESP Style;Thorn ESP Line Width",
+        "ThornTab||Thorn Triggerbot|Only When Aimed At Thorn",
+        "AhAdvisorTab||AH Advisor|*",
+        "BazaarAdvisorTab||Bazaar Advisor|*",
+        "AutoKickTab||F1|Floor 1",
+        "AutoKickTab||F2|Floor 2",
+        "AutoKickTab||F3|Floor 3",
+        "AutoKickTab||F4|Floor 4",
+        "AutoKickTab||F5|Floor 5",
+        "AutoKickTab||F6|Floor 6",
+        "AutoKickTab||F7|Floor 7",
+        "AutoKickTab||M1|Master 1",
+        "AutoKickTab||M2|Master 2",
+        "AutoKickTab||M3|Master 3",
+        "AutoKickTab||M4|Master 4",
+        "AutoKickTab||M5|Master 5",
+        "AutoKickTab||M6|Master 6",
+        "AutoKickTab||M7|Master 7",
+        "InventoryWalkTab||Arrow Keys Turn|Arrow Turn Speed",
+        "InventoryWalkTab||Stop To Click|Pause After Click",
+        "TerminalAuraTab||Leap Delay|Leap Delay Time",
+        "CorrectionAlarmTab||Correction Alarm|*",
+        "AutoClearTab||Do Puzzles|Puzzle Stall Timeout",
+        "DoorKeysTab||Blood Key|Blood Circle Color",
+        "DoorKeysTab||Wither Key|Wither Circle Color",
+        "IcePathSolverTab|Solver Highlight|Outline Next Stop|Solver Next Box Color",
+        "IcePathSolverTab|Solver Highlight|Show Silverfish Hitbox|Solver Hitbox Color",
+        "WeirdosSolverTab|Solver Highlight|Show Ruled-Out Chests|Solver Wrong Chest Color",
     };
 
     static void hide(UiCase c) throws Exception {
@@ -221,5 +330,318 @@ final class HideDependentsCases {
             }
         }
         throw new AssertionError("no switch '" + name + "'");
+    }
+
+    // ---- 1215-ui-hide-dependents-audit ------------------------------------------------------------------------------
+
+    /**
+     * Rows the walk may see while their nearest switch is off, "Tab|row label" (a final * on the label matches a
+     * prefix, a lone * the whole tab), each group with the reason it is not a dependent of that switch.
+     */
+    private static final java.util.Set<String> ALLOW = java.util.Set.of(
+        // Settings pages and screen themes: under no switch.
+        "HomeMainTab|*", "SimSettingsTab|*", "MenuThemeTab|*", "ProfitTrackerTab|*", "WindowLayoutTab|*",
+        "AutoUpdateTab|Theme", "CroesusTab|Theme", "CustomItemsTab|Theme", "DisplayOptionsTab|Swap Accounts Theme",
+        "FriendsListTab|Theme", "InventoryThemeTab|Theme", "LeapMenuTab|Theme",
+        // Keys and tools that work while the switch is off (a toggle keybind is how it is turned on).
+        "CustomCommandsTab|Reparty Toggle Keybind", "ThornTab|Triggerbot Toggle Keybind", "SpotifyTab|Next Key",
+        "SpotifyTab|Play/Pause Key", "SpotifyTab|Previous Key", "SpotifyTab|Rewind Key", "SpotifyTab|Skip Ahead Key",
+        "SpotifyTab|Volume Down Key", "SpotifyTab|Volume Up Key", "SpotifyTab|Rewind/Skip Step",
+        "SpotifyTab|Volume Key Step", "SpotifyTab|Spotify Volume", "SpotifyTab|Display Censor",
+        "SpotifyTab|Music Source", "BreakerAuraTab|Choose Breaker Aura Config", "BreakerAuraTab|Clear Picked",
+        "BreakerAuraTab|Pick Block Key", "AutoRoutesTab|Start Recording Key", "SimonSaysTab|Announce Key",
+        "StorageSearchTab|Open Bind 1", "InteractiveMapTab|Go + Secret Key", "InteractiveMapTab|Locked Door Key",
+        "InventorySorterTab|Dump Key", "BlinkTab|Charge Key", "ShortsTab|Play/Pause",
+        // Used by more of the tab than the switch that shares its word.
+        "CroesusTab|Price Mode", "LeapMenuTab|Default Order", "TerminalSolverTab|Melody Scale",
+        "TerminalSolverTab|Terminal Scale", "TerminalSolverTab|Click Sound", "AutoClearTab|Blood Rush",
+        "AutoClearTab|Clear Weapon", "AutoClearTab|Mob Timeout", "AutoClearTab|Mode", "AutoClearTab|Room Order",
+        "AutoClearTab|Route Stall Timeout", "AutoClearTab|Secret Room Before Blood", "AutoClearTab|Wait Until",
+        "ThornTab|Thorn ESP Line Width", "ThornTab|Thorn ESP Style", "LagDisplayTab|Stutter Threshold",
+        "InteractiveMapTab|Double-Press Window",
+        // Applies while that switch is OFF (the switch replaces the row).
+        "AutoBloodCampTab|Miss Percent", "AutoBloodCampTab|Trigger Offset", "AutoTerminalTab|First Click Delay",
+        "InventorySorterTab|Random Extra Ticks", "InventorySorterTab|Ticks Between Moves",
+        // Only a word in common with the switch.
+        "Ap3Tab|Default Node Size", "Ap3Tab|Node Messages", "AutoCroesusTab|Reroll Below",
+        "AutoExperimentsTab|First Click Delay", "AutoI4Tab|Aim Shake", "AutoRoutesTab|Kill Mimic",
+        "AutoRoutesTab|Breaker Block Display", "AutoRoutesTab|Breaker Block Style", "AutoRoutesTab|Breaker Style",
+        "AutoTerminalTab|Click Order", "AutoTerminalTab|Max Delay", "AutoTerminalTab|Min Delay",
+        "BlinkTab|Charge Mode", "BlinkTab|Charge Ticks", "BloodRushHelperTab|My Spots Color",
+        "F7SpotsTab|Release At Tick", "FreecamTab|Speed", "GoldorTriggerbotTab|Click Type",
+        "InteractiveMapTab|Path Timeout", "InteractiveMapTab|Ticks Between Etherwarps",
+        "InventoryHudTab|Item Opacity", "LiveMapTab|Room Labels", "MapCyclerTab|Max Rooms Before Blood",
+        "PetWheelTab|Page Name", "QuizSolverTab|Solver Answer Color", "RealTimeTab|Time Zone",
+        "SecretAuraTab|Click Cooldown", "TerminalAuraTab|Delay", "TooltipScrollTab|Lines Per Scroll",
+        "WeirdosSolverTab|Solver Correct Chest Color"
+    );
+
+    /**
+     * Walks every tab of the menu with no table: all switches off, then the card's own switch on alone, then each
+     * other switch on alone. In each state a value row (color, slider, selector, text box) that shares a word with
+     * switches of its tab must be hidden unless one of them is on; with everything off, any value row is a dependent.
+     */
+    static void audit(UiCase c) throws Exception {
+        Path root = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "root"));
+        Map<Path, byte[]> files = MasterSweepCases.snapshotTree(root);
+        Object[] gate = new Object[1];
+        java.util.Set<String> suspects = new java.util.TreeSet<>();
+        List<String> errors = new ArrayList<>();
+        int[] counts = new int[3];
+        try {
+            gate[0] = c.onClient(mc -> {
+                Object was = Mod.staticCall("util.SkyblockGate", "isEnabled");
+                Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+                return was;
+            });
+            List<String> names = c.onClient(mc -> {
+                List<String> out = new ArrayList<>();
+                for (Object t : MenuACases.leaves()) {
+                    out.add(t.getClass().getSimpleName());
+                }
+                return out;
+            });
+            for (String name : names) {
+                String err = c.onClient(mc -> {
+                    try {
+                        walk(name, suspects, counts);
+                        return null;
+                    } catch (RuntimeException | AssertionError e) {
+                        return name + ": " + UiCase.describe(e);
+                    } finally {
+                        McCompat.setScreen(mc, null);
+                    }
+                });
+                if (err != null) {
+                    errors.add(err);
+                }
+            }
+        } finally {
+            MasterSweepCases.restoreTree(root, files);
+            c.onClient(mc -> {
+                Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
+                if (gate[0] != null) {
+                    Mod.staticCall("util.SkyblockGate", "setEnabled", gate[0]);
+                }
+                McCompat.setScreen(mc, null);
+                return null;
+            });
+        }
+        List<String> bad = new ArrayList<>();
+        for (String s : suspects) {
+            String[] f = s.split("\\|", -1);
+            boolean ok = ALLOW.contains(f[0] + "|*") || ALLOW.contains(f[0] + "|" + f[3]);
+            for (String a : ALLOW) {
+                ok |= a.endsWith("*") && (f[0] + "|" + f[3]).startsWith(a.substring(0, a.length() - 1));
+            }
+            System.out.println("[hideaudit] " + (ok ? "allowed " : "SUSPECT ") + s);
+            String line = f[0] + " '" + f[3] + "' shows while '" + f[2] + "' is off";
+            if (!ok && !bad.contains(line)) {
+                bad.add(line);
+            }
+        }
+        errors.forEach(e -> System.out.println("[hideaudit] ERROR " + e));
+        c.note(counts[0] + " tabs walked, " + counts[1] + " switches pressed, " + counts[2] + " value rows seen, "
+                + suspects.size() + " suspect rows, " + bad.size() + " tab rows not allowed");
+        c.check(counts[0] >= 150 && counts[1] >= 500 && counts[2] >= 80, "the walk did not cover the menu: " + counts[0]
+                + " tabs, " + counts[1] + " presses, " + counts[2] + " value rows");
+        c.check(errors.isEmpty(), errors.size() + " tab(s) could not be walked: " + String.join(" | ", errors));
+        c.check(bad.isEmpty(), bad.size() + " dependent row(s) not hidden: " + String.join(" | ", bad));
+    }
+
+    private static boolean isSwitch(AbstractWidget w) {
+        return w.getClass().getSimpleName().equals("SettingsButtonWidget") && (Boolean) Mod.call(w, "isSwitch");
+    }
+
+    /** A row that holds a value: a color, a slider, a selector or a text box (never a switch, header or action). */
+    private static boolean isValue(AbstractWidget w) {
+        String k = w.getClass().getSimpleName();
+        for (Class<?> c = w.getClass(); c != null; c = c.getSuperclass()) {
+            if (c.getSimpleName().contains("Slider")) {
+                return true;
+            }
+        }
+        if (w instanceof net.minecraft.client.gui.components.EditBox) {
+            return true;
+        }
+        if (!k.equals("SettingsButtonWidget") || isSwitch(w)) {
+            return false;
+        }
+        String raw = w.getMessage().getString();
+        return (Boolean) Mod.call(w, "isCycling") || raw.contains("■")
+                || ChatFormatting.stripFormatting(raw).contains(": ");
+    }
+
+    private static boolean isHeader(AbstractWidget w) {
+        return w instanceof net.minecraft.client.gui.components.StringWidget && w.getMessage().getString().contains("\u00a7l");
+    }
+
+    private static final Runnable NOOP = () -> { };
+
+    /** Presses the n-th switch named {@code name} when it does not read {@code on}; false when it would not move. */
+    private static boolean flip(Object tab, String name, boolean on, int[] counts) {
+        for (AbstractWidget w : build(tab, NOOP)) {
+            if (isSwitch(w) && label(w).equals(name)) {
+                if ((Boolean) Mod.call(w, "isOn") == on) {
+                    return true;
+                }
+                Mod.call(w, "press");
+                counts[1]++;
+                break;
+            }
+        }
+        for (AbstractWidget w : build(tab, NOOP)) {
+            if (isSwitch(w) && label(w).equals(name)) {
+                return (Boolean) Mod.call(w, "isOn") == on;
+            }
+        }
+        return !on;
+    }
+
+    /** Every visible switch but {@code keep} off, until nothing changes. */
+    private static void othersOff(Object tab, String keep, int[] counts) {
+        java.util.Set<String> stuck = new java.util.HashSet<>();
+        for (int pass = 0; pass < 12; pass++) {
+            boolean any = false;
+            for (AbstractWidget w : build(tab, NOOP)) {
+                String l = label(w);
+                if (isSwitch(w) && !l.equals(keep) && (Boolean) Mod.call(w, "isOn") && !stuck.contains(l)) {
+                    if (!flip(tab, l, false, counts)) {
+                        stuck.add(l);
+                    }
+                    any = true;
+                }
+            }
+            if (!any) {
+                return;
+            }
+        }
+    }
+
+    private static void walk(String name, java.util.Set<String> suspects, int[] counts) {
+        Object tab = MenuACases.leaf(name);
+        if (System.getProperty("testkit.hidedump") != null || System.getenv("TESTKIT_HIDEDUMP") != null) {
+            StringBuilder sb = new StringBuilder();
+            for (Object o : (List<?>) Mod.call(tab, "searchScanWidgets")) {
+                AbstractWidget w = (AbstractWidget) o;
+                sb.append(isSwitch(w) ? "S:" : isValue(w) ? "V:" : isHeader(w) ? "## " : "b:").append(label(w)).append(" | ");
+            }
+            System.out.println("[hidedump] " + name + " >> " + sb);
+        }
+        String first = null;
+        for (AbstractWidget w : build(tab, NOOP)) {
+            if (isSwitch(w)) {
+                first = label(w);
+                break;
+            }
+            if (isValue(w)) {
+                break;
+            }
+        }
+        List<AbstractWidget> start = build(tab, NOOP);
+        boolean anySwitch = false;
+        for (AbstractWidget w : start) {
+            anySwitch |= isSwitch(w);
+            if (isValue(w)) {
+                counts[2]++;
+            }
+        }
+        if (!anySwitch) {
+            return;
+        }
+        counts[0]++;
+        // A card whose first row is its switch: on alone, then each other switch on alone beside it.
+        if (first != null && flip(tab, first, true, counts)) {
+            othersOff(tab, first, counts);
+            scan(name, "card on", build(tab, NOOP), first, false, suspects);
+            List<String> subs = new ArrayList<>();
+            for (AbstractWidget w : build(tab, NOOP)) {
+                if (isSwitch(w) && !label(w).equals(first) && !subs.contains(label(w))) {
+                    subs.add(label(w));
+                }
+            }
+            for (String sub : subs) {
+                if (flip(tab, sub, true, counts)) {
+                    scan(name, sub + " on", build(tab, NOOP), first, false, suspects);
+                    othersOff(tab, first, counts);
+                }
+            }
+        }
+        othersOff(tab, null, counts);
+        scan(name, "all off", build(tab, NOOP), first, true, suspects);
+        if (first == null) {
+            // Several features side by side: each switch on alone.
+            List<String> subs = new ArrayList<>();
+            for (AbstractWidget w : build(tab, NOOP)) {
+                if (isSwitch(w) && !subs.contains(label(w))) {
+                    subs.add(label(w));
+                }
+            }
+            for (String sub : subs) {
+                if (flip(tab, sub, true, counts)) {
+                    scan(name, sub + " on", build(tab, NOOP), null, false, suspects);
+                    othersOff(tab, null, counts);
+                }
+            }
+        }
+    }
+
+    /** Words too common to tie a row to a switch. */
+    private static final java.util.Set<String> STOP = java.util.Set.of("show", "hide", "highlight", "auto", "enable",
+            "enabled", "custom", "only", "the", "in", "to", "on", "of", "for", "and", "at", "by", "when", "while", "all",
+            "my", "use", "hud", "solver", "color", "style", "mode", "key", "text", "size", "scale", "width", "line", "time",
+            "sound", "box", "menu", "with", "from", "per", "is", "as", "no", "not");
+
+    private static java.util.Set<String> words(String label) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (String t : label.toLowerCase(java.util.Locale.ROOT).split("[^a-z0-9]+")) {
+            String word = t.length() > 3 && t.endsWith("s") ? t.substring(0, t.length() - 1) : t;
+            if (word.length() >= 2 && !STOP.contains(word)) {
+                out.add(word);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Adds "tab|state|owner|row" for each value row that shares a word with switches of its tab while none of those
+     * switches is on (Path Line off, Path Color showing); with everything off, for every value row under the card's switch.
+     */
+    private static void scan(String tab, String state, List<AbstractWidget> rows, String first, boolean allOff,
+            java.util.Set<String> suspects) {
+        List<java.util.Set<String>> names = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        List<Boolean> on = new ArrayList<>();
+        for (AbstractWidget w : rows) {
+            if (isSwitch(w)) {
+                labels.add(label(w));
+                names.add(words(label(w)));
+                on.add((Boolean) Mod.call(w, "isOn"));
+            }
+        }
+        boolean seenFirst = false;
+        for (AbstractWidget w : rows) {
+            if (isSwitch(w)) {
+                seenFirst = true;
+            } else if (isValue(w)) {
+                String l = label(w);
+                if (allOff && first != null && seenFirst) {
+                    suspects.add(tab + "|all off|" + first + "|" + l);
+                    continue;
+                }
+                java.util.Set<String> mine = words(l);
+                String owner = null;
+                boolean anyOn = false;
+                for (int i = 0; i < names.size(); i++) {
+                    if (!java.util.Collections.disjoint(names.get(i), mine)) {
+                        anyOn |= on.get(i);
+                        owner = owner == null && !on.get(i) ? labels.get(i) : owner;
+                    }
+                }
+                if (owner != null && !anyOn) {
+                    suspects.add(tab + "|" + state + "|" + owner + "|" + l);
+                }
+            }
+        }
     }
 }
