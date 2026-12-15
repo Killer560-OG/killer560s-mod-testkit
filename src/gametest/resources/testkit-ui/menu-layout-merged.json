@@ -123,6 +123,9 @@
     "gui.tab.QolVisualsTab": "HUD > QoL Visuals"
   },
   "tooltips": [
+    {"owner": "Auto Fairy Souls", "key": "auto mode", "text": "How it travels: Walk Only, Walk With Pearls, Etherwarp where it saves walking, or Fast Etherwarp the whole way (needs an etherwarp item in the hotbar).", "why": "hide-dependents-1214: the walk now builds the rows Auto Fairy Souls hides while off, so it reads their current hover"},
+    {"owner": "Auto Fairy Souls", "key": "sprint", "text": "Sprints where the path is clear; it still slows for corners and the soul at any speed.", "why": "hide-dependents-1214: the walk now builds the rows Auto Fairy Souls hides while off, so it reads their current hover"},
+    {"owner": "Auto Fairy Souls", "key": "start/stop key", "text": "Starts or stops Auto Fairy Souls (it has no button).", "why": "hide-dependents-1214: the walk now builds the rows Auto Fairy Souls hides while off, so it reads their current hover"},
     {"owner": "(unscoped)", "key": "chat keybinds", "text": "Keys or mouse buttons that send a command or chat message you set.", "why": "splitcmds-1213: the typed commands are their own card"},
     {"owner": "Chat Keybinds", "key": "chat keybinds", "text": "Turns your key binds on or off.", "why": "splitcmds-1213: the typed commands have their own switch"},
     {
