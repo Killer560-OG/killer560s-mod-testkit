@@ -84,6 +84,8 @@ final class QuizServer1203Cases {
         try {
             Files.deleteIfExists(cache);
             System.setProperty(property, "http://127.0.0.1:" + server.getAddress().getPort());
+            // Another case may have learned an answer for it, which would hide a withdrawal.
+            ((Map<?, ?>) Mod.field(Q, "LEARNED")).remove(FAIRY);
             Mod.staticCall(table, "resetForTest");
 
             body[0] = file(bundled - 1, entry(HUB, "1 Fairy Souls"), "");
