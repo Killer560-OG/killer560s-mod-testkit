@@ -220,6 +220,7 @@ public class MenuSuite implements FabricClientGameTest {
                     // 491-499: the unified Auction House (API browser + reskinned real AH menus).
                     AuctionHouseCases.register(s);
                     BazaarV3Cases.register(s);
+                    AhPolish1214Cases.register(s); // 1214-menu-ah-*, 1214-menu-bazaar-polish: AH and Bazaar polish
                     RngBestCases.register(s); // 1118-menu-rng-highlight-best (rngbest-1118)
                     HighlightOrderCases.register(s); // 1213-menu-highlight-order (hlorder-1213)
                     BazaarOrderHelperCases.register(s); // 2810: Bazaar Order Helper colors in Manage Orders (bzorders-1102)
