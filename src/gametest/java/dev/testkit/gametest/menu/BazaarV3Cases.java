@@ -105,7 +105,7 @@ final class BazaarV3Cases {
     // ---- environment ----------------------------------------------------------------------------------------------
 
     /** Everything a case changes, put back on close. */
-    private static final class Env implements AutoCloseable {
+    static final class Env implements AutoCloseable {
         final Session c;
         final MenuKit.Cfg cfg;
         final boolean gate;
@@ -322,6 +322,11 @@ final class BazaarV3Cases {
 
     /** Every product id in the mod's bundled table, priced deterministically, through the mod's own parser. */
     static int feedAll(Session c) {
+        return feedAll(c, Map.of());
+    }
+
+    /** {@link #feedAll(Session)} with some products priced as given: id -> {sell, buy}. */
+    static int feedAll(Session c, Map<String, double[]> prices) {
         @SuppressWarnings("unchecked")
         Set<String> ids = c.onClient(mc -> (Set<String>) Mod.staticCall("auction.BazaarCatalog", "ids"));
         JsonObject products = new JsonObject();
@@ -329,6 +334,10 @@ final class BazaarV3Cases {
             int h = Math.abs(id.hashCode());
             double sell = 1 + (h % 100000) / 10.0;
             double buy = Math.round(sell * (1.02 + (h % 37) / 100.0) * 10) / 10.0;
+            if (prices.containsKey(id)) {
+                sell = prices.get(id)[0];
+                buy = prices.get(id)[1];
+            }
             JsonObject qs = new JsonObject();
             qs.addProperty("productId", id);
             qs.addProperty("sellPrice", sell);

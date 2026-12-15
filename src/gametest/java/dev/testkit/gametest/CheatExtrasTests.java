@@ -63,6 +63,7 @@ public class CheatExtrasTests implements FabricClientGameTest {
         for (Consumer<ClientGameTestContext> c : List.<Consumer<ClientGameTestContext>>of(
                 CheatExtrasTests::lcSetting, CheatExtrasTests::lcControl, CheatExtrasTests::lcWarp,
                 CheatExtrasTests::lcNear, CheatExtrasTests::lcSneaking, CheatExtrasTests::lcZpew,
+                CheatExtrasTests::lcChain, CheatExtrasTests::lcChainLag, CheatExtrasTests::lcRelease,
                 CheatExtrasTests::fbLever, CheatExtrasTests::fbChest)) {
             try {
                 c.accept(ctx);
@@ -328,7 +329,7 @@ public class CheatExtrasTests implements FabricClientGameTest {
         return ev;
     }
 
-    /** Checks the sneak went to the server in an input packet one tick before the use, and came back up after it. */
+    /** Checks the sneak went to the server one tick before the use, and came back up after the chain window. */
     private static void checkSneakOrder(Scenario scenario, List<String> ev) {
         int use = ev.indexOf("use_item");
         check(use >= 0, "no use_item went out");
@@ -363,10 +364,10 @@ public class CheatExtrasTests implements FabricClientGameTest {
         }
         scenario.log("sneak input " + (use - sneak) + " packet(s) before the use (1 tick), released " + endsAfter
                 + " tick(s) after it");
-        check(endsAfter == 0, "sneak was held past the use's own tick (" + endsAfter + " tick(s))");
+        check(endsAfter >= 5 && endsAfter <= 6, "sneak was not released after the 5-tick chain window (" + endsAfter + " tick(s))");
     }
 
-    /** 1025-lcew-warp: not sneaking, a left click 16 blocks off - sneak, warp the next tick, sneak up. */
+    /** 1025-lcew-warp: not sneaking, a left click 16 blocks off - sneak, warp the next tick, sneak up after the chain window. */
     private static void lcWarp(ClientGameTestContext ctx) {
         int x = -5100;
         Scenario.run(ctx, "1025-lcew-warp", (server, scenario) -> arena(server, x, Z, 30), (server, scenario) -> {
@@ -459,6 +460,150 @@ public class CheatExtrasTests implements FabricClientGameTest {
                 scenario.log("zero ping: " + preds + " prediction(s), " + hits + " hit(s)");
                 check(preds == 1 && hits == 1, "the left click's warp was not predicted and matched (" + preds + " / "
                         + hits + ")");
+            } finally {
+                lcTearDown(ctx, hx);
+                gateBack(ctx, gate);
+            }
+        });
+    }
+
+    // ---- 1213 fast chains ------------------------------------------------------------------------------------
+
+    /** Tick ends between two events. */
+    private static int ticksBetween(List<String> ev, int a, int b) {
+        return count(ev.subList(a, b), "client_tick_end");
+    }
+
+    private static List<Integer> indexes(List<String> ev, String name) {
+        List<Integer> at = new ArrayList<>();
+        for (int i = 0; i < ev.size(); i++) {
+            if (ev.get(i).equals(name)) {
+                at.add(i);
+            }
+        }
+        return at;
+    }
+
+    /** 1213-lcew-chain: fast left clicks, one on the very tick sneak would come up - one sneak for the whole chain. */
+    private static void lcChain(ClientGameTestContext ctx) {
+        chain(ctx, "1213-lcew-chain", -5500, 0);
+    }
+
+    /** 1213-lcew-chain-lag: the same under 100 ms, the warps' teleports landing between and on the clicks. */
+    private static void lcChainLag(ClientGameTestContext ctx) {
+        chain(ctx, "1213-lcew-chain-lag", -5600, 100);
+    }
+
+    private static void chain(ClientGameTestContext ctx, String id, int x, int latency) {
+        Scenario.run(ctx, id, (server, scenario) -> arena(server, x, Z, 48), (server, scenario) -> {
+            scenario.assertDetectorWorks();
+            ctx.waitTicks(20);
+            boolean gate = gateOff(ctx);
+            Hx hx = null;
+            try {
+                hx = lcSetUp(ctx, true, false);
+                if (latency > 0) {
+                    ctx.runOnClient(mc -> Latency.install(latency));
+                    ctx.waitTicks(20);
+                }
+                Vec3 start = ctx.computeOnClient(mc -> mc.player.position());
+                float[] aim = aimAt(start, (int) Math.floor(start.x) + 7, (int) Math.floor(start.z));
+                look(ctx, aim[0], aim[1]);
+                int w0 = warps(hx);
+                startEvents(ctx);
+                // pressKey takes a tick of its own; use gaps 3, 6 (the release tick itself), 2, 6, 4.
+                for (int gap : new int[]{3, 5, 1, 5, 3, 30}) {
+                    ctx.getInput().pressKey(o -> o.keyAttack);
+                    ctx.waitTicks(gap);
+                }
+                List<String> ev = stopEvents(ctx);
+                int warped = warps(hx) - w0;
+                List<Integer> uses = indexes(ev, "use_item");
+                List<Integer> down = indexes(ev, "player_input:SNEAK");
+                List<Integer> up = indexes(ev, "player_input:up");
+                List<Integer> gaps = new ArrayList<>();
+                for (int i = 1; i < uses.size(); i++) {
+                    gaps.add(ticksBetween(ev, uses.get(i - 1), uses.get(i)));
+                }
+                int after = uses.isEmpty() || up.isEmpty() ? -1 : ticksBetween(ev, uses.get(uses.size() - 1),
+                        up.get(up.size() - 1));
+                scenario.log(id + ": " + uses.size() + " use(s) at tick gaps " + gaps + ", server warped " + warped
+                        + ", sneak down " + down.size() + " up " + up.size() + ", released " + after + " tick(s) after");
+                check(uses.size() == 6, "not one use per click: " + uses.size() + " " + ev);
+                check(warped == 6, "the server did not warp once per click: " + warped);
+                check(gaps.contains(6), "no click landed on the release tick, the gaps are " + gaps);
+                check(down.size() == 1 && up.size() == 1, "sneak was let up and pressed again inside the chain: down "
+                        + down.size() + ", up " + up.size());
+                check(down.get(0) < uses.get(0) && up.get(0) > uses.get(5), "the one sneak does not span the chain");
+                check(after >= 5 && after <= 6, "sneak was not released 5-6 ticks after the last warp: " + after);
+                check(PacketTrace.sentOutsideTick().isEmpty(), "sent outside a tick: " + PacketTrace.sentOutsideTick());
+            } finally {
+                lcTearDown(ctx, hx);
+                gateBack(ctx, gate);
+            }
+        });
+    }
+
+    /**
+     * 1213-lcew-release: during the hold, another hotbar slot and a screen each let sneak up on their own tick, a right
+     * click on the release tick shares it, and his own sneak key keeps him down.
+     */
+    private static void lcRelease(ClientGameTestContext ctx) {
+        int x = -5700;
+        Scenario.run(ctx, "1213-lcew-release", (server, scenario) -> arena(server, x, Z, 48), (server, scenario) -> {
+            scenario.assertDetectorWorks();
+            ctx.waitTicks(20);
+            boolean gate = gateOff(ctx);
+            Hx hx = null;
+            try {
+                hx = lcSetUp(ctx, true, false);
+                Vec3 start = ctx.computeOnClient(mc -> mc.player.position());
+                float[] aim = aimAt(start, (int) Math.floor(start.x) + 7, (int) Math.floor(start.z));
+                look(ctx, aim[0], aim[1]);
+                for (String what : new String[]{"swap", "screen", "use", "key"}) {
+                    startEvents(ctx);
+                    ctx.getInput().pressKey(o -> o.keyAttack);
+                    ctx.waitTicks(what.equals("use") ? 6 : 3); // sneak comes up 6 ticks after the warp
+                    switch (what) {
+                        case "swap" -> ctx.getInput().pressKey(o -> o.keyHotbarSlots[1]);
+                        case "screen" -> ctx.getInput().pressKey(o -> o.keyInventory);
+                        case "use" -> ctx.getInput().pressKey(o -> o.keyUse);
+                        default -> ctx.getInput().holdKey(o -> o.keyShift);
+                    }
+                    ctx.waitTicks(20);
+                    List<String> ev = stopEvents(ctx);
+                    int use = ev.indexOf("use_item");
+                    int up = ev.indexOf("player_input:up");
+                    int after = use < 0 || up < 0 ? -1 : ticksBetween(ev, use, up);
+                    scenario.log(what + ": released " + after + " tick(s) after the warp; " + String.join(" ", ev));
+                    check(use >= 0, what + ": no warp went out");
+                    switch (what) {
+                        case "swap" -> {
+                            int swap = ev.indexOf("set_carried_item");
+                            // Vanilla sends the slot change at the head of the next tick, so sneak is up one packet tick ahead of it.
+                                    check(swap >= 0 && up >= 0 && after <= 4 && Math.abs(swap - up) <= 2,
+                                    "sneak did not come up on the tick of the hotbar swap");
+                        }
+                        case "screen" -> check(after >= 1 && after <= 3, "the screen did not let sneak up at once: " + after);
+                        case "use" -> {
+                            int second = ev.lastIndexOf("use_item");
+                            check(second > use && up >= 0 && Math.abs(ticksBetween(ev, Math.min(second, up),
+                                    Math.max(second, up))) == 0, "the right click did not share the release tick");
+                        }
+                        default -> check(up < 0 && ctx.computeOnClient(mc -> mc.player.getLastSentInput().shift()),
+                                "his own held sneak was let up");
+                    }
+                    ctx.getInput().releaseKey(o -> o.keyShift);
+                    ctx.runOnClient(mc -> {
+                        if (mc.player.containerMenu != null) {
+                            mc.player.closeContainer();
+                        }
+                        mc.player.getInventory().setSelectedSlot(0);
+                    });
+                    ctx.waitTicks(20);
+                    look(ctx, aim[0], aim[1]);
+                }
+                check(PacketTrace.sentOutsideTick().isEmpty(), "sent outside a tick: " + PacketTrace.sentOutsideTick());
             } finally {
                 lcTearDown(ctx, hx);
                 gateBack(ctx, gate);

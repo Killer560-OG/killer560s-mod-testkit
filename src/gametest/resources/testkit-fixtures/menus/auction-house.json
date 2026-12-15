@@ -1065,7 +1065,7 @@
       "slots": {
         "11": {
           "item": "minecraft:lime_terracotta",
-          "name": "§aConfirm",
+          "name": "§aConfirm Purchase",
           "lore": [
             "§7Purchasing: §dHeroic Hyperion",
             "§7Cost: §61,259,999 coins"
@@ -1073,7 +1073,7 @@
         },
         "13": {
           "item": "minecraft:iron_sword[custom_data={id:\"HYPERION\"}]",
-          "name": "§dHeroic Hyperion §6✪✪✪✪✪",
+          "name": "§eBUYING ITEM:",
           "lore": [
             "§7Damage: §c+200",
             "",
