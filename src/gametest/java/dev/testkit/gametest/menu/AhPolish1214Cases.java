@@ -265,7 +265,10 @@ final class AhPolish1214Cases {
                     + " click(s)");
             c.check(feed(c).contains("scroll=0 "), "not back at the top: " + feed(c));
             layout = AuctionHouseCases.reskinLayout(c);
-            c.check(AuctionHouseCases.hotspot(layout, "11") == null, "page 1's slot 11 is still a live slot hotspot after page 2 opened");
+            for (String line : layout) {
+                c.check(!(line.startsWith("hotspot ") && line.split(" ", 3)[1].matches("\\d+") && line.contains("Alpha")),
+                        "a page 1 listing is still a live slot after page 2 opened: " + line);
+            }
             int[] earlier = AuctionHouseCases.hotspot(layout, "feed:0:11");
             int[] earlier2 = AuctionHouseCases.hotspot(layout, "feed:0:12");
             c.check(earlier != null && earlier2 != null, "page 1's listings are not drawn at the top");
