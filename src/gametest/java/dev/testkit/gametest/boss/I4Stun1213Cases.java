@@ -61,6 +61,7 @@ final class I4Stun1213Cases {
             });
             c.hx().chat("[BOSS] Storm: I should have known that I stood no chance.");
             if (act == SameTick.Act.ATTACK) {
+                c.ctx().waitTicks(10); // until then since() may still read the last case's Storm death
                 for (int i = 0; i < 70 && c.onClient(mc -> since()) < 40; i++) c.ctx().waitTicks(1);
                 // All round him, only once he is drawing (it would take his right click): the body turns, his crosshair does not.
                 c.server().command("summon interaction 63.5 125.5 40.5 {width:6f,height:6f,response:1b,Tags:[\"i4stun\"]}");
