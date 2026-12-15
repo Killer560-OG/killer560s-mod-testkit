@@ -53,7 +53,7 @@ final class HideDependentsCases {
         "LividSolverTab||Draw Line To Livid|Tracer Thickness",
         "LockpickHelperTab||Lockpick Helper|*",
         "MaxorAggroSphereTab||Aggro Sphere|*",
-        "MaxorTab||Highlight Crystals|Highlight Color;Filled Boxes",
+        "MaxorTab||Highlight Crystals|Highlight Color;Box Style",
         "MiningCommissionHudTab||Commission Mobs|Commission Mob Color;Commission Mob Style",
         "MiningEventsTab||Event Sound|Event Sound Choice",
         "MiningGoldenGoblinTab||Highlight Box;Tracer|Golden Color;Diamond Color",
@@ -193,6 +193,9 @@ final class HideDependentsCases {
         "InventoryWalkTab||Stop To Click|Pause After Click",
         "TerminalAuraTab||Leap Delay|Leap Delay Time",
         "CorrectionAlarmTab||Correction Alarm|*",
+        "ThornTab||Stun Spot Waypoints|Box Style",
+        "I4SensorsTab||Solver|Box Style",
+        "DungeonAlertsTab||Wither King Statue Box|Box Style",
         "AutoClearTab||Do Puzzles|Puzzle Stall Timeout",
         "DoorKeysTab||Blood Key|Blood Circle Color",
         "DoorKeysTab||Wither Key|Wither Circle Color",
@@ -361,6 +364,11 @@ final class HideDependentsCases {
         // Applies while that switch is OFF (the switch replaces the row).
         "AutoBloodCampTab|Miss Percent", "AutoBloodCampTab|Trigger Offset", "AutoTerminalTab|First Click Delay",
         "InventorySorterTab|Random Extra Ticks", "InventorySorterTab|Ticks Between Moves",
+        // Own selectors and sizes with a word in common, or under no switch of the tab.
+        "Ap3Tab|Current Node Color", "AutoRoutesTab|Dungeon Breaker Color", "AutoRoutesTab|Active Node Color",
+        "AutoRoutesTab|Start Color", "HealthAndManaBarsTab|Absorption Color", "HealthAndManaBarsTab|Held Item Name",
+        "CosmeticsTab|My Size", "CosmeticsTab|Others' Size", "CosmeticsTab|Width", "CosmeticsTab|Height",
+        "CosmeticsTab|Thickness",
         // Only a word in common with the switch.
         "Ap3Tab|Default Node Size", "Ap3Tab|Node Messages", "AutoCroesusTab|Reroll Below",
         "AutoExperimentsTab|First Click Delay", "AutoI4Tab|Aim Shake", "AutoRoutesTab|Kill Mimic",
@@ -626,6 +634,9 @@ final class HideDependentsCases {
                 String l = label(w);
                 if (allOff && first != null && seenFirst) {
                     suspects.add(tab + "|all off|" + first + "|" + l);
+                    continue;
+                }
+                if (l.endsWith(" Key") || l.endsWith("Keybind")) {
                     continue;
                 }
                 java.util.Set<String> mine = words(l);
