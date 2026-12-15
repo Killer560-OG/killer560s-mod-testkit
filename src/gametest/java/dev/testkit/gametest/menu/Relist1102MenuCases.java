@@ -219,8 +219,7 @@ final class Relist1102MenuCases {
             cfg.set("ahflip.AhFlipConfig", "CopierUndercut", 1L)
                     .set("ahflip.AhFlipConfig", "CopierOwnPrice", true)
                     .set("ahflip.AhFlipConfig", "MinSellPrice", 0L)
-                    .set("ahflip.AhFlipConfig", "RunMode", Mod.enumValue("ahflip.AhFlipConfig$RunMode", "BACKGROUND"))
-                    .set("ahflip.AhFlipConfig", "FlipperEnabled", true)
+                    .set("ahflip.AhFlipConfig", "FlipperEnabled", false)
                     .set("ahflip.AhFlipConfig", "AutoRelist", true);
             c.ctx().runOnClient(mc -> Mod.staticCall("ahflip.AhRelistMacro", "requestNow"));
 
