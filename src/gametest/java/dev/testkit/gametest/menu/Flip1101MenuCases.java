@@ -59,8 +59,9 @@ final class Flip1101MenuCases {
         MenuSuite.test(s, "2792-menu-bzflip-min-profit", Flip1101MenuCases::minProfit);
         MenuSuite.test(s, "2793-menu-bzflip-max-orders-rounds", Flip1101MenuCases::maxOrderRounds);
         MenuSuite.test(s, "2794-menu-ah-price-copier", Flip1101MenuCases::priceCopier);
-        MenuSuite.test(s, "2795-menu-ah-flipper-chat", c -> ahFlipper(c, false));
-        MenuSuite.test(s, "2796-menu-ah-flipper-macro", c -> ahFlipper(c, true));
+        MenuSuite.test(s, "2795-menu-ah-flipper-chat", c -> ahFlipper(c, false, false));
+        MenuSuite.test(s, "2796-menu-ah-flipper-macro", c -> ahFlipper(c, true, false));
+        MenuSuite.test(s, "3172-menu-ah-flipper-start-button", c -> ahFlipper(c, true, true));
         MenuSuite.test(s, "2797-menu-ah-split-migrate", Flip1101MenuCases::splitMigrate);
         MenuSuite.test(s, "3171-menu-ah-flipper-instant", Flip1101MenuCases::ahInstant);
     }
@@ -617,8 +618,30 @@ final class Flip1101MenuCases {
         c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
     }
 
-    static void ahFlipper(Session c, boolean macro) throws Exception {
+    /** The AH Flipper card's row whose label starts with {@code label}, built fresh. */
+    private static net.minecraft.client.gui.components.AbstractWidget flipperRow(String label) {
+        for (net.minecraft.client.gui.components.AbstractWidget w : BazaarFlipCustomCases.build("gui.tab.AhFlipperTab")) {
+            if (w.getMessage().getString().startsWith(label)) {
+                return w;
+            }
+        }
+        return null;
+    }
+
+    private static boolean macroRunning(Session c) {
+        return c.onClient(mc -> (Boolean) Mod.staticCall("ahflip.AhFlipMacro", "isRunning"));
+    }
+
+    /**
+     * {@code card} (3172, mod ahflip-start-1215): the switch only arms the macro. A flip found with it on is not bought;
+     * the card's Start button starts it, the next flip is bought, and Stop ends it. 2796 starts through the same toggle.
+     */
+    static void ahFlipper(Session c, boolean macro, boolean card) throws Exception {
         if (!newMod(c)) {
+            return;
+        }
+        if (card && !Mod.isCheat()) {
+            c.skipLegit("legit jar: no AH Flipper card rows");
             return;
         }
         if (macro && !Mod.isCheat()) {
@@ -705,6 +728,51 @@ final class Flip1101MenuCases {
                         + "of the line, and on its stack, ran " + command);
                 return;
             }
+            boolean startable = c.onClient(mc -> {
+                try {
+                    Mod.cls("ahflip.AhFlipMacro").getMethod("isRunning");
+                    return true;
+                } catch (ReflectiveOperationException e) {
+                    return false;
+                }
+            });
+            if (card) {
+                c.check(startable, "AhFlipMacro has no isRunning: the card has no Start");
+                if (!startable) {
+                    return;
+                }
+            }
+            if (startable) {
+                // Armed, not started: the flip judged above drains and nothing is sent.
+                sleepTicks(c, 1500);
+                c.check(!macroRunning(c), "the macro runs with the switch on and Start never pressed");
+                c.check(c.commands().stream().noneMatch(x -> x.startsWith("viewauction")),
+                        "bought without Start: " + c.commands());
+                if (card) {
+                    c.check(c.onClient(mc -> flipperRow("Start Key") != null), "no Start Key row on the AH Flipper card");
+                    boolean pressed = c.onClient(mc -> {
+                        Object b = flipperRow("Start");
+                        if (b == null || flipperRow("Stop") != null) {
+                            return false;
+                        }
+                        Mod.call(b, "press");
+                        return true;
+                    });
+                    c.check(pressed, "no Start button on the AH Flipper card (or it reads Stop while idle)");
+                    if (!pressed) {
+                        return;
+                    }
+                    c.check(c.onClient(mc -> flipperRow("Stop") != null && flipperRow("Start Key") != null),
+                            "the card does not show Stop once started");
+                } else {
+                    c.ctx().runOnClient(mc -> Mod.staticCall("ahflip.AhFlipMacro", "toggle"));
+                }
+                c.check(macroRunning(c), "Start did not start the macro");
+                c.ctx().runOnClient(mc -> {
+                    Mod.staticCall("ahflip.AhFlipper", "resetForTest");
+                    Mod.staticCall("ahflip.AhFlipper", "judgePageForTest", body, 0L);
+                });
+            }
             c.waitUntil("the macro to buy", mc -> String.valueOf(Mod.staticCall("ahflip.AhFlipMacro", "statusForTest"))
                     .startsWith("1|"), 400);
             String status = c.onClient(mc -> String.valueOf(Mod.staticCall("ahflip.AhFlipMacro", "statusForTest")));
@@ -720,6 +788,19 @@ final class Flip1101MenuCases {
             c.check(relist > price, "relist price left for the copier: " + relist);
             c.check(c.onClient(mc -> Mod.staticCall("ahflip.AhFlipper", "lastOpenForTest")) == null,
                     "a flip line was announced with the AH Advisor off");
+            if (card) {
+                c.ctx().runOnClient(mc -> Mod.call(flipperRow("Stop"), "press"));
+                c.check(!macroRunning(c), "Stop on the card left the macro running");
+                c.check(c.onClient(mc -> flipperRow("Start") != null && flipperRow("Stop") == null),
+                        "the card does not show Start again after Stop");
+                int sent = c.commands().size();
+                c.ctx().runOnClient(mc -> {
+                    Mod.staticCall("ahflip.AhFlipper", "resetForTest");
+                    Mod.staticCall("ahflip.AhFlipper", "judgePageForTest", body, 0L);
+                });
+                sleepTicks(c, 1500);
+                c.check(c.commands().size() == sent, "bought after Stop: " + c.commands());
+            }
             c.note("Macro: bought " + name + " at " + price + " (lowest " + lowest + "), clicks "
                     + FlipCroesusCases.allClicks(c) + "; relist at " + relist);
         } finally {
