@@ -37,7 +37,7 @@ public class Freecam1208Tests implements FabricClientGameTest {
         for (Consumer<ClientGameTestContext> c : List.<Consumer<ClientGameTestContext>>of(
                 Freecam1208Tests::legitAbsent, Freecam1208Tests::setting, Freecam1208Tests::fly,
                 Freecam1208Tests::wire, Freecam1208Tests::scroll, Freecam1208Tests::speeds,
-                Freecam1208Tests::scale, Freecam1208Tests::smooth)) {
+                Freecam1208Tests::scale, Freecam1208Tests::smooth, Freecam1208Tests::farWorld)) {
             try {
                 c.accept(ctx);
             } catch (AssertionError e) {
@@ -461,6 +461,91 @@ public class Freecam1208Tests implements FabricClientGameTest {
                 });
                 reset(ctx);
             }
+        });
+    }
+
+    /**
+     * 1215-freecam-far-world: the camera flies backward (still facing the player) in steps until it is two chunks past
+     * the last chunk the server sent. At every step the section holding the player's platform must stay in the drawn
+     * set with geometry. Fails on a jar where the visible-section search stops at the camera's own unloaded chunk.
+     */
+    private static void farWorld(ClientGameTestContext ctx) {
+        int ax = BASE_X - 420;
+        Scenario.run(ctx, "1215-freecam-far-world", (server, scenario) -> arena(server, ax, BASE_Z, false), (server, scenario) -> {
+            int oldDistance = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
+            try {
+                ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
+                long platform = net.minecraft.core.SectionPos.asLong(new net.minecraft.core.BlockPos(ax, SURFACE_Y - 1, BASE_Z));
+                int[] base = null;
+                for (int i = 0; i < 40 && (base == null || base[1] == 0); i++) {
+                    ctx.waitTicks(10);
+                    base = drawn(ctx, platform);
+                }
+                scenario.log("far world: before Freecam " + base[0] + " drawn sections with geometry, platform section drawn " + (base[1] == 1));
+                check(base[1] == 1, "the platform section was never drawn with Freecam off, so the measure proves nothing");
+                ctx.runOnClient(mc -> {
+                    Mod.set(CFG, "setSpeed", 100);
+                    Mod.set(CFG, "setPassThroughBlocks", true);
+                    Mod.set(CFG, "setSmooth", false);
+                    Mod.set(CFG, "setStartAtPlayer", true);
+                    Mod.set(CFG, "setEnabled", true);
+                });
+                ctx.waitTicks(3);
+                int steps = 0;
+                int lost = 0;
+                boolean past = false;
+                StringBuilder trace = new StringBuilder();
+                while (!past && steps < 40) {
+                    ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", new Input(false, true, false, false, false, false, true)));
+                    ctx.waitTicks(5);
+                    ctx.runOnClient(mc -> Mod.setField(FEATURE, "inputForTest", null));
+                    ctx.waitTicks(30); // the visible set is rebuilt off thread
+                    double[] c = freecam(ctx);
+                    boolean[] loaded = ctx.computeOnClient(mc -> {
+                        int cx = net.minecraft.core.SectionPos.blockToSectionCoord(c[0]);
+                        int cz = net.minecraft.core.SectionPos.blockToSectionCoord(c[2]);
+                        return new boolean[]{mc.level.getChunkSource().hasChunk(cx, cz), mc.level.getChunkSource().hasChunk(cx, cz - 1)};
+                    });
+                    int[] d = drawn(ctx, platform);
+                    steps++;
+                    past = !loaded[0] && !loaded[1];
+                    lost += d[1] == 1 ? 0 : 1;
+                    trace.append(String.format(Locale.ROOT, " [%.0f blocks back, camera chunk %s, %d drawn, platform %s]", BASE_Z + 0.5 - c[2],
+                            loaded[0] ? "loaded" : "NOT loaded", d[0], d[1] == 1 ? "drawn" : "MISSING"));
+                }
+                double[] end = freecam(ctx);
+                double[] p = player(ctx);
+                scenario.log("far world: " + steps + " steps:" + trace);
+                check(past, "the camera never got two chunks past the loaded chunks (" + (BASE_Z - end[2]) + " blocks back)");
+                check(BASE_Z - end[2] < 16 * 15, "the camera went farther than the render distance, the case measures nothing");
+                check(Math.abs(p[0] - (ax + 0.5)) < 0.01 && Math.abs(p[2] - (BASE_Z + 0.5)) < 0.01, "the player moved");
+                check(lost == 0, "the world stopped being drawn while the camera flew away: the platform section was missing at "
+                        + lost + " of " + steps + " steps");
+            } finally {
+                reset(ctx);
+                ctx.runOnClient(mc -> {
+                    if (Mod.has(FEATURE)) {
+                        Mod.set(CFG, "setSpeed", 25);
+                    }
+                    mc.options.renderDistance().set(oldDistance);
+                });
+                ctx.waitTicks(5);
+            }
+        });
+    }
+
+    /** {drawn sections that have geometry, 1 when the section {@code node} is one of them}. */
+    private static int[] drawn(ClientGameTestContext ctx, long node) {
+        return ctx.computeOnClient(mc -> {
+            int n = 0;
+            int has = 0;
+            for (var s : mc.levelRenderer.visibleSections()) {
+                if (s.getSectionMesh().hasRenderableLayers()) {
+                    n++;
+                    has |= s.getSectionNode() == node ? 1 : 0;
+                }
+            }
+            return new int[]{n, has};
         });
     }
 
