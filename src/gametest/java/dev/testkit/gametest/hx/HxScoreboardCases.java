@@ -504,6 +504,7 @@ final class HxScoreboardCases {
             enable(c);
             c.onClient(mc -> {
                 Mod.call(Mod.cfg(CFG), "setEditorAdvancedOpen", false);
+                Mod.call(Mod.cfg(CFG), "setImageBackground", true); // its rows hide while off
                 return null;
             });
             setWindow(c, 1366, 768, 2);
