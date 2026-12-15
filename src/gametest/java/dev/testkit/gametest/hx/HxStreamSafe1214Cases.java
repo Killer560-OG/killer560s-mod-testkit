@@ -104,6 +104,19 @@ final class HxStreamSafe1214Cases {
             registerProbe();
             return null;
         });
+        // All Features (0) and the feature's own group enable it; another group does not.
+        for (int[] row : new int[][]{{0, 1}, {1, 0}, {2, 1}, {3, 0}}) {
+            boolean on = c.onClient(mc -> {
+                Mod.staticCall("streamer.StreamerMode", "setStreamSafeSwitch", row[0], true);
+                try {
+                    return (Boolean) Mod.call(probeKey, "on");
+                } finally {
+                    Mod.staticCall("streamer.StreamerMode", "setStreamSafeSwitch", row[0], false);
+                }
+            });
+            c.check(on == (row[1] == 1), "group switch " + row[0] + " gives a Blocks feature on=" + on);
+        }
+        c.check(!(Boolean) c.onClient(mc -> Mod.call(probeKey, "on")), "a feature is Stream Safe with every switch off");
         try {
             for (int mode = 1; mode <= 2; mode++) {
                 int m = mode;
