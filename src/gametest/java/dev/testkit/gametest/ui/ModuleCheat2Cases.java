@@ -37,6 +37,11 @@ final class ModuleCheat2Cases {
                 }
             }
         }
+        // build() re-parents its new cards only: drop the menu's cached tabs, or later cases' drawers never open.
+        c.onClient(mc -> {
+            Mod.staticCall("gui.ModScreen", "reloadTabs");
+            return null;
+        });
         c.check(leaves.size() > 30, "the menu was not built: " + leaves.size() + " cards");
         boolean cycler = module(c, cheat, leaves, "mapcycler", "mapcycler.MapCyclerModule", "Dungeons", "Map Cycler", null);
         boolean lights = module(c, cheat, leaves, "lightsdevice", "lightsdevice.LightsDeviceModule", "Dungeons", "Lights Device", "Aura Range");

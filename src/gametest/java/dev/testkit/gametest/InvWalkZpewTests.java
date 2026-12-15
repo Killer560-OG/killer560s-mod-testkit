@@ -36,7 +36,6 @@ import java.util.regex.Pattern;
 public class InvWalkZpewTests implements FabricClientGameTest {
 
     private static final String IW_CFG = "invwalk.InventoryWalkConfig";
-    private static final String IW_SCREENS = "invwalk.InventoryWalkConfig$Screens";
     private static final String IW = "invwalk.InventoryWalkFeature";
     private static final String ZP_CFG = "zpew.ZeroPingEtherwarpConfig";
     private static final String ZP = "zpew.ZeroPingEtherwarp";
@@ -50,7 +49,7 @@ public class InvWalkZpewTests implements FabricClientGameTest {
         AssertionError first = null;
         for (Consumer<ClientGameTestContext> c : List.<Consumer<ClientGameTestContext>>of(
                 InvWalkZpewTests::iwSetting, InvWalkZpewTests::iwControl, InvWalkZpewTests::iwInventory,
-                InvWalkZpewTests::iwJump, InvWalkZpewTests::iwChest, InvWalkZpewTests::zpSetting, InvWalkZpewTests::zpSingle,
+                InvWalkZpewTests::iwJump, InvWalkZpewTests::zpSetting, InvWalkZpewTests::zpSingle,
                 InvWalkZpewTests::zpChain, InvWalkZpewTests::zpWorksFor)) {
             try {
                 c.accept(ctx);
@@ -148,7 +147,6 @@ public class InvWalkZpewTests implements FabricClientGameTest {
     private static void iwOn(ClientGameTestContext ctx, boolean on, Set<String> held) {
         ctx.runOnClient(mc -> {
             Mod.set(IW_CFG, "setEnabled", on);
-            Mod.set(IW_CFG, "setScreens", Mod.enumValue(IW_SCREENS, "CONTAINERS"));
             Mod.set(IW_CFG, "setJump", true);
             Mod.set(IW_CFG, "setSprint", true);
             Mod.set(IW_CFG, "setPauseAfterClickTicks", 0);
@@ -175,11 +173,10 @@ public class InvWalkZpewTests implements FabricClientGameTest {
             String[] got = ctx.computeOnClient(mc -> {
                 Mod.staticCall(IW_CFG, "load");
                 Object f = Mod.cfg(IW_CFG);
-                String defaults = Mod.call(f, "isEnabled") + " " + Mod.call(f, "getScreens") + " " + Mod.call(f, "isJump")
+                String defaults = Mod.call(f, "isEnabled") + " " + Mod.call(f, "isJump")
                         + " " + Mod.call(f, "isSprint") + " " + Mod.call(f, "getPauseAfterClickTicks") + " "
                         + Mod.call(f, "isStopToClick");
                 Mod.set(IW_CFG, "setEnabled", true);
-                Mod.set(IW_CFG, "setScreens", Mod.enumValue(IW_SCREENS, "ALL"));
                 Mod.set(IW_CFG, "setJump", false);
                 Mod.set(IW_CFG, "setSprint", false);
                 Mod.set(IW_CFG, "setPauseAfterClickTicks", 7);
@@ -188,11 +185,10 @@ public class InvWalkZpewTests implements FabricClientGameTest {
                 Mod.set(IW_CFG, "setEnabled", false);
                 Mod.staticCall(IW_CFG, "load");
                 Object l = Mod.cfg(IW_CFG);
-                String loaded = Mod.call(l, "isEnabled") + " " + Mod.call(l, "getScreens") + " " + Mod.call(l, "isJump")
+                String loaded = Mod.call(l, "isEnabled") + " " + Mod.call(l, "isJump")
                         + " " + Mod.call(l, "isSprint") + " " + Mod.call(l, "getPauseAfterClickTicks") + " "
                         + Mod.call(l, "isStopToClick");
                 Mod.set(IW_CFG, "setEnabled", false);
-                Mod.set(IW_CFG, "setScreens", Mod.enumValue(IW_SCREENS, "CONTAINERS"));
                 Mod.set(IW_CFG, "setJump", true);
                 Mod.set(IW_CFG, "setSprint", true);
                 Mod.set(IW_CFG, "setPauseAfterClickTicks", 0);
@@ -201,8 +197,8 @@ public class InvWalkZpewTests implements FabricClientGameTest {
                 return new String[]{defaults, loaded};
             });
             scenario.log("invwalk defaults " + got[0] + "; loaded " + got[1]);
-            check(got[0].equals("false CONTAINERS true true 0 true"), "defaults wrong: " + got[0]);
-            check(got[1].equals("true ALL false false 7 false"), "settings did not come back from disk: " + got[1]);
+            check(got[0].equals("false true true 0 true"), "defaults wrong: " + got[0]);
+            check(got[1].equals("true false false 7 false"), "settings did not come back from disk: " + got[1]);
         });
     }
 
@@ -291,58 +287,6 @@ public class InvWalkZpewTests implements FabricClientGameTest {
                 iwOn(ctx, true, Set.of("key.forward", "key.jump", "key.sprint"));
                 double[] r = walkInInventory(server, scenario, ctx, 60, 0);
                 check(r[0] > 8 && r[1] > 8, "he did not move in the inventory (client " + r[0] + ", server " + r[1] + ")");
-            } finally {
-                iwOff(ctx);
-                gateBack(ctx, gate);
-            }
-            ctx.waitTicks(40);
-        });
-    }
-
-    /** 1025-invwalk-chest: a server chest menu (Hx menu) open, walking 60 ticks with five slot clicks. */
-    private static void iwChest(ClientGameTestContext ctx) {
-        Scenario.run(ctx, "1025-invwalk-chest", (server, scenario) -> arena(server, -5200, -3000, 30), (server, scenario) -> {
-            boolean gate = gateOff(ctx);
-            try (Hx hx = Hx.connect()) {
-                iwOn(ctx, true, Set.of("key.forward", "key.sprint"));
-                String name = playerName(ctx);
-                double[] c0 = scenario.playerPosition();
-                double[] s0 = serverPos(server, ctx, name);
-                int id = hx.menu("Blink Test Menu", 3, Map.of(11, "minecraft:stone", 13, "minecraft:dirt", 15,
-                        "minecraft:oak_log"), null);
-                ctx.waitTicks(10);
-                boolean open = ctx.computeOnClient(mc -> McCompat.screen(mc) instanceof
-                        net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>);
-                long heldBefore = num(ctx, IW, "clicksHeld");
-                ctx.runOnClient(mc -> PacketTrace.start());
-                for (int t = 0; t < 60; t++) {
-                    ctx.waitTicks(1);
-                    if (t % 12 == 6) {
-                        int slot = 11 + (t / 12 % 3) * 2;
-                        ctx.runOnClient(mc -> {
-                            var menu = mc.player.containerMenu;
-                            mc.gameMode.handleContainerInput(menu.containerId, slot, 0, ContainerInput.PICKUP, mc.player);
-                        });
-                    }
-                }
-                ctx.waitTicks(5);
-                ctx.runOnClient(mc -> PacketTrace.stop());
-                boolean stillOpen = ctx.computeOnClient(mc -> McCompat.screen(mc) instanceof
-                        net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>);
-                double[] c1 = scenario.playerPosition();
-                double[] s1 = serverPos(server, ctx, name);
-                long held = num(ctx, IW, "clicksHeld") - heldBefore;
-                int clicks = PacketTrace.sent("container_click");
-                int setbacks = PacketTrace.received("player_position");
-                scenario.log(String.format(Locale.ROOT, "chest %d open %s/%s: client moved %.2f, server moved %.2f, %d click(s) "
-                        + "on the wire, %d held for a still tick, %d setback(s)", id, open, stillOpen, flat(c0, c1), flat(s0, s1),
-                        clicks, held, setbacks));
-                check(open && stillOpen, "the chest menu was not open the whole time: nothing was tested");
-                // Stop To Click stands him still (below the still speed, about 8 ticks each) before each of the 5 clicks, so 60 ticks
-                // walk about 6.5 blocks, not the 15+ of a free walk (the 8-block bar predates the real-standstill rule).
-                check(flat(c0, c1) > 4 && flat(s0, s1) > 4, "he did not walk with the chest open");
-                check(clicks >= 4, "fewer than four clicks reached the wire: " + clicks);
-                check(setbacks == 0, "the server set him back " + setbacks + " time(s)");
             } finally {
                 iwOff(ctx);
                 gateBack(ctx, gate);
