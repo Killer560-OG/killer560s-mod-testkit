@@ -57,6 +57,8 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
     private static final String R_FALL_CTM = NAME + "-fall-connected";
     private static final String R_GHOST = NAME + "-ghost";
     private static final String R_GLASS_PARTICLES = NAME + "-glass-particles";
+    private static final String R_STREAMSAFE = NAME + "-streamsafe";
+    private static final String STREAMER = "com.killer560.hub.streamer.StreamerMode";
     private static final String CT = "connectedtextures.ConnectedTexturesConfig";
     private static final String CWD = "com.killer560.hub.doorhelpers.ClearWitherDoors";
     private static final String SIM_DOORS = "com.killer560.hub.roomsim.SimDoors";
@@ -73,7 +75,7 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
-        List<String> rows = List.of(R_WITHER, R_COLLISION, R_OPEN, R_OFF, R_ENTRANCE, R_CLICK, R_RESEND, R_FALL, R_FALL_PACKET, R_FALL_CTM, R_GHOST, R_GLASS_PARTICLES, R_PARTICLES);
+        List<String> rows = List.of(R_WITHER, R_COLLISION, R_STREAMSAFE, R_OPEN, R_OFF, R_ENTRANCE, R_CLICK, R_RESEND, R_FALL, R_FALL_PACKET, R_FALL_CTM, R_GHOST, R_GLASS_PARTICLES, R_PARTICLES);
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             rows.forEach(Scenario::skip); // a legit jar: one SKIP row for each selected row
             return;
@@ -168,6 +170,8 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
             return n;
         });
         row(R_COLLISION, fullCube == 72, "full-cube collision shapes on glass door blocks " + fullCube + "/72");
+
+        streamSafe(ctx, d, x);
 
         // A left and a right click on a glassed block of X must not bring the real block back on screen.
         BlockPos click = x.get(5);
@@ -709,6 +713,52 @@ public class SimClearWitherDoors1201Tests implements FabricClientGameTest {
         });
         ctx.waitFor(mc -> r.get() != null, 200);
         return r.get();
+    }
+
+    /** streamsafe-more-1215: while Stream Safe covers Clear Wither Doors the doors read coal, and glass again after. */
+    private void streamSafe(ClientGameTestContext ctx, List<BlockPos> d, List<BlockPos> x) {
+        String name = "Clear Wither Doors";
+        boolean glassBefore = ctx.computeOnClient(mc -> all(mc, d, Blocks.GLASS) && all(mc, x, Blocks.GLASS));
+        List<String> said = new ArrayList<>();
+        // {All Features, Only Certain Features, its tick} -> coal?
+        boolean[][] steps = {{true, false, false, true}, {false, false, false, false}, {false, true, false, false},
+                {false, true, true, true}, {false, false, true, false}};
+        boolean ok = glassBefore;
+        try {
+            for (boolean[] s : steps) {
+                ctx.runOnClient(mc -> {
+                    ModUnderTest.staticCall(STREAMER, "setStreamSafeOnly", new Class<?>[]{boolean.class}, new Object[]{s[1]});
+                    ModUnderTest.staticCall(STREAMER, "setStreamSafeAll", new Class<?>[]{boolean.class}, new Object[]{s[0]});
+                    ModUnderTest.staticCall(STREAMER, "setStreamSafeFeature", new Class<?>[]{String.class, boolean.class}, new Object[]{name, s[2]});
+                });
+                net.minecraft.world.level.block.Block want = s[3] ? Blocks.COAL_BLOCK : Blocks.GLASS;
+                boolean reached = true;
+                try {
+                    ctx.waitFor(mc -> all(mc, d, want) && all(mc, x, want), 40);
+                } catch (Throwable t) {
+                    reached = false;
+                }
+                ctx.waitTicks(12); // past the next glass pass
+                int n = ctx.computeOnClient(mc -> count(mc, d, want) + count(mc, x, want));
+                int held = swapped(ctx);
+                boolean stepOk = reached && n == 72 && (s[3] ? held == 0 : held >= 72);
+                ok &= stepOk;
+                said.add("all " + s[0] + " only " + s[1] + " tick " + s[2] + ": " + (s[3] ? "coal " : "glass ") + n + "/72, swapped " + held);
+            }
+        } finally {
+            ctx.runOnClient(mc -> {
+                ModUnderTest.staticCall(STREAMER, "setStreamSafeOnly", new Class<?>[]{boolean.class}, new Object[]{false});
+                ModUnderTest.staticCall(STREAMER, "setStreamSafeAll", new Class<?>[]{boolean.class}, new Object[]{false});
+                ModUnderTest.staticCall(STREAMER, "setStreamSafeFeature", new Class<?>[]{String.class, boolean.class}, new Object[]{name, false});
+            });
+        }
+        try {
+            ctx.waitFor(mc -> all(mc, d, Blocks.GLASS) && all(mc, x, Blocks.GLASS), 100);
+        } catch (Throwable t) {
+            ok = false;
+            said.add("glass did not return at the end");
+        }
+        row(R_STREAMSAFE, ok, "glass before " + glassBefore + "; " + String.join("; ", said));
     }
 
     private static int swapped(ClientGameTestContext ctx) {
