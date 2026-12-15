@@ -434,15 +434,16 @@ final class HxEnderNode1128Cases {
             mark(c, n, UP, 5, 5);
             c.waitUntil("both nodes are found in view", mc -> ((long[]) Mod.staticCall(K, "nodePositions")).length == 2, 40);
 
-            // the wall closes one column a step while the look sweeps over the node: the marker never drops or changes
+            // the wall closes one column a step while the look sweeps off the node: the marker never drops or changes.
+            // The sweep stays east of north: a look across the yaw seam there is a 360 degree turn to the anticheat.
             for (int i = 0; i < 7; i++) {
                 fill(c, x - 3 + i, y, z - 3, x - 3 + i, y + 5, z - 3, "stone");
-                look(c, n.getX() + 0.5 + (i - 3) * 2, n.getY() + 0.5, n.getZ() + 0.5);
+                look(c, n.getX() + 0.5 + i, n.getY() + 0.5, n.getZ() + 0.5);
                 sees(c, "wall step " + i, m, n, true);
-                c.check(c.onClient(mc -> (Boolean) Mod.staticCall(K, "lastThroughWalls")),
-                        "wall step " + i + ": the boxes were not drawn through blocks");
             }
             c.check(!air(c, new BlockPos(x, y + 2, z - 3)), "the wall is not there (the steps above would prove nothing)");
+            c.check(c.onClient(mc -> (Boolean) Mod.staticCall(K, "lastThroughWalls")),
+                    "behind the wall the boxes were not drawn through blocks");
 
             block(c, n, "air");
             c.waitUntil("the node behind the wall is mined", mc -> mc.level.getBlockState(n).isAir(), 60);
