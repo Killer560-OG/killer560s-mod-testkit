@@ -182,6 +182,8 @@ public class LogicSuite implements FabricClientGameTest {
         Denick1213Cases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1213-logic-denick-everyone", Denick1213Cases::everyone);
         LogicCase.runOffClient(ctx, "1213-logic-denick-backoff", Denick1213Cases::backoff);
+        LogicCase.runOffClient(ctx, "1214-logic-denick-v1", Denick1213Cases::v1);
+        LogicCase.runOffClient(ctx, "1214-logic-denick-ownskin", Denick1213Cases::ownSkin);
         ManaResetCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "2776-logic-mana-world-reset", ManaResetCases::worldReset);
         LogicCase.run(ctx, "1202-logic-mana-lore-cost", ManaResetCases::loreCost);
