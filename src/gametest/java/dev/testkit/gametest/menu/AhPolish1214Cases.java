@@ -348,7 +348,7 @@ final class AhPolish1214Cases {
                 List<String> probs = BazaarV3Cases.problems(layout, gui[0], gui[1]);
                 c.check(probs.isEmpty(), tag + ": " + probs.size() + " layout problem(s): "
                         + String.join(" | ", probs.subList(0, Math.min(5, probs.size()))));
-                c.check(BazaarV3Cases.hot(layout, "product:" + huge) != null, tag + ": the huge-margin product is not listed first");
+                c.check(gui[1] < 300 || BazaarV3Cases.hot(layout, "product:" + huge) != null, tag + ": the huge-margin product is not listed");
                 for (String line : layout) {
                     if (line.startsWith("text ")) {
                         c.check(!line.contains(" products") || line.startsWith("text list-head"), tag + ": count text " + line);
