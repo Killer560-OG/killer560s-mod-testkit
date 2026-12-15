@@ -53,6 +53,90 @@ final class OffBannerCases {
         }
     }
 
+    /**
+     * 1215-ui-off-banner-live (mod streamer-option-1215): Streamer Mode and Dungeons Autopilot are set while their switch
+     * is off (Streamer Mode hides its own card while on; the Autopilot switch is a run that is never saved), so their OFF
+     * drawer shows no banner, no Turn on button and no dimmed row, and Streamer Mode's Option row still steps. Dungeon Map
+     * keeps its banner. Cheat jar only.
+     */
+    static void liveWhileOff(UiCase c) throws Exception {
+        if (!Mod.isCheat()) {
+            c.note("legit jar: both cards are cheat only, skipped");
+            return;
+        }
+        Path root = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "root"));
+        Map<Path, byte[]> files = MasterSweepCases.snapshotTree(root);
+        try {
+            for (String tabName : new String[]{"StreamerModeTab", "AutoClearTab", "LiveMapTab"}) {
+                boolean live = !"LiveMapTab".equals(tabName);
+                String[] off = openOff(c, tabName);
+                c.note(tabName + " OFF: " + String.join(", ", off));
+                c.check("false".equals(off[0]), tabName + ": could not switch it off first");
+                String want = live ? "0" : "1";
+                c.check(want.equals(off[1]) && want.equals(off[2]), tabName + " OFF: banner/Turn on " + off[1] + "/" + off[2]
+                        + ", wanted " + want);
+                c.check(live ? "0".equals(off[3]) : Integer.parseInt(off[3]) >= 5, tabName + " OFF: dimmed rows " + off[3]);
+                if ("StreamerModeTab".equals(tabName)) {
+                    String before = c.onClient(mc -> optionRow(McCompat.screen(mc), true));
+                    c.ctx().waitTicks(2);
+                    String after = c.onClient(mc -> optionRow(McCompat.screen(mc), false));
+                    c.note("Streamer Mode Option while OFF: " + before + " -> " + after);
+                    c.check(before.startsWith("Option: ") && after.startsWith("Option: ") && !before.equals(after),
+                            "Streamer Mode OFF: the Option row did not step (" + before + " -> " + after + ")");
+                    c.check("false".equals(String.valueOf(c.onClient(mc -> MenuACases.freshMaster(MenuACases.leaf(tabName))))),
+                            "Streamer Mode switched on by stepping its Option");
+                }
+                shot(c, tabName.replace("Tab", "").toLowerCase(java.util.Locale.ROOT) + "-off");
+                c.onClient(mc -> {
+                    McCompat.setScreen(mc, null);
+                    return null;
+                });
+            }
+        } finally {
+            MasterSweepCases.restoreTree(root, files);
+            c.onClient(mc -> {
+                Mod.staticCall("profiles.ProfileManager", "reloadAllConfigs");
+                McCompat.setScreen(mc, null);
+                return null;
+            });
+        }
+    }
+
+    /** Streamer Mode's Option row label, "(inactive)" appended when it cannot be pressed; pressed first when asked. */
+    private static String optionRow(Screen s, boolean press) {
+        for (AbstractWidget w : MenuACases.paneRows(s)) {
+            String l = ModScreenDriver.label(w);
+            if (l.startsWith("Option: ")) {
+                if (!w.active || !w.visible) {
+                    return l + " (inactive)";
+                }
+                if (press) {
+                    Mod.call(w, "press");
+                }
+                return l;
+            }
+        }
+        return "no Option row";
+    }
+
+    /** Switches {@code tabName} off, opens its drawer and returns {@link #state}. */
+    private static String[] openOff(UiCase c, String tabName) throws Exception {
+        c.onClient(mc -> {
+            Object tab = MenuACases.leaf(tabName);
+            for (int i = 0; i < 4 && Boolean.TRUE.equals(MenuACases.freshMaster(tab)); i++) {
+                Mod.staticCall("gui.FeatureCards", "toggle", tab, (Runnable) () -> { });
+            }
+            try {
+                Mod.call(MenuACases.open(mc), "openFeature", tab);
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+            return null;
+        });
+        c.ctx().waitTicks(3);
+        return c.onClient(mc -> state(McCompat.screen(mc), null));
+    }
+
     private static void card(UiCase c, String tabName, String ownSwitch) throws Exception {
         String slug = tabName.replace("Tab", "").toLowerCase(java.util.Locale.ROOT);
         // Start OFF.
