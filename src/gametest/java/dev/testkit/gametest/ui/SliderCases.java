@@ -260,7 +260,7 @@ final class SliderCases {
         });
         if (box == null) {
             c.note(c.onClient(mc -> {
-                StringBuilder b = new StringBuilder("screen " + McCompat.screen(mc) + " want " + s + " pane");
+                StringBuilder b = new StringBuilder("screen " + McCompat.screen(mc) + " want " + s + " open " + Mod.call(s, "openFeature") + " category " + R.getStatic(s.getClass(), "selectedTab") + " favorites " + R.get(s, "favouritesSelected") + " pane");
                 Object pane = R.get(s, "contentPane");
                 if (pane != null) {
                     AbstractWidget p = (AbstractWidget) pane;
