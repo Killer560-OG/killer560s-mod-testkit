@@ -124,6 +124,8 @@ final class PvCoop1214Cases {
                 Map<?, ?> cache = (Map<?, ?>) Mod.field(API, "CACHE");
                 cache.remove(ID);
                 cache.remove(MATE);
+                // Opening the member put them in the recent views, which NEU draws as a head tab on the panel edge.
+                ((List<?>) Mod.field(Mod.cfg(PVCFG), "recentViews")).removeIf(v -> MATE.equals(Mod.call(v, "uuid")));
                 Mod.call(Mod.cfg(PVCFG), "setStyle", oldStyle);
                 Mod.call(Mod.cfg(PVCFG), "save");
             });
