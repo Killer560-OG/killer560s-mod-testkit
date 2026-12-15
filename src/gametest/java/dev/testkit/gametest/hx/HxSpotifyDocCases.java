@@ -326,7 +326,7 @@ final class HxSpotifyDocCases {
         return String.format("%06X", argb & 0xFFFFFF);
     }
 
-    // ---- 1213: Hide Lyrics In Dungeons ----------------------------------------------------------------------------
+    // ---- 1213: Hide In Dungeons ----------------------------------------------------------------------------
 
     private static void hideInDungeons(Session c) throws Exception {
         c.check(has(c), "no Spotify settings in this jar");
@@ -341,23 +341,22 @@ final class HxSpotifyDocCases {
                 return null;
             });
             HxCosmeticNameCases.camera(c, CameraType.THIRD_PERSON_BACK);
-            int[] tall = new int[1];
             try (Settings off = new Settings(c).with(HC, "HideLyricsInDungeons", false)) {
                 dungeon(c, true);
-                c.ctx().waitTicks(5);
-                tall[0] = hudHeight(c);
+                c.ctx().waitTicks(10);
+                c.check(hudDrawnWithin(c, 300), "switch off: no Spotify HUD in a dungeon");
                 c.check("\u266b sing this line".equals(ownState(c, "killer560smod$lyricTag")), "switch off: no F5 lyric in a dungeon");
             }
             try (Settings on = new Settings(c).with(HC, "HideLyricsInDungeons", true)) {
-                c.ctx().waitTicks(5);
-                int small = hudHeight(c);
+                c.ctx().waitTicks(20);
+                boolean drawn = hudDrawnWithin(c, 300);
                 String f5 = ownState(c, "killer560smod$lyricTag");
-                c.note("in a dungeon: HUD " + tall[0] + " -> " + small + ", F5 lyric '" + f5 + "'");
-                c.check(small < tall[0], "the Spotify HUD did not shrink: " + tall[0] + " -> " + small);
+                c.note("in a dungeon, switch on: HUD drawn " + drawn + ", F5 lyric '" + f5 + "'");
+                c.check(!drawn, "the Spotify HUD still draws in a dungeon");
                 c.check(f5 == null, "the F5 lyric still shows in a dungeon: " + f5);
                 dungeon(c, false);
                 c.ctx().waitTicks(5);
-                c.check(hudHeight(c) == tall[0], "outside a dungeon the HUD lyrics did not come back");
+                c.check(hudDrawnWithin(c, 300), "outside a dungeon the HUD did not come back");
                 c.check(ownState(c, "killer560smod$lyricTag") != null, "outside a dungeon the F5 lyric did not come back");
                 c.onClient(mc -> {
                     Mod.call(Mod.staticCall(HC, "getInstance"), "save");
@@ -383,8 +382,10 @@ final class HxSpotifyDocCases {
         });
     }
 
-    private static int hudHeight(Session c) {
-        return c.onClient(mc -> (Integer) Mod.call(Mod.field(HUD, "INSTANCE"), "height"));
+    /** The HUD's frame ends by drawing its control row, which stamps the time: no stamp, no HUD. */
+    private static boolean hudDrawnWithin(Session c, long ms) {
+        return c.onClient(mc -> System.currentTimeMillis()
+                - (Long) Mod.field("spotify.SpotifyHudControls", "drawnAtMs") <= ms);
     }
 
     // ---- 2860: the tab --------------------------------------------------------------------------------------------

@@ -19,9 +19,9 @@ final class EnderNode1128Cases {
 
     private static final String TAB = "gui.tab.EnderNodesTab";
     private static final String[][] LEGIT = {{"Highlight Boxes", "boxes"}, {"Tracer Lines", "tracers"},
-            {"Path Line", "path"}, {"Debug Messages", "debug"}};
+            {"Path Line", "path"}, {"Hide Node Particles", "hideParticles"}, {"Debug Messages", "debug"}};
     private static final String[][] CHEAT = {{"Through Walls", "throughWalls"}};
-    private static final String[] KEYS = {"enabled", "boxes", "debug", "throughWalls", "tracers", "path"};
+    private static final String[] KEYS = {"enabled", "boxes", "debug", "throughWalls", "tracers", "path", "hideParticles"};
 
     private EnderNode1128Cases() {
     }
@@ -182,7 +182,7 @@ final class EnderNode1128Cases {
                 if (((Number) Mod.call(cfg, "num", "tracerCount")).intValue() != 8) {
                     return "Tracer Count is not capped at 8: " + Mod.call(cfg, "num", "tracerCount");
                 }
-                return "ok " + (cheat ? "cheat: 5 part switches" : "legit: 4 part switches, no cheat rows");
+                return "ok " + (cheat ? "cheat: 6 part switches" : "legit: 5 part switches, no cheat rows");
             } catch (Exception e) {
                 return "threw " + e;
             } finally {
