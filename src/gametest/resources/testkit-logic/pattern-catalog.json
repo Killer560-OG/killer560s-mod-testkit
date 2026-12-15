@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-14T22:05:00",
+ "generatedAt": "2026-12-15T06:10:09",
  "modSource": "batch",
- "modGitSha": "a9fd64b83c078e08f3028978f65503ebf9539934",
+ "modGitSha": "25ad4d426fc3ec69ab79c0e696d563b5228bbe0c",
  "modSourceDirty": false,
- "count": 1086,
+ "count": 1085,
  "byKind": {
   "dynamic": 13,
   "element": 63,
-  "field": 963,
+  "field": 962,
   "local": 47
  },
  "unresolved": 178,
@@ -1418,18 +1418,6 @@
    "expr": "\"^\\\\[Bazaar\\\\] You reached your maximum of (\\\\d{1,3}) Bazaar orders!$\""
   },
   {
-   "id": "bazaarflip.BazaarFlipConfig#COINS_TEXT",
-   "cls": "bazaarflip.BazaarFlipConfig",
-   "field": "COINS_TEXT",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/bazaarflip/BazaarFlipConfig.java",
-   "line": 188,
-   "regex": "^(\\d{1,15}(?:\\.\\d{1,6})?)([kmb]?)$",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"^(\\\\d{1,15}(?:\\\\.\\\\d{1,6})?)([kmb]?)$\""
-  },
-  {
    "id": "bazaarflip.BazaarFlipFeature#TRADES_TITLE",
    "cls": "bazaarflip.BazaarFlipFeature",
    "field": "TRADES_TITLE",
@@ -2568,18 +2556,6 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^This ability is on cooldown for (\\\\d{1,3})s\\\\.$\""
-  },
-  {
-   "id": "cheatutils.AutoUltFeature#TABLIST",
-   "cls": "cheatutils.AutoUltFeature",
-   "field": "TABLIST",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/cheatutils/AutoUltFeature.java",
-   "line": 43,
-   "regex": "^\\[(\\d+)] (?:\\[\\w+] )*(\\w+) .*?\\((\\w+)(?: (\\w+))*\\)$",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"^\\\\[(\\\\d+)] (?:\\\\[\\\\w+] )*(\\\\w+) .*?\\\\((\\\\w+)(?: (\\\\w+))*\\\\)$\""
   },
   {
    "id": "chestvalue.MinionValue#TITLE",
@@ -6259,7 +6235,7 @@
    "field": "NOT_LEADER",
    "index": null,
    "file": "src/main/java/com/killer560/hub/mapcycler/MapCyclerFeature.java",
-   "line": 59,
+   "line": 63,
    "regex": "^(?:Only the instance creator can re-queue!|You are not the party leader!?|You must be the party leader.*|Only the party leader can .*)$",
    "flags": null,
    "kind": "field",
@@ -6271,7 +6247,7 @@
    "field": "THROTTLE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/mapcycler/MapCyclerFeature.java",
-   "line": 62,
+   "line": 66,
    "regex": "^(?:Command Failed: This command is on cooldown!.*|You are already queued.*|Cannot join .* for a moment!.*|There was a problem joining.*|Couldn't find a server.*)$",
    "flags": null,
    "kind": "field",
@@ -9067,7 +9043,7 @@
    "field": "TIME",
    "index": null,
    "file": "src/main/java/com/killer560/hub/qol/RemindersFeature.java",
-   "line": 37,
+   "line": 38,
    "regex": "^(?:(\\d{1,3})d)?(?:(\\d{1,3})h)?(?:(\\d{1,4})m)?(?:(\\d{1,5})s)?$",
    "flags": null,
    "kind": "field",
@@ -9079,7 +9055,7 @@
    "field": "CLOCK",
    "index": null,
    "file": "src/main/java/com/killer560/hub/qol/RemindersFeature.java",
-   "line": 38,
+   "line": 39,
    "regex": "^(\\d{1,2})(?::(\\d{2}))?(am|pm|a|p)?$",
    "flags": null,
    "kind": "field",
@@ -12864,6 +12840,18 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^(?:(?:Party|Guild|Officer|Co-op) > |From |To )?(?:\\\\[\\\\d{1,4}] )?(?:[^\\\\x00-\\\\x7F]{1,3} )?(?:\\\\[[^\\\\]]{1,24}] )?\" + \"[A-Za-z0-9_]{1,16}(?: [^\\\\x00-\\\\x7F]{1,2})?(?: \\\\[[^\\\\]]{1,24}])?: \""
+  },
+  {
+   "id": "util.CoinText#COINS",
+   "cls": "util.CoinText",
+   "field": "COINS",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/util/CoinText.java",
+   "line": 11,
+   "regex": "^(\\d{1,15}(?:\\.\\d{1,6})?)([kmb]?)$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^(\\\\d{1,15}(?:\\\\.\\\\d{1,6})?)([kmb]?)$\""
   },
   {
    "id": "util.MenuTitles@21",
