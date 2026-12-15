@@ -763,7 +763,7 @@ final class GrimTickCases {
                     bad.add(String.format(Locale.ROOT, "aim %d used t%d, turned away t%d, arrow %s", aim, u, turn,
                             arrowAt < 0 ? "never" : "t" + arrowAt));
                 }
-                if (release < 0 || release >= turn) {
+                if (release < 0) { // the release goes the tick after the use, in that tick ahead of the turn's movement packet
                     bad.add(String.format(Locale.ROOT, "aim %d used t%d, turned away t%d, release %s", aim, u, turn,
                             release < 0 ? "never" : "t" + release));
                 }

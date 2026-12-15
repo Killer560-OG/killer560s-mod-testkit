@@ -84,6 +84,8 @@ public class ModScreensLogicTests implements FabricClientGameTest {
                     "McCompat.screen(client) == null ? \"\"")),                                          // log text
             Map.entry("terminatorclicker/TerminatorClickerFeature.java", List.of("|| McCompat.screen(client) != null || player.isDeadOrDying()")), // his held use
             Map.entry("f7spots/StormBowFeature.java", List.of("!player.isUsingItem() || McCompat.screen(client) != null")), // his held bow
+            // vanilla's own bow release (handleKeybinds) runs under no screen at all, so any screen means releasing by hand
+            Map.entry("i4sensors/GoldorStun.java", List.of("McCompat.screen(client) != null) {")),
             // Fast Leap / Queue Leap / Auto Mask (killer560 2026-11-26: "no they should close the menus"): the leap and the
             // swap run under the mod's screens; what stays raw is his own keys and clicks, and log text.
             Map.entry("fastleap/FastLeapFeature.java", List.of(
