@@ -106,6 +106,7 @@ public class UiSuite implements FabricClientGameTest {
             "1104-ui-mining-pulled-jar", "1104-ui-mining-pulled-menu", "1104-ui-mining-pulled-tabs",
             "1118-ui-sounddisabler-tab", "1118-ui-sounddisabler-screen", "1104-ui-mining-pulled-profit", "1104-ui-mining-chmap", "1105-ui-chmap-tab", "1104-ui-themematch-pixels", "1104-ui-themematch-audit", "1108-ui-lightcontrast", "1108-ui-salvage-highlight", "1113-ui-accadvisor", "1213-ui-accadv-soulbound", "1214-ui-accadv-layout", "1114-ui-accadv-drag", "1114-ui-accadv-mode", "1114-ui-accadv-copy", "1115-ui-bugcmd", "1124-ui-gardencopper", "1124-ui-gaps-rows", "1210-ui-dupclass-one-tab", "1211-ui-cardreset", "1211-ui-cardreset-menu", "1211-ui-cardreset-crash", "1122-ui-bugreport-menu", "1122-ui-bugreport-parts", "1205-ui-bugreport-content", "1210-ui-bugreport-private", "1122-ui-bugreport-text", "1122-ui-bugreport-bg", "1118-ui-ttt-walkout-gone", "412-ui-no-new-tab", "413-ui-testing-variant",
             "1126-ui-testjar-no-mining-foraging", "1213-ui-antimacro-held", "1213-ui-aura-delay-slider", "1126-ui-craftcost", "1126-ui-craftcost-real", "1126-ui-screenshot-edit", "1211-ui-tradetotal", "1119-ui-chestvalue", "1125-ui-chestvalue-scroll", "1125-ui-chestvalue-minion", "1212-ui-valuehover", "1213-ui-tooltipstyle", "1108-ui-itemquality", "1108-ui-chestclick", "1108-ui-icedmobs", "1213-ui-iced-over-esp", "1108-ui-roomname",
+            "1213-ui-screenshot-editor-cover", "1213-ui-screenshot-delete",
             "425-ui-bazaar-icons", "427-ui-pack-disabler-models",
             "428-ui-pack-disabler-pack-push", "430-ui-pack-disabler-screens",
             "431-ui-pack-disabler-user-pack", "432-ui-pack-disabler-bazaar", "1105-ui-goblin-egg-look", "1105-ui-boss-chooser",
@@ -180,7 +181,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-11 "left click forward, right click backward" for every cycling setting ({@link CycleButtonCases}). Own block. */
     static final String[] CYCLE_BACK_CASES = {"806-ui-cycle-buttons-both-ways"};
     /** killer560's 2026-11-01 "press enter should save that value" for every mod text box ({@link TextBoxEnterCases}). Own block. */
-    static final String[] TEXTBOX_ENTER_CASES = {"1101-ui-textbox-enter", "1104-ui-block-colorpicker-drag", "1104-ui-defaults-off", "1104-ui-univfolders", "1209-ui-textbox-labels"};
+    static final String[] TEXTBOX_ENTER_CASES = {"1101-ui-textbox-enter", "1214-ui-textbox-auto", "1104-ui-block-colorpicker-drag", "1104-ui-defaults-off", "1104-ui-univfolders", "1209-ui-textbox-labels"};
     /** killer560's 2026-10-14 to-do batch: defaults on, removed toggles gone ({@link DocSmall1014Cases}). Own block. */
     static final String[] DOC_SMALL_CASES = {"807-ui-doc-small-1014"};
     /** killer560's 2026-11-01 small to-do items (mod doc-small-1101, {@link DocSmall1101Cases}). Own block for merges. */
@@ -637,6 +638,8 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1210-ui-dupclass-one-tab", GapsSoundsHud1124Cases::dupClassOneTab);
                     UiCase.run(ctx, "1211-ui-cardreset", CardResetCases::sweep);
                     UiCase.run(ctx, "1211-ui-cardreset-menu", CardResetCases::menu);
+                    UiCase.run(ctx, "1214-ui-noresetpos", MenuRemovals1214Cases::noResetPosition);
+                    UiCase.run(ctx, "1214-ui-reset-spots", MenuRemovals1214Cases::resetSpots);
                     UiCase.run(ctx, "1104-ui-themematch-pixels", ThemeMatchCases::pixels);
                     UiCase.run(ctx, "1104-ui-themematch-audit", ThemeMatchCases::audit);
                     UiCase.run(ctx, "1108-ui-map-border-theme", MapSplitThemeCases::mapBorder);
@@ -844,6 +847,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "806-ui-cycle-buttons-both-ways", c -> CycleButtonCases.cycleButtons(c, deny));
                     // ---- every mod text box: type + Enter saves (1101) ----
                     UiCase.run(ctx, "1101-ui-textbox-enter", c -> TextBoxEnterCases.enterSaves(c, deny));
+                    UiCase.run(ctx, "1214-ui-textbox-auto", c -> TextBoxEnterCases.autoApply(c, deny));
                     UiCase.run(ctx, "1209-ui-textbox-labels", c -> TextBoxEnterCases.boxLabels(c, deny));
                     UiCase.run(ctx, "1104-ui-block-colorpicker-drag", ScanBlock1104Cases::colorPickerDrag);
                     UiCase.run(ctx, "1104-ui-defaults-off", DefaultsOff1104Cases::defaultsOff);
@@ -888,6 +892,8 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1213-ui-aura-delay-slider", SliderCases::auraDelay);
                     UiCase.run(ctx, "1126-ui-craftcost", CraftCost1126Cases::craftCost);
                     UiCase.run(ctx, "1126-ui-screenshot-edit", ScreenshotEdit1126Cases::edit);
+                    UiCase.run(ctx, "1213-ui-screenshot-editor-cover", ScreenshotCover1213Cases::cover);
+                    UiCase.run(ctx, "1213-ui-screenshot-delete", ScreenshotCover1213Cases::delete);
                     UiCase.run(ctx, "1126-ui-craftcost-real", CraftCost1126Cases::realHover);
                     UiCase.run(ctx, "1211-ui-tradetotal", TradeTotal1211Cases::tradeTotal);
                     UiCase.run(ctx, "1119-ui-chestvalue", ChestValue1119Cases::chestValue);
