@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-15T13:40:46",
+ "generatedAt": "2026-12-15T13:58:39",
  "modSource": "batch",
- "modGitSha": "3495acb528e19e69e84cb54fa4d7cae6f35af782",
+ "modGitSha": "32be98958e8498263698f8544a983db67b31d8a8",
  "modSourceDirty": false,
  "count": 1086,
  "byKind": {
@@ -895,7 +895,7 @@
    "field": "CLAIM_DONE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/autoreclaim/AutoReclaimFeature.java",
-   "line": 38,
+   "line": 39,
    "regex": "^Your (.+) claim has been processed!",
    "flags": null,
    "kind": "field",
@@ -1010,24 +1010,24 @@
    "expr": "\"(?<=POTION)_X[0-9]+$\""
   },
   {
-   "id": "autosell.AutoSellFeature@475",
+   "id": "autosell.AutoSellFeature@478",
    "cls": "autosell.AutoSellFeature",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/autosell/AutoSellFeature.java",
-   "line": 475,
+   "line": 478,
    "regex": null,
    "flags": null,
    "kind": "dynamic",
    "expr": "pattern"
   },
   {
-   "id": "autosell.AutoSellFeature@477",
+   "id": "autosell.AutoSellFeature@480",
    "cls": "autosell.AutoSellFeature",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/autosell/AutoSellFeature.java",
-   "line": 477,
+   "line": 480,
    "regex": "(?i).*(sell|trade).*",
    "flags": null,
    "kind": "local",
