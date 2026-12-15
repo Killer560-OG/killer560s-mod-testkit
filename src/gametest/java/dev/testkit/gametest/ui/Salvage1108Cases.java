@@ -155,6 +155,71 @@ final class Salvage1108Cases {
         }
     }
 
+    /**
+     * 1215-ui-salvage-accent: the Salvage and Sell marks are drawn in the menu theme's accent (the RNG Meter best item's
+     * color), never the old fixed yellow or green, and follow a theme change.
+     */
+    static void salvageAccent(UiCase c) throws Exception {
+        Object menuCfg = Mod.cfg("gui.MenuConfig");
+        String oldTheme = MenuACases.themeName();
+        Mod.staticCall("pricetooltip.PriceData", "markStartedForTest");
+        Mod.staticCall("pricetooltip.PriceData", "clearForTest");
+        R.setStatic(Mod.cls("pricetooltip.PriceData"), "lowestBin", Map.of("CHEAP_HELM", 20_000.0, "RICH_HELM", 9_000_000.0));
+        Mod.set(CFG, "setEnabled", true);
+        Mod.set(CFG, "setSalvage", true);
+        Mod.set(CFG, "setSell", true);
+        try {
+            int[] accents = new int[2];
+            String[] themes = {"AMBER", "OCEAN"};
+            for (int t = 0; t < themes.length; t++) {
+                String theme = themes[t];
+                accents[t] = c.onClient(mc -> {
+                    Mod.call(menuCfg, "resetCustom");
+                    Mod.call(menuCfg, "setTheme", Mod.enumValue("gui.MenuTheme", theme));
+                    try {
+                        return (Integer) Mod.cls("gui.ThemeAccent").getMethod("accent", int.class).invoke(null, 0xFFFFAA00) & 0xFFFFFF;
+                    } catch (ReflectiveOperationException e) {
+                        throw new AssertionError(e);
+                    }
+                });
+                for (String title : new String[]{"Salvage Items", "Trades"}) {
+                    int base = marked(c);
+                    open(c, title);
+                    c.ticks(8);
+                    int fill = c.onClient(mc -> {
+                        try {
+                            return Mod.cls(HL).getField("lastFill").getInt(null);
+                        } catch (ReflectiveOperationException e) {
+                            throw new AssertionError("the mod has no DungeonItemHighlighter.lastFill: " + e, e);
+                        }
+                    });
+                    c.note(theme + " / " + title + ": marked " + (marked(c) - base) + ", fill " + Integer.toHexString(fill)
+                            + ", accent " + Integer.toHexString(accents[t]));
+                    c.check(marked(c) > base, title + " drew no highlight - the feature never acted");
+                    c.check(fill >>> 24 != 0, title + ": the fill is fully transparent");
+                    c.check((fill & 0xFFFFFF) == accents[t], title + " on " + theme + ": the mark is " + Integer.toHexString(fill & 0xFFFFFF)
+                            + ", not the theme accent " + Integer.toHexString(accents[t]));
+                    c.check((fill & 0xFFFFFF) != 0xFFDD33 && (fill & 0xFFFFFF) != 0x33DD55, title + ": still the old fixed yellow or green");
+                    c.onClient(mc -> {
+                        McCompat.setScreen(mc, null);
+                        return null;
+                    });
+                    c.ticks(2);
+                }
+            }
+            c.check(accents[0] != accents[1], "Amber and Ocean gave the same accent: the theme change did not take");
+        } finally {
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                Mod.call(menuCfg, "resetCustom");
+                Mod.call(menuCfg, "setTheme", Mod.enumValue("gui.MenuTheme", oldTheme));
+                return null;
+            });
+            Mod.set(CFG, "setEnabled", false);
+            Mod.staticCall("pricetooltip.PriceData", "clearForTest");
+        }
+    }
+
     private static int marked(UiCase c) {
         return c.onClient(mc -> (Integer) Mod.staticCall(HL, "marked"));
     }
