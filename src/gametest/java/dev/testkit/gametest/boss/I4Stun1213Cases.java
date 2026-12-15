@@ -53,19 +53,13 @@ final class I4Stun1213Cases {
                 if (act == SameTick.Act.ATTACK) {
                     // His click is queued a few ticks around the release (planned near tick 58 at no ping).
                     // Vanilla drops a click made while drawing, so they go on past the release.
-                    s.armedBy(() -> since() >= 56).allow(20);
+                    s.digAnywhereWhen(() -> true).armedBy(() -> since() >= 56).allow(20);
                 } else {
                     s.behindFeature().allow(1);
                 }
                 return s;
             });
             c.hx().chat("[BOSS] Storm: I should have known that I stood no chance.");
-            if (act == SameTick.Act.ATTACK) {
-                c.ctx().waitTicks(10); // until then since() may still read the last case's Storm death
-                for (int i = 0; i < 70 && c.onClient(mc -> since()) < 40; i++) c.ctx().waitTicks(1);
-                // All round him, only once he is drawing (it would take his right click): the body turns, his crosshair does not.
-                c.server().command("summon interaction 63.5 125.5 40.5 {width:6f,height:6f,response:1b,Tags:[\"i4stun\"]}");
-            }
             c.ctx().waitTicks(80);
             WireCapture.stop();
             int shots = c.onClient(mc -> (Integer) Mod.staticCall("i4sensors.GoldorStun", "shots")) - shots0;
@@ -89,7 +83,6 @@ final class I4Stun1213Cases {
                 Mod.set(CFG, "setAutoI4Enabled", false);
                 return null;
             });
-            c.server().command("kill @e[tag=i4stun]");
             GrimTickCases.i4Cleanup(c);
         }
     }
