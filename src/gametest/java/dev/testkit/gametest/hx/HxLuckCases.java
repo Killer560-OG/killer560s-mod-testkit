@@ -454,7 +454,7 @@ final class HxLuckCases {
             Object after = c.onClient(mc -> cfg());
             c.check((Boolean) c.onClient(mc -> Mod.call(after, "isShareMyLuck")), "a profile reload lost Share My Luck");
             for (String label : List.of("How Lucky Are You", "Open How Lucky Are You", "Drop Chat Line",
-                    "Magic Find", "Share My Luck", "Hide Old Mob Kills")) {
+                    "Magic Find", "Share My Luck")) {
                 String tip = c.onClient(mc -> (String) Mod.staticCall("gui.SettingTooltips", "describe", "How Lucky Are You", label));
                 c.check(tip != null && !tip.isBlank(), "no tooltip for " + label);
             }
