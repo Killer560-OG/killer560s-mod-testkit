@@ -112,6 +112,7 @@ public class SimBossTests implements FabricClientGameTest {
     private static final String WD = "com.killer560.hub.witherdragons.";
     private static final String ONEHIT = "1105-boss-onehit";
     private static final String NOSTRAY = "1105-boss-nostray";
+    private static final String STORMCRUSH = "1214-boss-stormcrush";
     private static final String FIX3 = "1105-boss-fix3";
     private static final String GATES = "1105-boss-simgates";
     private static final String CRYS_WALK = "1105-boss-crystalwalk";
@@ -140,7 +141,7 @@ public class SimBossTests implements FabricClientGameTest {
         if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
-        String[] all = {P1P2, P3, P4P5, LAVA, AP3, PORTAL, MAXOR_CRYS, MOVES, RULES, CAPTURE, DRAGONS, ONEHIT, NOSTRAY, FIX3, GATES, CRYS_WALK, FRESH, BREAKER, BREAKER_CHARGE, SimBossTpto1109.NAME, SimBossTpto1109.MENUSTART, NOWITHER, SimBossStartStay1112.NAME, SimBossStart1116.NAME, SimBossEe3Route1109.NAME, SimAp3Trace1112.NAME, SimAp3Trace1112.VIDEO, SimAp3Trace1112.S4BLINK, SimAp3Trace1112.S4BLINKSPOT, SimAp3Trace1112.S4ALIGNIN, SimAp3Trace1112.S4PHASE, SimAp3Trace1112.S4TERMWALK, SimAp3Trace1112.S4BEGUN, SimAp3Trace1112.S4NOWAIT, SimAp3Trace1112.S4LEVERS, SimAp3Trace1112.S4NOROT, SimAp3Trace1112.S4NODESONLY, SimAp3Trace1112.S4WAIT197, SimAp3Trace1112.MAXORALIGN, SimS3Verify1201.NAME, SimS3Verify1201.CORE, SimS3Verify1201.BLINK, SimS3Verify1201.BLINK3, SimS3Verify1201.BLINK4, SimS3Verify1201.BLINK5, SimS3Verify1201.BLINK6, SimS3Verify1201.MERGED, SimS3Verify1201.HISNOW, SimS3Verify1201.WALLPAUSE, SimS3Verify1201.HISPAIR, SimS3Verify1201.LOW_CASE, SimS3Verify1201.REAL, SimS3Verify1201.HISOFF, SimS2LightsBreaker1201.NAME, LIGHTS1109, SimBossNecron1111.PULL, SimBossNecron1111.DRAGON_HP, HYPE, SimBossPersist1112.NAME, SimBossBreakerRefill1113.NAME, SimBossLeftClick1114.NAME, SimArmor1115.NAME, SimTalisman1211.NAME, SimWardrobe1115.NAME, SimWardrobeKeep1120.NAME, SimMenus1118.NAME, SimI4Terror1116.NAME, SimLeap1116.NAME, SimClasses1116.NAME, SimMasks1116.NAME, SimBossEtherwarp1116.NAME, SimCmdKeys1117.NAME, SimLeapSpots1117.NAME, SimLeapSpots1117.ORDER_NAME, SimLeapSpots1117.F7_END, SimBossTermFriend1119.NAME, SimBossTermNumbers1119.NAME, SimBossTermForeign1119.ODIN, SimBossTermForeign1119.NF_ORDER, SimBossTermForeign1119.NF_ALL, SimBossTermForeign1119.CANCEL, SimMelodyLost1118.NAME, SimBossTermFriend1119.BURST_NAME, SimBossTermZeeks1120.SEQ, SimBossTermZeeks1120.SEQ_NF, SimBossTermZeeks1120.SEQ_ODIN, SimFastLeap1120.NAME, SimFastLeapLegit1124.NAME, SimDevPractice1118.NAME, SimDevPractice1118.STRAY, SimDevPractice1118.AUTOSTART, SimBossBoomGate1124.DOWN, SimBossBoomGate1124.DIG, SimBossBoomGate1124.UP, SimBossMelodyRowStep1128.NAME, SimBossMaxorAggro1201.NAME, SimBlazeHydra1202.NAME, SimS4LeverReset1202.RESTART, SimS4LeverReset1202.LATE, MAXOR_MIDDLE, SimS3Verify1201.TERMREL, SimBossLeverAll1130.NAME, SimBossLeverAll1130.SECRET, SimBossShots1213.SHOTS, SimBossShots1213.FILTER, SimBossShots1213.WALK, SimBossShots1213.AIMPOINTS, SimAutoI4Stop1213.NAME, SimAutoI4Shake1213.NAME};
+        String[] all = {P1P2, P3, P4P5, LAVA, AP3, PORTAL, MAXOR_CRYS, MOVES, RULES, CAPTURE, DRAGONS, ONEHIT, NOSTRAY, FIX3, GATES, CRYS_WALK, FRESH, BREAKER, BREAKER_CHARGE, SimBossTpto1109.NAME, SimBossTpto1109.MENUSTART, NOWITHER, SimBossStartStay1112.NAME, SimBossStart1116.NAME, SimBossEe3Route1109.NAME, SimAp3Trace1112.NAME, SimAp3Trace1112.VIDEO, SimAp3Trace1112.S4BLINK, SimAp3Trace1112.S4BLINKSPOT, SimAp3Trace1112.S4ALIGNIN, SimAp3Trace1112.S4PHASE, SimAp3Trace1112.S4TERMWALK, SimAp3Trace1112.S4BEGUN, SimAp3Trace1112.S4NOWAIT, SimAp3Trace1112.S4LEVERS, SimAp3Trace1112.S4NOROT, SimAp3Trace1112.S4NODESONLY, SimAp3Trace1112.S4WAIT197, SimAp3Trace1112.MAXORALIGN, SimS3Verify1201.NAME, SimS3Verify1201.CORE, SimS3Verify1201.BLINK, SimS3Verify1201.BLINK3, SimS3Verify1201.BLINK4, SimS3Verify1201.BLINK5, SimS3Verify1201.BLINK6, SimS3Verify1201.MERGED, SimS3Verify1201.HISNOW, SimS3Verify1201.WALLPAUSE, SimS3Verify1201.HISPAIR, SimS3Verify1201.LOW_CASE, SimS3Verify1201.REAL, SimS3Verify1201.HISOFF, SimS2LightsBreaker1201.NAME, LIGHTS1109, SimBossNecron1111.PULL, SimBossNecron1111.DRAGON_HP, HYPE, SimBossPersist1112.NAME, SimBossBreakerRefill1113.NAME, SimBossLeftClick1114.NAME, SimArmor1115.NAME, SimTalisman1211.NAME, SimWardrobe1115.NAME, SimWardrobeKeep1120.NAME, SimMenus1118.NAME, SimI4Terror1116.NAME, SimLeap1116.NAME, SimClasses1116.NAME, SimMasks1116.NAME, SimBossEtherwarp1116.NAME, SimCmdKeys1117.NAME, SimLeapSpots1117.NAME, SimLeapSpots1117.ORDER_NAME, SimLeapSpots1117.F7_END, SimBossTermFriend1119.NAME, SimBossTermNumbers1119.NAME, SimBossTermForeign1119.ODIN, SimBossTermForeign1119.NF_ORDER, SimBossTermForeign1119.NF_ALL, SimBossTermForeign1119.CANCEL, SimMelodyLost1118.NAME, SimBossTermFriend1119.BURST_NAME, SimBossTermZeeks1120.SEQ, SimBossTermZeeks1120.SEQ_NF, SimBossTermZeeks1120.SEQ_ODIN, SimFastLeap1120.NAME, SimFastLeapLegit1124.NAME, SimDevPractice1118.NAME, SimDevPractice1118.STRAY, SimDevPractice1118.AUTOSTART, SimBossBoomGate1124.DOWN, SimBossBoomGate1124.DIG, SimBossBoomGate1124.UP, SimBossMelodyRowStep1128.NAME, SimBossMaxorAggro1201.NAME, SimBlazeHydra1202.NAME, SimS4LeverReset1202.RESTART, SimS4LeverReset1202.LATE, MAXOR_MIDDLE, SimS3Verify1201.TERMREL, SimBossLeverAll1130.NAME, SimBossLeverAll1130.SECRET, SimBossShots1213.SHOTS, SimBossShots1213.FILTER, SimBossShots1213.WALK, SimBossShots1213.AIMPOINTS, SimAutoI4Stop1213.NAME, SimAutoI4Shake1213.NAME, STORMCRUSH};
         List<String> chosen = new ArrayList<>();
         for (String n : all) {
             if (!Scenario.skip(n)) {
@@ -178,6 +179,7 @@ public class SimBossTests implements FabricClientGameTest {
                     case HYPE -> hype(ctx, f);
                     case DRAGONS -> dragons(ctx, f);
                     case ONEHIT -> oneHit(ctx, f);
+                    case STORMCRUSH -> stormCrush(ctx, f);
                     case NOSTRAY -> noStray(ctx, f);
                     case FIX3 -> fix3(ctx, f);
                     case GATES -> simGates(ctx, f);
@@ -293,6 +295,67 @@ public class SimBossTests implements FabricClientGameTest {
                 new Object[]{boss}));
         ctx.waitTicks(2);
         return ok[0];
+    }
+
+    /** A crush only pins Storm: his health and his enrage or death wait for the player's own hit. */
+    private static void stormCrush(ClientGameTestContext ctx, List<String> f) {
+        start(ctx, "P2", true);
+        if (!until(ctx, "Storm up", mc -> ModUnderTest.staticCall(FIGHT, "bossPos", new Class<?>[]{String.class},
+                new Object[]{"Storm"}) != null, 300)) {
+            f.add("Storm never appeared");
+            return;
+        }
+        long m = crushStorm(ctx, "Purple");
+        // Longer than the longest pin and death delay (60 and 30 ticks).
+        ctx.waitTicks(100);
+        float held = testBar("Storm");
+        println(STORMCRUSH, "crush 1, no hit: bar " + held + ", " + call(FIGHT, "stormState"));
+        expect(f, "Storm's health after a crush with no hit", held, 1.0f);
+        expect(f, "the bar shown after a crush with no hit", bar(), 1.0f);
+        expect(f, "enraged with no hit", said(m, "Storm is enraged!"), false);
+        expect(f, "still pinned", ((String) call(FIGHT, "stormState")).contains("pinned=true"), true);
+        // A real melee from under him.
+        double[] at = (double[]) ModUnderTest.staticCall(FIGHT, "bossPos", new Class<?>[]{String.class}, new Object[]{"Storm"});
+        tp(ctx, at[0], 169, at[2], 0, -90);
+        boolean swung = ctx.computeOnClient(mc -> {
+            for (net.minecraft.world.entity.boss.wither.WitherBoss w : mc.level.getEntitiesOfClass(
+                    net.minecraft.world.entity.boss.wither.WitherBoss.class, mc.player.getBoundingBox().inflate(6))) {
+                mc.gameMode.attack(mc.player, w);
+                return true;
+            }
+            return false;
+        });
+        expect(f, "Storm was in reach", swung, true);
+        ctx.waitTicks(3);
+        println(STORMCRUSH, "after one melee: bar " + testBar("Storm"));
+        expect(f, "one hit takes the health", testBar("Storm"), 0.45f);
+        expect(f, "enraged after the hit", waitChat(ctx, m, "Storm is enraged!", 80), true);
+        if (!until(ctx, "Storm free", mc -> ((String) call(FIGHT, "stormState")).contains("pinned=false"), 20)) {
+            f.add("Storm never took off after his enrage");
+            return;
+        }
+        long m2 = crushStorm(ctx, "Yellow");
+        ctx.waitTicks(100);
+        println(STORMCRUSH, "crush 2, no hit: bar " + testBar("Storm"));
+        expect(f, "Storm's health after crush 2 with no hit", testBar("Storm"), 0.45f);
+        expect(f, "dead with no hit", said(m2, "I stood no chance"), false);
+        expect(f, "a hit after crush 2 landed", weaponHit(ctx, "Storm"), true);
+        expect(f, "one hit takes the rest", testBar("Storm"), 0.0f);
+        expect(f, "death line after the hit", waitChat(ctx, m2, "I stood no chance", 50), true);
+        cleanup(ctx);
+    }
+
+    private static long crushStorm(ClientGameTestContext ctx, String pillar) {
+        long mark = LogTap.mark();
+        serverRun(ctx, s -> {
+            ModUnderTest.staticCall(FIGHT, "testParkStorm", new Class<?>[]{String.class}, new Object[]{pillar});
+            ModUnderTest.staticCall(FIGHT, "testCrush", new Class<?>[]{String.class}, new Object[]{pillar});
+        });
+        return mark;
+    }
+
+    private static boolean said(long mark, String line) {
+        return LogTap.since(mark).stream().anyMatch(l -> l.contains(line));
     }
 
     /** The bar holds still for {@code ticks} with no hit (a refresh lands at most every 20). */
@@ -992,6 +1055,8 @@ public class SimBossTests implements FabricClientGameTest {
                 f.add("standing on the " + pillar + " pad with Storm under it never crushed him (" + call(FIGHT, "stormState") + ")");
                 return;
             }
+            // A crush takes no health: without a hit he stays pinned and never dies.
+            expect(f, "a hit on crushed Storm landed", weaponHit(ctx, "Storm"), true);
             tp(ctx, 73.5, 169, 50.5, 0, 0);
             ctx.waitTicks(5);
         }
