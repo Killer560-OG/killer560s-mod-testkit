@@ -77,6 +77,7 @@ public class BossSuite implements FabricClientGameTest {
                     MelodyLost1118Cases.register(s); // melodylost-1118
                     // A leap into a Posmsg ring: leap lines first, then the callout, spaced (1102-posmsg-*, posmsgleap-1102).
                     PosmsgLeapCases.register(s);
+                    RelicMageLeap1213Cases.register(s); // relicleap-1213
                     // A leap teleport with a relative 0/0 look leaves his look alone, no mod code involved (1118-leap-relative-keeps-look).
                     LeapRotationCases.register(s);
                     CrystalLeap1112Cases.register(s); // crystalleap-1112
@@ -85,6 +86,8 @@ public class BossSuite implements FabricClientGameTest {
                     QueueLeap1119Cases.register(s); // queueleap-1119
                     // His own use / attack / hotbar swap in the same tick as each P3 aura's packet (1105-same-*, grimsame-1105).
                     SameTickCases.register(s);
+                    I4Stun1213Cases.register(s); // Auto Stun Goldor same-tick Grim cases
+                    I4Release1214Cases.register(s); // Auto i4 release same-tick Grim cases
                     I4Terror1116Cases.register(s); // Auto i4 Terror Aim same-tick Grim cases (1116-same-i4terror-*, i4terror-1116)
                     SameTickGapCases.register(s); // grimgapB-1105
                     ApFaceDoor1126Cases.register(s); // Dungeons Autopilot Face Door on Arrival (1126-apfacedoor-*, autopilot-face-witherdoor-1126)

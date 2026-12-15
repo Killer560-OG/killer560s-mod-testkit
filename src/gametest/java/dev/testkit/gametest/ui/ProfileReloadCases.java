@@ -48,11 +48,12 @@ final class ProfileReloadCases {
             "banreport.BanReportFeature", "reads the friends list fresh for each report to scrub names, never held");
 
     /** Packages of the Remove-for-2.0 features: their modules return before ctx.config runs while RemoveFor20.ACTIVE is false. */
-    static final List<String> REMOVED_FOR_20 = List.of("mining.", "miningqol.", "powdermining.", "commissioncolors.", "gardenplotmenu.", "mineshaft.", "foraging.");
+    static final List<String> REMOVED_FOR_20 = List.of("mining.", "miningqol.", "powdermining.", "commissioncolors.", "gardenplotmenu.", "mineshaft.", "foraging.", "routes.WaypointRoutes");
 
     /** True when rel names a class of a removed-for-2.0 package that the jar never loads (RemoveFor20.ACTIVE false). */
     static boolean removedNotLoaded(String rel) throws ReflectiveOperationException {
-        return !(Boolean) Mod.cls("util.RemoveFor20").getField("ACTIVE").get(null) && REMOVED_FOR_20.stream().anyMatch(rel::startsWith);
+        boolean held = !(Boolean) Mod.cls("util.RemoveFor20").getField("ACTIVE").get(null);
+        return held && REMOVED_FOR_20.stream().anyMatch(rel::startsWith) || (held || !Mod.isCheat()) && rel.startsWith("antimacro.");
     }
 
     private ProfileReloadCases() {

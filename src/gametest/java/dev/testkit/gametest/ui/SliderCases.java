@@ -61,6 +61,65 @@ final class SliderCases {
         breakerSliders(c);
     }
 
+    /**
+     * 1213-ui-aura-delay-slider (cheat jar): Terminal Aura's Delay and Leap Delay Time are sliders with their unit in the
+     * label. Values saved in the file load and show unchanged, a drag reads both ends of the old ranges (0-2000 ms,
+     * 0.1-5.0 s), and the result is on disk.
+     */
+    static void auraDelay(UiCase c) throws Exception {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Terminal Aura is cheat-only");
+            return;
+        }
+        String name = "terminalaura.TerminalAuraConfig";
+        Object old = Mod.cfg(name);
+        boolean oldEnabled = (Boolean) Mod.call(old, "isEnabledRaw");
+        boolean oldLeap = (Boolean) Mod.call(old, "isLeapDelayEnabled");
+        int oldDelay = (Integer) Mod.call(old, "getDelayMs");
+        double oldSeconds = (Double) Mod.call(old, "getLeapDelaySeconds");
+        try {
+            c.onClient(mc -> {
+                Mod.call(old, "setEnabled", true);
+                Mod.call(old, "setLeapDelayEnabled", true);
+                Mod.call(old, "setDelayMs", 725);
+                Mod.call(old, "setLeapDelaySeconds", 1.3);
+                Mod.call(old, "save");
+                Mod.staticCall(name, "load");
+                return null;
+            });
+            Object cfg = Mod.cfg(name);
+            tab = "Terminal Aura";
+            Screen s = open(c);
+            for (String want : new String[]{"Delay: 725 ms", "Leap Delay Time: 1.3 s"}) {
+                slider(c, s, want);
+            }
+            c.check(value(cfg, "getDelayMs") == 725 && value(cfg, "getLeapDelaySeconds") == 1.3,
+                    "opening the tab changed the saved delays");
+            drive(c, s, () -> value(cfg, "getDelayMs"), 0, 2000, 50, "Delay:", "Leap Delay Time",
+                    () -> value(cfg, "getLeapDelaySeconds"));
+            drive(c, s, () -> value(cfg, "getLeapDelaySeconds"), 0.1, 5.0, 0.15, "Leap Delay Time:", "Delay",
+                    () -> value(cfg, "getDelayMs"));
+            double delay = value(cfg, "getDelayMs");
+            double seconds = value(cfg, "getLeapDelaySeconds");
+            c.onClient(mc -> Mod.staticCall(name, "load"));
+            Object loaded = Mod.cfg(name);
+            c.check(value(loaded, "getDelayMs") == delay && value(loaded, "getLeapDelaySeconds") == seconds,
+                    "the dragged delays were not saved: " + num(delay) + " / " + num(seconds));
+        } finally {
+            tab = TAB;
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                Object cfg = Mod.cfg(name);
+                Mod.call(cfg, "setEnabled", oldEnabled);
+                Mod.call(cfg, "setLeapDelayEnabled", oldLeap);
+                Mod.call(cfg, "setDelayMs", oldDelay);
+                Mod.call(cfg, "setLeapDelaySeconds", oldSeconds);
+                Mod.call(cfg, "save");
+                return null;
+            });
+        }
+    }
+
     // ---- real input on Breaker Aura ----------------------------------------------------------------------------
 
     private static void breakerSliders(UiCase c) throws Exception {
@@ -199,6 +258,20 @@ final class SliderCases {
                 throw new AssertionError(UiCase.describe(t), t);
             }
         });
+        if (box == null) {
+            c.note(c.onClient(mc -> {
+                StringBuilder b = new StringBuilder("screen " + McCompat.screen(mc) + " want " + s + " open " + Mod.call(s, "openFeature") + " category " + R.getStatic(s.getClass(), "selectedTab") + " favorites " + R.get(s, "favouritesSelected") + " pane");
+                Object pane = R.get(s, "contentPane");
+                if (pane != null) {
+                    AbstractWidget p = (AbstractWidget) pane;
+                    b.append(" y ").append(p.getY()).append(" h ").append(p.getHeight());
+                    for (AbstractWidget w : paneChildren(p)) {
+                        b.append(" | ").append(ModScreenDriver.label(w)).append(" @").append(w.getY());
+                    }
+                }
+                return b.toString();
+            }));
+        }
         c.check(box != null, "no visible slider labeled '" + prefix + "...' on the " + tab + " tab");
         return box;
     }

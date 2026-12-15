@@ -197,6 +197,11 @@ public final class SimNoWaitTimingTests {
         }
 
         @Override
+        Long blazeSeed() {
+            return 4L; // first blaze mid-shaft: the auto warps, so landings are measured
+        }
+
+        @Override
         boolean forceMiss() {
             return true;
         }

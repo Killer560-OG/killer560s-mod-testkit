@@ -77,6 +77,13 @@
     "archer": 34.70605,
     "tank": 34.26210696969697
    },
+   "classXp": {
+    "healer": 17775489,
+    "mage": 10628866,
+    "berserk": 41335430,
+    "archer": 12289605,
+    "tank": 10824593
+   },
    "profile": "Grapes",
    "profileRule": "selected",
    "profiles": 2
@@ -157,6 +164,13 @@
     "berserk": 38.09253434782609,
     "archer": 36.57089,
     "tank": 36.42736107142857
+   },
+   "classXp": {
+    "healer": 71549028,
+    "mage": 20571260,
+    "berserk": 31210956,
+    "archer": 20756624,
+    "tank": 19952862
    },
    "profile": "Raspberry",
    "profileRule": "selected",
@@ -239,6 +253,13 @@
     "berserk": 41.514072842105264,
     "archer": 37.49647958333333,
     "tank": 37.75583236111111
+   },
+   "classXp": {
+    "healer": 25201372,
+    "mage": 23848401,
+    "berserk": 76327024,
+    "archer": 26734293,
+    "tank": 28601633
    },
    "profile": "Orange",
    "profileRule": "selected",
@@ -339,6 +360,13 @@
     "archer": 44.1514532631579,
     "tank": 43.88746666666667
    },
+   "classXp": {
+    "healer": 322841318,
+    "mage": 129601746,
+    "berserk": 252371820,
+    "archer": 145314864,
+    "tank": 136183640
+   },
    "profile": "Pear",
    "profileRule": "selected",
    "profiles": 3
@@ -438,6 +466,13 @@
     "berserk": 50,
     "archer": 50,
     "tank": 50
+   },
+   "classXp": {
+    "healer": 608006516,
+    "mage": 806673881,
+    "berserk": 880380671,
+    "archer": 798696091,
+    "tank": 1225179094
    },
    "profile": "Cucumber",
    "profileRule": "selected",
@@ -540,6 +575,13 @@
     "archer": 46.229130966666666,
     "tank": 50
    },
+   "classXp": {
+    "healer": 220752528,
+    "mage": 197582083,
+    "berserk": 243809948,
+    "archer": 239307498,
+    "tank": 644496093
+   },
    "profile": "Pomegranate",
    "profileRule": "selected",
    "profiles": 4
@@ -639,6 +681,13 @@
     "berserk": 50,
     "archer": 50,
     "tank": 50
+   },
+   "classXp": {
+    "healer": 2155666666,
+    "mage": 1893802876,
+    "berserk": 1866081131,
+    "archer": 2456682925,
+    "tank": 1977190383
    },
    "profile": "Lemon",
    "profileRule": "selected",
@@ -741,6 +790,13 @@
     "archer": 50,
     "tank": 50
    },
+   "classXp": {
+    "healer": 806284729,
+    "mage": 661163939,
+    "berserk": 744250771,
+    "archer": 884434524,
+    "tank": 945478898
+   },
    "profile": "Lemon",
    "profileRule": "selected",
    "profiles": 4
@@ -842,6 +898,13 @@
     "archer": 44.35599423684211,
     "tank": 46.41249861666667
    },
+   "classXp": {
+    "healer": 367454676,
+    "mage": 214630763,
+    "berserk": 217923401,
+    "archer": 153087421,
+    "tank": 250309557
+   },
    "profile": "Grapes",
    "profileRule": "selected",
    "profiles": 2
@@ -940,6 +1003,13 @@
     "berserk": 42.44014175,
     "archer": 41.79830552631579,
     "tank": 41.642237421052634
+   },
+   "classXp": {
+    "healer": 76019768,
+    "mage": 287119212,
+    "berserk": 96123042,
+    "archer": 81727445,
+    "tank": 78762151
    },
    "profile": "Lemon",
    "profileRule": "selected",
@@ -1040,6 +1110,13 @@
     "archer": 48.36653452688172,
     "tank": 50
    },
+   "classXp": {
+    "healer": 641951848,
+    "mage": 335539491,
+    "berserk": 576652970,
+    "archer": 394647351,
+    "tank": 778109992
+   },
    "profile": "Lemon",
    "profileRule": "selected",
    "profiles": 3
@@ -1136,6 +1213,13 @@
     "berserk": 42.148255,
     "archer": 41.61746884210526,
     "tank": 42.265937875
+   },
+   "classXp": {
+    "healer": 96773482,
+    "mage": 63067913,
+    "berserk": 89117760,
+    "archer": 78291548,
+    "tank": 91942149
    },
    "profile": "Banana",
    "profileRule": "selected",
@@ -1236,6 +1320,13 @@
     "berserk": 38.075531847826085,
     "archer": 38.60201391304348,
     "tank": 42.70491575
+   },
+   "classXp": {
+    "healer": 43024391,
+    "mage": 27687015,
+    "berserk": 31054533,
+    "archer": 35898168,
+    "tank": 102477618
    },
    "profile": "Lime",
    "profileRule": "selected",
@@ -1343,6 +1434,13 @@
     "archer": 44.01638452631579,
     "tank": 44.25042105263158
    },
+   "classXp": {
+    "healer": 155257977,
+    "mage": 77211284,
+    "berserk": 96295586,
+    "archer": 140182252,
+    "tank": 149075640
+   },
    "profile": "Strawberry",
    "profileRule": "most",
    "profiles": 4
@@ -1418,6 +1516,13 @@
     "berserk": 38.47868043478261,
     "archer": 37.36979763888889,
     "tank": 37.50736930555556
+   },
+   "classXp": {
+    "healer": 22364745,
+    "mage": 16584816,
+    "berserk": 34763500,
+    "archer": 25822183,
+    "tank": 26812699
    },
    "profile": "Blueberry",
    "profileRule": "selected",
@@ -1520,6 +1625,13 @@
     "archer": 50,
     "tank": 50
    },
+   "classXp": {
+    "healer": 795754793,
+    "mage": 797267172,
+    "berserk": 975135018,
+    "archer": 789544051,
+    "tank": 763577233
+   },
    "profile": "Lime",
    "profileRule": "most",
    "profiles": 4
@@ -1612,6 +1724,13 @@
     "berserk": 45.493269291666664,
     "archer": 42.009295208333334,
     "tank": 43.5630568
+   },
+   "classXp": {
+    "healer": 140859772,
+    "mage": 107848436,
+    "berserk": 201236566,
+    "archer": 85782725,
+    "tank": 126451344
    },
    "profile": "Pineapple",
    "profileRule": "selected",
@@ -1712,6 +1831,13 @@
     "archer": 44.46476892105263,
     "tank": 46.013669666666665
    },
+   "classXp": {
+    "healer": 372734091,
+    "mage": 152282004,
+    "berserk": 278162043,
+    "archer": 157220859,
+    "tank": 226379820
+   },
    "profile": "Pineapple",
    "profileRule": "selected",
    "profiles": 5
@@ -1805,6 +1931,13 @@
     "berserk": 32.904886315789476,
     "archer": 32.02480263157895,
     "tank": 34.80587
+   },
+   "classXp": {
+    "healer": 10327418,
+    "mage": 4551270,
+    "berserk": 7278924,
+    "archer": 5606765,
+    "tank": 12619011
    },
    "profile": "Papaya",
    "profileRule": "selected",
@@ -1906,6 +2039,13 @@
     "archer": 45.413443541666666,
     "tank": 44.28304360526316
    },
+   "classXp": {
+    "healer": 236804865,
+    "mage": 133579556,
+    "berserk": 267449248,
+    "archer": 197404930,
+    "tank": 150315297
+   },
    "profile": "Lime",
    "profileRule": "selected",
    "profiles": 4
@@ -2006,6 +2146,13 @@
     "berserk": 46.70546323333333,
     "archer": 46.99120308333333,
     "tank": 46.6068977
+   },
+   "classXp": {
+    "healer": 266305543,
+    "mage": 1034614218,
+    "berserk": 267887434,
+    "archer": 285031825,
+    "tank": 261973502
    },
    "profile": "Blueberry",
    "profileRule": "selected",

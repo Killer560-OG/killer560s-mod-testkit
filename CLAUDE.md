@@ -164,6 +164,30 @@ The scenarios added after the upstream set, one line each: [docs/scenario-lesson
 
 Moved to [docs/solve.md](docs/solve.md): how the puzzle suite runs, its flags and its traps.
 
+## Writing a case
+
+Each of these has cost a full run, a dropped branch or days of "flaky".
+
+- **Prove the feature acted** (packets, blocks, distance, a chat line) before asserting that nothing bad happened, and
+  see the case fail with the feature broken or on the old jar.
+- **A case that fails in the group and passes alone is deterministic.** Read the group's first `[suite] FAILED` line: it
+  has been an exhausted resource (AP3 lanes), a yaw left by the case before, or a queue another case's tick had filled.
+  Run it after its neighbors, not alone, before calling it fixed.
+- **Set every setting and log the case depends on**, and wait a tick after resetting one before starting the feature.
+- **A cheat-only case skips on legit**: add its name prefix to `Scenario.CHEAT_ONLY` and run it once on the legit jar.
+- **Click widgets with `UiCase.clickWidget(screen, widget)`**, never by computing a cursor point: it fails at the click,
+  naming what is in the way. For a point that is not a widget (chat text, a HUD), clear what may be drawn over it
+  (`McCompat.chat(mc).clearMessages(false)`) and assert the hover or click arrived.
+- **Measure before asserting a layout**: a wrap, a cut or a scrollbar needs text the font measures as longer than the box
+  (`font.width(text) > width`, asserted in the case), not text that looks long.
+- **Bookkeeping the menu cases check**, so do it with the change: a new card needs a description (1060), a new client
+  command a `SearchCommands` card or `NO_CARD` reason in the mod (306), a new or renamed row or tooltip its entry in
+  `menu-layout-merged.json` (511, 513), a new screen a place in the screen sweep (305), a new fixture its source line (351).
+- **Do not wait out a production timer.** Assert the schedule the mod holds, then move it (1202-logic-odinmap skips a
+  30 s reconnect backoff this way). A case in every base run is paid for hundreds of times a day.
+- **Timing under load**: an exact count that assumes no ping gap or stall fails on a busy PC. Read the mod's stall
+  counter and retry or widen only when it moved.
+
 ## What a clean run means
 
 GrimAC is not Hypixel's Watchdog. A clean run means the traffic is not obviously impossible and survives a
@@ -753,4 +777,4 @@ AP3 runtime (63-ap3: look/use entry tick, held-walk rule per node type, stopwatc
 - airborne-flag-1130: 1125-hx-airborne-start-same-tp "flagged 2 time(s)" on default Grim was not Grim: the two lines were the server JVM's authlib "Minecraft Services Discovery" WARN ("Failed to connect" + a MinecraftClientException stack line naming mcs-discovery), which matched the "failed" marker and raced into one case's window. Both are in FLAG_EXEMPT now ("services discovery", "mcs-discovery"); mod unchanged. Origin tk FAIL, branch default and experimental PASS clean (warps landed 4 of 4). A one-off real AntiKB (o: .078) in 1115-ac-dooronly-same-tp on one default run did not repeat in 2 reruns (origin and branch clean).
 
 - SKIP ROWS (tkfix-1201, 2026-12-01): a cheat-only Session case on a legit jar calls `c.skipLegit(why)` and returns (UiCase: the same name, throws a SKIP); the row is SKIP, never PASS, and `Scenario.legitSkip`'s prefix list is only a shortcut. A case that cannot run for another reason calls `c.skipCase(why)`. Remove-for-2.0 cases register through `s.register20(X::register)` / `UiCase.run20(...)` and are SKIP rows when `Mod.removedFor20()`. Never `c.note("legit jar: ...")` + return. A scenario needing a screenshot folder asks `Machine.shotsDir(name)` (the run's report folder), a dev input `Machine.logs(sub)`; never a `C:/Users/...` path. A control case must assert that the disturbance acted (moved, clicked) and end in `rows.finish`.
-- KM_NODAEMON=1 (tknodaemon-1201, 2026-12-01): run-scenario.ps1 lets Gradle prepare the run and write `build/client-launch.json` (`-PclientLaunchSpec`), then starts the client java itself, so no daemon is busy for the whole run. Building that command line: `JavaExec.getCommandLine()` before exec holds only `[null, args]` (no executable, no JVM flags), and Loom's `AbstractRunTask.exec()` only then sets the working dir (`internalRunDir` = build/run/clientGameTest), its env (`internalEnvironmentVars`) and the classpath (empty when `useArgFile`, the classpath being in Loom's `@build/loom-cache/argFiles/runClientGameTest`); the spec action reads those directly. Adding `-cp` next to the @argfile made a 29k-char command line.
+- KM_NODAEMON (tknodaemon-1201, 2026-12-01; DEFAULT ON since testing-best-1215: 133 of 137 worker runs on 12-14/15 held a ~2 GB daemon for their whole client run while RAM, not the cap, limited clients; KM_NODAEMON=0 restores the old path): run-scenario.ps1 lets Gradle prepare the run and write `build/client-launch.json` (`-PclientLaunchSpec`), then starts the client java itself, so no daemon is busy for the whole run. Building that command line: `JavaExec.getCommandLine()` before exec holds only `[null, args]` (no executable, no JVM flags), and Loom's `AbstractRunTask.exec()` only then sets the working dir (`internalRunDir` = build/run/clientGameTest), its env (`internalEnvironmentVars`) and the classpath (empty when `useArgFile`, the classpath being in Loom's `@build/loom-cache/argFiles/runClientGameTest`); the spec action reads those directly. Adding `-cp` next to the @argfile made a 29k-char command line.

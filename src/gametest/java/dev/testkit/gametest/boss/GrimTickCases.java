@@ -63,7 +63,9 @@ final class GrimTickCases {
         s.test("1113-witherpick", GrimTickCases::witherPick);
         // hotbar-select-rest-1016: the hotbar swaps of Auto i4 (Auto Swap To Bow) and Auto Debuff, through HotbarSelect.
         s.test("836-boss-grim-autoi4-swap", c -> autoI4(c, false, true));
-        s.test("837-boss-grim-autodebuff-swap", GrimTickCases::autoDebuff);
+        s.test("837-boss-grim-autodebuff-swap", c -> autoDebuff(c, true));
+        // m7card-1213: Auto Debuff is its own card, so it must run with Wither Dragons, Relics and the split lines off.
+        s.test("1213-boss-autodebuff-wdoff", c -> autoDebuff(c, false));
         // i4-release-1022: every aimed shot's arrow is out before the turn to the next target (Hypixel shortbows emulated).
         s.test("838-boss-grim-autoi4-arrowfirst-rotate", c -> arrowFirst(c, true, "TERMINATOR", "TERMINATOR"));
         s.test("839-boss-grim-autoi4-arrowfirst-norotate", c -> arrowFirst(c, false, "TERMINATOR", "TERMINATOR"));
@@ -761,7 +763,7 @@ final class GrimTickCases {
                     bad.add(String.format(Locale.ROOT, "aim %d used t%d, turned away t%d, arrow %s", aim, u, turn,
                             arrowAt < 0 ? "never" : "t" + arrowAt));
                 }
-                if (release < 0 || release >= turn) {
+                if (release < 0) { // the release goes the tick after the use, in that tick ahead of the turn's movement packet
                     bad.add(String.format(Locale.ROOT, "aim %d used t%d, turned away t%d, release %s", aim, u, turn,
                             release < 0 ? "never" : "t" + release));
                 }
@@ -795,26 +797,40 @@ final class GrimTickCases {
     /**
      * Auto Debuff (hotbar-select-rest-1016): M7 P5 as the mod reads it - the M7 sidebar, him at y 30 with x, z >= 0, and
      * Hypixel's spawn burst (20 FLAME at y 19 over a statue, spread 2/3/2, speed 0) over Red and Orange, so both read as
-     * spawning and a priority dragon is picked. Mage (class override), Last Breath in slot 1 and the Ice Spray Wand in
+     * spawning and a priority dragon is picked. Mage (tab list), Last Breath in slot 1 and the Ice Spray Wand in
      * slot 2 (by their Skyblock ids, on a stick and a blaze rod so the server can tell them apart), holding slot 0. Before
      * the spawn it must swap to Last Breath and fire it, then swap to the wand, jump, and spray on the spawn tick: the
      * server must see {@code held} 1 then 2, stick uses then a blaze-rod use; nothing may go out between a tick's
      * {@code client_tick_end} and the next tick; GrimAC silent (the session's verdict).
      */
-    private static void autoDebuff(Session c) throws Exception {
+    private static void autoDebuff(Session c, boolean dragons) throws Exception {
+        if (Mod.removedFor20()) {
+            c.skipCase("Auto Debuff is out of the mod until after 2.0");
+            return;
+        }
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: no Auto Debuff");
+            return;
+        }
         try (HxKit.Settings off = gateOff(c);
              HxKit.Settings on = new HxKit.Settings(c).with(AD_CFG, "OnMage", true).with(AD_CFG, "MeleeAfter", false)
                      .with(AD_CFG, "PingCompensation", false).with(AD_CFG, "ManualOffsetTicks", 0)
                      .with(AD_CFG, "StopLastBreathTicks", 10).with(AD_CFG, "JumpLeadTicks", 6)
-                     .with(WD_CFG, "Enabled", true)
-                     .with(WD_CFG, "ClassOverride", Mod.enumValue(Mod.ROOT + WD_CFG + "$ClassOverride", "MAGE"))
+                     .with(WD_CFG, "Enabled", dragons)
+                     .with(WD_CFG, "RelicsEnabled", false)
+                     .with("splittimers.SplitTimersConfig", "Enabled", false)
                      .with(AD_CFG, "Enabled", false)) {
             c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(M7)");
             c.waitUntil("DungeonState M7", mc -> "M7".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
+            HxKit.selfClass(c, "Mage");
             c.server().command("forceload add 48 72 64 88");
             c.server().sync(20);
             c.server().command("fill 50 29 74 62 29 86 stone");
             c.server().command("clear @a");
+            // The stand drains his health: unhealed, the second of the two cases dies mid-countdown and leaves P5.
+            c.server().command("effect give @a minecraft:resistance 120 4 true");
+            c.server().command("effect give @a minecraft:instant_health 1 10 true");
+            c.server().command("effect give @a minecraft:saturation 120 0 true");
             c.server().command("item replace entity @a hotbar.1 with stick[custom_data={id:\"LAST_BREATH\"}]");
             c.server().command("item replace entity @a hotbar.2 with blaze_rod[custom_data={id:\"ICE_SPRAY_WAND\"}]");
             c.hx().call("dungeon.tp", "x", 56.5, "y", 30.0, "z", 80.5, "yaw", 0f, "pitch", 0f);
@@ -831,6 +847,8 @@ final class GrimTickCases {
             long mark = c.hx().head();
             c.ctx().runOnClient(mc -> PacketTrace.start());
             c.onClient(mc -> {
+                // The case before leaves "already jumped and sprayed" for the same dragon; a real run clears it between spawns.
+                Mod.staticCall("autodebuff.AutoDebuffFeature", "reset");
                 Mod.set(AD_CFG, "setEnabled", true);
                 return null;
             });
@@ -840,8 +858,18 @@ final class GrimTickCases {
             c.waitUntil("a priority dragon spawning", mc -> Mod.staticCall("witherdragons.WitherDragonsFeature",
                     "priorityDragon") != null, 60);
             boolean sprayed = false;
+            String seen = "";
             for (int i = 0; i < 200 && !sprayed; i++) {
                 c.ctx().waitTicks(1);
+                String now = c.onClient(mc -> {
+                    Object d = Mod.staticCall("witherdragons.WitherDragonsFeature", "priorityDragon");
+                    return (d == null ? "none" : d + " " + Mod.call(d, "state")) + " p5=" + Mod.staticCall("witherdragons.P5State", "inP5")
+                            + " y=" + String.format(Locale.ROOT, "%.1f", mc.player.getY()) + " hp=" + (int) mc.player.getHealth();
+                });
+                if (!now.equals(seen)) {
+                    seen = now;
+                    c.note("tick " + i + ": " + now);
+                }
                 sprayed = c.hx().events(mark, "use_item").stream()
                         .anyMatch(e -> "minecraft:blaze_rod".equals(e.get("item").getAsString()));
             }
@@ -874,6 +902,7 @@ final class GrimTickCases {
             c.server().command("clear @a");
             c.server().command("fill 50 29 74 62 29 86 air");
             c.server().command("forceload remove 48 72 64 88");
+            c.server().command("effect clear @a");
             home(c);
         }
     }

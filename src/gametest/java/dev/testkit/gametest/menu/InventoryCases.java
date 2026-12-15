@@ -31,6 +31,7 @@ final class InventoryCases {
         MenuSuite.test(s, "240-menu-autosell-sell-menu", InventoryCases::autosell);
         // doc-auto-1101: any NPC sell menu (slot 49's sell lore, a title the pattern refuses) and a ghost sell resold
         MenuSuite.test(s, "240-menu-autosell-npc-menu", InventoryCases::autosellNpcMenu);
+        MenuSuite.test(s, "1213-menu-autosell-builder-shop", InventoryCases::autosellBuilderShop);
         MenuSuite.test(s, "1125-menu-autosell-bazaar-never", InventoryCases::autosellBazaarNever);
         MenuSuite.test(s, "240-menu-autosell-ghost-resell", InventoryCases::autosellGhost);
         MenuSuite.test(s, "240-menu-autosell-keep-max-smcp", InventoryCases::autosellKeepMaxSmcp);
@@ -68,6 +69,7 @@ final class InventoryCases {
         ItemUiMenuCases.register(s);
         // ---- 1361-1364 Loadout Keybinds per-key mode (loadout-modes, 2026-10-13) ----
         LoadoutModeCases.register(s);
+        WardrobeKeyCases.register(s);
     }
 
     static void clearInv(Session c) {
@@ -269,6 +271,69 @@ final class InventoryCases {
             MenuKit.reset(c);
             clearInv(c);
         }
+    }
+
+    /**
+     * autosell-npc-shop: the "Builder" shop is 4 rows with its Sell Item hopper in slot 31, not 49. A hopper that only
+     * sorts (auction/storage menus) is not a shop; the Sell Item hopper and its buyback state both are.
+     */
+    static void autosellBuilderShop(Session c) throws Exception {
+        MenuKit.reset(c);
+        clearInv(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Auto Sell does not exist - nothing to check");
+            return;
+        }
+        Object cfgObj = c.onClient(mc -> Mod.cfg("autosell.AutoSellConfig"));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set("autosell.AutoSellConfig", "Enabled", true).set("autosell.AutoSellConfig", "AnyNpcMenu", true);
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "addSellIdentity", "ENCHANTED_DIAMOND"));
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "setScreenTitlePattern", "(?i).*(sell|trade).*"));
+            for (int rows : new int[] {4, 6}) {
+                c.hx().call("give", "slot", 0, "stack", MenuKit.item("items.enchanted-diamond"), "count", 16);
+                MenuKit.show(c, hopperMenu("Auctions Browser", rows, "Sort", "\u00a77Highest Bid", "\u00a7eClick to switch!"));
+                MenuKit.awaitScreen(c, "Auctions Browser", 100);
+                c.ctx().waitTicks(40);
+                c.check(c.events("container.click").isEmpty(), rows + "-row menu with a sort hopper: Auto Sell clicked in it");
+                MenuKit.reset(c);
+            }
+            List<String> sold = new ArrayList<>();
+            for (String[] state : new String[][] {
+                    {"Sell Item", "\u00a77Click items in your inventory to sell", "\u00a77them to this Shop!"},
+                    {"Stone Button", "\u00a77Cost", "\u00a7eClick to buyback!"}}) {
+                c.hx().call("give", "slot", 0, "stack", MenuKit.item("items.enchanted-diamond"), "count", 16);
+                c.hx().call("give", "slot", 1, "stack", "minecraft:stone", "count", 3);
+                MenuKit.show(c, hopperMenu("Builder", 4, state[0], state[1], state[2]));
+                MenuKit.awaitScreen(c, "Builder", 100);
+                JsonObject e = MenuKit.awaitEvent(c, "sell.sold", 200);
+                c.waitUntil("Auto Sell to finish", mc -> !(Boolean) Mod.staticCall("autosell.AutoSellFeature", "isRunning"), 300);
+                c.check(c.events("sell.sold").size() == 1 && e.get("skyblockId").getAsString().equals("ENCHANTED_DIAMOND"),
+                        "Builder (" + state[0] + "): sold " + c.events("sell.sold"));
+                c.check(c.onClient(mc -> mc.player.getInventory().getItem(1).is(Items.STONE)), "the stone is gone");
+                sold.add(state[0]);
+                MenuKit.reset(c);
+            }
+            c.note("sort hopper menus: 0 clicks; 4-row Builder shop sold the diamonds with " + sold);
+        } finally {
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "removeSellIdentity", "ENCHANTED_DIAMOND"));
+            MenuKit.reset(c);
+            clearInv(c);
+        }
+    }
+
+    /** The Sell fixture at another size, its bottom-center item a hopper with this name and lore. */
+    private static JsonObject hopperMenu(String title, int rows, String name, String lore1, String lore2) {
+        JsonObject menu = MenuKit.menu("menus.sell").deepCopy();
+        menu.addProperty("title", title);
+        menu.addProperty("rows", rows);
+        JsonObject hopper = menu.getAsJsonObject("slots").remove("49").getAsJsonObject();
+        hopper.addProperty("name", "\u00a7a" + name);
+        com.google.gson.JsonArray lore = new com.google.gson.JsonArray();
+        lore.add(lore1);
+        lore.add(lore2);
+        hopper.add("lore", lore);
+        menu.getAsJsonObject("slots").add(Integer.toString(rows * 9 - 5), hopper);
+        return menu;
     }
 
     static void autosellNpcMenu(Session c) throws Exception {
@@ -754,10 +819,10 @@ final class InventoryCases {
                 return;
             }
             c.check(clicks.size() >= 3, "only " + clicks.size() + " cookie click(s) in 80 ticks");
-            c.check(clicks.stream().allMatch(e -> e.get("slot").getAsInt() == 13 && e.get("button").getAsInt() == 1
-                    && e.get("input").getAsString().equals("PICKUP")), "clicks " + clicks);
+            c.check(clicks.stream().allMatch(e -> e.get("slot").getAsInt() == 13 && e.get("button").getAsInt() == 0
+                    && e.get("input").getAsString().equals("THROW")), "clicks " + clicks);
             c.check(MenuKit.maxPerTick(MenuKit.clicksPerTick(c)) <= 1, "more than one click per tick");
-            c.note("Chocolate Factory: cookie clicks slot 13 button 1 PICKUP; " + MenuKit.cadence(c));
+            c.note("Chocolate Factory: cookie clicks slot 13 drop-key THROW; " + MenuKit.cadence(c));
         } finally {
             MenuKit.reset(c);
         }

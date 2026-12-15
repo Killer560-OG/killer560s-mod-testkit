@@ -12,15 +12,16 @@ import java.util.List;
  * 1128-menu-endernode-switches (endernode-1128, killer560 11-28: "make it all toggleable"): the Ender Nodes card's switch is
  * its first row; with no settings file the feature and every part are OFF; every part has its own ON/OFF row that the menu
  * search finds while the card is off, that turns its setting on when pressed, writes it to the file and keeps it after a
- * re-read of the file (a restart) and a profile reload. Through Walls, Tracer Lines, Tracer Count and Path Line are in the cheat jar
- * only: a legit jar has neither the rows nor the red Cheat header.
+ * re-read of the file (a restart) and a profile reload. Tracer Lines, Tracer Count, Path Line and Path Color are in both jars;
+ * Through Walls is in the cheat jar only: a legit jar has neither the row nor the red Cheat header.
  */
 final class EnderNode1128Cases {
 
     private static final String TAB = "gui.tab.EnderNodesTab";
-    private static final String[][] LEGIT = {{"Highlight Boxes", "boxes"}, {"Debug Messages", "debug"}};
-    private static final String[][] CHEAT = {{"Through Walls", "throughWalls"}, {"Tracer Lines", "tracers"}, {"Path Line", "path"}};
-    private static final String[] KEYS = {"enabled", "boxes", "debug", "throughWalls", "tracers", "path"};
+    private static final String[][] LEGIT = {{"Highlight Boxes", "boxes"}, {"Tracer Lines", "tracers"},
+            {"Path Line", "path"}, {"Hide Node Particles", "hideParticles"}, {"Debug Messages", "debug"}};
+    private static final String[][] CHEAT = {{"Through Walls", "throughWalls"}};
+    private static final String[] KEYS = {"enabled", "boxes", "debug", "throughWalls", "tracers", "path", "hideParticles"};
 
     private EnderNode1128Cases() {
     }
@@ -134,7 +135,7 @@ final class EnderNode1128Cases {
                     }
                 }
                 Mod.call(cfg, "set", "enabled", true);
-                for (String label : new String[]{"Box Style", "Fill Opacity", "Box Color"}) {
+                for (String label : new String[]{"Box Style", "Fill Opacity", "Box Color", "Path Color", "Tracer Count"}) {
                     if (row(widgets(false), label) == null) {
                         return "the card has no " + label + " row";
                     }
@@ -153,31 +154,11 @@ final class EnderNode1128Cases {
                             return bad;
                         }
                     }
-                    Mod.call(cfg, "set", "enabled", true);
-                    for (String label : new String[]{"Path Color"}) {
-                        if (row(widgets(false), label) == null) {
-                            return "the cheat jar's card has no " + label + " row";
-                        }
-                    }
-                    if (row(widgets(false), "Tracer Color") != null) {
-                        return "the card still has a Tracer Color row";
-                    }
-                    if (row(widgets(false), "Tracer Count") == null || !header) {
-                        return "the cheat jar's card has no Tracer Count row or no Cheat header (header " + header + ")";
-                    }
-                    Mod.call(cfg, "set", "tracerCount", 5);
-                    Mod.call(cfg, "save");
-                    Mod.call(cfg, "set", "tracerCount", 1);
-                    Mod.call(cfg, "load");
-                    if (((Number) Mod.call(cfg, "num", "tracerCount")).intValue() != 5) {
-                        return "Tracer Count 5 was " + Mod.call(cfg, "num", "tracerCount") + " after a re-read of its file";
-                    }
-                    Mod.call(cfg, "set", "tracerCount", 99);
-                    if (((Number) Mod.call(cfg, "num", "tracerCount")).intValue() != 8) {
-                        return "Tracer Count is not capped at 8: " + Mod.call(cfg, "num", "tracerCount");
+                    if (!header) {
+                        return "the cheat jar's card has no Cheat header";
                     }
                 } else {
-                    for (String label : new String[]{"Through Walls", "Tracer Lines", "Tracer Count", "Path Line", "Tracer Color", "Path Color"}) {
+                    for (String label : new String[]{"Through Walls"}) {
                         if (row(widgets(false), label) != null || row(widgets(true), label) != null) {
                             return "a legit jar's card has the cheat row " + label;
                         }
@@ -186,7 +167,30 @@ final class EnderNode1128Cases {
                         return "a legit jar's card has a Cheat header";
                     }
                 }
-                return "ok " + (cheat ? "cheat: 5 part switches + Tracer Count" : "legit: 2 part switches, no cheat rows");
+                if (row(widgets(true), "Reset Colors to Default") == null) {
+                    return "the card has no Reset Colors to Default button";
+                }
+                for (AbstractWidget w : widgets(true)) {
+                    if (w.getMessage().getString().endsWith(" Auto")) {
+                        return "a row still says Auto: " + w.getMessage().getString();
+                    }
+                }
+                Mod.call(cfg, "set", "enabled", true);
+                if (row(widgets(false), "Tracer Color") != null) {
+                    return "the card still has a Tracer Color row";
+                }
+                Mod.call(cfg, "set", "tracerCount", 5);
+                Mod.call(cfg, "save");
+                Mod.call(cfg, "set", "tracerCount", 1);
+                Mod.call(cfg, "load");
+                if (((Number) Mod.call(cfg, "num", "tracerCount")).intValue() != 5) {
+                    return "Tracer Count 5 was " + Mod.call(cfg, "num", "tracerCount") + " after a re-read of its file";
+                }
+                Mod.call(cfg, "set", "tracerCount", 99);
+                if (((Number) Mod.call(cfg, "num", "tracerCount")).intValue() != 8) {
+                    return "Tracer Count is not capped at 8: " + Mod.call(cfg, "num", "tracerCount");
+                }
+                return "ok " + (cheat ? "cheat: 6 part switches" : "legit: 5 part switches, no cheat rows");
             } catch (Exception e) {
                 return "threw " + e;
             } finally {

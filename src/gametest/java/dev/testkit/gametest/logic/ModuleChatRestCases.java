@@ -24,7 +24,9 @@ final class ModuleChatRestCases {
                 {"translate", "translate.TranslateModule", "Chat", "Translate", "", "Language"},
                 {"spotify", "spotify.SpotifyModule", "Chat", "Spotify Lyrics", "", "Display Censor"},
                 {"commandprefix", "commandprefix.CommandPrefixModule", "Chat", "Command Prefixes", "", ""},
-                {"chatkeybinds", "commandkeybinds.ChatKeybindsModule", "Chat", "Chat Keybinds", "", "+ Add Shortcut"},
+                {"chatkeybinds", "commandkeybinds.ChatKeybindsModule", "Chat", "Chat Keybinds", "", "+ Add Bind"},
+                {"chatkeybinds", "commandkeybinds.ChatKeybindsModule", "Chat", "Custom Commands", "", "+ Add Shortcut"},
+                {"reparty", "reparty.RepartyModule", "Chat", "Custom Commands", "", "Reparty Toggle Keybind"},
                 {"modchat", "modchat.ModChatModule", "Chat", "Mod Chat", "", "Log To Chat"},
                 {"modusers", "modusers.ModUsersModule", "Cosmetics", "Mod User Tag", "", ""},
                 {"loadoutkeybinds", "loadoutkeybinds.LoadoutKeybindsModule", "Items", "Loadout Keybinds", "", "Highlight Selected Loadout"},
@@ -43,7 +45,7 @@ final class ModuleChatRestCases {
                 {"trading", "auction.TradingModule", "Items", "Bazaar", "", ""},
                 {"trading", "auction.TradingModule", "Items", "Order Helper", "", ""},
                 {"trading", "auction.TradingModule", "Items", "Bazaar Advisor", "", ""},
-                {"trading", "auction.TradingModule", "Items", "AH Flipper", "", "Max Buy Price"},
+                {"trading", "auction.TradingModule", "Items", "AH Advisor", "", "Max Buy Price"},
                 {"trading", "auction.TradingModule", "Items", "AH Price Buttons", "", ""},
                 {"trading", "auction.TradingModule", "Items", "Bazaar Flipper", "cheat", ""}};
         if (java.util.Arrays.stream(rows).noneMatch(r -> Mod.has(r[1]))) {

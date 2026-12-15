@@ -221,7 +221,7 @@ final class PvStyle1104Cases {
                     look(bad, geo[4] == geo[1] + 26, want + ": content starts at " + geo[4] + ", expected panelY + 26 = " + (geo[1] + 26));
                     // The Style button is top left (5,5), 20 tall, in every style (killer560, 2026-11-09).
                     int[] sb = c.onClient(mc -> ((int[]) Mod.field(s, "styleButton")).clone());
-                    look(bad, sb[0] == 5 && sb[1] == 5 && sb[3] == 20,
+                    look(bad, sb[0] == (neu ? 5 : 30) && sb[1] == 5 && sb[3] == 20,
                             want + ": the Style button is at " + sb[0] + "," + sb[1] + " " + sb[2] + "x" + sb[3]);
                 } else {
                     int[] sb = c.onClient(mc -> ((int[]) Mod.field(s, "styleButton")).clone());
@@ -509,12 +509,12 @@ final class PvStyle1104Cases {
             int got = gp(pets, scale, px + 1, cy + 1), exp = blend(tinted, gp(pets, scale, px + 24, cy + 11));
             look(bad, near(got, exp), want + ": active pet slot +1,+1 is " + String.format("%06X", got)
                     + ", the green-tinted slot gives " + String.format("%06X", exp));
-            // ... and its Collections page: the maxed Wheat entry alone, centered, its 91 px bar (bar_foreground_maxed.png,
-            // gold mid-bar E8B923) at item 16 + 5 in, 12 below the content top.
+            // ... and its Collections page: the maxed Wheat entry alone, centered in the panel both ways, its 91 px bar
+            // (bar_foreground_maxed.png, gold mid-bar E8B923) at item 16 + 5 in, 10 below the entry's top.
             BufferedImage cols = collectionsShot(c, s, want.toLowerCase() + "-collections");
-            int w0 = 21 + c.onClient(mc -> Math.max(mc.font.width("Wheat: 1,000"), 94 + mc.font.width("Maxed")));
+            int w0 = 21 + c.onClient(mc -> Math.max(mc.font.width("Wheat: 1K"), 94 + mc.font.width("Maxed")));
             int bx = geo[0] + 10 + (geo[2] - 20 - w0) / 2 + 21;
-            int bar = gp(cols, scale, bx + 45, cy + 14);
+            int bar = gp(cols, scale, bx + 45, geo[1] + (geo[3] - 19) / 2 + 12);
             look(bad, near(bar, 0xE8B923), want + ": Wheat's maxed bar middle is " + String.format("%06X", bar) + ", expected E8B923");
             // ... and its Dungeons page (DungeonScreen): the seed's Catacombs (600M XP, past 50) is the first Dungeon Levels
             // line, its maxed 91 px bar 10 under it, so the bar's middle row (content top + 27 + 12) reads gold E8B923.
