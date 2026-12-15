@@ -145,6 +145,9 @@ final class ThemeHighlights1215Cases {
                 c.check((drew & 0xFFFFFF) != old, what + " on " + theme + " is still the old fixed color");
             }
             c.check(accents[0] != accents[1], "Amber and Ocean gave the same accent: the theme change did not take");
+            if (!"CROESUS_RUN".equals(layer)) { // that layer reports its color without the fill's alpha
+                steady(c, what, layer);
+            }
             if (pick != null) {
                 pick.run();
                 int value = c.onClient(mc -> drawnValue.get());
@@ -159,6 +162,34 @@ final class ThemeHighlights1215Cases {
                 Mod.call(menuCfg, "setTheme", Mod.enumValue("gui.MenuTheme", was));
             });
         }
+    }
+
+    /** No pulse: with the menu still open, the fill {@code layer} draws is the same ARGB at four points of the pulse's second. */
+    private static void steady(Session c, String what, String layer) {
+        Object l = Mod.enumValue(SH + "$Layer", layer);
+        int[] seen = new int[4];
+        try {
+            for (int i = 0; i < seen.length; i++) {
+                long at = i * 250L;
+                c.ctx().runOnClient(mc -> {
+                    pulseClock(at);
+                    Mod.staticCall(SH, "drew", l, 0);
+                });
+                c.ctx().waitTicks(4);
+                seen[i] = c.onClient(mc -> (Integer) Mod.staticCall(SH, "drewForTest", l));
+            }
+        } finally {
+            c.ctx().runOnClient(mc -> pulseClock(750L));
+        }
+        c.note(what + " fill at 0/250/500/750 ms of the pulse: " + Integer.toHexString(seen[0]) + " " + Integer.toHexString(seen[1])
+                + " " + Integer.toHexString(seen[2]) + " " + Integer.toHexString(seen[3]));
+        c.check(seen[0] != 0, what + " drew nothing while its menu was open - the steady check saw no frame");
+        c.check(seen[0] == seen[1] && seen[1] == seen[2] && seen[2] == seen[3], what + " still pulses: its fill changes across frames");
+    }
+
+    /** The harness holds the pulse clock at 750 for every case; this moves it. */
+    private static void pulseClock(long ms) {
+        Mod.setField("util.HighlightPulse", "clockForTest", ms);
     }
 
     /** A color setting with no menu here: on Ocean its untouched default is the accent, a picked value stays. */
