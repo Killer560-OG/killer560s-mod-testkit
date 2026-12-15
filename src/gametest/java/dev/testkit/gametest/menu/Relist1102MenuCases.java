@@ -184,7 +184,8 @@ final class Relist1102MenuCases {
                     31, FlipCroesusCases.item("minecraft:gold_ingot", "§6Item price: §60 coins"),
                     29, FlipCroesusCases.item("minecraft:red_terracotta", "§cCreate BIN Auction"),
                     33, FlipCroesusCases.item("minecraft:clock", "§aDuration: §e14 Days")),
-                    Map.of(31, signAction));
+                    Map.of(31, com.google.gson.JsonParser.parseString(
+                            signAction.toString().replace("{price}", "{next:price}")).getAsJsonObject()));
             createLong.addProperty("listSlot", 13);
             createLong.addProperty("keepListed", true);
             JsonObject hoursSign = new JsonObject();
