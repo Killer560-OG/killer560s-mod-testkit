@@ -100,6 +100,7 @@ final class HxSpotifyControlsCases {
         s.test("2851-hx-spotify-f5-lyrics-default", HxSpotifyControlsCases::f5LyricsDefault);
         s.test("2852-hx-spotify-f5-hypixel", HxSpotifyControlsCases::f5Hypixel);
         s.test("2853-hx-spotify-event-timing", HxSpotifyControlsCases::eventTiming);
+        s.test("2854-hx-spotify-starred-words-1214", HxSpotifyControlsCases::starredWords);
         if ("1".equals(System.getenv("TESTKIT_REAL_SPOTIFY"))) {
             s.test("2871-hx-spotify-real-clock-1106", HxSpotifyControlsCases::realClock);
         } else {
@@ -1732,6 +1733,81 @@ final class HxSpotifyControlsCases {
             }
         }
         return n;
+    }
+
+    // ---- 2854: a source's pre-starred words never replace real ones (spot-censor-1214) ----------------------------
+
+    private static final String STARRED_KRC = String.join("\n",
+            "[5000,3000]<0,300,0>Hold <300,250,0>that <550,200,0>sh*t <750,250,0>tonight",
+            "[9000,3000]<0,300,0>Under <300,300,0>the <600,300,0>d**n <900,300,0>moon <1500,300,0>my <1800,300,0>b**ch <2100,300,0>again",
+            "[12500,3000]<0,300,0>Every <300,300,0>a** <600,300,0>time <900,300,0>f**king <1200,300,0>forever",
+            "[16000,3000]<0,300,0>Some <300,300,0>z**q <600,300,0>word <900,300,0>here");
+
+    private static final String CLEAN_LRC = String.join("\n", "[00:05.00]Hold that shit tonight", "[00:09.00]Under the damn moon",
+            "[00:10.50]my bitch again", "[00:12.50]Every ass time fuckin' forever", "[00:16.00]completely different text now");
+
+    private static final String STARRED_LRC = String.join("\n", "[00:05.00]Hold that sh*t tonight", "[00:09.00]Under the d**n moon",
+            "[00:10.50]my b**ch again", "[00:12.50]Every a** time f**king forever", "[00:16.00]Some z**q word here");
+
+    private static String listings(String... lrc) {
+        com.google.gson.JsonArray all = new com.google.gson.JsonArray();
+        for (String l : lrc) {
+            com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+            o.addProperty("artistName", "Testartist");
+            o.addProperty("trackName", "Testsong");
+            o.addProperty("duration", 201.0);
+            o.addProperty("syncedLyrics", l);
+            all.add(o);
+        }
+        return all.toString();
+    }
+
+    private static List<String> lineTexts(Object eng) {
+        List<String> out = new java.util.ArrayList<>();
+        for (Object l : (List<?>) Mod.call(Mod.call(eng, "snapshot"), "lines")) {
+            out.add((String) Mod.call(l, "text"));
+        }
+        return out;
+    }
+
+    private static void starred(Session c, boolean wordTimed, String lrclib, List<String> want, int timed, String what)
+            throws Exception {
+        java.util.function.Function<String, String> lrc = url -> lrclib;
+        c.onClient(mc -> {
+            Mod.set(HC, "setWordTimedLyrics", wordTimed);
+            Mod.setField(E, "testLrclib", lrc);
+            java.util.Map<?, ?> cache = (java.util.Map<?, ?>) Mod.field(E, "FETCH_CACHE");
+            synchronized (cache) {
+                cache.clear();
+            }
+            return null;
+        });
+        String body = "{\"status\":200,\"content\":\"" + encodeKrc(STARRED_KRC) + "\"}";
+        Object eng = engineWithKugou(c, url -> url.contains("/search") ? SEARCH : url.contains("/download") ? body : null, 201.0);
+        c.ctx().waitTicks(60);
+        List<String> got = c.onClient(mc -> lineTexts(eng));
+        int n = c.onClient(mc -> timedLines(eng));
+        c.note(what + ": " + got + " (" + n + " word-timed)");
+        c.check(want.equals(got), what + ": lines were " + got + ", not " + want);
+        c.check(n == timed, what + ": " + n + " word-timed lines, not " + timed);
+    }
+
+    private static void starredWords(Session c) throws Exception {
+        try (Settings st = new Settings(c).with(HC, "WordTimedLyrics", true)) {
+            starred(c, true, listings(CLEAN_LRC), List.of("Hold that shit tonight", "Under the damn moon my bitch again",
+                    "Every ass time fucking forever", "completely different text now"), 3, "starred word times, clean lines");
+            starred(c, true, listings(STARRED_LRC), List.of("Hold that sh*t tonight", "Under the d**n moon my b**ch again",
+                    "Every a** time f**king forever", "Some z**q word here"), 4, "every source starred");
+            starred(c, false, listings(STARRED_LRC, CLEAN_LRC), List.of("Hold that shit tonight", "Under the damn moon",
+                    "my bitch again", "Every ass time fucking forever",
+                    "completely different text now"), 0, "a starred listing beside a clean one");
+        } finally {
+            c.onClient(mc -> {
+                Mod.setField("spotify.KugouLyrics", "testResponder", null);
+                Mod.setField(E, "testLrclib", null);
+                return null;
+            });
+        }
     }
 
     // ---- 2845: Share My Song is supporters only -------------------------------------------------------------

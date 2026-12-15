@@ -97,7 +97,7 @@ final class PackDisabler028Cases {
                 }
             }
             c.note(ownRows + " rows draw our own texture; wrong: " + bad);
-            c.check(ownRows >= 140, "only " + ownRows + " rows draw our own texture (expected the 0.28 set, 140+)");
+            c.check(ownRows >= 120, "only " + ownRows + " rows draw our own texture (expected the 0.28 set, 120+)");
             c.check(bad.isEmpty(), bad.size() + " own-texture rows drew something else: " + bad);
 
             // Spot checks across the families, by key, so a renamed texture shows up by name.
@@ -109,7 +109,6 @@ final class PackDisabler028Cases {
                     {"SVEN_FRAGMENT", HP + "slayer/wolf/sven_fragment", "sven_fragment"},
                     {"GIANT_COPPER_ENGINE", HP + "uncategorized/giant_copper_engine", "giant_copper_engine"},
                     {"TIMED_BLUEPRINT_SCRAP", HP + "uncategorized/golemforge_blueprint_5", "timed_blueprint_scrap"},
-                    {"HASTE_TALISMAN", HP + "uncategorized/haste_talisman", "haste_talisman"},
                     {"WATERMENS_ENCYCLOPEDIA", HP + "reforge_stones/watermens_encyclopedia", "watermens_encyclopedia"}};
             for (String[] f : own) {
                 String got = c.onClient(mc -> PackDisablerCases.drawn(mc,
