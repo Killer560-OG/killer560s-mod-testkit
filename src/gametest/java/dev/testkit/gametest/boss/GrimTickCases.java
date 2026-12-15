@@ -51,7 +51,9 @@ final class GrimTickCases {
         if (!Mod.isCheat()) {
             return;
         }
-        s.test("831-boss-grim-ss-autosolve-rotate", GrimTickCases::simonRotate);
+        s.test("831-boss-grim-ss-autosolve-rotate", c -> simonRotate(c, false));
+        // A Timer Target under what the reveals allow: every click as soon as it can, the camera turning on at each click.
+        s.test("1215-boss-grim-ss-flatout-rotate", c -> simonRotate(c, true));
         s.test("832-boss-grim-arrowalign-aura", GrimTickCases::arrowAura);
         s.test("832-boss-grim-arrowalign-leavelast", GrimTickCases::arrowLeaveLast);
         s.test("833-boss-grim-autoi4-rotate", c -> autoI4(c, true, false));
@@ -101,8 +103,13 @@ final class GrimTickCases {
 
     // ---- 831 --------------------------------------------------------------------------------------------------------
 
-    private static void simonRotate(Session c) throws Exception {
+    private static void simonRotate(Session c, boolean flatOut) throws Exception {
+        boolean[] wasEarly = {false};
+        int[] earlyTurns = {0};
         try (HxKit.Settings off = gateOff(c);
+             HxKit.Settings pace = flatOut ? new HxKit.Settings(c).with(SS_CFG, "AutoSolveFixedDelayMode", false)
+                     .with(SS_CFG, "ClickTimerTargetMs", 5000).with(SS_CFG, "ClickTimerVarianceMs", 0)
+                     : new HxKit.Settings(c);
              HxKit.Settings on = new HxKit.Settings(c).with(SS_CFG, "SolverEnabled", true)
                      .with(SS_CFG, "AutoRestartEnabled", false).with(SS_CFG, "AutoStartEnabled", false)
                      .with(SS_CFG, "TriggerBotEnabled", false).with(SS_CFG, "AutoSolveRotate", true)
@@ -137,7 +144,12 @@ final class GrimTickCases {
             });
             boolean done = false;
             try {
-                c.waitUntil("ss.completed (Hx) with Auto Solve (Rotate) playing", mc -> !c.events("ss.completed").isEmpty(), 1600);
+                c.waitUntil("ss.completed (Hx) with Auto Solve (Rotate) playing", mc -> {
+                    boolean early = flatOut && (Boolean) Mod.field(SimonSaysCases.FEATURE, "rotatePreAim");
+                    if (early && !wasEarly[0]) earlyTurns[0]++;
+                    wasEarly[0] = early;
+                    return !c.events("ss.completed").isEmpty();
+                }, 1600);
                 done = true;
             } finally {
                 int uses = c.hx().events(since, "use_block").size();
@@ -149,6 +161,11 @@ final class GrimTickCases {
             // 1 + 2 + 3 + 4 grid presses, plus the test's own start press.
             c.check(uses >= 11, "only " + uses + " use_block packets reached the server for a 4-round device");
             c.check(c.events("ss.broke").isEmpty(), "the device broke: " + c.events("ss.broke"));
+            if (flatOut) {
+                c.note("flat out: the turn to the next button began at the click " + earlyTurns[0] + " time(s)");
+                // 6 hops inside rounds 2-4.
+                c.check(earlyTurns[0] >= 4, "the camera turned on at the click only " + earlyTurns[0] + " time(s), want 4+");
+            }
         } finally {
             c.onClient(mc -> {
                 Mod.set(SS_CFG, "setEnabled", false);

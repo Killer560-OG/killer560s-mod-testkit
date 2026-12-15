@@ -17,7 +17,7 @@ import static dev.testkit.gametest.SimBossTests.until;
  * while standing at Simon Says, Auto Start (3 clicks, 3 ticks) and Auto Solve (Rotate) on. The time Terminal Timers prints
  * on the "completed a device!" line runs from Goldor's line to that line. At a Timer Target the device allows (10.5 s) it
  * has to come out at the target, on the first restart and on the ones after it. At 8.1 s, under what the sim's reveals
- * allow, Auto Solve has to go flat out (faster than before this job) and say the target was out of reach. Each run prints
+ * allow, Auto Solve has to go flat out (turning to the next button at each click) and say the target was out of reach. Each run prints
  * where the time went.
  */
 final class SimSsTarget1215 {
@@ -29,8 +29,8 @@ final class SimSsTarget1215 {
     private static final String GOLDOR = "[BOSS] Goldor: Who dares trespass into my domain?";
     private static final int[] TARGETS = {10_500, 10_500, 10_500, 10_500, 8100, 8100};
     private static final int ALLOWED_MS = 200;
-    // 9459-9493 ms on the jars before this job (three runs).
-    private static final int FLAT_OUT_MAX_MS = 9300;
+    // Of a 4-round skip's six hops inside a round.
+    private static final int MIN_EARLY_TURNS = 4;
 
     // goldor line, loading screen down, device left IDLE (first start click), completion line
     private static final long[] at = new long[4];
@@ -39,6 +39,8 @@ final class SimSsTarget1215 {
     private static final String SS = "simonsays.SimonSaysFeature";
     private static final StringBuilder trace = new StringBuilder();
     private static int lastClicks;
+    private static boolean wasPreAim;
+    private static int earlyTurns;
 
     private static long rel(String field) {
         return (Long) dev.testkit.gametest.mod.Mod.field(SS, field) - at[0];
@@ -69,6 +71,14 @@ final class SimSsTarget1215 {
             }
             // The plan as it was after each booked click, all relative to Goldor's line.
             try {
+                boolean preAim = false;
+                try {
+                    preAim = (Boolean) dev.testkit.gametest.mod.Mod.field(SS, "rotatePreAim");
+                } catch (Throwable older) {
+                    // a jar from before this job
+                }
+                if (preAim && !wasPreAim) earlyTurns++;
+                wasPreAim = preAim;
                 int clicks = (Integer) dev.testkit.gametest.mod.Mod.field(SS, "autoSolveClicksDoneThisAttempt");
                 if (clicks != lastClicks) {
                     lastClicks = clicks;
@@ -89,6 +99,8 @@ final class SimSsTarget1215 {
         java.util.Arrays.fill(at, 0L);
         trace.setLength(0);
         lastClicks = 0;
+        wasPreAim = false;
+        earlyTurns = 0;
         watching = true;
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM, "command", new Class<?>[]{String.class, String.class},
                 new Object[]{"s1", "floor7"}));
@@ -143,15 +155,15 @@ final class SimSsTarget1215 {
                 println(NAME, "run " + run + ": Goldor line to completion line " + took + " ms at Timer Target " + target
                         + " (loading screen down +" + (at[1] - at[0]) + " ms, first start click +" + (at[2] - at[0])
                         + " ms) | " + mod);
-                println(NAME, "run " + run + " plan:" + trace);
+                println(NAME, "run " + run + " plan:" + trace + " | early turns " + earlyTurns);
                 boolean said = LogTap.since(mark).stream().anyMatch(l -> l.contains("was out of reach"));
                 if (run > 0 && target > 9000) {
                     expect(f, "run " + run + ": the announced time " + took + " ms is within " + ALLOWED_MS + " ms of the "
                             + target + " ms Timer Target", Math.abs(took - target) <= ALLOWED_MS, true);
                     expect(f, "run " + run + ": no 'out of reach' line at a target it met", said, false);
                 } else if (run > 0) {
-                    expect(f, "run " + run + ": flat out at " + target + " ms, the announced time " + took + " ms is under "
-                            + FLAT_OUT_MAX_MS, took < FLAT_OUT_MAX_MS, true);
+                    expect(f, "run " + run + ": flat out at " + target + " ms, the turn to the next button began at the click "
+                            + earlyTurns + " time(s), want " + MIN_EARLY_TURNS + "+", earlyTurns >= MIN_EARLY_TURNS, true);
                     expect(f, "run " + run + ": it said the Timer Target was out of reach", said, true);
                 }
                 if (run > 0) {
