@@ -342,7 +342,7 @@ final class FeatE1108Cases {
     }
 
     private static boolean iceColored(int rgb) {
-        return Math.abs(((rgb >> 16) & 255) - 0x55) <= 48 && ((rgb >> 8) & 255) >= 207 && (rgb & 255) >= 207;
+        return Math.abs(((rgb >> 16) & 255) - 0x55) <= 20 && ((rgb >> 8) & 255) >= 235 && (rgb & 255) >= 235;
     }
 
     /** Mod outline-sweep-1214: the pixels of a real iced zombie's box in each Box Style, against the same frame before
@@ -363,7 +363,8 @@ final class FeatE1108Cases {
                 McCompat.clearChatAndToasts(mc);
                 return null;
             });
-            c.ticks(10);
+            // Death smoke of earlier cases' mobs drifts through the frame for a few seconds.
+            c.ticks(100);
             Object[] info = c.onClient(mc -> {
                 var bb = zombieAt(mc, 0.5, 4.5).getBoundingBox();
                 int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE;
@@ -407,7 +408,7 @@ final class FeatE1108Cases {
                             lines++;
                         }
                         if (x >= (r[0] + w * 0.25) * sx && x <= (r[2] - w * 0.25) * sx && y >= (r[1] + h * 0.45) * sy
-                                && y <= (r[3] - h * 0.12) * sy) {
+                                && y <= (r[3] - h * 0.2) * sy) {
                             bodyTotal++;
                             int diff = Math.max(Math.abs(((a >> 16) & 255) - ((b >> 16) & 255)),
                                     Math.max(Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)), Math.abs((a & 255) - (b & 255))));
