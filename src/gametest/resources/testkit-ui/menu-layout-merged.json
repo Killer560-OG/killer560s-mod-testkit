@@ -149,6 +149,11 @@
       "gone": "featE-1108: Auto Close Chest is a legit tab with Click mode (the card hover moved to its own tab)"
     },
     {
+      "owner": "Maxor's Crystals",
+      "key": "filled boxes",
+      "gone": "outline-sweep-1214: the Filled Boxes switch became the Box Style row (Outline, Fill, Fill + Outline)"
+    },
+    {
       "owner": "Thorn (F4)",
       "key": "cheat build - thorn esp",
       "gone": "menufix2-1102: the header is \"Cheat Build - Thorn\" since Thorn Triggerbot moved under it (killer560 2026-11-02)"
@@ -422,8 +427,8 @@
     {
       "owner": "Thorn (F4)",
       "key": "thorn esp style",
-      "text": "How Thorn highlights are drawn: Outline Box, Filled Box or Glow; left click cycles forward, right click back.",
-      "why": "cycle-back 357cee13: every cycling setting steps back on a right click (killer560, 2026-10-11)"
+      "text": "How Thorn highlights are drawn: Outline, Fill, Fill + Outline or Glow; left click cycles forward, right click back.",
+      "why": "outline-sweep-1214: every box style offers Outline, Fill and Fill + Outline (killer560 2026-12-14)"
     },
     {
       "owner": "Mod & HUD",
