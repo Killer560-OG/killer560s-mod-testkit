@@ -492,7 +492,7 @@ final class EffectsSearchCases {
             {"mute chest", "", "SecretTab", "SecretClickedTab"},
             {"click sounds", "!", "ClickSoundsTab"},
             {"auction house", "!", "AuctionHouseTab"},
-            {"ah", "", "AuctionHouseTab", "AhFlipperTab", "AhPriceCopierTab", "AhPriceButtonsTab"},
+            {"ah", "", "AuctionHouseTab", "AhAdvisorTab", "AhFlipperTab", "AhPriceCopierTab", "AhPriceButtonsTab"},
             {"bazaar", "!", "BazaarTab"},
             {"bz", "", "BazaarTab", "BazaarAdvisorTab", "BazaarFlipTab"},
             {"inventory theme", "!", "InventoryThemeTab"},
@@ -1279,7 +1279,7 @@ final class EffectsSearchCases {
             for (String id : List.of("blink", "zpew", "etherwarpoverlay")) {
                 if (!Boolean.TRUE.equals(Mod.staticCall("modules.Modules", "present", id))) bad.append(" ").append(id).append("-absent");
             }
-            for (String hook : List.of("blinkHolding", "invWalkHeld", "invWalkResync")) {
+            for (String hook : List.of("blinkHolding", "invWalkHeld")) {
                 if (!Mod.field(h, hook).getClass().getName().contains("BlinkModule")) bad.append(" ").append(hook).append("-not-module");
             }
             if (!Mod.field("util.AutoHooks", "serverStill").getClass().getName().contains("BlinkModule")) bad.append(" serverStill-not-module");
@@ -1288,11 +1288,6 @@ final class EffectsSearchCases {
             if (!Mod.field(h, "invWalkHeld").getClass().getName().contains("BlinkModule")
                     || ((java.util.function.IntSupplier) Mod.field(h, "invWalkHeld")).getAsInt()
                     != (Integer) Mod.staticCall("invwalk.InventoryWalkFeature", "heldNow")) bad.append(" held");
-            net.minecraft.world.phys.Vec3 a = new net.minecraft.world.phys.Vec3(0, 70, 0);
-            net.minecraft.world.phys.Vec3 b = new net.minecraft.world.phys.Vec3(1, 70, 0);
-            @SuppressWarnings("unchecked")
-            java.util.function.BiPredicate<Object, Object> resync = (java.util.function.BiPredicate<Object, Object>) Mod.field(h, "invWalkResync");
-            if (resync.test(a, b) != Boolean.TRUE.equals(Mod.staticCall("invwalk.InventoryWalkFeature", "isResync", a, b))) bad.append(" resync");
             for (String[] t : new String[][]{{"Blink", "Hold Key"}, {"Inventory Walk", "Look Key"}, {"Etherwarp", "Multi Warps"},
                     {"Etherwarp Overlay", "Safe Color"}}) {
                 if (Mod.staticCall("gui.SettingTooltips", "describe", t[0], t[1]) == null) bad.append(" no-tip:").append(t[1]);
@@ -1441,11 +1436,9 @@ final class EffectsSearchCases {
                     && Boolean.TRUE.equals(Mod.staticCall("util.CachedChunks", "isLoadedOrCached", mc.level, near));
             sb.append(chunks ? " | chunks ok" : " | chunks differ");
             Object dcfg = Mod.staticCall("witherdragons.WitherDragonsConfig", "getInstance");
-            Object override = ((java.util.function.Supplier<?>) Mod.field("witherdragons.P5State", "classOverride")).get();
-            Object want = Mod.field(Mod.call(dcfg, "getClassOverride"), "clazz");
             boolean type = ((java.util.function.BooleanSupplier) Mod.field("witherdragons.WitherDragon", "typeNames")).getAsBoolean();
-            sb.append(java.util.Objects.equals(override, want) && type == "TYPE".equals(String.valueOf(Mod.call(dcfg, "getNameStyle")))
-                    ? " | dragons ok" : " | dragons " + override + "/" + want + " " + type);
+            sb.append(type == "TYPE".equals(String.valueOf(Mod.call(dcfg, "getNameStyle")))
+                    ? " | dragons ok" : " | dragons " + type);
             Object sim = ((java.util.function.Function<String, ?>) Mod.field("leapmenu.PartyTracker", "simClass")).apply(ign);
             sb.append(sim == null ? " | sim ok" : " | sim " + sim);
             return sb.toString();

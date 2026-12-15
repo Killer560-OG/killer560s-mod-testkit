@@ -97,6 +97,8 @@ final class MenuLayoutCases {
             "gui.tab.HeldOutlineTab",
             // Hide Armor (mod hidearmor-1205): its own legit tab in Cosmetics.
             "gui.tab.HideArmorTab",
+            // Connected Textures (mod connected-textures-1213): its own legit tab in Cosmetics.
+            "gui.tab.ConnectedTexturesTab",
             // Auto Update (mod auto-update, killer560 2026-10-11): its own tab in Home, legit in both builds.
             "gui.tab.AutoUpdateTab",
             // Auto Croesus (mod hud-key-2, killer560 2026-10-12): out of the Croesus tab into its own, in Dungeon's cheat
@@ -387,7 +389,8 @@ final class MenuLayoutCases {
 
     /** True for a Remove-for-2.0 tab path (Mining, Foraging, Anti Macro Check): absent while the mod holds those. */
     static boolean removedForTesting(String path) {
-        return path.startsWith("Mining") || path.startsWith("Foraging") || path.equals("Misc > Anti Macro Check");
+        return path.startsWith("Mining") || path.startsWith("Foraging") || path.equals("Misc > Anti Macro Check")
+                || path.equals("Dungeons > Auto Debuff");
     }
 
     // ---- 512 ------------------------------------------------------------------------------------------------------
