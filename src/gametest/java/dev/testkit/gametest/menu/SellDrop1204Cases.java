@@ -50,6 +50,7 @@ final class SellDrop1204Cases {
         MenuSuite.test(s, "1204-invsort-selldrop-off", c -> body(c, "off"));
         MenuSuite.test(s, "1210-invsort-selldrop-bothoff", c -> body(c, "bothoff"));
         MenuSuite.test(s, "1204-same-invsort-selldrop-click", SellDrop1204Cases::sameTick);
+        MenuSuite.test(s, "1214-menu-invsort-drop-refused", SellDrop1204Cases::refused);
     }
 
     private static int chatCount(Session c) {
@@ -243,6 +244,43 @@ final class SellDrop1204Cases {
                 }
                 Mod.staticCall(ISC, "load");
             });
+            InventoryCases.clearInv(c);
+        }
+    }
+
+    /** The server refuses the sorter's first drop (puts the stack back): it goes again, and only then does the sort run. */
+    static void refused(Session c) throws Exception {
+        MenuKit.reset(c);
+        InventoryCases.clearInv(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: the sorter is cheat-only");
+            return;
+        }
+        Object sellCfg = c.onClient(mc -> Mod.cfg(SELL));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(ISC, "TicksBetweenMoves", 2).set(ISC, "RandomExtraTicks", 0).set(ISC, "Instant", false)
+                    .set(ISC, "FetchSacks", false).set(ISC, "SellDropFirst", true).set(SELL, "Enabled", false)
+                    .set(SELL, "QuickDropEnabled", true);
+            c.ctx().runOnClient(mc -> Mod.call(sellCfg, "addSellIdentity", "DIAMOND"));
+            fill(c, false, false);
+            Object layout = layout(c);
+            int before = c.events("container.click").size();
+            c.check(c.onClient(mc -> (Boolean) Mod.staticCall(EXEC, "start", layout)), "start returned false");
+            c.waitUntil("the first drop", mc -> clicks(c, before).stream().anyMatch(e -> input(e).equals("THROW")), 100);
+            c.hx().give(6, "minecraft:diamond");
+            c.waitUntil("the sorter to finish", mc -> !(Boolean) Mod.staticCall(EXEC, "isRunning"), 800);
+            c.ctx().waitTicks(10);
+            List<String> inputs = clicks(c, before).stream().map(SellDrop1204Cases::input).toList();
+            long throwsOut = inputs.stream().filter("THROW"::equals).count();
+            c.note("refused drop: clicks " + inputs);
+            c.check(throwsOut == 2, "expected the refused drop once more (2 throws), got " + throwsOut);
+            c.check(c.onClient(mc -> mc.player.getInventory().getItem(0).is(Items.EMERALD)), "the layout was not reached");
+        } finally {
+            c.ctx().runOnClient(mc -> {
+                Mod.staticCall(EXEC, "requestStop");
+                Mod.call(sellCfg, "removeSellIdentity", "DIAMOND");
+            });
+            MenuKit.reset(c);
             InventoryCases.clearInv(c);
         }
     }
