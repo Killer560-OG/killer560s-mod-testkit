@@ -412,7 +412,7 @@ final class PartyFinderStyleCases {
         return n;
     }
 
-    /** {green, red} pixels in {@code box} that changed from {@code base}. */
+    /** {green, red} pixels in {@code box} that changed from {@code base}; the highlight pulses, so its fill is judged by hue, not an exact color. */
     static int[] greenRed(BufferedImage base, BufferedImage now, int[] box) {
         int green = 0;
         int red = 0;
@@ -423,9 +423,9 @@ final class PartyFinderStyleCases {
                     continue;
                 }
                 int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
-                if (g > 220 && r < 40 && b < 40) {
+                if (g - r > 40 && g - b > 40) {
                     green++;
-                } else if (r > 220 && g < 40 && b < 40) {
+                } else if (r - g > 40 && r - b > 40) {
                     red++;
                 }
             }
