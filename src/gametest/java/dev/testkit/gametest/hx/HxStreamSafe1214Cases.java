@@ -39,7 +39,59 @@ final class HxStreamSafe1214Cases {
     }
 
     static void register(Session s) {
+        s.test("1214-esp-thru-two-passes", HxStreamSafe1214Cases::twoPasses);
         s.test("1214-esp-streamsafe", HxStreamSafe1214Cases::streamSafe);
+    }
+
+    /**
+     * A through-walls box batch is called back twice (color and depth, in an order that changes per game): both callbacks
+     * must get the vertices, or the boxes are invisible whenever the depth one runs first.
+     */
+    private static void twoPasses(Session c) {
+        int[] counts = c.onClient(mc -> {
+            try {
+                Class<?> snap = Class.forName("com.killer560.hub.util.BoxBatch$Snap");
+                var make = snap.getDeclaredConstructor();
+                make.setAccessible(true);
+                Object s = make.newInstance();
+                set(s, "n", 1);
+                set(s, "width", 2f);
+                set(s, "outline", true);
+                boolean old = java.util.Arrays.stream(snap.getDeclaredFields()).anyMatch(f -> f.getName().equals("held"));
+                set(s, old ? "held" : "passes", old ? Boolean.TRUE : Integer.valueOf(2));
+                var draw = java.util.Arrays.stream(snap.getDeclaredMethods()).filter(m -> m.getName().equals("draw")
+                        && m.getParameterCount() == 2).findFirst().orElseThrow();
+                draw.setAccessible(true);
+                var pose = new com.mojang.blaze3d.vertex.PoseStack().last();
+                int[] out = new int[3];
+                for (int i = 0; i < out.length; i++) {
+                    int[] n = {0};
+                    var sink = (com.mojang.blaze3d.vertex.VertexConsumer) java.lang.reflect.Proxy.newProxyInstance(
+                            snap.getClassLoader(), new Class<?>[]{com.mojang.blaze3d.vertex.VertexConsumer.class},
+                            (proxy, m, args) -> {
+                                if (m.getName().equals("addVertex")) n[0]++;
+                                return m.isDefault() && !m.getName().equals("addVertex")
+                                        ? java.lang.reflect.InvocationHandler.invokeDefault(proxy, m, args)
+                                        : m.getReturnType().isInstance(proxy) ? proxy : null;
+                            });
+                    draw.invoke(s, pose, sink);
+                    out[i] = n[0];
+                }
+                return out;
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+        c.note("vertices per callback: " + counts[0] + ", " + counts[1] + ", a third " + counts[2]);
+        c.check(counts[0] > 0 && counts[1] == counts[0], "the second callback of a through-walls batch drew " + counts[1]
+                + " vertices, the first " + counts[0]);
+        c.check(counts[2] == 0, "a batch drew again after both its callbacks");
+    }
+
+    private static void set(Object o, String field, Object value) throws ReflectiveOperationException {
+        var f = o.getClass().getDeclaredField(field);
+        f.setAccessible(true);
+        f.set(o, value);
     }
 
     private static Settings settings(Session c) {
