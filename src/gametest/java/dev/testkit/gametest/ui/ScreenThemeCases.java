@@ -239,8 +239,8 @@ final class ScreenThemeCases {
         AbstractWidget w = find(s, "Close");
         String which = "Close";
         if (w == null) {
-            w = find(s, "Cancel");
-            which = "Cancel";
+            w = find(s, "Done");
+            which = "Done";
         }
         check(c, w != null, "no Close or Cancel button");
         press(c, s, w);

@@ -96,7 +96,7 @@ final class Ap3BlinkNodeCases {
             c.note("release editor Blink ticks box: '" + b1 + "'");
             c.check("".equals(b1), "the release's Blink ticks box reads '" + b1 + "', expected blank (all)");
             setBox(c, s, "Blink ticks", "4");
-            click(c, s, button(c, s, "Save"));
+            click(c, s, button(c, s, "Done"));
             JsonObject saved = node(file, 1);
             JsonObject savedCharge = node(file, 0);
             JsonObject savedStop = node(file, 2);
@@ -258,6 +258,7 @@ final class Ap3BlinkNodeCases {
             for (AbstractWidget w : widgets(s)) {
                 if (w instanceof EditBox e && ModScreenDriver.label(w).equals(name)) {
                     e.setValue(value);
+                    Ap3EditCases.commitBox(e);
                     return true;
                 }
             }

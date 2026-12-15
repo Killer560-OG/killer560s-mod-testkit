@@ -80,7 +80,7 @@ final class Ap3CrystalEditCases {
             c.note("crystal (above) editor Height box: '" + b1 + "'");
             c.check("".equals(b1), "the no-height crystal's Height box reads '" + b1 + "', expected blank");
             setBox(c, s, BOX, "12.5");
-            click(c, s, button(c, s, "Save"));
+            click(c, s, button(c, s, "Done"));
             JsonObject saved1 = node(file, 1);
             JsonObject saved0 = node(file, 0);
             c.note("saved: " + saved0 + " / " + saved1);
@@ -94,7 +94,7 @@ final class Ap3CrystalEditCases {
             for (String bad : new String[]{"70", "abc", "-3"}) {
                 s = open(c, 0);
                 setBox(c, s, BOX, bad);
-                click(c, s, button(c, s, "Save"));
+                click(c, s, button(c, s, "Done"));
                 Screen now = c.onClient(McCompat::screen);
                 Screen fs = s;
                 String status = c.onClient(mc -> String.valueOf(Mod.field(fs, "status")));
@@ -108,7 +108,7 @@ final class Ap3CrystalEditCases {
             // Cleared: back to the crystal above (no key).
             s = open(c, 0);
             setBox(c, s, BOX, "");
-            click(c, s, button(c, s, "Save"));
+            click(c, s, button(c, s, "Done"));
             JsonObject cleared = node(file, 0);
             c.note("cleared: " + cleared);
             c.check(!cleared.has("crystalHeight"), "a cleared Height box still saved " + cleared);
@@ -206,6 +206,7 @@ final class Ap3CrystalEditCases {
             for (AbstractWidget w : widgets(s)) {
                 if (w instanceof EditBox e && ModScreenDriver.label(w).equals(name)) {
                     e.setValue(value);
+                    Ap3EditCases.commitBox(e);
                     return true;
                 }
             }
@@ -215,7 +216,7 @@ final class Ap3CrystalEditCases {
     }
 
     private static void click(UiCase c, Screen s, AbstractWidget w) {
-        c.check(w != null, "no Save button on the editor");
+        c.check(w != null, "no Done button on the editor");
         Ap3EditCases.clickFor1026(c, s, w);
     }
 }
