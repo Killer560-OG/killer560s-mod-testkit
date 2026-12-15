@@ -41,6 +41,8 @@ final class HxStreamSafe1214Cases {
     static void register(Session s) {
         s.test("1214-esp-thru-two-passes", HxStreamSafe1214Cases::twoPasses);
         s.test("1214-esp-streamsafe", HxStreamSafe1214Cases::streamSafe);
+        s.test("1214-esp-streamsafe-camera", HxStreamSafe1214Cases::cameraShake);
+        s.test("1214-esp-streamsafe-legit", HxStreamSafe1214Cases::legitStays);
     }
 
     /**
@@ -108,8 +110,20 @@ final class HxStreamSafe1214Cases {
                 .custom(() -> { }, () -> Mod.call(Mod.cfg(CFG), "setStreamSafe", was[2]));
     }
 
+    /** Turns Only Certain Features on where the card has it (a jar before it acts on the ticks alone). */
+    private static void onlyCertain(boolean on) {
+        for (var m : Mod.cls("streamer.StreamerMode").getMethods()) {
+            if (m.getName().equals("setStreamSafeOnly")) {
+                Mod.staticCall("streamer.StreamerMode", "setStreamSafeOnly", on);
+            }
+        }
+    }
+
     private static void safe(Session c, boolean on) {
-        c.onClient(mc -> Mod.call(Mod.cfg(CFG), "setStreamSafe", on));
+        c.onClient(mc -> {
+            onlyCertain(true);
+            return Mod.call(Mod.cfg(CFG), "setStreamSafe", on);
+        });
         c.ctx().waitTicks(3);
     }
 
@@ -126,6 +140,8 @@ final class HxStreamSafe1214Cases {
     private static volatile int probe;
     private static volatile Object probeKey;
     private static volatile double[] at;
+    /** Probe mode 3: the overlay bounds of every frame since the last clear. */
+    private static final List<float[]> FRAMES = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
     private static boolean probeRegistered;
 
     /**
@@ -156,19 +172,27 @@ final class HxStreamSafe1214Cases {
             registerProbe();
             return null;
         });
-        // All Features (0) and the feature's own group enable it; another group does not.
-        for (int[] row : new int[][]{{0, 1}, {1, 0}, {2, 1}, {3, 0}}) {
+        // Off by default; All Features alone, or Only Certain Features with the tick.
+        for (boolean[] row : new boolean[][]{{true, false, false, true}, {false, true, false, false},
+                {false, false, true, false}, {false, true, true, true}}) {
             boolean on = c.onClient(mc -> {
-                Mod.staticCall("streamer.StreamerMode", "setStreamSafeSwitch", row[0], true);
+                Mod.staticCall("streamer.StreamerMode", "setStreamSafeAll", row[0]);
+                Mod.staticCall("streamer.StreamerMode", "setStreamSafeOnly", row[1]);
+                Mod.staticCall("streamer.StreamerMode", "setStreamSafeFeature", "AP3", row[2]);
                 try {
                     return (Boolean) Mod.call(probeKey, "on");
                 } finally {
-                    Mod.staticCall("streamer.StreamerMode", "setStreamSafeSwitch", row[0], false);
+                    Mod.staticCall("streamer.StreamerMode", "setStreamSafeAll", false);
+                    Mod.staticCall("streamer.StreamerMode", "setStreamSafeOnly", false);
+                    Mod.staticCall("streamer.StreamerMode", "setStreamSafeFeature", "AP3", false);
                 }
             });
-            c.check(on == (row[1] == 1), "group switch " + row[0] + " gives a Blocks feature on=" + on);
+            c.check(on == row[3], "all " + row[0] + " only " + row[1] + " ticked " + row[2] + " gives on=" + on);
         }
-        c.check(!(Boolean) c.onClient(mc -> Mod.call(probeKey, "on")), "a feature is Stream Safe with every switch off");
+        c.onClient(mc -> {
+            onlyCertain(true);
+            return null;
+        });
         try {
             for (int mode = 1; mode <= 2; mode++) {
                 int m = mode;
@@ -202,6 +226,22 @@ final class HxStreamSafe1214Cases {
         if (probeRegistered) return;
         probeRegistered = true;
         LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
+            if (probe == 3) {
+                double[] p = at;
+                AABB box = new AABB(p[0] - 1, p[1] + 0.5, p[2] + 4, p[0] + 1, p[1] + 2.0, p[2] + 5);
+                boolean only = (Boolean) Mod.call(probeKey, "start", context, true);
+                try {
+                    Mod.staticCall("util.WorldRenderUtils", "renderOutlineBox", context, box, 1f, 0f, 1f, 1f, 3f);
+                } finally {
+                    Mod.call(probeKey, "stop", only);
+                }
+                if (only) {
+                    // The same frame, both places: the overlay's bounds are kept and the box is drawn in the frame too.
+                    FRAMES.add(overlayBox());
+                    Mod.staticCall("util.WorldRenderUtils", "renderOutlineBox", context, box, 1f, 0f, 1f, 1f, 3f);
+                }
+                return;
+            }
             if (probe != 1) return;
             boolean safe = (Boolean) Mod.call(probeKey, "start", context, true);
             try {
@@ -280,6 +320,221 @@ final class HxStreamSafe1214Cases {
         }
     }
 
+    /**
+     * The overlay's lines must lie where the game itself draws the box while the camera is shaken (damage tilt while
+     * walking with view bobbing): the box is screenshotted in the game frame, then on the overlay, with no tick between.
+     */
+    private static void cameraShake(Session c) {
+        boolean bobWas = c.onClient(mc -> mc.options.bobView().get());
+        try {
+            dungeon(c);
+            c.onClient(mc -> {
+                mc.options.bobView().set(true);
+                mc.player.setYRot(0f);
+                mc.player.setXRot(0f);
+                mc.options.keyUp.setDown(true);
+                return null;
+            });
+            c.ctx().waitTicks(12);
+            c.onClient(mc -> {
+                BlockPos f = mc.player.blockPosition();
+                at = new double[]{f.getX() + 0.5, f.getY(), f.getZ() + 0.5};
+                try {
+                    Class<?> key = Class.forName("com.killer560.hub.util.StreamSafeOverlay$Key");
+                    probeKey = key.getConstructors()[0].newInstance("AP3", Mod.enumValue("util.StreamSafeOverlay$Category", "BLOCKS"));
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+                registerProbe();
+                probe = 3;
+                onlyCertain(true);
+                Mod.staticCall("streamer.StreamerMode", "setStreamSafeFeature", "AP3", true);
+                return null;
+            });
+            c.ctx().waitTicks(1);
+            int[] still = gameBox(c, "shake-still");
+            c.onClient(mc -> {
+                mc.player.animateHurt(60f);
+                return null;
+            });
+            c.ctx().waitTicks(2);
+            FRAMES.clear();
+            int[] game = gameBox(c, "shake-game");
+            List<float[]> frames = List.copyOf(FRAMES);
+            c.note("game box without the hit " + java.util.Arrays.toString(still) + ", tilted "
+                    + java.util.Arrays.toString(game) + ", hurtTime " + c.onClient(mc -> mc.player.hurtTime));
+            c.check(off(still, game) > 15, "control: the damage tilt does not move the box");
+            c.check(!frames.isEmpty(), "no overlay frame while the screenshot was drawn");
+            // One of the frames drawn during the screenshot is the screenshot's own.
+            int[] over = null;
+            for (float[] o : frames) {
+                int[] r = {Math.round(o[0]), Math.round(o[1]), Math.round(o[2]), Math.round(o[3])};
+                if (over == null || off(game, r) < off(game, over)) over = r;
+            }
+            c.note("overlay lines " + java.util.Arrays.toString(over) + " (" + frames.size() + " frames), game "
+                    + java.util.Arrays.toString(game) + ", apart " + off(game, over) + " px");
+            c.check(off(game, over) <= 6, "overlay is " + off(game, over) + " px from the box the game draws");
+        } finally {
+            probe = 0;
+            c.onClient(mc -> {
+                mc.options.keyUp.setDown(false);
+                mc.options.bobView().set(bobWas);
+                Mod.staticCall("streamer.StreamerMode", "setStreamSafeFeature", "AP3", false);
+                onlyCertain(false);
+                return null;
+            });
+        }
+    }
+
+    private static int off(int[] a, int[] b) {
+        int max = 0;
+        for (int i = 0; i < 4; i++) max = Math.max(max, Math.abs(a[i] - b[i]));
+        return max;
+    }
+
+    /** {minX, minY, maxX, maxY} of the starred-color pixels in the game's frame. */
+    private static int[] gameBox(Session c, String name) {
+        try {
+            BufferedImage img = javax.imageio.ImageIO.read(c.ctx().takeScreenshot("1214-streamsafe-" + name).toFile());
+            int[] b = {img.getWidth(), img.getHeight(), -1, -1};
+            for (int y = 0; y < img.getHeight(); y++) {
+                for (int x = 0; x < img.getWidth(); x++) {
+                    int rgb = img.getRGB(x, y);
+                    if ((rgb >> 16 & 0xFF) > 200 && (rgb & 0xFF) > 200 && (rgb >> 8 & 0xFF) < 80) {
+                        b = new int[]{Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)};
+                    }
+                }
+            }
+            if (b[2] < 0) throw new AssertionError("no box in the game frame (" + name + ")");
+            return b;
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** The bounds of the lines built for the overlay in this frame. Render thread. */
+    private static float[] overlayBox() {
+        try {
+            Object s = Mod.staticField(OV, "build");
+            var df = s.getClass().getDeclaredField("d");
+            var nf = s.getClass().getDeclaredField("n");
+            df.setAccessible(true);
+            nf.setAccessible(true);
+            float[] d = (float[]) df.get(s);
+            int n = nf.getInt(s);
+            float[] b = {Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+            for (int i = 0; i < n; i += 7) {
+                if (d[i] != 0f) continue;
+                for (int k = i + 3; k < i + 7; k += 2) {
+                    b = new float[]{Math.min(b[0], d[k]), Math.min(b[1], d[k + 1]), Math.max(b[2], d[k]),
+                            Math.max(b[3], d[k + 1])};
+                }
+            }
+            return b;
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static final Map<BlockPos, net.minecraft.world.level.block.state.BlockState> WALL = new java.util.HashMap<>();
+
+    /** A client-side stone wall 3 blocks ahead (+Z), from x0 to x1 beside the player. */
+    private static void wall(Session c, double[] p, int x0, int x1) {
+        c.onClient(mc -> {
+            for (int x = x0; x <= x1; x++) {
+                for (int y = -1; y <= 8; y++) {
+                    BlockPos at = BlockPos.containing(p[0] + x, p[1] + y, p[2] + 3);
+                    WALL.putIfAbsent(at, mc.level.getBlockState(at));
+                    mc.level.setBlock(at, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+                }
+            }
+            return null;
+        });
+    }
+
+    private static void unwall(Session c) {
+        c.onClient(mc -> {
+            if (mc.level != null) WALL.forEach((at, state) -> mc.level.setBlock(at, state, 3));
+            WALL.clear();
+            return null;
+        });
+    }
+
+    /** Starred-color pixels in the left and right half of the game's frame. */
+    private static long[] halves(Session c, String name) {
+        try {
+            BufferedImage img = javax.imageio.ImageIO.read(c.ctx().takeScreenshot("1214-streamsafe-" + name).toFile());
+            long[] n = new long[2];
+            for (int y = 0; y < img.getHeight(); y++) {
+                for (int x = 0; x < img.getWidth(); x++) {
+                    int rgb = img.getRGB(x, y);
+                    if ((rgb >> 16 & 0xFF) > 200 && (rgb & 0xFF) > 200 && (rgb >> 8 & 0xFF) < 80) {
+                        n[x < img.getWidth() / 2 ? 0 : 1]++;
+                    }
+                }
+            }
+            return n;
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /**
+     * Through-walls Mob ESP with Stream Safe on: the starred mob in sight (screen left) keeps its depth-tested box in the
+     * game's frame, the one behind a wall (screen right) does not, and both stay targets.
+     */
+    private static void legitStays(Session c) {
+        try (Settings set = settings(c)) {
+            dungeon(c);
+            safe(c, false);
+            double[] p = c.onClient(mc -> {
+                BlockPos f = mc.player.blockPosition();
+                mc.player.setYRot(0f);
+                mc.player.setXRot(0f);
+                return new double[]{f.getX() + 0.5, f.getY(), f.getZ() + 0.5};
+            });
+            wall(c, p, -8, -1);
+            c.onClient(mc -> {
+                for (int i = 0; i < 2; i++) {
+                    double x = p[0] + (i == 0 ? 3 : -3), z = p[2] + 6, y = p[1];
+                    net.minecraft.world.entity.monster.zombie.Zombie m = new net.minecraft.world.entity.monster.zombie.Zombie(
+                            dev.testkit.compat.McEntities.ZOMBIE, mc.level);
+                    m.setId(ID + 2 * i);
+                    m.setPos(x, y, z);
+                    mc.level.addEntity(m);
+                    ArmorStand s = new ArmorStand(mc.level, x, y + 2.0, z);
+                    s.setId(ID + 2 * i + 1);
+                    s.setInvisible(true);
+                    s.setCustomName(Component.literal("✯ Zombie Knight 1.3M❤"));
+                    s.setCustomNameVisible(true);
+                    mc.level.addEntity(s);
+                }
+                return null;
+            });
+            c.waitUntil("both starred zombies highlighted", mc -> drawn().size() >= 2, 60);
+            c.ctx().waitTicks(25);
+            long[] off = halves(c, "legit-off");
+            c.check(off[0] > 50 && off[1] > 50, "control: through walls, both boxes are not in the frame with Stream Safe off ("
+                    + off[0] + " left, " + off[1] + " right)");
+            safe(c, true);
+            c.ctx().waitTicks(25);
+            long[] on = halves(c, "legit-on");
+            c.note("frame pixels left/right: off " + off[0] + "/" + off[1] + ", Stream Safe " + on[0] + "/" + on[1]);
+            c.check(on[0] > 50, "the mob in sight has no box in the game frame with Stream Safe on (" + on[0] + " pixels)");
+            c.check(on[1] < 20, "the mob behind the wall shows in the game frame with Stream Safe on (" + on[1] + " pixels)");
+            c.check(drawn().size() >= 2, "a target was dropped with Stream Safe on");
+        } finally {
+            unwall(c);
+            c.onClient(mc -> {
+                for (int i = 0; i < 4; i++) {
+                    Entity e = mc.level == null ? null : mc.level.getEntity(ID + i);
+                    if (e != null) mc.level.removeEntity(ID + i, Entity.RemovalReason.KILLED);
+                }
+                return null;
+            });
+        }
+    }
+
     private static void streamSafe(Session c) {
         try (Settings set = settings(c)) {
             dungeon(c);
@@ -321,7 +576,10 @@ final class HxStreamSafe1214Cases {
             c.check(offPx > 500, "control: with Stream Safe off the boxes were not in the game frame (" + offPx
                     + " pixels): the color test proves nothing");
 
+            // Behind a wall: a mob in sight keeps its legit box in the frame (1214-esp-streamsafe-legit).
+            wall(c, p, -12, 12);
             safe(c, true);
+            c.ctx().waitTicks(25);
             c.onClient(mc -> { Mod.staticCall(OV, "resetStats"); return null; });
             c.ctx().waitTicks(10);
             long onPx = magenta(c, "on");
@@ -370,6 +628,7 @@ final class HxStreamSafe1214Cases {
                     latMs, t[6] / 1e6, latMs / frameMs));
             c.check(t[2] > 0 && t[7] > 0, "no overlay draws or pushes while the camera turned");
         } finally {
+            unwall(c);
             c.onClient(mc -> {
                 for (int i = 0; i < 2 * MOBS; i++) {
                     Entity e = mc.level == null ? null : mc.level.getEntity(ID + i);
