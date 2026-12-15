@@ -90,7 +90,11 @@ final class CmdPrefix1109Cases {
             for (String m : NAMES) {
                 setName(c, m, false);
             }
-            c.check(CommandSweep.execute(c, "k gfs pearl") == null, "/k gfs stopped working while /k is off");
+            boolean gfs = (Boolean) c.onClient(mc -> Mod.staticCall("gfs.LegitGfs", "isEnabled"));
+            c.onClient(mc -> Mod.staticCall("gfs.LegitGfs", "setEnabled", true));
+            String k = CommandSweep.execute(c, "k gfs pearl");
+            c.onClient(mc -> Mod.staticCall("gfs.LegitGfs", "setEnabled", gfs));
+            c.check(k == null, "/k gfs stopped working while /k is off");
             c.note("each of the four names alone opened the menu and /<name> leaporder; the other three were unknown");
         } finally {
             DungeonB2Cases.restoreConfig(c, saved, CFG);
