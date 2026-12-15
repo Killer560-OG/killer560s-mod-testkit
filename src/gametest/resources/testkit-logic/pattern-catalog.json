@@ -1,17 +1,17 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-15T08:32:48",
+ "generatedAt": "2026-12-15T08:45:01",
  "modSource": "batch",
- "modGitSha": "9cdf16cc33a763bd94c5303d415017f4d2b8fab5",
+ "modGitSha": "c253ba0c03cbbc5903910fcfdc17d96da3a4a2df",
  "modSourceDirty": false,
- "count": 1085,
+ "count": 1086,
  "byKind": {
   "dynamic": 13,
   "element": 63,
-  "field": 962,
+  "field": 963,
   "local": 47
  },
- "unresolved": 178,
+ "unresolved": 179,
  "patterns": [
   {
    "id": "abilitycooldown.AbilityCooldownState#ABILITY_USE",
@@ -8604,6 +8604,18 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^[0-9a-fA-F-]{32,36}$\""
+  },
+  {
+   "id": "profileviewer.item.ItemIcons#BUKKIT_GEAR",
+   "cls": "profileviewer.item.ItemIcons",
+   "field": "BUKKIT_GEAR",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/profileviewer/item/ItemIcons.java",
+   "line": 72,
+   "regex": null,
+   "flags": null,
+   "kind": "field",
+   "expr": "java.util.regex.Pattern .compile(\"(wood|gold)_(sword|axe|pickaxe|hoe|shovel|helmet|chestplate|leggings|boots)\")"
   },
   {
    "id": "profileviewer.item.PetIcons#TEXTURE",
