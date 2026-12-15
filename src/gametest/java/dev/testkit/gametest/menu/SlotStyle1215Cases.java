@@ -46,6 +46,11 @@ final class SlotStyle1215Cases {
         return (List<AbstractWidget>) Mod.call(t, "searchScanWidgets");
     }
 
+    /** A layer that follows another's setting (SlotStyles.root). */
+    private static boolean alias(Object layer) {
+        return Mod.staticCall(STYLES, "root", layer) != layer;
+    }
+
     private static String styleOf(Object layer) {
         return ((Enum<?>) Mod.staticCall(STYLES, "of", layer)).name();
     }
@@ -77,7 +82,7 @@ final class SlotStyle1215Cases {
                         List<AbstractWidget> ws = scan(cl[0]);
                         List<AbstractWidget> rows = new ArrayList<>();
                         for (AbstractWidget w : ws) {
-                            if (text(w).startsWith("Highlight Style:")) {
+                            if (text(w).startsWith("Slot Highlight Style:")) {
                                 rows.add(w);
                             }
                         }
@@ -96,7 +101,7 @@ final class SlotStyle1215Cases {
                             b.append(cl[0]).append(": a press did not step ").append(cl[1]).append("; ");
                         }
                         for (int i = 0; i < layers.length; i++) {
-                            if (layers[i] != layer && !styleOf(layers[i]).equals(others.get(i))) {
+                            if (layers[i] != layer && !alias(layers[i]) && !styleOf(layers[i]).equals(others.get(i))) {
                                 b.append(cl[0]).append(": a press also moved ").append(layers[i]).append("; ");
                             }
                         }
@@ -104,7 +109,7 @@ final class SlotStyle1215Cases {
                         if (!styleOf(layer).equals(after)) {
                             b.append(cl[1]).append(" lost its choice over save + load; ");
                         }
-                        if (scan(cl[0]).stream().noneMatch(w -> text(w).startsWith("Highlight Style: "
+                        if (scan(cl[0]).stream().noneMatch(w -> text(w).startsWith("Slot Highlight Style: "
                                 + ((String) Mod.field(Mod.staticCall(STYLES, "of", layer), "label"))))) {
                             b.append(cl[0]).append(": row text does not show ").append(after).append("; ");
                         }

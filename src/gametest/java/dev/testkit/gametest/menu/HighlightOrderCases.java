@@ -207,7 +207,7 @@ final class HighlightOrderCases {
                 int[] edge = diff(bx[0], none, img);
                 int[] inside = diff(bx[1], none, img);
                 boolean edgeOn = edge[1] * 4 >= edge[0];
-                boolean insideOn = inside[1] * 4 >= inside[0];
+                boolean insideOn = inside[1] >= 4; // the book covers most of the slot, so a fill shows only in its gaps
                 c.check(edgeOn == want[i][0] && insideOn == want[i][1], names[i] + ": border drawn=" + edgeOn + " (" + edge[1]
                         + "/" + edge[0] + "), fill drawn=" + insideOn + " (" + inside[1] + "/" + inside[0] + "); wanted border="
                         + want[i][0] + " fill=" + want[i][1]);
