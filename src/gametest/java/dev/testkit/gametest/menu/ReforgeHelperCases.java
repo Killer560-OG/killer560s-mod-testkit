@@ -98,6 +98,29 @@ final class ReforgeHelperCases {
         return c.onClient(mc -> (String) Mod.staticCall(FEATURE, "hintForTest"));
     }
 
+    /** The full table with its stat columns, on a window wide enough for them; then the old size again. */
+    private static void wideShot(Session c) throws Exception {
+        int[] old = c.onClient(mc -> new int[]{mc.getWindow().getWidth(), mc.getWindow().getHeight(),
+                mc.options.guiScale().get()});
+        resize(c, 1920, 1080, 2);
+        double[] g = CroesusUiCases.geometry(c);
+        double[] rect = c.onClient(mc -> (double[]) Mod.staticCall("containercover.ContainerCover", "rectOf",
+                (String) Mod.field(FEATURE, "COVER")));
+        c.check(rect != null && rect[2] <= g[0], "wide: the panel " + java.util.Arrays.toString(rect) + " covers the menu");
+        CroesusUiCases.shot(c, "wide");
+        resize(c, old[0], old[1], old[2]);
+    }
+
+    private static void resize(Session c, int w, int h, int gui) {
+        c.ctx().getInput().resizeWindow(w, h);
+        c.ctx().waitTicks(3);
+        c.ctx().runOnClient(mc -> {
+            mc.options.guiScale().set(gui);
+            mc.resizeGui();
+        });
+        c.ctx().waitTicks(6);
+    }
+
     /** An item with no modifier: no label over its slot, whatever its name starts with. */
     static void noReforge(Session c) throws Exception {
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
@@ -145,7 +168,7 @@ final class ReforgeHelperCases {
             List<String> rows = rows(c);
             List<String> cats = categories(c);
             c.note("hint '" + hint(c) + "', categories " + cats + ", rows " + rows);
-            c.check("Click a reforge to want it".equals(hint(c)), "hint '" + hint(c) + "'");
+            c.check("Click one to want it".equals(hint(c)), "hint '" + hint(c) + "'");
             c.check(cats.equals(List.of("Damage", "Critical", "Attack Speed", "Mana", "All-Round")), "categories " + cats);
             c.check(rows.stream().map(r -> r.substring(0, r.indexOf('|'))).toList().equals(SWORD),
                     "the sword's rows are " + rows + ", want " + SWORD);
@@ -164,6 +187,7 @@ final class ReforgeHelperCases {
                 c.ctx().waitTicks(4);
                 CroesusUiCases.shot(c, "panel");
             }
+            wideShot(c);
             int b0 = blocked(c);
             int free = press(c);
             c.check(free == 1, "with nothing wanted the Reforge press reached the server " + free + " time(s), want 1");
