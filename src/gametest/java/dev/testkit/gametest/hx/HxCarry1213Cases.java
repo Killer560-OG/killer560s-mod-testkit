@@ -196,7 +196,9 @@ final class HxCarry1213Cases {
     private static void playRun(Session c, int score, boolean cleared) {
         run(c, () -> Mod.staticCall("runsummary.RunSummaryFeature", "resetRun"));
         send(c, "chat.run-start");
-        c.waitUntil("a run is tracked", mc -> (Boolean) Mod.staticCall("runsummary.RunSummaryFeature", "isTrackingRun"), 40);
+        if ((Boolean) Mod.staticCall(CT, "tracking")) {
+            c.waitUntil("a run is tracked", mc -> (Boolean) Mod.staticCall("runsummary.RunSummaryFeature", "isTrackingRun"), 40);
+        }
         c.ctx().waitTicks(5);
         send(c, "chat.extra-stats");
         if (cleared) {
