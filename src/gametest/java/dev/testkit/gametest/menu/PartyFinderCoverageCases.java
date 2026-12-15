@@ -269,12 +269,14 @@ final class PartyFinderCoverageCases {
     /** The Style 1 line for a member, exactly as the mod should draw it (colors stripped). */
     static String style1(M m, Party party) {
         P p = player(m.name());
+        // His Archer lore says 50 (Hypixel's cap); the class XP makes 59.
+        int level = "EinfxchDavid".equals(m.name()) && m.level() == 50 ? 59 : m.level();
         if (p.cata() < 0) {
             return "[" + m.letter() + "] " + m.name() + " [" + m.level() + " | ?] [? | ?] [?]";
         }
         String pb = pbOf(p, party);
         String time = pb == null ? "NO PB" : pb.substring(pb.indexOf(' ') + 1);
-        return "[" + m.letter() + "] " + m.name() + " [" + m.level() + " | " + p.cata() + "] [" + p.secrets() + " | " + p.avg() + "] [" + time + "]";
+        return "[" + m.letter() + "] " + m.name() + " [" + level + " | " + p.cata() + "] [" + p.secrets() + " | " + p.avg() + "] [" + time + "]";
     }
 
     // ---- the case -----------------------------------------------------------------------------------------------
