@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-15T17:11:30",
+ "generatedAt": "2026-12-15T17:35:56",
  "modSource": "batch",
- "modGitSha": "1ff6b161cabbb340dbbc3f3ddde464f2806f8d97",
+ "modGitSha": "bce91300c1ee6e625c4d34066ca033a92901e2a0",
  "modSourceDirty": false,
  "count": 1086,
  "byKind": {
@@ -4867,7 +4867,7 @@
    "field": "SWITCH_TEXT",
    "index": null,
    "file": "src/main/java/com/killer560/hub/gui/SettingsButtonWidget.java",
-   "line": 268,
+   "line": 282,
    "regex": "^(.+?):\\s*(ON|OFF)(?:\\s+(.*))?$",
    "flags": null,
    "kind": "field",
