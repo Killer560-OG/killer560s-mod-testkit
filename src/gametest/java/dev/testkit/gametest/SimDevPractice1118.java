@@ -38,6 +38,8 @@ final class SimDevPractice1118 {
     static final String STRAY = "1213-sim-ss-stray";
     /** Auto SS with Auto Start on finishes the sim's device with no click from anyone, in practice and in a fight. */
     static final String AUTOSTART = "1214-sim-ss-autostart";
+    /** Goldor's line heard away from the device and the grid first seen on walking up: Auto Start still presses. */
+    static final String LATESTART = "1215-sim-ss-autostart-late";
     private static final String B = "com.killer560.hub.bosssim.";
     private static final String PRACTICE = B + "BossPractice";
     private static final String DEVICES = B + "BossDevices";
@@ -379,6 +381,61 @@ final class SimDevPractice1118 {
                         undo.get(i).close();
                     } catch (Exception e) {
                         System.out.println("[1214] restore failed: " + e);
+                    }
+                }
+            });
+        }
+    }
+
+    static void lateStart(ClientGameTestContext ctx, List<String> f) {
+        String cfg = "simonsays.SimonSaysConfig";
+        String ssf = "simonsays.SimonSaysFeature";
+        List<AutoCloseable> undo = new ArrayList<>();
+        ctx.runOnClient(mc -> {
+            for (String[] s : new String[][]{{"SolverEnabled", "true"}, {"Enabled", "true"}, {"AutoSimonSaysEnabled", "true"},
+                    {"AutoSolveRotate", "true"}, {"AutoSolveEnabled", "true"}, {"AutoStartEnabled", "true"},
+                    {"AutoRestartEnabled", "false"}, {"TriggerBotEnabled", "false"}, {"PreventMisclicksEnabled", "true"}}) {
+                undo.add(dev.testkit.gametest.mod.Mod.with(cfg, s[0], Boolean.parseBoolean(s[1])));
+            }
+            // A game that has not seen the device's grid yet (his first S1 after starting the game).
+            dev.testkit.gametest.mod.Mod.setField(ssf, "wasGridReset", false);
+        });
+        try {
+            long mark = LogTap.mark();
+            ctx.runOnClient(mc -> mc.execute(() -> {
+                try {
+                    Class<?> start = Class.forName(FIGHT + "$Start");
+                    ModUnderTest.staticCall(SIM, "start", new Class<?>[]{Minecraft.class, start, boolean.class},
+                            new Object[]{mc, Enum.valueOf((Class) start, "S1"), true});
+                } catch (ClassNotFoundException e) {
+                    throw new AssertionError(e);
+                }
+            }));
+            waitRunning(ctx, 0);
+            expect(f, "Goldor's opening line came", until(ctx, "Goldor's line", mc -> LogTap.since(mark).stream()
+                    .anyMatch(l -> l.contains("Who dares trespass into my domain")), 200), true);
+            ctx.waitTicks(60);
+            double away = ctx.computeOnClient(mc -> Math.sqrt(mc.player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(SS_START))));
+            expect(f, "he waits out of the device's 30 blocks (" + away + ")", away > 30.0, true);
+            expect(f, "the device is idle while he is away", call(DEVICES, "ssState"), "IDLE");
+            expect(f, "Goldor's line armed Auto Start", ctx.computeOnClient(mc ->
+                    dev.testkit.gametest.mod.Mod.field(ssf, "autoStartRunning")), true);
+            SimBossTests.tp(ctx, 107.878, 120.0, 93.917, -90f, 0f);
+            boolean started = until(ctx, "Auto Start pressing the start button", mc -> !"IDLE".equals(call(DEVICES, "ssState")), 100);
+            expect(f, "Auto Start started the idle device once he stood at it (" + call(DEVICES, "describe") + ")", started, true);
+            println(LATESTART, "started=" + started + " presses=" + ctx.computeOnClient(mc ->
+                    dev.testkit.gametest.mod.Mod.field(ssf, "autoStartClicksSent")) + " " + call(DEVICES, "describe"));
+            if (started) {
+                expect(f, "Auto SS finished the device", until(ctx, "Auto SS finishing in the fight",
+                        mc -> "DONE".equals(call(DEVICES, "ssState")), 1200), true);
+            }
+        } finally {
+            ctx.runOnClient(mc -> {
+                for (int i = undo.size() - 1; i >= 0; i--) {
+                    try {
+                        undo.get(i).close();
+                    } catch (Exception e) {
+                        System.out.println("[1215] restore failed: " + e);
                     }
                 }
             });
