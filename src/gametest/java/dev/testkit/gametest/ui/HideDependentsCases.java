@@ -29,7 +29,6 @@ final class HideDependentsCases {
         "BeeheemothHighlightTab||Highlight;ESP (Through Walls)|Color",
         "BlessingsTab||Blessings HUD|*",
         "BloodRushHelperTab||Show Others' Spots|Others' Spots Color",
-        "BloodRushHelperTab||Filled Boxes|Fill Opacity",
         "BossHealthTab||Boss Health|*",
         "BreakerAuraTab||Legit Multi Break|Burst Multi Break (flags Grim)",
         "BreakerAuraTab||Edit Mode|Pause In Edit Mode",
