@@ -128,6 +128,7 @@ final class CoreMenuCases {
                 wantHome.add("CorrectionAlarmTab");
                 if (installed("streamer")) {
                     wantHome.add("StreamerModeTab");
+                    wantHome.add("StreamSafeTab");
                 }
             }
             wantHome.add("ModulesTab");

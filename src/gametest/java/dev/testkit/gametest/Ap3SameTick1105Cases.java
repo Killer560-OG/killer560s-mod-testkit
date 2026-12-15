@@ -271,7 +271,7 @@ final class Ap3SameTick1105Cases {
      * and block-tp plus every boom case after it failed "no block or slab" / "no Superboom". Emptying the slots first makes
      * the refill a real change, and a client that disagrees with the server before it is written down.
      */
-    private static void restock(Session c) {
+    static void restock(Session c) {
         String before = hotbar(c.ctx());
         boolean lost = !clientStocked(c.ctx(), false);
         for (String[] s : STOCK) {

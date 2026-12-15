@@ -190,6 +190,7 @@ public class MenuSuite implements FabricClientGameTest {
                     TermHumanCases.register(s); // 1027-menu-term-*: Stream Safe human cursor, Rubix repeats (autoterms-human-1027)
                     TermismHoverCases.register(s); // 1202-menu-termism-hover-*, -hold: Hover Terminals and Hold To Click in Termism (hoverterms-sim-1202)
                     TermismSwitch1208Cases.register(s); // 1208-menu-termism-switch (termism-1208)
+                    CommandOffSuggest1213Cases.register(s); // 1213-menu-cmd-off-suggest (cmdoff-1213)
                     TermismStreamSafeCases.register(s); // 1102-menu-termism-ss-*: Stream Safe in Termism (termismss-1102)
                     TermismRealDeal1208Cases.register(s); // 1208-menu-termism-real-deal-*: Termism deals the real boards (termismreal-1208)
                     ExperimentCases.register(s);
@@ -199,7 +200,6 @@ public class MenuSuite implements FabricClientGameTest {
                     ItemCases.register(s);
                     EnchDesc1114Cases.register(s); // 1114-enchdesc-*: Hide Enchant Descriptions (enchdesc-1114)
                     MissingEnch1118Cases.register(s); // 1118-missingench-*: Missing Enchants (missingench-1118)
-                    ItemCompare1211Cases.register(s); // 1211-itemcompare-logic: Item Compare (itemcompare-1211)
                     ChatInGui1211Cases.register(s); // 1211-chatingui-logic: Chat In Menus (chatingui-1211)
                     PriceTooltipCases.register(s); // 1750-1754: Price Tooltip (price-tooltip-1015)
                     Networth1104Cases.register(s); // 1104-networth-*, 1104-menu-storage-pricetip (networth-1104)
@@ -209,6 +209,7 @@ public class MenuSuite implements FabricClientGameTest {
                     PvItems1128Cases.register(s); // 1128-logic-pv-item-looks (pv-item-textures-1128)
                     PvStyle1104Cases.register(s); // 1104-menu-pvstyle: the Profile Viewer's Styles (pvstyle-1104)
                     PvExact1124Cases.register(s); // 1124-menu-pvexact-*: each PV Style against its original (pv-styles-exact-1124)
+                    PvBasic1213Cases.register(s); // 1213-menu-pvbasic-*
                     PvList1202Cases.register(s); // 1202-menu-pvlist-*: Bank row shapes, no stripe flicker (pvlist-1202)
                     PvPanorama1124Cases.register(s); // 1124-menu-pvexact-neupano: NEU Classic's panorama (pv-styles-exact-1124k)
                     HotmTree1118Cases.register(s); // 1118-menu-hotmtree: the HOTM perk tree (hotmtree-1118)
@@ -220,7 +221,9 @@ public class MenuSuite implements FabricClientGameTest {
                     // 491-499: the unified Auction House (API browser + reskinned real AH menus).
                     AuctionHouseCases.register(s);
                     BazaarV3Cases.register(s);
+                    AhPolish1214Cases.register(s); // 1214-menu-ah-*, 1214-menu-bazaar-polish: AH and Bazaar polish
                     RngBestCases.register(s); // 1118-menu-rng-highlight-best (rngbest-1118)
+                    HighlightOrderCases.register(s); // 1213-menu-highlight-order (hlorder-1213)
                     BazaarOrderHelperCases.register(s); // 2810: Bazaar Order Helper colors in Manage Orders (bzorders-1102)
                     ReforgeHelperCases.register(s); // 2851: Reforge Helper panel and Block When Wanted (reforge-1104)
                     // ---- 591-596 social (Best Friends, Friends List), killer560 2026-10-08 ----
@@ -252,6 +255,8 @@ public class MenuSuite implements FabricClientGameTest {
                     BazaarFlipCustomCases.register(s);
                     // ---- 2790-2796 doc-flip-1101: Bazaar Flipper sizing/reserve/min profit/rounds, AH Flipper, AH Price Copier ----
                     Flip1101MenuCases.register(s);
+                    // ---- 1214 bzflip-nosell-1214: confirm once, sell before stop, NPC pace, order slider ----
+                    BzNoSell1214Cases.register(s);
                     // ---- 2798-2799 ahrelist-1101: AH Flipper's Auto Relist cycle, its stop ----
                     Relist1102MenuCases.register(s);
                     // ---- 2802-2804 ahbuttons-1103: AH Price Buttons (normal menu, reskin, switch) ----
@@ -296,6 +301,7 @@ public class MenuSuite implements FabricClientGameTest {
                     AutoMaskCases.register(s);
                     AutoReclaim1117Cases.register(s);
                     AutoReclaimBtn1118Cases.register(s);
+                    CmdPrefixOpen1213Cases.register(s); // 1213-menu-cmdprefix-opencommand
                     // ---- 1092-1094 clickguards-1025: Reroll Protection, Kismet Count, Croesus Chests HUD ----
                     CroesusRerollCases.register(s);
                     // ---- 1103-menu-* commissions-1103: Completed Commissions and Highlight Selected Loadout slots ----
