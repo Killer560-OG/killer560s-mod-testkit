@@ -118,6 +118,7 @@ public class HxSuite implements FabricClientGameTest {
                     // charges, key spawn (1025-alerts-*, branch dungeon-alerts-1025), own block.
                     HxAlerts1025Cases.register(s);
                     HxRagStrength1201Cases.register(s);
+                    HxRagCooldown1214Cases.register(s); // ragaxe-auto-cooldown-1214
                     HxHideArmor1205Cases.register(s); // hidearmor-1205
                     HxConnectedTextures1213Cases.register(s); // connected-textures-1213
                     HxSpeedMeter1211Cases.register(s); // speedmeter-1211
