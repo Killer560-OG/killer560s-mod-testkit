@@ -258,6 +258,20 @@ final class SliderCases {
                 throw new AssertionError(UiCase.describe(t), t);
             }
         });
+        if (box == null) {
+            c.note(c.onClient(mc -> {
+                StringBuilder b = new StringBuilder("screen " + McCompat.screen(mc) + " want " + s + " open " + Mod.call(s, "openFeature") + " category " + R.getStatic(s.getClass(), "selectedTab") + " favorites " + R.get(s, "favouritesSelected") + " pane");
+                Object pane = R.get(s, "contentPane");
+                if (pane != null) {
+                    AbstractWidget p = (AbstractWidget) pane;
+                    b.append(" y ").append(p.getY()).append(" h ").append(p.getHeight());
+                    for (AbstractWidget w : paneChildren(p)) {
+                        b.append(" | ").append(ModScreenDriver.label(w)).append(" @").append(w.getY());
+                    }
+                }
+                return b.toString();
+            }));
+        }
         c.check(box != null, "no visible slider labeled '" + prefix + "...' on the " + tab + " tab");
         return box;
     }
