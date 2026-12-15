@@ -304,6 +304,7 @@ public class MenuSuite implements FabricClientGameTest {
                     AutoMaskCases.register(s);
                     AutoReclaim1117Cases.register(s);
                     AutoReclaimBtn1118Cases.register(s);
+                    AutoReclaimLegacy1215Cases.register(s); // 1215-menu-reclaim-legacy-book
                     CmdPrefixOpen1213Cases.register(s); // 1213-menu-cmdprefix-opencommand
                     // ---- 1092-1094 clickguards-1025: Reroll Protection, Kismet Count, Croesus Chests HUD ----
                     CroesusRerollCases.register(s);
