@@ -40,7 +40,7 @@ final class ChestValue1119Cases {
         return s;
     }
 
-    private static void open(UiCase c, String title, List<ItemStack> items) {
+    static void open(UiCase c, String title, List<ItemStack> items) {
         c.onClient(mc -> {
             SimpleContainer box = new SimpleContainer(27);
             for (int i = 0; i < items.size(); i++) {
@@ -53,7 +53,7 @@ final class ChestValue1119Cases {
         c.ticks(6);
     }
 
-    private static void close(UiCase c) {
+    static void close(UiCase c) {
         c.onClient(mc -> {
             McCompat.setScreen(mc, null);
             return null;
@@ -61,7 +61,7 @@ final class ChestValue1119Cases {
         c.ticks(2);
     }
 
-    private static List<ItemStack> chest() {
+    static List<ItemStack> chest() {
         return List.of(item("ALPHA", "Alpha", 3), item("BETA", "Beta", 4), item("GAMMA", "Gamma", 7),
                 item("ALPHA", "Alpha", 2), item("DELTA", "Delta", 1), item("EPSILON", "Epsilon", 1));
     }

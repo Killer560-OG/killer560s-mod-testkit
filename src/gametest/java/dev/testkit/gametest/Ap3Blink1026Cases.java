@@ -334,8 +334,8 @@ final class Ap3Blink1026Cases {
         c.check(max != null, "the jar has no BlinkCharge.HYPIXEL_MAX_TICKS: a 20-tick charge banks 20 on Hypixel, where "
                 + "it is pulled back (before blinkbreak-1205)");
         hypLimit = ((Number) max).intValue();
-        c.check(hypLimit == 19, "Hypixel banks " + hypLimit + ": a full shot there is " + (hypLimit + 1)
-                + " move packets, not 20 (before blink20b-1206 it banked 18)");
+        c.check(hypLimit == 17, "Hypixel banks " + hypLimit + ": a full shot there is " + (hypLimit + 1)
+                + " move packets, want 18 (19 banked were re-synced on Hypixel, blinkset-1213)");
         onClient(c.ctx(), mc -> {
             Mod.setField(CHARGE, "hypixelForTest", Boolean.TRUE);
             return null;

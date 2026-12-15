@@ -77,7 +77,8 @@ public class FairySoulTests implements FabricClientGameTest {
                     "1017-fairy-pit", "1017-fairy-lava", "1017-fairy-stuck", "1017-fairy-escape-ether",
                     "1017-fairy-escape-pearl", "1017-fairy-escape-none", "1018-fairy-travel-walkonly",
                     "1018-fairy-travel-pearls", "1101-fairy-ledgesoul", "1101-fairy-freecam-off", "1101-fairy-warp",
-                    "1101-fairy-plan-floors", "1101-fairy-door", "1122-fairy-guide", "1122-fairy-allfound")) {
+                    "1101-fairy-plan-floors", "1101-fairy-door", "1122-fairy-guide", "1122-fairy-allfound",
+                    "1214-fairy-buried", "1214-fairy-graphswap")) {
                 if (!Scenario.skip(n)) {
                     Scenario.skipped(n, "Auto Fairy Souls is cheat build only (746 checks the legit jar does not walk)");
                 }
@@ -94,7 +95,8 @@ public class FairySoulTests implements FabricClientGameTest {
                 FairySoulTests::ledge, FairySoulTests::pitLadder, FairySoulTests::lava, FairySoulTests::stuckWall,
                 FairySoulTests::travelModes, FairySoulTests::escapes, FairySoulTests::ledgeSoul,
                 FairySoulTests::freecamOff, FairySoulTests::warpBack, FairySoulTests::planFloors,
-                FairySoulTests::doorway, FairySoulTests::guide, FairySoulTests::guideAllFound)) {
+                FairySoulTests::doorway, FairySoulTests::guide, FairySoulTests::guideAllFound,
+                FairySoulTests::buried, FairySoulTests::graphSwap)) {
             try {
                 c.accept(ctx);
             } catch (AssertionError e) {
@@ -840,6 +842,95 @@ public class FairySoulTests implements FabricClientGameTest {
                 });
     }
 
+    /**
+     * 1214-fairy-graphswap: the newer downloaded graph replaces the cached one while the guide runs, renumbering the
+     * nodes. The path must still be the walkable route to a soul, no leg of it through the wall, and the label and
+     * found count must agree. The first leg is checked too: the node round the corner may not be skipped.
+     */
+    private static void graphSwap(ClientGameTestContext ctx) {
+        Scenario.run(ctx, "1214-fairy-graphswap",
+                (server, scenario) -> TestMap.on(server)
+                        .floor(-830, 150, 2390, -798, 2415)
+                        .fill(-830, 151, 2390, -798, 156, 2415, "air")
+                        .fill(-810, 151, 2400, -810, 154, 2410, "stone")
+                        .survival().surface(151).spawn(-805.5, 2404.5, 90f).build(),
+                (server, scenario) -> {
+                    Node n0 = new Node(0, -806, 151, 2397, false, 1);
+                    Node n1 = new Node(1, -814, 151, 2397, false, 0, 2);
+                    Node n2 = new Node(2, -815, 151, 2404, true, 1);
+                    try (Hx hx = Hx.connect()) {
+                        try {
+                            setup(ctx, hx, List.of(n0, n1, n2));
+                        } finally {
+                            resetKnobs();
+                        }
+                        ctx.runOnClient(mc -> Mod.staticCall("pathfinding.FairySoulsFeature", "start",
+                                Mod.enumValue("pathfinding.PathfindingConfig$SoulMode", "ROUTE")));
+                        ctx.waitTicks(40);
+                        // both checks run even when the first fails, so a run shows each fault
+                        List<String> bad = new ArrayList<>();
+                        checkRoute(ctx, scenario, "before swap", bad);
+                        // the download: three nodes listed first (old index 2 is now one east of him) and one new soul
+                        String newer = graphJson(List.of(new Node(7, -801, 151, 2409, false, 8),
+                                new Node(8, -801, 151, 2406, false, 7, 9), new Node(9, -801, 151, 2401, false, 8, 0),
+                                new Node(0, -806, 151, 2397, false, 1, 9), n1, new Node(2, -815, 151, 2404, true, 1, 3),
+                                new Node(3, -822, 151, 2410, true, 2)));
+                        ctx.runOnClient(mc -> {
+                            @SuppressWarnings("unchecked")
+                            Map<String, Object> loaded = (Map<String, Object>) Mod.field(
+                                    "com.killer560.hub.pathfinding.GraphRepository", "LOADED");
+                            loaded.put("HUB", Mod.staticCall("pathfinding.IslandGraph", "parse", "HUB", newer));
+                        });
+                        server.command("tp @a -805.5 151 2405.5 90 10");
+                        ctx.waitTicks(60);
+                        ctx.takeScreenshot("1214-fairy-graphswap");
+                        checkRoute(ctx, scenario, "after swap", bad);
+                        check(bad.isEmpty(), String.join(" | ", bad));
+                    }
+                });
+    }
+
+    private static void checkRoute(ClientGameTestContext ctx, Scenario scenario, String when, List<String> bad) {
+        scenario.log(when + ": " + routeReport(ctx, false));
+        try {
+            routeReport(ctx, true);
+        } catch (Throwable e) {
+            scenario.log(when + " FAULT: " + e.getMessage());
+            bad.add(when + ": " + e.getMessage());
+        }
+    }
+
+    /** The guide line as drawn: player, then the path. With {@code assertIt}, it must be clear of blocks and end at the soul. */
+    @SuppressWarnings("unchecked")
+    private static String routeReport(ClientGameTestContext ctx, boolean assertIt) {
+        return ctx.computeOnClient(mc -> {
+            var path = (List<net.minecraft.world.phys.Vec3>) Mod.staticCall("pathfinding.NavigationManager", "path");
+            Object target = Mod.staticCall("pathfinding.NavigationManager", "target");
+            int[] counts = (int[]) Mod.staticCall("pathfinding.FairySoulsFeature", "islandCounts");
+            String label = String.valueOf(Mod.field(target, "label"));
+            String out = label + ", found " + counts[0] + "/" + counts[1] + ", path " + path;
+            if (!assertIt) {
+                return out;
+            }
+            check(label.endsWith("/" + counts[1]), "label and count disagree: " + out);
+            net.minecraft.world.phys.Vec3 from = mc.player.position().add(0, 1.5, 0);
+            for (var to : path) {
+                var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(from, to,
+                        net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                        net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
+                check(hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS,
+                        "the line goes through a block from " + from + " to " + to + ": " + out);
+                from = to;
+            }
+            var end = path.get(path.size() - 1);
+            check(end.distanceTo(new net.minecraft.world.phys.Vec3(-814.5, 151.5, 2404.5)) < 0.01
+                    && path.size() >= 2 && path.get(path.size() - 2).distanceTo(
+                    new net.minecraft.world.phys.Vec3(-813.5, 151.5, 2397.5)) < 0.01,
+                    "the path does not reach the soul along the graph: " + out);
+            return out;
+        });
+    }
+
     /** 1122-fairy-allfound: every soul of the island already found, so the guide does not start on arrival. */
     private static void guideAllFound(ClientGameTestContext ctx) {
         Scenario.run(ctx, "1122-fairy-allfound",
@@ -1112,6 +1203,58 @@ public class FairySoulTests implements FabricClientGameTest {
                             approaches, end[0], end[1], end[2]));
                     check(r.soulsUsed >= 1, "the soul on the ledge was never clicked: " + r.summary());
                     check(approaches >= 1, "no walk to the soul itself was planned (" + approaches + ")");
+                });
+    }
+
+    /**
+     * 1214-fairy-buried (his 12-14 Hub soul): the stand is sunk in two blocks with only its top showing, he stands
+     * boxed in beside it holding an AOTV in Etherwarp mode. The server must get the click, with no warp; then, with
+     * the finder off, "already found" still logs the soul.
+     */
+    private static void buried(ClientGameTestContext ctx) {
+        Scenario.run(ctx, "1214-fairy-buried",
+                (server, scenario) -> TestMap.on(server)
+                        .floor(-830, 150, 2290, -810, 2310)
+                        .fill(-830, 151, 2290, -810, 158, 2310, "air")
+                        .fill(-821, 151, 2300, -821, 152, 2300, "minecraft:mossy_cobblestone")
+                        .fill(-823, 151, 2300, -823, 153, 2300, "minecraft:stone_bricks")
+                        .fill(-822, 151, 2299, -822, 153, 2299, "minecraft:stone_bricks")
+                        .fill(-822, 151, 2301, -822, 153, 2301, "minecraft:stone_bricks")
+                        .survival().surface(151).spawn(-821.5, 2300.5, -90f).build(),
+                (server, scenario) -> {
+                    long mark = LogTap.mark();
+                    try (Hx hx = Hx.connect()) {
+                        hx.call("dungeon.abilities", "enabled", true);
+                        hx.give(0, "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,tuned_transmission:4},"
+                                + "unbreakable={}]");
+                        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+                        ctx.waitTicks(20);
+                        int warpsBefore = hx.call("dungeon.stats").getAsJsonObject().get("etherwarps").getAsInt();
+                        standAt.put(0, new double[]{-820.5, 151.55, 2300.5});
+                        autoMode = "ETHERWARP";
+                        Result r;
+                        try {
+                            r = runSouls(ctx, scenario, List.of(new Node(0, -822, 151, 2300, true)), 200, null);
+                        } finally {
+                            resetKnobs();
+                        }
+                        int warps = hx.call("dungeon.stats").getAsJsonObject().get("etherwarps").getAsInt() - warpsBefore;
+                        hx.call("dungeon.abilities", "enabled", false);
+                        boolean escaped = LogTap.since(mark).stream().anyMatch(l -> l.contains("Escaping by"));
+                        scenario.log(r.summary() + ", etherwarps " + warps + ", escaped " + escaped);
+                        check(r.soulsUsed >= 1, "the click never reached the server: " + r.summary());
+                        check(warps == 0 && !escaped, "it warped instead of clicking (" + warps + ")");
+                        ctx.runOnClient(mc -> {
+                            Mod.set(CFG, "setAutoSouls", false);
+                            Mod.set(CFG, "setEnabled", false);
+                            Mod.staticCall("pathfinding.FairySoulsFeature", "resetIsland");
+                        });
+                        ctx.waitTicks(5);
+                        hx.chat("§cYou have already found that Fairy Soul!");
+                        ctx.waitTicks(10);
+                        int found = ctx.computeOnClient(mc -> ((int[]) Mod.staticCall("pathfinding.FairySoulsFeature", "islandCounts"))[0]);
+                        check(found == 1, "'already found' with the finder off logged " + found + " souls");
+                    }
                 });
     }
 

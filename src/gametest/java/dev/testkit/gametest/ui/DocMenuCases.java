@@ -376,6 +376,7 @@ final class DocMenuCases {
                 if (Mod.isCheat()) {
                     wantCards.add("CorrectionAlarmTab");
                     wantCards.add("StreamerModeTab"); // mod 23ef23da (2026-10-19): Home's cheat block
+                    wantCards.add("StreamSafeTab");
                 }
                 if (!cards.equals(wantCards)) {
                     return "Home's cards are " + cards + ", wanted " + wantCards;
@@ -911,8 +912,7 @@ final class DocMenuCases {
                 if (letters[0] == 0 || !allBold[0]) {
                     return "the name preview is not bold all through (" + letters[0] + " letters)";
                 }
-                Object tab = MenuACases.leaf("CosmeticsTab");
-                String shared = (String) Mod.call(tab, "plainOwnName");
+                String shared = (String) Mod.staticCall("supporters.SupportersAutoShare", "sharedPlainName");
                 String raw = "&c" + shared;
                 String verdict = (String) Mod.staticCall("supporters.SupporterNameValidator", "validate", raw);
                 if (!shared.startsWith("&l") || verdict != null) {
@@ -1063,6 +1063,10 @@ final class DocMenuCases {
     // ---- 986 -------------------------------------------------------------------------------------------------------
 
     static void drawerReopens(UiCase c) throws Exception {
+        // the drawer only has rows to scroll while Object Hider is on (off, the tab is just its switch)
+        String cls = "objecthider.ObjectHiderConfig";
+        boolean wasOn = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(cls), "isObjectHiderEnabled"));
+        c.onClient(mc -> Mod.call(Mod.cfg(cls), "setObjectHiderEnabled", true));
         String why = c.onClient(mc -> {
             Screen s = drawer(mc, "ObjectHiderTab");
             Object tab = MenuACases.leaf("ObjectHiderTab");
@@ -1102,6 +1106,7 @@ final class DocMenuCases {
                     + " (top row '" + firstRow + "'); the X closed the drawer");
             return null;
         });
+        c.onClient(mc -> Mod.call(Mod.cfg(cls), "setObjectHiderEnabled", wasOn));
         c.check(why == null, why);
     }
 
