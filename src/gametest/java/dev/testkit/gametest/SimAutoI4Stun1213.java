@@ -31,6 +31,11 @@ final class SimAutoI4Stun1213 {
         return (Integer) ModUnderTest.staticCall(STUN, "shots");
     }
 
+    private static void hitStorm(ClientGameTestContext ctx) {
+        serverRun(ctx, s -> ModUnderTest.staticCall(FIGHT, "testWeaponHit", new Class<?>[]{String.class},
+                new Object[]{"Storm"}));
+    }
+
     static void run(ClientGameTestContext ctx, List<String> f) {
         Object cfg = ModUnderTest.config(CFG);
         try {
@@ -58,6 +63,14 @@ final class SimAutoI4Stun1213 {
                 }
                 tp(ctx, 73.5, 169, 50.5, 0, 0);
                 ctx.waitTicks(5);
+                // A crush pins him until a player hits him; crush 2's hit comes after the plate, for his death line.
+                if (i == 0) {
+                    hitStorm(ctx);
+                    if (!until(ctx, "Storm free", mc -> ((String) call(FIGHT, "stormState")).contains("pinned=false"), 100)) {
+                        f.add("Storm never took off after crush 1's hit (" + call(FIGHT, "stormState") + ")");
+                        return;
+                    }
+                }
             }
             // On the plate before Storm's death line: the shot is planned from that line.
             tp(ctx, 63.5, 127, 35.5, 0, 0);
@@ -67,6 +80,7 @@ final class SimAutoI4Stun1213 {
                 ModUnderTest.set(cfg, "setStunGoldor", true);
                 ModUnderTest.set(cfg, "setAutoI4Enabled", true);
             });
+            hitStorm(ctx);
             boolean hit = until(ctx, "Goldor hit", mc -> LogTap.since(fire).stream()
                     .anyMatch(l -> l.contains("[BossSim] Goldor hit at P3 t")), 400);
             ctx.waitTicks(20);
