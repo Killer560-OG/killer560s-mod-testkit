@@ -187,6 +187,14 @@ final class HxStreamSafe1214Cases {
         }
     }
 
+    private static String mc0(Session c) {
+        return c.onClient(mc -> {
+            Entity e = mc.level.getEntity(ID);
+            return e == null ? "no mob" : "mob at " + e.position() + " old " + e.xo + "," + e.zo + " alive " + e.isAlive()
+                    + " tickCount " + e.tickCount;
+        });
+    }
+
     /** Magenta-ish pixels (the starred color) in the game's own frame. */
     private static long magenta(Session c, String name) {
         try {
@@ -236,6 +244,11 @@ final class HxStreamSafe1214Cases {
             });
             c.waitUntil(MOBS + " starred zombies highlighted", mc -> drawn().size() >= MOBS, 60);
             c.ctx().waitTicks(5);
+            c.note("targets: box " + ((Map<?, ?>) Mod.staticField(ESP, "boxTargets")).size() + ", glow "
+                    + ((Map<?, ?>) Mod.staticField(ESP, "glowTargets")).size() + ", style " + Mod.call(Mod.cfg(CFG), "getStyle")
+                    + ", through walls " + Mod.call(Mod.cfg(CFG), "isThroughWalls") + ", streamSafe " + Mod.call(Mod.cfg(CFG), "isStreamSafe")
+                    + ", suppressed " + Mod.staticCall("util.HighlightSuppression", "isSolving") + ", first "
+                    + mc0(c));
             long offPx = magenta(c, "off");
             c.note("Stream Safe OFF: " + drawn().size() + " highlighted, " + offPx + " starred-color pixels in the game frame");
             c.check(offPx > 500, "control: with Stream Safe off the boxes were not in the game frame (" + offPx
