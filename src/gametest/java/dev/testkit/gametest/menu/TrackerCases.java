@@ -382,6 +382,9 @@ final class TrackerCases {
                     Screen s = McCompat.screen(mc);
                     AbstractWidget r = button(s, "Reset Totals");
                     states[0] = danger(r);
+                    if (r.getX() < s.width / 2) {
+                        throw new AssertionError("Reset Totals is bottom left (x " + r.getX() + " of " + s.width + ")");
+                    }
                     press(r);
                     AbstractWidget armed = button(McCompat.screen(mc), "Reset ");
                     states[1] = danger(armed);
