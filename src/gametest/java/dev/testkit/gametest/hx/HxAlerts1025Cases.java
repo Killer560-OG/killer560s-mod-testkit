@@ -29,6 +29,7 @@ final class HxAlerts1025Cases {
         s.test("1108-alerts-lowhealth-yellow", HxAlerts1025Cases::lowHealthYellow);
         s.test("1118-alerts-lowhealth-self", HxAlerts1025Cases::lowHealthSelf);
         s.test("1025-alerts-scorewarning", HxAlerts1025Cases::scoreWarning);
+        s.test("1214-class-auto", HxAlerts1025Cases::classAuto);
         s.test("1025-alerts-livid", HxAlerts1025Cases::livid);
         s.test("1213-livid-announce-blind", c -> announceLate(c, true));
         s.test("1213-livid-announce-moving", c -> announceLate(c, false));
@@ -343,14 +344,14 @@ final class HxAlerts1025Cases {
         }
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
         String ipWas = c.onClient(mc -> mc.getCurrentServer().ip);
-        try (Settings set = new Settings(c).with(CU_CFG, "AutoUltEnabled", true).with(CU_CFG, "WishOnClear", true)
-                .field(CU_CFG, "ultClassOverride", "HEALER")) {
+        try (Settings set = new Settings(c).with(CU_CFG, "AutoUltEnabled", true).with(CU_CFG, "WishOnClear", true)) {
             c.onClient(mc -> {
                 Mod.staticCall("util.SkyblockGate", "setEnabled", false);
                 mc.getCurrentServer().ip = "mc.hypixel.net";
                 return null;
             });
             dungeon(c);
+            HxKit.selfClass(c, "Healer");
             mates(c, "§a25,000§c❤", "§a30,100§c❤");
             run(c, () -> Mod.staticCall(LOW_HEALTH, "onWorldChange")); // a low own reading from an earlier case would Wish first
             c.ctx().waitTicks(20);
@@ -401,14 +402,14 @@ final class HxAlerts1025Cases {
         }
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
         String ipWas = c.onClient(mc -> mc.getCurrentServer().ip);
-        try (Settings set = new Settings(c).with(CU_CFG, "AutoUltEnabled", true).with(CU_CFG, "WishOnClear", true)
-                .field(CU_CFG, "ultClassOverride", "HEALER")) {
+        try (Settings set = new Settings(c).with(CU_CFG, "AutoUltEnabled", true).with(CU_CFG, "WishOnClear", true)) {
             c.onClient(mc -> {
                 Mod.staticCall("util.SkyblockGate", "setEnabled", false);
                 mc.getCurrentServer().ip = "mc.hypixel.net";
                 return null;
             });
             dungeon(c);
+            HxKit.selfClass(c, "Healer");
             mates(c, "§a25,000§c❤", "§a30,100§c❤");
             run(c, () -> Mod.staticCall(LOW_HEALTH, "onWorldChange"));
             bar(c, "§c20,000/20,000❤     §a500 Defense     §b800/800✎ Mana");
@@ -457,14 +458,14 @@ final class HxAlerts1025Cases {
         }
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
         String ipWas = c.onClient(mc -> mc.getCurrentServer().ip);
-        try (Settings set = new Settings(c).with(CU_CFG, "AutoUltEnabled", true).with(CU_CFG, "WishOnClear", true)
-                .field(CU_CFG, "ultClassOverride", "HEALER")) {
+        try (Settings set = new Settings(c).with(CU_CFG, "AutoUltEnabled", true).with(CU_CFG, "WishOnClear", true)) {
             c.onClient(mc -> {
                 Mod.staticCall("util.SkyblockGate", "setEnabled", false);
                 mc.getCurrentServer().ip = "mc.hypixel.net";
                 return null;
             });
             dungeon(c);
+            HxKit.selfClass(c, "Healer");
             mates(c, "§a25,000§c❤", "§a30,100§c❤");
             run(c, () -> Mod.staticCall(LOW_HEALTH, "onWorldChange"));
             bar(c, "§c20,000/20,000❤     §a500 Defense     §b800/800✎ Mana");
@@ -1026,6 +1027,59 @@ final class HxAlerts1025Cases {
 
     private static int fired(Session c) {
         return c.onClient(mc -> (Integer) Mod.staticCall(LOW_HEALTH, "alertsFired"));
+    }
+
+    // ---- 1214-class-auto -----------------------------------------------------------------------------------------------
+
+    /**
+     * No "Your Class" selector: saved picks from before are ignored, the tab list names his class, and neither card
+     * offers a class choice of his own.
+     */
+    private static void classAuto(Session c) throws Exception {
+        String wd = "witherdragons.WitherDragonsConfig";
+        java.nio.file.Path wdFile = c.onClient(mc -> (java.nio.file.Path) Mod.staticCall("util.ModPaths", "config",
+                "killer560smod-witherdragons.json"));
+        c.onClient(mc -> Mod.call(Mod.cfg(wd), "save"));
+        String before = java.nio.file.Files.readString(wdFile);
+        try (Settings set = new Settings(c).with(wd, "Enabled", true)) {
+            com.google.gson.JsonObject o = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(wdFile))
+                    .getAsJsonObject();
+            o.addProperty("classOverride", "MAGE");
+            java.nio.file.Files.writeString(wdFile, o.toString());
+            c.onClient(mc -> Mod.staticCall(wd, "load"));
+            // Both cards list their rows only while on.
+            c.onClient(mc -> Mod.call(Mod.cfg(wd), "setEnabled", true));
+            if (Mod.isCheat()) {
+                set.with(CU_CFG, "AutoUltEnabled", true);
+            }
+            dungeon(c);
+            HxKit.selfClass(c, "Healer");
+            String got = String.valueOf(c.<Object>onClient(mc -> Mod.staticCall("witherdragons.P5State", "selfClass")));
+            c.check("HEALER".equals(got), "tab says Healer, a saved Mage pick: Wither Dragons reads " + got);
+            java.util.List<String> labels = c.onClient(mc -> {
+                java.util.List<String> out = new ArrayList<>();
+                for (String tab : Mod.isCheat() ? new String[]{"gui.tab.WitherDragonsTab", "gui.tab.AutoUltTab"}
+                        : new String[]{"gui.tab.WitherDragonsTab"}) {
+                    try {
+                        Object t = Mod.cls(tab).getConstructor().newInstance();
+                        for (Object w : (java.util.List<?>) Mod.call(t, "buildWidgets", 0, 0, 300, (Runnable) () -> { })) {
+                            out.add(net.minecraft.ChatFormatting.stripFormatting(
+                                    ((net.minecraft.client.gui.components.AbstractWidget) w).getMessage().getString()));
+                        }
+                    } catch (ReflectiveOperationException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }
+                return out;
+            });
+            c.check(labels.stream().anyMatch(l -> l.startsWith("Solo Priority")), "Wither Dragons rows not built: " + labels);
+            c.check(labels.stream().noneMatch(l -> l.startsWith("Your Class") || l.startsWith("Class:")),
+                    "a class selector is still on a card: " + labels);
+            c.note("tab Healer, saved Mage pick ignored; " + labels.size() + " rows, no class selector");
+        } finally {
+            java.nio.file.Files.writeString(wdFile, before);
+            c.onClient(mc -> Mod.staticCall(wd, "load"));
+        }
     }
 
     // ---- 1108-alerts-lowhealth-yellow: the tier above red alerts too, and within a few ticks ----------------------------

@@ -16,6 +16,7 @@
     "gui.tab.GardenPlotMenuTab": "Items > Garden Plot Menu"
   },
   "newCheatLeaves": {
+    "gui.tab.AhFlipperTab": "Items > AH Flipper",
     "gui.tab.StreamSafeTab": "Home > Stream Safe",
     "gui.tab.AutoDebuffTab": "Dungeons > Auto Debuff",
     "gui.tab.AntiMacroTab": "Misc > Anti Macro Check",
@@ -36,6 +37,7 @@
     "gui.tab.AutoArrowAlignTab": "Dungeons > Auto Arrow Align"
   },
   "newLeaves": {
+    "gui.tab.AhAdvisorTab": "Items > AH Advisor",
     "gui.tab.WardrobeKeybindsTab": "Items > Wardrobe Keybinds",
     "gui.tab.ProfitTrackerTab": "Misc > Profit Tracker",
     "gui.tab.RelicHelpersTab": "Dungeons > Relics",
@@ -495,18 +497,6 @@
       "key": "import odin from clipboard",
       "text": "Adds an Odin waypoint export to your own waypoints: copy the export, its JSON or the file's path first.",
       "why": "etherwarp-default-1213: new import button"
-    },
-    {
-      "owner": "Etherwarp Waypoints",
-      "key": "number waypoints",
-      "text": "Shows each Default waypoint's number above its box, in the order to use them. Your own are always numbered.",
-      "why": "ew-waypoints-numbers-1214: new Number Waypoints switch"
-    },
-    {
-      "owner": "Etherwarp Waypoints",
-      "key": "set",
-      "text": "Default: the built-in etherwarp waypoints, read-only. Custom: your own waypoints.",
-      "why": "etherwarp-default-1213: new Set row (Default / Custom)"
     },
     {
       "owner": "Etherwarp Waypoints",

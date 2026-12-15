@@ -412,7 +412,7 @@ final class ScreenshotEdit1126Cases {
                     "the texture was not released after closing the second editor");
             c.check(sha(synth).equals(synthSha), "the original synthetic file changed");
 
-            // ---- part 3 (shotedit2-1129): symbol buttons, crop with no mode button, rotate, rename ------------------------------
+            // ---- part 3 (shotedit2-1129): icon buttons, crop with no mode button, rotate, rename ------------------------------
             command(c, "k560screenshot edit " + SYNTH);
             Screen e3 = current(c);
             c.check(isEditor(e3), "the command did not open the editor for part 3");
@@ -426,34 +426,15 @@ final class ScreenshotEdit1126Cases {
                     c.check(!l.equals("Apply Crop") && !l.equals("Crop") && !l.equals("Pen") && !l.equals("Undo"), "a word button is left on the top bar: " + l);
                 }
             }
-            for (Object w : toolButtons.values()) {
-                String l = ModScreenDriver.label((AbstractWidget) w);
-                c.check(l.length() <= 2, "tool button label is not a symbol: " + l);
-            }
             byTip(c, e3, "Rotate left");
             byTip(c, e3, "Rotate right");
             byTip(c, e3, "Reset crop");
             byTip(c, e3, "File name");
 
-            // every symbol on the bar has a real glyph in the font the buttons draw with (not the shared missing-glyph box)
-            Object fontDesc = Mod.field("net.minecraft.network.chat.FontDescription", "DEFAULT");
-            Object glyphs = c.onClient(mc -> Mod.call(mc.font, "getGlyphSource", fontDesc));
-            Object missingGlyph = c.onClient(mc -> Mod.call(glyphs, "getGlyph", 0x10FFFE));
-            c.check(missingGlyph == c.onClient(mc -> Mod.call(glyphs, "getGlyph", 0x10FFFD)) && missingGlyph != c.onClient(mc -> Mod.call(glyphs, "getGlyph", (int) 'A')),
-                    "the missing-glyph reference is not one shared glyph, so the symbol check below would mean nothing");
-            int symbols = 0;
-            for (var child : e3.children()) {
-                if (child instanceof AbstractWidget w && w != Mod.field(e3, "nameBox")) {
-                    String l = ModScreenDriver.label(w);
-                    if (!l.isEmpty() && l.length() <= 2) {
-                        symbols++;
-                        l.codePoints().forEach(cp -> c.check(c.onClient(mc -> Mod.call(glyphs, "getGlyph", cp)) != missingGlyph,
-                                "top-bar label \"" + l + "\" has no glyph (U+" + Integer.toHexString(cp) + ")"));
-                    }
-                }
-            }
-            c.note("top-bar symbol buttons checked for a real glyph -> " + symbols);
-            c.check(symbols >= 14, "expected at least 14 symbol buttons on the bar, found " + symbols);
+            // the bar is drawn icons, each its own: 7 tools, 3 sizes, undo, redo, two turns, reset crop
+            java.util.Map<?, ?> icons = (java.util.Map<?, ?>) Mod.field(e3, "icons");
+            c.check(icons.size() == 15 && new java.util.HashSet<>(icons.values()).size() == 15, "expected 15 different icons, found " + icons.values());
+            c.check(icons.keySet().containsAll(toolButtons.values()), "a tool button has no icon");
             c.ticks(10);
             Path barShot = c.ctx().takeScreenshot("shotedit2-editor-bar");
             Path shotDir = dev.testkit.gametest.Machine.logs("shotedit2-1129");
