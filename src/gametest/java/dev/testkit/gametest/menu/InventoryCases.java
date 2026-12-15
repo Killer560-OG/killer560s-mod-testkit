@@ -819,10 +819,10 @@ final class InventoryCases {
                 return;
             }
             c.check(clicks.size() >= 3, "only " + clicks.size() + " cookie click(s) in 80 ticks");
-            c.check(clicks.stream().allMatch(e -> e.get("slot").getAsInt() == 13 && e.get("button").getAsInt() == 1
-                    && e.get("input").getAsString().equals("PICKUP")), "clicks " + clicks);
+            c.check(clicks.stream().allMatch(e -> e.get("slot").getAsInt() == 13 && e.get("button").getAsInt() == 0
+                    && e.get("input").getAsString().equals("THROW")), "clicks " + clicks);
             c.check(MenuKit.maxPerTick(MenuKit.clicksPerTick(c)) <= 1, "more than one click per tick");
-            c.note("Chocolate Factory: cookie clicks slot 13 button 1 PICKUP; " + MenuKit.cadence(c));
+            c.note("Chocolate Factory: cookie clicks slot 13 drop-key THROW; " + MenuKit.cadence(c));
         } finally {
             MenuKit.reset(c);
         }

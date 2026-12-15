@@ -1008,7 +1008,7 @@ final class PvExact1124Cases {
         c.ctx().runOnClient(mc -> setInt(s, "subView", 0));
     }
 
-    private static void setObj(Object target, String name, Object v) {
+    static void setObj(Object target, String name, Object v) {
         try {
             java.lang.reflect.Field f = target.getClass().getDeclaredField(name);
             f.setAccessible(true);
