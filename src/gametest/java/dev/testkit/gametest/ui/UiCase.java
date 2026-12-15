@@ -87,6 +87,7 @@ public final class UiCase {
         long started = System.nanoTime();
         try {
             Mod.Mark health = Mod.mark();
+            Mod.freezePulse();
             if (ctx.computeOnClient(mc -> mc.level != null)) {
                 SafeWorld.reviveIfDead(ctx);
                 SafeWorld.apply(ctx);
