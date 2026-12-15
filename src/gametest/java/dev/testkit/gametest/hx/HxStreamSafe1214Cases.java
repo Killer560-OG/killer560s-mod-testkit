@@ -8,7 +8,15 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
+
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.AABB;
 
 import static dev.testkit.gametest.hx.HxKit.*;
 
@@ -60,6 +68,123 @@ final class HxStreamSafe1214Cases {
 
     private static long[] stats() {
         return (long[]) Mod.staticCall(OV, "stats");
+    }
+
+    /** What the probe draws: 0 nothing, 1 world box and label, 2 HUD bar and line. */
+    private static volatile int probe;
+    private static volatile Object probeKey;
+    private static volatile double[] at;
+    private static boolean probeRegistered;
+
+    /**
+     * The route every other cheat feature takes (StreamSafeOverlay.Key, the McRender funnel, the HUD calls): a probe draws
+     * a filled box, its outline, a label and a HUD bar in the starred color under a feature's key.
+     */
+    private static void sharedPath(Session c, double[] player) throws RuntimeException {
+        at = player;
+        List<String> names = c.onClient(mc -> ((List<?>) Mod.staticCall(OV, "features")).stream()
+                .map(f -> (String) Mod.call(f, "name")).toList());
+        c.note("Stream Safe card features: " + names);
+        for (String want : new String[]{"AP3", "AP3 HUD", "Auto Routes", "Auto Routes HUD", "Blink", "Blink HUD", "Blood Rush",
+                "Breaker Aura", "Door Keys", "Egg ESP", "Funny Map", "Livid Solver", "Mob ESP", "P3 Terminal ESP", "Teammates",
+                "Thorn ESP", "Wither Doors"}) {
+            c.check(names.contains(want), "the Stream Safe card has no row for " + want);
+        }
+        c.check(!(Boolean) c.onClient(mc -> Mod.staticCall("streamer.StreamerMode", "streamSafeFeature", "AP3")),
+                "a feature switch is not OFF by default");
+        c.onClient(mc -> {
+            try {
+                Class<?> key = Class.forName("com.killer560.hub.util.StreamSafeOverlay$Key");
+                Object blocks = Class.forName("com.killer560.hub.util.StreamSafeOverlay$Category")
+                        .getMethod("valueOf", String.class).invoke(null, "BLOCKS");
+                probeKey = key.getConstructors()[0].newInstance("AP3", blocks);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+            registerProbe();
+            return null;
+        });
+        try {
+            for (int mode = 1; mode <= 2; mode++) {
+                int m = mode;
+                String what = mode == 1 ? "box and label" : "HUD bar and line";
+                probe = m;
+                c.ctx().waitTicks(5);
+                long offPx = magenta(c, "probe-off" + mode);
+                c.check(offPx > 200, "control: the probe " + what + " is not in the game frame with its switch off (" + offPx + ")");
+                c.onClient(mc -> { Mod.staticCall("streamer.StreamerMode", "setStreamSafeFeature", "AP3", true); return null; });
+                c.ctx().waitTicks(3);
+                c.onClient(mc -> { Mod.staticCall(OV, "resetStats"); return null; });
+                c.ctx().waitTicks(20);
+                long onPx = magenta(c, "probe-on" + mode);
+                long[] st = stats();
+                long px = (Long) c.onClient(mc -> Mod.staticCall(OV, "drawnPixels"));
+                c.note(String.format(java.util.Locale.ROOT, "shared path %s: frame pixels %d off, %d on; overlay %d shapes, %d pixels;"
+                                + " render thread %.1f us/frame", what, offPx, onPx, st[11], px, st[1] / 1e3 / Math.max(1, st[0])));
+                c.check(onPx >= 0 && onPx < 20, "the probe " + what + " stays in the game frame with its switch on (" + onPx + ")");
+                c.check(st[0] > 0, "no overlay frames for the probe " + what);
+                if (st[8] != 0L) c.check(px > 200, "the overlay bitmap holds no " + what + " (" + px + " pixels)");
+                c.onClient(mc -> { Mod.staticCall("streamer.StreamerMode", "setStreamSafeFeature", "AP3", false); return null; });
+                c.ctx().waitTicks(3);
+            }
+        } finally {
+            probe = 0;
+            c.onClient(mc -> { Mod.staticCall("streamer.StreamerMode", "setStreamSafeFeature", "AP3", false); return null; });
+        }
+    }
+
+    private static void registerProbe() {
+        if (probeRegistered) return;
+        probeRegistered = true;
+        LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
+            if (probe != 1) return;
+            boolean safe = (Boolean) Mod.call(probeKey, "start", context, true);
+            try {
+                double[] p = at;
+                AABB box = new AABB(p[0] - 1.5, p[1] + 0.5, p[2] + 4, p[0] - 0.5, p[1] + 1.5, p[2] + 5);
+                Mod.staticCall("util.WorldRenderUtils", "renderFilledBox", context, box, 1f, 0f, 1f, 1f);
+                Mod.staticCall("util.WorldRenderUtils", "renderOutlineBox", context, box.move(2, 0, 0), 1f, 0f, 1f, 1f, 4f);
+                label(context, p[0], p[1] + 2.4, p[2] + 4);
+            } finally {
+                Mod.call(probeKey, "stop", safe);
+            }
+        });
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("testkit", "streamsafe_probe"), (graphics, delta) -> {
+            if (probe != 2) return;
+            try {
+                Class<?> ov = Class.forName("com.killer560.hub.util.StreamSafeOverlay");
+                Class<?> key = probeKey.getClass();
+                ov.getMethod("fill", GuiGraphicsExtractor.class, key, int.class, int.class, int.class, int.class, int.class)
+                        .invoke(null, graphics, probeKey, 10, 10, 90, 30, MAGENTA);
+                ov.getMethod("text", GuiGraphicsExtractor.class, key, net.minecraft.client.gui.Font.class, String.class,
+                                int.class, int.class, int.class, boolean.class)
+                        .invoke(null, graphics, probeKey, net.minecraft.client.Minecraft.getInstance().font,
+                                "STREAM SAFE HUD", 10, 34, MAGENTA, true);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
+    private static void label(LevelRenderContext context, double x, double y, double z) {
+        var cam = context.levelState().cameraRenderState;
+        var pose = context.poseStack();
+        pose.pushPose();
+        pose.translate(x - cam.pos.x, y - cam.pos.y, z - cam.pos.z);
+        Mod.staticCall("compat.McRender", "rotate", pose, cam.orientation);
+        pose.scale(0.05f, -0.05f, 0.05f);
+        try {
+            for (var m : Class.forName("com.killer560.hub.compat.McRender").getMethods()) {
+                if (m.getName().equals("drawText") && m.getParameterTypes()[2] == String.class) {
+                    m.invoke(null, context, net.minecraft.client.Minecraft.getInstance().font, "STREAM SAFE", -30f, 0f,
+                            MAGENTA, false, pose, net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        } finally {
+            pose.popPose();
+        }
     }
 
     /** Magenta-ish pixels (the starred color) in the game's own frame. */
@@ -164,6 +289,8 @@ final class HxStreamSafe1214Cases {
                     MOBS, t[14], t[15], t[0], wall / 1e9, frameMs, fps0, fps1, renderUs, overlayMs, t[4] / 1e6, t[2], t[7],
                     latMs, t[6] / 1e6, latMs / frameMs));
             c.check(t[2] > 0 && t[7] > 0, "no overlay draws or pushes while the camera turned");
+            safe(c, false);
+            sharedPath(c, p);
         } finally {
             c.onClient(mc -> {
                 for (int i = 0; i < 2 * MOBS; i++) {
