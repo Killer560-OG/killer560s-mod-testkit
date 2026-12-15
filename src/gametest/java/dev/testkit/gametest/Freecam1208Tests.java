@@ -466,8 +466,8 @@ public class Freecam1208Tests implements FabricClientGameTest {
 
     /**
      * 1215-freecam-far-world: the camera flies backward (still facing the player) in steps until it is two chunks past
-     * the last chunk the server sent. At every step the section holding the player's platform must stay in the drawn
-     * set with geometry. Fails on a jar where the visible-section search stops at the camera's own unloaded chunk.
+     * the last chunk the server sent. At every step at least one section with geometry must be in the drawn set (the
+     * platform, then the pillars). Fails on a jar where the visible-section search stops at the camera's own unloaded chunk.
      */
     private static void farWorld(ClientGameTestContext ctx) {
         int ax = BASE_X - 420;
@@ -475,6 +475,13 @@ public class Freecam1208Tests implements FabricClientGameTest {
             int oldDistance = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
             try {
                 ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
+                // Blocks 2, 4 and 6 chunks back, inside the chunks the server sends (view distance 8): the far camera is
+                // more than a render distance from the platform, so these are what it can still draw.
+                for (int back = 32; back <= 96; back += 32) {
+                    server.command("fill " + (ax - 1) + " " + (SURFACE_Y - 1) + " " + (BASE_Z - back) + " " + (ax + 1) + " " + (SURFACE_Y + 3)
+                            + " " + (BASE_Z - back) + " minecraft:stone");
+                }
+                server.sync(10);
                 long platform = net.minecraft.core.SectionPos.asLong(new net.minecraft.core.BlockPos(ax, SURFACE_Y - 1, BASE_Z));
                 int[] base = null;
                 for (int i = 0; i < 40 && (base == null || base[1] == 0); i++) {
@@ -483,6 +490,8 @@ public class Freecam1208Tests implements FabricClientGameTest {
                 }
                 scenario.log("far world: before Freecam " + base[0] + " drawn sections with geometry, platform section drawn " + (base[1] == 1));
                 check(base[1] == 1, "the platform section was never drawn with Freecam off, so the measure proves nothing");
+                boolean pillars = ctx.computeOnClient(mc -> !mc.level.getBlockState(new net.minecraft.core.BlockPos(ax, SURFACE_Y, BASE_Z - 96)).isAir());
+                check(pillars, "the far pillar never reached the client, so the far camera would have nothing to draw");
                 ctx.runOnClient(mc -> {
                     Mod.set(CFG, "setSpeed", 100);
                     Mod.set(CFG, "setPassThroughBlocks", true);
@@ -509,17 +518,17 @@ public class Freecam1208Tests implements FabricClientGameTest {
                     int[] d = drawn(ctx, platform);
                     steps++;
                     past = !loaded[0] && !loaded[1];
-                    lost += d[1] == 1 ? 0 : 1;
-                    trace.append(String.format(Locale.ROOT, " [%.0f blocks back, camera chunk %s, %d drawn, platform %s]", BASE_Z + 0.5 - c[2],
-                            loaded[0] ? "loaded" : "NOT loaded", d[0], d[1] == 1 ? "drawn" : "MISSING"));
+                    lost += d[0] > 0 ? 0 : 1;
+                    trace.append(String.format(Locale.ROOT, " [%.0f blocks back, camera chunk %s, %d drawn%s]", BASE_Z + 0.5 - c[2],
+                            loaded[0] ? "loaded" : "NOT loaded", d[0], d[0] > 0 ? "" : " = NOTHING"));
                 }
                 double[] end = freecam(ctx);
                 double[] p = player(ctx);
                 scenario.log("far world: " + steps + " steps:" + trace);
                 check(past, "the camera never got two chunks past the loaded chunks (" + (BASE_Z - end[2]) + " blocks back)");
-                check(BASE_Z - end[2] < 16 * 15, "the camera went farther than the render distance, the case measures nothing");
+                check(BASE_Z - end[2] < 96 + 16 * 7, "the camera went a render distance past the last pillar, the case measures nothing");
                 check(Math.abs(p[0] - (ax + 0.5)) < 0.01 && Math.abs(p[2] - (BASE_Z + 0.5)) < 0.01, "the player moved");
-                check(lost == 0, "the world stopped being drawn while the camera flew away: the platform section was missing at "
+                check(lost == 0, "the world stopped being drawn while the camera flew away: no section with geometry was drawn at "
                         + lost + " of " + steps + " steps");
             } finally {
                 reset(ctx);
