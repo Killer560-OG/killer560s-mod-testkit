@@ -117,8 +117,9 @@ final class SameTickGapCases {
             c.waitUntil("Goldor's line arming Auto Start", mc -> (Boolean) Mod.field(ssf, "autoStartRunning"), 100);
             // Past the 3 s in which the line counts as fresh.
             c.ctx().waitTicks(70);
-            // The mod "arrives" only when its switch comes back on, so his action can be set up at the device first.
+            // The mod "arrives" only when its machinery (both switches off until then) comes back on, so his action can be set up at the device first.
             undo.add(c.onClient(mc -> Mod.with(cfg, "Enabled", false)));
+            undo.add(c.onClient(mc -> Mod.with(cfg, "AutoSimonSaysEnabled", false)));
             SimonSaysCases.tpToDevice(c);
             c.waitUntil("the client to have the device wall and start button", mc ->
                     mc.level.getBlockState(new BlockPos(111, 120, 92)).is(net.minecraft.world.level.block.Blocks.OBSIDIAN)
@@ -129,7 +130,7 @@ final class SameTickGapCases {
                 SimonSaysCases.click(c, SimonSaysCases.START);
                 c.waitUntil("a teammate's show on the wall", mc -> "SHOW".equals(SimonSaysCases.state(c).get("phase").getAsString())
                         || "INPUT".equals(SimonSaysCases.state(c).get("phase").getAsString()), 100);
-                c.onClient(mc -> Mod.with(cfg, "Enabled", true));
+                c.onClient(mc -> Mod.with(cfg, "AutoSimonSaysEnabled", true));
                 c.waitUntil("the mod to be at the device", mc -> (Boolean) Mod.field(ssf, "wasActive"), 100);
                 c.waitUntil("the stale burst dropped", mc -> !(Boolean) Mod.field(ssf, "autoStartRunning"), 60);
                 c.ctx().waitTicks(20);
@@ -148,7 +149,7 @@ final class SameTickGapCases {
                 }
                 st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.ATTACK ? 3 : 1, p -> p instanceof ServerboundUseItemOnPacket, 4, 5));
             }
-            c.onClient(mc -> Mod.with(cfg, "Enabled", true));
+            c.onClient(mc -> Mod.with(cfg, "AutoSimonSaysEnabled", true));
             c.waitUntil("the mod to be at the device", mc -> (Boolean) Mod.field(ssf, "wasActive"), 100);
             try {
                 c.waitUntil("Auto Start to start the idle device (Hx)",
