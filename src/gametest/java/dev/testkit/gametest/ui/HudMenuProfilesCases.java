@@ -975,6 +975,69 @@ final class HudMenuProfilesCases {
         return out;
     }
 
+    // ---- 1215 config folders -----------------------------------------------------------------------------------------
+
+    /** Every config reads the folder ModPaths gives its file now (a module's config that loaded before its folder was known read other/), and a newer other/ copy is taken over. */
+    static void configFolders(UiCase c) throws Exception {
+        Path root = (Path) Mod.staticCall("util.ModPaths", "root");
+        int checked = 0;
+        boolean sawNameChanger = false;
+        for (ConfigSweep.Singleton s : ConfigSweep.singletons(c)) {
+            Path path;
+            try {
+                ConfigSweep.instance(s.cls());
+                path = ConfigSweep.configPath(s.cls());
+            } catch (Throwable t) {
+                continue;
+            }
+            if (path == null || !path.getFileName().toString().startsWith("killer560smod-")) {
+                continue;
+            }
+            String name = path.getFileName().toString();
+            Path want = root.resolve((String) Mod.staticCall("util.ModPaths", "folderFor", name)).resolve(name);
+            checked++;
+            if (!path.equals(want)) {
+                c.problem(s.rel() + " reads " + root.relativize(path) + ", its folder is " + root.relativize(want));
+            }
+            if (s.rel().equals("namechanger.NameChangerConfig")) {
+                sawNameChanger = true;
+                c.check(root.relativize(want).toString().replace('\\', '/').startsWith("social/namechanger/"),
+                        "Name Changer's folder is " + root.relativize(want));
+            }
+        }
+        c.note(checked + " config path(s) compared with ModPaths.folderFor");
+        c.check(checked > 100, "only " + checked + " config paths were compared");
+        c.check(sawNameChanger, "NameChangerConfig was not among the configs");
+
+        String newer = "killer560smod-namechanger-tk1215-newer.json";
+        String older = "killer560smod-namechanger-tk1215-older.json";
+        Path other = root.resolve("other");
+        Path home = root.resolve("social").resolve("namechanger");
+        try {
+            Files.createDirectories(other);
+            Files.createDirectories(home);
+            long now = System.currentTimeMillis();
+            Files.writeString(home.resolve(newer), "{\"from\":\"home\"}");
+            Files.setLastModifiedTime(home.resolve(newer), java.nio.file.attribute.FileTime.fromMillis(now - 600_000));
+            Files.writeString(other.resolve(newer), "{\"from\":\"other\"}");
+            Files.writeString(home.resolve(older), "{\"from\":\"home\"}");
+            Files.writeString(other.resolve(older), "{\"from\":\"other\"}");
+            Files.setLastModifiedTime(other.resolve(older), java.nio.file.attribute.FileTime.fromMillis(now - 600_000));
+            Path a = (Path) Mod.staticCall("util.ModPaths", "config", newer);
+            Path b = (Path) Mod.staticCall("util.ModPaths", "config", older);
+            c.check(a.equals(home.resolve(newer)) && b.equals(home.resolve(older)), "paths: " + a + " / " + b);
+            c.check(Files.readString(a).contains("other") && !Files.exists(other.resolve(newer)),
+                    "a newer other/ copy was not taken over: " + Files.readString(a) + ", other copy still there "
+                            + Files.exists(other.resolve(newer)));
+            c.check(Files.readString(b).contains("home") && Files.exists(other.resolve(older)),
+                    "an older other/ copy replaced the live file: " + Files.readString(b));
+        } finally {
+            for (Path p : new Path[]{home.resolve(newer), other.resolve(newer), home.resolve(older), other.resolve(older)}) {
+                Files.deleteIfExists(p);
+            }
+        }
+    }
+
     // ---- 618 ------------------------------------------------------------------------------------------------------
 
     static void shareProfile(UiCase c) throws Exception {
