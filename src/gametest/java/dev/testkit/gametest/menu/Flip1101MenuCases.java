@@ -6,6 +6,12 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 
 import dev.testkit.compat.McCompat;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.nio.charset.StandardCharsets;
+import java.net.InetSocketAddress;
+import java.io.IOException;
+import dev.testkit.gametest.chat.ChatBatchSuite;
+import dev.testkit.gametest.hx.HxKit;
 import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.hx.Hx;
 import dev.testkit.gametest.hx.Session;
@@ -52,6 +58,7 @@ final class Flip1101MenuCases {
         MenuSuite.test(s, "2794-menu-ah-price-copier", Flip1101MenuCases::priceCopier);
         MenuSuite.test(s, "2795-menu-ah-flipper-chat", c -> ahFlipper(c, false));
         MenuSuite.test(s, "2796-menu-ah-flipper-macro", c -> ahFlipper(c, true));
+        MenuSuite.test(s, "3171-menu-ah-flipper-instant", Flip1101MenuCases::ahInstant);
     }
 
     static boolean newMod(Session c) {
@@ -359,6 +366,191 @@ final class Flip1101MenuCases {
 
     // ---- 2795 / 2796 ------------------------------------------------------------------------------------------------
 
+    // ---- 3171 -------------------------------------------------------------------------------------------------------
+
+    /** A fake page 0 rebuilt once a minute: each new listing is announced within ~2 s and the requests stay few. */
+    static void ahInstant(Session c) throws Exception {
+        if (!newMod(c)) {
+            return;
+        }
+        MenuKit.reset(c);
+        boolean gate = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
+        String oldUrl = System.getProperty("killer560.net.hypixel");
+        FakePage fake = new FakePage();
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            LogTap.install();
+            // The full scan starts (and fails, offline) before the fake exists, so it cannot replace the seeded index.
+            c.ctx().runOnClient(mc -> {
+                Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+                Mod.staticCall("auction.AuctionHouseApi", "ensureAutoScanStarted");
+            });
+            c.ctx().waitTicks(100);
+            Object[] m = seedMarket(c, 1, false);
+            JsonObject auction = m == null ? null : fixtureAuction((String) m[2]);
+            c.check(auction != null, "no item with a BIN in the fixture");
+            if (auction == null) {
+                return;
+            }
+            long price = Math.max(1, (Long) m[1] / 2);
+            cfg.set("ahflip.AhFlipConfig", "MinListings", 1)
+                    .set("ahflip.AhFlipConfig", "MinSellPrice", 0L)
+                    .set("ahflip.AhFlipConfig", "MinProfit", 0L)
+                    .set("ahflip.AhFlipConfig", "MinProfitPercent", 2)
+                    .set("ahflip.AhFlipConfig", "MaxBuyPrice", 0L)
+                    .set("ahflip.AhFlipConfig", "RunMode",
+                            Mod.enumValue("ahflip.AhFlipConfig$RunMode", "BACKGROUND"));
+            System.setProperty("killer560.net.hypixel", fake.url());
+            fake.publish(page());
+            c.ctx().runOnClient(mc -> Mod.staticCall("ahflip.AhFlipper", "resetForTest"));
+            cfg.set("ahflip.AhFlipConfig", "FlipperEnabled", true);
+            sleepTicks(c, 5_000);
+            long first = publishFlip(c, fake, auction, price);
+            long t1 = awaitFlip(c, first);
+            int asked = fake.requests.get();
+            sleepTicks(c, 60_000 - (System.currentTimeMillis() - first));
+            long second = publishFlip(c, fake, auction, price);
+            long t2 = awaitFlip(c, second);
+            int perMinute = fake.requests.get() - asked;
+            c.check(t2 <= 2_500, "announced " + t2 + " ms after the rebuild, want about 2000 at most");
+            c.check(perMinute <= 10, perMinute + " requests in one rebuild cycle");
+            // Rate limited from here: across the next expected rebuild only the 15 s poll is left.
+            fake.status = 429;
+            sleepTicks(c, 50_000);
+            asked = fake.requests.get();
+            sleepTicks(c, 30_000);
+            int limited = fake.requests.get() - asked;
+            c.check(limited <= 3, limited + " requests in 30 s while rate limited");
+            c.note("announced " + t1 + " ms (first, seeking) and " + t2 + " ms (in rhythm) after the rebuild; "
+                    + perMinute + " requests that minute, " + fake.unchanged.get() + " unchanged (304) in all, "
+                    + limited + " in 30 s under 429");
+        } finally {
+            c.ctx().runOnClient(mc -> {
+                Mod.staticCall("util.SkyblockGate", "setEnabled", gate);
+                Mod.staticCall("ahflip.AhFlipper", "resetForTest");
+            });
+            if (oldUrl == null) {
+                System.clearProperty("killer560.net.hypixel");
+            } else {
+                System.setProperty("killer560.net.hypixel", oldUrl);
+            }
+            fake.server.stop(0);
+        }
+    }
+
+    private static long publishFlip(Session c, FakePage fake, JsonObject auction, long price) {
+        JsonObject clone = auction.deepCopy();
+        clone.addProperty("uuid", UUID.randomUUID().toString().replace("-", ""));
+        clone.addProperty("auctioneer", UUID.randomUUID().toString().replace("-", ""));
+        clone.addProperty("starting_bid", price);
+        fake.publish(page(clone));
+        return System.currentTimeMillis();
+    }
+
+    /** Milliseconds from {@code since} until a flip line newer than the last one is announced. */
+    private static long awaitFlip(Session c, long since) throws Exception {
+        Object before = c.onClient(mc -> Mod.staticCall("ahflip.AhFlipper", "lastOpenForTest"));
+        while (System.currentTimeMillis() - since < 20_000) {
+            if (c.onClient(mc -> Mod.staticCall("ahflip.AhFlipper", "lastOpenForTest")) != before) {
+                return System.currentTimeMillis() - since;
+            }
+            sleepTicks(c, 50);
+        }
+        c.check(false, "the new listing was not announced in 20 s");
+        return 20_000;
+    }
+
+    private static void sleepTicks(Session c, long ms) throws Exception {
+        long end = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < end) {
+            Thread.sleep(25);
+            c.ctx().waitTicks(1);
+        }
+    }
+
+    /** Page 0 as Hypixel serves it: Last-Modified, 304 to an If-Modified-Since that still matches. */
+    private static final class FakePage {
+        final com.sun.net.httpserver.HttpServer server;
+        final AtomicInteger requests = new AtomicInteger();
+        final AtomicInteger unchanged = new AtomicInteger();
+        volatile int status = 200;
+        private volatile String body;
+        private volatile String modified;
+        private int version;
+
+        FakePage() throws IOException {
+            server = com.sun.net.httpserver.HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            server.createContext("/", x -> {
+                if (!x.getRequestURI().getPath().endsWith("/skyblock/auctions")) {
+                    x.sendResponseHeaders(404, -1);
+                    x.close();
+                    return;
+                }
+                requests.incrementAndGet();
+                if (status != 200) {
+                    x.sendResponseHeaders(status, -1);
+                } else if (modified.equals(x.getRequestHeaders().getFirst("If-Modified-Since"))) {
+                    unchanged.incrementAndGet();
+                    x.sendResponseHeaders(304, -1);
+                } else {
+                    byte[] out = body.getBytes(StandardCharsets.UTF_8);
+                    x.getResponseHeaders().add("Last-Modified", modified);
+                    x.sendResponseHeaders(200, out.length);
+                    x.getResponseBody().write(out);
+                }
+                x.close();
+            });
+            server.start();
+        }
+
+        String url() {
+            return "http://127.0.0.1:" + server.getAddress().getPort();
+        }
+
+        synchronized void publish(String page) {
+            body = page;
+            modified = "v" + ++version;
+        }
+    }
+
+    /** His clicks: every wrapped row of the flip line, then the same flip stacked "(x2)" by Chat Hider. */
+    private static void clickWholeLine(Session c, String id, String body) throws Exception {
+        ChatBatchSuite.openChat(c);
+        int rows = ChatBatchSuite.rows(c, "[AH Flipper]").size();
+        c.check(rows > 0, "no AH Flipper line in chat");
+        for (int i = 0; i < rows; i++) {
+            clickRow(c, id, i);
+        }
+        try (HxKit.Settings hider = new HxKit.Settings(c).with("chattidy.ChatTidyConfig", "Enabled", true)
+                .with("chattidy.ChatTidyConfig", "StackDuplicates", true)) {
+            c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
+            for (int i = 0; i < 2; i++) {
+                c.ctx().runOnClient(mc -> Mod.staticCall("ahflip.AhFlipper", "resetForTest"));
+                c.onClient(mc -> Mod.staticCall("ahflip.AhFlipper", "judgePageForTest", body, 0L));
+                c.waitUntil("the flip announced again",
+                        mc -> Mod.staticCall("ahflip.AhFlipper", "lastOpenForTest") != null, 100);
+                c.ctx().waitTicks(2);
+            }
+            c.check(c.onClient(mc -> String.valueOf(Mod.staticCall("chattidy.ChatTidy", "testChatLines", 6)))
+                    .contains("(x"), "premise: the repeated flip line stacked");
+            clickRow(c, id, 0);
+        }
+        c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
+    }
+
+    /** One plain left click near the start of the newest flip line's row {@code i}; it must send the command once. */
+    private static void clickRow(Session c, String id, int i) throws Exception {
+        String want = "viewauction " + id;
+        long before = c.commands().stream().filter(want::equals).count();
+        ChatBatchSuite.openChat(c);
+        ChatBatchSuite.Row r = ChatBatchSuite.rows(c, "[AH Flipper]").get(i);
+        ChatBatchSuite.click(c, r.x() * 2, r.y(), 0, 0);
+        c.waitUntil("a click on row " + i + " (\"" + r.line() + "\") to run /" + want,
+                mc -> c.commands().stream().filter(want::equals).count() == before + 1, 60);
+        // Wait for the auction menu too, or it opens over the next click's chat screen.
+        c.waitUntil("the auction to open", mc -> McCompat.screen(mc) != null
+                && McCompat.screen(mc).getTitle().getString().contains("BIN Auction View"), 100);
+    }
+
     static void ahFlipper(Session c, boolean macro) throws Exception {
         if (!newMod(c)) {
             return;
@@ -442,13 +634,9 @@ final class Flip1101MenuCases {
             c.check(LogTap.since(mark).stream().anyMatch(l -> l.contains("[CHAT]") && l.contains("[Open]")),
                     "no chat line with [Open]");
             if (!macro) {
-                // His click: the chat link runs the command.
-                c.ctx().runOnClient(mc -> mc.player.connection.sendCommand("viewauction " + id));
-                c.waitUntil("the auction to open", mc -> McCompat.screen(mc) != null
-                        && McCompat.screen(mc).getTitle().getString().contains("BIN Auction View"), 100);
-                c.check(c.commands().contains("viewauction " + id), "server commands " + c.commands());
-                c.note("Background: " + name + " at " + price + " (lowest " + lowest + ") announced; [Open] runs "
-                        + command + " and opened BIN Auction View");
+                clickWholeLine(c, id, body);
+                c.note("Background: " + name + " at " + price + " (lowest " + lowest + ") announced; a click on any row "
+                        + "of the line, and on its stack, ran " + command);
                 return;
             }
             c.waitUntil("the macro to buy", mc -> String.valueOf(Mod.staticCall("ahflip.AhFlipMacro", "statusForTest"))
