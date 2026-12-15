@@ -166,6 +166,7 @@
 			"dev.testkit.gametest.SimBeamsLastShot1209Tests",
 			"dev.testkit.gametest.SimBeamsHide1213Tests",
 			"dev.testkit.gametest.SimTrapOwnRoute1129Tests",
+			"dev.testkit.gametest.SimTrapRoutesOff1214Tests",
 			"dev.testkit.gametest.SimTrapExit1202Tests",
 			"dev.testkit.gametest.SimTrapNoBoom1202Tests",
 			"dev.testkit.gametest.SimTrapExitWall1203Tests",
