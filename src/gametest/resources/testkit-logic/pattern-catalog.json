@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-15T02:40:10",
+ "generatedAt": "2026-12-15T03:15:46",
  "modSource": "batch",
- "modGitSha": "6540e8381ab7dd7b543e7c24481d375c5c0d9916",
+ "modGitSha": "54314f94695a693b7c5e3e326ae4618920e0e90c",
  "modSourceDirty": false,
  "count": 1085,
  "byKind": {
@@ -9043,7 +9043,7 @@
    "field": "TIME",
    "index": null,
    "file": "src/main/java/com/killer560/hub/qol/RemindersFeature.java",
-   "line": 37,
+   "line": 38,
    "regex": "^(?:(\\d{1,3})d)?(?:(\\d{1,3})h)?(?:(\\d{1,4})m)?(?:(\\d{1,5})s)?$",
    "flags": null,
    "kind": "field",
@@ -9055,7 +9055,7 @@
    "field": "CLOCK",
    "index": null,
    "file": "src/main/java/com/killer560/hub/qol/RemindersFeature.java",
-   "line": 38,
+   "line": 39,
    "regex": "^(\\d{1,2})(?::(\\d{2}))?(am|pm|a|p)?$",
    "flags": null,
    "kind": "field",
