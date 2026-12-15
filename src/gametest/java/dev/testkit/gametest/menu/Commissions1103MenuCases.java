@@ -291,7 +291,7 @@ final class Commissions1103MenuCases {
 
     /**
      * Shot with the highlight on, then off (the reference), then on again; per menu slot the pixels that differ by more
-     * than the testkit's changed-pixel rule. {@code want} slots must have at least 40 changed pixels, mostly green; every
+     * than the testkit's changed-pixel rule. {@code want} slots must have at least 40 changed pixels, mostly amber; every
      * other menu slot below {@code topSlots} none.
      */
     private static void pixelCheck(Session c, String label, List<Integer> want, int topSlots, Runnable off, Runnable on) {
@@ -321,7 +321,7 @@ final class Commissions1103MenuCases {
                         int r = (a >> 16) & 255;
                         int gr = (a >> 8) & 255;
                         int bl = a & 255;
-                        if (gr > r && gr > bl) {
+                        if (r > gr && gr > bl) { // the menu theme's accent, amber on the client's default theme
                             green++;
                         }
                     }
@@ -330,11 +330,11 @@ final class Commissions1103MenuCases {
             if (want.contains(slot)) {
                 sb.append(slot).append('=').append(changed).append('/').append(green).append(' ');
                 c.check(changed >= 40, label + ": slot " + slot + " changed only " + changed + " pixels with the highlight on");
-                c.check(green * 2 > changed, label + ": slot " + slot + "'s changed pixels are not green (" + green + "/" + changed + ")");
+                c.check(green * 2 > changed, label + ": slot " + slot + "'s changed pixels are not the theme's amber (" + green + "/" + changed + ")");
             } else {
                 c.check(changed == 0, label + ": slot " + slot + " changed " + changed + " pixels but is not highlighted");
             }
         }
-        c.note(label + " changed/green pixels: " + sb.toString().trim());
+        c.note(label + " changed/amber pixels: " + sb.toString().trim());
     }
 }
