@@ -1,6 +1,7 @@
 package dev.testkit.gametest.menu;
 
 import dev.testkit.gametest.hx.Session;
+import java.util.List;
 import dev.testkit.gametest.mod.Mod;
 
 /**
@@ -64,5 +65,19 @@ final class BeaconColorCases {
         c.check(r[5] == 0xFF12AB34 || r[5] == (int) 0xFF12AB34L, "the pick did not survive a settings reload");
         c.check(r[6] == r[5], "a profile apply lost the pick");
         c.check(r[7] == r[2], "setting 0 did not return to Auto");
+        List<String> labels = c.onClient(mc -> {
+            List<String> out = new java.util.ArrayList<>();
+            try {
+                Object tab = Mod.cls("gui.tab.BeaconReadyAlertTab").getConstructor().newInstance();
+                for (Object w : (List<?>) Mod.call(tab, "searchScanWidgets")) {
+                    out.add(((net.minecraft.client.gui.components.AbstractWidget) w).getMessage().getString());
+                }
+            } catch (ReflectiveOperationException e) {
+                out.add("ERROR " + e);
+            }
+            return out;
+        });
+        c.check(labels.stream().noneMatch(l -> l.endsWith(" Auto")), "a color row still says Auto: " + labels);
+        c.check(labels.contains("Reset Color to Default"), "no reset button: " + labels);
     }
 }
