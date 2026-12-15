@@ -293,6 +293,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxGhostMob1109Cases.register(s);
                     // mod highlight-random-mobs-1125: a starred tag never moves to a plain mob beside it (1125-esp-starred-*).
                     HxStarredMatch1125Cases.register(s);
+                    HxStreamSafe1214Cases.register(s); // 1214-esp-streamsafe (mod streamsafe-1214)
                     HxArrowParticles1117Cases.register(s);
                     // mod invisibug-1122: Invisibug Highlight.
                     s.register20(HxInvisibug1122Cases::register);
