@@ -130,6 +130,143 @@ final class ChatShowEnch1213Cases {
         }
     }
 
+    // ---- 1214: price lines on the /show hover, and the wheel moves it (his 12-14 requests) --------------------------
+
+    static void chatPrice(UiCase c) throws Exception {
+        hovered(c, (price, scroll) -> {
+            BufferedImage on = shot(c, "price-on");
+            set(c, price, "setEnabled", false);
+            BufferedImage off = shot(c, "price-off");
+            int d = diff(on, off, cut(c));
+            c.note("pixels that differ, Price Tooltip on vs off: " + d);
+            c.check(d > 300, "the /show hover tooltip has no price lines (" + d + " px differ)");
+        });
+    }
+
+    static void chatScroll(UiCase c) throws Exception {
+        hovered(c, (price, scroll) -> {
+            set(c, price, "setEnabled", false);
+            set(c, scroll, "setEnabled", true);
+            BufferedImage before = shot(c, "scroll-before");
+            wheel(c, 1);
+            BufferedImage after = shot(c, "scroll-after");
+            int moved = diff(before, after, cut(c));
+            c.note("over the item, feature on: " + moved + " px changed, chat at " + chatPos(c));
+            c.check(moved > 300 && chatPos(c) == 0, "the wheel did not move the hover tooltip alone (" + moved
+                    + " px, chat scroll " + chatPos(c) + ")");
+
+            set(c, scroll, "setEnabled", false);
+            wheel(c, 1);
+            c.check(chatPos(c) > 0, "Scrollable Tooltips off: the wheel over the item did not scroll chat");
+
+            set(c, scroll, "setEnabled", true);
+            c.onClient(mc -> {
+                ((ChatComponent) Mod.staticCall("compat.McCompat", "chat", mc)).resetChatScroll();
+                return null;
+            });
+            c.ctx().getInput().setCursorPos(2, 2);
+            c.ticks(10);
+            wheel(c, 1);
+            c.check(chatPos(c) > 0, "Scrollable Tooltips on, mouse off the item: chat did not scroll");
+        });
+    }
+
+    private interface Body {
+        void run(Object price, Object scroll) throws Exception;
+    }
+
+    /** Chat with a page of lines and the /show line newest, open, the real cursor on the link; prices seeded. */
+    private static void hovered(UiCase c, Body body) throws Exception {
+        String data = "pricetooltip.PriceData";
+        Object price = Mod.cfg("pricetooltip.PriceTooltipConfig");
+        Object scroll = Mod.cfg("tooltipscroll.TooltipScrollConfig");
+        boolean wasPrice = (Boolean) Mod.call(price, "isEnabled");
+        boolean wasScroll = (Boolean) Mod.call(scroll, "isEnabled");
+        String repo = "itembrowser.SkyblockItemRepository";
+        Object[] was = c.onClient(mc -> {
+            Object bins = Mod.field(data, "lowestBin");
+            Object items = Mod.field(repo, "items");
+            Mod.staticCall(data, "markStartedForTest");
+            Mod.setField(data, "lowestBin", java.util.Map.of("HYPERION", 1.0E9));
+            Mod.setField(repo, "triedCache", true);
+            Mod.setField(repo, "lastFetchAtMs", System.currentTimeMillis());
+            java.util.List<Object> list = new java.util.ArrayList<>((java.util.List<?>) items);
+            list.add(0, entry("HYPERION", "Hyperion"));
+            Mod.staticCall(repo, "setItems", list);
+            Mod.call(price, "setEnabled", true);
+            ChatComponent chat = (ChatComponent) Mod.staticCall("compat.McCompat", "chat", mc);
+            for (int i = 0; i < 40; i++) {
+                chat.addClientSystemMessage(Component.literal("filler " + i));
+            }
+            chat.addClientSystemMessage(Component.literal("killer560 is holding ")
+                    .append(Component.literal(LINK).withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xFFAA00))
+                            .withHoverEvent(new HoverEvent.ShowText(hover())))));
+            chat.resetChatScroll();
+            McCompat.setScreen(mc, new ChatScreen("", false));
+            return new Object[]{bins, items};
+        });
+        try {
+            c.ticks(3);
+            double[] at = pointOf(c);
+            c.check(at != null, "premise: " + LINK + " is on screen in the chat");
+            if (at == null) {
+                return;
+            }
+            double[] w = c.onClient(mc -> new double[]{
+                    at[0] * mc.getWindow().getScreenWidth() / (double) mc.getWindow().getGuiScaledWidth(),
+                    at[1] * mc.getWindow().getScreenHeight() / (double) mc.getWindow().getGuiScaledHeight()});
+            c.ctx().getInput().setCursorPos(w[0], w[1]);
+            c.ticks(5);
+            body.run(price, scroll);
+        } finally {
+            c.onClient(mc -> {
+                Mod.setField(data, "lowestBin", was[0]);
+                Mod.staticCall(repo, "setItems", was[1]);
+                Mod.call(price, "setEnabled", wasPrice);
+                Mod.call(scroll, "setEnabled", wasScroll);
+                McCompat.setScreen(mc, null);
+                return null;
+            });
+        }
+    }
+
+    private static Object entry(String id, String name) {
+        try {
+            Class<?> k = Mod.cls("itembrowser.SkyblockItemEntry");
+            var ctor = k.getDeclaredConstructors()[0];
+            Object[] args = new Object[ctor.getParameterCount()];
+            args[0] = id;
+            args[1] = name;
+            args[12] = 1;
+            return ctor.newInstance(args);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("SkyblockItemEntry: " + e);
+        }
+    }
+
+    private static int cut(UiCase c) {
+        return c.onClient(mc -> mc.getWindow().getScreenHeight() - 16 * mc.getWindow().getScreenHeight()
+                / mc.getWindow().getGuiScaledHeight());
+    }
+
+    private static int chatPos(UiCase c) {
+        return c.onClient(mc -> (Integer) Mod.field(Mod.staticCall("compat.McCompat", "chat", mc), "chatScrollbarPos"));
+    }
+
+    /** One real wheel notch through MouseHandler.onScroll. */
+    private static void wheel(UiCase c, double dy) {
+        c.ctx().runOnClient(mc -> {
+            try {
+                var m = net.minecraft.client.MouseHandler.class.getDeclaredMethod("onScroll", long.class, double.class, double.class);
+                m.setAccessible(true);
+                m.invoke(mc.mouseHandler, mc.getWindow().handle(), 0.0, dy);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("onScroll: " + e);
+            }
+        });
+        c.ticks(4);
+    }
+
     private static void set(UiCase c, Object cfg, String setter, boolean v) {
         c.onClient(mc -> {
             Mod.call(cfg, setter, v);
