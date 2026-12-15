@@ -519,6 +519,9 @@ final class HxStormM51111Cases {
                 // The far end is only sent to the client once he is near; teleporting there first made him fall client-side (Simulation).
                 c.waitUntil("the client sees the far floor", mc -> mc.level != null
                         && !mc.level.getBlockState(new BlockPos(5, 69, 80)).isAir(), 200);
+                // A far teleport while he is still landing from the first one reads as GroundSpoof in the setup.
+                c.waitUntil("standing at mid first", mc -> mc.player.onGround() && Math.abs(mc.player.getZ() - 42.5) < 0.1, 100);
+                c.ctx().waitTicks(5);
                 c.server().command("tp @a 5.5 70 77.5 180 0");
                 c.ctx().waitTicks(10);
             }
