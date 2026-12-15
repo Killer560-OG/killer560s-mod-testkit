@@ -110,7 +110,7 @@ final class AutoReclaimLegacy1215Cases {
 
     /** Opens the Reclaim Menu, presses Reclaim All and serves Ender Chest page 1 ({@code live}) when the run asks for it;
      *  returns {opened ? 1 : 0, ended ? 1 : 0, pulled, reclaimed, refused}. */
-    private static int[] reclaimAll(Session c, String accept, Map<Integer, String> live) throws Exception {
+    private static int[] reclaimAll(Session c, String accept, Map<Integer, String> live, Map<Integer, String> after) throws Exception {
         c.hx().stub(null, "enderchest", "backpack", "accessories");
         c.hx().call("menu.onCommand", "name", "reclaim", "menu", MenuKit.obj("{\"title\":\"Reclaim Menu\",\"rows\":6,"
                 + "\"reclaim\":true,\"accept\":[" + accept + "],\"slots\":{\"49\":{\"item\":\"minecraft:barrier\","
@@ -135,8 +135,8 @@ final class AutoReclaimLegacy1215Cases {
         for (int i = 0; i < 1200 && !ended; i++) {
             c.ctx().waitTicks(1);
             long asked = c.hx().commands(since).stream().filter(cmd -> cmd.startsWith("enderchest 1")).count();
-            if (asked > served) { // the first opening holds the items, the put-back opening an empty page
-                c.hx().menu("Ender Chest (1/9)", 6, served == 0 ? live : Map.of(0, "minecraft:black_stained_glass_pane"), "storage");
+            if (asked > served) { // the first opening holds the items, the put-back opening what the run left there
+                c.hx().menu("Ender Chest (1/9)", 6, served == 0 ? live : after, "storage");
                 served = asked;
                 opened = true;
             }
@@ -186,7 +186,8 @@ final class AutoReclaimLegacy1215Cases {
                     && mc.player.getInventory().getItem(4).is(Items.ENCHANTED_BOOK), 60);
             cachePage(c, cache, key, Map.of(3, c.onClient(mc -> AutoReclaim1117UiCases.stack(Items.ENCHANTED_BOOK, "R_BOOK", 0, "EPIC", "chance")),
                     5, c.onClient(mc -> legacyStack())));
-            int[] r = reclaimAll(c, "\"R_ACC\",\"R_BOOK\"", Map.of(0, "minecraft:black_stained_glass_pane", 12, BOOK, 14, legacy));
+            int[] r = reclaimAll(c, "\"R_ACC\",\"R_BOOK\"", Map.of(0, "minecraft:black_stained_glass_pane", 12, BOOK, 14, legacy),
+                    Map.of(0, "minecraft:black_stained_glass_pane", 14, legacy));
             int claims = count(c, "reclaim.claim", null);
             int legacyPuts = count(c, "reclaim.put", "ENCHANTED_BOOK");
             c.check(r[1] == 1, "the run never ended");
@@ -225,7 +226,8 @@ final class AutoReclaimLegacy1215Cases {
             c.check(c.onClient(mc -> (Boolean) Mod.staticCall("itemprotect.ItemProtect", "isProtectedItem", bowStack())),
                     "setup: Item Protect does not cover the starred bow");
             cachePage(c, cache, key, Map.of(13, c.onClient(mc -> bowStack())));
-            int[] r = reclaimAll(c, "\"ITEM_SPIRIT_BOW\"", Map.of(0, "minecraft:black_stained_glass_pane", 22, BOW));
+            int[] r = reclaimAll(c, "\"ITEM_SPIRIT_BOW\"", Map.of(0, "minecraft:black_stained_glass_pane", 22, BOW),
+                    Map.of(0, "minecraft:black_stained_glass_pane"));
             int puts = count(c, "reclaim.put", "ITEM_SPIRIT_BOW");
             int claims = count(c, "reclaim.claim", null);
             c.check(r[1] == 1, "the run never ended");
