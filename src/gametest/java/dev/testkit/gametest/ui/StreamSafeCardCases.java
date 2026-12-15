@@ -47,6 +47,12 @@ final class StreamSafeCardCases {
                     "something is ticked at first: " + rows);
             int features = rows.size() - 5;
 
+            // A config load makes a new instance; the card's rows must follow it.
+            c.onClient(mc -> {
+                Mod.staticCall("livemap.LiveMapConfig", "load");
+                Mod.staticCall("mobesp.MobEspConfig", "load");
+                return null;
+            });
             press(c, "HUD Elements");
             rows = rows(c);
             long ticked = rows.entrySet().stream().filter(e -> e.getValue() && !GROUPS.contains(e.getKey())
