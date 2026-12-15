@@ -35,6 +35,7 @@ final class PvExact1124Cases {
     }
 
     static void register(Session s) {
+        MenuSuite.test(s, "1213-menu-pvstyle-sacks", PvExact1124Cases::sacks);
         MenuSuite.test(s, "1124-menu-pvexact-neu", c -> run(c, "NEU"));
         MenuSuite.test(s, "1124-menu-pvexact-sbpvlight", c -> run(c, "SBPV_LIGHT"));
         MenuSuite.test(s, "1124-menu-pvexact-sbpvdark", c -> run(c, "SBPV_DARK"));
@@ -68,6 +69,81 @@ final class PvExact1124Cases {
             .replace("\"inv_contents\":{\"type\":0,\"data\":\"\"}", "\"inv_contents\":{\"type\":0,\"data\":\"\"},\"inv_armor\":{\"type\":0,\"data\":\""
                     + armorB64() + "\"}");
 
+    /** NEU Classic's Sacks page: the sack list from a fake item repo, the counts from the profile; one sack opened. */
+    private static void sacks(Session c) throws Exception {
+        byte[] body = ("{\"sacks\":{\"Mining\":{\"item\":\"LARGE_MINING_SACK\",\"contents\":[\"COBBLESTONE\",\"COAL\",\"INK_SACK-4\"]},"
+                + "\"Combat\":{\"item\":\"LARGE_COMBAT_SACK\",\"contents\":[\"ROTTEN_FLESH\"]}}}").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", ex -> {
+            boolean hit = ex.getRequestURI().getPath().endsWith("sacks.json");
+            ex.sendResponseHeaders(hit ? 200 : 404, hit ? body.length : -1);
+            if (hit) ex.getResponseBody().write(body);
+            ex.close();
+        });
+        server.start();
+        String key = "killer560.net.github-raw";
+        String old = System.getProperty(key);
+        Object oldStyle = c.onClient(mc -> Mod.call(Mod.cfg(PVCFG), "getStyle"));
+        try (SocialCases.Env env = new SocialCases.Env(c)) {
+            System.setProperty(key, "http://127.0.0.1:" + server.getAddress().getPort());
+            BazaarV3Cases.setWindow(c, 1600, 900, 2);
+            c.ctx().runOnClient(mc -> {
+                Object cfg = Mod.cfg(PVCFG);
+                Mod.call(cfg, "setStyle", Mod.enumValue(PVCFG + "$Style", "NEU"));
+                try {
+                    java.lang.reflect.Field f = Mod.cls("profileviewer.screen.NeuSacksPage").getDeclaredField("repo");
+                    f.setAccessible(true);
+                    f.set(null, null);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+            });
+            String json = EXACT_PROFILE.replace("\"inv_contents\":{\"type\":0,\"data\":\"\"}",
+                    "\"sacks_counts\":{\"COBBLESTONE\":5000,\"COAL\":100,\"INK_SACK:4\":7,\"ROTTEN_FLESH\":31},\"inv_contents\":{\"type\":0,\"data\":\"\"}");
+            c.check(json.contains("sacks_counts"), "the sacks seed did not apply");
+            seedWith(c, json);
+            Screen s = c.onClient(mc -> {
+                try {
+                    Object target = Mod.cls("profileviewer.ProfileViewerFeature$Target")
+                            .getDeclaredConstructor(String.class, UUID.class).newInstance("PvStyleTest", ID);
+                    Screen pv = (Screen) Mod.cls("profileviewer.screen.ProfileViewerScreen")
+                            .getDeclaredConstructor(Screen.class, target.getClass()).newInstance(null, target);
+                    McCompat.setScreen(mc, pv);
+                    return pv;
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError("cannot open the PV: " + e, e);
+                }
+            });
+            c.waitUntil("the PV shows the offline profile", mc -> "READY".equals(String.valueOf(Mod.field(s, "state"))), 100);
+            c.ctx().runOnClient(mc -> {
+                Mod.call(s, "setPage", 2);
+                Mod.setField(s, "subView", 1);
+            });
+            c.waitUntil("the Sacks page built its sack list", mc -> Mod.field(Mod.field(s, "neuSacks"), "model") != null, 400);
+            c.ctx().waitTicks(4);
+            BazaarReskinCases.shot(c, "neu-sacks-all");
+            String all = c.onClient(mc -> String.valueOf(Mod.field(Mod.field(s, "neuSacks"), "model")));
+            c.check(all.contains("items=5138") && all.contains("name=Mining") && all.contains("amount=5107")
+                    && all.contains("name=Combat") && all.contains("amount=31"), "wrong sack list: " + all);
+            c.ctx().runOnClient(mc -> Mod.setField(Mod.field(s, "neuSacks"), "sack", "Mining"));
+            c.ctx().waitTicks(4);
+            BazaarReskinCases.shot(c, "neu-sacks-mining");
+            String one = c.onClient(mc -> String.valueOf(Mod.field(Mod.field(s, "neuSacks"), "model")));
+            c.check(one.contains("items=5107") && one.contains("id=INK_SACK:4") && !one.contains("ROTTEN_FLESH"),
+                    "wrong Mining sack: " + one);
+        } finally {
+            if (old == null) System.clearProperty(key);
+            else System.setProperty(key, old);
+            c.ctx().runOnClient(mc -> {
+                McCompat.setScreen(mc, null);
+                ((java.util.Map<?, ?>) Mod.field("profileviewer.api.ProfileViewerApi", "CACHE")).remove(ID);
+                Mod.call(Mod.cfg(PVCFG), "setStyle", oldStyle);
+                Mod.call(Mod.cfg(PVCFG), "save");
+            });
+            server.stop(0);
+        }
+    }
+
     /** Hypixel's legacy inventory blob for a worn diamond set, boots first: {i:[{id, Count, Damage}...]} gzipped, base64. */
     private static String armorB64() {
         try {
@@ -87,6 +163,28 @@ final class PvExact1124Cases {
         } catch (java.io.IOException e) {
             throw new AssertionError(e);
         }
+    }
+
+    /** pvstyles-1213 (killer560 12-13: the player model was drawn over NEU's Level page): a visible player model or skin
+     *  widget only on the Basic page's first side page, and wholly inside the panel. */
+    private static void modelInPanel(Session c, Screen s, String style, int page, int sub, List<String> bad) throws Exception {
+        String found = c.onClient(mc -> {
+            int px = (Integer) Mod.field(s, "panelX"), py = (Integer) Mod.field(s, "panelY");
+            int pw = (Integer) Mod.field(s, "panelW"), ph = (Integer) Mod.field(s, "panelH");
+            StringBuilder out = new StringBuilder();
+            for (Object w : s.children()) {
+                String n = w.getClass().getSimpleName();
+                if (!(w instanceof net.minecraft.client.gui.components.AbstractWidget a) || !a.visible
+                        || !(n.equals("PvModel") || n.equals("PlayerSkinWidget"))) continue;
+                if (page != 0 || sub != 0) out.append(n).append(" visible; ");
+                if (a.getX() < px || a.getY() < py || a.getX() + a.getWidth() > px + pw || a.getY() + a.getHeight() > py + ph) {
+                    out.append(n).append(" at ").append(a.getX()).append(',').append(a.getY()).append(' ').append(a.getWidth())
+                            .append('x').append(a.getHeight()).append(" outside the panel; ");
+                }
+            }
+            return out.toString();
+        });
+        PvStyle1104Cases.look(bad, found.isEmpty(), style + ": page " + page + "/" + sub + ": " + found);
     }
 
     private static void run(Session c, String style) throws Exception {
@@ -160,6 +258,24 @@ final class PvExact1124Cases {
                 boolean ok = c.onClient(mc -> McCompat.screen(mc) == s && "READY".equals(String.valueOf(Mod.field(s, "state")))
                         && (Integer) Mod.field(s, "page") == p);
                 PvStyle1104Cases.look(bad, ok, style + ": page " + p + " did not stay open and ready");
+                modelInPanel(c, s, style, p, 0, bad);
+                // pvstyles-1213: NEU's second side page (Level, Master Mode, Sacks) and every NEU storage view.
+                if (style.equals("NEU") && (p == 0 || p == 1 || p == 2)) {
+                    c.ctx().runOnClient(mc -> Mod.setField(s, "subView", 1));
+                    c.ctx().waitTicks(4);
+                    BazaarReskinCases.shot(c, "neu-page" + p + "-side2");
+                    modelInPanel(c, s, style, p, 1, bad);
+                    c.ctx().runOnClient(mc -> Mod.setField(s, "subView", 0));
+                }
+                if (style.equals("NEU") && p == 2) {
+                    for (int v = 1; v < 8; v++) {
+                        final int view = v;
+                        c.ctx().runOnClient(mc -> Mod.setField(Mod.field(s, "neuInv"), "view", view));
+                        c.ctx().waitTicks(4);
+                        BazaarReskinCases.shot(c, "neu-page2-view" + v);
+                    }
+                    c.ctx().runOnClient(mc -> Mod.setField(Mod.field(s, "neuInv"), "view", 0));
+                }
             }
             c.note(style + ": " + bad.size() + " differences");
             c.check(bad.isEmpty(), bad.size() + " differences: " + String.join("; ", bad));
@@ -522,7 +638,7 @@ final class PvExact1124Cases {
         PvStyle1104Cases.look(bad, tag.equals("[123] PvStyleTest"), style + ": name tag over the model " + tag);
         // Tabs in SkyBlockPV's order; Combat holds Dungeons, Bestiary and Crimson Isle as right-edge category tabs.
         int[] order = c.onClient(mc -> ((int[]) Mod.field("profileviewer.screen.ProfileViewerScreen", "SBPV_TAB_ORDER")).clone());
-        PvStyle1104Cases.look(bad, java.util.Arrays.equals(order, new int[]{0, 1, 2, 14, 4, 5, 15, 16, 3, 10, 8, 17, 9, 11, 12, 13}), style + ": tab order " + java.util.Arrays.toString(order));
+        PvStyle1104Cases.look(bad, java.util.Arrays.equals(order, new int[]{0, 1, 2, 14, 4, 5, 15, 16, 3, 10, 8, 17, 9}), style + ": tab order " + java.util.Arrays.toString(order));
         Object st = Mod.enumValue(PVCFG + "$Style", style);
         String chrome = "profileviewer.screen.PvStyleChrome";
         int x0 = g[0] + (Integer) Mod.staticCall(chrome, "tabX0", st), tw = (Integer) Mod.staticCall(chrome, "tabW", st),
@@ -531,13 +647,54 @@ final class PvExact1124Cases {
         BazaarReskinCases.pressAt(c, new int[]{x0 + step + 2, ty + 2, tw - 4, th - 4}, 0);
         int pg = c.onClient(mc -> (Integer) Mod.field(s, "page"));
         PvStyle1104Cases.look(bad, pg == 1, style + ": the Combat tab opened page " + pg + ", expected Dungeons (1)");
+        // Chrome: no Switch/Recent column, a 100 x 20 name box under the panel's right corner, icon buttons at the
+        // top left, and the category tabs hanging off the panel's left edge (tabs/left).
+        PvStyle1104Cases.look(bad, !c.onClient(mc -> Boolean.TRUE.equals(Mod.field(s, "sidebarVisible"))), style + ": the Switch/Recent column is drawn");
+        int[] box = c.onClient(mc -> (int[]) Mod.call(Mod.field(s, "switchBox"), "outer"));
+        PvStyle1104Cases.look(bad, java.util.Arrays.equals(box, new int[]{g[0] + g[2] - 100, g[1] + g[3], 100, 20}),
+                style + ": name box " + java.util.Arrays.toString(box));
+        int[] sb = c.onClient(mc -> ((int[]) Mod.field(s, "styleButton")).clone());
+        PvStyle1104Cases.look(bad, java.util.Arrays.equals(sb, new int[]{30, 5, 20, 20}), style + ": theme button " + java.util.Arrays.toString(sb));
+        BufferedImage left = BazaarReskinCases.shot(c, style.toLowerCase() + "-combat-left-tabs");
+        BufferedImage sel = res("sbpv/light/side_tab_on.png");
+        if (!style.endsWith("CLEAR")) {
+            int[] op = opaque(sel, 0, 0, 8, sel.getHeight());
+            int drawn = gp(left, scale, g[0] - 22 + op[0], g[1] + 20 + op[1]);
+            PvStyle1104Cases.look(bad, op[2] != 0 && near(drawn, op[2]),
+                    style + ": left category tab pixel " + String.format("%06X, expected %06X", drawn, op[2]));
+        }
         int[][] side = {{1, 6}, {2, 7}, {3, 18}, {0, 1}};
         for (int[] k : side) {
-            BazaarReskinCases.pressAt(c, new int[]{g[0] + g[2] - 9 + 12, g[1] + 20 + 22 * k[0] + 4, 14, 12}, 0);
+            BazaarReskinCases.pressAt(c, new int[]{g[0] - 22 + 4, g[1] + 20 + 22 * k[0] + 4, 14, 12}, 0);
             int got2 = c.onClient(mc -> (Integer) Mod.field(s, "page"));
             PvStyle1104Cases.look(bad, got2 == k[1], style + ": Combat category tab " + k[0] + " opened page " + got2 + ", expected " + k[1]);
         }
         sbpvPages(c, s, bad, style);
+        // Ender chest as the original's carousel: the right side steps to the next page; no search box until Ctrl+F.
+        c.ctx().runOnClient(mc -> {
+            try {
+                // Two ender chest pages, so the carousel has something to step to.
+                java.util.function.Function<net.minecraft.world.item.Item, List<net.minecraft.world.item.ItemStack>> page =
+                        item -> java.util.Collections.nCopies(45, new net.minecraft.world.item.ItemStack(item));
+                Object inventories = Mod.cls("profileviewer.data.SbProfile$Inventories").getDeclaredConstructors()[0].newInstance(
+                        List.of(), List.of(), List.of(),
+                        List.of(page.apply(net.minecraft.world.item.Items.EMERALD), page.apply(net.minecraft.world.item.Items.GOLD_INGOT)),
+                        List.of(), List.of(), 0, List.of(), List.of(), List.of(), List.of(), List.of());
+                Mod.setField((Object) Mod.call(s, "profile"), "inventories", java.util.concurrent.CompletableFuture.completedFuture(inventories));
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("cannot seed the ender chest: " + e, e);
+            }
+            Mod.call(s, "setPage", 2);
+            Mod.setField(s, "invView", 1);
+        });
+        c.ctx().waitTicks(10);
+        BazaarReskinCases.shot(c, style.toLowerCase() + "-ender-carousel");
+        BazaarReskinCases.pressAt(c, new int[]{g[0] + (g[2] - 246) / 2 + 222, g[1] + (g[3] - 144) / 2 + 55, 6, 6}, 0);
+        c.ctx().waitTicks(3);
+        int stepped = c.onClient(mc -> (Integer) Mod.field(s, "invPage"));
+        PvStyle1104Cases.look(bad, stepped == 1, style + ": a click on the carousel's right side left it on page " + stepped);
+        PvStyle1104Cases.look(bad, !c.onClient(mc -> ((net.minecraft.client.gui.components.EditBox) Mod.field(s, "invSearch")).visible),
+                style + ": the inventory search box is drawn before Ctrl+F");
         c.ctx().runOnClient(mc -> Mod.call(s, "setPage", 7));
         c.ctx().waitTicks(2);
         BazaarReskinCases.shot(c, style.toLowerCase() + "-crimson");
@@ -851,7 +1008,7 @@ final class PvExact1124Cases {
         c.ctx().runOnClient(mc -> setInt(s, "subView", 0));
     }
 
-    private static void setObj(Object target, String name, Object v) {
+    static void setObj(Object target, String name, Object v) {
         try {
             java.lang.reflect.Field f = target.getClass().getDeclaredField(name);
             f.setAccessible(true);
