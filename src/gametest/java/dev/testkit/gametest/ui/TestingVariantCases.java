@@ -21,7 +21,7 @@ import java.util.Set;
  * 413: the private testing variants (killer560, 2026-10-07; mod build.gradle -PtestingBuild=true, cheat and legit).
  *
  * <p>On a testing jar: the menu has an "Untested" category right after Home holding every feature tab of the normal
- * menu except Home's (Home holds the HUD editor and stays as it is), each removed from its normal category; the
+ * menu, Home's feature cards too (Mod &amp; HUD with the HUD editor and Menu Theme stay), each removed from its category; the
  * build's variant matches the jar's cheat flag; pressing a tab's real "Mark tested" button moves it into its normal
  * category, the mark is saved to the config file and survives a re-read, {@code /k560tested list} prints it, and
  * "Mark untested" puts it back.
@@ -36,6 +36,8 @@ final class TestingVariantCases {
     private static final String TESTED = "testing.TestedFeatures";
     private static final String UNTESTED = "Untested";
     private static final String HOME = "Home";
+    /** Home's tabs that are not feature cards. */
+    private static final Set<String> STAYS = Set.of("HomeMainTab", "MenuThemeTab", "ModulesTab");
 
     private TestingVariantCases() {
     }
@@ -108,11 +110,14 @@ final class TestingVariantCases {
                 Mod.staticCall(MENU, "normalLeaves")));
         Set<String> expected = new LinkedHashSet<>();
         for (Map.Entry<String, String> e : normal.entrySet()) {
-            if (!e.getValue().startsWith(HOME + " > ") && !e.getValue().equals(HOME)) {
+            if (!STAYS.contains(e.getKey())) {
                 expected.add(e.getKey());
             }
         }
-        c.note("normal menu: " + normal.size() + " feature tabs, " + (normal.size() - expected.size()) + " in Home");
+        Set<String> homeCards = leavesUnder(normal, HOME);
+        homeCards.removeAll(STAYS);
+        c.note("normal menu: " + normal.size() + " feature tabs; Home feature cards " + homeCards);
+        c.check(homeCards.contains("StreamSafeTab") == Mod.isCheat(), "Stream Safe is not a Home card: " + homeCards);
         c.check(expected.size() > 100, "only " + expected.size() + " feature tabs in the normal menu");
         Set<String> repo = c.onClient(mc -> new LinkedHashSet<>((Set<String>) Mod.staticCall(TESTED, "repoList")));
         c.note("repo tested list (" + variant + "): " + repo);
@@ -120,7 +125,7 @@ final class TestingVariantCases {
         Set<String> inUntested = m.leaves.getOrDefault(UNTESTED, new LinkedHashSet<>());
         Set<String> outside = new LinkedHashSet<>();
         for (Map.Entry<String, Set<String>> e : m.leaves.entrySet()) {
-            if (!e.getKey().equals(UNTESTED) && !e.getKey().equals(HOME)) {
+            if (!e.getKey().equals(UNTESTED)) {
                 outside.addAll(e.getValue());
             }
         }
@@ -135,11 +140,13 @@ final class TestingVariantCases {
         }
         for (String id : inUntested) {
             if (!expected.contains(id)) {
-                c.problem(UNTESTED + " holds '" + id + "', which is not a normal feature tab outside Home");
+                c.problem(UNTESTED + " holds '" + id + "', which is not a normal feature tab");
             }
         }
-        c.check(m.leaves.getOrDefault(HOME, Set.of()).equals(leavesUnder(normal, HOME)),
-                "Home changed: " + m.leaves.get(HOME) + " vs normal " + leavesUnder(normal, HOME));
+        Set<String> wantHome = leavesUnder(normal, HOME);
+        wantHome.removeIf(id -> !STAYS.contains(id) && !repo.contains(id));
+        c.check(m.leaves.getOrDefault(HOME, Set.of()).equals(wantHome),
+                "Home holds " + m.leaves.get(HOME) + ", expected " + wantHome);
         c.note(UNTESTED + ": " + inUntested.size() + " of " + expected.size() + " feature tabs; in categories: "
                 + outside.size());
 
@@ -181,6 +188,17 @@ final class TestingVariantCases {
         Menu back = menu(c);
         c.check(back.leaves.getOrDefault(UNTESTED, Set.of()).contains(pick), pick + " did not return to " + UNTESTED);
         c.note(pick + " marked untested again: back in " + UNTESTED);
+
+        // A Home card: tested returns it to Home, bugged takes it to Bugged.
+        String card = Mod.isCheat() ? "StreamSafeTab" : "DiscordRpcTab";
+        press(c, UNTESTED, card, "Mark tested");
+        c.check(menu(c).leaves.getOrDefault(HOME, Set.of()).contains(card), card + " marked tested is not back in Home");
+        press(c, HOME, card, "Mark bugged");
+        Menu bug = menu(c);
+        c.check(bug.leaves.getOrDefault("Bugged", Set.of()).contains(card)
+                && !bug.leaves.getOrDefault(HOME, Set.of()).contains(card), card + " marked bugged: " + bug.leaves.get("Bugged"));
+        press(c, "Bugged", card, "Unmark bugged");
+        c.check(menu(c).leaves.getOrDefault(UNTESTED, Set.of()).contains(card), card + " did not return to " + UNTESTED);
     }
 
     // ---- helpers ------------------------------------------------------------------------------------------------
