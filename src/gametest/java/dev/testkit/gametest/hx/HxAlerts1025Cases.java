@@ -757,6 +757,17 @@ final class HxAlerts1025Cases {
     static final String[] LIVIDS = {"Hockey Livid", "Arcade Livid", "Smile Livid"};
     static final double[][] LIVID_AT = {{3.5, 52.5}, {8.5, 52.5}, {7.5, 47.5}};
 
+    private static void lividWalls(boolean on) {
+        Mod.call(Mod.cfg("puzzlesolvers.SolverEspConfig"), "setThroughWalls",
+                Mod.enumValue("puzzlesolvers.SolverEspConfig$Solver", "LIVID"), on);
+    }
+
+    private static boolean lividLine(Session c) {
+        int before = c.onClient(mc -> (Integer) Mod.staticCall(LIVID, "lineFrames"));
+        c.ctx().waitTicks(5);
+        return c.onClient(mc -> (Integer) Mod.staticCall(LIVID, "lineFrames")) > before;
+    }
+
     private static void livid(Session c) {
         // The arena is far from the session's platform: load its chunks before placing blocks there.
         c.server().command("forceload add 0 40 11 56");
@@ -828,6 +839,26 @@ final class HxAlerts1025Cases {
             c.check(hidden.contains("Arcade Livid hide=true drawn=false tagHide=true tagDrawn=false")
                     && hidden.contains("Smile Livid hide=true drawn=false tagHide=true tagDrawn=false"),
                     "a wrong Livid (or its tag) still renders: " + hidden);
+
+            // The line to the Livid: with the solver's Through Walls off only while he can be seen.
+            Object[] was = c.onClient(mc -> new Object[]{Mod.call(Mod.cfg(LIVID_CFG), "isShowLine"),
+                    Mod.call(Mod.cfg("puzzlesolvers.SolverEspConfig"), "isThroughWalls",
+                            Mod.enumValue("puzzlesolvers.SolverEspConfig$Solver", "LIVID"))});
+            run(c, () -> {
+                Mod.call(Mod.cfg(LIVID_CFG), "setShowLine", true);
+                lividWalls(false);
+            });
+            c.check(lividLine(c), "no line to the Livid in plain view");
+            c.server().command("fill 0 106 51 10 111 51 minecraft:stone");
+            c.ctx().waitTicks(15);
+            c.check(!lividLine(c), "a line to a Livid behind a wall with Through Walls off");
+            run(c, () -> lividWalls(true));
+            c.check(lividLine(c), "Through Walls on drew no line to the Livid behind the wall");
+            c.server().command("fill 0 106 51 10 111 51 minecraft:air");
+            run(c, () -> {
+                Mod.call(Mod.cfg(LIVID_CFG), "setShowLine", was[0]);
+                lividWalls((Boolean) was[1]);
+            });
 
             // Ice Spray: Livid's real welcome line starts the invulnerability countdown; its end shows the title.
             int iceBase = c.onClient(mc -> (Integer) Mod.staticCall(LIVID, "iceSprayAlerts"));

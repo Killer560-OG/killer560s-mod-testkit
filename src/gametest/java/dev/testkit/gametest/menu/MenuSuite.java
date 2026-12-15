@@ -220,6 +220,7 @@ public class MenuSuite implements FabricClientGameTest {
                     // 491-499: the unified Auction House (API browser + reskinned real AH menus).
                     AuctionHouseCases.register(s);
                     BazaarV3Cases.register(s);
+                    AhPolish1214Cases.register(s); // 1214-menu-ah-*, 1214-menu-bazaar-polish: AH and Bazaar polish
                     RngBestCases.register(s); // 1118-menu-rng-highlight-best (rngbest-1118)
                     HighlightOrderCases.register(s); // 1213-menu-highlight-order (hlorder-1213)
                     BazaarOrderHelperCases.register(s); // 2810: Bazaar Order Helper colors in Manage Orders (bzorders-1102)
@@ -253,6 +254,8 @@ public class MenuSuite implements FabricClientGameTest {
                     BazaarFlipCustomCases.register(s);
                     // ---- 2790-2796 doc-flip-1101: Bazaar Flipper sizing/reserve/min profit/rounds, AH Flipper, AH Price Copier ----
                     Flip1101MenuCases.register(s);
+                    // ---- 1214 bzflip-nosell-1214: confirm once, sell before stop, NPC pace, order slider ----
+                    BzNoSell1214Cases.register(s);
                     // ---- 2798-2799 ahrelist-1101: AH Flipper's Auto Relist cycle, its stop ----
                     Relist1102MenuCases.register(s);
                     // ---- 2802-2804 ahbuttons-1103: AH Price Buttons (normal menu, reskin, switch) ----
