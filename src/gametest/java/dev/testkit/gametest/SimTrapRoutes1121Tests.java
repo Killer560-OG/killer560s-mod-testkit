@@ -67,8 +67,8 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
     /** Neighbors around the trap on tile (1,2); the first usable one north of it is where he stands. */
     /** 1x1 rooms only: a 2x2 (Flags, Altar) at the north tile covers the trap's and the Entrance's tiles and drops them. */
     private static final String[] NORTH = {"Temple", "Cages", "Arrow Trap"};
-    private static int TRAP_X;
-    private static int TRAP_Z;
+    static int TRAP_X;
+    static int TRAP_Z;
     static int NX;
     static int NZ;
     private static int MAP_ROT;
@@ -222,14 +222,15 @@ public class SimTrapRoutes1121Tests implements FabricClientGameTest {
             failures.add(tag + ": no 1x1 neighbor room captured");
             return;
         }
-        // A trap has ONE door, and on Hypixel its rotation follows that door, so his route's start (by the door) tells the
-        // side: the map reads paste + capture rotation; turn his start's offset from the room center by it and put the
-        // neighbor on that side, the Entrance one further out. Trap at (2,2), nothing else touches it.
+        // A trap has ONE door, and on Hypixel its rotation follows that door: it is on the room's own north side (room z -1)
+        // in both traps. Old Trap's route starts by it; New Trap's starts at the far end, one warp across the room, and
+        // leaves by the same door. The map reads paste + capture rotation; turn the door's offset from the room center by
+        // it and put the neighbor on that side, the Entrance one further out. Trap at (2,2), nothing else touches it.
         int mapRot = ctx.computeOnClient(mc -> (rot + (Integer) ModUnderTest.staticCall(R + "RoomCaptureRotation", "of",
                 new Class<?>[]{roomClass()}, new Object[]{ModUnderTest.staticCall(R + "RoomLibrary", "get",
                         new Class<?>[]{String.class}, new Object[]{trap})})) % 360);
-        double ox = (trap.equals("New Trap") ? 16.5 : 12.5) - 15.5;
-        double oz = (trap.equals("New Trap") ? 28.5 : 4.5) - 15.5;
+        double ox = 0;
+        double oz = -15.5;
         double rx = mapRot == 0 ? ox : mapRot == 90 ? -oz : mapRot == 180 ? -ox : oz;
         double rz = mapRot == 0 ? oz : mapRot == 90 ? ox : mapRot == 180 ? -oz : -ox;
         int sx = Math.abs(rx) > Math.abs(rz) ? (int) Math.signum(rx) : 0;
