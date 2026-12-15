@@ -29,6 +29,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *       hits on; -off and -nowand; -range: a Mage 5 blocks out sprays, 12 blocks out does not; -same-*-use / -swap.</li>
  *   <li>1111-same-autom5-use / -swap / -tp / -attack: the same fight with his use, scroll, teleport accept or attack in
  *       the feature's ticks.</li>
+ *   <li>1215-autolivid-builtin-mid: the mid spot is the built-in 5, 70, 42 (the fights above walk to it with nothing
+ *       saved); a file from the Set Mid Here days loads, and its mid keys are gone on the next save.</li>
  * </ul>
  */
 final class HxStormM51111Cases {
@@ -84,6 +86,43 @@ final class HxStormM51111Cases {
         s.testExpectingFlags("1208-autolivid-debuff-f5", c -> m5(c, null, "F5", true, false));
         s.testExpectingFlags("1208-same-autolivid-debuff-use", c -> m5(c, SameTick.Act.USE, "M5", true, false));
         s.testExpectingFlags("1208-same-autolivid-debuff-swap", c -> m5(c, SameTick.Act.SWAP, "M5", true, false));
+        s.test("1215-autolivid-builtin-mid", HxStormM51111Cases::builtinMid);
+    }
+
+    private static void builtinMid(Session c) throws Exception {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Livid is cheat-only");
+            return;
+        }
+        String cfg = HxAlerts1025Cases.LIVID_CFG;
+        Object mid = c.onClient(mc -> Mod.field(M5, "MID"));
+        c.check(new BlockPos(5, 70, 42).equals(mid), "built-in mid is " + mid + ", want 5, 70, 42");
+        for (java.lang.reflect.Method m : Mod.cls(cfg).getDeclaredMethods()) {
+            c.check(!m.getName().contains("MidSpot"), "the config still has " + m.getName());
+        }
+        java.nio.file.Path file = c.onClient(mc -> (java.nio.file.Path) Mod.staticCall("util.ModPaths", "config",
+                "killer560smod-lividsolver.json"));
+        c.onClient(mc -> Mod.call(Mod.cfg(cfg), "save"));
+        String before = java.nio.file.Files.readString(file);
+        try {
+            com.google.gson.JsonObject o = com.google.gson.JsonParser.parseString(before).getAsJsonObject();
+            o.addProperty("m5MidSet", true);
+            o.addProperty("m5MidX", 9);
+            o.addProperty("m5MidY", 106);
+            o.addProperty("m5MidZ", 46);
+            o.addProperty("m5Mid", false);
+            java.nio.file.Files.writeString(file, o.toString());
+            c.onClient(mc -> Mod.staticCall(cfg, "load"));
+            c.check(Boolean.FALSE.equals(c.onClient(mc -> Mod.call(Mod.cfg(cfg), "isM5Mid"))), "the old file did not load (Walk To Mid)");
+            c.onClient(mc -> Mod.call(Mod.cfg(cfg), "save"));
+            String after = java.nio.file.Files.readString(file);
+            c.check(!after.contains("m5MidSet") && !after.contains("m5MidX") && !after.contains("m5MidY")
+                    && !after.contains("m5MidZ"), "the saved file still carries a mid spot: " + after);
+            c.check(after.contains("\"m5Mid\""), "the Walk To Mid switch was not saved");
+        } finally {
+            java.nio.file.Files.writeString(file, before);
+            c.onClient(mc -> Mod.staticCall(cfg, "load"));
+        }
     }
 
     private static void asClass(Session c, String cls) {
@@ -401,7 +440,7 @@ final class HxStormM51111Cases {
         m5(c, act, floor, debuff, key, respawn, 0);
     }
 
-    /** {@code far}: 1 = he starts 35 blocks from the saved mid spot (past the normal 24-block search) and must walk there; 2 = the way there has a 12-block gap, so the run says so in chat and fights from where he stands. */
+    /** {@code far}: 1 = he starts 35 blocks from the built-in mid spot (5, 70, 42; the arena is built around it) (past the normal 24-block search) and must walk there; 2 = the way there has a 12-block gap, so the run says so in chat and fights from where he stands. */
     private static void m5(Session c, SameTick.Act act, String floor, boolean debuff, boolean key, boolean respawn, int far) {
         m5(c, act, floor, debuff, key, respawn, far, 0);
     }
@@ -421,16 +460,18 @@ final class HxStormM51111Cases {
         int base = HxAlerts1025Cases.LIVID_ID_BASE;
         String[] names = HxAlerts1025Cases.LIVIDS;
         double[][] spots = HxAlerts1025Cases.LIVID_AT;
-        int zMax = far > 0 ? 90 : 56;
-        c.server().command("forceload add 0 40 11 " + zMax);
+        // The real room's level: floor 69, feet 70, mid 5, 70, 42. Natural terrain is cut away 4 blocks around so the
+        // only way on foot is the arena floor.
+        int zMax = far > 0 ? 82 : 48;
+        c.server().command("forceload add -4 28 17 " + (zMax + 4));
         c.ctx().waitTicks(10);
-        c.server().command("fill 0 105 40 11 105 " + zMax + " minecraft:stone");
-        c.server().command("fill 0 106 40 11 112 " + zMax + " minecraft:air");
+        c.server().command("fill -3 63 28 16 78 " + (zMax + 4) + " minecraft:air");
+        c.server().command("fill 1 69 32 12 69 " + zMax + " minecraft:stone");
         if (far >= 2) {
-            c.server().command("fill 0 105 60 11 105 71 minecraft:air");
+            c.server().command("fill 1 69 52 12 69 63 minecraft:air");
         }
         c.server().command("setblock 5 108 43 minecraft:red_wool");
-        c.server().command(far > 0 ? "tp @a 4.5 106 50.5 180 0" : debuff ? "tp @a 4.5 106 50.5 0 0" : "tp @a 1.5 106 45.5 0 0");
+        c.server().command(far > 0 ? "tp @a 5.5 70 42.5 180 0" : debuff ? "tp @a 5.5 70 42.5 0 0" : "tp @a 2.5 70 37.5 0 0");
         java.util.List<String> inTrace = new java.util.ArrayList<>();
         java.util.function.Consumer<Packet<?>> prevIn = PacketTrace.inTap;
         c.onClient(mc -> {
@@ -452,9 +493,7 @@ final class HxStormM51111Cases {
                 .with(cfg, "M5Mid", true).with(cfg, "M5ArmorSwap", false).with(cfg, "M5Buff", true)
                 .with(cfg, "M5Aim", true).with(cfg, "M5AimHead", true).with(cfg, "M5Kill", true)
                 .with(cfg, "M5Smoothing", 1).with(cfg, "M5Spray", spray > 0)
-                .with(cfg, "M5Mode", Mod.enumValue("boss.LividSolverConfig$M5Mode", debuff ? "DEBUFF_ONLY" : "FULL_AUTO"))
-                .custom(() -> Mod.call(Mod.cfg(cfg), "setM5MidSpot", new BlockPos(4, 106, 50)),
-                        () -> Mod.call(Mod.cfg(cfg), "setM5MidSpot", (Object) null))) {
+                .with(cfg, "M5Mode", Mod.enumValue("boss.LividSolverConfig$M5Mode", debuff ? "DEBUFF_ONLY" : "FULL_AUTO"))) {
             c.hx().give(0, SWORD);
             c.hx().give(1, SWORD);
             c.hx().give(3, RAG);
@@ -471,7 +510,7 @@ final class HxStormM51111Cases {
                     net.minecraft.client.player.RemotePlayer p = new net.minecraft.client.player.RemotePlayer(mc.level,
                             new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), names[i]));
                     p.setId(base + i);
-                    p.setPos(spots[i][0], 106, spots[i][1]);
+                    p.setPos(spots[i][0] + 1, 70, spots[i][1] - 8);
                     mc.level.addEntity(p);
                 }
                 return null;
@@ -479,13 +518,13 @@ final class HxStormM51111Cases {
             if (far > 0) {
                 // The far end is only sent to the client once he is near; teleporting there first made him fall client-side (Simulation).
                 c.waitUntil("the client sees the far floor", mc -> mc.level != null
-                        && !mc.level.getBlockState(new BlockPos(4, 105, 88)).isAir(), 200);
-                c.server().command("tp @a 4.5 106 85.5 180 0");
+                        && !mc.level.getBlockState(new BlockPos(5, 69, 80)).isAir(), 200);
+                c.server().command("tp @a 5.5 70 77.5 180 0");
                 c.ctx().waitTicks(10);
             }
             if (far >= 2) {
                 c.waitUntil("the client sees the gap", mc -> mc.level != null
-                        && mc.level.getBlockState(new BlockPos(5, 105, 65)).isAir(), 200);
+                        && mc.level.getBlockState(new BlockPos(6, 69, 57)).isAir(), 200);
             }
             c.waitUntil("the solver names Hockey Livid", mc -> "Hockey Livid".equals(Mod.staticCall(lividCls, "currentLividName")), 100);
             // The previous case ends with a far teleport out of the arena; let him land and stand before the run
@@ -531,7 +570,7 @@ final class HxStormM51111Cases {
             if (far == 3) {
                 // The arena arrives after the welcome line: the walk is planned again and goes.
                 c.ctx().waitTicks(30);
-                c.server().command("fill 0 105 60 11 105 71 minecraft:stone");
+                c.server().command("fill 1 69 52 12 69 63 minecraft:stone");
             }
             if (far == 2) {
                 c.ctx().waitTicks(150);
@@ -565,7 +604,7 @@ final class HxStormM51111Cases {
                     net.minecraft.client.player.RemotePlayer p = new net.minecraft.client.player.RemotePlayer(mc.level,
                             new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), names[0]));
                     p.setId(base + 10);
-                    p.setPos(spots[0][0], 106, spots[0][1]);
+                    p.setPos(spots[0][0] + 1, 70, spots[0][1] - 8);
                     mc.level.addEntity(p);
                     return null;
                 });
@@ -596,7 +635,7 @@ final class HxStormM51111Cases {
             int casts = c.onClient(mc -> intOf(M5, "casts")) - casts0;
             double[] pos = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getZ(), mc.player.getXRot()});
             int held = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
-            double fromMid = Math.hypot(pos[0] - 4.5, pos[1] - 50.5);
+            double fromMid = Math.hypot(pos[0] - 5.5, pos[1] - 42.5);
             if (far == 1 || far == 3) {
                 c.check(c.onClient(mc -> intOf(M5, "walks")) > walks0, "he never started the walk to a mid spot 35 blocks away");
             }
@@ -673,7 +712,7 @@ final class HxStormM51111Cases {
             }
             c.server().command("setblock 5 108 43 minecraft:air");
             c.server().command("tp @a -419.5 151 -419.5");
-            c.server().command("forceload remove 0 40 11 56");
+            c.server().command("forceload remove -4 28 17 86");
             run(c, () -> Mod.setField("livemap.LiveMapFeature", "bossLatched", false));
             dungeon(c);
         }
