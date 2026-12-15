@@ -103,6 +103,12 @@ final class MenuRemovals1214Cases {
 
     private static void open(UiCase c) {
         c.onClient(mc -> {
+            for (Object e : (List<?>) Mod.staticCall("hud.HudElementRegistry", "all")) {
+                String id = (String) Mod.call(e, "id");
+                if (id.equals(ID) || e.getClass().getName().contains("CustomScoreboard")) {
+                    Mod.staticCall("hud.HudSeen", "markDrawn", id);
+                }
+            }
             try {
                 McCompat.setScreen(mc, (Screen) Mod.cls("hud.HudEditorScreen").getConstructor(Screen.class)
                         .newInstance((Object) null));
