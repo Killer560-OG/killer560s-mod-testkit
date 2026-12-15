@@ -43,11 +43,15 @@ final class SameTickGapCases {
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
             return;
         }
+        s.test("1215-boss-ss-latestart-rotate", c -> lateStart(c, null, false));
+        s.test("1215-boss-ss-latestart-running", c -> lateStart(c, null, true));
         for (SameTick.Act a : ACTS) {
             String n = a.name().toLowerCase(Locale.ROOT);
             s.test("1105-same-autoss-" + n, c -> autoSs(c, a, false));
             // Fixed Delay at 0 ms with a little randomization: the fastest Auto Solve can click.
             s.test("1210-same-autoss-fast-" + n, c -> autoSs(c, a, true));
+            // Goldor's line heard before he is at the device: Auto Start presses on arrival, his own action in its ticks.
+            s.test("1215-same-ss-latestart-" + n, c -> lateStart(c, a, false));
             s.test("1105-same-goldor-" + n, c -> goldor(c, a, false));
             // Wither bot: his right click as a real key press, so the bot can see it coming (USE_KEY).
             s.test("1105-same-witherbot-" + n, c -> goldor(c, a == SameTick.Act.USE ? SameTick.Act.USE_KEY : a, true));
@@ -82,6 +86,96 @@ final class SameTickGapCases {
                 st.close();
                 return null;
             });
+        }
+    }
+
+    // ---- Simon Says Auto Start after a late arrival ----------------------------------------------------------------
+
+    /** act null = Rotate mode with no action of his; running = a teammate's show is already up when he arrives (no press). */
+    private static void lateStart(Session c, SameTick.Act act, boolean running) throws Exception {
+        String cfg = SimonSaysCases.CONFIG;
+        String ssf = SimonSaysCases.FEATURE;
+        List<AutoCloseable> undo = new ArrayList<>();
+        SameTick st = null;
+        try {
+            c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
+            c.waitUntil("DungeonState F7", mc -> "F7".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
+            for (String[] s : new String[][]{{"SolverEnabled", "true"}, {"AutoRestartEnabled", "false"}, {"AutoStartEnabled", "true"},
+                    {"TriggerBotEnabled", "false"}, {"AutoSolveRotate", String.valueOf(act == null)},
+                    {"AutoSimonSaysEnabled", "true"}, {"AutoSolveEnabled", "true"}, {"DiagnosticLoggingEnabled", "true"},
+                    {"Enabled", "true"}}) {
+                undo.add(c.onClient(mc -> Mod.with(cfg, s[0], Boolean.parseBoolean(s[1]))));
+            }
+            c.hx().call("boss.ss.build", "rounds", 4, "line", true, "seed", 51 + (act == null ? 7 : act.ordinal()));
+            c.waitUntil("the mod away from the device", mc -> !(Boolean) Mod.field(ssf, "wasActive"), 100);
+            // A game that has not seen the device's grid yet.
+            c.onClient(mc -> {
+                Mod.setField(ssf, "wasGridReset", false);
+                return null;
+            });
+            c.hx().chat(TerminalAuraCases.GOLDOR);
+            c.waitUntil("Goldor's line arming Auto Start", mc -> (Boolean) Mod.field(ssf, "autoStartRunning"), 100);
+            // Past the 3 s in which the line counts as fresh.
+            c.ctx().waitTicks(70);
+            // The mod "arrives" only when its switch comes back on, so his action can be set up at the device first.
+            undo.add(c.onClient(mc -> Mod.with(cfg, "Enabled", false)));
+            SimonSaysCases.tpToDevice(c);
+            c.waitUntil("the client to have the device wall and start button", mc ->
+                    mc.level.getBlockState(new BlockPos(111, 120, 92)).is(net.minecraft.world.level.block.Blocks.OBSIDIAN)
+                            && mc.level.getBlockState(SimonSaysCases.START).is(net.minecraft.world.level.block.Blocks.STONE_BUTTON), 200);
+            c.ctx().waitTicks(5);
+            c.check((Boolean) c.onClient(mc -> Mod.field(ssf, "autoStartRunning")), "the armed burst was lost before he arrived");
+            if (running) {
+                SimonSaysCases.click(c, SimonSaysCases.START);
+                c.waitUntil("a teammate's show on the wall", mc -> "SHOW".equals(SimonSaysCases.state(c).get("phase").getAsString())
+                        || "INPUT".equals(SimonSaysCases.state(c).get("phase").getAsString()), 100);
+                c.onClient(mc -> Mod.with(cfg, "Enabled", true));
+                c.waitUntil("the mod to be at the device", mc -> (Boolean) Mod.field(ssf, "wasActive"), 100);
+                c.waitUntil("the stale burst dropped", mc -> !(Boolean) Mod.field(ssf, "autoStartRunning"), 60);
+                c.ctx().waitTicks(20);
+                int presses = c.onClient(mc -> (Integer) Mod.field(ssf, "autoStartClicksSent"));
+                c.check(presses == 0, "Auto Start pressed " + presses + " time(s) on a device a teammate had started");
+                c.check(!"IDLE".equals(SimonSaysCases.state(c).get("phase").getAsString()), "the teammate's device was reset: " + SimonSaysCases.state(c));
+                c.note("late arrival onto a running device: no start press, state " + SimonSaysCases.state(c));
+                return;
+            }
+            if (act != null) {
+                c.hx().call("dungeon.tp", "x", 107.5, "y", 120.4, "z", 93.5, "yaw", 90f, "pitch", 0f);
+                c.waitUntil("the client facing away", mc -> Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - 90f)) < 0.01f, 40);
+                SameTickCases.sticks(c);
+                if (act == SameTick.Act.ATTACK) {
+                    zombie(c, 105.5, 120, 93.5);
+                }
+                st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.ATTACK ? 3 : 1, p -> p instanceof ServerboundUseItemOnPacket, 4, 5));
+            }
+            c.onClient(mc -> Mod.with(cfg, "Enabled", true));
+            c.waitUntil("the mod to be at the device", mc -> (Boolean) Mod.field(ssf, "wasActive"), 100);
+            try {
+                c.waitUntil("Auto Start to start the idle device (Hx)",
+                        mc -> !"IDLE".equals(SimonSaysCases.state(c).get("phase").getAsString()), 100);
+                c.waitUntil("ss.completed (Hx) with Auto Solve playing", mc -> !c.events("ss.completed").isEmpty(), 1200);
+            } finally {
+                c.note("late start: state " + SimonSaysCases.state(c) + ", start presses " + c.onClient(mc ->
+                        Mod.field(ssf, "autoStartClicksSent")) + ", server presses " + c.events("ss.press").size()
+                        + ", breaks " + c.events("ss.broke").size() + (st == null ? "" : ", " + st.report()));
+            }
+            c.ctx().waitTicks(5);
+            c.check(c.events("ss.broke").isEmpty(), "the device broke: " + c.events("ss.broke"));
+            if (st != null) {
+                SameTickCases.judge(c, st, "late auto start");
+                st = null;
+            }
+        } finally {
+            stop(c, st);
+            GrimTickCases.home(c);
+            c.server().sync(5);
+            c.hx().call("boss.ss.clear");
+            c.onClient(mc -> {
+                BossAuraTurnCases.restore(undo);
+                return null;
+            });
+            c.server().command("kill @e[tag=sametick]");
+            c.server().command("clear @a stick");
         }
     }
 
