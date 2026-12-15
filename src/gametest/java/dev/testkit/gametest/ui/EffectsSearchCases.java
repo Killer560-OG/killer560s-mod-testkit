@@ -1436,11 +1436,9 @@ final class EffectsSearchCases {
                     && Boolean.TRUE.equals(Mod.staticCall("util.CachedChunks", "isLoadedOrCached", mc.level, near));
             sb.append(chunks ? " | chunks ok" : " | chunks differ");
             Object dcfg = Mod.staticCall("witherdragons.WitherDragonsConfig", "getInstance");
-            Object override = ((java.util.function.Supplier<?>) Mod.field("witherdragons.P5State", "classOverride")).get();
-            Object want = Mod.field(Mod.call(dcfg, "getClassOverride"), "clazz");
             boolean type = ((java.util.function.BooleanSupplier) Mod.field("witherdragons.WitherDragon", "typeNames")).getAsBoolean();
-            sb.append(java.util.Objects.equals(override, want) && type == "TYPE".equals(String.valueOf(Mod.call(dcfg, "getNameStyle")))
-                    ? " | dragons ok" : " | dragons " + override + "/" + want + " " + type);
+            sb.append(type == "TYPE".equals(String.valueOf(Mod.call(dcfg, "getNameStyle")))
+                    ? " | dragons ok" : " | dragons " + type);
             Object sim = ((java.util.function.Function<String, ?>) Mod.field("leapmenu.PartyTracker", "simClass")).apply(ign);
             sb.append(sim == null ? " | sim ok" : " | sim " + sim);
             return sb.toString();

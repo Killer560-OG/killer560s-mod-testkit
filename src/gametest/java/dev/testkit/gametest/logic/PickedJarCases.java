@@ -47,6 +47,7 @@ final class PickedJarCases {
     static final String BOOT = "1213-logic-picked-boot";
     static final String SCREEN = "1213-ui-picked-change-features";
     static final String UPDATER = "1213-logic-jar-has-updater";
+    static final String MARKER = "1214-ui-picked-ignores-marker";
     /** What a jar needs to update itself: without any one of these, a player's build is stuck on the day it was made. */
     private static final List<String> UPDATER_FILES = List.of("com/killer560/hub/autoupdate/AutoUpdateFeature.class",
             "com/killer560/hub/autoupdate/AutoUpdater.class", "com/killer560/hub/autoupdate/SwapHelper.class",
@@ -63,6 +64,7 @@ final class PickedJarCases {
         if (full) {
             skipped(BOOT, "needs a jar built from a pick of modules");
             skipped(SCREEN, "needs a jar built from a pick of modules with Zoom (mod build -Pmodules=zoom)");
+            skipped(MARKER, "needs a jar built from a pick of modules with Zoom (mod build -Pmodules=zoom)");
             LogicCase.runOffClient(ctx, UPDATE, PickedJarCases::update);
             LogicCase.run(ctx, FULL, PickedJarCases::fullJar);
             return;
@@ -72,9 +74,11 @@ final class PickedJarCases {
         LogicCase.run(ctx, BOOT, PickedJarCases::boot);
         if (!pickedZoom()) {
             skipped(SCREEN, "needs a jar built from Zoom alone (mod build -Pmodules=zoom)");
+            skipped(MARKER, "needs a jar built from Zoom alone (mod build -Pmodules=zoom)");
             return;
         }
         LogicCase.runOffClient(ctx, SCREEN, c -> screen(ctx, c));
+        LogicCase.runOffClient(ctx, MARKER, c -> marker(ctx, c));
     }
 
     /** By the jar's own list, else its file name: a jar from before picks were recorded must still run (and fail) the screen case. */
@@ -421,6 +425,66 @@ final class PickedJarCases {
                 && !inst.get("full").getAsBoolean(), String.valueOf(ids(inst)));
         sound(c, "the jar with DVD", added);
         Files.copy(added, out().resolve("add-dvd.jar"), StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    // ---- 1214-ui-picked-ignores-marker ----------------------------------------------------------------------------
+
+    /** A custom jar in an instance a deploy once marked: its update and Change Features still work (customupdate-1214). */
+    static void marker(ClientGameTestContext ctx, LogicCase c) throws Exception {
+        Path full = buildDir().resolve("k560-full-source.jar");
+        c.check("the full jar to serve as the release is in the game folder", Files.isRegularFile(full), String.valueOf(full));
+        if (!Files.isRegularFile(full)) {
+            return;
+        }
+        Path marker = FabricLoader.getInstance().getGameDir().resolve("killer560smod-no-auto-update");
+        boolean existed = Files.exists(marker);
+        Path staging = (Path) Mod.staticCall("autoupdate.AutoUpdateConfig", "stagingDir");
+        Path scratch = AutoUpdateCases.tempDir("marker");
+        Object cfg = Mod.staticCall("autoupdate.AutoUpdateConfig", "getInstance");
+        try {
+            Files.writeString(marker, "Written by killer560s-mod's deploy-to-instances.py: Auto Update never runs in this instance.\n");
+            String fullOut = AutoUpdateCases.check("BETA", false, marker.getParent(), mc(), variant(), AutoUpdateCases.CUR, scratch);
+            c.check("control: the marker blocks a full jar's check", fullOut.startsWith("BLOCKED") && fullOut.contains("no-auto-update"), fullOut);
+            Object req = dev.testkit.gametest.ModUnderTest.staticCall(Mod.ROOT + "autoupdate.AutoUpdateFeature", "currentRequest",
+                    new Class<?>[0], new Object[0]);
+            c.check("this jar's request carries its picks", Mod.call(req, "picks") != null);
+            Object reason = Mod.staticCall(UPD, "blockedReason", req);
+            c.check("the marker does not block this picked jar", reason == null || !String.valueOf(reason).contains("no-auto-update"),
+                    String.valueOf(reason));
+
+            // nothing kept: adding DVD must go through the update check, with the marker there and Auto Update off
+            AutoUpdateCases.deleteTree(staging);
+            Mod.call(cfg, "setEnabled", false);
+            try (AutoUpdateCases.Fake f = new AutoUpdateCases.Fake()) {
+                AutoUpdateCases.Release rel = new AutoUpdateCases.Release("v9.9.9", false, 1216);
+                rel.jars.put(AutoUpdateCases.jarName(mc(), variant()), Files.readAllBytes(full));
+                rel.publish(f);
+                f.reset();
+                Object screen = ctx.computeOnClient(mc -> Mod.staticCall("autoupdate.ChangeFeaturesScreen", "open", (Object) null));
+                String rows = (String) Mod.call(screen, "rowsForTest");
+                c.check("Change Features lists Zoom ticked and DVD to add", ("," + rows + ",").contains(",+zoom,")
+                        && ("," + rows + ",").contains(",dvd,"), rows);
+                Mod.call(screen, "setForTest", "dvd", true);
+                ctx.runOnClient(mc -> Mod.call(screen, "applyForTest"));
+                String status = waitStatus(ctx, screen);
+                c.check("adding DVD stages with the marker there and Auto Update off", status.startsWith("Ready"), status);
+                c.check("no deploy wording reaches the player", !status.contains("deploy"), status);
+                c.eq("the release jar was fetched once", 1, f.jarHits());
+            }
+            Path added = stagedJar(staging);
+            c.check("a jar is staged", added != null, String.valueOf(AutoUpdateCases.list(staging)));
+            if (added != null) {
+                JsonObject inst = json(added, "killer560smod/installed-modules.json");
+                c.check("it holds exactly Zoom and DVD and is still a pick", ids(inst).containsAll(Set.of("zoom", "dvd"))
+                        && !ids(inst).contains("sim") && !inst.get("full").getAsBoolean(), String.valueOf(ids(inst)));
+            }
+        } finally {
+            Mod.call(cfg, "setEnabled", true);
+            if (!existed) {
+                Files.deleteIfExists(marker);
+            }
+            AutoUpdateCases.deleteTree(scratch);
+        }
     }
 
     static String cardText() {

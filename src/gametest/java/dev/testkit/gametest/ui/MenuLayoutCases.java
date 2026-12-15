@@ -389,7 +389,8 @@ final class MenuLayoutCases {
 
     /** True for a Remove-for-2.0 tab path (Mining, Foraging, Anti Macro Check): absent while the mod holds those. */
     static boolean removedForTesting(String path) {
-        return path.startsWith("Mining") || path.startsWith("Foraging") || path.equals("Misc > Anti Macro Check");
+        return path.startsWith("Mining") || path.startsWith("Foraging") || path.equals("Misc > Anti Macro Check")
+                || path.equals("Dungeons > Auto Debuff");
     }
 
     // ---- 512 ------------------------------------------------------------------------------------------------------
