@@ -454,7 +454,11 @@ final class TabSweep {
     private static List<String> labels(ModScreenDriver d) {
         List<String> out = new ArrayList<>();
         for (AbstractWidget w : d.content()) {
-            out.add(ModScreenDriver.label(w));
+            String label = ModScreenDriver.label(w);
+            // The supporter relay answers whenever it likes, between the two presses too.
+            if (!label.startsWith("Supporter relay") && !label.startsWith("Checking supporter")) {
+                out.add(label);
+            }
         }
         return out;
     }

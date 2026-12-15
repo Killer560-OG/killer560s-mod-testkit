@@ -338,6 +338,9 @@ final class HxRejoin1111Cases {
         c.ctx().waitTicks(10);
         c.server().command("fill 50 114 54 58 114 62 minecraft:stone");
         try (Settings set = settings(c)) {
+            // An earlier case's dungeon sidebar would start a run with no server id before the join line arrives.
+            hub(c);
+            c.ctx().waitTicks(5);
             run(c, () -> Mod.staticCall(RUN, "resetForTest"));
             c.hx().chat("Sending to server mini12AB...");
             dungeon(c);

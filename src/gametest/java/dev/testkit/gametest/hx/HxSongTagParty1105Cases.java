@@ -170,7 +170,10 @@ final class HxSongTagParty1105Cases {
             c.hx().chat("§eYou have joined §b[MVP§c+§b] " + botName + "'s §eparty!");
             c.waitUntil("PartyTracker lists the bot", mc -> ((List<?>) Mod.staticCall(PT, "teammates")).contains(botName), 60);
             c.waitUntil("the party room wanted", mc -> FakeRelay.wantedRoom().startsWith("party:"), 100);
+            String first = wantRoom(c);
+            c.ctx().waitTicks(45); // past a room check: the tab list read can still add members after the join line
             String party = wantRoom(c);
+            c.note("room at the join line " + first + ", settled " + party + ", mates " + c.onClient(mc -> (List<?>) Mod.staticCall(PT, "teammates")));
             relay = FakeRelay.install(List.of(c.onClient(mc -> mc.player.getGameProfile().name()), botName));
             c.note("in a party with " + botName + ": room '" + party + "', relay faked there");
 
