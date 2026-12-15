@@ -101,7 +101,7 @@ public class SimTrapExit1202Tests implements FabricClientGameTest {
         }
         JsonObject n7 = nodes.get(6).getAsJsonObject();
         JsonObject n8 = nodes.get(7).getAsJsonObject();
-        if (n8.get("z").getAsDouble() > 31.5) {
+        if (n8.get("z").getAsDouble() > 31.5 || n8.get("z").getAsDouble() < -0.5) {
             // the bundled exit is a way out past the door: this case is about an exit pair that ends on a tile in the room
             n7.addProperty("x", 27.5);
             n7.addProperty("z", 14.5);

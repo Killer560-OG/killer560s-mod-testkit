@@ -462,7 +462,9 @@ public class SimTrapAllSpeeds1201Tests implements FabricClientGameTest {
                     break;
                 }
                 String bad = Arrays.stream(BAD).filter(l::contains).findFirst().orElse(null);
-                if (bad != null && (!outside || bad.equals("refused after") || bad.equals("walk stopped after"))) {
+                // an earlier EDGE play's background search can end during this play: its line names that pair, not this one
+                boolean stray = "planned ahead".equals(bad) && !l.contains(label);
+                if (bad != null && !stray && (!outside || bad.equals("refused after") || bad.equals("walk stopped after"))) {
                     why = "live planning or a stall (\"" + bad + "\"): " + l.substring(Math.max(0, l.indexOf("[TrapWalk]")));
                     break;
                 }

@@ -11,9 +11,9 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 1130-sim-trap-pitrepin (trap-preplan-1130, coordinator 11-30: a pinned walk in New Trap's pit re-plans live, and one
  * search from the pit floor cannot plan the way out). The bundled New Trap route is played (1121-sim-trap-routes' body) at
- * rotations 0 and 180 with a one-high stone row across the pit stairs (rel x 25..27, y 66, z 12), so the bundled walk out
- * of the pit runs into it whichever side of the stairs it takes (a one-block post in the middle missed the walks of the
- * full table) and only a jump gets over it. Asserted per rotation: the pit exit started from its bundled walk, a live plan
+ * rotations 0 and 180 with a one-high stone row on the pit floor across the whole foot of the pit stairs (rel x 24..27,
+ * y 65, z 13), so the bundled walk out of the pit is pinned at it and only a jump gets over it (a row on the first step
+ * left the x 24 column open, and the walks to the north door slid through it without a re-plan in the pit). Asserted per rotation: the pit exit started from its bundled walk, a live plan
  * was made from below the stairs top ("below the crossing ... planning through it"), and he left the room. On a jar
  * without the crossing the re-plan in the pit never finds the way out and he never leaves.
  */
@@ -23,7 +23,7 @@ public class SimTrapPitRepin1130Tests implements FabricClientGameTest {
     private static final String NAME = "1130-sim-trap-pitrepin";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
     private static final String ROUTE_COORDS = "com.killer560.hub.autoroutes.RouteCoords";
-    private static final int[][] WALL = {{25, 66, 12}, {26, 66, 12}, {27, 66, 12}};
+    private static final int[][] WALL = {{24, 65, 13}, {25, 65, 13}, {26, 65, 13}, {27, 65, 13}};
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -75,7 +75,7 @@ public class SimTrapPitRepin1130Tests implements FabricClientGameTest {
         System.out.println("[" + NAME + "] PASS");
     }
 
-    /** The stone post on the pit stairs, on the server and the client; "ok ..." or why not. */
+    /** The stone row at the foot of the pit stairs, on the server and the client; "ok ..." or why not. */
     private static String wall(ClientGameTestContext ctx, String trap) {
         SimTrapRoutes1121Tests.standOnTile(ctx, SimTrapRoutes1121Tests.NX, SimTrapRoutes1121Tests.NZ, 0, 0);
         for (int i = 0; i < 300 && ctx.computeOnClient(mc -> SimTrapRoutes1121Tests.roomNamed(
