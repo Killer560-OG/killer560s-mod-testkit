@@ -491,6 +491,7 @@ final class TextBoxEnterCases {
             Object meow = c.onClient(mc -> Mod.cfg("automeow.AutoMeowConfig"));
             Object terms = c.onClient(mc -> Mod.cfg("terminals.TerminalSolverConfig"));
             c.onClient(mc -> unchecked(() -> {
+                Mod.call(meow, "setEnabled", true);
                 Mod.call(meow, "setCatVolume", 0.3f);
                 Mod.call(terms, "setEnabled", true);
                 Mod.call(terms, "setMelodySendProgress", true);

@@ -1007,8 +1007,7 @@
       "last refresh error": "",
       "price refresh interval (minutes)": "How often the Bazaar and Auction House prices are re-fetched, in minutes (1 or more). Lower is fresher but heavier: the AH scan reads every auction page.",
       "refresh now": "Fetches fresh Bazaar and AH lowest-BIN prices right away.",
-      "rng meter overlay enabled": "Shows a coins-per-meter-point ranking next to Hypixel's RNG Meter menus.",
-      "save": "Saves the refresh interval typed in the Price Refresh Interval box."
+      "rng meter overlay enabled": "Shows a coins-per-meter-point ranking next to Hypixel's RNG Meter menus."
     },
     "Rag Axe": {
       "rag axe": "Ragnarock Axe helper with cast detection, timers and rag now prompts."
