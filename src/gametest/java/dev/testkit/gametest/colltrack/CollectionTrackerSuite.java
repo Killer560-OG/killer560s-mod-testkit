@@ -789,10 +789,10 @@ public class CollectionTrackerSuite implements FabricClientGameTest {
         for (String t : new String[]{"All", "Farming", "Mining"}) {
             c.check(all.contains(t), "no " + t + " tab button: " + all.subList(0, Math.min(12, all.size())));
         }
-        c.check(has(all, "Wheat") && has(all, "Mithril Ore"), "All should list both Wheat and Mithril Ore: " + all);
-        c.check(has(mining, "Mithril Ore") && !has(mining, "Wheat"), "the Mining tab should show Mithril Ore and not Wheat: " + mining);
+        c.check(has(all, "Wheat") && has(all, "Mithril"), "All should list both Wheat and Mithril: " + all);
+        c.check(has(mining, "Mithril") && !has(mining, "Wheat"), "the Mining tab should show Mithril and not Wheat: " + mining);
         c.check(mining.size() < all.size() - 10, "the Mining tab should hide most rows: " + mining.size() + " of " + all.size());
-        c.check(has(found, "Wheat") && !has(found, "Mithril Ore"), "a search should cross tabs: " + found);
+        c.check(has(found, "Wheat") && !has(found, "Mithril"), "a search should cross tabs: " + found);
     }
 
     // ------------------------------------------------------------------ helpers
