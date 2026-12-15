@@ -344,6 +344,11 @@ final class MenuLayoutCases {
             }
             c.check(retired == goneLeaves.size(), "only " + retired + " of " + goneLeaves.size()
                     + " goneLeaves were in the " + variant + " fixture - menu-layout-merged.json is stale");
+            // Waypoint Routes is older than the fixture, so it is dropped from it while held for after 2.0.
+            if (testingJar && before.remove("gui.tab.WaypointRoutesTab")) {
+                c.check(!leaves.containsKey("gui.tab.WaypointRoutesTab"), "Waypoint Routes is in the menu at "
+                        + leaves.get("gui.tab.WaypointRoutesTab"));
+            }
             int kept = 0;
             for (String cls : before) {
                 List<String> at = leaves.get(cls);
@@ -387,10 +392,10 @@ final class MenuLayoutCases {
         }
     }
 
-    /** True for a Remove-for-2.0 tab path (Mining, Foraging, Anti Macro Check): absent while the mod holds those. */
+    /** True for a Remove-for-2.0 tab path (Mining, Foraging, Anti Macro Check, Waypoint Routes): absent while the mod holds those. */
     static boolean removedForTesting(String path) {
         return path.startsWith("Mining") || path.startsWith("Foraging") || path.equals("Misc > Anti Macro Check")
-                || path.equals("Dungeons > Auto Debuff");
+                || path.endsWith("> Waypoint Routes") || path.equals("Dungeons > Auto Debuff"); 
     }
 
     // ---- 512 ------------------------------------------------------------------------------------------------------
