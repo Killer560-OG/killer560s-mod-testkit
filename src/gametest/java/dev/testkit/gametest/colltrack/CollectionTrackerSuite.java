@@ -777,7 +777,9 @@ public class CollectionTrackerSuite implements FabricClientGameTest {
     private static void tabs(Session c) {
         c.waitUntil("the collection list is loaded", mc -> ModUnderTest.staticCall(CT, "catalog") != null, 100);
         c.onClient(mc -> {
-            ModUnderTest.set(ModUnderTest.config(CFG), "setEnabled", true);
+            Object cfg = ModUnderTest.config(CFG);
+            ModUnderTest.set(cfg, "setEnabled", true);
+            setMode(cfg, false);
             return null;
         });
         List<String> all = c.onClient(mc -> visibleRows("", ""));
