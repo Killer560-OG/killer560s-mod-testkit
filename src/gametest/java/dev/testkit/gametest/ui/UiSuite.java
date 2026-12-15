@@ -181,7 +181,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-11 "left click forward, right click backward" for every cycling setting ({@link CycleButtonCases}). Own block. */
     static final String[] CYCLE_BACK_CASES = {"806-ui-cycle-buttons-both-ways"};
     /** killer560's 2026-11-01 "press enter should save that value" for every mod text box ({@link TextBoxEnterCases}). Own block. */
-    static final String[] TEXTBOX_ENTER_CASES = {"1101-ui-textbox-enter", "1104-ui-block-colorpicker-drag", "1104-ui-defaults-off", "1104-ui-univfolders", "1209-ui-textbox-labels"};
+    static final String[] TEXTBOX_ENTER_CASES = {"1101-ui-textbox-enter", "1214-ui-textbox-auto", "1104-ui-block-colorpicker-drag", "1104-ui-defaults-off", "1104-ui-univfolders", "1209-ui-textbox-labels"};
     /** killer560's 2026-10-14 to-do batch: defaults on, removed toggles gone ({@link DocSmall1014Cases}). Own block. */
     static final String[] DOC_SMALL_CASES = {"807-ui-doc-small-1014"};
     /** killer560's 2026-11-01 small to-do items (mod doc-small-1101, {@link DocSmall1101Cases}). Own block for merges. */
@@ -306,7 +306,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-14 menu order + independent masters list ({@link MenuOrderCases}). Own block for merges. */
     static final String[] MENU_ORDER_CASES = {"515-ui-menu-order", "516-ui-menu-order-settings",
             "517-ui-menu-queue-masters", "518-ui-menu-independent-masters",
-            "519-ui-home-cleanup", "525-ui-menu-every-master", "526-ui-ban-report-text", "1208-ui-tab-spacing", "1209-ui-row-spacing", "1210-ui-multimode-blocks",
+            "519-ui-home-cleanup", "525-ui-menu-every-master", "526-ui-ban-report-text", "1214-ui-hide-dependents", "1208-ui-tab-spacing", "1209-ui-row-spacing", "1210-ui-multimode-blocks",
             "527-ui-thorn-triggerbot-fold", "528-ui-split-counting-legit", "529-ui-sidebar-scroll-spy",
             "530-ui-menu-real-switch", "539-ui-chat-history-switch", "540-ui-cape-switch", "1209-ui-off-banner"};
     /** Predictive Rooms inside the Dungeon Map tab (mod todo-predict-ui-1018, {@link PredictInMapCases}). Own block for merges. */
@@ -847,6 +847,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "806-ui-cycle-buttons-both-ways", c -> CycleButtonCases.cycleButtons(c, deny));
                     // ---- every mod text box: type + Enter saves (1101) ----
                     UiCase.run(ctx, "1101-ui-textbox-enter", c -> TextBoxEnterCases.enterSaves(c, deny));
+                    UiCase.run(ctx, "1214-ui-textbox-auto", c -> TextBoxEnterCases.autoApply(c, deny));
                     UiCase.run(ctx, "1209-ui-textbox-labels", c -> TextBoxEnterCases.boxLabels(c, deny));
                     UiCase.run(ctx, "1104-ui-block-colorpicker-drag", ScanBlock1104Cases::colorPickerDrag);
                     UiCase.run(ctx, "1104-ui-defaults-off", DefaultsOff1104Cases::defaultsOff);
@@ -1116,6 +1117,7 @@ public class UiSuite implements FabricClientGameTest {
                     // ---- every card's rows switched on alone, Ban Reports text (mod menufix-1102) ----
                     UiCase.run(ctx, "525-ui-menu-every-master", MasterSweepCases::everyMaster);
                     UiCase.run(ctx, "526-ui-ban-report-text", MasterSweepCases::banReportText);
+                    UiCase.run(ctx, "1214-ui-hide-dependents", HideDependentsCases::hide);
                     UiCase.run(ctx, "1208-ui-tab-spacing", TabSpacingCases::spacing);
                     UiCase.run(ctx, "1209-ui-row-spacing", TabSpacingCases::rowSpacing);
                     UiCase.run(ctx, "1210-ui-multimode-blocks", TabSpacingCases::multiModeBlocks);
