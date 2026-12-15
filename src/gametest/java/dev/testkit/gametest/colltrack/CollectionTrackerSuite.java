@@ -69,6 +69,7 @@ public class CollectionTrackerSuite implements FabricClientGameTest {
                     s.test("1116-colltrack-hide-empty", CollectionTrackerSuite::hideEmpty);
                     s.test("1214-colltrack-anything", CollectionTrackerSuite::anything);
                     s.test("1214-colltrack-mode", CollectionTrackerSuite::mode);
+                    s.test("1215-colltrack-tabs", CollectionTrackerSuite::tabs);
                 });
     }
 
@@ -748,6 +749,50 @@ public class CollectionTrackerSuite implements FabricClientGameTest {
                     "picker rows should show only in Specific mode: " + rows);
         }
         off(c);
+    }
+
+    private static boolean has(List<String> rows, String item) {
+        return rows.stream().anyMatch(r -> r.startsWith(item));
+    }
+
+    private static List<String> visibleRows(String tabKey, String searchText) {
+        try {
+            Object tab = Class.forName("com.killer560.hub.gui.tab.CollectionTrackerTab").getConstructor().newInstance();
+            for (String[] fv : new String[][]{{"tab", tabKey}, {"search", searchText}}) {
+                var f = tab.getClass().getDeclaredField(fv[0]);
+                f.setAccessible(true);
+                f.set(tab, fv[1]);
+            }
+            @SuppressWarnings("unchecked")
+            List<net.minecraft.client.gui.components.AbstractWidget> w = (List<net.minecraft.client.gui.components.AbstractWidget>)
+                    ModUnderTest.call(tab, "buildWidgets", new Class<?>[]{int.class, int.class, int.class, Runnable.class},
+                            new Object[]{0, 0, 600, (Runnable) () -> { }});
+            return w.stream().filter(x -> x.visible).map(x -> x.getMessage().getString().replaceAll("§.", "")).toList();
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** One tab per collection category: a tab shows only its category, All shows every one, a search crosses tabs. */
+    private static void tabs(Session c) {
+        c.waitUntil("the collection list is loaded", mc -> ModUnderTest.staticCall(CT, "catalog") != null, 100);
+        c.onClient(mc -> {
+            Object cfg = ModUnderTest.config(CFG);
+            ModUnderTest.set(cfg, "setEnabled", true);
+            setMode(cfg, false);
+            return null;
+        });
+        List<String> all = c.onClient(mc -> visibleRows("", ""));
+        List<String> mining = c.onClient(mc -> visibleRows("mining", ""));
+        List<String> found = c.onClient(mc -> visibleRows("mining", "wheat"));
+        c.note("all " + all.size() + " rows, mining tab " + mining.size() + ", search in mining tab " + found.size());
+        for (String t : new String[]{"All", "Farming", "Mining"}) {
+            c.check(all.contains(t), "no " + t + " tab button: " + all.subList(0, Math.min(12, all.size())));
+        }
+        c.check(has(all, "Wheat") && has(all, "Mithril"), "All should list both Wheat and Mithril: " + all);
+        c.check(has(mining, "Mithril") && !has(mining, "Wheat"), "the Mining tab should show Mithril and not Wheat: " + mining);
+        c.check(mining.size() < all.size() - 10, "the Mining tab should hide most rows: " + mining.size() + " of " + all.size());
+        c.check(has(found, "Wheat") && !has(found, "Mithril"), "a search should cross tabs: " + found);
     }
 
     // ------------------------------------------------------------------ helpers
