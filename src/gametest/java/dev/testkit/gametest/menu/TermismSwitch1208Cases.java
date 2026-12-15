@@ -76,6 +76,7 @@ final class TermismSwitch1208Cases {
                     "switch OFF but a Termism screen opened");
 
             c.onClient(mc -> Mod.staticCall(CFG, "setEnabled", true));
+            c.ctx().waitTicks(2); // completion is rebuilt on the next client tick
             List<String> on = suggest(c);
             c.check(on.contains("termism"), "switch ON but auto-fill does not list termism: " + on);
             c.check(runs(c), "switch ON but /termism did not run");

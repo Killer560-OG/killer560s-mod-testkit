@@ -5,6 +5,8 @@ import com.google.gson.JsonParser;
 import dev.testkit.compat.McCompat;
 import dev.testkit.compat.McKeys;
 import dev.testkit.gametest.mod.Mod;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
@@ -26,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Accessory Advisor rework (accadvisor-1202, killer560 2026-12-02: "It should only be in the actual accessory bag", "It's
@@ -142,8 +145,8 @@ final class AccAdvisor1202Cases {
 
     private static final String HOW = ",\"obtainment\":\"Found.\"";
 
-    private static void realFixture(UiCase c) throws Exception {
-        items("[" + String.join(",",
+    private static void realFixture(UiCase c, String... extra) throws Exception {
+        items("[" + String.join(",", java.util.stream.Stream.concat(java.util.stream.Stream.of(
                 item("BEASTMASTER_CREST_UNCOMMON", "Beastmaster Crest", "UNCOMMON", HOW),
                 item("BEASTMASTER_CREST_RARE", "Beastmaster Crest", "RARE", HOW),
                 item("MASTER_SKULL_TIER_4", "Master Skull - Tier 4", "RARE", HOW),
@@ -155,7 +158,8 @@ final class AccAdvisor1202Cases {
                 item("KING_TALISMAN", "King Talisman", "COMMON", ",\"soulbound\":\"SOLO\",\"obtainment\":"
                         + "\"Earned by speaking to all %%gold%%7 Dwarven Kings%%gray%% in the {zone:dwarven_mines} with {item:ABICASE|s}.\""),
                 item("SHADY_RING", "Shady Ring", "UNCOMMON", ",\"soulbound\":\"SOLO\",\"obtainment\":\"Earned at {zone:dark_auction}s.\""),
-                item("ARGOFAY_TRINKET", "Argofay Trinket", "COMMON", ",\"origin\":\"RIFT\"")) + "]");
+                item("ARGOFAY_TRINKET", "Argofay Trinket", "COMMON", ",\"origin\":\"RIFT\"")), Arrays.stream(extra))
+                .toList()) + "]");
         Map<String, Double> bin = new HashMap<>(Map.of("BEASTMASTER_CREST_RARE", 12_100_000.0, "MASTER_SKULL_TIER_4", 9_000_000.0,
                 "MASTER_SKULL_TIER_5", 99_000_000.0, "SOULFLOW_BATTERY", 4_000_000.0, "EMPEROR_TALISMAN", 5_000_000.0,
                 // The King Talisman is soulbound: a stray price for it must not make it a buy.
@@ -205,14 +209,7 @@ final class AccAdvisor1202Cases {
             // Skull 5: 4 of Tier 4, one owned: 27M; Epic kept recombobulated = Legendary 16, +4 (BIN 99M gives +0).
             c.check(got.equals(List.of("SOULFLOW_BATTERY+3@2000000", "BEASTMASTER_CREST_RARE+4@5760000",
                     "EMPEROR_TALISMAN+5@9750000", "MASTER_SKULL_TIER_5+4@27000000")), "rows " + got);
-            c.check(p.contains("2 not for sale"), "King Talisman and Shady Ring are earned, Argofay Trinket has no source: " + p);
-            c.check(!p.contains("have no price"), "a bare 'no price' is still shown: " + p);
-            @SuppressWarnings("unchecked")
-            List<String> tip = c.onClient(mc -> (List<String>) Mod.staticCall(ADV, "tipForTest", -1));
-            String t = String.join("\n", tip);
-            c.note("not for sale: " + t);
-            c.check(t.contains("Earned by speaking to all 7 Dwarven Kings in the Dwarven Mines with Abicases."), "how it is earned: " + t);
-            c.check(t.contains("Earned at Dark Auctions."), "how the Shady Ring is earned: " + t);
+            c.check(!p.contains("not for sale"), "the not-for-sale line is still shown: " + p);
             @SuppressWarnings("unchecked")
             List<String> row = c.onClient(mc -> (List<String>) Mod.staticCall(ADV, "tipForTest", 0));
             c.check(String.join("\n", row).contains("Needs Enderman Slayer 5"), "the Battery's requirement: " + row);
@@ -292,6 +289,214 @@ final class AccAdvisor1202Cases {
             Mod.staticCall(CFG, "load");
             c.check((Boolean) Mod.get(CFG, "isOnlyMaxed") && (Boolean) Mod.get(CFG, "isRecombs")
                     && "MP_200".equals(String.valueOf(Mod.get(CFG, "getGoal"))), "the panel's choices did not survive a reload");
+        });
+    }
+
+    private static int[] screenBox(UiCase c) {
+        return c.onClient(mc -> new int[]{McCompat.screen(mc).width, McCompat.screen(mc).height});
+    }
+
+    /** The panel is wholly on screen and beside the 176 px bag, not over it. */
+    private static void besideBag(UiCase c, String at) {
+        int[] r = c.onClient(mc -> (int[]) Mod.staticCall(ADV, "panelRectForTest"));
+        c.check(r != null, "the panel never drew - the feature never acted");
+        int[] sc = screenBox(c);
+        int left = (sc[0] - 176) / 2;
+        String where = at + ": panel " + Arrays.toString(r) + " on " + Arrays.toString(sc) + ", bag from " + left;
+        c.note(where);
+        c.check(r[0] >= 0 && r[1] >= 0 && r[0] + r[2] <= sc[0] && r[1] + r[3] <= sc[1], "off screen - " + where);
+        c.check(r[0] >= left + 176 || r[0] + r[2] <= left, "over the bag - " + where);
+    }
+
+    private static void guiScale(UiCase c, int scale) {
+        c.onClient(mc -> {
+            McCompat.setScreen(mc, null);
+            mc.options.guiScale().set(scale);
+            mc.resizeGui();
+            return null;
+        });
+        c.ticks(3);
+        open(c, BAG, realBag());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> names(UiCase c) {
+        return c.onClient(mc -> (List<String>) Mod.staticCall(ADV, "rowNamesForTest"));
+    }
+
+    /** Whether a tooltip is waiting to be drawn when the container's own render pass ends. */
+    private static boolean tooltipPending(UiCase c) {
+        AtomicBoolean seen = new AtomicBoolean();
+        c.onClient(mc -> {
+            try {
+                var pending = GuiGraphicsExtractor.class.getDeclaredField("deferredTooltip");
+                pending.setAccessible(true);
+                ScreenEvents.AfterExtract probe = (s, g, mx, my, delta) -> {
+                    try {
+                        seen.compareAndSet(false, pending.get(g) != null);
+                    } catch (IllegalAccessException e) {
+                        throw new IllegalStateException(e);
+                    }
+                };
+                Mod.cls("gui.BelowTooltip").getMethod("register", Screen.class, ScreenEvents.AfterExtract.class)
+                        .invoke(null, McCompat.screen(mc), probe);
+                return null;
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        c.ticks(5);
+        return seen.get();
+    }
+
+    private static void moveToRow(UiCase c, int row) {
+        int[] at = c.onClient(mc -> (int[]) Mod.staticCall(ADV, "rowCenterForTest", row));
+        Screen s = c.onClient(mc -> McCompat.screen(mc));
+        double[] a = c.onClient(mc -> {
+            float f = ((Number) Mod.staticCall("hud.AutoScale", "appliedFactor", s)).floatValue();
+            var w = mc.getWindow();
+            return new double[]{at[0] * f * w.getScreenWidth() / (double) w.getGuiScaledWidth(),
+                    at[1] * f * w.getScreenHeight() / (double) w.getGuiScaledHeight()};
+        });
+        c.ctx().getInput().setCursorPos(a[0], a[1]);
+        c.ticks(3);
+    }
+
+    private static String earned(String id, String name, String tier, String how) {
+        return item(id, name, tier, ",\"soulbound\":\"SOLO\"" + (how == null ? "" : ",\"obtainment\":\"" + how + "\""));
+    }
+
+    /** accadvisor-1213: roomier panel that fits beside the bag, no "not for sale" line, a Soulbound list instead. */
+    static void soulbound(UiCase c) throws Exception {
+        int oldGui = c.onClient(mc -> mc.options.guiScale().get());
+        int[] oldWindow = c.onClient(mc -> new int[]{mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight()});
+        String heart = "Traded to the Ice Keeper deep in the Glacite Tunnels for twelve perfectly frozen hearts after the quest.";
+        with(c, () -> {
+            try {
+                c.ctx().getInput().resizeWindow(1920, 1080);
+                c.ticks(3);
+                realFixture(c,
+                        earned("FROZEN_HEART_CHARM", "Frozen Heart Charm", "EPIC", heart),
+                        item("GATED_RING", "Gated Ring", "RARE", ",\"soulbound\":\"SOLO\",\"obtainment\":\"Dropped by Zombies.\","
+                                + "\"requirements\":[{\"type\":\"SLAYER\",\"slayer_boss_type\":\"zombie\",\"level\":5}]"),
+                        earned("BINGO_CHARM", "Bingo Charm", "COMMON", "Bought from the Bingo shop."),
+                        earned("CAT_CHARM", "Cat Charm", "COMMON", "Given by the Cat Lady."),
+                        earned("ODD_RELIC", "Odd Relic", "LEGENDARY", null));
+                for (int scale : new int[]{2, 3, 4}) {
+                    guiScale(c, scale);
+                    FontsMainMenuSuite.shot(c, "buy-gui" + scale);
+                }
+                for (int scale : new int[]{4, 3, 2}) {
+                    guiScale(c, scale);
+                    besideBag(c, "buy list, GUI scale " + scale);
+                }
+                String p = panel(c);
+                c.check(!p.contains("not for sale"), "the not-for-sale line is still shown: " + p);
+                c.check(!p.contains("Frozen Heart") && p.contains("Soulflow Battery"), "the buy list must hold only buys: " + p);
+                c.check(!(Boolean) Mod.get(CFG, "isSoulbound"), "Soulbound must start off");
+
+                Mod.set(CFG, "setRows", 15);
+                c.ticks(3);
+                click(c, 4, 0);
+                c.check((Boolean) Mod.get(CFG, "isSoulbound"), "the Soulbound button did not switch on");
+                List<String> all = List.of("Frozen Heart Charm", "Gated Ring", "Shady Ring", "Bingo Charm", "Cat Charm",
+                        "King Talisman", "Odd Relic");
+                c.check(names(c).equals(all), "a known way first, then most power: " + names(c));
+                p = panel(c);
+                c.note(p);
+                c.check(!p.contains("Soulflow Battery"), "a buy is still listed with Soulbound on: " + p);
+                c.check(p.contains("Earned at Dark Auctions.") && p.contains("No known way"), "how each is earned: " + p);
+                @SuppressWarnings("unchecked")
+                List<String> tip = c.onClient(mc -> (List<String>) Mod.staticCall(ADV, "tipForTest", 0));
+                c.check(String.join(" ", tip).replaceAll("\u00a7.", "").contains("perfectly frozen hearts after the quest."), "the hover cuts the text: " + tip);
+                c.check(String.join(" ", (List<String>) c.onClient(mc -> Mod.staticCall(ADV, "tipForTest", 1)))
+                        .contains("Needs Zombie Slayer 5"), "the requirement is missing");
+                for (int scale : new int[]{4, 3, 2}) {
+                    guiScale(c, scale);
+                    besideBag(c, "soulbound list, GUI scale " + scale);
+                    FontsMainMenuSuite.shot(c, "soulbound-gui" + scale);
+                }
+                moveToRow(c, 0);
+                c.check(tooltipPending(c), "the hover draws no tooltip");
+                FontsMainMenuSuite.shot(c, "soulbound-hover");
+                c.ctx().getInput().pressMouse(McKeys.mouse(0));
+                c.ticks(3);
+                String clip = c.onClient(mc -> mc.keyboardHandler.getClipboard());
+                c.check("Frozen Heart Charm".equals(clip), "a name click copied '" + clip + "'");
+
+                Mod.set(CFG, "setRows", 3);
+                c.ticks(3);
+                c.check(names(c).equals(all.subList(0, 3)) && panel(c).contains("1-3 of 7"), "three rows: " + panel(c));
+                moveToRow(c, 0);
+                c.ctx().getInput().scroll(-1);
+                c.ticks(4);
+                c.check(names(c).equals(all.subList(1, 4)) && panel(c).contains("2-4 of 7"), "scrolled down: " + names(c));
+                c.ctx().getInput().scroll(1);
+                c.ticks(4);
+                c.check(names(c).equals(all.subList(0, 3)), "scrolled back: " + names(c));
+
+                Mod.set(CFG, "setMode", Mod.enumValue(CFG + "$Mode", "UPGRADE_ONLY"));
+                c.ticks(3);
+                c.check(names(c).isEmpty() && panel(c).contains("No soulbound accessories"), "Upgrade Only still filters: " + panel(c));
+                Mod.set(CFG, "setMode", Mod.enumValue(CFG + "$Mode", "BUY_NEW"));
+                c.ticks(3);
+                c.check(names(c).size() == 3, "Buy New: " + names(c));
+                click(c, 1, 0);
+                c.check((Boolean) Mod.get(CFG, "isOnlyMaxed") && names(c).size() == 3, "Only Maxed with Soulbound: " + names(c));
+                click(c, 1, 0);
+
+                Mod.staticCall(CFG, "load");
+                c.check((Boolean) Mod.get(CFG, "isSoulbound"), "Soulbound did not survive a reload");
+                Mod.set(CFG, "setMode", Mod.enumValue(CFG + "$Mode", "CHEAPEST_PER_MP"));
+                c.ticks(3);
+                click(c, 4, 0);
+                c.check(!(Boolean) Mod.get(CFG, "isSoulbound") && panel(c).contains("Soulflow Battery"), "off again: " + panel(c));
+            } finally {
+                try {
+                    Mod.set(CFG, "setSoulbound", false);
+                } catch (RuntimeException | AssertionError ignored) {
+                    // A jar without the switch: keep the case's own failure.
+                }
+                c.onClient(mc -> {
+                    McCompat.setScreen(mc, null);
+                    mc.options.guiScale().set(oldGui);
+                    mc.resizeGui();
+                    return null;
+                });
+                c.ctx().getInput().resizeWindow(oldWindow[0], oldWindow[1]);
+                c.ticks(3);
+            }
+        });
+    }
+
+    /** The panel's padding and gaps at his GUI scale: no footer hint, room round every part, clear of the bag. */
+    static void layout(UiCase c) throws Exception {
+        int oldGui = c.onClient(mc -> mc.options.guiScale().get());
+        int[] oldWindow = c.onClient(mc -> new int[]{mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight()});
+        with(c, () -> {
+            try {
+                c.ctx().getInput().resizeWindow(1920, 1080);
+                c.ticks(3);
+                realFixture(c);
+                guiScale(c, 3);
+                FontsMainMenuSuite.shot(c, "layout-gui3");
+                besideBag(c, "layout, GUI scale 3");
+                String p = panel(c);
+                c.note(p);
+                c.check(!p.contains("Drag the title"), "the footer hint is still drawn: " + p);
+                int[] s = c.onClient(mc -> (int[]) Mod.staticCall(ADV, "spacingForTest"));
+                c.check(s[0] >= 8 && s[1] >= 8 && s[2] >= 5 && s[3] >= 7 && s[4] >= 3,
+                        "cramped: {left, right, filter gap, row gap, separators} " + java.util.Arrays.toString(s));
+            } finally {
+                c.onClient(mc -> {
+                    McCompat.setScreen(mc, null);
+                    mc.options.guiScale().set(oldGui);
+                    mc.resizeGui();
+                    return null;
+                });
+                c.ctx().getInput().resizeWindow(oldWindow[0], oldWindow[1]);
+                c.ticks(3);
+            }
         });
     }
 

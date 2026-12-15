@@ -194,6 +194,56 @@ public final class SimIceFill1214Tests {
         }
     }
 
+    /**
+     * {@code 93-solve-icefill-1214-auto-entry}: Auto Ice Fill under 150 ms with the first tile of sections 2 and 3 kept plain
+     * ice, as Hypixel does. Fails when the room is not crossed (the auto waiting on a tile that never turns), a section breaks
+     * or a server tick handles two hops; the entry tiles must still be ice at the end, or the case proved nothing.
+     */
+    public static final class AutoEntry extends SimPuzzleSolveTests.Base {
+        public AutoEntry() {
+            super(new SimPuzzleSolveTests.Spec("icefill-1214-auto-entry", "Ice Fill", "setAutoIceFillEnabled",
+                    "isAutoIceFillEnabled", "IceFillSolverConfig", "SimIceFillPuzzle", SimPuzzleSolveTests.AOTV_SLOT,
+                    false, 90, SimPuzzleSolveTests.Approach.NONE, "IceFillSolverFeature.getCurrentPath"));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolveExtra() {
+                int breaks0;
+
+                @Override
+                void beforeAutoOn(ClientGameTestContext ctx) {
+                    hookEntries();
+                    entriesStayIce = true;
+                    ctx.runOnClient(mc -> {
+                        SimIceFill1118Tests.watchTicks();
+                        dev.testkit.harness.Latency.install(150);
+                    });
+                    breaks0 = sim(ctx, "breaks");
+                }
+
+                @Override
+                String verdict(ClientGameTestContext ctx, int solvedAt) {
+                    entriesStayIce = false;
+                    ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
+                    String still = ctx.computeOnClient(mc -> {
+                        StringBuilder s = new StringBuilder();
+                        for (int i = 1; i <= 2; i++) {
+                            BlockPos e = (BlockPos) ModUnderTest.staticCall(P, "entryTile", new Class<?>[]{int.class}, new Object[]{i});
+                            if (e == null || !mc.level.getBlockState(e).is(Blocks.ICE)) s.append(" ").append(i + 1);
+                        }
+                        return s.toString();
+                    });
+                    int broke = sim(ctx, "breaks") - breaks0;
+                    if (solvedAt < 0) return "the room was not crossed - the auto stopped on an entry tile that never turns";
+                    if (!still.isEmpty()) return "entry tile of section(s)" + still + " turned - the Hypixel case was not played";
+                    if (broke != 0) return "the sim broke a section " + broke + " time(s)";
+                    return SimIceFill1118Tests.bunchedVerdict();
+                }
+            };
+        }
+    }
+
     private static int sim(ClientGameTestContext ctx, String method) {
         return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(P, method, new Class<?>[]{}, new Object[]{}));
     }

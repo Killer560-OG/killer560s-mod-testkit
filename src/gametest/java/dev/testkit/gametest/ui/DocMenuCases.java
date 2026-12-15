@@ -376,6 +376,7 @@ final class DocMenuCases {
                 if (Mod.isCheat()) {
                     wantCards.add("CorrectionAlarmTab");
                     wantCards.add("StreamerModeTab"); // mod 23ef23da (2026-10-19): Home's cheat block
+                    wantCards.add("StreamSafeTab");
                 }
                 if (!cards.equals(wantCards)) {
                     return "Home's cards are " + cards + ", wanted " + wantCards;
