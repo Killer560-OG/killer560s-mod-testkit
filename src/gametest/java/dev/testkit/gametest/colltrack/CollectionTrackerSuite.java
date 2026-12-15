@@ -634,16 +634,16 @@ public class CollectionTrackerSuite implements FabricClientGameTest {
         c.waitUntil("the collection list is loaded", mc -> ModUnderTest.staticCall(CT, "catalog") != null, 100);
         c.ctx().waitTicks(30);
         c.check(lines(c).isEmpty(), "nothing gained yet, but the HUD lists: " + lines(c));
-        sack(c, "+100 Carrot (Farming Sack)");
+        spacedSack(c, "+100 Carrot (Farming Sack)");
         c.waitUntil("an unpicked Carrot gain is listed", mc -> linesIn().toString().contains("Carrot"), 100);
         c.server().command("give @a minecraft:wheat[custom_data={id:\"WHEAT\"}] 10");
         c.server().command("give @a minecraft:stick[custom_data={id:\"ASPECT_OF_THE_END\"}] 1");
         c.waitUntil("a pickup is listed", mc -> linesIn().toString().contains("Wheat"), 100);
         c.check(lines(c).size() == 3 && lines(c).get(1).startsWith("Wheat"), "newest first, only collection items: " + lines(c));
-        sack(c, "+2 Enchanted Gold (Mining Sack)");
+        spacedSack(c, "+2 Enchanted Gold (Mining Sack)");
         c.waitUntil("an enchanted form counts as its base", mc -> linesIn().toString().contains("Gold Ingot"), 100);
         c.check(amountGained(c, "GOLD_INGOT") == 320, "2 Enchanted Gold are 320 Gold Ingot: " + amountGained(c, "GOLD_INGOT"));
-        sack(c, "+3 Flawed Ruby Gemstone (Gemstones Sack)");
+        spacedSack(c, "+3 Flawed Ruby Gemstone (Gemstones Sack)");
         c.waitUntil("a gemstone counts toward Gemstone", mc -> linesIn().toString().contains("Gemstone"), 100);
         c.check(amountGained(c, "GEMSTONE_COLLECTION") == 240, "3 Flawed are 240 rough: " + amountGained(c, "GEMSTONE_COLLECTION"));
         // A rise between two profile reads is a gain too.
@@ -662,7 +662,7 @@ public class CollectionTrackerSuite implements FabricClientGameTest {
         c.check(amountGained(c, "COAL") == 4, "Coal rose by 4: " + amountGained(c, "COAL"));
         String[] more = {"Melon", "Pumpkin", "Cactus", "Leather", "Feather", "Cobblestone", "Obsidian"};
         for (String name : more) {
-            sack(c, "+1 " + name + " (Farming Sack)");
+            spacedSack(c, "+1 " + name + " (Farming Sack)");
             c.waitUntil(name + " listed first", mc -> linesIn().size() > 1 && linesIn().get(1).startsWith(name), 100);
         }
         List<String> all = lines(c);
@@ -670,6 +670,12 @@ public class CollectionTrackerSuite implements FabricClientGameTest {
         c.check(all.size() == 11, "the HUD should be a title and the 10 newest of 12: " + all);
         c.check(!all.toString().contains("Carrot"), "the oldest gain should have dropped off: " + all);
         off(c);
+    }
+
+    /** ChatObserver drops an identical line within 250 ms, and every test sack line has the same text. */
+    private static void spacedSack(Session c, String item) {
+        c.ctx().waitTicks(10);
+        sack(c, item);
     }
 
     private static long amountGained(Session c, String id) {
