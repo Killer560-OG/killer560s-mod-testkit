@@ -27,6 +27,9 @@ import java.util.List;
  *   <li>1369: Loadout Keybinds with Auto Close On Change: closes after Hypixel's equip line; off (default) stays open.</li>
  *   <li>1370: off by default, nine mode rows, the Auto Close On Change row on both tabs saves.</li>
  *   <li>1371/1372: HIS click in the menu in every tick while Open, Swap, Close / auto close click and close.</li>
+ *   <li>1374: an opened wardrobe page is searchable (armor only) and never enters the Storage Overlay's cache.</li>
+ *   <li>1375: the Storage Overlay drops a wardrobe page (and its custom name) an older version saved, from memory and
+ *       from the file, draws only Ender Chest pages and backpacks, and opening the wardrobe adds no panel.</li>
  * </ul>
  */
 final class WardrobeKeyCases {
@@ -53,6 +56,7 @@ final class WardrobeKeyCases {
         MenuSuite.test(s, "1372-menu-wardrobe-same-autoclose", c -> sameTick(c, false));
         MenuSuite.test(s, "1373-menu-wardrobe-armorsets", WardrobeKeyCases::armorSets);
         MenuSuite.test(s, "1374-menu-wardrobe-armor-cache", WardrobeKeyCases::armorCache);
+        MenuSuite.test(s, "1375-menu-storageoverlay-no-wardrobe", WardrobeKeyCases::overlayNoWardrobe);
     }
 
     // ---- fixtures ------------------------------------------------------------------------------------------------
@@ -295,40 +299,114 @@ final class WardrobeKeyCases {
         return "{\"item\":\"minecraft:" + item + "\",\"name\":\"" + name + "\"}";
     }
 
-    /** The captured layout: armor in rows 0-35 (a set per column), panes for empty/locked sets, dyes in 36-44. */
-    static void armorCache(Session c) throws Exception {
-        MenuKit.reset(c);
-        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
-            cfg.set("storagesearch.StorageSearchConfig", "Enabled", true);
-            MenuKit.show(c, MenuKit.obj("{\"title\":\"(1/3) Armor Sets\",\"rows\":6,\"fill\":true,\"slots\":{"
+    private static final String OCACHE = "storageoverlay.StorageOverlayCache";
+    private static final String OCFG = "storageoverlay.StorageOverlayConfig";
+
+    /** Armor in rows 0-35 (a set per column), panes for empty/locked sets, dyes in 36-44. */
+    private static JsonObject armorPage() {
+        return MenuKit.obj("{\"title\":\"(1/3) Armor Sets\",\"rows\":6,\"fill\":true,\"slots\":{"
                     + "\"0\":" + piece("leather_helmet", "Zorpal Helm") + ","
                     + "\"9\":" + piece("leather_chestplate", "Zorpal Plate") + ","
                     + "\"18\":" + piece("leather_leggings", "Zorpal Legs") + ","
                     + "\"27\":" + piece("leather_boots", "Zorpal Boots") + ","
                     + "\"2\":" + piece("yellow_stained_glass_pane", "Slot 3 Helmet") + ","
                     + "\"36\":" + dye("lime_dye", "§7Slot 1: §aEquipped", "§eClick to unequip!") + ","
-                    + "\"37\":" + dye("gray_dye", "§7Slot 2: §aReady", "§eClick to equip!") + "}}"));
+                    + "\"37\":" + dye("gray_dye", "§7Slot 2: §aReady", "§eClick to equip!") + "}}");
+    }
+
+    /** The overlay's keys for this account and profile that are not an Ender Chest page or a backpack. */
+    private static String overlayOthers(Session c) {
+        return c.onClient(mc -> {
+            List<String> out = new java.util.ArrayList<>();
+            for (Object k : (List<?>) Mod.call(Mod.staticCall(OCACHE, "getInstance"), "knownKeysFor",
+                    Mod.staticCall(Mod.storagePages(), "accountProfilePrefix"))) {
+                String local = k.toString().substring(k.toString().lastIndexOf('|') + 1);
+                if (!local.startsWith("enderchest_") && !local.startsWith("backpack_")) out.add(local);
+            }
+            return out.toString();
+        });
+    }
+
+    static void armorCache(Session c) throws Exception {
+        MenuKit.reset(c);
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set("storagesearch.StorageSearchConfig", "Enabled", true);
+            MenuKit.show(c, armorPage());
             MenuKit.awaitScreen(c, "(1/3) Armor Sets", 100);
             c.ctx().waitTicks(10);
             MenuKit.reset(c); // the close is what records the search's page
-            String cached = c.onClient(mc -> {
-                Object key = Mod.staticCall("storageoverlay.StoragePages", "storageKey", "wardrobe_1");
-                List<?> page = (List<?>) Mod.call(Mod.staticCall("storageoverlay.StorageOverlayCache", "getInstance"),
-                        "get", key);
-                if (page == null) return "nothing";
-                StringBuilder b = new StringBuilder().append(page.size());
-                for (int i = 0; i < page.size(); i++) {
-                    net.minecraft.world.item.ItemStack st = (net.minecraft.world.item.ItemStack) page.get(i);
-                    if (!st.isEmpty()) b.append(' ').append(i).append('=').append(st.getHoverName().getString());
-                }
-                return b.toString();
-            });
-            c.check(cached.equals("36 0=Zorpal Helm 9=Zorpal Plate 18=Zorpal Legs 27=Zorpal Boots"),
-                    "the overlay's wardrobe page: " + cached);
+            c.check(overlayOthers(c).equals("[]"), "the Storage Overlay cached the wardrobe: " + overlayOthers(c));
             c.check(hits(c, "zorpal") == 4, "Storage Search armor hits: " + hits(c, "zorpal"));
             c.check(hits(c, "slot") == 0 && hits(c, "ready") == 0,
                     "Storage Search lists dyes or panes: " + hits(c, "slot") + " / " + hits(c, "ready"));
-            c.note("overlay cache: " + cached);
+            c.note("4 armor hits in Storage Search; nothing but storage pages in the overlay's cache");
+        } finally {
+            MenuKit.reset(c);
+        }
+    }
+
+    /** The panels the overlay laid out last frame, by local key. */
+    private static String panels() {
+        List<String> out = new java.util.ArrayList<>();
+        for (Object k : ((java.util.Map<?, ?>) Mod.field("storageoverlay.StorageOverlayFeature", "lastPanelBounds")).keySet()) {
+            out.add(k.toString().substring(k.toString().lastIndexOf('|') + 1));
+        }
+        return out.toString();
+    }
+
+    private static boolean fileHas(String key) {
+        java.nio.file.Path file = (java.nio.file.Path) Mod.field(OCACHE, "CACHE_PATH");
+        try {
+            return java.nio.file.Files.exists(file) && java.nio.file.Files.readString(file).contains(key);
+        } catch (java.io.IOException e) {
+            return false; // mid-write: asked again next tick
+        }
+    }
+
+    static void overlayNoWardrobe(Session c) throws Exception {
+        MenuKit.reset(c);
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            // What an older version left behind: a wardrobe page in the cache file and a custom name for it.
+            String ward = c.onClient(mc -> {
+                String key = (String) Mod.staticCall(Mod.storagePages(), "storageKey", "wardrobe_1");
+                Mod.call(Mod.staticCall(OCACHE, "getInstance"), "put", key,
+                        List.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEATHER_HELMET)));
+                Mod.call(Mod.cfg(OCFG), "setCustomName", key, "Old Wardrobe");
+                Mod.call(Mod.cfg(OCFG), "save");
+                return key;
+            });
+            c.waitUntil("the old wardrobe page to reach the cache file", mc -> fileHas(ward), 100);
+            c.onClient(mc -> {
+                Mod.staticCall(OCACHE, "load");
+                Mod.staticCall(OCFG, "load");
+                return null;
+            });
+            c.check(overlayOthers(c).equals("[]"), "a saved wardrobe page was loaded: " + overlayOthers(c));
+            c.check(c.onClient(mc -> Mod.call(Mod.cfg(OCFG), "getCustomName", ward)) == null,
+                    "the wardrobe page's custom name was loaded");
+            c.waitUntil("the wardrobe page to leave the cache file", mc -> !fileHas(ward), 100);
+            c.onClient(mc -> Mod.call(Mod.cfg(OCFG), "save")); // the name leaves the settings file too
+            cfg.set(OCFG, "Enabled", true);
+
+            MenuKit.show(c, MenuKit.menu("menus.ender-chest-1"));
+            MenuKit.awaitScreen(c, "Ender Chest (1/9)", 100);
+            c.waitUntil("the overlay to draw Ender Chest 1", mc -> panels().contains("enderchest_1"), 100);
+            String before = c.onClient(mc -> panels());
+            c.check(!before.contains("wardrobe"), "the overlay drew a wardrobe panel: " + before);
+
+            MenuKit.reset(c);
+            MenuKit.show(c, armorPage());
+            MenuKit.awaitScreen(c, "(1/3) Armor Sets", 100);
+            c.ctx().waitTicks(10);
+            MenuKit.reset(c);
+            c.check(overlayOthers(c).equals("[]"), "opening the wardrobe added a page: " + overlayOthers(c));
+            MenuKit.show(c, MenuKit.menu("menus.ender-chest-1"));
+            MenuKit.awaitScreen(c, "Ender Chest (1/9)", 100);
+            c.ctx().waitTicks(10);
+            String after = c.onClient(mc -> panels());
+            c.check(after.contains("enderchest_1") && after.equals(before),
+                    "panels changed after the wardrobe was opened: " + before + " -> " + after);
+            c.note("old wardrobe page dropped from memory and file; panels " + after + " before and after opening the wardrobe");
         } finally {
             MenuKit.reset(c);
         }
