@@ -59,6 +59,7 @@ final class Solver1018Cases {
         MenuSuite.test(s, "1018-clicksound-volume", Solver1018Cases::clickVolume);
         MenuSuite.test(s, "1018-clicksound-slot-click", Solver1018Cases::slotClick);
         MenuSuite.test(s, "1018-clicksound-import", Solver1018Cases::clickImport);
+        MenuSuite.test(s, "1206-clicksound-switch", Solver1018Cases::clickSwitch);
         MenuSuite.test(s, "1018-customitems-color", Solver1018Cases::customItems);
     }
 
@@ -591,7 +592,8 @@ final class Solver1018Cases {
     static void clickVolume(Session c) throws Exception {
         Path cfgFile = (Path) Mod.field(CLICK_CFG, "CONFIG_PATH");
         byte[] saved = Files.exists(cfgFile) ? Files.readAllBytes(cfgFile) : null;
-        try (AutoCloseable a = Mod.with(CLICK_CFG, "Choice", "default");
+        try (AutoCloseable en = Mod.with(CLICK_CFG, "Enabled", true);
+             AutoCloseable a = Mod.with(CLICK_CFG, "Choice", "default");
              AutoCloseable b = Mod.with(CLICK_CFG, "Volume", 1.0f)) {
             // The layering arithmetic.
             c.check(((float[]) Mod.staticCall(CLICKS, "extraLayers", 1.0f)).length == 0, "100% has extra layers");
@@ -653,8 +655,69 @@ final class Solver1018Cases {
         }
     }
 
+    /** The Click Sounds switch: off leaves the vanilla click alone whatever is chosen; an old file is on only when it changed the click. */
+    static void clickSwitch(Session c) throws Exception {
+        Path cfgFile = (Path) Mod.field(CLICK_CFG, "CONFIG_PATH");
+        byte[] saved = Files.exists(cfgFile) ? Files.readAllBytes(cfgFile) : null;
+        try (AutoCloseable en = Mod.with(CLICK_CFG, "Enabled", true);
+             AutoCloseable a = Mod.with(CLICK_CFG, "Choice", "pop");
+             AutoCloseable b = Mod.with(CLICK_CFG, "Volume", 3.0f)) {
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, new Screen(Component.literal("vanilla stand-in")) { });
+                return null;
+            });
+            c.ctx().waitTicks(2);
+            int replacedBefore = (Integer) Mod.staticCall(CLICKS, "clicksReplaced");
+            int layersBefore = layers();
+            String on = click(c);
+            c.check("killer560smod:click_pop".equals(on), "switched on, the click played " + on + ", not the Pop preset");
+            c.check((Integer) Mod.staticCall(CLICKS, "clicksReplaced") == replacedBefore + 1 && layers() == layersBefore + 2,
+                    "switched on, the click was not swapped and layered");
+            Mod.set(CLICK_CFG, "setEnabled", false);
+            replacedBefore = (Integer) Mod.staticCall(CLICKS, "clicksReplaced");
+            layersBefore = layers();
+            String off = click(c);
+            c.check("minecraft:ui.button.click".equals(off), "switched off, the click played " + off);
+            c.check((Integer) Mod.staticCall(CLICKS, "clicksReplaced") == replacedBefore && layers() == layersBefore,
+                    "switched off, the click was still swapped or layered");
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                return null;
+            });
+            // The tab: the switch is the first row, and the other rows show only while it is on.
+            List<String> offTexts = tabTexts(c, "gui.tab.ClickSoundsTab", null, null);
+            c.check(anyContains(offTexts, "Click Sounds") && !anyContains(offTexts, "Click Volume"),
+                    "switched off, the tab shows: " + offTexts);
+            Mod.set(CLICK_CFG, "setEnabled", true);
+            c.check(anyContains(tabTexts(c, "gui.tab.ClickSoundsTab", null, null), "Click Volume"), "switched on, no Click Volume slider");
+            // Files from before the switch.
+            Files.createDirectories(cfgFile.getParent());
+            Files.writeString(cfgFile, "{\"choice\":\"pop\",\"volume\":1.0}");
+            Mod.staticCall(CLICK_CFG, "load");
+            c.check((Boolean) Mod.get(CLICK_CFG, "isEnabled"), "an old file with a preset loaded switched off");
+            Files.writeString(cfgFile, "{\"choice\":\"default\",\"volume\":2.0}");
+            Mod.staticCall(CLICK_CFG, "load");
+            c.check((Boolean) Mod.get(CLICK_CFG, "isEnabled"), "an old file with a louder Default loaded switched off");
+            Files.writeString(cfgFile, "{\"choice\":\"default\",\"volume\":1.0}");
+            Mod.staticCall(CLICK_CFG, "load");
+            c.check(!(Boolean) Mod.get(CLICK_CFG, "isEnabled"), "an old file that changed nothing loaded switched on");
+            Files.writeString(cfgFile, "{\"enabled\":false,\"choice\":\"pop\",\"volume\":2.0}");
+            Mod.staticCall(CLICK_CFG, "load");
+            c.check(!(Boolean) Mod.get(CLICK_CFG, "isEnabled") && "pop".equals(Mod.get(CLICK_CFG, "getChoice")),
+                    "a switched off file did not keep its sound");
+        } finally {
+            if (saved == null) {
+                Files.deleteIfExists(cfgFile);
+            } else {
+                Files.write(cfgFile, saved);
+            }
+            Mod.staticCall(CLICK_CFG, "load");
+        }
+    }
+
     static void slotClick(Session c) throws Exception {
-        try (AutoCloseable a = Mod.with(CLICK_CFG, "Choice", "pop");
+        try (AutoCloseable en = Mod.with(CLICK_CFG, "Enabled", true);
+             AutoCloseable a = Mod.with(CLICK_CFG, "Choice", "pop");
              AutoCloseable b = Mod.with(CLICK_CFG, "Volume", 1.0f)) {
             MenuKit.reset(c);
             Map<Integer, JsonObject> slots = new LinkedHashMap<>();
@@ -714,7 +777,8 @@ final class Solver1018Cases {
         String savedMp4 = null;
         String savedWav = null;
         String savedMp3 = null;
-        try (AutoCloseable a = Mod.with(CLICK_CFG, "Choice", "default")) {
+        try (AutoCloseable en = Mod.with(CLICK_CFG, "Enabled", true);
+             AutoCloseable a = Mod.with(CLICK_CFG, "Choice", "default")) {
             Files.write(wav, wavBytes(22050, 0.3));
             Files.writeString(bad, "this is not a wav file");
             boolean refused = false;
