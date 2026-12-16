@@ -874,8 +874,8 @@ final class HxDungeonCases {
         normal.add("s", new JsonObject());
         try {
             Object st = Mod.cls("partyfinder.PartyFinderStatsApi$PlayerStats").getDeclaredConstructor(double.class,
-                    int.class, double.class, JsonObject.class, JsonObject.class, long.class)
-                    .newInstance(40.0, 1000, 8.0, normal, new JsonObject(), System.currentTimeMillis());
+                    int.class, double.class, JsonObject.class, JsonObject.class, JsonObject.class, long.class)
+                    .newInstance(40.0, 1000, 8.0, normal, new JsonObject(), null, System.currentTimeMillis());
             pfCache().put(name.toLowerCase(java.util.Locale.ROOT), st);
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);
