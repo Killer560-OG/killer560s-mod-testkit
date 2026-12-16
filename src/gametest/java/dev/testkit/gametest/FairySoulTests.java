@@ -78,7 +78,7 @@ public class FairySoulTests implements FabricClientGameTest {
                     "1017-fairy-escape-pearl", "1017-fairy-escape-none", "1018-fairy-travel-walkonly",
                     "1018-fairy-travel-pearls", "1101-fairy-ledgesoul", "1101-fairy-freecam-off", "1101-fairy-warp",
                     "1101-fairy-plan-floors", "1101-fairy-door", "1122-fairy-guide", "1122-fairy-allfound",
-                    "1214-fairy-buried", "1214-fairy-graphswap")) {
+                    "1214-fairy-buried", "1214-fairy-graphswap", "1216-fairy-highspeed-approach")) {
                 if (!Scenario.skip(n)) {
                     Scenario.skipped(n, "Auto Fairy Souls is cheat build only (746 checks the legit jar does not walk)");
                 }
@@ -96,7 +96,7 @@ public class FairySoulTests implements FabricClientGameTest {
                 FairySoulTests::travelModes, FairySoulTests::escapes, FairySoulTests::ledgeSoul,
                 FairySoulTests::freecamOff, FairySoulTests::warpBack, FairySoulTests::planFloors,
                 FairySoulTests::doorway, FairySoulTests::guide, FairySoulTests::guideAllFound,
-                FairySoulTests::buried, FairySoulTests::graphSwap)) {
+                FairySoulTests::buried, FairySoulTests::graphSwap, FairySoulTests::highSpeedApproach)) {
             try {
                 c.accept(ctx);
             } catch (AssertionError e) {
@@ -1203,6 +1203,52 @@ public class FairySoulTests implements FabricClientGameTest {
                             approaches, end[0], end[1], end[2]));
                     check(r.soulsUsed >= 1, "the soul on the ledge was never clicked: " + r.summary());
                     check(approaches >= 1, "no walk to the soul itself was planned (" + approaches + ")");
+                });
+    }
+
+    /**
+     * 1216-fairy-highspeed-approach (autowalker-highspeed-stand-1216): 1101-fairy-ledgesoul's arena at Hypixel speed 600
+     * (movement_speed 0.6). One walking key from a stand moves ~0.59 blocks there, past the 0.22 the walk to the soul
+     * allows, so "no key" scored best and he stood until the approach gave up. The server must get the click on the
+     * stand from a planned approach, and the approach must have moved him (a crouched step), not timed out.
+     */
+    private static void highSpeedApproach(ClientGameTestContext ctx) {
+        Scenario.run(ctx, "1216-fairy-highspeed-approach",
+                (server, scenario) -> TestMap.on(server)
+                        .floor(-830, 150, 2190, -800, 2215)
+                        .fill(-830, 151, 2190, -800, 156, 2215, "air")
+                        .fill(-822, 151, 2197, -820, 151, 2199, "minecraft:mossy_cobblestone")
+                        .survival().surface(151).spawn(-805.5, 2204.5, 90f).build(),
+                (server, scenario) -> {
+                    List<Node> g = List.of(
+                            new Node(0, -806, 151, 2204, false, 1),
+                            new Node(1, -812, 151, 2202, false, 0, 2),
+                            new Node(2, -818, 151, 2200, true, 1));
+                    standAt.put(2, new double[]{-820.5, 150.6, 2198.5});
+                    server.command("attribute @p minecraft:movement_speed base set 0.6");
+                    ctx.waitFor(mc -> Math.abs(mc.player.getAttributeValue(
+                            net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) - 0.6) < 0.01, 100);
+                    int before = walkerInt(ctx, "approachesPlanned");
+                    int doneBefore = walkerInt(ctx, "approachesDone");
+                    int crouchBefore = walkerInt(ctx, "crouchTicks");
+                    Result r;
+                    try {
+                        r = runSouls(ctx, scenario, g, 800, null);
+                    } finally {
+                        resetKnobs();
+                        server.command("attribute @p minecraft:movement_speed base set 0.1");
+                    }
+                    int approaches = walkerInt(ctx, "approachesPlanned") - before;
+                    int done = walkerInt(ctx, "approachesDone") - doneBefore;
+                    int crouched = walkerInt(ctx, "crouchTicks") - crouchBefore;
+                    double[] end = scenario.playerPosition();
+                    scenario.log(r.summary() + String.format(Locale.US, ", approaches planned %d, done %d, crouch ticks %d,"
+                            + " ended at %.2f %.2f %.2f", approaches, done, crouched, end[0], end[1], end[2]));
+                    check(approaches >= 1, "no walk to the soul itself was planned (" + approaches + ")");
+                    check(r.soulsUsed >= 1, "at speed 600 the soul on the ledge was never clicked (the approach stood"
+                            + " still): " + r.summary());
+                    check(r.ticks < 400, "the soul took " + r.ticks + " ticks at speed 600 (want under 400: a standing"
+                            + " approach gives up after 2.5 s a try)");
                 });
     }
 
