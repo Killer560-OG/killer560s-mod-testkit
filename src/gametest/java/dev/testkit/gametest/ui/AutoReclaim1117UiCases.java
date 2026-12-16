@@ -152,6 +152,14 @@ public final class AutoReclaim1117UiCases {
                 why.add(String.valueOf((Object) c.onClient(mc -> (Object) Mod.staticCall("autoreclaim.ReclaimRules", "reason", st))));
             }
             c.note("changed px per slot " + java.util.Arrays.toString(n) + " (of " + 256 * gs * gs + "); rule answers " + why);
+            if (Mod.has("util.SlotHighlights")) {
+                List<String> top = new ArrayList<>();
+                for (int i = 9; i < 13; i++) {
+                    int idx = i;
+                    top.add(String.valueOf((Object) c.onClient(mc -> (Object) Mod.staticCall("util.SlotHighlights", "topForTest", idx))));
+                }
+                c.note("highest highlight layer per slot " + top);
+            }
             c.check("Recombobulator".equals(why.get(0)) && why.get(1).equals("null") && "Divine Gift".equals(why.get(2))
                     && why.get(3).equals("null"), "rule answers " + why);
             c.check(n[0] >= 100 * gs * gs, "the recombobulated Very Special accessory is not filled: " + n[0] + " px");
