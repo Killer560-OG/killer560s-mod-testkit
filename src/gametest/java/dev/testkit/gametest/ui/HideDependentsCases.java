@@ -371,6 +371,7 @@ final class HideDependentsCases {
         "CosmeticsTab|Thickness",
         // Only a word in common with the switch.
         "Ap3Tab|Default Node Size", "Ap3Tab|Node Messages", "AutoCroesusTab|Reroll Below",
+        "ChocolateFactoryTab|Slot Highlight Style", // follows Highlight Best Upgrade / Highlight Strays, not Hitman Slot Costs
         "AutoExperimentsTab|First Click Delay", "AutoI4Tab|Aim Shake", "AutoRoutesTab|Kill Mimic",
         "AutoRoutesTab|Breaker Block Display", "AutoRoutesTab|Breaker Block Style", "AutoRoutesTab|Breaker Style",
         "AutoTerminalTab|Click Order", "AutoTerminalTab|Max Delay", "AutoTerminalTab|Min Delay",

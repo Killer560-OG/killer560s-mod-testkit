@@ -89,6 +89,8 @@ final class ThemeMatchCases {
                 "gui.tab.MiningRaffleTab", 1, "gui.tab.MobEspTab", 1, "gui.tab.P3NavTab", 2, "gui.tab.PathfindingTab", 2,
                 "gui.tab.PosmsgTab", 1, "gui.tab.RealTimeTab", 1, "gui.tab.RibbonTrailTab", 1, "gui.tab.ScoreCalculatorTab", 2,
                 "gui.tab.SecretWaypointsTab", 1, "gui.tab.SimonSaysTab", 1, "gui.tab.SlotBindsTab", 1, "gui.tab.SpotifyF5Rows", 1,
+                // RNG Meter Highlight Color: the default, its reset value and the compare that maps an unchanged default onto the theme.
+                "rngmeter.RngMeterConfig", 2, "rngmeter.RngMeterOverlay", 1, "gui.tab.RngMeterTab", 1,
                 "gui.tab.ThornTab", 2, "gui.tab.TreasureChestHighlightTab", 1, "gui.tab.WaypointRoutesTab", 1,
                 "mining.deployables.MiningDeployables", 2, "gui.tab.MiningDeployablesTab", 1,
                 "foraging.BeeheemothHighlight", 2, "gui.tab.BeeheemothHighlightTab", 1, "foraging.TreeRegen", 2, "gui.tab.TreeRegenTab", 1,
