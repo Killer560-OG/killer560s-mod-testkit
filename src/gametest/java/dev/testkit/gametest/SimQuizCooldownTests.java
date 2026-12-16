@@ -64,6 +64,8 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
      *  his eye, which Auto Quiz counted as in reach while its click's turn refuses past 4.48: it never pressed and never moved.
      *  The right answer is put on that pillar; Auto Quiz must step into reach and the sim must take the press. */
     private static final String DOORWAY = "1215-sim-quiz-doorway-middle";
+    /** The doorway spot with no warp item: the trip into reach fails, is tried once more, then he is told once. */
+    private static final String TRIP_FAILS = "1216-sim-quiz-trip-fails";
     private static final String SIM_QUIZ = "com.killer560.hub.roomsim.puzzles.SimQuizPuzzle";
     private static final String QUIZ_STATE = "com.killer560.hub.puzzlesolvers.QuizState";
     private static final String SOLVER = "com.killer560.hub.puzzlesolvers.QuizSolverFeature";
@@ -114,7 +116,8 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         boolean iceHandoff = !Scenario.skip(ICE_HANDOFF);
         boolean unknown = !Scenario.skip(UNKNOWN);
         boolean doorway = !Scenario.skip(DOORWAY);
-        if (!timing && !plan && !fast && !icePilot && !iceHandoff && !unknown && !doorway) {
+        boolean tripFails = !Scenario.skip(TRIP_FAILS);
+        if (!timing && !plan && !fast && !icePilot && !iceHandoff && !unknown && !doorway && !tripFails) {
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -132,12 +135,23 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             List<String> f6 = new ArrayList<>();
             run(ctx, DOORWAY, f6, () -> {
                 try {
-                    doorwayMiddle(ctx, f6);
+                    doorwayMiddle(ctx, f6, DOORWAY, true);
                 } finally {
                     ctx.runOnClient(mc -> pinSlot(-1));
                 }
             });
             failures.addAll(f6);
+        }
+        if (tripFails) {
+            List<String> f7 = new ArrayList<>();
+            run(ctx, TRIP_FAILS, f7, () -> {
+                try {
+                    doorwayMiddle(ctx, f7, TRIP_FAILS, false);
+                } finally {
+                    ctx.runOnClient(mc -> pinSlot(-1));
+                }
+            });
+            failures.addAll(f7);
         }
         if (plan) {
             List<String> f2 = new ArrayList<>();
@@ -314,13 +328,13 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         }
     }
 
-    private static void doorwayMiddle(ClientGameTestContext ctx, List<String> failures) {
+    private static void doorwayMiddle(ClientGameTestContext ctx, List<String> failures, String name, boolean aotv) {
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {
-            Scenario.skipped(DOORWAY, "Auto Quiz is cheat-only: nothing answers on a legit jar");
+            Scenario.skipped(name, "Auto Quiz is cheat-only: nothing answers on a legit jar");
             return;
         }
         if (!SimPuzzleSolveTests.seedRooms(ctx)) {
-            Scenario.skipped(DOORWAY, "needs real room captures and room database");
+            Scenario.skipped(name, "needs real room captures and room database");
             return;
         }
         ctx.runOnClient(mc -> {
@@ -339,6 +353,19 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         }
         ctx.waitTicks(40);
         SimAutoSecretTests.giveAotv(ctx);   // the step into reach is an Interactive Map trip
+        if (!aotv) {
+            ctx.runOnClient(mc -> {
+                var server = mc.getSingleplayerServer();
+                var uuid = mc.player.getUUID();
+                server.execute(() -> {
+                    var sp = server.getPlayerList().getPlayer(uuid);
+                    if (sp != null) {
+                        sp.getInventory().clearContent();
+                    }
+                });
+            });
+            ctx.waitFor(mc -> mc.player.getInventory().getItem(0).isEmpty(), 200);
+        }
         int[] area = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall(SIM_QUIZ, "oruoArea"));
         if (area == null) {
             failures.add("the sim's Quiz armed no walk-in area");
@@ -380,7 +407,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             pinSlot(best);
             return best;
         });
-        println(DOORWAY, "from the doorway spot:" + seen[0]);
+        println(name, "from the doorway spot:" + seen[0]);
         if (slot < 0) {
             failures.add("no pillar's button is in the 4.48-4.50 band from the doorway spot:" + seen[0]);
             return;
@@ -399,7 +426,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             }
             return boxDist(mc.player.getEyePosition(), b);
         });
-        println(DOORWAY, String.format(Locale.US, "answer on pillar %d, its button %.3f from his eye at the doorway spot", slot, dist));
+        println(name, String.format(Locale.US, "answer on pillar %d, its button %.3f from his eye at the doorway spot", slot, dist));
         if (dist < 0) {
             failures.add("the answer never became known while he stood at the doorway spot");
             return;
@@ -407,6 +434,10 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         if (dist <= 4.48 || dist > 4.5001) {
             failures.add(String.format(Locale.US, "the doorway spot is %.3f from the answer's button, not in the 4.48-4.50"
                     + " band this case is about", dist));
+            return;
+        }
+        if (!aotv) {
+            tripFails(ctx, failures, mark);
             return;
         }
         long press = -1;
@@ -426,12 +457,46 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
                 moved |= l.contains("is out of reach - moving onto");
             }
         }
-        println(DOORWAY, "moved into reach " + moved + ", Auto Quiz press at server tick " + press + ", sim took the answer at " + answered);
+        println(name, "moved into reach " + moved + ", Auto Quiz press at server tick " + press + ", sim took the answer at " + answered);
         if (!moved) {
             failures.add("Auto Quiz did not move into reach of the middle answer's button");
         }
         if (press < 0 || answered < 0) {
             failures.add("no Auto Quiz press (" + press + ") or no answer taken by the sim (" + answered + ") within 600 ticks of the doorway spot");
+        }
+    }
+
+    /** {@value #TRIP_FAILS}: no warp item, so every Interactive Map trip ends where it began. */
+    private static void tripFails(ClientGameTestContext ctx, List<String> failures, long mark) {
+        long trips = 0;
+        long said = 0;
+        long press = -1;
+        for (int t = 0; t < 300; t++) {
+            ctx.waitTicks(1);
+            List<String> log = LogTap.since(mark);
+            trips = log.stream().filter(l -> l.contains("is out of reach - moving onto")).count();
+            said = log.stream().filter(l -> l.contains("[CHAT]") && l.contains("Auto Quiz can't reach the answer")).count();
+            for (String l : log) {
+                Matcher m = QL_PRESS.matcher(l);
+                if (press < 0 && m.find() && "Auto Quiz".equals(m.group(1))) {
+                    press = Long.parseLong(m.group(3));
+                }
+            }
+        }
+        boolean noItem = LogTap.since(mark).stream().anyMatch(l -> l.contains("Could not find"));
+        println(TRIP_FAILS, "trips " + trips + ", out-of-reach chat lines " + said + ", warp item missing said " + noItem
+                + ", press " + press);
+        if (!noItem) {
+            failures.add("the Interactive Map never said it had no warp item: the trip did not fail as this case needs");
+        }
+        if (trips != 2) {
+            failures.add("Auto Quiz made " + trips + " trip(s) into reach, not 2 (one retry after the failed trip)");
+        }
+        if (said != 1) {
+            failures.add("'Auto Quiz can't reach the answer' said " + said + " time(s), not once");
+        }
+        if (press >= 0) {
+            failures.add("Auto Quiz pressed from out of reach at server tick " + press);
         }
     }
 
