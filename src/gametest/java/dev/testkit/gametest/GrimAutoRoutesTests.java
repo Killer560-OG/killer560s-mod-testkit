@@ -394,8 +394,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE,
                     dev.testkit.gametest.SameTick.Act.USE_CLICK, dev.testkit.gametest.SameTick.Act.ATTACK,
                     dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.TP}) {
-                // USE_CLICK under its own name: OPEN, red with 7 RotationPlace on origin too (heldclick-1202), and a filter part
-                // matches by substring, so "-digspeed" or "-same-use" would pull it into a lane.
+                // USE_CLICK under its own name: a filter part matches by substring, and its fall has its own limit (his
+                // block clicks take the look of three dig ticks, see breakerFall).
                 s.test(a == dev.testkit.gametest.SameTick.Act.USE_CLICK ? "62-argrim-1201-heldclick-fall-useclick"
                         : "62-argrim-1201-digspeed-same-" + a.name().toLowerCase(Locale.ROOT), c -> caseBreakerFallLag(c, 50, 0, a, true));
             }
@@ -4732,6 +4732,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         int colTop = F + (instant ? 6 : 2);
         String timing = null;
         int early0 = instant ? ((Number) ctx.computeOnClient(mc -> sentBeforeTravel())).intValue() : 0;
+        boolean useClick = act == dev.testkit.gametest.SameTick.Act.USE_CLICK;
+        int useTurns0 = useClick ? ((Number) ctx.computeOnClient(mc -> handUseTurns())).intValue() : 0;
         ctx.runOnClient(mc -> ModUnderTest.setIfPresent(ModUnderTest.config(DX_CONFIG), "setBreakerAuraMultiBreak", true));
         Map<int[], String> put = new LinkedHashMap<>();
         JsonArray blocks = new JsonArray();
@@ -4907,9 +4909,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // Judged at the end, so a flag or a correction is never hidden behind it.
             if (fallStart < 0 || landTick < 0) {
                 timing = "no fall or no landing in the samples (start " + fallStart + ", land tick " + landTick + ")";
-            } else if (landTick - fallStart > (act == A ? 24 : 19) || (act != A && stops > 0)) {
+            } else if (landTick - fallStart > (act == A ? 24 : useClick ? 26 : 19) || (act != A && stops > 0)) {
                 // His separate left clicks on an entity every third tick each take that tick's dig (an attack and a START in
                 // one tick are GrimAC MultiActionsF), so two digs in three ticks fall behind him and he stands once: 24.
+                // His right click every tick strikes the wall in front of him down to F+9, and a tick has one look: the
+                // body turns to his block for each (HandDigAim, RotationPlace otherwise), so the column's first dig, in
+                // reach three ticks above its top, waits until his clicks go into the air. He touches the top for one
+                // tick and falls the 7 blocks from rest: 12 + 14 = 26, never a full tick standing (stops).
                 timing = "the fall stopped " + stops + " tick(s) on column blocks still in his world and took "
                         + (landTick - fallStart) + " ticks for 13 blocks (free fall 18-19)";
             }
@@ -4978,9 +4984,24 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(corrections == 0 && (teleports == 0 || act == dev.testkit.gametest.SameTick.Act.TP), corrections + " correction(s), " + teleports + " teleport(s) during the fall");
         noteFlags(c, s);
         check(timing == null, timing);
+        if (useClick) {
+            int turned = ((Number) ctx.computeOnClient(mc -> handUseTurns())).intValue() - useTurns0;
+            c.note("his right clicks on a block turned the body " + turned + " time(s) in the fall");
+            check(turned >= 3, "his right click struck a block in only " + turned + " tick(s) of the fall: the 26-tick limit"
+                    + " is for clicks that take the look from the column's digs");
+        }
         if (instant) {
             int early = ((Number) ctx.computeOnClient(mc -> sentBeforeTravel())).intValue() - early0;
             check(early >= colTop - F + 2, "only " + early + " send(s) went ahead of a tick's travel");
+        }
+    }
+
+    /** {@code HandDigAim.useTurns}: his right clicks on a block the body was turned for. */
+    private static int handUseTurns() {
+        try {
+            return (Integer) Class.forName("com.killer560.hub.util.HandDigAim").getMethod("useTurns").invoke(null);
+        } catch (ReflectiveOperationException none) {
+            return 0;
         }
     }
 
