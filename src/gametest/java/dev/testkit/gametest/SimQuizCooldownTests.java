@@ -338,6 +338,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             ctx.waitTicks(1);
         }
         ctx.waitTicks(40);
+        SimAutoSecretTests.giveAotv(ctx);   // the step into reach is an Interactive Map trip
         int[] area = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall(SIM_QUIZ, "oruoArea"));
         if (area == null) {
             failures.add("the sim's Quiz armed no walk-in area");
