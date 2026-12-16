@@ -269,6 +269,10 @@ final class SimSsTarget1215 {
                 boolean stopped = shown && until(ctx, "the second press stopping the device",
                         mc -> "IDLE".equals(call(DEVICES, "ssState")), 60);
                 expect(f, "run " + run + ": the two-press burst left the device stopped after its first show", stopped, true);
+                // The burst ends on the tick after its last press; raising the count before that adds a third press to it.
+                boolean burstOver = until(ctx, "the two-press burst over",
+                        mc -> !(Boolean) dev.testkit.gametest.mod.Mod.field(SS, "autoStartRunning"), 40);
+                expect(f, "run " + run + ": the two-press burst ended", burstOver, true);
                 ctx.runOnClient(mc -> {
                     undo.add(dev.testkit.gametest.mod.Mod.with(cfg, "AutoStartClicks", 3));
                     undo.add(dev.testkit.gametest.mod.Mod.with(cfg, "AutoStartClickDelayTicks", 3));
