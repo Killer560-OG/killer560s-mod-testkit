@@ -886,7 +886,7 @@ final class AutoKick2Cases {
         try {
             Class<?> rec = Mod.cls("partyfinder.PartyFinderStatsApi$PlayerStats");
             Object st = rec.getDeclaredConstructor(double.class, int.class, double.class, JsonObject.class,
-                    JsonObject.class, long.class).newInstance(40.0, 1000, 8.0, normal, master,
+                    JsonObject.class, JsonObject.class, long.class).newInstance(40.0, 1000, 8.0, normal, master, null,
                     System.currentTimeMillis());
             ((Map<String, Object>) Mod.field("partyfinder.PartyFinderStatsApi", "CACHE"))
                     .put(name.toLowerCase(Locale.ROOT), st);
