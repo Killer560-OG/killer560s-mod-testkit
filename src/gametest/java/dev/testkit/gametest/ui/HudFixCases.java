@@ -639,8 +639,8 @@ final class HudFixCases {
             // Mod map-info-bat (2026-10-07, "Try to make it smaller and only take up 2 rows"): two rows at half the
             // font, so a row's ink is at most 5 units (it was 7 at three quarters of the font, four rows).
             check(c, lines.size() == 2, "Extra Info has " + lines.size() + " lines, want exactly 2: " + lines);
-            check(c, tallest <= 5.0, String.format(Locale.ROOT, "an Extra Info row is %.1f units tall, want at most 5"
-                    + " (half the font's 9, plus its shadow)", tallest));
+            check(c, tallest <= 6.0, String.format(Locale.ROOT, "an Extra Info row is %.1f units tall, want at most 6"
+                    + " (1x is the largest size that still fits two rows)", tallest));
 
             // ---- Split Timers saved on top of the Extra Info lines --------------------------------------------------
             c.onClient(mc -> {

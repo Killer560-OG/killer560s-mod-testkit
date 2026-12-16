@@ -120,6 +120,11 @@ final class WitherDragonsP5Cases {
             c.server().command("summon minecraft:ender_dragon 27 18 59 {NoAI:1b,Silent:1b,Tags:[\"tkdragon\"]}");
             c.waitUntil("Red ALIVE on its ender dragon", mc -> "ALIVE".equals(state("RED")), 60);
 
+            // A full chat (100 lines) keeps its size, so a size mark would see nothing new.
+            c.onClient(mc -> {
+                dev.testkit.compat.McCompat.clearChatAndToasts(mc);
+                return null;
+            });
             int before = c.onClient(mc -> ((List<?>) Mod.field(dev.testkit.compat.McCompat.chat(mc), "allMessages")).size());
             c.hx().chat("☠ Defeated Maxor, Storm, Goldor, and Necron in 04m 41s");
             c.ctx().waitTicks(20);   // the summary prints 10 ticks after the end line
