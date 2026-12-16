@@ -60,10 +60,14 @@ final class HxShortWalkCrouch1216Cases {
 
     private static void run(Session c, SameTick.Act act) {
         hook();
-        c.server().command("gamemode survival @p");
+        // Creative while the far chunk loads: a fill there fails until it is loaded, and survival in the air is kicked for flying.
+        c.server().command(String.format(Locale.ROOT, "tp @p %.2f %d %.2f 90 0", X + 0.21, Y, Z + 0.5));
+        c.ctx().waitTicks(20);
         c.server().command(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone", X - 4, Y - 1, Z - 4, X + 4, Y - 1, Z + 4));
         c.server().command(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", X - 4, Y, Z - 4, X + 4, Y + 3, Z + 4));
         c.server().command("attribute @p minecraft:movement_speed base set 0.6");
+        c.waitUntil("the platform on the client", mc -> !mc.level.getBlockState(new BlockPos(X, Y - 1, Z)).isAir(), 100);
+        c.server().command("gamemode survival @p");
         SameTick st = null;
         int arrived = 0, crouched = 0;
         try {
