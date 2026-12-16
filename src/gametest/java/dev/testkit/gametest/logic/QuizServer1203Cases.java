@@ -52,6 +52,15 @@ final class QuizServer1203Cases {
         c.check("an agreeing entry stays on main", main.containsKey(hub) && alpha.size() == 1, main + " / " + alpha);
     }
 
+    /** 1216-logic-quiz-learned-boot: build.gradle seeds one learned answer before the client starts; it must answer
+     *  after a start (the learned file was read before the header pattern existed and threw, so every restart forgot). */
+    static void learnedBoot(LogicCase c) {
+        String q = "Zzz testkit seeded quiz question?";
+        List<String> got = answers(q, false);
+        c.check("the learned file read at start answers its question", List.of("seeded answer").equals(got), String.valueOf(got));
+        c.check("the header pattern still rejects a header line", Boolean.TRUE.equals(Mod.staticCall(Q, "isHeaderLine", "Question #2")), "");
+    }
+
     private static final String HUB = "How many Fairy Souls are there in Hub?";
 
     private static String file(long version, String main, String alpha) {
