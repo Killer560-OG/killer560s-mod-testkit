@@ -129,6 +129,8 @@ final class HxGhostMob1109Cases {
         BlockPos f = null;
         try (Settings set = new Settings(c).with(CFG, "HideGhostMobs", false)) {
             dungeon(c);
+            // Room clear times from earlier cases (a map room under him) would make this case's pair older than its clear.
+            c.onClient(mc -> Mod.staticCall("mobesp.GhostMobs", "census"));
             f = c.onClient(mc -> mc.player.blockPosition());
             BlockPos at = f;
             fakePair(c, FAKE, mid(f.getX()) - 2, f.getY(), mid(f.getZ()), "Lost Adventurer", "✯ Ghost Zombie 100❤");
@@ -203,6 +205,8 @@ final class HxGhostMob1109Cases {
         BlockPos f = null;
         try (Settings set = new Settings(c).with(CFG, "HideGhostMobs", true)) {
             dungeon(c);
+            // Room clear times from earlier cases (a map room under him) would make this case's pair older than its clear.
+            c.onClient(mc -> Mod.staticCall("mobesp.GhostMobs", "census"));
             f = c.onClient(mc -> mc.player.blockPosition());
             fakePair(c, FAKE + 10, mid(f.getX()) - 2, f.getY(), mid(f.getZ()), "Lost Adventurer", "✯ Idle Zombie 100❤");
             roomCleared(c, f, 64, true);   // another room is cleared: the judge runs, its room is not this one
@@ -223,6 +227,8 @@ final class HxGhostMob1109Cases {
         BlockPos f = null;
         try (Settings set = new Settings(c).with(CFG, "HideGhostMobs", true)) {
             dungeon(c);
+            // Room clear times from earlier cases (a map room under him) would make this case's pair older than its clear.
+            c.onClient(mc -> Mod.staticCall("mobesp.GhostMobs", "census"));
             f = c.onClient(mc -> mc.player.blockPosition());
             fakePair(c, FAKE + 20, mid(f.getX()) - 34, f.getY(), mid(f.getZ()), "Lost Adventurer", "✯ Dead Zombie 100❤");
             fakePair(c, FAKE + 30, mid(f.getX()) - 34, f.getY(), mid(f.getZ()) + 3, "Mr. Dead", "Revoker");
