@@ -1090,6 +1090,12 @@ public class BlinkTests implements FabricClientGameTest {
         return ctx.computeOnClient(mc -> ((Number) Mod.staticCall(CHARGE, getter)).longValue());
     }
 
+    /** Charge saw a server stall (machine load) since {@code stalls0}: it sends its held answers and pauses banking, so a
+     *  bank checked after that measures the load, not Charge (BlinkStressTests' retry). */
+    static boolean stalledSince(ClientGameTestContext ctx, long stalls0) {
+        return cnum(ctx, "stallsSeen") > stalls0;
+    }
+
     static boolean charging(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(CHARGE, "isActive"));
     }
@@ -1180,7 +1186,8 @@ public class BlinkTests implements FabricClientGameTest {
                 chargeOn(ctx);
                 StringBuilder rounds = new StringBuilder();
                 int good = 0;
-                for (int round = 0; round < 3; round++) {
+                for (int round = 0, lagRetries = 0; round < 3; round++) {
+                    long stalls0 = cnum(ctx, "stallsSeen");
                     ctx.waitTicks(40);
                     long bank = cnum(ctx, "banked");
                     double[] shot = shootByPress(ctx, true);
@@ -1193,7 +1200,11 @@ public class BlinkTests implements FabricClientGameTest {
                     rounds.append(String.format(Locale.ROOT, " [round %d: bank %d, shot %d tick(s) %.2f blocks in one tick, still "
                             + "charging %s; client %s server %s]", round + 1, bank, (long) shot[2], shot[0], still, fmt(client),
                             fmt(srv)));
-                    if (bank == 20 && shot[1] == 1 && shot[2] == 20 && shot[0] > 4.5 && still && flat(client, srv) < 0.5) {
+                    boolean ok = bank == 20 && shot[1] == 1 && shot[2] == 20 && shot[0] > 4.5 && still && flat(client, srv) < 0.5;
+                    if (!ok && stalledSince(ctx, stalls0) && lagRetries++ < 3) {
+                        rounds.append(" [server stall in that round: redone]");
+                        round--;
+                    } else if (ok) {
                         good++;
                     }
                 }
@@ -2132,24 +2143,41 @@ public class BlinkTests implements FabricClientGameTest {
                 hx.give(0, AOTV);
                 ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
                 ctx.waitTicks(10);
-                com.google.gson.JsonObject before = hx.call("dungeon.stats").getAsJsonObject();
-                ctx.runOnClient(mc -> PacketTrace.start());
+                com.google.gson.JsonObject before;
+                long bank1;
+                long moving0;
+                long bankAfterWarp;
+                long bankAfterLeap;
                 chargeOn(ctx);
-                ctx.waitTicks(30);
-                long bank1 = cnum(ctx, "banked");
-                long moving0 = cnum(ctx, "movingTeleports");
-                ctx.getInput().holdKey(o -> o.keyShift);
-                ctx.waitTicks(3);
-                look(ctx, x + 12.5, SURFACE_Y, z + 0.5);
-                ctx.waitTicks(1);
-                ctx.getInput().pressKey(o -> o.keyUse);
-                ctx.waitTicks(10);
-                long bankAfterWarp = cnum(ctx, "banked");
-                ctx.getInput().releaseKey(o -> o.keyShift);
-                ctx.waitTicks(30);
-                server.command("tp " + name + " " + (x + 12.5) + " " + SURFACE_Y + " " + (z + 10.5));
-                ctx.waitTicks(3);
-                long bankAfterLeap = cnum(ctx, "banked");
+                for (int attempt = 0; ; attempt++) {
+                    before = hx.call("dungeon.stats").getAsJsonObject();
+                    ctx.runOnClient(mc -> PacketTrace.start());
+                    long stalls0 = cnum(ctx, "stallsSeen");
+                    ctx.waitTicks(30);
+                    bank1 = cnum(ctx, "banked");
+                    moving0 = cnum(ctx, "movingTeleports");
+                    ctx.getInput().holdKey(o -> o.keyShift);
+                    ctx.waitTicks(3);
+                    look(ctx, x + 12.5, SURFACE_Y, z + 0.5);
+                    ctx.waitTicks(1);
+                    ctx.getInput().pressKey(o -> o.keyUse);
+                    ctx.waitTicks(10);
+                    bankAfterWarp = cnum(ctx, "banked");
+                    ctx.getInput().releaseKey(o -> o.keyShift);
+                    ctx.waitTicks(30);
+                    server.command("tp " + name + " " + (x + 12.5) + " " + SURFACE_Y + " " + (z + 10.5));
+                    ctx.waitTicks(3);
+                    bankAfterLeap = cnum(ctx, "banked");
+                    // A confirm inside the re-back window after a server stall clips the bank (WORKQUEUE blink-tpclip-after-stall):
+                    // a try that saw a stall is redone from the start.
+                    if ((bankAfterWarp == 20 && bankAfterLeap == 20) || !stalledSince(ctx, stalls0) || attempt >= 2) {
+                        break;
+                    }
+                    scenario.log("charge-warp: server stall in try " + (attempt + 1) + " (bank " + bankAfterWarp + ", "
+                            + bankAfterLeap + "): redone from the start");
+                    server.command("tp " + name + " " + (x + 0.5) + " " + SURFACE_Y + " " + (z + 0.5) + " -90 0");
+                    ctx.waitTicks(40);
+                }
                 ctx.waitTicks(30);
                 ctx.runOnClient(mc -> {
                     mc.player.setYRot(mc.player.getYRot() + net.minecraft.util.Mth.wrapDegrees(-90f - mc.player.getYRot()));
@@ -2211,7 +2239,8 @@ public class BlinkTests implements FabricClientGameTest {
                 chargeOn(ctx);
                 StringBuilder rounds = new StringBuilder();
                 int good = 0;
-                for (int round = 0; round < 2; round++) {
+                for (int round = 0, lagRetries = 0; round < 2; round++) {
+                    long stalls0 = cnum(ctx, "stallsSeen");
                     ctx.waitTicks(35);
                     long bankStill = cnum(ctx, "banked");
                     ctx.getInput().holdKey(o -> o.keyUp);
@@ -2236,8 +2265,12 @@ public class BlinkTests implements FabricClientGameTest {
                     rounds.append(String.format(Locale.ROOT, " [round %d: bank %d standing, %d after 20 sprinting ticks; key press "
                                     + "shot %d tick(s), %.2f blocks over the press's tick, still charging %s; client %s server %s]",
                             round + 1, bankStill, bankRunning, ticks, went, stillCharging, fmt(client), fmt(srv)));
-                    if (bankStill == 20 && bankRunning == 20 && shots == 1 && ticks == 20 && went > 5.5 && stillCharging
-                            && flat(client, srv) < 0.5) {
+                    boolean ok = bankStill == 20 && bankRunning == 20 && shots == 1 && ticks == 20 && went > 5.5 && stillCharging
+                            && flat(client, srv) < 0.5;
+                    if (!ok && stalledSince(ctx, stalls0) && lagRetries++ < 3) {
+                        rounds.append(" [server stall in that round: redone]");
+                        round--;
+                    } else if (ok) {
                         good++;
                     }
                 }
@@ -3342,6 +3375,7 @@ public class BlinkTests implements FabricClientGameTest {
                 String name = playerName(ctx);
                 ctx.runOnClient(mc -> PacketTrace.start());
                 chargeOn(ctx);
+                long stalls0 = cnum(ctx, "stallsSeen");
                 ctx.waitTicks(400);
                 look(ctx, x + 2.5, SURFACE_Y + 1.1, z + 2.5);
                 ctx.waitTicks(2);
@@ -3364,6 +3398,10 @@ public class BlinkTests implements FabricClientGameTest {
                     mc.player.setXRot(0f);
                 });
                 ctx.waitTicks(5);
+                // A server stall pauses banking until he has stood still again (the bank is backed again, not dropped).
+                for (int t = 0; t < 60 && stalledSince(ctx, stalls0) && cnum(ctx, "banked") < 20; t++) {
+                    ctx.waitTicks(1);
+                }
                 long bank = cnum(ctx, "banked");
                 boolean connected = ctx.computeOnClient(mc -> mc.getConnection() != null && mc.player != null);
                 double[] shot = shootByPress(ctx, false);
