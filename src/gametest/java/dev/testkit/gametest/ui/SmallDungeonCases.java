@@ -196,7 +196,9 @@ final class SmallDungeonCases {
             String loaded = stunSpots(c, false);
             c.check(loaded.equals(fresh), "an old saved list was not moved: " + loaded);
 
-            Screen s = DungeonB2Cases.openTab(c, "Thorn (F4)");
+            // The stun spot rows show only while Stun Spot Waypoints is on.
+            c.onClient(mc -> Mod.call(Mod.cfg(TH_CFG), "setStunSpots", true));
+            Screen s =DungeonB2Cases.openTab(c, "Thorn (F4)");
             List<String> rows = DungeonB2Cases.labels(c, s);
             c.onClient(mc -> {
                 McCompat.setScreen(mc, null);
@@ -242,6 +244,10 @@ final class SmallDungeonCases {
         try {
             Files.deleteIfExists(file);
             c.onClient(mc -> Mod.staticCall(TH_CFG, "load"));
+            Screen hidden = DungeonB2Cases.openTab(c, "Thorn (F4)");
+            c.check(DungeonB2Cases.labels(c, hidden).stream().noneMatch(l -> l.startsWith("Remove Stun Spots")),
+                    "Remove Stun Spots shows while Stun Spot Waypoints is off");
+            c.onClient(mc -> Mod.call(Mod.cfg(TH_CFG), "setStunSpots", true));
             Screen tab = DungeonB2Cases.openTab(c, "Thorn (F4)");
             List<String> rows = DungeonB2Cases.labels(c, tab);
             c.check(rows.stream().noneMatch(l -> l.startsWith("Remove Last Stun Spot")), "the old button is still there: " + rows);
