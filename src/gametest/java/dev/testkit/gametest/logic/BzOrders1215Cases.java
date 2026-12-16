@@ -129,8 +129,12 @@ final class BzOrders1215Cases {
                 String.valueOf(next));
         Object filled = buyOrder(A, "Enchanted Pufferfish", 300, 300, 1_000.1, true, 30_000, true);
         c.check("the filled fallback order is claimed", is(decide(true, calm, limits, filled), "Collect"));
-        Object full = decide(true, calm, Mod.call(limits, "withMaxOpenOrders", 0));
-        c.check("no order slot free: no order placed", !is(full, "PlaceBuyOrder"), String.valueOf(full));
+        Object[] three = new Object[3];
+        for (int i = 0; i < three.length; i++) {
+            three[i] = buyOrder(null, "Other Thing " + i, 64, 0, 5.0 + i, false, -1, false);
+        }
+        Object full = decide(true, calm, Mod.call(limits, "withMaxOpenOrders", 3), three);
+        c.check("no order slot free: a stop, no order placed", is(full, "Stop"), String.valueOf(full));
     }
 
     private static Object decide(boolean instaBuy, List<?> products, Object limits, Object... orders) {
