@@ -20,6 +20,8 @@ import java.util.Map;
 
 /**
  * ahflip-bids-1215: a flip the AH Flipper bought that lands in Your Bids is collected from there.
+ * Hypixel's real Your Bids lore was never recorded: the fake entries carry only what the macro reads (the bought item's
+ * key, a "Status: Sold!" line, or lore saying ended! / claim / collect), so these cases prove the flow, not Hypixel's wording.
  * <ul>
  *   <li>1215-menu-ahbids-claim: Auto Relist OFF, the buying macro bought a flip. The cycle starts by itself, opens
  *       /ah, View Bids, collects the flip (its lore has NO status line: it is known by what the macro bought), then a
