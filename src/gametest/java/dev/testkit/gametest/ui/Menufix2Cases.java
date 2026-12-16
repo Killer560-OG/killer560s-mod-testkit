@@ -145,10 +145,10 @@ final class Menufix2Cases {
                     return "Only When Aimed At Thorn shows with the triggerbot off: " + labels;
                 }
                 // Below every legit row: the legit rows are all above the red header.
-                AbstractWidget lastLegit = row(s, "Remove Last Stun Spot");
+                AbstractWidget lastLegit = row(s, "Stun Spot Waypoints");
                 if (lastLegit == null || !(lastLegit.getY() < header.getY() && header.getY() < sw.getY()
                         && sw.getY() < keyRow.getY())) {
-                    return "order wrong: Remove Last Stun Spot y=" + (lastLegit == null ? "?" : lastLegit.getY())
+                    return "order wrong: Stun Spot Waypoints y=" + (lastLegit == null ? "?" : lastLegit.getY())
                             + ", header y=" + header.getY() + ", switch y=" + sw.getY() + ", key row y=" + keyRow.getY();
                 }
                 // The card's own Toggle Keybind row is still the drawer's last row.

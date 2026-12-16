@@ -4,6 +4,7 @@ import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.mod.Mod;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.renderer.state.gui.GuiTextRenderState;
@@ -195,7 +196,9 @@ final class SmallDungeonCases {
             String loaded = stunSpots(c, false);
             c.check(loaded.equals(fresh), "an old saved list was not moved: " + loaded);
 
-            Screen s = DungeonB2Cases.openTab(c, "Thorn (F4)");
+            // The stun spot rows show only while Stun Spot Waypoints is on.
+            c.onClient(mc -> Mod.call(Mod.cfg(TH_CFG), "setStunSpots", true));
+            Screen s =DungeonB2Cases.openTab(c, "Thorn (F4)");
             List<String> rows = DungeonB2Cases.labels(c, s);
             c.onClient(mc -> {
                 McCompat.setScreen(mc, null);
@@ -229,6 +232,59 @@ final class SmallDungeonCases {
             c.onClient(mc -> oldClass == null ? classes.remove(me) : classes.put(me, oldClass));
             DungeonB2Cases.restoreConfig(c, saved, TH_CFG);
         }
+    }
+
+    // =================================================================================================================
+    // 1214 Remove Stun Spots menu
+    // =================================================================================================================
+
+    static void thornRemoveMenu(UiCase c) throws Exception {
+        Map<Path, byte[]> saved = DungeonB2Cases.snapshotConfig(c, TH_CFG);
+        Path file = saved.keySet().iterator().next();
+        try {
+            Files.deleteIfExists(file);
+            c.onClient(mc -> Mod.staticCall(TH_CFG, "load"));
+            Screen hidden = DungeonB2Cases.openTab(c, "Thorn (F4)");
+            c.check(DungeonB2Cases.labels(c, hidden).stream().noneMatch(l -> l.startsWith("Remove Stun Spots")),
+                    "Remove Stun Spots shows while Stun Spot Waypoints is off");
+            c.onClient(mc -> Mod.call(Mod.cfg(TH_CFG), "setStunSpots", true));
+            Screen tab = DungeonB2Cases.openTab(c, "Thorn (F4)");
+            List<String> rows = DungeonB2Cases.labels(c, tab);
+            c.check(rows.stream().noneMatch(l -> l.startsWith("Remove Last Stun Spot")), "the old button is still there: " + rows);
+            double[] open = DungeonB2Cases.widget(c, tab, "Remove Stun Spots: 3 saved", false);
+            DungeonB2Cases.realClick(c, tab, open[0] + open[2] / 2, open[1] + open[3] / 2, 0);
+            Screen menu = c.onClient(mc -> McCompat.screen(mc));
+            c.check(menu.getClass().getSimpleName().equals("StunSpotListScreen"), "opened " + menu.getClass().getName());
+            // The middle spot's Remove.
+            c.clickWidget(menu, button(c, menu, "Remove", 1));
+            String want = "Stun 1@-5,83,27 Stun 3@5,68,4";
+            String now = stunSpots(c, false);
+            c.check(now.equals(want), "after removing the middle spot: " + now);
+            c.onClient(mc -> Mod.staticCall(TH_CFG, "load"));
+            String reloaded = stunSpots(c, false);
+            c.check(reloaded.equals(want), "the removal did not survive a reload: " + reloaded);
+            c.clickWidget(menu, button(c, menu, "Back", 0));
+            Screen back = c.onClient(mc -> McCompat.screen(mc));
+            c.check(back == tab, "Back did not return to the Thorn tab: " + back);
+            c.check(DungeonB2Cases.labels(c, back).contains("Remove Stun Spots: 2 saved"),
+                    "count not refreshed: " + DungeonB2Cases.labels(c, back));
+            int next = c.onClient(mc -> (Integer) Mod.call(Mod.cfg(TH_CFG), "nextStunSpotNumber"));
+            c.check(next == 2, "next added spot would be numbered " + next);
+        } finally {
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                return null;
+            });
+            DungeonB2Cases.restoreConfig(c, saved, TH_CFG);
+        }
+    }
+
+    private static AbstractWidget button(UiCase c, Screen s, String label, int nth) {
+        AbstractWidget found = c.onClient(mc -> s.children().stream()
+                .filter(w -> w instanceof AbstractWidget a && ModScreenDriver.label(a).equals(label))
+                .map(AbstractWidget.class::cast).skip(nth).findFirst().orElse(null));
+        c.check(found != null, "no button '" + label + "' #" + nth);
+        return found;
     }
 
     /** The spots the renderer draws with the switch set as given, as "label@x,y,z". */
