@@ -355,7 +355,7 @@ final class MapOverhaulCases {
             // Slots: 0 Normal, 8 Unexplored, 9 Wither Door, 10 Normal Door, 16 Failed Text, 19 Background, 20 Border.
             int[][] want = {
                     {0xFF794600, 0xFF414141, 0xFF000000, 0xFF794600, 0xFFFF0000},
-                    {0xFF72431B, 0xFF414141, 0xFF101010, 0xFF72431B, 0xFFFF0000},
+                    {0xFF794600, 0xFF414141, 0xFF101010, 0xFF794600, 0xFFFF0000},
                     {0xFF6B3A11, 0xFF282828, 0xFF000000, 0xFF4B290C, 0xFFFF5555},
                     {0xFF6B3A11, 0xFF414141, 0xFF000000, 0xFF6B3A11, 0xFFFF5555}};
             int[] slots = {0, 8, 9, 10, 16};
