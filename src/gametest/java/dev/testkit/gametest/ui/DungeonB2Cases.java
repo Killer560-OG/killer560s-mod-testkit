@@ -1200,7 +1200,7 @@ final class DungeonB2Cases {
     }
 
     /** The widget whose label starts {@code prefix} (a slider when {@code slider}), scrolled into view; {x, y, w, h}. */
-    private static double[] widget(UiCase c, Screen s, String prefix, boolean slider) {
+    static double[] widget(UiCase c, Screen s, String prefix, boolean slider) {
         double[] box = c.onClient(mc -> {
             try {
                 for (int attempt = 0; attempt < 3; attempt++) {
@@ -1238,7 +1238,7 @@ final class DungeonB2Cases {
         return widget(c, s, prefix, true);
     }
 
-    private static void realClick(UiCase c, Screen s, double sx, double sy, int button) {
+    static void realClick(UiCase c, Screen s, double sx, double sy, int button) {
         double[] a = toWindow(c, s, sx, sy);
         c.ctx().getInput().setCursorPos(a[0], a[1]);
         c.ticks(2);

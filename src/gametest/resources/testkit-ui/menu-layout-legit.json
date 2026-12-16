@@ -1174,7 +1174,7 @@
       "add stun spot here": "Saves a stun spot on the block you're standing on.",
       "overkill chat": "Posts each Spirit Bear's overkill count in chat when its ring resets.",
       "overkill to party": "Also sends each Spirit Bear's overkill count to party chat (/pc).",
-      "remove last stun spot": "Deletes the most recently added stun spot.",
+      "remove stun spots": "Opens the list of saved stun spots to remove any one of them.",
       "show overkill": "Adds an Overkill line under the Spirit Bear HUD for wasted spirit kills.",
       "spirit bear color": "Opens a color picker for the Spirit Bear highlight.",
       "spirit bear counter": "Shows how many Spirit Bears are left on your HUD.",
