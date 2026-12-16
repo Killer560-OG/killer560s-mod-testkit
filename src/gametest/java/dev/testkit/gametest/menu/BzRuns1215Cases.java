@@ -43,6 +43,7 @@ final class BzRuns1215Cases {
         MenuSuite.test(s, "1215-menu-bzflip-loading-page", BzRuns1215Cases::loadingPage);
         MenuSuite.test(s, "1215-menu-bzflip-bz-retry", BzRuns1215Cases::bzRetry);
         MenuSuite.test(s, "1215-menu-bzflip-ah-turn", BzRuns1215Cases::ahTurn);
+        MenuSuite.test(s, "1215-menu-bzflip-order-cooldown", BzRuns1215Cases::orderCooldown);
     }
 
     private static AutoCloseable world(Session c) {
@@ -163,6 +164,45 @@ final class BzRuns1215Cases {
             FlipCroesusCases.requestStop(c);
             c.check(FlipMarket.logged(mark, "sending it once more"), "no retry line in the log");
             c.note("/bz unanswered: sent again after " + ticks + " ticks, then bought and sold " + FIRST);
+        }
+    }
+
+    /**
+     * Hypixel's "Placing orders is on cooldown for up to 1 minute!" in the middle of a cycle: the session keeps running,
+     * the NPC sale it holds stock for finishes during the pause, nothing is bought until the pause ends, and then it buys
+     * again by itself.
+     */
+    static void orderCooldown(Session c) throws Exception {
+        if (BazaarFlipCustomCases.cheatOnly(c) != null) {
+            return;
+        }
+        String ap = "bazaarflip.BazaarFlipAutopilot";
+        try (AutoCloseable w = world(c)) {
+            menus(c);
+            long mark = LogTap.mark();
+            String refusal = FlipCroesusCases.start(c);
+            c.check(refusal == null, "start refused: " + refusal);
+            for (int i = 0; i < 1200 && FlipCroesusCases.clicksOn(c, "Trades").isEmpty() && BazaarFlipCustomCases.running(c); i++) {
+                c.ctx().waitTicks(1);
+            }
+            c.hx().chat("§6[Bazaar] §cPlacing orders is on cooldown for up to 1 minute!");
+            awaitSold(c, FIRST);
+            c.ctx().waitTicks(100);
+            long left = c.onClient(mc -> (Long) Mod.field(ap, "cooldownUntilMs") - System.currentTimeMillis());
+            c.check(left > 40_000 && left <= 60_000, "the pause has " + left + " ms left, want about 50 s");
+            c.check(BazaarFlipCustomCases.running(c), "stopped on the cooldown: " + BazaarFlipCustomCases.stopReason(c));
+            c.check(BazaarFlipCustomCases.given(c) == FIRST, "bought during the cooldown: " + BazaarFlipCustomCases.given(c));
+            // The rest of the minute is skipped: the pause now ends in a second.
+            c.ctx().runOnClient(mc -> Mod.setField(ap, "cooldownUntilMs", System.currentTimeMillis() + 1_000L));
+            for (int i = 0; i < 600 && BazaarFlipCustomCases.given(c) < 2 * FIRST && BazaarFlipCustomCases.running(c); i++) {
+                c.ctx().waitTicks(1);
+            }
+            int given = BazaarFlipCustomCases.given(c);
+            String reason = BazaarFlipCustomCases.stopReason(c);
+            FlipCroesusCases.requestStop(c);
+            c.check(given >= 2 * FIRST, "no buy after the cooldown: bought " + given + ", stop " + reason);
+            c.check(FlipMarket.logged(mark, "order cooldown over"), "no \"cooldown over\" line");
+            c.note("order cooldown mid sale: sold " + FIRST + " during it, bought again after it (" + given + ")");
         }
     }
 
