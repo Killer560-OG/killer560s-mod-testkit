@@ -100,13 +100,14 @@ public class SimChestClearTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class},
                 new Object[]{"gametest"}));
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
-                new Object[]{false}));
         // An earlier case can leave mobs on (SimMobFloor, SimLiveMobs): they die in a second and the room clears before the rule.
+        // Turning them off puts back the clear-on-entry they saved, so clear-on-entry goes off after.
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_FLOOR, "setEnabled", new Class<?>[]{boolean.class},
                 new Object[]{false}));
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_LIVE, "configure", new Class<?>[]{int.class, double.class,
                 boolean.class, boolean.class}, new Object[]{0, 1.0, false, true}));
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
+                new Object[]{false}));
         List<String> failures = new ArrayList<>();
         try {
             body(ctx, failures, blood);
