@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-16T16:13:06",
- "modSource": "batch",
- "modGitSha": "1cc926b993233bdf0334411515b854f45a2085ab",
+ "generatedAt": "2026-12-16T16:20:12",
+ "modSource": "batchb",
+ "modGitSha": "15dbce123948122e7421d8e78ef0f2ddb7a8eedf",
  "modSourceDirty": false,
  "count": 1092,
  "byKind": {
@@ -8791,7 +8791,7 @@
    "field": "HEADER",
    "index": null,
    "file": "src/main/java/com/killer560/hub/puzzlesolvers/QuizSolverFeature.java",
-   "line": 132,
+   "line": 45,
    "regex": "(?i)(final )?question( #\\d+)?\\W*",
    "flags": null,
    "kind": "field",
