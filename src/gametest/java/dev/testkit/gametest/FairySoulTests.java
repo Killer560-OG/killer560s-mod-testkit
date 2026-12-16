@@ -78,7 +78,8 @@ public class FairySoulTests implements FabricClientGameTest {
                     "1017-fairy-escape-pearl", "1017-fairy-escape-none", "1018-fairy-travel-walkonly",
                     "1018-fairy-travel-pearls", "1101-fairy-ledgesoul", "1101-fairy-freecam-off", "1101-fairy-warp",
                     "1101-fairy-plan-floors", "1101-fairy-door", "1122-fairy-guide", "1122-fairy-allfound",
-                    "1214-fairy-buried", "1214-fairy-graphswap", "1216-fairy-highspeed-approach")) {
+                    "1214-fairy-buried", "1214-fairy-graphswap", "1216-fairy-highspeed-approach",
+                    "1216-same-fairy-approach-use", "1216-same-fairy-approach-swap")) {
                 if (!Scenario.skip(n)) {
                     Scenario.skipped(n, "Auto Fairy Souls is cheat build only (746 checks the legit jar does not walk)");
                 }
@@ -96,7 +97,9 @@ public class FairySoulTests implements FabricClientGameTest {
                 FairySoulTests::travelModes, FairySoulTests::escapes, FairySoulTests::ledgeSoul,
                 FairySoulTests::freecamOff, FairySoulTests::warpBack, FairySoulTests::planFloors,
                 FairySoulTests::doorway, FairySoulTests::guide, FairySoulTests::guideAllFound,
-                FairySoulTests::buried, FairySoulTests::graphSwap, FairySoulTests::highSpeedApproach)) {
+                FairySoulTests::buried, FairySoulTests::graphSwap, FairySoulTests::highSpeedApproach,
+                c -> highSpeedApproach(c, "1216-same-fairy-approach-use", SameTick.Act.USE),
+                c -> highSpeedApproach(c, "1216-same-fairy-approach-swap", SameTick.Act.SWAP))) {
             try {
                 c.accept(ctx);
             } catch (AssertionError e) {
@@ -1211,9 +1214,15 @@ public class FairySoulTests implements FabricClientGameTest {
      * (movement_speed 0.6). One walking key from a stand moves ~0.59 blocks there, past the 0.22 the walk to the soul
      * allows, so "no key" scored best and he stood until the approach gave up. The server must get the click on the
      * stand from a planned approach, and the approach must have moved him (a crouched step), not timed out.
+     * 1216-same-fairy-approach-use / -swap: the same with his right click / scroll in every tick; a server tick must carry
+     * both his packet and the walk's crouch input.
      */
     private static void highSpeedApproach(ClientGameTestContext ctx) {
-        Scenario.run(ctx, "1216-fairy-highspeed-approach",
+        highSpeedApproach(ctx, "1216-fairy-highspeed-approach", null);
+    }
+
+    private static void highSpeedApproach(ClientGameTestContext ctx, String name, SameTick.Act act) {
+        Scenario.run(ctx, name,
                 (server, scenario) -> TestMap.on(server)
                         .floor(-830, 150, 2190, -800, 2215)
                         .fill(-830, 151, 2190, -800, 156, 2215, "air")
@@ -1231,12 +1240,23 @@ public class FairySoulTests implements FabricClientGameTest {
                     int before = walkerInt(ctx, "approachesPlanned");
                     int doneBefore = walkerInt(ctx, "approachesDone");
                     int crouchBefore = walkerInt(ctx, "crouchTicks");
+                    SameTick st = act == null ? null : ctx.computeOnClient(mc -> SameTick.start(act, 1, p ->
+                            p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket i && i.input().shift(), 4, 5));
                     Result r;
                     try {
                         r = runSouls(ctx, scenario, g, 800, null);
                     } finally {
+                        if (st != null) {
+                            ctx.runOnClient(mc -> st.close());
+                        }
                         resetKnobs();
                         server.command("attribute @p minecraft:movement_speed base set 0.1");
+                    }
+                    if (st != null) {
+                        scenario.log("same tick " + act + ": " + st.report());
+                        check(st.done() > 0, "his " + act + " never went in (nothing tested)");
+                        check(st.featureWindows() > 0, "the walk never crouched (nothing tested; " + st.report() + ")");
+                        check(st.both() > 0, "no server tick carried both the crouch step and his " + act + " (" + st.report() + ")");
                     }
                     int approaches = walkerInt(ctx, "approachesPlanned") - before;
                     int done = walkerInt(ctx, "approachesDone") - doneBefore;
