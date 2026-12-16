@@ -372,6 +372,8 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
         }
         phaseF = optField(AUTO, "phase");
         waitF = optField(EXEC, "waitReason");
+        mobsF = optField(AUTO, "roomMobs");
+        heldWhyF = optField(AUTO, "lastDeathHeldWhy");
         registered = true;
         ClientTickEvents.END_CLIENT_TICK.register(SimAcPreSneakTests::probe);
     }
@@ -489,6 +491,8 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
 
     private static Field phaseF;
     private static Field waitF;
+    private static Field mobsF;
+    private static Field heldWhyF;
     /** The open gap's ticks (bounded), printed when it closes late. */
     private static final List<String> gapTicks = new ArrayList<>();
 
@@ -514,7 +518,20 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
         } catch (ReflectiveOperationException | RuntimeException e) {
             // left null
         }
-        return tick + " " + phase + " [" + action + "] path:" + wait;
+        Object mobs = null;
+        Object why = null;
+        try {
+            mobs = mobsF == null ? null : ((List<?>) mobsF.get(null)).size();
+            why = heldWhyF == null ? null : heldWhyF.get(null);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            // left null
+        }
+        // sent: the sneak this tick's input told the server; mobs: the room's starred mobs Auto Clear saw; held: why its
+        // last death did not end the room
+        Minecraft mc = Minecraft.getInstance();
+        boolean sent = mc.player != null && mc.player.getLastSentInput().shift();
+        return tick + " " + phase + " [" + action + "] path:" + wait + " sent:" + (sent ? "sneak" : "stand") + " mobs:" + mobs
+                + (why == null ? "" : " held:" + why);
     }
 
     private static void killTrip() {
