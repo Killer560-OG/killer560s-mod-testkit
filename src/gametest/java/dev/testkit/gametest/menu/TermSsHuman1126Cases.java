@@ -104,6 +104,10 @@ final class TermSsHuman1126Cases {
         List<Long> solveTicks = new ArrayList<>();
         int clicksTotal = 0;
         int maxWirePerTick = 0;
+        // The hand clicks from render frames. A test client with no real input for 10 minutes drops to vanilla's AFK
+        // limit of 10 fps, which puts every gap on a 100 ms grid (200/300/400) and fails the p10 band; his game is in use.
+        net.minecraft.client.InactivityFpsLimit oldLimit = c.onClient(mc -> mc.options.inactivityFpsLimit().get());
+        c.ctx().runOnClient(mc -> mc.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED));
         try (MenuKit.Cfg cfg = config(c, spec)) {
             for (int b = 0; b < BOARDS; b++) {
                 TerminalCases.Spec board = reseed(spec, b * 7);
@@ -149,11 +153,13 @@ final class TermSsHuman1126Cases {
                 }
                 long first = c.onClient(mc -> ((Number) Mod.field(CURSOR, "firstClickAfterOpenMs")).longValue());
                 firsts.add(first);
-                System.out.println("[menu] " + c.name() + " board " + b + ": first " + first + " ms, slots " + slots);
+                int fps = c.onClient(mc -> mc.getFps());
+                System.out.println("[menu] " + c.name() + " board " + b + ": first " + first + " ms, slots " + slots + ", " + fps + " fps");
             }
         } finally {
             WireCapture.stop();
             WireCapture.describe = null;
+            c.ctx().runOnClient(mc -> mc.options.inactivityFpsLimit().set(oldLimit));
             MenuKit.reset(c);
         }
         long gMed = median(gaps);
