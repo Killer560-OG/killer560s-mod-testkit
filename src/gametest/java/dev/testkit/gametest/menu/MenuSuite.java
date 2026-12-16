@@ -252,6 +252,7 @@ public class MenuSuite implements FabricClientGameTest {
                     // ---- 731-736 trackers (profit scopes, red reset, Experiments tab, Superpairs Escape, RNG), 2026-10-11 ----
                     TrackerCases.register(s);
                     BestFloorCases.register(s);
+                    A2EconomyCases.register(s); // 1212-menu-croesus-sessiongraph, 1212-menu-ah-cachehistory
                     // ---- 1640-1644 profit by account / mod profile (profit-accounts-1015, 2026-10-15) ----
                     ProfitAccountCases.register(s);
                     // ---- 761-767 bz-croesus (2026-10-11): Bazaar flipper cycle, Auto Croesus key revisit ----
