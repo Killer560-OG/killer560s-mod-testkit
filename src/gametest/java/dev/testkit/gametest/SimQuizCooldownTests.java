@@ -228,6 +228,8 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             ctx.waitTicks(2);
         }
         double[] in = ctx.computeOnClient(mc -> floorNear(mc, SimPuzzleSolveTests.rel(mc, 15, 69, 3)));
+        // He comes back in between the pillars: from the doorway spot a middle answer's button is out of reach.
+        double[] back = ctx.computeOnClient(mc -> floorNear(mc, SimPuzzleSolveTests.rel(mc, 15, 69, 6)));
         double[] outside = ctx.computeOnClient(mc -> floorNear(mc, new BlockPos(area[0] - 3, (int) mc.player.getY(),
                 (area[1] + area[3]) / 2)));
         if (outside == null) {
@@ -269,7 +271,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             server.execute(() -> {
                 var sp = server.getPlayerList().getPlayer(uuid);
                 if (sp != null) {
-                    sp.teleportTo(in[0], in[1], in[2]);
+                    sp.teleportTo(back[0], back[1], back[2]);
                 }
             });
         });
