@@ -69,6 +69,8 @@ final class HxQuizMinions1129Cases {
             run(c, () -> {
                 ((Map<?, ?>) Mod.field(QUIZ, "LEARNED")).clear();
                 Mod.staticCall(QUIZ, "clearForNewQuestion");
+                // The jar has no minion count; a learned one stands in as the known answer.
+                Mod.staticCall(QUIZ, "learn", false, Q, "61 Minions");
             });
             c.hx().chat(ORUO + "One more question!");
             c.ctx().waitTicks(4);
@@ -123,7 +125,10 @@ final class HxQuizMinions1129Cases {
     private static void outsideRoom(Session c) {
         try (Settings set = new Settings(c).with("puzzlesolvers.QuizSolverConfig", "Enabled", true)) {
             dungeon(c);
-            run(c, () -> Mod.staticCall(QUIZ, "clearForNewQuestion"));
+            run(c, () -> {
+                Mod.staticCall(QUIZ, "clearForNewQuestion");
+                Mod.staticCall(QUIZ, "learn", false, Q, "61 Minions");
+            });
             c.hx().chat(ORUO + "One more question!");
             c.ctx().waitTicks(4);
             c.hx().chat("                  Question #3");

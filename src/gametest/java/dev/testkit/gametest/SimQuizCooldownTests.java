@@ -212,6 +212,8 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             ctx.waitTicks(2);
         }
         double[] in = ctx.computeOnClient(mc -> floorNear(mc, SimPuzzleSolveTests.rel(mc, 15, 69, 3)));
+        // He comes back in between the pillars: from the doorway spot a middle answer's button is out of reach.
+        double[] back = ctx.computeOnClient(mc -> floorNear(mc, SimPuzzleSolveTests.rel(mc, 15, 69, 6)));
         double[] outside = ctx.computeOnClient(mc -> floorNear(mc, new BlockPos(area[0] - 3, (int) mc.player.getY(),
                 (area[1] + area[3]) / 2)));
         if (outside == null) {
@@ -253,7 +255,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             server.execute(() -> {
                 var sp = server.getPlayerList().getPlayer(uuid);
                 if (sp != null) {
-                    sp.teleportTo(in[0], in[1], in[2]);
+                    sp.teleportTo(back[0], back[1], back[2]);
                 }
             });
         });
@@ -668,7 +670,16 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             return;
         }
         if (name.equals(UNKNOWN)) {
-            unknown(ctx, failures);
+            // unknown() empties the answer table; later cases in this client need it back.
+            @SuppressWarnings("unchecked")
+            Map<Object, Object> table = ctx.computeOnClient(mc -> (Map<Object, Object>) dev.testkit.gametest.mod.Mod.call(
+                    dev.testkit.gametest.mod.Mod.staticCall("puzzlesolvers.QuizAnswers", "live"), "main"));
+            Map<Object, Object> kept = new java.util.LinkedHashMap<>(table);
+            try {
+                unknown(ctx, failures);
+            } finally {
+                ctx.runOnClient(mc -> table.putAll(kept));
+            }
             return;
         }
 
@@ -797,7 +808,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
     /** {@link #UNKNOWN}. Ticks are counted by this test's own polling, the lines come from the mod's log. */
     private static void unknown(ClientGameTestContext ctx, List<String> failures) {
         ctx.runOnClient(mc -> {
-            ((Map<?, ?>) dev.testkit.gametest.mod.Mod.field("puzzlesolvers.QuizSolverFeature", "ANSWERS")).clear();
+            ((Map<?, ?>) dev.testkit.gametest.mod.Mod.call(dev.testkit.gametest.mod.Mod.staticCall("puzzlesolvers.QuizAnswers", "live"), "main")).clear();
             ((Map<?, ?>) dev.testkit.gametest.mod.Mod.field("puzzlesolvers.QuizSolverFeature", "LEARNED")).clear();
         });
         long mark = LogTap.mark();
