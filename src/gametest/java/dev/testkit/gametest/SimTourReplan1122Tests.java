@@ -311,7 +311,7 @@ public class SimTourReplan1122Tests implements FabricClientGameTest {
 
     /** The sim's floor RNGs on one seed, and the recent-layout memory cleared: the same floor every run. */
     private static void seedFloor(long seed) {
-        for (String cls : new String[]{"com.killer560.hub.roomsim.SimFloorGen", "com.killer560.hub.roomsim.SimGenerator", "com.killer560.hub.roomsim.SimMimic"}) {
+        for (String cls : new String[]{"com.killer560.hub.roomsim.SimFloorGen", "com.killer560.hub.roomsim.SimMimic"}) {
             ((java.util.Random) dev.testkit.gametest.mod.Mod.field(cls, "RNG")).setSeed(seed);
         }
         ((Map<?, ?>) dev.testkit.gametest.mod.Mod.field("com.killer560.hub.roomsim.SimFloorLayout", "RECENT")).clear();

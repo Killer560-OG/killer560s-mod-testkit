@@ -315,7 +315,7 @@ final class PerfBench {
 
     private static String seedSimRandoms(long seed) {
         List<String> done = new ArrayList<>();
-        for (String cls : new String[]{"roomsim.SimFloorGen", "roomsim.SimGenerator", "roomsim.SimMimic"}) {
+        for (String cls : new String[]{"roomsim.SimFloorGen", "roomsim.SimMimic"}) {
             try {
                 ((java.util.Random) Mod.field(cls, "RNG")).setSeed(seed);
                 done.add(cls);
