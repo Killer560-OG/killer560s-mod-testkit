@@ -797,7 +797,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
     /** {@link #UNKNOWN}. Ticks are counted by this test's own polling, the lines come from the mod's log. */
     private static void unknown(ClientGameTestContext ctx, List<String> failures) {
         ctx.runOnClient(mc -> {
-            ((Map<?, ?>) dev.testkit.gametest.mod.Mod.field("puzzlesolvers.QuizSolverFeature", "ANSWERS")).clear();
+            ((Map<?, ?>) dev.testkit.gametest.mod.Mod.call(dev.testkit.gametest.mod.Mod.staticCall("puzzlesolvers.QuizAnswers", "live"), "main")).clear();
             ((Map<?, ?>) dev.testkit.gametest.mod.Mod.field("puzzlesolvers.QuizSolverFeature", "LEARNED")).clear();
         });
         long mark = LogTap.mark();
