@@ -904,6 +904,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1213-ui-screenshot-delete", ScreenshotCover1213Cases::delete);
                     UiCase.run(ctx, "1126-ui-craftcost-real", CraftCost1126Cases::realHover);
                     UiCase.run(ctx, "1211-ui-tradetotal", TradeTotal1211Cases::tradeTotal);
+                    UiCase.run(ctx, "1216-ui-tradetotal-gridcoins", TradeTotal1211Cases::gridCoins);
                     UiCase.run(ctx, "1216-ui-lowball-traderating", Lowball1216Cases::tradeRating);
                     UiCase.run(ctx, "1216-ui-lowball-calc", Lowball1216Cases::calc);
                     UiCase.run(ctx, "1216-ui-tradelog", Lowball1216Cases::tradeLog);

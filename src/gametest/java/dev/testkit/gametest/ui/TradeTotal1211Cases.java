@@ -85,6 +85,54 @@ final class TradeTotal1211Cases {
         return String.join("\n", (List<String>) c.onClient(mc -> Mod.staticCall(TT, "linesForTest")));
     }
 
+    private static ItemStack coinHead(String name, int count) {
+        ItemStack s = new ItemStack(Items.PLAYER_HEAD, count);
+        s.set(DataComponents.CUSTOM_NAME, Component.literal(name));
+        return s;
+    }
+
+    /**
+     * 1216-ui-tradetotal-gridcoins: Hypixel's real trade window (logger session 20261117-221330) puts offered coins in the
+     * grid as an id-less head named "100k coins" (stack size 10, decoration only) and the bottom row holds only buttons
+     * with no amount. Yours: Alpha 2 (1000 each) + 100k coins; theirs: Beta 1 (250) + 2.5M coins (x25). Expected you give
+     * 102,000 and get 2,500,250; origin read both coin heads as 0.
+     */
+    static void gridCoins(UiCase c) throws Exception {
+        Object cfg = Mod.cfg(CFG);
+        boolean wasOn = (Boolean) Mod.call(cfg, "isEnabled");
+        try {
+            Mod.staticCall("pricetooltip.PriceData", "markStartedForTest");
+            Mod.staticCall("pricetooltip.PriceData", "clearForTest");
+            dev.testkit.gametest.ui.R.setStatic(Mod.cls("pricetooltip.PriceData"), "lowestBin",
+                    Map.of("ALPHA", 1000.0, "BETA", 250.0));
+            Mod.set(CFG, "setEnabled", true);
+            c.onClient(mc -> {
+                SimpleContainer box = new SimpleContainer(54);
+                box.setItem(0, item("ALPHA", "Alpha", 2));
+                box.setItem(1, coinHead("100k coins", 10));
+                box.setItem(5, item("BETA", "Beta", 1));
+                box.setItem(6, coinHead("2.5M coins", 25));
+                box.setItem(36, button("Coins transaction", null));
+                box.setItem(39, button("Trading!", null));
+                box.setItem(41, button("Deal timer...", null));
+                McCompat.setScreen(mc, new ContainerScreen(ChestMenu.sixRows(0, mc.player.getInventory(), box),
+                        mc.player.getInventory(), Component.literal("You       Bob")));
+                return null;
+            });
+            c.ticks(6);
+            Object res = last(c);
+            c.check(res != null, "the panel never built on the trade window - the feature never acted");
+            c.note("mine " + total(res, "mine") + " theirs " + total(res, "theirs") + " | " + panel(c).replace('\n', '|'));
+            c.check(total(res, "mine") == 102_000, "you give " + total(res, "mine") + ", expected 102000 (100k coin head missed)");
+            c.check(total(res, "theirs") == 2_500_250, "you get " + total(res, "theirs") + ", expected 2500250 (2.5M coin head missed)");
+            c.check((Integer) Mod.call(Mod.call(res, "theirs"), "unpriced") == 0, "a coin head counted as unpriced");
+        } finally {
+            close(c);
+            Mod.set(CFG, "setEnabled", wasOn);
+            Mod.staticCall("pricetooltip.PriceData", "clearForTest");
+        }
+    }
+
     static void tradeTotal(UiCase c) throws Exception {
         Object cfg = Mod.cfg(CFG);
         boolean wasOn = (Boolean) Mod.call(cfg, "isEnabled");
