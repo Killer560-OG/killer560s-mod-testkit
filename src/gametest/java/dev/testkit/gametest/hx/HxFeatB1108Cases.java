@@ -130,6 +130,11 @@ final class HxFeatB1108Cases {
                 && (Boolean) Mod.staticCall("witherdragons.P5State", "inP5"), 200);
     }
 
+    /** P5 latches LiveMap's boss flag until a grid reset; later cases (Mob ESP stars) need it cleared. */
+    private static void leftP5(Session c) {
+        c.onClient(mc -> Mod.staticCall("livemap.LiveMapFeature", "resetGrid", "testkit: left P5"));
+    }
+
     private static void statueBox(Session c) {
         try (Settings set = new Settings(c).field(CFG, "witherKingStatueBox", false)) {
             inP5(c);
@@ -164,6 +169,7 @@ final class HxFeatB1108Cases {
             for (int[] s : STATUES) {
                 c.server().command("setblock " + s[0] + " " + s[1] + " " + s[2] + " minecraft:air");
             }
+            leftP5(c);
         }
     }
 
@@ -205,6 +211,7 @@ final class HxFeatB1108Cases {
             c.server().command("setblock 58 31 80 minecraft:air");
             c.server().command("setblock 56 30 100 minecraft:air");
             c.server().command("setblock 66 31 80 minecraft:air");
+            leftP5(c);
         }
     }
 
