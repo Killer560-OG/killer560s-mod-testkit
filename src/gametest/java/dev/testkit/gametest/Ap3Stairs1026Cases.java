@@ -362,6 +362,7 @@ final class Ap3Stairs1026Cases {
      */
     private static volatile boolean echoArmed;
     private static volatile int echoes;
+    private static volatile String echoState = "";
     private static boolean echoHooked;
 
     private static void echoTick(net.minecraft.client.Minecraft mc) {
@@ -373,6 +374,10 @@ final class Ap3Stairs1026Cases {
             return; // only a tick whose plan keeps a running sprint (W, no sprint key) moves differently without it
         }
         echoArmed = false;
+        echoState = "at the echo: tickExpectValid " + dev.testkit.gametest.mod.Mod.field("ap3.Ap3Executor", "tickExpectValid")
+                + ", tickOff " + dev.testkit.gametest.mod.Mod.field("ap3.Ap3Executor", "tickOff") + ", same node "
+                + (dev.testkit.gametest.mod.Mod.field("ap3.Ap3Executor", "tickNode")
+                        == dev.testkit.gametest.mod.Mod.field("ap3.Ap3Executor", "activeNode"));
         try {
             java.lang.reflect.Method m = net.minecraft.world.entity.Entity.class.getDeclaredMethod("setSharedFlag", int.class, boolean.class);
             m.setAccessible(true);
@@ -417,7 +422,8 @@ final class Ap3Stairs1026Cases {
             }
             if (echo) {
                 List<String> lost = logSince(mark, "handed to the regular Fast Align");
-                c.note("sprint echoes injected " + echoes + ", hand-off lines " + lost);
+                c.note("sprint echoes injected " + echoes + " (" + echoState + "), put back " + logSince(mark, "put back to")
+                        + ", hand-off lines " + lost);
                 if (echoes != 1) {
                     throw new AssertionError("no sprinting tick-exact align tick to land the echo on - nothing was tested");
                 }
