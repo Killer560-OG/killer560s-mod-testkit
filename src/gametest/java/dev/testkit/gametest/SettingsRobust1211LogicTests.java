@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * 1211-logic-settings-robust: a config file that fails to parse is copied aside (newest 3 timestamped copies kept) and one
+ * 1211-logic-settings-robust: a config file that fails to parse is copied into config/killer560/retired/ (newest 3 timestamped copies kept) and one
  * warning is held for chat while defaults load; firstKey keeps a renamed setting's value; profile code ignores the copies.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -30,7 +30,10 @@ public class SettingsRobust1211LogicTests implements FabricClientGameTest {
         int before = ((List<?>) notices.get(null)).size();
         Files.writeString(f, "{ not json");
         if (read.invoke(null, f) != null) problems.add("corrupt file did not read as null (defaults)");
-        if (!Files.exists(dir.resolve("killer560smod-tkrobust.broken.json"))) problems.add("no backup written");
+        Path kept = ((Path) Class.forName("com.killer560.hub.util.ModPaths").getMethod("root").invoke(null))
+                .resolve("retired").resolve(dir.getFileName().toString());
+        if (!Files.exists(kept.resolve("killer560smod-tkrobust.broken.json"))) problems.add("no backup in retired/");
+        if (Files.exists(dir.resolve("killer560smod-tkrobust.broken.json"))) problems.add("backup written beside the file");
         read.invoke(null, f);
         int held = ((List<?>) notices.get(null)).size() - before;
         if (held != 1) problems.add("expected exactly 1 held warning, got " + held);
@@ -39,7 +42,7 @@ public class SettingsRobust1211LogicTests implements FabricClientGameTest {
             read.invoke(null, f);
             Thread.sleep(3);
         }
-        try (Stream<Path> s = Files.list(dir)) {
+        try (Stream<Path> s = Files.list(kept)) {
             long n = s.filter(p -> p.getFileName().toString().contains(".broken-")).count();
             if (n != 3) problems.add("timestamped copies kept: " + n + " (want 3)");
         }
@@ -57,10 +60,12 @@ public class SettingsRobust1211LogicTests implements FabricClientGameTest {
         for (String n : new String[]{"killer560smod-x.broken.json", "killer560smod-x.broken-123.json"}) {
             if (!(boolean) ex.invoke(null, n)) problems.add("profile code does not ignore " + n);
         }
-        try (Stream<Path> s = Files.list(dir)) {
-            for (Path p : s.toList()) Files.deleteIfExists(p);
+        for (Path d : new Path[]{dir, kept}) {
+            try (Stream<Path> s = Files.list(d)) {
+                for (Path p : s.toList()) Files.deleteIfExists(p);
+            }
+            Files.deleteIfExists(d);
         }
-        Files.deleteIfExists(dir);
         ((List<?>) notices.get(null)).clear();
     }
 
