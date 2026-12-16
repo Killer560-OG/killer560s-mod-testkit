@@ -266,6 +266,7 @@ public class MenuSuite implements FabricClientGameTest {
                     Relist1102MenuCases.register(s);
                     // ---- 1215 bzsmall-1215: purse settles before the next buy, NPC count per stack line, relist every copy ----
                     Flip1215MenuCases.register(s);
+                    BzRuns1215Cases.register(s);
                     // ---- 2802-2804 ahbuttons-1103: AH Price Buttons (normal menu, reskin, switch) ----
                     AhPriceButtonsCases.register(s);
                     // ---- 768-769 bz-reskin (2026-10-11): reskin during the flipper, one Bazaar/AH switch ----
