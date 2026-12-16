@@ -129,7 +129,7 @@ final class InvSortGfs1202Cases {
             c.waitUntil("the items", mc -> mc.player.getInventory().getItem(8).is(Items.NETHER_STAR)
                     && (mode.equals("full") ? mc.player.getInventory().getItem(35).is(Items.DIRT)
                     : mc.player.getInventory().getItem(0).is(Items.EMERALD)), 80);
-            String key = c.onClient(mc -> (String) Mod.staticCall("storageoverlay.StorageOverlayFeature", "storageKeyForTitle",
+            String key = c.onClient(mc -> (String) Mod.staticCall(Mod.storagePages(), "storageKeyForTitle",
                     "Ender Chest (1/9)"));
             int rem = remembered;
             c.ctx().runOnClient(mc -> {
