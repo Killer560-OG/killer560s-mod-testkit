@@ -23,8 +23,10 @@ import static dev.testkit.gametest.SimBossTests.until;
  * <p>{@code 1215-sim-ss-skip-cut} (ss-skip-lag-break-1215): the same fight with the reset reaching the device after its
  * first show began: that show is cut and the device shows round 1 of a new pattern. Runs 1-2: Auto Start 5 ticks apart
  * (the cut show's stale buttons come back before the reveal settles, and the old solver pressed the cut light into a
- * device that ignored it). Runs 3-4: the test presses start itself at 0, 6 and 9 ticks, as lag between the presses does
- * (the old solver pressed the cut light once the device took presses: broken in round 1). Auto Solve has to leave the cut
+ * device that ignored it). Runs 3-4: the test presses start itself at 0, 6 and 10 ticks, as lag between the presses does
+ * (the old solver pressed the cut light, into a device that ignored it or, once it took presses, broke in round 1; a third
+ * press under 4 ticks after the second can meet the button still down and start nothing). The solver's diagnostic lines
+ * are on, so a failed run can be read from its log. Auto Solve has to leave the cut
  * light alone: ten presses, no broken device. Under load the same happens to a run of the first case (the three presses
  * reach the server late); a cut costs about 1.4 s no plan can win back, so such a run is judged for the break only, and
  * at least one run at the reachable target has to be a landed skip judged on its time.
@@ -141,7 +143,7 @@ final class SimSsTarget1215 {
             for (String[] s : new String[][]{{"SolverEnabled", "true"}, {"Enabled", "true"}, {"AutoSimonSaysEnabled", "true"},
                     {"AutoSolveRotate", "true"}, {"AutoSolveEnabled", "true"}, {"AutoStartEnabled", "true"},
                     {"AutoRestartEnabled", "false"}, {"TriggerBotEnabled", "false"}, {"PreventMisclicksEnabled", "true"},
-                    {"AutoSolveFixedDelayMode", "false"}}) {
+                    {"AutoSolveFixedDelayMode", "false"}, {"DiagnosticLoggingEnabled", "true"}}) {
                 undo.add(dev.testkit.gametest.mod.Mod.with(cfg, s[0], Boolean.parseBoolean(s[1])));
             }
             undo.add(dev.testkit.gametest.mod.Mod.with(cfg, "ClickTimerVarianceMs", 0));
@@ -173,7 +175,7 @@ final class SimSsTarget1215 {
                 if (manual) {
                     ctx.waitFor(mc -> McCompat.screen(mc) == null, 600);
                     ctx.waitTicks(10);
-                    for (int gap : new int[]{6, 3, 0}) {
+                    for (int gap : new int[]{6, 4, 0}) {
                         SimBossTests.useBlock(ctx, START_BUTTON, net.minecraft.core.Direction.WEST);
                         ctx.waitTicks(gap);
                     }
