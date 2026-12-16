@@ -38,6 +38,8 @@ final class Friends1104Cases {
         MenuSuite.test(s, "1110-menu-friends-party-top", Friends1104Cases::partyTop);
         MenuSuite.test(s, "1108-menu-friends-scan-rows", Friends1104Cases::scanRows);
         MenuSuite.test(s, "1112-ui-fl-online-first", Friends1104Cases::onlineFirst);
+        MenuSuite.test(s, "1212-menu-fl-sync-once", Friends1104Cases::syncOnce);
+        MenuSuite.test(s, "1212-menu-lfg-catches-up", Friends1104Cases::lfgCatchesUp);
     }
 
     /** name, area (null: no line), online hint. */
@@ -258,6 +260,64 @@ final class Friends1104Cases {
             } finally {
                 c.ctx().runOnClient(mc -> Mod.staticCall("social.FriendsListSync", "endWalk"));
             }
+        }
+    }
+
+    /** /fl is asked when the screen opens, not again each time the same screen rebuilds (a row click, Back). */
+    static void syncOnce(Session c) throws Exception {
+        try (SocialCases.Env env = new SocialCases.Env(c)) {
+            seed(c);
+            List<String> sent = new CopyOnWriteArrayList<>();
+            PacketTrace.tap = p -> {
+                if (p instanceof ServerboundChatCommandPacket cmd && cmd.command().equals("fl")) {
+                    sent.add(cmd.command());
+                }
+            };
+            try {
+                resetSync(c);
+                SocialCases.open(c, FL_SCREEN);
+                c.ctx().waitTicks(4);
+                c.check(sent.size() == 1, "opening the screen should send /fl once (premise), sent " + sent.size());
+                resetSync(c);
+                c.ctx().runOnClient(mc -> Mod.call(dev.testkit.compat.McCompat.screen(mc), "rebuildWidgets"));
+                c.ctx().waitTicks(4);
+                c.check(sent.size() == 1, "a rebuild of the same screen asked /fl again, sent " + sent.size());
+            } finally {
+                PacketTrace.stop();
+                resetSync(c);
+            }
+        }
+    }
+
+    private static void resetSync(Session c) {
+        c.ctx().runOnClient(mc -> {
+            Mod.staticCall("social.FriendsListSync", "endWalk");
+            Mod.setField("social.FriendsListSync", "lastSyncAtMs", 0L);
+        });
+    }
+
+    /** An update that lands while the search box has the focus is rebuilt in full once the focus leaves it. */
+    static void lfgCatchesUp(Session c) throws Exception {
+        try (SocialCases.Env env = new SocialCases.Env(c)) {
+            SocialCases.open(c, "lfg.LfgScreen");
+            Screen s = SocialCases.current(c);
+            c.ctx().runOnClient(mc -> Mod.call(s, "openTab", Mod.enumValue("lfg.LfgCategory", "DUNGEONS")));
+            c.ctx().waitTicks(4);
+            Object box = c.onClient(mc -> Mod.field(s, "searchBox"));
+            c.check(box != null, "no search box on the listings page (premise)");
+            c.ctx().runOnClient(mc -> {
+                s.setFocused((AbstractWidget) box);
+                ((AbstractWidget) box).setFocused(true);
+                Mod.setField("lfg.LfgFeature", "version", (Integer) Mod.field("lfg.LfgFeature", "version") + 1);
+            });
+            c.ctx().waitTicks(4);
+            c.check(c.onClient(mc -> Mod.field(s, "searchBox")) == box, "the screen was rebuilt under his typing");
+            c.ctx().runOnClient(mc -> {
+                ((AbstractWidget) box).setFocused(false);
+                s.setFocused(null);
+            });
+            c.ctx().waitTicks(4);
+            c.check(c.onClient(mc -> Mod.field(s, "searchBox")) != box, "the update never reached the screen after the box lost focus");
         }
     }
 
