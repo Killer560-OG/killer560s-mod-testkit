@@ -367,8 +367,10 @@ final class Ap3Stairs1026Cases {
     private static void echoTick(net.minecraft.client.Minecraft mc) {
         var p = mc.player;
         if (!echoArmed || p == null || !p.isSprinting() || !activeType().contains("ALIGN")
-                || !"tick-exact align".equals(dev.testkit.gametest.mod.Mod.field("ap3.Ap3Executor", "alignPhase"))) {
-            return;
+                || !"tick-exact align".equals(dev.testkit.gametest.mod.Mod.field("ap3.Ap3Executor", "alignPhase"))
+                || !Boolean.FALSE.equals(dev.testkit.gametest.mod.Mod.field("ap3.Ap3Executor", "playedSk"))
+                || ((Number) dev.testkit.gametest.mod.Mod.field("ap3.Ap3Executor", "playedFw")).intValue() <= 0) {
+            return; // only a tick whose plan keeps a running sprint (W, no sprint key) moves differently without it
         }
         echoArmed = false;
         try {
