@@ -270,6 +270,71 @@ public final class SimPuzzleSolveTests {
         }
     }
 
+    /**
+     * 93-solve-blazechest-window (mod blazechest-1202: acorder-1201's sim-300 run): Higher Blaze with Auto Close Chest OFF,
+     * so the secret chest Auto Blaze clicks leaves its window on screen. The harness does not close it (keepsWindows). The
+     * window must be shut by the mod within a second of the click: left open it releases the sneak, and every etherwarp
+     * after it ("the sneak never reached the server") waits for good.
+     */
+    public static final class BlazeChestWindow extends Base {
+        public BlazeChestWindow() {
+            super(new Spec("blazechest-window", "Higher Blaze", "setAutoBlazeEnabled", "isAutoBlazeEnabled",
+                    "BlazeSolverConfig", "SimBlazePuzzle", TERM_SLOT, false, 60, Approach.NONE,
+                    "BlazeSolverFeature.getOrderedBlazes"));
+        }
+
+        @Override
+        SolveExtra extra() {
+            return new SolveExtra() {
+                private int windowsBefore;
+                private boolean seen;
+                private int closedAt = -1;
+
+                @Override
+                boolean keepsWindows() {
+                    return true;
+                }
+
+                @Override
+                void beforeAutoOn(ClientGameTestContext ctx) {
+                    ctx.runOnClient(mc -> {
+                        ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autoclosechest.AutoCloseChestConfig"),
+                                "setEnabled", false);
+                        windowsBefore = (Integer) ModUnderTest.staticCall("com.killer560.hub.util.ChestWindows", "count");
+                    });
+                }
+
+                @Override
+                void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
+                    if (container) {
+                        seen = true;
+                    } else if (seen && closedAt < 0) {
+                        closedAt = t;
+                    }
+                }
+
+                @Override
+                String verdict(ClientGameTestContext ctx, int solvedAt) {
+                    ctx.waitTicks(25);
+                    boolean open = ctx.computeOnClient(mc -> McCompat.screen(mc)
+                            instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>);
+                    int windows = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(
+                            "com.killer560.hub.util.ChestWindows", "count")) - windowsBefore;
+                    if (windows < 1) {
+                        return "no chest window arrived, so nothing was tested";
+                    }
+                    return open ? "the secret chest's window is still open 25 ticks after the run (" + windows
+                            + " window(s) arrived)" : null;
+                }
+
+                @Override
+                String summary() {
+                    return "the secret chest's window was closed by the mod (closed at tick " + closedAt + ")";
+                }
+            };
+        }
+    }
+
     /** {@link BlazeMissHigher} in Lower Blaze. */
     public static final class BlazeMissLower extends Base {
         public BlazeMissLower() {
@@ -296,6 +361,8 @@ public final class SimPuzzleSolveTests {
         static final java.util.concurrent.atomic.AtomicInteger DENIED = new java.util.concurrent.atomic.AtomicInteger();
         static volatile boolean armed;
         static boolean hooked;
+        /** Arrows whose hit was refused: they fly on, and a later hit of theirs on another blaze would fail the room out of order. */
+        static final java.util.Set<Integer> STRAY = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
         public BlazeSilentMiss() {
             super(new Spec("blazesilentmiss", "Lower Blaze", "setAutoBlazeEnabled", "isAutoBlazeEnabled",
@@ -313,7 +380,14 @@ public final class SimPuzzleSolveTests {
                             hooked = true;
                             net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register(
                                     (entity, source, amount) -> {
-                                        if (!armed || !(entity instanceof net.minecraft.world.entity.monster.Blaze)) {
+                                        if (!(entity instanceof net.minecraft.world.entity.monster.Blaze)) {
+                                            return true;
+                                        }
+                                        net.minecraft.world.entity.Entity arrow = source.getDirectEntity();
+                                        if (arrow != null && STRAY.contains(arrow.getId())) {
+                                            return false;
+                                        }
+                                        if (!armed) {
                                             return true;
                                         }
                                         int now = ((net.minecraft.server.level.ServerLevel) entity.level()).getServer()
@@ -324,12 +398,16 @@ public final class SimPuzzleSolveTests {
                                             return true;
                                         }
                                         DENIED.incrementAndGet();
+                                        if (arrow != null) {
+                                            STRAY.add(arrow.getId());
+                                        }
                                         return false; // the arrow stays alive: a plain miss
                                     });
                         }
                     });
                     FIRST.set(-1);
                     DENIED.set(0);
+                    STRAY.clear();
                     armed = true;
                 }
 
