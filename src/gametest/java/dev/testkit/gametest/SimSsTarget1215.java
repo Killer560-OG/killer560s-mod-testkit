@@ -19,9 +19,23 @@ import static dev.testkit.gametest.SimBossTests.until;
  * has to come out at the target, on the first restart and on the ones after it. At 8.1 s, under what the sim's reveals
  * allow, Auto Solve has to go flat out (turning to the next button at each click) and say the target was out of reach. Each run prints
  * where the time went.
+ *
+ * <p>{@code 1215-sim-ss-skip-cut} (ss-skip-lag-break-1215): the same fight with the reset reaching the device after its
+ * first show began: that show is cut and the device shows round 1 of a new pattern. Runs 1-2: Auto Start 5 ticks apart
+ * (the cut show's stale buttons come back before the reveal settles, and the old solver pressed the cut light into a
+ * device that ignored it). Runs 3-4: the test presses start itself at 0, 6 and 10 ticks, as lag between the presses does
+ * (the old solver pressed the cut light, into a device that ignored it or, once it took presses, broke in round 1; a third
+ * press under 4 ticks after the second can meet the button still down and start nothing). The solver's diagnostic lines
+ * are on, so a failed run can be read from its log. Auto Solve has to leave the cut
+ * light alone: ten presses, no broken device. Under load the same happens to a run of the first case (the three presses
+ * reach the server late); a cut costs about 1.4 s no plan can win back, so such a run is judged for the break only, and
+ * at least one run at the reachable target has to be a landed skip judged on its time.
  */
 final class SimSsTarget1215 {
     static final String NAME = "1215-sim-ss-target-fight";
+    static final String CUT = "1215-sim-ss-skip-cut";
+    private static final int[] CUT_TARGETS = {11_000, 11_000, 11_000, 11_000, 11_000};
+    private static final net.minecraft.core.BlockPos START_BUTTON = new net.minecraft.core.BlockPos(110, 121, 91);
     private static final String B = "com.killer560.hub.bosssim.";
     private static final String SIM = B + "BossSim";
     private static final String FIGHT = B + "BossFight";
@@ -39,6 +53,8 @@ final class SimSsTarget1215 {
     private static final String SS = "simonsays.SimonSaysFeature";
     private static final StringBuilder trace = new StringBuilder();
     private static int lastClicks;
+    // The mod zeroes its count at completion.
+    private static int peakClicks;
     private static boolean wasPreAim;
     private static int earlyTurns;
 
@@ -82,6 +98,7 @@ final class SimSsTarget1215 {
                 int clicks = (Integer) dev.testkit.gametest.mod.Mod.field(SS, "autoSolveClicksDoneThisAttempt");
                 if (clicks != lastClicks) {
                     lastClicks = clicks;
+                    peakClicks = Math.max(peakClicks, clicks);
                     if (clicks > 0) {
                         trace.append(" #").append(clicks).append("@").append(rel("lastAutoClickAtMs")).append("(next ")
                                 .append(rel("autoSolveNextClickAtMs")).append(" dl ").append(rel("autoSolveDeadlineMs"))
@@ -99,6 +116,7 @@ final class SimSsTarget1215 {
         java.util.Arrays.fill(at, 0L);
         trace.setLength(0);
         lastClicks = 0;
+        peakClicks = 0;
         wasPreAim = false;
         earlyTurns = 0;
         watching = true;
@@ -106,7 +124,18 @@ final class SimSsTarget1215 {
                 new Object[]{"s1", "floor7"}));
     }
 
-    static void run(ClientGameTestContext ctx, List<String> f) {
+    /** Shows the mod dropped as cut by the start button; -1 on a jar from before that. */
+    private static int cuts() {
+        try {
+            return (Integer) call("com.killer560.hub.simonsays.SimonSaysFeature", "skipCutShows");
+        } catch (Throwable older) {
+            return -1;
+        }
+    }
+
+    static void run(String name, ClientGameTestContext ctx, List<String> f) {
+        boolean cutCase = CUT.equals(name);
+        final int[] TARGETS = cutCase ? CUT_TARGETS : SimSsTarget1215.TARGETS;
         hook();
         List<AutoCloseable> undo = new ArrayList<>();
         ctx.runOnClient(mc -> {
@@ -114,20 +143,25 @@ final class SimSsTarget1215 {
             for (String[] s : new String[][]{{"SolverEnabled", "true"}, {"Enabled", "true"}, {"AutoSimonSaysEnabled", "true"},
                     {"AutoSolveRotate", "true"}, {"AutoSolveEnabled", "true"}, {"AutoStartEnabled", "true"},
                     {"AutoRestartEnabled", "false"}, {"TriggerBotEnabled", "false"}, {"PreventMisclicksEnabled", "true"},
-                    {"AutoSolveFixedDelayMode", "false"}}) {
+                    {"AutoSolveFixedDelayMode", "false"}, {"DiagnosticLoggingEnabled", "true"}}) {
                 undo.add(dev.testkit.gametest.mod.Mod.with(cfg, s[0], Boolean.parseBoolean(s[1])));
             }
             undo.add(dev.testkit.gametest.mod.Mod.with(cfg, "ClickTimerVarianceMs", 0));
             undo.add(dev.testkit.gametest.mod.Mod.with(cfg, "AutoStartClicks", 3));
-            undo.add(dev.testkit.gametest.mod.Mod.with(cfg, "AutoStartClickDelayTicks", 3));
+            undo.add(dev.testkit.gametest.mod.Mod.with(cfg, "AutoStartClickDelayTicks", cutCase ? 5 : 3));
         });
         try {
+            int timed = 0;
             // Run 0 gets him to the device (the start teleports to S1's spawn); the judged runs restart from there, as he did.
             for (int run = 0; run < TARGETS.length; run++) {
                 int target = TARGETS[run];
                 ctx.runOnClient(mc -> undo.add(dev.testkit.gametest.mod.Mod.with("simonsays.SimonSaysConfig",
                         "ClickTimerTargetMs", target)));
+                boolean manual = cutCase && run >= 3;
+                ctx.runOnClient(mc -> undo.add(dev.testkit.gametest.mod.Mod.with("simonsays.SimonSaysConfig",
+                        "AutoStartEnabled", !manual)));
                 long mark = LogTap.mark();
+                int cuts0 = cuts();
                 start(ctx);
                 ctx.waitFor(mc -> mc.level != null && mc.player != null, 2400);
                 if (!until(ctx, "the S1 fight running", mc -> !(Boolean) call(SIM, "isBuilding")
@@ -138,11 +172,19 @@ final class SimSsTarget1215 {
                     ctx.waitFor(mc -> McCompat.screen(mc) == null, 600);
                     SimBossTests.tp(ctx, 107.92, 120.0, 93.89, -90f, 0f);
                 }
+                if (manual) {
+                    ctx.waitFor(mc -> McCompat.screen(mc) == null, 600);
+                    ctx.waitTicks(10);
+                    for (int gap : new int[]{6, 4, 0}) {
+                        SimBossTests.useBlock(ctx, START_BUTTON, net.minecraft.core.Direction.WEST);
+                        ctx.waitTicks(gap);
+                    }
+                }
                 // Run 0 may sit unstarted (Goldor's line came before he reached the device); the restarts are what is judged.
                 boolean done = until(ctx, "Auto SS finishing the device", mc -> at[3] != 0, run == 0 ? 400 : 1200);
                 watching = false;
                 if (run == 0 && !done) {
-                    println(NAME, "run 0: the device was not finished (Auto Start armed before he stood at it); restarting");
+                    println(name, "run 0: the device was not finished (Auto Start armed before he stood at it); restarting");
                     continue;
                 }
                 expect(f, "run " + run + ": Auto Start and Auto Solve finished Simon Says", done, true);
@@ -152,12 +194,27 @@ final class SimSsTarget1215 {
                 ctx.waitTicks(5); // the mod's own completion lines
                 long took = at[3] - at[0];
                 String mod = LogTap.since(mark).stream().filter(l -> l.contains("Whole device completed")).findFirst().orElse("-");
-                println(NAME, "run " + run + ": Goldor line to completion line " + took + " ms at Timer Target " + target
+                println(name, "run " + run + ": Goldor line to completion line " + took + " ms at Timer Target " + target
                         + " (loading screen down +" + (at[1] - at[0]) + " ms, first start click +" + (at[2] - at[0])
                         + " ms) | " + mod);
-                println(NAME, "run " + run + " plan:" + trace + " | early turns " + earlyTurns);
+                println(name, "run " + run + " plan:" + trace + " | early turns " + earlyTurns);
                 boolean said = LogTap.since(mark).stream().anyMatch(l -> l.contains("was out of reach"));
-                if (run > 0 && target > 9000) {
+                int cut = cuts() - cuts0;
+                if (run > 0) {
+                    expect(f, "run " + run + ": the sim's device was never broken by a wrong press",
+                            LogTap.since(mark).stream().anyMatch(l -> l.contains("Simon Says broken")), false);
+                }
+                if (run > 0 && cutCase) {
+                    expect(f, "run " + run + ": the device ran from round 1 (4 rounds put in)",
+                            mod.contains("transitions 1->2"), true);
+                    expect(f, "run " + run + ": first shows the mod dropped as cut by the start button", cut, 1);
+                    expect(f, "run " + run + ": grid presses Auto Solve sent (1+2+3+4, none on the cut light)", peakClicks, 10);
+                }
+                if (run > 0 && (cut > 0 || cutCase)) {
+                    // 4 rounds from round 1, about 1.4 s more than a landed skip: judged for the break only.
+                    println(name, "run " + run + ": the skip did not land (cut show), " + took + " ms is not judged");
+                } else if (run > 0 && target > 9000) {
+                    timed++;
                     expect(f, "run " + run + ": the announced time " + took + " ms is within " + ALLOWED_MS + " ms of the "
                             + target + " ms Timer Target", Math.abs(took - target) <= ALLOWED_MS, true);
                     expect(f, "run " + run + ": no 'out of reach' line at a target it met", said, false);
@@ -171,6 +228,9 @@ final class SimSsTarget1215 {
                             LogTap.since(mark).stream().anyMatch(l -> l.contains("Device BROKE")), false);
                 }
                 ctx.waitTicks(40);
+                if (run == TARGETS.length - 1 && !cutCase) {
+                    expect(f, "landed skips judged on their time at the reachable target, at least 1", timed >= 1, true);
+                }
             }
         } finally {
             watching = false;
