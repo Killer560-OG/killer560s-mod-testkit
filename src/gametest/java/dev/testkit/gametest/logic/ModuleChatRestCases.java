@@ -44,10 +44,8 @@ final class ModuleChatRestCases {
                 {"trading", "auction.TradingModule", "Items", "Auction House", "", ""},
                 {"trading", "auction.TradingModule", "Items", "Bazaar", "", ""},
                 {"trading", "auction.TradingModule", "Items", "Order Helper", "", ""},
-                {"trading", "auction.TradingModule", "Items", "Bazaar Advisor", "", ""},
-                {"trading", "auction.TradingModule", "Items", "AH Advisor", "", "Max Buy Price"},
-                {"trading", "auction.TradingModule", "Items", "AH Price Buttons", "", ""},
-                {"trading", "auction.TradingModule", "Items", "Bazaar Flipper", "cheat", ""}};
+                {"trading", "auction.TradingModule", "Items", "Flipper", "", "Open Flipper Menu"},
+                {"trading", "auction.TradingModule", "Items", "AH Price Buttons", "", ""}};
         if (java.util.Arrays.stream(rows).noneMatch(r -> Mod.has(r[1]))) {
             c.note("SKIP: needs a jar from ms1210-chatrest on (no such modules)");
             return;

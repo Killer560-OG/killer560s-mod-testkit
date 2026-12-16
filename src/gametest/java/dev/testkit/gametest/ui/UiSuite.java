@@ -192,7 +192,7 @@ public class UiSuite implements FabricClientGameTest {
     static final String[] CMDCLEAN_1101_CASES = {"1101-cmdclean-gone", "1101-cmdclean-reach"};
     /** killer560's 2026-10-15 Dungeon Map list (mod map-overhaul-1015, {@link MapOverhaulCases}). Own block for merges. */
     static final String[] MAP_OVERHAUL_CASES = {"1015-ui-switch-align", "1015-ui-map-tab", "1015-ui-map-themes",
-            "1015-ui-door-key-style"};
+            "1015-ui-door-key-style", "1216-ui-map-noamm-exact"};
     /** The Option A mod menu (mod menu-a, {@link MenuACases}): shots, card switch, drawer, favorites, search, counts.
      *  Own block for merges. */
     static final String[] MENU_A_CASES = {"940-ui-menu-a-shots", "941-ui-menu-a-cards", "942-ui-menu-a-drawer",
@@ -951,6 +951,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1015-ui-map-tab", MapOverhaulCases::mapTab);
                     UiCase.run(ctx, "1015-ui-map-themes", MapOverhaulCases::mapThemes);
                     UiCase.run(ctx, "1015-ui-door-key-style", MapOverhaulCases::doorKeyStyle);
+                    UiCase.run(ctx, "1216-ui-map-noamm-exact", NoammMap1216Cases::exact);
                     // ---- Option A menu (940-949) ----
                     UiCase.run(ctx, "940-ui-menu-a-shots", MenuACases::shots);
                     UiCase.run(ctx, "941-ui-menu-a-cards", MenuACases::cards);

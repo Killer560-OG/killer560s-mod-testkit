@@ -10,13 +10,13 @@
     "gui.tab.SecretSoundTab": "doc-auto-1101: Secret Sound is a section of the Secret tab (Dungeons > Secrets > Secret), killer560 2026-11-01"
   },
   "goneCheatLeaves": {
-    "gui.tab.LeverAuraTab": "aura-themes-1015: Lever Aura became the In Boss part of the Secret Aura tab (cheat jar only)"
+    "gui.tab.LeverAuraTab": "aura-themes-1015: Lever Aura became the In Boss part of the Secret Aura tab (cheat jar only)",
+    "gui.tab.BazaarFlipTab": "fliphub-1216: Bazaar Flipper is a section of the Flipper menu (Items > Flipper), killer560 2026-12-15"
   },
   "newNotTestingLeaves": {
     "gui.tab.GardenPlotMenuTab": "Items > Garden Plot Menu"
   },
   "newCheatLeaves": {
-    "gui.tab.AhFlipperTab": "Items > AH Flipper",
     "gui.tab.StreamSafeTab": "Home > Stream Safe",
     "gui.tab.AutoDebuffTab": "Dungeons > Auto Debuff",
     "gui.tab.AntiMacroTab": "Misc > Anti Macro Check",
@@ -37,7 +37,7 @@
     "gui.tab.AutoArrowAlignTab": "Dungeons > Auto Arrow Align"
   },
   "newLeaves": {
-    "gui.tab.AhAdvisorTab": "Items > AH Advisor",
+    "gui.tab.FlipperTab": "Items > Flipper",
     "gui.tab.WardrobeKeybindsTab": "Items > Wardrobe Keybinds",
     "gui.tab.ProfitTrackerTab": "Misc > Profit Tracker",
     "gui.tab.RelicHelpersTab": "Dungeons > Relics",
