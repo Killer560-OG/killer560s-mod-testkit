@@ -143,6 +143,10 @@ final class HxBlazeShot1202Cases {
             return;
         }
         hook();
+        // A fake hub exit keeps the world, so an earlier case's dungeon grid stays and Auto Blaze would aim the held view at
+        // that room's center instead of at the zombie under his crosshair: forget it, as a real exit's world change does.
+        c.onClient(mc -> Mod.staticCall("livemap.LiveMapFeature", "resetGrid", "1202-same-blazeshot start"));
+        c.waitUntil("no dungeon room under him", mc -> (Integer) Mod.staticCall("dungeon.DungeonModel", "currentRoomIndex") < 0, 40);
         c.waitUntil("standing still", mc -> mc.player.onGround()
                 && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-4, 200);
         double[] at = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});

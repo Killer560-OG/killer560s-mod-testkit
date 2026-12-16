@@ -109,6 +109,8 @@ final class HxStray1125Cases {
     }
 
     static void area(Session c) {
+        // A fill in an unloaded chunk fails ("That position is not loaded") and he falls through: after a case far away it was.
+        c.server().command("forceload add -470 -440 -430 -400");
         c.server().command("fill -470 150 -440 -430 150 -400 smooth_stone");
         c.server().command("fill -470 151 -440 -430 156 -400 air");
         c.server().command("fill -470 157 -440 -430 163 -400 air");
