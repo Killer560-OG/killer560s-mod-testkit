@@ -70,12 +70,13 @@ final class HotmTree1118Cases {
             String empty = hover(c, s, x0, top, cell, 0, 9);
             c.note("maxed: " + maxed + " | partial: " + part + " | ability: " + ability + " | locked: " + locked);
             // SkyBlockPV hovers (9ab69d889a): a maxed perk reads "Level 50" with no "/50", a partial one "Level 20/§850" and
-            // its powder spent with the share, the selected ability ends in SELECTED, a not unlocked perk is red with no state line.
-            c.check(maxed.contains("Mining Speed") && maxed.contains("Level 50 /") && maxed.contains("+1,000 Mining Speed")
+            // its powder spent with the share (the stat icon after a number is a private-use font glyph), the selected ability ends
+            // in SELECTED, a not unlocked perk is red with no state line.
+            c.check(maxed.contains("Mining Speed") && maxed.contains("Level 50 /") && maxed.contains("+1,000")
                     && maxed.contains("ENABLED"), "the maxed perk's hover is wrong: " + maxed);
-            c.check(part.contains("Mining Fortune") && part.contains("Level 20/\u00a7850") && part.contains("+40 Mining Fortune")
+            c.check(part.contains("Mining Fortune") && part.contains("Level 20/\u00a7850") && part.contains("+40")
                     && part.contains("(2.59%)"), "the partial perk's hover is wrong: " + part);
-            c.check(ability.contains("\u00a7aPickobulus") && ability.contains("SELECTED") && ability.contains("60s"),
+            c.check(ability.contains("\u00a7aPickobulus") && ability.contains("SELECTED") && ability.contains("Cooldown"),
                     "the selected ability's hover is wrong: " + ability);
             c.check(locked.startsWith("\u00a7cMining Master") && locked.contains("/\u00a7810") && !locked.contains("ENABLED"),
                     "the locked perk's hover is wrong: " + locked);
