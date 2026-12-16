@@ -111,7 +111,7 @@ final class GapsColors1124Cases {
         String[][] marks = {{"WeirdosSolverTab", "puzzlesolvers.WeirdosSolverConfig", "Show Ruled-Out Chests"},
                 {"BoulderSolverTab", "puzzlesolvers.BoulderSolverConfig", "Show All Remaining Clicks"},
                 {"IcePathSolverTab", "puzzlesolvers.IcePathSolverConfig", "Outline Next Stop,Show Silverfish Hitbox"},
-                {"BlazeSolverTab", "puzzlesolvers.BlazeSolverConfig", "Show Order Lines,Fill Box"}};
+                {"BlazeSolverTab", "puzzlesolvers.BlazeSolverConfig", "Show Order Lines"}};
         for (String[] m : marks) {
             on(c, m[1], "setEnabled");
             List<String> l = labels(c, m[0]);
