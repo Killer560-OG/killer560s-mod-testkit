@@ -67,8 +67,12 @@ final class BzOrders1215Cases {
 
     /** The two products with {@code topBidA} as A's best buy order. */
     private static List<?> market(double topBidA) {
+        return market(topBidA, 2_500.0);
+    }
+
+    private static List<?> market(double topBidA, double offerA) {
         JsonObject all = new JsonObject();
-        product(all, A, topBidA, 2_500.0);
+        product(all, A, topBidA, offerA);
         product(all, B, 30.0, 60.0);
         JsonObject root = new JsonObject();
         root.addProperty("success", true);
@@ -98,7 +102,39 @@ final class BzOrders1215Cases {
     }
 
     private static Object decide(List<?> products, Object limits, Object... orders) {
-        Object answers = Flip1101LogicCases.record("bazaarflip.autopilot.FlipPricing$Answers", true, true, false, false);
+        return decide(false, products, limits, orders);
+    }
+
+    /**
+     * 1216-logic-bzflip-order-fallback: with the Insta Buy answer and no Insta Buy that pays (every offer is over the NPC
+     * price), the autopilot places buy orders instead of ending with "nothing is profitable"; an Insta Buy that pays
+     * still goes first.
+     */
+    static void fallback(LogicCase c) {
+        Object limits = Mod.staticCall(AP + "$Limits", "defaults");
+        Object pays = decide(true, market(1_000.0, 2_000.0), limits);
+        c.check("an Insta Buy under the NPC price goes first", is(pays, "InstaBuy") && A.equals(Mod.call(pays, "productId")),
+                String.valueOf(pays));
+        List<?> calm = market(1_000.0);
+        Object order = decide(true, calm, limits);
+        c.check("no Insta Buy pays: a buy order, not a stop", is(order, "PlaceBuyOrder"), String.valueOf(order));
+        if (!is(order, "PlaceBuyOrder")) {
+            return;
+        }
+        c.eq("the order is on the pufferfish", A, Mod.call(order, "productId"));
+        c.near("bid one tick over the best", 1_000.1, (Double) Mod.call(order, "price"), 0.001);
+        Object open = buyOrder(A, "Enchanted Pufferfish", (Long) Mod.call(order, "amount"), 0, 1_000.1, false, 5_000, true);
+        Object next = decide(true, calm, limits, open);
+        c.check("its order is open: no Insta Buy on that product, never a stop", !is(next, "Stop") && !is(next, "InstaBuy"),
+                String.valueOf(next));
+        Object filled = buyOrder(A, "Enchanted Pufferfish", 300, 300, 1_000.1, true, 30_000, true);
+        c.check("the filled fallback order is claimed", is(decide(true, calm, limits, filled), "Collect"));
+        Object full = decide(true, calm, Mod.call(limits, "withMaxOpenOrders", 0));
+        c.check("no order slot free: no order placed", !is(full, "PlaceBuyOrder"), String.valueOf(full));
+    }
+
+    private static Object decide(boolean instaBuy, List<?> products, Object limits, Object... orders) {
+        Object answers = Flip1101LogicCases.record("bazaarflip.autopilot.FlipPricing$Answers", true, true, instaBuy, false);
         Object s = Flip1101LogicCases.record(AP + "$Situation", products, 40_000_000.0, Map.of(), Map.of(),
                 List.of(orders), answers, lookups(), limits, 0, Set.of());
         return Mod.staticCall(AP, "decide", s);
