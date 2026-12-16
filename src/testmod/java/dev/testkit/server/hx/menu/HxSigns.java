@@ -121,7 +121,8 @@ public final class HxSigns {
             // typed in it. "{line}" is line 1 as typed, "{price}" the same with thousands commas when it is a number.
             String typed = lines[0];
             String price = typed.matches("\\d{1,15}") ? String.format(Locale.US, "%,d", Long.parseLong(typed)) : typed;
-            String json = p.spec().get("then").toString().replace("{line}", typed).replace("{price}", price);
+            String json = p.spec().get("then").toString().replace("{line}", typed).replace("{price}", price)
+                    .replace("{next:", "{"); // a prompt nested in this one keeps its own placeholders
             JsonObject then = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
             HxMenus.later(() -> HxMenuSpec.open(server, player, then));
         }
