@@ -40,6 +40,7 @@ public class SimChestClearTests implements FabricClientGameTest {
     private static String name = CLEAR;
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String SIM_MOBS = "com.killer560.hub.roomsim.SimMobs";
+    private static final String SIM_FLOOR = "com.killer560.hub.roomsim.SimMobFloor";
     private static final String SIM_ITEMS = "com.killer560.hub.roomsim.SimItems";
     private static final String FLOOR_GEN = "com.killer560.hub.roomsim.SimFloorGen";
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
@@ -99,6 +100,9 @@ public class SimChestClearTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class},
                 new Object[]{"gametest"}));
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
+                new Object[]{false}));
+        // A mob-floor case earlier in the client leaves SimMobFloor on: its mobs die in a second and the room clears before the rule.
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_FLOOR, "setEnabled", new Class<?>[]{boolean.class},
                 new Object[]{false}));
         List<String> failures = new ArrayList<>();
         try {
