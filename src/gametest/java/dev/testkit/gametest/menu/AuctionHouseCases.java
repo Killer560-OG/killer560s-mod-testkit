@@ -172,7 +172,9 @@ final class AuctionHouseCases {
     static JsonArray feedApi(Session c) {
         JsonObject page = apiPage();
         String body = page.toString();
+        long t0 = System.nanoTime();
         int n = c.onClient(mc -> (Integer) Mod.staticCall("auction.AuctionHouseApi", "applyPagesForTest", List.of(body)));
+        System.out.println("[ah-feed] parse held the client thread " + (System.nanoTime() - t0) / 1_000_000 + " ms");
         JsonArray auctions = page.getAsJsonArray("auctions");
         int live = 0;
         for (JsonElement e : auctions) {
