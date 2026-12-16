@@ -137,6 +137,26 @@ final class BzOrders1215Cases {
         c.check("no order slot free: a stop, no order placed", is(full, "Stop"), String.valueOf(full));
     }
 
+    /**
+     * 1216-logic-bzflip-junk-bids: a buy order is never placed on a product whose best bid is under 1% of what a unit
+     * sells for (his 12-15 log: Respite V at 1.1 against a 719k sale, Blessing VI at 0.5); a bid at 1% or more still is.
+     */
+    static void junk(LogicCase c) {
+        Object limits = Mod.staticCall(AP + "$Limits", "defaults");
+        Object junk = decide(market(10.0), limits);
+        c.check("a 10-coin bid on a 2,400 sale: the other product", is(junk, "PlaceBuyOrder")
+                && B.equals(Mod.call(junk, "productId")), String.valueOf(junk));
+        Object fair = decide(market(30.0), limits);
+        c.check("a 30-coin bid on a 2,400 sale still pays: the pufferfish", is(fair, "PlaceBuyOrder")
+                && A.equals(Mod.call(fair, "productId")), String.valueOf(fair));
+        Object bazaar = Flip1101LogicCases.record("bazaarflip.autopilot.FlipPricing$Answers", false, false, false, false);
+        String P = "bazaarflip.autopilot.FlipPricing";
+        Object book = market(1.0, 719_000.0).stream().filter(p -> A.equals(Mod.call(p, "productId"))).findFirst().orElse(null);
+        c.check("junk book: no buy order price", Mod.staticCall(P, "price", book, bazaar, lookups(), 40_000_000.0) == null);
+        Object real = market(10_000.0, 719_000.0).stream().filter(p -> A.equals(Mod.call(p, "productId"))).findFirst().orElse(null);
+        c.check("a real bid on the same sale is priced", Mod.staticCall(P, "price", real, bazaar, lookups(), 40_000_000.0) != null);
+    }
+
     private static Object decide(boolean instaBuy, List<?> products, Object limits, Object... orders) {
         Object answers = Flip1101LogicCases.record("bazaarflip.autopilot.FlipPricing$Answers", true, true, instaBuy, false);
         Object s = Flip1101LogicCases.record(AP + "$Situation", products, 40_000_000.0, Map.of(), Map.of(),
