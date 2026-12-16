@@ -76,6 +76,10 @@ final class BzRuns1215Cases {
         }
         try (AutoCloseable w = world(c)) {
             menus(c);
+            // Hypixel's Trades menu has empty slots, so the client's own prediction moves a shift-clicked stack up at once.
+            JsonObject trades = BazaarFlipCustomCases.trades(NPC, 0, null);
+            trades.addProperty("fill", false);
+            c.hx().call("menu.onCommand", Hx.args("name", "trades", "menu", trades));
             long mark = LogTap.mark();
             String refusal = FlipCroesusCases.start(c);
             c.check(refusal == null, "start refused: " + refusal);
