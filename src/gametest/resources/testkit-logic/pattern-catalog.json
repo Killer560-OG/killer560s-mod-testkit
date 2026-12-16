@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-16T05:21:44",
- "modSource": "batch",
- "modGitSha": "63987ce43dfdb045a4c57e730ec05b791b3684e4",
+ "generatedAt": "2026-12-16T05:26:51",
+ "modSource": "batchb",
+ "modGitSha": "086a447aa74df33018bfc921a0efdd663ed28428",
  "modSourceDirty": false,
- "count": 1088,
+ "count": 1091,
  "byKind": {
   "dynamic": 13,
   "element": 63,
-  "field": 965,
+  "field": 968,
   "local": 47
  },
  "unresolved": 179,
@@ -6000,6 +6000,42 @@
    "flags": null,
    "kind": "field",
    "expr": "\"\\\\((\\\\d)/(\\\\d)\\\\) Loadout\""
+  },
+  {
+   "id": "lowball.TradeLog#DONE",
+   "cls": "lowball.TradeLog",
+   "field": "DONE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/lowball/TradeLog.java",
+   "line": 32,
+   "regex": "^Trade completed with (?:\\[[^\\]]+\\] )?(\\w{1,16})!$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^Trade completed with (?:\\\\[[^\\\\]]+\\\\] )?(\\\\w{1,16})!$\""
+  },
+  {
+   "id": "lowball.TradeLog#MOVED",
+   "cls": "lowball.TradeLog",
+   "field": "MOVED",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/lowball/TradeLog.java",
+   "line": 33,
+   "regex": "^ ([+-]) (.+)$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^ ([+-]) (.+)$\""
+  },
+  {
+   "id": "lowball.TradeLog#COINS",
+   "cls": "lowball.TradeLog",
+   "field": "COINS",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/lowball/TradeLog.java",
+   "line": 34,
+   "regex": "^([\\d.,]+[kKmMbB]?) coins$",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"^([\\\\d.,]+[kKmMbB]?) coins$\""
   },
   {
    "id": "luck.DropTable#BOOK",
