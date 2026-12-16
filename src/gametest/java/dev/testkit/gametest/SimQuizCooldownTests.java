@@ -668,7 +668,16 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             return;
         }
         if (name.equals(UNKNOWN)) {
-            unknown(ctx, failures);
+            // unknown() empties the answer table; later cases in this client need it back.
+            @SuppressWarnings("unchecked")
+            Map<Object, Object> table = ctx.computeOnClient(mc -> (Map<Object, Object>) dev.testkit.gametest.mod.Mod.call(
+                    dev.testkit.gametest.mod.Mod.staticCall("puzzlesolvers.QuizAnswers", "live"), "main"));
+            Map<Object, Object> kept = new java.util.LinkedHashMap<>(table);
+            try {
+                unknown(ctx, failures);
+            } finally {
+                ctx.runOnClient(mc -> table.putAll(kept));
+            }
             return;
         }
 
