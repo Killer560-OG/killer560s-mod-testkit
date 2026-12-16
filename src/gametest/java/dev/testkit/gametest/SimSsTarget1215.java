@@ -51,6 +51,8 @@ final class SimSsTarget1215 {
     private static final String SS = "simonsays.SimonSaysFeature";
     private static final StringBuilder trace = new StringBuilder();
     private static int lastClicks;
+    // The mod zeroes its count at completion.
+    private static int peakClicks;
     private static boolean wasPreAim;
     private static int earlyTurns;
 
@@ -94,6 +96,7 @@ final class SimSsTarget1215 {
                 int clicks = (Integer) dev.testkit.gametest.mod.Mod.field(SS, "autoSolveClicksDoneThisAttempt");
                 if (clicks != lastClicks) {
                     lastClicks = clicks;
+                    peakClicks = Math.max(peakClicks, clicks);
                     if (clicks > 0) {
                         trace.append(" #").append(clicks).append("@").append(rel("lastAutoClickAtMs")).append("(next ")
                                 .append(rel("autoSolveNextClickAtMs")).append(" dl ").append(rel("autoSolveDeadlineMs"))
@@ -111,6 +114,7 @@ final class SimSsTarget1215 {
         java.util.Arrays.fill(at, 0L);
         trace.setLength(0);
         lastClicks = 0;
+        peakClicks = 0;
         wasPreAim = false;
         earlyTurns = 0;
         watching = true;
@@ -202,7 +206,7 @@ final class SimSsTarget1215 {
                     expect(f, "run " + run + ": the device ran from round 1 (4 rounds put in)",
                             mod.contains("transitions 1->2"), true);
                     expect(f, "run " + run + ": first shows the mod dropped as cut by the start button", cut, 1);
-                    expect(f, "run " + run + ": grid presses Auto Solve sent (1+2+3+4, none on the cut light)", lastClicks, 10);
+                    expect(f, "run " + run + ": grid presses Auto Solve sent (1+2+3+4, none on the cut light)", peakClicks, 10);
                 }
                 if (run > 0 && (cut > 0 || cutCase)) {
                     // 4 rounds from round 1, about 1.4 s more than a landed skip: judged for the break only.
