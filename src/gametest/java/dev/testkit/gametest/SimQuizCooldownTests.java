@@ -60,6 +60,10 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
      *  Fill: hop 0 goes within a tick of the path (the map trip's landing held it 6), the chest step begins in the tick the
      *  fill reads done, and the Autopilot does not pick the puzzle again to wait for the map's check. */
     private static final String ICE_HANDOFF = "1128-sim-icefill-handoff";
+    /** autoquiz-middle-reach-1215: from the doorway spot (room-relative 15, 3) the middle pillar's button is exactly 4.5 from
+     *  his eye, which Auto Quiz counted as in reach while its click's turn refuses past 4.48: it never pressed and never moved.
+     *  The right answer is put on that pillar; Auto Quiz must step into reach and the sim must take the press. */
+    private static final String DOORWAY = "1215-sim-quiz-doorway-middle";
     private static final String SIM_QUIZ = "com.killer560.hub.roomsim.puzzles.SimQuizPuzzle";
     private static final String QUIZ_STATE = "com.killer560.hub.puzzlesolvers.QuizState";
     private static final String SOLVER = "com.killer560.hub.puzzlesolvers.QuizSolverFeature";
@@ -109,7 +113,8 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         boolean icePilot = !Scenario.skip(ICE_PILOT);
         boolean iceHandoff = !Scenario.skip(ICE_HANDOFF);
         boolean unknown = !Scenario.skip(UNKNOWN);
-        if (!timing && !plan && !fast && !icePilot && !iceHandoff && !unknown) {
+        boolean doorway = !Scenario.skip(DOORWAY);
+        if (!timing && !plan && !fast && !icePilot && !iceHandoff && !unknown && !doorway) {
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -122,6 +127,17 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         }
         if (fast) {
             run(ctx, FAST, failures, () -> fastClick(ctx, failures));
+        }
+        if (doorway) {
+            List<String> f6 = new ArrayList<>();
+            run(ctx, DOORWAY, f6, () -> {
+                try {
+                    doorwayMiddle(ctx, f6);
+                } finally {
+                    ctx.runOnClient(mc -> pinSlot(-1));
+                }
+            });
+            failures.addAll(f6);
         }
         if (plan) {
             List<String> f2 = new ArrayList<>();
@@ -293,6 +309,128 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             failures.add("no [QuizLog] entry (" + entry + ") or Auto Quiz press (" + press + ") in 120 ticks of entering (origin waits for answer holograms that never come)");
         } else if (press - entry > 3) {
             failures.add("Auto Quiz pressed " + (press - entry) + " tick(s) after he entered (want 3 or fewer: no teleport settle, one quiet tick)");
+        }
+    }
+
+    private static void doorwayMiddle(ClientGameTestContext ctx, List<String> failures) {
+        if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+            Scenario.skipped(DOORWAY, "Auto Quiz is cheat-only: nothing answers on a legit jar");
+            return;
+        }
+        if (!SimPuzzleSolveTests.seedRooms(ctx)) {
+            Scenario.skipped(DOORWAY, "needs real room captures and room database");
+            return;
+        }
+        ctx.runOnClient(mc -> {
+            configure(true, false);
+            ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setQuizDelayMs", 0);
+        });
+        long before = Scenario.simBuildCount(ctx);
+        ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(BUILDER, "buildSingleRoom",
+                new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, "Quiz"})));
+        ctx.waitFor(mc -> mc.level != null && mc.player != null, 2400);
+        Scenario.awaitSimBuild(ctx, before);
+        ctx.waitFor(mc -> McCompat.screen(mc) == null, 1200);
+        for (int t = 0; t < 1800 && !ctx.computeOnClient(mc -> mc.player.onGround()
+                && !mc.level.getBlockState(mc.player.blockPosition().below()).isAir()); t++) {
+            ctx.waitTicks(1);
+        }
+        ctx.waitTicks(40);
+        int[] area = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall(SIM_QUIZ, "oruoArea"));
+        if (area == null) {
+            failures.add("the sim's Quiz armed no walk-in area");
+            return;
+        }
+        if (!"IDLE".equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(SIM_QUIZ, "oruoFlow")))) {
+            ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> ModUnderTest.staticCall(SIM_QUIZ, "testRearm")));
+            ctx.waitTicks(2);
+        }
+        double[] in = ctx.computeOnClient(mc -> floorNear(mc, SimPuzzleSolveTests.rel(mc, 15, 69, 3)));
+        double[] outside = ctx.computeOnClient(mc -> floorNear(mc, new BlockPos(area[0] - 3, (int) mc.player.getY(),
+                (area[1] + area[3]) / 2)));
+        if (outside == null) {
+            outside = new double[]{area[0] - 2.5, ctx.computeOnClient(mc -> mc.player.getY()) + 3, (area[1] + area[3]) / 2.0};
+        }
+        if (in == null) {
+            failures.add("no standable doorway spot at room-relative 15, 3");
+            return;
+        }
+        // The pillar nearest the doorway spot is the middle one.
+        int slot = ctx.computeOnClient(mc -> {
+            BlockPos[] pillars = (BlockPos[]) dev.testkit.gametest.mod.Mod.field("roomsim.puzzles.SimQuizPuzzle", "boundPositions");
+            int best = -1;
+            for (int i = 0; pillars != null && i < pillars.length; i++) {
+                if (best < 0 || sq(pillars[i].getX() + 0.5 - in[0]) + sq(pillars[i].getZ() + 0.5 - in[2])
+                        < sq(pillars[best].getX() + 0.5 - in[0]) + sq(pillars[best].getZ() + 0.5 - in[2])) {
+                    best = i;
+                }
+            }
+            pinSlot(best);
+            return best;
+        });
+        if (slot < 0) {
+            failures.add("the sim's Quiz bound no answer pillars");
+            return;
+        }
+        teleport(ctx, outside, "outside the room");
+        long mark = LogTap.mark();
+        teleport(ctx, in, "at the doorway spot (room-relative 15, 3)");
+        for (int t = 0; t < 400 && ctx.computeOnClient(mc -> ModUnderTest.staticCall(SOLVER, "getCorrectAnswerPos")) == null; t++) {
+            ctx.waitTicks(1);
+        }
+        double dist = ctx.computeOnClient(mc -> {
+            BlockPos b = (BlockPos) ModUnderTest.staticCall(SOLVER, "getCorrectAnswerButton",
+                    new Class<?>[]{net.minecraft.world.level.Level.class, Vec3.class}, new Object[]{mc.level, mc.player.getEyePosition()});
+            if (ModUnderTest.staticCall(SOLVER, "getCorrectAnswerPos") == null || b == null) {
+                return -1.0;
+            }
+            Vec3 e = mc.player.getEyePosition();
+            return Math.sqrt(sq(Math.max(0, Math.max(b.getX() - e.x, e.x - b.getX() - 1)))
+                    + sq(Math.max(0, Math.max(b.getY() - e.y, e.y - b.getY() - 1)))
+                    + sq(Math.max(0, Math.max(b.getZ() - e.z, e.z - b.getZ() - 1))));
+        });
+        println(DOORWAY, String.format(Locale.US, "answer on pillar %d, its button %.3f from his eye at the doorway spot", slot, dist));
+        if (dist < 0) {
+            failures.add("the answer never became known while he stood at the doorway spot");
+            return;
+        }
+        if (dist <= 4.48 || dist > 4.5001) {
+            failures.add(String.format(Locale.US, "the doorway spot is %.3f from the middle answer's button, not in the 4.48-4.50"
+                    + " band this case is about", dist));
+            return;
+        }
+        long press = -1;
+        long answered = -1;
+        boolean moved = false;
+        for (int t = 0; t < 600 && answered < 0; t++) {
+            ctx.waitTicks(1);
+            for (String l : LogTap.since(mark)) {
+                Matcher m = QL_PRESS.matcher(l);
+                if (press < 0 && m.find() && "Auto Quiz".equals(m.group(1))) {
+                    press = Long.parseLong(m.group(3));
+                }
+                m = ANSWERED.matcher(l);
+                if (answered < 0 && m.find()) {
+                    answered = Long.parseLong(m.group(2));
+                }
+                moved |= l.contains("is out of reach - moving onto");
+            }
+        }
+        println(DOORWAY, "moved into reach " + moved + ", Auto Quiz press at server tick " + press + ", sim took the answer at " + answered);
+        if (!moved) {
+            failures.add("Auto Quiz did not move into reach of the middle answer's button");
+        }
+        if (press < 0 || answered < 0) {
+            failures.add("no Auto Quiz press (" + press + ") or no answer taken by the sim (" + answered + ") within 600 ticks of the doorway spot");
+        }
+    }
+
+    /** The pillar the sim's next questions put the right answer on (-1 = random again). */
+    private static void pinSlot(int slot) {
+        try {
+            dev.testkit.gametest.mod.Mod.cls("roomsim.puzzles.SimQuizPuzzle").getField("testSlot").setInt(null, slot);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("no SimQuizPuzzle.testSlot hook in this jar", e);
         }
     }
 
