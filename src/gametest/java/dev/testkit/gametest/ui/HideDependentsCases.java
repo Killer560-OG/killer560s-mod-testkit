@@ -345,6 +345,8 @@ final class HideDependentsCases {
         "HomeMainTab|*", "SimSettingsTab|*", "MenuThemeTab|*", "ProfitTrackerTab|*", "WindowLayoutTab|*",
         "AutoUpdateTab|Theme", "CroesusTab|Theme", "CustomItemsTab|Theme", "DisplayOptionsTab|Swap Accounts Theme",
         "FriendsListTab|Theme", "InventoryThemeTab|Theme", "LeapMenuTab|Theme",
+        // Picked while off: the card is hidden while Streamer Mode is on (1215-ui-off-banner-live).
+        "StreamerModeTab|Option",
         // Keys and tools that work while the switch is off (a toggle keybind is how it is turned on).
         "CustomCommandsTab|Reparty Toggle Keybind", "ThornTab|Triggerbot Toggle Keybind", "SpotifyTab|Next Key",
         "SpotifyTab|Play/Pause Key", "SpotifyTab|Previous Key", "SpotifyTab|Rewind Key", "SpotifyTab|Skip Ahead Key",

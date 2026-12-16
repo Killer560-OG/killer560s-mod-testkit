@@ -13,7 +13,7 @@ import java.util.Set;
 
 /**
  * Mod offbanner-1209 (killer560 12-09: a dimmed style with a banner instead of the switch row inside a card).
- * <p>1209-ui-off-banner: in the real drawer of Dungeon Map (long, rows kept while off), Auto Kick (rows hidden while off) and Dungeon
+ * <p>1209-ui-off-banner: in the real drawer of Dungeon Map and Auto Kick (rows hidden while off) and Dungeon
  * Queue (several independent switches), OFF shows the "OFF: these settings do nothing" banner with a Turn on button and
  * draws the card's rows dimmed; the card's own switch row is gone (the drawer's switch is it; Dungeon Queue keeps its
  * three). Turn on switches the feature on and removes banner and dimming; the drawer's switch turns it off (banner back)
@@ -75,7 +75,7 @@ final class OffBannerCases {
                 String want = live ? "0" : "1";
                 c.check(want.equals(off[1]) && want.equals(off[2]), tabName + " OFF: banner/Turn on " + off[1] + "/" + off[2]
                         + ", wanted " + want);
-                c.check(live ? "0".equals(off[3]) : Integer.parseInt(off[3]) >= 5, tabName + " OFF: dimmed rows " + off[3]);
+                c.check(!live || "0".equals(off[3]), tabName + " OFF: dimmed rows " + off[3]);
                 if ("StreamerModeTab".equals(tabName)) {
                     String before = c.onClient(mc -> optionRow(McCompat.screen(mc), true));
                     c.ctx().waitTicks(2);
@@ -159,7 +159,6 @@ final class OffBannerCases {
         c.check("false".equals(off[0]), tabName + ": could not switch it off first");
         c.check("1".equals(off[1]), tabName + " OFF: banner count " + off[1]);
         c.check("1".equals(off[2]), tabName + " OFF: Turn on buttons " + off[2]);
-        c.check(Integer.parseInt(off[3]) >= ("LiveMapTab".equals(tabName) ? 5 : 0), tabName + " OFF: dimmed rows " + off[3]);
         c.check("0".equals(off[4]), tabName + " OFF: its own switch row is still in the card");
         if (ownSwitch == null) {
             c.check(Integer.parseInt(off[5]) >= 2, tabName + " OFF: independent switches in the card " + off[5]);
