@@ -28,6 +28,8 @@ import java.util.function.IntPredicate;
 final class CardResetCases {
 
     private static final String RESET = "gui.CardReset";
+    /** Cards whose own switch starts a job and is never read back from disk: a saved ON loads OFF on purpose. */
+    private static final Map<String, String> LOADS_OFF = Map.of("Map Cycler", "Map Cycler");
 
     private CardResetCases() {
     }
@@ -198,8 +200,17 @@ final class CardResetCases {
                                         + f.field.getBoolean(cur(f)) + ", switches " + was + ", files " + saved(cur(f)) + ")";
                             }
                             load(cur(f));
-                            if (f.field.getBoolean(cur(f)) != f.old || !switches(tab).equals(was)) {
-                                return name + ": " + f.field.getName() + " or a switch did not survive a reload from disk";
+                            Map<String, Boolean> kept = switches(tab);
+                            String job = LOADS_OFF.get(name);
+                            if (job != null) {
+                                if (!was.containsKey(job) || kept.get(job)) {
+                                    return name + ": its " + job + " switch (of " + was.keySet() + ") is still on after a reload from disk";
+                                }
+                                kept.put(job, was.get(job));
+                            }
+                            if (f.field.getBoolean(cur(f)) != f.old || !kept.equals(was)) {
+                                return name + ": " + f.field.getName() + " or a switch did not survive a reload from disk (was " + was
+                                        + ", now " + switches(tab) + ")";
                             }
                             if (pair[0] == null) {
                                 pair[0] = tab;

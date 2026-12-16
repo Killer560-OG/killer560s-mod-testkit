@@ -27,7 +27,7 @@ import java.util.Map;
  * switches, and Reparty is a section of Custom Commands; 621 checks that.
  * <ul>
  *   <li>621: the menu has ONE Chat Keybinds tab and no Command Shortcuts tab anywhere; it shows its master switch and four
- *       section headers in order (Key Binds, Catacombs / Master Mode, Kuudra, Custom Shortcuts); a bind row and a custom
+ *       section headers in order (Catacombs / Master Mode, Kuudra, Reparty, Custom Shortcuts at the bottom); a bind row and a custom
  *       row each have ON/OFF, a key button (same column), their boxes and Delete, nothing overlaps or leaves the column;
  *       the master switch is the shortcuts' switch too (off hides every section); every row has a tooltip under the
  *       merged tab's scope and no {@code "command shortcuts/..."} key is left orphaned.</li>
@@ -44,7 +44,7 @@ final class ChatKeybindsMergeCases {
     private static final String CFG = CmdShortcutsCases.CFG;
     private static final String GROUP = CmdShortcutsCases.GROUP;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final List<String> ORDER = List.of("Catacombs / Master Mode", "Kuudra", "Custom Shortcuts", "Reparty");
+    private static final List<String> ORDER = List.of("Catacombs / Master Mode", "Kuudra", "Reparty", "Custom Shortcuts");
 
     private ChatKeybindsMergeCases() {
     }
@@ -95,7 +95,8 @@ final class ChatKeybindsMergeCases {
             Mod.call(kb, "save");
             return null;
         });
-        // (b) the Custom Commands card: its switch first, four headers in order, the custom row; switching it off keeps Reparty.
+        // (b) the Custom Commands card: its switch first, four headers in order (Custom Shortcuts last), the custom row;
+        // switching it off keeps Reparty.
         ModScreenDriver d = CmdShortcutsCases.open(c);
         try {
             List<AbstractWidget> ws = CmdShortcutsCases.content(c, d);
@@ -128,7 +129,7 @@ final class ChatKeybindsMergeCases {
                     "no Reparty toggle key row while Reparty is off: " + CmdShortcutsCases.labels(ws));
             c.check(name != null && "k5merge".equals(name.getValue()), "custom row missing");
             CmdShortcutsCases.overlaps(c, ws);
-            tooltips(c, ws, reparty == null ? Integer.MAX_VALUE : reparty.getY());
+            tooltips(c, ws, headerY.getOrDefault("Reparty", Integer.MAX_VALUE), headerY.getOrDefault("Custom Shortcuts", Integer.MAX_VALUE));
 
             CmdShortcutsCases.press(c, d, "Custom Commands: ON");
             c.check(!on(c, CFG, "isEnabledRaw"), "Custom Commands did not switch off");
@@ -164,11 +165,11 @@ final class ChatKeybindsMergeCases {
         return c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(cfg), getter));
     }
 
-    /** Every Custom Commands row above Reparty's section has a hover, and none is left on the removed tab's scope. */
-    private static void tooltips(UiCase c, List<AbstractWidget> ws, int repartyY) {
+    /** Every Custom Commands row outside Reparty's section has a hover, and none is left on the removed tab's scope. */
+    private static void tooltips(UiCase c, List<AbstractWidget> ws, int repartyY, int shortcutsY) {
         List<String> missing = new ArrayList<>();
         for (AbstractWidget w : ws) {
-            if (w instanceof StringWidget || w.getY() >= repartyY) {
+            if (w instanceof StringWidget || w.getY() >= repartyY && w.getY() < shortcutsY) {
                 continue;
             }
             String label = w instanceof EditBox ? w.getMessage().getString() : ModScreenDriver.label(w);
