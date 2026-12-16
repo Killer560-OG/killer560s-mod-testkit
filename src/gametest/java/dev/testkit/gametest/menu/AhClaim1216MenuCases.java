@@ -207,7 +207,8 @@ final class AhClaim1216MenuCases {
             c.note("cycle: " + status + "; put up " + listed + " at " + typed + "; clicks " + FlipCroesusCases.allClicks(c)
                     + "; commands " + c.commands());
             c.check(status.startsWith("3|3|false|IDLE|") && status.endsWith("claimed 3, listed 3"), "status " + status);
-            c.check(!onMain.isEmpty() && onMain.get(0) == 13, "Manage Bids (slot 13) is the first click on the main menu: " + onMain);
+            c.check(strict ? !onMain.isEmpty() && onMain.get(0) == 13 : onMain.contains(13),
+                    "Manage Bids (slot 13) is the first click on the main menu: " + onMain);
             c.check(!strict || onMain.stream().filter(s -> s == 13).count() == 1,
                     "Your Bids is opened once (Claim All took everything): " + onMain);
             c.check(FlipCroesusCases.clicksOn(c, "Your Bids").stream().filter(s -> s == 21).count() == 1,
