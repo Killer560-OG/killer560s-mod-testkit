@@ -32,7 +32,7 @@ final class NoammMap1216Cases {
     /** Where the case paints that picture in its own screenshot. */
     private static final int DX = 8, DY = 0;
 
-    // Measured off the reference (C:\kmtest\jars\noammmap-1216\meas6.py). Rows top to bottom, columns left to right.
+    // Measured off the reference. Rows top to bottom, columns left to right.
     /** Each room tile's fill; "-" a tile the reference had not drawn yet. */
     private static final String[] TILES = {
         "794600 e39be2 3d003d 3c2300 00ff00 7f4100",
@@ -112,7 +112,7 @@ final class NoammMap1216Cases {
         "Quiz|1x1|PUZZLE", "Pressure Plates|1x2|NORMAL|6", "Blood|1x1|BLOOD", "King Midas|1x1|CHAMPION", "Dome|1x1|NORMAL|2",
         "Market|L|NORMAL|5", "Redstone Key|1x1|NORMAL|3", "Arrow Trap|1x1|NORMAL|1", "Silver Sword|1x1|NORMAL|1",
         "Temple|1x1|NORMAL|3", "Creeper Beams|1x1|PUZZLE", "Waterfall|1x4|NORMAL|8"};
-    /** The rooms the reference shows opened: Catwalk, Fairy, Entrance, Red Blue, Melon. */
+    /** The rooms the reference shows opened and cleared (white names): Catwalk, Fairy, Entrance, Red Blue, Melon. */
     private static final String OPENED = "abegh";
 
     private static final int[] BASE = {0x794600, 0x00ff00, 0xe39be2, 0x7b007b, 0xff8200, 0xffc800, 0xb20000};
@@ -138,7 +138,8 @@ final class NoammMap1216Cases {
                 Mod.call(cfg, "setRoomLabels", 4);
                 Mod.call(cfg, "setTextShadow", true);
                 Mod.call(cfg, "setDarkenUnopened", 0f);
-                Mod.call(cfg, "setFontScale", 1f);
+                // Map Text Scale at its lowest is that map's text size.
+                Mod.call(cfg, "setFontScale", 0.5f);
                 Mod.call(cfg, "setIconScale", 1f);
                 Mod.staticCall(LMF, "testLoadFloor", FLOOR, ROOMS);
                 return (String) Mod.staticCall(LMF, "testLoadMap", (Object) cells());
@@ -230,7 +231,7 @@ final class NoammMap1216Cases {
         for (int z = 0; z < FLOOR.length; z++) {
             StringBuilder sb = new StringBuilder();
             for (char ch : FLOOR[z].toCharArray()) {
-                sb.append(ch >= 'a' && ch <= 'z' ? (OPENED.indexOf(ch) >= 0 ? 'r' : 'u')
+                sb.append(ch >= 'a' && ch <= 'z' ? (OPENED.indexOf(ch) >= 0 ? 'c' : 'u')
                         : ch == '=' ? 's' : ch == 'D' || ch == 'B' || ch == 'E' ? 'd' : '.');
             }
             out[z] = sb.toString();

@@ -339,6 +339,8 @@ final class MapOverhaulCases {
         Map<Path, byte[]> saved = DungeonB2Cases.snapshotConfig(c, MAP);
         try {
             c.onClient(mc -> {
+                // The tab's rows only show while the map's own switch is on.
+                Mod.call(Mod.cfg(MAP), "setEnabled", true);
                 Mod.call(Mod.cfg(MAP), "setMapThemeName", "REAL");
                 return null;
             });
