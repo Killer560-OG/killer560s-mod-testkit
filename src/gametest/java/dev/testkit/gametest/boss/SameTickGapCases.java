@@ -47,9 +47,13 @@ final class SameTickGapCases {
         s.test("1215-boss-ss-latestart-running", c -> lateStart(c, null, true));
         for (SameTick.Act a : ACTS) {
             String n = a.name().toLowerCase(Locale.ROOT);
-            s.test("1105-same-autoss-" + n, c -> autoSs(c, a, false));
+            s.test("1105-same-autoss-" + n, c -> autoSs(c, a, false, false));
+            if (a == SameTick.Act.USE) {
+                // Rotate with a Timer Target under what the reveals allow: the camera turns on at each click.
+                s.test("1215-same-ss-flatout-rotate-use", c -> autoSs(c, a, false, true));
+            }
             // Fixed Delay at 0 ms with a little randomization: the fastest Auto Solve can click.
-            s.test("1210-same-autoss-fast-" + n, c -> autoSs(c, a, true));
+            s.test("1210-same-autoss-fast-" + n, c -> autoSs(c, a, true, false));
             // Goldor's line heard before he is at the device: Auto Start presses on arrival, his own action in its ticks.
             s.test("1215-same-ss-latestart-" + n, c -> lateStart(c, a, false));
             s.test("1105-same-goldor-" + n, c -> goldor(c, a, false));
@@ -182,7 +186,9 @@ final class SameTickGapCases {
 
     // ---- Simon Says Auto Solve -------------------------------------------------------------------------------------
 
-    private static void autoSs(Session c, SameTick.Act act, boolean fastest) throws Exception {
+    private static void autoSs(Session c, SameTick.Act act, boolean fastest, boolean flatOutRotate) throws Exception {
+        boolean[] wasEarly = {false};
+        int[] earlyTurns = {0};
         String cfg = SimonSaysCases.CONFIG;
         List<AutoCloseable> undo = new ArrayList<>();
         SameTick st = null;
@@ -213,6 +219,13 @@ final class SameTickGapCases {
             c.ctx().waitTicks(5);
             SimonSaysCases.click(c, SimonSaysCases.START);
             c.waitUntil("the device to start (Hx)", mc -> !"IDLE".equals(SimonSaysCases.state(c).get("phase").getAsString()), 60);
+            if (flatOutRotate) {
+                // Only now: Rotate's idle look would turn the camera off the start button under the test's own press.
+                undo.add(c.onClient(mc -> Mod.with(cfg, "AutoSolveFixedDelayMode", false)));
+                undo.add(c.onClient(mc -> Mod.with(cfg, "ClickTimerTargetMs", 5000)));
+                undo.add(c.onClient(mc -> Mod.with(cfg, "ClickTimerVarianceMs", 0)));
+                undo.add(c.onClient(mc -> Mod.with(cfg, "AutoSolveRotate", true)));
+            }
             // Back to the device: his right click goes into the air, his attack onto a zombie in front of him.
             c.hx().call("dungeon.tp", "x", 107.5, "y", 120.4, "z", 93.5, "yaw", 90f, "pitch", 0f);
             c.waitUntil("the client facing away", mc -> Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - 90f)) < 0.01f, 40);
@@ -224,7 +237,12 @@ final class SameTickGapCases {
             // gives the body back on his attack ticks (Hitboxes), so at every other tick no turned click ever goes.
             st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.ATTACK ? 3 : 1, p -> p instanceof ServerboundUseItemOnPacket, 4, 5));
             try {
-                c.waitUntil("ss.completed (Hx) with Auto Solve playing", mc -> !c.events("ss.completed").isEmpty(), 1200);
+                c.waitUntil("ss.completed (Hx) with Auto Solve playing", mc -> {
+                    boolean early = flatOutRotate && (Boolean) Mod.field(SimonSaysCases.FEATURE, "rotatePreAim");
+                    if (early && !wasEarly[0]) earlyTurns[0]++;
+                    wasEarly[0] = early;
+                    return !c.events("ss.completed").isEmpty();
+                }, 1200);
             } finally {
                 SameTick s0 = st;
                 c.note("auto ss: state " + SimonSaysCases.state(c) + ", server presses " + c.events("ss.press").size()
@@ -234,6 +252,9 @@ final class SameTickGapCases {
             c.ctx().waitTicks(5);
             c.note("server presses " + c.events("ss.press").size() + ", breaks " + c.events("ss.broke").size());
             c.check(c.events("ss.broke").isEmpty(), "the device broke: " + c.events("ss.broke"));
+            if (flatOutRotate) {
+                c.check(earlyTurns[0] >= 4, "the camera turned on at the click only " + earlyTurns[0] + " time(s), want 4+");
+            }
             SameTickCases.judge(c, st, "auto ss");
             st = null;
         } finally {
