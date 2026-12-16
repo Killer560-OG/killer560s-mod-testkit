@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * 1124-menu-profit-bestfloor (idea bestfloor-1124): Best Floor To Farm inside the /profit menu. Real RunRecords and
  * Croesus Claims go through FloorRates and the numbers are checked by hand: claims map to the latest run of their
- * floor, a run counts only once claimed, a gap over 20 minutes is a break, a floor under 3 claimed runs has no rate.
+ * floor without that chest type yet (three runs claimed afterwards get one each), a run counts only once claimed, a gap over 20 minutes is a break, a floor under 3 claimed runs has no rate.
  * Then /profit floors resolves to the tracker and its screen opens with the profit scope switches.
  */
 final class BestFloorCases {
@@ -60,6 +60,10 @@ final class BestFloorCases {
     }
 
     private static Object claim(String floor, long ts, long profit) {
+        return claim(floor, ts, profit, "Bedrock");
+    }
+
+    private static Object claim(String floor, long ts, long profit, String chest) {
         try {
             Class<?> k = Mod.cls("croesus.CroesusProfitLog$Claim");
             java.lang.reflect.RecordComponent[] comps = k.getRecordComponents();
@@ -70,7 +74,7 @@ final class BestFloorCases {
                 types[i] = t;
                 String n = comps[i].getName();
                 args[i] = t == int.class ? 1 : t == long.class ? (n.equals("timestampMs") ? ts : n.equals("profit") ? profit : 0L)
-                        : t == String.class ? (n.equals("floor") ? floor : "x") : t == List.class ? List.of() : null;
+                        : t == String.class ? (n.equals("floor") ? floor : chest) : t == List.class ? List.of() : null;
             }
             return k.getDeclaredConstructor(types).newInstance(args);
         } catch (ReflectiveOperationException e) {
@@ -103,7 +107,7 @@ final class BestFloorCases {
             runs.add(run("M7", start, runMs));
             claims.add(claim("M7", start + runMs + 10_000L, 1_000_000L));
         }
-        claims.add(claim("M7", t0 + runMs + 20_000L - 15_000L, 500_000L));
+        claims.add(claim("M7", t0 + runMs + 20_000L - 15_000L, 500_000L, "Gold"));
         runs.add(run("M7", t0 + 4 * (runMs + MIN) + 120 * MIN, runMs));
         // F7: two claimed runs only, so no rate yet.
         runs.add(run("F7", t0 + 300 * MIN, runMs));
@@ -112,6 +116,14 @@ final class BestFloorCases {
         claims.add(claim("F7", t0 + 310 * MIN + runMs + 1000L, 400_000L));
         // A claim for a floor with no run in the history maps to nothing.
         claims.add(claim("M3", t0 + 400 * MIN, 9_999_999L));
+
+        // F5: three runs, all claimed in one Croesus visit afterwards.
+        for (int i = 0; i < 3; i++) {
+            runs.add(run("F5", t0 + 500 * MIN + i * (runMs + MIN), runMs));
+        }
+        for (int i = 0; i < 3; i++) {
+            claims.add(claim("F5", t0 + 540 * MIN + i * 5000L, 100_000L));
+        }
 
         List<?> rows = c.onClient(mc -> (List<?>) Mod.staticCall(RATES, "compute", runs, claims));
         Object m7 = row(rows, "M7");
@@ -127,6 +139,9 @@ final class BestFloorCases {
         c.check((Boolean) Mod.call(m7, "enough"), "M7 should have enough data");
         c.check(!(Boolean) Mod.call(f7, "enough") && num(f7, "perHour") == 0 && num(f7, "claimedRuns") == 2,
                 "F7 with two claimed runs must say not enough data: " + f7);
+        Object f5 = row(rows, "F5");
+        c.check(f5 != null && num(f5, "claimedRuns") == 3 && num(f5, "profitPerRun") == 100_000L,
+                "F5 runs claimed afterwards must each count: " + f5);
         c.check(rows.get(0) == m7, "the floor with a rate is not listed first");
 
         // The menu side: /profit floors resolves, and the screen opens with the profit scope switches.
