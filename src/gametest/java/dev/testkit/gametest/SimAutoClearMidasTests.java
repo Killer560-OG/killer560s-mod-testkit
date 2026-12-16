@@ -247,6 +247,18 @@ public class SimAutoClearMidasTests implements FabricClientGameTest {
         } else if (boomAt >= 0 && deadAt < boomAt) {
             failures.add("the kill (log line " + deadAt + ") came before the boom (" + boomAt + ")");
         }
+        // He held the AOTV, so the Superboom needed a swap: its tap goes the tick after (swap and turn share one tick).
+        Object swapToTap = ctx.computeOnClient(mc -> {
+            try {
+                return ModUnderTest.staticCall(AUTO, "superboomSwapToTap", new Class<?>[0], new Object[0]);
+            } catch (AssertionError e) {
+                return "no superboomSwapToTap in this jar";
+            }
+        });
+        println("Superboom swap to tap: " + swapToTap + " tick(s)");
+        if (!Integer.valueOf(1).equals(swapToTap)) {
+            failures.add("the Superboom's tap went " + swapToTap + " ticks after its swap (1 expected: swap and turn on one tick)");
+        }
         if (roomAfter == null || !roomAfter.cleared()) {
             failures.add("King Midas does not read cleared after the run: " + roomAfter);
         }
