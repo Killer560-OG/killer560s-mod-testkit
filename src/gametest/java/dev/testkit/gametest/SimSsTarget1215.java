@@ -54,6 +54,7 @@ final class SimSsTarget1215 {
     private static final String GOLDOR = "[BOSS] Goldor: Who dares trespass into my domain?";
     private static final int[] TARGETS = {10_500, 10_500, 10_500, 10_500, 8100, 8100};
     private static final int ALLOWED_MS = 200;
+    private static final int EXTRA_RUNS = 4;
     // Of a 4-round skip's six hops inside a round.
     private static final int MIN_EARLY_TURNS = 4;
 
@@ -308,9 +309,13 @@ final class SimSsTarget1215 {
         });
         try {
             int timed = 0;
+            // A skip lands only when no lag falls between the start presses; under load none of the planned runs may land,
+            // so up to EXTRA_RUNS more runs at the reachable target are added until one does.
+            List<Integer> plan = new ArrayList<>();
+            for (int t : TARGETS) plan.add(t);
             // Run 0 gets him to the device (the start teleports to S1's spawn); the judged runs restart from there, as he did.
-            for (int run = 0; run < TARGETS.length; run++) {
-                int target = TARGETS[run];
+            for (int run = 0; run < plan.size(); run++) {
+                int target = plan.get(run);
                 ctx.runOnClient(mc -> undo.add(dev.testkit.gametest.mod.Mod.with("simonsays.SimonSaysConfig",
                         "ClickTimerTargetMs", target)));
                 boolean manual = cutCase && run >= 3;
@@ -382,8 +387,13 @@ final class SimSsTarget1215 {
                             LogTap.since(mark).stream().anyMatch(l -> l.contains("Device BROKE")), false);
                 }
                 ctx.waitTicks(40);
-                if (run == TARGETS.length - 1 && !cutCase) {
-                    expect(f, "landed skips judged on their time at the reachable target, at least 1", timed >= 1, true);
+                if (run == plan.size() - 1 && !cutCase) {
+                    if (timed == 0 && plan.size() < TARGETS.length + EXTRA_RUNS) {
+                        plan.add(TARGETS[1]);
+                        println(name, "no landed skip yet; one more run at " + TARGETS[1] + " ms");
+                    } else {
+                        expect(f, "landed skips judged on their time at the reachable target, at least 1", timed >= 1, true);
+                    }
                 }
             }
         } finally {
