@@ -30,6 +30,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 /**
  * The unified Auction House (mod {@code auction/screen/AuctionHouseScreen}, {@code auction/ah/AhReskin},
@@ -168,13 +170,37 @@ final class AuctionHouseCases {
         return root;
     }
 
+    /**
+     * Runs slow mod work on its own thread, as the mod's scan worker does, while the client keeps ticking. On the
+     * client thread a cold parse held it over 2 s: no position goes out, and experimental GrimAC flags BadPacketsR.
+     */
+    static <T> T offClient(Session c, String what, Supplier<T> work) {
+        long t0 = System.nanoTime();
+        CompletableFuture<T> done = new CompletableFuture<>();
+        Thread t = new Thread(() -> {
+            try {
+                done.complete(work.get());
+            } catch (Throwable e) {
+                done.completeExceptionally(e);
+            }
+        }, "testkit-ah-feed");
+        t.setDaemon(true);
+        t.start();
+        int ticks = 0;
+        while (!done.isDone()) {
+            c.ctx().waitTicks(1);
+            ticks++;
+        }
+        System.out.println("[ah-feed] " + what + " ran off the client thread: " + (System.nanoTime() - t0) / 1_000_000
+                + " ms, " + ticks + " client tick(s) meanwhile");
+        return done.join();
+    }
+
     /** Feeds the API page through the mod's real parser; returns the auctions fed. */
     static JsonArray feedApi(Session c) {
         JsonObject page = apiPage();
         String body = page.toString();
-        long t0 = System.nanoTime();
-        int n = c.onClient(mc -> (Integer) Mod.staticCall("auction.AuctionHouseApi", "applyPagesForTest", List.of(body)));
-        System.out.println("[ah-feed] parse held the client thread " + (System.nanoTime() - t0) / 1_000_000 + " ms");
+        int n = offClient(c, "parse", () -> (Integer) Mod.staticCall("auction.AuctionHouseApi", "applyPagesForTest", List.of(body)));
         JsonArray auctions = page.getAsJsonArray("auctions");
         int live = 0;
         for (JsonElement e : auctions) {

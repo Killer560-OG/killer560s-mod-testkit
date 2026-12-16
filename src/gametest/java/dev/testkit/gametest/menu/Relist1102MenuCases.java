@@ -63,8 +63,9 @@ final class Relist1102MenuCases {
     /** Two plain items (no stars, no recomb, no pet) with a lowest BIN, from the fixture AH. {key, lowest} pairs. */
     static List<Object[]> twoMarkets(Session c) {
         AuctionHouseCases.feedApi(c);
+        AuctionHouseCases.offClient(c, "index", () ->
+                Mod.staticCall("ahflip.AhMarketIndex", "rebuild", Mod.staticCall("auction.AuctionHouseApi", "getListings")));
         return c.onClient(mc -> {
-            Mod.staticCall("ahflip.AhMarketIndex", "rebuild", Mod.staticCall("auction.AuctionHouseApi", "getListings"));
             @SuppressWarnings("unchecked")
             Map<String, Object> markets = (Map<String, Object>) Mod.field("ahflip.AhMarketIndex", "markets");
             List<Object[]> out = new ArrayList<>();
