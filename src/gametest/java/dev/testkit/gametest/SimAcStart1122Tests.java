@@ -218,7 +218,7 @@ public class SimAcStart1122Tests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class},
                     new Object[]{"gametest"}));
             long seed = SEED + attempt;
-            for (String cls : new String[]{"roomsim.SimFloorGen", "roomsim.SimGenerator", "roomsim.SimMimic"}) {
+            for (String cls : new String[]{"roomsim.SimFloorGen", "roomsim.SimMimic"}) {
                 try {
                     ((java.util.Random) dev.testkit.gametest.mod.Mod.field(cls, "RNG")).setSeed(seed);
                 } catch (Throwable ignored) {

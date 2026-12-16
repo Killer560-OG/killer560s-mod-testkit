@@ -276,7 +276,7 @@ public class FpsBenchTest implements FabricClientGameTest {
     /** setSeed on each {@code private static final Random RNG} the floor build draws from; returns which were found. */
     private static String seedSimRandoms(long seed) {
         List<String> done = new ArrayList<>();
-        for (String cls : new String[]{"roomsim.SimFloorGen", "roomsim.SimGenerator", "roomsim.SimMimic"}) {
+        for (String cls : new String[]{"roomsim.SimFloorGen", "roomsim.SimMimic"}) {
             try {
                 Object rng = Mod.field(cls, "RNG");
                 ((java.util.Random) rng).setSeed(seed);
