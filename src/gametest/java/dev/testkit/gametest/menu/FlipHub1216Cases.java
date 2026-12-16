@@ -394,9 +394,8 @@ final class FlipHub1216Cases {
             long mark = LogTap.mark();
             // Both in one client tick.
             String refusal = c.onClient(mc -> {
-                String r = (String) Mod.staticCall("bazaarflip.BazaarFlipFeature", "start");
                 Mod.staticCall(RELIST, "requestNow");
-                return r;
+                return (String) Mod.staticCall("bazaarflip.BazaarFlipFeature", "start");
             });
             c.check(refusal == null, "start refused: " + refusal);
             int seen = c.commands().size();
