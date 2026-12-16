@@ -49,6 +49,8 @@ final class SimonSaysCases {
         s.test("1123-boss-ss-teammate-done-no-broke", c -> broke(c, true));
         // A real break (lit lantern, then blank with no completed line) is still announced.
         s.test("1123-boss-ss-real-break-announced", c -> broke(c, false));
+        // audit-smallfix-1210: during Storm a lantern lighting and going dark is no break, and nothing restarts.
+        s.test("1210-boss-ss-storm-no-broke", SimonSaysCases::stormNoBroke);
         // 1213: after the 4th click of a 4-round device the camera never goes back to the first button, though the
         // "completed a device!" line is still on its way; the second case lands a use in every tick of that window.
         if (Mod.isCheat()) {
@@ -56,6 +58,68 @@ final class SimonSaysCases {
             s.test("1213-same-ss-done-use", c -> doneLook(c, true, 15));
         }
     }
+    /** His 12-10 run: at the device during Storm, a lantern lit and went dark. After Goldor's line the same is a break again. */
+    static void stormNoBroke(Session c) throws Exception {
+        List<AutoCloseable> undo = new ArrayList<>();
+        try {
+            c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
+            c.waitUntil("DungeonState.getFloor()==F7",
+                    mc -> "F7".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
+            undo.add(c.onClient(mc -> Mod.with(CONFIG, "SolverEnabled", true)));
+            undo.add(c.onClient(mc -> Mod.with(CONFIG, "AutoRestartEnabled", true)));
+            c.hx().call("boss.ss.build", "rounds", 4, "line", true, "seed", 15);
+            tpToDevice(c);
+            c.waitUntil("the client to have the device wall and start button", mc ->
+                    mc.level.getBlockState(new BlockPos(111, 120, 92)).is(net.minecraft.world.level.block.Blocks.OBSIDIAN)
+                            && mc.level.getBlockState(START).is(net.minecraft.world.level.block.Blocks.STONE_BUTTON), 200);
+            c.hx().chat("[BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!");
+            c.hx().chat("[BOSS] Storm: Pathetic Maxor, just like expected.");
+            c.ctx().waitTicks(5);
+            undo.add(c.onClient(mc -> Mod.with(CONFIG, "Enabled", true)));
+            c.waitUntil("the mod to be at the device", mc -> (Boolean) Mod.field(FEATURE, "wasActive"), 200);
+            // Past the tracker's 20-tick position fallback, which says P3 during Storm.
+            c.ctx().waitTicks(30);
+            long mark = LogTap.mark();
+            int startsBefore = state(c).get("starts").getAsInt();
+            c.server().command("setblock 111 120 92 minecraft:sea_lantern");
+            c.ctx().waitTicks(10);
+            c.server().command("setblock 111 120 92 minecraft:obsidian");
+            c.ctx().waitTicks(100);
+            long lines = ClickGuardCases.chatLines(mark, "Device broke");
+            int starts = state(c).get("starts").getAsInt() - startsBefore;
+            c.note("during Storm: 'Device broke' lines " + lines + ", start button presses " + starts);
+            c.check(lines == 0, "the mod said 'Device broke' during Storm (" + lines + ")");
+            c.check(starts == 0, "Auto Restart SS pressed the start button during Storm (" + starts + ")");
+
+            undo.add(c.onClient(mc -> Mod.with(CONFIG, "AutoRestartEnabled", false)));
+            c.hx().chat("[BOSS] Goldor: Who dares trespass into my domain?");
+            c.ctx().waitTicks(10);
+            long after = LogTap.mark();
+            c.server().command("setblock 111 120 92 minecraft:sea_lantern");
+            c.waitUntil("the break check to arm in P3", mc -> (Boolean) Mod.field(FEATURE, "breakArmed"), 60);
+            c.server().command("setblock 111 120 92 minecraft:obsidian");
+            c.ctx().waitTicks(70);
+            long p3 = ClickGuardCases.chatLines(after, "Device broke");
+            c.note("after Goldor's line: 'Device broke' lines " + p3);
+            c.check(p3 == 1, "a real break in P3 announced " + p3 + " time(s), expected 1");
+        } finally {
+            c.hx().call("boss.ss.clear");
+            c.onClient(mc -> {
+                Mod.staticCall("fastleap.Floor7Tracker", "onWorldChange");
+                for (int i = undo.size() - 1; i >= 0; i--) {
+                    try {
+                        undo.get(i).close();
+                    } catch (Exception e) {
+                        System.out.println("[boss] restore failed: " + e);
+                    }
+                }
+                return null;
+            });
+            c.hx().sidebar("SKYBLOCK", "Hub");
+            c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", 0f, "pitch", 0f);
+        }
+    }
+
 
     static void doneLook(Session c, boolean use, int seed) throws Exception {
         boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
