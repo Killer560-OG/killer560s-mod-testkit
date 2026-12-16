@@ -261,7 +261,7 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
         });
         int total = rooms.stream().mapToInt(SimAutoClearSpeedTests.RoomTime::ticks).sum();
         println("RESULT way-out checks asked ahead of their trip " + aheadBefore + " -> " + aheadAfter
-                + "; trips gone with only their last warp waiting for it " + lastWaitBefore + " -> " + lastWaitAfter);
+                + "; trips gone before their way-out check (only warps into the goal room wait) " + lastWaitBefore + " -> " + lastWaitAfter);
         println("RESULT room ticks " + total + " over " + rooms.size() + " rooms; kill-to-first-warp gaps 0:" + gaps[0]
                 + " 1:" + gaps[1] + " 2:" + gaps[2] + " 3:" + gaps[3] + " 4:" + gaps[4] + " 5+:" + gaps[5]
                 + "; primed sneak ticks " + primedBefore + " -> " + primedAfter + "; searched trips taken in the tick "
@@ -321,7 +321,7 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
                 problems.add(killTrips + " trip(s) after a kill, want at least " + MIN_KILL_TRIPS);
             }
             if (lastWaitBefore >= 0 && lastWaitAfter <= lastWaitBefore) {
-                problems.add("no trip went before its way-out check with only its last warp waiting (" + lastWaitBefore
+                problems.add("no trip went before its way-out check with only its warps into the goal room waiting (" + lastWaitBefore
                         + " -> " + lastWaitAfter + ")");
             }
             if (gaps[1] > MAX_ONE_LATE) {
