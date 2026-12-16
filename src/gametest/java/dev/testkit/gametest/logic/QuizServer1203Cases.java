@@ -57,7 +57,8 @@ final class QuizServer1203Cases {
     static void learnedBoot(LogicCase c) {
         String q = "Zzz testkit seeded quiz question?";
         List<String> got = answers(q, false);
-        c.check("the learned file read at start answers its question", List.of("seeded answer").equals(got), String.valueOf(got));
+        c.check("the learned file read at start answers its question", List.of("seeded answer").equals(got),
+                got + ", learned " + Mod.field(Q, "LEARNED") + ", file " + Mod.staticCall(Q, "learnedFile"));
         c.check("the header pattern still rejects a header line", Boolean.TRUE.equals(Mod.staticCall(Q, "isHeaderLine", "Question #2")), "");
     }
 
