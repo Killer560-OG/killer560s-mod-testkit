@@ -171,7 +171,9 @@ final class MenuLayoutCases {
             // Chest Value (mod chestvalue-1119): Items card, legit in both builds, OFF.
             "gui.tab.ChestValueTab",
             // Craft Cost (mod craftcost-hud-1126): Items card, legit in both builds, OFF.
-            "gui.tab.CraftCostTab");
+            "gui.tab.CraftCostTab",
+            // Lowball Calculator and Trade Log (mod lowball-1216): Items cards, legit in both builds, OFF.
+            "gui.tab.LowballCalcTab", "gui.tab.TradeLogTab");
     /** Sub-tabs renamed by this change: old scope -> new scope. */
     static final Map<String, String> RENAMED = Map.of("Crosshair", "Custom Crosshair",
             // Merged into Chat Keybinds (mod chat-keybinds-merge, killer560 2026-10-08): its rows are now built there.
