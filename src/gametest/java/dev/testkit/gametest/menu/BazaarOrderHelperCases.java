@@ -40,6 +40,7 @@ final class BazaarOrderHelperCases {
     static void register(Session s) {
         MenuSuite.test(s, "2810-menu-bz-order-helper", BazaarOrderHelperCases::helper);
         MenuSuite.test(s, "1108-menu-ah-highlight", BazaarOrderHelperCases::auctions);
+        MenuSuite.test(s, "1216-menu-bz-filled-not-expired", BazaarOrderHelperCases::filledNotExpired);
     }
 
     private static JsonObject order(String item, String name, String amountLine, String filledLine, String price,
@@ -430,6 +431,109 @@ final class BazaarOrderHelperCases {
         } finally {
             MenuKit.reset(c);
             c.ctx().runOnClient(mc -> Mod.staticCall("util.SkyblockGate", "setEnabled", gateWas));
+        }
+    }
+
+    /** His 12-15 order (a filled, claimable sell offer), an expired order, and an order that is both 100% and Expired!. */
+    private static JsonObject filledMenu() {
+        JsonObject spec = menu();
+        JsonObject slots = spec.getAsJsonObject("slots");
+        slots.add("14", order("minecraft:paper", "§a§lBUY §fRough Ruby Gemstone", "§7Order amount: §a640§7x",
+                "§7Filled: §6640§7/640 §a§l100%!", "50.0", "", "§cExpired!", "", "§eYou have §a640 §eitems to claim!",
+                "", "§eClick to claim!"));
+        slots.add("15", order("minecraft:wheat", "§a§lBUY §fWheat", "§7Order amount: §a500§7x", null, "1.5",
+                "", "§cExpired!"));
+        JsonObject magmag = new JsonObject();
+        magmag.addProperty("item", "minecraft:paper");
+        magmag.addProperty("name", "§6§lSELL §aMagmag");
+        JsonArray lore = new JsonArray();
+        for (String l : new String[]{"§8Worth 277.7k coins", "", "§7Offer amount: §a62§7x", "§7Filled: §662§7/62 §a§l100%!",
+                "", "§7Price per unit: §64,530.3 coins", "", "§7Customers:", "§8- §a42§7x §b[VIP+] KbizzleEya§f §85s ago",
+                "§8- §a20§7x §b[MVP§c+§b] sixmg§f §82m ago", "", "§eYou have §6277,719 coins §eto claim!", "",
+                "§eClick to claim!"}) {
+            lore.add(l);
+        }
+        magmag.add("lore", lore);
+        slots.add("16", magmag);
+        return spec;
+    }
+
+    /** A slot's outline from up to three shots (a frame caught mid-draw reads mixed corners). */
+    private static String outlineOf(Session c, String label, int slot) {
+        String got = outlines(c, label).get(slot);
+        for (int n = 1; n < 3 && got.startsWith("mixed:"); n++) {
+            c.ctx().waitTicks(2);
+            got = outlines(c, label + "-" + n).get(slot);
+        }
+        return got;
+    }
+
+    /**
+     * 1216-menu-bz-filled-not-expired: with the default colors, on Amber and on Ocean, a 100% filled order (his
+     * claimable Magmag sell offer, and one whose lore also says Expired!) is drawn in the Filled green, never the
+     * menu theme's color and never the Expired red; its tooltip and the Bazaar view's row text say Filled.
+     */
+    static void filledNotExpired(Session c) throws Exception {
+        MenuKit.reset(c);
+        boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
+        c.ctx().runOnClient(mc -> Mod.staticCall("util.SkyblockGate", "setEnabled", false));
+        Object menuCfg = Mod.cfg("gui.MenuConfig");
+        String themeWas = c.onClient(mc -> ((Enum<?>) Mod.call(menuCfg, "getTheme")).name());
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set("auction.AuctionConfig", "BazaarEnabled", false);
+            cfg.set(CFG, "Enabled", true).set(CFG, "HighlightFilled", true).set(CFG, "HighlightOutbid", true)
+                    .set(CFG, "HighlightExpired", true)
+                    .set(CFG, "FilledColor", Mod.field(CFG, "DEFAULT_FILLED_COLOR"))
+                    .set(CFG, "ExpiredColor", Mod.field(CFG, "DEFAULT_EXPIRED_COLOR"));
+            String green = String.format("%06X", (Integer) Mod.field(CFG, "DEFAULT_FILLED_COLOR") & 0xFFFFFF);
+            String red = String.format("%06X", (Integer) Mod.field(CFG, "DEFAULT_EXPIRED_COLOR") & 0xFFFFFF);
+            c.check(green.equals("55FF55") && red.equals("FF5555"), "default colors are " + green + " / " + red);
+            feedPrices(c, 5_000L);
+            for (String theme : new String[]{"AMBER", "OCEAN"}) {
+                c.ctx().runOnClient(mc -> {
+                    Mod.call(menuCfg, "resetCustom");
+                    Mod.call(menuCfg, "setTheme", Mod.enumValue("gui.MenuTheme", theme));
+                });
+                MenuKit.reset(c);
+                MenuKit.show(c, filledMenu());
+                MenuKit.awaitScreen(c, "Your Bazaar Orders", 100);
+                c.waitUntil("the order items", mc -> McCompat.screen(mc) instanceof AbstractContainerScreen<?> s
+                        && !s.getMenu().slots.get(16).getItem().isEmpty(), 100);
+                c.ctx().waitTicks(4);
+                String his = outlineOf(c, "his-" + theme, 16);
+                String both = outlineOf(c, "both-" + theme, 14);
+                String expired = outlineOf(c, "expired-" + theme, 15);
+                c.note(theme + ": filled sell offer " + his + ", filled + Expired! " + both + ", expired " + expired);
+                c.check(expired.equals(red), theme + ": the expired order's outline is " + expired + ", want " + red
+                        + " - the helper drew nothing to compare with");
+                c.check(his.equals(green), theme + ": the filled, claimable sell offer's outline is " + his + ", want " + green);
+                c.check(both.equals(green), theme + ": the 100% order with an Expired! line is " + both + ", want " + green);
+                for (int slot : new int[]{16, 14}) {
+                    String tip = tooltip(c, slot);
+                    c.check(tip.contains("Order Helper: Filled - ready to claim") && !tip.contains("Order Helper: Expired"),
+                            theme + ": slot " + slot + " tooltip: " + tip);
+                    String[] row = c.onClient(mc -> {
+                        AbstractContainerScreen<?> s = (AbstractContainerScreen<?>) McCompat.screen(mc);
+                        Object o = Mod.staticCall("bazaar.BazaarOrderHelper", "orderOf", s.getMenu().slots.get(slot).getItem());
+                        Object t = Mod.staticCall("bazaar.BazaarTheme", "current");
+                        int color = (Integer) Mod.staticCall("bazaar.BazaarFormat", "statusColor", t, o, null);
+                        return new String[]{String.valueOf(Mod.staticCall("bazaar.BazaarOrderHelper", "classify", o)),
+                                (String) Mod.staticCall("bazaar.BazaarFormat", "standingText", o, null),
+                                color == (Integer) Mod.call(t, "green") ? "green" : color == (Integer) Mod.call(t, "red") ? "red" : "other"};
+                    });
+                    c.note(theme + " slot " + slot + ": state " + row[0] + ", Bazaar view row \"" + row[1] + "\" in " + row[2]);
+                    c.check(row[0].equals("FILLED"), theme + ": slot " + slot + " is classified " + row[0]);
+                    c.check(row[1].equals("Filled - claim") && row[2].equals("green"), theme + ": slot " + slot
+                            + " reads \"" + row[1] + "\" in " + row[2] + " in the Bazaar view, want \"Filled - claim\" in green");
+                }
+            }
+        } finally {
+            c.ctx().runOnClient(mc -> {
+                Mod.call(menuCfg, "resetCustom");
+                Mod.call(menuCfg, "setTheme", Mod.enumValue("gui.MenuTheme", themeWas));
+                Mod.staticCall("util.SkyblockGate", "setEnabled", gateWas);
+            });
+            MenuKit.reset(c);
         }
     }
 }
