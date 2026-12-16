@@ -12869,6 +12869,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         for (Sample x : s) {
             interacts += (int) x.out().stream().filter(p -> p.contains("interact")).count();
         }
+        if (st != null) {
+            interacts -= st.hisEntityPackets();   // his own right click on a mob under his crosshair is his, not the feature's
+        }
         printTrace("acbat", s);
         println("acbat: jar " + (isNew ? "NEW" : "OLD") + ", " + ticks + " ticks, use_item " + count(s, "use_item")
                 + ", one-tap trusted " + trusted + ", lead lines " + led + ", entity packets " + interacts);
