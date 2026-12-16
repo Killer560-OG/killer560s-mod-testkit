@@ -26,8 +26,8 @@ final class HotmTree1118Cases {
     private static final String PROFILE = "{\"success\":true,\"profiles\":[{\"profile_id\":\"p1\",\"cute_name\":\"Mango\",\"selected\":true,"
             + "\"members\":{\"000000000000000000000000000000a1\":{\"currencies\":{\"coin_purse\":1},"
             + "\"mining_core\":{\"powder_mithril\":500000,\"powder_spent_mithril\":100000},"
-            + "\"skill_tree\":{\"experience\":{\"mining\":600000},\"selected_ability\":{\"mining\":\"pickaxe_toss\"},"
-            + "\"nodes\":{\"mining\":{\"mining_speed\":50,\"mining_fortune\":20,\"pickaxe_toss\":1}}}}}}]}";
+            + "\"skill_tree\":{\"experience\":{\"mining\":600000},\"selected_ability\":{\"mining\":\"pickobulus\"},"
+            + "\"nodes\":{\"mining\":{\"mining_speed\":50,\"mining_fortune\":20,\"pickobulus\":1}}}}}}]}";
 
     /** Slots from the table: mining_speed 85 (tier 1, col 3), mining_fortune 76 (tier 2, col 3), pickaxe_toss 78 (tier 2, col 5),
      *  mining_master 4 (tier 10, col 3, not unlocked), and an empty cell (tier 1, col 0). */
@@ -58,9 +58,10 @@ final class HotmTree1118Cases {
             BazaarReskinCases.shot(c, "hotm-tree");
             int[] g = c.onClient(mc -> new int[]{PvStyle1104Cases.i(s, "contentX"), PvStyle1104Cases.i(s, "contentY"),
                     PvStyle1104Cases.i(s, "contentW"), PvStyle1104Cases.i(s, "contentH")});
-            // The same arithmetic as ExtraPages.drawHotm: nav 84 + 6, left column 160 + 12, 6 padding.
-            int tx0 = g[0] + 84 + 6 + 6 + 160 + 12, top = g[1] + 5 + 11, w = g[0] + g[2] - 6 - tx0, h = g[1] + g[3] - 4 - top;
-            int cell = Math.max(8, Math.min(w / 7, h / 10)), x0 = tx0 + (w - cell * 7) / 2;
+            // The same arithmetic as ExtraPages.drawHotm + HotmTree.drawGrid: nav 84 + 6, left column 160 + 12, 6 padding,
+            // the tree from contentY + 5, cell min(30, w / cols, h / rows) for the SkyBlockPV tree (7 columns, 10 tiers).
+            int tx0 = g[0] + 84 + 6 + 6 + 160 + 12, top = g[1] + 5, w = g[0] + g[2] - 6 - tx0, h = g[1] + g[3] - 4 - top;
+            int cell = Math.max(12, Math.min(30, Math.min(w / 7, h / 10))), x0 = tx0 + (w - cell * 7) / 2;
             c.note("tree cell " + cell + " px at " + x0 + ", " + top);
             String maxed = hover(c, s, x0, top, cell, 3, 9);
             String part = hover(c, s, x0, top, cell, 3, 8);
@@ -68,13 +69,15 @@ final class HotmTree1118Cases {
             String locked = hover(c, s, x0, top, cell, 3, 0);
             String empty = hover(c, s, x0, top, cell, 0, 9);
             c.note("maxed: " + maxed + " | partial: " + part + " | ability: " + ability + " | locked: " + locked);
-            c.check(maxed.contains("Mining Speed") && maxed.contains("Level 50/50") && maxed.contains("+1000 Mining Speed")
-                    && !maxed.contains("Next level"), "the maxed perk's hover is wrong: " + maxed);
-            c.check(part.contains("Mining Fortune") && part.contains("Level 20/50") && part.contains("+40 Mining Fortune")
-                    && part.contains("Next level: +42 Mining Fortune"), "the partial perk's hover is wrong: " + part);
-            c.check(ability.contains("Pickobulus") && ability.contains("Selected ability") && ability.contains("Cooldown 60s"),
+            // SkyBlockPV hovers (9ab69d889a): a maxed perk reads "Level 50" with no "/50", a partial one "Level 20/§850" and
+            // its powder spent with the share, the selected ability ends in SELECTED, a not unlocked perk is red with no state line.
+            c.check(maxed.contains("Mining Speed") && maxed.contains("Level 50 /") && maxed.contains("+1,000 Mining Speed")
+                    && maxed.contains("ENABLED"), "the maxed perk's hover is wrong: " + maxed);
+            c.check(part.contains("Mining Fortune") && part.contains("Level 20/\u00a7850") && part.contains("+40 Mining Fortune")
+                    && part.contains("(2.59%)"), "the partial perk's hover is wrong: " + part);
+            c.check(ability.contains("\u00a7aPickobulus") && ability.contains("SELECTED") && ability.contains("60s"),
                     "the selected ability's hover is wrong: " + ability);
-            c.check(locked.contains("Mining Master") && locked.contains("Level 0/10") && locked.contains("Requires HOTM level 10"),
+            c.check(locked.startsWith("\u00a7cMining Master") && locked.contains("/\u00a7810") && !locked.contains("ENABLED"),
                     "the locked perk's hover is wrong: " + locked);
             c.check(empty.isEmpty(), "a cell with no perk showed a hover: " + empty);
         }
