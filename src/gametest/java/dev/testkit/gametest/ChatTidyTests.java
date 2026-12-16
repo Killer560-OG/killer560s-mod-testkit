@@ -220,7 +220,7 @@ public class ChatTidyTests implements FabricClientGameTest {
                 new Class<?>[]{int.class}, new Object[]{max + 20}));
         List<String> out = new ArrayList<>();
         for (String l : all) {
-            if (!l.startsWith("[ModChat]") && out.size() < max) {
+            if (!l.startsWith("[ModChat]") && !l.startsWith("[Mod Chat]") && out.size() < max) {
                 out.add(l);
             }
         }
