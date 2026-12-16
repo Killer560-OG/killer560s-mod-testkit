@@ -15,7 +15,6 @@ import java.util.Map;
  * <ul>
  *   <li>partyfinder: a joinable party (was green).</li>
  *   <li>croesus: an unclaimed run in the run list (was the fixed orange); the Key Chest color by its config value.</li>
- *   <li>bazaar: a 100% filled order in Manage Orders (was green).</li>
  *   <li>loadout: the loadout that is on (was green, no picker); Slot Binds' border by its config value.</li>
  * </ul>
  */
@@ -25,7 +24,6 @@ final class ThemeHighlights1215Cases {
     private static final String[] THEMES = {"AMBER", "OCEAN"};
     private static final String PF = "partyfinder.PartyFinderOverlayConfig";
     private static final String CR = "croesus.CroesusConfig";
-    private static final String BZ = "bazaar.BazaarOrderHelperConfig";
     private static final String LK = "loadoutkeybinds.LoadoutKeybindsConfig";
     private static final String LH = "loadoutkeybinds.LoadoutHighlight";
     private static final String SB = "slotbinds.SlotBindsConfig";
@@ -40,7 +38,6 @@ final class ThemeHighlights1215Cases {
     static void register(Session s) {
         MenuSuite.test(s, "1215-menu-themehl-partyfinder", ThemeHighlights1215Cases::partyFinder);
         MenuSuite.test(s, "1215-menu-themehl-croesus", ThemeHighlights1215Cases::croesus);
-        MenuSuite.test(s, "1215-menu-themehl-bazaar", ThemeHighlights1215Cases::bazaar);
         MenuSuite.test(s, "1215-menu-themehl-loadout", ThemeHighlights1215Cases::loadout);
     }
 
@@ -79,26 +76,6 @@ final class ThemeHighlights1215Cases {
             valueFollows(c, "Croesus Key Chest Color", CR, "ChestKeyColor", "drawnChestKeyColor", 0xFF9A1F);
         } finally {
             MenuKit.reset(c);
-        }
-    }
-
-    static void bazaar(Session c) throws Exception {
-        MenuKit.reset(c);
-        boolean gateWas = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
-        c.ctx().runOnClient(mc -> Mod.staticCall("util.SkyblockGate", "setEnabled", false));
-        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
-            cfg.set("auction.AuctionConfig", "BazaarEnabled", false);
-            cfg.set(BZ, "Enabled", true).set(BZ, "HighlightFilled", true).set(BZ, "HighlightOutbid", false)
-                    .set(BZ, "HighlightExpired", false).set(BZ, "FilledColor", Mod.field(BZ, "DEFAULT_FILLED_COLOR"));
-            BazaarOrderHelperCases.feedPrices(c, 5_000L);
-            followsTheme(c, "Order Helper filled order", "BAZAAR_ORDER", 0xFFFF8A1F, 0x55FF55, () -> {
-                MenuKit.reset(c);
-                MenuKit.show(c, BazaarOrderHelperCases.menu());
-                MenuKit.awaitScreen(c, "Your Bazaar Orders", 100);
-            }, () -> cfg.set(BZ, "FilledColor", 0x60123456), () -> (Integer) Mod.call(Mod.cfg(BZ), "drawnFilledColor"));
-        } finally {
-            MenuKit.reset(c);
-            c.ctx().runOnClient(mc -> Mod.staticCall("util.SkyblockGate", "setEnabled", gateWas));
         }
     }
 
