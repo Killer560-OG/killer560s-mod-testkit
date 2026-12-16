@@ -138,10 +138,12 @@ final class PackDisabler028Cases {
                     "fragged Primordial drew " + starred + ", its base item " + base);
 
             PackDisablerCases.setEnabled(c, false);
-            String off = c.onClient(mc -> PackDisablerCases.drawn(mc, PackDisablerCases.skyblockStack(Items.PAPER,
-                    "COMMON_BAIT", HP + "fishing/bait/common_bait")));
-            c.note("OFF: COMMON_BAIT -> " + off);
-            c.check(off.equals(PackDisablerCases.MISSINGNO), "with the setting OFF Common Bait drew " + off);
+            ItemStack bait = PackDisablerCases.skyblockStack(Items.PAPER, "COMMON_BAIT", HP + "fishing/bait/common_bait");
+            String off = c.onClient(mc -> PackDisablerCases.drawn(mc, bait));
+            // Off, the stack is left alone: its pack model is not loaded here, so it draws as the item itself.
+            String plain = c.onClient(mc -> PackDisablerCases.unloaded(mc, bait));
+            c.note("OFF: COMMON_BAIT -> " + off + " (unloaded " + plain + ")");
+            c.check(off.equals(plain) && !off.startsWith(OWN), "with the setting OFF Common Bait drew " + off);
         } finally {
             c.onClient(mc -> {
                 Mod.call(Mod.cfg("packdisabler.PackDisablerConfig"), "setEnabled", old);
