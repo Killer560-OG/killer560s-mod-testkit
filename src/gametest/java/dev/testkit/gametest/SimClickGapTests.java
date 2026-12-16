@@ -139,7 +139,7 @@ public class SimClickGapTests implements FabricClientGameTest {
         for (int attempt = 1; attempt <= 4 && target == null; attempt++) {
             long before = Scenario.simBuildCount(ctx);
             // arwarp20-1202: a FIXED floor (attempt n = seed 1202n), so the origin jar and the branch fly the same trips
-            for (String cls : new String[]{"roomsim.SimFloorGen", "roomsim.SimGenerator", "roomsim.SimMimic"}) {
+            for (String cls : new String[]{"roomsim.SimFloorGen", "roomsim.SimMimic"}) {
                 try {
                     ((java.util.Random) dev.testkit.gametest.mod.Mod.field(cls, "RNG")).setSeed(12020L + attempt);
                 } catch (Throwable ignored) {

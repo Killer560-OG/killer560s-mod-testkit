@@ -267,7 +267,7 @@ public class SimGreenStart1122Tests implements FabricClientGameTest {
                 ((java.util.Map<?, ?>) dev.testkit.gametest.mod.Mod.field("roomsim.SimFloorLayout", "RECENT")).clear();
             }
             // Seeded, so the origin jar and the branch's build the same floor and their first trips compare.
-            for (String cls : new String[]{"roomsim.SimFloorGen", "roomsim.SimGenerator", "roomsim.SimMimic"}) {
+            for (String cls : new String[]{"roomsim.SimFloorGen", "roomsim.SimMimic"}) {
                 try {
                     ((java.util.Random) dev.testkit.gametest.mod.Mod.field(cls, "RNG")).setSeed(seed);
                 } catch (Throwable ignored) {
