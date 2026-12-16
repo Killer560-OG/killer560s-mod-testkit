@@ -268,6 +268,8 @@ public class MenuSuite implements FabricClientGameTest {
                     Flip1215MenuCases.register(s);
                     // ---- 1215 ahflip-bids-1215: a bought flip is collected from Your Bids ----
                     AhBids1215MenuCases.register(s);
+                    // ---- 1216 ahclaim-1216: Manage Bids / Your Bids Claim All as recorded, claimed flips are listed ----
+                    AhClaim1216MenuCases.register(s);
                     // ---- 2802-2804 ahbuttons-1103: AH Price Buttons (normal menu, reskin, switch) ----
                     AhPriceButtonsCases.register(s);
                     // ---- 768-769 bz-reskin (2026-10-11): reskin during the flipper, one Bazaar/AH switch ----
