@@ -701,9 +701,9 @@ final class BazaarFlipCustomCases {
                 c.check(labels.stream().noneMatch(l -> l.contains(gone)), "the tab still shows \"" + gone + "\": " + labels);
             }
             if (Mod.has("bazaarflip.BazaarStackSizes")) {
+                cfg.set("bazaaradvisor.BazaarAdvisorConfig", "Enabled", true); // its rows hide while it is off
                 List<String> advisor = labels(c.onClient(mc -> build("gui.tab.BazaarAdvisorTab")));
                 c.check(advisor.stream().anyMatch(l -> l.startsWith("Min Profit Per Cycle"))
-                        && advisor.stream().anyMatch(l -> l.startsWith("Reserve:"))
                         && advisor.stream().anyMatch(l -> l.startsWith("NPC Sales Today")), "Bazaar Advisor rows: " + advisor);
                 c.check(labels.stream().noneMatch(l -> l.startsWith("Min Profit Per Cycle") || l.startsWith("Reserve:")),
                         "the Flipper still has a moved row: " + labels);

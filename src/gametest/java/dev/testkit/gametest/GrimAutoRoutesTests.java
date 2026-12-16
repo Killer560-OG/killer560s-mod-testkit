@@ -394,8 +394,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{dev.testkit.gametest.SameTick.Act.USE,
                     dev.testkit.gametest.SameTick.Act.USE_CLICK, dev.testkit.gametest.SameTick.Act.ATTACK,
                     dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.TP}) {
-                // USE_CLICK under its own name: OPEN, red with 7 RotationPlace on origin too (heldclick-1202), and a filter part
-                // matches by substring, so "-digspeed" or "-same-use" would pull it into a lane.
+                // USE_CLICK under its own name: a filter part matches by substring, and its fall has its own limit (his
+                // block clicks take the look of three dig ticks, see breakerFall).
                 s.test(a == dev.testkit.gametest.SameTick.Act.USE_CLICK ? "62-argrim-1201-heldclick-fall-useclick"
                         : "62-argrim-1201-digspeed-same-" + a.name().toLowerCase(Locale.ROOT), c -> caseBreakerFallLag(c, 50, 0, a, true));
             }
@@ -900,7 +900,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
             s.test("62-argrim-1020-acbat", GrimAutoRoutesTests::caseAutoClearBat); // ac-1020
             // sceptre-onetap-seen-bat-1127: the Spirit Sceptre cast with his own action (or a second clearRoom) in the same ticks
-            s.test("62-argrim-1127-same-acbat-use", c -> caseAutoClearBat(c, dev.testkit.gametest.SameTick.Act.USE, false));
+            // His right click is USE_CLICK (pressed between ticks, sent on the tick's own pick): the bare USE before the pick followed by
+            // the cast's block click is a PacketOrderN no vanilla client sends (acbat-use-exp-flaky-1129, as argrim-planuse-exp-1125).
+            s.test("62-argrim-1127-same-acbat-use", c -> caseAutoClearBat(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+            s.test("62-argrim-1215-same-acbat-mobclick", c -> caseAutoClearBat(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, true));
             s.test("62-argrim-1127-same-acbat-openclick", c -> caseAutoClearBat(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
             s.test("62-argrim-1127-same-acbat-attack", c -> caseAutoClearBat(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
             s.test("62-argrim-1127-same-acbat-swap", c -> caseAutoClearBat(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
@@ -4729,6 +4732,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         int colTop = F + (instant ? 6 : 2);
         String timing = null;
         int early0 = instant ? ((Number) ctx.computeOnClient(mc -> sentBeforeTravel())).intValue() : 0;
+        boolean useClick = act == dev.testkit.gametest.SameTick.Act.USE_CLICK;
+        int useTurns0 = useClick ? ((Number) ctx.computeOnClient(mc -> handUseTurns())).intValue() : 0;
         ctx.runOnClient(mc -> ModUnderTest.setIfPresent(ModUnderTest.config(DX_CONFIG), "setBreakerAuraMultiBreak", true));
         Map<int[], String> put = new LinkedHashMap<>();
         JsonArray blocks = new JsonArray();
@@ -4904,9 +4909,13 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             // Judged at the end, so a flag or a correction is never hidden behind it.
             if (fallStart < 0 || landTick < 0) {
                 timing = "no fall or no landing in the samples (start " + fallStart + ", land tick " + landTick + ")";
-            } else if (landTick - fallStart > (act == A ? 24 : 19) || (act != A && stops > 0)) {
+            } else if (landTick - fallStart > (act == A ? 24 : useClick ? 26 : 19) || (act != A && stops > 0)) {
                 // His separate left clicks on an entity every third tick each take that tick's dig (an attack and a START in
                 // one tick are GrimAC MultiActionsF), so two digs in three ticks fall behind him and he stands once: 24.
+                // His right click every tick strikes the wall in front of him down to F+9, and a tick has one look: the
+                // body turns to his block for each (HandDigAim, RotationPlace otherwise), so the column's first dig, in
+                // reach three ticks above its top, waits until his clicks go into the air. He touches the top for one
+                // tick and falls the 7 blocks from rest: 12 + 14 = 26, never a full tick standing (stops).
                 timing = "the fall stopped " + stops + " tick(s) on column blocks still in his world and took "
                         + (landTick - fallStart) + " ticks for 13 blocks (free fall 18-19)";
             }
@@ -4975,9 +4984,24 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         check(corrections == 0 && (teleports == 0 || act == dev.testkit.gametest.SameTick.Act.TP), corrections + " correction(s), " + teleports + " teleport(s) during the fall");
         noteFlags(c, s);
         check(timing == null, timing);
+        if (useClick) {
+            int turned = ((Number) ctx.computeOnClient(mc -> handUseTurns())).intValue() - useTurns0;
+            c.note("his right clicks on a block turned the body " + turned + " time(s) in the fall");
+            check(turned >= 3, "his right click struck a block in only " + turned + " tick(s) of the fall: the 26-tick limit"
+                    + " is for clicks that take the look from the column's digs");
+        }
         if (instant) {
             int early = ((Number) ctx.computeOnClient(mc -> sentBeforeTravel())).intValue() - early0;
             check(early >= colTop - F + 2, "only " + early + " send(s) went ahead of a tick's travel");
+        }
+    }
+
+    /** {@code HandDigAim.useTurns}: his right clicks on a block the body was turned for. */
+    private static int handUseTurns() {
+        try {
+            return (Integer) Class.forName("com.killer560.hub.util.HandDigAim").getMethod("useTurns").invoke(null);
+        } catch (ReflectiveOperationException none) {
+            return 0;
         }
     }
 
@@ -12747,6 +12771,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /** With {@code act} (or {@code second}: clearRoom called again) his action goes into the ticks from the first sceptre use on. */
     private static void caseAutoClearBat(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        caseAutoClearBat(c, act, second, false);
+    }
+
+    /**
+     * {@code mob} (62-argrim-1215-same-acbat-mobclick): a husk Auto Clear ignores (no star) is kept 1.6 blocks ahead of his
+     * held camera, so his right clicks land on a mob while the casts hold the body turned elsewhere. Read on the wire: his
+     * entity packets went out, in ticks whose movement packet reported a look, next to the cast's own ticks.
+     */
+    private static void caseAutoClearBat(Session c, dev.testkit.gametest.SameTick.Act act, boolean second, boolean mob) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
@@ -12789,7 +12822,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         startSampling(ctx);
         String useLine = "[Bat] #";
         dev.testkit.gametest.SameTick st = act == null ? null : ctx.computeOnClient(mc -> dev.testkit.gametest.SameTick.start(
-                act, act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.SWAP ? 3 : 1,
+                act, act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.USE_CLICK || act == dev.testkit.gametest.SameTick.Act.SWAP ? 3 : 1,
                 p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                         || p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket, 7, 8)
                 .armedBy(() -> logHas(m, useLine)));
@@ -12801,6 +12834,24 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.server().command("execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,"
                     + "Tags:[\"acbathit\"]}");
             ctx.waitTicks(2);
+        }
+        String handAim = "com.killer560.hub.util.HandDigAim";
+        int turns0 = -1;
+        if (mob) {
+            c.server().command("team add acbatmob");
+            c.server().command("team modify acbatmob collisionRule never");
+            c.server().command("team join acbatmob @a");
+            c.server().command(aheadOfCamera(ctx, "summon husk ^ ^ ^1.6 {NoAI:1b,Silent:1b,Invulnerable:1b,"
+                    + "PersistenceRequired:1b,Team:\"acbatmob\",Tags:[\"acbatmob\"]}"));
+            ctx.waitTicks(5);
+            turns0 = ctx.computeOnClient(mc -> {
+                try {
+                    return (Integer) ModUnderTest.staticCall(handAim, "entityTurns");
+                } catch (RuntimeException | Error e) {
+                    return -1;   // a jar from before the fix
+                }
+            });
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.start());
         }
         go.run();
         boolean restarted = false;
@@ -12832,6 +12883,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (hits) {
                 c.server().command("execute as @e[tag=acbathit] at @a[limit=1] run tp @s ~ ~-1.5 ~");
             }
+            if (mob) {
+                c.server().command(aheadOfCamera(ctx, "tp @e[tag=acbatmob,limit=1] ^ ^ ^1.6"));
+            }
             boolean cast = logHas(m, useLine);
             if (act == dev.testkit.gametest.SameTick.Act.TP && cast) {
                 c.server().command("execute as @a at @s run tp @s ~ ~ ~");
@@ -12846,6 +12900,16 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         if (hits) {
             c.server().command("kill @e[tag=acbathit]");
+        }
+        List<dev.testkit.harness.WireCapture.Sent> wire = !mob ? List.of() : ctx.computeOnClient(mc -> {
+            List<dev.testkit.harness.WireCapture.Sent> l = dev.testkit.harness.WireCapture.snapshot();
+            dev.testkit.harness.WireCapture.stop();
+            return l;
+        });
+        if (mob) {
+            c.server().command("tp @e[tag=acbatmob] ~ -200 ~");
+            c.server().command("kill @e[tag=acbatmob]");
+            c.server().command("team remove acbatmob");
         }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(auto, "cancel"));
         ctx.waitTicks(5);
@@ -12867,6 +12931,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         for (Sample x : s) {
             interacts += (int) x.out().stream().filter(p -> p.contains("interact")).count();
         }
+        if (st != null) {
+            interacts -= st.hisEntityPackets();   // his own right click on a mob under his crosshair is his, not the feature's
+        }
         printTrace("acbat", s);
         println("acbat: jar " + (isNew ? "NEW" : "OLD") + ", " + ticks + " ticks, use_item " + count(s, "use_item")
                 + ", one-tap trusted " + trusted + ", lead lines " + led + ", entity packets " + interacts);
@@ -12878,7 +12945,57 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         c.note("acbat: " + count(s, "use_item") + " sceptre uses at 3 mobs (one walking), one-tap trusted " + trusted
                 + ", led " + led);
+        if (mob) {
+            // Server ticks on the wire: M = his entity packet in it, C = a use_item and no entity packet (a cast), else O.
+            StringBuilder kinds = new StringBuilder();
+            int mobLook = 0;
+            boolean inter = false;
+            boolean look = false;
+            boolean use = false;
+            for (dev.testkit.harness.WireCapture.Sent x : wire) {
+                String ty = x.type();
+                if (ty.contains("client_tick_end")) {
+                    kinds.append(inter ? 'M' : use ? 'C' : 'O');
+                    mobLook += inter && look ? 1 : 0;
+                    inter = false;
+                    look = false;
+                    use = false;
+                    continue;
+                }
+                inter |= ty.contains("interact");
+                look |= inter && ty.contains("move_player") && ty.contains("rot");
+                use |= ty.equals("use_item") || ty.endsWith(":use_item");
+            }
+            String k = kinds.toString();
+            int mobTicks = (int) k.chars().filter(ch -> ch == 'M').count();
+            int byCast = 0;
+            for (int i = 0; i < k.length(); i++) {
+                byCast += k.charAt(i) == 'M' && (i > 0 && k.charAt(i - 1) == 'C' || i + 1 < k.length() && k.charAt(i + 1) == 'C') ? 1 : 0;
+            }
+            int turnsNow = ctx.computeOnClient(mc -> {
+                try {
+                    return (Integer) ModUnderTest.staticCall(handAim, "entityTurns");
+                } catch (RuntimeException | Error e) {
+                    return -1;
+                }
+            });
+            c.note("acbat mob click on the wire: " + mobTicks + " tick(s) with his entity packet, " + mobLook
+                    + " of them with a look in the movement packet behind it, " + byCast + " right beside a cast's tick; his entity packets "
+                    + st.hisEntityPackets() + ", body turns for them " + (turns0 < 0 ? "n/a (old jar)" : String.valueOf(turnsNow - turns0)));
+            check(mobTicks > 0 && st.hisEntityPackets() > 0, "his right click never landed on the mob (nothing tested)");
+            check(byCast > 0, "no entity click of his went out right beside a cast's tick (nothing tested)");
+            check(mobLook > 0, "no entity click of his went out with a look behind it: the body never turned onto the mob for his click");
+            if (turns0 >= 0) {
+                check(turnsNow > turns0, "the mod never turned the body for his entity click");
+            }
+        }
         noteFlags(c, s);
+    }
+
+    /** {@code cmd} run at him along his held camera's yaw, level. */
+    private static String aheadOfCamera(ClientGameTestContext ctx, String cmd) {
+        float yaw = ctx.computeOnClient(mc -> net.minecraft.util.Mth.wrapDegrees(mc.player.getViewYRot(1f)));
+        return "execute at @a[limit=1] rotated " + String.format(java.util.Locale.US, "%.2f", yaw) + " 0 run " + cmd;
     }
 
     /**

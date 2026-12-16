@@ -635,6 +635,10 @@ final class MenuLayoutCases {
                     gone.add(n);
                 }
             }
+            // The four flipper cards live on as sections of the Flipper menu, which files their rows under the old names.
+            if (Mod.has("gui.tab.FlipperTab")) {
+                gone.removeAll(List.of("bazaar flipper", "bazaar advisor", "ah flipper", "ah advisor"));
+            }
             // Tooltips the merged branches changed on purpose: "owner\0key" -> {text, to?, why} or {gone}.
             Map<String, JsonObject> intended = new LinkedHashMap<>();
             for (JsonElement e : Deny.read(MERGED_FILE).getAsJsonArray("tooltips")) {
