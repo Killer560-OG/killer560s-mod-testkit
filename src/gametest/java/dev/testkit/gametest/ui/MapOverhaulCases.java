@@ -339,8 +339,6 @@ final class MapOverhaulCases {
         Map<Path, byte[]> saved = DungeonB2Cases.snapshotConfig(c, MAP);
         try {
             c.onClient(mc -> {
-                // The tab's rows only show while the map's own switch is on.
-                Mod.call(Mod.cfg(MAP), "setEnabled", true);
                 Mod.call(Mod.cfg(MAP), "setMapThemeName", "REAL");
                 return null;
             });
@@ -455,8 +453,9 @@ final class MapOverhaulCases {
             c.check(stepped.equals(List.of("NOAMM", "ODIN", "DEVONIAN", "CUSTOM", "REAL")),
                     "Map Theme does not step Real > NoammAddons > Odin > Devonian > Custom > Real");
 
-            // New Custom Scheme opens the editor on a new scheme; edits are saved.
+            // New Custom Scheme opens the editor on a new scheme; edits are saved. The tab's rows only show while the map is on.
             c.onClient(mc -> {
+                Mod.call(Mod.cfg(MAP), "setEnabled", true);
                 Mod.call(Mod.cfg(MAP), "setMapThemeName", "REAL");
                 return null;
             });
