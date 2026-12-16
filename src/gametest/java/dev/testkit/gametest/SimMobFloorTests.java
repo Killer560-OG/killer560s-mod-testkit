@@ -760,6 +760,9 @@ public class SimMobFloorTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setEnabled", false));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "leave"));
+            // buildMobFloor turned it on: off again, or every later sim case in the client gets this floor's mobs.
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_FLOOR, "setEnabled", new Class<?>[]{boolean.class},
+                    new Object[]{false}));
             ctx.runOnClient(mc -> mc.execute(() -> {
                 if (mc.level != null) {
                     mc.level.disconnect(net.minecraft.network.chat.Component.literal("scenario over"));
