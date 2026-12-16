@@ -357,21 +357,31 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             failures.add("no standable doorway spot at room-relative 15, 3");
             return;
         }
-        // The pillar nearest the doorway spot is the middle one.
+        // The pillar whose button on his side is at the very edge of reach from the doorway spot's standing eye.
+        double eyeY = in[1] + 1.62;
+        String[] seen = new String[1];
         int slot = ctx.computeOnClient(mc -> {
-            BlockPos[] pillars = (BlockPos[]) dev.testkit.gametest.mod.Mod.field("roomsim.puzzles.SimQuizPuzzle", "boundPositions");
+            @SuppressWarnings("unchecked")
+            List<Object[]> buttons = (List<Object[]>) dev.testkit.gametest.mod.Mod.field("roomsim.puzzles.SimQuizPuzzle", "quizButtons");
+            Vec3 e = new Vec3(in[0], eyeY, in[2]);
             int best = -1;
-            for (int i = 0; pillars != null && i < pillars.length; i++) {
-                if (best < 0 || sq(pillars[i].getX() + 0.5 - in[0]) + sq(pillars[i].getZ() + 0.5 - in[2])
-                        < sq(pillars[best].getX() + 0.5 - in[0]) + sq(pillars[best].getZ() + 0.5 - in[2])) {
-                    best = i;
+            StringBuilder sb = new StringBuilder();
+            for (Object[] b : buttons == null ? List.<Object[]>of() : buttons) {
+                double d = boxDist(e, (BlockPos) b[0]);
+                if (d <= 4.6) {
+                    sb.append(String.format(Locale.US, " pillar %s button %s %.3f;", b[1], ((BlockPos) b[0]).toShortString(), d));
+                }
+                if (d > 4.48 && d <= 4.5001) {
+                    best = (Integer) b[1];
                 }
             }
+            seen[0] = sb.toString();
             pinSlot(best);
             return best;
         });
+        println(DOORWAY, "from the doorway spot:" + seen[0]);
         if (slot < 0) {
-            failures.add("the sim's Quiz bound no answer pillars");
+            failures.add("no pillar's button is in the 4.48-4.50 band from the doorway spot:" + seen[0]);
             return;
         }
         teleport(ctx, outside, "outside the room");
@@ -386,10 +396,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             if (ModUnderTest.staticCall(SOLVER, "getCorrectAnswerPos") == null || b == null) {
                 return -1.0;
             }
-            Vec3 e = mc.player.getEyePosition();
-            return Math.sqrt(sq(Math.max(0, Math.max(b.getX() - e.x, e.x - b.getX() - 1)))
-                    + sq(Math.max(0, Math.max(b.getY() - e.y, e.y - b.getY() - 1)))
-                    + sq(Math.max(0, Math.max(b.getZ() - e.z, e.z - b.getZ() - 1))));
+            return boxDist(mc.player.getEyePosition(), b);
         });
         println(DOORWAY, String.format(Locale.US, "answer on pillar %d, its button %.3f from his eye at the doorway spot", slot, dist));
         if (dist < 0) {
@@ -397,7 +404,7 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             return;
         }
         if (dist <= 4.48 || dist > 4.5001) {
-            failures.add(String.format(Locale.US, "the doorway spot is %.3f from the middle answer's button, not in the 4.48-4.50"
+            failures.add(String.format(Locale.US, "the doorway spot is %.3f from the answer's button, not in the 4.48-4.50"
                     + " band this case is about", dist));
             return;
         }
@@ -425,6 +432,13 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         if (press < 0 || answered < 0) {
             failures.add("no Auto Quiz press (" + press + ") or no answer taken by the sim (" + answered + ") within 600 ticks of the doorway spot");
         }
+    }
+
+    /** From {@code e} to the nearest point of {@code b}'s full cube. */
+    private static double boxDist(Vec3 e, BlockPos b) {
+        return Math.sqrt(sq(Math.max(0, Math.max(b.getX() - e.x, e.x - b.getX() - 1)))
+                + sq(Math.max(0, Math.max(b.getY() - e.y, e.y - b.getY() - 1)))
+                + sq(Math.max(0, Math.max(b.getZ() - e.z, e.z - b.getZ() - 1))));
     }
 
     /** The pillar the sim's next questions put the right answer on (-1 = random again). */
