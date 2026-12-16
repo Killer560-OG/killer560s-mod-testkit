@@ -32,6 +32,13 @@ import java.util.Map;
  *   <li>2799 the Emergency Cancel Key while the price sign is open: the relist stops and no price reaches the server.</li>
  *   <li>2801 the Bazaar Flipper's Insta Buy delivered over two parts six ticks apart (his "Bought 1,472x Gravel" was first
  *       counted as 832, 2026-10-30): the cycle records and sells every unit delivered, not the first part.</li>
+ *   <li>1215-menu-ah-relist-14-days: the same cycle with Relist Duration at 14 Days. The fake's Auction Duration page,
+ *       its Custom Duration sign ("Auction" / "hours") and the "Duration: 14 Days" the menu then shows are from the real
+ *       menus recorded on 2026-11-03: 336 is typed into the hours sign before each price, and nothing is listed
+ *       before the menu reads 14 Days.</li>
+ *   <li>1215-menu-ahadv-sliders: AH Advisor's six numeric rows, AH Price Buttons' Undercut and Accessory Advisor's Rows
+ *       are sliders: each moves its setting end to end, a value saved by the old stepping rows still shows, and a moved
+ *       slider's value is in the file after a reload.</li>
  * </ul>
  */
 final class Relist1102MenuCases {
@@ -40,8 +47,10 @@ final class Relist1102MenuCases {
     }
 
     static void register(Session s) {
-        MenuSuite.test(s, "2798-menu-ah-relist", c -> relist(c, false));
-        MenuSuite.test(s, "2799-menu-ah-relist-stop", c -> relist(c, true));
+        MenuSuite.test(s, "2798-menu-ah-relist", c -> relist(c, false, 0));
+        MenuSuite.test(s, "2799-menu-ah-relist-stop", c -> relist(c, true, 0));
+        MenuSuite.test(s, "1215-menu-ah-relist-14-days", c -> relist(c, false, 336));
+        MenuSuite.test(s, "1215-menu-ahadv-sliders", Relist1102MenuCases::sliders);
         MenuSuite.test(s, "2801-menu-bzflip-split-delivery", Relist1102MenuCases::splitDelivery);
     }
 
@@ -105,7 +114,7 @@ final class Relist1102MenuCases {
         return FlipCroesusCases.menu(AH, 4, slots, on);
     }
 
-    static void relist(Session c, boolean stopInSign) throws Exception {
+    static void relist(Session c, boolean stopInSign, int hours) throws Exception {
         if (!newMod(c)) {
             return;
         }
@@ -156,7 +165,8 @@ final class Relist1102MenuCases {
             JsonObject createPriced = FlipCroesusCases.menu("Create BIN Auction", 6, Map.of(
                     31, FlipCroesusCases.item("minecraft:gold_ingot", "§6Item Price", "§7Buy it now: §6{price} coins"),
                     29, FlipCroesusCases.item("minecraft:green_terracotta", "§aCreate BIN Auction"),
-                    33, FlipCroesusCases.item("minecraft:clock", "§aAuction Duration", "§7Duration: §e6 Hours")),
+                    33, hours > 0 ? FlipCroesusCases.item("minecraft:clock", "§aDuration: §e14 Days")
+                            : FlipCroesusCases.item("minecraft:clock", "§aAuction Duration", "§7Duration: §e6 Hours")),
                     Map.of(29, FlipCroesusCases.open(createConfirm)));
             createPriced.addProperty("listSlot", 13);
             createPriced.addProperty("keepListed", true);
@@ -170,12 +180,36 @@ final class Relist1102MenuCases {
             sign.add("then", createPriced);
             JsonObject signAction = new JsonObject();
             signAction.add("sign", sign);
+            // Auction Duration -> Custom Duration's hours sign -> Create BIN Auction again, item kept, now 14 Days.
+            JsonObject createLong = FlipCroesusCases.menu("Create BIN Auction", 6, Map.of(
+                    31, FlipCroesusCases.item("minecraft:gold_ingot", "§6Item price: §60 coins"),
+                    29, FlipCroesusCases.item("minecraft:red_terracotta", "§cCreate BIN Auction"),
+                    33, FlipCroesusCases.item("minecraft:clock", "§aDuration: §e14 Days")),
+                    Map.of(31, com.google.gson.JsonParser.parseString(
+                            signAction.toString().replace("{price}", "{next:price}")).getAsJsonObject()));
+            createLong.addProperty("listSlot", 13);
+            createLong.addProperty("keepListed", true);
+            JsonObject hoursSign = new JsonObject();
+            JsonArray hoursLines = new JsonArray();
+            hoursLines.add("");
+            hoursLines.add("^^^^^^^^^^^^^^^");
+            hoursLines.add("Auction");
+            hoursLines.add("hours");
+            hoursSign.add("lines", hoursLines);
+            hoursSign.add("then", createLong);
+            JsonObject hoursAction = new JsonObject();
+            hoursAction.add("sign", hoursSign);
+            JsonObject duration = FlipCroesusCases.menu("Auction Duration", 4, Map.of(
+                    14, FlipCroesusCases.item("minecraft:white_terracotta", "§a2 Days"),
+                    16, FlipCroesusCases.item("minecraft:clock", "§aCustom Duration"),
+                    31, FlipCroesusCases.item("minecraft:arrow", "§aGo Back")),
+                    Map.of(16, hoursAction));
             JsonObject create = FlipCroesusCases.menu("Create BIN Auction", 6, Map.of(
                     13, FlipCroesusCases.item("minecraft:stone_button", "§eClick an item in your inventory!"),
                     31, FlipCroesusCases.item("minecraft:gold_ingot", "§6Item Price", "§7Buy it now: §60 coins"),
                     29, FlipCroesusCases.item("minecraft:red_terracotta", "§cCreate BIN Auction"),
-                    33, FlipCroesusCases.item("minecraft:clock", "§aAuction Duration")),
-                    Map.of(31, signAction));
+                    33, FlipCroesusCases.item("minecraft:clock", "§aDuration: §e6 Hours")),
+                    Map.of(31, signAction, 33, FlipCroesusCases.open(duration)));
             create.addProperty("listSlot", 13);
             JsonObject manageEmpty = FlipCroesusCases.menu("Manage Auctions", 6, Map.of(
                     24, FlipCroesusCases.item("minecraft:golden_horse_armor", "§aCreate Auction"),
@@ -222,6 +256,9 @@ final class Relist1102MenuCases {
                     .set("ahflip.AhFlipConfig", "MinSellPrice", 0L)
                     .set("ahflip.AhFlipConfig", "FlipperEnabled", false)
                     .set("ahflip.AhFlipConfig", "AutoRelist", true);
+            if (hours > 0) {
+                cfg.set("ahflip.AhFlipConfig", "RelistHours", hours);
+            }
             c.ctx().runOnClient(mc -> Mod.staticCall("ahflip.AhRelistMacro", "requestNow"));
 
             if (stopInSign) {
@@ -268,8 +305,13 @@ final class Relist1102MenuCases {
             c.check(FlipCroesusCases.clicksOn(c, "Manage Auctions").contains(22),
                     "Manage Auctions clicks " + FlipCroesusCases.clicksOn(c, "Manage Auctions"));
             c.check(listed.equals(List.of(bought, expired)), "items put up " + listed + ", want " + bought + ", " + expired);
-            c.check(typed.equals(List.of(Long.toString(wantBought), Long.toString(wantExpired))),
-                    "prices typed " + typed + ", want " + wantBought + " (sale price - 1), " + wantExpired + " (lowest BIN - 1)");
+            List<String> wantTyped = hours > 0
+                    ? List.of("" + hours, Long.toString(wantBought), "" + hours, Long.toString(wantExpired))
+                    : List.of(Long.toString(wantBought), Long.toString(wantExpired));
+            c.check(typed.equals(wantTyped), "signs typed " + typed + ", want " + wantTyped
+                    + " (sale price - 1, lowest BIN - 1" + (hours > 0 ? ", the hours before each" : "") + ")");
+            List<Integer> durationClicks = FlipCroesusCases.clicksOn(c, "Auction Duration");
+            c.check(durationClicks.equals(hours > 0 ? List.of(16, 16) : List.of()), "Auction Duration clicks " + durationClicks);
             c.check(FlipCroesusCases.clicksOn(c, "Create BIN Auction").stream().filter(s -> s == 29).count() == 2,
                     "Create BIN Auction clicks " + FlipCroesusCases.clicksOn(c, "Create BIN Auction"));
             c.check(FlipCroesusCases.clicksOn(c, "Confirm BIN Auction").equals(List.of(11, 11)),
@@ -289,6 +331,142 @@ final class Relist1102MenuCases {
             c.server().command("clear @a");
             MenuKit.reset(c);
         }
+    }
+
+    // ---- 1215-menu-ahadv-sliders ------------------------------------------------------------------------------------
+
+    static final String AHCFG = "ahflip.AhFlipConfig";
+
+    static net.minecraft.client.gui.components.AbstractWidget row(String tab, String label) {
+        for (var w : BazaarFlipCustomCases.build(tab)) {
+            String text = net.minecraft.ChatFormatting.stripFormatting(w.getMessage().getString());
+            if (text.startsWith(label + ":")) {
+                return w;
+            }
+        }
+        throw new AssertionError(tab + " has no row \"" + label + "\"");
+    }
+
+    /** Builds the tab, moves the row's slider to {@code at} (0..1); returns "label text|setting", or why it is no slider. */
+    static String slide(String tab, String label, double at, String cls, String getter) {
+        var w = row(tab, label);
+        if (!Mod.cls("gui.ThemedSliderButton").isInstance(w)) {
+            return "NOT A SLIDER (" + w.getClass().getSimpleName() + ")";
+        }
+        if (at >= 0) {
+            Mod.call(w, "setValue", at);
+        }
+        return net.minecraft.ChatFormatting.stripFormatting(w.getMessage().getString()) + "|"
+                + Mod.call(Mod.staticCall(cls, "getInstance"), getter);
+    }
+
+    static void sliders(Session c) {
+        String adv = "gui.tab.AhAdvisorTab";
+        String acc = "accadvisor.AccessoryAdvisorConfig";
+        List<String> bad = c.onClient(mc -> {
+            List<String> out = new ArrayList<>();
+            Object cfg = Mod.staticCall(AHCFG, "getInstance");
+            Object accCfg = Mod.staticCall(acc, "getInstance");
+            String[] longs = {"MinProfit", "MinSellPrice", "MaxBuyPrice", "CopierUndercut"};
+            String[] ints = {"MinProfitPercent", "UndercutTenths", "MinListings"};
+            Map<String, Object> old = new HashMap<>();
+            for (String k : longs) {
+                old.put(k, Mod.call(cfg, "get" + k));
+            }
+            for (String k : ints) {
+                old.put(k, Mod.call(cfg, "get" + k));
+            }
+            boolean buttons = (Boolean) Mod.call(cfg, "isPriceButtonsEnabledRaw");
+            boolean advisor = (Boolean) Mod.call(cfg, "isAdvisorEnabledRaw");
+            boolean accOn = (Boolean) Mod.call(accCfg, "isEnabled");
+            int rows = (Integer) Mod.call(accCfg, "getRows");
+            try {
+                Mod.call(cfg, "setPriceButtonsEnabled", true);
+                // The rows under a card's switch are built only while it is on.
+                Mod.call(cfg, "setAdvisorEnabled", true);
+                Mod.call(accCfg, "setEnabled", true);
+                // What the old stepping rows could have saved, 3.00M among them (not a stop of the old or the new rows).
+                Mod.call(cfg, "setMinProfitPercent", 7);
+                Mod.call(cfg, "setUndercutTenths", 75);
+                Mod.call(cfg, "setMinProfit", 250_000L);
+                Mod.call(cfg, "setMinSellPrice", 3_000_000L);
+                Mod.call(cfg, "setMaxBuyPrice", 0L);
+                Mod.call(cfg, "setMinListings", 5);
+                Mod.call(cfg, "setCopierUndercut", 1_000L);
+                Mod.call(accCfg, "setRows", 5);
+                String[][] want = {
+                        // tab, label, knob (-1 = as built), getter, label text|setting
+                        {adv, "Min Profit %", "-1", "getMinProfitPercent", "Min Profit %: 7%|7"},
+                        {adv, "Undercut", "-1", "getUndercutTenths", "Undercut: 7.5%|75"},
+                        {adv, "Min Profit", "-1", "getMinProfit", "Min Profit: 250.0k|250000"},
+                        {adv, "Min Sell Price", "-1", "getMinSellPrice", "Min Sell Price: 3.00M|3000000"},
+                        {adv, "Max Buy Price", "-1", "getMaxBuyPrice", "Max Buy Price: Your purse|0"},
+                        {adv, "Min Listings", "-1", "getMinListings", "Min Listings: 5|5"},
+                        {adv, "Min Profit %", "1", "getMinProfitPercent", "Min Profit %: 100%|100"},
+                        {adv, "Min Profit %", "0", "getMinProfitPercent", "Min Profit %: 1%|1"},
+                        {adv, "Undercut", "1", "getUndercutTenths", "Undercut: 10.0%|100"},
+                        {adv, "Undercut", "0.03", "getUndercutTenths", "Undercut: 0.3%|3"},
+                        {adv, "Min Profit", "1", "getMinProfit", "Min Profit: 1.00B|1000000000"},
+                        {adv, "Min Profit", "0", "getMinProfit", "Min Profit: Off|0"},
+                        {adv, "Min Sell Price", "0", "getMinSellPrice", "Min Sell Price: Off|0"},
+                        {adv, "Min Sell Price", "1", "getMinSellPrice", "Min Sell Price: 1.00B|1000000000"},
+                        {adv, "Max Buy Price", "0", "getMaxBuyPrice", "Max Buy Price: 10.0k|10000"},
+                        {adv, "Max Buy Price", "1", "getMaxBuyPrice", "Max Buy Price: Your purse|0"},
+                        {adv, "Min Listings", "0", "getMinListings", "Min Listings: 1|1"},
+                        {adv, "Min Listings", "1", "getMinListings", "Min Listings: 20|20"},
+                        {"gui.tab.AhPriceButtonsTab", "Undercut", "-1", "getCopierUndercut", "Undercut: 1,000 coins|1000"},
+                        {"gui.tab.AhPriceButtonsTab", "Undercut", "0", "getCopierUndercut", "Undercut: None (exact price)|0"},
+                        {"gui.tab.AhPriceButtonsTab", "Undercut", "1", "getCopierUndercut", "Undercut: 1,000,000 coins|1000000"},
+                };
+                for (String[] w : want) {
+                    String got = slide(w[0], w[1], Double.parseDouble(w[2]), AHCFG, w[3]);
+                    if (!got.equals(w[4])) {
+                        out.add(w[1] + " at " + w[2] + ": " + got + ", want " + w[4]);
+                    }
+                }
+                for (String[] w : new String[][]{{"-1", "Rows: 5|5"}, {"0", "Rows: 3|3"}, {"1", "Rows: 15|15"}}) {
+                    String got = slide("gui.tab.AccessoryAdvisorTab", "Rows", Double.parseDouble(w[0]), acc, "getRows");
+                    if (!got.equals(w[1])) {
+                        out.add("Rows at " + w[0] + ": " + got + ", want " + w[1]);
+                    }
+                }
+                // A rebuilt row's knob sits where the saved value is (Max Buy Price was left on Your purse: far right).
+                Object knob = Mod.call(row(adv, "Max Buy Price"), "sliderValue");
+                if (((Number) knob).doubleValue() != 1.0) {
+                    out.add("Max Buy Price knob on Your purse: " + knob);
+                }
+                // Every amount the old rows stepped through is still a stop.
+                long[] stops = (long[]) Mod.field(AHCFG, "COIN_STEPS");
+                for (long v : new long[]{50_000L, 100_000L, 250_000L, 500_000L, 1_000_000L, 2_500_000L, 5_000_000L,
+                        10_000_000L, 25_000_000L, 50_000_000L, 100_000_000L, 250_000_000L, 500_000_000L, 1_000_000_000L}) {
+                    if (java.util.Arrays.stream(stops).noneMatch(x -> x == v)) {
+                        out.add("the old stop " + v + " is gone: " + java.util.Arrays.toString(stops));
+                    }
+                }
+                // A slider moved with no press held saves at once: the file holds it after a reload.
+                Mod.staticCall(AHCFG, "load");
+                Object re = Mod.staticCall(AHCFG, "getInstance");
+                String saved = Mod.call(re, "getMinListings") + "|" + Mod.call(re, "getMinSellPrice") + "|"
+                        + Mod.call(re, "getUndercutTenths") + "|" + Mod.call(re, "getCopierUndercut");
+                if (!saved.equals("20|1000000000|3|1000000")) {
+                    out.add("after a reload " + saved + ", want 20|1000000000|3|1000000");
+                }
+            } finally {
+                Object live = Mod.staticCall(AHCFG, "getInstance");
+                for (Map.Entry<String, Object> e : old.entrySet()) {
+                    Mod.call(live, "set" + e.getKey(), e.getValue());
+                }
+                Mod.call(live, "setPriceButtonsEnabled", buttons);
+                Mod.call(live, "setAdvisorEnabled", advisor);
+                Mod.call(live, "save");
+                Mod.call(accCfg, "setEnabled", accOn);
+                Mod.call(accCfg, "setRows", rows);
+                Mod.call(accCfg, "save");
+            }
+            return out;
+        });
+        c.check(bad.isEmpty(), "sliders: " + bad);
+        c.note("21 AH slider moves and 3 Accessory Advisor ones checked: " + (bad.isEmpty() ? "all as wanted" : bad));
     }
 
     static String status(Session c) {
