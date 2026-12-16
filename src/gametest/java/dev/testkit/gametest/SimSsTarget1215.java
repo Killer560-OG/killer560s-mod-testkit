@@ -29,11 +29,22 @@ import static dev.testkit.gametest.SimBossTests.until;
  * are on, so a failed run can be read from its log. Auto Solve has to leave the cut
  * light alone: ten presses, no broken device. Under load the same happens to a run of the first case (the three presses
  * reach the server late); a cut costs about 1.4 s no plan can win back, so such a run is judged for the break only, and
- * at least one run at the reachable target has to be a landed skip judged on its time.
+ * at least one run at the reachable target has to be a landed skip judged on its time. No run, the first included, may
+ * break the device.
+ *
+ * <p>{@code 1215-sim-ss-same-tick-order} (sslate-1215): two right presses that reach the sim in one server tick (a
+ * stall between client and server) are judged in the order sent. The old device read them by cell number and broke when
+ * the second step sat on a lower cell.
+ *
+ * <p>{@code 1215-sim-ss-start-retry} (sslate-1215): an Auto Start burst that leaves the device stopped (here two presses
+ * 6 ticks apart: start, then a reset after the first show began; live, a third press lost to lag) is followed by a new
+ * burst once no light has shown for a second, and the device is finished.
  */
 final class SimSsTarget1215 {
     static final String NAME = "1215-sim-ss-target-fight";
     static final String CUT = "1215-sim-ss-skip-cut";
+    static final String ORDER = "1215-sim-ss-same-tick-order";
+    static final String RETRY = "1215-sim-ss-start-retry";
     private static final int[] CUT_TARGETS = {11_000, 11_000, 11_000, 11_000, 11_000};
     private static final net.minecraft.core.BlockPos START_BUTTON = new net.minecraft.core.BlockPos(110, 121, 91);
     private static final String B = "com.killer560.hub.bosssim.";
@@ -133,6 +144,151 @@ final class SimSsTarget1215 {
         }
     }
 
+    private static List<AutoCloseable> settings(ClientGameTestContext ctx, boolean auto) {
+        List<AutoCloseable> undo = new ArrayList<>();
+        ctx.runOnClient(mc -> {
+            String cfg = "simonsays.SimonSaysConfig";
+            String on = String.valueOf(auto);
+            for (String[] s : new String[][]{{"SolverEnabled", "true"}, {"Enabled", "true"}, {"AutoSimonSaysEnabled", on},
+                    {"AutoSolveRotate", "true"}, {"AutoSolveEnabled", on}, {"AutoStartEnabled", on},
+                    {"AutoRestartEnabled", "false"}, {"TriggerBotEnabled", "false"}, {"PreventMisclicksEnabled", on},
+                    {"AutoSolveFixedDelayMode", "false"}, {"DiagnosticLoggingEnabled", "true"}}) {
+                undo.add(dev.testkit.gametest.mod.Mod.with(cfg, s[0], Boolean.parseBoolean(s[1])));
+            }
+            undo.add(dev.testkit.gametest.mod.Mod.with(cfg, "ClickTimerVarianceMs", 0));
+            undo.add(dev.testkit.gametest.mod.Mod.with(cfg, "ClickTimerTargetMs", 11_000));
+        });
+        return undo;
+    }
+
+    private static void restore(ClientGameTestContext ctx, List<AutoCloseable> undo) {
+        watching = false;
+        ctx.runOnClient(mc -> {
+            for (int i = undo.size() - 1; i >= 0; i--) {
+                try {
+                    undo.get(i).close();
+                } catch (Exception e) {
+                    System.out.println("[1215] restore failed: " + e);
+                }
+            }
+        });
+    }
+
+    private static void fight(ClientGameTestContext ctx, boolean stand) {
+        start(ctx);
+        ctx.waitFor(mc -> mc.level != null && mc.player != null, 2400);
+        if (!until(ctx, "the S1 fight running", mc -> !(Boolean) call(SIM, "isBuilding")
+                && (Boolean) call(FIGHT, "running") && at[0] != 0, 2400)) {
+            throw new AssertionError("the fight never started");
+        }
+        ctx.waitFor(mc -> McCompat.screen(mc) == null, 600);
+        if (stand) {
+            SimBossTests.tp(ctx, 107.92, 120.0, 93.89, -90f, 0f);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<int[]> sequence() {
+        return (List<int[]>) call(DEVICES, "ssSequence");
+    }
+
+    private static net.minecraft.core.BlockPos button(int[] step) {
+        return new net.minecraft.core.BlockPos(110, step[1], step[2]);
+    }
+
+    static void order(ClientGameTestContext ctx, List<String> f) {
+        hook();
+        List<AutoCloseable> undo = settings(ctx, false);
+        try {
+            fight(ctx, true);
+            boolean tested = false;
+            for (int attempt = 0; attempt < 12 && !tested; attempt++) {
+                long mark = LogTap.mark();
+                SimBossTests.useBlock(ctx, START_BUTTON, net.minecraft.core.Direction.WEST);
+                if (!until(ctx, "round 1 taking presses", mc -> (Boolean) call(DEVICES, "ssInput"), 80)) {
+                    f.add("attempt " + attempt + ": round 1 never took presses (" + call(DEVICES, "ssState") + ")");
+                    break;
+                }
+                SimBossTests.useBlock(ctx, button(sequence().get(0)), net.minecraft.core.Direction.WEST);
+                if (!until(ctx, "round 2 taking presses", mc -> sequence().size() == 2 && (Boolean) call(DEVICES, "ssInput"), 200)) {
+                    f.add("attempt " + attempt + ": round 2 never took presses (" + call(DEVICES, "ssState") + ")");
+                    break;
+                }
+                List<int[]> seq = sequence();
+                int c0 = (seq.get(0)[1] - 120) * 4 + seq.get(0)[2] - 92, c1 = (seq.get(1)[1] - 120) * 4 + seq.get(1)[2] - 92;
+                if (c1 < c0) {
+                    tested = true;
+                    ctx.runOnClient(mc -> {
+                        for (int[] step : seq) {
+                            net.minecraft.core.BlockPos pos = button(step);
+                            mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                                    new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos)
+                                            .add(-0.5, 0, 0), net.minecraft.core.Direction.WEST, pos, false));
+                        }
+                    });
+                    boolean round3 = until(ctx, "round 3 shown", mc -> sequence().size() == 3, 100);
+                    println(ORDER, "attempt " + attempt + ": steps on cells " + c0 + " then " + c1
+                            + " sent in one tick, round 3 shown " + round3 + ", state " + call(DEVICES, "ssState"));
+                    expect(f, "both presses of round 2 sent in one tick (cells " + c0 + ", " + c1 + ") were taken in the order sent:"
+                            + " round 3 shown", round3, true);
+                    expect(f, "the device was not broken by them",
+                            LogTap.since(mark).stream().anyMatch(l -> l.contains("Simon Says broken")), false);
+                } else {
+                    // Second step on a higher cell: cell order and sent order agree, so reset and draw again.
+                    SimBossTests.useBlock(ctx, START_BUTTON, net.minecraft.core.Direction.WEST);
+                    ctx.waitTicks(30);
+                }
+            }
+            expect(f, "a pattern whose second step sits on a lower cell came up and was pressed", tested, true);
+        } finally {
+            restore(ctx, undo);
+        }
+    }
+
+    static void retry(ClientGameTestContext ctx, List<String> f) {
+        hook();
+        List<AutoCloseable> undo = settings(ctx, true);
+        String cfg = "simonsays.SimonSaysConfig";
+        try {
+            // Run 0 gets him to the device; runs 1-2 are judged.
+            for (int run = 0; run < 3; run++) {
+                boolean judged = run > 0;
+                ctx.runOnClient(mc -> {
+                    undo.add(dev.testkit.gametest.mod.Mod.with(cfg, "AutoStartClicks", judged ? 2 : 3));
+                    undo.add(dev.testkit.gametest.mod.Mod.with(cfg, "AutoStartClickDelayTicks", judged ? 6 : 3));
+                });
+                long mark = LogTap.mark();
+                fight(ctx, run == 0);
+                if (!judged) {
+                    until(ctx, "run 0 over", mc -> at[3] != 0, 400);
+                    watching = false;
+                    continue;
+                }
+                boolean shown = until(ctx, "the first show", mc -> at[2] != 0, 600);
+                boolean stopped = shown && until(ctx, "the second press stopping the device",
+                        mc -> "IDLE".equals(call(DEVICES, "ssState")), 60);
+                expect(f, "run " + run + ": the two-press burst left the device stopped after its first show", stopped, true);
+                ctx.runOnClient(mc -> {
+                    undo.add(dev.testkit.gametest.mod.Mod.with(cfg, "AutoStartClicks", 3));
+                    undo.add(dev.testkit.gametest.mod.Mod.with(cfg, "AutoStartClickDelayTicks", 3));
+                });
+                boolean done = until(ctx, "Auto Start pressing again and Auto Solve finishing the device", mc -> at[3] != 0, 1200);
+                watching = false;
+                ctx.waitTicks(5);
+                long again = LogTap.since(mark).stream().filter(l -> l.contains("[SimonSays] Auto Start again")).count();
+                println(RETRY, "run " + run + ": stopped " + stopped + ", 'Auto Start again' lines " + again + ", finished " + done
+                        + (done ? " in " + (at[3] - at[0]) + " ms" : " (" + call(DEVICES, "ssState") + ")"));
+                expect(f, "run " + run + ": Auto Start pressed again after no light showed", again >= 1, true);
+                expect(f, "run " + run + ": the device was finished", done, true);
+                expect(f, "run " + run + ": the sim's device was never broken by a wrong press",
+                        LogTap.since(mark).stream().anyMatch(l -> l.contains("Simon Says broken")), false);
+                ctx.waitTicks(40);
+            }
+        } finally {
+            restore(ctx, undo);
+        }
+    }
+
     static void run(String name, ClientGameTestContext ctx, List<String> f) {
         boolean cutCase = CUT.equals(name);
         final int[] TARGETS = cutCase ? CUT_TARGETS : SimSsTarget1215.TARGETS;
@@ -183,6 +339,8 @@ final class SimSsTarget1215 {
                 // Run 0 may sit unstarted (Goldor's line came before he reached the device); the restarts are what is judged.
                 boolean done = until(ctx, "Auto SS finishing the device", mc -> at[3] != 0, run == 0 ? 400 : 1200);
                 watching = false;
+                expect(f, "run " + run + ": the sim's device was never broken by a wrong press",
+                        LogTap.since(mark).stream().anyMatch(l -> l.contains("Simon Says broken")), false);
                 if (run == 0 && !done) {
                     println(name, "run 0: the device was not finished (Auto Start armed before he stood at it); restarting");
                     continue;
@@ -200,10 +358,6 @@ final class SimSsTarget1215 {
                 println(name, "run " + run + " plan:" + trace + " | early turns " + earlyTurns);
                 boolean said = LogTap.since(mark).stream().anyMatch(l -> l.contains("was out of reach"));
                 int cut = cuts() - cuts0;
-                if (run > 0) {
-                    expect(f, "run " + run + ": the sim's device was never broken by a wrong press",
-                            LogTap.since(mark).stream().anyMatch(l -> l.contains("Simon Says broken")), false);
-                }
                 if (run > 0 && cutCase) {
                     expect(f, "run " + run + ": the device ran from round 1 (4 rounds put in)",
                             mod.contains("transitions 1->2"), true);
