@@ -274,18 +274,30 @@ final class Ap3SameTick1105Cases {
     static void restock(Session c) {
         String before = hotbar(c.ctx());
         boolean lost = !clientStocked(c.ctx(), false);
-        for (String[] s : STOCK) {
-            c.server().command("item replace entity @p hotbar." + s[0] + " with minecraft:air");
+        // One refill in a long session left the client short for 10 s (nightly-1212): say what it showed and refill again.
+        for (int attempt = 1; ; attempt++) {
+            for (String[] s : STOCK) {
+                c.server().command("item replace entity @p hotbar." + s[0] + " with minecraft:air");
+            }
+            c.server().sync(20);
+            for (String[] s : STOCK) {
+                c.server().command("item replace entity @p hotbar." + s[0] + " with " + s[1]);
+            }
+            c.server().sync(20);
+            if (lost) {
+                c.note("restock: the client lacked a node item before the refill (lost, or not given yet): " + before);
+                lost = false;
+            }
+            try {
+                c.waitUntil("the wand, 64 slabs and 64 Superbooms on the client", mc -> clientStocked(mc, true), 100);
+                return;
+            } catch (AssertionError e) {
+                if (attempt == 3) {
+                    throw new AssertionError(e.getMessage() + "; client hotbar " + hotbar(c.ctx()), e);
+                }
+                c.note("restock " + attempt + " did not arrive, client hotbar " + hotbar(c.ctx()));
+            }
         }
-        c.server().sync(20);
-        for (String[] s : STOCK) {
-            c.server().command("item replace entity @p hotbar." + s[0] + " with " + s[1]);
-        }
-        c.server().sync(20);
-        if (lost) {
-            c.note("restock: the client lacked a node item before the refill (lost, or not given yet): " + before);
-        }
-        c.waitUntil("the wand, 64 slabs and 64 Superbooms on the client", mc -> clientStocked(mc, true), 200);
     }
 
     private static boolean clientStocked(ClientGameTestContext ctx, boolean full) {
