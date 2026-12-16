@@ -228,6 +228,7 @@ public class MenuSuite implements FabricClientGameTest {
                     AhPolish1214Cases.register(s); // 1214-menu-ah-*, 1214-menu-bazaar-polish: AH and Bazaar polish
                     RngBestCases.register(s); // 1118-menu-rng-highlight-best (rngbest-1118)
                     HighlightOrderCases.register(s); // 1213-menu-highlight-order (hlorder-1213)
+                    SlotStyle1215Cases.register(s); // 1215-menu-slotstyle-rows (slothl-1215)
                     BazaarOrderHelperCases.register(s); // 2810: Bazaar Order Helper colors in Manage Orders (bzorders-1102)
                     ReforgeHelperCases.register(s); // 2851: Reforge Helper panel and Block When Wanted (reforge-1104)
                     // ---- 591-596 social (Best Friends, Friends List), killer560 2026-10-08 ----
