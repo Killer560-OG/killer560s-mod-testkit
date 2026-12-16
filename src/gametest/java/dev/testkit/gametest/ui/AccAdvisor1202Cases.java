@@ -62,7 +62,7 @@ final class AccAdvisor1202Cases {
             Mod.set(CFG, "setEnabled", true);
             Mod.set(CFG, "setMode", Mod.enumValue(CFG + "$Mode", "CHEAPEST_PER_MP"));
             Mod.set(CFG, "setRows", 15);
-            Mod.staticCall(ADV, "resetPosition");
+            Mod.call(Mod.staticCall("hud.HudConfig", "getInstance"), "clearPosition", "accessory_advisor_panel");
             body.run();
         } finally {
             AccAdvisor1113Cases.close(c);
