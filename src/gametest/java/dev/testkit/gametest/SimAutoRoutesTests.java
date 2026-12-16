@@ -4357,15 +4357,17 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         check(labels(ctx).stream().anyMatch(l -> l.startsWith("Await Secrets: 2")), "the await label did not change");
         press(ctx, "Start Node");
         ctx.waitTicks(2);
-        press(ctx, "Save");
+        press(ctx, "Done");
         ctx.waitTicks(3);
-        check(ctx.computeOnClient(mc -> McCompat.screen(mc) == null), "Save did not close the editor");
+        check(ctx.computeOnClient(mc -> McCompat.screen(mc) == null), "Done did not close the editor");
         JsonObject n1 = fileNodes(ctx).get(0).getAsJsonObject();
         check(!n1.has("start") && n1.has("awaitEnabled") && n1.get("amount").getAsInt() == 2,
                 "node 1 after Save: " + n1);
+        check(!n1.has("start") && n1.has("awaitEnabled"), "start and await were not saved as they were clicked: " + n1);
+        cmd(ctx, "/ar undo");
         cmd(ctx, "/ar undo");
         n1 = fileNodes(ctx).get(0).getAsJsonObject();
-        check(n1.has("start") && !n1.has("awaitEnabled"), "/ar undo did not revert the whole Save: " + n1);
+        check(n1.has("start") && !n1.has("awaitEnabled"), "/ar undo twice did not revert both edits: " + n1);
         // Go To node #2 across the arena: the Interactive Map's warp, then edit mode, nothing fired.
         openEditor(ctx, 2);
         press(ctx, "Start Node");
@@ -4452,7 +4454,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             ctx.waitTicks(2);
             press(ctx, "Start Node");
             ctx.waitTicks(2);
-            press(ctx, "Save");
+            press(ctx, "Done");
             ctx.waitTicks(5);
             check(plans(ctx) == plans0 + 1, "saving await/start re-planned an unmoved pair");
             setBlocks(ctx, Map.of(new int[]{4, F, 22}, Blocks.CHEST.defaultBlockState()));
@@ -4499,7 +4501,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             ctx.waitTicks(2);
             press(ctx, "None");
             ctx.waitTicks(2);
-            press(ctx, "Save");
+            press(ctx, "Done");
             ctx.waitTicks(3);
             // ---- editing #2 (one block east) re-plans, and the replay lands on the new block ----
             int plansBefore = plans(ctx);
@@ -4507,7 +4509,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             openEditor(ctx, 2);
             press(ctx, "X +1");
             ctx.waitTicks(1);
-            press(ctx, "Save");
+            press(ctx, "Done");
             boolean replanned = waitFor(ctx, 400, () -> logHas(me, "planned by the floor planner"));
             check(replanned && plans(ctx) == plansBefore + 1, "moving path #2 did not re-plan exactly once");
             // Which way is "east" in room terms depends on the rotation; find #2's new relative spot from the file.
