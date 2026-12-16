@@ -212,6 +212,8 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
             ctx.waitTicks(2);
         }
         double[] in = ctx.computeOnClient(mc -> floorNear(mc, SimPuzzleSolveTests.rel(mc, 15, 69, 3)));
+        // He comes back in between the pillars: from the doorway spot a middle answer's button is out of reach.
+        double[] back = ctx.computeOnClient(mc -> floorNear(mc, SimPuzzleSolveTests.rel(mc, 15, 69, 6)));
         double[] outside = ctx.computeOnClient(mc -> floorNear(mc, new BlockPos(area[0] - 3, (int) mc.player.getY(),
                 (area[1] + area[3]) / 2)));
         if (outside == null) {
@@ -246,9 +248,6 @@ public class SimQuizCooldownTests implements FabricClientGameTest {
         ctx.runOnClient(SimQuizCooldownTests::dropHolograms);
         // He comes back in by teleport: the entry is logged at once. The fix presses at about +2 (its press waives ActionGate's
         // 6-tick teleport settle, the quiet tick stays); origin's hologram wait presses at +10 or later (the holograms are held off 10 ticks).
-        // Back in between the pillars: from the doorway spot the middle pillar's button is out of reach, so a middle
-        // answer was never pressed.
-        double[] back = ctx.computeOnClient(mc -> floorNear(mc, SimPuzzleSolveTests.rel(mc, 15, 69, 6)));
         hover(ctx, false);
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
