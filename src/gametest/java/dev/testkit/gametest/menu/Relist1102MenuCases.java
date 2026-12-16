@@ -376,10 +376,13 @@ final class Relist1102MenuCases {
                 old.put(k, Mod.call(cfg, "get" + k));
             }
             boolean buttons = (Boolean) Mod.call(cfg, "isPriceButtonsEnabledRaw");
+            boolean advisor = (Boolean) Mod.call(cfg, "isAdvisorEnabledRaw");
             boolean accOn = (Boolean) Mod.call(accCfg, "isEnabled");
             int rows = (Integer) Mod.call(accCfg, "getRows");
             try {
                 Mod.call(cfg, "setPriceButtonsEnabled", true);
+                // The rows under a card's switch are built only while it is on.
+                Mod.call(cfg, "setAdvisorEnabled", true);
                 Mod.call(accCfg, "setEnabled", true);
                 // What the old stepping rows could have saved, 3.00M among them (not a stop of the old or the new rows).
                 Mod.call(cfg, "setMinProfitPercent", 7);
@@ -453,6 +456,7 @@ final class Relist1102MenuCases {
                     Mod.call(live, "set" + e.getKey(), e.getValue());
                 }
                 Mod.call(live, "setPriceButtonsEnabled", buttons);
+                Mod.call(live, "setAdvisorEnabled", advisor);
                 Mod.call(live, "save");
                 Mod.call(accCfg, "setEnabled", accOn);
                 Mod.call(accCfg, "setRows", rows);
