@@ -19,9 +19,16 @@ import static dev.testkit.gametest.SimBossTests.until;
  * has to come out at the target, on the first restart and on the ones after it. At 8.1 s, under what the sim's reveals
  * allow, Auto Solve has to go flat out (turning to the next button at each click) and say the target was out of reach. Each run prints
  * where the time went.
+ *
+ * <p>{@code 1215-sim-ss-skip-cut} (ss-skip-lag-break-1215): the same fight with the start presses 5 ticks apart, so the
+ * reset reaches the device after its first show began: that show is cut and the device shows round 1 of a new pattern.
+ * Auto Solve has to leave the cut light alone (no broken device) and still land on the Timer Target. Under load the same
+ * happens to a run of the first case (the three presses reach the server late), which is then judged as a cut run.
  */
 final class SimSsTarget1215 {
     static final String NAME = "1215-sim-ss-target-fight";
+    static final String CUT = "1215-sim-ss-skip-cut";
+    private static final int[] CUT_TARGETS = {12_000, 12_000, 12_000, 12_000};
     private static final String B = "com.killer560.hub.bosssim.";
     private static final String SIM = B + "BossSim";
     private static final String FIGHT = B + "BossFight";
@@ -106,7 +113,18 @@ final class SimSsTarget1215 {
                 new Object[]{"s1", "floor7"}));
     }
 
-    static void run(ClientGameTestContext ctx, List<String> f) {
+    /** Shows the mod dropped as cut by the start button; -1 on a jar from before that. */
+    private static int cuts() {
+        try {
+            return (Integer) call("com.killer560.hub.simonsays.SimonSaysFeature", "skipCutShows");
+        } catch (Throwable older) {
+            return -1;
+        }
+    }
+
+    static void run(String name, ClientGameTestContext ctx, List<String> f) {
+        boolean cutCase = CUT.equals(name);
+        final int[] TARGETS = cutCase ? CUT_TARGETS : SimSsTarget1215.TARGETS;
         hook();
         List<AutoCloseable> undo = new ArrayList<>();
         ctx.runOnClient(mc -> {
@@ -119,7 +137,7 @@ final class SimSsTarget1215 {
             }
             undo.add(dev.testkit.gametest.mod.Mod.with(cfg, "ClickTimerVarianceMs", 0));
             undo.add(dev.testkit.gametest.mod.Mod.with(cfg, "AutoStartClicks", 3));
-            undo.add(dev.testkit.gametest.mod.Mod.with(cfg, "AutoStartClickDelayTicks", 3));
+            undo.add(dev.testkit.gametest.mod.Mod.with(cfg, "AutoStartClickDelayTicks", cutCase ? 5 : 3));
         });
         try {
             // Run 0 gets him to the device (the start teleports to S1's spawn); the judged runs restart from there, as he did.
@@ -128,6 +146,7 @@ final class SimSsTarget1215 {
                 ctx.runOnClient(mc -> undo.add(dev.testkit.gametest.mod.Mod.with("simonsays.SimonSaysConfig",
                         "ClickTimerTargetMs", target)));
                 long mark = LogTap.mark();
+                int cuts0 = cuts();
                 start(ctx);
                 ctx.waitFor(mc -> mc.level != null && mc.player != null, 2400);
                 if (!until(ctx, "the S1 fight running", mc -> !(Boolean) call(SIM, "isBuilding")
@@ -142,7 +161,7 @@ final class SimSsTarget1215 {
                 boolean done = until(ctx, "Auto SS finishing the device", mc -> at[3] != 0, run == 0 ? 400 : 1200);
                 watching = false;
                 if (run == 0 && !done) {
-                    println(NAME, "run 0: the device was not finished (Auto Start armed before he stood at it); restarting");
+                    println(name, "run 0: the device was not finished (Auto Start armed before he stood at it); restarting");
                     continue;
                 }
                 expect(f, "run " + run + ": Auto Start and Auto Solve finished Simon Says", done, true);
@@ -152,12 +171,27 @@ final class SimSsTarget1215 {
                 ctx.waitTicks(5); // the mod's own completion lines
                 long took = at[3] - at[0];
                 String mod = LogTap.since(mark).stream().filter(l -> l.contains("Whole device completed")).findFirst().orElse("-");
-                println(NAME, "run " + run + ": Goldor line to completion line " + took + " ms at Timer Target " + target
+                println(name, "run " + run + ": Goldor line to completion line " + took + " ms at Timer Target " + target
                         + " (loading screen down +" + (at[1] - at[0]) + " ms, first start click +" + (at[2] - at[0])
                         + " ms) | " + mod);
-                println(NAME, "run " + run + " plan:" + trace + " | early turns " + earlyTurns);
+                println(name, "run " + run + " plan:" + trace + " | early turns " + earlyTurns);
                 boolean said = LogTap.since(mark).stream().anyMatch(l -> l.contains("was out of reach"));
-                if (run > 0 && target > 9000) {
+                int cut = cuts() - cuts0;
+                if (run > 0) {
+                    expect(f, "run " + run + ": the sim's device was never broken by a wrong press",
+                            LogTap.since(mark).stream().anyMatch(l -> l.contains("Simon Says broken")), false);
+                }
+                if (run > 0 && cutCase) {
+                    expect(f, "run " + run + ": the device ran from round 1 (4 rounds put in)",
+                            mod.contains("transitions 1->2"), true);
+                    expect(f, "run " + run + ": first shows the mod dropped as cut by the start button", cut, 1);
+                }
+                if (run > 0 && cut > 0 && !cutCase) {
+                    // The presses reached the server late (load): 4 rounds from round 1, about 1.4 s more than a landed skip.
+                    println(name, "run " + run + ": the skip did not land (cut show), judged as a cut run");
+                    expect(f, "run " + run + ": the announced time " + took + " ms is no more than " + ALLOWED_MS + " ms over the "
+                            + target + " ms Timer Target, or it said out of reach", took <= target + ALLOWED_MS || said, true);
+                } else if (run > 0 && target > 9000) {
                     expect(f, "run " + run + ": the announced time " + took + " ms is within " + ALLOWED_MS + " ms of the "
                             + target + " ms Timer Target", Math.abs(took - target) <= ALLOWED_MS, true);
                     expect(f, "run " + run + ": no 'out of reach' line at a target it met", said, false);
