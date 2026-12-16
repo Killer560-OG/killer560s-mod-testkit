@@ -254,6 +254,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1203-logic-quizserver", QuizServer1203Cases::quizServer);
         LogicCase.run(ctx, "1203-logic-quizlearn", QuizServer1203Cases::learnFlow);
         LogicCase.run(ctx, "1214-logic-quizremote", QuizServer1203Cases::remote);
+        LogicCase.runOffClient(ctx, "1216-logic-quiz-learned-boot", QuizServer1203Cases::learnedBoot);
         LogicCase.runOffClient(ctx, "1201-logic-acplay2-samevisit", AcPlay1201Part2Cases::sameVisit);
         LogicCase.runOffClient(ctx, "1201-logic-acplay2-instatrip", AcPlay1201Part2Cases::instaTrip);
         LogicCase.runOffClient(ctx, "1201-logic-acplay2-gatebudget", AcPlay1201Part2Cases::gateBudget);

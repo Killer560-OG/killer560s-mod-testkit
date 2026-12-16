@@ -1036,6 +1036,13 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 		reportDir.mkdirs()
 	}
 
+	// 1216-logic-quiz-learned-boot: one learned Quiz answer the client must read at start (a question Oruo never asks).
+	doFirst {
+		def learned = file("build/run/clientGameTest/config/killer560smod-quizsolver-learned.txt")
+		learned.parentFile.mkdirs()
+		learned.text = "Zzz testkit seeded quiz question?\tseeded answer\n"
+	}
+
 	// -PseedConfig=<dir>: copied into the client's config/ AFTER the gametest run dir has been wiped (this doFirst
 	// runs after that wipe, the same window the volume lines above use), so the mod finds e.g. its room database
 	// on start instead of downloading it. Legacy root names are fine: the mod's ModPaths.migrateAll moves them.
