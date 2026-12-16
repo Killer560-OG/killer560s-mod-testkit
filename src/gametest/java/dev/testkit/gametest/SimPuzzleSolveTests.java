@@ -361,6 +361,8 @@ public final class SimPuzzleSolveTests {
         static final java.util.concurrent.atomic.AtomicInteger DENIED = new java.util.concurrent.atomic.AtomicInteger();
         static volatile boolean armed;
         static boolean hooked;
+        /** Arrows whose hit was refused: they fly on, and a later hit of theirs on another blaze would fail the room out of order. */
+        static final java.util.Set<Integer> STRAY = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
         public BlazeSilentMiss() {
             super(new Spec("blazesilentmiss", "Lower Blaze", "setAutoBlazeEnabled", "isAutoBlazeEnabled",
@@ -378,7 +380,14 @@ public final class SimPuzzleSolveTests {
                             hooked = true;
                             net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register(
                                     (entity, source, amount) -> {
-                                        if (!armed || !(entity instanceof net.minecraft.world.entity.monster.Blaze)) {
+                                        if (!(entity instanceof net.minecraft.world.entity.monster.Blaze)) {
+                                            return true;
+                                        }
+                                        net.minecraft.world.entity.Entity arrow = source.getDirectEntity();
+                                        if (arrow != null && STRAY.contains(arrow.getId())) {
+                                            return false;
+                                        }
+                                        if (!armed) {
                                             return true;
                                         }
                                         int now = ((net.minecraft.server.level.ServerLevel) entity.level()).getServer()
@@ -389,12 +398,16 @@ public final class SimPuzzleSolveTests {
                                             return true;
                                         }
                                         DENIED.incrementAndGet();
+                                        if (arrow != null) {
+                                            STRAY.add(arrow.getId());
+                                        }
                                         return false; // the arrow stays alive: a plain miss
                                     });
                         }
                     });
                     FIRST.set(-1);
                     DENIED.set(0);
+                    STRAY.clear();
                     armed = true;
                 }
 
