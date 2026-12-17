@@ -26,8 +26,9 @@ import java.util.List;
  * 414 (cheat jar only): level, facing away, Aura FOV Any (the default, and QUOI's), Turn To Terminal on (the default):
  * it clicks, the terminal opens, GrimAC stays clean, and afterwards the player's rotation is back where it was - the
  * body was turned for the click, never the camera.
- * 415 (cheat jar only, EXPECTING flags): the same with Turn To Terminal off - the click goes out with a look ray that
- * misses the stand, and GrimAC flags {@code Hitboxes type=armor_stand} (seen 2026-10-07, before the turn existed).
+ * 415 (cheat jar only): the same with Turn To Terminal off - the aim rides one movement packet (util/PacketLook) and the
+ * click goes the tick after, so GrimAC stays clean (before audit-boss-1216 the click went with a look ray that missed the
+ * stand and drew {@code Hitboxes type=armor_stand}) and the camera never moved.
  * The aura is switched off while the player is moved, so a click can only come from the spot being judged.
  */
 final class TerminalAuraCases {
@@ -48,7 +49,7 @@ final class TerminalAuraCases {
         s.test("409-boss-termaura", c -> run(c, 0));
         if (Mod.isCheat()) {
             s.test("414-boss-termaura-behind", c -> run(c, 1));
-            s.testExpectingFlags("415-boss-termaura-behind-noturn", c -> run(c, 2));
+            s.test("415-boss-termaura-behind-noturn", c -> run(c, 2));
             s.test("1216-boss-termaura-solved", c -> run(c, 3));
         }
     }
@@ -99,7 +100,7 @@ final class TerminalAuraCases {
                 boolean turn = mode == 1;
                 undo.add(c.onClient(mc -> Mod.with(CONFIG, "TurnToTerminal", turn)));
                 expect(c, turn ? "away-any-turn" : "away-any-noturn", X - 1.5, G + 3, Z + 0.5, 90f, true);
-                if (turn) {
+                {
                     closeScreen(c);
                     c.ctx().waitTicks(5);
                     float yaw = c.onClient(mc -> net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot()));
