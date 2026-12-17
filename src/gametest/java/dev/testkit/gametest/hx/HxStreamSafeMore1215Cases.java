@@ -210,6 +210,18 @@ final class HxStreamSafeMore1215Cases {
         return n;
     }
 
+    /** Every shot looks straight down at the floor: a look still turning (the tp's pitch arriving late) changed the whole
+     *  quarter between the control and the later shots. */
+    private static void floor(Session c) {
+        c.onClient(mc -> {
+            mc.player.setXRot(90f);
+            return null;
+        });
+        c.waitUntil("the look is on the floor", mc -> mc.player.getXRot() > 89f, 100);
+        c.ctx().waitTicks(10);
+        c.check(c.onClient(mc -> mc.player.getXRot()) > 89f, "the look left the floor before the shot");
+    }
+
     private static long shapes(Session c) {
         return c.onClient(mc -> ((long[]) Mod.staticCall(OV, "stats"))[11]);
     }
@@ -238,11 +250,11 @@ final class HxStreamSafeMore1215Cases {
                 String n = names[i];
                 mode(c, false, true, n, false);
                 probe = 0;
-                c.ctx().waitTicks(10);
+                floor(c);
                 BufferedImage none = shot(c, "none" + i);
                 long still = diff(none, shot(c, "none-again" + i));
                 probe = i + 1;
-                c.ctx().waitTicks(10);
+                floor(c);
                 BufferedImage off = shot(c, "off" + i);
                 long offPx = diff(none, off);
                 long offShapes = shapes(c);
@@ -251,7 +263,7 @@ final class HxStreamSafeMore1215Cases {
                         + offPx + " changed pixels, " + still + " without it)");
                 c.check(offShapes == 0, "the " + n + " put " + offShapes + " shapes on the overlay with its switch off");
                 mode(c, false, true, n, true);
-                c.ctx().waitTicks(10);
+                floor(c);
                 long onPx = diff(none, shot(c, "on" + i));
                 long onShapes = shapes(c);
                 c.note(n + ": frame pixels changed " + offPx + " off, " + onPx + " on (" + still + " with no HUD); overlay shapes "
@@ -260,7 +272,7 @@ final class HxStreamSafeMore1215Cases {
                         + " changed pixels, " + offPx + " with it off)");
                 c.check(onShapes >= 3, "the " + n + " put " + onShapes + " shapes on the overlay with its switch on");
                 mode(c, true, false, n, false);
-                c.ctx().waitTicks(10);
+                floor(c);
                 long allPx = diff(none, shot(c, "all" + i));
                 c.check(allPx <= still + offPx / 20 && shapes(c) >= 3, "All Features: the " + n + " has " + allPx
                         + " frame pixels and " + shapes(c) + " overlay shapes");
