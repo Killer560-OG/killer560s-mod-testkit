@@ -27,6 +27,7 @@ import java.util.function.Predicate;
  * <ul>
  *   <li>1105-same-lights-&lt;act&gt;: the Lights Aura flicks the six S2 levers (use_item_on, body turned first).</li>
  *   <li>1105-same-termaura-&lt;act&gt;: Terminal Aura, the stand behind him (body turned, then interact on the stand).</li>
+ *   <li>1216-same-termaura-noturn-&lt;act&gt;: the same with Turn To Terminal off (a one-packet look, then the interact).</li>
  *   <li>1105-same-arrowaura-&lt;act&gt;: Arrow Align Aura's nine-frame sweep (interact on item frames, a turn each).</li>
  * </ul>
  */
@@ -49,7 +50,8 @@ final class SameTickCases {
                 s.test("1105-same-lights-" + n, c -> lights(c, a));
                 s.test("1105-same-arrowaura-" + n, c -> arrowAura(c, a));
             }
-            s.test("1105-same-termaura-" + n, c -> termAura(c, a));
+            s.test("1105-same-termaura-" + n, c -> termAura(c, a, true));
+            s.test("1216-same-termaura-noturn-" + n, c -> termAura(c, a, false));
         }
     }
 
@@ -166,7 +168,8 @@ final class SameTickCases {
 
     // ---- Terminal Aura ----------------------------------------------------------------------------------------------
 
-    private static void termAura(Session c, SameTick.Act act) throws Exception {
+    /** {@code turn} false: Turn To Terminal off, so the aim rides one movement packet instead of a body turn. */
+    private static void termAura(Session c, SameTick.Act act, boolean turn) throws Exception {
         String cfg = TerminalAuraCases.CONFIG;
         int x = TerminalAuraCases.X;
         int z = TerminalAuraCases.Z;
@@ -193,7 +196,7 @@ final class SameTickCases {
             undo.add(c.onClient(mc -> Mod.with(cfg, "LeapDelayEnabled", false)));
             undo.add(c.onClient(mc -> Mod.with(cfg, "PauseOnMovementKeys", false)));
             undo.add(c.onClient(mc -> Mod.with(cfg, "FovDegrees", 360)));
-            undo.add(c.onClient(mc -> Mod.with(cfg, "TurnToTerminal", true)));
+            undo.add(c.onClient(mc -> Mod.with(cfg, "TurnToTerminal", turn)));
             undo.add(c.onClient(mc -> Mod.with(cfg, "Enabled", false)));
             if (act == SameTick.Act.ATTACK) {
                 // A mob where he is looking (facing away from the stand): he hits it while the aura turns the body.

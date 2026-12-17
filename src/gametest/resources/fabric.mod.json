@@ -347,6 +347,7 @@
 			"dev.testkit.gametest.AuraQuoiTests",
 			"dev.testkit.gametest.LeverReachAuraTests",
 			"dev.testkit.gametest.SkullEdgeLogicTests",
+			"dev.testkit.gametest.TpMazeYaw1216LogicTests",
 			"dev.testkit.gametest.SimAuraSkipTests",
 			"dev.testkit.gametest.SimDummyLeverTests",
 			"dev.testkit.gametest.SimWaypointRoomsTests",
