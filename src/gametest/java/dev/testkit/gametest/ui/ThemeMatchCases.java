@@ -45,7 +45,9 @@ final class ThemeMatchCases {
 
     /** The default (Amber) theme's oranges, RGB: MenuStyle's ORs, the old fixed widget amber and its browns, gold. */
     static final Set<Integer> ORANGES = Set.of(0xCC6600, 0xFF8A1F, 0xFFA040, 0x553311, 0x663D1A, 0xFF8C1A, 0xC76A14,
-            0xC06010, 0xFFB060, 0x7A4A18, 0x4A3420, 0xC45F0A, 0xFFA500, 0xFF8C00, 0xFF8800, 0xFFAA00);
+            0xC06010, 0xFFB060, 0x7A4A18, 0x4A3420, 0xC45F0A, 0xFFA500, 0xFF8C00, 0xFF8800, 0xFFAA00,
+            // the amber button and selected-fill browns (1216: the AH price buttons kept them on every theme)
+            0x2A1A0A, 0x3D2A14, 0x4A2A08);
 
     private static final String THEME_ACCENT = "com/killer560/hub/gui/ThemeAccent";
 
@@ -61,10 +63,12 @@ final class ThemeMatchCases {
     static {
         // The themes themselves: Amber's definition, the presets, the main menu's and the Inventory Theme's own looks,
         // and the Profile Viewer's Amber start values (syncTheme replaces them every frame) and its fixed dark tooltip.
-        allow("theme definitions", "gui.MenuStyle", 9, "gui.MenuTheme", 2, "gui.PanelTheme", 5, "livemap.MapThemes", 2,
-                "bazaar.BazaarTheme", 3, "auction.ah.AhTheme", 1, "mainmenu.MenuChrome", 6, "mainmenu.MenuWidgets", 4,
+        allow("theme definitions", "gui.MenuStyle", 10, "gui.MenuTheme", 2, "gui.PanelTheme", 5, "livemap.MapThemes", 2,
+                "bazaar.BazaarTheme", 4, "auction.ah.AhTheme", 1, "mainmenu.MenuChrome", 7, "mainmenu.MenuWidgets", 5,
                 "inventorytheme.InventoryThemeConfig", 1, "profileviewer.screen.ProfileViewerScreen", 11,
                 "profileviewer.ProfileViewerConfig", 1); // the /pv Styles' palettes (NEU Classic is NEU's own gold)
+        // Inventory HUD: the brown slot border is drawn only when its own overlay theme is Amber (OverlayThemes.of null).
+        allow("own overlay theme", "inventoryhud.InventoryHudFeature", 1);
         // Stored as the amber constant, mapped onto the theme where it is drawn (ProfitPanels.themed,
         // ChestProfitFeature.themed).
         allow("mapped at draw", "gui.profit.ProfitPanels", 1, "gui.profit.BazaarFlipProfitScreen", 1,
