@@ -59,7 +59,8 @@ final class ItemsAudit1216bCases {
 
     static void tradeWindow(Session c) throws Exception {
         MenuKit.reset(c);
-        try {
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set("autosell.AutoSellConfig", "ScreenTitlePattern", "(?i).*(sell|trade).*"); // the default
             boolean trade = sellScreen(c, "You            Russell");
             boolean legacy = sellScreen(c, "Legacy Trades");
             boolean trades = sellScreen(c, "Trades");
