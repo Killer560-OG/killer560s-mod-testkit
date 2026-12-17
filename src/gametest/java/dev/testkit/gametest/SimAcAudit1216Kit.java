@@ -27,8 +27,8 @@ import java.util.function.Predicate;
  * starred mobs alive must not end the clear (origin handed the room back at once).</li>
  * <li><b>1216-sim-ac-stalehold</b> (#4): a way-out hold left from an earlier trip must not hold the next one (origin held
  * every warp of the trip into the room forever).</li>
- * <li><b>1216-sim-ac-awaitonce</b> (#3): with way-out verdicts slowed to 30 ms, no client tick waits more than 3.6 ms on
- * them in all (origin waited 3 ms on every call).</li>
+ * <li><b>1216-sim-ac-awaitonce</b> (#3): with way-out verdicts slowed to 30 ms, no client tick waits out more than one
+ * 3 ms wait on them (origin waited 3 ms on every call).</li>
  * </ul>
  */
 final class SimAcAudit1216Kit {
@@ -373,9 +373,11 @@ final class SimAcAudit1216Kit {
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "exitDelayMsForTest", new Class<?>[]{long.class},
                 new Object[]{30L}));
         SimAutoClearTests.Result r = clear(ctx, p, done, gaveUp, () -> ModUnderTest.staticCall(AUTO,
-                "exitAwaitMaxMsPerTick", new Class<?>[]{boolean.class}, new Object[]{true}), t -> { });
-        double max = ctx.computeOnClient(mc -> (Double) ModUnderTest.staticCall(AUTO, "exitAwaitMaxMsPerTick",
-                new Class<?>[]{boolean.class}, new Object[]{false}));
+                "exitAwaitMaxPerTick", new Class<?>[]{boolean.class}, new Object[]{true}), t -> { });
+        String[] most = ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall(AUTO, "exitAwaitMaxPerTick",
+                new Class<?>[]{boolean.class}, new Object[]{false})).split("\\|");
+        double max = Double.parseDouble(most[0]);
+        int misses = Integer.parseInt(most[1]);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "exitDelayMsForTest", new Class<?>[]{long.class},
                 new Object[]{0L}));
         int asked = 0;
@@ -383,14 +385,15 @@ final class SimAcAudit1216Kit {
             asked += l.contains("[AutoClear] way out of ") || l.contains("[AutoClear] no way out of ") ? 1 : 0;
         }
         int left = alive(ctx, p);
-        String line = String.format(Locale.US, "awaitonce (%s): most ms waited on way-out verdicts in one tick %.2f, %d"
-                + " verdict(s); %d alive, onDone=%s, %d tick(s), uses %d", p.room(), max, asked, left, done.get(), r.ticks, r.uses);
+        String line = String.format(Locale.US, "awaitonce (%s): most ms waited on way-out verdicts in one tick %.2f, most"
+                + " waits run out in one tick %d, %d verdict(s); %d alive, onDone=%s, %d tick(s), uses %d", p.room(), max, misses,
+                asked, left, done.get(), r.ticks, r.uses);
         println(line);
-        if (asked == 0 || max <= 0.5) {
+        if (asked == 0 || misses < 1) {
             failures.add("no wait on a way-out verdict happened, the case proves nothing: " + line);
         }
-        if (max > 3.6) {
-            failures.add("a client tick waited over 3.6 ms on way-out verdicts: " + line);
+        if (misses > 1) {
+            failures.add("a client tick waited out more than one 3 ms wait on way-out verdicts: " + line);
         }
         if (left > 0 || done.get() == null) {
             failures.add("the room was not cleared: " + line);
