@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-16T21:27:59",
- "modSource": "batchb",
- "modGitSha": "5a925126cbc6d5bb4c0245201053f360572e9190",
+ "generatedAt": "2026-12-16T21:40:14",
+ "modSource": "batch",
+ "modGitSha": "97fbee1acb3ae545afdfc8a8e36053f09d572ab5",
  "modSourceDirty": false,
  "count": 1092,
  "byKind": {
@@ -998,24 +998,24 @@
    "expr": "\"^from=(\\\\?|-?\\\\d{1,3},-?\\\\d{1,3});land=(walk|-?\\\\d{1,4},-?\\\\d{1,4},-?\\\\d{1,4})$\""
   },
   {
-   "id": "autosell.AutoSellConfig@204",
+   "id": "autosell.AutoSellConfig@200",
    "cls": "autosell.AutoSellConfig",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/autosell/AutoSellConfig.java",
-   "line": 204,
+   "line": 200,
    "regex": null,
    "flags": null,
    "kind": "dynamic",
    "expr": "pattern"
   },
   {
-   "id": "autosell.AutoSellConfig@214",
+   "id": "autosell.AutoSellConfig@210",
    "cls": "autosell.AutoSellConfig",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/autosell/AutoSellConfig.java",
-   "line": 214,
+   "line": 210,
    "regex": null,
    "flags": null,
    "kind": "dynamic",
@@ -1064,7 +1064,7 @@
    "index": null,
    "file": "src/main/java/com/killer560/hub/autosell/AutoSellFeature.java",
    "line": 493,
-   "regex": "(?i).*(sell|trade).*",
+   "regex": "(?i).*\\b(sell|trades?)\\b.*",
    "flags": null,
    "kind": "local",
    "expr": "AutoSellConfig.DEFAULT_SCREEN_TITLE_PATTERN"
