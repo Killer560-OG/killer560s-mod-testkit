@@ -154,19 +154,30 @@ final class QuizServer1203Cases {
         for (int i = 0; i < 3; i++) Mod.staticCall(Q, "handleLine", letters[i] + opts[i], alpha);
     }
 
+    /** His right click beside the second option's pillar. */
+    private static void clickOption1() throws Exception {
+        Object b = java.lang.reflect.Array.get(Mod.field(Q, "options"), 1);
+        var f = b.getClass().getDeclaredField("blockPos");
+        f.setAccessible(true);
+        f.set(b, new net.minecraft.core.BlockPos(10, 70, 10));
+        Mod.staticCall(Q, "shouldBlockClick", new net.minecraft.core.BlockPos(10, 70, 11), false);
+    }
+
     @SuppressWarnings("unchecked")
     static void learnFlow(LogicCase c) throws Exception {
         String q = "Zzz learn flow question in Deep Caverns?";
         String[] opts = {"22 Fairy Souls", "24 Fairy Souls", "18 Fairy Souls"};
         Mod.staticCall(Q, "clearForNewQuestion");
+        // A teammate answers after his click: his button is not the answer.
+        quizRound(true, q, opts);
+        clickOption1();
+        Mod.staticCall(Q, "handleLine", "[STATUE] Oruo the Omniscient: Zzz_Mate answered Question #2 correctly!", true);
+        c.check("a teammate's answer teaches nothing", answers(q, true) == null, String.valueOf(answers(q, true)));
         quizRound(true, q, opts);
         c.check("an unknown question on alpha is flagged as no known answer", (Boolean) Mod.staticCall(Q, "noKnownAnswer"), "");
-        Object arr = Mod.field(Q, "options");
-        var f = java.lang.reflect.Array.get(arr, 1).getClass().getDeclaredField("blockPos");
-        f.setAccessible(true);
-        f.set(java.lang.reflect.Array.get(arr, 1), new net.minecraft.core.BlockPos(10, 70, 10));
-        Mod.staticCall(Q, "shouldBlockClick", new net.minecraft.core.BlockPos(10, 70, 11), false);
-        Mod.staticCall(Q, "handleLine", "[STATUE] Oruo the Omniscient: Killer560 answered Question #2 correctly!", true);
+        clickOption1();
+        String me = net.minecraft.client.Minecraft.getInstance().getUser().getName();
+        Mod.staticCall(Q, "handleLine", "[STATUE] Oruo the Omniscient: " + me + " answered Question #2 correctly!", true);
         c.check("the hand-answered question is learned for alpha", List.of("24 Fairy Souls").equals(answers(q, true)), String.valueOf(answers(q, true)));
         c.check("and not for main", answers(q, false) == null, String.valueOf(answers(q, false)));
         quizRound(true, q, opts);

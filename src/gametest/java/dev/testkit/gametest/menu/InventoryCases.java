@@ -45,6 +45,7 @@ final class InventoryCases {
         MenuSuite.test(s, "1108-slotbinds-shared-remove", InventoryCases::slotBindsSharedRemove);
         MenuSuite.test(s, "244-menu-storageoverlay-ender-chest", InventoryCases::storageOverlay);
         MenuSuite.test(s, "245-menu-storagesearch-index", InventoryCases::storageSearch);
+        MenuSuite.test(s, "1212-menu-storage-swapped-item", InventoryCases::storageSwappedItem);
         MenuSuite.test(s, "246-menu-petwheel-scan-summon", InventoryCases::petWheel);
         MenuSuite.test(s, "247-menu-loadoutkeybinds", InventoryCases::loadout);
         MenuSuite.test(s, "248-menu-auction-listing-helper", InventoryCases::listingHelper);
@@ -736,6 +737,47 @@ final class InventoryCases {
             });
             c.check(first.startsWith("minecraft:diamondx5"), "cached page starts with " + first);
             c.note("Ender Chest (1/9) cached under " + key + ": " + first);
+        } finally {
+            MenuKit.reset(c);
+        }
+    }
+
+    /** A different item of the same type and count replaces a cached one: both caches must take the new one, once. */
+    static void storageSwappedItem(Session c) throws Exception {
+        MenuKit.reset(c);
+        String extraKey = "testkit|eqwardrobe_9";
+        try {
+            MenuKit.show(c, MenuKit.menu("menus.ender-chest-1"));
+            MenuKit.awaitScreen(c, "Ender Chest (1/9)", 100);
+            String key = c.onClient(mc -> Mod.staticCall(Mod.storagePages(), "accountProfilePrefix") + "|enderchest_1");
+            c.waitUntil("the storage cache to hold " + key, mc ->
+                    (Boolean) Mod.call(Mod.staticCall("storageoverlay.StorageOverlayCache", "getInstance"), "hasContents", key), 100);
+            c.ctx().waitTicks(5);
+            c.ctx().runOnClient(mc -> {
+                AbstractContainerScreen<?> s = (AbstractContainerScreen<?>) McCompat.screen(mc);
+                ItemStack swapped = s.getMenu().slots.get(9).getItem().copy();
+                swapped.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                        net.minecraft.network.chat.Component.literal("Iu Swapped"));
+                s.getMenu().slots.get(9).set(swapped);
+            });
+            c.waitUntil("the storage cache to take the swapped item", mc -> "Iu Swapped".equals(((ItemStack) ((List<?>) Mod.call(
+                    Mod.staticCall("storageoverlay.StorageOverlayCache", "getInstance"), "get", key)).get(0)).getHoverName().getString()), 40);
+            int before = c.onClient(mc -> (Integer) Mod.call(Mod.staticCall("storageoverlay.StorageOverlayCache", "getInstance"), "version"));
+            c.ctx().waitTicks(20);
+            int after = c.onClient(mc -> (Integer) Mod.call(Mod.staticCall("storageoverlay.StorageOverlayCache", "getInstance"), "version"));
+            c.check(before == after, "an unchanged page is re-saved: cache version " + before + " -> " + after);
+
+            String name = c.onClient(mc -> {
+                Object cache = Mod.staticCall("storagesearch.StorageSearchExtraCache", "getInstance");
+                for (String n : new String[]{"Iu First", "Iu Second"}) {
+                    ItemStack sword = new ItemStack(Items.IRON_SWORD);
+                    sword.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(n));
+                    Mod.call(cache, "put", extraKey, new ArrayList<>(List.of(sword)));
+                }
+                return ((ItemStack) ((List<?>) Mod.call(cache, "get", extraKey)).get(0)).getHoverName().getString();
+            });
+            c.check("Iu Second".equals(name), "the search page still holds " + name);
+            c.note("swapped item cached; search page holds " + name + "; no re-save over 20 ticks");
         } finally {
             MenuKit.reset(c);
         }

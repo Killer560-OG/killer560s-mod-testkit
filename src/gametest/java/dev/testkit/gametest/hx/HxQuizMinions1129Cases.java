@@ -103,7 +103,7 @@ final class HxQuizMinions1129Cases {
                 }
                 Mod.staticCall(QUIZ, "shouldBlockClick", new net.minecraft.core.BlockPos(100, 70, 101), false);
             });
-            c.hx().chat(ORUO + "HxPlayer answered Question #2 correctly!");
+            c.hx().chat(ORUO + c.onClient(mc -> mc.getUser().getName()) + " answered Question #2 correctly!");
             c.waitUntil("the real question was learned", mc -> "2".equals(((Map<?, ?>) Mod.field(QUIZ, "LEARNED")).get(unknown)), 60);
             c.check(c.onClient(mc -> ((Map<?, ?>) Mod.field(QUIZ, "LEARNED")).keySet().stream().noneMatch(k -> String.valueOf(k).contains("stashed"))),
                     "the stash line was learned as a question");
@@ -182,7 +182,7 @@ final class HxQuizMinions1129Cases {
                 }
                 Mod.staticCall(QUIZ, "shouldBlockClick", new net.minecraft.core.BlockPos(100, 70, 101), false);
             });
-            c.hx().chat(ORUO + "HxPlayer answered Question #1 correctly!");
+            c.hx().chat(ORUO + c.onClient(mc -> mc.getUser().getName()) + " answered Question #1 correctly!");
             c.waitUntil("the answer was learned", mc -> "64 Minions".equals(((Map<?, ?>) Mod.field(QUIZ, "LEARNED")).get(Q)), 60);
             c.check(!noAnswer(c), "No known answer stayed set after the question was answered");
             // The same question again: the learned answer wins and option B lights up.
