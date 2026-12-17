@@ -2171,6 +2171,13 @@ public class SimBossTests implements FabricClientGameTest {
         }
         expect(f, "no \"All this, for nothing...\" (gone since Hypixel's boss update)",
                 chatSeen(mark, "[BOSS] Necron: All this, for nothing..."), false);
+        // sim-necron-unhit-1216: unhit, Necron stays past his scripted end (389) until his three drops are dealt.
+        ctx.waitTicks(100);
+        String unhit = String.valueOf(call(FIGHT, "phase"));
+        boolean downUnhit = LogTap.since(mark).stream().anyMatch(l -> l.contains("[BossSim] Necron down at P4"));
+        println(P4P5, "100 ticks after his last line with no hit: phase " + unhit + ", Necron down " + downUnhit);
+        expect(f, "Necron still up with no hit 100 ticks after \"Let's make some space!\"", unhit.equals("P4") && !downUnhit, true);
+        hitNecron(ctx);
         if (!until(ctx, "P5", mc -> "P5".equals(String.valueOf(call(FIGHT, "phase"))), 120)) {
             f.add("the fight never went on to P5 after Necron (" + call(FIGHT, "describe") + ")");
             return;
@@ -3151,6 +3158,14 @@ public class SimBossTests implements FabricClientGameTest {
 
     private static String phase(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(F7, "getPhase")));
+    }
+
+    /** His three hits on Necron, one per bar drop (each part open by then). */
+    static void hitNecron(ClientGameTestContext ctx) {
+        for (int h = 0; h < 3; h++) {
+            serverRun(ctx, s -> ModUnderTest.staticCall(FIGHT, "testHit", new Class<?>[]{String.class}, new Object[]{"Necron"}));
+            ctx.waitTicks(2);
+        }
     }
 
     static void serverRun(ClientGameTestContext ctx, java.util.function.Consumer<MinecraftServer> body) {
