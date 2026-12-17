@@ -99,7 +99,7 @@ public class SimFailStays1216Tests implements FabricClientGameTest {
             board[0] = 'X';
             board[1] = 'X';
             board[2] = 'X';
-            ModUnderTest.staticCall(TTT_CLASS, "finishIfOver");
+            ModUnderTest.staticCall(TTT_CLASS, "finishIfOver", new Class<?>[0], new Object[0]);
         });
         ctx.waitTicks(80);
         int marks = ctx.computeOnClient(mc -> countX((char[]) Mod.field(C_TTT, "board")));
