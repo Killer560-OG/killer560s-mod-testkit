@@ -414,6 +414,40 @@ final class AutoKick2Cases {
      * "Normal Floors" and a "Master Mode" group with F1-F7 / M1-M7 switches, each with a tooltip.
      */
     @SuppressWarnings("unchecked")
+    static void staleStats(UiCase c) throws Exception {
+        Map<Path, byte[]> saved = DungeonB2Cases.snapshotConfig(c, AK_CFG);
+        try {
+            setup(c, "F7", 300);
+            int d0 = decisions(c).size();
+            // One client task, so no lookup answer can land between the join and the judging tick.
+            List<String> early = c.onClient(mc -> {
+                stats("OldPbGuy", "5:40", "5:40");
+                try {
+                    Map<String, Object> cache = (Map<String, Object>) Mod.field("partyfinder.PartyFinderStatsApi", "CACHE");
+                    Object st = cache.get("oldpbguy");
+                    Object old = Mod.cls("partyfinder.PartyFinderStatsApi$PlayerStats").getDeclaredConstructor(double.class,
+                            int.class, double.class, JsonObject.class, JsonObject.class, long.class).newInstance(40.0, 1000,
+                            8.0, Mod.call(st, "pbNormal"), new JsonObject(), System.currentTimeMillis() - 86_400_000L);
+                    cache.put("oldpbguy", old);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+                Mod.staticCall(AK, "onLine", "Party Finder > OldPbGuy joined the dungeon group! (Mage Level 40)");
+                Mod.staticCall(AK, "tick");
+                List<String> before = tail((List<String>) Mod.staticCall(AK, "decisions"), d0);
+                stats("OldPbGuy", "4:00", "4:00");
+                Mod.staticCall(AK, "tick");
+                return before;
+            });
+            List<String> after = tail(decisions(c), d0);
+            c.check(early.isEmpty(), "a day-old answer was judged before the refresh: " + early);
+            c.check(after.equals(List.of("OldPbGuy F7 S+ 4:00 limit 5:00 -> ok")), "judged on the fresh time: " + after);
+        } finally {
+            DungeonB2Cases.restoreConfig(c, saved, AK_CFG);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
     static void floorSwitch(UiCase c) throws Exception {
         Map<Path, byte[]> saved = DungeonB2Cases.snapshotConfig(c, AK_CFG);
         try {
