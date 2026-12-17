@@ -80,6 +80,30 @@ public class SimOneDoorTests implements FabricClientGameTest {
                     failures.add("MEASURE: " + room + " measures " + n + " doorways, not 1");
                 }
             }
+            // Every other trap, champion, rare and entrance room in the library too (audit-sim2-1216 F): the layout
+            // joins rooms only through measured doorways, so one doorway each is what keeps them one-door.
+            Map<String, Integer> measured = ctx.computeOnClient(mc -> {
+                Map<String, Integer> out = new TreeMap<>();
+                for (Object o : (List<?>) ModUnderTest.staticCall(ROOM_LIBRARY, "names")) {
+                    String room = (String) o;
+                    String type = (String) ModUnderTest.staticCall(FLOOR_GEN, "typeOf",
+                            new Class<?>[]{String.class}, new Object[]{room});
+                    if (type != null && Set.of("TRAP", "CHAMPION", "RARE", "ENTRANCE").contains(type.toUpperCase(Locale.ROOT))
+                            || "Old Trap".equalsIgnoreCase(room) || "New Trap".equalsIgnoreCase(room)) {
+                        out.put(room + " (" + type + ")", doorways(room));
+                    }
+                }
+                return out;
+            });
+            println("MEASURE: one-door-type rooms in the library: " + measured);
+            if (measured.size() < 3) {
+                failures.add("premise: only " + measured.size() + " trap/champion/rare/entrance rooms in the library");
+            }
+            measured.forEach((room, n) -> {
+                if (n != 1 && n != -1) {
+                    failures.add("MEASURE: " + room + " measures " + n + " doorways, not 1");
+                }
+            });
             // 2. PLAN
             Tally all = new Tally();
             String oldTrapCode = null;

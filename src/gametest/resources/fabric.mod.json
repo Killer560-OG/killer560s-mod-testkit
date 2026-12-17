@@ -342,6 +342,7 @@
 			"dev.testkit.gametest.SimMapLeaveSecretsTests",
 			"dev.testkit.gametest.SimDoorHeightTests",
 			"dev.testkit.gametest.SimOneDoorTests",
+			"dev.testkit.gametest.SimFailStays1216Tests",
 			"dev.testkit.gametest.SimChunkLoadedTests",
 			"dev.testkit.gametest.SimPartyChatTests",
 			"dev.testkit.gametest.AuraQuoiTests",
