@@ -118,7 +118,9 @@ final class HxFeatB1108Cases {
 
     private static final int[][] STATUES = {{32, 22, 59}, {80, 23, 56}, {32, 23, 94}, {79, 23, 94}, {56, 22, 120}};
 
-    private static void inP5(Session c) {
+    /** @return where he stood before, for {@link #leftP5}. */
+    private static double[] inP5(Session c) {
+        double[] from = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
         c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(M7)");
         c.waitUntil("DungeonState M7", mc -> "M7".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
         c.server().command("forceload add 24 40 100 130");
@@ -128,11 +130,23 @@ final class HxFeatB1108Cases {
         c.hx().call("dungeon.tp", "x", 56.5, "y", 30.0, "z", 80.5, "yaw", 0f, "pitch", 0f);
         c.waitUntil("in P5", mc -> mc.player.onGround() && Math.abs(mc.player.getY() - 30.0) < 0.01
                 && (Boolean) Mod.staticCall("witherdragons.P5State", "inP5"), 200);
+        return from;
+    }
+
+    /** Back where he stood, then the grid reset: standing in the arena latches LiveMap's boss flag for the next cases. */
+    private static void leftP5(Session c, double[] from) {
+        if (from == null) {
+            return;
+        }
+        c.hx().call("dungeon.tp", "x", from[0], "y", from[1], "z", from[2], "yaw", 0f, "pitch", 0f);
+        c.waitUntil("back from P5", mc -> Math.abs(mc.player.getX() - from[0]) < 0.5 && Math.abs(mc.player.getZ() - from[2]) < 0.5, 100);
+        c.onClient(mc -> Mod.staticCall("livemap.LiveMapFeature", "resetGrid", "testkit: left P5"));
     }
 
     private static void statueBox(Session c) {
+        double[] from = null;
         try (Settings set = new Settings(c).field(CFG, "witherKingStatueBox", false)) {
-            inP5(c);
+            from = inP5(c);
             for (int[] s : STATUES) {
                 c.server().command("setblock " + s[0] + " " + s[1] + " " + s[2] + " minecraft:stone");
             }
@@ -164,12 +178,14 @@ final class HxFeatB1108Cases {
             for (int[] s : STATUES) {
                 c.server().command("setblock " + s[0] + " " + s[1] + " " + s[2] + " minecraft:air");
             }
+            leftP5(c, from);
         }
     }
 
     private static void slash(Session c) {
+        double[] from = null;
         try (Settings set = new Settings(c).field(CFG, "dimensionalSlashAlert", false)) {
-            inP5(c);
+            from = inP5(c);
             reset(c, "WitherKingAlerts");
             int base = count(c, "slash");
             // OFF: glowstone beside him is not even recorded.
@@ -205,6 +221,7 @@ final class HxFeatB1108Cases {
             c.server().command("setblock 58 31 80 minecraft:air");
             c.server().command("setblock 56 30 100 minecraft:air");
             c.server().command("setblock 66 31 80 minecraft:air");
+            leftP5(c, from);
         }
     }
 
