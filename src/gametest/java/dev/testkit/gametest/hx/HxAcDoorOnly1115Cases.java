@@ -39,6 +39,7 @@ final class HxAcDoorOnly1115Cases {
         s.test("1115-ac-dooronly-same-swap", c -> same(c, "swap"));
         s.test("1115-ac-dooronly-same-tp", c -> same(c, "tp"));
         s.test("1115-ac-dooronly-same-rerun", HxAcDoorOnly1115Cases::rerun);
+        s.test("1105-same-ac-door-use", c -> same(c, "useclick"));
         s.test("1212-ac-door-keytaken-shut", HxAcDoorOnly1115Cases::keyTakenShut);
     }
 
@@ -106,6 +107,7 @@ final class HxAcDoorOnly1115Cases {
         }
         SameTick.Act act = switch (a) {
             case "use" -> SameTick.Act.USE;
+            case "useclick" -> SameTick.Act.USE_CLICK;
             case "attack" -> SameTick.Act.ATTACK;
             case "swap" -> SameTick.Act.SWAP;
             case "tp" -> SameTick.Act.TP;
@@ -120,7 +122,7 @@ final class HxAcDoorOnly1115Cases {
             c.waitUntil("Door Only running", mc -> (Boolean) Mod.staticCall(AC, "isBusy"), 40);
             if (act != null) {
                 // every 3rd tick for his attack and scroll (the feature's turn and swap need the ticks between), every 2nd for use
-                st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.USE ? 2 : 3,
+                st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.USE || act == SameTick.Act.USE_CLICK ? 2 : 3,
                         p -> p instanceof ServerboundUseItemOnPacket, 4, 5));
             }
             for (int i = 0; i < 260; i++) {
@@ -136,8 +138,10 @@ final class HxAcDoorOnly1115Cases {
             c.check(busy, "Door Only stopped by itself while the door stood shut");
             if (st != null) {
                 // His attack: the feature yields that tick (vanilla never sends an attack after a use in one tick), so
-                // both must go out and never share one; any other act may share.
-                SameTick.judge(c, st, "Door Only click", act == SameTick.Act.ATTACK ? SameTick.Expect.APART : SameTick.Expect.ACTED);
+                // both must go out and never share one; so for his right click seen queued (USE_CLICK, 1105-same-ac-door-use).
+                // Any other act may share.
+                SameTick.judge(c, st, "Door Only click", act == SameTick.Act.ATTACK || act == SameTick.Act.USE_CLICK
+                        ? SameTick.Expect.APART : SameTick.Expect.ACTED);
                 st = null;
             }
         } finally {
