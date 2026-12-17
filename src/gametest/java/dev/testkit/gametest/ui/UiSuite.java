@@ -604,6 +604,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "386-ui-sliders", c -> SliderCases.run(c, deny));
                     UiCase.run(ctx, "387-ui-ap3-edit", Ap3EditCases::run);
                     UiCase.run(ctx, "1215-ui-ap3-edit-autosave", Ap3EditCases::autosaveCase);
+                    UiCase.run(ctx, "1216-ui-ap3-edit-typegrid", Ap3EditCases::typeGridCase);
                     // mod ap3-backwards-1026: a typed 167.9 stays 167.9, and the leapcounter: suffix (parse, save, reload,
                     // migration of the old Leap Counter node).
                     UiCase.run(ctx, "1026-ui-ap3-angle-leapcounter", Ap3AngleLeapCases::run);
