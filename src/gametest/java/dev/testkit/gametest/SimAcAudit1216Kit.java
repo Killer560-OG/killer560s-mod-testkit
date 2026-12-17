@@ -461,8 +461,8 @@ final class SimAcAudit1216Kit {
         ctx.waitTicks(20);
         int usesHeld = dev.testkit.harness.PacketWatch.itemUses();
         Vec3 heldAt = ctx.computeOnClient(mc -> mc.player.position());
-        boolean active = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXEC, "isActive"));
-        boolean planned = logged(mark, "planned ahead");
+        boolean active = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXEC, "isBusy"));
+        boolean planned = logged(mark, "(first warp aimed again: he stands 0.45");
         ctx.runOnClient(mc -> ModUnderTest.staticCall(EXEC, "holdHops", new Class<?>[]{Predicate.class}, new Object[]{null}));
         for (int i = 0; i < 60 && done.get() == null; i++) {
             ctx.waitTicks(1);
@@ -473,7 +473,7 @@ final class SimAcAudit1216Kit {
         Vec3 end = ctx.computeOnClient(mc -> mc.player.position());
         boolean landed = BlockPos.containing(end).below().distManhattan(land) <= 1;
         String line = String.format(Locale.US, "reaimhold: path planned from %.2f blocks beside him to %s (%.1f off);"
-                        + " held 20 ticks: uses %d, moved %.2f, queue active %s, preplan line %s; released: uses %d, done %s,"
+                        + " held 20 ticks: uses %d, moved %.2f, path busy %s, re-aimed %s; released: uses %d, done %s,"
                         + " at %s (landed %s)", from.distanceTo(start), land.toShortString(), Vec3.atCenterOf(land).distanceTo(start),
                 usesHeld, heldAt.distanceTo(start), active, planned, uses, done.get(), BlockPos.containing(end).toShortString(), landed);
         println(line);
@@ -485,8 +485,8 @@ final class SimAcAudit1216Kit {
         if (usesHeld > 0 || heldAt.distanceTo(start) > 1.0) {
             failures.add("the re-aimed warp went while its landing's way-out hold was set: " + line);
         }
-        if (!active && usesHeld == 0) {
-            failures.add("setup: the planned path never started: " + line);
+        if (!planned || !active && usesHeld == 0) {
+            failures.add("setup: the planned path never ran with its first warp aimed again: " + line);
         }
         if (uses == 0 || !landed) {
             failures.add("the warp did not go and land once the hold was let go: " + line);
