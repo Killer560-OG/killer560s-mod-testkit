@@ -171,6 +171,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1122-logic-refused-hop", RefusedHopCases::refused);
         // ---- Auto Clear audit-ac3 fixes (mod ac3fix-1216), client thread
         LogicCase.run(ctx, "1216-logic-ac3fix", Ac3Fix1216Cases::ac3fix);
+        LogicCase.run(ctx, "1216-logic-autopilot-cryptcap", CryptCap1216Cases::cryptcap);
         // ---- a trip search queued behind the floor graph warm-up starts within one slice (mod acwaits5-1122), TEST thread
         LogicCase.runOffClient(ctx, "1122-logic-warm-yield", WarmYieldCases::yieldToTrip);
         // ---- his 11-22 live clears (mod acrev-clear-1122), client thread
