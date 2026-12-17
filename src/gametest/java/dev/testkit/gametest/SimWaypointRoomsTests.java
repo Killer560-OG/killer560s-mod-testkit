@@ -46,9 +46,9 @@ import static dev.testkit.gametest.SimKit.enumClass;
  *       flips as fast as the server moves him write fewer lines than flips (at most one a second); the waypoints back in
  *       the room are the ones before (the log changes nothing).</li>
  *   <li>{@code 1102-diag-wp-gold} (owner evidence for Flags' gold prince, p08): a gold block set beside the raised-row
- *       crypt's legs (one out, one down) writes ONE "[CryptScan] gold block" line with its coordinates and the nearest lid's
- *       verdict over three scans, the lid's "PRINCE found (gold beside a lid)" line lists the gold's coordinates, and the
- *       prince waypoint is drawn there (the goldBeside rule, which no capture exercises, acted).</li>
+ *       crypt's legs (one out, one down) makes the lid's "PRINCE found (gold beside a lid)" line list the gold's
+ *       coordinates and draws the prince waypoint there (the goldBeside rule, which no capture exercises, acted); since
+ *       timerbugs-1216 no scan writes a "[CryptScan] gold block" line (one per gold block was log spam).</li>
  *   <li>{@code 1101-wp-item-walkaway}: an item secret's entity is removed while he stands outside the room (no waypoints
  *       there), and its waypoint is gone when he comes back while the room's other item waypoint stays.</li>
  * </ul>
@@ -986,8 +986,8 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
             return null;
         });
         ctx.waitFor(mc -> mc.level.getBlockState(gold).is(Blocks.GOLD_BLOCK), 200);
-        String at = "at " + gold.toShortString() + ":";
-        for (int t = 0; t < 100 && lines(m, "[CryptScan] gold block", at).isEmpty(); t++) {
+        String at = "at [" + gold.toShortString() + "]";
+        for (int t = 0; t < 100 && lines(m, "[CryptScan] PRINCE found (gold beside a lid) at", at).isEmpty(); t++) {
             if (t % 20 == 0) {
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(FEATURE, "invalidateCache"));
             }
@@ -997,14 +997,13 @@ public class SimWaypointRoomsTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(FEATURE, "invalidateCache"));
             ctx.waitTicks(25);
         }
-        List<String> goldLines = lines(m, "[CryptScan] gold block", at);
-        List<String> princeLines = lines(m, "[CryptScan] PRINCE found (gold beside a lid) at", "at [" + gold.toShortString() + "]");
+        List<String> goldLines = lines(m, "[CryptScan] gold block");
+        List<String> princeLines = lines(m, "[CryptScan] PRINCE found (gold beside a lid) at", at);
         List<BlockPos> princes = positions(ctx, "PRINCE");
         say("gold at " + gold.toShortString() + ": " + goldLines + " | " + princeLines + " | prince waypoints " + princes);
         try {
-            check(goldLines.size() == 1, "want 1 gold block line over 4 scans, got " + goldLines.size());
-            check(goldLines.get(0).contains("nearest slab run") && goldLines.get(0).contains("PRINCE"),
-                    "the gold line does not name the lid's verdict: " + goldLines.get(0));
+            check(goldLines.isEmpty(), "want no per-gold-block line over 4 scans, got " + goldLines.size() + ": "
+                    + (goldLines.isEmpty() ? "" : goldLines.get(0)));
             check(princeLines.size() == 1, "the lid's PRINCE line does not list the gold's coordinates: " + princeLines);
             // The prince's anchor is its lowest x/z block, which can be the gold beside the lid.
             check(princes.contains(gold) || princes.stream().anyMatch(lidCells::contains),
