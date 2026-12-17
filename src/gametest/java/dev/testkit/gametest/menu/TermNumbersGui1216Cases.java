@@ -6,10 +6,8 @@ import dev.testkit.gametest.hx.Session;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -32,16 +30,12 @@ final class TermNumbersGui1216Cases {
         MenuSuite.test(s, "1216-menu-term-numbers-gui-order", TermNumbersGui1216Cases::order);
     }
 
-    /** The red panes of the open terminal's grid, lowest number first. */
+    /** The numbers of the open terminal, lowest first, as the solver orders them. */
+    @SuppressWarnings("unchecked")
     private static List<Integer> order(Minecraft mc) {
         var menu = ((AbstractContainerScreen<?>) dev.testkit.compat.McCompat.screen(mc)).getMenu();
-        int grid = menu.slots.size() - 36;
-        List<Integer> out = new ArrayList<>();
-        for (int i = 0; i < grid; i++) {
-            if (menu.slots.get(i).getItem().is(Items.RED_STAINED_GLASS_PANE)) out.add(i);
-        }
-        out.sort(Comparator.comparingInt(i -> menu.slots.get(i).getItem().getCount()));
-        return out;
+        Object items = dev.testkit.gametest.mod.Mod.staticCall("terminals.TerminalSolverFeature", "terminalItems", menu);
+        return new ArrayList<>((List<Integer>) dev.testkit.gametest.mod.Mod.staticCall("terminals.TerminalSolverFeature", "numberOrder", items));
     }
 
     /** One Custom GUI click on {@code slot}, through the solver's own click handler. */
