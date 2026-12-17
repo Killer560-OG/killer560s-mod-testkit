@@ -96,6 +96,7 @@ final class BazaarFlipCustomCases {
         MenuSuite.test(s, "2780-menu-bzflip-stale-snapshot" + sfx, BazaarFlipCustomCases::staleSnapshot);
         MenuSuite.test(s, "2781-menu-bzflip-spent-true-cost" + sfx, BazaarFlipCustomCases::spentTrueCost);
         MenuSuite.test(s, "2782-menu-bzflip-spent-estimated" + sfx, BazaarFlipCustomCases::spentEstimated);
+        MenuSuite.test(s, "1216-menu-bzflip-search-no-price" + sfx, BazaarFlipCustomCases::searchNoPrice);
     }
 
     // ---- the product and its Bazaar --------------------------------------------------------------------------
@@ -211,10 +212,15 @@ final class BazaarFlipCustomCases {
 
     /** /bz: the search page (its Manage Orders opening an empty orders page), the product page, then {@code instant}. */
     static JsonObject bazaar(Product p, JsonObject instant) {
+        return bazaar(p, priced(p), instant);
+    }
+
+    /** {@link #bazaar} whose search result in slot 11 is {@code result}. */
+    static JsonObject bazaar(Product p, JsonObject result, JsonObject instant) {
         return FlipMarket.withManageOrders(FlipCroesusCases.menu(p.searchTitle(), 6, Map.of(
                 0, FlipCroesusCases.item("minecraft:golden_hoe", "§eFarming"),
                 9, FlipCroesusCases.item("minecraft:diamond_pickaxe", "§bMining"),
-                11, priced(p),
+                11, result,
                 45, FlipCroesusCases.item("minecraft:oak_sign", "§aSearch"),
                 49, FlipCroesusCases.item("minecraft:arrow", "§aGo Back"),
                 50, FlipCroesusCases.item("minecraft:book", "§aManage Orders")),
@@ -1085,6 +1091,43 @@ final class BazaarFlipCustomCases {
                     .orElse("");
             c.check(line.contains("estimated from the Instant Buy page's rounded quote"), "sale line: \"" + line + "\"");
             c.note("no Bought line: record spent " + spent + " (quote estimate " + estimate + "); \"" + line.trim() + "\"");
+        }
+    }
+
+    // ---- 1216 ---------------------------------------------------------------------------------------------------
+
+    /**
+     * His 12-15 log: the autopilot stopped on its own search page "Bazaar ➜ "Enchanted Snow Block"" (product in slot 11,
+     * Manage Orders in 50) because no result carried a "Buy price:" line. A quoted search title is a search page by its
+     * title: the autopilot must open the product, buy and sell it, never stop with "unknown menu".
+     */
+    static void searchNoPrice(Session c) throws Exception {
+        if (cheatOnly(c) != null) {
+            return;
+        }
+        double each = 1_900.0;
+        double npc = 2_400.0;
+        int units = 100;
+        try (AutoCloseable w = world(c, PUFFER, units, each, npc, 0, 10, false)) {
+            JsonObject page = instant(PUFFER, PUFFER_CUT, each, "71,680", Sign.normal(), 1);
+            JsonObject result = unit(PUFFER);
+            JsonArray lore = new JsonArray();
+            lore.add("§8Fishing");
+            lore.add("");
+            lore.add("§eClick to view details!");
+            result.add("lore", lore);
+            c.hx().call("menu.onCommand", Hx.args("name", "bz", "menu", bazaar(PUFFER, result, page)));
+            c.hx().call("menu.onCommand", Hx.args("name", "trades", "menu", trades(npc, 0, null)));
+            int before = profitCycles(c);
+            startAndAwaitSale(c, before, 900);
+            String why = stopReason(c);
+            FlipCroesusCases.requestStop(c);
+            c.check(!String.valueOf(why).contains("unknown menu"), "stopped on its own search page: " + why);
+            c.check(FlipCroesusCases.clicksOn(c, PUFFER.searchTitle()).contains(11), "search page clicks "
+                    + FlipCroesusCases.clicksOn(c, PUFFER.searchTitle()) + "; all " + FlipCroesusCases.allClicks(c));
+            c.check(given(c) == units && sold(c) == units, "delivered " + given(c) + ", sold " + sold(c));
+            c.note("price-less search result: clicks " + FlipCroesusCases.allClicks(c) + "delivered " + given(c)
+                    + ", sold " + sold(c));
         }
     }
 }
