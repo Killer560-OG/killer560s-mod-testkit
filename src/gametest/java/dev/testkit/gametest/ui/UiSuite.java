@@ -114,7 +114,7 @@ public class UiSuite implements FabricClientGameTest {
             "451-ui-hotbar-theme", "1213-ui-hover-pulse", "452-ui-inventory-theme-settings", "453-ui-storage-overlay-centre",
             "454-ui-storage-overlay-themes",
             "441-ui-bars-under-screens", "1104-ui-barsedit-panel", "1209-ui-drillfuel-mining", "1110-ui-skillxp-text", "1104-ui-maniac-mana", "1117-ui-maniac-replay", "442-ui-bars-absorption", "443-ui-bars-predefined-scale", "444-ui-bars-padding",
-            "445-ui-map-info", "446-ui-split-format", "447-ui-scoreboard-solo", "1216-ui-audit-npc-others", "1216-ui-audit-flipspeed-preload", "1216-ui-audit-hub-priority", "1216-ui-audit-tradelog-clear"};
+            "445-ui-map-info", "446-ui-split-format", "447-ui-scoreboard-solo", "1216-ui-audit-npc-others", "1216-ui-audit-flipspeed-preload", "1216-ui-audit-hub-priority", "1216-ui-audit-tradelog-clear", "1216-ui-autosell-title-words"};
     /** killer560's 2026-10-07 22:08 polish report ({@link PolishCases}); 472 is in the menu suite. Own block for merges. */
     static final String[] POLISH_CASES = {"471-ui-held-item-name", "473-ui-inventory-line-pixels",
             "474-ui-inventory-shared-lines", "475-ui-inventory-armour-model", "476-ui-bars-text-centred"};
@@ -911,6 +911,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1126-ui-craftcost-real", CraftCost1126Cases::realHover);
                     UiCase.run(ctx, "1211-ui-tradetotal", TradeTotal1211Cases::tradeTotal);
                     UiCase.run(ctx, "1216-ui-tradetotal-gridcoins", TradeTotal1211Cases::gridCoins);
+                    UiCase.run(ctx, "1216-ui-autosell-title-words", SellTitle1216Cases::words);
                     UiCase.run(ctx, "1216-ui-lowball-traderating", Lowball1216Cases::tradeRating);
                     UiCase.run(ctx, "1216-ui-lowball-calc", Lowball1216Cases::calc);
                     UiCase.run(ctx, "1216-ui-tradelog", Lowball1216Cases::tradeLog);
