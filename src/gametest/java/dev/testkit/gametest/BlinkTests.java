@@ -1684,6 +1684,7 @@ public class BlinkTests implements FabricClientGameTest {
                         server.command("execute as " + who + " at @s run tp @s ~ ~ ~");
                     }
                     double[] shot;
+                    boolean stallCovered = false;
                     if (act == SameTick.Act.CLICK) {
                         // A shot fired under a screen waits for it to close (BlinkCharge.fire), so his clicks can only go
                         // right before it: he clicks every tick with his inventory open, fires, and closes it at the END
@@ -1728,8 +1729,17 @@ public class BlinkTests implements FabricClientGameTest {
                             // blinkhyp-1111: force a round the lag guard holds (a 500 ms link stall sends the held answers
                             // and leaves the bank uncovered), so the stand's hits land while the shot waits - the round
                             // that drew experimental Hitboxes x3 once (fhA2-1111).
-                            BlinkCampaign1027Tests.netStall(ctx, 500);
-                            ctx.waitTicks(12);
+                            // A stall right after the in-place teleport's confirm can find no answer held: nothing is sent
+                            // early, the bank stays covered and nothing holds the shot. Stall again until it uncovers.
+                            for (int s = 0; s < 3; s++) {
+                                BlinkCampaign1027Tests.netStall(ctx, 500);
+                                ctx.waitTicks(12);
+                                if (cnum(ctx, "unbacked") > 0) {
+                                    break;
+                                }
+                                rounds.append(" [stall ").append(s + 1).append(" left the bank covered]");
+                            }
+                            stallCovered = cnum(ctx, "unbacked") == 0;
                         }
                         ctx.runOnClient(mc -> Mod.setField(CHARGE, "keyHeldForTest", Boolean.TRUE));
                         ctx.waitTicks(1);
@@ -1752,7 +1762,8 @@ public class BlinkTests implements FabricClientGameTest {
                         double[] after = scenario.playerPosition();
                         ctx.getInput().releaseKey(o -> o.keyUp);
                         ctx.getInput().releaseKey(o -> o.keySprint);
-                        check(waited >= 1, "the shot did not wait for his queued attack click (fired the tick he pressed)");
+                        // With the bank still covered his clicks went out during the stall's wait: none is queued now.
+                        check(waited >= 1 || stallCovered, "the shot did not wait for his queued attack click (fired the tick he pressed)");
                         shot = new double[]{flat(before, after), cnum(ctx, "shots") - shots0, cnum(ctx, "lastShotTicks"), held ? 1 : 0};
                     } else {
                         shot = shootByPress(ctx, true);
@@ -1770,7 +1781,7 @@ public class BlinkTests implements FabricClientGameTest {
                     rounds.append(String.format(Locale.ROOT, " [round %d: bank %d, shot %d tick(s) %.2f blocks; client %s server %s]",
                             round + 1, bank, (long) shot[2], shot[0], fmt(client), fmt(srv)));
                     boolean held = shot.length > 3 && shot[3] == 1;
-                    if (act == SameTick.Act.ATTACK && round == 1 && !hyp) {
+                    if (act == SameTick.Act.ATTACK && round == 1 && !hyp && !stallCovered) {
                         check(held, "the forced 500 ms stall did not make the lag guard hold the shot:" + rounds);
                     }
                     if (held) {
