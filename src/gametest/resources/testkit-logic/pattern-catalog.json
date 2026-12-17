@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-16T20:55:26",
- "modSource": "batchb",
- "modGitSha": "f4cdb3404da399d9ae1a0e775c67bc532015ac2f",
+ "generatedAt": "2026-12-16T19:31:46",
+ "modSource": "aplow-1216",
+ "modGitSha": "5df7dd71f3c1ca0680ea80155302f23b00c3dff1",
  "modSourceDirty": false,
  "count": 1092,
  "byKind": {
@@ -3032,10 +3032,10 @@
    "index": null,
    "file": "src/main/java/com/killer560/hub/chocolatefactory/CfStrays.java",
    "line": 25,
-   "regex": "(?:gained|received) \\+?([\\d,]+) Chocolate|^\\+([\\d,]+) Chocolate",
+   "regex": "(?:(?:gained|received) \\+?|^\\+)([\\d,]+) Chocolate",
    "flags": null,
    "kind": "field",
-   "expr": "\"(?:gained|received) \\\\+?([\\\\d,]+) Chocolate|^\\\\+([\\\\d,]+) Chocolate\""
+   "expr": "\"(?:(?:gained|received) \\\\+?|^\\\\+)([\\\\d,]+) Chocolate\""
   },
   {
    "id": "chocolatefactory.CfStrays#AMOUNT",
@@ -4603,7 +4603,7 @@
    "field": "P5_START",
    "index": null,
    "file": "src/main/java/com/killer560/hub/fastleap/Floor7Tracker.java",
-   "line": 214,
+   "line": 209,
    "regex": "^(?:\\[BOSS\\] Necron: All this, for nothing\\.\\.\\.|\\[BOSS\\] (?:The )?Wither King: .{1,160})$",
    "flags": null,
    "kind": "field",
@@ -7412,10 +7412,10 @@
    "index": 14,
    "file": "src/main/java/com/killer560/hub/namechanger/ChatNames.java",
    "line": 50,
-   "regex": "^The party invite (?:to|from) (?:\\[[A-Z]{2,8}\\+{0,3}\\] )?([A-Za-z0-9_]{3,16}) has expired$",
+   "regex": "^The party invite (?:to|from) (?:\\[[A-Z]{2,8}\\+{0,3}\\] )?([A-Za-z0-9_]{3,16}) has expired\\.?$",
    "flags": null,
    "kind": "element",
-   "expr": "\"^The party invite (?:to|from) \" + R + N + \" has expired$\""
+   "expr": "\"^The party invite (?:to|from) \" + R + N + \" has expired\\\\.?$\""
   },
   {
    "id": "namechanger.ChatNames#LINES[15]",
@@ -9343,7 +9343,7 @@
    "field": "PROGRESS_PERCENT_LINE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/rngmeter/RngMeterOverlay.java",
-   "line": 517,
+   "line": 518,
    "regex": "^Progress:\\s*([\\d.]+)%$",
    "flags": null,
    "kind": "field",
@@ -9355,7 +9355,7 @@
    "field": "ENCHANTED_BOOK_NAME",
    "index": null,
    "file": "src/main/java/com/killer560/hub/rngmeter/RngMeterOverlay.java",
-   "line": 576,
+   "line": 580,
    "regex": "^Enchanted Book \\((.+) (I|II|III|IV|V|VI|VII|VIII|IX|X)\\)$",
    "flags": null,
    "kind": "field",
@@ -9367,7 +9367,7 @@
    "field": "BARE_ENCHANT_NAME",
    "index": null,
    "file": "src/main/java/com/killer560/hub/rngmeter/RngMeterOverlay.java",
-   "line": 577,
+   "line": 581,
    "regex": "^(.+) (I|II|III|IV|V|VI|VII|VIII|IX|X)$",
    "flags": null,
    "kind": "field",
@@ -9379,7 +9379,7 @@
    "field": "RUNE_NAME",
    "index": null,
    "file": "src/main/java/com/killer560/hub/rngmeter/RngMeterOverlay.java",
-   "line": 578,
+   "line": 582,
    "regex": "^(.+) Rune (I|II|III|IV|V|VI|VII|VIII|IX|X)$",
    "flags": null,
    "kind": "field",
@@ -12020,10 +12020,10 @@
    "index": null,
    "file": "src/main/java/com/killer560/hub/secrets/DungeonRun.java",
    "line": 35,
-   "regex": "^\\s*Team Score: [\\d,]{1,15} \\([A-DS+]{1,2}\\)\\s*$",
+   "regex": "^\\s*Team Score: [\\d,]{1,15} \\([A-DS+]{1,2}\\)(?: \\(NEW RECORD!\\))?\\s*$",
    "flags": null,
    "kind": "field",
-   "expr": "\"^\\\\s*Team Score: [\\\\d,]{1,15} \\\\([A-DS+]{1,2}\\\\)\\\\s*$\""
+   "expr": "\"^\\\\s*Team Score: [\\\\d,]{1,15} \\\\([A-DS+]{1,2}\\\\)(?: \\\\(NEW RECORD!\\\\))?\\\\s*$\""
   },
   {
    "id": "secrets.DungeonState#CATACOMBS_FLOOR_PATTERN",
