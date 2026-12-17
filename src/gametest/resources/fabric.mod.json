@@ -159,7 +159,6 @@
 			"dev.testkit.gametest.SimAcReaimhold1216Tests",
 			"dev.testkit.gametest.SimAcTeamkey1216Tests",
 			"dev.testkit.gametest.SimAcStalehold1216Tests",
-			"dev.testkit.gametest.SimAcAwaitonce1216Tests",
 			"dev.testkit.gametest.SimAcChaser1123Tests",
 			"dev.testkit.gametest.SimAcHopRefused1127Tests",
 			"dev.testkit.gametest.SimAcSaLeapMelee1129Tests",

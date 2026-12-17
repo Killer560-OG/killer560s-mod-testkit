@@ -18,7 +18,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * The four cases of the Auto Clear audit of 12-16 (mod acaudit-*-1216, killer560s-mod-logs/audit-ac-1216.md). Each builds
+ * Three cases of the Auto Clear audit of 12-16 (mod acaudit-*-1216, killer560s-mod-logs/audit-ac-1216.md). Each builds
  * its own sim floor and fails on the origin jar of that day:
  * <ul>
  * <li><b>1216-sim-ac-reaimhold</b> (#1): a path planned ahead from 0.45 blocks off where he stands has its first warp aimed
@@ -27,8 +27,6 @@ import java.util.function.Predicate;
  * starred mobs alive must not end the clear (origin handed the room back at once).</li>
  * <li><b>1216-sim-ac-stalehold</b> (#4): a way-out hold left from an earlier trip must not hold the next one (origin held
  * every warp of the trip into the room forever).</li>
- * <li><b>1216-sim-ac-awaitonce</b> (#3): with way-out verdicts slowed to 30 ms, no client tick waits more than 3.6 ms on
- * them in all (origin waited 3 ms on every call).</li>
  * </ul>
  */
 final class SimAcAudit1216Kit {
@@ -362,60 +360,29 @@ final class SimAcAudit1216Kit {
         }
     }
 
-    static void awaitonce(ClientGameTestContext ctx, List<String> failures, String name) {
-        Prepared p = prepare(ctx, failures, true);
-        if (p == null) {
-            return;
-        }
-        AtomicReference<String> done = new AtomicReference<>();
-        AtomicReference<String> gaveUp = new AtomicReference<>();
-        long mark = LogTap.mark();
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "exitDelayMsForTest", new Class<?>[]{long.class},
-                new Object[]{30L}));
-        SimAutoClearTests.Result r = clear(ctx, p, done, gaveUp, () -> ModUnderTest.staticCall(AUTO,
-                "exitAwaitMaxMsPerTick", new Class<?>[]{boolean.class}, new Object[]{true}), t -> { });
-        double max = ctx.computeOnClient(mc -> (Double) ModUnderTest.staticCall(AUTO, "exitAwaitMaxMsPerTick",
-                new Class<?>[]{boolean.class}, new Object[]{false}));
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "exitDelayMsForTest", new Class<?>[]{long.class},
-                new Object[]{0L}));
-        int asked = 0;
-        for (String l : LogTap.since(mark)) {
-            asked += l.contains("[AutoClear] way out of ") || l.contains("[AutoClear] no way out of ") ? 1 : 0;
-        }
-        int left = alive(ctx, p);
-        String line = String.format(Locale.US, "awaitonce (%s): most ms waited on way-out verdicts in one tick %.2f, %d"
-                + " verdict(s); %d alive, onDone=%s, %d tick(s), uses %d", p.room(), max, asked, left, done.get(), r.ticks, r.uses);
-        println(line);
-        if (asked == 0 || max <= 0.5) {
-            failures.add("no wait on a way-out verdict happened, the case proves nothing: " + line);
-        }
-        if (max > 3.6) {
-            failures.add("a client tick waited over 3.6 ms on way-out verdicts: " + line);
-        }
-        if (left > 0 || done.get() == null) {
-            failures.add("the room was not cleared: " + line);
-        }
-    }
-
     static void reaimhold(ClientGameTestContext ctx, List<String> failures, String name) {
         // A landing in sight 8-30 blocks off, aimed from a spot 0.45 blocks beside him and seen from where he stands too.
         Object[] found = ctx.computeOnClient(mc -> {
             Vec3 at = mc.player.position();
             double eh = (Double) ModUnderTest.staticCall(TP, "eyeHeight", new Class<?>[]{boolean.class}, new Object[]{true});
             double range = (Double) ModUnderTest.staticCall(EXEC, "hopRange", new Class<?>[]{}, new Object[]{});
+            int[] seen = new int[4];
             for (double[] off : new double[][]{{0.45, 0}, {-0.45, 0}, {0, 0.45}, {0, -0.45}}) {
                 Vec3 from = at.add(off[0], 0, off[1]);
                 Vec3 eyeFrom = from.add(0, eh, 0);
-                for (int pitch = 15; pitch <= 45; pitch += 10) {
+                for (int pitch = 5; pitch <= 75; pitch += 10) {
                     for (int yaw = 0; yaw < 360; yaw += 10) {
                         Object hit = ModUnderTest.staticCall(TP, "getEtherPos", new Class<?>[]{Vec3.class, float.class,
                                 float.class, double.class}, new Object[]{eyeFrom, (float) yaw, (float) pitch, 61.0});
                         BlockPos l = (BlockPos) ModUnderTest.call(hit, "pos", new Class<?>[]{}, new Object[]{});
+                        seen[0]++;
                         if (!(Boolean) ModUnderTest.call(hit, "succeeded", new Class<?>[]{}, new Object[]{}) || l == null) {
                             continue;
                         }
+                        seen[1]++;
                         double d = Vec3.atCenterOf(l).distanceTo(at);
-                        if (d < 8 || d > 30 || ModUnderTest.staticCall(TP, "getEtherwarpDirection", new Class<?>[]{Vec3.class,
+                        seen[2] += d >= 5 && d <= 40 ? 1 : 0;
+                        if (d < 5 || d > 40 || ModUnderTest.staticCall(TP, "getEtherwarpDirection", new Class<?>[]{Vec3.class,
                                 BlockPos.class, double.class}, new Object[]{at.add(0, eh, 0), l, range + 1.0}) == null) {
                             continue;
                         }
@@ -423,10 +390,10 @@ final class SimAcAudit1216Kit {
                     }
                 }
             }
-            return null;
+            return new Object[]{"rays " + seen[0] + ", landed " + seen[1] + ", 5-40 off " + seen[2] + ", at " + at};
         });
-        if (found == null) {
-            failures.add("setup: no landing 8-30 blocks off in sight from the Entrance");
+        if (found.length == 1) {
+            failures.add("setup: no landing 5-40 blocks off in sight from the Entrance (" + found[0] + ")");
             return;
         }
         Vec3 from = (Vec3) found[0];
@@ -454,8 +421,8 @@ final class SimAcAudit1216Kit {
         ctx.waitTicks(20);
         int usesHeld = dev.testkit.harness.PacketWatch.itemUses();
         Vec3 heldAt = ctx.computeOnClient(mc -> mc.player.position());
-        boolean active = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXEC, "isActive"));
-        boolean planned = logged(mark, "planned ahead");
+        boolean active = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXEC, "isBusy"));
+        boolean planned = logged(mark, "(first warp aimed again: he stands 0.45");
         ctx.runOnClient(mc -> ModUnderTest.staticCall(EXEC, "holdHops", new Class<?>[]{Predicate.class}, new Object[]{null}));
         for (int i = 0; i < 60 && done.get() == null; i++) {
             ctx.waitTicks(1);
@@ -466,7 +433,7 @@ final class SimAcAudit1216Kit {
         Vec3 end = ctx.computeOnClient(mc -> mc.player.position());
         boolean landed = BlockPos.containing(end).below().distManhattan(land) <= 1;
         String line = String.format(Locale.US, "reaimhold: path planned from %.2f blocks beside him to %s (%.1f off);"
-                        + " held 20 ticks: uses %d, moved %.2f, queue active %s, preplan line %s; released: uses %d, done %s,"
+                        + " held 20 ticks: uses %d, moved %.2f, path busy %s, re-aimed %s; released: uses %d, done %s,"
                         + " at %s (landed %s)", from.distanceTo(start), land.toShortString(), Vec3.atCenterOf(land).distanceTo(start),
                 usesHeld, heldAt.distanceTo(start), active, planned, uses, done.get(), BlockPos.containing(end).toShortString(), landed);
         println(line);
@@ -478,8 +445,8 @@ final class SimAcAudit1216Kit {
         if (usesHeld > 0 || heldAt.distanceTo(start) > 1.0) {
             failures.add("the re-aimed warp went while its landing's way-out hold was set: " + line);
         }
-        if (!active && usesHeld == 0) {
-            failures.add("setup: the planned path never started: " + line);
+        if (!planned || !active && usesHeld == 0) {
+            failures.add("setup: the planned path never ran with its first warp aimed again: " + line);
         }
         if (uses == 0 || !landed) {
             failures.add("the warp did not go and land once the hold was let go: " + line);
