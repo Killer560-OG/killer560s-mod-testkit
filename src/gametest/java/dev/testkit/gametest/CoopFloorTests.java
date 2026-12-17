@@ -742,7 +742,7 @@ public class CoopFloorTests implements FabricClientGameTest {
             // The sim builds its floor shifted in y (SimAltitude) and only the host knows the shift; a real server has none.
             // The guest's room scan reads the shift, so give it the host's: its own scan must then name the room.
             int alt = Integer.parseInt(CoopSync.await(ctx, "host-alt", 300).trim());
-            dev.testkit.gametest.mod.Mod.setField("com.killer560.hub.roomsim.SimAltitude", "offset", alt);
+            dev.testkit.gametest.mod.Mod.staticCall("com.killer560.hub.secrets.DungeonState", "setSimYOffset", alt);
             facts.add("guest room scan shifted " + alt);
             expect(f, facts, "guest stands in " + room, paceUntil(ctx, () -> ctx.computeOnClient(mc -> room.equals(roomHere())),
                     15_000), true);
