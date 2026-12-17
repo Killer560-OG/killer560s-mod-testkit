@@ -36,6 +36,7 @@ public class HxSuite implements FabricClientGameTest {
                 s -> {
                     ModUnderTest.require("killer560smod");
                     HxDungeonCases.register(s);
+                    HxTimerbugs1216Cases.register(s);
                     HxAcDoorOnly1115Cases.register(s);
                     HxDoorPrime1122Cases.register(s);
                     HxStandEye1123Cases.register(s);
