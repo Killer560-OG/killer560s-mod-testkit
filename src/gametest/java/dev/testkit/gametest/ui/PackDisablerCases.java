@@ -74,32 +74,31 @@ final class PackDisablerCases {
     static final String MISSINGNO = "minecraft:missingno";
 
     /** id, base item, Hypixel item_model (from NotEnoughUpdates-REPO master), expected look. */
-    record Fixture(String id, Item base, String model, Item expectItem, String expectSkin, String expectOwn) {
+    record Fixture(String id, Item base, String model, Item expectItem, String expectSkin) {
     }
 
     static List<Fixture> fixtures() {
         return List.of(
                 new Fixture("HYPERION", Items.IRON_SWORD, "hypixel_skyblock:item/uncategorized/hyperion",
-                        Items.IRON_SWORD, null, null),
+                        Items.IRON_SWORD, null),
                 new Fixture("ASPECT_OF_THE_VOID", Items.DIAMOND_SHOVEL,
-                        "hypixel_skyblock:item/slayer/enderman/aspect_of_the_void", Items.DIAMOND_SHOVEL, null, null),
+                        "hypixel_skyblock:item/slayer/enderman/aspect_of_the_void", Items.DIAMOND_SHOVEL, null),
                 new Fixture("TERMINATOR", Items.BOW, "hypixel_skyblock:item/slayer/enderman/weapons/terminator",
-                        Items.BOW, null, null),
+                        Items.BOW, null),
                 new Fixture("DUNGEON_CHEST_KEY", Items.PAPER, "hypixel_skyblock:item/uncategorized/dungeon_chest_key",
-                        Items.TRIPWIRE_HOOK, null, null),
+                        Items.TRIPWIRE_HOOK, null),
                 new Fixture("UMBER", Items.PAPER, "hypixel_skyblock:item/glacite/umber/umber", null,
-                        "b565b5aa83d4aa7f7af22dc1271b2f0b27441f9ac1495f6b4653cf68dfb105ef", null),
+                        "b565b5aa83d4aa7f7af22dc1271b2f0b27441f9ac1495f6b4653cf68dfb105ef"),
                 new Fixture("ROUGH_JADE_GEM", Items.PAPER,
                         "hypixel_skyblock:item/collections/gemstone/jade/rough_jade_gem", null,
-                        "3b4c2afd544d0a6139e6ae8ef8f0bfc09a9fd837d0cad4f5cd0fe7f607b7d1a0", null),
+                        "3b4c2afd544d0a6139e6ae8ef8f0bfc09a9fd837d0cad4f5cd0fe7f607b7d1a0"),
                 new Fixture("BEE_SALIVA", Items.PAPER, "hypixel_skyblock:item/island_relevant/foraging_3/bee_saliva",
-                        Items.HONEY_BOTTLE, null, null),
+                        Items.HONEY_BOTTLE, null),
                 new Fixture("GIANT_SLOTH_CLAW", Items.PAPER,
-                        "hypixel_skyblock:item/island_relevant/foraging_3/petupgrades/sloth_claw_giant", null, null,
-                        "giant_sloth_claw"),
+                        "hypixel_skyblock:item/island_relevant/foraging_3/petupgrades/sloth_claw_giant", null,
+                        "bundled:giant_sloth_claw"),
                 new Fixture("HONEYCOMB_RING", Items.PAPER,
-                        "hypixel_skyblock:item/island_relevant/foraging_3/accessories/honey/honeycomb_ring", null, "bundled:honeycomb_ring",
-                        null));
+                        "hypixel_skyblock:item/island_relevant/foraging_3/accessories/honey/honeycomb_ring", null, "bundled:honeycomb_ring"));
     }
 
     private PackDisablerCases() {
@@ -199,10 +198,8 @@ final class PackDisablerCases {
                 String want;
                 if (f.expectItem() != null) {
                     want = c.onClient(mc -> drawn(mc, new ItemStack(f.expectItem())));
-                } else if (f.expectSkin() != null) {
-                    want = "head:" + f.expectSkin();
                 } else {
-                    want = "killer560smod:item/packdisabler/" + f.expectOwn();
+                    want = "head:" + f.expectSkin();
                 }
                 c.note("ON  " + f.id() + " -> " + got + " (want " + want + ")");
                 c.check(got.equals(want), f.id() + " drew " + got + ", expected " + want);
@@ -396,15 +393,15 @@ final class PackDisablerCases {
             ItemStack seeds = skyblockStack(Items.WHEAT_SEEDS, "SEEDS", "hypixel_skyblock:item/testkit/seeds_431");
             ItemStack saliva = skyblockStack(Items.PAPER, "GIANT_SLOTH_CLAW",
                     "hypixel_skyblock:item/island_relevant/foraging_3/petupgrades/sloth_claw_giant");
-            // Without the pack: the vanilla seeds sprite and our own texture, neither a solid color.
+            // Without the pack: the vanilla seeds sprite and our bundled head skin, neither a solid color.
             String seedsBefore = c.onClient(mc -> drawn(mc, seeds));
             String salivaBefore = c.onClient(mc -> drawn(mc, saliva));
             int[] seedsPx = c.onClient(mc -> spritePixels(mc, seeds));
-            int[] salivaPx = c.onClient(mc -> spritePixels(mc, saliva));
+            int[] salivaPx = c.onClient(mc -> skinPixels(mc, "giant_sloth_claw"));
             c.note("before: Seeds -> " + seedsBefore + " " + describe(seedsPx) + "; Giant Sloth Claw -> " + salivaBefore + " "
                     + describe(salivaPx));
             c.check(seedsBefore.endsWith("item/wheat_seeds"), "SEEDS resolved to " + seedsBefore);
-            c.check(salivaBefore.equals("killer560smod:item/packdisabler/giant_sloth_claw"), "GIANT_SLOTH_CLAW -> " + salivaBefore);
+            c.check(salivaBefore.equals("head:bundled:giant_sloth_claw"), "GIANT_SLOTH_CLAW -> " + salivaBefore);
             c.check(!allOf(seedsPx, MAGENTA) && !allOf(salivaPx, GREEN), "control: a sprite was already solid");
 
             writePack(dir);
@@ -421,12 +418,12 @@ final class PackDisablerCases {
                     + c.onClient(mc -> String.valueOf(mc.getResourcePackRepository().getAvailableIds())));
             reload(c);
             int[] seedsAfter = c.onClient(mc -> spritePixels(mc, seeds));
-            int[] salivaAfter = c.onClient(mc -> spritePixels(mc, saliva));
+            int[] salivaAfter = c.onClient(mc -> skinPixels(mc, "giant_sloth_claw"));
             String seedsName = c.onClient(mc -> drawn(mc, seeds));
             c.note("with the pack: Seeds -> " + seedsName + " " + describe(seedsAfter) + "; Giant Sloth Claw " + describe(salivaAfter));
             c.check(allOf(seedsAfter, MAGENTA), "the player's pack did not draw the Pack-Disabler Seeds: "
                     + describe(seedsAfter));
-            c.check(allOf(salivaAfter, GREEN), "the player's pack did not replace our Giant Sloth Claw texture: "
+            c.check(allOf(salivaAfter, GREEN), "the player's pack did not replace our Giant Sloth Claw skin: "
                     + describe(salivaAfter));
         } finally {
             c.onClient(mc -> {
@@ -454,7 +451,7 @@ final class PackDisablerCases {
         Files.writeString(dir.resolve("pack.mcmeta"), "{\"pack\":{\"description\":\"testkit 431\",\"pack_format\":"
                 + format + ",\"min_format\":" + format + ",\"max_format\":" + format + "}}", StandardCharsets.UTF_8);
         solidPng(dir.resolve("assets/minecraft/textures/item/wheat_seeds.png"), MAGENTA);
-        solidPng(dir.resolve("assets/killer560smod/textures/item/packdisabler/giant_sloth_claw.png"), GREEN);
+        solidPng(dir.resolve("assets/killer560smod/textures/entity/packdisabler/giant_sloth_claw.png"), GREEN);
     }
 
     /** resource_major of the running client, from its own version.json. */
@@ -479,6 +476,21 @@ final class PackDisablerCases {
     }
 
     /** Every pixel of the sprite the resolver picks for {@code stack}, as stored (color order does not matter here). */
+    /** A bundled head skin's pixels (ARGB) as the resource manager serves it, the source the head's texture loads from. */
+    static int[] skinPixels(Minecraft mc, String key) {
+        var res = mc.getResourceManager().getResource(
+                Identifier.fromNamespaceAndPath("killer560smod", "textures/entity/packdisabler/" + key + ".png"));
+        if (res.isEmpty()) {
+            return new int[0];
+        }
+        try (InputStream in = res.get().open()) {
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(in);
+            return img.getRGB(0, 0, img.getWidth(), img.getHeight(), null, 0, img.getWidth());
+        } catch (Exception e) {
+            return new int[0];
+        }
+    }
+
     static int[] spritePixels(Minecraft mc, ItemStack stack) {
         ItemStackRenderState state = new ItemStackRenderState();
         mc.getItemModelResolver().updateForTopItem(state, stack, ItemDisplayContext.GUI, mc.level, null, 0);
@@ -570,29 +582,26 @@ final class PackDisablerCases {
                 Object look = Mod.staticCall("packdisabler.ItemLooks", "get", id);
                 Object entry = Mod.staticCall("auction.BazaarCatalog", "get", id);
                 String src = String.valueOf(Mod.staticCall("auction.BazaarIcons", "source", id));
-                String lookOwn = look == null ? null : (String) Mod.call(look, "ownTexture");
                 String lookSkin = look == null ? null : (String) Mod.call(look, "skinHash");
                 String entrySkin = (String) Mod.call(entry, "skinHash");
-                String entryOwn = (String) Mod.call(entry, "ownTexture");
                 String lookKey = look == null ? null : (String) Mod.call(look, "skinKey");
-                return new String[]{src, String.valueOf(lookSkin), String.valueOf(entrySkin), String.valueOf(lookOwn),
-                        String.valueOf(entryOwn), String.valueOf(lookKey)};
+                return new String[]{src, String.valueOf(lookSkin), String.valueOf(entrySkin), String.valueOf(lookKey)};
             });
-            if (!r[1].equals(r[2]) || !r[3].equals(r[4])) {
+            if (!r[1].equals(r[2])) {
                 disagree++;
                 bad.add(id);
             }
-            // Our own look: a drawn texture, or a head with a skin bundled in the mod (texredo3-1117).
-            if ("OWN_TEXTURE".equals(r[0]) || ("SKULL".equals(r[0]) && !"null".equals(r[5]))) {
+            // Our own look: a head with a skin bundled in the mod (texredo3-1117, flatart-126-heads).
+            if ("SKULL".equals(r[0]) && !"null".equals(r[3])) {
                 own++;
             }
             if ("FALLBACK".equals(r[0])) {
                 bad.add(id + " (paper)");
             }
         }
-        c.note(ids.size() + " products; " + own + " use our own texture or bundled head; disagreeing/paper: " + bad);
+        c.note(ids.size() + " products; " + own + " use a bundled head; disagreeing/paper: " + bad);
         c.check(disagree == 0, disagree + " products where the Bazaar row and the shared table disagree");
-        c.check(own >= 30, "only " + own + " products use our textures (expected the ~38 bazaar items with no old look)");
+        c.check(own >= 30, "only " + own + " products use a bundled head (expected the ~38 bazaar items with no old look)");
         c.check(bad.isEmpty(), "products without a look: " + bad);
     }
 
@@ -610,52 +619,49 @@ final class PackDisablerCases {
         return List.of(
                 // Great Spook 2026 (new rows / new models)
                 new Fixture("BOO_STONE", Items.PAPER, hp + "reforge_stones/boo_stone", null,
-                        "b04ad2524b961d20794575c67da928650a9ade1a0e60e7fde0fb30e577612d84", null),
+                        "b04ad2524b961d20794575c67da928650a9ade1a0e60e7fde0fb30e577612d84"),
                 new Fixture("SCARE_FRAGMENT", Items.PAPER, hp + "great_spook/scare_fragment",
-                        vanilla("black_stained_glass"), null, null),
+                        vanilla("black_stained_glass"), null),
                 new Fixture("POLTERGEIST_PITCHFORK", Items.PAPER, hp + "great_spook/poltergeist_pitchfork",
-                        Items.WOODEN_SWORD, null, null),
-                new Fixture("GHOSTFLY_SOUL", Items.PAPER, hp + "great_spook/ghost_fly_soul", null, null,
-                        "ghostfly_soul"),
+                        Items.WOODEN_SWORD, null),
+                new Fixture("GHOSTFLY_SOUL", Items.PAPER, hp + "great_spook/ghost_fly_soul", null, "bundled:ghostfly_soul"),
                 new Fixture("SPOOKY_SHARD", Items.PAPER, hp + "great_spook/spooky_fragment", null,
-                        "d884ed1950bb8b198ada8191684400bd6640e03710481c8122b780b9ed1bd98c", null),
+                        "d884ed1950bb8b198ada8191684400bd6640e03710481c8122b780b9ed1bd98c"),
                 new Fixture("DARK_CANDY", Items.PAPER, hp + "great_spook/dark_candy", null,
-                        "7c866e4239551428f9c814d9dc11e7002e043b87f590f1fdcb4ff6bb497b8e18", null),
+                        "7c866e4239551428f9c814d9dc11e7002e043b87f590f1fdcb4ff6bb497b8e18"),
                 new Fixture("ECTOPLASM", Items.PAPER, hp + "great_spook/ectoplasm", Items.PRISMARINE_CRYSTALS,
-                        null, null),
-                new Fixture("PUMPKIN_GUTS", Items.PAPER, hp + "great_spook/pumpkin_guts", Items.PUMPKIN_SEEDS, null,
                         null),
+                new Fixture("PUMPKIN_GUTS", Items.PAPER, hp + "great_spook/pumpkin_guts", Items.PUMPKIN_SEEDS, null),
                 new Fixture("BLACK_WOOLEN_YARN", Items.PAPER, hp + "great_spook/black_woolen_yarn",
-                        vanilla("black_wool"), null, null),
+                        vanilla("black_wool"), null),
                 // Bingo tools and other items Hypixel's pack draws that neither source listed on a model
-                new Fixture("BINGO_ROD", Items.PAPER, hp + "bingo/bingo_rod", Items.FISHING_ROD, null, null),
-                new Fixture("BINGBOW", Items.PAPER, hp + "bingo/bingbow", Items.BOW, null, null),
+                new Fixture("BINGO_ROD", Items.PAPER, hp + "bingo/bingo_rod", Items.FISHING_ROD, null),
+                new Fixture("BINGBOW", Items.PAPER, hp + "bingo/bingbow", Items.BOW, null),
                 new Fixture("ABINGOPHONE", Items.PAPER, hp + "bingo/abingophone", null,
-                        "6c3377e04d7a28e9302574ab609fb7ac4e72bdeda10189f3e560cfa5f9f16efb", null),
+                        "6c3377e04d7a28e9302574ab609fb7ac4e72bdeda10189f3e560cfa5f9f16efb"),
                 new Fixture("HOE_OF_NO_TILLING", Items.PAPER, hp + "uncategorized/hoe_of_no_tilling",
-                        Items.GOLDEN_HOE, null, null),
-                new Fixture("SPELLING_STICK", Items.PAPER, hp + "uncategorized/spelling_stick", Items.STICK, null,
-                        null),
+                        Items.GOLDEN_HOE, null),
+                new Fixture("SPELLING_STICK", Items.PAPER, hp + "uncategorized/spelling_stick", Items.STICK, null),
                 new Fixture("ETERNAL_CRYSTAL", Items.PAPER, hp + "uncategorized/eternal_crystal", Items.NETHER_STAR,
-                        null, null),
+                        null),
                 new Fixture("REVERSE_REFORGE_STONE_CORE", Items.PAPER, hp + "fishing/lotus_atoll/eroc_enots_egrofer",
-                        Items.POPPED_CHORUS_FRUIT, null, null),
-                new Fixture("CHUM_ROD", Items.PAPER, hp + "fishing/rod/broken_rod", Items.FISHING_ROD, null, null),
+                        Items.POPPED_CHORUS_FRUIT, null),
+                new Fixture("CHUM_ROD", Items.PAPER, hp + "fishing/rod/broken_rod", Items.FISHING_ROD, null),
                 // 0.27.2 Reforge and Power Stones (old skins from NEU just before its 2026-10-07 conversion)
                 new Fixture("AMBER_MATERIAL", Items.PAPER, hp + "reforge_stones/amber_material", null,
-                        "aace6bb3aa4ccac031168202f6d4532597bcac6351059abd9d10b28610493aeb", null),
+                        "aace6bb3aa4ccac031168202f6d4532597bcac6351059abd9d10b28610493aeb"),
                 new Fixture("AOTE_STONE", Items.PAPER, hp + "reforge_stones/aote_stone", null,
-                        "54d48ac7e65b91467904f2f4d154556776ffa9cd2d526b12a0499bb59cc656c7", null),
+                        "54d48ac7e65b91467904f2f4d154556776ffa9cd2d526b12a0499bb59cc656c7"),
                 new Fixture("BLAZE_WAX", Items.PAPER, hp + "reforge_stones/blaze_wax", null,
-                        "f7bec376ecbec54dc6795cbca4918e12b153dd34a0827abc9ba7be63af87c078", null),
+                        "f7bec376ecbec54dc6795cbca4918e12b153dd34a0827abc9ba7be63af87c078"),
                 new Fixture("CANDY_CORN", Items.PAPER, hp + "reforge_stones/candy_corn", null,
-                        "176e4aac60e50be9495191e0098b2de52c4fe137d2f8fde10a267eef7123a2ee", null),
+                        "176e4aac60e50be9495191e0098b2de52c4fe137d2f8fde10a267eef7123a2ee"),
                 new Fixture("ACACIA_BIRDHOUSE", Items.PAPER, hp + "power_stones/acacia_birdhouse", null,
-                        "19e316ba48e51c6eb73cb068a2d468f678eed82d4529d4b12eec8bfa7819aa86", null),
+                        "19e316ba48e51c6eb73cb068a2d468f678eed82d4529d4b12eec8bfa7819aa86"),
                 new Fixture("BEATING_HEART", Items.PAPER, hp + "power_stones/beating_heart", null,
-                        "a338347c8a8456602f3bd9ae78ad383a7de6b569bb60bcf7f7b4345f0ef64045", null),
+                        "a338347c8a8456602f3bd9ae78ad383a7de6b569bb60bcf7f7b4345f0ef64045"),
                 new Fixture("BUBBA_BLISTER", Items.PAPER, hp + "power_stones/bubba_blister", null,
-                        "6cb5727b986c36e07582148b886102cf8070b0ee3aa3771b2464393f588a832d", null));
+                        "6cb5727b986c36e07582148b886102cf8070b0ee3aa3771b2464393f588a832d"));
     }
 
     static void refresh(UiCase c) {
@@ -670,19 +676,15 @@ final class PackDisablerCases {
             setEnabled(c, true);
             int heads = 0;
             int items = 0;
-            int own = 0;
             int menuChecked = 0;
             for (Fixture f : all) {
                 String want;
                 if (f.expectItem() != null) {
                     want = c.onClient(mc -> drawn(mc, new ItemStack(f.expectItem())));
                     items++;
-                } else if (f.expectSkin() != null) {
+                } else {
                     want = "head:" + f.expectSkin();
                     heads++;
-                } else {
-                    want = "killer560smod:item/packdisabler/" + f.expectOwn();
-                    own++;
                 }
                 String withId = c.onClient(mc -> drawn(mc, skyblockStack(f.base(), f.id(), f.model())));
                 // A menu's picture of the item: Hypixel's model and a name, no SkyBlock id.
@@ -697,8 +699,8 @@ final class PackDisablerCases {
                     c.check(menu.equals(want), f.id() + " in a menu (no id) drew " + menu + ", expected " + want);
                 }
             }
-            c.note(all.size() + " items: " + items + " old vanilla items, " + heads + " old heads, " + own
-                    + " of our textures; " + menuChecked + " also checked as a menu shows them");
+            c.note(all.size() + " items: " + items + " old vanilla items, " + heads + " heads; " + menuChecked
+                    + " also checked as a menu shows them");
             c.check(all.size() >= 20 && heads >= 5 && items >= 5, "sample too small: " + all.size());
             c.check(menuChecked >= 20, "only " + menuChecked + " items checked without their id");
 
