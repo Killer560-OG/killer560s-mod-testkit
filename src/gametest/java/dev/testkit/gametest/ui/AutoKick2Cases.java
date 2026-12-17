@@ -789,7 +789,144 @@ final class AutoKick2Cases {
         }
     }
 
+    /**
+     * 1216 (audit-party-autokick-leader): with no leader known, Hypixel's "You are not this party's leader." drops the queued
+     * kick and no later joiner is kicked until the party is his; a disband drops a queued kick too. Origin kept kicking
+     * (61 of 75 "Kicking." lines in his logs drew that reply) and sent queued kicks into a disbanded party.
+     */
+    @SuppressWarnings("unchecked")
+    static void refused(UiCase c) throws Exception {
+        Map<Path, byte[]> saved = DungeonB2Cases.snapshotConfig(c, AK_CFG);
+        try {
+            chat(c, "You left the party.");
+            setup(c, "F7", 300);
+            c.onClient(mc -> {
+                Mod.call(Mod.cfg(AK_CFG), "setFloorSource", Mod.enumValue(AK_CFG + "$FloorSource", "FIXED"));
+                for (String n : List.of("RefA", "RefB", "RefC", "RefD", "RefE", "RefF")) {
+                    stats(n, "5:40", "5:40");
+                }
+                return null;
+            });
+            String self = c.onClient(mc -> mc.player.getGameProfile().name());
+            int k0 = c.onClient(mc -> ((List<String>) Mod.staticCall(AK, "kicksSent")).size());
+            int d0 = decisions(c).size();
+            chat(c, "Party Finder > RefA joined the dungeon group! (Mage Level 40)");
+            c.ticks(4);
+            chat(c, "Party Finder > RefB joined the dungeon group! (Mage Level 40)");
+            c.ticks(4);
+            List<String> firstKicks = tail(c.onClient(mc -> (List<String>) Mod.staticCall(AK, "kicksSent")), k0);
+            int queuedB = c.onClient(mc -> ((List<String>) Mod.field(AK, "pendingKicks")).size());
+            chat(c, "You are not this party's leader.");
+            c.ticks(80);
+            chat(c, "Party Finder > RefC joined the dungeon group! (Mage Level 40)");
+            c.ticks(80);
+            List<String> refusedKicks = tail(c.onClient(mc -> (List<String>) Mod.staticCall(AK, "kicksSent")), k0);
+            List<String> refusedDec = tail(decisions(c), d0);
+            // He leads now: kicks go again.
+            chat(c, "The party was transferred to " + self + " by SomeLeader");
+            int d1 = decisions(c).size();
+            chat(c, "Party Finder > RefD joined the dungeon group! (Mage Level 40)");
+            c.ticks(10);
+            List<String> leadDec = tail(decisions(c), d1);
+            // A kick queued behind the 3 s gap, then the party disbands.
+            chat(c, "Party Finder > RefE joined the dungeon group! (Mage Level 40)");
+            c.ticks(4);
+            int queuedE = c.onClient(mc -> ((List<String>) Mod.field(AK, "pendingKicks")).size());
+            chat(c, "The party was disbanded because all invites expired and the party was empty.");
+            c.ticks(80);
+            List<String> allKicks = tail(c.onClient(mc -> (List<String>) Mod.staticCall(AK, "kicksSent")), k0);
+            c.note("first kicks " + firstKicks + " (RefB queued " + queuedB + "); after the refusal " + refusedDec
+                    + "; as leader " + leadDec + " (RefE queued " + queuedE + "); all kicks " + allKicks);
+            c.check(firstKicks.equals(List.of("RefA")) && queuedB == 1,
+                    "premise: RefA kicked and RefB queued behind the gap: " + firstKicks + ", queued " + queuedB);
+            c.check(refusedKicks.equals(List.of("RefA")), "a kick went out after 'You are not this party's leader.': " + refusedKicks);
+            c.check(refusedDec.stream().anyMatch(d -> d.startsWith("RefC ") && d.endsWith("-> not leader, none")),
+                    "the joiner after the refusal was not judged as not leader: " + refusedDec);
+            c.check(leadDec.equals(List.of("RefD F7 S+ 5:40 limit 5:00 -> kick")), "as leader the slow joiner was not kicked: " + leadDec);
+            c.check(queuedE == 1, "premise: RefE was not queued behind the gap (queued " + queuedE + ")");
+            c.check(!allKicks.contains("RefE"), "a queued kick went out after the party disbanded: " + allKicks);
+        } finally {
+            chat(c, "You left the party.");
+            DungeonB2Cases.restoreConfig(c, saved, AK_CFG);
+        }
+    }
+
+    /**
+     * 1216 (audit-party-autokick-stale): a joiner whose only stats are old (disk cache, hours old) is not judged until a
+     * fresh answer lands, and is then judged on it; when no fresh one can come, the old one is used and marked "(cached)".
+     * Origin kicked at once on the old PB.
+     */
+    @SuppressWarnings("unchecked")
+    static void staleStats(UiCase c) throws Exception {
+        Map<Path, byte[]> saved = DungeonB2Cases.snapshotConfig(c, AK_CFG);
+        String api = "partyfinder.PartyFinderStatsApi";
+        try {
+            chat(c, "You left the party.");
+            setup(c, "F7", 300);
+            c.onClient(mc -> {
+                Mod.call(Mod.cfg(AK_CFG), "setFloorSource", Mod.enumValue(AK_CFG + "$FloorSource", "FIXED"));
+                long now = System.currentTimeMillis();
+                // No lookup may go out or fail during the case: both paths paused.
+                Mod.setField(api, "relayDownUntil", now + 120_000L);
+                Mod.setField(api, "directPausedUntil", now + 120_000L);
+                ((Map<String, Long>) Mod.field(api, "FAILED")).remove("stalejoin");
+                ((Map<String, Long>) Mod.field(api, "FAILED")).put("stalegone", now + 120_000L);
+                putStatsAt("StaleJoin", "5:40", now - 2 * 3_600_000L);
+                putStatsAt("StaleGone", "4:00", now - 2 * 3_600_000L);
+                return null;
+            });
+            int d0 = decisions(c).size();
+            chat(c, "Party Finder > StaleJoin joined the dungeon group! (Mage Level 40)");
+            c.ticks(20);
+            List<String> early = tail(decisions(c), d0);
+            c.onClient(mc -> {
+                putStatsAt("StaleJoin", "4:30", System.currentTimeMillis());
+                return null;
+            });
+            c.ticks(5);
+            List<String> fresh = tail(decisions(c), d0);
+            int d1 = decisions(c).size();
+            chat(c, "Party Finder > StaleGone joined the dungeon group! (Mage Level 40)");
+            c.ticks(5);
+            List<String> gone = tail(decisions(c), d1);
+            c.note("before the refresh " + early + "; after it " + fresh + "; no refresh possible " + gone);
+            c.check(early.isEmpty(), "judged on hours-old stats before the refresh: " + early);
+            c.check(fresh.equals(List.of("StaleJoin F7 S+ 4:30 limit 5:00 -> ok")), "not judged on the fresh answer: " + fresh);
+            c.check(gone.equals(List.of("StaleGone F7 S+ 4:00 limit 5:00 -> ok (cached)")),
+                    "with no fresh answer possible the old one was not used and marked: " + gone);
+        } finally {
+            c.onClient(mc -> {
+                Mod.setField(api, "relayDownUntil", 0L);
+                Mod.setField(api, "directPausedUntil", 0L);
+                ((Map<String, Long>) Mod.field(api, "FAILED")).remove("stalegone");
+                ((Map<String, Object>) Mod.field(api, "WANTS")).remove("stalejoin");
+                return null;
+            });
+            chat(c, "You left the party.");
+            DungeonB2Cases.restoreConfig(c, saved, AK_CFG);
+        }
+    }
+
     // ---- helpers --------------------------------------------------------------------------------------------------
+
+    /** One F7 S+ time fetched at {@code at}. */
+    @SuppressWarnings("unchecked")
+    private static void putStatsAt(String name, String sPlusF7, long at) {
+        JsonObject normal = new JsonObject();
+        JsonObject sp = new JsonObject();
+        sp.addProperty("floor_7", sPlusF7);
+        normal.add("s_plus", sp);
+        normal.add("s", new JsonObject());
+        try {
+            Class<?> rec = Mod.cls("partyfinder.PartyFinderStatsApi$PlayerStats");
+            Object st = rec.getDeclaredConstructor(double.class, int.class, double.class, JsonObject.class,
+                    JsonObject.class, JsonObject.class, long.class).newInstance(40.0, 1000, 8.0, normal, new JsonObject(), null, at);
+            ((Map<String, Object>) Mod.field("partyfinder.PartyFinderStatsApi", "CACHE")).put(name.toLowerCase(Locale.ROOT), st);
+            ((Map<String, Long>) Mod.field("partyfinder.PartyFinderStatsApi", "EXPIRES")).remove(name.toLowerCase(Locale.ROOT));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
 
     /** Auto Kick on (it always kicks - no Warn Only since 2026-10-14), out of a dungeon; {@code fixed} (with its limit)
      *  or no change to the source. */
