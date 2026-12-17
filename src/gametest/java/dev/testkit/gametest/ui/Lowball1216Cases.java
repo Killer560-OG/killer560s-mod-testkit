@@ -269,4 +269,64 @@ final class Lowball1216Cases {
             Mod.staticCall(PRICES, "clearForTest");
         }
     }
+
+    /**
+     * 1216-ui-lowball-partner: Trade Total's Partner Info line. OFF: no line. ON: Bob reads stranger, then friend once he
+     * is on the friends list, then friend and party once in the party; a nicked name reads nicked.
+     */
+    @SuppressWarnings("unchecked")
+    static void partner(UiCase c) throws Exception {
+        Object cfg = Mod.cfg(TT_CFG);
+        boolean wasOn = (Boolean) Mod.call(cfg, "isEnabled");
+        boolean wasPartner = (Boolean) Mod.call(cfg, "isPartnerInfo");
+        Object friends = Mod.cfg("social.FriendsListConfig");
+        List<String> oldFriends = new java.util.ArrayList<>();
+        for (Object f : (List<Object>) Mod.call(friends, "friends")) {
+            oldFriends.add((String) Mod.field(f, "name"));
+        }
+        java.util.Set<String> members = (java.util.Set<String>) R.getStatic(Mod.cls("leapmenu.PartyTracker"), "MEMBERS");
+        try {
+            prices();
+            Mod.set(TT_CFG, "setEnabled", true);
+            Mod.set(TT_CFG, "setPartnerInfo", false);
+            c.onClient(mc -> Mod.call(friends, "applyRealSync", oldFriends.stream().filter(n -> !n.equalsIgnoreCase("Bob")).toList(), false));
+            open(c, "7,000");
+            String off = panel(c);
+            c.check(off.contains("You give"), "the panel never built on the trade window: " + off);
+            c.check(!off.contains("Partner"), "Partner line shown with the switch off: " + off);
+            close(c);
+
+            Mod.set(TT_CFG, "setPartnerInfo", true);
+            open(c, "7,000");
+            String stranger = panel(c);
+            c.check(stranger.contains("Partner: \u00a7fBob") && stranger.contains("stranger")
+                    && !stranger.contains("friend") && !stranger.contains("party"), "unknown Bob is not a stranger: " + stranger);
+            close(c);
+
+            List<String> withBob = new java.util.ArrayList<>(oldFriends);
+            withBob.add("Bob");
+            c.onClient(mc -> Mod.call(friends, "applyRealSync", withBob, false));
+            open(c, "7,000");
+            String friend = panel(c);
+            c.check(friend.contains("friend") && !friend.contains("stranger"), "a friend reads: " + friend);
+            close(c);
+
+            c.onClient(mc -> members.add("Bob"));
+            open(c, "7,000");
+            String party = panel(c);
+            c.note("partner line: " + party.split("\n")[1]);
+            c.check(party.contains("friend") && party.contains("party"), "a friend in the party reads: " + party);
+            close(c);
+
+            String nick = (String) Mod.staticCall(TT, "partnerLine", "Zed", false, false, true);
+            c.check(nick.contains("stranger") && nick.contains("nicked"), "a nicked stranger reads: " + nick);
+        } finally {
+            close(c);
+            c.onClient(mc -> members.remove("Bob"));
+            c.onClient(mc -> Mod.call(friends, "applyRealSync", oldFriends, false));
+            Mod.set(TT_CFG, "setEnabled", wasOn);
+            Mod.set(TT_CFG, "setPartnerInfo", wasPartner);
+            Mod.staticCall(PRICES, "clearForTest");
+        }
+    }
 }

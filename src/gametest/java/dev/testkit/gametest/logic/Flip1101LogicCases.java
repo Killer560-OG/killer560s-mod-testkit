@@ -74,22 +74,22 @@ final class Flip1101LogicCases {
         UUID other = UUID.randomUUID();
         Object market = record(ah + "$Market", 2_000_000L, lowest, 2_100_000L, 5);
         Object settings = record(ah + "$Settings", 10, 10, 1_000_000L, 100_000L, 0L, 3);
-        Object flip = Mod.staticCall(ah, "evaluate", other, "HYPERION", "Hyperion", 1_000_000L, market, settings, 0L);
+        Object flip = evaluate(ah, other, "HYPERION", "Hyperion", 1_000_000L, market, settings, 0L);
         c.check("a half-price BIN is a flip", flip != null);
         if (flip != null) {
             // 2,000,000 less 1% = 1,980,000; less 1% fee (19,800) and 1% tax (19,800) = 1,940,400; less 1,000,000.
             c.eq("sells at", 1_980_000L, Mod.call(flip, "sellAt"));
             c.eq("profit", 940_400L, Mod.call(flip, "profit"));
         }
-        Object self = Mod.staticCall(ah, "evaluate", lowest, "HYPERION", "Hyperion", 1_000_000L, market, settings, 0L);
+        Object self = evaluate(ah, lowest, "HYPERION", "Hyperion", 1_000_000L, market, settings, 0L);
         c.check("the cheapest one judged against the second", self != null
                 && ((Number) Mod.call(self, "sellAt")).longValue() == 2_079_000L, String.valueOf(self));
         Object thin = record(ah + "$Market", 2_000_000L, lowest, 2_100_000L, 2);
-        c.eq("too few listings", null, Mod.staticCall(ah, "evaluate", other, "X", "X", 1_000_000L, thin, settings, 0L));
+        c.eq("too few listings", null, evaluate(ah, other, "X", "X", 1_000_000L, thin, settings, 0L));
         c.eq("dearer than the purse", null,
-                Mod.staticCall(ah, "evaluate", other, "X", "X", 1_000_000L, market, settings, 900_000L));
+                evaluate(ah, other, "X", "X", 1_000_000L, market, settings, 900_000L));
         c.eq("no flip at the market price", null,
-                Mod.staticCall(ah, "evaluate", other, "X", "X", 1_950_000L, market, settings, 0L));
+                evaluate(ah, other, "X", "X", 1_950_000L, market, settings, 0L));
 
         Pattern started = Mod.pattern("ahflip.AhPriceCopier", "STARTED_LINE");
         c.check("started", started.matcher("BIN Auction started for Wither Boots!").matches());
@@ -106,5 +106,15 @@ final class Flip1101LogicCases {
             }
         }
         return true;
+    }
+
+    /** AhFlipPricing.evaluate for one item: since flipaudit-1216 it takes the listing's stack count after the price. */
+    private static Object evaluate(String ah, UUID uuid, String key, String name, long price, Object market, Object settings,
+                                   long purse) {
+        try {
+            return Mod.staticCall(ah, "evaluate", uuid, key, name, price, 1, market, settings, purse);
+        } catch (AssertionError e) {
+            return Mod.staticCall(ah, "evaluate", uuid, key, name, price, market, settings, purse);
+        }
     }
 }

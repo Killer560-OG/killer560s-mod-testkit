@@ -146,6 +146,7 @@ public class SimSneakAfter1127Tests implements FabricClientGameTest {
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
         int primedBefore = counter(ctx, AUTO, "primedLastCastTicks");
         int waitBefore = counter(ctx, AUTO, "primedWaitTicks");
+        int earlyBefore = counter(ctx, AUTO, "lastWarpWaitTrips");
         ctx.runOnClient(mc -> {
             mc.options.renderDistance().set(16);
             reset();
@@ -183,13 +184,17 @@ public class SimSneakAfter1127Tests implements FabricClientGameTest {
                     + " tick(s), want at least 3 more");
         }
         int waitAfter = counter(ctx, AUTO, "primedWaitTicks");
-        if (waitBefore < 0 || waitAfter - waitBefore < 3) {
+        // A jar whose trips leave before their way-out check (holding only the warps into the goal's room) seldom waits.
+        int earlyAfter = counter(ctx, AUTO, "lastWarpWaitTrips");
+        boolean early = earlyBefore >= 0 && earlyAfter - earlyBefore >= 3;
+        if (!early && (waitBefore < 0 || waitAfter - waitBefore < 3)) {
             problems.add("trips waiting on a way-out check or a roam held the sneak " + waitBefore + " -> " + waitAfter
                     + " tick(s), want at least 3 more");
         }
         waitedUnheard(ctx, problems);
         String detail = report + "; room ticks " + total + " over " + rooms.size() + " rooms; last-cast primes "
-                + primedBefore + " -> " + primedAfter + ", wait primes " + waitBefore + " -> " + waitAfter;
+                + primedBefore + " -> " + primedAfter + ", wait primes " + waitBefore + " -> " + waitAfter
+                + ", trips gone before their way-out check " + earlyBefore + " -> " + earlyAfter;
         finish(AC_CASE, problems.isEmpty() ? null : String.join("; ", problems), detail);
     }
 
