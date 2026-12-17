@@ -431,6 +431,9 @@ public class SimAutoClearSpeedTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
             ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AUTO_CONFIG), "setEnabled", false));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "leave"));
+            // oneFloor turned them on: off again, or every later sim case in the client gets live mobs in every room.
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_LIVE, "configure", new Class<?>[]{int.class, double.class,
+                    boolean.class, boolean.class}, new Object[]{0, 1.0, false, true}));
             ctx.runOnClient(mc -> mc.execute(() -> {
                 if (mc.level != null) {
                     mc.level.disconnect(net.minecraft.network.chat.Component.literal("scenario over"));
