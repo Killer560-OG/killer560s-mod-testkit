@@ -36,7 +36,9 @@ import java.util.function.Consumer;
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcGiveUp1127Tests implements FabricClientGameTest {
 
-    private static final String NAME = "1127-sim-ac-giveup-sealed";
+    private static String NAME = "1127-sim-ac-giveup-sealed";
+    /** 1216-sim-ac-noaotv (SimAcNoAotv1216Tests): no Aspect of the Void, its missing line said at most once per 5 s. */
+    private static boolean noAotv;
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String SIM_MOBS = "com.killer560.hub.roomsim.SimMobs";
     private static final String SIM_LIVE = "com.killer560.hub.roomsim.SimLiveMobs";
@@ -55,6 +57,12 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        run(ctx, "1127-sim-ac-giveup-sealed", false);
+    }
+
+    static void run(ClientGameTestContext ctx, String name, boolean withoutAotv) {
+        NAME = name;
+        noAotv = withoutAotv;
         if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
             return;
         }
@@ -179,7 +187,8 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
                 for (int i = 0; i < 36; i++) {
                     inv.setItem(i, ItemStack.EMPTY);
                 }
-                String[] ids = {"ASPECT_OF_THE_VOID", "BAT_WAND"};   // BAT_WAND is the Spirit Sceptre
+                String[] ids = noAotv ? new String[]{"BAT_WAND"}
+                        : new String[]{"ASPECT_OF_THE_VOID", "BAT_WAND"};   // BAT_WAND is the Spirit Sceptre
                 for (int i = 0; i < ids.length; i++) {
                     inv.setItem(i, (ItemStack) ModUnderTest.staticCall(SIM_ITEMS, "build", new Class<?>[]{String.class},
                             new Object[]{ids[i]}));
@@ -219,7 +228,23 @@ public class SimAcGiveUp1127Tests implements FabricClientGameTest {
         long mark = LogTap.mark();
         SimAutoClearTests.Result r = SimAutoClear1020Tests.runCaseWith(ctx, "giveup-sealed", () -> ModUnderTest.staticCall(AUTO,
                 "clearRoom", new Class<?>[]{String.class, Runnable.class, Consumer.class},
-                new Object[]{ROOM, (Runnable) () -> done.set("done"), (Consumer<String>) gaveUp::set}), t -> { });
+                new Object[]{ROOM, (Runnable) () -> done.set("done"), (Consumer<String>) gaveUp::set}), t -> {
+                    if (noAotv && t == 200) {
+                        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
+                    }
+                });
+        if (noAotv) {
+            long said = LogTap.since(mark).stream().filter(l -> l.contains("Could not find")
+                    && l.contains("ASPECT_OF_THE_VOID")).count();
+            println("no AOTV: 'Could not find ASPECT_OF_THE_VOID' said " + said + " time(s) in " + r.ticks + " tick(s)");
+            if (said == 0) {
+                failures.add("no AOTV: the missing item was never said - nothing asked for it, the case proves nothing");
+            } else if (said > 1 + r.ticks / 100) {
+                failures.add("no AOTV: 'Could not find ASPECT_OF_THE_VOID' said " + said + " times in " + r.ticks
+                        + " ticks (at most once per 5 s)");
+            }
+            return;
+        }
         List<SimAutoClearTests.Placed> asked = new ArrayList<>();
         mobs.forEach((id, at) -> asked.add(new SimAutoClearTests.Placed(ROOM, false, id, at)));
         long dead = SimAutoClearTests.aliveReport(ctx, asked).values().stream().filter("dead"::equals).count();
