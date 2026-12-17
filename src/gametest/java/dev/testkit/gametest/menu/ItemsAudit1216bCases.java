@@ -101,7 +101,7 @@ final class ItemsAudit1216bCases {
             c.ctx().waitTicks(3);
             int since2 = c.events("container.click").size();
             c.ctx().runOnClient(mc -> ((AbstractContainerScreen<?>) McCompat.screen(mc)).getMenu()
-                    .setCarried(new ItemStack(Items.LIME_STAINED_GLASS_PANE)));
+                    .setCarried(new ItemStack(Items.PAPER)));
             c.ctx().waitTicks(8);
             long note = clears(c, since2);
             c.note("Click Protection in Ultrasequencer: carried own sword -> " + own + " drop click(s) at -999 (want 0); carried"
