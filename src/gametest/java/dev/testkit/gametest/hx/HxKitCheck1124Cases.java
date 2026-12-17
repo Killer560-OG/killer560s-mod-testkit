@@ -197,7 +197,7 @@ final class HxKitCheck1124Cases {
         try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "Leaps", 0).with(CFG, "Boom", 0)
                 .with(CFG, "Decoys", 0).with(CFG, "Arrows", 300).with(CFG, "GodPotion", false).with(CFG, "Cookie", false)) {
             HxKit.dungeon(c);
-            c.onClient(mc -> Mod.staticCall("quiver.QuiverDisplayFeature", "resetForTest"));
+            forgetQuiver(c);
             c.hx().give(8, "minecraft:nether_star[minecraft:custom_name='SkyBlock Menu (Click)']");
             kit(c, 0, 0, NO_GOD);
             countdown(c, 5, true, "the check with no quiver seen");
@@ -218,8 +218,20 @@ final class HxKitCheck1124Cases {
             c.check(report(c) == null, "a quiver of 2,880 reported '" + report(c) + "'");
         } finally {
             c.hx().give(8, "minecraft:air");
-            c.onClient(mc -> Mod.staticCall("quiver.QuiverDisplayFeature", "resetForTest"));
+            forgetQuiver(c);
         }
+    }
+
+    /** Forgets the quiver count last seen (a jar before timerbugs-1216 keeps none). */
+    private static void forgetQuiver(Session c) {
+        c.onClient(mc -> {
+            try {
+                Mod.staticCall("quiver.QuiverDisplayFeature", "resetForTest");
+            } catch (AssertionError e) {
+                c.note("no QuiverDisplayFeature.resetForTest on this jar");
+            }
+            return null;
+        });
     }
 
     /** The switch is on at the first run and the floor is unknown at the first lines: no silent skip, one warning once it is known. */
