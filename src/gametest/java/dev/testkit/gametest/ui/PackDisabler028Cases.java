@@ -18,13 +18,12 @@ import java.util.Map;
 /**
  * 1213-ui-pack-disabler-028 (mod packdisabler-tex-1213): items that came onto Hypixel's pack models with no older
  * look (SkyBlock 0.28 bait, bait boxes, hooks, charms, wolf slayer drops, Golemforge parts, new talismans) get a look.
- * Every table row on a pack model has one; every row drawn with our own texture draws that texture's sprite (not
- * missingno) with its id, and as a menu shows it; the plain-vanilla picks and a fragged (STARRED_) item draw their
- * item or their base item's head; OFF leaves a new item alone.
+ * Every table row on a pack model has one, and none is a flat texture of the mod's (all are bundled heads since
+ * flatart-126-heads); the family spot checks draw their own head; the plain-vanilla picks and a fragged (STARRED_)
+ * item draw their item or their base item's head; OFF leaves a new item alone.
  */
 final class PackDisabler028Cases {
 
-    private static final String OWN = "killer560smod:item/packdisabler/";
     private static final String HP = "hypixel_skyblock:item/";
 
     private PackDisabler028Cases() {
@@ -41,7 +40,7 @@ final class PackDisabler028Cases {
     }
 
     static boolean hasLook(JsonObject row) {
-        return row.has("s") || row.has("i") || row.has("k") || row.has("o")
+        return row.has("s") || row.has("i") || row.has("k")
                 || row.has("l") && !row.get("l").getAsString().startsWith("minecraft:paper")
                 && !row.get("l").getAsString().startsWith("minecraft:skull");
     }
@@ -61,44 +60,13 @@ final class PackDisabler028Cases {
             c.note("pack-model rows with no look: " + noLook.size() + " " + noLook);
             c.check(noLook.isEmpty(), noLook.size() + " items on Hypixel's models have no look: " + noLook);
 
-            // Every row that draws our texture: with its id, and (model named by one row) as a menu shows it.
-            List<String> bad = c.onClient(mc -> {
-                List<String> out = new ArrayList<>();
-                for (Map.Entry<String, com.google.gson.JsonElement> e : items.entrySet()) {
-                    JsonObject row = e.getValue().getAsJsonObject();
-                    if (!row.has("o") || !row.has("m") || row.has("s") || row.has("i") || row.has("k")
-                            || row.has("l")) {
-                        continue;
-                    }
-                    String want = OWN + row.get("o").getAsString();
-                    String model = row.get("m").getAsString();
-                    String got = PackDisablerCases.drawn(mc, PackDisablerCases.skyblockStack(Items.PAPER, e.getKey(),
-                            model));
-                    if (!got.equals(want)) {
-                        out.add(e.getKey() + " drew " + got);
-                    }
-                    Object one = Mod.staticCall("packdisabler.ItemLooks", "idForModel",
-                            net.minecraft.resources.Identifier.parse(model));
-                    if (one != null) {
-                        String menu = PackDisablerCases.drawn(mc, PackDisablerCases.menuStack(Items.PAPER, model,
-                                e.getKey()));
-                        if (!menu.equals(want)) {
-                            out.add(e.getKey() + " in a menu drew " + menu);
-                        }
-                    }
-                }
-                return out;
-            });
-            int ownRows = 0;
+            List<String> flat = new ArrayList<>();
             for (Map.Entry<String, com.google.gson.JsonElement> e : items.entrySet()) {
-                JsonObject row = e.getValue().getAsJsonObject();
-                if (row.has("o") && row.has("m") && !row.has("s") && !row.has("i") && !row.has("k") && !row.has("l")) {
-                    ownRows++;
+                if (e.getValue().getAsJsonObject().has("o")) {
+                    flat.add(e.getKey());
                 }
             }
-            c.note(ownRows + " rows draw our own texture; wrong: " + bad);
-            c.check(ownRows >= 120, "only " + ownRows + " rows draw our own texture (expected the 0.28 set, 120+)");
-            c.check(bad.isEmpty(), bad.size() + " own-texture rows drew something else: " + bad);
+            c.check(flat.isEmpty(), flat.size() + " rows still name a flat texture of the mod's: " + flat);
 
             // Spot checks across the families, by key, so a renamed texture shows up by name.
             String[][] own = {
@@ -114,7 +82,7 @@ final class PackDisabler028Cases {
                 String got = c.onClient(mc -> PackDisablerCases.drawn(mc,
                         PackDisablerCases.skyblockStack(Items.PAPER, f[0], f[1])));
                 c.note(f[0] + " -> " + got);
-                c.check(got.equals(OWN + f[2]), f[0] + " drew " + got + ", expected our " + f[2]);
+                c.check(got.equals("head:bundled:" + f[2]), f[0] + " drew " + got + ", expected its head " + f[2]);
             }
             Object[][] vanilla = {
                     {"POCKET_LIGHTNING_ROD", HP + "uncategorized/pocket_lightning_rod",
@@ -143,7 +111,7 @@ final class PackDisabler028Cases {
             // Off, the stack is left alone: its pack model is not loaded here, so it draws as the item itself.
             String plain = c.onClient(mc -> PackDisablerCases.unloaded(mc, bait));
             c.note("OFF: COMMON_BAIT -> " + off + " (unloaded " + plain + ")");
-            c.check(off.equals(plain) && !off.startsWith(OWN), "with the setting OFF Common Bait drew " + off);
+            c.check(off.equals(plain) && !off.startsWith("head:"), "with the setting OFF Common Bait drew " + off);
         } finally {
             c.onClient(mc -> {
                 Mod.call(Mod.cfg("packdisabler.PackDisablerConfig"), "setEnabled", old);
