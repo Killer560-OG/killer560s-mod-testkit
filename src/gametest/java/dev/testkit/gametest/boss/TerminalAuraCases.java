@@ -49,6 +49,7 @@ final class TerminalAuraCases {
         if (Mod.isCheat()) {
             s.test("414-boss-termaura-behind", c -> run(c, 1));
             s.testExpectingFlags("415-boss-termaura-behind-noturn", c -> run(c, 2));
+            s.test("1216-boss-termaura-solved", c -> run(c, 3));
         }
     }
 
@@ -89,6 +90,11 @@ final class TerminalAuraCases {
             undo.add(c.onClient(mc -> Mod.with(CONFIG, "FovDegrees", 360)));
             undo.add(c.onClient(mc -> Mod.with(CONFIG, "Enabled", false)));
 
+            if (mode == 3) {
+                undo.add(c.onClient(mc -> Mod.with(CONFIG, "TurnToTerminal", true)));
+                solvedSkipped(c);
+                return;
+            }
             if (mode != 0) {
                 boolean turn = mode == 1;
                 undo.add(c.onClient(mc -> Mod.with(CONFIG, "TurnToTerminal", turn)));
@@ -133,6 +139,26 @@ final class TerminalAuraCases {
             c.hx().sidebarClear();
             c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", 0f, "pitch", 0f);
         }
+    }
+
+    /**
+     * 1216: Hypixel renames a finished terminal's stand up to a second after its completion line, and the aura clicked
+     * it again in that gap ("This Terminal has already been completed!", his 12-13 run). The stand here never renames:
+     * a teammate's line must not stop the aura, his own must.
+     */
+    static void solvedSkipped(Session c) throws Exception {
+        expect(c, "level", X - 1.5, G + 3, Z + 0.5, -90f, true);
+        closeScreen(c);
+        c.hx().chat("Teammate1 activated a terminal! (1/7)");
+        expect(c, "after a teammate's line", X - 1.5, G + 3, Z + 0.5, -90f, true);
+        String self = c.onClient(mc -> String.valueOf(Mod.staticCall("fastleap.Teammates", "selfName")));
+        closeScreen(c);
+        c.hx().chat(self + " activated a terminal! (2/7)");
+        c.ctx().waitTicks(2);
+        String name = c.onClient(mc -> mc.level.getEntity(standIdForDiag).getDisplayName().getString());
+        c.note("own line sent for " + self + "; the stand still reads '" + name + "'");
+        c.check(name.contains("Inactive Terminal"), "the stand was renamed, so the case proves nothing: " + name);
+        expect(c, "after his own line", X - 1.5, G + 3, Z + 0.5, -90f, false);
     }
 
     static int standIdForDiag = -1;
