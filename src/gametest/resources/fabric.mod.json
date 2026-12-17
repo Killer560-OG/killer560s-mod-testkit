@@ -278,6 +278,7 @@
 			"dev.testkit.gametest.BloodRushSplitsTests",
 			"dev.testkit.gametest.SimChestClearTests",
 			"dev.testkit.gametest.SimKeyRoomTests",
+			"dev.testkit.gametest.SimAcKeyLedge1216Tests",
 			"dev.testkit.gametest.SimWitherKeyUnseenTests",
 			"dev.testkit.gametest.SimInstaPassthroughTests",
 			"dev.testkit.gametest.SimBlockInstaClearTests",
