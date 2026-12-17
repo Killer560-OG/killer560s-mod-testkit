@@ -743,6 +743,52 @@ final class AutoKick2Cases {
         }
     }
 
+    /**
+     * 1216 (audit-auto-autokick-leader): in a party someone else leads, a joiner slower than the limit is not kicked (no
+     * "-> kick" decision, nothing queued or sent); once the party is transferred to him, the next slow joiner is kicked.
+     * Origin kicked in another leader's party.
+     */
+    @SuppressWarnings("unchecked")
+    static void notLeader(UiCase c) throws Exception {
+        Map<Path, byte[]> saved = DungeonB2Cases.snapshotConfig(c, AK_CFG);
+        try {
+            chat(c, "You left the party.");
+            setup(c, "F7", 300);
+            c.onClient(mc -> {
+                Mod.call(Mod.cfg(AK_CFG), "setFloorSource", Mod.enumValue(AK_CFG + "$FloorSource", "FIXED"));
+                stats("SlowNotLead", "5:40", "5:40");
+                stats("SlowLead", "5:45", "5:45");
+                return null;
+            });
+            String self = c.onClient(mc -> mc.player.getGameProfile().name());
+            chat(c, "You have joined [MVP+] SomeLeader's party!");
+            String leader = c.onClient(mc -> String.valueOf(Mod.staticCall("leapmenu.PartyTracker", "leader")));
+            int k0 = c.onClient(mc -> ((List<String>) Mod.staticCall(AK, "kicksSent")).size());
+            int d0 = decisions(c).size();
+            chat(c, "Party Finder > SlowNotLead joined the dungeon group! (Mage Level 40)");
+            c.ticks(10);
+            List<String> notLead = tail(decisions(c), d0);
+            List<String> kicksNotLead = tail(c.onClient(mc -> (List<String>) Mod.staticCall(AK, "kicksSent")), k0);
+            chat(c, "The party was transferred to " + self + " by SomeLeader");
+            String leader2 = c.onClient(mc -> String.valueOf(Mod.staticCall("leapmenu.PartyTracker", "leader")));
+            int d1 = decisions(c).size();
+            chat(c, "Party Finder > SlowLead joined the dungeon group! (Mage Level 40)");
+            c.ticks(10);
+            List<String> lead = tail(decisions(c), d1);
+            c.note("leader " + leader + ": " + notLead + ", kicks " + kicksNotLead + "; leader " + leader2 + ": " + lead);
+            c.check("SomeLeader".equals(leader), "premise: PartyTracker did not read SomeLeader as leader: " + leader);
+            c.check(self.equalsIgnoreCase(leader2), "premise: the transfer did not make him leader: " + leader2);
+            c.check(notLead.size() == 1 && notLead.get(0).startsWith("SlowNotLead F7 S+ 5:40 limit 5:00 -> ")
+                    && !notLead.get(0).endsWith("-> kick"), "a joiner was kicked in someone else's party: " + notLead);
+            c.check(kicksNotLead.isEmpty(), "a kick went out in someone else's party: " + kicksNotLead);
+            c.check(lead.equals(List.of("SlowLead F7 S+ 5:45 limit 5:00 -> kick")),
+                    "as leader the slow joiner was not kicked: " + lead);
+        } finally {
+            chat(c, "You left the party.");
+            DungeonB2Cases.restoreConfig(c, saved, AK_CFG);
+        }
+    }
+
     // ---- helpers --------------------------------------------------------------------------------------------------
 
     /** Auto Kick on (it always kicks - no Warn Only since 2026-10-14), out of a dungeon; {@code fixed} (with its limit)
