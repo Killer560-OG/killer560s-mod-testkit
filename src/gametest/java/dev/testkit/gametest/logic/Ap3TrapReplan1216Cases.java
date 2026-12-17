@@ -60,7 +60,7 @@ final class Ap3TrapReplan1216Cases {
         Object old = plan(40);
         Object fresh = plan(40);
         try {
-            R.set(TW, "phase", Enum.valueOf((Class) Mod.cls(TW + "$Phase"), "WALKING"));
+            R.set(TW, "phase", Enum.valueOf((Class) Mod.cls("com.killer560.hub.pathfinding.TrapWalk$Phase"), "WALKING"));
             R.set(TW, "gate", gate);
             R.set(TW, "plan", old);
             R.set(TW, "stepIndex", 5);
