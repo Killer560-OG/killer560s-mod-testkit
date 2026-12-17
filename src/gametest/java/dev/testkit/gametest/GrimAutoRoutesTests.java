@@ -1994,6 +1994,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * inventory click goes into every client tick from the align's first tick, and the wire must show a server tick that
      * carried both an align packet (input or look) and his packet.
      */
+    /** RouteExecutor.heldTrapSteps since mod ap3cfix-1216 (0 before it). */
+    private static int heldTrapSteps(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            try {
+                return (Integer) ModUnderTest.staticCall(EXECUTOR, "heldTrapSteps");
+            } catch (Throwable t) {
+                return 0;
+            }
+        });
+    }
+
     private static void caseTrapWalkAlign(Session c, dev.testkit.gametest.SameTick.Act act) {
         caseTrapWalkAlign(c, act, false);
     }
@@ -2037,6 +2048,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     node("ROTATE", 8, 7, 90f, 0f)) : List.of(w, node("ROTATE", 9, 7, 90f, 0f)));
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(7));
             int aligns0 = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(EXECUTOR, "walkAligns"));
+            int heldSteps0 = heldTrapSteps(ctx);
             if (act != null) {
                 st = ctx.computeOnClient(mc -> {
                     // his attack every 3rd tick: one per tick holds the align for good (the body goes back to his view each time)
@@ -2128,7 +2140,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
             }
             c.note(label + ": aligns " + aligns + ", align ticks " + alignTicks + ", runs began " + runStarts + " ended "
-                    + runEnds + ", " + fired);
+                    + runEnds + ", " + fired + ", align steps taken under a PacketOrderE hold " + (heldTrapSteps(ctx) - heldSteps0));
             check(aligns == (again ? 2 : 1), label + ": the walk did not align onto node #2" + (again ? " and #4" : "")
                     + " (" + aligns + ")");
             if (everyTick) {
