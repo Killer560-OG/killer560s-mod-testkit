@@ -114,7 +114,7 @@ public class UiSuite implements FabricClientGameTest {
             "451-ui-hotbar-theme", "1213-ui-hover-pulse", "452-ui-inventory-theme-settings", "453-ui-storage-overlay-centre",
             "454-ui-storage-overlay-themes",
             "441-ui-bars-under-screens", "1104-ui-barsedit-panel", "1209-ui-drillfuel-mining", "1110-ui-skillxp-text", "1104-ui-maniac-mana", "1117-ui-maniac-replay", "442-ui-bars-absorption", "443-ui-bars-predefined-scale", "444-ui-bars-padding",
-            "445-ui-map-info", "446-ui-split-format", "447-ui-scoreboard-solo"};
+            "445-ui-map-info", "446-ui-split-format", "447-ui-scoreboard-solo", "1216-ui-audit-npc-others", "1216-ui-audit-flipspeed-preload", "1216-ui-audit-hub-priority", "1216-ui-audit-tradelog-clear"};
     /** killer560's 2026-10-07 22:08 polish report ({@link PolishCases}); 472 is in the menu suite. Own block for merges. */
     static final String[] POLISH_CASES = {"471-ui-held-item-name", "473-ui-inventory-line-pixels",
             "474-ui-inventory-shared-lines", "475-ui-inventory-armour-model", "476-ui-bars-text-centred"};
@@ -914,6 +914,10 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1216-ui-lowball-traderating", Lowball1216Cases::tradeRating);
                     UiCase.run(ctx, "1216-ui-lowball-calc", Lowball1216Cases::calc);
                     UiCase.run(ctx, "1216-ui-tradelog", Lowball1216Cases::tradeLog);
+                    UiCase.run(ctx, "1216-ui-audit-npc-others", FlipAudit1216UiCases::npcOthers);
+                    UiCase.run(ctx, "1216-ui-audit-flipspeed-preload", FlipAudit1216UiCases::flipSpeedPreload);
+                    UiCase.run(ctx, "1216-ui-audit-hub-priority", FlipAudit1216UiCases::hubPriority);
+                    UiCase.run(ctx, "1216-ui-audit-tradelog-clear", FlipAudit1216UiCases::tradeLogClear);
                     UiCase.run(ctx, "1216-ui-lowball-partner", Lowball1216Cases::partner);
                     UiCase.run(ctx, "1119-ui-chestvalue", ChestValue1119Cases::chestValue);
                     UiCase.run(ctx, "1125-ui-chestvalue-scroll", ChestValue1119Cases::scroll);
