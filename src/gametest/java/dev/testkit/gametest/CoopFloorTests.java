@@ -652,6 +652,9 @@ public class CoopFloorTests implements FabricClientGameTest {
         rebuild(ctx, met[0]);
         expect(f, facts, "run started after the rebuild", until(ctx, mc -> (Boolean) call("SimRun", "hasStarted"), 400), true);
         loopOn(ctx);
+        // The puzzle dispatcher reads who stands where only while something asks it (here the Auto Puzzles master).
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig"),
+                "setAutoPuzzlesMasterEnabled", true));
         ctx.waitTicks(20);
         CoopSync.put("host-loop", loopWire(ctx));
         Object heard = loopHear(ctx, CoopSync.await(ctx, "guest-loop", 300));
@@ -716,6 +719,8 @@ public class CoopFloorTests implements FabricClientGameTest {
         String guestVerdict = CoopSync.await(ctx, "guest-done", 240).trim();
         facts.add("guest verdict: " + guestVerdict);
         expect(f, facts, "guest's own checks", guestVerdict, "PASS");
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig"),
+                "setAutoPuzzlesMasterEnabled", false));
     }
 
     private static void loopGuest(ClientGameTestContext ctx, List<String> f, List<String> facts) {
@@ -737,7 +742,7 @@ public class CoopFloorTests implements FabricClientGameTest {
             // The sim builds its floor shifted in y (SimAltitude) and only the host knows the shift; a real server has none.
             // The guest's room scan reads the shift, so give it the host's: its own scan must then name the room.
             int alt = Integer.parseInt(CoopSync.await(ctx, "host-alt", 300).trim());
-            dev.testkit.gametest.mod.Mod.setField("com.killer560.hub.roomsim.SimAltitude", "offset", alt);
+            dev.testkit.gametest.mod.Mod.staticCall("com.killer560.hub.secrets.DungeonState", "setSimYOffset", alt);
             facts.add("guest room scan shifted " + alt);
             expect(f, facts, "guest stands in " + room, paceUntil(ctx, () -> ctx.computeOnClient(mc -> room.equals(roomHere())),
                     15_000), true);

@@ -227,6 +227,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1127-logic-goback-enough", GoBackWeigh1127Cases::enough);
         LogicCase.runOffClient(ctx, "1129-logic-apestimate-routeedit", AdaptiveEst1129Cases::routeEdit);
         LogicCase.runOffClient(ctx, "1129-logic-apestimate-untimed", AdaptiveEst1129Cases::untimed);
+        LogicCase.runOffClient(ctx, "1216-logic-costsamples-coalesce", CostSamplesCoalesce1216Cases::coalesce);
+        LogicCase.runOffClient(ctx, "1216-logic-kpdecimal", CostSamplesCoalesce1216Cases::kpDecimal);
         LogicCase.runOffClient(ctx, "1211-logic-mw-backoff", MwBackoff1211Cases::backoff);
         LogicCase.runOffClient(ctx, "1129-logic-trap-room-needed", TrapRoom1129Cases::needed);
         LogicCase.runOffClient(ctx, "1130-logic-ap-frontier", RoomPick1130Cases::frontier);
@@ -313,6 +315,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1121-logic-mapcycler-history", MapCyclerHistoryCases::history);
         LogicCase.run(ctx, "1121-logic-map-atlas-split", MapAtlasSplit1121Cases::atlasSplit);
         LogicCase.run(ctx, "1204-logic-map-corner", MapCorner1204Cases::corner);
+        LogicCase.run(ctx, "1216-logic-map-log-dedupe", MapLogDedupe1216Cases::dedupe); // mod bughunt-ps-1216
         // ItemStacks need item components, which are bound only once a world's registries load ("Components not
         // bound yet" at the title screen). The two cases that build stacks run in a throwaway singleplayer world.
         if (!Scenario.skip("354-logic-terminals") || !Scenario.skip("1129-logic-trap-missing-item") || !Scenario.skip("1121-logic-stall-keeps-trust") || !Scenario.skip("357-logic-items-ap3-routes")
