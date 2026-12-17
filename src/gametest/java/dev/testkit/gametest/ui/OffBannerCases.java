@@ -205,7 +205,7 @@ final class OffBannerCases {
 
     /** {feature on, banners, Turn on buttons, dimmed rows, own switch rows, switch rows}. Client thread. */
     @SuppressWarnings("unchecked")
-    private static String[] state(Screen s, String ownSwitch) {
+    static String[] state(Screen s, String ownSwitch) {
         Object tab = Mod.field(s, "openFeature");
         Boolean master = MenuACases.freshMaster(tab);
         int banners = 0, turnOn = 0, own = 0, switches = 0;

@@ -106,5 +106,36 @@ final class AcPlay1201Cases {
                 json.contains("\"How many Fairy Souls are there in Hub?\": [\"81 Fairy Souls\"]"), "");
         c.check("The Hub too", json.contains("\"How many Fairy Souls are there in The Hub?\": [\"81 Fairy Souls\"]"), "");
         c.check("295 in total", json.contains("\"How many total Fairy Souls are there?\": [\"295 Fairy Souls\"]"), "");
+        // quiz-loadorder-1202: a learned answer on disk is read when the class loads fresh (HEADER was null then).
+        java.nio.file.Path lf = (java.nio.file.Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-quizsolver-learned.txt");
+        byte[] old = java.nio.file.Files.isRegularFile(lf) ? java.nio.file.Files.readAllBytes(lf) : null;
+        try {
+            java.nio.file.Files.createDirectories(lf.getParent());
+            java.nio.file.Files.writeString(lf, "Zz loadorder test question?\tZz loadorder answer\n");
+            ClassLoader parent = Mod.cls(q).getClassLoader();
+            String qn = Mod.cls(q).getName();
+            String pkg = qn.substring(0, qn.lastIndexOf('.') + 1); // its package-private helpers must load beside it
+            ClassLoader fresh = new ClassLoader(parent) {
+                @Override protected Class<?> loadClass(String n, boolean r) throws ClassNotFoundException {
+                    if (!n.startsWith(pkg)) return super.loadClass(n, r);
+                    synchronized (getClassLoadingLock(n)) {
+                        Class<?> k = findLoadedClass(n);
+                        if (k != null) return k;
+                        try (InputStream in = parent.getResourceAsStream(n.replace('.', '/') + ".class")) {
+                            byte[] b = in.readAllBytes();
+                            return defineClass(n, b, 0, b.length);
+                        } catch (java.io.IOException e) { throw new ClassNotFoundException(n, e); }
+                    }
+                }
+            };
+            Class<?> k = Class.forName(qn, true, fresh);
+            java.lang.reflect.Field f = k.getDeclaredField("LEARNED");
+            f.setAccessible(true);
+            c.check("a fresh class load reads the learned answer on disk (separate copy of the class)",
+                    k.getClassLoader() == fresh && "Zz loadorder answer".equals(((Map<?, ?>) f.get(null)).get("Zz loadorder test question?")),
+                    String.valueOf(f.get(null)));
+        } finally {
+            if (old != null) java.nio.file.Files.write(lf, old); else java.nio.file.Files.deleteIfExists(lf);
+        }
     }
 }
