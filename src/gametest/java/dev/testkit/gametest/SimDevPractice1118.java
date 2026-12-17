@@ -40,6 +40,8 @@ final class SimDevPractice1118 {
     static final String AUTOSTART = "1214-sim-ss-autostart";
     /** Goldor's line heard away from the device and the grid first seen on walking up: Auto Start still presses. */
     static final String LATESTART = "1215-sim-ss-autostart-late";
+    /** Auto SS finishes the practice three times while a second game adds runs to the record: every run is counted once. */
+    static final String AUTORUNS = "1215-sim-ss-autoruns";
     private static final String B = "com.killer560.hub.bosssim.";
     private static final String PRACTICE = B + "BossPractice";
     private static final String DEVICES = B + "BossDevices";
@@ -381,6 +383,79 @@ final class SimDevPractice1118 {
                         undo.get(i).close();
                     } catch (Exception e) {
                         System.out.println("[1214] restore failed: " + e);
+                    }
+                }
+            });
+        }
+    }
+
+    /** The saved Simon Says run count, read from the file as a restart would. */
+    private static int savedRuns(ClientGameTestContext ctx) {
+        SharedFlush.flush();
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(PRACTICE, "reloadForTest", new Class<?>[]{}, new Object[]{}));
+        com.google.gson.JsonObject d = (com.google.gson.JsonObject) dev.testkit.gametest.mod.Mod.field("bosssim.BossPractice", "data");
+        return d != null && d.has("ss") && d.getAsJsonObject("ss").has("runs") ? d.getAsJsonObject("ss").get("runs").getAsInt() : 0;
+    }
+
+    /** What a second game on the PC does: adds {@code more} Simon Says runs to the record file itself. */
+    private static void otherGameAdds(int more) {
+        SharedFlush.flush();
+        try {
+            Object kind = dev.testkit.gametest.mod.Mod.field("shared.RecordCatalog", "SIM_DEVICE_PRACTICE");
+            Object file = ModUnderTest.staticCall("com.killer560.hub.shared.SharedRecords", "file",
+                    new Class<?>[]{kind.getClass()}, new Object[]{kind});
+            java.nio.file.Path path = (java.nio.file.Path) file.getClass().getMethod("path").invoke(file);
+            com.google.gson.JsonObject d = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(path)).getAsJsonObject();
+            com.google.gson.JsonObject ss = d.getAsJsonObject("ss");
+            ss.addProperty("runs", ss.get("runs").getAsInt() + more);
+            java.nio.file.Files.writeString(path, d.toString());
+        } catch (ReflectiveOperationException | java.io.IOException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    static void autoRuns(ClientGameTestContext ctx, List<String> f) {
+        String cfg = "simonsays.SimonSaysConfig";
+        List<AutoCloseable> undo = new ArrayList<>();
+        ctx.runOnClient(mc -> {
+            for (String[] s : new String[][]{{"SolverEnabled", "true"}, {"Enabled", "true"}, {"AutoSimonSaysEnabled", "true"},
+                    {"AutoSolveRotate", "true"}, {"AutoSolveEnabled", "true"}, {"AutoStartEnabled", "true"},
+                    {"AutoRestartEnabled", "false"}, {"TriggerBotEnabled", "false"}, {"PreventMisclicksEnabled", "false"}}) {
+                undo.add(dev.testkit.gametest.mod.Mod.with(cfg, s[0], Boolean.parseBoolean(s[1])));
+            }
+        });
+        try {
+            int before = savedRuns(ctx);
+            ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(SIM, "startPractice",
+                    new Class<?>[]{Minecraft.class, int.class}, new Object[]{mc, 1})));
+            waitRunning(ctx, 1);
+            for (int run = 1; run <= 3; run++) {
+                if (run > 1) {
+                    pressRestart(ctx);
+                    // Auto Start presses on Goldor's line only; after the Restart button the start is pressed by hand
+                    if (!until(ctx, "Auto Start after Restart", mc -> flag("started") || !"IDLE".equals(call(DEVICES, "ssState")), 60)) {
+                        useBlock(ctx, SS_START, Direction.EAST);
+                    }
+                }
+                boolean done = until(ctx, "Auto SS finishing run " + run, mc -> flag("finished"), 1200);
+                expect(f, "run " + run + ": Auto SS finished the device", done, true);
+                expect(f, "run " + run + ": the automation clicked the grid (" + num("clicks") + ")", num("clicks") >= 9, true);
+                println(AUTORUNS, "run " + run + " " + call(PRACTICE, "stats"));
+                if (run == 1) {
+                    expect(f, "the first run is on disk", savedRuns(ctx), before + 1);
+                    otherGameAdds(5);
+                } else {
+                    SharedFlush.flush();
+                }
+            }
+            expect(f, "three runs here and five from the other game, each counted once", savedRuns(ctx), before + 8);
+        } finally {
+            ctx.runOnClient(mc -> {
+                for (int i = undo.size() - 1; i >= 0; i--) {
+                    try {
+                        undo.get(i).close();
+                    } catch (Exception e) {
+                        System.out.println("[1215] restore failed: " + e);
                     }
                 }
             });
