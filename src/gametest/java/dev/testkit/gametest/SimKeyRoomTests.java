@@ -66,9 +66,17 @@ public class SimKeyRoomTests implements FabricClientGameTest {
     record Setup(String leaf, String key, String other, int door) {
     }
 
+    /** 1216-sim-ac-keyledge: he starts on a pillar near the key room's door, with no way down on foot. */
+    private static boolean ledge;
+
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
+        run(ctx, NAME, false);
+    }
+
+    /** {@code ledgeOnly}: only the ledge phase, as its own case {@code name} (SimAcKeyLedge1216Tests). */
+    static void run(ClientGameTestContext ctx, String name, boolean ledgeOnly) {
+        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -76,7 +84,7 @@ public class SimKeyRoomTests implements FabricClientGameTest {
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
         if (SimMapTests.copyRoomsForOthers() < 20) {
-            Scenario.skipped(NAME, "needs real room captures and room database");
+            Scenario.skipped(name, "needs real room captures and room database");
             return;
         }
         Scenario.ensureRoomDatabase(ctx);
@@ -97,6 +105,10 @@ public class SimKeyRoomTests implements FabricClientGameTest {
                 new Object[]{false}));
         List<String> failures = new ArrayList<>();
         try {
+            if (ledgeOnly) {
+                ledge = true;
+                withRetry(ctx, failures, "ledge", true);
+            } else {
             withRetry(ctx, failures, "control", false);
             withRetry(ctx, failures, "keyroom", true);
             handover = true;
@@ -112,10 +124,13 @@ public class SimKeyRoomTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "clearLagForTest", new Class<?>[]{int.class},
                     new Object[]{40}));
             withRetry(ctx, failures, "handover-far", true);
+            }
         } catch (Throwable t) {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
+            ledge = false;
+            handover = false;
             ctx.runOnClient(mc -> ModUnderTest.staticCall(KEY_ROOMS, "testSetEnabled", new Class<?>[]{boolean.class},
                     new Object[]{true}));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_KEY_ROOM, "dropFarForTest", new Class<?>[]{double.class},
@@ -142,10 +157,10 @@ public class SimKeyRoomTests implements FabricClientGameTest {
             ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
         }
         if (!failures.isEmpty()) {
-            System.out.println("[" + NAME + "] FAIL - " + String.join("; ", failures));
+            System.out.println("[" + name + "] FAIL - " + String.join("; ", failures));
             throw new AssertionError(failures.size() + " problem(s): " + String.join("; ", failures));
         }
-        System.out.println("[" + NAME + "] PASS");
+        System.out.println("[" + name + "] PASS");
     }
 
     /**
@@ -232,7 +247,8 @@ public class SimKeyRoomTests implements FabricClientGameTest {
         ctx.waitTicks(20);
 
         // ---- every other mob room cleared ----
-        List<String> keep = List.of(setup.leaf(), setup.key(), setup.other());
+        // The ledge phase: the unguarded room cleared too, so the first trip is the one into the key room.
+        List<String> keep = ledge ? List.of(setup.leaf(), setup.key()) : List.of(setup.leaf(), setup.key(), setup.other());
         for (SimAutoClearTests.Room r : rooms) {
             if (r.mob() && !keep.contains(r.name())) {
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "markCleared",
@@ -258,7 +274,7 @@ public class SimKeyRoomTests implements FabricClientGameTest {
         println(label + ": " + doors + " wither door(s) round " + setup.leaf() + "; key room " + setup.key() + ", unguarded "
                 + setup.other() + "; guards " + guards + "; sim key room armed " + armed + "; placed " + placed);
         String keyGuard = setup.key() + "|" + setup.door() + "|wither|false";
-        if (doors != 1 || !guards.contains(keyGuard) || !armed || placed.size() != 3) {
+        if (doors != 1 || !guards.contains(keyGuard) || !armed || placed.size() != keep.size()) {
             failures.add(label + ": the premise failed (" + doors + " wither door(s), guards " + guards + ", wanted "
                     + keyGuard + ", armed " + armed + ", " + placed.size() + " mob(s) placed)");
             return;
@@ -285,6 +301,9 @@ public class SimKeyRoomTests implements FabricClientGameTest {
             ModUnderTest.set(cfg, "setPickUpKeys", true);
         });
         SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "HYPERION");
+        if (ledge && !onLedge(ctx, setup, failures)) {
+            return;
+        }
         long mark = LogTap.mark();
         PacketWatch.start();
         if (handover) {
@@ -370,7 +389,11 @@ public class SimKeyRoomTests implements FabricClientGameTest {
         boolean insta = false;
         boolean onFoot = false;
         boolean dropped = false;
+        boolean noFootWay = false;
+        boolean gaveUp = false;
         for (String l : LogTap.since(mark)) {
+            noFootWay |= l.contains("[AutoClear] key room: no way on foot from") && l.contains(setup.key());
+            gaveUp |= l.contains("the key room " + setup.key() + " cannot be walked into");
             if (l.contains("[AutoClear]") || l.contains("Sim key room") || l.contains("Wither Key") || l.contains("WITHER door")
                     || l.contains("[Sim] room cleared")) {
                 println("  log: " + l.replaceAll("^.*?(\\[AutoClear\\]|\\[Sim\\]|Sim key room|\\[CHAT\\])", "$1"));
@@ -457,8 +480,17 @@ public class SimKeyRoomTests implements FabricClientGameTest {
             failures.add("keyroom: the wither door was not opened with the key (clicked " + doorClicked + ", opened line "
                     + doorOpened + "; " + doorsLeft + " of " + doors0 + " sim doors registered)");
         }
+        if (ledge) {
+            // He started on the pillar: the first foot plan found no way, then the near-side stand and a walk in.
+            if (!noFootWay) {
+                failures.add("ledge: the premise failed - no 'no way on foot' line from the pillar");
+            }
+            if (gaveUp) {
+                failures.add("ledge: " + setup.key() + " was given up from the pillar, never tried from its door's near side");
+            }
+        }
         // (d) the unguarded room still by an etherwarp trip, no key-room walk for it
-        if (!otherTrip || otherWalk) {
+        if (!ledge && (!otherTrip || otherWalk)) {
             failures.add("keyroom: " + setup.other() + " (no key in it) was not reached as before (trip line " + otherTrip
                     + ", key-room walk " + otherWalk + ")");
         }
@@ -509,6 +541,74 @@ public class SimKeyRoomTests implements FabricClientGameTest {
             }
         }
         return null;
+    }
+
+    /**
+     * Puts him on a 10-high stone pillar 6 blocks out from the key room's door on the side he comes from (the way-in
+     * door of the room path from where he stands): within KEY_WALK_FROM of the door, and higher than any drop a walk
+     * takes. False (a premise failure added) when no such spot is found.
+     */
+    private static boolean onLedge(ClientGameTestContext ctx, Setup setup, List<String> failures) {
+        int[] at = ctx.computeOnClient(mc -> {
+            Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
+            Class<?> lc = layout.getClass();
+            int here = (Integer) ModUnderTest.call(layout, "currentRoom", new Class<?>[]{}, new Object[]{});
+            int k = (Integer) ModUnderTest.staticCall("com.killer560.hub.autoclear.AutoClearTargets", "roomByName",
+                    new Class<?>[]{lc, String.class}, new Object[]{layout, setup.key()});
+            if (here < 0 || k < 0) {
+                return null;
+            }
+            List<?> path = (List<?>) ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.DungeonMapPathfinder",
+                    "findPath", new Class<?>[]{lc, int.class, int.class, boolean.class}, new Object[]{layout, here, k, false});
+            if (path == null || path.size() < 2) {
+                return null;
+            }
+            int door = (Integer) ModUnderTest.call(path.get(path.size() - 2), "door", new Class<?>[]{}, new Object[]{});
+            int cell = (Integer) ModUnderTest.staticCall(KEY_ROOMS, "sideCell", new Class<?>[]{lc, int.class, int.class},
+                    new Object[]{layout, door, k});
+            if (door < 0 || cell < 0) {
+                return null;
+            }
+            int grid = 11;
+            int dx = cell % grid - door % grid;
+            int dz = cell / grid - door / grid;
+            BlockPos gap = ((BlockPos) ModUnderTest.staticCall(LAYOUT, "doorBlock", new Class<?>[]{int.class},
+                    new Object[]{door})).below();
+            return new int[]{gap.getX() - dx * 6, gap.getY(), gap.getZ() - dz * 6, door};
+        });
+        if (at == null) {
+            failures.add("ledge: the premise failed - no way-in door of " + setup.key() + " on the room path");
+            return false;
+        }
+        AtomicReference<Boolean> done = new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            UUID me = mc.player.getUUID();
+            server.execute(() -> {
+                var lvl = server.overworld();
+                for (int y = 1; y <= 13; y++) {
+                    lvl.setBlock(new BlockPos(at[0], at[1] + y, at[2]), y <= 10
+                            ? net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()
+                            : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                }
+                var sp = server.getPlayerList().getPlayer(me);
+                if (sp != null) {
+                    sp.teleportTo(at[0] + 0.5, at[1] + 11, at[2] + 0.5);
+                }
+                done.set(sp != null);
+            });
+        });
+        ctx.waitFor(mc -> done.get() != null, 100);
+        ctx.waitTicks(20);
+        double y = ctx.computeOnClient(mc -> mc.player.getY());
+        boolean ground = ctx.computeOnClient(mc -> mc.player.onGround());
+        println("ledge: pillar at " + at[0] + "," + at[2] + " (door " + at[3] + ", gap y " + at[1] + "); he stands at y "
+                + y + ", on ground " + ground);
+        if (!ground || Math.abs(y - (at[1] + 11)) > 0.1) {
+            failures.add("ledge: the premise failed - not standing on the pillar (y " + y + ", on ground " + ground + ")");
+            return false;
+        }
+        return true;
     }
 
     static void println(String s) {
