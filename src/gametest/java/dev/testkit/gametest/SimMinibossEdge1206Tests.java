@@ -86,7 +86,7 @@ public class SimMinibossEdge1206Tests implements FabricClientGameTest {
         }
         int control = onEdge(ctx, other, problems, facts);
         if (control == -2) {
-            problems.add(other + " could not be pinned");
+            problems.add(other + " could not be pinned on a grid-edge cell with a block off the map beside it");
             return;
         }
         if (control >= 0 && control != 1) {
@@ -132,7 +132,9 @@ public class SimMinibossEdge1206Tests implements FabricClientGameTest {
      * @return how many minibosses on the edge spot are listed; -1 a problem was recorded; -2 the room cannot be pinned
      */
     private static int onEdge(ClientGameTestContext ctx, String room, List<String> problems, List<String> facts) {
-        for (int cell : new int[]{14, 15, 20, 9, 21, 8}) {
+        // Cells on the grid's west column or north row: the map names a room for every block between two filled tiles
+        // (the gap goes to the nearer tile), so the only block beside a room it names nothing for is past the grid's edge.
+        for (int cell : new int[]{12, 18, 2, 3, 6, 24, 1, 4}) {
             String code = ctx.computeOnClient(mc -> SimMiniSpawn1121Tests.plan(room, cell));
             if (code == null) {
                 continue;
@@ -164,8 +166,8 @@ public class SimMinibossEdge1206Tests implements FabricClientGameTest {
                 return null;
             });
             if (edge == null) {
-                problems.add(room + ": no tile-edge block beside it where the map names no room");
-                return -1;
+                facts.add(room + " in cell " + cell + ": no block beside it where the map names no room");
+                continue;
             }
             int y = (int) Math.floor(at[1]);
             BlockPos feet = BlockPos.containing(edge[0], y, edge[1]);

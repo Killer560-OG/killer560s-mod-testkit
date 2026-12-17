@@ -114,6 +114,11 @@ final class HxHideArmor1205Cases {
     }
 
     /** A player skull worn as the helmet: its own layer is skipped under Self + Helmet, and only then. */
+    /** Only the worn-skull hook counts here: the armor layer is called for every slot, empty or not, and counts its own. */
+    private static int skulls(Session c) {
+        return c.onClient(mc -> (Integer) Mod.field(HA, "skullsSkipped"));
+    }
+
     private static void skull(Session c) throws Exception {
         try (Settings s = new Settings(c).with(HA, "Enabled", false).with(HA, "Helmet", true).with(HA, "Target", Mod.enumValue(TARGET, "SELF"))) {
             c.onClient(mc -> {
@@ -125,9 +130,9 @@ final class HxHideArmor1205Cases {
                 return null;
             });
             c.ctx().waitTicks(10);
-            int off0 = skipped(c);
+            int off0 = skulls(c);
             c.ctx().waitTicks(10);
-            c.check(skipped(c) == off0, "the skull was skipped while Hide Armor is off");
+            c.check(skulls(c) == off0, "the skull was skipped while Hide Armor is off");
             int on = skullGain(c, "setEnabled", true);
             c.note("skull draws skipped in 10 ticks: " + on);
             c.check(on >= 1, "the worn player skull was still drawn under Self + Helmet (skipped " + on + ")");
@@ -146,8 +151,8 @@ final class HxHideArmor1205Cases {
             return null;
         });
         c.ctx().waitTicks(3);
-        int a = skipped(c);
+        int a = skulls(c);
         c.ctx().waitTicks(10);
-        return skipped(c) - a;
+        return skulls(c) - a;
     }
 }

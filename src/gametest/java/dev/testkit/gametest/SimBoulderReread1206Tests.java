@@ -87,19 +87,22 @@ public class SimBoulderReread1206Tests implements FabricClientGameTest {
             problems.add("the test's own key " + k1 + " is not a known board (the grid read differs from the mod's)");
             return;
         }
-        String k2 = null;
-        for (Map.Entry<String, List<List<Integer>>> e : solutions.entrySet()) {
-            if (!e.getKey().equals(k1) && !e.getValue().isEmpty() && !want(e.getValue(), cr).equals(first)
-                    && e.getValue().size() != first.size()) {
-                k2 = e.getKey();
-                break;
+        // PuzzleCoords.real reads the live map, which only the client thread may.
+        String k2 = ctx.computeOnClient(mc -> {
+            for (Map.Entry<String, List<List<Integer>>> e : solutions.entrySet()) {
+                if (!e.getKey().equals(k1) && !e.getValue().isEmpty() && !want(e.getValue(), cr).equals(first)
+                        && e.getValue().size() != first.size()) {
+                    return e.getKey();
+                }
             }
-        }
+            return null;
+        });
         if (k2 == null) {
             problems.add("no second known board with a different answer");
             return;
         }
-        List<BlockPos> second = want(solutions.get(k2), cr);
+        final String k2f = k2;
+        List<BlockPos> second = ctx.computeOnClient(mc -> want(solutions.get(k2f), cr));
         facts.add("first board " + k1 + " (" + first.size() + " buttons), changed to " + k2 + " (" + second.size() + " buttons)");
 
         // The board changes before any click: the answer must follow it.
