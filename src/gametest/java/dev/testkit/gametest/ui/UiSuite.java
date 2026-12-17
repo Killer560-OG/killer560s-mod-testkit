@@ -326,7 +326,7 @@ public class UiSuite implements FabricClientGameTest {
             "1208-ui-traj-entity-stop", "1209-ui-traj-thrown"};
     /** World-block cases that were in no list, so a run naming only them opened no world and ran 0 (lane-missing-leaprow-1120).
      *  Keep every {@code UiCase.run} name of the world block in some array. */
-    static final String[] UNLISTED_1120 = {"1215-ui-salvage-accent", "1118-ui-imap-hudclick-gone", "1213-ui-itemlist-textures", "1108-ui-map-border-theme", "1108-ui-splittimers-columns", "1117-ui-pack-disabler-owner-looks", "1110-ui-leaprow", "1117-ui-reclaim-highlight", "1117-ui-reclaim-report", "1117-ui-reclaim-legit-no-cheat", "1109-ui-autokick-joined-other-party", "1109-ui-cmdprefix-names", "1109-ui-cmdprefix-alt", "1109-ui-cmdprefix-persist", "1118-ui-prefixopen", "1109-ui-autoclose-migrate", "1109-ui-ub-menumerges", "1109-ui-ub-darkchat", "1109-ui-ub-switches", "1109-ui-ub-cards", "1109-ui-ub-shortbows", "1109-ui-ub-friends", "1109-ui-ub-leapmodes", "1109-ui-ub-itemquality", "1109-ui-ub-ethershape", "1209-ui-ethoutline-line", "1109-ui-ub-chatsuggest", "1109-ui-ub-salvagebg", "1117-accbag-owned-missing", "1119-ui-search-caret", "955-ui-colour-copy-paste"};
+    static final String[] UNLISTED_1120 = {"1215-ui-salvage-accent", "1118-ui-imap-hudclick-gone", "1213-ui-itemlist-textures", "1108-ui-map-border-theme", "1108-ui-splittimers-columns", "1117-ui-pack-disabler-owner-looks", "1110-ui-leaprow", "1117-ui-reclaim-highlight", "1117-ui-reclaim-report", "1117-ui-reclaim-legit-no-cheat", "1109-ui-autokick-joined-other-party", "1216-ui-autokick-not-leader", "1109-ui-cmdprefix-names", "1109-ui-cmdprefix-alt", "1109-ui-cmdprefix-persist", "1118-ui-prefixopen", "1109-ui-autoclose-migrate", "1109-ui-ub-menumerges", "1109-ui-ub-darkchat", "1109-ui-ub-switches", "1109-ui-ub-cards", "1109-ui-ub-shortbows", "1109-ui-ub-friends", "1109-ui-ub-leapmodes", "1109-ui-ub-itemquality", "1109-ui-ub-ethershape", "1209-ui-ethoutline-line", "1109-ui-ub-chatsuggest", "1109-ui-ub-salvagebg", "1117-accbag-owned-missing", "1119-ui-search-caret", "955-ui-colour-copy-paste"};
     static final String DENY_CASE = "370-ui-deny";
 
     @Override
@@ -838,6 +838,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "806-ui-autokick-floor-switch", AutoKick2Cases::floorSwitch);
                     UiCase.run(ctx, "807-ui-autokick-populate", AutoKick2Cases::populate);
                     UiCase.run(ctx, "1109-ui-autokick-joined-other-party", AutoKick2Cases::joinedOtherParty);
+                    UiCase.run(ctx, "1216-ui-autokick-not-leader", AutoKick2Cases::notLeader);
                     // ---- Custom Party Finder (1018-pf-*) ----
                     UiCase.run(ctx, "1018-pf-leader-accept", PartyFinder1018Cases::leaderAccept);
                     UiCase.run(ctx, "1018-pf-joiner-accept", PartyFinder1018Cases::joinerAccept);

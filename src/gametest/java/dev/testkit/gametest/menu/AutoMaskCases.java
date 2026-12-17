@@ -98,6 +98,9 @@ final class AutoMaskCases {
         MenuSuite.test(s, "1885-menu-automask-settings", AutoMaskCases::settings);
         MenuSuite.test(s, "1886-menu-automask-step-ticks", AutoMaskCases::stepTicks);
         MenuSuite.test(s, "1887-menu-automask-rod", AutoMaskCases::rod);
+        // audit-auto-maskrod (12-16): the cast never uses an item he switched to after the rod was selected
+        MenuSuite.test(s, "1216-menu-automask-rod-scrolled", AutoMaskCases::rodScrolled);
+        MenuSuite.test(s, "1216-menu-automask-rod-same-swap", AutoMaskCases::rodSameSwap);
     }
 
     /** The mod screen a case opened and expects back once the swap's menu closes (menuclose-1129); null: none expected. */
@@ -723,6 +726,116 @@ final class AutoMaskCases {
                 c.server().command("item replace entity @a hotbar.0 with minecraft:air");
             }
         });
+    }
+
+    /**
+     * 1216 (audit-auto-maskrod): the rod route selects the rod in slot 6, and while it waits out its step delay he moves
+     * to slot 3 (a snowball). The cast must not go out (no use_item at all, nothing thrown), and Return To Previous Slot
+     * must leave him on slot 3. Origin: the snowball is thrown and he is put back on slot 1.
+     */
+    static void rodScrolled(Session c) throws Exception {
+        with(c, "KEYBIND", "PHOENIX_FIRST", true, "ROD", s -> {
+            boolean returnWas = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(CFG), "isRodReturnToPreviousSlot"));
+            try {
+                c.ctx().runOnClient(mc -> {
+                    Mod.call(Mod.cfg(CFG), "setRodReturnToPreviousSlot", true);
+                    Mod.call(Mod.cfg(CFG), "setSwapStepDelayTicks", 10);
+                });
+                rodSetup(c);
+                long mark = c.hx().head();
+                press(c);
+                c.waitUntil("the rod selected (ROD_CAST)", mc -> "ROD_CAST".equals(String.valueOf(Mod.field(SW, "stage")))
+                        && mc.player.getInventory().getSelectedSlot() == 5, 100);
+                c.ctx().runOnClient(mc -> mc.player.getInventory().setSelectedSlot(2));
+                c.waitUntil("the swapper idle", mc -> !(Boolean) Mod.staticCall(SW, "isBusy"), 200);
+                c.ctx().waitTicks(5);
+                List<Integer> held = c.hx().events(mark, "held").stream().map(e -> e.get("slot").getAsInt()).toList();
+                List<String> uses = c.hx().events(mark, "use_item").stream().map(e -> e.get("item").getAsString()).toList();
+                int slotNow = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
+                int snowballs = c.onClient(mc -> mc.player.getInventory().getItem(2).getCount());
+                c.note("scrolled off the rod: held " + held + ", use_item " + uses + ", slot now " + (slotNow + 1)
+                        + ", snowballs left " + snowballs);
+                c.check(held.contains(5), "premise: the server never heard the rod slot selected: " + held);
+                c.check(uses.isEmpty(), "the cast went out after he left the rod: use_item " + uses);
+                c.check(snowballs == 4, "his snowball was thrown: " + snowballs + " left of 4");
+                c.check(slotNow == 2, "Return To Previous Slot moved him off the slot he chose, now slot " + (slotNow + 1));
+            } finally {
+                rodCleanup(c, returnWas);
+            }
+        });
+    }
+
+    /**
+     * 1216 same tick (audit-auto-maskrod): his hotbar swap goes in at the END of the two ticks after the rod is selected
+     * (off the rod, then back onto it), so his slot change and the rod's cast share the cast's server tick. The cast still
+     * goes out with the rod in the server's hand and only with the rod. Run on default and experimental GrimAC.
+     */
+    static void rodSameSwap(Session c) throws Exception {
+        with(c, "KEYBIND", "PHOENIX_FIRST", true, "ROD", s -> {
+            boolean returnWas = c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(CFG), "isRodReturnToPreviousSlot"));
+            dev.testkit.gametest.SameTick st = null;
+            try {
+                c.ctx().runOnClient(mc -> {
+                    Mod.call(Mod.cfg(CFG), "setRodReturnToPreviousSlot", true);
+                    Mod.call(Mod.cfg(CFG), "setSwapStepDelayTicks", 2);
+                });
+                rodSetup(c);
+                long mark = c.hx().head();
+                dev.testkit.gametest.SameTick tick = c.onClient(mc -> dev.testkit.gametest.SameTick.start(
+                        dev.testkit.gametest.SameTick.Act.SWAP, 1,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 5, 2)
+                        .armedBy(() -> "ROD_CAST".equals(String.valueOf(Mod.field(SW, "stage")))));
+                st = tick;
+                c.onClient(mc -> {
+                    tick.allow(2);
+                    return null;
+                });
+                press(c);
+                c.waitUntil("the swapper idle", mc -> !(Boolean) Mod.staticCall(SW, "isBusy"), 200);
+                c.ctx().waitTicks(5);
+                List<Integer> held = c.hx().events(mark, "held").stream().map(e -> e.get("slot").getAsInt()).toList();
+                List<String> uses = c.hx().events(mark, "use_item").stream().map(e -> e.get("item").getAsString()).toList();
+                int snowballs = c.onClient(mc -> mc.player.getInventory().getItem(2).getCount());
+                c.note("his swap off and back onto the rod: held " + held + ", use_item " + uses + ", snowballs " + snowballs);
+                c.check(uses.stream().allMatch("minecraft:fishing_rod"::equals), "a cast used something else: " + uses);
+                c.check(snowballs == 4, "his snowball was thrown: " + snowballs + " left of 4");
+                dev.testkit.gametest.SameTick.judge(c, tick, "rod cast with his hotbar swap", dev.testkit.gametest.SameTick.Expect.ACTED);
+                st = null;
+            } finally {
+                if (st != null) {
+                    dev.testkit.gametest.SameTick open = st;
+                    c.onClient(mc -> {
+                        open.close();
+                        return null;
+                    });
+                }
+                rodCleanup(c, returnWas);
+            }
+        });
+    }
+
+    private static void rodSetup(Session c) {
+        c.server().command("item replace entity @a hotbar.5 with minecraft:fishing_rod");
+        c.server().command("item replace entity @a hotbar.0 with minecraft:stick");
+        c.server().command("item replace entity @a hotbar.2 with minecraft:snowball 4");
+        wear(c, SPIRIT, "minecraft:air", BONZO);
+        c.waitUntil("the rod in slot 6 and snowballs in slot 3", mc -> mc.player.getInventory().getItem(5).is(
+                net.minecraft.world.item.Items.FISHING_ROD) && mc.player.getInventory().getItem(2).getCount() == 4, 60);
+        c.ctx().runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+        c.ctx().waitTicks(5);
+    }
+
+    private static void rodCleanup(Session c, boolean returnWas) {
+        c.ctx().runOnClient(mc -> {
+            Mod.call(Mod.cfg(CFG), "setRodReturnToPreviousSlot", returnWas);
+            Mod.call(Mod.cfg(CFG), "setSwapStepDelayTicks", 3); // with()'s value; its Cfg puts the original back
+            mc.player.getInventory().setSelectedSlot(0);
+        });
+        c.server().command("kill @e[type=fishing_bobber]");
+        c.server().command("kill @e[type=snowball]");
+        c.server().command("item replace entity @a hotbar.5 with minecraft:air");
+        c.server().command("item replace entity @a hotbar.0 with minecraft:air");
+        c.server().command("item replace entity @a hotbar.2 with minecraft:air");
     }
 
     static void stepTicks(Session c) throws Exception {
