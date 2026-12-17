@@ -53,6 +53,82 @@ final class CardResetCases {
         return false;
     }
 
+    /**
+     * 1216-ui-cardreset-backup: a Reset keeps its copy of the replaced settings in ONE folder (ModPaths.config of
+     * killer560smod-card-reset-backup), never a folder beside every feature's files; no profile carries it; and the
+     * folders an older build scattered (empty pending/ folders in every feature folder, a stale copy that drew a
+     * ModPaths WARN at every boot) are folded into it by ModPaths.migrateAll.
+     */
+    static void backupPlace(UiCase c) throws Exception {
+        c.check(ready(c), "the ownership scan never finished");
+        String name = "killer560smod-card-reset-backup";
+        Path root = c.onClient(mc -> (Path) Mod.staticCall("util.ModPaths", "root"));
+        Map<Path, byte[]> before = TextBoxEnterCases.snapshot(root);
+        Map<String, Object> r = new LinkedHashMap<>();
+        try {
+            c.onClient(mc -> {
+                try {
+                    Path central = (Path) Mod.staticCall("util.ModPaths", "config", name);
+                    Path a = root.resolve("dungeons").resolve("bosses").resolve(name).resolve("pending");
+                    Path b = root.resolve("interface").resolve("zoom").resolve(name);
+                    Files.createDirectories(a);
+                    Files.createDirectories(b);
+                    Files.writeString(b.resolve("killer560smod-tk1216.json"), "{\"tk\": 1216}");
+                    Mod.staticCall("util.ModPaths", "migrateAll");
+                    r.put("emptyGone", !Files.exists(a.getParent()));
+                    r.put("copyGone", !Files.exists(b));
+                    r.put("folded", Files.isRegularFile(central.resolve("killer560smod-tk1216.json")));
+                    Object tab = null;
+                    for (Object leaf : MenuACases.leaves()) {
+                        if (resettable(leaf)) {
+                            tab = leaf;
+                            break;
+                        }
+                    }
+                    r.put("card", tab == null ? null : MenuACases.name(tab));
+                    if (tab != null) {
+                        Mod.staticCall(RESET, "reset", tab);
+                    }
+                    List<String> scattered = new ArrayList<>();
+                    try (var walk = Files.walk(root, 4)) {
+                        walk.filter(p -> p.getFileName().toString().equals(name) && !p.equals(central))
+                                .forEach(p -> scattered.add(root.relativize(p).toString()));
+                    }
+                    r.put("scattered", scattered);
+                    if (Files.isDirectory(central)) {
+                        try (var walk = Files.walk(central)) {
+                            r.put("centralFiles", walk.filter(Files::isRegularFile).count());
+                        }
+                    } else {
+                        r.put("centralFiles", 0L);
+                    }
+                    r.put("carried", Mod.staticCall("profiles.ProfileData", "isDataName", name, true));
+                } catch (Throwable t) {
+                    r.put("error", UiCase.describe(t));
+                }
+                return null;
+            });
+        } finally {
+            c.onClient(mc -> {
+                try {
+                    TextBoxEnterCases.restore(root, before);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+                return null;
+            });
+        }
+        c.note(r.toString());
+        c.check(!r.containsKey("error"), "threw: " + r.get("error"));
+        c.check(r.get("card") != null, "no resettable card found");
+        c.check(Boolean.TRUE.equals(r.get("emptyGone")), "an older build's empty backup folder in a feature folder was left");
+        c.check(Boolean.TRUE.equals(r.get("copyGone")) && Boolean.TRUE.equals(r.get("folded")),
+                "an older build's backup beside a feature's files was not folded into the one backup folder: " + r);
+        c.check(((List<?>) r.get("scattered")).isEmpty(), "a Reset left backup folders beside feature files: " + r.get("scattered"));
+        c.check(((Long) r.get("centralFiles")) >= 2, "the Reset's backup is not in the one backup folder: " + r);
+        c.check(Boolean.FALSE.equals(r.get("carried")), "profiles carry the Reset backup folder (a profile apply wipes it)");
+    }
+
     private static boolean resettable(Object tab) {
         return (Boolean) Mod.staticCall(RESET, "resettable", tab);
     }

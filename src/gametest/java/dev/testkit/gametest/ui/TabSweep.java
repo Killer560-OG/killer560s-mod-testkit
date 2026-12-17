@@ -325,6 +325,22 @@ final class TabSweep {
      * labels are never pressed.
      */
     static void toggles(UiCase c, Deny deny) {
+        toggles(c, deny, null);
+    }
+
+    /**
+     * 1216-ui-toggle-saves: the 303 sweep, and every toggle whose first press acted must also have written a file under
+     * config/killer560 in that press. One that changed only memory is lost on the next restart.
+     */
+    static void toggleSaves(UiCase c, Deny deny) {
+        List<String> unsaved = new ArrayList<>();
+        toggles(c, deny, unsaved);
+        for (String u : unsaved) {
+            c.problem("toggle changed but saved no file (lost on restart): " + u);
+        }
+    }
+
+    private static void toggles(UiCase c, Deny deny, List<String> unsaved) {
         int[] n = new int[4]; // pressed, acted, restored, denied
         List<String> deniedLabels = new ArrayList<>();
         List<String> silent = new ArrayList<>();
@@ -359,7 +375,10 @@ final class TabSweep {
                             where += " > " + R.get(sub, "name");
                         }
                         d.rebuild();
-                        toggleSection(c, d, where, deny, n, deniedLabels, silent);
+                        toggleSection(c, d, where, deny, n, deniedLabels, silent, unsaved);
+                        if (unsaved != null) {
+                            cyclerSection(c, d, where, deny, n, unsaved);
+                        }
                     } catch (Throwable t) {
                         c.problem("'" + where + "': " + UiCase.describe(t));
                     }
@@ -381,7 +400,8 @@ final class TabSweep {
     }
 
     private static void toggleSection(UiCase c, ModScreenDriver d, String where, Deny deny, int[] n,
-                                      List<String> deniedLabels, List<String> silent) throws Throwable {
+                                      List<String> deniedLabels, List<String> silent, List<String> unsaved)
+            throws Throwable {
         List<String> seen = new ArrayList<>();
         for (int guard = 0; guard < 200; guard++) {
             AbstractWidget target = null;
@@ -404,9 +424,13 @@ final class TabSweep {
                 continue;
             }
             List<String> before = labels(d);
+            Map<String, Long> files = unsaved == null ? null : configFiles();
             try {
                 ModScreenDriver.press(target);
                 boolean acted = !ModScreenDriver.label(target).equals(label);
+                if (files != null && acted && files.equals(configFiles())) {
+                    unsaved.add(where + " / " + label);
+                }
                 d.rebuild();
                 List<String> mid = labels(d);
                 if (!acted) {
@@ -434,6 +458,85 @@ final class TabSweep {
                 d.rebuild();
             }
         }
+    }
+
+    /** 1216: each selector (a cycling row) stepped once must write a file; it is then stepped round to where it was. */
+    private static void cyclerSection(UiCase c, ModScreenDriver d, String where, Deny deny, int[] n,
+                                      List<String> unsaved) throws Throwable {
+        List<String> seen = new ArrayList<>();
+        for (int guard = 0; guard < 200; guard++) {
+            AbstractWidget target = null;
+            for (AbstractWidget w : d.content()) {
+                if (d.isSettingsButton(w) && w.visible && w.active && Boolean.TRUE.equals(Mod.call(w, "isCycling"))
+                        && !seen.contains(cyclerName(ModScreenDriver.label(w)))) {
+                    target = w;
+                    break;
+                }
+            }
+            if (target == null) {
+                return;
+            }
+            String label = ModScreenDriver.label(target);
+            String name = cyclerName(label);
+            seen.add(name);
+            // Menu Theme's Extras For only picks which theme the rows below edit: per session on purpose.
+            if (deny.button(label) != null || name.equals("Extras For")) {
+                continue;
+            }
+            Map<String, Long> files = configFiles();
+            try {
+                Mod.call(target, "press");
+                d.rebuild();
+                AbstractWidget now = findCycler(d, name);
+                String after = now == null ? label : ModScreenDriver.label(now);
+                if (!after.equals(label) && files.equals(configFiles())) {
+                    unsaved.add(where + " / " + label + " -> " + after);
+                }
+                for (int step = 0; now != null && step < 40 && !ModScreenDriver.label(now).equals(label); step++) {
+                    Mod.call(now, "press");
+                    d.rebuild();
+                    now = findCycler(d, name);
+                }
+                n[0]++;
+            } catch (Throwable t) {
+                c.problem("'" + where + "' selector '" + label + "': " + UiCase.describe(t));
+                d.rebuild();
+            }
+        }
+    }
+
+    private static String cyclerName(String label) {
+        int colon = label.indexOf(':');
+        return colon > 0 ? label.substring(0, colon) : label;
+    }
+
+    private static AbstractWidget findCycler(ModScreenDriver d, String name) {
+        for (AbstractWidget w : d.content()) {
+            if (d.isSettingsButton(w) && Boolean.TRUE.equals(Mod.call(w, "isCycling"))
+                    && cyclerName(ModScreenDriver.label(w)).equals(name)) {
+                return w;
+            }
+        }
+        return null;
+    }
+
+    /** Every file under config/killer560: its size and last write time. */
+    private static Map<String, Long> configFiles() {
+        Map<String, Long> out = new java.util.HashMap<>();
+        java.nio.file.Path root = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("killer560");
+        try (var walk = java.nio.file.Files.walk(root)) {
+            walk.filter(java.nio.file.Files::isRegularFile).forEach(f -> {
+                try {
+                    out.put(f.toString(), java.nio.file.Files.getLastModifiedTime(f).toMillis() * 31
+                            + java.nio.file.Files.size(f));
+                } catch (java.io.IOException ignored) {
+                    // gone between the walk and the read
+                }
+            });
+        } catch (java.io.IOException ignored) {
+            // no folder yet: nothing saved
+        }
+        return out;
     }
 
     private static AbstractWidget findToggle(ModScreenDriver d, String name) {

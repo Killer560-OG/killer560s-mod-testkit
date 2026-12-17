@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 
+import dev.testkit.gametest.mod.Mod;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -65,7 +66,10 @@ final class ConfigSweep {
             "dungeonextras.DungeonExtrasConfig", Set.of("breakerAuraEditMode", "BreakerAuraEditMode"),
             "mapcycler.MapCyclerConfig", Set.of("enabled"),
             "autoclear.AutoClearConfig", Set.of("Enabled"),
-            "autosecret.AutoSecretConfig", Set.of("KeyBaseRange"));
+            "autosecret.AutoSecretConfig", Set.of("KeyBaseRange"),
+            // 1216: a String load() checks against a fixed list (a sound name, a region name)
+            "maskinvincibility.MaskInvincibilityConfig", Set.of("ProcSoundId"),
+            "realtime.RealTimeConfig", Set.of("RegionFilter"));
 
     private static boolean notKept(String rel, String key) {
         return NOT_KEPT.getOrDefault(rel, Set.of()).contains(key);
@@ -296,9 +300,133 @@ final class ConfigSweep {
         return key.matches("(?i)(.*Version|version)$");
     }
 
+    // ---- 1216: a profile Load reloads every config ------------------------------------------------------------
+
+    /**
+     * 1216-ui-profile-reload-all: one boolean of every config is flipped and saved after a profile snapshot, then the
+     * snapshot is loaded. Memory must then agree with the config's own file (a fresh load()); a config that
+     * ProfileManager does not reload keeps the flipped value in memory and writes it back over the profile on its next
+     * save. A file the profile does not carry keeps the flipped value on disk too, and agrees.
+     */
+    static void profileReloadAll(UiCase c) {
+        String prof = "tk-1216-reload";
+        List<Singleton> all = singletons(c);
+        Map<String, Object> r = c.onClient(mc -> {
+            Map<String, Object> out = new LinkedHashMap<>();
+            List<Object[]> flips = new ArrayList<>();
+            List<String> stale = new ArrayList<>();
+            Path marker = null;
+            String activeBefore = null;
+            boolean applied = false;
+            try {
+                marker = (Path) R.getStatic(R.cls("profiles.ProfileManager"), "ACTIVE_MARKER");
+                activeBefore = (String) Mod.staticCall("profiles.ProfileManager", "getActiveProfile");
+                out.put("save", String.valueOf(Mod.call(Mod.staticCall("profiles.ProfileManager",
+                        "saveCurrentAsProfile", prof), "success")));
+                for (Singleton s : all) {
+                    if (SETTER_DENY.contains(s.rel()) || ProfileReloadCases.removedNotLoaded(s.rel())
+                            || configPath(s.cls()) == null) {
+                        continue;
+                    }
+                    try {
+                        Object inst = instance(s.cls());
+                        for (Method setter : inst.getClass().getMethods()) {
+                            if (!setter.getName().startsWith("set") || setter.getParameterCount() != 1
+                                    || setter.getParameterTypes()[0] != boolean.class
+                                    || Modifier.isStatic(setter.getModifiers())) {
+                                continue;
+                            }
+                            String prop = setter.getName().substring(3);
+                            Method getter = getter(inst.getClass(), prop, boolean.class);
+                            if (getter == null || notKept(s.rel(), prop) || isMarker(s.rel(), prop)) {
+                                continue;
+                            }
+                            Object old = invoke(getter, inst);
+                            Object want = !(Boolean) old;
+                            invoke(setter, inst, want);
+                            if (!want.equals(invoke(getter, inst))) {
+                                invoke(setter, inst, old);
+                                continue;
+                            }
+                            save(inst);
+                            flips.add(new Object[]{s, getter, prop, old});
+                            break;
+                        }
+                    } catch (Throwable t) {
+                        out.merge("flipErrors", s.rel() + " " + UiCase.describe(t) + "; ", (a, b) -> a + "" + b);
+                    }
+                }
+                out.put("flipped", flips.size());
+                out.put("apply", String.valueOf(Mod.call(Mod.staticCall("profiles.ProfileManager", "applyProfile", prof),
+                        "success")));
+                applied = true;
+                for (Object[] f : flips) {
+                    Singleton s = (Singleton) f[0];
+                    Method getter = (Method) f[1];
+                    try {
+                        Object mem = invoke(getter, instance(s.cls()));
+                        load(s.cls());
+                        Object disk = invoke(getter, instance(s.cls()));
+                        if (!mem.equals(disk)) {
+                            stale.add(s.rel() + "." + f[2] + " memory " + mem + ", its file " + disk);
+                        }
+                    } catch (Throwable t) {
+                        stale.add(s.rel() + " threw " + UiCase.describe(t));
+                    }
+                }
+            } catch (Throwable t) {
+                out.put("error", UiCase.describe(t));
+            } finally {
+                try {
+                    if (applied) {
+                        Mod.staticCall("profiles.ProfileManager", "applyProfile", prof);
+                    } else {
+                        for (Object[] f : flips) {
+                            Singleton s = (Singleton) f[0];
+                            Object inst = instance(s.cls());
+                            invoke(inst.getClass().getMethod("set" + f[2], boolean.class), inst, f[3]);
+                            save(inst);
+                        }
+                    }
+                    Mod.staticCall("profiles.ProfileManager", "deleteProfile", prof);
+                    if (marker != null) {
+                        if (activeBefore == null) {
+                            Files.deleteIfExists(marker);
+                        } else {
+                            Files.writeString(marker, activeBefore);
+                        }
+                    }
+                    Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+                } catch (Throwable t) {
+                    out.put("restoreError", UiCase.describe(t));
+                }
+            }
+            out.put("stale", stale);
+            return out;
+        });
+        c.note(r.toString());
+        c.check(!r.containsKey("error"), "threw: " + r.get("error"));
+        c.check("true".equals(r.get("save")) && "true".equals(r.get("apply")), "profile save/apply failed: " + r);
+        c.check((Integer) r.get("flipped") > 100, "only " + r.get("flipped") + " configs had a boolean flipped");
+        @SuppressWarnings("unchecked")
+        List<String> stale = (List<String>) r.get("stale");
+        for (String s : stale) {
+            c.problem("a profile Load left memory disagreeing with the file (not reloaded): " + s);
+        }
+    }
+
     // ---- 311 ------------------------------------------------------------------------------------------------
 
     static void setterLevel(UiCase c) {
+        setterLevel(c, false);
+    }
+
+    /** 1216: the same round trip for enum and String setters, which 311 never covered. */
+    static void setterLevelEnumString(UiCase c) {
+        setterLevel(c, true);
+    }
+
+    private static void setterLevel(UiCase c, boolean enumString) {
         List<Singleton> all = singletons(c);
         Map<String, String> verdicts = new TreeMap<>();
         int[] n = new int[5]; // properties checked, survived, lost, refused (clamp), configs denied
@@ -308,17 +436,17 @@ final class ConfigSweep {
                 verdicts.put(s.rel(), "DENIED (setter side effects; file level only)");
                 continue;
             }
-            verdicts.put(s.rel(), c.onClient(mc -> setterRoundTrip(c, s, n)));
+            verdicts.put(s.rel(), c.onClient(mc -> setterRoundTrip(c, s, n, enumString)));
         }
         StringBuilder table = new StringBuilder();
         verdicts.forEach((k, v) -> table.append("\n  ").append(k).append(": ").append(v));
         c.note("per config:" + table);
         c.note(n[0] + " properties checked: " + n[1] + " survived save+load, " + n[2] + " lost, " + n[3]
                 + " refused the new value (clamp/validation, skipped); " + n[4] + " configs deny-listed");
-        c.check(n[0] > 300, "only " + n[0] + " properties checked - the sweep did not reach the setters");
+        c.check(n[0] > (enumString ? 60 : 300), "only " + n[0] + " properties checked - the sweep did not reach the setters");
     }
 
-    private static String setterRoundTrip(UiCase c, Singleton s, int[] n) {
+    private static String setterRoundTrip(UiCase c, Singleton s, int[] n, boolean enumString) {
         Path p = configPath(s.cls());
         String original = null;
         List<String> lost = new ArrayList<>();
@@ -336,7 +464,9 @@ final class ConfigSweep {
                     continue;
                 }
                 Class<?> t = setter.getParameterTypes()[0];
-                if (t != boolean.class && t != int.class && t != float.class && t != double.class) {
+                boolean es = t.isEnum() || t == String.class;
+                if (enumString ? !es
+                        : t != boolean.class && t != int.class && t != float.class && t != double.class) {
                     continue;
                 }
                 String prop = setter.getName().substring(3);
@@ -346,7 +476,10 @@ final class ConfigSweep {
                 }
                 Object inst = instance(s.cls());
                 Object old = invoke(getter, inst);
-                Object want = changed(old, t, prop);
+                Object want = old == null ? null : changed(old, t, prop);
+                if (want == null) {
+                    continue;
+                }
                 try {
                     invoke(setter, inst, want);
                 } catch (Throwable refusedByThrow) {
@@ -415,6 +548,13 @@ final class ConfigSweep {
      * getInt - but nothing in the UI ever sets a fractional pad, so that was the test's value, not a reachable bug).
      */
     private static Object changed(Object old, Class<?> t, String prop) {
+        if (t.isEnum()) {
+            Object[] all = t.getEnumConstants();
+            return all.length < 2 ? null : all[(((Enum<?>) old).ordinal() + 1) % all.length];
+        }
+        if (t == String.class) {
+            return ((String) old).isEmpty() ? "k560" : old + "k";
+        }
         if (t == boolean.class) {
             return !(Boolean) old;
         }
