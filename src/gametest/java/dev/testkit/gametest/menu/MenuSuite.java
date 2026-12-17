@@ -273,6 +273,8 @@ public class MenuSuite implements FabricClientGameTest {
                     AhClaim1216MenuCases.register(s);
                     // ---- 1216 flipaudit-1216: AH Flipper prices per item (stacks) ----
                     FlipAudit1216Cases.register(s);
+                    // ---- 1216 items-fix-1216: Listing Helper exact item, scroll key, pack-disabler icons ----
+                    ItemsAudit1216Cases.register(s);
                     BzRuns1215Cases.register(s);
                     // ---- 1216 fliphub-1216: one Flipper card and menu, the coordinator, Hold Time Scoring ----
                     FlipHub1216Cases.register(s);
