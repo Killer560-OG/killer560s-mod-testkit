@@ -403,19 +403,23 @@ final class SimAcAudit1216Kit {
             Vec3 at = mc.player.position();
             double eh = (Double) ModUnderTest.staticCall(TP, "eyeHeight", new Class<?>[]{boolean.class}, new Object[]{true});
             double range = (Double) ModUnderTest.staticCall(EXEC, "hopRange", new Class<?>[]{}, new Object[]{});
+            int[] seen = new int[4];
             for (double[] off : new double[][]{{0.45, 0}, {-0.45, 0}, {0, 0.45}, {0, -0.45}}) {
                 Vec3 from = at.add(off[0], 0, off[1]);
                 Vec3 eyeFrom = from.add(0, eh, 0);
-                for (int pitch = 15; pitch <= 45; pitch += 10) {
+                for (int pitch = 5; pitch <= 75; pitch += 10) {
                     for (int yaw = 0; yaw < 360; yaw += 10) {
                         Object hit = ModUnderTest.staticCall(TP, "getEtherPos", new Class<?>[]{Vec3.class, float.class,
                                 float.class, double.class}, new Object[]{eyeFrom, (float) yaw, (float) pitch, 61.0});
                         BlockPos l = (BlockPos) ModUnderTest.call(hit, "pos", new Class<?>[]{}, new Object[]{});
+                        seen[0]++;
                         if (!(Boolean) ModUnderTest.call(hit, "succeeded", new Class<?>[]{}, new Object[]{}) || l == null) {
                             continue;
                         }
+                        seen[1]++;
                         double d = Vec3.atCenterOf(l).distanceTo(at);
-                        if (d < 8 || d > 30 || ModUnderTest.staticCall(TP, "getEtherwarpDirection", new Class<?>[]{Vec3.class,
+                        seen[2] += d >= 5 && d <= 40 ? 1 : 0;
+                        if (d < 5 || d > 40 || ModUnderTest.staticCall(TP, "getEtherwarpDirection", new Class<?>[]{Vec3.class,
                                 BlockPos.class, double.class}, new Object[]{at.add(0, eh, 0), l, range + 1.0}) == null) {
                             continue;
                         }
@@ -423,10 +427,10 @@ final class SimAcAudit1216Kit {
                     }
                 }
             }
-            return null;
+            return new Object[]{"rays " + seen[0] + ", landed " + seen[1] + ", 5-40 off " + seen[2] + ", at " + at};
         });
-        if (found == null) {
-            failures.add("setup: no landing 8-30 blocks off in sight from the Entrance");
+        if (found.length == 1) {
+            failures.add("setup: no landing 5-40 blocks off in sight from the Entrance (" + found[0] + ")");
             return;
         }
         Vec3 from = (Vec3) found[0];
