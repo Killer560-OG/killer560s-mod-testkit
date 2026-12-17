@@ -67,8 +67,6 @@ final class ThemeMatchCases {
                 "bazaar.BazaarTheme", 4, "auction.ah.AhTheme", 1, "mainmenu.MenuChrome", 7, "mainmenu.MenuWidgets", 5,
                 "inventorytheme.InventoryThemeConfig", 1, "profileviewer.screen.ProfileViewerScreen", 11,
                 "profileviewer.ProfileViewerConfig", 1); // the /pv Styles' palettes (NEU Classic is NEU's own gold)
-        // Inventory HUD: the brown slot border is drawn only when its own overlay theme is Amber (OverlayThemes.of null).
-        allow("own overlay theme", "inventoryhud.InventoryHudFeature", 1);
         // Stored as the amber constant, mapped onto the theme where it is drawn (ProfitPanels.themed,
         // ChestProfitFeature.themed).
         allow("mapped at draw", "gui.profit.ProfitPanels", 1, "gui.profit.BazaarFlipProfitScreen", 1,
@@ -81,7 +79,7 @@ final class ThemeMatchCases {
                 "dungeonextras.DungeonExtrasConfig", 1, "enchantcolors.EnchantColorsConfig", 2, "f7spots.F7SpotsConfig", 2,
                 "heldoutline.HeldOutlineConfig", 4, "itemprotect.ItemProtectConfig", 2, "lagdisplay.LagDisplayConfig", 1,
                 "livemap.LiveMapConfig", 4, "miningqol.MiningQolConfig", 2, "mobesp.MobEspConfig", 4, "p3nav.P3NavConfig", 4,
-                "pathfinding.PathfindingConfig", 5, "playerstats.PlayerStatsConfig", 1, "posmsg.PosmsgEntry", 1,
+                "pathfinding.PathfindingConfig", 5, "playerstats.PlayerStatsConfig", 1,
                 "powdermining.PowderMiningConfig", 1, "realtime.RealTimeConfig", 1, "routes.Route", 1, "routes.RouteStore", 1,
                 "scoreboard.CustomScoreboardConfig", 4, "scoreboard.ScoreboardEditorScreen", 2, "scorecalc.ScoreCalculatorConfig", 2,
                 "secretwaypoints.SecretWaypointsConfig", 1, "simonsays.SimonSaysConfig", 2, "slotbinds.SlotBindsConfig", 2,
