@@ -222,6 +222,28 @@ final class HxStreamSafeMore1215Cases {
         c.check(c.onClient(mc -> mc.player.getXRot()) > 89f, "the look left the floor before the shot");
     }
 
+    /** {probed shot against a control shot taken just before it, control against a second control just after}: the
+     *  scene behind the probe must hold still across the three (after 1214-esp-streamsafe-camera the first frames showed
+     *  the sky, then the floor), else the three are taken again. Leaves the probe on. */
+    private static long[] probed(Session c, int mode, String tag) {
+        long[] r = null;
+        for (int a = 0; a < 4 && (r == null || r[1] > 150); a++) {
+            probe = 0;
+            floor(c);
+            BufferedImage before = shot(c, tag + "-none" + a);
+            probe = mode;
+            floor(c);
+            BufferedImage with = shot(c, tag + "-" + a);
+            probe = 0;
+            floor(c);
+            r = new long[]{diff(before, with), diff(before, shot(c, tag + "-none-again" + a))};
+        }
+        probe = mode;
+        c.ctx().waitTicks(2);
+        c.check(r[1] <= 150, "the scene behind the probe never held still (" + r[1] + " pixels between two controls)");
+        return r;
+    }
+
     private static long shapes(Session c) {
         return c.onClient(mc -> ((long[]) Mod.staticCall(OV, "stats"))[11]);
     }
@@ -249,22 +271,15 @@ final class HxStreamSafeMore1215Cases {
             for (int i = 0; i < names.length; i++) {
                 String n = names[i];
                 mode(c, false, true, n, false);
-                probe = 0;
-                floor(c);
-                BufferedImage none = shot(c, "none" + i);
-                long still = diff(none, shot(c, "none-again" + i));
-                probe = i + 1;
-                floor(c);
-                BufferedImage off = shot(c, "off" + i);
-                long offPx = diff(none, off);
+                long[] off = probed(c, i + 1, "off" + i);
+                long offPx = off[0], still = off[1];
                 long offShapes = shapes(c);
                 c.check(probeError == null, "the probe threw: " + probeError);
                 c.check(offPx > 150 && offPx > 5 * still, "control: the " + n + " is not in the game frame with its switch off ("
                         + offPx + " changed pixels, " + still + " without it)");
                 c.check(offShapes == 0, "the " + n + " put " + offShapes + " shapes on the overlay with its switch off");
                 mode(c, false, true, n, true);
-                floor(c);
-                long onPx = diff(none, shot(c, "on" + i));
+                long onPx = probed(c, i + 1, "on" + i)[0];
                 long onShapes = shapes(c);
                 c.note(n + ": frame pixels changed " + offPx + " off, " + onPx + " on (" + still + " with no HUD); overlay shapes "
                         + offShapes + " off, " + onShapes + " on");
@@ -272,8 +287,7 @@ final class HxStreamSafeMore1215Cases {
                         + " changed pixels, " + offPx + " with it off)");
                 c.check(onShapes >= 3, "the " + n + " put " + onShapes + " shapes on the overlay with its switch on");
                 mode(c, true, false, n, false);
-                floor(c);
-                long allPx = diff(none, shot(c, "all" + i));
+                long allPx = probed(c, i + 1, "all" + i)[0];
                 c.check(allPx <= still + offPx / 20 && shapes(c) >= 3, "All Features: the " + n + " has " + allPx
                         + " frame pixels and " + shapes(c) + " overlay shapes");
                 mode(c, false, false, n, false);
