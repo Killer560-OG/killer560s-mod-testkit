@@ -205,6 +205,7 @@
 			"dev.testkit.gametest.GrimAutoRoutesTests",
 			"dev.testkit.gametest.Ap3RuntimeTests",
 			"dev.testkit.gametest.SimPlayableTests",
+			"dev.testkit.gametest.SimRoomFidelity1216Tests",
 			"dev.testkit.gametest.SimPlayTests",
 			"dev.testkit.gametest.SimSecretRotationTests",
 			"dev.testkit.gametest.SimMapScreenTests",
