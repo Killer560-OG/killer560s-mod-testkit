@@ -46,7 +46,8 @@ final class Ap3Stairs1026Cases {
         s.test("1026-ap3-stairs-spiral", c -> stairs(c, Shape.SPIRAL));
         s.test("1026-ap3-stairs-sprint", c -> stairs(c, Shape.SPRINT));
         s.test("1026-ap3-stairs-halfstep-off", c -> stairs(c, Shape.HALFSTEP_OFF));
-        s.test("1026-ap3-lava-beside", Ap3Stairs1026Cases::lavaBeside);
+        s.test("1026-ap3-lava-beside", c -> lavaBeside(c, false));
+        s.test("1216-ap3-align-sprint-echo", c -> lavaBeside(c, true));
         s.test("1026-ap3-lava-inside", Ap3Stairs1026Cases::lavaInside);
         s.test("1026-ap3-leapgate-click", Ap3Stairs1026Cases::leapGateClick);
     }
@@ -353,8 +354,52 @@ final class Ap3Stairs1026Cases {
 
     // ------------------------------------------------------------------------------------------------- lava
 
-    private static void lavaBeside(Session c) {
+    /**
+     * 1216-ap3-align-sprint-echo (echo true): the lava-beside align, with the server's stale copies of his sprint state
+     * (flags byte and movement speed attribute, both sent back whenever the server's sprint changes) landing at the start
+     * of a sprinting tick-exact align tick, between the plan and the move. Lanes hit this under load: the move went at
+     * walk speed, 0.26 past the point toward the lava. The align must still stop on its point with its plan.
+     */
+    private static volatile boolean echoArmed;
+    private static volatile int echoes;
+    private static volatile String echoState = "";
+    private static boolean echoHooked;
+
+    private static void echoTick(net.minecraft.client.Minecraft mc) {
+        var p = mc.player;
+        if (!echoArmed || p == null || !p.isSprinting() || !activeType().contains("ALIGN")
+                || !"tick-exact align".equals(dev.testkit.gametest.mod.Mod.field("ap3.Ap3Executor", "alignPhase"))
+                || !Boolean.FALSE.equals(dev.testkit.gametest.mod.Mod.field("ap3.Ap3Executor", "playedSk"))
+                || ((Number) dev.testkit.gametest.mod.Mod.field("ap3.Ap3Executor", "playedFw")).intValue() <= 0) {
+            return; // only a tick whose plan keeps a running sprint (W, no sprint key) moves differently without it
+        }
+        echoArmed = false;
+        echoState = "at the echo: tickExpectValid " + dev.testkit.gametest.mod.Mod.field("ap3.Ap3Executor", "tickExpectValid")
+                + ", tickOff " + dev.testkit.gametest.mod.Mod.field("ap3.Ap3Executor", "tickOff") + ", same node "
+                + (dev.testkit.gametest.mod.Mod.field("ap3.Ap3Executor", "tickNode")
+                        == dev.testkit.gametest.mod.Mod.field("ap3.Ap3Executor", "activeNode"));
+        try {
+            java.lang.reflect.Method m = net.minecraft.world.entity.Entity.class.getDeclaredMethod("setSharedFlag", int.class, boolean.class);
+            m.setAccessible(true);
+            m.invoke(p, 3, false);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+        var a = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        if (a != null) {
+            a.removeModifier(net.minecraft.resources.Identifier.withDefaultNamespace("sprinting"));
+        }
+        echoes++;
+    }
+
+    private static void lavaBeside(Session c, boolean echo) {
         ClientGameTestContext ctx = c.ctx();
+        if (echo && !echoHooked) {
+            echoHooked = true;
+            ClientTickEvents.START_CLIENT_TICK.register(Ap3Stairs1026Cases::echoTick);
+        }
+        echoes = 0;
+        echoArmed = echo;
         double z = Ap3RuntimeTests.lane();
         int zc = (int) Math.floor(z);
         int px0 = LANE_X0 + 13;
@@ -375,14 +420,41 @@ final class Ap3Stairs1026Cases {
             if (!w.alignSeen()) {
                 throw new AssertionError("the Fast Align never ran - nothing was tested");
             }
+            if (echo) {
+                List<String> lost = logSince(mark, "handed to the regular Fast Align");
+                c.note("sprint echoes injected " + echoes + " (" + echoState + "), put back " + logSince(mark, "put back to")
+                        + ", hand-off lines " + lost);
+                if (echoes != 1) {
+                    throw new AssertionError("no sprinting tick-exact align tick to land the echo on - nothing was tested");
+                }
+                if (!lost.isEmpty()) {
+                    throw new AssertionError("the echo threw the tick-exact align off its plan: " + lost.get(0));
+                }
+            }
             if (w.lavaTouched() || w.burned()) {
                 throw new AssertionError("the align took him into the lava (in lava " + w.lavaTouched() + ", on fire " + w.burned() + ")");
             }
             if (Math.abs(w.end()[0] - tx) > 0.05 || Math.abs(w.end()[2] - z) > 0.05) {
+                String around = onClient(ctx, mc -> {
+                    StringBuilder b = new StringBuilder();
+                    for (int bx = px0 - 2; bx <= px0; bx++) {
+                        for (int by = FLOOR; by <= FLOOR + 2; by++) {
+                            for (int bz = zc - 1; bz <= zc + 1; bz++) {
+                                String n = mc.level.getBlockState(new net.minecraft.core.BlockPos(bx, by, bz)).toString();
+                                if (!n.contains("air") && !n.contains("smooth_stone")) {
+                                    b.append(String.format(Locale.ROOT, " %d,%d,%d=%s", bx, by, bz, n));
+                                }
+                            }
+                        }
+                    }
+                    return b.length() == 0 ? " none" : b.toString();
+                });
+                c.note("blocks beside the pool other than air or floor:" + around + " | stop lines " + logSince(mark, "Align #"));
                 throw new AssertionError(String.format(Locale.ROOT, "he ended %.3f / %.3f from the point", w.end()[0] - tx,
                         w.end()[2] - z));
             }
         } finally {
+            echoArmed = false;
             onClient(ctx, mc -> {
                 Ap3RuntimeTests.staticCallStop();
                 return null;

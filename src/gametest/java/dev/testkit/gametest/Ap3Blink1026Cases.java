@@ -135,14 +135,24 @@ final class Ap3Blink1026Cases {
                 }
             }
             ctx.waitTicks(80);
+            // compared only once he stands still: a moving player reads a tick or two of lag on a loaded server (0.28 a tick)
+            int still = 0;
+            for (int t = 0; t < 200 && still < 10; t++) {
+                double[] a = onClient(ctx, mc -> new double[]{mc.player.getX(), mc.player.getZ()});
+                ctx.waitTick();
+                double[] b = onClient(ctx, mc -> new double[]{mc.player.getX(), mc.player.getZ()});
+                still = Math.hypot(b[0] - a[0], b[1] - a[1]) < 1.0e-4 ? still + 1 : 0;
+            }
+            c.check(still >= 10, "he never stood still after the route");
             int ticks = onClient(ctx, mc -> ((Number) Mod.staticCall(CHARGE, "lastReleaseTicks")).intValue());
             double shotBlocks = onClient(ctx, mc -> ((Number) Mod.staticCall(CHARGE, "lastReleaseBlocks")).doubleValue());
             double[] client = onClient(ctx, mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
             double[] srv = BlinkTests.serverPos(c.server(), ctx, BlinkTests.playerName(ctx));
             double gap = Math.hypot(srv[0] - client[0], srv[2] - client[2]);
             List<String> waited = logSince(mark, "the bank is covered after");
-            c.note(String.format(Locale.ROOT, "route after the leap: fired %s, %d tick(s), %.2f blocks; client/server gap %.2f; %s",
-                    fired != null, ticks, shotBlocks, gap, waited.isEmpty() ? "no wait line" : waited.get(0)));
+            c.note(String.format(Locale.ROOT, "route after the leap: fired %s, %d tick(s), %.2f blocks; client (%.2f, %.2f) server"
+                    + " (%.2f, %.2f) gap %.2f; %s", fired != null, ticks, shotBlocks, client[0], client[2], srv[0], srv[2], gap,
+                    waited.isEmpty() ? "no wait line" : waited.get(0)));
             for (String l : logSince(mark, "[Blink]")) {
                 c.note("  " + l);
             }
