@@ -34,6 +34,8 @@ final class InventoryCases {
         MenuSuite.test(s, "1213-menu-autosell-builder-shop", InventoryCases::autosellBuilderShop);
         MenuSuite.test(s, "1125-menu-autosell-bazaar-never", InventoryCases::autosellBazaarNever);
         MenuSuite.test(s, "240-menu-autosell-ghost-resell", InventoryCases::autosellGhost);
+        // audit-auto-autosell-buyback (12-16): a stack he buys back into the slot Auto Sell sold from is not sold again
+        MenuSuite.test(s, "1216-menu-autosell-buyback", InventoryCases::autosellBuyback);
         MenuSuite.test(s, "240-menu-autosell-keep-max-smcp", InventoryCases::autosellKeepMaxSmcp);
         MenuSuite.test(s, "1105-autosell-potion", InventoryCases::autosellPotion);
         MenuSuite.test(s, "241-menu-itemprotect-bin-auction", InventoryCases::itemProtect);
@@ -410,6 +412,53 @@ final class InventoryCases {
             c.check(sold.get("count").getAsInt() == 16, "the ghost-sold stack was not sold again: " + sold);
             c.check(clicks == 2, "want 2 clicks (the ghost and the resell), got " + clicks);
             c.check(gone, "the Enchanted Diamond stack is still in slot 0");
+        } finally {
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "removeSellIdentity", "ENCHANTED_DIAMOND"));
+            MenuKit.reset(c);
+            clearInv(c);
+        }
+    }
+
+    /**
+     * 1216 (audit-auto-autosell-buyback): Auto Sell sells the Enchanted Diamond stack in slot 1; two seconds later he buys
+     * it back and the shop puts it in the same slot (the first empty one). It must stay there: one sale, one click. Origin
+     * read it as a ghost sell and sold it again.
+     */
+    static void autosellBuyback(Session c) throws Exception {
+        MenuKit.reset(c);
+        clearInv(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Auto Sell does not exist - nothing to check");
+            return;
+        }
+        Object cfgObj = c.onClient(mc -> Mod.cfg("autosell.AutoSellConfig"));
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set("autosell.AutoSellConfig", "Enabled", true);
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "addSellIdentity", "ENCHANTED_DIAMOND"));
+            c.ctx().runOnClient(mc -> Mod.call(cfgObj, "setScreenTitlePattern", "(?i).*sell.*"));
+            c.hx().call("give", "slot", 0, "stack", MenuKit.item("items.enchanted-diamond"), "count", 16);
+            JsonObject shop = MenuKit.menu("menus.sell");
+            shop.addProperty("fill", false);
+            MenuKit.show(c, shop);
+            MenuKit.awaitScreen(c, "Sell", 100);
+            MenuKit.awaitEvent(c, "sell.sold", 300);
+            c.waitUntil("Auto Sell to finish", mc -> !(Boolean) Mod.staticCall("autosell.AutoSellFeature", "isRunning"), 200);
+            c.waitUntil("slot 1 empty after the sale", mc -> mc.player.getInventory().getItem(0).isEmpty(), 100);
+            c.ctx().waitTicks(40);
+            int clicksBefore = c.events("container.click").size();
+            // His buyback: the shop hands the stack back into the first empty slot, the one it was sold from.
+            c.hx().call("give", "slot", 0, "stack", MenuKit.item("items.enchanted-diamond"), "count", 16);
+            c.waitUntil("the bought-back stack in slot 1", mc -> mc.player.getInventory().getItem(0).getCount() == 16, 100);
+            c.ctx().waitTicks(60);
+            int clicks = c.events("container.click").size() - clicksBefore;
+            int sold = c.events("sell.sold").size();
+            boolean back = c.onClient(mc -> mc.player.getInventory().getItem(0).getCount() == 16);
+            String screen = c.onClient(mc -> McCompat.screen(mc) == null ? "none" : McCompat.screen(mc).getTitle().getString());
+            c.note("bought back: clicks after it " + clicks + ", sales " + sold + ", stack still in slot 1 " + back + ", screen " + screen);
+            c.check(screen.contains("Sell"), "premise: the Sell menu closed before the buyback (" + screen + ")");
+            c.check(clicks == 0, "Auto Sell clicked the bought-back stack: " + clicks + " click(s)");
+            c.check(sold == 1, "want one sale, got " + sold);
+            c.check(back, "the bought-back stack left slot 1");
         } finally {
             c.ctx().runOnClient(mc -> Mod.call(cfgObj, "removeSellIdentity", "ENCHANTED_DIAMOND"));
             MenuKit.reset(c);
