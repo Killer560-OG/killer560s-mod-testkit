@@ -53,6 +53,7 @@ final class QuickDrop1130Cases {
         MenuSuite.test(s, "1208-menu-quickdrop-restore", QuickDrop1130Cases::restored);
         MenuSuite.test(s, "1210-menu-quickdrop-chat", QuickDrop1130Cases::playerChat);
         MenuSuite.test(s, "1214-menu-quickdrop-doubletap", QuickDrop1130Cases::doubleTap);
+        MenuSuite.test(s, "1216-menu-quickdrop-kinds", QuickDrop1130Cases::kinds);
     }
 
     private static void fill(Session c, int listed) {
@@ -478,6 +479,84 @@ final class QuickDrop1130Cases {
         } finally {
             SameTickMenu1105Cases.stop(c, st);
             c.ctx().runOnClient(mc -> Mod.call(cfgObj, "removeSellIdentity", WISE5));
+            MenuKit.reset(c);
+            InventoryCases.clearInv(c);
+        }
+    }
+
+    private static String rune(String key, String name) {
+        return "minecraft:player_head[custom_data={id:\"RUNE\",runes:{" + key + ":1}},custom_name={text:\"" + name + "\"}]";
+    }
+
+    private static String pet(String type, String tier, String name) {
+        return "minecraft:player_head[custom_data={id:\"PET\",petInfo:'{\"type\":\"" + type + "\",\"tier\":\"" + tier
+                + "\"}'},custom_name={text:\"" + name + "\"}]";
+    }
+
+    /**
+     * 1216-menu-quickdrop-kinds (sellkinds-1216): every rune shares the id RUNE and every pet PET, so one junk rune on the list
+     * sold every rune for 1 coin (his 26.3 Untested Cheat list holds RUNE). Listed BLOOD_RUNE_I and PET_ROCK_COMMON: the Blood
+     * Rune and the Rock pet are thrown, the Rainbow Rune, the Golden Dragon and the emerald stay. A saved bare RUNE entry loads
+     * as the level I dungeon runes only.
+     */
+    static void kinds(Session c) throws Exception {
+        MenuKit.reset(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Quick Drop does not exist");
+            return;
+        }
+        Object cfgObj = c.onClient(mc -> Mod.cfg(CFG));
+        java.nio.file.Path path = (java.nio.file.Path) c.onClient(mc -> Mod.staticCall("util.ModPaths", "config", "killer560smod-autosell.json"));
+        String saved = java.nio.file.Files.exists(path) ? java.nio.file.Files.readString(path) : null;
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            InventoryCases.clearInv(c);
+            c.hx().give(0, rune("BLOOD_2", "◆ Blood Rune I"));
+            c.hx().give(1, rune("RAINBOW", "◆ Rainbow Rune I"));
+            c.hx().give(2, pet("ROCK", "COMMON", "[Lvl 1] Rock"));
+            c.hx().give(3, pet("GOLDEN_DRAGON", "LEGENDARY", "[Lvl 200] Golden Dragon"));
+            c.hx().give(4, "minecraft:emerald");
+            c.waitUntil("the items arrived", mc -> mc.player.getInventory().getItem(4).is(net.minecraft.world.item.Items.EMERALD), 60);
+            String[] ids = c.onClient(mc -> {
+                String[] out = new String[4];
+                for (int i = 0; i < 4; i++) {
+                    out[i] = (String) Mod.staticCall("autosell.AutoSellFeature", "identityOf", mc.player.getInventory().getItem(i));
+                }
+                return out;
+            });
+            c.note("identities: " + String.join(", ", ids));
+            c.check(!ids[0].equals(ids[1]) && !ids[2].equals(ids[3]), "two runes or two pets share one identity: " + String.join(", ", ids));
+            cfg.set(CFG, "QuickDropEnabled", true).set(CFG, "QuickDropDelayTenths", 0);
+            c.ctx().runOnClient(mc -> {
+                Mod.call(cfgObj, "addSellIdentity", "BLOOD_RUNE_I");
+                Mod.call(cfgObj, "addSellIdentity", "PET_ROCK_COMMON");
+            });
+            openInventory(c);
+            c.waitUntil("the listed rune and pet thrown", mc -> throwsSince(c).size() >= 2, 100);
+            c.ctx().waitTicks(30);
+            c.check(throwsSince(c).size() == 2, "expected exactly 2 throws, got " + throwsSince(c).size());
+            c.check(count(c, 0, 1) == 0 && count(c, 2, 3) == 0, "the Blood Rune or the Rock pet is still in the inventory");
+            c.check(count(c, 1, 2) == 1 && count(c, 3, 5) == 2, "the Rainbow Rune, the Golden Dragon or the emerald was thrown");
+            MenuKit.reset(c);
+
+            java.nio.file.Files.createDirectories(path.getParent());
+            java.nio.file.Files.writeString(path, "{\"enabled\":true,\"sellIdentities\":[\"RUNE\",\"EMERALD\"]}");
+            c.ctx().runOnClient(mc -> Mod.staticCall("autosell.AutoSellConfig", "load"));
+            Object loaded = c.onClient(mc -> Mod.cfg(CFG));
+            java.util.Set<?> sell = c.onClient(mc -> new java.util.HashSet<>((java.util.Set<?>) Mod.call(loaded, "getSellIdentities")));
+            c.check(!sell.contains("RUNE") && sell.contains("BLOOD_RUNE_I") && sell.contains("EMERALD") && !sell.contains("RAINBOW_RUNE_I"),
+                    "a saved bare RUNE entry did not become the dungeon runes: " + sell);
+        } finally {
+            if (saved == null) {
+                java.nio.file.Files.deleteIfExists(path);
+            } else {
+                java.nio.file.Files.writeString(path, saved);
+            }
+            c.ctx().runOnClient(mc -> Mod.staticCall("autosell.AutoSellConfig", "load"));
+            c.ctx().runOnClient(mc -> {
+                Object o = Mod.cfg(CFG);
+                Mod.call(o, "removeSellIdentity", "BLOOD_RUNE_I");
+                Mod.call(o, "removeSellIdentity", "PET_ROCK_COMMON");
+            });
             MenuKit.reset(c);
             InventoryCases.clearInv(c);
         }
