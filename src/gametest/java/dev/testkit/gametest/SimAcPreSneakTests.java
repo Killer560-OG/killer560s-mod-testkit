@@ -38,8 +38,10 @@ import java.util.List;
  * <b>1125-sim-ac-nearprime</b> (mod acoptimal-next4-1125), the same floor: the sneak is down before the kill also when a mob
  * left stands within a cast across. Origin primed it only when every mob left was beyond one (or the plan's next step was a
  * warp), so 59 of the 67 one-tick-late warps on the 6 floors waited for a sneak pressed on the kill's tick. Asserts the floor
- * cleared, at least {@link #MIN_KILL_TRIPS} trips after a kill, the sneak primed after casts, and at most {@link #MAX_ONE_LATE}
- * trips after a kill one tick late. It also prints, for reading only, the trips that found the sneak not yet heard at the
+ * cleared, at least {@link #MIN_KILL_TRIPS} trips after a kill, the sneak primed after casts, and at most {@link #MAX_LATE_TICKS}
+ * ticks between the kills and their trips' first warps over the floor (acnight-sneakgap-1216: 59 on 96b89c911a, where a
+ * room left at its last death started the next trip a tick later and a flying hop did not hold the sneak; 15-20 with
+ * both), with rooms left at their last death deciding again that tick and hops holding the sneak. It also prints, for reading only, the trips that found the sneak not yet heard at the
  * kill (the input of the tick before) and the casts after a kill by gap.
  * <p>
  * <b>1126-sim-ac-settletrip</b> (mod acoptimal-1126), the same floor: a trip after a kill no longer waits for him to stand
@@ -113,8 +115,8 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
     private static boolean planCastSeen;
     /** Trips after a kill the floor must run, at least. */
     private static final int MIN_KILL_TRIPS = 25;
-    /** Trips after a kill allowed to leave one tick late (origin 3-7 on this floor over four runs, the fix 0-2). */
-    private static final int MAX_ONE_LATE = 2;
+    /** Ticks from the kills to their trips' first warps allowed over the floor (96b89c911a: 59; the fix 15-20). */
+    private static final int MAX_LATE_TICKS = 30;
     private static boolean prevShift;
     private static boolean killUnsneaked;
     private static int killTrips;
@@ -207,6 +209,8 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
         int preturnHopBefore = counter(ctx, "preHopTurns");
         int settleHopBefore = counter(ctx, "settledHopCounts");
         int lastWaitBefore = counter(ctx, "lastWarpWaitTrips");
+        int sameLeaveBefore = counter(ctx, "sameTickLeaves");
+        int hopPrimeBefore = counter(ctx, "primedHopTicks");
         ctx.runOnClient(mc -> {
             java.util.Arrays.fill(GAPS, 0);
             java.util.Arrays.fill(CAST_GAPS, 0);
@@ -248,6 +252,8 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
         int preturnHopAfter = counter(ctx, "preHopTurns");
         int settleHopAfter = counter(ctx, "settledHopCounts");
         int lastWaitAfter = counter(ctx, "lastWarpWaitTrips");
+        int sameLeaveAfter = counter(ctx, "sameTickLeaves");
+        int hopPrimeAfter = counter(ctx, "primedHopTicks");
         // Rooms the map still had not cleared after a last-death leave ("goes back in"): a leave that missed a mob.
         int backIn = ctx.computeOnClient(mc -> backInLines);
         int afterDeath = rooms.stream().filter(r -> r.lastDeath() >= 0).mapToInt(r -> r.ticks() - r.lastDeath()).sum();
@@ -261,7 +267,9 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
         });
         int total = rooms.stream().mapToInt(SimAutoClearSpeedTests.RoomTime::ticks).sum();
         println("RESULT way-out checks asked ahead of their trip " + aheadBefore + " -> " + aheadAfter
-                + "; trips gone before their way-out check (only warps into the goal room wait) " + lastWaitBefore + " -> " + lastWaitAfter);
+                + "; trips gone before their way-out check (only warps into the goal room wait) " + lastWaitBefore + " -> " + lastWaitAfter
+                + "; rooms left at a death going on that tick " + sameLeaveBefore + " -> " + sameLeaveAfter
+                + "; hop ticks holding the sneak " + hopPrimeBefore + " -> " + hopPrimeAfter);
         println("RESULT room ticks " + total + " over " + rooms.size() + " rooms; kill-to-first-warp gaps 0:" + gaps[0]
                 + " 1:" + gaps[1] + " 2:" + gaps[2] + " 3:" + gaps[3] + " 4:" + gaps[4] + " 5+:" + gaps[5]
                 + "; primed sneak ticks " + primedBefore + " -> " + primedAfter + "; searched trips taken in the tick "
@@ -324,9 +332,17 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
                 problems.add("no trip went before its way-out check with only its warps into the goal room waiting (" + lastWaitBefore
                         + " -> " + lastWaitAfter + ")");
             }
-            if (gaps[1] > MAX_ONE_LATE) {
-                problems.add(gaps[1] + " trip(s) after a kill left one tick late, want at most " + MAX_ONE_LATE
-                        + " (gaps 0:" + gaps[0] + " 2:" + gaps[2] + "; unsneaked at the kill " + unsneakedTrips + " of " + killTrips + ")");
+            int late = gaps[1] + 2 * gaps[2] + 3 * gaps[3] + 4 * gaps[4] + 5 * gaps[5];
+            if (late > MAX_LATE_TICKS) {
+                problems.add(late + " tick(s) from kills to their trips' first warps, want at most " + MAX_LATE_TICKS
+                        + " (gaps 0:" + gaps[0] + " 1:" + gaps[1] + " 2:" + gaps[2] + " 3+:" + (gaps[3] + gaps[4] + gaps[5])
+                        + "; unsneaked at the kill " + unsneakedTrips + " of " + killTrips + ")");
+            }
+            if (sameLeaveBefore < 0 || sameLeaveAfter <= sameLeaveBefore) {
+                problems.add("no room left at its last death went on in that tick (" + sameLeaveBefore + " -> " + sameLeaveAfter + ")");
+            }
+            if (hopPrimeBefore < 0 || hopPrimeAfter <= hopPrimeBefore) {
+                problems.add("no flying hop held the sneak for the trip after it (" + hopPrimeBefore + " -> " + hopPrimeAfter + ")");
             }
         } else if (warmYield) {
             if (queuedLines < MIN_QUEUED_LINES) {
@@ -419,7 +435,7 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
                 if (newHop > killTick) {
                     // Each late trip's ticks, for the log: what Auto Clear did and why the path's hop waited.
                     println("GAP " + (newHop - killTick) + " kill tick " + killTick + " warp tick " + newHop + ": "
-                            + String.join(" / ", gapTicks));
+                            + String.join(" / ", gapTicks) + " || before: " + String.join(" / ", beforeKill));
                 }
                 killTrip();
                 killTick = -1;
@@ -432,6 +448,8 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
             gapTicks.add(tickNote(tick));
         }
         if (lastKills >= 0 && kills > lastKills) {
+            beforeKill.clear();
+            beforeKill.addAll(lastTwo);
             gapTicks.clear();
             gapTicks.add(tickNote(tick));
             killTick = tick;
@@ -446,6 +464,10 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
             }
         }
         prevShift = mc.player.getLastSentInput().shift();
+        if (lastTwo.size() == 2) {
+            lastTwo.removeFirst();
+        }
+        lastTwo.addLast(tickNote(tick));
         lastKills = kills;
         lastUses = uses;
         lastHops = hopCount;
@@ -495,6 +517,9 @@ public class SimAcPreSneakTests implements FabricClientGameTest {
     private static Field heldWhyF;
     /** The open gap's ticks (bounded), printed when it closes late. */
     private static final List<String> gapTicks = new ArrayList<>();
+    /** The two ticks before the kill (what the server heard when the kill's tick began). */
+    private static final java.util.ArrayDeque<String> lastTwo = new java.util.ArrayDeque<>();
+    private static final List<String> beforeKill = new ArrayList<>();
 
     private static Field optField(String cls, String name) {
         try {
