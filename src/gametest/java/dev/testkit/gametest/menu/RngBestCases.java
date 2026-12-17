@@ -2,6 +2,7 @@ package dev.testkit.gametest.menu;
 
 import com.google.gson.JsonObject;
 import dev.testkit.compat.McCompat;
+import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -41,6 +42,7 @@ final class RngBestCases {
         MenuSuite.test(s, "1130-menu-rng-best-allpages", RngBestCases::allPages);
         MenuSuite.test(s, "1213-menu-rng-best-pointer", RngBestCases::pointer);
         MenuSuite.test(s, "1213-menu-rng-overview-nohighlight", RngBestCases::overview);
+        MenuSuite.test(s, "1216-menu-rng-overview-nowarn", RngBestCases::noWarn);
     }
 
     private static JsonObject menu(String title) {
@@ -404,6 +406,41 @@ final class RngBestCases {
         } finally {
             clock(c, -1L);
             prices(c, 0L, false);
+            MenuKit.reset(c);
+        }
+    }
+
+    /**
+     * audit-parse-1216: the RNG Meter page (meters, Close, Pity Tracker) and a meter with no rewards are normal pages. His
+     * logs held 190 "none matched a known score format" WARNs from them, one per rescan; buttons are no samples, and a
+     * page warns at most once.
+     */
+    private static void noWarn(Session c) throws Exception {
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "Enabled", true);
+            c.hx().sidebar("\u00a7e\u00a7lSKYBLOCK", "\u00a7710/31/26 \u00a78m12AB", "", " \u00a77\u23e3 \u00a7bHub", "", "\u00a7ewww.hypixel.net");
+            long mark = LogTap.mark();
+            Map<Integer, JsonObject> top = new LinkedHashMap<>();
+            top.put(13, icon("minecraft:player_head", "Catacombs RNG Meters"));
+            top.put(31, icon("minecraft:barrier", "Close"));
+            top.put(32, icon("minecraft:emerald", "Pity Tracker"));
+            Map<Integer, JsonObject> empty = new LinkedHashMap<>();
+            empty.put(4, icon("minecraft:player_head", "Wolf Slayer RNG Meter"));
+            empty.put(48, icon("minecraft:arrow", "Go Back"));
+            empty.put(49, icon("minecraft:barrier", "Close"));
+            for (int i = 0; i < 3; i++) {
+                shown(c, FlipCroesusCases.menu("RNG Meter", 4, top, Map.of()), "RNG Meter", "nowarn-top-" + i);
+                shown(c, page("Wolf Slayer RNG Meter", empty), "Wolf Slayer RNG Meter", "nowarn-wolf-" + i);
+            }
+            List<String> warns = new ArrayList<>();
+            for (String l : LogTap.since(mark)) {
+                if (l.contains("none matched a known score format")) {
+                    warns.add(l);
+                }
+            }
+            c.check(warns.isEmpty(), warns.size() + " score-format WARNs over 3 visits of each page: " + warns);
+            c.note("6 page visits, score-format WARNs: " + warns.size());
+        } finally {
             MenuKit.reset(c);
         }
     }
