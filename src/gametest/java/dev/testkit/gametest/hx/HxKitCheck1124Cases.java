@@ -31,6 +31,7 @@ final class HxKitCheck1124Cases {
         s.test("1208-kitcheck-class-warn", HxKitCheck1124Cases::classWarn);
         s.test("1210-kitcheck-dupclass-only", HxKitCheck1124Cases::dupOnly);
         s.test("1213-kitshort-wrap", HxKitCheck1124Cases::wrap);
+        s.test("1216-kitcheck-arrows-unknown", HxKitCheck1124Cases::arrows);
     }
 
     private static int checks(Session c) {
@@ -183,6 +184,41 @@ final class HxKitCheck1124Cases {
             // Outside a dungeon nothing runs.
             HxKit.hub(c);
             countdown(c, 5, false, "the hub countdown");
+        }
+    }
+
+    /**
+     * timerbugs-1216: Hypixel shows the quiver stack (slot 9) only while a bow is held, so at the countdown the count was
+     * unknown and reported as "Arrows 0/300" every run (12-13..12-15, with a full quiver). Unknown is never reported, a
+     * quiver seen once keeps its count after the bow is put away, and a low count is still reported.
+     */
+    private static void arrows(Session c) {
+        String quiver = "minecraft:feather[minecraft:custom_name='Flint Arrow',minecraft:lore=['Arrows Remaining: %s']]";
+        try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "Leaps", 0).with(CFG, "Boom", 0)
+                .with(CFG, "Decoys", 0).with(CFG, "Arrows", 300).with(CFG, "GodPotion", false).with(CFG, "Cookie", false)) {
+            HxKit.dungeon(c);
+            c.onClient(mc -> Mod.staticCall("quiver.QuiverDisplayFeature", "resetForTest"));
+            c.hx().give(8, "minecraft:nether_star[minecraft:custom_name='SkyBlock Menu (Click)']");
+            kit(c, 0, 0, NO_GOD);
+            countdown(c, 5, true, "the check with no quiver seen");
+            c.check(report(c) == null, "no quiver stack seen, yet reported '" + report(c) + "'");
+            c.hx().give(8, quiver.formatted("12"));
+            c.ctx().waitTicks(5);
+            countdown(c, 5, true, "the check with the bow out (12 arrows)");
+            String low = report(c);
+            c.check(low != null && low.contains("Arrows 12/300"), "a quiver showing 12 reported '" + low + "'");
+            c.hx().give(8, "minecraft:nether_star[minecraft:custom_name='SkyBlock Menu (Click)']");
+            c.ctx().waitTicks(5);
+            countdown(c, 5, true, "the check after the bow was put away");
+            String away = report(c);
+            c.check(away != null && away.contains("Arrows 12/300"), "the count last seen was lost: '" + away + "'");
+            c.hx().give(8, quiver.formatted("2,880"));
+            c.ctx().waitTicks(5);
+            countdown(c, 5, true, "the check with a full quiver");
+            c.check(report(c) == null, "a quiver of 2,880 reported '" + report(c) + "'");
+        } finally {
+            c.hx().give(8, "minecraft:air");
+            c.onClient(mc -> Mod.staticCall("quiver.QuiverDisplayFeature", "resetForTest"));
         }
     }
 
