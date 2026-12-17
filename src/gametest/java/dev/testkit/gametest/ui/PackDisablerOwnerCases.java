@@ -231,8 +231,14 @@ final class PackDisablerOwnerCases {
         }
     }
 
-    /** A six-row chest plus the player's inventory holding every approved look, as the player sees it. */
+    /** Six-row chests plus the player's inventory holding every approved look, 90 per screenshot, as the player sees them. */
     static void screenshot(UiCase c, List<Expect> all, String suffix) {
+        for (int from = 0, page = 1; from < all.size(); from += 90, page++) {
+            screenshotPage(c, all.subList(from, Math.min(all.size(), from + 90)), page == 1 ? suffix : suffix + "-" + page);
+        }
+    }
+
+    private static void screenshotPage(UiCase c, List<Expect> all, String suffix) {
         c.ctx().getInput().resizeWindow(1600, 900);
         c.ticks(3);
         Screen s = c.onClient(mc -> {
@@ -252,7 +258,6 @@ final class PackDisablerOwnerCases {
             return screen;
         });
         c.ticks(20); // bundled skins load on first draw
-        c.check(all.size() <= 90, all.size() + " looks do not fit one chest and inventory");
         HudEditorCases.screenshot(c, suffix);
         c.onClient(mc -> {
             McCompat.setScreen(mc, null);
