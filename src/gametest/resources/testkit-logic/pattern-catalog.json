@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-16T22:28:41",
+ "generatedAt": "2026-12-16T23:07:54",
  "modSource": "batch",
- "modGitSha": "5b3dd5377f63b39908671fb51e7626c009aad9ce",
+ "modGitSha": "f5b3bb9b0a5477164e5a0b1baba99067033d6b60",
  "modSourceDirty": false,
- "count": 1092,
+ "count": 1093,
  "byKind": {
   "dynamic": 13,
   "element": 63,
-  "field": 969,
+  "field": 970,
   "local": 47
  },
  "unresolved": 179,
@@ -180,6 +180,18 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^You purchased (.{1,80}) for ([\\\\d,]{1,15}) coins!$\""
+  },
+  {
+   "id": "ahflip.AhFlipMacro#NON_ALNUM",
+   "cls": "ahflip.AhFlipMacro",
+   "field": "NON_ALNUM",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/ahflip/AhFlipMacro.java",
+   "line": 55,
+   "regex": "[^a-z0-9]",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"[^a-z0-9]\""
   },
   {
    "id": "ahflip.AhItemKey#PET_LEVEL",
