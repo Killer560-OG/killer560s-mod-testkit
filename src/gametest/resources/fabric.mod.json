@@ -176,6 +176,7 @@
 			"dev.testkit.gametest.SimApDomeGate1129Tests",
 			"dev.testkit.gametest.SimAcWandered1126Tests",
 			"dev.testkit.gametest.SimAcGiveUp1127Tests",
+			"dev.testkit.gametest.SimAcNoAotv1216Tests",
 			"dev.testkit.gametest.SimAcTagLag1123Tests",
 			"dev.testkit.gametest.SimPathLandTests",
 			"dev.testkit.gametest.SimIcePathShoveTests",
