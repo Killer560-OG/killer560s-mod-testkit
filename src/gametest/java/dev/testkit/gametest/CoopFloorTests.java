@@ -652,6 +652,9 @@ public class CoopFloorTests implements FabricClientGameTest {
         rebuild(ctx, met[0]);
         expect(f, facts, "run started after the rebuild", until(ctx, mc -> (Boolean) call("SimRun", "hasStarted"), 400), true);
         loopOn(ctx);
+        // The puzzle dispatcher reads who stands where only while something asks it (here the Auto Puzzles master).
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig"),
+                "setAutoPuzzlesMasterEnabled", true));
         ctx.waitTicks(20);
         CoopSync.put("host-loop", loopWire(ctx));
         Object heard = loopHear(ctx, CoopSync.await(ctx, "guest-loop", 300));
@@ -716,6 +719,8 @@ public class CoopFloorTests implements FabricClientGameTest {
         String guestVerdict = CoopSync.await(ctx, "guest-done", 240).trim();
         facts.add("guest verdict: " + guestVerdict);
         expect(f, facts, "guest's own checks", guestVerdict, "PASS");
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig"),
+                "setAutoPuzzlesMasterEnabled", false));
     }
 
     private static void loopGuest(ClientGameTestContext ctx, List<String> f, List<String> facts) {
