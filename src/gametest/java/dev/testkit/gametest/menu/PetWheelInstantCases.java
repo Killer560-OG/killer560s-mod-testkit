@@ -48,6 +48,8 @@ final class PetWheelInstantCases {
 
     static void register(Session s) {
         MenuSuite.test(s, "397-menu-petwheel-instant", PetWheelInstantCases::instant);
+        // audit-auto-petwheel-hidden (12-16): run on default and experimental GrimAC
+        MenuSuite.test(s, "1216-menu-petwheel-hidden-keys", PetWheelInstantCases::hiddenKeys);
     }
 
     private static boolean wheelOpen(net.minecraft.client.Minecraft mc) {
@@ -147,6 +149,100 @@ final class PetWheelInstantCases {
             c.note(l);
         }
         c.check(failures.isEmpty(), "/pets was not sent in the release/click frame: " + failures);
+    }
+
+    /**
+     * 1216 (audit-auto-petwheel-hidden): Hide Menu While Summoning on, a summon of a pet that is not on page 1 of a two-page
+     * Pets menu, whose Next Page never answers, so the hidden menu stays open on the server for the summon's 5 s. On every
+     * tick from the request (the Next Page click's tick included) he clicks use and attack and presses hotbar key 4, and
+     * scrolls once. None of it may reach the wire while the hidden menu is open: no use_item, swing, attack, dig, pick or
+     * slot change, and he stays on slot 1. The session's GrimAC verdict covers the summon's clicks. Origin: all go out.
+     */
+    static void hiddenKeys(Session c) throws Exception {
+        MenuKit.reset(c);
+        JsonObject spec = MenuKit.menu("menus.pets");
+        spec.addProperty("title", "(1/2) Pets");
+        spec.getAsJsonObject("slots").addProperty("53", "minecraft:arrow[custom_name={text:\"Next Page\",color:\"green\",italic:false}]");
+        List<String> his = java.util.Collections.synchronizedList(new ArrayList<>());
+        java.util.concurrent.atomic.AtomicBoolean hiddenOpen = new java.util.concurrent.atomic.AtomicBoolean();
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "Enabled", true).set(CFG, "HideMenuWhileSummoning", true);
+            c.server().command("item replace entity @a hotbar.0 with minecraft:stick");
+            c.server().command("item replace entity @a hotbar.3 with minecraft:stick");
+            c.waitUntil("sticks in slots 1 and 4", mc -> mc.player.getInventory().getItem(0).is(net.minecraft.world.item.Items.STICK)
+                    && mc.player.getInventory().getItem(3).is(net.minecraft.world.item.Items.STICK), 60);
+            c.ctx().runOnClient(mc -> {
+                mc.player.getInventory().setSelectedSlot(0);
+                mc.player.setXRot(-60f); // look up: his attack swings at the air, his use uses the stick
+            });
+            c.ctx().waitTicks(3);
+            c.hx().call("menu.onCommand", "name", "pets", "menu", spec);
+            PacketTrace.tap = p -> {
+                String n = p.getClass().getSimpleName();
+                if (hiddenOpen.get() && (n.contains("UseItem") || n.contains("SetCarriedItem") || n.contains("Swing")
+                        || n.contains("Punch") || n.contains("Attack") || n.contains("PlayerAction") || n.contains("PickItem")
+                        || n.contains("Interact"))) {
+                    his.add(n);
+                }
+            };
+            boolean asked = c.onClient(mc -> {
+                try {
+                    Object entry = Mod.cls("petwheel.PetEntry").getDeclaredConstructor(String.class, String.class, String.class,
+                            int.class, String.class).newInstance("hx-pet-nowhere", "Nowhere Pet", "EPIC", 1, null);
+                    return (Boolean) Mod.staticCall("petwheel.PetSummoner", "request", entry);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+            });
+            c.check(asked, "premise: PetSummoner refused the summon");
+            c.waitUntil("the hidden Pets menu open with no screen", mc -> Mod.field("petwheel.PetSummoner", "hiddenMenu") != null
+                    && McCompat.screen(mc) == null && mc.player.containerMenu != mc.player.inventoryMenu, 100);
+            c.ctx().runOnClient(mc -> hiddenOpen.set(true));
+            int pressed = 0;
+            for (int t = 0; t < 30; t++) {
+                boolean busy = c.onClient(mc -> {
+                    boolean b = (Boolean) Mod.staticCall("petwheel.PetSummoner", "isBusy") && McCompat.screen(mc) == null;
+                    if (b) {
+                        net.minecraft.client.KeyMapping.click(mc.options.keyUse.getDefaultKey());
+                        net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getDefaultKey());
+                        net.minecraft.client.KeyMapping.click(mc.options.keyHotbarSlots[3].getDefaultKey());
+                    }
+                    return b;
+                });
+                if (!busy) {
+                    break;
+                }
+                pressed++;
+                if (t == 10) {
+                    c.ctx().getInput().scroll(-1.0);
+                }
+                c.ctx().waitTicks(1);
+            }
+            boolean pagedOrWaiting = c.onClient(mc -> (Boolean) Mod.staticCall("petwheel.PetSummoner", "isBusy"));
+            int slotDuring = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
+            long nextClicks = c.events("container.click").stream().filter(e -> e.get("slot").getAsInt() == 53).count();
+            c.ctx().runOnClient(mc -> hiddenOpen.set(false));
+            c.waitUntil("PetSummoner to give up (no page 2)", mc -> !(Boolean) Mod.staticCall("petwheel.PetSummoner", "isBusy"), 200);
+            c.note("hidden Pets menu: his presses on " + pressed + " ticks, Next Page clicks " + nextClicks + ", still summoning "
+                    + pagedOrWaiting + ", slot " + (slotDuring + 1) + ", his packets under the menu " + his);
+            c.check(pressed >= 25 && pagedOrWaiting, "premise: the summon ended before his presses (" + pressed + " ticks)");
+            c.check(nextClicks >= 1, "premise: the summon never clicked Next Page in the hidden menu");
+            c.check(his.isEmpty(), "his input reached the wire under the hidden Pets menu: " + his);
+            c.check(slotDuring == 0, "his hotbar slot changed under the hidden Pets menu: slot " + (slotDuring + 1));
+        } finally {
+            PacketTrace.tap = null;
+            c.hx().call("menu.onCommand", "name", "pets", "menu", null);
+            c.waitUntil("PetSummoner idle", mc -> !(Boolean) Mod.staticCall("petwheel.PetSummoner", "isBusy"), 200);
+            c.ctx().runOnClient(mc -> {
+                mc.options.keyUse.setDown(false);
+                mc.options.keyAttack.setDown(false);
+                mc.player.getInventory().setSelectedSlot(0);
+                mc.player.setXRot(0f);
+            });
+            c.server().command("item replace entity @a hotbar.0 with minecraft:air");
+            c.server().command("item replace entity @a hotbar.3 with minecraft:air");
+            MenuKit.reset(c);
+        }
     }
 
     /** One summon: open the wheel with the real bind, aim at hx-pet-2's slice, release (or click), measure. */
