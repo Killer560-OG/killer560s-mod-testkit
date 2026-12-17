@@ -47,6 +47,8 @@ public class SimKeyRoomTests implements FabricClientGameTest {
     private static final String NAME = "1020-sim-ac-keyroom";
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String SIM_MOBS = "com.killer560.hub.roomsim.SimMobs";
+    private static final String SIM_FLOOR = "com.killer560.hub.roomsim.SimMobFloor";
+    private static final String SIM_LIVE = "com.killer560.hub.roomsim.SimLiveMobs";
     private static final String SIM_ITEMS = "com.killer560.hub.roomsim.SimItems";
     private static final String SIM_ROOM_STATE = "com.killer560.hub.roomsim.SimRoomState";
     private static final String SIM_KEY_ROOM = "com.killer560.hub.roomsim.SimKeyRoom";
@@ -93,6 +95,13 @@ public class SimKeyRoomTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class},
                 new Object[]{"gametest"}));
+        // An earlier case can leave mobs on (SimMobFloor, SimLiveMobs): rooms marked cleared below keep them alive, and
+        // Auto Clear then counts them as the key room's wanderers. Turning live mobs off puts back the clear-on-entry
+        // they saved, so clear-on-entry goes off after.
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_FLOOR, "setEnabled", new Class<?>[]{boolean.class},
+                new Object[]{false}));
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_LIVE, "configure", new Class<?>[]{int.class, double.class,
+                boolean.class, boolean.class}, new Object[]{0, 1.0, false, true}));
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
                 new Object[]{false}));
         List<String> failures = new ArrayList<>();
