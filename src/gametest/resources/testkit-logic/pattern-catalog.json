@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-16T17:11:15",
+ "generatedAt": "2026-12-16T18:22:17",
  "modSource": "batch",
- "modGitSha": "54738e8515e82e64d2749a4df4923aa61e5bae31",
+ "modGitSha": "a7a1999df21313c898520c72312fd235724ff2f4",
  "modSourceDirty": false,
  "count": 1092,
  "byKind": {
@@ -998,24 +998,24 @@
    "expr": "\"^from=(\\\\?|-?\\\\d{1,3},-?\\\\d{1,3});land=(walk|-?\\\\d{1,4},-?\\\\d{1,4},-?\\\\d{1,4})$\""
   },
   {
-   "id": "autosell.AutoSellConfig@200",
+   "id": "autosell.AutoSellConfig@204",
    "cls": "autosell.AutoSellConfig",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/autosell/AutoSellConfig.java",
-   "line": 200,
+   "line": 204,
    "regex": null,
    "flags": null,
    "kind": "dynamic",
    "expr": "pattern"
   },
   {
-   "id": "autosell.AutoSellConfig@210",
+   "id": "autosell.AutoSellConfig@214",
    "cls": "autosell.AutoSellConfig",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/autosell/AutoSellConfig.java",
-   "line": 210,
+   "line": 214,
    "regex": null,
    "flags": null,
    "kind": "dynamic",
@@ -1046,24 +1046,24 @@
    "expr": "\"(?<=POTION)_X[0-9]+$\""
   },
   {
-   "id": "autosell.AutoSellFeature@478",
+   "id": "autosell.AutoSellFeature@491",
    "cls": "autosell.AutoSellFeature",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/autosell/AutoSellFeature.java",
-   "line": 478,
+   "line": 491,
    "regex": null,
    "flags": null,
    "kind": "dynamic",
    "expr": "pattern"
   },
   {
-   "id": "autosell.AutoSellFeature@480",
+   "id": "autosell.AutoSellFeature@493",
    "cls": "autosell.AutoSellFeature",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/autosell/AutoSellFeature.java",
-   "line": 480,
+   "line": 493,
    "regex": "(?i).*(sell|trade).*",
    "flags": null,
    "kind": "local",
