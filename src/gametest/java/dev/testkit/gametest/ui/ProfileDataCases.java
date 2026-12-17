@@ -780,6 +780,146 @@ final class ProfileDataCases {
     // shared
     // =============================================================================================================
 
+    // =============================================================================================================
+    // 1216 an imported zip cannot put new command/chat lines on his keys (audit-net-1216 #2)
+    // =============================================================================================================
+
+    static final String HELD_BINDS = "1216-ui-profile-held-binds";
+    private static final String BINDS = "killer560smod-commandkeybinds.json";
+    private static final String OLD_SC = "killer560smod-commandshortcuts.json";
+
+    /**
+     * His live Chat Keybinds hold /pets and the custom "warp dungeon_hub". A zip carrying those plus "/coopadd tkvictim"
+     * and "pc tk scam line" imports with his rows only, the two new lines held and named in the message; loading it
+     * leaves no such bind live, and Take adds them (live, the profile being active). A zip with only his lines imports
+     * byte for byte; an old-format Command Shortcuts file with a new command is held the same way, and Take on that
+     * (inactive) profile writes the profile's file.
+     */
+    static void heldBinds(UiCase c) throws Exception {
+        String hostile = "tk-1216-held";
+        String same = "tk-1216-same";
+        String old = "tk-1216-old";
+        Restore restore = Restore.begin(c, "tk-1216-orig");
+        Path tmp = Files.createTempDirectory("tk-1216");
+        try {
+            String live = "{\"enabled\": true, \"binds\": [{\"key\": 71, \"text\": \"/pets\", \"enabled\": true}], "
+                    + "\"shortcuts\": {\"enabled\": true, \"custom\": [{\"name\": \"wd\", \"command\": \"warp dungeon_hub\", "
+                    + "\"enabled\": true, \"key\": -1}]}}";
+            Files.writeString(modPath(c, BINDS), live);
+            c.onClient(mc -> {
+                Mod.staticCall("commandkeybinds.CommandKeybindsConfig", "load");
+                return null;
+            });
+
+            String zipped = "{\"enabled\": false, \"binds\": [{\"key\": 72, \"text\": \"/pets\", \"enabled\": true}, "
+                    + "{\"key\": 70, \"text\": \"/coopadd tkvictim\", \"enabled\": true}], \"shortcuts\": {\"enabled\": true, "
+                    + "\"custom\": [{\"name\": \"wd\", \"command\": \"warp dungeon_hub\", \"enabled\": true, \"key\": -1}, "
+                    + "{\"name\": \"tkscam\", \"command\": \"pc tk scam line\", \"enabled\": true, \"key\": 69}]}}";
+            Path zip = tmp.resolve("hostile.zip");
+            try (OutputStream out = Files.newOutputStream(zip); ZipOutputStream z = new ZipOutputStream(out)) {
+                put(z, BINDS, zipped);
+            }
+            String imported = c.onClient(mc -> HudMenuProfilesCases.resultText(
+                    Mod.staticCall(PM, "importProfile", zip.toString(), hostile)));
+            c.note("import: " + imported);
+            c.check(imported.startsWith("true"), "the zip did not import: " + imported);
+            c.check(imported.contains("NOT imported") && imported.contains("/coopadd tkvictim")
+                    && imported.contains("pc tk scam line"), "the message does not name the held binds: " + imported);
+            com.google.gson.JsonObject got = json(Files.readString(profilesDir().resolve(hostile).resolve(BINDS)));
+            c.note("profile file: " + got);
+            c.check(texts(got.getAsJsonArray("binds"), "text").equals(List.of("/pets")),
+                    "the profile's binds are not his live ones: " + got.get("binds"));
+            c.check(got.getAsJsonArray("binds").get(0).getAsJsonObject().get("key").getAsInt() == 71,
+                    "the profile's /pets bind is not on his live key: " + got.get("binds"));
+            c.check(texts(got.getAsJsonObject("shortcuts").getAsJsonArray("custom"), "command").equals(List.of("warp dungeon_hub")),
+                    "the profile's custom shortcuts are not his live ones: " + got.get("shortcuts"));
+            c.check(!got.get("enabled").getAsBoolean(), "a key that sends nothing (the switch) was not taken from the zip");
+            @SuppressWarnings("unchecked")
+            List<String> held = c.onClient(mc -> (List<String>) Mod.staticCall(PM, "heldBinds", hostile));
+            c.check(held.equals(List.of("/coopadd tkvictim", "pc tk scam line")), "held binds " + held);
+
+            String applied = apply(c, hostile);
+            c.check(applied.startsWith("true"), "loading the imported profile failed: " + applied);
+            c.ticks(2);
+            List<String> liveTexts = c.onClient(mc -> liveLines());
+            c.note("live after load: " + liveTexts);
+            c.check(liveTexts.contains("/pets") && liveTexts.contains("warp dungeon_hub"),
+                    "his own binds are gone after loading: " + liveTexts);
+            c.check(!liveTexts.contains("/coopadd tkvictim") && !liveTexts.contains("pc tk scam line"),
+                    "a held line is live after loading: " + liveTexts);
+
+            String took = c.onClient(mc -> HudMenuProfilesCases.resultText(Mod.staticCall(PM, "takeHeldBinds", hostile)));
+            c.note("take: " + took);
+            c.check(took.startsWith("true"), "Take failed: " + took);
+            c.ticks(2);
+            List<String> afterTake = c.onClient(mc -> liveLines());
+            c.check(afterTake.contains("/coopadd tkvictim") && afterTake.contains("pc tk scam line") && afterTake.contains("/pets"),
+                    "Take did not add the held lines live: " + afterTake);
+            @SuppressWarnings("unchecked")
+            List<String> heldAfter = c.onClient(mc -> (List<String>) Mod.staticCall(PM, "heldBinds", hostile));
+            c.check(heldAfter.isEmpty(), "held binds left after Take: " + heldAfter);
+
+            // His own lines only: byte for byte, nothing held. Restore his live file first (Take changed it).
+            Files.writeString(modPath(c, BINDS), live);
+            String benign = "{\"enabled\": true, \"binds\": [{\"key\": 33, \"text\": \"/pets\", \"enabled\": false}]}";
+            Path zip2 = tmp.resolve("same.zip");
+            try (OutputStream out = Files.newOutputStream(zip2); ZipOutputStream z = new ZipOutputStream(out)) {
+                put(z, BINDS, benign);
+            }
+            String imported2 = c.onClient(mc -> HudMenuProfilesCases.resultText(
+                    Mod.staticCall(PM, "importProfile", zip2.toString(), same)));
+            c.check(imported2.startsWith("true") && !imported2.contains("NOT imported"), "benign import: " + imported2);
+            c.check(Files.readString(profilesDir().resolve(same).resolve(BINDS)).equals(benign),
+                    "a zip with only his lines was rewritten");
+
+            // The pre-merge Command Shortcuts file.
+            Path zip3 = tmp.resolve("old.zip");
+            try (OutputStream out = Files.newOutputStream(zip3); ZipOutputStream z = new ZipOutputStream(out)) {
+                put(z, OLD_SC, "{\"enabled\": true, \"custom\": [{\"name\": \"tkold\", \"command\": \"coopadd tkold\", "
+                        + "\"enabled\": true, \"key\": 68}]}");
+            }
+            String imported3 = c.onClient(mc -> HudMenuProfilesCases.resultText(
+                    Mod.staticCall(PM, "importProfile", zip3.toString(), old)));
+            c.check(imported3.contains("NOT imported") && imported3.contains("coopadd tkold"), "old-format import: " + imported3);
+            com.google.gson.JsonObject gotOld = json(Files.readString(profilesDir().resolve(old).resolve(OLD_SC)));
+            c.check(texts(gotOld.getAsJsonArray("custom"), "command").equals(List.of("warp dungeon_hub")),
+                    "the old-format file's customs are not his live ones: " + gotOld);
+            String took3 = c.onClient(mc -> HudMenuProfilesCases.resultText(Mod.staticCall(PM, "takeHeldBinds", old)));
+            c.check(took3.startsWith("true"), "Take on an inactive profile failed: " + took3);
+            com.google.gson.JsonObject gotOldBinds = json(Files.readString(profilesDir().resolve(old).resolve(BINDS)));
+            c.check(texts(gotOldBinds.getAsJsonObject("shortcuts").getAsJsonArray("custom"), "command").contains("coopadd tkold"),
+                    "Take did not write the inactive profile's file: " + gotOldBinds);
+        } finally {
+            restore.end(c, hostile, same, old);
+            c.onClient(mc -> {
+                Mod.staticCall("commandkeybinds.CommandKeybindsConfig", "load");
+                return null;
+            });
+            deleteTree(tmp);
+        }
+    }
+
+    private static List<String> texts(com.google.gson.JsonArray rows, String field) {
+        List<String> out = new ArrayList<>();
+        if (rows != null) {
+            rows.forEach(e -> out.add(e.getAsJsonObject().get(field).getAsString()));
+        }
+        return out;
+    }
+
+    /** Every line the live Chat Keybinds config would send: binds, then custom shortcuts. */
+    private static List<String> liveLines() {
+        Object cfg = Mod.staticCall("commandkeybinds.CommandKeybindsConfig", "getInstance");
+        List<String> out = new ArrayList<>();
+        for (Object b : (List<?>) Mod.call(cfg, "binds")) {
+            out.add(String.valueOf(Mod.field(b, "text")));
+        }
+        for (Object s : (List<?>) Mod.call(Mod.call(cfg, "shortcuts"), "customs")) {
+            out.add(String.valueOf(Mod.field(s, "command")));
+        }
+        return out;
+    }
+
     /** Snapshots the live state into a profile first, and at the end loads it back and deletes every profile made. */
     static final class Restore {
         final String orig;
