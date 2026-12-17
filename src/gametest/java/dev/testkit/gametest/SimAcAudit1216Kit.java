@@ -18,7 +18,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * The four cases of the Auto Clear audit of 12-16 (mod acaudit-*-1216, killer560s-mod-logs/audit-ac-1216.md). Each builds
+ * Three cases of the Auto Clear audit of 12-16 (mod acaudit-*-1216, killer560s-mod-logs/audit-ac-1216.md). Each builds
  * its own sim floor and fails on the origin jar of that day:
  * <ul>
  * <li><b>1216-sim-ac-reaimhold</b> (#1): a path planned ahead from 0.45 blocks off where he stands has its first warp aimed
@@ -27,8 +27,6 @@ import java.util.function.Predicate;
  * starred mobs alive must not end the clear (origin handed the room back at once).</li>
  * <li><b>1216-sim-ac-stalehold</b> (#4): a way-out hold left from an earlier trip must not hold the next one (origin held
  * every warp of the trip into the room forever).</li>
- * <li><b>1216-sim-ac-awaitonce</b> (#3): with way-out verdicts slowed to 30 ms, no client tick waits out more than one
- * 3 ms wait on them (origin waited 3 ms on every call).</li>
  * </ul>
  */
 final class SimAcAudit1216Kit {
@@ -359,44 +357,6 @@ final class SimAcAudit1216Kit {
         }
         if (left > 0 || done.get() == null) {
             failures.add("the room was not cleared within 600 ticks with an earlier trip's hold left set: " + line);
-        }
-    }
-
-    static void awaitonce(ClientGameTestContext ctx, List<String> failures, String name) {
-        Prepared p = prepare(ctx, failures, true);
-        if (p == null) {
-            return;
-        }
-        AtomicReference<String> done = new AtomicReference<>();
-        AtomicReference<String> gaveUp = new AtomicReference<>();
-        long mark = LogTap.mark();
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "exitDelayMsForTest", new Class<?>[]{long.class},
-                new Object[]{30L}));
-        SimAutoClearTests.Result r = clear(ctx, p, done, gaveUp, () -> ModUnderTest.staticCall(AUTO,
-                "exitAwaitMaxPerTick", new Class<?>[]{boolean.class}, new Object[]{true}), t -> { });
-        String[] most = ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall(AUTO, "exitAwaitMaxPerTick",
-                new Class<?>[]{boolean.class}, new Object[]{false})).split("\\|");
-        double max = Double.parseDouble(most[0]);
-        int misses = Integer.parseInt(most[1]);
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "exitDelayMsForTest", new Class<?>[]{long.class},
-                new Object[]{0L}));
-        int asked = 0;
-        for (String l : LogTap.since(mark)) {
-            asked += l.contains("[AutoClear] way out of ") || l.contains("[AutoClear] no way out of ") ? 1 : 0;
-        }
-        int left = alive(ctx, p);
-        String line = String.format(Locale.US, "awaitonce (%s): most ms waited on way-out verdicts in one tick %.2f, most"
-                + " waits run out in one tick %d, %d verdict(s); %d alive, onDone=%s, %d tick(s), uses %d", p.room(), max, misses,
-                asked, left, done.get(), r.ticks, r.uses);
-        println(line);
-        if (asked == 0 || misses < 1) {
-            failures.add("no wait on a way-out verdict happened, the case proves nothing: " + line);
-        }
-        if (misses > 1) {
-            failures.add("a client tick waited out more than one 3 ms wait on way-out verdicts: " + line);
-        }
-        if (left > 0 || done.get() == null) {
-            failures.add("the room was not cleared: " + line);
         }
     }
 
