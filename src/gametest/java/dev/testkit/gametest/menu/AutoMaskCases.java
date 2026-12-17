@@ -292,6 +292,18 @@ final class AutoMaskCases {
             c.hx().call("menu.onCommand", "name", "stats", "menu", null);
             c.hx().call("menu.onCommand", "name", "pets", "menu", null);
             c.waitUntil("MaskSwapper idle at the end", mc -> !(Boolean) Mod.staticCall(SW, "isBusy"), 200);
+            // The mod screen a case opened comes back after the swap's menu (menuclose-1129); left open, every later
+            // keybind case's press went nowhere (1886/1887 after 1126-same-swap).
+            net.minecraft.client.gui.screens.Screen mine = held;
+            held = null;
+            if (mine != null) {
+                c.ctx().runOnClient(mc -> {
+                    if (McCompat.screen(mc) == mine) {
+                        McCompat.setScreen(mc, null);
+                    }
+                });
+                c.waitUntil("his mod screen closed", mc -> McCompat.screen(mc) != mine, 20);
+            }
             wear(c, "minecraft:air", "minecraft:air", "minecraft:air");
             resetState(c, false);
             MenuKit.reset(c);
