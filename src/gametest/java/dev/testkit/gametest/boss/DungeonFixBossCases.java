@@ -133,10 +133,12 @@ final class DungeonFixBossCases {
             c.hx().chat("[BOSS] Storm: I should have known that I stood no chance.");
             c.hx().call("boss.term.build", "x", X, "z", Z, "groundY", G);
             TerminalAuraCases.tp(c, X - 1.5, G + 3, Z + 0.5, -90f);
-            long arrived = c.onClient(mc -> mc.level.getGameTime());
-            c.waitUntil("Floor7Tracker phase P3 without Goldor's line", mc -> "P3".equals(String.valueOf(
-                    Mod.staticCall(TRACKER, "getPhase"))), 200);
-            long took = c.onClient(mc -> mc.level.getGameTime()) - arrived;
+            // The fallback counts client ticks; game time follows the server's clock and races ahead of a loaded client.
+            int took = 0;
+            while (!"P3".equals(phase(c))) {
+                c.check(++took <= 200, "Floor7Tracker never inferred P3 without Goldor's line in 200 client ticks");
+                c.ctx().waitTick();
+            }
             String stage = c.onClient(mc -> String.valueOf(Mod.staticCall(TRACKER, "getStage")));
             c.note("on the P3 pillar with no Goldor line: phase P3 after " + took + " tick(s), stage " + stage);
             c.check(took >= 70 && took <= 140, "P3 took " + took + " ticks, wanted about 100");
