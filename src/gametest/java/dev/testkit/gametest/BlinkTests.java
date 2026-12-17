@@ -57,7 +57,7 @@ public class BlinkTests implements FabricClientGameTest {
                 BlinkTests::setting, BlinkTests::still, BlinkTests::walk, BlinkTests::sprintJump, BlinkTests::pulse,
                 BlinkTests::latency, BlinkTests::pulseMax, BlinkTests::holdHits, BlinkTests::holdDig, BlinkTests::place,
                 BlinkTests::teleport, BlinkTests::refused, BlinkTests::leap, BlinkTests::knockback, BlinkTests::etherwarp,
-                BlinkTests::charge, BlinkTests::chargeActions, BlinkTests::chargeWarp, BlinkTests::chargeRun,
+                BlinkTests::charge, BlinkTests::chargeActions, BlinkTests::chargeWarp, BlinkTests::chargeStallWarp, BlinkTests::chargeRun,
                 BlinkTests::chargeSweep, BlinkTests::chargeArm, BlinkTests::chargeHoldMode, BlinkTests::chargeWait,
                 BlinkTests::chargeInPlace, BlinkTests::chargeLanding, BlinkTests::hud,
                 BlinkTests::holdRapid, BlinkTests::chargeRapid, BlinkTests::chargeArmedMenu,
@@ -2117,6 +2117,77 @@ public class BlinkTests implements FabricClientGameTest {
                 check(setbacks == 0, "the server set him back " + setbacks + " time(s)");
             } finally {
                 ctx.getInput().releaseKey(o -> o.keyAttack);
+                chargeOff(ctx);
+                tearDown(ctx, gate);
+            }
+            ctx.waitTicks(40);
+        });
+    }
+
+    /**
+     * 1216-blink-charge-stall-warp: a full bank, then a ping gap long enough for Charge's stall path (it sends its held answers
+     * and keeps the bank unbacked), then a server teleport inside the re-back window. The bank stays 20 (it was cut to the age
+     * of the answers made since the stall, 20 -> 1), is backed again on still ticks, and the full shot lands with Grim silent.
+     */
+    private static void chargeStallWarp(ClientGameTestContext ctx) {
+        int x = -9600;
+        int z = -9600;
+        Scenario.run(ctx, "1216-blink-charge-stall-warp", (server, scenario) -> arena(server, x, z), (server, scenario) -> {
+            boolean gate = setUp(ctx, 20);
+            try {
+                String name = playerName(ctx);
+                ctx.waitTicks(10);
+                chargeOn(ctx);
+                long bank1 = 0;
+                long bankAfterTp = -1;
+                long unbackedAtTp = -1;
+                boolean stalled = false;
+                for (int attempt = 0; attempt < 3 && !stalled; attempt++) {
+                    ctx.waitTicks(30);
+                    bank1 = cnum(ctx, "banked");
+                    long stalls0 = cnum(ctx, "stallsSeen");
+                    BlinkCampaign1027Tests.netStall(ctx, 600);
+                    for (int t = 0; t < 40 && !stalledSince(ctx, stalls0); t++) {
+                        ctx.waitTicks(1);
+                    }
+                    stalled = stalledSince(ctx, stalls0);
+                    if (!stalled) {
+                        scenario.log("charge-stall-warp: the 600 ms gap did not set off the stall path in try " + (attempt + 1));
+                        continue;
+                    }
+                    ctx.waitTicks(4);
+                    unbackedAtTp = cnum(ctx, "unbacked");
+                    server.command("tp " + name + " " + (x + 0.5) + " " + SURFACE_Y + " " + (z + 6.5) + " -90 0");
+                    ctx.waitTicks(4);
+                    bankAfterTp = cnum(ctx, "banked");
+                }
+                check(stalled, "no stall in 3 tries: the case never reached Charge's stall path");
+                check(bank1 >= 20, "the bank did not fill before the stall: " + bank1);
+                check(unbackedAtTp > 0, "the teleport did not land inside the re-back window (unbacked " + unbackedAtTp + ")");
+                scenario.log("charge-stall-warp: bank " + bank1 + " before, " + unbackedAtTp + " unbacked at the teleport, "
+                        + bankAfterTp + " right after it");
+                check(bankAfterTp == 20, "the bank was not kept through a teleport after a stall: " + bankAfterTp);
+                long unbacked = -1;
+                for (int t = 0; t < 120; t++) {
+                    ctx.waitTicks(1);
+                    unbacked = cnum(ctx, "unbacked");
+                    if (unbacked == 0) {
+                        break;
+                    }
+                }
+                check(unbacked == 0, "the kept bank was not backed again in 6 s of standing still: " + unbacked + " left");
+                long bank2 = cnum(ctx, "banked");
+                double[] shot = shootByPress(ctx, false);
+                ctx.waitTicks(20);
+                double[] client = scenario.playerPosition();
+                double[] srv = serverPos(server, ctx, name);
+                scenario.log(String.format(Locale.ROOT, "charge-stall-warp: bank %d at the shot; shot %d tick(s) %.2f blocks; "
+                        + "client %s server %s", bank2, (long) shot[2], shot[0], fmt(client), fmt(srv)));
+                check(shot[1] == 1 && shot[2] >= 19 && shot[0] > 3.0, "no full shot after the stall and teleport: "
+                        + (long) shot[2] + " tick(s), " + shot[0] + " blocks");
+                // The kept bank's shot must land clean: Scenario.run fails on any GrimAC line.
+                check(flat(client, srv) < 0.6, "client and server disagree after the shot: " + fmt(client) + " / " + fmt(srv));
+            } finally {
                 chargeOff(ctx);
                 tearDown(ctx, gate);
             }
