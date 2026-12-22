@@ -1,6 +1,7 @@
 package dev.testkit.gametest;
 
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.compat.McCompat;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -62,6 +63,10 @@ public class SimWaterGate1216Tests implements FabricClientGameTest {
                 }
             }));
             ctx.waitFor(mc -> mc.level == null && mc.getSingleplayerServer() == null, 1200);
+            ctx.waitTicks(40);
+            ctx.runOnClient(mc -> mc.execute(() ->
+                    McCompat.setScreen(mc, new net.minecraft.client.gui.screens.TitleScreen())));
+            ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen, 400);
         }
         System.out.println("[" + CASE + "] " + v);
         if (!v.startsWith("PASS")) {
@@ -82,30 +87,33 @@ public class SimWaterGate1216Tests implements FabricClientGameTest {
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitFor(mc -> ModUnderTest.staticCall("com.killer560.hub.livemap.LiveMapFeature",
                 "currentRoomClayAndRotation", new Class<?>[]{}, new Object[]{}) != null, 400);
-        // Every gate on the client: a sticky piston at z 28 with its ore (not a head) in front at z 27.
-        java.util.List<BlockPos[]> gates = ctx.computeOnClient(mc -> {
-            java.util.List<BlockPos[]> out = new java.util.ArrayList<>();
-            for (int x = 4; x < 29; x++) {
-                for (int y = 58; y < 84; y++) {
-                    BlockPos base = SimPuzzleSolveTests.rel(mc, x, y, 28);
-                    BlockPos face = SimPuzzleSolveTests.rel(mc, x, y, 27);
-                    BlockState f = mc.level.getBlockState(face);
-                    if (mc.level.getBlockState(base).is(Blocks.STICKY_PISTON) && !f.isAir() && !f.is(Blocks.PISTON_HEAD)) {
-                        out.add(new BlockPos[]{base, face});
+        // Every gate on the client: a sticky piston at z 28 with its ore or its head in front at z 27.
+        java.util.List<BlockPos[]> gates = new java.util.ArrayList<>();
+        for (int wait = 0; wait < 10 && gates.isEmpty(); wait++) {
+            ctx.waitTicks(10);
+            gates = ctx.computeOnClient(mc -> {
+                java.util.List<BlockPos[]> out = new java.util.ArrayList<>();
+                for (int x = 4; x < 29; x++) {
+                    for (int y = 58; y < 84; y++) {
+                        BlockPos base = SimPuzzleSolveTests.rel(mc, x, y, 28);
+                        BlockPos face = SimPuzzleSolveTests.rel(mc, x, y, 27);
+                        if (mc.level.getBlockState(base).is(Blocks.STICKY_PISTON) && !mc.level.getBlockState(face).isAir()) {
+                            out.add(new BlockPos[]{base, face});
+                        }
                     }
                 }
-            }
-            return out;
-        });
+                return out;
+            });
+        }
         if (gates.isEmpty()) {
-            return "FAIL premise - no retracted gate (sticky piston with its ore in front) found in the Water Board";
+            return "FAIL premise - no gate (sticky piston with its ore or head in front) found in the Water Board";
         }
         BlockPos face = gates.get(0)[1];
         BlockState[] old = new BlockState[1];
         ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> {
             var level = mc.getSingleplayerServer().getLevel(mc.level.dimension());
             old[0] = level.getBlockState(face);
-            level.setBlock(face, Blocks.MOVING_PISTON.defaultBlockState(), 3);
+            level.setBlock(face, Blocks.MOVING_PISTON.defaultBlockState(), 18);
         }));
         ctx.waitFor(mc -> mc.level.getBlockState(face).is(Blocks.MOVING_PISTON), 100);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(CONFIG), "setEnabled", true));
@@ -116,7 +124,7 @@ public class SimWaterGate1216Tests implements FabricClientGameTest {
             if (p != -1) settledWhileMoving = t;
         }
         ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() ->
-                mc.getSingleplayerServer().getLevel(mc.level.dimension()).setBlock(face, old[0], 3)));
+                mc.getSingleplayerServer().getLevel(mc.level.dimension()).setBlock(face, old[0], 18)));
         int settledAfter = -1;
         for (int t = 0; t < 80 && settledAfter < 0; t++) {
             ctx.waitTicks(1);
