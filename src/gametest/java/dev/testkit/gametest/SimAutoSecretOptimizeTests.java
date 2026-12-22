@@ -145,73 +145,40 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         configure(ctx);
         int renderBefore = ctx.computeOnClient(mc -> mc.options.renderDistance().get());
         ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
-        List<String> failed = new ArrayList<>();
         if (handoff) {
-            try {
-                runCase(ctx, HANDOFF, SimAutoSecretOptimizeTests::handoffBody);
-            } catch (AssertionError e) {
-                failed.add(e.getMessage());   // the other case still runs
-            }
+            rowCase(ctx, HANDOFF, SimAutoSecretOptimizeTests::handoffBody);
         }
         if (order) {
-            try {
-                runCase(ctx, ORDER, (c, f) -> orderBody(c, f, false));
-            } catch (AssertionError e) {
-                failed.add(e.getMessage());
-            }
+            rowCase(ctx, ORDER, (c, f) -> orderBody(c, f, false));
         }
         if (arrival) {
-            try {
-                runCase(ctx, ARRIVAL, SimAutoSecretOptimizeTests::arrivalBody);
-            } catch (AssertionError e) {
-                failed.add(e.getMessage());
-            }
+            rowCase(ctx, ARRIVAL, SimAutoSecretOptimizeTests::arrivalBody);
         }
         if (last) {
-            for (int f = 1; f <= LAST_FLOORS; f++) {
-                lastFloor = f;
-                try {
-                    runCase(ctx, LASTSECRET, SimAutoSecretOptimizeTests::lastSecretBody);
-                } catch (AssertionError e) {
-                    failed.add(e.getMessage());
-                }
+            Body[] floors = new Body[LAST_FLOORS];
+            for (int i = 0; i < LAST_FLOORS; i++) {
+                int floor = i + 1;
+                floors[i] = (c, f) -> {
+                    lastFloor = floor;
+                    lastSecretBody(c, f);
+                };
             }
+            rowCase(ctx, LASTSECRET, floors);
         }
         if (small) {
-            try {
-                runCase(ctx, SMALL, (c, f) -> orderBody(c, f, true));
-            } catch (AssertionError e) {
-                failed.add(e.getMessage());
-            }
+            rowCase(ctx, SMALL, (c, f) -> orderBody(c, f, true));
         }
         if (clearWait) {
-            try {
-                runCase(ctx, CLEARWAIT, SimAutoSecretOptimizeTests::clearWaitBody);
-            } catch (AssertionError e) {
-                failed.add(e.getMessage());
-            }
+            rowCase(ctx, CLEARWAIT, SimAutoSecretOptimizeTests::clearWaitBody);
         }
         if (fallWait) {
-            try {
-                runCase(ctx, FALLWAIT, SimAutoSecretOptimizeTests::fallWaitBody);
-            } catch (AssertionError e) {
-                failed.add(e.getMessage());
-            }
+            rowCase(ctx, FALLWAIT, SimAutoSecretOptimizeTests::fallWaitBody);
         }
         if (preblood) {
             // Under each of the two Room Order settings: the room before blood is last either way.
-            for (boolean largest : new boolean[]{false, true}) {
-                try {
-                    runCase(ctx, PREBLOOD, (c, f) -> preBloodBody(c, f, largest));
-                } catch (AssertionError e) {
-                    failed.add(e.getMessage());
-                }
-            }
+            rowCase(ctx, PREBLOOD, (c, f) -> preBloodBody(c, f, false), (c, f) -> preBloodBody(c, f, true));
         }
         ctx.runOnClient(mc -> mc.options.renderDistance().set(renderBefore));
-        if (!failed.isEmpty()) {
-            throw new AssertionError(String.join(" | ", failed));
-        }
     }
 
     private interface Body {
@@ -221,7 +188,22 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
     /** Set by a body that called {@code Scenario.skipped}: its case ends SKIPPED, not PASS. */
     private static boolean caseSkipped;
 
-    private static void runCase(ClientGameTestContext ctx, String name, Body body) {
+    /** One row for a case over every pass of it (lastsecret runs a floor a pass, preblood one per Room Order). */
+    private static void rowCase(ClientGameTestContext ctx, String name, Body... passes) {
+        SimRows.begin(name);
+        List<String> failures = new ArrayList<>();
+        boolean ran = false;
+        for (Body pass : passes) {
+            failures.addAll(runCase(ctx, name, pass));
+            ran |= !caseSkipped;
+        }
+        if (ran || !failures.isEmpty()) {   // a pass that skipped wrote the SKIP row itself
+            SimRows.row(name, failures);
+        }
+    }
+
+    /** One pass of a case, cleaned up after; returns its failures. */
+    private static List<String> runCase(ClientGameTestContext ctx, String name, Body body) {
         List<String> failures = new ArrayList<>();
         caseSkipped = false;
         try {
@@ -248,10 +230,10 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         for (String f : failures) {
             println(name, "FAIL: " + f);
         }
-        if (!failures.isEmpty()) {
-            throw new AssertionError(name + ": " + failures.size() + " problem(s): " + String.join("; ", failures));
+        if (failures.isEmpty()) {
+            println(name, caseSkipped ? "SKIPPED (see above)" : "PASS");
         }
-        println(name, caseSkipped ? "SKIPPED (see above)" : "PASS");
+        return failures;
     }
 
     // ================================================================================================ 144

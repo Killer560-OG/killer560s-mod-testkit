@@ -136,18 +136,27 @@ public class SimMapLeaveSecretsTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(LIVE_MAP_CONFIG), "setEnabled", true));
         hook();
         if (hiddenBar) {
+            List<String> hidden = new ArrayList<>();
+            SimRows.begin(NAME_HIDDEN);
             SimChestHook.placeAtBuild(ctx);
             try {
                 hiddenBarCase(ctx);
+            } catch (Throwable t) {
+                hidden.add(t instanceof AssertionError && t.getMessage() != null ? t.getMessage() : "threw " + t);
+                t.printStackTrace(System.out);
             } finally {
                 SimChestHook.restore(ctx);
                 ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(LIVE_MAP_CONFIG), "setEnabled", mapWasOn));
                 leave(ctx);
             }
+            SimRows.row(NAME_HIDDEN, hidden);
             if (!main) {
                 return;
             }
+            // The hidden case's cleanup put the map back the way it found it; the main case needs it on.
+            ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(LIVE_MAP_CONFIG), "setEnabled", true));
         }
+        SimRows.begin(NAME);
         String only = System.getProperty("testkit.leaveSecrets.kinds", "");
         List<String> verdicts = new ArrayList<>();
         // Finds a room's chest secrets as blocks from anywhere: they go in at the build here (mod sim-secrets-1018).
@@ -186,14 +195,12 @@ public class SimMapLeaveSecretsTests implements FabricClientGameTest {
         long fail = verdicts.stream().filter(v -> v.contains(": FAIL")).count();
         println("summary: " + pass + " pass, " + fail + " fail, " + (verdicts.size() - pass - fail) + " skip");
         verdicts.forEach(SimMapLeaveSecretsTests::println);
-        if (pass == 0) {
-            throw new AssertionError("no case ran to a verdict - nothing was measured: " + String.join(" | ", verdicts));
-        }
-        if (fail > 0) {
-            throw new AssertionError(fail + " case(s) failed: " + String.join(" | ",
-                    verdicts.stream().filter(v -> v.contains(": FAIL")).toList()));
-        }
-        println("PASS - every secret registered on the tick he left, or one tick before, counts on the map");
+        String detail = pass == 0 ? "no case ran to a verdict - nothing was measured: " + String.join(" | ", verdicts)
+                : fail > 0 ? fail + " case(s) failed: " + String.join(" | ",
+                        verdicts.stream().filter(v -> v.contains(": FAIL")).toList())
+                : "PASS - every secret registered on the tick he left, or one tick before, counts on the map";
+        println(detail);
+        SimRows.row(NAME, pass > 0 && fail == 0, detail);
     }
 
     /**

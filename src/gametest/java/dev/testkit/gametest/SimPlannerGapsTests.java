@@ -144,9 +144,13 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
         List<String> gapFailures = new ArrayList<>();
         List<String> sweepFailures = new ArrayList<>();
         List<String> crackFailures = new ArrayList<>();
+        // What was selected: a floor that fails to build turns gaps and sweep off, and their rows must still say so.
+        boolean gapsRow = gaps;
+        boolean sweepRow = sweep;
         try {
             if (cracks) {
                 try {
+                    SimRows.begin(CRACKS);
                     buildFloor(ctx, CRACKS, GAPS_FLOOR_CODE);
                     cracksBody(ctx, crackFailures);
                 } catch (Throwable t) {
@@ -157,13 +161,15 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
                 try {
                     buildFloor(ctx, gaps ? GAPS : SWEEP, SWEEP_FLOOR_CODE);
                 } catch (Throwable t) {
-                    (gaps ? gapFailures : sweepFailures).add("scenario threw: " + t);
+                    gapFailures.add("scenario threw: " + t);
+                    sweepFailures.add("scenario threw: " + t);
                     t.printStackTrace(System.out);
                     gaps = false;
                     sweep = false;
                 }
                 if (gaps) {
                     try {
+                        SimRows.begin(GAPS);
                         gapsBody(ctx, gapFailures);
                     } catch (Throwable t) {
                         gapFailures.add("scenario threw: " + t);
@@ -172,6 +178,7 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
                 }
                 if (sweep) {
                     try {
+                        SimRows.begin(SWEEP);
                         sweepBody(ctx, sweepFailures);
                     } catch (Throwable t) {
                         sweepFailures.add("scenario threw: " + t);
@@ -195,34 +202,21 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
                     McCompat.setScreen(mc, new net.minecraft.client.gui.screens.TitleScreen())));
             ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
         }
-        List<String> all = new ArrayList<>();
         if (cracks) {
-            if (crackFailures.isEmpty()) {
-                System.out.println("[" + CRACKS + "] PASS");
-            } else {
-                System.out.println("[" + CRACKS + "] FAIL - " + String.join("; ", crackFailures));
-                all.addAll(crackFailures);
-            }
+            rowOf(CRACKS, crackFailures);
         }
-        if (gaps) {
-            if (gapFailures.isEmpty()) {
-                System.out.println("[" + GAPS + "] PASS");
-            } else {
-                System.out.println("[" + GAPS + "] FAIL - " + String.join("; ", gapFailures));
-                all.addAll(gapFailures);
-            }
+        if (gapsRow) {
+            rowOf(GAPS, gapFailures);
         }
-        if (sweep) {
-            if (sweepFailures.isEmpty()) {
-                System.out.println("[" + SWEEP + "] PASS");
-            } else {
-                System.out.println("[" + SWEEP + "] FAIL - " + String.join("; ", sweepFailures));
-                all.addAll(sweepFailures);
-            }
+        if (sweepRow) {
+            rowOf(SWEEP, sweepFailures);
         }
-        if (!all.isEmpty()) {
-            throw new AssertionError(all.size() + " problem(s): " + String.join("; ", all));
-        }
+    }
+
+    /** The case's verdict line and its own row. */
+    private static void rowOf(String name, List<String> failures) {
+        System.out.println("[" + name + "] " + (failures.isEmpty() ? "PASS" : "FAIL - " + String.join("; ", failures)));
+        SimRows.row(name, failures);
     }
 
     // ------------------------------------------------------------------------------------------------ floors

@@ -141,12 +141,10 @@ public class SimFullClearTests implements FabricClientGameTest {
         if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
-        boolean fullClear = !Scenario.skip(NAME);
+        boolean named = !Scenario.skip(NAME);
         boolean highBlaze = !Scenario.skip(HIGH_NAME);
         mode300 = !Scenario.skip(NAME_300);
-        if (mode300) {
-            fullClear = true;
-        }
+        boolean fullClear = named || mode300;
         if (!fullClear && !highBlaze) {
             return;
         }
@@ -172,6 +170,7 @@ public class SimFullClearTests implements FabricClientGameTest {
         }
         if (highBlaze) {
             String why = null;
+            SimRows.begin(HIGH_NAME);
             try {
                 why = highBlazeOut(ctx);
             } catch (Throwable e) {
@@ -182,14 +181,8 @@ public class SimFullClearTests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(
                         "com.killer560.hub.autopuzzles.AutoPuzzlesConfig"), "setAutoPuzzlesMasterEnabled", true));
             }
-            if (why != null) {
-                println("[" + HIGH_NAME + "] FAIL: " + why);
-                if (!fullClear) {
-                    throw new AssertionError(why);
-                }
-            } else {
-                println("[" + HIGH_NAME + "] PASS");
-            }
+            println("[" + HIGH_NAME + "] " + (why == null ? "PASS" : "FAIL: " + why));
+            SimRows.row(HIGH_NAME, why == null, why == null ? "PASS" : why);
             if (!fullClear) {
                 return;
             }
@@ -221,6 +214,12 @@ public class SimFullClearTests implements FabricClientGameTest {
         });
         List<String> verdicts = new ArrayList<>();
         int failed = 0;
+        if (named) {
+            SimRows.begin(NAME);
+        }
+        if (mode300) {
+            SimRows.begin(NAME_300);
+        }
         try {
             for (int run = 1; run <= runs; run++) {
                 Tally t = new Tally();
@@ -255,10 +254,17 @@ public class SimFullClearTests implements FabricClientGameTest {
         for (String v : verdicts) {
             println(v);
         }
-        if (failed > 0) {
-            throw new AssertionError(failed + " of " + runs + " run(s) did not full clear: " + String.join("; ", verdicts));
+        String detail = (failed > 0 ? failed + " of " + runs + " run(s) did not full clear: " : "PASS: ")
+                + String.join("; ", verdicts);
+        if (named) {
+            SimRows.row(NAME, failed == 0, detail);
         }
-        println("PASS");
+        if (mode300) {
+            SimRows.row(NAME_300, failed == 0, detail);
+        }
+        if (failed == 0) {
+            println("PASS");
+        }
     }
 
     // ================================================================================================ one run
