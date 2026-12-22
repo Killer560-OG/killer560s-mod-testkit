@@ -7,10 +7,13 @@ import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.PacketTrace;
 
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.util.Util;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Auto Melody's Harp (cheat; autoharp-1120) against {@code HxHarp}, a fake "Harp - Test" whose rows advance like
@@ -36,6 +39,8 @@ import java.util.List;
  *       ping tracker reads 200 ms for steps 6-15: 17 of 17 (the shipped jar clicked early off the ping); -same adds his
  *       clicks. -spike-own adds two clicks whose own trip is 400 ms: those two notes are lost late, nothing else, and no
  *       click is handled before its note.</li>
+ *   <li>1222-autoharp-no-chat: a whole song, then the menu closes with the feature still on: nothing about the harp is
+ *       in the chat window (harp-no-chat-1222: the jar before wrote "[Auto Harp] Started." and "Stopped.").</li>
  * </ul>
  */
 final class AutoHarpCases {
@@ -66,6 +71,7 @@ final class AutoHarpCases {
         MenuSuite.test(s, "1124-autoharp-spike-same", c -> play(c, 100, "[]", true, true, 0, SameTick.Act.SCREEN_CLICK, "[]", PONG_HIGH));
         MenuSuite.test(s, "1124-autoharp-spike-own", c -> play(c, 100, "[]", true, true, 0, null, OWN_SPIKE, PONG_HIGH));
         MenuSuite.test(s, "1125-autoharp-campfire", c -> play(c, 100, "[]", true, true, 0, null, "[]", null, CAMPFIRE, CAMPFIRE_NOTES));
+        MenuSuite.test(s, "1222-autoharp-no-chat", AutoHarpCases::noChat);
     }
 
     /** His Pachelbel run on Hypixel (autoharp-misses-1124): his clicks were answered in about 100 ms while the ping read
@@ -273,6 +279,56 @@ final class AutoHarpCases {
             set(c, cfg, "detectLag", true);
             set(c, cfg, "detectPing", true);
             set(c, cfg, "offset", 0);
+            MenuKit.reset(c);
+        }
+    }
+
+    /** Auto Melody's Harp writes nothing in the chat window: it plays a whole song and the menu closes with the feature
+     *  still on, so it went through its start and its stop. */
+    @SuppressWarnings("unchecked")
+    private static void noChat(Session c) throws Exception {
+        MenuKit.reset(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Auto Melody's Harp does not exist");
+            return;
+        }
+        Object cfg = c.onClient(mc -> Mod.field(FEATURE, "CFG"));
+        int before = (Integer) c.onClient(mc -> Mod.staticCall(FEATURE, "clickCount"));
+        try {
+            set(c, cfg, "enabled", true);
+            c.ctx().waitTicks(2); // a stop left over from the case before is said (or logged) before the window is emptied
+            // The chat window keeps 100 lines: emptied, so every line in it afterwards was written during this song.
+            c.ctx().runOnClient(mc -> dev.testkit.compat.McCompat.chat(mc).clearMessages(false));
+            c.hx().call("menu.harp", spec(0, "[]"));
+            MenuKit.awaitScreen(c, "Harp - Test", 100);
+            boolean playing = false;
+            for (int t = 0; t < 1400 && c.events("harp.done").isEmpty(); t++) {
+                playing |= (Boolean) c.onClient(mc -> Mod.field(FEATURE, "active"));
+                c.ctx().waitTicks(1);
+            }
+            c.check(!c.events("harp.done").isEmpty(), "the song never finished");
+            JsonObject done = c.events("harp.done").get(0);
+            int mine = (Integer) c.onClient(mc -> Mod.staticCall(FEATURE, "clickCount")) - before;
+            MenuKit.reset(c); // the menu closes with the feature still on: its stop
+            c.ctx().waitTicks(10);
+            boolean stillPlaying = (Boolean) c.onClient(mc -> Mod.field(FEATURE, "active"));
+            List<String> said = c.onClient(mc -> {
+                List<String> out = new ArrayList<>();
+                for (GuiMessage g : (List<GuiMessage>) Mod.field(dev.testkit.compat.McCompat.chat(mc), "allMessages")) {
+                    out.add(g.content().getString());
+                }
+                return out;
+            });
+            c.note("done " + done + ", mod clicks " + mine + ", playing " + playing + " then " + stillPlaying
+                    + " after the menu closed, chat lines since the song opened: " + said);
+            c.check(done.get("ok").getAsInt() == NOTES && mine == NOTES,
+                    "the song was not played: right clicks " + done.get("ok") + ", mod clicks " + mine + " of " + NOTES);
+            c.check(playing && !stillPlaying,
+                    "the feature did not start with the song and stop with the menu: playing " + playing + " then " + stillPlaying);
+            c.check(said.stream().noneMatch(l -> l.toLowerCase(Locale.ROOT).contains("harp")),
+                    "Auto Melody's Harp wrote in chat: " + said);
+        } finally {
+            set(c, cfg, "enabled", false);
             MenuKit.reset(c);
         }
     }
