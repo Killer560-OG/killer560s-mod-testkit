@@ -166,7 +166,9 @@ public final class HxAbilities {
                 superboom(sp, hit.getBlockPos().immutable());
                 return InteractionResult.SUCCESS;
             }
-            if (blockClicks && takesClick(level.getBlockState(hit.getBlockPos()).getBlock())) {
+            // The main hand only: a 1.8 server never hears the off hand's click a modern client sends after the use.
+            if (blockClicks && hand == net.minecraft.world.InteractionHand.MAIN_HAND
+                    && takesClick(level.getBlockState(hit.getBlockPos()).getBlock())) {
                 CLICK_TAKEN.put(sp.getUUID(), level.getGameTime());
                 clicksTaken++;
             }

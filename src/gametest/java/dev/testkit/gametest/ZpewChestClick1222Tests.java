@@ -115,7 +115,10 @@ public class ZpewChestClick1222Tests implements FabricClientGameTest {
         });
     }
 
-    /** The captured play packets by client tick (client_tick_end closes a tick), as "on/use/swap" counts per tick. */
+    /**
+     * The captured play packets by client tick (client_tick_end closes a tick), as "on/use/swap" counts per tick. A
+     * right click on a block leaves as the main hand's block click, its use, then the off hand's block click.
+     */
     private static List<int[]> wireTicks(StringBuilder text) {
         List<int[]> ticks = new ArrayList<>();
         int[] cur = new int[3];
@@ -211,8 +214,8 @@ public class ZpewChestClick1222Tests implements FabricClientGameTest {
                                 + "pending %d tick(s), camera up to %.2f from his eye; tick:pending/camera%s", wire, clicksTaken,
                         usesTaken, warps, POSITIONS.get() - pos0, preds, timeouts, frames, k0, k1, pendingTicks, camMax, trace));
                 // the click reached the server as a block click and its use, and the chest took it: else nothing was tested
-                check(ticks.size() == 1 && ticks.get(0)[0] == 1 && ticks.get(0)[1] == 1,
-                        "nothing tested: the right click was not one block click and one use in one tick:" + wire);
+                check(ticks.size() == 1 && ticks.get(0)[0] >= 1 && ticks.get(0)[1] == 1,
+                        "nothing tested: the right click was not a block click and its use in one tick:" + wire);
                 check(clicksTaken == 1 && usesTaken == 1 && warps == 0 && POSITIONS.get() == pos0,
                         "nothing tested: the server did not give the click to the chest (took " + clicksTaken + " click(s), "
                                 + usesTaken + " use(s), " + warps + " warp(s))");
@@ -260,7 +263,7 @@ public class ZpewChestClick1222Tests implements FabricClientGameTest {
                     };
                     WireCapture.start();
                 });
-                ctx.getInput().pressKey(o -> o.keyUse);
+                ctx.getInput().holdKey(o -> o.keyUse); // one tick: let go once the frame after that tick is sampled
                 long predictedAt = -1;
                 int camOffset = -1;
                 double camAtUse = -1;
@@ -268,6 +271,9 @@ public class ZpewChestClick1222Tests implements FabricClientGameTest {
                 for (int t = 0; t < 40; t++) {
                     ctx.waitTicks(1);
                     double[] s = sample(ctx);
+                    if (t == 0) {
+                        ctx.getInput().releaseKey(o -> o.keyUse);
+                    }
                     trace.append(String.format(Locale.ROOT, " %d:%.0f/%.2f", t, s[0], s[2]));
                     if (s[0] > 0 && predictedAt < 0) {
                         predictedAt = (long) s[3];
@@ -298,8 +304,8 @@ public class ZpewChestClick1222Tests implements FabricClientGameTest {
                                 + "misses %+d timeouts %+d takenByBlock %d -> %d; server warps %+d, clicks taken %+d; end camera "
                                 + "%.2f from his eye; tick:pending/cameraToLanding%s", wire, useTick[0], predictedAt, camOffset,
                         camAtUse, preds, hits, misses, timeouts, k0, k1, warps, clicksTaken, endCam, trace));
-                check(ticks.size() == 1 && ticks.get(0)[0] == 1 && ticks.get(0)[1] == 1,
-                        "nothing tested: the right click was not one block click and one use in one tick:" + wire);
+                check(ticks.size() == 1 && ticks.get(0)[0] >= 1 && ticks.get(0)[1] == 1,
+                        "nothing tested: the right click was not a block click and its use in one tick:" + wire);
                 check(warps == 1 && clicksTaken == 0, "nothing tested: the server did not warp from the click on stone (" + warps
                         + " warp(s), " + clicksTaken + " click(s) taken)");
                 if (preds != 1 || hits != 1 || misses != 0 || timeouts != 0) {
@@ -358,7 +364,7 @@ public class ZpewChestClick1222Tests implements FabricClientGameTest {
                         + ", takenByBlock " + k0 + " -> " + k1);
                 boolean together = false;
                 for (int[] t : ticks) {
-                    together |= t[0] == 1 && t[1] == 1 && t[2] == 1;
+                    together |= t[0] >= 1 && t[1] == 1 && t[2] == 1;
                 }
                 check(together, "the hotbar swap, the block click and its use never went out in one tick:" + wire);
                 check(clicksTaken == 1 && warps == 0, "nothing tested: the server did not give the click to the chest (took "
