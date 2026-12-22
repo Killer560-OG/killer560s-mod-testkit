@@ -29,12 +29,19 @@ import java.util.function.Consumer;
  * nearest Andesite and clears Andesite (asserted: out of the maze within 600 ticks). Part 2 puts Andesite's only starred
  * zombie about 5 blocks into the maze and clears Andesite from inside Andesite (asserted: he never stands in the maze
  * and the clear ends within 800 ticks; origin lands on the maze's doorway and holds there).
+ *
+ * <p><b>1216-sim-ac-trap-walkstuck</b> (mod ac2-trapwalkout-1216, audit-ac2-1216.md #3): the trap case with Slowness 255
+ * on him, so every walk out gets stuck. The walk-outs are capped and the handed-over clear gives up (origin walked out
+ * again for ever, charging each stuck walk to the next room's key-room tries).
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcTrapHold1202Tests implements FabricClientGameTest {
 
     private static final String TRAP = "1202-sim-ac-trap-hold";
     private static final String MAZE = "1206-sim-ac-maze-hold";
+    private static final String STUCK = "1216-sim-ac-trap-walkstuck";
+    /** The walk-stuck case: Slowness 255 while he stands in the trap room. */
+    private static boolean stuck;
     private static final String MAZE_ROOM = "Teleport Maze";
     private static final int ROOM_GRID = 6;
     private static String NAME = TRAP;
@@ -52,12 +59,14 @@ public class SimAcTrapHold1202Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        run(ctx, false);
-        run(ctx, true);
+        run(ctx, false, false);
+        run(ctx, true, false);
+        run(ctx, false, true);
     }
 
-    private static void run(ClientGameTestContext ctx, boolean maze) {
-        NAME = maze ? MAZE : TRAP;
+    private static void run(ClientGameTestContext ctx, boolean maze, boolean stuckCase) {
+        NAME = maze ? MAZE : stuckCase ? STUCK : TRAP;
+        stuck = stuckCase;
         if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
             return;
         }
@@ -99,6 +108,9 @@ public class SimAcTrapHold1202Tests implements FabricClientGameTest {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
+            if (stuck) {
+                command(ctx, "effect clear @a");
+            }
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
                     new Object[]{true}));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
@@ -284,6 +296,10 @@ public class SimAcTrapHold1202Tests implements FabricClientGameTest {
                     k.getClass()}, new Object[]{mc, zombieAt, k});
         });
         ctx.waitTicks(3);
+        if (stuck) {
+            walkStuck(ctx, failures, trapR, targetName);
+            return;
+        }
         final int[] outAt = {-1};
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
                 new Object[]{targetName}));
@@ -301,6 +317,50 @@ public class SimAcTrapHold1202Tests implements FabricClientGameTest {
         if (maze && failures.isEmpty()) {
             strayInMaze(ctx, failures, trapR, targetName, trapAt, zombieAt, y);
         }
+    }
+
+    /** The walk-stuck case: no walk out can move him; the clear must give up within 600 ticks, not walk out for ever. */
+    private static void walkStuck(ClientGameTestContext ctx, List<String> failures, SimAutoClearTests.Room trapR,
+                                  String targetName) {
+        command(ctx, "effect give @a minecraft:slowness 600 255 true");
+        ctx.waitTicks(5);
+        long mark = LogTap.mark();
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_ROOM_STATE, "clearRoom", new Class<?>[]{String.class},
+                new Object[]{targetName}));
+        SimAutoClearTests.Result r = SimAutoClear1020Tests.runCaseWith(ctx, "trap walk stuck " + targetName,
+                () -> ModUnderTest.staticCall(AUTO, "clearRoom", new Class<?>[]{String.class, Runnable.class,
+                        Consumer.class}, new Object[]{targetName, (Runnable) () -> { }, (Consumer<String>) s -> { }}), t -> { });
+        int walkOuts = 0;
+        int stuckWalks = 0;
+        for (String l : LogTap.since(mark)) {
+            if (l.contains("[AutoClear] in " + trapR.name() + ": walking out toward")) {
+                walkOuts++;
+            }
+            if (l.contains("[ShortWalk]") && l.toLowerCase(Locale.ROOT).contains("stuck")) {
+                stuckWalks++;
+            }
+        }
+        println("walk stuck: " + walkOuts + " walk-out(s), " + stuckWalks + " stuck line(s); clear "
+                + (r.finished ? "ended" : "still running") + " after " + r.ticks + " ticks (" + r.lastLine + ")");
+        if (walkOuts == 0) {
+            failures.add("walk stuck: the premise failed - no walk out of " + trapR.name() + " started");
+        }
+        if (!r.finished || r.ticks > 600) {
+            failures.add("walk stuck: the clear was still walking out of " + trapR.name() + " after " + r.ticks
+                    + " ticks (" + walkOuts + " walk-outs): no cap");
+        }
+    }
+
+    private static void command(ClientGameTestContext ctx, String cmd) {
+        AtomicReference<Boolean> done = new AtomicReference<>();
+        ctx.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), cmd);
+                done.set(true);
+            });
+        });
+        ctx.waitFor(mc -> done.get() != null, 100);
     }
 
     /** Part 2 of the maze case: the mob room's only starred zombie stands about 5 blocks into the maze. */

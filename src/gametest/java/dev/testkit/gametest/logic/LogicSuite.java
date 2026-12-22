@@ -90,6 +90,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1215-logic-bzflip-orders", BzOrders1215Cases::run);
         LogicCase.run(ctx, "1216-logic-bzflip-order-fallback", BzOrders1215Cases::fallback);
         LogicCase.run(ctx, "1216-logic-bzflip-junk-bids", BzOrders1215Cases::junk);
+        LogicCase.run(ctx, "1216-logic-audit-parse", AuditParse1216Cases::run);
         LogicCase.run(ctx, "402-logic-autokick-units", AutoKickCases::units);
         LogicCase.run(ctx, "1120-logic-async-save", AsyncSaveCases::run);
         LogicCase.run(ctx, "1215-logic-freeze-async-save", FreezeAsyncSaveCases::run);
@@ -168,6 +169,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1122-logic-tripcache-refused", TripRefuseCases::refused);
         // ---- a warp that never landed is never a fresh plan's first hop from that spot (mod acwaits4-1122)
         LogicCase.run(ctx, "1122-logic-refused-hop", RefusedHopCases::refused);
+        // ---- Auto Clear audit-ac3 fixes (mod ac3fix-1216), client thread
+        LogicCase.run(ctx, "1216-logic-ac3fix", Ac3Fix1216Cases::ac3fix);
         // ---- a trip search queued behind the floor graph warm-up starts within one slice (mod acwaits5-1122), TEST thread
         LogicCase.runOffClient(ctx, "1122-logic-warm-yield", WarmYieldCases::yieldToTrip);
         // ---- his 11-22 live clears (mod acrev-clear-1122), client thread

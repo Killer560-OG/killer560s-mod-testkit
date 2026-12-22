@@ -2,6 +2,7 @@ package dev.testkit.gametest.boss;
 
 import com.google.gson.JsonObject;
 
+import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
 
@@ -27,8 +28,11 @@ import java.util.List;
  *       completion line, the CAMERA must never move, and the body must be given back to where he was facing.</li>
  *   <li>417 (cheat jar): the terminal in FRONT of him - the click needs no turn. Same judgment; this is the case that
  *       says whether the node's click goes out at a point in the tick GrimAC accepts at all.</li>
- *   <li>418 (cheat jar, EXPECTING flags): behind, Turn To Terminal off - the click goes out with a look ray that misses
- *       the stand. Recorded, not judged: what GrimAC says about it is the reason the turn exists.</li>
+ *   <li>418 (cheat jar): behind, Turn To Terminal off - the aim rides one movement packet (util/PacketLook) and the
+ *       click goes the tick after, so GrimAC stays clean; the same judgment as 416, and the packet before the interact
+ *       must carry the aim.</li>
+ *   <li>1216-same-ap3termaura-noturn-&lt;act&gt;: 418 with his use, attack or hotbar swap in the node's own ticks, on
+ *       default and experimental GrimAC (SameTickCases' judgment).</li>
  * </ul>
  * Own coordinates (pillar at x 60, z 40), away from 409/414/415's.
  */
@@ -53,7 +57,10 @@ final class Ap3TermAuraCases {
         }
         s.test("416-boss-ap3-termaura-behind", c -> run(c, Mode.BEHIND_TURN));
         s.test("417-boss-ap3-termaura-front", c -> run(c, Mode.FRONT));
-        s.testExpectingFlags("418-boss-ap3-termaura-behind-noturn", c -> run(c, Mode.BEHIND_NOTURN));
+        s.test("418-boss-ap3-termaura-behind-noturn", c -> run(c, Mode.BEHIND_NOTURN));
+        for (SameTick.Act a : new SameTick.Act[]{SameTick.Act.USE, SameTick.Act.ATTACK, SameTick.Act.SWAP}) {
+            s.test("1216-same-ap3termaura-noturn-" + a.name().toLowerCase(java.util.Locale.ROOT), c -> sameTick(c, a));
+        }
         // mod ap3-stop-1101 (killer560: "a termaura node will make you stop as well just like a stop node").
         s.test("1101-boss-ap3-termaura-run", Ap3TermAuraCases::runIn);
     }
@@ -273,14 +280,6 @@ final class Ap3TermAuraCases {
                 setChain(termAura, terminal);
                 return null;
             });
-            if (mode == Mode.BEHIND_NOTURN) {
-                // Recorded, not judged: GrimAC drops an interact it flags as Hitboxes, so the server may never see it -
-                // the flags in this case's report are the evidence the node clicked (and what about).
-                c.ctx().waitTicks(40);
-                c.note(mode + ": interacts the server handled " + (c.events("term.interact").size() - before)
-                        + ", AP3 stop reason '" + c.onClient(mc -> String.valueOf(Mod.staticCall(EXEC, "stopReason"))) + "'");
-                return;
-            }
             try {
                 c.waitUntil("the node's click reaching the server", mc -> {
                     trackCamera(mc, camera);
@@ -311,6 +310,21 @@ final class Ap3TermAuraCases {
             JsonObject last = ev.get(ev.size() - 1);
             c.note(mode + ": clicked, server " + last);
             c.check(last.get("opened").getAsBoolean(), "the node clicked but the terminal did not open: " + last);
+            if (mode == Mode.BEHIND_NOTURN) {
+                // The movement packet right before the interact carries the aim at the stand (east, yaw -90), not his yaw 90.
+                List<String> w;
+                synchronized (wire) {
+                    w = new ArrayList<>(wire);
+                }
+                String rot = null;
+                for (String e : w) {
+                    if (e.startsWith("ServerboundInteractPacket")) break;
+                    if (e.startsWith("move rot ")) rot = e;
+                }
+                float sent = rot == null ? Float.NaN : Float.parseFloat(rot.substring(9, rot.indexOf('/')));
+                c.check(!Float.isNaN(sent) && Math.abs(Mth.wrapDegrees(sent + 90f)) < 15f,
+                        "the packet before the interact did not carry the aim at the stand: " + rot + " in " + w);
+            }
             c.waitUntil("the terminal screen", mc -> {
                 trackCamera(mc, camera);
                 return dev.testkit.compat.McCompat.screen(mc) != null;
@@ -340,11 +354,9 @@ final class Ap3TermAuraCases {
             float bodyPitch = c.onClient(mc -> mc.player.getXRot());
             c.note(String.format(java.util.Locale.ROOT, "%s: camera moved at most %.3f deg; body now yaw %.2f pitch %.2f (was %.2f, 0)",
                     mode, camera[2], Mth.wrapDegrees(bodyYaw), bodyPitch, yaw));
-            if (mode != Mode.BEHIND_NOTURN) {
-                c.check(camera[2] < 0.01f, "the camera moved " + camera[2] + " degrees - only the body may turn");
-                c.check(Math.abs(Mth.wrapDegrees(bodyYaw - yaw)) < 0.01f && Math.abs(bodyPitch) < 0.01f,
-                        "the body was not given back to the view: yaw " + bodyYaw + " pitch " + bodyPitch);
-            }
+            c.check(camera[2] < 0.01f, "the camera moved " + camera[2] + " degrees - only the body may turn");
+            c.check(Math.abs(Mth.wrapDegrees(bodyYaw - yaw)) < 0.01f && Math.abs(bodyPitch) < 0.01f,
+                    "the body was not given back to the view: yaw " + bodyYaw + " pitch " + bodyPitch);
         } finally {
             TerminalAuraCases.closeScreen(c);
             c.onClient(mc -> {
@@ -367,6 +379,88 @@ final class Ap3TermAuraCases {
             c.hx().call("boss.term.clear");
             c.hx().sidebarClear();
             c.hx().call("dungeon.tp", "x", -619.5, "y", 151.0, "z", -619.5, "yaw", 0f, "pitch", 0f);
+        }
+    }
+
+    /** 418 with his {@code act} in the node's ticks: the stand behind him, Turn To Terminal off, one TERM_AURA node. */
+    static void sameTick(Session c, SameTick.Act act) throws Exception {
+        List<AutoCloseable> undo = new ArrayList<>();
+        SameTick st = null;
+        double px = X - 1.5;
+        double pz = Z + 0.5;
+        try {
+            c.hx().call("boss.term.build", "x", X, "z", Z, "groundY", G);
+            TerminalAuraCases.tp(c, px, G + 3, pz, 90f);
+            c.ctx().waitTicks(20);
+            SameTickCases.sticks(c);
+            JsonObject sp = c.hx().call("boss.term.spawn").getAsJsonObject();
+            int standId = sp.get("standId").getAsInt();
+            c.waitUntil("the client to have the terminal stand", mc -> mc.level.getEntity(standId) != null, 200);
+            c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
+            c.waitUntil("DungeonState F7", mc -> Boolean.TRUE.equals(Mod.staticCall("secrets.DungeonState", "isF7OrM7")), 100);
+            c.hx().chat(TerminalAuraCases.GOLDOR);
+            c.waitUntil("Floor7Tracker phase P3",
+                    mc -> "P3".equals(String.valueOf(Mod.staticCall(TerminalAuraCases.TRACKER, "getPhase"))), 100);
+            String ta = TerminalAuraCases.CONFIG;
+            undo.add(c.onClient(mc -> Mod.with(ta, "Enabled", false)));
+            undo.add(c.onClient(mc -> Mod.with(ta, "Range", 3.0)));
+            undo.add(c.onClient(mc -> Mod.with(ta, "TurnToTerminal", false)));
+            undo.add(c.onClient(mc -> Mod.with(AP3_CONFIG, "Enabled", true)));
+            c.onClient(mc -> {
+                Mod.staticCall(EXEC, "stop", "test lane");
+                Mod.staticCall(FEATURE, "setForceDungeon", true);
+                setChain();
+                return null;
+            });
+            if (act == SameTick.Act.ATTACK) {
+                // A mob where he looks (away from the stand): he hits it while the node aims the packet at the stand.
+                c.server().command("summon husk " + (px - 2.0) + " " + (G + 3) + " " + pz
+                        + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
+                c.waitUntil("the husk under his crosshair", mc -> mc.hitResult instanceof
+                        net.minecraft.world.phys.EntityHitResult, 100);
+            }
+            syncStand(c);
+            int before = c.events("term.interact").size();
+            // His use every tick would keep the aim off every packet (a use_item ahead of it carried the live look): a held
+            // right click repeats every 4 ticks, so every 4th is left free.
+            st = act == SameTick.Act.USE
+                    ? SameTickCases.start(c, act, p -> p instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket, 4)
+                    : SameTickCases.start(c, act, p -> p instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket);
+            Object termAura = node("TERM_AURA", px, G + 3, pz);
+            c.onClient(mc -> {
+                setChain(termAura);
+                return null;
+            });
+            c.waitUntil("the node's click reaching the server", mc -> c.events("term.interact").size() > before, 100);
+            c.ctx().waitTicks(5);
+            JsonObject last = c.events("term.interact").get(c.events("term.interact").size() - 1);
+            c.check(last.get("opened").getAsBoolean(), "the node clicked but the terminal did not open: " + last);
+            SameTickCases.judge(c, st, "ap3 term aura node (turn off)");
+            st = null;
+        } finally {
+            if (st != null) {
+                SameTick s2 = st;
+                c.onClient(mc -> {
+                    s2.close();
+                    return null;
+                });
+            }
+            TerminalAuraCases.closeScreen(c);
+            c.onClient(mc -> {
+                try {
+                    Mod.staticCall(EXEC, "stop", "test end");
+                    setChain();
+                    Mod.staticCall(FEATURE, "setForceDungeon", false);
+                } catch (Throwable t) {
+                    System.out.println("[ap3-termaura] AP3 reset failed: " + t);
+                }
+                BossAuraTurnCases.restore(undo);
+                return null;
+            });
+            c.hx().call("boss.term.clear");
+            c.server().command("kill @e[tag=sametick]");
+            c.server().command("clear @a stick");
+            GrimTickCases.home(c);
         }
     }
 

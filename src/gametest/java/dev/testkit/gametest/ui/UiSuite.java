@@ -110,11 +110,11 @@ public class UiSuite implements FabricClientGameTest {
             "425-ui-bazaar-icons", "427-ui-pack-disabler-models",
             "428-ui-pack-disabler-pack-push", "430-ui-pack-disabler-screens",
             "431-ui-pack-disabler-user-pack", "432-ui-pack-disabler-bazaar", "1105-ui-goblin-egg-look", "1105-ui-boss-chooser",
-            "433-ui-pack-disabler-refresh", "434-ui-pack-disabler-menu-maps", "1213-ui-pack-disabler-028", "1214-ui-pack-disabler-accessory-heads",
+            "433-ui-pack-disabler-refresh", "434-ui-pack-disabler-menu-maps", "1213-ui-pack-disabler-028", "1214-ui-pack-disabler-accessory-heads", "1216-ui-pack-disabler-flatart-heads",
             "451-ui-hotbar-theme", "1213-ui-hover-pulse", "452-ui-inventory-theme-settings", "453-ui-storage-overlay-centre",
             "454-ui-storage-overlay-themes",
             "441-ui-bars-under-screens", "1104-ui-barsedit-panel", "1209-ui-drillfuel-mining", "1110-ui-skillxp-text", "1104-ui-maniac-mana", "1117-ui-maniac-replay", "442-ui-bars-absorption", "443-ui-bars-predefined-scale", "444-ui-bars-padding",
-            "445-ui-map-info", "446-ui-split-format", "447-ui-scoreboard-solo"};
+            "445-ui-map-info", "446-ui-split-format", "447-ui-scoreboard-solo", "1216-ui-audit-npc-others", "1216-ui-audit-flipspeed-preload", "1216-ui-audit-hub-priority", "1216-ui-audit-tradelog-clear", "1216-ui-autosell-title-words"};
     /** killer560's 2026-10-07 22:08 polish report ({@link PolishCases}); 472 is in the menu suite. Own block for merges. */
     static final String[] POLISH_CASES = {"471-ui-held-item-name", "473-ui-inventory-line-pixels",
             "474-ui-inventory-shared-lines", "475-ui-inventory-armour-model", "476-ui-bars-text-centred"};
@@ -668,6 +668,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1213-ui-itemlist-textures", ItemListTexCases::walk);
                     UiCase.run(ctx, "1213-ui-pack-disabler-028", PackDisabler028Cases::run);
                     UiCase.run(ctx, "1214-ui-pack-disabler-accessory-heads", AccessoryHeads1214Cases::run);
+                    UiCase.run(ctx, "1216-ui-pack-disabler-flatart-heads", AccessoryHeads1214Cases::flatArt);
                     UiCase.run(ctx, "451-ui-hotbar-theme", InvStorageCases::hotbar);
                     UiCase.run(ctx, "1213-ui-hover-pulse", HoverPulse1213Cases::pulse);
                     UiCase.run(ctx, "452-ui-inventory-theme-settings", InvStorageCases::settings);
@@ -840,7 +841,8 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1109-ui-autokick-joined-other-party", AutoKick2Cases::joinedOtherParty);
                     UiCase.run(ctx, "1216-ui-autokick-not-leader", AutoKick2Cases::notLeader);
                     UiCase.run(ctx, "1216-ui-autokick-refused", AutoKick2Cases::refused);
-                    UiCase.run(ctx, "1216-ui-autokick-stale-stats", AutoKick2Cases::staleStats);
+                    UiCase.run(ctx, "1216-ui-autokick-stale-stats", AutoKick2Cases::staleStatsCached);
+                    UiCase.run(ctx, "1212-ui-autokick-stale-times", AutoKick2Cases::staleStats);
                     // ---- Custom Party Finder (1018-pf-*) ----
                     UiCase.run(ctx, "1018-pf-leader-accept", PartyFinder1018Cases::leaderAccept);
                     UiCase.run(ctx, "1018-pf-joiner-accept", PartyFinder1018Cases::joinerAccept);
@@ -913,9 +915,14 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1126-ui-craftcost-real", CraftCost1126Cases::realHover);
                     UiCase.run(ctx, "1211-ui-tradetotal", TradeTotal1211Cases::tradeTotal);
                     UiCase.run(ctx, "1216-ui-tradetotal-gridcoins", TradeTotal1211Cases::gridCoins);
+                    UiCase.run(ctx, "1216-ui-autosell-title-words", SellTitle1216Cases::words);
                     UiCase.run(ctx, "1216-ui-lowball-traderating", Lowball1216Cases::tradeRating);
                     UiCase.run(ctx, "1216-ui-lowball-calc", Lowball1216Cases::calc);
                     UiCase.run(ctx, "1216-ui-tradelog", Lowball1216Cases::tradeLog);
+                    UiCase.run(ctx, "1216-ui-audit-npc-others", FlipAudit1216UiCases::npcOthers);
+                    UiCase.run(ctx, "1216-ui-audit-flipspeed-preload", FlipAudit1216UiCases::flipSpeedPreload);
+                    UiCase.run(ctx, "1216-ui-audit-hub-priority", FlipAudit1216UiCases::hubPriority);
+                    UiCase.run(ctx, "1216-ui-audit-tradelog-clear", FlipAudit1216UiCases::tradeLogClear);
                     UiCase.run(ctx, "1216-ui-lowball-partner", Lowball1216Cases::partner);
                     UiCase.run(ctx, "1119-ui-chestvalue", ChestValue1119Cases::chestValue);
                     UiCase.run(ctx, "1125-ui-chestvalue-scroll", ChestValue1119Cases::scroll);

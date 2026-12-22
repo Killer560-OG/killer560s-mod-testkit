@@ -29,6 +29,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *       hits on; -off and -nowand; -range: a Mage 5 blocks out sprays, 12 blocks out does not; -same-*-use / -swap.</li>
  *   <li>1111-same-autom5-use / -swap / -tp / -attack: the same fight with his use, scroll, teleport accept or attack in
  *       the feature's ticks.</li>
+ *   <li>1216-autolivid-stop-slotback (audit-boss-1216): Debuff Only with the wand out, Escape stops the run and the
+ *       sword he held goes back in hand; -same-*-use: his use lands in the tick of that swap.</li>
  *   <li>1215-autolivid-builtin-mid: the mid spot is the built-in 5, 70, 42 (the fights above walk to it with nothing
  *       saved); a file from the Set Mid Here days loads, and its mid keys are gone on the next save.</li>
  * </ul>
@@ -87,6 +89,8 @@ final class HxStormM51111Cases {
         s.testExpectingFlags("1208-same-autolivid-debuff-use", c -> m5(c, SameTick.Act.USE, "M5", true, false));
         s.testExpectingFlags("1208-same-autolivid-debuff-swap", c -> m5(c, SameTick.Act.SWAP, "M5", true, false));
         s.test("1215-autolivid-builtin-mid", HxStormM51111Cases::builtinMid);
+        s.testExpectingFlags("1216-autolivid-stop-slotback", c -> stopSlotBack(c, null));
+        s.testExpectingFlags("1216-same-autolivid-stop-use", c -> stopSlotBack(c, SameTick.Act.USE));
     }
 
     private static void builtinMid(Session c) throws Exception {
@@ -445,6 +449,21 @@ final class HxStormM51111Cases {
         m5(c, act, floor, debuff, key, respawn, far, 0);
     }
 
+    /** Set while {@link #stopSlotBack} runs: the fight is stopped with Escape once the wand is out. */
+    private static boolean stopCase;
+    private static SameTick.Act stopAct;
+
+    private static void stopSlotBack(Session c, SameTick.Act act) {
+        stopCase = true;
+        stopAct = act;
+        try {
+            m5(c, null, "M5", true, false);
+        } finally {
+            stopCase = false;
+            stopAct = null;
+        }
+    }
+
     private static void spray(Session c, SameTick.Act act, int spray) {
         m5(c, act, "M5", false, false, false, 0, spray);
     }
@@ -632,6 +651,30 @@ final class HxStormM51111Cases {
                     c.server().command(String.format(java.util.Locale.ROOT, "tp @p %.3f %.3f %.3f ~ ~", at[0], at[1], at[2]));
                 }
                 c.ctx().waitTicks(10);
+            }
+            if (stopCase) {
+                int out = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
+                c.check(out == 2, "the wand was not in hand before the stop (held " + out + ", nothing tested)");
+                SameTick.Act sa = stopAct;
+                SameTick sst = sa == null ? null : c.onClient(mc -> SameTick.start(sa, 1,
+                        p -> p instanceof ServerboundSetCarriedItemPacket h && h.getSlot() == 0, 0, 1));
+                c.onClient(mc -> Mod.staticCall("macrostop.MacroStop", "onPress", 256, "Escape", false, false));
+                try {
+                    c.waitUntil("the sword back in hand after Escape stopped the run",
+                            mc -> mc.player.getInventory().getSelectedSlot() == 0, 60);
+                } catch (AssertionError e) {
+                    if (sst != null) {
+                        c.onClient(mc -> {
+                            sst.close();
+                            return null;
+                        });
+                    }
+                    throw e;
+                }
+                c.check("DONE".equals(c.onClient(mc -> (String) Mod.staticCall(M5, "phaseName"))), "Escape did not end the run");
+                if (sst != null) {
+                    SameTick.judge(c, sst, "auto livid stop", SameTick.Expect.SHARE);
+                }
             }
             String phase = c.onClient(mc -> (String) Mod.staticCall(M5, "phaseName"));
             int hits = c.onClient(mc -> intOf(M5, "hits")) - hits0;
