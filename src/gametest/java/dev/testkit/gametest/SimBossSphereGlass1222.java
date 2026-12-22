@@ -52,8 +52,11 @@ final class SimBossSphereGlass1222 {
     /** His feet, yaw and pitch in the third screenshot of his report. */
     private static final double[] FEET = {98.3, 169.0, 47.9};
     private static final float YAW = 0f, PITCH = -24f;
-    /** Maxor: 6 ahead and 1.5 below the feet, so the eye is outside the sphere and its outline ends partway up the pillar. */
-    private static final double[] BOSS = {98.3, 167.5, 53.9};
+    /**
+     * Maxor: 6 ahead and 1.2 below the feet, so the eye is half a block outside the sphere and its outline crosses the
+     * visible glass (y 177 to 189; a wall hides the pillar below) near y 183: about nine sample rows under it, six above.
+     */
+    private static final double[] BOSS = {98.3, 167.8, 53.9};
     /** The purple pillar's column (I Hate Diorite's third pillar) and the plane of its face toward the player. */
     private static final int PILLAR_X0 = 97, PILLAR_X1 = 103, PILLAR_Z0 = 62, PILLAR_Z1 = 68;
 
@@ -157,8 +160,9 @@ final class SimBossSphereGlass1222 {
                 Vec3 d = s.subtract(eye).normalize();
                 double t = boss.subtract(eye).dot(d);
                 double miss = eye.add(d.scale(t)).distanceTo(boss);
-                // The drawn sphere is a 16 x 32 polyhedron inside the true one: keep clear of its outline on both sides.
-                int covered = t > 0 && miss < radius * 0.90 ? 1 : t <= 0 || miss > radius * 1.06 ? 0 : -1;
+                // The drawn sphere is a 16 x 32 polyhedron at most 1 % inside the true one: keep 3 % clear of its outline
+                // on both sides (about a block and a half on the pillar).
+                int covered = t > 0 && miss < radius * 0.97 ? 1 : t <= 0 || miss > radius * 1.03 ? 0 : -1;
                 out.add(new Sample(px[0], px[1], covered));
             }
         }
