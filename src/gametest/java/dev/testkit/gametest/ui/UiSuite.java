@@ -1222,6 +1222,7 @@ public class UiSuite implements FabricClientGameTest {
                     // ---- the Inventory Search bar never covers a slot or panel (mod storagesearch-1102) ----
                     UiCase.run(ctx, "1102-ui-storagesearch-overlay", StorageSearchCases::overlay);
                     UiCase.run(ctx, "1102-ui-storagesearch-screens", StorageSearchCases::screens);
+                    UiCase.run(ctx, "1222-ui-leak-caps", LeakCaps1222Cases::caps);
                     UiCase.run(ctx, "1104-ui-pvjoin-link", PvJoinCases::link);
                     UiCase.run(ctx, "1104-ui-pvjoin-forged", PvJoinCases::forged);
                     UiCase.run(ctx, "1104-ui-pvjoin-off", PvJoinCases::off);
