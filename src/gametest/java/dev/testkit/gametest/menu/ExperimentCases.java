@@ -2,6 +2,7 @@ package dev.testkit.gametest.menu;
 
 import com.google.gson.JsonObject;
 
+import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
 
@@ -50,6 +51,9 @@ final class ExperimentCases {
         MenuSuite.test(s, "286-menu-exp-superpairs-powerup-into-powerup", ExperimentCases::powerupIntoPowerup);
         MenuSuite.test(s, "287-menu-exp-superpairs-instant-find-stack", ExperimentCases::instantFindStack);
         MenuSuite.test(s, "1104-menu-exp-superpairs-t7-search", ExperimentCases::t7Search);
+        MenuSuite.test(s, "1222-menu-exp-superpairs-explore-turn", ExperimentCases::exploreTurn);
+        MenuSuite.test(s, "1222-same-exp-superpairs-click-shared", c -> exploreTurnHisClick(c, false));
+        MenuSuite.test(s, "1222-same-exp-superpairs-click-held", c -> exploreTurnHisClick(c, true));
         EtableDefaultsCases.register(s);
     }
 
@@ -232,12 +236,31 @@ final class ExperimentCases {
     /** {@code t7First} null leaves T7 Drops First at whatever the reset config holds. */
     static Played play(Session c, com.google.gson.JsonArray layout, int clicks, boolean valuableOnly, boolean skipGrand,
             boolean skipGuardian, Boolean t7First) throws Exception {
+        return play(c, layout, clicks, valuableOnly, skipGrand, skipGuardian, t7First, null, null);
+    }
+
+    /**
+     * {@code exploreFirst} null leaves Explore Before Claiming at the reset config's value. {@code hisClickHeld} non-null
+     * puts his own screen click into every client tick of the board ({@link SameTick}) with Block Input set to it: held
+     * back when on, sharing the auto clicks' server ticks when off.
+     */
+    static Played play(Session c, com.google.gson.JsonArray layout, int clicks, boolean valuableOnly, boolean skipGrand,
+            boolean skipGuardian, Boolean t7First, Boolean exploreFirst, Boolean hisClickHeld) throws Exception {
         MenuKit.reset(c);
+        SameTick his = null;
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c); AutoCloseable armed = autoConfig(c, cfg)) {
             cfg.set(CONFIG, "SuperpairsValuableOnly", valuableOnly).set(CONFIG, "SkipGrandExpBottles", skipGrand)
                     .set(CONFIG, "SkipGuardianPets", skipGuardian);
             if (t7First != null) {
                 cfg.set(CONFIG, "SuperpairsT7First", t7First);
+            }
+            if (exploreFirst != null) {
+                cfg.set(CONFIG, "SuperpairsExploreFirst", exploreFirst);
+                boolean gotEf = c.onClient(mc -> (Boolean) Mod.get(CONFIG, "isSuperpairsExploreFirst"));
+                c.check(gotEf == exploreFirst, "SuperpairsExploreFirst read back " + gotEf);
+            }
+            if (hisClickHeld != null) {
+                cfg.set(CONFIG, "BlockInputEnabled", hisClickHeld);
             }
             boolean gotVo = c.onClient(mc -> (Boolean) Mod.get(CONFIG, "isSuperpairsValuableOnly"));
             c.check(gotVo == valuableOnly, "SuperpairsValuableOnly read back " + gotVo);
@@ -249,10 +272,19 @@ final class ExperimentCases {
             args.add("layout", layout);
             JsonObject st = c.hx().call("menu.experiment", args).getAsJsonObject();
             MenuKit.awaitScreen(c, st.get("title").getAsString(), 100);
+            if (hisClickHeld != null) {
+                c.ctx().waitTicks(1);   // a real click reaches a screen only once it is drawn
+                his = SameTickMenu1105Cases.start(c);
+            }
             int waited = 0;
             while (waited < 1800 && !state(c).get("phase").getAsString().equals("OVER")) {
                 c.ctx().waitTicks(10);
                 waited += 10;
+            }
+            if (his != null) {
+                SameTick.judge(c, his, "auto e-table superpairs (block input " + hisClickHeld + ")",
+                        hisClickHeld ? SameTick.Expect.HELD : SameTick.Expect.SHARE);
+                his = null;
             }
             JsonObject end = state(c);
             List<String> claims = new ArrayList<>();
@@ -272,6 +304,7 @@ final class ExperimentCases {
             List<JsonObject> expClicks = c.events("experiment.click");
             return new Played(end, claims, clicked, used, reason, new ArrayList<>(expClicks.subList(expClicksBefore, expClicks.size())));
         } finally {
+            SameTickMenu1105Cases.stop(c, his);
             MenuKit.reset(c);
         }
     }
@@ -360,6 +393,103 @@ final class ExperimentCases {
         c.note("board 2: " + two.line());
         c.check(!two.claims().isEmpty() && two.claims().get(0).startsWith(p7 + "*@"),
                 "board 2: the Instant Find must claim Power VII first - got " + two.line());
+    }
+
+    // ---- 1222: Explore Before Claiming with the clicks running short ---------------------------------------------
+
+    private static String exp(int thousands) {
+        return thousands + "k Enchanting Exp";
+    }
+
+    /** A board listed in the order the solver turns it over (snake order: rows of nine, every second one from the
+     *  right), as Hx tiles from slot 9. */
+    private static com.google.gson.JsonArray snake(JsonObject... inOrder) {
+        JsonObject[] tiles = new JsonObject[inOrder.length];
+        for (int e = 0; e < inOrder.length; e++) {
+            int row = e / 9;
+            int inRow = Math.min(9, inOrder.length - row * 9);
+            tiles[row * 9 + (row % 2 == 0 ? e % 9 : inRow - 1 - e % 9)] = inOrder[e];
+        }
+        return board(tiles);
+    }
+
+    /**
+     * His Grand board of 2026-12-22 4:20 PM in the order it was turned over: thirteen tiles as his log shows them
+     * (items too), then the seven he never saw - the partners of the 46k, 78k, 41k, 38k, Grand bottle and 45k and a
+     * second powerup - in one possible order, the 78k's partner first. {@code xp}: the eight XP amounts in thousands in
+     * the order met (his: 18, 87, 46, 27, 78, 41, 38, 45).
+     */
+    private static com.google.gson.JsonArray grand1222(int... xp) {
+        JsonObject a = tile("minecraft:pink_dye", exp(xp[0]));
+        JsonObject b = tile("minecraft:lapis_lazuli", exp(xp[1]));
+        JsonObject d = tile("minecraft:magenta_dye", exp(xp[2]));
+        JsonObject e = tile("minecraft:yellow_dye", exp(xp[3]));
+        JsonObject f = tile("minecraft:purple_dye", exp(xp[4]));
+        JsonObject g = tile("minecraft:lime_dye", exp(xp[5]));
+        JsonObject h = tile("minecraft:red_dye", exp(xp[6]));
+        JsonObject i = tile("minecraft:cocoa_beans", exp(xp[7]));
+        return snake(a, b, powerup(), d, e, b, f, e, g, a, h, grand(), i, f, d, g, h, grand(), i, powerup());
+    }
+
+    /** {@code clicked} without a slot's immediate repeats (a click sent again because its answer was late). */
+    private static List<Integer> noRepeats(List<Integer> clicked) {
+        List<Integer> out = new ArrayList<>();
+        for (int slot : clicked) {
+            if (out.isEmpty() || out.get(out.size() - 1) != slot) {
+                out.add(slot);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * 1222 (killer560, 2026-12-22: "why is superpairs claiming things in the most recent one even though it hasent
+     * discovered all the new things yet?"). His Grand board and settings ("Every Pair", the skips, T7 Drops First,
+     * Explore Before Claiming on) and his 16 clicks - 17 here, since Hx charges a click for turning a powerup over and
+     * Hypixel did not. With 5 clicks left it knew the 27k and 18k pairs, four bigger singles (78k, 46k, 41k, 38k) and
+     * eight tiles it had never seen; it took the two small pairs and spent the last click on a new tile nothing could
+     * be done with. Explore Before Claiming now explores one more turn first, the singles being worth more per unknown
+     * tile (203k over 8) than the 18k pair that turn costs: on this layout it finds the 78k's partner and ends with
+     * 87k + 78k where his run had 87k + 27k + 18k. With the switch off the play is his log's, click for click. With the
+     * amounts turned round (70k and 60k pairs, singles of 8k-12k) the turn is not worth a pair and both are taken.
+     */
+    static void exploreTurn(Session c) throws Exception {
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
+            return;
+        }
+        com.google.gson.JsonArray his = grand1222(18, 87, 46, 27, 78, 41, 38, 45);
+        Played on = play(c, his, 17, false, true, true, true, true, null);
+        Played off = play(c, his, 17, false, true, true, true, false, null);
+        Played poor = play(c, grand1222(60, 87, 10, 70, 12, 9, 8, 11), 17, false, true, true, true, true, null);
+        c.note("Explore Before Claiming on: " + on.line());
+        c.note("off: " + off.line());
+        c.note("on, small singles: " + poor.line());
+        c.check(on.used() == 17 && off.used() == 17 && poor.used() == 17, "a board left clicks unused - on " + on.used()
+                + ", off " + off.used() + ", small singles " + poor.used());
+        c.check(on.names().equals(List.of(exp(87) + "*", exp(78))),
+                "on: expected the Instant Find's 87k, then the 78k found by one more exploring turn - got " + on.line());
+        c.check(noRepeats(on.clicked()).equals(List.of(9, 10, 11, 10, 12, 13, 15, 16, 17, 26, 25, 24, 23, 22, 15, 22, 21)),
+                "on: expected tiles 23 and 22 turned over with 5 clicks left, then 15 + 22 - got " + on.line());
+        c.check(off.names().equals(List.of(exp(87) + "*", exp(27), exp(18))),
+                "off: expected his log's claims (87k, 27k, 18k) - got " + off.line());
+        c.check(noRepeats(off.clicked()).equals(List.of(9, 10, 11, 10, 12, 13, 15, 16, 17, 26, 25, 24, 13, 16, 9, 26, 23)),
+                "off: the clicks differ from his log - got " + off.line());
+        c.check(poor.names().equals(List.of(exp(87) + "*", exp(70), exp(60))) && !poor.clicked().contains(22),
+                "on, small singles: expected both known pairs taken and no extra turn - got " + poor.line());
+    }
+
+    /** 1222 same-tick: his own screen click goes into every client tick of that board while Auto E-Table plays it
+     *  (default and experimental GrimAC); the play must come out the same. */
+    static void exploreTurnHisClick(Session c, boolean held) throws Exception {
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Auto E-Table clicks nothing (223-225 cover the no-click check)");
+            return;
+        }
+        InventoryCases.clearInv(c);
+        Played p = play(c, grand1222(18, 87, 46, 27, 78, 41, 38, 45), 17, false, true, true, true, true, held);
+        c.note(p.line());
+        c.check(p.names().equals(List.of(exp(87) + "*", exp(78))), "expected 87k then 78k with his clicks going in - got " + p.line());
     }
 
     /**
