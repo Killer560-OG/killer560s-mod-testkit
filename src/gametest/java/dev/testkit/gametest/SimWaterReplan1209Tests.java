@@ -19,6 +19,9 @@ import java.util.List;
  *       model). resolveprewater1214: two wrong levers before the water. resolveboard1/2/3-1214: the other three board
  *       markers (their bundled clicks do not fit the sim's geometry, so the solver has to solve them itself), one click
  *       2 s late.</li>
+ *   <li>nochatlate1222 (first timed click 0.6 s late) and nochatmiss1222 (first timed click not clicked for 2 s): the
+ *       board is solved again for the late lever and nothing of the removed "Off the plan" chat family is in the chat
+ *       window (water-offplan-line-1222; the jar before wrote "[Water Solver] Off the plan - ...").</li>
  * </ul>
  * Every case must end with all five doors open and still open 10 s later, with no reset. The player is played by
  * teleporting to each lever and clicking when the solver shows it due.
@@ -40,7 +43,9 @@ public final class SimWaterReplan1209Tests {
     }
 
     /** What a case does to the board: nothing (the model cases), or one mistake of the player's. */
-    enum Mistake { NONE, EARLY, LATE, TWICE, HISLOG, AUTOLATE, LATEALL, MANY, SPOIL, PREWATER }
+    enum Mistake { NONE, EARLY, LATE, TWICE, HISLOG, AUTOLATE, LATEALL, MANY, SPOIL, PREWATER, LATECLICK }
+
+    private static final String TIDY = "com.killer560.hub.chattidy.ChatTidy";
 
     /** Resets counted by a jar that still has them; 0 on one that has none. */
     private static int resets() {
@@ -76,11 +81,15 @@ public final class SimWaterReplan1209Tests {
         private int timedClicks;
         private int chestT = -1;
         private int lastT;
+        /** The case also reads the chat window: no line of the removed "Off the plan" family may be in it. */
+        private final boolean noChat;
+        private final java.util.Set<String> offPlanChat = new java.util.LinkedHashSet<>();
 
-        Live(int board, String slots, Mistake mistake) {
+        Live(int board, String slots, Mistake mistake, boolean noChat) {
             this.board = board;
             this.slots = slots;
             this.mistake = mistake;
+            this.noChat = noChat;
             this.lateBy = mistake == Mistake.LATEALL || mistake == Mistake.MANY ? 10 : 0;
             this.holdArmed = mistake == Mistake.LATE;
         }
@@ -106,6 +115,19 @@ public final class SimWaterReplan1209Tests {
             ctx.waitTicks(3);
             ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setEnabled", true));
             ctx.waitTicks(5);
+            // The chat window keeps 100 lines: emptied, so every line read from it was written during this board.
+            if (noChat) ctx.runOnClient(mc -> dev.testkit.compat.McCompat.chat(mc).clearMessages(false));
+        }
+
+        /** Notes every chat-window line of the removed family: "Off the plan - ...", with either of its two endings. */
+        @SuppressWarnings("unchecked")
+        private void scanChat(ClientGameTestContext ctx) {
+            List<String> lines = ctx.computeOnClient(mc -> (List<String>) ModUnderTest.staticCall(TIDY, "testChatLines",
+                    new Class<?>[]{int.class}, new Object[]{100}));
+            for (String l : lines) {
+                String s = l.toLowerCase(java.util.Locale.ROOT);
+                if (s.contains("off the plan") || s.contains("let the water settle") || s.contains("clicks shown are new")) offPlanChat.add(l);
+            }
         }
 
         @Override
@@ -121,6 +143,7 @@ public final class SimWaterReplan1209Tests {
         @Override
         void tick(ClientGameTestContext ctx, int t, int solvedAt, boolean container) {
             lastT = t;
+            if (noChat && t % 10 == 0) scanChat(ctx);
             int[] m = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall(SOLVER, "modelCheckForTest"));
             if (m != null) model = m;
             int plans = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SOLVER, "planSerial"));
@@ -168,7 +191,7 @@ public final class SimWaterReplan1209Tests {
             boolean water = Boolean.TRUE.equals(ModUnderTest.call(next, "water", new Class<?>[0], new Object[0]));
             if (!goTo(ctx, t, pos)) return;
             long tick = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getTickCounter"));
-            long late = time > 0.0 ? lateBy : 0;
+            long late = time <= 0.0 ? 0 : mistake == Mistake.LATECLICK && timedClicks == 0 ? 12 : lateBy;
             boolean due = water ? opened == -1 || tick >= opened + Math.round(time * 20) + late
                     : time == 0.0 || opened != -1 && tick >= opened + Math.round(time * 20) + late;
             if (!due || t < lastClickT + 3) return;
@@ -262,6 +285,14 @@ public final class SimWaterReplan1209Tests {
                     + model[1] + " off, worst " + model[2] + " blocks";
             summary = "board " + board + " wool " + slots + ", " + mistake + ": solved " + (solvedAt >= 0) + ", doors 10 s later "
                     + doors + ", " + resets + " reset(s), " + plans + " new plan(s) (" + plan + "); " + checks;
+            if (noChat) {
+                scanChat(ctx);
+                long resolves = LogTap.since(mark).stream().filter(l -> l.contains("[WaterSolver] plan ")
+                        && (l.contains(" late - solving from tick") || l.contains("not clicked in time - solving from tick"))).count();
+                summary += "; " + resolves + " re-solve(s) for the late lever, \"Off the plan\" chat lines: " + offPlanChat;
+                if (resolves == 0) return "the board was never solved again for the late lever: the case did not act";
+                if (!offPlanChat.isEmpty()) return "Water Board Solver wrote in chat: " + offPlanChat;
+            }
             if (resets != 0 || resetLines != 0) return "the board was reset (" + resets + ", " + resetLines + " log lines)";
             if (solvedAt < 0) return "the board did not solve by its real water";
             if (!doors.equals("0,0,0,0,0")) return "a door is shut 10 s after the board was solved: " + doors;
@@ -281,21 +312,27 @@ public final class SimWaterReplan1209Tests {
         private final int board;
         private final String slots;
         private final Mistake mistake;
+        private final boolean noChat;
 
         Case(String slug, String slots, Mistake mistake, int seconds) {
-            this(slug, -1, slots, mistake, seconds);
+            this(slug, -1, slots, mistake, seconds, false);
         }
 
         Case(String slug, int board, String slots, Mistake mistake, int seconds) {
+            this(slug, board, slots, mistake, seconds, false);
+        }
+
+        Case(String slug, int board, String slots, Mistake mistake, int seconds, boolean noChat) {
             super(spec(slug, seconds));
             this.board = board;
             this.slots = slots;
             this.mistake = mistake;
+            this.noChat = noChat;
         }
 
         @Override
         SolveExtra extra() {
-            return new Live(board, slots, mistake);
+            return new Live(board, slots, mistake, noChat);
         }
     }
 
@@ -372,5 +409,15 @@ public final class SimWaterReplan1209Tests {
     /** "93-solve-waterboard-resolveboard3-1214" */
     public static final class Board3 extends Case {
         public Board3() { super("waterboard-resolveboard3-1214", 3, "124", Mistake.LATE, 150); }
+    }
+
+    /** "93-solve-waterboard-nochatlate1222" */
+    public static final class NoChatLate extends Case {
+        public NoChatLate() { super("waterboard-nochatlate1222", -1, "023", Mistake.LATECLICK, 100, true); }
+    }
+
+    /** "93-solve-waterboard-nochatmiss1222" */
+    public static final class NoChatMiss extends Case {
+        public NoChatMiss() { super("waterboard-nochatmiss1222", -1, "023", Mistake.LATE, 100, true); }
     }
 }

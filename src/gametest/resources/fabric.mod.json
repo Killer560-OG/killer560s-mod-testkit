@@ -386,6 +386,8 @@
 			"dev.testkit.gametest.SimWaterReplan1209Tests$Board1",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$Board2",
 			"dev.testkit.gametest.SimWaterReplan1209Tests$Board3",
+			"dev.testkit.gametest.SimWaterReplan1209Tests$NoChatLate",
+			"dev.testkit.gametest.SimWaterReplan1209Tests$NoChatMiss",
 			"dev.testkit.gametest.SimNoWaitTimingTests$IcePathTiming",
 			"dev.testkit.gametest.SimNoWaitTimingTests$IceFillTiming",
 			"dev.testkit.gametest.SimNoWaitTimingTests$HigherBlazeTiming",
