@@ -31,6 +31,8 @@ import java.util.Map;
  *       list (Quick Drop has none of its own), shown as "Ultimate Wise 5", and Quick Drop then throws that book only.</li>
  *   <li>1203-menu-quickdrop-migrate: an old saved Quick Drop list (dropIdentities) folds into the Auto Sell list on load and is not written back.</li>
  *   <li>1203-same-quickdrop-books: his click in every tick while a listed book is thrown (Grim, both configs).</li>
+ *   <li>1214-menu-quickdrop-doubletap: "cannot drop items yet", then "double tap": the stack put back is pressed again and goes.
+ *       Hypixel's double-tap rule on the server side is in {@link DropTap1222Cases}.</li>
  * </ul>
  */
 final class QuickDrop1130Cases {
@@ -250,7 +252,8 @@ final class QuickDrop1130Cases {
         return throwsSince(c).stream().filter(e -> e.get("slot").getAsInt() == menuSlot).count();
     }
 
-    /** His 12-14 log: the first throw meets "cannot drop items yet", the retry meets "double tap"; that stack stays, asked no more. */
+    /** His 12-14 log: the first throw meets "cannot drop items yet", the retry meets "double tap". The stack the server put
+     *  back is then pressed once more, the second tap, and goes (autosell-drop-fail-1222; it used to be left). */
     static void doubleTap(Session c) throws Exception {
         MenuKit.reset(c);
         if (!MenuKit.cheat()) {
@@ -269,17 +272,15 @@ final class QuickDrop1130Cases {
             c.waitUntil("the retry after the hold", mc -> slotThrows(c, 36) >= 2, 100);
             serverSays(c, "You must double tap the drop button to drop this item!");
             c.hx().give(0, "minecraft:diamond");
-            c.ctx().waitTicks(100);
-            c.check(slotThrows(c, 36) == 2, "a double-tap stack was thrown again: " + slotThrows(c, 36) + " throws of slot 0");
-            c.check(count(c, 0, 1) == 1, "the double-tap stack is gone");
+            c.waitUntil("the second tap on the stack the server put back", mc -> slotThrows(c, 36) >= 3, 60);
+            c.ctx().waitTicks(60);
+            c.check(slotThrows(c, 36) == 3, "want 3 throws of slot 0 (the first, the retry, the second tap), got " + slotThrows(c, 36));
+            c.check(count(c, 0, 1) == 0, "the double-tap stack is still in slot 0");
             c.check(count(c, 1, 2) == 0, "the other listed stack was not dropped");
-            c.ctx().runOnClient(mc -> McCompat.setScreen(mc, null));
-            c.ctx().waitTicks(5);
-            openInventory(c);
-            c.ctx().waitTicks(40);
-            c.check(slotThrows(c, 36) == 2, "reopening threw the double-tap stack again (a second tap drops it)");
-            c.note("yet, then double tap: 2 throws of slot 0, left in place; the other listed stack dropped");
+            c.check(count(c, 2, 4) == 2, "an unlisted stack was dropped");
+            c.note("yet, then double tap: 3 throws of slot 0 and it is gone; the other listed stack dropped, the unlisted two kept");
         } finally {
+            DropTap1222Cases.forget(c);
             unlist(c, cfgObj);
             MenuKit.reset(c);
             InventoryCases.clearInv(c);
