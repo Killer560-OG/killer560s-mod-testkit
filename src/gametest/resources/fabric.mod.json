@@ -228,6 +228,7 @@
 			"dev.testkit.gametest.SimAcSpawnTrip1202Tests",
 			"dev.testkit.gametest.SimDoorPredict1202Tests",
 			"dev.testkit.gametest.SimAcSpawnFar1202Tests",
+			"dev.testkit.gametest.SimHlNextRoom1222Tests",
 			"dev.testkit.gametest.SimAcHypeHops1127Tests",
 			"dev.testkit.gametest.SimAcPlanMw1203Tests",
 			"dev.testkit.gametest.SimAcGiveUpPlaces1203Tests",
