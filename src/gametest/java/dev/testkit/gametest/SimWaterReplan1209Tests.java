@@ -22,6 +22,13 @@ import java.util.List;
  *   <li>nochatlate1222 (first timed click 0.6 s late) and nochatmiss1222 (first timed click not clicked for 2 s): the
  *       board is solved again for the late lever and nothing of the removed "Off the plan" chat family is in the chat
  *       window (water-offplan-line-1222; the jar before wrote "[Water Solver] Off the plan - ...").</li>
+ *   <li>oneflow...1222 (water-oneflow-replan-1222): after a mistake the new clicks are a whole solution, made while the
+ *       water runs. oneflowmany1222 (a wrong lever, an extra click and every click late: three missed times, after which
+ *       the jar before gave one click per settle), oneflowlate1222 (one click 0.6 s late), oneflowtwice1222 (a lever
+ *       clicked twice), oneflowduring1222 (a second wrong lever while the new clicks are worked out), onefloweach1222
+ *       (each of the six levers clicked wrongly, one after the other). Each must show no "waiting for the water to
+ *       settle" and no "next step" plan, only whole plans, every click of a plan for running water with its time, and
+ *       new clicks within 3 s of the mistake.</li>
  * </ul>
  * Every case must end with all five doors open and still open 10 s later, with no reset. The player is played by
  * teleporting to each lever and clicking when the solver shows it due.
@@ -43,7 +50,7 @@ public final class SimWaterReplan1209Tests {
     }
 
     /** What a case does to the board: nothing (the model cases), or one mistake of the player's. */
-    enum Mistake { NONE, EARLY, LATE, TWICE, HISLOG, AUTOLATE, LATEALL, MANY, SPOIL, PREWATER, LATECLICK }
+    enum Mistake { NONE, EARLY, LATE, TWICE, HISLOG, AUTOLATE, LATEALL, MANY, SPOIL, PREWATER, LATECLICK, DURING, EACH }
 
     private static final String TIDY = "com.killer560.hub.chattidy.ChatTidy";
 
@@ -84,12 +91,19 @@ public final class SimWaterReplan1209Tests {
         /** The case also reads the chat window: no line of the removed "Off the plan" family may be in it. */
         private final boolean noChat;
         private final java.util.Set<String> offPlanChat = new java.util.LinkedHashSet<>();
+        /** The case also wants every new plan whole and made while the water runs (water-oneflow-replan-1222). */
+        private final boolean oneFlow;
+        /** Tick of a mistake no new plan has answered yet, the longest any took to be answered, and plans with an untimed click. */
+        private int mistakeT = -1;
+        private int worstAnswer = -1;
+        private final List<String> untimed = new java.util.ArrayList<>();
 
-        Live(int board, String slots, Mistake mistake, boolean noChat) {
+        Live(int board, String slots, Mistake mistake, boolean noChat, boolean oneFlow) {
             this.board = board;
             this.slots = slots;
             this.mistake = mistake;
             this.noChat = noChat;
+            this.oneFlow = oneFlow;
             this.lateBy = mistake == Mistake.LATEALL || mistake == Mistake.MANY ? 10 : 0;
             this.holdArmed = mistake == Mistake.LATE;
         }
@@ -147,11 +161,12 @@ public final class SimWaterReplan1209Tests {
             int[] m = ctx.computeOnClient(mc -> (int[]) ModUnderTest.staticCall(SOLVER, "modelCheckForTest"));
             if (m != null) model = m;
             int plans = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SOLVER, "planSerial"));
+            long opened = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getOpenedWaterTick"));
             if (plans > plansSeen) {
                 if (mistake == Mistake.HISLOG && plansSeen == plans0 && injectStage >= 2) holdArmed = true;
                 plansSeen = plans;
+                if (oneFlow) newPlan(ctx, t, opened);
             }
-            long opened = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getOpenedWaterTick"));
             if (opened != -1 && openedAt < 0) openedAt = t;
             if (solvedAt >= 0) {
                 if (solvedT < 0) solvedT = t;
@@ -167,6 +182,23 @@ public final class SimWaterReplan1209Tests {
             } else if (autoOff()) {
                 play(ctx, t, opened);
             }
+        }
+
+        /** New clicks are up: how long the mistake waited for them, and whether each click of a plan for running water has its time. */
+        @SuppressWarnings("unchecked")
+        private void newPlan(ClientGameTestContext ctx, int t, long opened) {
+            if (mistakeT >= 0) worstAnswer = Math.max(worstAnswer, t - mistakeT);
+            mistakeT = -1;
+            if (opened == -1) return; // clicks for water at rest start at a click of his own
+            List<Object> clicks = ctx.computeOnClient(mc -> (List<Object>) ModUnderTest.staticCall(SOLVER, "upcomingClicks"));
+            StringBuilder times = new StringBuilder();
+            boolean bad = false; // none listed: a click of his own has them worked out again already
+            for (Object c : clicks) {
+                double time = (Double) ModUnderTest.call(c, "time", new Class<?>[0], new Object[0]);
+                times.append(times.length() == 0 ? "" : " ").append(time);
+                bad |= time <= 0.0;
+            }
+            if (bad) untimed.add("plan " + (plansSeen - plans0) + " at tick " + t + ": [" + times + "]");
         }
 
         /** Holds Auto Water Board off for 40 ticks once its first timed click is next. */
@@ -201,11 +233,22 @@ public final class SimWaterReplan1209Tests {
                 plansAtHold = plansSeen;
             }
             if (holdUntil >= 0 && t < holdUntil && plansSeen == plansAtHold) return; // a new plan ends the hold
-            if (click(ctx, t, pos) && opened != -1 && time > 0.0) timedClicks++;
+            if (click(ctx, t, pos) && opened != -1 && time > 0.0) {
+                timedClicks++;
+                if (late > 8) mistakeT = t; // later than any plan's margin: new clicks have to follow
+            }
         }
 
         /** The case's own mistake; true while it is busy with it. */
         private boolean injected(ClientGameTestContext ctx, int t) {
+            int before = lastClickT;
+            boolean busy = inject(ctx, t);
+            if (lastClickT != before) mistakeT = t;
+            return busy;
+        }
+
+        @SuppressWarnings("unchecked")
+        private boolean inject(ClientGameTestContext ctx, int t) {
             List<BlockPos> levers = ctx.computeOnClient(mc -> (List<BlockPos>) ModUnderTest.staticCall(SOLVER, "leverPositionsForTest"));
             switch (mistake) {
                 case EARLY -> {
@@ -243,6 +286,28 @@ public final class SimWaterReplan1209Tests {
                     if (injectStage < 2 && openedAt < 0 && t >= 20) {
                         BlockPos wrong = levers.get(injectStage == 0 ? 5 : 0);
                         if (goTo(ctx, t, wrong) && t >= lastClickT + 3 && click(ctx, t, wrong)) injectStage++;
+                        return true;
+                    }
+                }
+                case DURING -> {
+                    // A wrong lever, then another 8 ticks on: the second lands while the new clicks are worked out.
+                    if (injectStage < 2 && openedAt >= 0 && t >= (injectStage == 0 ? openedAt + 10 : injectAt + 8)) {
+                        BlockPos wrong = levers.get(injectStage == 0 ? 3 : 0);
+                        if (goTo(ctx, t, wrong) && click(ctx, t, wrong)) {
+                            injectStage++;
+                            injectAt = t;
+                        }
+                        return true;
+                    }
+                }
+                case EACH -> {
+                    // Each of the six levers in turn, 3 s apart, his own clicks going on in between.
+                    if (injectStage < 6 && openedAt >= 0 && t >= (injectStage == 0 ? openedAt + 10 : injectAt + 60)) {
+                        BlockPos wrong = levers.get(injectStage);
+                        if (goTo(ctx, t, wrong) && t >= lastClickT + 3 && click(ctx, t, wrong)) {
+                            injectStage++;
+                            injectAt = t;
+                        }
                         return true;
                     }
                 }
@@ -293,6 +358,24 @@ public final class SimWaterReplan1209Tests {
                 if (resolves == 0) return "the board was never solved again for the late lever: the case did not act";
                 if (!offPlanChat.isEmpty()) return "Water Board Solver wrote in chat: " + offPlanChat;
             }
+            if (oneFlow) {
+                List<String> log = LogTap.since(mark).stream().filter(l -> l.contains("[WaterSolver]")).toList();
+                long settle = log.stream().filter(l -> l.contains("waiting for the water to settle")).count();
+                long steps = log.stream().filter(l -> l.contains(": next step - solving from tick")).count();
+                long running = log.stream().filter(l -> l.contains("- solving from tick") && l.contains("water running")).count();
+                List<String> partial = log.stream().filter(l -> l.contains(" - new clicks ") && l.contains("(done at +-")).toList();
+                long whole = log.stream().filter(l -> l.contains(" - new clicks ") && !l.contains("(done at +-")).count();
+                summary += "; one flow: " + running + " search(es) from running water, " + whole + " whole plan(s), " + partial.size()
+                        + " that do not finish the board, " + settle + " wait(s) for the water to settle, " + steps
+                        + " next-step plan(s), slowest answer to a mistake " + worstAnswer + " ticks, plans with an untimed click " + untimed;
+                if (running == 0 || whole == 0 || worstAnswer < 0) return "no mistake was answered with new clicks from running water: the case did not act";
+                if (settle != 0) return "the solver waited for the water to settle " + settle + " time(s) instead of giving the clicks";
+                if (steps != 0 || !partial.isEmpty()) {
+                    return "the solver gave " + (steps + partial.size()) + " plan(s) that do not finish the board (one click at a time): " + partial;
+                }
+                if (!untimed.isEmpty()) return "new clicks for running water without a time on every click: " + untimed;
+                if (worstAnswer > 60) return "new clicks came " + worstAnswer + " ticks after a mistake (want 60 at most)";
+            }
             if (resets != 0 || resetLines != 0) return "the board was reset (" + resets + ", " + resetLines + " log lines)";
             if (solvedAt < 0) return "the board did not solve by its real water";
             if (!doors.equals("0,0,0,0,0")) return "a door is shut 10 s after the board was solved: " + doors;
@@ -313,6 +396,7 @@ public final class SimWaterReplan1209Tests {
         private final String slots;
         private final Mistake mistake;
         private final boolean noChat;
+        private final boolean oneFlow;
 
         Case(String slug, String slots, Mistake mistake, int seconds) {
             this(slug, -1, slots, mistake, seconds, false);
@@ -323,16 +407,21 @@ public final class SimWaterReplan1209Tests {
         }
 
         Case(String slug, int board, String slots, Mistake mistake, int seconds, boolean noChat) {
+            this(slug, board, slots, mistake, seconds, noChat, false);
+        }
+
+        Case(String slug, int board, String slots, Mistake mistake, int seconds, boolean noChat, boolean oneFlow) {
             super(spec(slug, seconds));
             this.board = board;
             this.slots = slots;
             this.mistake = mistake;
             this.noChat = noChat;
+            this.oneFlow = oneFlow;
         }
 
         @Override
         SolveExtra extra() {
-            return new Live(board, slots, mistake, noChat);
+            return new Live(board, slots, mistake, noChat, oneFlow);
         }
     }
 
@@ -419,5 +508,30 @@ public final class SimWaterReplan1209Tests {
     /** "93-solve-waterboard-nochatmiss1222" */
     public static final class NoChatMiss extends Case {
         public NoChatMiss() { super("waterboard-nochatmiss1222", -1, "023", Mistake.LATE, 100, true); }
+    }
+
+    /** "93-solve-waterboard-oneflowmany1222" */
+    public static final class OneFlowMany extends Case {
+        public OneFlowMany() { super("waterboard-oneflowmany1222", -1, "013", Mistake.MANY, 180, false, true); }
+    }
+
+    /** "93-solve-waterboard-oneflowlate1222" */
+    public static final class OneFlowLate extends Case {
+        public OneFlowLate() { super("waterboard-oneflowlate1222", -1, "023", Mistake.LATECLICK, 100, false, true); }
+    }
+
+    /** "93-solve-waterboard-oneflowtwice1222" */
+    public static final class OneFlowTwice extends Case {
+        public OneFlowTwice() { super("waterboard-oneflowtwice1222", -1, "023", Mistake.TWICE, 100, false, true); }
+    }
+
+    /** "93-solve-waterboard-oneflowduring1222" */
+    public static final class OneFlowDuring extends Case {
+        public OneFlowDuring() { super("waterboard-oneflowduring1222", -1, "124", Mistake.DURING, 120, false, true); }
+    }
+
+    /** "93-solve-waterboard-onefloweach1222" */
+    public static final class OneFlowEach extends Case {
+        public OneFlowEach() { super("waterboard-onefloweach1222", -1, "023", Mistake.EACH, 240, false, true); }
     }
 }
