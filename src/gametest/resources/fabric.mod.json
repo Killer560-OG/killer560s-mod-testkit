@@ -242,6 +242,7 @@
 			"dev.testkit.gametest.Ap3ModelZero1204LogicTests",
 			"dev.testkit.gametest.JoinDefer1130LogicTests",
 			"dev.testkit.gametest.InteropCheck1202LogicTests",
+			"dev.testkit.gametest.AuditNet1216LogicTests",
 			"dev.testkit.gametest.OdinMapSync1202LogicTests",
 			"dev.testkit.gametest.SimAcStraySolved1129Tests",
 			"dev.testkit.gametest.SimAcStrayNeighbor1206Tests",
