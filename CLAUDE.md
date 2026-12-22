@@ -652,6 +652,12 @@ AP3 runtime (63-ap3: look/use entry tick, held-walk rule per node type, stopwatc
   out for good (ownerq-1102). Mod and model must agree, or 1027-zpewc-shapes-* fail "carpet: MISPREDICT (err 1.414)" and
   62-argrim-1020-midas never lands its warp. 1101-ew-carpet now expects the carpet block itself; 1102-sim-ew-carpet(-room)
   checks the sim's own etherwarp lands on the overlay's box.
+- `dungeon.blockClicks` (zpew-chest-click-1222, `1222-zpew-chestclick-`): with it on, hx gives a right click on a chest,
+  hopper, lever or button to the block and the use behind it (same or next server tick) fires no ability, as Hypixel does
+  sneaking or not (stats `clicksTaken`, `usesTaken`). Off unless a case asks; it ends with `dungeon.abilities enabled=false`,
+  which every zpew `tearDown` sends. hx still fires abilities from the USE half; Hypixel fires them from the BLOCK half (the
+  teleport precedes its resend of the clicked block, 191 of 191 in his logs), so a check built on that order cannot be
+  proven on hx until `HxAbilities` fires from `UseBlockCallback`.
 - With experimental checks on, Blink Charge draws `BadPacketsV*` (a still position packet within 19 ticks of the last, no
   teleport in the tick before) about once per server teleport it keeps its bank through ("teleport confirmed - bank kept ...
   answers sent back to back with the confirm", then the flag ~0.5 s later), with no ZPEW press in between: 1027-zpewlk-*
