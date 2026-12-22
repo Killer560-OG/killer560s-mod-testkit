@@ -92,6 +92,16 @@ public final class HxAbilities {
      *  took the sneak and the next tick's packets together (autopilot-warp-offaim-1125, his 15:31:09 / 15:32:40 log). */
     private static volatile int freshTicks = 1;
     private static int standingEyeCast;
+    /**
+     * Hypixel's block clicks (zpew-chest-click-1222): a right click on a block that takes it (a chest, a hopper, a lever, a
+     * button) goes to the block, sneaking or not, and the use the client sends behind it fires no ability. His logs, main
+     * and alpha: no warp from 13 of 13 sneaking Aspect of the Void clicks on them. Off unless a case asks.
+     */
+    private static volatile boolean blockClicks;
+    /** Game time of each player's last right click on such a block: the next use within a tick is its second half. */
+    private static final java.util.Map<java.util.UUID, Long> CLICK_TAKEN = new java.util.concurrent.ConcurrentHashMap<>();
+    private static int clicksTaken;
+    private static int usesTaken;
 
     private static final double ETHERWARP_RANGE = 57.0;
     private static final double ETHERWARP_LANDING_OFFSET = 0.05;
@@ -107,6 +117,10 @@ public final class HxAbilities {
 
     static void setEnabled(boolean on) {
         enabled = on;
+        if (!on) {
+            blockClicks = false; // a case's teardown ends the emulation: the next case starts without the block clicks
+            CLICK_TAKEN.clear();
+        }
         System.out.println("[testkit] hypixel ability emulation " + (on ? "ON" : "off"));
     }
 
@@ -152,6 +166,10 @@ public final class HxAbilities {
                 superboom(sp, hit.getBlockPos().immutable());
                 return InteractionResult.SUCCESS;
             }
+            if (blockClicks && takesClick(level.getBlockState(hit.getBlockPos()).getBlock())) {
+                CLICK_TAKEN.put(sp.getUUID(), level.getGameTime());
+                clicksTaken++;
+            }
             return InteractionResult.PASS;
         });
         AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
@@ -186,6 +204,8 @@ public final class HxAbilities {
         o.addProperty("transmissions", transmissions);
         o.addProperty("sneakLagMisses", sneakLagMisses);
         o.addProperty("standingEyeCast", standingEyeCast);
+        o.addProperty("clicksTaken", clicksTaken);
+        o.addProperty("usesTaken", usesTaken);
         o.addProperty("superbooms", superbooms);
         o.addProperty("boomDrops", boomDrops);
         o.addProperty("boomBlocks", boomBlocks);
@@ -210,6 +230,8 @@ public final class HxAbilities {
         sneakLagMisses = 0;
         standingEyeCast = 0;
         standingEyeWarps = 0;
+        clicksTaken = 0;
+        usesTaken = 0;
         superbooms = 0;
         boomDrops = 0;
         lastBoomTick = Long.MIN_VALUE / 2;
@@ -225,6 +247,17 @@ public final class HxAbilities {
         sneakLag = on;
         SNEAK_HEARD.clear();
         System.out.println("[testkit] hypixel sneak lag " + (on ? "ON" : "off"));
+    }
+
+    static void setBlockClicks(boolean on) {
+        blockClicks = on;
+        CLICK_TAKEN.clear();
+        System.out.println("[testkit] hypixel block clicks " + (on ? "ON" : "off"));
+    }
+
+    private static boolean takesClick(net.minecraft.world.level.block.Block b) {
+        return b instanceof net.minecraft.world.level.block.ChestBlock || b instanceof net.minecraft.world.level.block.HopperBlock
+                || b instanceof net.minecraft.world.level.block.LeverBlock || b instanceof net.minecraft.world.level.block.ButtonBlock;
     }
 
     static void setStandingEyeWarps(int n) {
@@ -268,6 +301,11 @@ public final class HxAbilities {
         boolean conduit = "ETHERWARP_CONDUIT".equals(id);
         if (!aspect && !conduit) {
             return InteractionResult.PASS;
+        }
+        Long taken = blockClicks ? CLICK_TAKEN.remove(sp.getUUID()) : null;
+        if (taken != null && sp.level().getGameTime() - taken <= 1) {
+            usesTaken++;
+            return InteractionResult.PASS; // the second half of a click the block took: no ability
         }
         // Only the use packet: a use-on-block with these items does nothing (shovel on stone), and a vanilla client
         // follows an unconsumed use-on-block with a use, so one click is one ability.
