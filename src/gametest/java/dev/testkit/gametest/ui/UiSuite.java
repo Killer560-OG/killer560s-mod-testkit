@@ -110,6 +110,7 @@ public class UiSuite implements FabricClientGameTest {
             "425-ui-bazaar-icons", "427-ui-pack-disabler-models",
             "428-ui-pack-disabler-pack-push", "430-ui-pack-disabler-screens",
             "431-ui-pack-disabler-user-pack", "432-ui-pack-disabler-bazaar", "1105-ui-goblin-egg-look", "1105-ui-boss-chooser",
+            "1222-ui-online-look", "1222-ui-themed-frames",
             "433-ui-pack-disabler-refresh", "434-ui-pack-disabler-menu-maps", "1213-ui-pack-disabler-028", "1214-ui-pack-disabler-accessory-heads", "1216-ui-pack-disabler-flatart-heads",
             "451-ui-hotbar-theme", "1213-ui-hover-pulse", "452-ui-inventory-theme-settings", "453-ui-storage-overlay-centre",
             "454-ui-storage-overlay-themes",
@@ -663,6 +664,10 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "432-ui-pack-disabler-bazaar", PackDisablerCases::bazaar);
                     UiCase.run(ctx, "1105-ui-goblin-egg-look", PackDisablerCases::goblinEggs);
                     UiCase.run(ctx, "1105-ui-boss-chooser", BossChooser1105Cases::run);
+                    // online-screen-look-1222: the Online Now page (buttons inside the frame, a symbol per place) and the
+                    // three sim screens that drew flat buttons
+                    UiCase.run(ctx, "1222-ui-online-look", OnlineLook1222Cases::online);
+                    UiCase.run(ctx, "1222-ui-themed-frames", OnlineLook1222Cases::frames);
                     UiCase.run(ctx, "433-ui-pack-disabler-refresh", PackDisablerCases::refresh);
                     UiCase.run(ctx, "434-ui-pack-disabler-menu-maps", PackDisablerCases::menuMaps);
                     UiCase.run(ctx, "1117-ui-pack-disabler-owner-looks", PackDisablerOwnerCases::ownerLooks);
