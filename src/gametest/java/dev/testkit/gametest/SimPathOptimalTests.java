@@ -657,6 +657,9 @@ public class SimPathOptimalTests implements FabricClientGameTest {
             }
             BlockState block = Blocks.STONE.defaultBlockState();
             mc.level.setBlock(stone, block, 3);
+            // As the server's block packet does: the planner hears of the block when the world gets it.
+            ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.LevelEtherGrid", "invalidate",
+                    new Class<?>[]{BlockPos.class, BlockState.class}, new Object[]{stone, block});
             var server = mc.getSingleplayerServer();
             server.execute(() -> server.overworld().setBlockAndUpdate(stone, block));
             return done;
