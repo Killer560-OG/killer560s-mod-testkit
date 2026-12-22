@@ -33,6 +33,8 @@ final class Ap3CrouchGrim1203Cases {
     /** Run nodes along +x (yaw -90) with their crouch ticks, then a STOP. */
     private static final double[][] RUNS = {{X0, 3}, {X0 + 5, 4}, {X0 + 10, 2}, {X0 + 15, 3}};
     private static final double STOP_X = X0 + 21;
+    /** Box width of the run and stop nodes: at 0.5 speed he covers up to 1.4 blocks a tick, so a 1-wide box can fall between two ticks (only 3 of 4 nodes fired); the 5-block spacing keeps these apart. */
+    private static final double BOX = 3.0;
 
     private Ap3CrouchGrim1203Cases() {
     }
@@ -63,9 +65,9 @@ final class Ap3CrouchGrim1203Cases {
         List<String> n = new ArrayList<>();
         n.add(node("FAST_ALIGN", X0, -90, pitch, 3.6, 0));
         for (double[] r : RUNS) {
-            n.add(node("RUN", r[0], -90, pitch, 1.0, (int) r[1]));
+            n.add(node("RUN", r[0], -90, pitch, BOX, (int) r[1]));
         }
-        n.add(node("STOP", STOP_X, -90, pitch, 1.0, 0));
+        n.add(node("STOP", STOP_X, -90, pitch, BOX, 0));
         return "{\"version\":2,\"note\":\"ap3crouch-1203 Grim strip\",\"chains\":{\"BOSS\":{\"class\":\"\",\"nodes\":[" + String.join(",", n) + "]}}}";
     }
 
@@ -159,7 +161,7 @@ final class Ap3CrouchGrim1203Cases {
             if (act != null) {
                 st = SameTickCases.start(c, act, p -> p instanceof ServerboundPlayerInputPacket, act == SameTick.Act.SWAP ? 3 : 0);
                 if (act == SameTick.Act.ATTACK) {
-                    st.digAnywhereWhen(() -> true); // nothing to hit on the strip: his click is a swing in the air
+                    st.digAnywhereWhen(() -> true).armedBy(() -> true); // nothing to hit on the strip: his click is a swing in the air, counted as his from the first tick
                 }
             }
             WireCapture.start();
@@ -176,12 +178,16 @@ final class Ap3CrouchGrim1203Cases {
                         mc.player.isCrouching() ? 1 : 0, mc.player.getDeltaMovement().horizontalDistance()});
                 crouchedTicks += (int) s[3];
                 path.append(String.format(Locale.ROOT, " %d:%.2f,%.2f%s", t, s[0], s[2], s[3] > 0 ? "C" : ""));
-                if (Math.abs(s[0] - STOP_X) < 0.6 && s[4] < 0.01) {
+                if (s[0] > STOP_X - BOX / 2 && s[4] < 0.01) { // the STOP brakes him a little past its centre at this speed
                     stopped = t;
                 }
             }
             System.out.println("[ap3crouch] path " + (act == null ? "none" : act) + ":" + path);
             List<String> logs = LogTap.since(mark);
+            if (logs.stream().noneMatch(l -> l.contains(": crouch "))) {
+                c.note("AP3 state: " + c.onClient(mc -> "enabled=" + Mod.get("ap3.Ap3Config", "isEnabled") + " live=" + Mod.staticCall("ap3.Ap3Feature", "isBossLive")
+                        + " armed=" + Mod.staticCall("ap3.Ap3Executor", "isArmed") + " running=" + Mod.staticCall("ap3.Ap3Executor", "isRunning")));
+            }
             long crouchFired = logs.stream().filter(l -> l.contains("[AP3]") && l.contains(": crouch ")).count();
             c.note(String.format(Locale.ROOT, "crouch fired %d, sneak on at the server %d time(s), crouched ticks %d, stopped t%d",
                     crouchFired, shiftOn, crouchedTicks, stopped));
