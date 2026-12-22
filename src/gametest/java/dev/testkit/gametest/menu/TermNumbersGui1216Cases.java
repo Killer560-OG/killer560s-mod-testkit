@@ -60,7 +60,7 @@ final class TermNumbersGui1216Cases {
             MenuKit.awaitScreen(c, t.get("title").getAsString(), 100);
             c.waitUntil("the solver to track NUMBERS", mc -> "NUMBERS".equals(TerminalCases.currentType()), 100);
             c.waitUntil("the Custom GUI laid out", mc -> TermHoldCases.slotPx(mc, 0, true) != null
-                    && TerminalCases.highlights().size() >= 3, 100);
+                    && order(mc).size() >= 3, 100);
             c.ctx().waitTicks(10); // past the open grace period, where every click is swallowed
             List<Integer> nums = c.onClient(TermNumbersGui1216Cases::order);
             c.check(nums.size() >= 3, "fewer than 3 numbers on the board: " + nums);
