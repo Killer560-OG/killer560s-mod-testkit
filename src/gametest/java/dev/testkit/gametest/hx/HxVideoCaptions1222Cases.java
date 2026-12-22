@@ -30,7 +30,8 @@ import java.util.function.Predicate;
  * lyrics-video-subs-1222 (killer560 12-22: "why can it not find lyrics for this video? it cannot find subtitles or
  * anything?"). Video Captions: when the lyric databases have nothing, the video is found by its title and channel and its
  * captions become the lyric lines. A server in this JVM stands in for the site ({@code killer560.net.youtube}), lrclib is
- * the engine's own stub and Kugou is off, so nothing real is contacted.
+ * the engine's own stub and Kugou is off, so nothing real is contacted; only the -live case, registered with
+ * TESTKIT_REAL_NET=1 alone, asks the real site.
  */
 final class HxVideoCaptions1222Cases {
 
@@ -53,6 +54,9 @@ final class HxVideoCaptions1222Cases {
         s.test("1222-hx-video-captions-strict", HxVideoCaptions1222Cases::strict);
         s.test("1222-hx-video-captions-fail", HxVideoCaptions1222Cases::fail);
         s.test("1222-hx-video-captions-off", HxVideoCaptions1222Cases::off);
+        if ("1".equals(System.getenv("TESTKIT_REAL_NET"))) {
+            s.test("1222-hx-video-captions-live", HxVideoCaptions1222Cases::live);
+        }
     }
 
     // ---- show: captions only when the lyric lookup came back empty, what is sent, and the clock -------------------
@@ -320,17 +324,10 @@ final class HxVideoCaptions1222Cases {
             site.captionFile = events("1000,2000,Hello");
 
             // (a) OFF: nothing is asked, by the site's count and by the mod's own list of every address it tried
-            int tried = c.onClient(mc -> ((List<?>) Mod.staticCall("util.ModNet", "attemptsForTest")).size());
+            c.onClient(mc -> Mod.staticCall("util.ModNet", "clearAttemptsForTest"));
             String a = outcome(c, site, ARTIST, TITLE, SECONDS);
             c.ctx().waitTicks(40);
-            String attempts = c.onClient(mc -> {
-                List<?> all = (List<?>) Mod.staticCall("util.ModNet", "attemptsForTest");
-                List<String> mine = new ArrayList<>();
-                for (Object o : all.subList(Math.min(tried, all.size()), all.size())) {
-                    if (String.valueOf(o).contains("youtubei") || String.valueOf(o).contains("timedtext")) mine.add(String.valueOf(o));
-                }
-                return mine.toString();
-            });
+            String attempts = asked(c).toString();
             c.note("(a) switch off: " + a + ", site requests " + site.requests.size() + ", attempts " + attempts);
             c.check(a.equals("lines 0, requests [], hud 'No synced lyrics found'") && site.requests.isEmpty() && attempts.equals("[]"),
                     "a request went out with the switch off: " + a + " " + site.requests + " " + attempts);
@@ -418,7 +415,59 @@ final class HxVideoCaptions1222Cases {
         }
     }
 
+    // ---- live: the real site, only when asked for (TESTKIT_REAL_NET=1) ---------------------------------------------------
+
+    /** His screenshot's video (automatic captions) and one with written captions: channel, title, Windows' length. */
+    private static final Object[][] LIVE = {{"Skeppy", "Meet My Girlfriend", 487.4}, {"jawed", "Me at the zoo", 19.0}};
+
+    private static void live(Session c) throws Exception {
+        if (!ready(c)) return;
+        // the testkit client runs with killer560.net.offline; this case asks the real site (ModNet reads it per call)
+        String offline = System.getProperty("killer560.net.offline");
+        String override = System.getProperty(PROP);
+        System.setProperty("killer560.net.offline", "false");
+        System.clearProperty(PROP);
+        try (HxKit.Settings st = new HxKit.Settings(c).with(HC, "HudEnabled", true).with(HC, "VideoCaptions", true)
+                .with(HC, "WordTimedLyrics", false)) {
+            reset(c, u -> "[]");
+            for (Object[] v : LIVE) {
+                c.onClient(mc -> Mod.staticCall("util.ModNet", "clearAttemptsForTest"));
+                long t0 = System.currentTimeMillis();
+                Object eng = play(c, (String) v[0], (String) v[1], (Double) v[2], 1000, t0);
+                c.check(settled(c, eng, 1200), "the real lookup for '" + v[1] + "' never answered");
+                List<String> lines = lines(c, eng);
+                int timed = c.onClient(mc -> {
+                    int n = 0;
+                    for (Object l : (List<?>) Mod.call(Mod.call(eng, "snapshot"), "lines")) {
+                        if ((Boolean) Mod.call(Mod.call(l, "parsed"), "timed")) n++;
+                    }
+                    return n;
+                });
+                c.note("'" + v[1] + "' by " + v[0] + " (" + v[2] + " s): " + lines.size() + " lines, " + timed + " with word times, in "
+                        + (System.currentTimeMillis() - t0) + " ms, asked " + asked(c) + "; first " + lines.subList(0, Math.min(5, lines.size())));
+                c.check(lines.size() >= 3, "no captions from the real site for '" + v[1] + "': " + lines);
+                c.check(asked(c).size() == 3, "not one search, one caption list and one caption file: " + asked(c));
+            }
+        } finally {
+            if (offline == null) System.clearProperty("killer560.net.offline");
+            else System.setProperty("killer560.net.offline", offline);
+            if (override != null) System.setProperty(PROP, override);
+            reset(c, null);
+        }
+    }
+
     // ---- helpers -------------------------------------------------------------------------------------------------------
+
+    /** Every address of the site's three that the mod tried since its attempt list was last emptied. */
+    private static List<String> asked(Session c) {
+        return c.onClient(mc -> {
+            List<String> mine = new ArrayList<>();
+            for (Object o : (List<?>) Mod.staticCall("util.ModNet", "attemptsForTest")) {
+                if (String.valueOf(o).contains("youtubei") || String.valueOf(o).contains("timedtext")) mine.add(String.valueOf(o));
+            }
+            return mine;
+        });
+    }
 
     private static boolean ready(Session c) {
         boolean has = c.onClient(mc -> Mod.has(V));
@@ -470,7 +519,11 @@ final class HxVideoCaptions1222Cases {
 
     /** Waits until the engine says every lookup for the track has answered. */
     private static boolean settled(Session c, Object eng) {
-        for (int i = 0; i < 400; i += 2) {
+        return settled(c, eng, 400);
+    }
+
+    private static boolean settled(Session c, Object eng, int ticks) {
+        for (int i = 0; i < ticks; i += 2) {
             if (c.onClient(mc -> (Boolean) Mod.call(Mod.call(eng, "snapshot"), "lyricsAnswered"))) {
                 c.ctx().waitTicks(4);
                 return true;
