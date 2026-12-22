@@ -430,10 +430,38 @@
       "gone": "bz-reskin c13a41e8: the Hypixel Menu key row sat beside Reskin Real Bazaar and showed with the Bazaar off; with one switch it shows only while the Bazaar is on (the walk has it off)"
     },
     {
+      "owner": "Dungeon Mob Highlight",
+      "key": "style",
+      "text": "How starred mobs and bats are highlighted: Outline, Fill or Fill + Outline on the hitbox, Glow, or the Mob styles, which follow the mob's model.",
+      "why": "boxstyles-1118-w22: mob highlights also offer the Mob styles, drawn on the model (killer560 2026-11-18)",
+      "variant": "cheat"
+    },
+    {
+      "owner": "Dungeon Mob Highlight",
+      "key": "wither style",
+      "text": "How the wither highlight is drawn: Outline, Fill or Fill + Outline on the hitbox, Glow, or the Mob styles, which follow the wither's model.",
+      "why": "boxstyles-1118-w22: mob highlights also offer the Mob styles, drawn on the model (killer560 2026-11-18)",
+      "variant": "cheat"
+    },
+    {
+      "owner": "Starred Mob Hitboxes",
+      "key": "style",
+      "text": "How starred mobs and bats are highlighted: Outline, Fill or Fill + Outline on the hitbox, Glow, or the Mob styles, which follow the mob's model.",
+      "why": "boxstyles-1118-w22: mob highlights also offer the Mob styles, drawn on the model (killer560 2026-11-18)",
+      "variant": "legit"
+    },
+    {
+      "owner": "Starred Mob Hitboxes",
+      "key": "wither style",
+      "text": "Picks how the wither highlight is drawn: Outline, Fill or Fill + Outline on the hitbox, Glow, or the Mob styles, which follow the wither's model.",
+      "why": "boxstyles-1118-w22: mob highlights also offer the Mob styles, drawn on the model (killer560 2026-11-18)",
+      "variant": "legit"
+    },
+    {
       "owner": "Thorn (F4)",
       "key": "thorn esp style",
-      "text": "How Thorn highlights are drawn: Outline, Fill, Fill + Outline or Glow; left click cycles forward, right click back.",
-      "why": "outline-sweep-1214: every box style offers Outline, Fill and Fill + Outline (killer560 2026-12-14)"
+      "text": "How Thorn highlights are drawn: Outline, Fill or Fill + Outline on the hitbox, Glow, or the Mob styles, which follow the mob's model; left click cycles forward, right click back.",
+      "why": "boxstyles-1118-w22: mob highlights also offer the Mob styles, drawn on the model (killer560 2026-11-18)"
     },
     {
       "owner": "Mod & HUD",
