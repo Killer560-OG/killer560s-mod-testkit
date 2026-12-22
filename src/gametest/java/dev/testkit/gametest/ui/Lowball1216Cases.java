@@ -42,7 +42,7 @@ final class Lowball1216Cases {
     private Lowball1216Cases() {
     }
 
-    private static ItemStack item(String id, String name, int count) {
+    static ItemStack item(String id, String name, int count) {
         ItemStack s = new ItemStack(Items.PLAYER_HEAD, count);
         CompoundTag tag = new CompoundTag();
         tag.putString("id", id);
@@ -59,10 +59,16 @@ final class Lowball1216Cases {
     }
 
     private static void open(UiCase c, String myCoins) {
+        open(c, myCoins, item("BETA", "Beta", 1), item("GAMMA", "Gamma", 3));
+    }
+
+    /** A trade window: my coins, and the partner's items down his first column. */
+    static void open(UiCase c, String myCoins, ItemStack... theirs) {
         c.onClient(mc -> {
             SimpleContainer box = new SimpleContainer(54);
-            box.setItem(5, item("BETA", "Beta", 1));
-            box.setItem(14, item("GAMMA", "Gamma", 3));
+            for (int i = 0; i < theirs.length; i++) {
+                box.setItem(5 + 9 * i, theirs[i]);
+            }
             box.setItem(36, coins("Total coins offered: " + myCoins));
             McCompat.setScreen(mc, new ContainerScreen(ChestMenu.sixRows(0, mc.player.getInventory(), box),
                     mc.player.getInventory(), Component.literal("You       Bob")));
@@ -71,7 +77,7 @@ final class Lowball1216Cases {
         c.ticks(6);
     }
 
-    private static void close(UiCase c) {
+    static void close(UiCase c) {
         c.onClient(mc -> {
             McCompat.setScreen(mc, null);
             return null;
@@ -79,7 +85,7 @@ final class Lowball1216Cases {
         c.ticks(2);
     }
 
-    private static void prices() {
+    static void prices() {
         Mod.staticCall(PRICES, "markStartedForTest");
         Mod.staticCall(PRICES, "clearForTest");
         R.setStatic(Mod.cls(PRICES), "lowestBin", Map.of("ALPHA", 1000.0, "BETA", 10000.0));
@@ -208,15 +214,15 @@ final class Lowball1216Cases {
         return sb.toString();
     }
 
-    private static void say(UiCase c, String line) {
+    static void say(UiCase c, String line) {
         c.onClient(mc -> Mod.staticCall(LOG, "messageForTest", line));
     }
 
-    private static void end(UiCase c) {
+    static void end(UiCase c) {
         c.onClient(mc -> Mod.staticCall(LOG, "endLinesForTest"));
     }
 
-    private static JsonArray trades() {
+    static JsonArray trades() {
         return (JsonArray) Mod.staticCall(LOG, "tradesForTest");
     }
 
