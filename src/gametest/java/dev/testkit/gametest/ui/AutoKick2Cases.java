@@ -842,6 +842,7 @@ final class AutoKick2Cases {
                 return null;
             });
             String self = c.onClient(mc -> mc.player.getGameProfile().name());
+            c.ticks(70); // past the 3 s kick gap an earlier case's kick may have left
             int k0 = c.onClient(mc -> ((List<String>) Mod.staticCall(AK, "kicksSent")).size());
             int d0 = decisions(c).size();
             chat(c, "Party Finder > RefA joined the dungeon group! (Mage Level 40)");
