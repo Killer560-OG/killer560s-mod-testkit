@@ -11,6 +11,12 @@ import dev.testkit.harness.WireCapture;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.lang.reflect.Method;
@@ -31,14 +37,18 @@ import static dev.testkit.gametest.ZpewCampaignTests.*;
  *       the landing by the next frame: no tick added.</li>
  *   <li><b>sametick</b>: a hotbar swap and the chest click in one client tick, on the wire; GrimAC judges (default and
  *       experimental).</li>
+ *   <li><b>airuse</b>: only the click's own second half is left alone. Nothing is sent: the mod's two send taps are fed a
+ *       lone block click on the chest (an aura's) and a use, in both tap orders. With the heard look in the air the use is
+ *       a right click in the air and stays predicted; with it on the chest the use is left alone.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class ZpewChestClick1222Tests implements FabricClientGameTest {
 
+    private static final String RC = "util.RightClick";
     /** The clicked block: three east of his start, on the floor, 3.1 from the sneaking eye. */
     private static final int BX = X0 + 3;
-    private static final Vec3 AIM = new Vec3(BX + 0.5, Y + 0.45, Z0 + 0.5);
+    private static final Vec3 AIM = new Vec3(BX + 0.5, Y + 0.3, Z0 + 0.5);
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -47,7 +57,7 @@ public class ZpewChestClick1222Tests implements FabricClientGameTest {
             return;
         }
         AssertionError first = null;
-        for (Runnable r : new Runnable[]{() -> taken(ctx), () -> control(ctx), () -> sameTick(ctx)}) {
+        for (Runnable r : new Runnable[]{() -> taken(ctx), () -> control(ctx), () -> sameTick(ctx), () -> airUse(ctx)}) {
             try {
                 r.run();
             } catch (AssertionError e) {
@@ -59,8 +69,8 @@ public class ZpewChestClick1222Tests implements FabricClientGameTest {
         }
     }
 
-    private static List<Station> lane(String block) {
-        return List.of(new Station("zpcc", 4, List.of(sb(BX, Y, Z0, block)), null, 0, 0, true, ""));
+    private static List<Station> lane(String... setup) {
+        return List.of(new Station("zpcc", 4, List.of(setup), null, 0, 0, true, ""));
     }
 
     /** The mod's count of uses it left alone because a block took the click; -1 on a jar without it. */
@@ -134,13 +144,20 @@ public class ZpewChestClick1222Tests implements FabricClientGameTest {
         return ticks;
     }
 
-    /** Hypixel's block clicks on, and him sneaking at the start of the lane. */
+    /** Hypixel's block clicks on, and him sneaking at the start of the lane, looking east and level. */
     private static void arm(ClientGameTestContext ctx, TestServer server, Hx hx, int latencyMs) {
         hx.call("dungeon.blockClicks", "on", true);
         latency(ctx, latencyMs);
         ctx.getInput().holdKey(o -> o.keyShift);
         tpTo(ctx, server, name(ctx), X0 + 0.5, Y, Z0 + 0.5, true);
         ctx.waitTicks(10);
+    }
+
+    /** Turns to the block and lets the server hear the look: the click that follows is no flick. */
+    private static void aimAtBlock(ClientGameTestContext ctx) {
+        float[] a = ctx.computeOnClient(mc -> aim(mc.player.position().add(0, 1.27, 0), AIM));
+        look(ctx, a[0], a[1]);
+        ctx.waitTicks(3);
     }
 
     /** The teardown ends the ability emulation, and the block clicks with it. */
@@ -150,13 +167,14 @@ public class ZpewChestClick1222Tests implements FabricClientGameTest {
     }
 
     private static void taken(ClientGameTestContext ctx) {
-        Scenario.run(ctx, "1222-zpew-chestclick-taken", (server, scenario) -> buildStations(server, lane("chest")),
+        Scenario.run(ctx, "1222-zpew-chestclick-taken", (server, scenario) -> buildStations(server, lane(sb(BX, Y, Z0, "chest"))),
                 (server, scenario) -> {
             Hx hx = null;
             List<String> problems = new ArrayList<>();
             try {
                 hx = setUp(ctx, 4);
                 arm(ctx, server, hx, 0);
+                aimAtBlock(ctx);
                 long p0 = num(ctx, "predictions");
                 long t0 = num(ctx, "timeouts");
                 long f0 = num(ctx, "cameraFrames");
@@ -164,7 +182,7 @@ public class ZpewChestClick1222Tests implements FabricClientGameTest {
                 int pos0 = POSITIONS.get();
                 JsonObject s0 = stats(hx);
                 ctx.runOnClient(mc -> WireCapture.start());
-                pressAt(ctx, AIM).run();
+                ctx.getInput().pressKey(o -> o.keyUse);
                 int pendingTicks = 0;
                 double camMax = 0;
                 StringBuilder trace = new StringBuilder();
@@ -219,13 +237,14 @@ public class ZpewChestClick1222Tests implements FabricClientGameTest {
     }
 
     private static void control(ClientGameTestContext ctx) {
-        Scenario.run(ctx, "1222-zpew-chestclick-control", (server, scenario) -> buildStations(server, lane("stone")),
+        Scenario.run(ctx, "1222-zpew-chestclick-control", (server, scenario) -> buildStations(server, lane(sb(BX, Y, Z0, "stone"))),
                 (server, scenario) -> {
             Hx hx = null;
             List<String> problems = new ArrayList<>();
             try {
                 hx = setUp(ctx, 4);
                 arm(ctx, server, hx, 300);
+                aimAtBlock(ctx);
                 long p0 = num(ctx, "predictions");
                 long h0 = num(ctx, "hits");
                 long m0 = num(ctx, "misses");
@@ -241,7 +260,7 @@ public class ZpewChestClick1222Tests implements FabricClientGameTest {
                     };
                     WireCapture.start();
                 });
-                pressAt(ctx, AIM).run();
+                ctx.getInput().pressKey(o -> o.keyUse);
                 long predictedAt = -1;
                 int camOffset = -1;
                 double camAtUse = -1;
@@ -307,22 +326,24 @@ public class ZpewChestClick1222Tests implements FabricClientGameTest {
     }
 
     private static void sameTick(ClientGameTestContext ctx) {
-        Scenario.run(ctx, "1222-zpew-chestclick-sametick", (server, scenario) -> buildStations(server, lane("chest")),
+        Scenario.run(ctx, "1222-zpew-chestclick-sametick", (server, scenario) -> buildStations(server, lane(sb(BX, Y, Z0, "chest"))),
                 (server, scenario) -> {
             Hx hx = null;
             try {
                 hx = setUp(ctx, 4);
                 arm(ctx, server, hx, 0);
                 hx.give(1, aotv(4));
+                aimAtBlock(ctx);
                 ctx.waitTicks(5);
                 long p0 = num(ctx, "predictions");
                 long k0 = takenByBlock(ctx);
                 int pos0 = POSITIONS.get();
                 JsonObject s0 = stats(hx);
-                ctx.runOnClient(mc -> WireCapture.start());
-                Runnable fire = pressAt(ctx, AIM);
-                ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(1));
-                fire.run();
+                ctx.runOnClient(mc -> {
+                    WireCapture.start();
+                    mc.player.getInventory().setSelectedSlot(1);
+                });
+                ctx.getInput().pressKey(o -> o.keyUse);
                 ctx.waitTicks(25);
                 ctx.runOnClient(mc -> WireCapture.stop());
                 StringBuilder wire = new StringBuilder();
@@ -345,6 +366,63 @@ public class ZpewChestClick1222Tests implements FabricClientGameTest {
                 check(preds == 0, preds + " warp(s) predicted for a right click the chest took");
                 check(k1 - k0 == 1, "takenByBlock went " + k0 + " -> " + k1 + ", expected one use left alone for the chest");
             } finally {
+                stop(ctx, hx);
+            }
+        });
+    }
+
+    /**
+     * Feeds the mod's two send taps a lone block click on the chest and then a use at his look, twice: the right click
+     * model's tap first, then Zero Ping Etherwarp's first. Nothing is sent. {predictions, takenByBlock} gained per order.
+     */
+    private static long[] feedTaps(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            long[] out = new long[4];
+            for (int order = 0; order < 2; order++) {
+                long p0 = ((Number) Mod.staticCall(ZP, "predictions")).longValue();
+                long k0 = ((Number) Mod.staticCall(ZP, "takenByBlock")).longValue();
+                Mod.staticCall(RC, "onUseOn", mc.player, new ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND,
+                        new BlockHitResult(new Vec3(BX + 0.5, Y + 0.875, Z0 + 0.5), Direction.UP, new BlockPos(BX, Y, Z0), false), 0));
+                ServerboundUseItemPacket use = new ServerboundUseItemPacket(InteractionHand.MAIN_HAND, 0, mc.player.getYRot(),
+                        mc.player.getXRot());
+                if (order == 0) {
+                    Mod.staticCall(RC, "onUse", mc.player, use);
+                }
+                Mod.staticCall(ZP, "onPacketSent", use);
+                if (order == 1) {
+                    Mod.staticCall(RC, "onUse", mc.player, use);
+                }
+                out[2 * order] = ((Number) Mod.staticCall(ZP, "predictions")).longValue() - p0;
+                out[2 * order + 1] = ((Number) Mod.staticCall(ZP, "takenByBlock")).longValue() - k0;
+            }
+            return out;
+        });
+    }
+
+    private static void airUse(ClientGameTestContext ctx) {
+        Scenario.run(ctx, "1222-zpew-chestclick-airuse", (server, scenario) -> buildStations(server,
+                lane(sb(BX, Y, Z0, "chest"), sb(X0 + 12, Y + 1, Z0, "stone"))), (server, scenario) -> {
+            Hx hx = null;
+            try {
+                hx = setUp(ctx, 4);
+                arm(ctx, server, hx, 0);
+                ctx.runOnClient(mc -> Mod.set(ZP_CFG, "setChain", false)); // each fed use is cast from where he stands
+                // East and level: the ray passes over the chest, nothing within 4.5 of the eye; the stone 12 east is the landing.
+                long[] air = feedTaps(ctx);
+                ctx.waitTicks(30); // nothing was sent: the two predictions end at Give Up After
+                aimAtBlock(ctx);
+                long[] chest = feedTaps(ctx);
+                scenario.log(String.format(Locale.ROOT, "lone click on the chest, then a use (model's tap first / zpew's first), "
+                                + "predictions/takenByBlock gained: heard look in the air %d/%d and %d/%d, heard look on the chest "
+                                + "%d/%d and %d/%d", air[0], air[1], air[2], air[3], chest[0], chest[1], chest[2], chest[3]));
+                check(air[0] == 1 && air[1] == 0 && air[2] == 1 && air[3] == 0, "a right click in the air in the tick of another "
+                        + "click on a chest was not predicted (predictions/takenByBlock " + air[0] + "/" + air[1] + " and " + air[2]
+                        + "/" + air[3] + ", expected 1/0 in both tap orders)");
+                check(chest[0] == 0 && chest[1] == 1 && chest[2] == 0 && chest[3] == 1, "the use paired with the click on the "
+                        + "chest was predicted (predictions/takenByBlock " + chest[0] + "/" + chest[1] + " and " + chest[2] + "/"
+                        + chest[3] + ", expected 0/1 in both tap orders)");
+            } finally {
+                ctx.runOnClient(mc -> Mod.staticCall(RC, "reset"));
                 stop(ctx, hx);
             }
         });
