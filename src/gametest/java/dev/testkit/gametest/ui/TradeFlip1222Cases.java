@@ -8,7 +8,6 @@ import dev.testkit.gametest.mod.Mod;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.Component;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -86,26 +85,31 @@ final class TradeFlip1222Cases {
         return v == null ? 0 : v.getAsLong();
     }
 
-    private static List<String> chat(UiCase c) {
-        return c.onClient(mc -> {
-            @SuppressWarnings("unchecked")
-            List<GuiMessage> all = (List<GuiMessage>) Mod.field(McCompat.chat(mc), "allMessages");
-            List<String> out = new ArrayList<>();
-            for (GuiMessage m : all) {
-                out.add(m.content().getString());
-            }
-            return out;
-        });
+    /** The chat window, newest line first. Client thread. */
+    @SuppressWarnings("unchecked")
+    private static List<GuiMessage> chat(net.minecraft.client.Minecraft mc) {
+        return (List<GuiMessage>) Mod.field(McCompat.chat(mc), "allMessages");
     }
 
-    /** The chat lines added by {@code action}, as one text. */
+    /**
+     * The chat lines added by {@code action}, as one text: every line newer than the newest one seen before it. The window
+     * keeps only its newest 100 lines, so its size says nothing in a long run.
+     */
     private static String said(UiCase c, Runnable action) {
-        int before = chat(c).size();
+        GuiMessage mark = c.onClient(mc -> chat(mc).isEmpty() ? null : chat(mc).get(0));
         action.run();
         Lowball1216Cases.trades(); // the writer thread has run what the action queued
         c.ticks(4);
-        List<String> now = chat(c);
-        return String.join("\n", now.subList(0, Math.max(0, now.size() - before)));
+        return c.onClient(mc -> {
+            StringBuilder out = new StringBuilder();
+            for (GuiMessage m : chat(mc)) {
+                if (m == mark) {
+                    break;
+                }
+                out.append(m.content().getString()).append('\n');
+            }
+            return out.toString();
+        });
     }
 
     private static void has(UiCase c, String text, String part, String what) {
