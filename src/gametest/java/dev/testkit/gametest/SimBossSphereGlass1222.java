@@ -8,10 +8,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -116,11 +115,17 @@ final class SimBossSphereGlass1222 {
     private record Sample(int x, int y, int covered) {
     }
 
+    /** By registry name: the block constants moved between game versions. */
+    private static boolean purpleGlass(Minecraft mc, BlockPos pos) {
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(pos).getBlock()).getPath()
+                .equals("purple_stained_glass");
+    }
+
     private static List<Sample> samples(Minecraft mc, double radius) {
         List<Sample> out = new ArrayList<>();
         int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
         for (int y = 150; y <= 230; y++) {
-            if (mc.level.getBlockState(new BlockPos(100, y, PILLAR_Z0)).is(Blocks.PURPLE_STAINED_GLASS)) {
+            if (purpleGlass(mc, new BlockPos(100, y, PILLAR_Z0))) {
                 lo = Math.min(lo, y);
                 hi = Math.max(hi, y);
             }
@@ -133,7 +138,7 @@ final class SimBossSphereGlass1222 {
         for (double y = lo + 0.75; y <= hi + 0.25; y += 0.5) {
             for (double x = PILLAR_X0 + 1.25; x <= PILLAR_X1 - 0.25; x += 0.5) {
                 Vec3 s = new Vec3(x, y, PILLAR_Z0);
-                if (!mc.level.getBlockState(BlockPos.containing(x, y, PILLAR_Z0 + 0.5)).is(Blocks.PURPLE_STAINED_GLASS)) {
+                if (!purpleGlass(mc, BlockPos.containing(x, y, PILLAR_Z0 + 0.5))) {
                     continue;
                 }
                 // Only a face the camera really sees: the first block on the way must be the pillar itself.
@@ -209,7 +214,7 @@ final class SimBossSphereGlass1222 {
                 return;
             }
             ctx.runOnClient(mc -> {
-                WitherBoss w = new WitherBoss(EntityType.WITHER, mc.level);
+                WitherBoss w = new WitherBoss(EntityTypes.WITHER, mc.level);
                 w.setId(ID);
                 w.setCustomName(Component.literal("Maxor"));
                 w.setPos(BOSS[0], BOSS[1], BOSS[2]);
