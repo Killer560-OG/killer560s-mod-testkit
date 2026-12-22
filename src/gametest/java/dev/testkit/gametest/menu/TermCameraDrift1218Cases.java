@@ -157,6 +157,7 @@ final class TermCameraDrift1218Cases {
             c.skipLegit("legit jar: Auto Terminals and Camera Drift are cheat-only");
             return;
         }
+        double sensitivity = c.onClient(mc -> mc.options.sensitivity().get());
         SameTick[] st = {null};
         // Per client tick: the drift's target and the last slot Auto Terminals clicked.
         List<double[]> targets = new ArrayList<>();
@@ -164,7 +165,9 @@ final class TermCameraDrift1218Cases {
             cfg.set(CONFIG, "Enabled", true).set(CONFIG, "AutoTerminalsEnabled", true).set(CONFIG, spec.auto(), true)
                     .set(CONFIG, "AutoStreamSafe", false).set(CONFIG, "HoverTerminalsEnabled", false).set(CONFIG, "QueueTerms", false)
                     .set(CONFIG, "BurstFinish", false).set(CONFIG, "BurstMode", burst).set(CONFIG, "CameraDrift", on);
-            if (burst) cfg.set(CONFIG, "BurstClicks", 5).set(CONFIG, "BurstDelayMs", 150); // the drift is under way again when the next burst goes
+            if (burst) cfg.set(CONFIG, "BurstClicks", 5).set(CONFIG, "BurstDelayMs", 0);
+            // Bursts go 550 ms apart, when a step has almost settled: at a low sensitivity its tail still turns every tick.
+            if (burst) c.ctx().runOnClient(mc -> mc.options.sensitivity().set(0.1));
             if (act != null) prepare(c, act);
             if (edges) {
                 c.server().command("execute as @a at @s run tp @s ~ ~ ~ 0 0");
@@ -296,6 +299,7 @@ final class TermCameraDrift1218Cases {
             TermBurst1111Cases.perTick = null;
             TermBurst1111Cases.perTickEnd = null;
             WireCapture.stop();
+            c.ctx().runOnClient(mc -> mc.options.sensitivity().set(sensitivity));
             WireCapture.describe = null;
             if (act == SameTick.Act.ATTACK) c.server().command("kill @e[type=armor_stand,tag=tcd1218]");
             MenuKit.reset(c);
