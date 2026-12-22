@@ -26,6 +26,7 @@ import java.util.Locale;
  *   <li>1218-menu-term-drift-panes / -select / -rubix: the server hears the look move, every step points inside the cone of
  *       the last two clicked slots, never more than 4 degrees from the opening look, still once the terminal is closed.</li>
  *   <li>1218-menu-term-drift-edges: a running yaw past 720 is never wrapped and the pitch stays at or under 90.</li>
+ *   <li>1218-menu-term-drift-cap: 200 clicks all heading right pile up to 4 degrees and no further.</li>
  *   <li>1218-menu-term-drift-off: switch off, no look change at all. -persist: default OFF, survives a save and load.</li>
  *   <li>1218-same-termdrift-&lt;act&gt;: one SERVER tick carries the drift's look change and his own container click, right
  *       click, attack, hotbar swap or teleport accept; -burst: 5 auto clicks in the look change's tick.</li>
@@ -48,6 +49,7 @@ final class TermCameraDrift1218Cases {
         MenuSuite.test(s, "1218-menu-term-drift-rubix", c -> run(c, TermBurstMode1116Cases.RUBIX, true, null, false, false));
         MenuSuite.test(s, "1218-menu-term-drift-edges", c -> run(c, TermPlus1112Cases.SELECT24, true, null, false, true));
         MenuSuite.test(s, "1218-menu-term-drift-off", c -> run(c, TermPlus1112Cases.SELECT24, false, null, false, false));
+        MenuSuite.test(s, "1218-menu-term-drift-cap", TermCameraDrift1218Cases::cap);
         MenuSuite.test(s, "1218-menu-term-drift-persist", TermCameraDrift1218Cases::persist);
         for (SameTick.Act a : new SameTick.Act[]{SameTick.Act.CLICK, SameTick.Act.USE, SameTick.Act.ATTACK, SameTick.Act.SWAP,
                 SameTick.Act.TP}) {
@@ -162,7 +164,7 @@ final class TermCameraDrift1218Cases {
             cfg.set(CONFIG, "Enabled", true).set(CONFIG, "AutoTerminalsEnabled", true).set(CONFIG, spec.auto(), true)
                     .set(CONFIG, "AutoStreamSafe", false).set(CONFIG, "HoverTerminalsEnabled", false).set(CONFIG, "QueueTerms", false)
                     .set(CONFIG, "BurstFinish", false).set(CONFIG, "BurstMode", burst).set(CONFIG, "CameraDrift", on);
-            if (burst) cfg.set(CONFIG, "BurstClicks", 5).set(CONFIG, "BurstDelayMs", 0);
+            if (burst) cfg.set(CONFIG, "BurstClicks", 5).set(CONFIG, "BurstDelayMs", 150); // the drift is under way again when the next burst goes
             if (act != null) prepare(c, act);
             if (edges) {
                 c.server().command("execute as @a at @s run tp @s ~ ~ ~ 0 0");
@@ -277,7 +279,8 @@ final class TermCameraDrift1218Cases {
                 c.check(withBurst > 0, "no server tick carried a look change and a burst");
             } else {
                 // Two clicks between two samples have no single direction: only the paced mode is judged on the cone.
-                c.check(steps >= 5, "only " + steps + " drift steps were seen");
+                // Rubix clicks one pane several times, which has no direction.
+                c.check(steps >= (spec.type().equals("RUBIX") ? 2 : 5), "only " + steps + " drift steps were seen");
                 c.check(worst <= CONE_DEG + 0.1, "a step pointed " + worst + " deg off the last two clicks");
             }
             if (act != null) c.check(withHis > 0, "no server tick carried a look change and his " + act);
@@ -298,6 +301,41 @@ final class TermCameraDrift1218Cases {
             MenuKit.reset(c);
             c.server().command("execute as @a at @s run tp @s ~ ~ ~ 0 0");
             c.ctx().waitTicks(3);
+        }
+    }
+
+    private static void cap(Session c) throws Exception {
+        MenuKit.reset(c);
+        if (!MenuKit.cheat()) {
+            c.skipLegit("legit jar: Camera Drift is cheat-only");
+            return;
+        }
+        try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CONFIG, "CameraDrift", true);
+            double[] far = c.onClient(mc -> {
+                Mod.staticCall(DRIFT, "begin");
+                double most = 0;
+                double x = 0;
+                double y = 0;
+                double off = 0;
+                for (int i = 0; i < 200; i++) {
+                    Mod.staticCall(DRIFT, "clicked", 0, 8);
+                    double nx = ((Number) Mod.field(DRIFT, "targetYaw")).doubleValue();
+                    double ny = ((Number) Mod.field(DRIFT, "targetPitch")).doubleValue();
+                    if (Math.hypot(nx - x, ny - y) > 1.0e-6) off = Math.max(off, Math.abs(Math.toDegrees(Math.atan2(ny - y, nx - x))));
+                    x = nx;
+                    y = ny;
+                    most = Math.max(most, Math.hypot(x, y));
+                }
+                Mod.staticCall(DRIFT, "begin");
+                return new double[]{most, off, ((Number) Mod.field(DRIFT, "targetYaw")).doubleValue()};
+            });
+            c.note(String.format(Locale.ROOT, "200 clicks to the right: farthest %.4f deg, worst step %.1f deg off", far[0], far[1]));
+            c.check(far[0] > MAX_DEG - 0.5 && far[0] <= MAX_DEG + 1.0e-6, "the drift piled up to " + far[0]);
+            c.check(far[1] <= CONE_DEG + 0.1, "a cut step pointed " + far[1] + " deg off");
+            c.check(far[2] == 0, "a new terminal kept the old drift");
+        } finally {
+            MenuKit.reset(c);
         }
     }
 
