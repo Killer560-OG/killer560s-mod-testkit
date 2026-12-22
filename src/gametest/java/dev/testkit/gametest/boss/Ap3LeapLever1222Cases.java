@@ -1,6 +1,7 @@
 package dev.testkit.gametest.boss;
 
 import com.google.gson.JsonObject;
+import dev.testkit.compat.McPackets;
 import dev.testkit.gametest.Fixtures;
 import dev.testkit.gametest.LogTap;
 import dev.testkit.gametest.SameTick;
@@ -11,7 +12,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
-import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 
@@ -56,7 +56,7 @@ final class Ap3LeapLever1222Cases {
 
     private static String describe(Object p) {
         if (p instanceof ServerboundUseItemOnPacket u) {
-            BlockPos b = u.getHitResult().getBlockPos();
+            BlockPos b = McPackets.useItemOnHitResult(u).getBlockPos();
             return "useon " + b.getX() + " " + b.getY() + " " + b.getZ();
         }
         if (p instanceof ServerboundUseItemPacket) {
@@ -65,7 +65,7 @@ final class Ap3LeapLever1222Cases {
         if (p instanceof ServerboundContainerClickPacket) {
             return "menuclick";
         }
-        if (p instanceof ServerboundSwingPacket) {
+        if (McPackets.isSwing(p)) {
             return "swing";
         }
         if (p instanceof ServerboundSetCarriedItemPacket) {
