@@ -67,6 +67,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxCmdShortcutsCases.register(s);
                     // Chat Keybinds with Command Shortcuts merged in (623-625), own block.
                     HxChatKeybindsCases.register(s);
+                    // Lowball Ads and Seller Highlight (1222-hx-lowball-ad-send, 1222-hx-seller-highlight), own block.
+                    HxLowball1222Cases.register(s);
                     // Profile Viewer + Nickhider changes (691-698, branch nt-pv-nick), own block.
                     HxPvNickCases.register(s);
                     // GUI/HUD items of 2026-10-11 (716-726, branch nt-gui-hud), own block.
