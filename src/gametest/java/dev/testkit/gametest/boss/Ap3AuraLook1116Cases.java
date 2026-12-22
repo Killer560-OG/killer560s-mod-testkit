@@ -67,6 +67,7 @@ final class Ap3AuraLook1116Cases {
         for (SameTick.Act a : new SameTick.Act[]{SameTick.Act.USE, SameTick.Act.SWAP, SameTick.Act.TP}) {
             s.test("1116-ap3aura-arrows-same-" + a.name().toLowerCase(Locale.ROOT), c -> arrows(c, a));
         }
+        s.test("1206-ap3-attack-stand", Ap3AuraLook1116Cases::attackWalk);
         // Judged by stepFour: RotationPlace / Hitboxes only, and only behind a no-look click with keys held (owner 11-16).
         s.testExpectingFlags("1116-ap3aura-term-beside", c -> termBeside(c, false));
         // ap3-openclick-input-1203: Terminal Aura opens the terminal mid-walk and Auto Terminals (First Click Delay 0) clicks it
@@ -337,6 +338,30 @@ final class Ap3AuraLook1116Cases {
             Ap3TermAuraCases.setChain();
             return null;
         });
+    }
+
+    /**
+     * His own attack on armor stands his held camera is on while AP3 walks the body at another yaw, every aura off: the
+     * body must take a look that strikes the stand for that tick's movement packet (HandDigAim), or the attack is not
+     * sent. Any GrimAC flag fails the case.
+     */
+    private static void attackWalk(Session c) {
+        int turns0 = c.onClient(mc -> (Integer) Mod.staticCall("util.HandDigAim", "turns"));
+        int waits0 = c.onClient(mc -> (Integer) Mod.staticCall("util.HandDigAim", "waits"));
+        Walk w = walk(c, false, SameTick.Act.ATTACK, new ArrayList<>());
+        c.server().command("kill @e[tag=aalook1116]");
+        long attacks = WireCapture.snapshot().stream()
+                .filter(x -> "interact".equals(x.text()) || x.text().contains("Attack")).count();
+        int turns = c.onClient(mc -> (Integer) Mod.staticCall("util.HandDigAim", "turns")) - turns0;
+        int waits = c.onClient(mc -> (Integer) Mod.staticCall("util.HandDigAim", "waits")) - waits0;
+        c.note("his attacks on the wire " + attacks + ", body aimed for " + turns + ", not sent " + waits + ", AP3 ticks "
+                + w.apTicks());
+        c.check(w.apTicks() > 20 && !w.ticks().isEmpty(), "the AP3 walk never ran (" + w.apTicks() + " ticks)");
+        double[] last = w.ticks().get(w.ticks().size() - 1);
+        c.check(Math.abs(last[0] + 0.4) < 1.0 && Math.abs(last[2] - 77.8) < 1.0, String.format(Locale.ROOT,
+                "the walk ended at %.2f %.2f, not at its STOP (-0.4 77.8)", last[0], last[2]));
+        c.check(attacks > 0, "none of his attacks left during the walk");
+        c.check(turns > 0, "no attack of his was aimed by the body: the camera was never off the body on a stand");
     }
 
     // ---- 1116-ap3aura-arrows ----------------------------------------------------------------------------------------
