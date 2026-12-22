@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-17T00:35:33",
+ "generatedAt": "2026-12-22T15:04:32",
  "modSource": "batch",
- "modGitSha": "437def5814d4ab438d14a51866d1c10a51bf9ef4",
+ "modGitSha": "377c63b7540fd6b9dc61e8696372f5a1d344e3c2",
  "modSourceDirty": false,
  "count": 1093,
  "byKind": {
@@ -1039,7 +1039,7 @@
    "field": "BAZAAR_FLOW",
    "index": null,
    "file": "src/main/java/com/killer560/hub/autosell/AutoSellFeature.java",
-   "line": 418,
+   "line": 420,
    "regex": "(?i)^bazaar|➜|^at what price|^confirm (sell|buy)|^how (many|much)|bazaar orders|^order options|^(sell|buy) (instantly|offer|order)",
    "flags": null,
    "kind": "field",
@@ -1051,23 +1051,11 @@
    "field": "POTION_COUNT_TAIL",
    "index": null,
    "file": "src/main/java/com/killer560/hub/autosell/AutoSellFeature.java",
-   "line": 421,
+   "line": 423,
    "regex": "(?<=POTION)_X[0-9]+$",
    "flags": null,
    "kind": "field",
    "expr": "\"(?<=POTION)_X[0-9]+$\""
-  },
-  {
-   "id": "autosell.AutoSellFeature@491",
-   "cls": "autosell.AutoSellFeature",
-   "field": null,
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/autosell/AutoSellFeature.java",
-   "line": 491,
-   "regex": null,
-   "flags": null,
-   "kind": "dynamic",
-   "expr": "pattern"
   },
   {
    "id": "autosell.AutoSellFeature@493",
@@ -1076,6 +1064,18 @@
    "index": null,
    "file": "src/main/java/com/killer560/hub/autosell/AutoSellFeature.java",
    "line": 493,
+   "regex": null,
+   "flags": null,
+   "kind": "dynamic",
+   "expr": "pattern"
+  },
+  {
+   "id": "autosell.AutoSellFeature@495",
+   "cls": "autosell.AutoSellFeature",
+   "field": null,
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/autosell/AutoSellFeature.java",
+   "line": 495,
    "regex": "(?i).*\\b(sell|trades?)\\b.*",
    "flags": null,
    "kind": "local",
