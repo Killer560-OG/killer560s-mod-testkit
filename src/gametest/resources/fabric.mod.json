@@ -277,6 +277,8 @@
 			"dev.testkit.gametest.SimBloodCampTests",
 			"dev.testkit.gametest.SimMiniSpawn1121Tests",
 			"dev.testkit.gametest.SimMinibossIgnored1129Tests",
+			"dev.testkit.gametest.SimMinibossEdge1206Tests",
+			"dev.testkit.gametest.SimBoulderReread1206Tests",
 			"dev.testkit.gametest.SimAcYellow1205Tests",
 			"dev.testkit.gametest.SimStairsMini1202Tests",
 			"dev.testkit.gametest.SimMapStairsMini1213Tests",
