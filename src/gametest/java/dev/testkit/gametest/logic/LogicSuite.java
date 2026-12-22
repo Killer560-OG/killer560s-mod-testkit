@@ -225,6 +225,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1202-logic-badrooms", BadRooms1202Cases::badRooms);
         LogicCase.run(ctx, "1203-logic-ap3-crouch-servertick", Ap3Crouch1203Cases::crouchServerTick);
         LogicCase.run(ctx, "1210-logic-ap3-leap-quiet", Ap3LeapQuiet1210Cases::leapQuiet);
+        LogicCase.runOffClient(ctx, "1216-logic-ap3-faster-plan", Ap3FasterPlan1216Cases::fasterPlan);
+        LogicCase.runOffClient(ctx, "1216-logic-ar-breaker-runorder", ArBreakerOrder1216Cases::runOrder);
         LogicCase.runOffClient(ctx, "1127-logic-goback-expensive", GoBackWeigh1127Cases::expensive);
         LogicCase.runOffClient(ctx, "1127-logic-goback-cheap", GoBackWeigh1127Cases::cheap);
         LogicCase.runOffClient(ctx, "1127-logic-goback-enough", GoBackWeigh1127Cases::enough);
@@ -321,7 +323,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1216-logic-map-log-dedupe", MapLogDedupe1216Cases::dedupe); // mod bughunt-ps-1216
         // ItemStacks need item components, which are bound only once a world's registries load ("Components not
         // bound yet" at the title screen). The two cases that build stacks run in a throwaway singleplayer world.
-        if (!Scenario.skip("354-logic-terminals") || !Scenario.skip("1129-logic-trap-missing-item") || !Scenario.skip("1121-logic-stall-keeps-trust") || !Scenario.skip("357-logic-items-ap3-routes")
+        if (!Scenario.skip("354-logic-terminals") || !Scenario.skip("1216-logic-trapwalk-replan-early") || !Scenario.skip("1129-logic-trap-missing-item") || !Scenario.skip("1121-logic-stall-keeps-trust") || !Scenario.skip("357-logic-items-ap3-routes")
                 || !Scenario.skip("362-logic-boss-timers") || !Scenario.skip("1201-logic-i4-solver") || !Scenario.skip("1205-logic-i4-popup") || !Scenario.skip("1206-logic-safefix") || !Scenario.skip("363-logic-roof-cover") || !Scenario.skip("1130-logic-shotcd-auto") || !Scenario.skip("1130-logic-shotcd-latency") || !Scenario.skip("1204-logic-shotcd-alternate")
                 || !Scenario.skip("1206-logic-i4-popup-chat") || !Scenario.skip("1215-logic-i4-popup-title") || !Scenario.skip("1209-logic-p4platform-per-block")
                 || !Scenario.skip("1102-logic-goldor-tick") || !Scenario.skip("1102-logic-storm-line")
@@ -340,6 +342,7 @@ public class LogicSuite implements FabricClientGameTest {
                 LogicCase.run(ctx, "354-logic-terminals", SolverCases::terminals);
                 LogicCase.run(ctx, "357-logic-items-ap3-routes", DomainCases::itemsAp3Routes);
                 LogicCase.run(ctx, "1129-logic-trap-missing-item", TrapItem1129Cases::missingItem);
+                LogicCase.run(ctx, "1216-logic-trapwalk-replan-early", Ap3TrapReplan1216Cases::replanEarly);
                 if (!Scenario.skip("362-logic-boss-timers")) {
                     // Auto i4's wall is at x 64-68, z 50, within render distance of the spawn at 0,0, but its chunk can
                     // arrive after the world opens (two runs read void_air there). Wait for it on the client.
