@@ -66,6 +66,7 @@ final class Flip1101MenuCases {
         MenuSuite.test(s, "1216-menu-ah-flipper-other-auction", c -> ahFlipper(c, true, false, true));
         MenuSuite.test(s, "2797-menu-ah-split-migrate", Flip1101MenuCases::splitMigrate);
         MenuSuite.test(s, "3171-menu-ah-flipper-instant", Flip1101MenuCases::ahInstant);
+        AhPurse1222Cases.register(s);
     }
 
     static boolean newMod(Session c) {
@@ -447,6 +448,9 @@ final class Flip1101MenuCases {
         FakePage fake = new FakePage();
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
             LogTap.install();
+            // A flip is judged against the purse (ahadvisor-purse-1222: with none on the sidebar nothing is offered).
+            c.hx().sidebar("§e§lSKYBLOCK", "§710/16/26 §8m12AB", "", " §7⏣ §bVillage", "", "Purse: §61,000,000,000", "",
+                    "§ewww.hypixel.net");
             // The full scan starts (and fails, offline) before the fake exists, so it cannot replace the seeded index.
             c.ctx().runOnClient(mc -> {
                 Mod.staticCall("util.SkyblockGate", "setEnabled", false);
@@ -496,6 +500,7 @@ final class Flip1101MenuCases {
                 Mod.staticCall("util.SkyblockGate", "setEnabled", gate);
                 Mod.staticCall("ahflip.AhFlipper", "resetForTest");
             });
+            c.hx().sidebarClear();
             if (oldUrl == null) {
                 System.clearProperty("killer560.net.hypixel");
             } else {
@@ -527,7 +532,7 @@ final class Flip1101MenuCases {
         return 20_000;
     }
 
-    private static void sleepTicks(Session c, long ms) throws Exception {
+    static void sleepTicks(Session c, long ms) throws Exception {
         long end = System.currentTimeMillis() + ms;
         while (System.currentTimeMillis() < end) {
             Thread.sleep(25);
@@ -536,7 +541,7 @@ final class Flip1101MenuCases {
     }
 
     /** Page 0 as Hypixel serves it: Last-Modified, 304 to an If-Modified-Since that still matches. */
-    private static final class FakePage {
+    static final class FakePage {
         final com.sun.net.httpserver.HttpServer server;
         final AtomicInteger requests = new AtomicInteger();
         final AtomicInteger unchanged = new AtomicInteger();
