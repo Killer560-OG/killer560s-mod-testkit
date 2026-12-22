@@ -102,6 +102,7 @@ public class BossSuite implements FabricClientGameTest {
                     Ap3HandoverGrim1203Cases.register(s); // ap3r1-sprint-1203 (align -> RUN hand-over under a stale sprint echo, same-tick use/swap/attack/tp/click)
                     Ap3R3GrimCases.register(s); // AP3 route 3 with the real Breaker Aura (1203-boss-ap3r3-*, ap3r3-grim-1203)
                     Ap3LeverTurn1115Cases.register(s); // ap3leverturn-1115
+                    Ap3LeapLever1222Cases.register(s); // an AP3 Leap node lets a waiting section lever click out first (1222-ap3-leaplever-*)
                     LeverAllP3Cases.register(s); // leveraura-allp3-1130
                     Ap3AuraLook1116Cases.register(s); // ap3auralook-1116
                     LeverReach1130Cases.register(s); // leverreach-1130
