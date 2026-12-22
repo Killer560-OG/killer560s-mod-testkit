@@ -259,6 +259,7 @@ public class MenuSuite implements FabricClientGameTest {
                     FlipCroesusCases.register(s);
                     // ---- 2761-2772 bazaarflip-custom-1016: cut titles, Custom Amount's sign, NPC sell limit, tab ----
                     BazaarFlipCustomCases.register(s);
+                    EconGaps1206Cases.register(s); // 1206-menu-*: economy coverage gaps (covgap-economy)
                     // ---- 2790-2796 doc-flip-1101: Bazaar Flipper sizing/reserve/min profit/rounds, AH Flipper, AH Price Copier ----
                     Flip1101MenuCases.register(s);
                     // ---- 1214 bzflip-nosell-1214: confirm once, sell before stop, NPC pace, order slider ----
