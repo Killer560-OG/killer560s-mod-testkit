@@ -43,13 +43,20 @@ public class SimAcGhostMob1223Tests implements FabricClientGameTest {
     private static final String SIM_ITEMS = "com.killer560.hub.roomsim.SimItems";
     private static final String SIM_ROOM_STATE = "com.killer560.hub.roomsim.SimRoomState";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
-    private static final String FLOOR_GEN = "com.killer560.hub.roomsim.SimFloorGen";
     private static final String LIVE_MAP_CONFIG = "com.killer560.hub.livemap.LiveMapConfig";
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String AUTO_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
     private static final String GHOSTS = "com.killer560.hub.mobesp.GhostMobs";
     private static final Pattern CAST = Pattern.compile("\\[Sim] Wither Impact at .*: (\\d+) mob\\(s\\) hit");
     private static final int IDS = 914_000;
+    /** An F7 floor on which the two bodies are the first thing on his way in, as his were (a random one may put the zombie first). */
+    private static final String FLOOR = "MC2:CxUIRW50cmFuY2UFRmxhZ3MFRmFpcnkGQ2hhaW5zBU1vc3N5BlNwaWtlcwVCbG9vZAdCcmlkZ2VzBU1pbmVzCEljZSBQYXRoBUF0"
+            + "bGFzCkdyYXNzIFJ1aW4EUXVpeglPdmVyZ3Jvd24IT2xkIFRyYXAGUml0dWFsBUNyeXB0C1dhdGVyIEJvYXJkC1NhcmNvcGhhZ3VzBUFk"
+            + "bWluClJhaWwgVHJhY2sAAQEAAAAABQAABQAABQAABQAABQAABQAABQAAAAAAFQMEAAAAAAAAAAAAAAAAAAAAAAABAAAAAAABAAAAAAAB"
+            + "AAAAAgMAAgMAAgMBAAAAAwMBAAAABAAAAAAABgAAAAAAFAEAAgMAAgMAAgMAAAAAAAAAAAAAAAAAAAADAAAAAAABAAAAAgMAAgMAAgMB"
+            + "AAAACAEBAAAADAEAAAAABwEAAAAAEQEBAAAAAAAAAAAAAAAACAEAAAAADAEAAAAAAAAAAAAAEQEADQEAAAAAEAIAAAAACAEAAAAADAEA"
+            + "AAAAEgEBAAAAEQEAAAAAAAABAAAAAAABAAAAAAAAAAAAAAAAAAAAAAABAAAADwABAAAACQAACQAACQAAAAAACwIACwIACwIBAAAADgAA"
+            + "AAAAAAAACQAACQAACQAAAAAACwIACwIACwIAAAABAAAACgMBAAAACQAACQAACQABAAAACwIACwIACwIAAAAAEwM";
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -132,17 +139,9 @@ public class SimAcGhostMob1223Tests implements FabricClientGameTest {
     }
 
     private static void body(ClientGameTestContext ctx, List<String> failures) {
-        long before = Scenario.simBuildCount(ctx);
-        ctx.runOnClient(mc -> mc.execute(() -> {
-            Object floor = ModUnderTest.enumValue(FLOOR_GEN + "$Floor", "F7");
-            ModUnderTest.staticCall(FLOOR_GEN, "generate", new Class<?>[]{Minecraft.class, floor.getClass(), int.class,
-                    int.class}, new Object[]{mc, floor, 3, 4});
-        }));
-        ctx.waitFor(mc -> mc.level != null, 2400);
-        Scenario.awaitSimBuild(ctx, before);
-        ctx.waitTicks(80);
+        SimPlannerGapsTests.buildFloor(ctx, NAME, FLOOR);
+        ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(LIVE_MAP_CONFIG), "setInteractiveMapEnabled", true));
         SimAutoClearTests.awaitFloorChunks(ctx);
-        println("MAP CODE: " + ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(SIM_STATE, "mapCode"))));
         give(ctx, "ASPECT_OF_THE_VOID", "HYPERION");
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
                 new Class<?>[]{Minecraft.class, BlockPos.class},

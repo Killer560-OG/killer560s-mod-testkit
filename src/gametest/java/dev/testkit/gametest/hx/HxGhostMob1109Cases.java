@@ -265,7 +265,9 @@ final class HxGhostMob1109Cases {
     private static final int SKELETON = FAKE + 60;
     private static final int IDLE_A = FAKE + 70;
     private static final int IDLE_B = FAKE + 80;
-    private static final int[] BODIES = {WITHER, WITHER + 3, SKELETON, SKELETON + 1, IDLE_A, IDLE_A + 1, IDLE_B, IDLE_B + 1};
+    private static final int MORT = FAKE + 90;        // its own id: a used one is remembered as starred in this world
+    private static final int[] BODIES = {WITHER, WITHER + 3, SKELETON, SKELETON + 1, IDLE_A, IDLE_A + 1, IDLE_B, IDLE_B + 1,
+            MORT, MORT + 1};
 
     private static Vec3 start(Session c) {
         dungeon(c);
@@ -357,7 +359,7 @@ final class HxGhostMob1109Cases {
             Vec3 me = start(c);
             spawn(c, "wither_skeleton", WITHER, me.add(2, 0, 1), "✯ Healing Withermancer 1.3M❤");
             spawn(c, "skeleton", IDLE_A, me.add(-8, 0, 0), "✯ Skeleton Grunt 300k❤");   // out of the blast's reach
-            spawn(c, "zombie", IDLE_B, me.add(-2, 0, 2), "Mort");                        // no health tag: nothing to kill
+            spawn(c, "zombie", MORT, me.add(-2, 0, 2), "Mort");                        // no health tag: nothing to kill
             c.ctx().waitTicks(30);
             for (int i = 0; i < 4; i++) {
                 cast(c, 1);
@@ -373,7 +375,7 @@ final class HxGhostMob1109Cases {
             expect(c, "gone", WITHER, WITHER + 3, "a mob in reach of two casts in a row that hit nobody, room not cleared");
             cast(c, 0);
             expect(c, "live", IDLE_A, IDLE_A + 1, "a mob 8 blocks from every cast");
-            c.check(!c.onClient(mc -> isGhost(IDLE_B)), "a figure without a health tag was judged");
+            c.check(!c.onClient(mc -> isGhost(MORT)), "a figure without a health tag was judged");
 
             Vec3 far = me.add(12, 0, 0);
             spawn(c, "skeleton", SKELETON, far, "✯ Speedy Skeleton Master 900k❤");
