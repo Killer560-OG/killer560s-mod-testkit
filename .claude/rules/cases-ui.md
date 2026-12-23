@@ -38,7 +38,8 @@ general rules in short form, docs/LESSONS-CASES.md their full wording.
   UiCase.run line: named alone it otherwise runs nothing and the run reports 0 rows (s4fast-1205:
   1205-ui-bugreport-content ran only beside 1122-ui-bugreport-*). Fix: add it to the same array as its neighbors.
 - The menu search cases (1102-ui-search-queries) take their queries from EffectsSearchCases.QUERIES: add a real query
-  there whenever he reports one that found nothing.
+  there whenever he reports one that found nothing. Its time bound is on each key's quickest try, which load cannot fail:
+  a red there is a slower search.
 
 ## Clicks and presses
 

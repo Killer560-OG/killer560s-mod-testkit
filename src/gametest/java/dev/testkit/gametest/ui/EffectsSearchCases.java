@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -562,6 +563,9 @@ final class EffectsSearchCases {
             {"simon sayz", "!", "SimonSaysTab"},
     };
 
+    /** Nanoseconds a keystroke after the first may cost at its quickest: under twice what the slowest one takes. */
+    private static final long KEY_BOUND = 40_000_000L;
+
     private record Found(int index, String line) {
     }
 
@@ -577,6 +581,8 @@ final class EffectsSearchCases {
         int[] counts = new int[3]; // ran, passed, skipped
         List<String> table = new ArrayList<>();
         List<Long> keys = new ArrayList<>();
+        Map<String, Long> quickest = new LinkedHashMap<>(); // what was typed -> its quickest try
+        int buildsBefore = hasEngine ? ((Number) Mod.field("gui.MenuSearch", "indexBuilds")).intValue() : 0;
         long[] worstKey = {0};
         long[] firstKey = {0};
         try {
@@ -629,38 +635,54 @@ final class EffectsSearchCases {
                 if (!ok) c.problem("search '" + q[0] + "' does not list " + String.join(" or ", want)
                         + (exact ? " in its first three results" : "") + " (" + (f.index() < 0 ? "absent" : "#" + (f.index() + 1)) + ")");
             }
-            // Timing: type a few queries one character at a time, as the box does; the first key reads every tab.
-            for (String q : new String[]{"wither esp", "hide potion effects", "secret waypoints", "chat keybinds"}) {
+            // Timing: type a few queries one character at a time, as the box does; the first key reads every tab. Four times
+            // over, because a 99th percentile of fewer than 100 keys is just the worst one.
+            String[] typed = {"wither esp", "hide potion effects", "secret waypoints", "chat keybinds"};
+            for (int turn = 0; turn < 4 * typed.length; turn++) {
+                String q = typed[turn % typed.length];
                 c.onClient(mc -> {
                     setSearch(s, "");
                     return null;
                 });
                 for (int i = 1; i <= q.length(); i++) {
                     String prefix = q.substring(0, i);
-                    long ns = c.onClient(mc -> {
-                        long t0 = System.nanoTime();
-                        setSearch(s, prefix);
-                        return System.nanoTime() - t0;
-                    });
+                    long ns = keyNanos(c, s, prefix);
                     if (i == 1) {
                         firstKey[0] = Math.max(firstKey[0], ns);
                     } else {
                         worstKey[0] = Math.max(worstKey[0], ns);
                         keys.add(ns);
+                        quickest.merge(prefix, ns, Math::min);
                     }
                 }
+            }
+            // Load, a cold JIT and garbage collection only ever add time, so a key costs what its quickest try took. The
+            // slowest key is typed again until it is under the bound: a try the PC left alone comes soon, a slow search has none.
+            Map.Entry<String, Long> slowest = Collections.max(quickest.entrySet(), Map.Entry.comparingByValue());
+            int again = 0;
+            for (; again < 100 && slowest.getValue() >= KEY_BOUND; again++) {
+                c.ticks(1);
+                slowest.setValue(Math.min(slowest.getValue(), keyNanos(c, s, slowest.getKey())));
+                slowest = Collections.max(quickest.entrySet(), Map.Entry.comparingByValue());
             }
             String engine = hasEngine ? String.format(Locale.ROOT, "; index build %.1f ms (%s builds), last query %.2f ms",
                     ((Number) Mod.field("gui.MenuSearch", "lastIndexNanos")).longValue() / 1e6,
                     Mod.field("gui.MenuSearch", "indexBuilds"),
                     ((Number) Mod.field("gui.MenuSearch", "lastQueryNanos")).longValue() / 1e6) : "; old search (no MenuSearch)";
+            keys.sort(null);
             c.note(String.format(Locale.ROOT, "keystroke timing: first key %.1f ms, worst later key %.1f ms%s",
                     firstKey[0] / 1e6, worstKey[0] / 1e6, engine));
-            // One GC pause or a loaded PC stretches single keystrokes, so 1 in 100 may pass 50 ms, none 500 ms.
-            long p99 = keys.stream().sorted().skip(keys.size() * 99L / 100).findFirst().orElse(0L);
-            c.check(p99 < 50_000_000L && worstKey[0] < 500_000_000L, String.format(Locale.ROOT,
-                    "keystrokes after the first: 99th percentile %.1f ms (bound 50 ms), worst %.1f ms (bound 500 ms)",
-                    p99 / 1e6, worstKey[0] / 1e6));
+            c.note(String.format(Locale.ROOT, "%d later keys: median %.1f ms, 99th percentile %.1f ms; slowest search '%s' %.1f ms "
+                            + "at its quickest (%d more tries)", keys.size(), keys.get(keys.size() / 2) / 1e6,
+                    keys.get(keys.size() * 99 / 100) / 1e6, slowest.getKey(), slowest.getValue() / 1e6, again));
+            c.check(slowest.getValue() < KEY_BOUND && worstKey[0] < 500_000_000L, String.format(Locale.ROOT,
+                    "keystrokes after the first: '%s' takes %.1f ms at its quickest (bound %d ms), worst key %.1f ms (bound 500 ms)",
+                    slowest.getKey(), slowest.getValue() / 1e6, KEY_BOUND / 1_000_000, worstKey[0] / 1e6));
+            if (hasEngine) {
+                int builds = ((Number) Mod.field("gui.MenuSearch", "indexBuilds")).intValue() - buildsBefore;
+                c.check(builds <= 1 + 4 * typed.length, "the search read every tab " + builds
+                        + " times: once for the queries and once per typed query is enough, a later key must not");
+            }
             c.check(firstKey[0] < 3_000_000_000L, String.format(Locale.ROOT, "the first keystroke took %.1f ms (bound 3 s)",
                     firstKey[0] / 1e6));
         } finally {
@@ -1785,6 +1807,16 @@ final class EffectsSearchCases {
         for (String m : missing) {
             c.problem("README name '" + m + "' finds nothing in the menu search");
         }
+    }
+
+    /** One keystroke: {@code text} goes into the search box and its results are read. Nanoseconds on the client thread. */
+    private static long keyNanos(UiCase c, Screen s, String text) {
+        return c.onClient(mc -> {
+            long t0 = System.nanoTime();
+            setSearch(s, text);
+            MenuACases.results(s);
+            return System.nanoTime() - t0;
+        });
     }
 
     private static void setSearch(Screen s, String text) {

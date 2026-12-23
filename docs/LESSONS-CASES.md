@@ -24,7 +24,8 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
 - **Do not wait out a production timer.** Assert the schedule the mod holds, then move it (1202-logic-odinmap skips a 30
   s reconnect backoff this way). A case in every base run is paid for hundreds of times a day.
 - **Timing under load**: an exact count that assumes no ping gap or stall fails on a busy PC. Read the mod's stall
-  counter and retry or widen only when it moved.
+  counter and retry or widen only when it moved. A time bound judges the quickest of several tries: load only ever adds
+  time, and a 99th percentile of fewer than 100 samples is just the worst one (1102-ui-search-queries).
 
 ## Prove that the feature acted
 
