@@ -458,7 +458,9 @@ public final class HxAbilities {
      * Wither Impact (hypixelskyblock.minecraft.wiki: "Teleports 10 blocks ahead of you dealing 10,000 Damage damage to
      * nearby enemies within a 6 block radius"): the Instant Transmission walk 10 blocks along the use's look, then a
      * 6-block blast at where he stands (his center to each mob's box) - the mod's sim model, SimAbilities.witherImpact.
-     * Straight down it goes nowhere and still blasts. Added 2026-10-06 for Auto Clear (62-argrim-autoclear).
+     * Straight down it goes nowhere and still blasts. Added 2026-10-06 for Auto Clear (62-argrim-autoclear). Says
+     * Hypixel's hit line since castleave-1223: without it Auto Clear trusts no cast, so it neither waits for the answer to
+     * one nor leaves a mob to one.
      */
     private static void witherImpact(ServerPlayer sp) {
         witherDash(sp, 10.0);
@@ -477,6 +479,10 @@ public final class HxAbilities {
         }
         witherImpacts++;
         witherHits += hit;
+        if (hit > 0) {   // Hypixel's line; the use's own answer goes out behind it, at the end of the server tick
+            sp.sendSystemMessage(net.minecraft.network.chat.Component.literal(String.format(java.util.Locale.US,
+                    "Your Implosion hit %d %s for %,.1f damage.", hit, hit == 1 ? "enemy" : "enemies", hit * 10_000.0)));
+        }
     }
 
     /**

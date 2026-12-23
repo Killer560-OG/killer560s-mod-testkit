@@ -734,12 +734,13 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 	// -PfullclearNoTraps=true plans floors without a trap room.
 	// 131e-sim-ac-1020: -PacCode=<map code> replays the floor a first run printed.
 	// 1020-sim-ac-speed: -PacsCodes=<file> (one map code a line) or -PacsRuns=N fresh floors, -PacsMobs=N live starred mobs
-	// a tile, -PacsHp=H their health, -PacsWalk=true walking, -PacsHype=true a Hyperion too, -PacsMinutes=M a floor's limit.
+	// a tile, -PacsHp=H their health, -PacsWalk=true walking, -PacsHype=true a Hyperion too, -PacsMinutes=M a floor's limit,
+	// -PacsPing=N every answer of the server N ms late.
 	// 1020-sim-300: -Pfullclear300=true (set by the scenario itself), -PfullclearLive=N live mobs a tile instead of the
 	// testkit's own placement, -PfullclearLiveHp=H.
 	// 1104-sim-spawnload: -PspawnloadReps=N rounds (default 3).
 	["fullclearRuns", "fullclearCode", "fullclearOut", "fullclearMobs", "fullclearCodes", "fullclearPlan", "fullclearNoTraps", "acCode",
-	 "acsCodes", "acsRuns", "acsMobs", "acsHp", "acsWalk", "acsHype", "acsHypeWeapon", "acsWeapon", "acsMinutes", "fullclearLive",
+	 "acsCodes", "acsRuns", "acsMobs", "acsHp", "acsWalk", "acsHype", "acsHypeWeapon", "acsWeapon", "acsMinutes", "acsPing", "fullclearLive",
 	 "fullclearLiveHp", "fullclearEntity", "fullclearReveal", "fullclearPredict", "mobfloorCode", "mobfloorWeapon", "mobfloorMinutes", "fullclearMobFloor", "spawnloadReps", "doorPin", "acpFloors", "acpModes"].each { k ->
 		if (project.hasProperty(k)) {
 			systemProperty "testkit.${k}", project.property(k)

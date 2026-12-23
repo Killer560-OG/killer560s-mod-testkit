@@ -1002,6 +1002,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1128-same-castahead-tp", c -> caseCastAhead(c, dev.testkit.gametest.SameTick.Act.TP, false, false));
                 s.test("62-argrim-1128-same-castahead-second", c -> caseCastAhead(c, null, true, false));
                 s.test("62-argrim-1128-castahead-stall", c -> caseCastAhead(c, null, false, true));
+                // castleave-1223: what a cast should have killed is left to it, so the turn, the swap and the trip to the next
+                // mob go out before its answer; his action goes in from the first such tick and in every one of them.
+                s.test("62-argrim-1223-castleave", c -> caseCastLeave(c, null, false));
+                s.test("62-argrim-1223-same-castleave-use", c -> caseCastLeave(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+                s.test("62-argrim-1223-same-castleave-openclick", c -> caseCastLeave(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+                s.test("62-argrim-1223-same-castleave-attack", c -> caseCastLeave(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+                s.test("62-argrim-1223-same-castleave-swap", c -> caseCastLeave(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+                s.test("62-argrim-1223-same-castleave-tp", c -> caseCastLeave(c, dev.testkit.gametest.SameTick.Act.TP, false));
+                s.test("62-argrim-1223-same-castleave-second", c -> caseCastLeave(c, null, true));
                 s.test("62-argrim-1127-same-decide-use", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
                 s.test("62-argrim-1127-same-decide-swap", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
                 s.test("62-argrim-1127-same-decide-tp", c -> caseDecideTick(c, dev.testkit.gametest.SameTick.Act.TP, false));
@@ -11675,6 +11684,54 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         if (stall) {
             check(spiked[0] && dev.testkit.harness.LagSpike.held() >= 0 && dev.testkit.harness.LagSpike.releasedAt() > 0,
                     "the lag spike never ran");
+        }
+    }
+
+    /**
+     * 62-argrim-1223-*castleave* (mod castleave-1223): the trip row (hops off, a cast in place after each trip) with every
+     * answer 150 ms late, so each cast's deaths show ticks after Auto Clear has left its mobs to it and gone on. His action
+     * goes in from the first such tick, and in every one ({@code TP}: the server teleports him in it and the three after);
+     * {@code second}: clearRoom called again in the first.
+     */
+    private static void caseCastLeave(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        String auto = "com.killer560.hub.autoclear.AutoClearFeature";
+        ClientGameTestContext ctx = c.ctx();
+        int l0 = acCount(ctx, auto, "castLeaves");
+        int s0 = acCount(ctx, auto, "castSurvivors");
+        check(l0 >= 0, "a jar that leaves no mob to a cast (nothing to test)");
+        int[] seen = {l0, l0, 0};
+        acForce = () -> {
+            int n = (Integer) ModUnderTest.staticCall(auto, "castLeaves");
+            boolean now = n > seen[0];
+            seen[0] = n;
+            return now;
+        };
+        if (act == dev.testkit.gametest.SameTick.Act.TP) {
+            acEachTick = () -> {
+                int n = acCount(ctx, auto, "castLeaves");
+                seen[2] = n > seen[1] ? 4 : seen[2] - 1;
+                seen[1] = n;
+                if (seen[2] > 0) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+            };
+        }
+        ZpewCampaignTests.latency(ctx, 150);
+        try {
+            caseAutoClearHype(c, act, second, false, true, "left to the Wither Impact just sent");
+        } finally {
+            acForce = null;
+            acEachTick = null;
+            ZpewCampaignTests.latency(ctx, 0);
+        }
+        int left = acCount(ctx, auto, "castLeaves") - l0;
+        int shared = dev.testkit.gametest.SameTick.lastBoth();
+        c.note("mobs left to a cast " + left + ", of them found standing " + (acCount(ctx, auto, "castSurvivors") - s0)
+                + (act == null ? "" : ", ticks that carried his " + act + " and a packet of Auto Clear's " + shared));
+        check(left > 0, "no mob was left to a cast (nothing tested)");
+        if (act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK || act == dev.testkit.gametest.SameTick.Act.TP) {
+            // (as in the 1128 rows: Auto Clear yields its tick to his click, attack and hotbar key)
+            check(shared > 0, "no server tick carried both his " + act + " and a packet of Auto Clear's (nothing tested)");
         }
     }
 

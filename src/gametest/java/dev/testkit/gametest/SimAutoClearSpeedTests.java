@@ -34,6 +34,7 @@ import java.util.regex.Pattern;
  * the trip to the room) is collected; per floor and over all floors the median, mean and worst ticks per CLEARED room
  * are printed as SUMMARY lines, with the buckets they went to. Floors: {@code -PacsCodes=<file>} (one map code a line)
  * replays the same floors on any jar; without it {@code -PacsRuns=N} (default 1) fresh F7s, each printing its MAP CODE.
+ * {@code -PacsPing=N}: the clear hears every answer N ms late, as on a real connection.
  * <p>
  * Fails only when nothing was measured (no room cleared, no kill) - so a jar that does not clear cannot pass on an
  * empty table - or when a mod ERROR line appears. GrimAC does not apply: the sim's integrated server has no anticheat.
@@ -230,6 +231,10 @@ public class SimAutoClearSpeedTests implements FabricClientGameTest {
                 : hype && Boolean.getBoolean("testkit.acsHypeWeapon") ? "HYPERION" : "SPIRIT_SCEPTRE");
         long runMark = LogTap.mark();
         ctx.runOnClient(mc -> AcTickProbe.drain());
+        int ping = Integer.getInteger("testkit.acsPing", 0);   // (goes with the connection, at leave)
+        if (ping > 0) {
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(ping));
+        }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "start"));
         List<String> log = new ArrayList<>();
         long read = runMark;
