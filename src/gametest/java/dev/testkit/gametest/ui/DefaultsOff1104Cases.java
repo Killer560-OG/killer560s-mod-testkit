@@ -38,7 +38,7 @@ final class DefaultsOff1104Cases {
             {"splittimers.WatcherHelperConfig", "enabled"},
             {"carrytracker.CarryTrackerConfig", "enabled"},
             {"missingenchants.MissingEnchantsConfig", "enabled", "belowMax"},
-            {"shareextra.ShareExtraConfig", "enabled", "shareIdent"},
+            {"shareextra.ShareExtraConfig", "enabled", "shareIdent", "shareNames"},
             {"chatingui.ChatInGuiConfig", "enabled"},
             {"dungeonqueue.DungeonQueueConfig", "enabled", "pvLinkOnJoin"},
             {"partyfinder.PartyFinderOverlayConfig", "enabled"},

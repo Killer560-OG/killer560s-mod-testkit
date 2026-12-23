@@ -12,7 +12,8 @@ import java.util.List;
  * Share Extra Data's card and its one chat notice (mod shareextra-mod-1211), in a world.
  *
  * <pre>
- * 1211-ui-shareextra-card    the switch is the first row; the account row shows only while ON; Delete My Uploaded Data
+ * 1211-ui-shareextra-card    the switch is the first row; the account and player names rows show only while ON, and the text
+ *                            says lobby names can be sent; Delete My Uploaded Data
  *                            (a real press) sends POST /share/delete with the install id to the stub relay
  * 1211-ui-shareextra-notice  after a skipped tour the next join says once in chat why it is on and how to turn it off
  * </pre>
@@ -46,8 +47,13 @@ final class ShareExtraUi1211Cases {
             c.note("ON rows: " + on);
             c.check(!on.isEmpty() && on.get(0).startsWith("Share Extra Data"), "the switch is not the first row: " + on);
             c.check(on.stream().anyMatch(l -> l.startsWith("Include Account Name And Linked Discord")), "no account row while ON: " + on);
+            c.check(on.stream().anyMatch(l -> l.startsWith("Include Player Names From Lobbies")), "no player names row while ON: " + on);
+            String text = String.join(" ", on);
+            c.check(text.contains("names of players in your Hypixel lobbies"), "the card does not say lobby names can be sent: " + on);
+            c.check(!text.contains("other players' names"), "the card still promises never to send other players' names: " + on);
             ShareExtra1211Cases.setEnabled(false);
             List<String> off = labels(c);
+            c.check(off.stream().noneMatch(l -> l.startsWith("Include Player Names")), "the player names row shows while OFF: " + off);
             c.check(off.stream().noneMatch(l -> l.startsWith("Include Account Name")), "the account row shows while OFF: " + off);
             c.check(String.join(" ", off).contains("Off: nothing is collected or sent"), "the status line does not say OFF: " + off);
             boolean pressed = c.onClient(mc -> {
