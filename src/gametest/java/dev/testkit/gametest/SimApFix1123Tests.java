@@ -82,7 +82,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
      * the room holds (a jar that values it by every unfound secret reads the full count).
      */
     private static final String COVERAGE = "1216-sim-ap-covsecrets";
-    private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF, AFTER, UNKROT, WALK_NEAR, WALK_GO,
+    private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF, AFTER, UNKROT, WALK_NEAR,
             SEALED, GIVEUP, COVERAGE);
     /** The walk node of the last {@link #twoNodeRoute}. */
     private static BlockPos lastWalkNode;
@@ -98,7 +98,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        boolean any = false;
+        boolean any = Scenario.named(WALK_GO);
         for (String n : ALL) {
             any |= !System.getProperty("testkit.scenario", "").isBlank() && !Scenario.skip(n);
         }
