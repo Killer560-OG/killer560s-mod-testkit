@@ -312,6 +312,7 @@ public class HxSuite implements FabricClientGameTest {
                     s.register20(HxInvisibug1122Cases::register);
                     s.register20(HxInvisibug1125Cases::register); // 1125-invisibug-* (invibug-tracer-1125)
                     HxEnderNode1128Cases.register(s); // 1128-endernode-* (mod endernode-1128: Ender Nodes)
+                    HxRuneDisabler1222Cases.register(s); // 1222-hx-rune-* (mod rune-disabler-1222: Rune Disabler)
                     // mod featC-1108: Puzzle HUD, Reparty, Watcher Helper.
                     HxFeatC1108Cases.register(s);
                     // mod featG-1109: Carry Tracker.

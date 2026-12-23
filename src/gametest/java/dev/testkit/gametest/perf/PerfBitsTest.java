@@ -96,6 +96,7 @@ public class PerfBitsTest implements FabricClientGameTest {
         GATED.put("Gyro Overlay render", new String[]{"gyrooverlay.GyroOverlayConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Auto Livid tick", new String[]{"boss.LividSolverConfig", "setAutoM5", "getAutoM5Raw"});
         GATED.put("Ender Nodes", new String[]{"endernodes.EnderNodes@CFG", "setEnabled", "isEnabledRaw"});
+        GATED.put("Rune Disabler", new String[]{"runedisabler.RuneDisabler@CFG", "setEnabled", "isEnabledRaw"});
         GATED.put("Auto Superboom", new String[]{"autosuperboom.AutoSuperboomConfig", "setEnabled", "isEnabledRaw"});
         GATED.put("Auto Melody's Harp", new String[]{"islands.AutoHarpFeature@CFG", "setEnabled", "isEnabledRaw"});
         GATED.put("Harp Repeat", new String[]{"islands.AutoHarpFeature@CFG", "setEnabled", "isEnabledRaw"});
