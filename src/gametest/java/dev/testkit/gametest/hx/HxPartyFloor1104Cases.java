@@ -1,6 +1,8 @@
 package dev.testkit.gametest.hx;
 
 import dev.testkit.gametest.LogTap;
+import dev.testkit.gametest.Scenario;
+import dev.testkit.gametest.ZpewMultiTickTests.GapMeter;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.PacketTrace;
 
@@ -331,7 +333,16 @@ final class HxPartyFloor1104Cases {
             boolean was = c.onClient(mc -> (Boolean) Mod.call(cfg, "isOn", cmd));
             set.custom(() -> Mod.call(cfg, "setOn", cmd, true), () -> Mod.call(cfg, "setOn", cmd, was));
         }
-        return set;
+        // He only stands still and sends commands here, so GrimAC's TimerLimit (his ticks arriving over a second late, then all at once) can only be the
+        // test server standing still on a loaded PC. Accepted only when the gap between two of its pings shows that it did.
+        GapMeter[] pings = {null};
+        return set.custom(() -> pings[0] = new GapMeter(), () -> {
+            long still = pings[0].stop();
+            if (still >= 1_000) {
+                Scenario.acceptedFlag = l -> l.contains("TimerLimit");
+                c.note("the test server stood still for " + still + " ms, a TimerLimit from that is accepted");
+            }
+        });
     }
 
     private static void ptPrepare(Session c) {
