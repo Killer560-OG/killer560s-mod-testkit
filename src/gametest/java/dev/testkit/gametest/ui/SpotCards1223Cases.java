@@ -209,7 +209,7 @@ final class SpotCards1223Cases {
 
     static void migrate(UiCase c) throws Exception {
         withSettings(c, () -> {
-            int key = InputConstants.KEY_P;
+            int key = 80; // P as the mod stores it, on 26.3 too, where InputConstants.KEY_P is another number
 
             // A used card: everything carries over, once.
             old(c, OLD_JSON, key);
