@@ -143,6 +143,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxDocDhud1101Cases.register(s);
                     // Secret clicks counted only once the server shows them (1211-ar-secretconfirm-*, mod branch secrettracker-1211).
                     HxSecretConfirm1211Cases.register(s);
+                    // A chest's loot is no secret however late, an item secret near a chest is one (1223-ar-chestloot).
+                    HxChestLoot1223Cases.register(s);
                     // Split Timers chat colors from the HUD, Core Entry reads 0 for players already inside
                     // (1102-splitchat-*, mod branch splitchat-1102), own block.
                     HxSplitChat1102Cases.register(s);

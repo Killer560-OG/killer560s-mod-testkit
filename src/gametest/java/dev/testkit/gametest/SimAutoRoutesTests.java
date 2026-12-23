@@ -75,13 +75,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         return s;
     }
 
-    /** Forget every chest click the mod remembers in this world: an item made after a click on a chest within 4.5 blocks
-     *  counts as that chest's drop, not a secret (mod 8a39696d), and those clicks are kept for the whole world - so a chest
-     *  an EARLIER case clicked at the same frame spot made this case's item "come out of the chest" (uifix-1102, 96-ar-await:
-     *  "'Decoy' came out of the chest at -122, -60, -118"). 1101-dhud-chestdrop clears them the same way. */
+    /** {@link dev.testkit.gametest.mod.Mod#forgetChestClicks}: a chest an EARLIER case clicked at the same frame spot made this
+     *  case's item "come out of the chest" (uifix-1102, 96-ar-await: "'Decoy' came out of the chest at -122, -60, -118"). */
     static void forgetChestClicks(ClientGameTestContext ctx) {
-        ctx.runOnClient(mc -> ((java.util.Collection<?>) dev.testkit.gametest.mod.Mod.field("autoroutes.AwaitEvents",
-                "chestClicks")).clear());
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.forgetChestClicks());
     }
 
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
@@ -139,6 +136,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1202-breakerdest",
             // ar-warp-after-click (2026-10-15): Hypixel ignores a use right after a block click with the same item
             "96-ar-1015-warpclick",
+            // clickitem-1223: Secret Aura clicks a waiting node's lever with the Dungeon Breaker, so the warp goes a tick sooner
+            "96-ar-1223-clickitem",
             // click-gap-all (2026-10-15): the Auto Puzzles' shared use (AutoPuzzleUtil.useItemRotated) waits like the route's
             "96-ar-1015-puzzleclick",
             // server-lag-1015: a server stall during an etherwarp is not a missed landing (util/ServerLag)
@@ -417,6 +416,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1102-secrettaken" -> caseSecretTaken(ctx);
                         case "96-ar-1202-breakerdest" -> caseBreakerDest(ctx);
                         case "96-ar-1015-warpclick" -> ArMainServerCases.warpAfterClick(ctx);
+                        case "96-ar-1223-clickitem" -> ArMainServerCases.clickItem(ctx);
                         case "96-ar-1015-puzzleclick" -> ArMainServerCases.puzzleWarpAfterClick(ctx);
                         case "96-ar-1015-serverlag" -> ArServerLagCases.serverLag(ctx);
                         case "96-ar-1015-pathland" -> ArPathLandCases.pathLand(ctx);
@@ -11241,6 +11241,71 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             } finally {
                 ctx.runOnClient(mc -> dev.testkit.harness.HypixelUseAfterClick.reset());
                 ctx.getInput().releaseKey(options -> options.keyShift);
+                stopRoute(ctx);
+            }
+        }
+
+        /**
+         * Secret Aura clicks the lever a warp node waits for with the Dungeon Breaker, not with the Aspect of the Void he holds:
+         * Hypixel often ignores a use two ticks after a block click made with the same item, so a warp behind such a click waits
+         * for the third tick. Behind another item's it goes on the second, and lands.
+         */
+        static void clickItem(ClientGameTestContext ctx) {
+            if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+                caseSkip = "Auto Routes and Secret Aura are cheat-build features";
+                return;
+            }
+            resetRoutes(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            setBlocks(ctx, Map.of(new int[]{8, F, 7}, floorLever()));
+            JsonObject w = ew(6, 6, 14, 6, true);
+            w.addProperty("awaitEnabled", true);
+            w.addProperty("await", "SECRET");
+            w.addProperty("amount", 1);
+            long wl = LogTap.mark();
+            writeRoute(ctx, List.of(w));
+            check(waitFor(ctx, 100, () -> logHas(wl, "Loaded 1 route")), "the route never loaded");
+            ctx.runOnClient(mc -> {
+                ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "reset",
+                        new Class<?>[]{String.class}, new Object[]{"testkit clickitem"});
+                dev.testkit.harness.HypixelUseAfterClick.reset();
+                dev.testkit.harness.HypixelUseAfterClick.enabled = true;
+            });
+            try {
+                long m = LogTap.mark();
+                startSampling(ctx);
+                ClickRun r = clickRun(ctx, 0, () -> ArAuraAwaitCases.auraOn(ctx));
+                List<Sample> s = stopSampling(ctx);
+                int clicks = dev.testkit.harness.HypixelUseAfterClick.clicks;
+                int click = -1;
+                int use = -1;
+                for (Sample x : s) {
+                    if (click < 0 && x.out().contains("use_item_on")) {
+                        click = x.tick();
+                    } else if (click >= 0 && use < 0 && x.out().contains("use_item")) {
+                        use = x.tick();
+                    }
+                }
+                String sent = null;
+                for (String l : LogTap.since(m)) {
+                    if (sent == null && l.contains("[SecretAura] click sent: kind=lever")) {
+                        sent = l;
+                    }
+                }
+                println("clickitem: " + sent);
+                println(String.format(Locale.US, "clickitem: click tick %d, warp's use tick %d, landed %s tick(s) after the aura went on, "
+                        + "traveled %.2f, uses ignored %d of %d stored click(s)", click, use, r.landTick(), r.travelled(), r.dropped(), clicks));
+                check(r.started(), "the route did not start waiting on #1's await");
+                check(click >= 0 && sent != null && leverOn(ctx, 8, F, 7), "Secret Aura never flipped the lever: nothing measured");
+                check(r.landTick() >= 0 && r.travelled() > 7.5 && r.dropped() == 0, "the warp behind the click did not land (landed "
+                        + r.landTick() + ", uses ignored " + r.dropped() + ")");
+                check(sent.contains("Dungeon Breaker") || sent.contains("DUNGEONBREAKER"),
+                        "the lever was not clicked with the Dungeon Breaker: " + sent);
+                check(use - click == 2, "the warp went " + (use - click) + " ticks after the click (2 with another item in the hand)");
+            } finally {
+                ArAuraAwaitCases.auraOff(ctx);
+                ctx.runOnClient(mc -> dev.testkit.harness.HypixelUseAfterClick.reset());
                 stopRoute(ctx);
             }
         }
