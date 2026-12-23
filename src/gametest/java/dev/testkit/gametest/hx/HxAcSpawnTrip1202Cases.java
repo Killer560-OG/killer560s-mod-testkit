@@ -5,7 +5,10 @@ import dev.testkit.gametest.mod.Mod;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 
 import static dev.testkit.gametest.hx.HxKit.*;
@@ -35,6 +38,10 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * go in the tick the hand-over or the wait begins (origin: 2 ticks after the hand-over). rerun hands over twice in the tick.
  * Names: 1223-hx-handover-same-idle, 1223-hx-handover-same-use, 1223-hx-handover-same-attack, 1223-hx-handover-same-swap,
  * 1223-hx-handover-same-click, 1223-hx-handover-same-tp, 1223-hx-handover-same-rerun.
+ *
+ * <p>1223-hx-handover-same-essence: Secret Aura's click on the room's last secret, an essence, ends the last-node wait, with
+ * a starred mob beside him, so the hand-over is in the click's own tick. Auto Clear's swap to the Hyperion must not follow the
+ * click there (GrimAC PacketOrderE; the first build of the branch did that): it goes a tick later.
  */
 final class HxAcSpawnTrip1202Cases {
 
@@ -68,6 +75,129 @@ final class HxAcSpawnTrip1202Cases {
                     again = null;
                 }
             });
+        }
+        s.test("1223-hx-handover-same-essence", c -> {
+            hand = true;
+            secretsInA = 20;   // never all counted, so the wait also sees an essence nobody has clicked yet
+            try {
+                essence(c);
+            } finally {
+                hand = false;
+                secretsInA = 0;
+            }
+        });
+    }
+
+    private static int secretsInA;
+    /** What left since the round began, in order: click (on a block), slot, end (of the client tick), and handed, once Auto Clear runs. */
+    private static final java.util.List<String> WIRE = new java.util.ArrayList<>();
+    private static volatile boolean watch;
+
+    private static void wire(String what) {
+        synchronized (WIRE) {
+            WIRE.add(what);
+        }
+    }
+
+    private static void essence(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Auto Clear is cheat-only");
+            return;
+        }
+        java.util.function.Consumer<Packet<?>> before = dev.testkit.harness.PacketTrace.tap;
+        try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "DoorOnly", false)
+                .with(CFG, "Weapon", Mod.enumValue(CFG + "$Weapon", "HYPERION"))
+                .with(AURA_CFG, "SecretAuraEnabled", false).with(AURA_CFG, "AuraEssence", true)
+                .with(AURA_CFG, "AuraPauseWhileSneaking", false)) {
+            stage(c, false);
+            hookAgain();
+            dev.testkit.harness.PacketTrace.tap = p -> {
+                if (before != null) {
+                    before.accept(p);
+                }
+                String what = p instanceof ServerboundClientTickEndPacket ? "end" : p instanceof ServerboundUseItemOnPacket ? "click"
+                        : p instanceof ServerboundSetCarriedItemPacket ? "slot" : null;
+                if (what != null) {
+                    wire(what);
+                }
+            };
+            BlockPos a = center(0);
+            int together = 0;
+            int behind = 0;
+            int swapped = 0;
+            for (int[] s : new int[][]{{2, 0}, {-2, 0}, {0, 2}, {0, -2}, {-2, 2}, {-2, -2}}) {
+                BlockPos at = a.offset(s[0], 0, s[1]);
+                String block = "setblock " + at.getX() + " " + at.getY() + " " + at.getZ();
+                c.server().command(block + " minecraft:player_head[rotation=8]{profile:{id:[I;677717835,815216974,-2125861790,"
+                        + "-1670195120],name:\"WitherEssence\"}}");
+                c.hx().call("dungeon.starred", "x", a.getX() + 4.0, "y", 69.0, "z", a.getZ() + 3.0);
+                c.waitUntil("the essence on the client", mc -> !mc.level.getBlockState(at).isAir(), 100);
+                c.ctx().waitTicks(10);
+                c.onClient(mc -> {
+                    synchronized (WIRE) {
+                        WIRE.clear();
+                    }
+                    watch = true;
+                    Mod.call(Mod.cfg(AURA_CFG), "setSecretAuraEnabled", true);
+                    handOver(ROOMS[0]);
+                    return null;
+                });
+                c.ctx().waitTicks(16);
+                java.util.List<String> sent;
+                synchronized (WIRE) {
+                    sent = new java.util.ArrayList<>(WIRE);
+                }
+                c.onClient(mc -> {
+                    watch = false;
+                    Mod.call(Mod.cfg(AURA_CFG), "setSecretAuraEnabled", false);
+                    Mod.staticCall(AS, "stop", "round over", true);
+                    Mod.staticCall(AC, "cancel");
+                    Mod.staticCall(EXEC, "cancel");
+                    mc.player.getInventory().setSelectedSlot(4);
+                    return null;
+                });
+                int tick = 0;
+                int click = -1;
+                int handed = -1;
+                int slot = -1;
+                boolean clicked = false;
+                boolean after = false;
+                for (String w : sent) {
+                    switch (w) {
+                        case "end" -> {
+                            tick++;
+                            clicked = false;
+                        }
+                        case "handed" -> handed = tick;
+                        case "click" -> {
+                            click = click < 0 ? tick : click;
+                            clicked = true;
+                        }
+                        default -> {
+                            after |= clicked;
+                            slot = slot < 0 ? tick : slot;
+                        }
+                    }
+                }
+                together += handed >= 0 && click == handed ? 1 : 0;
+                behind += after ? 1 : 0;
+                swapped += handed >= 0 && slot >= handed && slot - handed <= 3 ? 1 : 0;
+                c.note("essence at " + s[0] + "," + s[1] + ": click in tick " + click + ", handed over in tick " + handed
+                        + ", swap in tick " + slot + (after ? " BEHIND the click" : ""));
+                c.server().command(block + " air");
+                c.server().command("kill @e[type=zombie]");
+                c.server().command("kill @e[type=armor_stand]");
+                c.ctx().waitTicks(6);   // a use already on its way is answered before he is moved
+                c.hx().call("dungeon.tp", "x", a.getX() + 0.5, "y", 69.0, "z", a.getZ() + 0.5, "yaw", -90f, "pitch", 0f);
+                c.waitUntil("back in room A", mc -> mc.player.onGround() && !offRooms(mc) && ROOMS[0].equals(here()), 100);
+            }
+            c.check(together >= 4, "Secret Aura's click left in the hand-over's tick in only " + together + " of 6 rounds (nothing tested)");
+            c.check(swapped >= 4, "Auto Clear took the Hyperion within 3 ticks in only " + swapped + " of 6 rounds (nothing tested)");
+            c.check(behind == 0, "a hotbar swap followed Secret Aura's click in its tick in " + behind + " of 6 rounds");
+        } finally {
+            watch = false;
+            dev.testkit.harness.PacketTrace.tap = before;
+            clean(c);
         }
     }
 
@@ -103,6 +233,10 @@ final class HxAcSpawnTrip1202Cases {
         var late = net.minecraft.resources.Identifier.parse("testkit:handover_again");
         start.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, late);
         start.register(late, mc -> {
+            if (watch && (Boolean) Mod.staticCall(AC, "isBusy")) {
+                watch = false;
+                wire("handed");
+            }
             if (again != null && (Boolean) Mod.staticCall(AC, "isBusy")) {
                 handOver(again);
                 again = null;
@@ -172,7 +306,7 @@ final class HxAcSpawnTrip1202Cases {
                 e.getClass().getField("name").set(e, ROOMS[i]);
                 e.getClass().getField("type").set(e, "NORMAL");
                 e.getClass().getField("shape").set(e, "1x1");
-                e.getClass().getField("secrets").set(e, hand ? i : 0);
+                e.getClass().getField("secrets").set(e, i == 0 ? secretsInA : hand ? 1 : 0);
                 entries[t] = e;
                 frame = Mod.cls("autoroutes.RouteCoords$Frame").getConstructors()[0].newInstance(ROOMS[i], cx, cz, 0);
             } catch (ReflectiveOperationException x) {
