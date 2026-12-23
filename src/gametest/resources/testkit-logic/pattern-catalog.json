@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-22T23:54:42",
+ "generatedAt": "2026-12-23T00:54:52",
  "modSource": "batch",
- "modGitSha": "9cda046ab1e3a5e93ab7a32a354ede673e296902",
+ "modGitSha": "2941d97ef8156e1da0ee8171040bf719fd00600c",
  "modSourceDirty": false,
  "count": 1101,
  "byKind": {
@@ -2652,18 +2652,6 @@
    "flags": null,
    "kind": "field",
    "expr": "\"Held Coins:\\\\s*([\\\\d,]{1,15}(?:\\\\.\\\\d+)?)\""
-  },
-  {
-   "id": "chestvalue.TradeTotal#TITLE",
-   "cls": "chestvalue.TradeTotal",
-   "field": "TITLE",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/chestvalue/TradeTotal.java",
-   "line": 44,
-   "regex": "You\\s+\\w+",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"You\\\\s+\\\\w+\""
   },
   {
    "id": "chestvalue.TradeTotal#COINS",
@@ -13022,12 +13010,24 @@
    "expr": "\"^(\\\\d{1,15}(?:\\\\.\\\\d{1,6})?)([kmb]?)$\""
   },
   {
-   "id": "util.MenuTitles@21",
+   "id": "util.MenuTitles#TRADE",
+   "cls": "util.MenuTitles",
+   "field": "TRADE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/util/MenuTitles.java",
+   "line": 18,
+   "regex": "You\\s+\\w+",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"You\\\\s+\\\\w+\""
+  },
+  {
+   "id": "util.MenuTitles@24",
    "cls": "util.MenuTitles",
    "field": null,
    "index": null,
    "file": "src/main/java/com/killer560/hub/util/MenuTitles.java",
-   "line": 21,
+   "line": 24,
    "regex": null,
    "flags": null,
    "kind": "dynamic",
@@ -13039,7 +13039,7 @@
    "field": "WARDROBE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/util/MenuTitles.java",
-   "line": 13,
+   "line": 15,
    "regex": null,
    "flags": null,
    "kind": "field",
@@ -13051,7 +13051,7 @@
    "field": "PETS",
    "index": null,
    "file": "src/main/java/com/killer560/hub/util/MenuTitles.java",
-   "line": 14,
+   "line": 16,
    "regex": null,
    "flags": null,
    "kind": "field",
@@ -13063,7 +13063,7 @@
    "field": "EQUIPMENT_SETS",
    "index": null,
    "file": "src/main/java/com/killer560/hub/util/MenuTitles.java",
-   "line": 15,
+   "line": 17,
    "regex": null,
    "flags": null,
    "kind": "field",
