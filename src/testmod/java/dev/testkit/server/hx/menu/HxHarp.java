@@ -73,6 +73,8 @@ final class HxHarp implements HxMenus.Ticking {
      *  downMs after theirs; without this room a tick that came 2 ms early held one a whole tick more, a coin flip per
      *  packet that read a 100 ms trip as 150 and moved a run's score (autoharp-misses-1124 fix10: 13 to 17 of 17). */
     private static final long TICK_JITTER_MS = 5;
+    /** When the next server tick is due (ms), see {@link #tick}. */
+    private long nextTickAt;
     private int frozen;
     private int owed;
     private int harpTicks;
@@ -207,6 +209,12 @@ final class HxHarp implements HxMenus.Ticking {
     @Override
     public void tick(MinecraftServer server, HxChestMenu menu, ServerPlayer player) {
         long now = now();
+        // This PC's own stalls are not part of the song: the ticks a stalled test server makes up in a rush do not move it, else
+        // notes no case ordered away were gone in 7 ms (three cases of the first harp-not-100-1222 runs, load alone).
+        if (now < nextTickAt - 10) {
+            return;
+        }
+        nextTickAt = (now - nextTickAt > 50 ? now : nextTickAt) + 50;
         int last = notes.length + 5;
         // A server freeze: nothing is read, judged, moved or sent; the ticks it owes then run in a burst, so many a tick.
         if (frozen > 0) {
