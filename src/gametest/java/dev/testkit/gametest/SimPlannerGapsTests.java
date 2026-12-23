@@ -227,12 +227,8 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
 
     // ------------------------------------------------------------------------------------------------ floors
 
-    /**
-     * Builds {@code code} (a fresh sim world the first time, into the open one after), waits for the floor's chunks,
-     * puts the Aspect of the Void in his hand, starts the run (the entrance gate opens) and switches the Interactive
-     * Map on until the full floor graph reports warm.
-     */
-    static void buildFloor(ClientGameTestContext ctx, String name, String code) {
+    /** The first half of {@link #buildFloor}: the floor is built and the client has its chunks. No run, no floor graph. */
+    static void pasteFloor(ClientGameTestContext ctx, String name, String code) {
         long before = Scenario.simBuildCount(ctx);
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(LIVE_MAP_CONFIG), "setInteractiveMapEnabled", false));
         boolean open = ctx.computeOnClient(mc -> mc.getSingleplayerServer() != null);
@@ -263,6 +259,15 @@ public class SimPlannerGapsTests implements FabricClientGameTest {
         }
         println(name, "client floor ready: " + ready);
         awaitFloorChunks(ctx, name);
+    }
+
+    /**
+     * Builds {@code code} (a fresh sim world the first time, into the open one after), waits for the floor's chunks,
+     * puts the Aspect of the Void in his hand, starts the run (the entrance gate opens) and switches the Interactive
+     * Map on until the full floor graph reports warm.
+     */
+    static void buildFloor(ClientGameTestContext ctx, String name, String code) {
+        pasteFloor(ctx, name, code);
         giveAotv(ctx, name);
         long markGo = LogTap.mark();
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
