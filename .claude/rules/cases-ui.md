@@ -34,6 +34,9 @@ general rules in short form, docs/LESSONS-CASES.md their full wording.
   Streamer Mode in memory.
 - New mod Screen / chat-opened screen (onlineisland-tf1116): a new Screen class needs an allow-screens.json entry or
   305-ui-smoke-screens fails.
+- A new UiSuite case needs its name in one of UiSuite's case arrays (the any(...) list that sets anyWorld), not just a
+  UiCase.run line: named alone it otherwise runs nothing and the run reports 0 rows (s4fast-1205:
+  1205-ui-bugreport-content ran only beside 1122-ui-bugreport-*). Fix: add it to the same array as its neighbors.
 - The menu search cases (1102-ui-search-queries) take their queries from EffectsSearchCases.QUERIES: add a real query
   there whenever he reports one that found nothing.
 

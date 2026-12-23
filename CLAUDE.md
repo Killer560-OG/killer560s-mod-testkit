@@ -167,7 +167,8 @@ Proof:
 Rows, SKIPs and cleanup:
 - **Any mod, or none.** A class that drives killer560s-mod carries `@RequiresMod("killer560smod")` (without that mod:
   SKIP rows, never failures). A class without it is generic and must pass with `-NoMod` and with someone else's mod.
-- Register a new class in `src/gametest/resources/fabric.mod.json`, or it runs NOTHING and the run still passes.
+- Register a new class in `src/gametest/resources/fabric.mod.json`, or it runs NOTHING and the run still passes. A new
+  UiSuite case also needs its name in one of UiSuite's case arrays, or named alone it runs nothing.
 - Machine data is never assumed: ask `Machine` (`Machine.shotsDir(name)`, `Machine.logs(sub)`), and when it is missing
   call `Scenario.skipped(name, why)` and return.
 - A cheat-only case is a SKIP row on a legit jar, never PASS and never a note + return: a Session case calls
@@ -194,6 +195,8 @@ Threads, waits and load:
 - A `c.waitUntil` predicate already runs on the client thread: no `c.onClient` in it. A `LogicCase.runOffClient` case
   waits with `ctx.waitTicks`, never `Thread.sleep`, and calls mod code that needs `Minecraft.getInstance()` through
   `ctx.runOnClient`.
+- Never run slow mod work inside `c.onClient` / `computeOnClient`: run it on its own thread and tick the client
+  meanwhile (`AuctionHouseCases.offClient`), or experimental GrimAC flags `BadPacketsR*`.
 - **"Not busy" is not "finished".** `Scenario.simBuildCount(ctx)` before asking for a sim floor,
   `Scenario.awaitSimBuild(ctx, before)` after.
 - **Load is the normal state.** Count client ticks and the client's own packets, never the server's clock or arrival
@@ -270,7 +273,8 @@ Movement and click cases (`.claude/rules/cases-grim.md`):
   teleport pending to be served. A same-tick attack case looks for `ServerboundPunchPacket` on 26.3,
   `ServerboundSwingPacket` on 26.2.
 - In a same-tick case repeat his clicks at the held pace (every 4th tick; every 3rd in a Lever Aura attack case), not
-  every 2nd, which starves the aura. Under lag Blink Charge holds its shot: keep his keys held until it goes.
+  every 2nd, which starves the aura. Under lag Blink Charge holds its shot: keep his keys held until it goes. Close a
+  `SameTick` before `stopSampling`.
 - `HxAbilities` treats a carpet as SOLID, as the mod does (killer560, 2026-11-02): no passable carpets.
 
 ## What a clean run means

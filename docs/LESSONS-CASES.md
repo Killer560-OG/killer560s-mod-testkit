@@ -131,6 +131,12 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
   (discordlink-1105: the 1105-discordlink-card run with sleeps printed "Test client has stopped responding", with
   waitTicks it did not). Mod code that calls `Minecraft.getInstance()` (a button action) must be called through
   `ctx.runOnClient`: from the test thread it throws.
+- Never run slow mod work inside `c.onClient` / `computeOnClient` (tkexpr-1215, 12-15): the client thread sends a still
+  player's position only every 20 ticks and runs at most 10 missed ticks after a freeze, so a 1.1 s freeze (the AH
+  fixture parse in a cold JVM) put positions 2 s apart and experimental GrimAC flagged `BadPacketsR*` (time just over
+  2000 ms, positions=0) at the session's first AH case, only on a loaded PC. Run it on its own thread and tick the
+  client meanwhile (`AuctionHouseCases.offClient`); a BadPacketsR at a case's start with no click yet means a frozen
+  client thread.
 - **"Not busy" is not "finished".** Eleven sim scenarios waited on `!SimBuildQueue.isBusy()` immediately after asking
   for a floor, which is true before the build starts as much as after it ends - `generate()` returns while the world is
   still opening and the rooms are queued from a later server task. So they all measured an empty world. Scenario 76's

@@ -193,6 +193,8 @@ experimental-checks config. 62-argrim: docs/argrim.md. 63-ap3: docs/ap3.md.
   ServerboundSwingPacket (and a 26.2 right-click use sends one too, so search after the use tick); and a case must not
   keep pressing W while a vanilla container screen is open (vanilla releases keys there): closing it while moving is
   GrimAC MultiActionsD on a legit jar (queueleap-1119-rm, 2026-11-19).
+- Close a `SameTick` before `stopSampling`: left open, the next start crashes the test client with a StackOverflowError
+  (rlfc-noway-b, run rlfc-nowayb-t1, 2026-11-28).
 - Server teleport vs a feature's click (waterchest-tp-1116, 1115-same-waterchest-tp): a use_item_on that reaches the
   server after its own teleport and before his accept is discarded; no packet for the teleport has reached the client
   yet, so nothing client-side can avoid it. A case that teleports every N ticks while a feature clicks every N ticks
