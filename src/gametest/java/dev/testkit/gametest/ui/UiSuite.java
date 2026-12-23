@@ -157,7 +157,7 @@ public class UiSuite implements FabricClientGameTest {
     static final String[] LEAPORDER_CASES = {"666-ui-leaporder-defaults", "667-ui-leaporder-pins",
             "668-ui-leaporder-reset", "669-ui-leaporder-shots"};
     /** killer560's 2026-10-11 item / inventory UI list ({@link ItemUiCases}); 708 is in the menu suite. Own block. */
-    static final String[] ITEM_UI_CASES = {"701-ui-invsearch-red-fill", "702-ui-invsearch-calculator",
+    static final String[] ITEM_UI_CASES = {"701-ui-invsearch-red-fill", "702-ui-invsearch-calculator", "1222-ui-invsearch-factorial",
             "703-ui-slotbinds-key-toggle", "1128-ui-slotbinds-many-to-one", "1128-ui-slotbinds-old-file",
             "1128-ui-slotbinds-invsort-editor", "1206-ui-slotbinds-per-layout", "704-ui-petwheel-no-slices-text-scale", "705-ui-itemprotect-hover-star-drops",
             "706-ui-gif-dvd-hidden-in-containers", "707-ui-storagesearch-equipment-wardrobe", "709-ui-itembrowser-tooltip",
@@ -795,6 +795,7 @@ public class UiSuite implements FabricClientGameTest {
                     // ---- item / inventory UI (701-712; 708 is in the menu suite) ----
                     UiCase.run(ctx, "701-ui-invsearch-red-fill", ItemUiCases::redFill);
                     UiCase.run(ctx, "702-ui-invsearch-calculator", ItemUiCases::calculator);
+                    UiCase.run(ctx, "1222-ui-invsearch-factorial", ItemUiCases::calculatorForms); // mod calculator-factorial-1222
                     UiCase.run(ctx, "703-ui-slotbinds-key-toggle", ItemUiCases::slotBindsKey);
                     UiCase.run(ctx, "1128-ui-slotbinds-many-to-one", SlotBindsMulti1128Cases::manyToOne);
                     UiCase.run(ctx, "1128-ui-slotbinds-old-file", SlotBindsMulti1128Cases::oldFile);
