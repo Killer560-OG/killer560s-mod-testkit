@@ -29,7 +29,7 @@ import java.util.TreeSet;
  * </ul>
  * A screenshot of each of the three maps is kept for a look by eye.
  */
-@RequiresMod("killer560smod")
+@dev.testkit.harness.RequiresMod("killer560smod")
 public class SimLayoutGuess1222Tests implements FabricClientGameTest {
 
     static final String CASE = "1222-sim-layout-guess-hud";
