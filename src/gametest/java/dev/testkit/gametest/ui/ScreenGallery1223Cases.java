@@ -3,6 +3,7 @@ package dev.testkit.gametest.ui;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.testkit.compat.McCompat;
+import dev.testkit.gametest.TextRuns;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.Report;
 import net.minecraft.ChatFormatting;
@@ -255,7 +256,8 @@ final class ScreenGallery1223Cases {
             c.ticks(8);
             String shot = "gallery-" + theme.toLowerCase(java.util.Locale.ROOT) + "-" + name;
             Report.screenshot(shot, c.ctx().takeScreenshot(Report.fileName(shot)));
-            boxes.append(c.onClient(mc -> describe(name, McCompat.screen(mc))));
+            String controls = c.onClient(mc -> describe(name, McCompat.screen(mc)));
+            boxes.append(controls);
         } catch (Throwable t) {
             c.note(name + ": no picture, " + UiCase.describe(t));
         }
