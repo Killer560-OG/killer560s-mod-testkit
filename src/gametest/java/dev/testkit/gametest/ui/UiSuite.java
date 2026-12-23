@@ -546,7 +546,8 @@ public class UiSuite implements FabricClientGameTest {
                 || any(TRAIL_SHARE_CASES) || any(MENU_ORDER_CASES) || any(AURA_THEME_CASES) || any(TRAIL_HUD_CASES)
                 || any(LIGHTS_DEVICE_CASES) || any(NAMES_PROFILES_CASES) || any(SOUND_DESC_CASES) || any(MAP_OVERHAUL_CASES)
                 || any(TRAJECTORY_CASES) || any(MOB_SKIN_CASES) || any(PREDICT_IN_MAP_CASES)
-                || any(DocMenu1101Cases.CASES) || any(KeybindMouseCases.CASES) || any(EffectsSearchCases.CASES) || any(SearchSplit1202Cases.CASES) || any(SliderCases.INF_CASES) || any(StorageSearchCases.CASES) || any(PvJoinCases.CASES) || any(ProtectStarCases.CASES);
+                || any(DocMenu1101Cases.CASES) || any(KeybindMouseCases.CASES) || any(EffectsSearchCases.CASES) || any(SearchSplit1202Cases.CASES) || any(SliderCases.INF_CASES) || any(StorageSearchCases.CASES) || any(PvJoinCases.CASES) || any(ProtectStarCases.CASES)
+                || ScreenGallery1223Cases.wanted();
         if (!anyTitle && !anyWorld && !UiCase.selected(DENY_CASE)) {
             return;
         }
@@ -668,6 +669,11 @@ public class UiSuite implements FabricClientGameTest {
                     // three sim screens that drew flat buttons
                     UiCase.run(ctx, "1222-ui-online-look", OnlineLook1222Cases::online);
                     UiCase.run(ctx, "1222-ui-themed-frames", OnlineLook1222Cases::frames);
+                    if (ScreenGallery1223Cases.wanted()) {
+                        // a picture of every screen, only when asked for by name: in no list, so no lane or nightly runs it
+                        UiCase.run(ctx, "1223-ui-gallery-amber", c -> ScreenGallery1223Cases.gallery(c, deny, "AMBER"));
+                        UiCase.run(ctx, "1223-ui-gallery-light", c -> ScreenGallery1223Cases.gallery(c, deny, "LIGHT"));
+                    }
                     UiCase.run(ctx, "433-ui-pack-disabler-refresh", PackDisablerCases::refresh);
                     UiCase.run(ctx, "434-ui-pack-disabler-menu-maps", PackDisablerCases::menuMaps);
                     UiCase.run(ctx, "1117-ui-pack-disabler-owner-looks", PackDisablerOwnerCases::ownerLooks);
