@@ -1,0 +1,489 @@
+package dev.testkit.gametest.menu;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import dev.testkit.gametest.LogTap;
+import dev.testkit.gametest.SameTick;
+import dev.testkit.gametest.hx.Hx;
+import dev.testkit.gametest.hx.Session;
+import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.WireCapture;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+
+import java.lang.reflect.Constructor;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * flipsettings-1223: the Bazaar Flipper's Claim My Sell Offers. On 12-15 the coins of his own filled sell offers, 24.46M,
+ * lay unclaimed from 10:55 to 11:03 PM while the flipper ran on a 16 to 20M purse.
+ * <ul>
+ *   <li>1223-menu-bzflip-claim-my-offers: a session with six orders in Manage Orders. Off: read once, not one click. Turned
+ *       on in the same session: his part sold offer and his sold out one are claimed with one click each and the next buy
+ *       waits for the coins; his buy order, an expired offer with items left, a co-op member's offer and one with too
+ *       little sold are never clicked. That last one is claimed once it sells out. No claim gets into the profit log.</li>
+ *   <li>1223-menu-bzflip-claim-stuck: an offer whose click does nothing and one whose click opens Order options are tried
+ *       twice and left, two offers that read exactly the same are both claimed, and the session trades on. An offer left
+ *       alone is claimed once it reads differently.</li>
+ *   <li>1223-menu-bzflip-claim-row: the switch, off by default, saved and read back, its hover.</li>
+ *   <li>1223-menu-bzflip-claim-sametick-*: his own use, attack, swap, container click or teleport accept in the claim's
+ *       server tick, on the wire; two claims never share one.</li>
+ * </ul>
+ */
+final class BzClaimMine1223Cases {
+
+    private static final String CFG = "bazaarflip.BazaarFlipConfig";
+    private static final String AP = "bazaarflip.BazaarFlipAutopilot";
+    private static final String TAB = "gui.tab.BazaarFlipTab";
+    private static final String ROW = "Claim My Sell Offers";
+    private static final String ORDERS = "Co-op Bazaar Orders";
+    private static final int ORDER_ROWS = 4;
+    private static final BazaarFlipCustomCases.Product PUFFER = BazaarFlipCustomCases.PUFFER;
+    private static final double EACH = 1_900.0;
+    private static final double NPC = 2_400.0;
+    private static final long PURSE = 1_000_000;
+    private static final int FIRST = units(PURSE);
+
+    private BzClaimMine1223Cases() {
+    }
+
+    static void register(Session s) {
+        MenuSuite.test(s, "1223-menu-bzflip-claim-my-offers", BzClaimMine1223Cases::claim);
+        MenuSuite.test(s, "1223-menu-bzflip-claim-stuck", BzClaimMine1223Cases::stuck);
+        MenuSuite.test(s, "1223-menu-bzflip-claim-row", BzClaimMine1223Cases::row);
+        MenuSuite.test(s, "1223-menu-bzflip-claim-sametick-use", c -> sameTick(c, SameTick.Act.USE, "use_item"));
+        MenuSuite.test(s, "1223-menu-bzflip-claim-sametick-attack", c -> sameTick(c, SameTick.Act.ATTACK, "attack"));
+        MenuSuite.test(s, "1223-menu-bzflip-claim-sametick-swap", c -> sameTick(c, SameTick.Act.SWAP, "set_carried_item"));
+        MenuSuite.test(s, "1223-menu-bzflip-claim-sametick-click", c -> sameTick(c, SameTick.Act.CLICK, "container_click"));
+        MenuSuite.test(s, "1223-menu-bzflip-claim-sametick-tp", c -> sameTick(c, SameTick.Act.TP, "accept_teleportation"));
+    }
+
+    /** What one Insta Buy takes with this purse (Hypixel quotes the book price plus 4%). */
+    private static int units(long purse) {
+        return (int) (purse / FlipCroesusCases.Q / EACH);
+    }
+
+    // ---- the fake Bazaar --------------------------------------------------------------------------------------------
+
+    /** An order as Manage Orders lists it (his pages of 12-15). {@code owner}: the co-op's By line; {@code claim}: "277,719 coins". */
+    private static JsonObject order(boolean buy, String name, int amount, int filled, String price, String owner,
+                                    boolean expired, String claim) {
+        List<String> lore = new ArrayList<>(List.of("§8Worth 277.7k coins", "",
+                "§7" + (buy ? "Order" : "Offer") + " amount: §a" + amount + "§7x",
+                "§7Filled: §6" + filled + "§7/" + amount + (filled == amount ? " §a§l100%!" : " §e(" + 100 * filled / amount + "%)"),
+                "", "§7Price per unit: §6" + price + " coins", ""));
+        if (owner != null) {
+            lore.addAll(List.of("§7By: " + owner, ""));
+        }
+        if (expired) {
+            lore.addAll(List.of("§cExpired!", ""));
+        }
+        lore.addAll(claim == null ? List.of("§eClick to view options!")
+                : List.of("§eYou have §6" + claim + " §eto claim!", "", "§eClick to claim!"));
+        return FlipCroesusCases.item("minecraft:magma_cream", (buy ? "§a§lBUY §f" : "§6§lSELL §a") + name,
+                lore.toArray(String[]::new));
+    }
+
+    /** Manage Orders with these orders, by slot. No click on it does anything until {@link #claims} says so. */
+    private static JsonObject page(Map<Integer, JsonObject> orders) {
+        Map<Integer, JsonObject> slots = new HashMap<>(orders);
+        slots.put(31, FlipCroesusCases.item("minecraft:arrow", "§aGo Back", "§7To Bazaar"));
+        return FlipCroesusCases.menu(ORDERS, ORDER_ROWS, slots, Map.of());
+    }
+
+    /** {@code orders} with another item in {@code slot} (null: none). */
+    private static Map<Integer, JsonObject> but(Map<Integer, JsonObject> orders, int slot, JsonObject item) {
+        Map<Integer, JsonObject> out = new HashMap<>(orders);
+        if (item == null) {
+            out.remove(slot);
+        } else {
+            out.put(slot, item);
+        }
+        return out;
+    }
+
+    /** A click on {@code slot} of {@code page} claims {@code said}: the open page, and every /bz after it, shows {@code next}. */
+    private static void claims(JsonObject page, int slot, JsonObject next, String said) {
+        JsonObject set = new JsonObject();
+        JsonObject gone = new JsonObject();
+        gone.addProperty("filler", true);
+        for (String at : page.getAsJsonObject("slots").keySet()) {
+            JsonObject now = next.getAsJsonObject("slots").getAsJsonObject(at);
+            set.add(at, now == null ? gone : now);
+        }
+        JsonObject action = new JsonObject();
+        action.add("set", set);
+        JsonObject rebind = new JsonObject();
+        rebind.addProperty("name", "bz");
+        rebind.add("menu", bazaar(next));
+        action.add("rebind", rebind);
+        JsonArray chat = new JsonArray();
+        chat.add("[Bazaar] Claiming order...");
+        chat.add("[Bazaar] Claimed " + said + " each!");
+        action.add("chat", chat);
+        page.getAsJsonObject("on").add(String.valueOf(slot), action);
+    }
+
+    /** The search page of the one product worth flipping, its Manage Orders opening {@code orders}. */
+    private static JsonObject bazaar(JsonObject orders) {
+        JsonObject front = BazaarFlipCustomCases.bazaar(PUFFER, BazaarFlipCustomCases.instant(PUFFER,
+                BazaarFlipCustomCases.PUFFER_CUT, EACH, "71,680", BazaarFlipCustomCases.Sign.normal(), 3));
+        front.getAsJsonObject("on").add("50", FlipCroesusCases.open(orders));
+        return front;
+    }
+
+    private static void orders(Session c, JsonObject page) {
+        c.hx().call("menu.onCommand", Hx.args("name", "bz", "menu", bazaar(page)));
+    }
+
+    private static AutoCloseable world(Session c, JsonObject orders) {
+        AutoCloseable w = BazaarFlipCustomCases.world(c, PUFFER, 5_000, EACH, NPC, 0, 10, false);
+        orders(c, orders);
+        c.hx().call("menu.onCommand", Hx.args("name", "trades", "menu", BazaarFlipCustomCases.trades(NPC, 0, null)));
+        return w;
+    }
+
+    // ---- what the session did ---------------------------------------------------------------------------------------
+
+    private static void start(Session c) {
+        String refusal = FlipCroesusCases.start(c);
+        c.check(refusal == null, "start refused: " + refusal);
+    }
+
+    private static String stopped(Session c) {
+        return BazaarFlipCustomCases.running(c) ? "" : "; it stopped with " + BazaarFlipCustomCases.stopReason(c);
+    }
+
+    /** The clicks the server got on his orders (a click of his own in these cases lands on his inventory). */
+    private static List<Integer> clicks(Session c) {
+        return FlipCroesusCases.clicksOn(c, ORDERS).stream().filter(slot -> slot < ORDER_ROWS * 9).toList();
+    }
+
+    private static List<Integer> awaitClicks(Session c, int n) {
+        for (int i = 0; i < 1200 && clicks(c).size() < n && BazaarFlipCustomCases.running(c); i++) {
+            c.ctx().waitTicks(1);
+        }
+        return clicks(c);
+    }
+
+    /** How often Manage Orders was opened. */
+    private static long looks(Session c) {
+        return FlipCroesusCases.clicksOn(c, PUFFER.searchTitle()).stream().filter(slot -> slot == 50).count();
+    }
+
+    private static void awaitSold(Session c, int units) {
+        for (int i = 0; i < 1200 && BazaarFlipCustomCases.sold(c) < units && BazaarFlipCustomCases.running(c); i++) {
+            c.ctx().waitTicks(1);
+        }
+        c.check(BazaarFlipCustomCases.sold(c) >= units, "sold " + BazaarFlipCustomCases.sold(c) + " of " + units + ", bought "
+                + BazaarFlipCustomCases.given(c) + stopped(c) + "; clicks " + FlipCroesusCases.allClicks(c));
+    }
+
+    /** The last look at his orders is a minute old. */
+    private static void minuteLater(Session c) {
+        c.ctx().runOnClient(mc -> Mod.setField(AP, "ordersReadAtMs", System.currentTimeMillis() - 61_000L));
+    }
+
+    // ---- his offers are claimed -------------------------------------------------------------------------------------
+
+    static void claim(Session c) throws Exception {
+        if (BazaarFlipCustomCases.cheatOnly(c) != null) {
+            return;
+        }
+        String me = "§a[VIP] " + c.onClient(mc -> mc.getUser().getName());
+        Map<Integer, JsonObject> at = Map.of(
+                10, order(false, "Precursor Gear", 640, 192, "1,000.0", me, false, "189,600 coins"),
+                11, order(false, "Fuming Potato Book", 64, 10, "8,000.0", me, false, "79,000 coins"),
+                12, order(true, "Sludge Juice", 640, 640, "60.1", me, false, "640 items"),
+                13, order(false, "Enchanted Hard Stone", 100, 40, "1,000.0", me, true, "39,500 coins"),
+                14, order(false, "Wisdom I", 64, 64, "2,000.0", "§b[MVP§c+§b] Alice", false, "126,400 coins"),
+                16, order(false, "Magmag", 62, 62, "4,530.3", null, false, "277,719 coins"));
+        Map<Integer, JsonObject> gearClaimed = but(at, 10, order(false, "Precursor Gear", 640, 192, "1,000.0", me, false, null));
+        Map<Integer, JsonObject> bothClaimed = but(gearClaimed, 16, null);
+        JsonObject last = page(bothClaimed);
+        JsonObject second = page(gearClaimed);
+        claims(second, 16, last, "277,719 coins from selling 62x Magmag at 4,530.3");
+        JsonObject first = page(at);
+        claims(first, 10, second, "189,600 coins from selling 192x Precursor Gear at 1,000.0");
+        JsonObject bookSold = page(but(bothClaimed, 11, order(false, "Fuming Potato Book", 64, 64, "8,000.0", me, false,
+                "505,600 coins")));
+        claims(bookSold, 11, page(but(bothClaimed, 11, null)), "505,600 coins from selling 64x Fuming Potato Book at 8,000.0");
+
+        try (AutoCloseable w = world(c, first); MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "ClaimMyOffers", false);
+            int before = BazaarFlipCustomCases.profitCycles(c);
+            long mark = LogTap.mark();
+            start(c);
+
+            // Off: his orders are read once, at the start, and none is clicked.
+            awaitSold(c, FIRST);
+            minuteLater(c);
+            awaitSold(c, 2 * FIRST);
+            c.check(clicks(c).isEmpty(), "off, yet it clicked " + clicks(c) + " on his orders");
+            c.check(looks(c) == 1, "off: Manage Orders opened " + looks(c) + " times, want only the one at the start");
+
+            // On, between a sale and the next buy.
+            cfg.set(CFG, "ClaimMyOffers", true);
+            List<Integer> got = awaitClicks(c, 2);
+            c.check(got.equals(List.of(10, 16)), "on: clicked " + got + " on his orders, want 10 and 16 once each" + stopped(c));
+            int typed = BazaarFlipCustomCases.signAmounts(c).size();
+            Flip1101MenuCases.sleepTicks(c, 1_000); // Hypixel's sidebar follows late
+            c.check(BazaarFlipCustomCases.signAmounts(c).size() == typed, "a buy went out before the claimed coins were in"
+                    + " the purse: " + BazaarFlipCustomCases.signAmounts(c));
+            long purse = PURSE + 189_600 + 277_719;
+            c.hx().sidebar("§e§lSKYBLOCK", "§710/16/26 §8m12AB", "", " §7⏣ §bVillage", "",
+                    String.format(Locale.US, "Purse: §6%,d", purse), "", "§ewww.hypixel.net");
+            for (int i = 0; i < 400 && BazaarFlipCustomCases.signAmounts(c).size() <= typed && BazaarFlipCustomCases.running(c); i++) {
+                c.ctx().waitTicks(1);
+            }
+            List<String> amounts = BazaarFlipCustomCases.signAmounts(c);
+            c.check(amounts.size() > typed, "no buy after the claims" + stopped(c));
+            c.check(amounts.get(typed).equals(String.valueOf(units(purse))), "the buy after the claims took " + amounts.get(typed)
+                    + ", want " + units(purse) + " for a purse of " + purse + "; all " + amounts);
+
+            // The offer that had too little sold sells out: claimed at the next look, a minute after the last.
+            orders(c, bookSold);
+            minuteLater(c);
+            got = awaitClicks(c, 3);
+            c.check(got.equals(List.of(10, 16, 11)), "once slot 11 sold out: clicks " + got + stopped(c));
+            awaitSold(c, 2 * FIRST + units(purse));
+            c.ctx().waitTicks(20);
+            c.check(BazaarFlipCustomCases.running(c), "the session ended" + stopped(c));
+            FlipCroesusCases.requestStop(c);
+            c.check(clicks(c).equals(List.of(10, 16, 11)), "clicks on his orders at the end: " + clicks(c));
+            c.check(FlipMarket.logged(mark, "clicked your own sell offer of Magmag to claim it"), "no line in the log for the claim");
+            int records = BazaarFlipCustomCases.profitCycles(c) - before;
+            c.check(records >= 3, "only " + records + " profit records for three sales");
+            for (int i = 0; i < records; i++) {
+                Object r = BazaarFlipCustomCases.cycleAt(c, before + i);
+                c.check(PUFFER.id().equals(Mod.call(r, "productId")) && BazaarFlipCustomCases.num(r, "received")
+                        == BazaarFlipCustomCases.units(r, "sold") * NPC, "a claim of his is in the profit log: " + r);
+            }
+            c.note("off: 2 cycles, no click; on: clicks " + clicks(c) + " in " + looks(c) + " looks, buys " + amounts + ", "
+                    + records + " profit records, all of the flips");
+        }
+    }
+
+    // ---- a claim that does not go through ---------------------------------------------------------------------------
+
+    static void stuck(Session c) throws Exception {
+        if (BazaarFlipCustomCases.cheatOnly(c) != null) {
+            return;
+        }
+        JsonObject dead = order(false, "Sludge Juice", 64, 32, "8,000.0", null, false, "252,800 coins");
+        JsonObject options = order(false, "Precursor Gear", 64, 64, "1,000.0", null, false, "63,200 coins");
+        JsonObject twin = order(false, "Magmag", 62, 62, "4,530.3", null, false, "277,719 coins");
+        JsonObject optionsPage = FlipCroesusCases.menu("Order options", 4, Map.of(
+                13, FlipCroesusCases.item("minecraft:green_terracotta", "§cCancel Order", "§7Refund the remaining items."),
+                31, FlipCroesusCases.item("minecraft:arrow", "§aGo Back")), Map.of());
+        JsonObject none = page(Map.of(10, dead, 11, options));
+        JsonObject one = page(Map.of(10, dead, 11, options, 12, twin));
+        JsonObject two = page(Map.of(10, dead, 11, options, 12, twin, 13, twin)); // the second moves up once the first is claimed
+        JsonObject deadSold = page(Map.of(10, order(false, "Sludge Juice", 64, 64, "8,000.0", null, false, "505,600 coins"),
+                11, options));
+        claims(one, 12, none, "277,719 coins from selling 62x Magmag at 4,530.3");
+        claims(two, 12, one, "277,719 coins from selling 62x Magmag at 4,530.3");
+        claims(deadSold, 10, page(Map.of(11, options)), "505,600 coins from selling 64x Sludge Juice at 8,000.0");
+        for (JsonObject p : List.of(none, one, two, deadSold)) {
+            p.getAsJsonObject("on").add("11", FlipCroesusCases.open(optionsPage));
+        }
+        // bazaar(..) copied nothing: the rebinds above hold these same pages, their slot 11 included.
+
+        try (AutoCloseable w = world(c, two); MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "ClaimMyOffers", true);
+            start(c);
+            awaitSold(c, FIRST);
+            c.check(perSlot(c).equals(Map.of(10, 2L, 11, 2L, 12, 2L)), "clicks by slot " + perSlot(c)
+                    + ", want the dead one (10) and the one with options (11) twice, and each twin (12) once: " + clicks(c));
+            long looks = looks(c);
+            minuteLater(c);
+            awaitSold(c, 2 * FIRST);
+            c.check(looks(c) > looks, "premise: no new look at his orders");
+            c.check(clicks(c).size() == 6, "tried again though nothing changed: " + clicks(c));
+            orders(c, deadSold);
+            minuteLater(c);
+            List<Integer> got = awaitClicks(c, 7);
+            c.check(got.size() == 7 && got.get(6) == 10, "slot 10 reads differently now, clicks " + got + stopped(c));
+            awaitSold(c, 3 * FIRST);
+            c.check(BazaarFlipCustomCases.running(c), "the session ended" + stopped(c));
+            FlipCroesusCases.requestStop(c);
+            c.check(clicks(c).size() == 7, "clicks at the end " + clicks(c));
+            c.check(FlipCroesusCases.clicksOn(c, "Order options").isEmpty(), "clicked on Order options: "
+                    + FlipCroesusCases.clicksOn(c, "Order options"));
+            c.note("clicks on his orders " + clicks(c) + " in " + looks(c) + " looks; sold " + BazaarFlipCustomCases.sold(c)
+                    + " meanwhile");
+        }
+    }
+
+    private static Map<Integer, Long> perSlot(Session c) {
+        Map<Integer, Long> out = new HashMap<>();
+        clicks(c).forEach(slot -> out.merge(slot, 1L, Long::sum));
+        return out;
+    }
+
+    // ---- the switch -------------------------------------------------------------------------------------------------
+
+    static void row(Session c) throws Exception {
+        if (BazaarFlipCustomCases.cheatOnly(c) != null) {
+            return;
+        }
+        MenuKit.reset(c);
+        boolean wasOn = c.onClient(mc -> (Boolean) Mod.call(Mod.staticCall(CFG, "getInstance"), "isEnabledRaw"));
+        Path file = (Path) Mod.staticField(CFG, "CONFIG_PATH");
+        try {
+            boolean fresh = c.onClient(mc -> {
+                try {
+                    Constructor<?> make = Mod.cls(CFG).getDeclaredConstructor();
+                    make.setAccessible(true);
+                    return (Boolean) Mod.call(make.newInstance(), "isClaimMyOffers");
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+            });
+            c.check(!fresh, "a new config has the switch on");
+            c.ctx().runOnClient(mc -> {
+                Object cfg = Mod.staticCall(CFG, "getInstance");
+                Mod.call(cfg, "setClaimMyOffers", false);
+                Mod.call(cfg, "setEnabled", false);
+            });
+            c.check(c.onClient(mc -> shown() == null), "the row shows with the Bazaar Flipper off");
+            c.ctx().runOnClient(mc -> Mod.call(Mod.staticCall(CFG, "getInstance"), "setEnabled", true));
+            String off = c.onClient(mc -> label(shown()));
+            String on = c.onClient(mc -> {
+                AbstractWidget b = shown();
+                Mod.call(b, "press");
+                Mod.staticCall(CFG, "load"); // only what the press saved
+                return label(b) + ", then " + label(shown());
+            });
+            c.check(off.equals(ROW + ": OFF") && on.equals(ROW + ": ON, then " + ROW + ": ON"), "the row reads \"" + off
+                    + "\", pressed and loaded again \"" + on + "\"");
+
+            // A file from before the switch.
+            JsonObject json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+            c.check(json.has("claimMyOffers") && json.remove("claimMyOffers").getAsBoolean(), "the file after ON: " + json);
+            Files.writeString(file, json.toString(), StandardCharsets.UTF_8);
+            String old = c.onClient(mc -> {
+                Mod.staticCall(CFG, "load");
+                return label(shown());
+            });
+            c.check(old.equals(ROW + ": OFF"), "a file without the setting reads \"" + old + "\"");
+            Object hover = c.onClient(mc -> Mod.staticCall("gui.SettingTooltips", "describeScoped", "Bazaar Flipper", "Items", ROW));
+            c.check(hover != null, "no hover text for \"" + ROW + "\"");
+            c.note(off + "; pressed and loaded again: " + on + "; from an older file: " + old + "; hover: " + hover);
+        } finally {
+            c.ctx().runOnClient(mc -> {
+                Object cfg = Mod.staticCall(CFG, "getInstance");
+                Mod.call(cfg, "setClaimMyOffers", false);
+                Mod.call(cfg, "setEnabled", wasOn);
+                Mod.call(cfg, "save");
+            });
+            MenuKit.reset(c);
+        }
+    }
+
+    /** The card's row, built fresh; null when it shows none. */
+    private static AbstractWidget shown() {
+        for (AbstractWidget w : BazaarFlipCustomCases.build(TAB)) {
+            if (label(w).startsWith(ROW)) {
+                return w;
+            }
+        }
+        return null;
+    }
+
+    private static String label(AbstractWidget w) {
+        return ChatFormatting.stripFormatting(w.getMessage().getString());
+    }
+
+    // ---- his own actions in the claim's tick ------------------------------------------------------------------------
+
+    /** Slots no other page the flipper clicks on uses. */
+    private static boolean claimClick(Object p) {
+        return p instanceof ServerboundContainerClickPacket k && (k.slotNum() == 19 || k.slotNum() == 20);
+    }
+
+    private static void sameTick(Session c, SameTick.Act act, String hisPacket) throws Exception {
+        if (BazaarFlipCustomCases.cheatOnly(c) != null) {
+            return;
+        }
+        JsonObject gear = order(false, "Precursor Gear", 64, 64, "1,000.0", null, false, "63,200 coins");
+        JsonObject one = page(Map.of(20, gear));
+        claims(one, 20, page(Map.of()), "63,200 coins from selling 64x Precursor Gear at 1,000.0");
+        JsonObject two = page(Map.of(19, order(false, "Magmag", 62, 62, "4,530.3", null, false, "277,719 coins"), 20, gear));
+        claims(two, 19, one, "277,719 coins from selling 62x Magmag at 4,530.3");
+        SameTick st = null;
+        WireCapture.describe = p -> claimClick(p) ? "claim" : p instanceof Packet<?> k ? k.type().id().getPath() : "";
+        try (AutoCloseable w = world(c, two); MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "ClaimMyOffers", true);
+            TermBurstMode1116Cases.prepare(c, act);
+            WireCapture.start();
+            start(c);
+            MenuKit.awaitScreen(c, PUFFER.searchTitle(), 600);
+            st = c.onClient(mc -> SameTick.start(act, 1, BzClaimMine1223Cases::claimClick, 0, 1));
+            if (act == SameTick.Act.ATTACK) {
+                TermBurstMode1116Cases.attackWhileOpen();
+            }
+            for (int i = 0; i < 1200 && clicks(c).size() < 2 && BazaarFlipCustomCases.running(c); i++) {
+                if (act == SameTick.Act.TP) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+                c.ctx().waitTicks(1);
+            }
+            TermBurst1111Cases.perTick = null;
+            SameTick done = st;
+            st = null;
+            SameTick.judge(c, done, "claim with his " + act, SameTick.Expect.SHARE);
+            c.check(BazaarFlipCustomCases.running(c), "his " + act + " ended the session" + stopped(c));
+            FlipCroesusCases.requestStop(c);
+            c.check(clicks(c).equals(List.of(19, 20)), "clicks on his orders " + clicks(c) + ", want 19 and 20 once each");
+            int[] wire = wire(hisPacket);
+            c.check(wire[0] == 2 && wire[1] == 2, wire[0] + " claims on the wire in " + wire[1] + " client ticks, want 2 in 2");
+            c.check(wire[2] > 0, "no client tick on the wire carried a claim and his " + hisPacket);
+            c.note("on the wire: 2 claims in 2 client ticks, " + wire[2] + " of them with his " + hisPacket);
+        } finally {
+            TermBurst1111Cases.perTick = null;
+            SameTick open = st;
+            if (open != null) {
+                c.ctx().runOnClient(mc -> open.close());
+            }
+            WireCapture.stop();
+            WireCapture.describe = null;
+            if (act == SameTick.Act.ATTACK) {
+                c.server().command("kill @e[type=armor_stand,tag=tbm1116]");
+            }
+        }
+    }
+
+    /** From the encoded packets: claims, client ticks with a claim, and those of them that also carried {@code his}. */
+    private static int[] wire(String his) {
+        int[] out = new int[3];
+        int claims = 0;
+        boolean acted = false;
+        for (WireCapture.Sent s : WireCapture.snapshot()) {
+            if (s.text().equals("claim")) {
+                claims++;
+            } else if (s.text().equals(his)) {
+                acted = true;
+            } else if (s.text().equals("client_tick_end")) {
+                out[0] += claims;
+                out[1] += claims > 0 ? 1 : 0;
+                out[2] += claims > 0 && acted ? 1 : 0;
+                claims = 0;
+                acted = false;
+            }
+        }
+        return out;
+    }
+}

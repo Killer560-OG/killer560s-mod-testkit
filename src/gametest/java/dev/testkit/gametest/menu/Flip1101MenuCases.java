@@ -71,6 +71,8 @@ final class Flip1101MenuCases {
         MenuSuite.test(s, "2797-menu-ah-split-migrate", Flip1101MenuCases::splitMigrate);
         MenuSuite.test(s, "3171-menu-ah-flipper-instant", Flip1101MenuCases::ahInstant);
         AhPurse1222Cases.register(s);
+        AhUnsold1223MenuCases.register(s);
+        BzClaimMine1223Cases.register(s);
     }
 
     static boolean newMod(Session c) {
