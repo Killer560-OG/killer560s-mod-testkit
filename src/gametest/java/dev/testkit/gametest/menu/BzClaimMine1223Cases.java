@@ -40,6 +40,9 @@ import java.util.Map;
  *   <li>1223-menu-bzflip-claim-row: the switch, off by default, saved and read back, its hover.</li>
  *   <li>1223-menu-bzflip-claim-sametick-*: his own use, attack, swap, container click or teleport accept in the claim's
  *       server tick, on the wire; two claims never share one.</li>
+ *   <li>1223-menu-bzflip-coop-order (flipfollow-1223): in the minute the session placed two offers and a bid, a co-op member
+ *       placed the same, and hers are listed first, one of them reading exactly like his. Only his two offers are claimed
+ *       and booked; the session used to take hers for its own.</li>
  * </ul>
  */
 final class BzClaimMine1223Cases {
@@ -63,6 +66,7 @@ final class BzClaimMine1223Cases {
         MenuSuite.test(s, "1223-menu-bzflip-claim-my-offers", BzClaimMine1223Cases::claim);
         MenuSuite.test(s, "1223-menu-bzflip-claim-stuck", BzClaimMine1223Cases::stuck);
         MenuSuite.test(s, "1223-menu-bzflip-claim-row", BzClaimMine1223Cases::row);
+        MenuSuite.test(s, "1223-menu-bzflip-coop-order", BzClaimMine1223Cases::coop);
         MenuSuite.test(s, "1223-menu-bzflip-claim-sametick-use", c -> sameTick(c, SameTick.Act.USE, "use_item"));
         MenuSuite.test(s, "1223-menu-bzflip-claim-sametick-attack", c -> sameTick(c, SameTick.Act.ATTACK, "attack"));
         MenuSuite.test(s, "1223-menu-bzflip-claim-sametick-swap", c -> sameTick(c, SameTick.Act.SWAP, "set_carried_item"));
@@ -331,6 +335,60 @@ final class BzClaimMine1223Cases {
         Map<Integer, Long> out = new HashMap<>();
         clicks(c).forEach(slot -> out.merge(slot, 1L, Long::sum));
         return out;
+    }
+
+    // ---- a co-op member's orders ------------------------------------------------------------------------------------
+
+    static void coop(Session c) throws Exception {
+        if (BazaarFlipCustomCases.cheatOnly(c) != null) {
+            return;
+        }
+        String me = "§a[VIP] " + c.onClient(mc -> mc.getUser().getName());
+        String alice = "§b[MVP§c+§b] Alice";
+        Map<Integer, JsonObject> both = Map.of(
+                10, order(false, "Magmag", 62, 62, "4,530.3", alice, false, "277,719 coins"),
+                11, order(false, "Magmag", 64, 64, "4,530.2", me, false, "286,671 coins"),
+                12, order(false, "Precursor Gear", 64, 64, "1,000.0", alice, false, "63,200 coins"),
+                13, order(false, "Precursor Gear", 64, 64, "1,000.0", me, false, "63,200 coins"),
+                14, order(true, "Sludge Juice", 640, 640, "60.1", alice, false, "640 items"));
+        Map<Integer, JsonObject> magmagClaimed = but(both, 11, null);
+        JsonObject second = page(magmagClaimed);
+        claims(second, 13, page(but(magmagClaimed, 13, null)), "63,200 coins from selling 64x Precursor Gear at 1,000.0");
+        JsonObject first = page(both);
+        claims(first, 11, second, "286,671 coins from selling 64x Magmag at 4,530.2");
+
+        try (AutoCloseable w = world(c, page(Map.of())); MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
+            cfg.set(CFG, "ClaimMyOffers", false);
+            int before = BazaarFlipCustomCases.profitCycles(c);
+            start(c);
+            awaitSold(c, FIRST); // Manage Orders was read with nothing in it: what it lists next is new
+
+            orders(c, first);
+            c.ctx().runOnClient(mc -> { // what the session notes when Hypixel takes an order
+                Mod.staticCall(AP, "notePending", false, "Magmag");
+                Mod.staticCall(AP, "notePending", false, "Precursor Gear");
+                Mod.staticCall(AP, "notePending", true, "Sludge Juice");
+            });
+            minuteLater(c);
+            List<Integer> got = awaitClicks(c, 2);
+            c.check(got.equals(List.of(11, 13)), "clicked " + got + " on the orders, want his own two offers (11, 13) and none of"
+                    + " the co-op member's (10, 12, 14)" + stopped(c));
+            awaitSold(c, 2 * FIRST);
+            minuteLater(c);
+            awaitSold(c, 3 * FIRST);
+            c.check(BazaarFlipCustomCases.running(c), "the session ended" + stopped(c));
+            FlipCroesusCases.requestStop(c);
+            c.check(clicks(c).equals(List.of(11, 13)), "clicks on the orders at the end: " + clicks(c));
+            Map<String, Integer> booked = new HashMap<>();
+            for (int i = before; i < BazaarFlipCustomCases.profitCycles(c); i++) {
+                Object r = BazaarFlipCustomCases.cycleAt(c, i);
+                booked.merge(String.valueOf(Mod.call(r, "productId")), BazaarFlipCustomCases.units(r, "sold"), Integer::sum);
+            }
+            booked.remove(PUFFER.id());
+            c.check(booked.equals(Map.of("MAGMAG", 64, "PRECURSOR_GEAR", 64)), "the profit log holds " + booked
+                    + " beside the flips, want 64 of each of his two offers");
+            c.note("clicks " + clicks(c) + "; booked " + booked + "; " + looks(c) + " looks at the orders");
+        }
     }
 
     // ---- the switch -------------------------------------------------------------------------------------------------

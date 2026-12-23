@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-23T03:14:53",
- "modSource": "flipsettings-1223",
- "modGitSha": "4e1acf6447e2efe119640d79dfd2b7ed169e6a54",
+ "generatedAt": "2026-12-23T03:40:34",
+ "modSource": "flipfollow-1223",
+ "modGitSha": "6d5ead5c198517e72302fcebd37b51f651d94683",
  "modSourceDirty": false,
  "count": 1102,
  "byKind": {
@@ -295,7 +295,7 @@
    "field": "COLLECTED_LINE",
    "index": null,
    "file": "src/main/java/com/killer560/hub/ahflip/AhUnsold.java",
-   "line": 34,
+   "line": 36,
    "regex": "^You collected [\\d,]{1,15} coins from selling (.{1,80}) to (?:\\[[^]]{1,12}] )?[A-Za-z0-9_]{1,16} in an auction!$",
    "flags": null,
    "kind": "field",

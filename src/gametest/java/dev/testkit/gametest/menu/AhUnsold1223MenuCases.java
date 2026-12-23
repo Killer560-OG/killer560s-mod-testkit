@@ -34,6 +34,9 @@ import java.util.UUID;
  *       bought by hand off the flip's chat line counts.</li>
  *   <li>1223-menu-ah-flipper-unsold-rows: the slider (1 to 10, then No Limit) saved and read back, the hovers, Forget
  *       Unsold Copies, and the file: another game's copy counts and stays, one older than 30 days goes.</li>
+ *   <li>1223-menu-ah-flipper-hold-clock (flipfollow-1223): Hold Time Scoring's clock on a bought flip ends when it sold
+ *       while he was away (the collected line alone, the first thing a new game hears) and when he sold it reforged; the
+ *       collected line of a sale already counted leaves the next copy's clock running.</li>
  * </ul>
  */
 final class AhUnsold1223MenuCases {
@@ -41,6 +44,7 @@ final class AhUnsold1223MenuCases {
     private static final String CFG = "ahflip.AhFlipConfig";
     private static final String MACRO = "ahflip.AhFlipMacro";
     private static final String UNSOLD = "ahflip.AhUnsold";
+    private static final String SPEED = "fliphub.FlipSpeed";
     private static final String TAB = "gui.tab.AhFlipperTab";
     private static final String LIMIT_ROW = "Max Unsold Copies Per Item";
     private static final String FORGET_ROW = "Forget Unsold Copies";
@@ -53,14 +57,18 @@ final class AhUnsold1223MenuCases {
     static void register(Session s) {
         MenuSuite.test(s, "1223-menu-ah-flipper-max-unsold", AhUnsold1223MenuCases::limit);
         MenuSuite.test(s, "1223-menu-ah-flipper-unsold-rows", AhUnsold1223MenuCases::rows);
+        MenuSuite.test(s, "1223-menu-ah-flipper-hold-clock", AhUnsold1223MenuCases::holdClock);
     }
 
     private record Item(String key, String name, long price, JsonObject auction) {
     }
 
-    // ---- the limit --------------------------------------------------------------------------------------------------
+    private interface Body {
+        void run(MenuKit.Cfg cfg, Item a, Item b) throws Exception;
+    }
 
-    static void limit(Session c) throws Exception {
+    /** {@code body} with the AH Flipper on, without a limit, on a market of two items; all of it is put back after. */
+    private static void flipping(Session c, Body body) throws Exception {
         if (BazaarFlipCustomCases.cheatOnly(c) != null) {
             return;
         }
@@ -74,14 +82,35 @@ final class AhUnsold1223MenuCases {
                 Mod.staticCall("ahflip.AhRelistMacro", "resetForTest");
             });
             List<Item> two = items(c);
-            Item a = two.get(0);
-            Item b = two.get(1);
             cfg.set(CFG, "MinListings", 1).set(CFG, "MinSellPrice", 0L).set(CFG, "MinProfit", 0L)
                     .set(CFG, "MinProfitPercent", 2).set(CFG, "MaxBuyPrice", 0L).set(CFG, "MacroMaxBuys", 0)
                     .set(CFG, "AutoRelist", false).set(CFG, "AdvisorEnabled", false).set(CFG, "MaxUnsold", 0)
                     .set(CFG, "FlipperEnabled", true);
             forget(c);
+            body.run(cfg, two.get(0), two.get(1));
+        } finally {
+            c.ctx().runOnClient(mc -> {
+                if ((Boolean) Mod.staticCall(MACRO, "isRunning")) {
+                    Mod.staticCall(MACRO, "toggle");
+                }
+                Mod.staticCall(UNSOLD, "forget");
+                Mod.staticCall("util.SkyblockGate", "setEnabled", gate);
+                Mod.staticCall("ahflip.AhFlipper", "resetForTest");
+                Mod.staticCall("ahflip.AhRelistMacro", "resetForTest");
+                Mod.staticCall("ahflip.AhPriceCopier", "resetForTest");
+                if (McCompat.screen(mc) != null) {
+                    McCompat.setScreen(mc, null);
+                }
+            });
+            c.hx().call("menu.onCommand", Hx.args("name", "viewauction", "menu", JsonNull.INSTANCE));
+            MenuKit.reset(c);
+        }
+    }
 
+    // ---- the limit --------------------------------------------------------------------------------------------------
+
+    static void limit(Session c) throws Exception {
+        flipping(c, (cfg, a, b) -> {
             // 1. No Limit: the whole scan is bought, and counted although the limit is off.
             onSale(c, a);
             restartMacro(c);
@@ -123,9 +152,7 @@ final class AhUnsold1223MenuCases {
 
             // 5. One sells while he is online: one place, not two once its coins are collected.
             onSale(c, a);
-            c.hx().chat("§6[Auction] §6Theresa_owo §ebought §f" + a.name() + " §efor §6" + coins(a.price() * 2)
-                    + " coins §lCLICK");
-            c.ctx().waitTicks(5);
+            sold(c, a.name());
             c.check(copies(c, a, false) == 1, "after the sale line: " + file(c));
             List<String> freed = scan(c, a, 2);
             awaitBuys(c, 2);
@@ -153,23 +180,66 @@ final class AhUnsold1223MenuCases {
             c.note("No Limit bought 3 of 3 (longest gap " + gap + " ms); limit 2 bought 2 of 4 " + a.name()
                     + ", none after a restart, " + b.name() + " still bought, one more after a sale; the file at the end: "
                     + file(c));
-        } finally {
-            c.ctx().runOnClient(mc -> {
-                if ((Boolean) Mod.staticCall(MACRO, "isRunning")) {
-                    Mod.staticCall(MACRO, "toggle");
-                }
-                Mod.staticCall(UNSOLD, "forget");
-                Mod.staticCall("util.SkyblockGate", "setEnabled", gate);
-                Mod.staticCall("ahflip.AhFlipper", "resetForTest");
-                Mod.staticCall("ahflip.AhRelistMacro", "resetForTest");
-                Mod.staticCall("ahflip.AhPriceCopier", "resetForTest");
-                if (McCompat.screen(mc) != null) {
-                    McCompat.setScreen(mc, null);
-                }
-            });
-            c.hx().call("menu.onCommand", Hx.args("name", "viewauction", "menu", JsonNull.INSTANCE));
-            MenuKit.reset(c);
+        });
+    }
+
+    // ---- how long a flip was held -----------------------------------------------------------------------------------
+
+    static void holdClock(Session c) throws Exception {
+        flipping(c, (cfg, a, b) -> {
+            onSale(c, a);
+            restartMacro(c);
+
+            // 1. Bought, the game closed, sold while he was away: its collected line is the first thing the next game hears.
+            scan(c, a, 1);
+            awaitBuys(c, 1);
+            JsonObject bought = hold(c, a);
+            long held = num(bought, "n");
+            c.check(num(bought, "start") > 0, "premise: no clock runs after the buy: " + bought);
+            restartGame(c);
+            collected(c, a.name(), "Beans0123");
+            JsonObject away = hold(c, a);
+            c.check(num(away, "start") == 0 && num(away, "n") == held + 1,
+                    "sold while he was away and collected, yet its clock runs on: " + away);
+
+            // 2. He reforged the next one: its sale line has one more word than the flip he bought.
+            scan(c, a, 1);
+            awaitBuys(c, 2);
+            JsonObject second = hold(c, a);
+            c.check(num(second, "start") > 0, "premise: no clock runs after the second buy: " + second);
+            sold(c, "Groovy " + a.name());
+            JsonObject reforged = hold(c, a);
+            c.check(num(reforged, "start") == 0 && num(reforged, "n") == held + 2, "sold reforged, yet its clock runs on: " + reforged);
+
+            // 3. A third is bought before those coins are collected: their line is not its sale.
+            scan(c, a, 1);
+            awaitBuys(c, 3);
+            JsonObject third = hold(c, a);
+            collected(c, "Groovy " + a.name(), "Theresa_owo");
+            JsonObject still = hold(c, a);
+            c.check(num(third, "start") > 0 && num(still, "start") == num(third, "start") && num(still, "n") == held + 2,
+                    "the collected line of a sale already counted ended the next copy's clock: " + third + ", then " + still);
+            collected(c, a.name(), "Beans0123");
+            JsonObject last = hold(c, a);
+            c.check(num(last, "start") == 0 && num(last, "n") == held + 3, "the third one sold while he was away: " + last);
+            c.note(a.name() + ": " + away + " after a sale while away, " + reforged + " after a reforged one, " + last + " at the end");
+        });
+    }
+
+    /** {@code it}'s entry in the shared hold history, once every line so far has got there; empty without one. */
+    private static JsonObject hold(Session c, Item it) throws Exception {
+        for (int i = 0; i < 3; i++) { // the copies on the writer, the clock on the client thread, the save on the writer
+            drain();
+            c.ctx().waitTicks(2);
         }
+        Path p = path(c, "FLIP_SPEED");
+        JsonObject ah = Files.exists(p) ? JsonParser.parseString(Files.readString(p)).getAsJsonObject().getAsJsonObject("ah") : null;
+        return ah == null || !ah.has(it.key()) ? new JsonObject() : ah.getAsJsonObject(it.key());
+    }
+
+    /** "n": the holds counted; "start": when the running clock began, 0 without one. */
+    private static long num(JsonObject hold, String key) {
+        return hold.has(key) ? hold.get(key).getAsLong() : 0;
     }
 
     /** Two items of the fixture market, each at half its lowest BIN; neither name holds the other. */
@@ -284,14 +354,25 @@ final class AhUnsold1223MenuCases {
         c.check(c.onClient(mc -> (Boolean) Mod.staticCall(MACRO, "isRunning")), "Start did not start the macro");
     }
 
-    /** What a new game starts with: no counts, nothing asked for, no buy on its way to the file. */
+    /** What a new game starts with: no counts, nothing asked for, no buy on its way to the file, no hold history read. */
     private static void restartGame(Session c) {
         drain();
         c.ctx().runOnClient(mc -> {
             Mod.setField(UNSOLD, "counts", null);
             Mod.setField(UNSOLD, "asked", false);
             ((Map<?, ?>) Mod.field(UNSOLD, "LANDING")).clear();
+            for (Object side : (Object[]) Mod.field(SPEED, "HISTORY")) {
+                ((Map<?, ?>) side).clear();
+            }
+            Mod.setField(SPEED, "loaded", false);
+            Mod.setField(SPEED, "loading", false);
         });
+    }
+
+    /** One of his auctions sold while he is online. */
+    private static void sold(Session c, String name) {
+        c.hx().chat("§6[Auction] §6Theresa_owo §ebought §f" + name + " §efor §61,234,567 coins §lCLICK");
+        c.ctx().waitTicks(5);
     }
 
     private static void collected(Session c, String name, String buyer) {
@@ -313,7 +394,11 @@ final class AhUnsold1223MenuCases {
     }
 
     private static Path path(Session c) {
-        Object kind = Mod.field("shared.RecordCatalog", "AH_UNSOLD");
+        return path(c, "AH_UNSOLD");
+    }
+
+    private static Path path(Session c, String record) {
+        Object kind = Mod.field("shared.RecordCatalog", record);
         return c.onClient(mc -> (Path) Mod.staticCall("shared.SharedRecords", "pathOf", kind));
     }
 
