@@ -3,6 +3,9 @@ package dev.testkit.gametest.ui;
 import dev.testkit.gametest.mod.Mod;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.impl.launch.FabricLauncherBase;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -11,6 +14,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * 1223-ui-firstuse-warm (firstuse-1223), at the title screen before any world: in every session of killer560's logs the
@@ -21,10 +25,16 @@ import java.util.Locale;
  * <p>1223-ui-firstuse-packages (firstuse-rest-1223), at the same place: what was left, the menu's own classes, those of the
  * features that hung the first Skyblock and first dungeon tick, the two tables the dungeon parsed in a tick and in a frame,
  * and the menu's cards, which its first opening made.
+ *
+ * <p>1223-ui-menu-first-look (menu-firstdraw-1223), at the same place: in every session the frame that opened the menu took
+ * 20 to 40 ms to draw and the first look at another page 57 to 130 ms, loading and linking what each card on it runs. Judged
+ * by what the client thread allocates to open and draw all pages once, the first time against the second: 44 MB more when
+ * nothing is ready, 1 MB when the title screen has read the cards.
  */
 final class FirstUse1223Cases {
 
     private static final long CLOCK_BYTES = 100_000;
+    private static final double FIRST_LOOK_MB = 10;
 
     private FirstUse1223Cases() {
     }
@@ -98,6 +108,49 @@ final class FirstUse1223Cases {
         c.check(missing.isEmpty(), missing.size() + " classes are loaded in the middle of a frame: " + missing.stream().limit(12).toList());
         c.check(unread.isEmpty(), "tables parsed in the middle of a tick or a frame: " + unread);
         c.check(cards == 0, "the menu's cards are first made when it is opened");
+    }
+
+    static void firstLook(UiCase c) {
+        int cards = c.onClient(mc -> ((List<?>) Mod.staticCall("gui.ModScreen", "allLeaves")).size());
+        int read = 0;
+        for (int i = 0; i < 60 && read < cards; i++) {
+            c.ticks(5);
+            read = c.onClient(mc -> ((Map<?, ?>) Mod.staticField("gui.FeatureCards", "DESCRIPTIONS")).size());
+        }
+        c.note(read + " of " + cards + " cards read before the menu is first opened");
+        double first = openEveryPage(c, "first"), second = openEveryPage(c, "second");
+        c.check(cards > 150, "control: only " + cards + " cards in the menu");
+        c.check(second > 0.5, "control: opening every page allocated only " + second + " MB, so nothing was drawn");
+        c.check(first - second < FIRST_LOOK_MB, String.format(Locale.ROOT,
+                "the first look at the menu's pages loads their code in the frame: %.1f MB, the second look %.1f MB", first, second));
+    }
+
+    /** Opens each page of the menu and draws it once, on the client thread: the MB that allocates, all pages added up. */
+    private static double openEveryPage(UiCase c, String look) {
+        var threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+        var classes = ManagementFactory.getClassLoadingMXBean();
+        int pages = c.onClient(mc -> ((List<?>) Mod.staticField("gui.ModScreen", "tabs")).size());
+        double mb = 0;
+        StringBuilder each = new StringBuilder();
+        for (int p = 0; p <= pages; p++) {
+            int page = p % pages; // the first page again at the end: the menu keeps the page it was left on
+            double[] cost = c.onClient(mc -> {
+                long b0 = threads.getCurrentThreadAllocatedBytes(), k0 = classes.getTotalLoadedClassCount(), t0 = System.nanoTime();
+                try {
+                    Screen menu = (Screen) Mod.cls("gui.ModScreen").getConstructor(Screen.class, int.class).newInstance(null, page);
+                    menu.init(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+                    menu.extractRenderState(new GuiGraphicsExtractor(mc, new GuiRenderState(), -1, -1), -1, -1, 0f);
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+                double ms = (System.nanoTime() - t0) / 1e6;
+                return new double[]{(threads.getCurrentThreadAllocatedBytes() - b0) / 1e6, ms, classes.getTotalLoadedClassCount() - k0};
+            });
+            mb += cost[0];
+            each.append(String.format(Locale.ROOT, " %.0f/%.1f/%.0f", cost[1], cost[0], cost[2]));
+        }
+        c.note(look + " look, each page's ms / MB / classes loaded:" + each);
+        return mb;
     }
 
     private static List<String> missing(List<String> want) {

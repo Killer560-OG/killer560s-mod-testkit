@@ -91,7 +91,7 @@ import java.util.List;
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class UiSuite implements FabricClientGameTest {
 
-    static final String[] TITLE_CASES = {"1223-ui-firstuse-warm", "1223-ui-firstuse-packages", "340-ui-mainmenu", "330-ui-migrate", "310-ui-config-file-roundtrip",
+    static final String[] TITLE_CASES = {"1223-ui-firstuse-warm", "1223-ui-firstuse-packages", "1223-ui-menu-first-look", "340-ui-mainmenu", "330-ui-migrate", "310-ui-config-file-roundtrip",
             "311-ui-config-setters", "1216-ui-config-setters-enumstr", "320-ui-profiles", "1216-ui-profile-reload-all", "1102-ui-profile-streamer", "380-ui-autoscale",
             "1223-ui-firstuse-automations",
             // title-262 (2026-10-13)
@@ -569,6 +569,7 @@ public class UiSuite implements FabricClientGameTest {
             UiCase.run(ctx, "1223-ui-firstuse-automations", FirstAutomation1223Cases::automations);
             UiCase.run(ctx, "1223-ui-firstuse-warm", FirstUse1223Cases::warm);
             UiCase.run(ctx, "1223-ui-firstuse-packages", FirstUse1223Cases::packages);
+            UiCase.run(ctx, "1223-ui-menu-first-look", FirstUse1223Cases::firstLook);
             UiCase.run(ctx, "340-ui-mainmenu", MiscCases::mainMenu);
             UiCase.run(ctx, "330-ui-migrate", MiscCases::migrate);
             UiCase.run(ctx, "310-ui-config-file-roundtrip", ConfigSweep::fileLevel);
