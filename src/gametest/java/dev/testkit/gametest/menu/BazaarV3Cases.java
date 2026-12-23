@@ -1,6 +1,8 @@
 package dev.testkit.gametest.menu;
 
 import dev.testkit.compat.McCompat;
+import dev.testkit.gametest.SameTick;
+import dev.testkit.gametest.boss.AaFastCases;
 import dev.testkit.gametest.hx.Hx;
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
@@ -10,6 +12,7 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.resources.Identifier;
 
 import java.awt.image.BufferedImage;
@@ -69,6 +72,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  *       menu open (the menu-less screen) the same press sends {@code /bz Wheat} and the bow still does nothing.</li>
  *   <li>1222-menu-bazaar-nested-group: at the NPC without a Cookie a product of a page inside a page (Oddities, Minion
  *       Upgrades, Fuel since SkyBlock 0.28) takes one click per level: the group, the page in it, the product.</li>
+ *   <li>1222-same-bazaar-nested-click: the same way with his own container click in the server tick of each press, and
+ *       the first press made twice in one tick (GrimAC default and experimental).</li>
  * </ul>
  * Retired: 424-ui-bazaar-browser (the old browser screen, replaced by 481). Updated for the new design: 461 (the main
  * page is drawn from the live data, Close/Search/History/Settings/Graphs/mode buttons are left out on purpose), 462
@@ -103,6 +108,7 @@ final class BazaarV3Cases {
         MenuSuite.test(s, "490-menu-bazaar-v3-inventory", BazaarV3Cases::inventory);
         MenuSuite.test(s, "589-menu-rarity-bazaar-inv", BazaarV3Cases::rarity);
         MenuSuite.test(s, "1222-menu-bazaar-nested-group", BazaarV3Cases::nestedGroup);
+        MenuSuite.test(s, "1222-same-bazaar-nested-click", BazaarV3Cases::nestedSameTick);
     }
 
     // ---- environment ----------------------------------------------------------------------------------------------
@@ -1054,22 +1060,30 @@ final class BazaarV3Cases {
         return spec;
     }
 
+    /** {Oddities as Hypixel sent it on 2026-12-15, its Minion Upgrades page, that page's Fuel page}; the last two are made up from its names. */
+    private static JsonObject[] nestedPages() {
+        JsonObject fuel = on(page("menus.reskin-bazaar-group", "Minion Upgrades ➜ Fuel", new String[]{"14", "§aEnchanted Lava Bucket",
+                "§8Uncommon commodity", "", "§7Buy price: §6214.4 coins", "§7Sell price: §6180.0 coins", "", "§eClick to view details!"}),
+                14, MenuKit.menu("menus.reskin-bazaar-product"));
+        JsonObject upgrades = on(page("menus.reskin-bazaar-group", "Oddities ➜ Minion Upgrades",
+                new String[]{"11", "§9Automated Shipping", "§82 products", "", "§eClick to view products!"},
+                new String[]{"12", "§6Fuel", "§812 products", "", "§eClick to view products!"}), 12, fuel);
+        JsonObject main = on(page("menus.reskin-bazaar-category", "Bazaar ➜ Oddities",
+                new String[]{"23", "§dMinion Upgrades", "§85 products", "", "§6▶ §7Fuel", "§9▶ §7Automated Shipping", "§a▶ §7Upgrade Slot",
+                        "§d▶ §7Upgrade Stones", "§c▶ §7Inferno Minion", "", "§eClick to view products!"},
+                new String[]{"24", "§6Other Fuels", "§85 products", "", "§6▶ §7Oil Barrel", "§6▶ §7Volta", "", "§eClick to view products!"}), 23, upgrades);
+        return new JsonObject[]{main, upgrades, fuel};
+    }
+
     static void nestedGroup(Session c) throws Exception {
         try (Env env = new Env(c)) {
             feedAll(c);
             setWindow(c, 1920, 1080, 2);
             cookie(c, false);
-            // The Oddities item as Hypixel sent it on 2026-12-15; the two pages under it are made up from its names.
-            JsonObject fuel = on(page("menus.reskin-bazaar-group", "Minion Upgrades ➜ Fuel", new String[]{"14", "§aEnchanted Lava Bucket",
-                    "§8Uncommon commodity", "", "§7Buy price: §6214.4 coins", "§7Sell price: §6180.0 coins", "", "§eClick to view details!"}),
-                    14, MenuKit.menu("menus.reskin-bazaar-product"));
-            JsonObject upgrades = on(page("menus.reskin-bazaar-group", "Oddities ➜ Minion Upgrades",
-                    new String[]{"11", "§9Automated Shipping", "§82 products", "", "§eClick to view products!"},
-                    new String[]{"12", "§6Fuel", "§812 products", "", "§eClick to view products!"}), 12, fuel);
-            JsonObject main = on(page("menus.reskin-bazaar-category", "Bazaar ➜ Oddities",
-                    new String[]{"23", "§dMinion Upgrades", "§85 products", "", "§6▶ §7Fuel", "§9▶ §7Automated Shipping", "§a▶ §7Upgrade Slot",
-                            "§d▶ §7Upgrade Stones", "§c▶ §7Inferno Minion", "", "§eClick to view products!"},
-                    new String[]{"24", "§6Other Fuels", "§85 products", "", "§6▶ §7Oil Barrel", "§6▶ §7Volta", "", "§eClick to view products!"}), 23, upgrades);
+            JsonObject[] nested = nestedPages();
+            JsonObject upgrades = nested[1];
+            JsonObject fuel = nested[2];
+            JsonObject main = nested[0];
             BazaarReskinCases.open(c, main, "CATEGORY");
             searchFor(c, "Enchanted Lava Bucket");
             int cmds = c.commands().size();
@@ -1093,6 +1107,57 @@ final class BazaarV3Cases {
             }
             c.check(c.commands().size() == cmds, "no Cookie, yet commands were sent " + c.commands().subList(cmds, c.commands().size()));
         }
+    }
+
+    // ---- 1222-same-bazaar-nested-click ----------------------------------------------------------------------------
+
+    /** The way to a nested product with his own container click in every tick, the first press made twice within one tick. */
+    static void nestedSameTick(Session c) throws Exception {
+        SameTick st = null;
+        try (Env env = new Env(c)) {
+            feedAll(c);
+            setWindow(c, 1920, 1080, 2);
+            cookie(c, false);
+            InventoryCases.clearInv(c); // his click is on the empty hotbar slot 9
+            JsonObject[] pages = nestedPages();
+            BazaarReskinCases.open(c, pages[0], "CATEGORY");
+            searchFor(c, "Enchanted Lava Bucket");
+            c.note("GrimAC experimental checks " + (AaFastCases.experimentalChecks() ? "ON" : "OFF"));
+            st = c.onClient(mc -> SameTick.start(SameTick.Act.CLICK, 1, p -> p instanceof ServerboundContainerClickPacket, 4, 5));
+            JsonObject[] next = {pages[1], pages[2], MenuKit.menu("menus.reskin-bazaar-product")};
+            int[] want = {23, 12, 14};
+            for (int i = 0; i < 3; i++) {
+                int slot = want[i];
+                int before = clicksOn(c, slot);
+                int[] box = hot(layout(c), (i == 0 ? "product:" : "recent:") + LAVA_BUCKET);
+                c.check(box != null, "no row for the product before press " + (i + 1));
+                BazaarReskinCases.cursorTo(c, box);
+                int presses = i == 0 ? 2 : 1;
+                c.ctx().runOnClient(mc -> {
+                    for (int n = 0; n < 2 * presses; n++) {
+                        Mod.call(mc.mouseHandler, "onButton", mc.getWindow().handle(), new net.minecraft.client.input.MouseButtonInfo(
+                                dev.testkit.compat.McKeys.mouse(0), 0), 1 - n % 2);
+                    }
+                });
+                c.waitUntil("a click on slot " + slot, mc -> clicksOn(c, slot) > before, 60);
+                MenuKit.awaitScreen(c, BazaarReskinCases.plainTitle(next[i]), 100);
+                String kind = i < 2 ? "GROUP" : "PRODUCT";
+                c.waitUntil("the page as " + kind, mc -> kind.equals(Mod.staticCall(RESKIN, "kindForTest")), 60);
+                c.ctx().waitTicks(4);
+            }
+            int sent = st.featurePackets();
+            SameTick.judge(c, st, "nested Bazaar pages", SameTick.Expect.SHARE);
+            st = null;
+            c.check(sent >= 3 && SameTick.lastBoth() >= 3, "want his click in the server tick of each of the 3 presses, got "
+                    + SameTick.lastBoth() + " shared tick(s) for " + sent + " Bazaar click(s)");
+        } finally {
+            SameTickMenu1105Cases.stop(c, st);
+        }
+    }
+
+    /** Clicks the server took on {@code slot} (his own go to the last slot). */
+    private static int clicksOn(Session c, int slot) {
+        return (int) c.events("container.click").stream().filter(e -> e.get("slot").getAsInt() == slot).count();
     }
 
     // ---- 488 ------------------------------------------------------------------------------------------------------
