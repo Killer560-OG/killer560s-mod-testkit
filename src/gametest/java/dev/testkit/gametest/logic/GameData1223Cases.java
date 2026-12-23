@@ -361,6 +361,11 @@ public final class GameData1223Cases {
                     price(prices, "TK_FRONT") + " " + price(prices, "TK_BACK") + " " + Mod.call(prices, "getLastError"));
             c.check("an item no list names is priced too", Long.valueOf(7_000).equals(price(prices, "DYE_TK_TEST")), String.valueOf(price(prices, "DYE_TK_TEST")));
             c.check("a Bazaar product still has its Bazaar price", Long.valueOf(90).equals(price(prices, "TK_TRADED")), String.valueOf(price(prices, "TK_TRADED")));
+            Constructor<?> meter = Mod.cls("rngmeter.RngItem").getDeclaredConstructors()[0];
+            meter.setAccessible(true);
+            Object star = meter.newInstance("F7", "Traded", "TK_TRADED", Mod.enumValue("rngmeter.RngSource", "AH"), 1_000, false);
+            c.check("a meter reward that moved to the Bazaar has its Bazaar price", Long.valueOf(90).equals(Mod.call(prices, "getPrice", star)),
+                    String.valueOf(Mod.call(prices, "getPrice", star)));
             c.check("a Bazaar product with no orders takes its lowest BIN, not 0", Long.valueOf(4_000).equals(price(prices, "TK_NO_ORDERS")),
                     String.valueOf(price(prices, "TK_NO_ORDERS")));
 
