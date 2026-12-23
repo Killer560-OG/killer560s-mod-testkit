@@ -1,6 +1,7 @@
 package dev.testkit.gametest.hx;
 
 import com.mojang.authlib.GameProfile;
+import dev.testkit.harness.AmbientParticles;
 import dev.testkit.gametest.mod.Mod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.RemotePlayer;
@@ -140,6 +141,7 @@ final class HxRuneDisabler1222Cases {
         net.minecraft.server.level.ParticleStatus before = c.onClient(mc -> mc.options.particles().get());
         s.custom(() -> Minecraft.getInstance().options.particles().set(net.minecraft.server.level.ParticleStatus.ALL),
                 () -> Minecraft.getInstance().options.particles().set(before));
+        s.custom(() -> AmbientParticles.off = true, () -> AmbientParticles.off = false);
         c.ctx().waitTicks(3);
         return s;
     }
@@ -275,7 +277,16 @@ final class HxRuneDisabler1222Cases {
     // ---- 1222-hx-rune-own --------------------------------------------------------------------------------------------
 
     private static void own(Session c) {
+        // Leaves near him that drop some of their own: what the world makes by itself is not counted, on any seed.
+        String leaves = c.onClient(mc -> {
+            BlockPos p = mc.player.blockPosition().offset(3, 5, 3);
+            return "fill " + p.getX() + " " + p.getY() + " " + p.getZ() + " " + (p.getX() + 4) + " " + p.getY() + " " + (p.getZ() + 4) + " ";
+        });
         try (Settings set = on(c)) {
+            c.server().command(leaves + "cherry_leaves[persistent=true]");
+            AmbientParticles.off = false;
+            c.waitUntil("the leaves drop some", mc -> drawn(mc) > 0, 200);
+            AmbientParticles.off = true;
             List<String> worn = c.onClient(mc -> {
                 List<String> out = new ArrayList<>();
                 for (Object r : runes()) {
@@ -349,6 +360,7 @@ final class HxRuneDisabler1222Cases {
             c.onClient(mc -> Mod.staticCall(egg, "clearGuess", "test"));
             c.check(read == 1, "the Egglocator read " + read + " of 1 hidden packets");
         } finally {
+            c.server().command(leaves + "air");
             bare(c);
         }
     }

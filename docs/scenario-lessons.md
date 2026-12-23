@@ -1213,6 +1213,8 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
 - 1026-ap3-lava-inside's cleanup cleared fire resistance while he still burned (~15 s after lava): every case after it
   took fire damage once a second, which slowed 1027-ap3-shot-turn's plain run every 20 ticks and drew Simulation x7 +
   AntiKB on its charge, only in the full session. After lava, keep fire resistance until the burn is over.
+- A case that counts particles sets `AmbientParticles.off`: the hx server's world has a new seed every start, and near trees
+  the leaves add a particle every few ticks (12-23: 1214-endernode-particles and four rune cases read one or two too many).
 - The test servers run NORMAL worlds with a new seed per checkout: 63-ap3's lanes were cleared only to FLOOR + 4, and on
   one 26.2 seed terrain at y 125 turned the upward USE of 63-ap3-use-walk/-swap into a block click. Clear above anything
   a case looks at.
