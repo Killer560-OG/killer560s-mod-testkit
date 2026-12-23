@@ -67,6 +67,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  *       (a Terminator, a plain stick) send nothing, a shift-press on Enchanted Diamond sends ONE QUICK_MOVE on its slot, a
  *       press on Wheat ONE PICKUP on its slot - and the product page the server opens for it arrives reskinned. With no
  *       menu open (the menu-less screen) the same press sends {@code /bz Wheat} and the bow still does nothing.</li>
+ *   <li>1222-menu-bazaar-nested-group: at the NPC without a Cookie a product of a page inside a page (Oddities, Minion
+ *       Upgrades, Fuel since SkyBlock 0.28) takes one click per level: the group, the page in it, the product.</li>
  * </ul>
  * Retired: 424-ui-bazaar-browser (the old browser screen, replaced by 481). Updated for the new design: 461 (the main
  * page is drawn from the live data, Close/Search/History/Settings/Graphs/mode buttons are left out on purpose), 462
@@ -100,6 +102,7 @@ final class BazaarV3Cases {
         MenuSuite.test(s, "489-menu-bazaar-v3-themes", BazaarV3Cases::themes);
         MenuSuite.test(s, "490-menu-bazaar-v3-inventory", BazaarV3Cases::inventory);
         MenuSuite.test(s, "589-menu-rarity-bazaar-inv", BazaarV3Cases::rarity);
+        MenuSuite.test(s, "1222-menu-bazaar-nested-group", BazaarV3Cases::nestedGroup);
     }
 
     // ---- environment ----------------------------------------------------------------------------------------------
@@ -1020,6 +1023,72 @@ final class BazaarV3Cases {
             c.check(c.commands().size() == cmds, "no Cookie: a command was sent");
             c.note("no Cookie, Enchanted Diamond from Farming: one click on Mining (slot 9); status '"
                     + mode(c).replaceAll(".*\\|", "") + "'");
+        }
+    }
+
+    // ---- 1222-menu-bazaar-nested-group ----------------------------------------------------------------------------
+
+    private static final String LAVA_BUCKET = "ENCHANTED_LAVA_BUCKET";
+
+    /** {@code fixture} under another title, with these entries (slot, name, lore...) instead of its slots 10-25. */
+    private static JsonObject page(String fixture, String title, String[]... entries) {
+        JsonObject spec = MenuKit.menu(fixture);
+        spec.addProperty("title", title);
+        JsonObject slots = spec.getAsJsonObject("slots");
+        for (int i = 10; i <= 25; i++) {
+            if (i != 18) { // a category of the sidebar
+                slots.remove(String.valueOf(i));
+            }
+        }
+        for (String[] e : entries) {
+            JsonObject it = new JsonObject();
+            it.addProperty("item", "minecraft:lava_bucket");
+            it.addProperty("name", e[1]);
+            JsonArray lore = new JsonArray();
+            for (int i = 2; i < e.length; i++) {
+                lore.add(e[i]);
+            }
+            it.add("lore", lore);
+            slots.add(e[0], it);
+        }
+        return spec;
+    }
+
+    static void nestedGroup(Session c) throws Exception {
+        try (Env env = new Env(c)) {
+            feedAll(c);
+            setWindow(c, 1920, 1080, 2);
+            cookie(c, false);
+            // The Oddities item as Hypixel sent it on 2026-12-15; the two pages under it are made up from its names.
+            JsonObject fuel = on(page("menus.reskin-bazaar-group", "Minion Upgrades ➜ Fuel", new String[]{"14", "§aEnchanted Lava Bucket",
+                    "§8Uncommon commodity", "", "§7Buy price: §6214.4 coins", "§7Sell price: §6180.0 coins", "", "§eClick to view details!"}),
+                    14, MenuKit.menu("menus.reskin-bazaar-product"));
+            JsonObject upgrades = on(page("menus.reskin-bazaar-group", "Oddities ➜ Minion Upgrades",
+                    new String[]{"11", "§9Automated Shipping", "§82 products", "", "§eClick to view products!"},
+                    new String[]{"12", "§6Fuel", "§812 products", "", "§eClick to view products!"}), 12, fuel);
+            JsonObject main = on(page("menus.reskin-bazaar-category", "Bazaar ➜ Oddities",
+                    new String[]{"23", "§dMinion Upgrades", "§85 products", "", "§6▶ §7Fuel", "§9▶ §7Automated Shipping", "§a▶ §7Upgrade Slot",
+                            "§d▶ §7Upgrade Stones", "§c▶ §7Inferno Minion", "", "§eClick to view products!"},
+                    new String[]{"24", "§6Other Fuels", "§85 products", "", "§6▶ §7Oil Barrel", "§6▶ §7Volta", "", "§eClick to view products!"}), 23, upgrades);
+            BazaarReskinCases.open(c, main, "CATEGORY");
+            searchFor(c, "Enchanted Lava Bucket");
+            int cmds = c.commands().size();
+            int base = clicks(c);
+            String[] keys = {"product:" + LAVA_BUCKET, "recent:" + LAVA_BUCKET, "recent:" + LAVA_BUCKET};
+            String[] kinds = {"GROUP", "GROUP", "PRODUCT"};
+            int[] want = {23, 12, 14};
+            for (int i = 0; i < 3; i++) {
+                int at = base + i;
+                press(c, layout(c), keys[i]);
+                c.waitUntil("click " + (i + 1), mc -> clicks(c) > at, 60);
+                c.waitUntil("the next page", mc -> kinds[Math.min(clicks(c) - base, 3) - 1].equals(Mod.staticCall(RESKIN, "kindForTest")), 60);
+                c.ctx().waitTicks(6);
+                int slot = lastClick(c).get("slot").getAsInt();
+                c.note("press " + (i + 1) + " on " + keys[i] + ": slot " + slot + ", " + kind(c) + ", " + mode(c));
+                c.check(clicks(c) == at + 1 && slot == want[i], "press " + (i + 1) + " made " + (clicks(c) - at) + " clicks, last on slot "
+                        + slot + ", expected one on " + want[i]);
+            }
+            c.check(c.commands().size() == cmds, "no Cookie, yet commands were sent " + c.commands().subList(cmds, c.commands().size()));
         }
     }
 

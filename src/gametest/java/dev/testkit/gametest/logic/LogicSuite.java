@@ -155,6 +155,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1223-logic-gamedata-names", GameData1223Cases::names);
         LogicCase.run(ctx, "1223-logic-gamedata-pricefeed", GameData1223Cases::priceFeed);
         LogicCase.runOffClient(ctx, "1223-logic-gamedata-parsers", GameData1223Cases::parsers);
+        LogicCase.run(ctx, "1222-logic-datafix", DataFix1222Cases::run);
         DeadListenerCases.ctx = ctx;
         LogicCase.runOffClient(ctx, "1118-logic-deadlisteners-bar", DeadListenerCases::bar);
         // ---- Auto Report Bans (mod doc-ban-1101) - own block
