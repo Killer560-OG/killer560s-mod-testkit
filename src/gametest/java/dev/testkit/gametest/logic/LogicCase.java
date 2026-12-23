@@ -67,7 +67,26 @@ final class LogicCase {
         return run(ctx, name, body, true);
     }
 
+    private static boolean asking;
+    private static boolean asked;
+
+    /** Whether the filter asks for a case {@code cases} runs. Walks the block without running any, so no second list of names. */
+    static boolean anyAsked(Runnable cases) {
+        asking = true;
+        asked = false;
+        try {
+            cases.run();
+        } finally {
+            asking = false;
+        }
+        return asked;
+    }
+
     private static Boolean run(ClientGameTestContext ctx, String name, Body body, boolean offClient) {
+        if (asking) {
+            asked = asked || !Scenario.skip(name);
+            return null;
+        }
         if (Scenario.skip(name)) {
             return null;
         }

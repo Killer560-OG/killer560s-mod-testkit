@@ -4,13 +4,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
-import dev.testkit.gametest.Scenario;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * WP5: pure logic, fixture integrity and pattern coverage, at the title screen (354/357 in a throwaway singleplayer world: ItemStacks need bound item components) - no server, no anticheat.
+ * WP5: pure logic, fixture integrity and pattern coverage, at the title screen (the inWorld block in a throwaway singleplayer world: ItemStacks need bound item components) - no server, no anticheat.
  * Scenario names start {@code 35N-logic-}; {@code -Psuite=logic} selects them. Whole suite budget: 60 s.
  *
  * <pre>
@@ -325,40 +323,13 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1204-logic-map-corner", MapCorner1204Cases::corner);
         LogicCase.run(ctx, "1216-logic-map-log-dedupe", MapLogDedupe1216Cases::dedupe); // mod bughunt-ps-1216
         // ItemStacks need item components, which are bound only once a world's registries load ("Components not
-        // bound yet" at the title screen). The two cases that build stacks run in a throwaway singleplayer world.
-        if (!Scenario.skip("354-logic-terminals") || !Scenario.skip("1216-logic-trapwalk-replan-early") || !Scenario.skip("1129-logic-trap-missing-item") || !Scenario.skip("1121-logic-stall-keeps-trust") || !Scenario.skip("357-logic-items-ap3-routes")
-                || !Scenario.skip("362-logic-boss-timers") || !Scenario.skip("1201-logic-i4-solver") || !Scenario.skip("1205-logic-i4-popup") || !Scenario.skip("1206-logic-safefix") || !Scenario.skip("363-logic-roof-cover") || !Scenario.skip("1130-logic-shotcd-auto") || !Scenario.skip("1130-logic-shotcd-latency") || !Scenario.skip("1204-logic-shotcd-alternate")
-                || !Scenario.skip("1206-logic-i4-popup-chat") || !Scenario.skip("1215-logic-i4-popup-title") || !Scenario.skip("1209-logic-p4platform-per-block")
-                || !Scenario.skip("1102-logic-goldor-tick") || !Scenario.skip("1102-logic-storm-line")
-                || !Scenario.skip("1102-logic-f7hud-config") || !Scenario.skip("1102-logic-f7hud-slots")
-                || !Scenario.skip("1103-logic-timer-lag") || !Scenario.skip("1111-logic-term-rate")
-                || !Scenario.skip("1104-logic-goldor-trusted") || !Scenario.skip("1104-logic-split-lag")
-                || !Scenario.skip("1104-logic-stall-burst") || !Scenario.skip("1104-logic-serverlag-grim")
-                || !Scenario.skip("1104-logic-hypixel-pings") || !Scenario.skip("1104-logic-hypixel-goldor-drift")
-                || !Scenario.skip("1105-logic-hypixel-servertime") || !Scenario.skip("1105-logic-ticklog")
-                || !Scenario.skip("1105-logic-ticklog-off")
-                || !Scenario.skip("1105-logic-split-jitter") || !Scenario.skip("1105-logic-split-slow")
-                || !Scenario.skip("1105-logic-bcstall-jitter") || !Scenario.skip("1105-logic-bcstall-stall")
-                || !Scenario.skip("1116-logic-splitlag-server-stall") || !Scenario.skip("1116-logic-splitlag-client-freeze")
-                || !Scenario.skip("1116-logic-splitlag-conn-stall") || !Scenario.skip("1116-logic-splitlag-freeze-in-stall")) {
-            try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+        // bound yet" at the title screen), so these cases share a throwaway singleplayer world.
+        inWorld(ctx,
+            () -> {
                 LogicCase.run(ctx, "354-logic-terminals", SolverCases::terminals);
                 LogicCase.run(ctx, "357-logic-items-ap3-routes", DomainCases::itemsAp3Routes);
                 LogicCase.run(ctx, "1129-logic-trap-missing-item", TrapItem1129Cases::missingItem);
                 LogicCase.run(ctx, "1216-logic-trapwalk-replan-early", Ap3TrapReplan1216Cases::replanEarly);
-                if (!Scenario.skip("362-logic-boss-timers")) {
-                    // Auto i4's wall is at x 64-68, z 50, within render distance of the spawn at 0,0, but its chunk can
-                    // arrive after the world opens (two runs read void_air there). Wait for it on the client.
-                    try {
-                        // void_air is what an unloaded chunk reads as; hasChunkAt said yes while it still did.
-                        ctx.waitFor(mc -> mc.level != null
-                                && !mc.level.getBlockState(new BlockPos(66, 128, 50)).is(Blocks.VOID_AIR), 400);
-                        ctx.runOnClient(mc -> System.out.println("[362-logic-boss-timers] player at "
-                                + mc.player.blockPosition() + ", wall reads " + mc.level.getBlockState(new BlockPos(66, 128, 50))));
-                    } catch (Throwable t) {
-                        System.out.println("[362-logic-boss-timers] i4 wall chunk not loaded: " + t);
-                    }
-                }
                 LogicCase.run(ctx, "362-logic-boss-timers", BossTimerCases::bossTimers);
                 LogicCase.run(ctx, "1201-logic-i4-solver", I4Solver1201Cases::solver);
                 LogicCase.run(ctx, "1205-logic-i4-popup", I4Popup1205Cases::popup);
@@ -396,12 +367,32 @@ public class LogicSuite implements FabricClientGameTest {
                 LogicCase.run(ctx, "1130-logic-shotcd-auto", ShotCd1130Cases::shotCd);
                 LogicCase.run(ctx, "1130-logic-shotcd-latency", ShotCd1130Cases::latency);
                 LogicCase.run(ctx, "1204-logic-shotcd-alternate", ShotCd1130Cases::alternate);
-            }
-        }
+            });
         double s = (System.nanoTime() - t0) / 1e9;
         System.out.println(String.format(java.util.Locale.ROOT, "[logic] suite took %.1f s (budget 60 s)", s));
         if (s > 60) {
             System.out.println("[logic] OVER BUDGET");
+        }
+    }
+
+    /** Runs {@code cases} in one throwaway singleplayer world, opened only when the filter asks for one of them. The block is
+     *  the only list of their names, so it may hold nothing but LogicCase runs: {@link LogicCase#anyAsked} walks it first. */
+    private static void inWorld(ClientGameTestContext ctx, Runnable cases) {
+        if (!LogicCase.anyAsked(cases)) {
+            return;
+        }
+        try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+            // Auto i4's wall is at x 64-68, z 50, within render distance of the spawn at 0,0, but its chunk can arrive after
+            // the world opens. void_air is what an unloaded chunk reads as; the client's hasChunkAt is always true.
+            BlockPos wall = new BlockPos(66, 128, 50);
+            try {
+                ctx.waitFor(mc -> mc.level != null && !mc.level.getBlockState(wall).is(Blocks.VOID_AIR), 400);
+                ctx.runOnClient(mc -> System.out.println("[logic] world open: player at " + mc.player.blockPosition()
+                        + ", i4 wall reads " + mc.level.getBlockState(wall)));
+            } catch (Throwable t) {
+                System.out.println("[logic] i4 wall chunk not loaded: " + t);
+            }
+            cases.run();
         }
     }
 }
