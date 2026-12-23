@@ -48,6 +48,7 @@ final class SwapAccountsCases {
         MenuSuite.test(s, "1854-menu-proxy-form", SwapAccountsCases::proxyForm);
         AcctSwap1117Cases.register(s);
         AcctBan1201Cases.register(s);
+        AcctFileCalls1223Cases.register(s);
     }
 
     static final String[] NAMES = {"HxSwapAlpha", "HxSwapBravo", "HxSwapActive", "HxSwapProxied", "HxSwapEcho",

@@ -563,6 +563,7 @@
 			"dev.testkit.gametest.perf.PerfHudTest",
 			"dev.testkit.gametest.perf.SimPerfTest",
 			"dev.testkit.gametest.perf.PerfLiveMapTest",
+			"dev.testkit.gametest.perf.FileCallsTest",
 			"dev.testkit.gametest.perf.PerfPredictTest",
 			"dev.testkit.gametest.perf.PerfLayoutGuessTest",
 			"dev.testkit.gametest.perf.PerfIdleTest",
