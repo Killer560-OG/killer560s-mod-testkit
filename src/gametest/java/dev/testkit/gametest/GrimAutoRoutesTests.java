@@ -517,9 +517,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1127-chainalways-nodes-same-swap", c -> caseChainAlways(c, false, 150,
                         dev.testkit.gametest.SameTick.Act.SWAP, null));
             }
-            // mod blink-charge-1025. Expecting flags since mod blink-keep-1027 (owner, 2026-10-27): the 12 ticks the chain
-            // does not spend stay banked through its 11 server teleports, and each kept teleport costs the GrimAC lines
-            // docs/LESSONS-AUTOMATION.md lists. The case still fails on any other check, and waits for the leak.
+            // mod blink-charge-1025: the 12 ticks the chain does not spend stay banked through its 11 server teleports, and
+            // GrimAC must say nothing, at the next teleport after them either.
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1025-chargechain", c -> caseChargedChain(c, false));
             // mod mapchain-1110 (killer560 2026-11-10: "it waits a really long time sometimes to release all of them"): the
             // Interactive Map's path with Blink charging - Charged Chain sends it in one tick from the bank, and with or
@@ -532,7 +531,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1111-archarge-route", c -> caseRouteChainNoHold(c, false));
             // mod mwtick-1111 (killer560 2026-11-11: nothing that flags ships): Multi Warp Mode Tick Split with Blink
             // charging - the route's and the map path's warps each in a banked tick of their own inside one real tick, never
-            // a tick past the bank; the route takes the Charged Chain's own flag rule (kept teleports), the map path none.
+            // a tick past the bank. No GrimAC line in either.
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1111-mwtick-route", c -> caseChargedChain(c, true));
             if (dev.testkit.gametest.mod.Mod.isCheat()) s.test("62-argrim-1111-mwtick-map", c -> caseMapChain(c, true, null, true));
             if (dev.testkit.gametest.mod.Mod.isCheat()) for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,

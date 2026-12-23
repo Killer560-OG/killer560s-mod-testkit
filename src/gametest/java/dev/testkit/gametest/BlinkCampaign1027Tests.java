@@ -2,6 +2,7 @@ package dev.testkit.gametest;
 
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.Latency;
+import dev.testkit.harness.WireCapture;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -44,9 +45,8 @@ import static dev.testkit.gametest.BlinkTests.tearDown;
  * that watches the ping-answer queue and memory. Latency from -PblinkCampaignLatency (ms, the whole case).
  *
  * <p>Every row first proves Blink acted (bank, ticks shot, the client's and the server's own position). A row is bad if it
- * did not act or GrimAC said anything, except rows marked expected: the shot after a kept teleport (killer560 2026-10-27,
- * accepted) and a shot fired within the same second as a hold while charging (both spend GrimAC's one lag allowance, see
- * {@link #interleaveNow}); those record what GrimAC said.
+ * did not act or GrimAC said anything, except rows marked expected: a shot fired within the same second as a hold while
+ * charging (both spend GrimAC's one lag allowance, see {@link #interleaveNow}); those record what GrimAC said.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class BlinkCampaign1027Tests implements FabricClientGameTest {
@@ -1424,7 +1424,9 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                 for (boolean walking : new boolean[]{true, false}) {
                     String lbl = walking ? "(g) click in a teleport hold, walking" : "(h) click in a teleport hold, standing";
                     tp(server, ctx, x - 20.5, SURFACE_Y, z + 15.5 + (walking ? 0 : 6), -90f);
-                    server.mark();
+                    if (walking) {
+                        server.mark(); // the control's; (h) judges the teleport after (g)'s kept one
+                    }
                     chargeOn(ctx);
                     long bankG = waitBank(ctx, 20, 50);
                     if (walking) {
@@ -1483,12 +1485,6 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
     // 4. The kept teleport, by delay
 
     /**
-     * 1027-blink-c-keep-delay (measurement; killer560 2026-10-27 keeps the bank through every teleport and accepts that
-     * GrimAC flags the next shot): bank 20, a server teleport of 4 blocks (and one in place), then a 20-tick shot D ticks
-     * later, D = 2..200. Records what GrimAC says at the teleport and at the shot, and whether the server followed the
-     * shot. Charge off (the control): the same teleport and a walk are clean.
-     */
-    /**
      * 1027-blink-c-tpsprint (isolating menus (g)): a server teleport (relative "~ ~ ~3" or absolute) that lands while he is
      * sprinting, with Charge off and on, then keys up 3 ticks later or sprinting on for 20, with and without a chest click
      * inside the second after it. Every row must be clean; the server must end where the client is.
@@ -1510,8 +1506,7 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                     for (String tpKind : new String[]{"relative", "absolute"}) {
                         for (String after : new String[]{"keys up", "sprint on", "keys up + click"}) {
                             double lz = z - 30.5 + 6 * (lane++ % 11);
-                            tp(server, ctx, x - 25.5, SURFACE_Y, lz, -90f);
-                            server.mark();
+                            tp(server, ctx, x - 25.5, SURFACE_Y, lz, -90f); // judged: the teleport after a kept one
                             long bank = 0;
                             if (charge) {
                                 chargeOn(ctx);
@@ -1574,11 +1569,17 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
         });
     }
 
+    /**
+     * 1027-blink-c-keep-delay: the bank is kept through every teleport and nothing flags for it (killer560 2026-10-27 and
+     * 2026-11-11). Bank 20, a server teleport of 4 blocks (and one in place), then a 20-tick shot D ticks later, D = 2..200:
+     * every shot runs whole on the wire and the server follows it. Another teleport after each, because GrimAC counts a kept
+     * one's late answer (BadPacketsN) at the next. Charge off (the control): the same teleport and a walk.
+     */
     private static void keepDelay(ClientGameTestContext ctx) {
         int x = -11700;
         int z = -6000;
         String name = "1027-blink-c-keep-delay";
-        Scenario.runExpectingFlags(ctx, name, (server, scenario) -> arena(server, x, z), (server, scenario) -> {
+        Scenario.run(ctx, name, (server, scenario) -> arena(server, x, z), (server, scenario) -> {
             installLatency(ctx, scenario);
             boolean gate = setUp(ctx, 20);
             Rows rows = new Rows();
@@ -1587,7 +1588,6 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                 int lane = 0;
                 // Control: Charge off, the same teleport, a sprint.
                 tp(server, ctx, x - 20.5, SURFACE_Y, z - 30.5, -90f);
-                server.mark();
                 server.command(String.format(Locale.ROOT, "tp %s %.2f %.2f %.2f", player, x - 16.5, (double) SURFACE_Y, z - 30.5));
                 ctx.waitTicks(20);
                 ctx.getInput().holdKey(o -> o.keyUp);
@@ -1601,7 +1601,6 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                 for (int d : new int[]{20, 100}) {
                     double lz = z - 30.5 + 6 * (lane++ % 11);
                     tp(server, ctx, x - 20.5, SURFACE_Y, lz, -90f);
-                    server.mark();
                     chargeOn(ctx);
                     long bank = waitBank(ctx, 20, 50);
                     long tps0 = cnum(ctx, "movingTeleports");
@@ -1610,8 +1609,7 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                         ctx.waitTicks(1);
                     }
                     ctx.waitTicks(d);
-                    List<String> atTp = new ArrayList<>(scenario.flags());
-                    server.mark();
+                    List<String> atTp = scenario.flags();
                     double[] srv0 = serverPos(server, ctx, player);
                     double[] c0 = here(ctx);
                     ctx.getInput().holdKey(o -> o.keyUp);
@@ -1627,10 +1625,7 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                             String.format(Locale.ROOT, "at the tp %s; client walked %.2f, server moved %.2f, gap %.2f",
                                     atTp.isEmpty() ? "clean" : atTp.size() + " flag(s): " + firstChecks(atTp), walked,
                                     flat(srv0, srv1), g));
-                    ctx.waitTicks(20);
-                    server.command("execute as " + player + " at @s run tp @s ~ ~ ~");
-                    ctx.waitTicks(30);
-                    server.mark();
+                    tpAfter(ctx, server, scenario, rows, player);
                 }
                 // A shot fired while he keeps walking after a teleport: the teleport's answers go back to back with its
                 // confirm, so GrimAC's floor stays on the oldest withheld ping and the kept bank is still covered - the shot
@@ -1639,7 +1634,6 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                 {
                     double lz = z - 30.5 + 6 * (lane++ % 11);
                     tp(server, ctx, x - 20.5, SURFACE_Y, lz, -90f);
-                    server.mark();
                     chargeOn(ctx);
                     long bank = waitBank(ctx, 20, 50);
                     server.command(String.format(Locale.ROOT, "tp %s %.2f %.2f %.2f", player, x - 16.5, (double) SURFACE_Y, lz));
@@ -1669,16 +1663,13 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                             String.format(Locale.ROOT, "shots while walking %d, still waiting after 11.5 s %s, bank kept %d; then "
                                     + "standing: shot %d tick(s) %.2f, gap %.2f", shotsWalking, stillWaiting, bankAfter, (long) s[2],
                                     s[0], g));
-                    ctx.waitTicks(20);
-                    server.command("execute as " + player + " at @s run tp @s ~ ~ ~");
-                    ctx.waitTicks(30);
-                    server.mark();
+                    tpAfter(ctx, server, scenario, rows, player);
                 }
                 for (boolean inPlace : new boolean[]{false, true}) {
                     for (int d : inPlace ? new int[]{2, 20, 60, 200} : new int[]{2, 10, 20, 30, 40, 60, 100, 200}) {
                         double lz = z - 30.5 + 6 * (lane++ % 11);
                         tp(server, ctx, x - 20.5, SURFACE_Y, lz, -90f);
-                        server.mark();
+                        WireCapture.start();
                         chargeOn(ctx);
                         long bank = waitBank(ctx, 20, 50);
                         // A teleport keeps what the oldest held answer covers (blinktp-1111): the bank reads 20 after
@@ -1696,8 +1687,7 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                         }
                         long bankAfterTp = cnum(ctx, "banked");
                         ctx.waitTicks(Math.max(0, d - 1));
-                        List<String> atTp = new ArrayList<>(scenario.flags());
-                        server.mark();
+                        List<String> atTp = scenario.flags();
                         double[] srv0 = serverPos(server, ctx, player);
                         long setBack0 = cnum(ctx, "shotsSetBack");
                         double[] s = shoot(ctx, true, false);
@@ -1708,17 +1698,15 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                         long setBack = cnum(ctx, "shotsSetBack") - setBack0;
                         double serverMoved = flat(srv0, srv1);
                         boolean landed = serverMoved > 4.5;
+                        List<BlinkTests.WireShot> wire = BlinkTests.wireShots(WireCapture.snapshot());
                         rows.add(server, scenario, (inPlace ? "in place" : "moving 4") + ", shot after " + d + " tick(s)",
-                                bank == 20 && bankAfterTp == 20 && s[2] == 20,
+                                bank == 20 && bankAfterTp == 20 && s[2] == 20 && landed && setBack == 0
+                                        && BlinkTests.fullShots(wire) == 1,
                                 String.format(Locale.ROOT, "bank %d, kept %d; at the tp %s; shot %d tick(s) %.2f, server moved %.2f "
-                                                + "(%s), %d SHOT SET BACK, gap %.2f", bank, bankAfterTp,
+                                                + "(%s), %d SHOT SET BACK, gap %.2f, wire %s", bank, bankAfterTp,
                                         atTp.isEmpty() ? "clean" : atTp.size() + " flag(s): " + firstChecks(atTp), (long) s[2], s[0],
-                                        serverMoved, landed ? "LANDED" : "set back", setBack, g));
-                        ctx.waitTicks(40);
-                        // A kept teleport's BadPacketsN lands on the next teleport: take it here (final-1027).
-                        server.command("execute as " + player + " at @s run tp @s ~ ~ ~");
-                        ctx.waitTicks(30);
-                        server.mark();
+                                        serverMoved, landed ? "LANDED" : "set back", setBack, g, wire));
+                        tpAfter(ctx, server, scenario, rows, player);
                     }
                 }
             } finally {
@@ -1729,6 +1717,14 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
             }
             rows.finish(scenario, name);
         });
+    }
+
+    /** An in-place teleport with Charge off: a row of its own for what GrimAC says at the next teleport after a kept one. */
+    private static void tpAfter(ClientGameTestContext ctx, TestServer server, Scenario scenario, Rows rows, String player) {
+        ctx.waitTicks(20);
+        server.command("execute as " + player + " at @s run tp @s ~ ~ ~");
+        ctx.waitTicks(30);
+        rows.add(server, scenario, "  the teleport after it", true, "");
     }
 
     // ---------------------------------------------------------------------------------------------------------------

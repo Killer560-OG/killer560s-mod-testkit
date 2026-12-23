@@ -2,6 +2,7 @@ package dev.testkit.gametest;
 
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
+import dev.testkit.harness.WireCapture;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 import java.util.ArrayList;
@@ -209,6 +210,7 @@ final class Ap3Blink1026Cases {
             c.check(s != null && s.banked() == 20, "the charge node never banked 20: " + (s == null ? "-" : s.banked()));
             double z2 = z + 12;
             long shots0 = s.shots();
+            WireCapture.start();
             c.server().command(String.format(Locale.ROOT, "tp @p %.2f %d %.2f -90 0", LANE_X0 + 0.5, Ap3RuntimeTests.FLOOR + 1, z2));
             for (int t = 0; t < 20; t++) {
                 ctx.waitTick();
@@ -277,6 +279,7 @@ final class Ap3Blink1026Cases {
             ctx.waitTicks(4);
             ctx.getInput().releaseKey(o -> o.keyUp);
             ctx.waitTicks(60);
+            shotOnWire(c, 20);
             int ticks = onClient(ctx, mc -> ((Number) Mod.staticCall(CHARGE, "lastReleaseTicks")).intValue());
             double[] client = onClient(ctx, mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
             double[] srv1 = BlinkTests.serverPos(c.server(), ctx, BlinkTests.playerName(ctx));
@@ -300,6 +303,14 @@ final class Ap3Blink1026Cases {
                 return null;
             });
         }
+    }
+
+    /** The leap's shot went out whole since {@code WireCapture.start()}: {@code ticks} or more tick ends at once. */
+    private static void shotOnWire(Session c, int ticks) {
+        WireCapture.stop();
+        List<BlinkTests.WireShot> shots = BlinkTests.wireShots(WireCapture.snapshot());
+        c.note("wire: " + shots);
+        c.check(shots.stream().anyMatch(w -> w.ticks() >= ticks), "no shot of " + ticks + " tick(s) on the wire: " + shots);
     }
 
     /** One tick's reading, taken between client ticks. */
@@ -558,11 +569,6 @@ final class Ap3Blink1026Cases {
     }
 
     /**
-     * 1026-ap3-blink-leap: Blink Charge 10 banks 10, then he leaps (a server teleport 12 blocks away and AP3 stopping
-     * "you leapt"). The charge survives with its bank (handed back to his key, cap 10); a later chain's Blink Release 10
-     * fires 10 after the leap and the server moves him. GrimAC's flags on that shot are recorded (his decision).
-     */
-    /**
      * 1201-ap3-blink-leap-end / -chain-end (blink-release-path-1201, his 26.3 2026-12-01 14:55): Blink Charge 10 banks, then
      * AP3 stops (a leap, or the chain ending) with NO later Blink Release in the chain. The charge must end and every held
      * answer go out: nothing held afterwards, not handed to his Toggle Charge key. Then a second chain's Run and Align
@@ -655,6 +661,11 @@ final class Ap3Blink1026Cases {
         }
     }
 
+    /**
+     * 1026-ap3-blink-leap: Blink Charge 10 banks 10, then he leaps (a server teleport 12 blocks away and AP3 stopping
+     * "you leapt"). The charge survives with its bank (handed back to his key, cap 10); a later chain's Blink Release 10
+     * fires 10 after the leap, whole on the wire, the server moves him and GrimAC says nothing.
+     */
     private static void chargeLeapRelease(Session c) {
         ClientGameTestContext ctx = c.ctx();
         double z = Ap3RuntimeTests.lane();
@@ -710,6 +721,7 @@ final class Ap3Blink1026Cases {
             c.check(!logSince(mark, "handed back to the Charge key by AP3").isEmpty(), "no hand-back line");
             // A later chain's Blink Release 10.
             long shots0 = after.shots();
+            WireCapture.start();
             Object run2 = Ap3RuntimeTests.runNode(z2);
             Object rel = node("BLINK_RELEASE", cx, z2, 0f, 0f, 2.0, 2.0);
             set(rel, "blinkTicks", 10);
@@ -726,6 +738,7 @@ final class Ap3Blink1026Cases {
                 }
             }
             ctx.waitTicks(20);
+            shotOnWire(c, 10);
             int ticks = onClient(ctx, mc -> ((Number) Mod.staticCall(CHARGE, "lastReleaseTicks")).intValue());
             double[] srv1 = BlinkTests.serverPos(c.server(), ctx, BlinkTests.playerName(ctx));
             double serverMoved = Math.hypot(srv1[0] - srv0[0], srv1[2] - srv0[2]);

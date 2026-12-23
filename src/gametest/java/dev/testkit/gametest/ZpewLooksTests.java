@@ -171,7 +171,22 @@ public class ZpewLooksTests implements FabricClientGameTest {
     /** Set for the mod's bursts: {@link #shot} waits for the burst to go before its fixed wait. */
     static boolean waitAimed;
 
-    record Result(int uses, int ticks, int warps, List<Vec3> tps, List<String> flags) {
+    /** {@code flags}: the checks GrimAC failed in the shot's window; {@code before}: since the window before it (the
+     *  teleports to the start, the bank's fill, the look). */
+    record Result(int uses, int ticks, int warps, List<Vec3> tps, List<String> flags, List<String> before) {
+        boolean clean() {
+            return flags.isEmpty() && before.isEmpty();
+        }
+    }
+
+    /** The checks GrimAC failed since the last mark, one entry a line ("*": an experimental check). */
+    static List<String> failed(Scenario scenario) {
+        List<String> out = new ArrayList<>();
+        for (String f : scenario.flags()) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("failed ([A-Za-z0-9]+\\*?)").matcher(f);
+            out.add(m.find() ? m.group(1) : f);
+        }
+        return out;
     }
 
     static Result shot(ClientGameTestContext ctx, TestServer server, Hx hx, Scenario scenario, String who, int lat, String label,
@@ -181,6 +196,7 @@ public class ZpewLooksTests implements FabricClientGameTest {
         float[] l1 = lookFor(1);
         ZpewCampaignTests.look(ctx, l1[0], l1[1]);
         ctx.waitTicks(3);
+        List<String> before = failed(scenario);
         server.mark();
         int w0 = ZpewCampaignTests.counters(ctx, hx).warps();
         ctx.runOnClient(mc -> ZpewMultiTickTests.USES.clear());
@@ -210,23 +226,20 @@ public class ZpewLooksTests implements FabricClientGameTest {
         synchronized (ZpewCampaignTests.TELEPORTS) {
             tps = new ArrayList<>(ZpewCampaignTests.TELEPORTS);
         }
-        List<String> flags = new ArrayList<>();
-        for (String f : scenario.flags()) {
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("failed ([A-Za-z0-9]+) \\(x").matcher(f);
-            flags.add(m.find() ? m.group(1) : f);
-        }
+        List<String> flags = failed(scenario);
+        server.mark();
         StringBuilder at = new StringBuilder();
         for (Vec3 t : tps) {
             at.append(String.format(Locale.ROOT, " (%+.1f,%+.1f)", t.x - X0, t.z - SQ_Z));
         }
-        scenario.log(String.format(Locale.ROOT, "%s: %d use(s) in client tick(s) %s, %d server warp(s), landings [%s ], flags %s",
-                label, uses.size(), ticks, warps, at, flags));
+        scenario.log(String.format(Locale.ROOT, "%s: %d use(s) in client tick(s) %s, %d server warp(s), landings [%s ], flags %s, "
+                + "before it %s", label, uses.size(), ticks, warps, at, flags, before));
         ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
         if (label.startsWith("aimed")) {
             lastTurns = useTurns(dev.testkit.harness.WireCapture.snapshot());
             wireLog(scenario, label);
         }
-        return new Result(uses.size(), ticks.size(), warps, tps, flags);
+        return new Result(uses.size(), ticks.size(), warps, tps, flags, before);
     }
 
     /** The serverbound packets as the encoder wrote them (the real wire order, after Blink's holds): move and use
@@ -368,7 +381,7 @@ public class ZpewLooksTests implements FabricClientGameTest {
     }
 
     static void looks(ClientGameTestContext ctx, int lat) {
-        Scenario.runExpectingFlags(ctx, "1027-zpewlk-" + lat, (server, scenario) -> ZpewMultiTickTests.build(server),
+        Scenario.runJudgingOwnFlags(ctx, "1027-zpewlk-" + lat, (server, scenario) -> ZpewMultiTickTests.build(server),
                 (server, scenario) -> {
             scenario.assertDetectorWorks();
             Hx hx = null;
@@ -423,10 +436,13 @@ public class ZpewLooksTests implements FabricClientGameTest {
                             long sent = ZpewCampaignTests.num(ctx, "aimedWarpsSent") - sent0;
                             scenario.log("  aimed n=" + n + " rep " + rep + ": spent ticks that reported their own look: "
                                     + (looks0 < 0 ? "n/a (jar without spentLooksReported)" : String.valueOf(lookReports(ctx) - looks0)));
-                            // the n uses leave inside ONE real tick; on the wire they are n ticks (n - 1 banked)
-                            if (sent != n || r.ticks() != 1 || !landedAll(r, n) || !r.flags().isEmpty()) {
+                            // the n uses leave inside ONE real tick; on the wire they are n ticks (n - 1 banked). The two
+                            // teleports before them, which Charge keeps its bank through, must be as clean as the burst.
+                            if (sent != n || r.ticks() != 1 || !landedAll(r, n) || !r.clean()) {
                                 problems.add("aimed n=" + n + " rep " + rep + ": sent " + sent + ", " + r);
                             }
+                            ZpewMultiTickTests.splitWire(dev.testkit.harness.WireCapture.snapshot(), n, n, problems,
+                                    "aimed n=" + n + " rep " + rep);
                         }
                     }
                 }
@@ -439,6 +455,10 @@ public class ZpewLooksTests implements FabricClientGameTest {
                 }
                 ctx.runOnClient(mc -> Mod.set(ZP_CFG, "setAimedWarps", false));
                 ZpewCampaignTests.tearDown(ctx, hx);
+            }
+            List<String> late = failed(scenario);
+            if (cheat(ctx) && !late.isEmpty()) {
+                problems.add("after the last aimed shot: " + late);
             }
             if (!problems.isEmpty()) {
                 throw new AssertionError("zpewlk " + lat + " ms: " + problems);
@@ -502,7 +522,7 @@ public class ZpewLooksTests implements FabricClientGameTest {
                             } : presses(ctx, 3), 3);
                     long sent = ZpewCampaignTests.num(ctx, "aimedWarpsSent") - sent0;
                     boolean landed = act == dev.testkit.gametest.SameTick.Act.SWAP && lat == 0 ? landedAll(r, 3) : r.warps() >= 3;
-                    if (sent != 3 || !landed || !r.flags().isEmpty()) {
+                    if (sent != 3 || !landed || !r.clean()) {
                         problems.add("rep " + rep + ": aimed sent " + sent + ", " + r);
                     }
                     // dupe-rot-warps-1205: the burst's turns are 90 and 90; the second must leave moved off the repeat.
@@ -717,14 +737,15 @@ public class ZpewLooksTests implements FabricClientGameTest {
      *       go as vanilla sends them (3 uses, one tick);</li>
      *   <li>K again: the hold is off; the same aimed n=3 sends 3 aimed warps landing on every corner.</li>
      * </ol>
-     * GrimAC must say nothing throughout (Scenario.run). Cheat jar only: a legit jar has neither part.
+     * GrimAC must say nothing throughout, the teleports Blink Charge keeps its bank through included (Scenario.run). Cheat jar
+     * only: a legit jar has neither part.
      */
     static void emergencyCancel(ClientGameTestContext ctx) {
         if (!cheat(ctx)) {
             Scenario.skipped("1102-zpew-ecancel", "Warps Per Tick and Aimed Warps are cheat-only");
             return;
         }
-        Scenario.runExpectingFlags(ctx, "1102-zpew-ecancel", (server, scenario) -> ZpewMultiTickTests.build(server),
+        Scenario.run(ctx, "1102-zpew-ecancel", (server, scenario) -> ZpewMultiTickTests.build(server),
                 (server, scenario) -> {
             scenario.assertDetectorWorks();
             Hx hx = null;
@@ -732,7 +753,6 @@ public class ZpewLooksTests implements FabricClientGameTest {
             boolean blink = false;
             int oldKey = ctx.computeOnClient(mc -> (Integer) Mod.call(Mod.cfg(MS_CFG), "getEmergencyCancelKeyCode"));
             List<String> problems = new ArrayList<>();
-            List<String> blinkFlags = new ArrayList<>();
             try {
                 hx = ZpewCampaignTests.setUp(ctx, 4);
                 ZpewMultiTickTests.hookTicks(ctx);
@@ -792,10 +812,8 @@ public class ZpewLooksTests implements FabricClientGameTest {
                 if (!early.isEmpty()) {
                     problems.add("GrimAC flagged before Blink was on: " + early);
                 }
-                // 3. Aimed Warps with a bank, hold on: refused, left to vanilla. From here Blink Charge is on, and Blink keeps
-                // its bank through a teleport (killer560 2026-10-27, the one accepted flag): with experimental checks on, the
-                // kept teleport's release draws BadPacketsV* (a still position packet inside 19 ticks), even with no ZPEW
-                // action at all (the tp below). Only that check is accepted from here; anything else fails.
+                // 3. Aimed Warps with a bank, hold on: refused, left to vanilla. From here Blink Charge is on and keeps its bank
+                // through every teleport of the case.
                 server.mark();
                 ZpewMultiTickTests.setWpt(ctx, 1);
                 gate = BlinkTests.setUp(ctx, 20);
@@ -807,8 +825,6 @@ public class ZpewLooksTests implements FabricClientGameTest {
                 long bank = BlinkTests.cnum(ctx, "banked");
                 long sent0 = ZpewCampaignTests.num(ctx, "aimedWarpsSent");
                 long ref1 = ZpewCampaignTests.num(ctx, "heldRefused");
-                blinkFlags.addAll(scenario.flags());
-                scenario.log("flags with Blink on, before any press: " + blinkFlags);
                 Result r = shot(ctx, server, hx, scenario, who, 0, "aimed n=3 hold on (bank " + bank + ")", presses(ctx, 3), 3);
                 long sentHeld = ZpewCampaignTests.num(ctx, "aimedWarpsSent") - sent0;
                 long refAimed = ZpewCampaignTests.num(ctx, "heldRefused") - ref1;
@@ -818,11 +834,10 @@ public class ZpewLooksTests implements FabricClientGameTest {
                 if (bank < 2) {
                     problems.add("no Blink bank to refuse (" + bank + "): the aimed half proved nothing");
                 }
-                if (sentHeld != 0 || refAimed < 1 || r.uses() != 3 || r.ticks() != 1 || !stillHeld) {
+                if (sentHeld != 0 || refAimed < 1 || r.uses() != 3 || r.ticks() != 1 || !stillHeld || !r.clean()) {
                     problems.add("aimed under the hold: sent " + sentHeld + ", refused " + refAimed + ", " + r + ", hold " + stillHeld);
                 }
                 // 4. K again: released; the same burst goes, aimed.
-                blinkFlags.addAll(scenario.flags()); // the hold-on shot's window and after
                 pressK(ctx);
                 boolean off = !held(ctx);
                 ZpewCampaignTests.tpTo(ctx, server, who, s.x, s.y, s.z, true);
@@ -831,13 +846,13 @@ public class ZpewLooksTests implements FabricClientGameTest {
                 long sent1 = ZpewCampaignTests.num(ctx, "aimedWarpsSent");
                 waitAimed = true;
                 Result r2 = shot(ctx, server, hx, scenario, who, 0, "aimed n=3 hold off (bank " + bank2 + ")", presses(ctx, 3), 3);
-                blinkFlags.addAll(scenario.flags());
                 waitAimed = false;
                 long sentFree = ZpewCampaignTests.num(ctx, "aimedWarpsSent") - sent1;
                 scenario.log("after K again: hold off " + off + ", aimed sent " + sentFree + ", landed every corner " + landedAll(r2, 3));
-                if (!off || sentFree != 3 || r2.ticks() != 1 || !landedAll(r2, 3)) {
+                if (!off || sentFree != 3 || r2.ticks() != 1 || !landedAll(r2, 3) || !r2.clean()) {
                     problems.add("aimed after release: hold off " + off + ", sent " + sentFree + ", " + r2);
                 }
+                ZpewMultiTickTests.splitWire(dev.testkit.harness.WireCapture.snapshot(), 3, 3, problems, "aimed after release");
             } finally {
                 waitAimed = false;
                 ZpewCampaignTests.atTickStart = null;
@@ -852,16 +867,6 @@ public class ZpewLooksTests implements FabricClientGameTest {
                     Mod.set(ZP_CFG, "setWarpsPerTick", 1);
                 });
                 ZpewCampaignTests.tearDown(ctx, hx);
-            }
-            List<String> other = new ArrayList<>();
-            for (String f : blinkFlags) {
-                if (!f.contains("BadPacketsV")) {
-                    other.add(f);
-                }
-            }
-            scenario.log("flags with Blink on: " + blinkFlags.size() + " line(s), other than BadPacketsV: " + other);
-            if (!other.isEmpty()) {
-                problems.add("GrimAC flagged with Blink on (not BadPacketsV): " + other);
             }
             if (!problems.isEmpty()) {
                 throw new AssertionError("zpew ecancel: " + problems);
