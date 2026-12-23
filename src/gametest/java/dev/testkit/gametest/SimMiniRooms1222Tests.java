@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -226,7 +227,7 @@ public class SimMiniRooms1222Tests implements FabricClientGameTest {
                 .getOrDefault(ROOM, List.of());
         out.put("box", boxes.size() == 1 ? boxes.get(0) : "boxes " + boxes);
         out.put("spots", spots);
-        out.put("inBox", boxes.size() == 1 && spots.size() == 1 && boxes.get(0).inflate(0, 1, 0).contains(spots.get(0).getCenter()));
+        out.put("inBox", boxes.size() == 1 && spots.size() == 1 && boxes.get(0).inflate(0, 1, 0).contains(Vec3.atCenterOf(spots.get(0))));
         return out;
     }
 
