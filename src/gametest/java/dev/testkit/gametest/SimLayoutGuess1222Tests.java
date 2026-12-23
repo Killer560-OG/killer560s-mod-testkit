@@ -46,17 +46,11 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
         if (Scenario.skip(CASE)) {
             return;
         }
-        ModUnderTest.require("killer560smod");
         LogTap.install();
-        ctx.waitTicks(40);
-        ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
-        if (SimMapTests.copyRoomsForOthers() < 20) {
+        if (!loadRooms(ctx)) {
             Scenario.skipped(CASE, "needs real room captures and room database");
             return;
         }
-        Scenario.ensureRoomDatabase(ctx);
-        ctx.runOnClient(mc -> Mod.staticCall("roomsim.RoomLibrary", "forceReload"));
-        ctx.waitFor(mc -> (Boolean) Mod.staticCall("roomsim.RoomLibrary", "isReady"), 2400);
         List<AutoCloseable> restore = new ArrayList<>();
         List<String> failures = new ArrayList<>();
         int[] window = ctx.computeOnClient(mc -> new int[]{mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight()});
@@ -107,20 +101,7 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
     }
 
     private static void body(ClientGameTestContext ctx, List<String> failures) {
-        Map<Integer, String> floor = ctx.computeOnClient(mc -> floor());
-        println("floor " + floor);
-        if (floor.size() != 11) {
-            failures.add("only " + floor.size() + " of the 11 rooms are captured: " + floor);
-            return;
-        }
-        SimMapItemTests.build(ctx, floor);
-        SimMapItemTests.giveMap(ctx, paint(LayoutGuess1222Cases.SHOT));
-        boolean read = false;
-        for (int i = 0; i < 60 && !read; i++) {
-            ctx.waitTicks(5);
-            read = Boolean.TRUE.equals(SimMapItemTests.hook(ctx, "livemap.MapPainter", "mapItemCalibrated"));
-        }
-        ctx.waitTicks(20);
+        boolean read = scene(ctx);
         println("map item read: " + read + ", floor " + ctx.computeOnClient(mc -> Mod.staticCall("secrets.DungeonState", "getFloor")));
         int outline = ctx.computeOnClient(mc -> (Integer) Mod.staticCall("gui.ThemeAccent", "accent", 0xFFCC6600)) & 0x00FFFFFF
                 | 0xC0000000;
@@ -215,7 +196,7 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
         }
 
         // ---- the map shows the corner ----
-        SimMapItemTests.giveMap(ctx, paint(LayoutGuess1222Cases.OPENED));
+        showMap(ctx, LayoutGuess1222Cases.OPENED);
         ctx.waitTicks(40);
         List<int[]> opened = fills(ctx);
         println("opened: the corner " + show(on(opened, corner)));
@@ -223,6 +204,50 @@ public class SimLayoutGuess1222Tests implements FabricClientGameTest {
             failures.add("the opened corner is not drawn as the real puzzle room without an outline: " + show(on(opened, corner)));
         }
         screenshot(ctx, "opened");
+    }
+
+    /** Loads the real room captures; false when this PC has none. */
+    public static boolean loadRooms(ClientGameTestContext ctx) {
+        ModUnderTest.require("killer560smod");
+        ctx.waitTicks(40);
+        ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
+        if (SimMapTests.copyRoomsForOthers() < 20) {
+            return false;
+        }
+        Scenario.ensureRoomDatabase(ctx);
+        ctx.runOnClient(mc -> Mod.staticCall("roomsim.RoomLibrary", "forceReload"));
+        ctx.waitFor(mc -> (Boolean) Mod.staticCall("roomsim.RoomLibrary", "isReady"), 2400);
+        return true;
+    }
+
+    /** Builds the floor of his picture and hands him the map item painted as it; whether the mod's map read it. */
+    public static boolean scene(ClientGameTestContext ctx) {
+        Map<Integer, String> floor = ctx.computeOnClient(mc -> floor());
+        println("floor " + floor);
+        if (floor.size() != 11) {
+            throw new AssertionError("only " + floor.size() + " of the 11 rooms are captured: " + floor);
+        }
+        SimMapItemTests.build(ctx, floor);
+        showMap(ctx, LayoutGuess1222Cases.SHOT);
+        boolean read = false;
+        for (int i = 0; i < 60 && !read; i++) {
+            ctx.waitTicks(5);
+            read = Boolean.TRUE.equals(SimMapItemTests.hook(ctx, "livemap.MapPainter", "mapItemCalibrated"));
+        }
+        ctx.waitTicks(20);
+        return read;
+    }
+
+    /** Hands him the map item of a floor written as text. */
+    public static void showMap(ClientGameTestContext ctx, String[] rows) {
+        SimMapItemTests.giveMap(ctx, paint(rows));
+    }
+
+    /** Repaints the map item in his hotbar, as a map packet does. Client thread. */
+    public static void repaint(net.minecraft.client.Minecraft mc, String[] rows) {
+        byte[] px = paint(rows);
+        System.arraycopy(px, 0, mc.level.getMapData(new net.minecraft.world.level.saveddata.maps.MapId(SimMapItemTests.MAP_ID)).colors,
+                0, px.length);
     }
 
     /** The rooms of his picture by size and kind, and one-tile rooms up to the top left so the map shows all 6x6 tiles. */

@@ -272,10 +272,11 @@ public class PerfLiveMapTest implements FabricClientGameTest {
         out.put("Text Shadow toggled", mc -> Mod.set("livemap.LiveMapConfig", "setTextShadow",
                 !(Boolean) Mod.get("livemap.LiveMapConfig", "isTextShadow")));
         out.put("Darken Unexplored 0.5", mc -> Mod.set("livemap.LiveMapConfig", "setDarkenUnopened", 0.5f));
-        out.put("Theme: Ocean", mc -> Mod.call(Mod.cfg("livemap.LiveMapConfig"), "setMapThemeName", "OCEAN"));
+        out.put("Theme: Odin", mc -> setTheme("ODIN"));
         out.put("Color By Type off", mc -> Mod.set("livemap.LiveMapConfig", "setColourByType", false));
-        out.put("sim room failed", mc -> Mod.staticCall("roomsim.SimRoomState", "markFailed", roomName(1)));
-        out.put("sim room back to normal", mc -> Mod.staticCall("roomsim.SimRoomState", "clearRoom", roomName(1)));
+        out.put("sim room failed", mc -> failRoom());
+        out.put("sim room back to normal", mc -> ((List<?>) Mod.staticCall("roomsim.SimRoomState", "failedRooms"))
+                .forEach(room -> Mod.staticCall("roomsim.SimRoomState", "clearRoom", room)));
         out.put("sim door made a wither door", mc -> Mod.staticCall("livemap.LiveMapFeature", "setSimDoorWither",
                 normalDoor()));
         out.put("Custom Checkmark Sprite toggled", mc -> Mod.set("livemap.LiveMapConfig", "setCustomCheckmarks",
@@ -315,18 +316,29 @@ public class PerfLiveMapTest implements FabricClientGameTest {
         });
     }
 
-    /** The name of the n-th room of the current layout that has one. */
-    private static String roomName(int n) {
+    /** An unknown name is Real Map to the mod, which is no change at all: a theme that was removed must say so. */
+    private static void setTheme(String name) {
+        Mod.call(Mod.cfg("livemap.LiveMapConfig"), "setMapThemeName", name);
+        String now = String.valueOf(Mod.get("livemap.LiveMapConfig", "getMapTheme"));
+        if (!now.equals(name)) {
+            throw new AssertionError("the mod has no map theme " + name + " any more: it is " + now);
+        }
+    }
+
+    /** Paints the first room of the current layout that can fail as failed (Ice Fill and Ice Path never do). */
+    private static void failRoom() {
         Object layout = Mod.staticCall("livemap.DungeonLayout", "current");
         int rooms = (Integer) Mod.call(layout, "roomCount");
-        int seen = 0;
         for (int r = 0; r < rooms; r++) {
             String name = (String) Mod.call(layout, "name", r);
-            if (name != null && !name.equals("Unknown") && !name.equalsIgnoreCase("Entrance") && seen++ == n) {
-                return name;
+            if (name != null && !name.equals("Unknown") && !name.equalsIgnoreCase("Entrance")) {
+                Mod.staticCall("roomsim.SimRoomState", "markFailed", name);
+                if ((Boolean) Mod.staticCall("roomsim.SimRoomState", "isFailed", name)) {
+                    return;
+                }
             }
         }
-        throw new AssertionError("the sim floor has fewer than " + (n + 1) + " named rooms");
+        throw new AssertionError("no room of the sim floor can fail");
     }
 
     /** A cell holding an ordinary door on the current layout. */
