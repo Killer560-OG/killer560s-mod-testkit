@@ -36,6 +36,9 @@ final class I4Stun1213Cases {
 
     private enum When { IN, SHOT, BACK }
 
+    /** Ticks' ends this run found the stun waiting to swap back. */
+    private static int backs;
+
     private I4Stun1213Cases() {
     }
 
@@ -52,14 +55,23 @@ final class I4Stun1213Cases {
         return (Long) Mod.staticCall(SENSORS, "stormDeathAtMs");
     }
 
+    private static int sinceStormDeath() {
+        return (Integer) Mod.staticCall(SENSORS, "ticksSinceStormDeath");
+    }
+
     private static int releaseAt() {
         return (Integer) Mod.staticField(STUN, "releaseAt");
     }
 
-    /** The one packet of the stun's that {@code when} names. */
+    private static int releasedAt() {
+        return (Integer) Mod.staticCall(STUN, "lastReleaseTick");
+    }
+
+    /** The one packet of the stun's that {@code when} names (Auto i4's own shots end in releases too). */
     private static boolean feature(When when, Packet<?> p) {
         return when == When.SHOT
                 ? p instanceof ServerboundPlayerActionPacket a && a.getAction() == ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM
+                        && releasedAt() == sinceStormDeath()
                 : p instanceof ServerboundSetCarriedItemPacket h && h.getSlot() == (when == When.IN ? LAST_BREATH : BOW);
     }
 
@@ -71,10 +83,10 @@ final class I4Stun1213Cases {
             return step.equals("SWAP") && mc.player.getInventory().getSelectedSlot() != LAST_BREATH;
         }
         if (when == When.BACK) {
-            return step.equals("BACK");
+            return step.equals("BACK") && ++backs == 2; // ActionGate gives away the tick after the stun's own release
         }
         // How late the stun is at the next tick's START, which reads this same count.
-        int late = step.equals("DRAW") ? (Integer) Mod.staticCall(SENSORS, "ticksSinceStormDeath") - releaseAt() : -1;
+        int late = step.equals("DRAW") ? sinceStormDeath() - releaseAt() : -1;
         if (act != SameTick.Act.HOTBAR_USE) {
             return late >= 0 || step.equals("BACK");
         }
@@ -104,6 +116,7 @@ final class I4Stun1213Cases {
             // The slot his packets go out from, so none of the stun's own count as his (its draw is a use of the Last Breath's).
             int his = act == SameTick.Act.USE_KEY ? when == When.IN ? LAST_BREATH : BOW : STICK;
             st = c.onClient(mc -> {
+                backs = 0;
                 long before = stormDeath(); // the last case's death still counts: only a new one starts his action
                 SameTick s = SameTick.start(act, Integer.MAX_VALUE, p -> feature(when, p), his, his)
                         .armedBy(() -> stormDeath() != before).digAnywhereWhen(() -> true).forceWhen(() -> now(act, when));
@@ -115,7 +128,7 @@ final class I4Stun1213Cases {
             c.hx().chat("[BOSS] Storm: I should have known that I stood no chance.");
             c.ctx().waitTicks(80);
             int shots = c.onClient(mc -> (Integer) Mod.staticCall(STUN, "shots")) - shots0;
-            int released = (Integer) Mod.staticCall(STUN, "lastReleaseTick");
+            int released = releasedAt();
             c.note("releases " + shots + " at Storm death + " + released + ", planned + " + releaseAt());
             c.check(shots == 1, "Auto Stun Goldor released " + shots + " times, want 1");
             int late = when == When.SHOT ? LATE : 0;
@@ -124,6 +137,8 @@ final class I4Stun1213Cases {
             st = null;
             boolean dropped = when == When.SHOT && act != SameTick.Act.HOTBAR_USE;
             SameTick.judge(c, s2, "auto stun goldor " + act + " " + when, dropped ? SameTick.Expect.INPUT : SameTick.Expect.SHARE);
+            // Auto i4's own right clicks look like his on the wire: the tick he pressed for must be the stun's.
+            c.check(s2.inputMet() > 0, "his " + act + " was not pressed for the stun's own tick (" + s2.report() + ")");
             c.check(!dropped || s2.playerRightAfterFeature() > 0, "his click after the shot's tick did not go out in the next one (" + s2.report() + ")");
             List<String> flags = c.scenario().flags();
             List<String> mine = List.copyOf(flags.subList(flags0, flags.size()));
