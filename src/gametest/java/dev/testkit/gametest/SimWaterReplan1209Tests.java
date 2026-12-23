@@ -633,7 +633,8 @@ public final class SimWaterReplan1209Tests {
             if (resets != 0 || resetLines != 0) return "the board was reset (" + resets + ", " + resetLines + " log lines)";
             if (solvedAt < 0) return "the board did not solve by its real water";
             if (!doors.equals("0,0,0,0,0")) return "a door is shut 10 s after the board was solved: " + doors;
-            if (model == null || model[0] < 5) return "the water model was checked " + (model == null ? 0 : model[0]) + " times (want 5+)";
+            int checked = precision >= 0 ? 3 : 5; // a check needs 20 ticks with no click and no gate moving: the clicks of a fast set leave few
+            if (model == null || model[0] < checked) return "the water model was checked " + (model == null ? 0 : model[0]) + " times (want " + checked + "+)";
             if (model[1] * 5 > model[0] || mistake == Mistake.NONE && model[2] > 3) return "the water model did not match the real water: " + checks;
             boolean needsPlan = mistake != Mistake.NONE && mistake != Mistake.PREWATER && mistake != Mistake.LAG
                     && (mistake != Mistake.LATEALL || precision >= 0 && plans > 0);
