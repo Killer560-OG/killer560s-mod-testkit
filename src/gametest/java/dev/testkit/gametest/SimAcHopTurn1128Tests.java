@@ -357,6 +357,27 @@ public class SimAcHopTurn1128Tests implements FabricClientGameTest {
         });
     }
 
+    /**
+     * Nothing but its mobs ends a clear of {@code room}: call it before the clear and after each of its ticks. A known spawn
+     * spot holds the end until it has been empty 8 ticks, a tile out of sight until the map says cleared, and the sim says
+     * that up to 10 ticks after the last death without the round trip (Hypixel's map takes about a second).
+     */
+    @SuppressWarnings("unchecked")
+    static void onlyMobsEndIt(ClientGameTestContext ctx, String room) {
+        String auto = "autoclear.AutoClearFeature";
+        ctx.runOnClient(mc -> {
+            ((Map<String, Integer>) dev.testkit.gametest.mod.Mod.field("roomsim.SimRoomState", "STATES")).put(room, -1);
+            ((java.util.Set<Object>) dev.testkit.gametest.mod.Mod.field(auto, "spotsSeen")).addAll(
+                    (List<Object>) dev.testkit.gametest.mod.Mod.field(auto, "roomSpots"));
+            try {
+                ((Map<?, ?>) dev.testkit.gametest.mod.Mod.field(auto, "spotEmptySince")).clear();
+            } catch (AssertionError e) {
+                // a jar that counts them anew every tick has no such clock
+            }
+            dev.testkit.gametest.mod.Mod.setField(auto, "roomSightMask", -1);
+        });
+    }
+
     /** {x, y, z} of the first tile center of {@code roomName}. */
     private static double[] center(String roomName) {
         Object layout = ModUnderTest.staticCall(LAYOUT, "capture");

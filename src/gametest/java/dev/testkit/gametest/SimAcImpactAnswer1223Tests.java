@@ -94,8 +94,7 @@ public class SimAcImpactAnswer1223Tests implements FabricClientGameTest {
                                String named, List<String> failures) {
         Round out = new Round();
         out.name = label;
-        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRoomState", "clearRoom",
-                new Class<?>[]{String.class}, new Object[]{room}));
+        SimAcHopTurn1128Tests.onlyMobsEndIt(ctx, room);
         List<SimAutoClearTests.Placed> mobs = SimAutoClear1020Tests.spawnAt(ctx, room, spots);
         if (mobs.size() != spots.size()) {
             failures.add("setup: spawned " + mobs.size() + " of " + spots.size() + " zombies for round " + label);
@@ -118,6 +117,7 @@ public class SimAcImpactAnswer1223Tests implements FabricClientGameTest {
         SimAutoClearTests.Result r = SimAutoClear1020Tests.runCaseWith(ctx, NAME + " " + label, () -> ModUnderTest.staticCall(
                 AUTO, "clearRoom", new Class<?>[]{String.class, Runnable.class, Consumer.class},
                 new Object[]{room, (Runnable) () -> done.set("done"), (Consumer<String>) gaveUp::set}), t -> {
+            SimAcHopTurn1128Tests.onlyMobsEndIt(ctx, room);
             while (out.uses.size() < PacketWatch.itemUses()) {
                 out.uses.add(t);
             }
