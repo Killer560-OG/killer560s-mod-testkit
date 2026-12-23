@@ -71,7 +71,7 @@ final class ShareExtraUi1211Cases {
             List<ShareExtra1211Cases.Call> del = stub.to("/share/delete");
             c.check(del.size() == 1 && "POST".equals(del.get(0).method()), "the button sent no POST /share/delete: " + stub.calls);
             String id = (String) Mod.staticCall(ShareExtra1211Cases.FEATURE_NAME, "installIdForTest");
-            c.check(!del.isEmpty() && id.equals(del.get(0).header("X-Install")), "the delete did not carry the install id");
+            c.check(!del.isEmpty() && id.equals(del.get(0).header("X-Install-Token")), "the delete did not carry the install id");
         }
     }
 
