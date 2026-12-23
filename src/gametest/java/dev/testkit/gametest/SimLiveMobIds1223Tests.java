@@ -47,6 +47,7 @@ public class SimLiveMobIds1223Tests implements FabricClientGameTest {
     private static final String SIM_MOBS = "com.killer560.hub.roomsim.SimMobs";
     private static final String SIM_WORLD = "com.killer560.hub.roomsim.SimWorld";
     private static final String BUILDER = "com.killer560.hub.roomsim.SimBuilder";
+    private static final String BLOOD_CAMP = "com.killer560.hub.roomsim.SimBloodCamp";
     private static final String ROOM_LIBRARY = "com.killer560.hub.roomsim.RoomLibrary";
     private static final String MOB_ESP = "com.killer560.hub.mobesp.MobEspFeature";
     /** Live mobs the floor must have (it gets 84 at three a tile), or the case tested nothing. */
@@ -121,7 +122,12 @@ public class SimLiveMobIds1223Tests implements FabricClientGameTest {
         ctx.waitTicks(100);
         SimAutoClearTests.awaitFloorChunks(ctx);
         check(ctx, "once the floor was on the client", all, placed, problems, said);
-        said.add(onServer(ctx, level -> level.getForceLoadedChunks().size()) + " chunk(s) kept loaded");
+        int held = onServer(ctx, level -> level.getForceLoadedChunks().size());
+        int left = onServer(ctx, SimLiveMobIds1223Tests::bloodCampHeldAndLetGo);
+        said.add(held + " chunk(s) kept loaded, " + left + " after a Blood Camp there let its nine go");
+        if (left < held) {
+            problems.add("the end of a Blood Camp let go of " + (held - left) + " chunk(s) the floor keeps loaded");
+        }
 
         ctx.runOnClient(mc -> ModUnderTest.staticCall(BUILDER, "holdPlayer", new Class<?>[]{Minecraft.class, ServerLevel.class},
                 new Object[]{mc, mc.getSingleplayerServer().overworld()}));
@@ -152,6 +158,15 @@ public class SimLiveMobIds1223Tests implements FabricClientGameTest {
         if (all < MIN_MOBS) {
             problems.add("setup: " + all + " live mobs, want at least " + MIN_MOBS);
         }
+    }
+
+    /** A Blood Camp's own hold on the chunks round him, taken and given back. */
+    private static int bloodCampHeldAndLetGo(ServerLevel level) {
+        var at = level.players().getFirst().blockPosition();
+        Class<?>[] types = {ServerLevel.class, int.class, int.class, boolean.class};
+        ModUnderTest.staticCall(BLOOD_CAMP, "forceChunks", types, new Object[]{level, at.getX() >> 4, at.getZ() >> 4, true});
+        ModUnderTest.staticCall(BLOOD_CAMP, "forceChunks", types, new Object[]{level, 0, 0, false});
+        return level.getForceLoadedChunks().size();
     }
 
     /** Every mob placed is there, one id under its tag, with the id it was placed with. */
