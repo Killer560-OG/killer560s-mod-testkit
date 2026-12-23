@@ -339,6 +339,7 @@
 			"dev.testkit.gametest.SimThreadTests",
 			"dev.testkit.gametest.SimLightStepTests",
 			"dev.testkit.gametest.SimHeapHopTests",
+			"dev.testkit.gametest.SimClockTrust1223Tests",
 			"dev.testkit.gametest.SimEssenceAuraTests",
 			"dev.testkit.gametest.SimAuraRebuildTests",
 			"dev.testkit.gametest.SimSealTests",
