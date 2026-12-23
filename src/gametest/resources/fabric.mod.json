@@ -351,7 +351,7 @@
 			"dev.testkit.gametest.SimFailStays1216Tests",
 			"dev.testkit.gametest.SimChunkLoadedTests",
 			"dev.testkit.gametest.SimPartyChatTests",
-			"dev.testkit.gametest.AuraQuoiTests",
+			"dev.testkit.gametest.SecretAuraRulesTests",
 			"dev.testkit.gametest.LeverReachAuraTests",
 			"dev.testkit.gametest.SkullEdgeLogicTests",
 			"dev.testkit.gametest.TpMazeYaw1216LogicTests",

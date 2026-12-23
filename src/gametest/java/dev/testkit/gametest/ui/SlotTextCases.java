@@ -24,7 +24,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 960-967: killer560's 2026-10-15 to-do items "Slot Text" (Skyblocker's small text on item slots) and the Personal
+ * 960-967: killer560's 2026-10-15 to-do items "Slot Text" (small text on item slots) and the Personal
  * Compactor / Deletor contents overlay (mod branch slottext-compactor-1015).
  * <ul>
  *   <li>960 Slot Text: sample items per type give the right text, corner and color; every type's switch removes it;

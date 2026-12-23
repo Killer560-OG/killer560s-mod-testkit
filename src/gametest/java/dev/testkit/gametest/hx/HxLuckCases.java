@@ -180,7 +180,7 @@ final class HxLuckCases {
             c.check(Math.abs(base - 0.0002) < 1e-9 && Math.abs(exp - 2 * 0.0002) < 1e-9,
                     "one kill added expected " + exp + " / base " + base + ", want 2x and 1x the 0.02% chance");
 
-            // The drop lines, as SkyHanni's regex tests show Hypixel's slayer drops.
+            // Hypixel's slayer drop lines.
             c.hx().chat("§5§lPRAY TO RNGESUS DROP!  §r§7(§r§f§r§6Warden Heart§r§7) §r§b(+250% §r§b✯ Magic Find§r§b)");
             c.hx().chat("§b§lRARE DROP! §r§7(§r§f§r§72x §r§f§r§9Foul Flesh§r§7) §r§b(+250% ✯ Magic Find)");
             c.waitUntil("Warden Heart and Foul Flesh counted",

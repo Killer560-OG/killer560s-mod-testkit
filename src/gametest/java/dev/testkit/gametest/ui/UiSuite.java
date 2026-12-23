@@ -27,7 +27,7 @@ import java.util.List;
  *                389 Custom Crosshair replaces vanilla's and draws exactly the pixels it is set to, editor preview,
  *                390 Wither Doors Style / Fill Opacity / Fill Color draw (screenshot pixels, alpha, through walls, reload),
  *                391 Auto Close Chest / Auto Blood Camp cheat-only tabs, rows, tooltips, legit jar without the code,
- *                392 Blood Camp look against NoammAddons, line start, predicted spot, countdown sounds,
+ *                392 Blood Camp look, line start, predicted spot, countdown sounds,
  *                393 Health and Mana Bars tab: no scale control, every row reachable behind its parent, wired,
  *                tooltipped; an old jar's save draws the bar at the same pixel size (TESTKIT_BARS_EXPORT / seedConfig),
  *                394 every HUD element's editor box against the bounds of what it draws (slack 3 units a side),

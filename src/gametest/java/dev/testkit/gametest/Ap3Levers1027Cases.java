@@ -16,7 +16,7 @@ import static dev.testkit.gametest.Ap3RuntimeTests.onClient;
 
 /**
  * mod ap3-levers-1027, option (a) measured: a lever clicked with NO turn at all (killer560, 2026-10-27: "is there a way
- * to make it get levers without actually looking at them?"). RSA's Secret Aura does exactly this (it sends the block
+ * to make it get levers without actually looking at them?"). A no-turn aura does exactly this (it sends the block
  * click with a hit on the box and never rotates). Each case stands him 2 blocks from a lever at eye height, turns him
  * (server tp) so his look is {@code off} degrees of yaw away from the lever, and sends one block click on the lever's
  * face nearest the eye - the packet a no-turn aura sends - through the game mode, so the lever really toggles. Judged (1201 tkfix): a lever that toggled
