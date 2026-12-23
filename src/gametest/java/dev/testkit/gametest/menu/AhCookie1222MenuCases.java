@@ -35,7 +35,8 @@ import java.util.regex.Pattern;
  *   <li>1222-menu-ahrelist-world-wait: Relist Now right after a real world change sends no /ah in the first 4 s, where
  *       Hypixel answers "You may only use this command after 4s on the server!", then exactly one.</li>
  *   <li>1222-menu-bzflip-cookie-refused: the Bazaar Flipper's /bz is answered by the refusal. It stops and says why
- *       (it sent /bz once more, then stopped on "the Bazaar menu never opened").</li>
+ *       (it sent /bz once more, then stopped on "the Bazaar menu never opened"). The next session, with the buff,
+ *       still sends an unanswered /bz a second time.</li>
  * </ul>
  */
 final class AhCookie1222MenuCases {
@@ -379,7 +380,17 @@ final class AhCookie1222MenuCases {
             String why = BazaarFlipCustomCases.stopReason(c);
             c.check(FlipMarket.sent(c, "bz") == 1, "after Hypixel's refusal /bz went out again: " + c.commands());
             c.check(!BazaarFlipCustomCases.running(c) && why.contains("Cookie Buff ran out"), "still running or stopped with: " + why);
-            c.note("/bz refused: sent once, stopped with \"" + why + "\"");
+            // It stopped where the second /bz was due: the next session has a second one of its own.
+            c.ctx().runOnClient(AhCookie1222MenuCases::forget);
+            refusal = FlipCroesusCases.start(c);
+            c.check(refusal == null, "second start refused: " + refusal);
+            for (int i = 0; i < 200 && FlipMarket.sent(c, "bz") < 3; i++) {
+                c.ctx().waitTicks(1);
+            }
+            c.check(FlipMarket.sent(c, "bz") == 3, "the next session sent its unanswered /bz only once: " + c.commands()
+                    + ", stopped with " + BazaarFlipCustomCases.stopReason(c));
+            FlipCroesusCases.requestStop(c);
+            c.note("/bz refused: sent once, stopped with \"" + why + "\"; the next session sent its own twice");
         } finally {
             c.ctx().runOnClient(AhCookie1222MenuCases::forget);
         }
