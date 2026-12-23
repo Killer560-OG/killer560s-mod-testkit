@@ -1572,7 +1572,8 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
     /**
      * 1027-blink-c-keep-delay: the bank is kept through every teleport and nothing flags for it (killer560 2026-10-27 and
      * 2026-11-11). Bank 20, a server teleport of 4 blocks (and one in place), then a 20-tick shot D ticks later, D = 2..200:
-     * every shot runs whole on the wire and the server follows it. Another teleport after each, because GrimAC counts a kept
+     * the teleport's confirm goes out behind the held ping answers, every shot runs whole on the wire and the server follows
+     * it. Another teleport after each, because GrimAC counts a kept
      * one's late answer (BadPacketsN) at the next. Charge off (the control): the same teleport and a walk.
      */
     private static void keepDelay(ClientGameTestContext ctx) {
@@ -1601,8 +1602,10 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                 for (int d : new int[]{20, 100}) {
                     double lz = z - 30.5 + 6 * (lane++ % 11);
                     tp(server, ctx, x - 20.5, SURFACE_Y, lz, -90f);
+                    WireCapture.start();
                     chargeOn(ctx);
                     long bank = waitBank(ctx, 20, 50);
+                    BlinkTests.waitHeld(ctx);
                     long tps0 = cnum(ctx, "movingTeleports");
                     server.command(String.format(Locale.ROOT, "tp %s %.2f %.2f %.2f", player, x - 16.5, (double) SURFACE_Y, lz));
                     for (int i = 0; i < 40 && cnum(ctx, "movingTeleports") == tps0; i++) {
@@ -1621,10 +1624,12 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                     double walked = flat(c0, here(ctx));
                     chargeOff(ctx);
                     g = gap(server, ctx);
-                    rows.add(server, scenario, "moving 4, walk after " + d + " tick(s)", bank == 20 && walked > 2,
-                            String.format(Locale.ROOT, "at the tp %s; client walked %.2f, server moved %.2f, gap %.2f",
+                    rows.add(server, scenario, "moving 4, walk after " + d + " tick(s)", bank == 20 && walked > 2
+                                    && BlinkTests.keptTeleports(WireCapture.snapshot(), 6) == 1,
+                            String.format(Locale.ROOT, "at the tp %s; client walked %.2f, server moved %.2f, gap %.2f, answers "
+                                            + "behind each confirm %s",
                                     atTp.isEmpty() ? "clean" : atTp.size() + " flag(s): " + firstChecks(atTp), walked,
-                                    flat(srv0, srv1), g));
+                                    flat(srv0, srv1), g, BlinkTests.heldAtTeleports(WireCapture.snapshot())));
                     tpAfter(ctx, server, scenario, rows, player);
                 }
                 // A shot fired while he keeps walking after a teleport: the teleport's answers go back to back with its
@@ -1634,8 +1639,10 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                 {
                     double lz = z - 30.5 + 6 * (lane++ % 11);
                     tp(server, ctx, x - 20.5, SURFACE_Y, lz, -90f);
+                    WireCapture.start();
                     chargeOn(ctx);
                     long bank = waitBank(ctx, 20, 50);
+                    BlinkTests.waitHeld(ctx);
                     server.command(String.format(Locale.ROOT, "tp %s %.2f %.2f %.2f", player, x - 16.5, (double) SURFACE_Y, lz));
                     ctx.waitTicks(4);
                     long shots0 = cnum(ctx, "shots");
@@ -1659,10 +1666,11 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                     chargeOff(ctx);
                     g = gap(server, ctx);
                     rows.add(server, scenario, "walking after the tp, shot pressed", bank == 20 && shotsWalking == 1 && !stillWaiting
-                                    && bankAfter == 0 && g < 0.5,
+                                    && bankAfter == 0 && g < 0.5 && BlinkTests.keptTeleports(WireCapture.snapshot(), 6) == 1,
                             String.format(Locale.ROOT, "shots while walking %d, still waiting after 11.5 s %s, bank kept %d; then "
-                                    + "standing: shot %d tick(s) %.2f, gap %.2f", shotsWalking, stillWaiting, bankAfter, (long) s[2],
-                                    s[0], g));
+                                    + "standing: shot %d tick(s) %.2f, gap %.2f, answers behind each confirm %s", shotsWalking,
+                                    stillWaiting, bankAfter, (long) s[2], s[0], g,
+                                    BlinkTests.heldAtTeleports(WireCapture.snapshot())));
                     tpAfter(ctx, server, scenario, rows, player);
                 }
                 for (boolean inPlace : new boolean[]{false, true}) {
@@ -1676,9 +1684,7 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                         // 20 ticks, but the first answer is made at the first ping after the charge starts, so it is
                         // only 895-950 ms old then and the confirm keeps 19 (exp Grim, tf1116). Cover 20 needs the oldest
                         // answer at 930 ms or more (BlinkCharge.coverFor); a fixed 4 ticks still kept 19 once under load.
-                        for (int i = 0; i < 40 && cnum(ctx, "oldestAnswerAgeMs") < 960; i++) {
-                            ctx.waitTicks(1);
-                        }
+                        BlinkTests.waitHeld(ctx);
                         double tx = inPlace ? x - 20.5 : x - 16.5;
                         long tps0 = cnum(ctx, inPlace ? "inPlaceTeleports" : "movingTeleports");
                         server.command(String.format(Locale.ROOT, "tp %s %.2f %.2f %.2f", player, tx, (double) SURFACE_Y, lz));
@@ -1698,14 +1704,17 @@ public class BlinkCampaign1027Tests implements FabricClientGameTest {
                         long setBack = cnum(ctx, "shotsSetBack") - setBack0;
                         double serverMoved = flat(srv0, srv1);
                         boolean landed = serverMoved > 4.5;
-                        List<BlinkTests.WireShot> wire = BlinkTests.wireShots(WireCapture.snapshot());
+                        List<WireCapture.Sent> sent = WireCapture.snapshot();
+                        List<BlinkTests.WireShot> wire = BlinkTests.wireShots(sent);
                         rows.add(server, scenario, (inPlace ? "in place" : "moving 4") + ", shot after " + d + " tick(s)",
                                 bank == 20 && bankAfterTp == 20 && s[2] == 20 && landed && setBack == 0
-                                        && BlinkTests.fullShots(wire) == 1,
+                                        && BlinkTests.fullShots(wire) == 1 && BlinkTests.keptTeleports(sent, 6) == 1,
                                 String.format(Locale.ROOT, "bank %d, kept %d; at the tp %s; shot %d tick(s) %.2f, server moved %.2f "
-                                                + "(%s), %d SHOT SET BACK, gap %.2f, wire %s", bank, bankAfterTp,
+                                                + "(%s), %d SHOT SET BACK, gap %.2f, wire %s, answers behind each confirm %s",
+                                        bank, bankAfterTp,
                                         atTp.isEmpty() ? "clean" : atTp.size() + " flag(s): " + firstChecks(atTp), (long) s[2], s[0],
-                                        serverMoved, landed ? "LANDED" : "set back", setBack, g, wire));
+                                        serverMoved, landed ? "LANDED" : "set back", setBack, g, wire,
+                                        BlinkTests.heldAtTeleports(sent)));
                         tpAfter(ctx, server, scenario, rows, player);
                     }
                 }

@@ -143,7 +143,41 @@ public class BlinkTests implements FabricClientGameTest {
         releaseKeys(ctx);
         ctx.waitTicks(5);
         dev.testkit.harness.WireCapture.stop();
-        System.out.println("[blink-wire] " + wireShots(dev.testkit.harness.WireCapture.snapshot()));
+        List<dev.testkit.harness.WireCapture.Sent> wire = dev.testkit.harness.WireCapture.snapshot();
+        System.out.println("[blink-wire] " + wireShots(wire) + ", ping answers right before each teleport confirm "
+                + heldAtTeleports(wire));
+    }
+
+    /**
+     * The ping answers that went out back to back right before each teleport confirm in {@code wire}. A Charge that kept a full
+     * bank held a second of them (10 to 12: GrimAC pings about every other tick), without a charge there are 0 to 2.
+     */
+    static List<Integer> heldAtTeleports(List<dev.testkit.harness.WireCapture.Sent> wire) {
+        List<Integer> out = new ArrayList<>();
+        int pongs = 0;
+        long last = 0;
+        for (dev.testkit.harness.WireCapture.Sent w : wire) {
+            if (w.type().equals("minecraft:pong")) {
+                pongs = w.nanos() - last < 10_000_000L ? pongs + 1 : 1;
+                last = w.nanos();
+            } else if (w.type().equals("minecraft:accept_teleportation")) {
+                out.add(w.nanos() - last < 10_000_000L ? pongs : 0);
+                pongs = 0;
+            }
+        }
+        return out;
+    }
+
+    /** The teleports in {@code wire} whose confirm went out behind {@code answers} or more held ping answers. */
+    static long keptTeleports(List<dev.testkit.harness.WireCapture.Sent> wire, int answers) {
+        return heldAtTeleports(wire).stream().filter(n -> n >= answers).count();
+    }
+
+    /** Until Charge holds a second of ping answers (3 s at most), so the next teleport is one it keeps a full bank through. */
+    static void waitHeld(ClientGameTestContext ctx) {
+        for (int i = 0; i < 60 && cnum(ctx, "oldestAnswerAgeMs") < 960; i++) {
+            ctx.waitTicks(1);
+        }
     }
 
     /**
@@ -2731,6 +2765,7 @@ public class BlinkTests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> PacketTrace.start());
                 chargeOn(ctx);
                 ctx.waitTicks(35);
+                waitHeld(ctx);
                 long bank0 = cnum(ctx, "banked");
                 long in0 = cnum(ctx, "inPlaceTeleports");
                 long mv0 = cnum(ctx, "movingTeleports");
@@ -2742,6 +2777,7 @@ public class BlinkTests implements FabricClientGameTest {
                 // Absolute, to where the server has him.
                 ctx.waitTicks(20);
                 double[] sp = serverPos(server, ctx, name);
+                waitHeld(ctx);
                 server.command(String.format(Locale.ROOT, "tp %s %s %s %s", name, Double.toString(sp[0]), Double.toString(sp[1]),
                         Double.toString(sp[2])));
                 ctx.waitTicks(5);
@@ -2756,6 +2792,7 @@ public class BlinkTests implements FabricClientGameTest {
                 // A teleport that moves him.
                 ctx.runOnClient(mc -> mc.player.setYRot(mc.player.getYRot() + 180f));
                 ctx.waitTicks(35);
+                waitHeld(ctx);
                 long bankBeforeMove = cnum(ctx, "banked");
                 server.command("execute as " + name + " at @s run tp @s ~ ~ ~3");
                 ctx.waitTicks(3);
@@ -2772,14 +2809,16 @@ public class BlinkTests implements FabricClientGameTest {
                 double[] c2 = scenario.playerPosition();
                 double[] s2 = serverPos(server, ctx, name);
                 int positions = PacketTrace.received("player_position");
-                List<WireShot> wire = wireShots(dev.testkit.harness.WireCapture.snapshot());
+                List<dev.testkit.harness.WireCapture.Sent> sent = dev.testkit.harness.WireCapture.snapshot();
+                List<WireShot> wire = wireShots(sent);
+                List<Integer> held = heldAtTeleports(sent);
                 scenario.log(String.format(Locale.ROOT, "charge-inplace: bank %d; relative in-place tp: bank %d, %d in-place "
                                 + "counted; absolute in-place tp: bank %d, %d in-place in all, %d answer(s) waiting; shot 5 ticks "
                                 + "later %d tick(s) %.2f blocks, client %s server %s, %d flag(s) so far. Moving tp (3 blocks): bank "
                                 + "%d -> %d, %d moving counted, refilled to %d; shot %d tick(s) %.2f blocks; client %s server %s; "
-                                + "%d position packet(s), %d flag(s) in all; wire %s", bank0, bankRel, inRel, bankAbs, inAbs,
+                                + "%d position packet(s), %d flag(s) in all; wire %s, answers behind each confirm %s", bank0, bankRel, inRel, bankAbs, inAbs,
                         answersWaiting, (long) shot[2], shot[0], fmt(c1), fmt(s1), flags1, bankBeforeMove, bankAfterMove, moved,
-                        bankRefilled, (long) shot2[2], shot2[0], fmt(c2), fmt(s2), positions, scenario.flags().size(), wire));
+                        bankRefilled, (long) shot2[2], shot2[0], fmt(c2), fmt(s2), positions, scenario.flags().size(), wire, held));
                 check(bank0 == 20, "the bank did not fill: " + bank0);
                 check(inRel == 1 && bankRel == 20, "the relative in-place teleport did not keep the bank");
                 check(inAbs == 2 && bankAbs == 20, "the absolute in-place teleport did not keep the bank");
@@ -2788,6 +2827,7 @@ public class BlinkTests implements FabricClientGameTest {
                 check(bankRefilled == 20 && shot2[1] == 1 && shot2[2] == 20, "the bank did not refill and fire after the move");
                 check(flat(c2, s2) < 0.5, "client and server disagree after the second shot");
                 check(fullShots(wire) == 2, "not two full shots on the wire: " + wire);
+                check(keptTeleports(sent, 6) >= 3, "not three teleports behind their held answers on the wire: " + held);
             } finally {
                 chargeOff(ctx);
                 tearDown(ctx, gate);

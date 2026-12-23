@@ -279,7 +279,7 @@ final class Ap3Blink1026Cases {
             ctx.waitTicks(4);
             ctx.getInput().releaseKey(o -> o.keyUp);
             ctx.waitTicks(60);
-            shotOnWire(c, 20);
+            shotOnWire(c, 20, 6);
             int ticks = onClient(ctx, mc -> ((Number) Mod.staticCall(CHARGE, "lastReleaseTicks")).intValue());
             double[] client = onClient(ctx, mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
             double[] srv1 = BlinkTests.serverPos(c.server(), ctx, BlinkTests.playerName(ctx));
@@ -305,11 +305,17 @@ final class Ap3Blink1026Cases {
         }
     }
 
-    /** The leap's shot went out whole since {@code WireCapture.start()}: {@code ticks} or more tick ends at once. */
-    private static void shotOnWire(Session c, int ticks) {
+    /**
+     * Since {@code WireCapture.start()} the leap's confirm went out behind {@code answers} or more held ping answers, and its
+     * shot went out whole: {@code ticks} or more tick ends at once.
+     */
+    private static void shotOnWire(Session c, int ticks, int answers) {
         WireCapture.stop();
-        List<BlinkTests.WireShot> shots = BlinkTests.wireShots(WireCapture.snapshot());
-        c.note("wire: " + shots);
+        List<WireCapture.Sent> sent = WireCapture.snapshot();
+        List<BlinkTests.WireShot> shots = BlinkTests.wireShots(sent);
+        List<Integer> held = BlinkTests.heldAtTeleports(sent);
+        c.note("wire: " + shots + ", answers behind each confirm " + held);
+        c.check(BlinkTests.keptTeleports(sent, answers) >= 1, "no teleport behind " + answers + " held answers on the wire: " + held);
         c.check(shots.stream().anyMatch(w -> w.ticks() >= ticks), "no shot of " + ticks + " tick(s) on the wire: " + shots);
     }
 
@@ -706,6 +712,7 @@ final class Ap3Blink1026Cases {
             c.note("charged: bank " + s.banked() + ", owner " + s.owner() + ", active " + s.active());
             // The leap: a server teleport 12 blocks across, and AP3 stopping as it does on "you leapt".
             double z2 = z + 12;
+            WireCapture.start();
             c.server().command(String.format(Locale.ROOT, "tp @p %.2f %d %.2f -90 0", LANE_X0 + 0.5, Ap3RuntimeTests.FLOOR + 1, z2));
             ctx.waitTicks(3);
             onClient(ctx, mc -> {
@@ -721,7 +728,6 @@ final class Ap3Blink1026Cases {
             c.check(!logSince(mark, "handed back to the Charge key by AP3").isEmpty(), "no hand-back line");
             // A later chain's Blink Release 10.
             long shots0 = after.shots();
-            WireCapture.start();
             Object run2 = Ap3RuntimeTests.runNode(z2);
             Object rel = node("BLINK_RELEASE", cx, z2, 0f, 0f, 2.0, 2.0);
             set(rel, "blinkTicks", 10);
@@ -738,7 +744,7 @@ final class Ap3Blink1026Cases {
                 }
             }
             ctx.waitTicks(20);
-            shotOnWire(c, 10);
+            shotOnWire(c, 10, 4);
             int ticks = onClient(ctx, mc -> ((Number) Mod.staticCall(CHARGE, "lastReleaseTicks")).intValue());
             double[] srv1 = BlinkTests.serverPos(c.server(), ctx, BlinkTests.playerName(ctx));
             double serverMoved = Math.hypot(srv1[0] - srv0[0], srv1[2] - srv0[2]);

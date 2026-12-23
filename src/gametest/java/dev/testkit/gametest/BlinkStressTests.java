@@ -2633,7 +2633,8 @@ public class BlinkStressTests implements FabricClientGameTest {
      * 1026-blink-setback-variants: where the Simulation drift after a server tp-back comes from. (1) Charge on with a full
      * bank, a plain 15-tick sprint (no shot), tp back. (2) a shot, Charge then off, 10 ticks, tp back. (3) a shot, Charge
      * kept on, 10 standing ticks, tp back. (4) a shot and the tp one tick after it (1026-blink-setback-shot's shape). (5, 6)
-     * a second shot after that tp. Every shot is on the wire and GrimAC says nothing.
+     * a second shot after that tp. Every shot is on the wire, the tp-back's confirm behind the held ping answers (all but (2)),
+     * and GrimAC says nothing.
      */
     private static void setbackVariants(ClientGameTestContext ctx) {
         int x = -9600;
@@ -2649,6 +2650,7 @@ public class BlinkStressTests implements FabricClientGameTest {
                     WireCapture.start();
                     chargeOn(ctx);
                     ctx.waitTicks(30);
+                    BlinkTests.waitHeld(ctx);
                     double[] start = serverPos(server, ctx, name);
                     long shots0 = cnum(ctx, "shots");
                     if (kk == 0) {
@@ -2683,8 +2685,10 @@ public class BlinkStressTests implements FabricClientGameTest {
                     ctx.waitTicks(40);
                     chargeOff(ctx);
                     double g = gap(server, ctx);
-                    List<BlinkTests.WireShot> wire = BlinkTests.wireShots(WireCapture.snapshot());
-                    acted &= BlinkTests.fullShots(wire) == (kk == 0 ? 0 : kk < 4 ? 1 : 2);
+                    List<WireCapture.Sent> sent = WireCapture.snapshot();
+                    List<BlinkTests.WireShot> wire = BlinkTests.wireShots(sent);
+                    acted &= BlinkTests.fullShots(wire) == (kk == 0 ? 0 : kk < 4 ? 1 : 2)
+                            && (kk == 1 || BlinkTests.keptTeleports(sent, 6) >= 1); // (2) had Charge off at the tp
                     String label = kk == 0 ? "charging, sprint, tp" : kk == 1 ? "shot, off, 10t, tp" : kk == 2 ? "shot, on, 10t, tp"
                             : kk == 3 ? "shot, tp next tick" : kk == 4 ? "shot, tp, shot at full" : "shot, tp, shot +60t";
                     StringBuilder bl = new StringBuilder();
@@ -2694,7 +2698,8 @@ public class BlinkStressTests implements FabricClientGameTest {
                                     l.indexOf("[Blink]") + 140)));
                         }
                     }
-                    rows.add(server, scenario, label, acted && g < 1.5, String.format(Locale.ROOT, "gap %.2f, wire %s%s", g, wire, bl));
+                    rows.add(server, scenario, label, acted && g < 1.5, String.format(Locale.ROOT,
+                            "gap %.2f, wire %s, answers behind each confirm %s%s", g, wire, BlinkTests.heldAtTeleports(sent), bl));
                 }
             } finally {
                 releaseKeys(ctx);

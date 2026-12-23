@@ -1201,15 +1201,12 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
   frame count is now only a floor of 3; "3 nodes drawn active" with 0 mismatches is what proves the highlight follows.
 - 96-ar-1017-bridges failed in batch1026-c-ar-1 too (the batch report missed it): a MOD bug, the path arrival #16 stacked on
   #3's tile fired after #3's etherwarp moved him and stopped "not at path #16". Fixed in mod 1e34b9a7 (pre1026-ar).
-- **blinkmerge-1027: kept-bank costs leak into the next case.** A case that keeps Blink's bank through a server teleport
-  (1026-ap3-blink-leap) leaves GrimAC a BadPacketsN that fires on the NEXT case's lane teleport, a second later: in the 63
-  session it failed 1027-ap3-shot-turn. Such a case runs last before an expecting-flags case (63-ap3-corrections). Also,
-  `BlinkCharge.maxAnswerWaitMs` is a session-long maximum: 1026-blink-lag's spike (3.5 s) failed 1026-blink-long-charge
+- **blinkmerge-1027: a late flag shows in the next case.** Then a kept bank left GrimAC a BadPacketsN that fired on the
+  next case's lane teleport (1026-ap3-blink-leap failed 1027-ap3-shot-turn). Gone since mod blinktp-1111: a kept teleport
+  draws no line, so one there is a mod bug (.claude/rules/cases-grim.md). Also, `BlinkCharge.maxAnswerWaitMs` is a session-long maximum: 1026-blink-lag's spike (3.5 s) failed 1026-blink-long-charge
   run after it, so long-charge counts only a maximum set during the case.
-- **final-1027 (the 2.0 pre-ship check).** A kept bank's BadPacketsN fires on the next TELEPORT, not after a wait:
-  62-argrim-1025-chargechain's 12 kept chain teleports left 24 on 62-argrim-path even after 60 ticks; a `tp @s ~ ~ ~` at
-  the case's end takes them. Each kept chain teleport also draws 2 AimDuplicateLook, which is not on the mod's documented
-  kept-bank list, so that case still fails on it until the owner rules.
+- **final-1027 (the 2.0 pre-ship check).** A BadPacketsN fires on the next TELEPORT, not after a wait: a case that wants to
+  see its own ends with a `tp @s ~ ~ ~` and judges that too (1027-blink-c-keep-delay's "the teleport after it" rows).
 - 1026-ap3-lava-inside's cleanup cleared fire resistance while he still burned (~15 s after lava): every case after it
   took fire damage once a second, which slowed 1027-ap3-shot-turn's plain run every 20 ticks and drew Simulation x7 +
   AntiKB on its charge, only in the full session. After lava, keep fire resistance until the burn is over.

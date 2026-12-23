@@ -172,10 +172,16 @@ public class ZpewLooksTests implements FabricClientGameTest {
     static boolean waitAimed;
 
     /** {@code flags}: the checks GrimAC failed in the shot's window; {@code before}: since the window before it (the
-     *  teleports to the start, the bank's fill, the look). */
-    record Result(int uses, int ticks, int warps, List<Vec3> tps, List<String> flags, List<String> before) {
+     *  teleports to the start, the bank's fill, the look). {@code held}: the ping answers that went out right before the
+     *  confirm of each teleport to the start. */
+    record Result(int uses, int ticks, int warps, List<Vec3> tps, List<String> flags, List<String> before, List<Integer> held) {
         boolean clean() {
             return flags.isEmpty() && before.isEmpty();
+        }
+
+        /** Charge held a second of answers through the teleport to the start and sent them with its confirm. */
+        boolean keptTeleport() {
+            return held.stream().anyMatch(n -> n >= 6);
         }
     }
 
@@ -192,10 +198,12 @@ public class ZpewLooksTests implements FabricClientGameTest {
     static Result shot(ClientGameTestContext ctx, TestServer server, Hx hx, Scenario scenario, String who, int lat, String label,
                        Runnable fire, int n) {
         Vec3 s = feet(0);
+        dev.testkit.harness.WireCapture.start();
         ZpewCampaignTests.tpTo(ctx, server, who, s.x, s.y, s.z, true);
         float[] l1 = lookFor(1);
         ZpewCampaignTests.look(ctx, l1[0], l1[1]);
         ctx.waitTicks(3);
+        List<Integer> held = BlinkTests.heldAtTeleports(dev.testkit.harness.WireCapture.snapshot());
         List<String> before = failed(scenario);
         server.mark();
         int w0 = ZpewCampaignTests.counters(ctx, hx).warps();
@@ -233,13 +241,13 @@ public class ZpewLooksTests implements FabricClientGameTest {
             at.append(String.format(Locale.ROOT, " (%+.1f,%+.1f)", t.x - X0, t.z - SQ_Z));
         }
         scenario.log(String.format(Locale.ROOT, "%s: %d use(s) in client tick(s) %s, %d server warp(s), landings [%s ], flags %s, "
-                + "before it %s", label, uses.size(), ticks, warps, at, flags, before));
+                + "before it %s, answers behind the teleport to the start %s", label, uses.size(), ticks, warps, at, flags, before, held));
         ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
         if (label.startsWith("aimed")) {
             lastTurns = useTurns(dev.testkit.harness.WireCapture.snapshot());
             wireLog(scenario, label);
         }
-        return new Result(uses.size(), ticks.size(), warps, tps, flags, before);
+        return new Result(uses.size(), ticks.size(), warps, tps, flags, before, held);
     }
 
     /** The serverbound packets as the encoder wrote them (the real wire order, after Blink's holds): move and use
@@ -438,7 +446,7 @@ public class ZpewLooksTests implements FabricClientGameTest {
                                     + (looks0 < 0 ? "n/a (jar without spentLooksReported)" : String.valueOf(lookReports(ctx) - looks0)));
                             // the n uses leave inside ONE real tick; on the wire they are n ticks (n - 1 banked). The two
                             // teleports before them, which Charge keeps its bank through, must be as clean as the burst.
-                            if (sent != n || r.ticks() != 1 || !landedAll(r, n) || !r.clean()) {
+                            if (sent != n || r.ticks() != 1 || !landedAll(r, n) || !r.clean() || !r.keptTeleport()) {
                                 problems.add("aimed n=" + n + " rep " + rep + ": sent " + sent + ", " + r);
                             }
                             ZpewMultiTickTests.splitWire(dev.testkit.harness.WireCapture.snapshot(), n, n, problems,
@@ -834,7 +842,8 @@ public class ZpewLooksTests implements FabricClientGameTest {
                 if (bank < 2) {
                     problems.add("no Blink bank to refuse (" + bank + "): the aimed half proved nothing");
                 }
-                if (sentHeld != 0 || refAimed < 1 || r.uses() != 3 || r.ticks() != 1 || !stillHeld || !r.clean()) {
+                if (sentHeld != 0 || refAimed < 1 || r.uses() != 3 || r.ticks() != 1 || !stillHeld || !r.clean()
+                        || !r.keptTeleport()) {
                     problems.add("aimed under the hold: sent " + sentHeld + ", refused " + refAimed + ", " + r + ", hold " + stillHeld);
                 }
                 // 4. K again: released; the same burst goes, aimed.
@@ -849,7 +858,7 @@ public class ZpewLooksTests implements FabricClientGameTest {
                 waitAimed = false;
                 long sentFree = ZpewCampaignTests.num(ctx, "aimedWarpsSent") - sent1;
                 scenario.log("after K again: hold off " + off + ", aimed sent " + sentFree + ", landed every corner " + landedAll(r2, 3));
-                if (!off || sentFree != 3 || r2.ticks() != 1 || !landedAll(r2, 3) || !r2.clean()) {
+                if (!off || sentFree != 3 || r2.ticks() != 1 || !landedAll(r2, 3) || !r2.clean() || !r2.keptTeleport()) {
                     problems.add("aimed after release: hold off " + off + ", sent " + sentFree + ", " + r2);
                 }
                 ZpewMultiTickTests.splitWire(dev.testkit.harness.WireCapture.snapshot(), 3, 3, problems, "aimed after release");
