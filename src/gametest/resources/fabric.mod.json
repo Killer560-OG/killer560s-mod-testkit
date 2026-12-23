@@ -456,6 +456,8 @@
 			"dev.testkit.gametest.SimPuzzleFix1210Tests$MazeChat",
 			"dev.testkit.gametest.SimMazeLeft1202Tests$ChestStop",
 			"dev.testkit.gametest.SimMazeLeft1202Tests$Done",
+			"dev.testkit.gametest.SimMazeSpeed1223Tests$Speed",
+			"dev.testkit.gametest.SimMazeSpeed1223Tests$SlowPad",
 			"dev.testkit.gametest.SimMazeLeft1202Tests$BoulderLine",
 			"dev.testkit.gametest.SimMazeLeft1202Tests$TakeOverBoulder",
 			"dev.testkit.gametest.SimMazeLeft1202Tests$TakeOverWeirdos",
