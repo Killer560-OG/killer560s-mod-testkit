@@ -52,6 +52,7 @@ final class HxStray1125Cases {
         s.test("1125-hx-airborne-start-same-swap", c -> airborne(c, "swap"));
         s.test("1125-hx-airborne-start-same-tp", c -> airborne(c, "tp"));
         s.test("1202-hx-mana-hold", HxStray1125Cases::manaHold);
+        s.test("1223-hx-mana-hand", HxStray1125Cases::manaHand);
     }
 
     private static int count(Session c, String getter) {
@@ -259,6 +260,103 @@ final class HxStray1125Cases {
      * it "never landed" nine ticks later, banned the hop and planned again, four times. Mana short for 45 ticks (past the
      * lost-warp deadline): no warp is sent and the queue stays alive; mana back: the warp goes and lands on its block.
      */
+    /** The lore a held sword's mana is read from, on the client's own stacks: the server's have none. */
+    static void manaLore(Minecraft mc) {
+        for (int i = 0; i < 9; i++) {
+            net.minecraft.world.item.ItemStack st = mc.player.getInventory().getItem(i);
+            var data = st.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+            String id = data == null ? "" : data.copyTag().getStringOr("id", "");
+            String[] lore = switch (id) {
+                case "ASPECT_OF_THE_VOID" -> new String[]{"Intelligence: +222.25 (+25)", "Ability: Instant Transmission RIGHT CLICK",
+                        "Mana Cost: 18\uE003", "Ability: Ether Transmission SNEAK RIGHT CLICK", "Mana Cost: 72\uE003", "MYTHIC DUNGEON SWORD"};
+                case "HYPERION" -> new String[]{"Intelligence: +2,190.75 (+20)", "Ability: Wither Impact RIGHT CLICK",
+                        "Mana Cost: 108\uE003", "MYTHIC DUNGEON SWORD"};
+                default -> null;
+            };
+            if (lore != null) {
+                st.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(
+                        java.util.Arrays.stream(lore).map(l -> (net.minecraft.network.chat.Component)
+                                net.minecraft.network.chat.Component.literal(l)).toList()));
+            }
+        }
+    }
+
+    static void bar(Minecraft mc, String text) {
+        Mod.staticCall("playerstats.PlayerStatsFeature", "onActionBar", (Object) net.minecraft.network.chat.Component.literal(text));
+    }
+
+    static final String FIGURE = "\u00a7c900/900\u2764     \u00a7b%s/9,494\u270e Mana";
+    static final String NOT_ENOUGH = "\u00a7c\u00a7lNOT ENOUGH MANA";
+
+    /**
+     * 1223-hx-mana-hand (his 12-23 runs waited out an empty bar for minutes): the maximum mana, and so what comes back each
+     * second, counts the held sword's Intelligence. A hop out of mana waits with the Hyperion in hand and goes a second later,
+     * the bar still on NOT ENOUGH MANA, with the Aspect of the Void back in that same tick: slot, then use.
+     */
+    private static void manaHand(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: the map's warps are cheat-only");
+            return;
+        }
+        String stats = "playerstats.PlayerStatsFeature";
+        try {
+            area(c);
+            c.hx().give(4, "minecraft:iron_sword[custom_data={id:\"HYPERION\"},unbreakable={}]");
+            c.hx().give(5, "minecraft:stick");
+            standAt(c, XA, Y, ZA);
+            int warps0 = warps(c);
+            BlockPos block = floor(XA + 8, ZA);
+            dev.testkit.harness.WireCapture.describe = p -> p instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket s
+                    ? "slot " + s.getSlot() : p.getClass().getSimpleName();
+            dev.testkit.harness.WireCapture.start();
+            long short0 = System.currentTimeMillis();
+            c.onClient(mc -> {
+                manaLore(mc);
+                bar(mc, String.format(Locale.ROOT, FIGURE, "20"));
+                bar(mc, NOT_ENOUGH);
+                run(mc, nodes(mc.player.position(), block));
+                return null;
+            });
+            c.ctx().waitTicks(6);
+            int hand = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
+            int early = warps(c) - warps0;
+            long left = -1;
+            for (int i = 0; i < 60 && left < 0; i++) {
+                c.ctx().waitTick();
+                if (dev.testkit.harness.WireCapture.snapshot().stream().anyMatch(s -> s.text().contains("ServerboundUseItemPacket"))) {
+                    left = System.currentTimeMillis() - short0;
+                }
+            }
+            c.ctx().waitTicks(12);
+            int after = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
+            List<String> tick = new ArrayList<>();
+            List<String> useTick = null;
+            for (var s : dev.testkit.harness.WireCapture.snapshot()) {
+                if (s.text().contains("ClientTickEnd")) {
+                    if (useTick == null && tick.contains("ServerboundUseItemPacket")) {
+                        useTick = tick;
+                    }
+                    tick = new ArrayList<>();
+                } else {
+                    tick.add(s.text());
+                }
+            }
+            c.note("hand while it waited: slot " + hand + ", warps then " + early + "; the use left " + left
+                    + " ms after NOT ENOUGH MANA, its tick on the wire " + useTick + "; warps " + (warps(c) - warps0) + ", hand after: slot " + after);
+            c.check(hand == 4, "the Hyperion was not in hand while the hop waited for mana: slot " + hand);
+            c.check(early == 0, "a warp went out with no mana: " + early);
+            c.check(left >= 950 && left <= 1700, "the hop did not go one second after the bar ran out: " + left + " ms");
+            c.check(useTick != null && useTick.contains("slot 2") && useTick.indexOf("slot 2") < useTick.indexOf("ServerboundUseItemPacket"),
+                    "the Aspect of the Void was not back ahead of the use in its tick: " + useTick);
+            c.check(warps(c) - warps0 == 1 && after == 2, "warps " + (warps(c) - warps0) + " (1), hand after slot " + after + " (2)");
+        } finally {
+            dev.testkit.harness.WireCapture.stop();
+            dev.testkit.harness.WireCapture.describe = null;
+            c.onClient(mc -> Mod.staticCall(stats, "resetManaReading"));
+            cleanup(c);
+        }
+    }
+
     private static void manaHold(Session c) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: the map's warps are cheat-only");
