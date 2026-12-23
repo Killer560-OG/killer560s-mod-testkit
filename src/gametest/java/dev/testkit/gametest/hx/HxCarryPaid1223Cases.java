@@ -322,6 +322,7 @@ final class HxCarryPaid1223Cases {
             }
             for (int gui : new int[]{2, 4}) {
                 c.ctx().getInput().resizeWindow(1920, 1080);
+                c.ctx().getInput().setCursorPos(4, 4); // a tooltip would cover the first row
                 run(c, () -> {
                     Minecraft mc = Minecraft.getInstance();
                     mc.options.guiScale().set(gui);
