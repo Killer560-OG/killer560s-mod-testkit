@@ -32,9 +32,19 @@ public class SimFairyPass1202Tests implements FabricClientGameTest {
     private static final String LAYOUT = "com.killer560.hub.livemap.DungeonLayout";
     private static final String LIVE_MAP_CONFIG = "com.killer560.hub.livemap.LiveMapConfig";
 
+    /** The case this class runs, and the clear-on-entry setting it runs with. */
+    String caseName() {
+        return NAME;
+    }
+
+    boolean clearOnEntry() {
+        return false;
+    }
+
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
+        String name = caseName();
+        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(name)) {
             return;
         }
         ModUnderTest.require("killer560smod");
@@ -42,7 +52,7 @@ public class SimFairyPass1202Tests implements FabricClientGameTest {
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.auction.AuctionConfig", "setAhEnabled"));
         if (SimMapTests.copyRoomsForOthers() < 20) {
-            Scenario.skipped(NAME, "needs real room captures and room database");
+            Scenario.skipped(name, "needs real room captures and room database");
             return;
         }
         Scenario.ensureRoomDatabase(ctx);
@@ -57,11 +67,10 @@ public class SimFairyPass1202Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
         ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_STATE, "enter", new Class<?>[]{String.class},
                 new Object[]{"gametest"}));
-        // No mob floor (it switches clear-on-entry itself); then clear-on-entry off by hand, as live mobs have it.
+        // No mob floor (it switches clear-on-entry itself); then clear-on-entry by hand: off is how live mobs have it.
         mobFloorOff(ctx);
         boolean entryBefore = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(SIM_MOBS, "isClearRoomsOnEntry"));
-        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
-                new Object[]{false}));
+        setClearOnEntry(ctx, clearOnEntry());
         List<String> refused = new ArrayList<>();
         try {
             body(ctx, refused);
@@ -87,10 +96,15 @@ public class SimFairyPass1202Tests implements FabricClientGameTest {
             ctx.waitFor(mc -> McCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen);
         }
         if (!refused.isEmpty()) {
-            System.out.println("[" + NAME + "] FAIL " + String.join("; ", refused));
-            throw new AssertionError(NAME + ": " + String.join("; ", refused));
+            System.out.println("[" + name + "] FAIL " + String.join("; ", refused));
+            throw new AssertionError(name + ": " + String.join("; ", refused));
         }
-        System.out.println("[" + NAME + "] PASS");
+        System.out.println("[" + name + "] PASS");
+    }
+
+    static void setClearOnEntry(ClientGameTestContext ctx, boolean on) {
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
+                new Object[]{on}));
     }
 
     private static void mobFloorOff(ClientGameTestContext ctx) {
@@ -98,7 +112,7 @@ public class SimFairyPass1202Tests implements FabricClientGameTest {
                 new Object[]{false}));
     }
 
-    private static void tp(ClientGameTestContext ctx, Vec3 to) {
+    static void tp(ClientGameTestContext ctx, Vec3 to) {
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
             UUID id = mc.player.getUUID();
@@ -114,11 +128,11 @@ public class SimFairyPass1202Tests implements FabricClientGameTest {
     }
 
     /** The client has him within a block of {@code at} (the server's teleport has arrived). */
-    private static boolean at(Minecraft mc, Vec3 at) {
+    static boolean at(Minecraft mc, Vec3 at) {
         return mc.player != null && Math.abs(mc.player.getX() - at.x) < 1.0 && Math.abs(mc.player.getZ() - at.z) < 1.0;
     }
 
-    private static int rooms(ClientGameTestContext ctx) {
+    static int rooms(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SIM_SCORE, "roomsCleared"));
     }
 
@@ -135,7 +149,8 @@ public class SimFairyPass1202Tests implements FabricClientGameTest {
         });
     }
 
-    private static void body(ClientGameTestContext ctx, List<String> refused) {
+    /** Generates an F7 floor and waits until he stands in its Entrance. */
+    static void buildFloor(ClientGameTestContext ctx) {
         long before = Scenario.simBuildCount(ctx);
         ctx.runOnClient(mc -> mc.execute(() -> {
             Object floor = ModUnderTest.enumValue(FLOOR_GEN + "$Floor", "F7");
@@ -146,6 +161,10 @@ public class SimFairyPass1202Tests implements FabricClientGameTest {
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
         FloorChunks.await(ctx);
+    }
+
+    /** Starts the run on the floor just built (the Entrance counts from here on with clear-on-entry off). */
+    static void startRun(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.SimRun", "begin",
                 new Class<?>[]{Minecraft.class, BlockPos.class},
                 new Object[]{mc, ModUnderTest.staticCall("com.killer560.hub.roomsim.SimBuilder", "entranceDoor")}));
@@ -154,10 +173,24 @@ public class SimFairyPass1202Tests implements FabricClientGameTest {
             ctx.waitTicks(1);
         }
         ctx.waitTicks(40);
-        Vec3 home = ctx.computeOnClient(mc -> mc.player.position());
+    }
+
+    void body(ClientGameTestContext ctx, List<String> refused) {
+        buildFloor(ctx);
+        startRun(ctx);
+        BlockPos in = floorIn(ctx, "Fairy");
+        if (in == null) {
+            refused.add("no Fairy room on this floor, or no floor found in it");
+            return;
+        }
+        passThrough(ctx, refused, "Fairy", in);
+    }
+
+    /** A standable spot by the middle of {@code name}'s first tile, or null. */
+    static BlockPos floorIn(ClientGameTestContext ctx, String name) {
         double[] c = ctx.computeOnClient(mc -> {
             Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
-            int room = SimAutoClear1020Tests.roomIndex(layout, "Fairy");
+            int room = SimAutoClear1020Tests.roomIndex(layout, name);
             if (room < 0) {
                 return null;
             }
@@ -169,20 +202,24 @@ public class SimFairyPass1202Tests implements FabricClientGameTest {
             return null;
         });
         if (c == null) {
-            refused.add("no Fairy room on this floor");
-            return;
+            return null;
         }
         AtomicReference<BlockPos> spot = new AtomicReference<>();
+        AtomicReference<Boolean> looked = new AtomicReference<>(false);
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
-            server.execute(() -> spot.set(SimAutoClear1020Tests.floorNear(server.overworld(), c[0], c[2], (int) c[1], 0, 0)));
+            server.execute(() -> {
+                spot.set(SimAutoClear1020Tests.floorNear(server.overworld(), c[0], c[2], (int) c[1], 0, 0));
+                looked.set(true);
+            });
         });
-        ctx.waitFor(mc -> spot.get() != null, 200);
-        BlockPos in = spot.get();
-        if (in == null) {
-            refused.add("no floor found in the Fairy room");
-            return;
-        }
+        ctx.waitFor(mc -> looked.get(), 200);
+        return spot.get();
+    }
+
+    /** Puts him at {@code in} for {@link #STAY_TICKS} and back where he stood: {@code room} must add one completed room. */
+    void passThrough(ClientGameTestContext ctx, List<String> refused, String room, BlockPos in) {
+        Vec3 home = ctx.computeOnClient(mc -> mc.player.position());
         int rooms0 = rooms(ctx);
         if (rooms0 < 1) {
             refused.add("the Entrance he started in was not counted (rooms " + rooms0 + ") - the count never acted");
@@ -201,10 +238,10 @@ public class SimFairyPass1202Tests implements FabricClientGameTest {
         int pollOut = pollTick(ctx);
         ctx.waitTicks(30);
         int rooms1 = rooms(ctx);
-        System.out.println("[" + NAME + "] completed rooms " + rooms0 + " -> " + rooms1 + " after " + STAY_TICKS
-                + " ticks in the Fairy room at " + inside + " (in at poll tick " + pollIn + ", out at " + pollOut + ")");
+        System.out.println("[" + caseName() + "] completed rooms " + rooms0 + " -> " + rooms1 + " after " + STAY_TICKS
+                + " ticks in " + room + " at " + inside + " (in at poll tick " + pollIn + ", out at " + pollOut + ")");
         if (rooms1 != rooms0 + 1) {
-            refused.add("the Fairy room was not counted after a " + STAY_TICKS + "-tick stay (rooms " + rooms0 + " -> "
+            refused.add(room + " was not counted after a " + STAY_TICKS + "-tick stay (rooms " + rooms0 + " -> "
                     + rooms1 + ", in at poll tick " + pollIn + ", out at " + pollOut + ")");
         }
     }
