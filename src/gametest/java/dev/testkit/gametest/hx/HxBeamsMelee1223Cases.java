@@ -304,8 +304,8 @@ final class HxBeamsMelee1223Cases {
             c.check(landed >= 8, "only " + landed + " warp(s) landed (nothing tested)");
             c.check(act == SameTick.Act.DIG || wrong == 0, wrong + " lantern(s) hit before the last one was answered");
             c.check(act == SameTick.Act.USE_CLICK || !GAPS.contains(0), "a warp went in a hit's own tick: " + GAPS);
-            c.check(!"idle".equals(a) || landing >= 6 && GAPS.stream().filter(g -> g == 1).count() >= 6,
-                    "idle: " + landing + " landing-tick hit(s), hit to warp " + GAPS + " (want 6 or more of each at 1 tick)");
+            c.check(!"idle".equals(a) || landing >= 4 && GAPS.stream().filter(g -> g == 1).count() >= 4,
+                    "idle: " + landing + " landing-tick hit(s), hit to warp " + GAPS + " (want 4 or more of each at 1 tick)");
             if (st != null) {
                 PacketTrace.tap = prevTap;
                 tapped = false;

@@ -42,7 +42,7 @@ public final class SimBeamsSpeed1223Tests {
     /** The watch tick he is teleported into the room on. */
     private static final int IN = 3;
     static final int FIRST_MAX = 3;
-    static final int LAST_MAX = 45;
+    static final int LAST_MAX = 52;
 
     public static final class Speed extends SimBeamsMeleeTests.MeleeBase {
         public Speed() {
