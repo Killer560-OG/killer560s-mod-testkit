@@ -346,19 +346,21 @@ public class SimChestClearTests implements FabricClientGameTest {
         // ---- 30 s after the chest: it may be come back to, once ----
         long m2 = LogTap.mark();
         // First with the room left at a last death and the map still inside its time to clear it: nothing is handed back.
-        awaitsMap(ctx, target, true);
+        while (clock[0] - clickAt < 30 * 20 - 20) {
+            ctx.waitTicks(10);
+            clock[0] += 10;
+        }
+        leftAtItsLastDeath(ctx, target);
         while (clock[0] - clickAt < 30 * 20 + 20) {
             ctx.waitTicks(10);
             clock[0] += 10;
         }
-        if (LogTap.since(m2).stream().anyMatch(l -> l.contains("chest rule: " + target + " still not cleared"))) {
+        if (!countsAsCleared(ctx, target)) {
             failures.add("the rule handed " + target + " back while the map still had its time to clear it after a last death");
         }
-        awaitsMap(ctx, target, false);
-        ctx.waitTicks(20);
-        clock[0] += 20;
-        boolean eyes = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(RULE, "clearedInItsEyes",
-                new Class<?>[]{String.class}, new Object[]{target}));
+        ctx.waitTicks(40);   // the map's 60 ticks are over, and nobody asked Auto Clear for the room meanwhile
+        clock[0] += 40;
+        boolean eyes = countsAsCleared(ctx, target);
         @SuppressWarnings("unchecked")
         List<String> first = ctx.computeOnClient(mc -> (List<String>) ModUnderTest.staticCall(RULE, "drainReturns"));
         @SuppressWarnings("unchecked")
@@ -383,17 +385,18 @@ public class SimChestClearTests implements FabricClientGameTest {
         }
     }
 
-    /** Puts the room into (or takes it out of) Auto Clear's rooms left at their last death that wait for the map. */
+    /** What the rule says of the room now (it decides when it is asked). */
+    private static boolean countsAsCleared(ClientGameTestContext ctx, String room) {
+        return ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(RULE, "clearedInItsEyes",
+                new Class<?>[]{String.class}, new Object[]{room}));
+    }
+
+    /** As if Auto Clear left the room at its last death on this tick: the map has 60 ticks to clear it. */
     @SuppressWarnings("unchecked")
-    private static void awaitsMap(ClientGameTestContext ctx, String room, boolean on) {
-        ctx.runOnClient(mc -> {
-            Map<String, long[]> m = (Map<String, long[]>) dev.testkit.gametest.mod.Mod.field(AUTO, "handedBack");
-            if (on) {
-                m.put(room, new long[2]);
-            } else {
-                m.remove(room);
-            }
-        });
+    private static void leftAtItsLastDeath(ClientGameTestContext ctx, String room) {
+        ctx.runOnClient(mc -> ((Map<String, long[]>) dev.testkit.gametest.mod.Mod.field(AUTO, "handedBack")).put(room, new long[]{
+                ((Number) ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.ClearExecutor", "clientTick")).longValue(),
+                ((Number) ModUnderTest.staticCall("com.killer560.hub.util.ServerLag", "mark")).longValue()}));
     }
 
     /** The live map's room name under {@code p}, or null. */
