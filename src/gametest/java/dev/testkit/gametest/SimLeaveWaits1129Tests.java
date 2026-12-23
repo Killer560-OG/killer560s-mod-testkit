@@ -222,6 +222,9 @@ public class SimLeaveWaits1129Tests implements FabricClientGameTest {
             ctx.waitTicks(5);
             if (ctx.computeOnClient(mc -> mc.level == null || mc.player == null)) {
                 failures.add("the world went away");
+                if (chest) {
+                    ctx.runOnClient(mc -> wire.close());
+                }
                 return;
             }
             if (ticks % 20 == 0) {
