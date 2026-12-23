@@ -374,6 +374,19 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1205-warpsteer-same-swap", c -> caseWarpSteer(c, dev.testkit.gametest.SameTick.Act.SWAP));
                 s.test("62-argrim-1205-warpsteer-same-tp", c -> caseWarpSteer(c, dev.testkit.gametest.SameTick.Act.TP));
             }
+            // ar-unsneak-node-1223: an UNSNEAK node under a warp and one on the last spot, his action in the shift-up's own tick.
+            if (dev.testkit.gametest.mod.Mod.isCheat()) {
+                s.test("62-argrim-1223-unsneak", c -> caseUnsneak(c, null, false, false));
+                for (dev.testkit.gametest.SameTick.Act a : new dev.testkit.gametest.SameTick.Act[]{
+                        dev.testkit.gametest.SameTick.Act.USE, dev.testkit.gametest.SameTick.Act.ATTACK,
+                        dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.OPEN_CLICK,
+                        dev.testkit.gametest.SameTick.Act.TP}) {
+                    s.test("62-argrim-1223-unsneak-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""),
+                            c -> caseUnsneak(c, a, false, false));
+                }
+                s.test("62-argrim-1223-unsneak-same-midway-use", c -> caseUnsneak(c, dev.testkit.gametest.SameTick.Act.USE, true, false));
+                s.test("62-argrim-1223-unsneak-same-second", c -> caseUnsneak(c, null, false, true));
+            }
             // rcrypt-1203: the push puts him behind a pillar, where no look holds on the warp's block.
             s.test("62-argrim-1203-pushwarp-hidden", c -> casePushWarp(c, null, true));
             s.test("62-argrim-1203-pushwarp-hidden-same-use", c -> casePushWarp(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, true));
@@ -3866,6 +3879,116 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 ctx.runOnClient(mc -> open.close());
             }
         }
+    }
+
+    /**
+     * ar-unsneak-node-1223: a warp, an UNSNEAK node on its landing, a warp from there and an UNSNEAK on the last landing. The
+     * server must hear the shift go up between the two warps and down again before the second's use, and up within a tick of the
+     * last landing with nothing sneaking after it, GrimAC silent. {@code act}: his own action in the same server tick as a
+     * shift-up (his use goes in once, at the last node or, {@code midway}, at the first). {@code second}: he is put back on the
+     * start node in the tick the last UNSNEAK acts, so a second run begins right behind it.
+     */
+    private static void caseUnsneak(Session c, dev.testkit.gametest.SameTick.Act act, boolean midway, boolean second) {
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        writeRoute(ctx, List.of(ew(6, 22, 12, 22, true), node("UNSNEAK", 12, 22, 0f, 0f), ew(12, 22, 18, 22, false),
+                node("UNSNEAK", 18, 22, 0f, 0f)));
+        c.hx().call("dungeon.reset");
+        boolean use = act == dev.testkit.gametest.SameTick.Act.USE;
+        dev.testkit.gametest.SameTick st = null;
+        long m = LogTap.mark();
+        try {
+            if (act != null) {
+                st = ctx.computeOnClient(mc -> {
+                    dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1,
+                            p -> p instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket i && !i.input().shift(), 0, 4)
+                            .armedBy(() -> use ? unsneaks(m) >= (midway ? 1 : 2) : logHas(m, "Etherwarp use sent"));
+                    if (use) {
+                        t.allow(1);
+                    }
+                    return t;
+                });
+            }
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                // A husk in his held view (north) at each landing, so his click there is an attack.
+                for (int x : new int[]{12, 18}) {
+                    Vec3 v = ctx.computeOnClient(mc -> {
+                        Object frame = ModUnderTest.staticCall(FRAME, "current");
+                        return (Vec3) ModUnderTest.staticCall(COORDS, "toReal", new Class<?>[]{frame.getClass(), double.class,
+                                double.class, double.class}, new Object[]{frame, x + 0.5, (double) F, 20.9});
+                    });
+                    c.server().command(String.format(Locale.ROOT, "summon husk %.2f %.2f %.2f {NoAI:1b,Invulnerable:1b,Silent:1b}",
+                            v.x, v.y, v.z));
+                }
+            }
+            Vec3 first = Vec3.atBottomCenterOf(ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 12, F, 22)));
+            Vec3 last = Vec3.atBottomCenterOf(ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 18, F, 22)));
+            startSampling(ctx);
+            warpOnto(ctx, 6.5, 26.5, 6, 22);
+            int[] tps = {0};
+            boolean ran = waitFor(ctx, 200, () -> {
+                if (act == dev.testkit.gametest.SameTick.Act.TP && tps[0] < 9 && logHas(m, "Etherwarp use sent") && tps[0]++ % 3 == 0) {
+                    c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                }
+                return unsneaks(m) >= 2;
+            });
+            boolean again = false;
+            if (second) {
+                tpRelNow(ctx, 6.5, 22.5, -90f, 0f);
+                again = waitFor(ctx, 200, () -> unsneaks(m) >= 4);
+            }
+            ctx.waitTicks(15);
+            Vec3 at = ctx.computeOnClient(mc -> mc.player.position());
+            cmd(ctx, "/ar stop");
+            List<Sample> s = stopSampling(ctx);
+            printTrace("unsneak", s);
+            if (st != null) {
+                final dev.testkit.gametest.SameTick his = st;
+                st = null;
+                // his left click while the route runs is its skip click: taken, never sent, so it goes out after the end
+                dev.testkit.gametest.SameTick.judge(c, his, "unsneak " + act, act == dev.testkit.gametest.SameTick.Act.ATTACK
+                        ? dev.testkit.gametest.SameTick.Expect.ACTED : dev.testkit.gametest.SameTick.Expect.SHARE);
+            }
+            StringBuilder sneak = new StringBuilder();
+            s.forEach(x -> sneak.append(x.shift() ? 'S' : '.'));
+            c.note("unsneak: " + unsneaks(m) + " UNSNEAK node(s) acted, " + useTicks(s).size() + " tick(s) with a use, sneak the server heard "
+                    + sneak + ", ended " + at.distanceTo(last) + " blocks from the last spot");
+            noteFlags(c, s);
+            check(ran, "the route did not reach its last UNSNEAK node: " + unsneaks(m) + " acted, at " + relPos(ctx));
+            check(!second || again, "the second run did not reach its last UNSNEAK node: " + unsneaks(m) + " acted");
+            if (use) {
+                return; // his own right click with the Aspect of the Void is a warp of his: it takes him off the route's spots
+            }
+            int one = firstAt(s, first, 0);
+            int two = firstAt(s, last, one);
+            check(one >= 0 && two > one, "he did not land on both spots (samples " + one + ", " + two + ")");
+            check(sneak.substring(one, two).matches("S?\\.+S+"), "between the two landings the server heard " + sneak.substring(one, two)
+                    + " - want the shift up within a tick, then down again for the warp");
+            check(second || at.distanceTo(last) < 0.6, "he did not stay on the block he landed on: " + relPos(ctx));
+            check(second ? sneak.substring(two).matches("S?\\.+S+\\.+S+\\.+") : sneak.substring(two).matches("S?\\.+"),
+                    "after the last landing the server heard " + sneak.substring(two) + " - want the shift up within a tick and no sneak after");
+        } finally {
+            c.server().command("kill @e[type=minecraft:husk]");
+            if (st != null) {
+                final dev.testkit.gametest.SameTick open = st;
+                ctx.runOnClient(mc -> open.close());
+            }
+        }
+    }
+
+    private static long unsneaks(long mark) {
+        return LogTap.since(mark).stream().filter(l -> l.contains(" UNSNEAK acted ")).count();
+    }
+
+    /** The first sample at or after {@code from} with him on {@code spot}, or -1. */
+    private static int firstAt(List<Sample> s, Vec3 spot, int from) {
+        for (int i = Math.max(0, from); i < s.size(); i++) {
+            if (s.get(i).pos().distanceTo(spot) < 0.6) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /** The mod's count of route uses whose aim was moved off a repeated turn; -1 on a jar without it. */
