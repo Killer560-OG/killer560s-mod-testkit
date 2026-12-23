@@ -25,7 +25,10 @@ final class SimBossDebuff1222 {
     private static final String FEATURE = AD + "AutoDebuffFeature";
     private static final String DRAGON = "com.killer560.hub.witherdragons.WitherDragon";
     private static final String FIGHT = "com.killer560.hub.bosssim.BossFight";
-    /** Red and Purple together, 2 s apart, then Orange, Blue and Green: the arena's two longest ways are in it. */
+    /**
+     * Red and Purple 2 s apart, with the arena's longest way between them: Purple is the other team's, he cannot be there. Then
+     * Orange and, 2 s behind it, Blue, 36 blocks on: he has to leave Orange after its spray and a hit. Then Green alone.
+     */
     private static final int[] ORDER = {0, 4, 1, 3, 2};
     private static final int LIFE = 50;
 
@@ -85,12 +88,12 @@ final class SimBossDebuff1222 {
                 SimBossTests.println(name, String.format(Locale.ROOT, "%d %s: at its spot with %d ticks left, %d shot(s), wand %d tick(s) after it"
                                 + " appeared, %d hit(s) in the %d ticks it lived, its hitbox %.1f blocks off on average and %.1f at most",
                         k + 1, who, r.there, r.shots, r.age, r.hits, r.alive, r.alive == 0 ? -1 : r.gaps / r.alive, r.far));
-                boolean pair = k == 1; // it spawns while he is still at the first
+                boolean apart = k == 1, close = k == 3;
                 want(f, r.alive > 0, who + " never appeared");
-                want(f, r.age >= 0 && (pair || r.age <= 1), who + ": wand " + r.age + " tick(s) after it appeared, want 0 or 1");
-                want(f, pair || r.there >= 12, who + ": at its spot with " + r.there + " ticks left, want 12 or more");
-                want(f, pair || r.shots >= 1, who + ": no Last Breath shot before it");
-                want(f, r.hits >= (pair ? 1 : 3), who + ": only " + r.hits + " hit(s)");
+                want(f, apart || r.age >= 0 && r.age <= (close ? 5 : 1), who + ": wand " + r.age + " tick(s) after it appeared, want 0 to " + (close ? 5 : 1));
+                want(f, apart || close || r.there >= 12, who + ": at its spot with " + r.there + " ticks left, want 12 or more");
+                want(f, apart || close || r.shots >= 1, who + ": no Last Breath shot before it");
+                want(f, apart || r.hits >= (k == 2 ? 1 : 3), who + ": only " + r.hits + " hit(s)");
             }
             want(f, bad[0] == 0, bad[0] + " tick(s) in lava");
             want(f, bad[1] == 0, bad[1] + " tick(s) dead");

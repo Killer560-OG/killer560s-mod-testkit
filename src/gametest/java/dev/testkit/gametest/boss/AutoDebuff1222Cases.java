@@ -546,7 +546,7 @@ final class AutoDebuff1222Cases {
                     came = 3;
                     summon(c, w, spots[spots.length - 1]);
                 }
-                if (came == 3 && (w.sprays.size() >= 2 && w.now > w.secondAt + 60 || w.now > w.secondAt + 110)) break;
+                if (came == 3 && (w.sprays.size() >= 2 && w.now > w.secondAt + 45 || w.now > w.secondAt + 110)) break; // before the wand is ready again
                 if (menu && !kind.way() && !opened && left <= 14) { // open over the wand's swap, the jump and the spawn
                     opened = true;
                     c.onClient(mc -> {
@@ -689,7 +689,7 @@ final class AutoDebuff1222Cases {
             want(bad, w.sprays.stream().allMatch(u -> u.age >= 0), "the wand was used before the dragon was there: " + w.sprays);
             want(bad, w.sprays.size() == sprays && (act == SameTick.Act.USE_KEY || seen.applyAsLong("blaze_rod") == sprays),
                     "want " + sprays + " spray(s), got " + w.sprays);
-            int late = kind == Kind.TWO_DRAGONS ? 60 : act == null ? 1 : 14;
+            int late = kind == Kind.TWO_DRAGONS ? 10 : act == null ? 1 : 14; // of two 60 ticks apart he sprays both, 53 blocks between them
             want(bad, w.sprays.stream().allMatch(u -> u.age <= late && u.angle <= 30 && u.blocks < 8),
                     "a spray later than " + late + " tick(s), off the dragon or out of reach: " + w.sprays);
             int jumps = menu && !kind.way() ? 0 : sprays;
