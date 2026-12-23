@@ -138,14 +138,19 @@ final class HarpRepeatCases {
             }
             set("enabled", true);
             c.hx().call("dungeon.tp", "x", at[0], "y", 300.0, "z", at[1], "yaw", 0f, "pitch", 5f);
-            c.ctx().waitTicks(2);
+            c.hx().call("menu.pharp.clear");
+            c.waitUntil("the last harp gone", mc -> !onHarp(mc), 100);
             c.hx().call("menu.pharp", MenuKit.obj("{\"songs\":" + SONGS + ",\"steps\":[[0],[3],[1],[5],[2]]" + more + "}"));
-            c.waitUntil("his crosshair on the harp", mc -> mc.hitResult instanceof EntityHitResult h && h.getEntity() instanceof ArmorStand, 100);
+            c.waitUntil("his crosshair on the harp", Scene::onHarp, 100);
             c.ctx().runOnClient(mc -> McCompat.chat(mc).clearMessages(false));
             uses0 = c.events("pharp.use").size();
             scores0 = c.events("pharp.score").size();
             cancels0 = c.events("pharp.cancel").size();
             picks0 = c.events("pharp.pick").size();
+        }
+
+        private static boolean onHarp(Minecraft mc) {
+            return mc.hitResult instanceof EntityHitResult h && h.getEntity() instanceof ArmorStand;
         }
 
         void use() {
