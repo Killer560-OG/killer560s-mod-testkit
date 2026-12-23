@@ -3238,26 +3238,13 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /**
-     * fullclear-1016 (his sim run 2026-10-16 16:59:25 Cathedral #15 and 17:00:10 Crypt #5, the first full-clear run's Crypt
-     * #5): a chest opened with the Aspect of the Void in hand stays unpaired on the server, and a later warp looks up past a
-     * block the 1.8 server's ray (1.54 eye) meets within 4.5 while this client's look (1.27 eye) passes under it - so no
-     * block half can be sent, and no other look onto the target has rays that agree: the use goes out to be taken as the
-     * chest click's second half and dropped. Built here: a stone plate at head height just in front of him (7, F+2, 20), a
-     * target block high across the arena (16, F+5, 20) whose west face every look reaches only under the plate. Main: "no
-     * landing after 61 ticks" and the route lets the node go off its ring. Fixed then: the warp goes again a round trip
-     * later (the click is paired by then) and lands on the target.
-     * <p>
-     * use-halfclick-turntick-1223: the warp waits three ticks after a click made with its own item, and from then on a click
-     * takes no use on Hypixel (nor in the sim), whatever the server's ray meets: the use goes alone, with no click on the
-     * plate, no look into the air and no resend, and lands within 10 ticks of the chest window closing.
-     */
-    /**
      * autoroutes-stuck-1126 (killer560 2026-11-26: "my auto routes keep getting stuck"; his Banners #5 ETHERWARP 01:07:31,
      * Mines #6, Cathedral #3, Purple Flags #12): the route paired the click with a bare Dungeon Breaker use before the warp,
      * and spent it again every tick (153 breaker uses in 154 ticks in his log), the warp never sent. No breaker use pairs a
-     * click any more (use-halfclick-turntick-1223). Here 96-ar-1016-eaten's plate and chest with the chest clicked with the
-     * Dungeon Breaker, so the warp comes a tick or two after a click that still takes a use: only the server's 1.54 ray meets
-     * the plate, so no block half can pair the use. The server must hear a look into the air first, then the use goes alone.
+     * click any more (use-halfclick-turntick-1223). Here 96-ar-1016-eaten's plate with a lever clicked with the Dungeon
+     * Breaker: no gap for a click with another item and no window that closes first, so the warp comes while the click still
+     * takes a use. Only the server's 1.54 ray meets the plate, so no block half can pair the use: the server must hear a look
+     * into the air first, then the use goes alone.
      */
     private void caseSpendLoop(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
@@ -3265,11 +3252,11 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         resetRoutes(ctx);
         arena(ctx, false);
         giveHotbar(ctx); // AOTV 1, Superboom 2, Dungeon Breaker 3
-        int[] chest = {8, F, 23};
+        int[] lever = {8, F, 23};
         Map<int[], BlockState> put = new LinkedHashMap<>();
         put.put(new int[]{7, F + 2, 20}, Blocks.STONE.defaultBlockState());
         put.put(new int[]{16, F + 5, 20}, Blocks.STONE.defaultBlockState());
-        put.put(chest, Blocks.CHEST.defaultBlockState());
+        put.put(lever, ArPathLandCases.FLOOR_LEVER);
         setBlocks(ctx, put);
         float yaw = relYawTo(6, 20, 16, 20);
         float pitch = (float) -Math.toDegrees(Math.atan2(5.5 - 1.27, 16.0 - 6.5));
@@ -3280,7 +3267,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         n.addProperty("await", "SECRET");
         n.addProperty("amount", 1);
         writeRoute(ctx, List.of(n));
-        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(2)); // the Dungeon Breaker clicks the chest
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(2)); // the Dungeon Breaker clicks the lever
         tpRel(ctx, 6.5, 20.5, yaw, pitch);
         ctx.waitTicks(10);
         Vec3 top = ctx.computeOnClient(mc -> ArPathLandCases.toRealPublic(16.5, F + 6, 20.5));
@@ -3292,9 +3279,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         boolean landed;
         int landTick = -1;
         try {
-            rightClick(ctx, chest[0], chest[1], chest[2], Direction.UP);
+            rightClick(ctx, lever[0], lever[1], lever[2], Direction.UP);
             met = waitFor(ctx, 40, () -> awaitMet(m));
-            ctx.runOnClient(mc -> mc.player.closeContainer());
             landed = false;
             for (int t = 1; t <= 60 && !landed; t++) {
                 ctx.waitTick();
@@ -3308,30 +3294,46 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         long spends = 0;
         long warpUses = 0;
         long breakerUses = 0;
+        java.util.regex.Pattern breakerUse = java.util.regex.Pattern.compile("\\[RightClick\\] use seq \\d+ with DUNGEONBREAKER\\b");
         for (String l : LogTap.since(m)) {
             if (l.contains("paired it with a Dungeon Breaker use")) spends++;
             if (l.contains("Etherwarp use sent (#1 ETHERWARP)")) warpUses++;
-            if (l.contains("[RightClick] use seq") && l.contains("DUNGEONBREAKER")) breakerUses++;
+            // The item used: a warp's own line names the lever click's item, the breaker, further on.
+            if (breakerUse.matcher(l).find()) breakerUses++;
             if (l.contains("RightClick") || l.contains("Etherwarp") || l.contains("ETHERWARP")) println("spendloop log: " + l);
         }
         int airTurns = rightClickCount(ctx, "airTurns") - air0;
         int dropped = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimAbilities",
                 "usesTakenAsClickHalf")) - dropped0;
         println(String.format(Locale.US, "spendloop: await met %s, breaker spends %d (breaker uses on the wire %d), warp uses "
-                + "%d, looks into the air %d, dropped by the sim %d, landed on the target %s %d tick(s) after the chest window "
-                + "closed", met, spends, breakerUses, warpUses, airTurns, dropped, landed, landTick));
+                + "%d, looks into the air %d, dropped by the sim %d, landed on the target %s %d tick(s) after the await "
+                + "was met", met, spends, breakerUses, warpUses, airTurns, dropped, landed, landTick));
         resetRoutes(ctx);
         forgetRunMemory(ctx);
-        check(met, "the chest click never met the await - nothing flew");
-        check(spends == 0 && breakerUses == 0, "a Dungeon Breaker use went out to pair the chest click (" + spends + " spend(s), "
+        check(met, "the lever click never met the await - nothing flew");
+        check(spends == 0 && breakerUses == 0, "a Dungeon Breaker use went out to pair the lever click (" + spends + " spend(s), "
                 + breakerUses + " on the wire)");
-        check(warpUses == 1 && dropped == 0, "expected one warp use and none dropped as the chest click's second half (" + warpUses
+        check(warpUses == 1 && dropped == 0, "expected one warp use and none dropped as the lever click's second half (" + warpUses
                 + " sent, " + dropped + " dropped)");
         check(airTurns >= 1, "the server was told no look into the air - the warp did not come while the click takes a use");
         check(landed && landTick <= 10, "he did not land on the target within 10 ticks of the await (landed " + landed
                 + ", tick " + landTick + ")");
     }
 
+    /**
+     * fullclear-1016 (his sim run 2026-10-16 16:59:25 Cathedral #15 and 17:00:10 Crypt #5, the first full-clear run's Crypt
+     * #5): a chest opened with the Aspect of the Void in hand stays unpaired on the server, and a later warp looks up past a
+     * block the 1.8 server's ray (1.54 eye) meets within 4.5 while this client's look (1.27 eye) passes under it - so no
+     * block half can be sent, and no other look onto the target has rays that agree: the use goes out to be taken as the
+     * chest click's second half and dropped. Built here: a stone plate at head height just in front of him (7, F+2, 20), a
+     * target block high across the arena (16, F+5, 20) whose west face every look reaches only under the plate. Main: "no
+     * landing after 61 ticks" and the route lets the node go off its ring. Fixed then: the warp goes again a round trip
+     * later (the click is paired by then) and lands on the target.
+     * <p>
+     * use-halfclick-turntick-1223: the warp waits three ticks after a click made with its own item, and from then on a click
+     * takes no use on Hypixel (nor in the sim), whatever the server's ray meets: the use goes alone, with no click on the
+     * plate, no look into the air and no resend, and lands within 10 ticks of the chest window closing.
+     */
     private void caseEatenHop(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
         forgetRunMemory(ctx);
@@ -8217,7 +8219,6 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         ctx.waitTicks(2);
     }
 
-    /** A real right click on a relative block, through the game mode (his click). */
     /** Whether a "[RightClick] use seq" line says the ray along the look the server had heard met a block. */
     private static boolean meetsBlock(String useLine) {
         return useLine.contains("server ray meets ") && !useLine.contains("server ray meets nothing");
@@ -8234,6 +8235,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         });
     }
 
+    /** A real right click on a relative block, through the game mode (his click). */
     private static void rightClick(ClientGameTestContext ctx, int x, int y, int z, Direction face) {
         ctx.runOnClient(mc -> {
             BlockPos pos = real(ModUnderTest.staticCall(FRAME, "current"), x, y, z);

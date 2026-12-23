@@ -14306,24 +14306,27 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /**
      * grim-autopilot-flag-1016: the map trip's first hop held behind an unpaired block click (a Dungeon Breaker click on the
-     * floor the tick before the trip starts: a click takes a use for two ticks), standing a block and a half from the middle
-     * wall so that hop goes onto the wall's top within reach - its ray meets the wall, so it goes with its block half and
-     * the click is paired. On mod main 098b6c92 the NEXT hop was then queued and sent from the same tick's second slot
-     * (ClearExecutor.onTickStart's sendNow doInteract): two uses with two looks before one movement packet, GrimAC
-     * BadPacketsJ, two teleports answered together. Requires the hop to have gone with its block half (else nothing was
-     * tested), the trip and the route to land, and the use-look replay and GrimAC to be silent.
+     * floor the tick before the trip starts), standing a block and a half from the middle wall so that hop goes onto the
+     * wall's top within reach - its ray meets the wall, so it goes with its block half and the click is paired. On mod main
+     * 098b6c92 the NEXT hop was then queued and sent from the same tick's second slot (ClearExecutor.onTickStart's sendNow
+     * doInteract): two uses with two looks before one movement packet, GrimAC BadPacketsJ, two teleports answered together.
+     * A click takes a use for two ticks and the turn to the hop's look is one of them, so his own shift is down before the
+     * click and the trip starts on the next tick, as a press on the map starts it (AutoRoutesFeature.warpToStartNode, the
+     * call Auto Secret makes too; its own start decides a tick later and then waits for the sneak). Requires the hop to
+     * have gone with its block half (else nothing was tested), the trip and the route to land, and the use-look replay and
+     * GrimAC to be silent.
      */
     private static void caseOneUsePerTick(Session c) {
         ClientGameTestContext ctx = c.ctx();
-        String as = "com.killer560.hub.autosecret.AutoSecretFeature";
         resetRoutes(ctx);
         arena(ctx, true);
         writeRoute(ctx, List.of(ew(24, 10, 24, 22, true)));
         List<Sample> s = List.of();
         try {
             tpRel(ctx, 13.5, 11.5, 0f, 0f);
-            ctx.waitTicks(5);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(2));
+            ctx.getInput().holdKey(o -> o.keyShift);
+            ctx.waitTicks(6);
             // Looking at the floor in front of him, where the click below goes.
             ctx.runOnClient(mc -> {
                 Vec3 at = Vec3.atCenterOf(real(ModUnderTest.staticCall(FRAME, "current"), 12, F - 1, 11)).add(0, 0.5, 0);
@@ -14353,12 +14356,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.waitTick();
             Boolean started = ctx.computeOnClient(mc -> {
                 mc.player.getInventory().setSelectedSlot(0);
-                return (Boolean) ModUnderTest.staticCall(as, "start");
+                Object layout = ModUnderTest.staticCall("com.killer560.hub.livemap.DungeonLayout", "capture");
+                Object here = ModUnderTest.call(layout, "roomAtWorld", new Class<?>[]{double.class, double.class},
+                        new Object[]{mc.player.getX(), mc.player.getZ()});
+                return (Boolean) ModUnderTest.staticCall(FEATURE, "warpToStartNode",
+                        new Class<?>[]{layout.getClass(), int.class}, new Object[]{layout, here});
             });
-            check(Boolean.TRUE.equals(started), "Auto Secret refused to start");
+            check(Boolean.TRUE.equals(started), "the trip to the start node did not start");
+            ctx.waitTicks(3);
+            ctx.getInput().releaseKey(o -> o.keyShift);
             Vec3 atStart = waitLanded(ctx, 24, 10, 300);
             Vec3 atEnd = waitLanded(ctx, 24, 22, 200);
-            waitFor(ctx, 200, () -> !ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(as, "isRunning")));
             ctx.waitTicks(10);
             s = stopSampling(ctx);
             printTrace("oneuse", s);
@@ -14379,12 +14387,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + twoLooks);
             c.note("a hop went with its block half after an unpaired click; " + uses + " use(s), one look per tick");
         } finally {
-            ctx.runOnClient(mc -> {
-                if ((Boolean) ModUnderTest.staticCall(as, "isRunning")) {
-                    ModUnderTest.staticCall(as, "stop", new Class<?>[]{String.class, boolean.class},
-                            new Object[]{"test over", true});
-                }
-            });
+            ctx.getInput().releaseKey(o -> o.keyShift);
+            ctx.runOnClient(mc -> ModUnderTest.staticCall(CLEAR, "cancel"));
             writeRoute(ctx, null);
         }
     }
