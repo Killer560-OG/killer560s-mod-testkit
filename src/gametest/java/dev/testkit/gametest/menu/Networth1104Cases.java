@@ -208,14 +208,15 @@ final class Networth1104Cases {
 
     // ---- 1222-networth-loose-skin -------------------------------------------------------------------------------
 
-    static final String CURSED_SKULL = "minecraft:player_head[custom_data={id:\"DIVAN_CURSED_SKULL\"},lore=['\"Combinable in Anvil\"',"
-            + "'\"This skin can be applied to Helmet of Divan.\"','{\"text\":\"MYTHIC COSMETIC\",\"color\":\"light_purple\",\"bold\":true}']]";
-    static final String ALLIGATOR = "minecraft:leather[custom_data={id:\"ALLIGATOR_SKIN\"},lore=['\"EPIC\"']]";
+    static final String CURSED_SKULL = "minecraft:player_head[custom_data={id:\"DIVAN_CURSED_SKULL\"},lore=['Combinable in Anvil',"
+            + "'This skin can be applied to Helmet of Divan.','MYTHIC COSMETIC']]";
+    static final String ALLIGATOR = "minecraft:leather[custom_data={id:\"ALLIGATOR_SKIN\"},lore=['EPIC']]";
 
     static void looseSkin(Session c) throws Exception {
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c); PriceTooltipCases.Fake fake = PriceTooltipCases.loadPrices(c, cfg)) {
             cfg.set(PriceTooltipCases.CFG, "ValueMode", Mod.enumValue(PriceTooltipCases.CFG + "$ValueMode", "NETWORTH"));
             Map<String, Double> bins = Map.of("DIVAN_CURSED_SKULL", 5_000_000.0, "ALLIGATOR_SKIN", 40_000.0);
+            long purse = 123_456L;
             ItemStack skull = PriceTooltipCases.give(c, 0, CURSED_SKULL);
             ItemStack skin = PriceTooltipCases.give(c, 1, ALLIGATOR);
             Object sv = value(c, skull, bins);
@@ -236,9 +237,10 @@ final class Networth1104Cases {
             long all = ((Number) Mod.call(result, "total", false)).longValue();
             long non = ((Number) Mod.call(result, "total", true)).longValue();
             c.note("networth with both in the inventory: all " + all + ", non-cosmetic " + non);
-            c.check(all == 123_456L + 5_000_000L + 40_000L, "full total " + all + ", expected 5,163,456");
+            long normal = Math.round(total(av)); // sold on the Bazaar too, so its price is not always the one given here
+            c.check(normal > 0 && all == purse + 5_000_000L + normal, "full total " + all + ", expected " + (purse + 5_000_000L + normal));
             c.check(cosmetic(sv) == 5_000_000.0 && cosmetic(av) == 0.0, "cosmetic part: skull " + cosmetic(sv) + ", Alligator Skin " + cosmetic(av));
-            c.check(non == 123_456L + 40_000L, "non-cosmetic total " + non + ", expected 163,456");
+            c.check(non == purse + normal, "non-cosmetic total " + non + ", expected " + (purse + normal));
         } finally {
             ItemCases.clear(c, 0, 1);
         }

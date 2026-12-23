@@ -1075,14 +1075,17 @@ final class BazaarV3Cases {
             int cmds = c.commands().size();
             int base = clicks(c);
             String[] keys = {"product:" + LAVA_BUCKET, "recent:" + LAVA_BUCKET, "recent:" + LAVA_BUCKET};
+            JsonObject[] pages = {upgrades, fuel, MenuKit.menu("menus.reskin-bazaar-product")};
             String[] kinds = {"GROUP", "GROUP", "PRODUCT"};
             int[] want = {23, 12, 14};
             for (int i = 0; i < 3; i++) {
                 int at = base + i;
+                String kind = kinds[i];
                 press(c, layout(c), keys[i]);
                 c.waitUntil("click " + (i + 1), mc -> clicks(c) > at, 60);
-                c.waitUntil("the next page", mc -> kinds[Math.min(clicks(c) - base, 3) - 1].equals(Mod.staticCall(RESKIN, "kindForTest")), 60);
-                c.ctx().waitTicks(6);
+                MenuKit.awaitScreen(c, BazaarReskinCases.plainTitle(pages[i]), 100);
+                c.waitUntil("the page as " + kind, mc -> kind.equals(Mod.staticCall(RESKIN, "kindForTest")), 60);
+                c.ctx().waitTicks(4);
                 int slot = lastClick(c).get("slot").getAsInt();
                 c.note("press " + (i + 1) + " on " + keys[i] + ": slot " + slot + ", " + kind(c) + ", " + mode(c));
                 c.check(clicks(c) == at + 1 && slot == want[i], "press " + (i + 1) + " made " + (clicks(c) - at) + " clicks, last on slot "
