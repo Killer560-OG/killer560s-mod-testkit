@@ -128,6 +128,7 @@ public final class UiCase {
                     + t.getMessage(), List.of(), LogTap.since(logMark));
             return false;
         } finally {
+            LogTap.EXPECTED_ERRORS.clear();
             // Never leave a mod screen, or a dead player, for the next case.
             try {
                 if (ctx.computeOnClient(mc -> mc.level != null)) {

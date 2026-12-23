@@ -97,6 +97,7 @@ public class BossSuite implements FabricClientGameTest {
                     // M7 P5 with Hypixel's floorless P5 sidebar: dragons tracked, box, tracer, title, end splits (1108-boss-dragons-p5, dragons1108).
                     WitherDragonsP5Cases.register(s);
                     M7Dragons1204Cases.register(s); // m7dragons-fix-1204 (1204-boss-relics-prestart, 1204-boss-dragon-noburst)
+                    AutoDebuff1222Cases.register(s); // autodebuff-restore-1222 (1222-autodebuff-*, 1222-same-autodebuff-*)
                     Ee3RouteGrimCases.register(s); // ee3route-1109
                     R1RouteGrim1203Cases.register(s); // ap3-newroutes-1203-r1 (AP3 route i4 -> S1, crouch through the Breaker window)
                     Ap3CrouchGrim1203Cases.register(s); // ap3crouch-1203 (AP3 crouch:<n> on Grim, same-tick use/swap/dig/attack)
