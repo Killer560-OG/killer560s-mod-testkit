@@ -606,7 +606,7 @@ public class SimMapWarpTests implements FabricClientGameTest {
                 Object nm = room >= 0 ? ModUnderTest.call(layout, "name", new Class<?>[]{int.class},
                         new Object[]{room}) : null;
                 String n = nm == null ? "" : nm.toString();
-                // A map press is refused from inside a trap, a maze or Boulder (QUOI's canPath, the same on
+                // A map press is refused from inside a trap, a maze or Boulder (the mod's canPath, the same on
                 // Hypixel), so pressing one would end the run of presses there.
                 boolean deadEnd = n.contains("Trap") || n.contains("Maze") || n.contains("Boulder");
                 if (room >= 0 && room != hereRoom && !deadEnd && rooms.add(room)) {

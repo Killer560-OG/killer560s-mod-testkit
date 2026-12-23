@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
  *
  * <p>{@code 1017-sim-quiz-timing}: the sim's Quiz room alone. Walked into (mod quiz-entry-1018), Oruo's lines go out at his pace
  * (question 1 asked 160 server ticks after the intro and answerable at 220; each later lock line 40 ticks after an
- * answer, its question 40 after it, answerable 100 after it - NoammAddons' QuizSolver.kt and his own Hypixel logs); the
+ * answer, its question 40 after it, answerable 100 after it - his own Hypixel logs); the
  * mod's QuizState reads the same 220 / 100; a correct press before the lock ends is refused; then Auto Quiz answers all
  * three, each on the server tick the lock ends or the one after.
  *

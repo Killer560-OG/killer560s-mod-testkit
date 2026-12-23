@@ -21,8 +21,8 @@ import java.util.Map;
  *       the server's order); on the legit jar the solver is checked on the same board opened by hand.</li>
  *   <li>1210: his 2026-12-10 11:56 run: down at the S3 devices for all of Storm's fight, the phase stays P2 (Predev
  *       leap spot live, Leave Last Arrow still before S3) until Goldor's line.</li>
- *   <li>557: M7, P4: "[BOSS] The Wither King: You... again?" starts P5 (quoi 8562102f / Odin 1cf58050 moved to it once
- *       Necron's line stopped being a reliable P5 start); a player typing "[BOSS] The Wither King: x" in party chat does
+ *   <li>557: M7, P4: "[BOSS] The Wither King: You... again?" starts P5 (the start since
+ *       Necron's line stopped being a reliable one); a player typing "[BOSS] The Wither King: x" in party chat does
  *       not.</li>
  * </ul>
  */

@@ -71,6 +71,7 @@ public final class HxMenuModule implements HxModule {
     public void register() {
         HxTerminals.register();
         HxHarp.register();
+        HxPersonalHarp.register();
         HxExperiments.register();
         HxMenuSpec.register();
         HxBeacon.register();

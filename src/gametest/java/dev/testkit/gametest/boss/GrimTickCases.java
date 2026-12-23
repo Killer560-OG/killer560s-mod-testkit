@@ -759,7 +759,7 @@ final class GrimTickCases {
                 if (turn < 0) {
                     continue; // the last shot: nothing turned after it
                 }
-                // A newly lit target outranks a shot that does not cover it (the mod's Noamm retarget): that turn is the
+                // A newly lit target outranks a shot that does not cover it (the mod's retarget): that turn is the
                 // rule, not the bug, so such a shot is counted apart instead of checked.
                 Vec3 pt = aimPoints.get(aim);
                 boolean lightUnder = false;
@@ -821,10 +821,6 @@ final class GrimTickCases {
      * {@code client_tick_end} and the next tick; GrimAC silent (the session's verdict).
      */
     private static void autoDebuff(Session c, boolean dragons) throws Exception {
-        if (Mod.removedFor20()) {
-            c.skipCase("Auto Debuff is out of the mod until after 2.0");
-            return;
-        }
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: no Auto Debuff");
             return;
@@ -837,25 +833,7 @@ final class GrimTickCases {
                      .with(WD_CFG, "RelicsEnabled", false)
                      .with("splittimers.SplitTimersConfig", "Enabled", false)
                      .with(AD_CFG, "Enabled", false)) {
-            c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(M7)");
-            c.waitUntil("DungeonState M7", mc -> "M7".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
-            HxKit.selfClass(c, "Mage");
-            c.server().command("forceload add 48 72 64 88");
-            c.server().sync(20);
-            c.server().command("fill 50 29 74 62 29 86 stone");
-            c.server().command("clear @a");
-            // The stand drains his health: unhealed, the second of the two cases dies mid-countdown and leaves P5.
-            c.server().command("effect give @a minecraft:resistance 120 4 true");
-            c.server().command("effect give @a minecraft:instant_health 1 10 true");
-            c.server().command("effect give @a minecraft:saturation 120 0 true");
-            c.server().command("item replace entity @a hotbar.1 with stick[custom_data={id:\"LAST_BREATH\"}]");
-            c.server().command("item replace entity @a hotbar.2 with blaze_rod[custom_data={id:\"ICE_SPRAY_WAND\"}]");
-            c.hx().call("dungeon.tp", "x", 56.5, "y", 30.0, "z", 80.5, "yaw", 0f, "pitch", 0f);
-            c.waitUntil("in P5 with Last Breath and the wand", mc -> mc.player.onGround()
-                    && Math.abs(mc.player.getY() - 30.0) < 0.01
-                    && mc.player.getInventory().getItem(1).is(net.minecraft.world.item.Items.STICK)
-                    && mc.player.getInventory().getItem(2).is(net.minecraft.world.item.Items.BLAZE_ROD)
-                    && (Boolean) Mod.staticCall("witherdragons.P5State", "inP5"), 200);
+            debuffArena(c, "Mage", 56, 30, 80);
             c.onClient(mc -> {
                 mc.player.getInventory().setSelectedSlot(0);
                 return null;
@@ -869,7 +847,7 @@ final class GrimTickCases {
                 Mod.set(AD_CFG, "setEnabled", true);
                 return null;
             });
-            // Odin's spawn burst over Red's and Orange's statues.
+            // The spawn burst over Red's and Orange's statues.
             c.server().command("particle minecraft:flame 27.0 19.0 59.0 2 3 2 0 20 force @a");
             c.server().command("particle minecraft:flame 85.0 19.0 56.0 2 3 2 0 20 force @a");
             c.waitUntil("a priority dragon spawning", mc -> Mod.staticCall("witherdragons.WitherDragonsFeature",
@@ -916,12 +894,43 @@ final class GrimTickCases {
                 mc.options.keyJump.setDown(false);
                 return null;
             });
-            c.server().command("clear @a");
-            c.server().command("fill 50 29 74 62 29 86 air");
-            c.server().command("forceload remove 48 72 64 88");
-            c.server().command("effect clear @a");
-            home(c);
+            debuffHome(c, 56, 30, 80);
         }
+    }
+
+    /** M7 P5 as the mod reads it, him as {@code cls} (tab list) in the middle of a 13 x 13 room with its floor's top at
+     *  {@code y}, Last Breath in slot 1 and the Ice Spray Wand in slot 2. The test world is solid rock down here: without the
+     *  room he suffocates and his jump has a ceiling. */
+    static void debuffArena(Session c, String cls, int x, int y, int z) {
+        c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(M7)");
+        c.waitUntil("DungeonState M7", mc -> "M7".equals(Mod.staticCall("secrets.DungeonState", "getFloor")), 100);
+        HxKit.selfClass(c, cls);
+        c.server().command("forceload add " + (x - 8) + " " + (z - 8) + " " + (x + 8) + " " + (z + 8));
+        c.server().sync(20);
+        c.server().command(debuffRoom(x, y, z) + "stone hollow");
+        c.server().command("clear @a");
+        c.server().command("effect give @a minecraft:resistance 120 4 true");
+        c.server().command("effect give @a minecraft:instant_health 1 10 true");
+        c.server().command("effect give @a minecraft:saturation 120 0 true");
+        c.server().command("item replace entity @a hotbar.1 with stick[custom_data={id:\"LAST_BREATH\"}]");
+        c.server().command("item replace entity @a hotbar.2 with blaze_rod[custom_data={id:\"ICE_SPRAY_WAND\"}]");
+        HxKit.built(c);
+        SameTickGapCases.onPlatform(c, x + 0.5, y, z + 0.5, new net.minecraft.core.BlockPos(x, y - 1, z));
+        c.waitUntil("in P5 with Last Breath and the wand", mc -> mc.player.getInventory().getItem(1).is(net.minecraft.world.item.Items.STICK)
+                && mc.player.getInventory().getItem(2).is(net.minecraft.world.item.Items.BLAZE_ROD)
+                && (Boolean) Mod.staticCall("witherdragons.P5State", "inP5"), 200);
+    }
+
+    static void debuffHome(Session c, int x, int y, int z) {
+        c.server().command("clear @a");
+        c.server().command("effect clear @a");
+        home(c);
+        c.server().command(debuffRoom(x, y, z) + "stone");
+        c.server().command("forceload remove " + (x - 8) + " " + (z - 8) + " " + (x + 8) + " " + (z + 8));
+    }
+
+    private static String debuffRoom(int x, int y, int z) {
+        return "fill " + (x - 7) + " " + (y - 1) + " " + (z - 7) + " " + (x + 7) + " " + (y + 8) + " " + (z + 7) + " ";
     }
 
     static Runnable restoreCps(Session c) {

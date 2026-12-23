@@ -27,7 +27,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 1750-1754 Price Tooltip (mod pricetooltip/, killer560 2026-10-15): Skyblocker-style price lines on item tooltips.
+ * 1750-1754 Price Tooltip (mod pricetooltip/, killer560 2026-10-15): price lines on item tooltips.
  *
  * <p>Every price comes from an in-client HTTP fake on {@code testkit.fakeHttp.port} (server port + 6, the listener
  * 400/406/410 use), which the case points the mod's {@code hypixel} and {@code hysky} services at for its own duration

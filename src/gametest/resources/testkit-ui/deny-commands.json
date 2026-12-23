@@ -22,6 +22,7 @@
     {"input": "breakeraura config list", "expect": "ok", "source": "dungeonextras/BreakerAuraCommands.java:82 (prints to chat; list is under config)"}
   ],
   "parseOnly": [
+    {"root": "lowballad", "why": "Lowball Ads (lowball/LowballAds): sends the player's saved ad line to chat; 1222-hx-lowball-ad-send runs it against the recording server"},
     {"root": "lowball", "why": "Lowball Calculator (lowball/LowballCalc): prints a price quote for the held item or a typed price; 1216-ui-lowball-calc runs it"},
     {"root": "tradelog", "why": "Trade Log (lowball/TradeLog): lists or clears the shared trade record; 1216-ui-tradelog runs it"},
     {"root": "denick", "why": "looks up the players around you on Mojang (network); 1209-logic-denick-* cover what it finds (denicker/DenickerFeature.java)"},
@@ -40,6 +41,7 @@
     {"root": "logreport", "why": "same command as bugreport"},
     {"root": "reparty", "why": "Reparty (mod featC-1108): same command as rp (both names), see rp"},
     {"root": "chmap", "why": "opens the Crystal Hollows Map screen, only while that map is on (else one chat line); mod scanfold-1105, its tab is covered by 1105-ui-chmap-tab"},
+    {"root": "warpout", "why": "Warp Out (warpout/WarpOutCommand): sends one guild chat line to the server; testkit 1222-hx-warpout-command drives it"},
     {"root": "reboot", "why": "closes the game and relaunches it through Prism (reboot-cmd); the test client is not started by Prism so it only refuses, but running it in a sweep is pointless - testkit 995 drives it"},
     {"root": "k560tested", "why": "testing jars only (mod -PtestingBuild, testing/TestingCommands.java): prints the marks; 413 runs it and checks its output"},
     {"root": "simwhere", "why": "sim only: .requires the sim, so outside it the command is not even visible (roomsim/SimWhere.java:54)"},
@@ -47,7 +49,7 @@
     {"root": "reload", "why": "sim only: .requires the sim (roomsim/SimResetCommand.java), so outside it the line goes to the server; 1771-1775 drive it"},
     {"root": "simscore", "why": "sim only (roomsim/SimScoreCommand.java:23)"},
     {"root": "simlive", "why": "sim only: the sim live-mob control (roomsim/SimLiveMobs.java, .requires the sim like simscore)"},
-    {"root": "simmobs", "why": "the sim's Mobs switch for the next generated floor (roomsim/SimMobFloor.java, mod doc-adm-sim-1101): on/off change a session setting, bare only says which; 1101-sim-mobfloor drives the floor"},
+    {"root": "simmobs", "why": "the sim's Mobs switch for the next generated floor (roomsim/SimMobFloor.java): on/off change a session setting, bare only says which; 1101-sim-mobfloor drives the floor"},
     {"root": "simitem", "why": "sim only: gives sim items (roomsim/SimItems)"},
     {"root": "start", "why": "sim only: jumps the sim to a boss phase or the clear (roomsim/SimStartCommand); testkit 1111-mp-* drive it"},
     {"root": "item", "why": "sim only: alias of simitem (roomsim/SimItems)"},
@@ -144,7 +146,7 @@
     {"root": "streamermode", "why": "the same toggle as streamer (streamer/StreamerCommands.java:21)"},
     {"root": "bzflip", "why": "opens BazaarAdvisorSetupScreen (305 shows it) and its subcommands save Bazaar Advisor settings (bazaaradvisor/BazaarAdvisorCommands.java:21)"},
     {"root": "bzscan", "why": "runs a bazaar scan, network (bazaarflip/BazaarFlipCommands.java:55)"},
-    {"root": "simboss", "why": "mod doc-adm-boss-1101: starts the F7 boss sim (builds a world); SimBossTests 1101-boss-* run it"},
+    {"root": "simboss", "why": "starts the F7 boss sim (builds a world); SimBossTests 1101-boss-* run it"},
     {"root": "start", "why": "mod simstart-1116: starts the F7 boss sim at a phase, the same as simboss (builds a world); 1116-boss-start-cmd runs it"},
     {"root": "luck", "why": "mod doc-rng-1101: opens the How Lucky Are You screen; HxLuckCases 1101-luck-* run it and check it"},
     {"root": "teammate", "why": "mod teamledger-1124: /teammate NAME needs a player name and prints that teammate's ledger line from run history; 1124-hx-teamledger runs it"},

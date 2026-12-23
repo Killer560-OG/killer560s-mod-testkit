@@ -95,7 +95,7 @@ final class TickFixCases {
                 return;
             }
 
-            // masktimer-1105: on hypixel.net the line's phase stands from the line (first hit line+60, Odin's rule and his
+            // masktimer-1105: on hypixel.net the line's phase stands from the line (first hit line+60, his
             // 2026-11-04/05 procs); your own health never moves it, two procs a whole number of periods apart do.
             // (a) Health drops off the phase (a mob, a laser; his 11-05 run had them at line+11, +71) move nothing.
             long line = goldorLine();

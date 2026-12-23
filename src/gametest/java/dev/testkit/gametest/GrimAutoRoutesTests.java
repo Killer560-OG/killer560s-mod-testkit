@@ -1083,7 +1083,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     }
                 });
             }
-            // simmobs2-1101 (mod doc-adm-sim-1101): a sleeping Fel woken by an etherwarp, and by the forced walk after a setback;
+            // simmobs2-1101: a sleeping Fel woken by an etherwarp, and by the forced walk after a setback;
             // a dropped Wither Key fetched by an etherwarp trip, and by the forced walk after a setback.
             s.test("62-argrim-1102-acfel", c -> caseAutoClearFel(c, false));
             s.test("62-argrim-1102-acfelwalk", c -> caseAutoClearFel(c, true));
@@ -15164,7 +15164,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /** The 96-ar arena: relative x,z 3..27 cleared from F to F+8 on a stone floor at F-1, stone walls round it, and
      *  with {@code wall} a 4-high wall across x 15 the path has to go over. */
-    // ---- simmobs2-1101: Auto Clear's Fel and key changes (mod doc-adm-sim-1101) on GrimAC ----
+    // ---- simmobs2-1101: Auto Clear's Fel and key changes on GrimAC ----
 
     private static final String AC = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String AC_CFG = "com.killer560.hub.autoclear.AutoClearConfig";

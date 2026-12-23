@@ -1,5 +1,6 @@
 package dev.testkit.gametest.ui;
 
+import dev.testkit.gametest.hx.HxKit;
 import dev.testkit.gametest.mod.Mod;
 
 import com.mojang.authlib.GameProfile;
@@ -7,21 +8,15 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.RemotePlayer;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
-import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.GameType;
 
 import java.awt.image.BufferedImage;
 import java.io.InputStream;
-import java.lang.reflect.Field;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -373,22 +368,7 @@ final class MapHeadCases {
     /** MapHeadMate gets a PlayerInfo the way a server sends one; MapArrowMate gets none. Both are client entities. */
     static void addTeammates(Minecraft mc, double[] head, double[] arrow) {
         if (mc.getConnection().getPlayerInfo(HEAD_ID) == null) {
-            GameProfile profile = new GameProfile(HEAD_ID, HEAD_NAME);
-            ClientboundPlayerInfoUpdatePacket.Entry entry = new ClientboundPlayerInfoUpdatePacket.Entry(HEAD_ID,
-                    profile, true, 0, GameType.SURVIVAL, Component.literal(HEAD_NAME), true, 0, null);
-            ClientboundPlayerInfoUpdatePacket packet = new ClientboundPlayerInfoUpdatePacket(
-                    EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER,
-                            ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LISTED,
-                            ClientboundPlayerInfoUpdatePacket.Action.UPDATE_GAME_MODE),
-                    List.of());
-            try {
-                Field f = ClientboundPlayerInfoUpdatePacket.class.getDeclaredField("entries");
-                f.setAccessible(true);
-                f.set(packet, List.of(entry));
-            } catch (ReflectiveOperationException e) {
-                throw new AssertionError("could not fill the player info packet: " + e, e);
-            }
-            mc.getConnection().handlePlayerInfoUpdate(packet);
+            HxKit.tabPlayer(mc, HEAD_ID, HEAD_NAME);
         }
         spawn(mc, HEAD_ENTITY, new GameProfile(HEAD_ID, HEAD_NAME), head, HEAD_YAW);
         spawn(mc, ARROW_ENTITY, new GameProfile(ARROW_ID, ARROW_NAME), arrow, ARROW_YAW);
@@ -416,7 +396,7 @@ final class MapHeadCases {
             }
         }
         if (mc.getConnection() != null && mc.getConnection().getPlayerInfo(HEAD_ID) != null) {
-            mc.getConnection().handlePlayerInfoRemove(new ClientboundPlayerInfoRemovePacket(List.of(HEAD_ID)));
+            HxKit.tabGone(mc, List.of(HEAD_ID));
         }
     }
 
