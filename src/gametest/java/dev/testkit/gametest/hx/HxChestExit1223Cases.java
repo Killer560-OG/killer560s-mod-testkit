@@ -40,11 +40,15 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *       the gap), inventory click in the chest click's own server tick, or a server teleport one tick later in each leg, from before the
  *       click to after the warp. His own clicks go while a stick is in hand: with the AOTV they would be warps of his.</li>
  *   <li>1223-hx-chestexit-same-twice: two chests started in one tick (Ice Fill's two): both clicked, then one warp.</li>
+ *   <li>1223-hx-blazeexit-same-idle, -use, -dig, -swap, -click, -tp (mod puzzlespeed-blaze-1223): the same with Auto Blaze's own secret
+ *       trip ahead of the click ({@code AutoBlaze.tickSecret}): a warp to the chest, over on its confirmed landing, the body on the spot
+ *       before the chest stands there (it comes from two ticks before the landing to three after), its click, and the warp out.</li>
  * </ul>
  */
 final class HxChestExit1223Cases {
 
     private static final String CE = "livemap.autoclear.ClearExecutor";
+    private static final String BLAZE = "autopuzzles.AutoBlaze";
     private static final String ACTIVITIES = "com.killer560.hub.modules.Activities";
     private static final String AOTV = "minecraft:diamond_shovel[custom_data={id:\"ASPECT_OF_THE_VOID\",ethermerge:1,"
             + "tuned_transmission:4},unbreakable={}]";
@@ -60,9 +64,14 @@ final class HxChestExit1223Cases {
 
     private static boolean hooked;
     private static volatile int tickNo;
-    /** Chest steps still to click, ticked where the puzzle autos run; the path goes to the executor in the last click's tick. */
+    /** Chest steps still to click (a position: Auto Blaze's), ticked where the puzzle autos run; the path goes to the executor in the last click's tick. */
     private static final List<Object> steps = new ArrayList<>();
     private static List<Object> path;
+    /** Auto Blaze's warp to the chest, not begun yet. */
+    private static List<Object> trip;
+    /** Auto Blaze: the first tick its click could go in, the one after the landing or the chest's own; -1 before. */
+    private static volatile int readyTick;
+    private static volatile SameTick atReady;
     private static final List<BlockPos> chests = new ArrayList<>();
     private static volatile int clicks;
     private static volatile int clickTick;
@@ -75,7 +84,10 @@ final class HxChestExit1223Cases {
 
     static void register(Session s) {
         for (String a : new String[]{"idle", "use", "dig", "swap", "click", "tp", "twice"}) {
-            s.test("1223-hx-chestexit-same-" + a, c -> same(c, a));
+            s.test("1223-hx-chestexit-same-" + a, c -> same(c, a, false));
+        }
+        for (String a : new String[]{"idle", "use", "dig", "swap", "click", "tp"}) {
+            s.test("1223-hx-blazeexit-same-" + a, c -> same(c, a, true));
         }
     }
 
@@ -93,9 +105,30 @@ final class HxChestExit1223Cases {
             if (steps.isEmpty() || mc.player == null) {
                 return;
             }
+            if (trip != null) {
+                // As AutoPuzzleUtil.pathIfMapOn asks for it: over on its landing, the AOTV kept in hand, the gate's settle waived.
+                Mod.staticCall(CE, "setExternalOwner", true);
+                Mod.staticCall(CE, "armHandBack", false);
+                Mod.setField(CE, "goalFastArrival", true);
+                Mod.staticCall(CE, "startQueue", trip, null);
+                Mod.setField("autopuzzles.AutoPuzzleUtil", "mapTripOurs", true);
+                trip = null;
+                return;
+            }
             for (Object step : List.copyOf(steps)) {
                 int before = clicks;
-                invoke(step, "tick", new Class<?>[]{Minecraft.class}, mc);
+                if (step instanceof BlockPos chest) {
+                    boolean there = "AURA".equals(String.valueOf(Mod.field(BLAZE, "secretStage")));
+                    if (readyTick < 0 && there && mc.level.getBlockState(chest).getBlock() instanceof net.minecraft.world.level.block.ChestBlock) {
+                        readyTick = tickNo;
+                    }
+                    Mod.staticCall(BLAZE, "tickSecret", mc, mc.player, List.of());
+                    if (atReady != null && clicks == before && "AURA".equals(String.valueOf(Mod.field(BLAZE, "secretStage")))) {
+                        atReady.allow(1); // landed: the click goes out at the next start
+                    }
+                } else {
+                    invoke(step, "tick", new Class<?>[]{Minecraft.class}, mc);
+                }
                 if (clicks > before) {
                     steps.remove(step); // clicked: outside a dungeon room there is no end to take back
                 }
@@ -149,7 +182,24 @@ final class HxChestExit1223Cases {
                 || p instanceof ServerboundUseItemOnPacket u && chests.contains(McPackets.useItemOnHitResult(u).getBlockPos());
     }
 
-    private static void same(Session c, String a) {
+    /** Auto Blaze as it is once its last blaze is shot: on its way to the block by the chest, by a warp of the map's. */
+    private static void blaze(Minecraft mc, BlockPos chest, BlockPos stand) {
+        Mod.staticCall(BLAZE, "levelChanged", mc);
+        for (Object stage : ((Object) Mod.field(BLAZE, "secretStage")).getClass().getEnumConstants()) {
+            if ("WALK".equals(String.valueOf(stage))) {
+                Mod.setField(BLAZE, "secretStage", stage);
+            }
+        }
+        Mod.setField(BLAZE, "secretReal", chest);
+        Mod.setField(BLAZE, "secretIsChest", true);
+        Mod.setField(BLAZE, "standSpots", List.of(stand));
+        Mod.setField(BLAZE, "walkIssued", true);
+        Mod.setField(BLAZE, "roomDone", true);
+        Mod.setField(BLAZE, "secretLegStartMs", System.currentTimeMillis());
+        steps.add(chest);
+    }
+
+    private static void same(Session c, String a, boolean blaze) {
         if (!Mod.isCheat()) {
             c.skipLegit("legit jar: Auto Puzzles and Dungeon Autopilot are cheat-only");
             return;
@@ -173,6 +223,8 @@ final class HxChestExit1223Cases {
         int z = door.getZ();
         Vec3 start = new Vec3(x + 0.5, 69.0, z - 4.5);
         BlockPos goal = new BlockPos(x, 68, z + 5);
+        BlockPos stand = new BlockPos(x, 68, z - 5);
+        Vec3 first = blaze ? new Vec3(x + 6.5, 69.0, z - 4.5) : start;
         List<BlockPos> put = "twice".equals(a) ? List.of(new BlockPos(x - 2, 69, z - 5), new BlockPos(x + 2, 69, z - 5))
                 : List.of(new BlockPos(x - 2, 69, z - 5));
         try {
@@ -210,8 +262,14 @@ final class HxChestExit1223Cases {
                 int gapWant = "shovel".equals(hand) ? SAME_ITEM_GAP : GAP;
                 c.hx().give(BREAKER_SLOT, "pickaxe".equals(hand) ? BREAKER : "minecraft:stick");
                 c.hx().give(8, "shovel".equals(hand) ? "minecraft:stick" : "minecraft:air");
-                c.hx().call("dungeon.tp", "x", start.x, "y", start.y, "z", start.z, "yaw", 0f, "pitch", 40f + leg);
-                c.waitUntil("standing at the start", mc -> mc.player.onGround() && mc.player.position().distanceTo(start) < 0.05
+                BlockPos chest = put.get(0);
+                boolean hidden = blaze && act != SameTick.Act.OPEN_CLICK; // that act shares its tick with the click after the landing
+                if (hidden) {
+                    c.server().command(String.format("setblock %d %d %d air", chest.getX(), chest.getY(), chest.getZ()));
+                    c.waitUntil("the chest gone", mc -> mc.level.getBlockState(chest).isAir(), 200);
+                }
+                c.hx().call("dungeon.tp", "x", first.x, "y", first.y, "z", first.z, "yaw", 0f, "pitch", 40f + leg);
+                c.waitUntil("standing at the start", mc -> mc.player.onGround() && mc.player.position().distanceTo(first) < 0.05
                         && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-6, 200);
                 int from = act == null && leg % 2 == 1 ? AOTV_SLOT : STICK_SLOT;
                 c.onClient(mc -> {
@@ -247,17 +305,25 @@ final class HxChestExit1223Cases {
                     tapped = true;
                 }
                 List<Object> nodes = c.onClient(mc -> HxBeamsExit1129Cases.path(mc, start, goal));
+                List<Object> toChest = blaze ? c.onClient(mc -> HxBeamsExit1129Cases.path(mc, first, stand)) : null;
                 SameTick his = st;
                 c.onClient(mc -> {
                     if (act == SameTick.Act.OPEN_CLICK) {
-                        his.allow(1); // at the end of the tick that turns onto the chest: the click goes out in the same server tick
+                        his.allow(blaze ? 0 : 1); // at the end of the tick that turns onto the chest: the click goes out in the same server tick
                     }
+                    atReady = act == SameTick.Act.OPEN_CLICK ? his : null;
+                    readyTick = -1;
                     clicks = 0;
                     clickTick = -1;
                     useTick = -1;
                     uses = 0;
                     clickedWith = "";
                     path = nodes;
+                    trip = toChest;
+                    if (blaze) {
+                        blaze(mc, chest, stand);
+                        return null;
+                    }
                     for (BlockPos p : put) {
                         steps.add(step(p));
                     }
@@ -265,25 +331,32 @@ final class HxChestExit1223Cases {
                 });
                 boolean landed = false;
                 for (int t = 0; t < 80 && !landed; t++) {
-                    if (act == SameTick.Act.TP && t == leg) {
+                    if (act == SameTick.Act.TP && t == (blaze ? 2 + leg : leg)) {
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                    }
+                    if (hidden && t == 1 + leg) {
+                        c.server().command(String.format("setblock %d %d %d minecraft:chest", chest.getX(), chest.getY(), chest.getZ()));
                     }
                     c.ctx().waitTick();
                     landed = useTick >= 0 && c.onClient(mc -> mc.player.position().distanceTo(Vec3.atBottomCenterOf(goal.above())) < 1.5);
                 }
                 c.onClient(mc -> {
                     steps.clear();
+                    trip = null;
                     Mod.staticCall(CE, "cancel");
                     return null;
                 });
+                int wait = clickTick < 0 || readyTick < 0 ? -1 : clickTick - readyTick;
                 int gap = clickTick < 0 || useTick < 0 ? -1 : useTick - clickTick;
                 // His left click or a server teleport may take the tick the warp wanted: his goes first.
                 int most = act == SameTick.Act.DIG || act == SameTick.Act.TP || act == SameTick.Act.USE_CLICK ? gapWant + 2 : gapWant;
-                c.note(String.format(Locale.ROOT, "leg %d (from slot %d): %d click(s), the last at t%d with %s, warp t%d (+%d), %d warp use(s), landed %s",
-                        leg + 1, from, clicks, clickTick, clickedWith, useTick, gap, uses, landed));
+                c.note(String.format(Locale.ROOT, "leg %d (from slot %d): %d click(s), the last at t%d%s with %s, warp t%d (+%d), %d warp use(s), landed %s",
+                        leg + 1, from, clicks, clickTick, blaze ? " (+" + wait + " from landed and chest there)" : "", clickedWith, useTick, gap,
+                        uses, landed));
                 String wrong = clicks != put.size() ? clicks + " chest click(s), want " + put.size()
                         : !clickedWith.contains(hand) ? "the chest was clicked with " + clickedWith + ", want " + hand
                         : gap < gapWant || gap > most ? "the warp went " + gap + " tick(s) after the last click (want " + gapWant + "-" + most + ")"
+                        : blaze && (wait < 0 || wait > (act == null ? 1 : 3)) ? "the chest was clicked " + wait + " tick(s) after he and it were there"
                         : uses != 1 ? uses + " warp uses for one path" : !landed ? "the warp never landed" : null;
                 if (wrong == null) {
                     good++;
@@ -293,13 +366,13 @@ final class HxChestExit1223Cases {
                 c.ctx().waitTicks(4);
             }
             int warps = HxBeamsExit1129Cases.warps(c) - warps0;
-            c.note("chest exit " + a + ": " + good + " of " + LEGS + " legs good, " + warps + " warp(s) landed on the server");
+            c.note((blaze ? "Blaze exit " : "chest exit ") + a + ": " + good + " of " + LEGS + " legs good, " + warps + " warp(s) landed on the server");
             PacketTrace.tap = prevTap;
             tapped = false;
             c.check(bad.isEmpty(), String.join("; ", bad));
-            c.check(warps >= LEGS - 1, "only " + warps + " warp(s) landed");
+            c.check(warps >= (blaze ? 2 * LEGS : LEGS) - 1, "only " + warps + " warp(s) landed");
             if (st != null) {
-                SameTick.judge(c, st, "chest exit", act == SameTick.Act.OPEN_CLICK ? SameTick.Expect.SHARE : SameTick.Expect.ACTED);
+                SameTick.judge(c, st, blaze ? "Blaze exit" : "chest exit", act == SameTick.Act.OPEN_CLICK ? SameTick.Expect.SHARE : SameTick.Expect.ACTED);
                 st = null;
             }
         } catch (ReflectiveOperationException e) {
@@ -315,6 +388,11 @@ final class HxChestExit1223Cases {
                     open.close();
                 }
                 steps.clear();
+                trip = null;
+                atReady = null;
+                if (blaze) {
+                    Mod.staticCall(BLAZE, "levelChanged", mc);
+                }
                 Mod.staticCall(CE, "cancel");
                 ModUnderTest.staticCall("com.killer560.hub." + CE, "setExternalOwner", new Class<?>[]{boolean.class}, new Object[]{false});
                 try {

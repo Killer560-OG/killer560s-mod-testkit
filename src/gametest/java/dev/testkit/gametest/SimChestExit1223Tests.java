@@ -15,13 +15,18 @@ import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -42,8 +47,14 @@ import java.util.function.Consumer;
  *       {@link Hand} and the first warp that hand's gap after it, no later and never sooner (Hypixel drops many warps sent sooner
  *       after a click), and the server takes it; every click went once, and he is not sent back. Fails on a jar from before that
  *       branch. Tic Tac Toe's solved line comes with him rooms away and is filed under Tic Tac Toe alone.</li>
- *   <li>1223-lostexit-icepath, 1223-lostexit-icefill, 1223-lostexit-tictactoe: the server never gets one click (Ice Path's, the
- *       first of Ice Fill's two, his last square): he comes back for that one alone, it is done, and he leaves again.</li>
+ *   <li>1223-exit-higherblaze, 1223-exit-lowerblaze (mod puzzlespeed-blaze-1223): the same for the secret chest, which as on Hypixel
+ *       stands only {@link #CHEST_AFTER} ticks after the last kill, and the ten blazes' names reach him {@link #NAMES_AT} ticks and
+ *       more after he starts, at another point of the solver's old five-tick beat each run. His first shot or warp goes within
+ *       {@link #ENTRY_MAX} tick(s) of all ten being there (older jars: up to 6), the chest is clicked at most a tick after he and it
+ *       are both there.</li>
+ *   <li>1223-lostexit-icepath, 1223-lostexit-icefill, 1223-lostexit-tictactoe, 1223-lostexit-higherblaze: the server never gets one
+ *       click (Ice Path's, the first of Ice Fill's two, his last square, the secret chest's): he comes back for that one alone, it is
+ *       done, and he leaves again.</li>
  * </ul>
  * {@code -PsolveRepeat=N} plays each N times: odd runs at step height 0.6, even ones at 1.0; the hands go round every four runs.
  */
@@ -76,12 +87,20 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
             new Case("1223-exit-icefill", "Ice Fill", "setAutoIceFillEnabled", "IceFillSolverConfig", "SimIceFillPuzzle", 2, 0),
             new Case("1223-exit-tictactoe", "Tic Tac Toe", "setAutoTicTacToeEnabled", "TicTacToeSolverConfig", "SimTicTacToePuzzle", 4, 0),
             new Case("1223-exit-weirdos", "Three Weirdos", "setAutoWeirdosEnabled", "WeirdosSolverConfig", "SimQuizPuzzle", 1, 0),
+            new Case("1223-exit-higherblaze", "Higher Blaze", "setAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", 1, 0),
+            new Case("1223-exit-lowerblaze", "Lower Blaze", "setAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", 1, 0),
+            new Case("1223-lostexit-higherblaze", "Higher Blaze", "setAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", 1, 1),
             new Case("1223-lostexit-icepath", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 1),
             new Case("1223-lostexit-icefill", "Ice Fill", "setAutoIceFillEnabled", "IceFillSolverConfig", "SimIceFillPuzzle", 2, 1),
             new Case("1223-lostexit-tictactoe", "Tic Tac Toe", "setAutoTicTacToeEnabled", "TicTacToeSolverConfig", "SimTicTacToePuzzle", 4, 4)};
     private static final int PING_MS = 40;
     /** Ticks he is watched once everything is done and he is out: longer than an unanswered click is given. */
     private static final int AWAY_TICKS = 40;
+    /** Blaze: ticks after his start that the ten names go up (one to four more by run and room), and a chest after the last kill. */
+    private static final int NAMES_AT = 6;
+    private static final int CHEST_AFTER = 5;
+    /** Blaze: tick ends from all ten names being on the client to his first shot or warp. */
+    private static final int ENTRY_MAX = 2;
     private static final String AS = "autosecret.AutoSecretFeature";
     private static final String PUZZLES = "autopuzzles.AutoPuzzlesConfig";
     private static final String ACTIVITY = "autopuzzles.AutoPuzzleActivity";
@@ -92,6 +111,8 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
     private static volatile int lose;
     private static final AtomicInteger CLICKS = new AtomicInteger();
     private static final Set<BlockPos> LIDS = ConcurrentHashMap.newKeySet();
+    /** A Blaze room's chests, taken away until its last blaze is dead. */
+    private static final Map<BlockPos, BlockState> HIDDEN = new ConcurrentHashMap<>();
     private static final List<String> WIRE = new ArrayList<>();
     private static Consumer<Packet<?>> prevTap;
     private static boolean tapped;
@@ -171,6 +192,9 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
                 sp.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(step);
             });
         });
+        if (blaze(c)) {
+            names(ctx, 10, 1_000_000); // none is up when he comes in
+        }
         ctx.waitTicks(10);
         Vec3 spot = ctx.computeOnClient(mc -> doorway(mc, c.room));
         if (spot == null || !SimPlannerGapsTests.place(ctx, spot)) {
@@ -184,6 +208,9 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
             lose = c.lost;
             room = c.room;
             puzzle(c, true);
+            if (blaze(c)) {
+                mc.getSingleplayerServer().execute(() -> hideChests(mc.getSingleplayerServer().overworld(), BlockPos.containing(spot)));
+            }
             Latency.install(PING_MS);
         });
         ctx.waitTicks(5);
@@ -195,7 +222,21 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         }
         int t = 0;
         boolean running = true;
+        int namesAt = NAMES_AT + (run + (c.room.startsWith("Lower") ? 2 : 0)) % 5;
+        int chestAt = -1;
         for (int away = 0; t < 2400 && away < AWAY_TICKS && running; t++) {
+            if (blaze(c)) {
+                if (t == namesAt) {
+                    names(ctx, 0, 0);
+                }
+                if (chestAt < 0 && ctx.computeOnClient(mc -> (Boolean) Mod.staticCall("roomsim.puzzles." + c.puzzle, "isComplete"))) {
+                    chestAt = t + CHEST_AFTER;
+                }
+                if (t == chestAt) {
+                    ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> HIDDEN.forEach((at, state) ->
+                            mc.getSingleplayerServer().overworld().setBlockAndUpdate(at, state))));
+                }
+            }
             ctx.waitTicks(1);
             running = ctx.computeOnClient(mc -> (Boolean) Mod.staticCall(AS, "isRunning"));
             away = ctx.computeOnClient(mc -> done(c) && !c.room.equals(liveRoom())) ? away + 1 : 0;
@@ -237,6 +278,40 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
                 c.room, step, warp < 0 ? "no warp," : ends, hand.gap, carried,
                 click < 0 ? "no click" : sent.get(click), warp < 0 ? "none" : sent.get(warp), CLICKS.get(), LIDS.size(), done, back,
                 filed, endRoom, t));
+        int entry = 0;
+        int late = 0;
+        if (blaze(c)) {
+            int first = 0;
+            while (first < sent.size() && !sent.get(first).endsWith(NAMES)) {
+                if (sent.get(first++).startsWith("use TERMINATOR")) {
+                    failures.add("he shot before the ten blazes were there");
+                    return;
+                }
+            }
+            while (first < sent.size() && !sent.get(first).startsWith("use ")) {
+                entry += sent.get(first++).endsWith(NAMES) ? 1 : 0;
+            }
+            int stood = click - 1;
+            while (stood >= 0 && !sent.get(stood).startsWith("end ")) {
+                stood--;
+            }
+            double[] at = stood < 0 ? null : SimBeamsExit1129Tests.at(sent.get(stood));
+            int shot = click;
+            for (int i = click - 1; at != null && i >= 0; i--) {
+                double[] q = SimBeamsExit1129Tests.at(sent.get(i));
+                if (q != null && (!sent.get(i).contains(CHEST) || Math.abs(q[0] - at[0]) + Math.abs(q[1] - at[1]) + Math.abs(q[2] - at[2]) > 0.3)) {
+                    break;
+                }
+                late += q != null ? 1 : 0;
+            }
+            while (shot >= 0 && !sent.get(shot).startsWith("use TERMINATOR")) {
+                shot--;
+            }
+            println(label, String.format(Locale.ROOT, "RESULT %s: names up at t=%d, first shot or warp %d tick(s) after all ten (%s); last shot"
+                            + " to chest click %d tick(s), the click %d tick(s) after he and the chest were there", c.room, namesAt, entry,
+                    first < sent.size() ? sent.get(first) : "none", shot < 0 || click < 0 ? -1
+                            : sent.subList(shot, click).stream().filter(l -> l.startsWith("end")).count(), late));
+        }
         if (!done || CLICKS.get() < c.clicks) {
             failures.add(c.room + " was not done: " + CLICKS.get() + " click(s), " + LIDS.size() + " lid(s)"
                     + (running ? "" : ", the autopilot stopped"));
@@ -257,9 +332,15 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         if (click >= 0 && !sent.get(click).endsWith("with " + hand.with)) {
             failures.add("the last click was not made with " + hand.with + ": " + sent.get(click));
         }
+        if (blaze(c) && (entry < 1 || entry > ENTRY_MAX)) {
+            failures.add("the first shot or warp went " + entry + " tick(s) after the ten blazes were there (want 1-" + ENTRY_MAX + ")");
+        }
+        if (late > 1) {
+            failures.add("the chest was clicked " + late + " tick(s) after he and it were there (want 1 or less)");
+        }
         if (warp < 0) {
             failures.add("no warp went out after the last click");
-        } else if (ends != hand.gap) {
+        } else if (ends < hand.gap || ends > hand.gap + (blaze(c) ? 1 : 0)) { // the way out of a Blaze shaft may take longer to search
             failures.add("the first warp went " + ends + " tick(s) after the last click (want " + hand.gap + ")");
         } else if (carried < 3.0) {
             failures.add(String.format(Locale.ROOT, "the server did not take the first warp: carried %.1f blocks", carried));
@@ -269,7 +350,46 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         }
     }
 
-    /** Horizontal distance from where the warp at {@code use} went out to the farthest of the next 10 tick ends. */
+    private static final String CHEST = " chest";
+    private static final String NAMES = " names";
+
+    private static boolean blaze(Case c) {
+        return c.room.endsWith("Blaze");
+    }
+
+    /** All name stands down but the {@code count} due last, those {@code count} up {@code ticks} server ticks later. */
+    private static void names(ClientGameTestContext ctx, int count, int ticks) {
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.puzzles.SimBlazePuzzle", "stageLabelsForTest",
+                new Class<?>[]{int.class, int.class}, new Object[]{count, ticks}));
+    }
+
+    private static void hideChests(ServerLevel level, BlockPos near) {
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) {
+                for (BlockPos at : level.getChunk((near.getX() >> 4) + x, (near.getZ() >> 4) + z).getBlockEntities().keySet()) {
+                    if (level.getBlockState(at).getBlock() instanceof ChestBlock && here(at)) {
+                        HIDDEN.put(at.immutable(), level.getBlockState(at));
+                    }
+                }
+            }
+        }
+        HIDDEN.keySet().forEach(at -> level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState()));
+    }
+
+    /** What an "end" row of a Blaze room says after the position: a chest of the room is there, all ten names are. */
+    private static String blazeRow(Minecraft mc) {
+        if (HIDDEN.isEmpty()) {
+            return "";
+        }
+        int names = 0;
+        for (Entity e : mc.level.entitiesForRendering()) {
+            names += e instanceof ArmorStand && e.getName().getString().contains("Blaze") ? 1 : 0;
+        }
+        return (HIDDEN.keySet().stream().anyMatch(at -> mc.level.getBlockState(at).getBlock() instanceof ChestBlock) ? CHEST : "")
+                + (names >= 10 ? NAMES : "");
+    }
+
+    /** Distance from where the warp at {@code use} went out to the farthest of the next 10 tick ends. */
     private static double carried(List<String> sent, int use) {
         double[] from = null;
         for (int i = use - 1; i >= 0 && from == null; i--) {
@@ -281,7 +401,7 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
             double[] q = SimBeamsExit1129Tests.at(sent.get(i));
             if (q != null) {
                 seen++;
-                most = Math.max(most, Math.hypot(q[0] - from[0], q[2] - from[2]));
+                most = Math.max(most, new Vec3(q[0], q[1], q[2]).distanceTo(new Vec3(from[0], from[1], from[2])));
             }
         }
         return most;
@@ -289,7 +409,7 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
 
     /** Every lid is up, or for the rooms the sim itself ends on the click, the sim calls the puzzle solved. */
     private static boolean done(Case c) {
-        return c.room.startsWith("Ice ") ? LIDS.size() >= c.clicks : (Boolean) Mod.staticCall("roomsim.puzzles." + c.puzzle,
+        return c.room.startsWith("Ice ") || blaze(c) ? LIDS.size() >= c.clicks : (Boolean) Mod.staticCall("roomsim.puzzles." + c.puzzle,
                 "Three Weirdos".equals(c.room) ? "isWeirdosComplete" : "isComplete");
     }
 
@@ -344,12 +464,15 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
         if ("Ice Fill".equals(c.room)) {
             ModUnderTest.set(solver, "setOptimizedPath", false);
         }
+        ModUnderTest.set(auto, "setAutoBlazeSecretEnabled", on && blaze(c));
+        ModUnderTest.set(ModUnderTest.config(Mod.ROOT + "livemap.LiveMapConfig"), "setInteractiveMapEnabled", on && blaze(c)); // its trip to the chest
     }
 
     private static void off(ClientGameTestContext ctx, Case c) {
         ctx.runOnClient(mc -> {
             tapOff();
             room = null;
+            HIDDEN.clear();
             puzzle(c, false);
             if (mc.getConnection() != null) {
                 Latency.remove();
@@ -390,7 +513,7 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
             return null;
         }
         if (p instanceof ServerboundClientTickEndPacket) {
-            return String.format(Locale.ROOT, "end %.2f %.2f %.2f", mc.player.getX(), mc.player.getY(), mc.player.getZ());
+            return String.format(Locale.ROOT, "end %.2f %.2f %.2f", mc.player.getX(), mc.player.getY(), mc.player.getZ()) + blazeRow(mc);
         }
         if (p instanceof ServerboundUseItemPacket) {
             return "use " + held(mc);
