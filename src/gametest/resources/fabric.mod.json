@@ -37,6 +37,7 @@
 			"dev.testkit.gametest.ZpewExtras1129Tests",
 			"dev.testkit.gametest.ZpewUncrouch1208Tests",
 			"dev.testkit.gametest.ZpewChestClick1222Tests",
+			"dev.testkit.gametest.ZpewAck1222Tests",
 			"dev.testkit.gametest.WitherDoors1208Tests",
 			"dev.testkit.gametest.CheatExtrasTests",
 			"dev.testkit.gametest.GrimLaunchItemsTests",
