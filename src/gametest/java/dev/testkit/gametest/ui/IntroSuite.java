@@ -582,6 +582,7 @@ public class IntroSuite implements FabricClientGameTest {
             goTo(c, "SHARE_EXTRA");
             shot(c, "share-extra");
             c.check(text(c).contains("Share Extra Data") && text(c).contains("random id"), "the scene does not explain it: " + text(c));
+            c.check(flat(c).contains("names of players in your lobbies"), "the scene does not say lobby names are part of it: " + flat(c));
             c.check(!shareExtra(c), "Share Extra Data is on before any answer");
             choiceGate(c, "SHARE_EXTRA", "Yes, share it");
             c.check(!shareExtra(c), "Next with no answer turned it on");
@@ -589,6 +590,7 @@ public class IntroSuite implements FabricClientGameTest {
             c.check(!shareExtra(c), "No thanks turned it on");
             click(c, "Yes, share it");
             c.check(shareExtra(c), "Yes did not turn it on");
+            c.check(c.onClient(mc -> (Boolean) Mod.call(Mod.cfg(SHARE_EXTRA), "isShareNames")), "Yes to a text that names them left lobby names off");
             c.check(!shareExtraNotice(c), "a Yes armed the skipped-tour notice");
             c.check(configFile(c, "killer560smod-shareextra.json").contains("\"enabled\": true"), "Yes was not saved");
             click(c, "No thanks");
