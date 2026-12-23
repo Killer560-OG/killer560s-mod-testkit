@@ -248,6 +248,10 @@ final class HideDependentsCases {
                     problems.add(f[0] + " [" + f[2] + "] " + why);
                 }
             }
+            String key = c.onClient(mc -> resetBox());
+            if (key != null) {
+                problems.add("SimonSaysTab [Announce Key] " + key);
+            }
         } finally {
             MasterSweepCases.restoreTree(root, files);
             c.onClient(mc -> {
@@ -309,6 +313,22 @@ final class HideDependentsCases {
                 }
             }
             return wrong.isEmpty() ? null : String.join(", ", wrong);
+        } catch (RuntimeException | AssertionError e) {
+            return UiCase.describe(e);
+        }
+    }
+
+    /** tkcover2-smalls-1223: Simon Says' Announce Key sends the Reset Message too, so with only the key set its box is there. */
+    private static String resetBox() {
+        try {
+            Object tab = MenuACases.leaf("SimonSaysTab");
+            set(tab, "Auto Message", false, NOOP);
+            Mod.call(tab, "onKeyCaptured", 75); // K
+            if (!has(build(tab, NOOP), "Reset Message")) {
+                return "'Reset Message' missing with the Announce Key set and Auto Message off";
+            }
+            Mod.call(tab, "onKeyCaptured", (Integer) Mod.field("util.Keys", "ESCAPE"));
+            return has(build(tab, NOOP), "Reset Message") ? "'Reset Message' shows with the key cleared and Auto Message off" : null;
         } catch (RuntimeException | AssertionError e) {
             return UiCase.describe(e);
         }
