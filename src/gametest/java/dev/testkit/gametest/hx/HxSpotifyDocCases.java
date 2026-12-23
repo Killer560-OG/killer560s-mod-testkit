@@ -42,7 +42,8 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * leave any running Spotify at the volume it already had.
  * <ul>
  *   <li>2860 tab: the transport buttons are gone from the tab; Music Source, Display Censor, Always Show Controls, the
- *       Lyrics In F5 rows, Share What and Share Current Word are there; the F5 rows in Player Cosmetics' Spotify In F5 and
+ *       Lyrics In F5 rows, Share What and Share Current Word are there (Always Show Controls only while the Spotify HUD is on,
+ *       the Share rows only while Share My Song is); the F5 rows in Player Cosmetics' Spotify In F5 and
  *       in the Spotify tab are one setting each (a press in one shows in the other); every new setting saves, loads, and
  *       survives a profile reload; every new row has a tooltip.</li>
  *   <li>2861 HUD: Always Show Controls draws the control row with chat closed and puts it inside the element's height;
@@ -393,9 +394,15 @@ final class HxSpotifyDocCases {
     private static void tab(Session c) throws Exception {
         c.check(has(c), "this jar has no 2026-11-01 Spotify settings (mod before doc-spotify-1101)");
         try (FileGuard g1 = new FileGuard(c, TAGC); FileGuard g2 = new FileGuard(c, HC);
-             Settings s = new Settings(c).with(SC, "OwnNameInF5", false)) {
+             Settings s = new Settings(c).with(SC, "OwnNameInF5", false).with(HC, "HudEnabled", false).with(TAGC, "ShareSong", false)) {
             Object spotify = newTab(c, "gui.tab.SpotifyTab");
             List<AbstractWidget> w = build(c, spotify);
+            for (String hidden : new String[]{"Always Show Controls:", "Share What:", "Share Current Word:"}) {
+                c.check(findOrNull(w, hidden) == null, "the '" + hidden + "' row shows while its switch is off");
+            }
+            try (Settings on = new Settings(c).with(HC, "HudEnabled", true).with(TAGC, "ShareSong", true)) {
+                w = build(c, spotify);
+            }
             Pattern seek = Pattern.compile("^(Rewind|Skip Ahead) \\d+s$");
             for (AbstractWidget x : w) {
                 String m = x.getMessage().getString();
