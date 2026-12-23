@@ -210,6 +210,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "1115-acslow-blocked", "1115-acslow-gone",
             // arholds-1123: a held hop's replan flies the floor graph's plan with no exact proof first
             "1123-arholds-graphfirst",
+            // routeaim-1223: an etherwarp node that cannot warp as saved plans the way onto its landing again, as a path hop does
+            "1223-ewplan-reach", "1223-ewplan-covered", "1223-ewplan-noland", "1223-ewplan-refused", "1223-ewplan-race",
             // arstuck-1125: a warp held after both replans gave up lets a fresh movement key take over and a left click send it
             "1125-arstuck-hold",
             // autoroutes-stuck-1126: the Dungeon Breaker use that pairs a chest click goes once, then the warp
@@ -459,6 +461,11 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1126-im-failreason" -> ArRangeCases.imFailReason(ctx);
                         case "1212-im-failreason-acquiet" -> ArRangeCases.imFailQuietUnderAutoClear(ctx);
                         case "1123-arholds-graphfirst" -> ArRangeCases.graphFirst(ctx);
+                        case "1223-ewplan-reach" -> ArRangeCases.ewReach(ctx);
+                        case "1223-ewplan-covered" -> ArRangeCases.ewCovered(ctx);
+                        case "1223-ewplan-noland" -> ArRangeCases.ewNoLanding(ctx);
+                        case "1223-ewplan-refused" -> ArMainServerCases.refusedForGood(ctx);
+                        case "1223-ewplan-race" -> ArRangeCases.ewRace(ctx);
                         case "1125-arstuck-hold" -> ArNodesCases.stuckHold(ctx);
                         case "1115-acslow2-await" -> ArMainServerCases.acslow2AwaitNothing(ctx);
                         case "1130-ar-item-below" -> ArMainServerCases.itemBelow(ctx);
@@ -8659,9 +8666,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * A warp held with no limit of its own kept the node acting: every fresh movement key was "overridden for its
          * action" (26 s on his Pressure Plates #24, again on Slime #14 ETHERWARP), and his left click - the one the chat
          * line asks for - went out as a dig because the AIM step's attack hand-back exempted only a missing landing block
-         * and a pick. 659's line: a start ew node (8,10) -> (16,10) with a stone at (12,F,10). Pass 1 and 2: a node from
-         * before placeEye, held by the aim check ("no look from here lands on"); pass 3: a placed node, held for the new
-         * block in its line. Pass 1: a fresh strafe stops the route and he moves. Passes 2 and 3: one left click sends the
+         * and a pick. A start ew node (8,10) -> (16,10). Pass 1 and 2: a stone on its landing, which the ROTATE node after it
+         * fires from, so no other way helps and the aim check holds it ("no look from here lands on"); pass 3: a placed node
+         * with a stone at (12,F,10), held for the new block in its line. Pass 1: a fresh strafe stops the route and he moves. Passes 2 and 3: one left click sends the
          * warp (one use_item, "Left click on node #1 ETHERWARP: released its wait") and is never handed to vanilla.
          */
         static void stuckHold(ClientGameTestContext ctx) {
@@ -8675,10 +8682,12 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             float yaw = relYawTo(8, 10, 16, 10);
             float pitch = pitchTo(8, 10, 16, 10);
             try {
-                setBlocks(ctx, Map.of(new int[]{12, F, 10}, Blocks.STONE.defaultBlockState()));
                 for (int pass = 1; pass <= 3; pass++) {
                     resetRoutes(ctx);
-                    writeRoute(ctx, List.of(pass == 3 ? ewPlaced(8, 10, 16, 10) : ew(8, 10, 16, 10, true)));
+                    setBlocks(ctx, Map.of(new int[]{pass == 3 ? 12 : 16, F, 10}, Blocks.STONE.defaultBlockState(),
+                            new int[]{pass == 3 ? 16 : 12, F, 10}, Blocks.AIR.defaultBlockState()));
+                    writeRoute(ctx, pass == 3 ? List.of(ewPlaced(8, 10, 16, 10))
+                            : List.of(ew(8, 10, 16, 10, true), node("ROTATE", 16, 10, 0f, 0f)));
                     String why = pass == 3 ? "was not there when the node was placed" : "no look from here lands on";
                     tpRel(ctx, 8.5, 6.5, yaw, pitch);
                     ctx.waitTicks(5);
@@ -8724,7 +8733,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     }
                 }
             } finally {
-                setBlocks(ctx, Map.of(new int[]{12, F, 10}, Blocks.AIR.defaultBlockState()));
+                setBlocks(ctx, Map.of(new int[]{12, F, 10}, Blocks.AIR.defaultBlockState(),
+                        new int[]{16, F, 10}, Blocks.AIR.defaultBlockState()));
                 stopRoute(ctx);
             }
         }
@@ -8750,8 +8760,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * node: no use for 40 ticks, the route still running, he has not moved. The stone removed on the server: the use
          * goes on the first tick the client sees it gone (at most one tick later) and he lands on (16,10). Controls: a
          * node /ar add-ed with the stone ALREADY there lands on the stone as before (no wait); a node from before
-         * placeEye existed never takes this wait (the aim check of mod c81e0cf0 holds it while the stone is in its line,
-         * and it lands once the stone goes).
+         * placeEye existed never takes this wait: its way onto (16,10) is planned again round the stone (routeaim-1223).
          */
         static void ewBlockWait(ClientGameTestContext ctx) {
             resetRoutes(ctx);
@@ -8824,10 +8833,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 stopRoute(ctx);
 
                 // ---- control: a node saved before placeEye existed never takes the 659 placement wait ----
-                // With the stone in its line it used to warp straight into the stone. Since mod c81e0cf0 (2026-10-19, "a
-                // warp is sent only when the client's trace lands on the planned block") the executor's own aim check
-                // holds it instead (aimHolds, "no look from ... lands on"). So: no 659 wait counted, the aim hold is
-                // what holds it, and once the stone goes it warps and lands on its block with still no 659 wait.
+                // The aim check keeps it from warping into the stone (aimHolds, "no look from ... lands on"), and its way is
+                // planned again round it: he lands on its block with the stone still there and no 659 wait counted.
                 resetRoutes(ctx);
                 ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setStartFromStartNodeOnly", true));
                 writeRoute(ctx, List.of(ew(8, 10, 16, 10, true)));
@@ -8838,21 +8845,15 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 long m3 = LogTap.mark();
                 startSampling(ctx);
                 tpRel(ctx, 8.5, 10.5, yaw, pitch);
-                ctx.waitTicks(15);
+                Vec3 legacyLanded = waitLanded(ctx, 16, 10, 40);
                 s = stopSampling(ctx);
                 int legacyHolds = executorInt(ctx, "aimHolds") - holdsBefore;
-                println("659 legacy node, stone in its line: " + countOut(s, "use_item") + " use_item in 15 ticks, aim holds "
-                        + legacyHolds + ", 659 waited " + (executorInt(ctx, "lineWaitTicksTotal") - waitBefore));
-                check(!logHas(m3, "was not there when the node was placed"), "a node without placeEye took the 659 wait");
-                check(executorInt(ctx, "lineWaitTicksTotal") == waitBefore, "a node without placeEye waited (659 wait)");
-                check(countOut(s, "use_item") == 0 && legacyHolds >= 1, "a node without placeEye, stone in its line: "
-                        + countOut(s, "use_item") + " use_item, " + legacyHolds + " aim hold(s) - the aim check did not hold it");
-                setServerBlock(ctx, 12, F, 10, Blocks.AIR.defaultBlockState());
-                Vec3 legacyLanded = waitLanded(ctx, 16, 10, 40);
-                println("659 legacy node, stone removed: landed " + legacyLanded + ", 659 waited "
+                println("659 legacy node, stone in its line: landed " + legacyLanded + ", " + countOut(s, "use_item")
+                        + " use_item, aim holds " + legacyHolds + ", 659 waited "
                         + (executorInt(ctx, "lineWaitTicksTotal") - waitBefore));
-                check(legacyLanded != null, "a node without placeEye did not warp onto (16,10) once its line was clear (at "
-                        + relPos(ctx) + ")");
+                check(!logHas(m3, "was not there when the node was placed"), "a node without placeEye took the 659 wait");
+                check(legacyHolds >= 1 && legacyLanded != null, "a node without placeEye, stone in its line: " + legacyHolds
+                        + " aim hold(s), not flown round it onto (16,10) (at " + relPos(ctx) + ")");
                 check(executorInt(ctx, "lineWaitTicksTotal") == waitBefore, "a node without placeEye waited (659 wait)");
             } finally {
                 ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setStartFromStartNodeOnly", true));
@@ -10869,29 +10870,14 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             waitFor(ctx, 100, () -> logHas(w, "Loaded 1 route"));
             BlockPos ghost = realNow(ctx, 10, F, 20);
             try {
-                // Three high, so the warp cannot land on it either: the server's ray stops in a column with no room on top.
-                serverRun(ctx, (server, sp) -> {
-                    for (int dy = 0; dy < 3; dy++) {
-                        server.overworld().setBlockAndUpdate(ghost.above(dy), Blocks.STONE.defaultBlockState());
-                    }
-                });
-                ctx.waitTicks(5);
-                ctx.runOnClient(mc -> {
-                    for (int dy = 0; dy < 3; dy++) {
-                        mc.level.setBlock(ghost.above(dy), Blocks.AIR.defaultBlockState(), 3);
-                    }
-                });
-                ctx.waitTicks(1);
+                ghostColumn(ctx, ghost, true);
                 long m = LogTap.mark();
                 tpRel(ctx, 6.5, 20.5, relYawTo(6, 20, 14, 20), pitchTo(6, 20, 14, 20));
                 boolean acted = waitFor(ctx, 40, () -> logHas(m, "ETHERWARP acted"));
-                serverRun(ctx, (server, sp) -> {
-                    for (int dy = 0; dy < 3; dy++) {
-                        server.overworld().setBlockAndUpdate(ghost.above(dy), Blocks.AIR.defaultBlockState());
-                    }
-                });
+                ghostColumn(ctx, ghost, false);
                 boolean landed = waitLanded(ctx, 14, 20, 40) != null;
-                boolean retried = logHas(m, recorded ? "refused it; aimed again" : "no recorded landing, so the same look");
+                // The block its saved look meets is what a node with no landing is aimed at again (routeaim-1223).
+                boolean retried = logHas(m, "refused it; aimed again");
                 boolean refused = logHas(m, "etherwarp refused");
                 boolean timedOut = logHas(m, "no landing after");
                 stopRoute(ctx);
@@ -10908,11 +10894,70 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         + ", landed " + landed + ")");
                 check(!timedOut, "it waited out the 61-tick landing timeout");
             } finally {
-                serverRun(ctx, (server, sp) -> {
+                ghostColumn(ctx, ghost, false);
+                stopRoute(ctx);
+                resetRoutes(ctx);
+            }
+        }
+
+        /** A stone column at {@code at} that only the server has, or gone. Three high, so no warp lands on it either: the
+         *  server's ray stops in a column with no room on top. */
+        private static void ghostColumn(ClientGameTestContext ctx, BlockPos at, boolean there) {
+            serverRun(ctx, (server, sp) -> {
+                for (int dy = 0; dy < 3; dy++) {
+                    server.overworld().setBlockAndUpdate(at.above(dy), (there ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+                }
+            });
+            if (there) {
+                ctx.waitTicks(5);
+                ctx.runOnClient(mc -> {
                     for (int dy = 0; dy < 3; dy++) {
-                        server.overworld().setBlockAndUpdate(ghost.above(dy), Blocks.AIR.defaultBlockState());
+                        mc.level.setBlock(at.above(dy), Blocks.AIR.defaultBlockState(), 3);
                     }
                 });
+                ctx.waitTicks(1);
+            }
+        }
+
+        /**
+         * routeaim-1223: the server refuses an etherwarp node's warp and both resends ({@link #refusedWarp}'s column). It
+         * waited out the landing timeout and then held until his left click. Now a way onto (14,20) that does not start with
+         * the refused warp is planned from where he stands and flown. The column goes after the third refusal: it stands in
+         * the lines to the blocks round (14,20) too.
+         */
+        static void refusedForGood(ClientGameTestContext ctx) {
+            ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT_CFG, "setSecretAuraEnabled"));
+            resetRoutes(ctx);
+            forgetRunMemory(ctx);
+            arena(ctx, false);
+            giveHotbar(ctx);
+            writeRoute(ctx, List.of(ew(6, 20, 14, 20, true)));
+            BlockPos ghost = realNow(ctx, 10, F, 20);
+            try {
+                ghostColumn(ctx, ghost, true);
+                long m = LogTap.mark();
+                startSampling(ctx);
+                tpRel(ctx, 6.5, 20.5, relYawTo(6, 20, 14, 20), pitchTo(6, 20, 14, 20));
+                check(waitFor(ctx, 120, () -> LogTap.since(m).stream().filter(l -> l.contains("etherwarp refused")).count() >= 3),
+                        "premise: the server did not refuse the warp and both resends");
+                ghostColumn(ctx, ghost, false);
+                long t0 = serverTime(ctx);
+                Vec3 landed = waitLanded(ctx, 14, 20, 120);
+                long took = serverTime(ctx) - t0;
+                int uses = useTicks(stopSampling(ctx)).size();
+                for (String l : LogTap.since(m)) {
+                    if (l.contains("Etherwarp") || l.contains("refused") || l.contains("ETHERWARP")) {
+                        println("  " + l);
+                    }
+                }
+                println("ewplan-refused: landed " + landed + " ~" + took + " tick(s) after the third refusal, " + uses + " use(s)");
+                check(logHas(m, "refused 3 times, no landing") && logHas(m, "planning the rest of node #1's way again"),
+                        "the refused node's way was not planned again");
+                check(landed != null && took <= 40, "he did not reach (14,20) within 40 ticks of the third refusal (at "
+                        + relPos(ctx) + ", ~" + took + " ticks)");
+                check(uses == 5, uses + " uses, want 3 refused ones and a new way of 2 warps");
+            } finally {
+                ghostColumn(ctx, ghost, false);
                 stopRoute(ctx);
                 resetRoutes(ctx);
             }
@@ -13008,15 +13053,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * #2 inside {@link #REPLAN_BOUND} ticks, the replan counted once, the saved hops untouched.
          */
         static void acslowBlocked(ClientGameTestContext ctx) {
-            acslowCase(ctx, "blocked", () -> {
-                Map<int[], BlockState> wall = new HashMap<>();
-                for (int x = 4; x <= 8; x++) {
-                    for (int y = 0; y <= 2; y++) {
-                        wall.put(new int[]{x, F + y, 30}, Blocks.STONE.defaultBlockState());
-                    }
-                }
-                setBlocks(ctx, wall);
-            }, "no look from here lands on", REPLAN_BOUND, null);
+            acslowCase(ctx, "blocked", () -> setBlocks(ctx, wallAt30(Blocks.STONE)), "no look from here lands on", REPLAN_BOUND, null);
         }
 
         /**
@@ -13026,15 +13063,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * and the old jar ran its proof (logged "[Path] exact: ...") before flying them.
          */
         static void graphFirst(ClientGameTestContext ctx) {
-            acslowCase(ctx, "graphfirst", () -> {
-                Map<int[], BlockState> wall = new HashMap<>();
-                for (int x = 4; x <= 8; x++) {
-                    for (int y = 0; y <= 2; y++) {
-                        wall.put(new int[]{x, F + y, 30}, Blocks.STONE.defaultBlockState());
-                    }
-                }
-                setBlocks(ctx, wall);
-            }, "no look from here lands on", REPLAN_BOUND, m1 -> {
+            acslowCase(ctx, "graphfirst", () -> setBlocks(ctx, wallAt30(Blocks.STONE)), "no look from here lands on", REPLAN_BOUND, m1 -> {
                 List<String> log = LogTap.since(m1);
                 boolean twoPlus = log.stream().anyMatch(l -> l.contains("new warp(s) from here") && !l.contains("flying 1 new"));
                 check(twoPlus, "premise: the replan did not fly 2+ new warps (a 1-warp plan has no proof to skip)");
@@ -13055,6 +13084,199 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         .compile("missing for (\\d+) tick").matcher(l)).filter(java.util.regex.Matcher::find).findFirst().orElse(null);
                 check(held != null, "no \"missing for N tick(s)\" line - nothing was planned round the missing block");
                 check(Integer.parseInt(held.group(1)) <= 2, "the missing block was waited for " + held.group(1) + " tick(s)");
+            });
+        }
+
+        // ------------------------------------------------------------------------------------------- routeaim-1223
+
+        /** A flight of a route written for it: whether the route came to its end, uses sent, ticks from arming, where he is. */
+        private record Out(boolean ended, int uses, long took, Vec3 at) {
+
+            boolean on(int z) {
+                return Math.floor(at.x) == OX && Math.floor(at.z) == z && Math.abs(at.y - F) < 0.2;
+            }
+        }
+
+        /** Onto #1's tile as {@link #replay} does, then until the route ends or {@code ticks} passed. */
+        private static Out flyOut(ClientGameTestContext ctx, String tag, int ticks, JsonObject... nodes) {
+            writeRoute(ctx, List.of(nodes));
+            JsonArray saved = fileNodes(ctx);
+            forgetRunMemory(ctx);
+            tpRel(ctx, OX + 0.5, OZ + 3.5, 0f, 0f);
+            ctx.waitTicks(10);
+            long m = LogTap.mark();
+            startSampling(ctx);
+            long t0 = serverTime(ctx);
+            tpRel(ctx, OX + 0.5, OZ + 0.5, 0f, 0f);
+            boolean ended = waitFor(ctx, ticks, () -> logHas(m, "complete") || logHas(m, "Stopped"));
+            long took = serverTime(ctx) - t0;
+            ctx.waitTicks(5);
+            Out o = new Out(ended, useTicks(stopSampling(ctx)).size(), took, relPos(ctx));
+            println(tag + ": " + o);
+            printWarps(tag, m);
+            check(saved.equals(fileNodes(ctx)), tag + ": the flight changed the saved nodes");
+            return o;
+        }
+
+        private static void printWarps(String tag, long mark) {
+            for (String l : LogTap.since(mark)) {
+                if (l.contains("Etherwarp") || l.contains("ETHERWARP") || l.contains("Stopped") || l.contains("complete")) {
+                    println(tag + " log: " + l);
+                }
+            }
+        }
+
+        /**
+         * routeaim-1223: an etherwarp node that cannot warp as saved plans the way onto its landing from where he stands and
+         * flies it, as a path pair does; it held until his left click. His Pit #13 (2026-12-23 11:11, 62 ticks): a landing
+         * 57.9 blocks from the node, 57 for his item.
+         */
+        static void ewReach(ClientGameTestContext ctx) {
+            nodeCase(ctx, () -> {
+                check(longHopReach() > 57.0, "premise: block (6, 61) is " + longHopReach() + " from #1's eye, within his 57");
+                int r0 = replans(ctx);
+                Out c = flyOut(ctx, "ewplan-reach control", 60, ew(OX, OZ, OX, EZ, true));
+                check(c.ended && c.on(EZ) && c.uses == 1 && replans(ctx) == r0, "control: a node in reach did not fly as saved: " + c);
+                long m = LogTap.mark();
+                Out o = flyOut(ctx, "ewplan-reach", 100, ew(OX, OZ, OX, TZ, true));
+                check(o.on(TZ), "a landing past his item's reach was never flown to: " + o);
+                check(o.ended && o.uses == 2 && o.took <= REPLAN_BOUND, "want 2 planned warps in " + REPLAN_BOUND + " ticks: " + o);
+                check(replans(ctx) == r0 + 1 && logHas(m, "for 1 tick(s) - planning the rest of node #1's way again"),
+                        "a landing no look can reach was held before the way onto it was planned");
+            });
+        }
+
+        /**
+         * routeaim-1223: his Slime #14 (2026-12-23 11:43, 74 ticks until his click): a chest stands on its landing, he is 1.4
+         * blocks from it and nothing comes after it. Done where he stands; from far off the nearest landing is flown to. A
+         * node that another one follows still holds for its own landing: that one fires there and nowhere else.
+         */
+        static void ewCovered(ClientGameTestContext ctx) {
+            nodeCase(ctx, () -> {
+                setBlocks(ctx, Map.of(new int[]{OX + 1, F, OZ + 1}, Blocks.CHEST.defaultBlockState()));
+                long m1 = LogTap.mark();
+                Out near = flyOut(ctx, "ewplan-covered near", 60, ew(OX, OZ, OX + 1, OZ + 1, true));
+                check(near.ended && near.uses == 0 && near.on(OZ) && logHas(m1, "as near as a warp gets"),
+                        "beside its covered landing the last node was not done where he stands: " + near);
+                setBlocks(ctx, Map.of(new int[]{OX, F, MZ}, Blocks.STONE.defaultBlockState()));
+                Out far = flyOut(ctx, "ewplan-covered far", 100, ew(OX, OZ, OX, MZ, true));
+                check(far.ended && far.at.distanceTo(new Vec3(OX + 0.5, F, MZ + 0.5)) <= 1.6,
+                        "the last node with a covered landing did not go to the nearest one: " + far);
+                long m3 = LogTap.mark();
+                Out held = flyOut(ctx, "ewplan-covered held", 40, ew(OX, OZ, OX, MZ, true), ew(OX, MZ, OX, EZ, false));
+                check(!held.ended && held.uses == 0 && running(ctx) && logHas(m3, "no look from here lands on"),
+                        "a node another one follows did not hold for its own landing: " + held);
+                setBlocks(ctx, Map.of(new int[]{OX, F, MZ}, Blocks.AIR.defaultBlockState()));
+                check(waitLanded(ctx, OX, EZ, 60) != null, "its landing free again, the route did not fly on (at "
+                        + relPos(ctx) + ")");
+            });
+        }
+
+        /**
+         * routeaim-1223: his Buttons #9 (2026-12-23 11:33, 10 ticks): a node with no recorded landing, reached by a warp, sent
+         * its saved look from 0.05 over its spot, where a long shallow one passes over its block (here into the end wall, which
+         * the server refuses). The look now goes to the block it was saved on.
+         */
+        static void ewNoLanding(ClientGameTestContext ctx) {
+            nodeCase(ctx, () -> {
+                JsonObject b = ew(OX, MZ, OX, TZ, false);
+                b.remove("landing");
+                long m = LogTap.mark();
+                Out o = flyOut(ctx, "ewplan-noland", 100, ew(OX, OZ, OX, MZ, true), b);
+                check(!logHas(m, "etherwarp refused"), "#2's look passed over its block and the server refused it: " + o);
+                check(o.ended && o.on(TZ) && o.uses == 2, "want one use per node and the end on (6, 61): " + o);
+            });
+        }
+
+        /**
+         * routeaim-1223: his Logs #3 (2026-12-23 11:06:58) and 11:34:09: a warp's line cleared and it went while the way on was
+         * still being planned again; the plan then flew too, over the warp on its way, and its use took him off the next node.
+         * Here the planner is held until that warp is out, 300 ms from the server: one use per warp, for a pair and a node.
+         */
+        static void ewRace(ClientGameTestContext ctx) {
+            nodeCase(ctx, () -> {
+                raceFlight(ctx, true);
+                raceFlight(ctx, false);
+            });
+        }
+
+        private static void raceFlight(ClientGameTestContext ctx, boolean pair) {
+            String tag = "ewplan-race " + (pair ? "pair" : "node");
+            stopRoute(ctx);
+            setBlocks(ctx, wallAt30(Blocks.STONE));
+            if (pair) {
+                writeTwoHopPair(ctx);
+            } else {
+                writeRoute(ctx, List.of(ew(OX, OZ, OX, EZ, true)));
+            }
+            forgetRunMemory(ctx);
+            tpRel(ctx, OX + 0.5, OZ + 3.5, 0f, 0f);
+            ctx.waitTicks(10);
+            java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);
+            long m = LogTap.mark();
+            startSampling(ctx);
+            try {
+                ctx.runOnClient(mc -> {
+                    dev.testkit.harness.Latency.install(300);
+                    Runnable busy = () -> {
+                        try {
+                            gate.await(20, java.util.concurrent.TimeUnit.SECONDS);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                    };
+                    ModUnderTest.staticCall(CLEAR, "onPlanner", new Class<?>[]{Runnable.class}, new Object[]{busy});
+                });
+                tpRel(ctx, OX + 0.5, OZ + 0.5, 0f, 0f);
+                check(waitFor(ctx, 100, () -> logHas(m, "planning the rest of node #1's")), tag
+                        + ": the blocked warp's way was not planned again");
+                long sent = sends(m);
+                ctx.runOnClient(mc -> {
+                    Object frame = ModUnderTest.staticCall(FRAME, "current");
+                    List<BlockPos> gone = wallAt30(Blocks.AIR).keySet().stream().map(p -> real(frame, p[0], p[1], p[2])).toList();
+                    var server = mc.getSingleplayerServer();
+                    server.execute(() -> gone.forEach(p -> server.overworld().setBlockAndUpdate(p, Blocks.AIR.defaultBlockState())));
+                });
+                check(waitFor(ctx, 60, () -> sends(m) > sent), tag + " premise: the warp did not go once its line was clear");
+                gate.countDown();
+                ctx.waitTicks(40);
+            } finally {
+                gate.countDown();
+                ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
+                ctx.waitTicks(10);
+            }
+            int uses = useTicks(stopSampling(ctx)).size();
+            println(tag + ": " + uses + " use(s), at " + relPos(ctx));
+            printWarps(tag, m);
+            check(uses == (pair ? 2 : 1), tag + ": " + uses + " uses, want one per warp - the late plan flew over the warp on its way");
+            check(logHas(m, "it went after all") && !logHas(m, "new warp(s) from here"), tag + ": the late plan was not dropped");
+            check(waitLanded(ctx, OX, EZ, 0) != null, tag + ": he is not on the landing, at " + relPos(ctx));
+        }
+
+        /** The flight strip's inside at z 30, 3 high. */
+        private static Map<int[], BlockState> wallAt30(net.minecraft.world.level.block.Block block) {
+            Map<int[], BlockState> wall = new HashMap<>();
+            for (int x = 4; x <= 8; x++) {
+                for (int y = 0; y <= 2; y++) {
+                    wall.put(new int[]{x, F + y, 30}, block.defaultBlockState());
+                }
+            }
+            return wall;
+        }
+
+        private static long sends(long mark) {
+            return LogTap.since(mark).stream().filter(l -> l.contains("Etherwarp use sent")).count();
+        }
+
+        /** The strip with his untuned Aspect of the Void (57 blocks). */
+        private static void nodeCase(ClientGameTestContext ctx, Runnable body) {
+            if (!dev.testkit.gametest.mod.Mod.isCheat()) {
+                caseSkip = "Auto Routes fires nodes only in a cheat build";
+                return;
+            }
+            inMuseum(ctx, () -> {
+                giveAotv(ctx, 0);
+                body.run();
             });
         }
 
