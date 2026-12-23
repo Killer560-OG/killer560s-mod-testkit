@@ -29,12 +29,20 @@ import static dev.testkit.gametest.hx.HxKit.*;
  * Autopilot's look at a predicted door, sent with the calls AutoSecretFeature.etherPathTo makes (ClearExecutor.etherPath,
  * then endOnLanding). Names: 1202-hx-doorlook-same-idle, 1202-hx-doorlook-same-use, 1202-hx-doorlook-same-attack,
  * 1202-hx-doorlook-same-swap, 1202-hx-doorlook-same-click, 1202-hx-doorlook-same-tp, 1202-hx-doorlook-same-rerun.
+ *
+ * <p>1223-hx-handover-same-&lt;the same seven&gt; (aclt-handover-1223): the same trips, each clear handed over by Auto Secret's
+ * own START at the end of a last-node wait; out of room B that wait has a chest to see first (15 ticks). The trip's sneak must
+ * go in the tick the hand-over or the wait begins (origin: 2 ticks after the hand-over). rerun hands over twice in the tick.
+ * Names: 1223-hx-handover-same-idle, 1223-hx-handover-same-use, 1223-hx-handover-same-attack, 1223-hx-handover-same-swap,
+ * 1223-hx-handover-same-click, 1223-hx-handover-same-tp, 1223-hx-handover-same-rerun.
  */
 final class HxAcSpawnTrip1202Cases {
 
     private static final String AC = "autoclear.AutoClearFeature";
     private static final String CFG = "autoclear.AutoClearConfig";
     private static final String EXEC = "livemap.autoclear.ClearExecutor";
+    private static final String AS = "autosecret.AutoSecretFeature";
+    private static final String AURA_CFG = "cheatutils.CheatUtilsConfig";
     private static final String MAP = "livemap.LiveMapFeature";
     private static final String BRD = "bloodrush.BloodRushData";
     private static final String[] ROOMS = {"Testkit Trip A", "Testkit Trip B"};
@@ -51,7 +59,57 @@ final class HxAcSpawnTrip1202Cases {
         for (String a : new String[]{"idle", "use", "attack", "swap", "click", "tp", "rerun"}) {
             s.test("1202-hx-spawntrip-same-" + a, c -> same(c, a, false));
             s.test("1202-hx-doorlook-same-" + a, c -> same(c, a, true));
+            s.test("1223-hx-handover-same-" + a, c -> {
+                hand = true;
+                try {
+                    same(c, a, false);
+                } finally {
+                    hand = false;
+                    again = null;
+                }
+            });
         }
+    }
+
+    /** The case hands its clears over through Auto Secret ({@link #handOver}). */
+    private static boolean hand;
+    /** rerun: the room to hand over once more in the START that hands it over, after the mod's own handlers. */
+    private static String again;
+    private static boolean againHooked;
+
+    /** Auto Secret at the end of a route in this room, {@code room} waiting to be cleared: its next START hands it over. */
+    private static void handOver(String room) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        String from = here();
+        Mod.setField(AS, "level", mc.level);
+        Mod.setField(AS, "pilot", false);
+        Mod.setField(AS, "target", room);
+        Mod.setField(AS, "phaseTicks", 0);
+        Mod.setField(AS, "leaveWaitRoom", from == null ? room : from);
+        Mod.setField(AS, "leaveWaitTicks", 0);
+        Mod.setField(AS, "clearAfterWait", room);
+        // Room B's one secret, a chest over his head that never comes: seen for by the wait until its ticks are up.
+        Mod.staticCall(AS, "chestSpotsForTest", ROOMS[1].equals(from) ? java.util.List.of(mc.player.blockPosition().above(3))
+                : java.util.List.of());
+        Mod.setField(AS, "phase", Mod.enumValue(AS + "$Phase", "AUTO_CLEAR"));
+    }
+
+    private static void hookAgain() {
+        if (againHooked) {
+            return;
+        }
+        againHooked = true;
+        var start = net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK;
+        var late = net.minecraft.resources.Identifier.parse("testkit:handover_again");
+        start.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, late);
+        start.register(late, mc -> {
+            if (again != null && (Boolean) Mod.staticCall(AC, "isBusy")) {
+                handOver(again);
+                again = null;
+                Mod.staticCall(AS, "chestSpotsForTest", java.util.List.of());
+                Mod.staticCall(AS, "tickStart", mc);
+            }
+        });
     }
 
     private static BlockPos center(int i) {
@@ -114,6 +172,7 @@ final class HxAcSpawnTrip1202Cases {
                 e.getClass().getField("name").set(e, ROOMS[i]);
                 e.getClass().getField("type").set(e, "NORMAL");
                 e.getClass().getField("shape").set(e, "1x1");
+                e.getClass().getField("secrets").set(e, hand ? i : 0);
                 entries[t] = e;
                 frame = Mod.cls("autoroutes.RouteCoords$Frame").getConstructors()[0].newInstance(ROOMS[i], cx, cz, 0);
             } catch (ReflectiveOperationException x) {
@@ -144,6 +203,10 @@ final class HxAcSpawnTrip1202Cases {
 
     private static void clean(Session c) {
         c.onClient(mc -> {
+            if (hand) {
+                Mod.staticCall(AS, "stop", "test over", true);
+                Mod.staticCall(AS, "chestSpotsForTest", (Object) null);
+            }
             Mod.staticCall(AC, "cancel");
             Mod.staticCall(EXEC, "cancel");
             Mod.staticCall(EXEC, "setExternalOwner", false);
@@ -187,6 +250,9 @@ final class HxAcSpawnTrip1202Cases {
     private static void wayBack(Session c, SameTick st) {
         c.onClient(mc -> {
             st.allow(0);
+            if (hand) {
+                Mod.staticCall(AS, "stop", "put back", true);
+            }
             Mod.staticCall(AC, "cancel");
             Mod.staticCall("livemap.autoclear.ClearExecutor", "cancel");
             mc.player.getInventory().setSelectedSlot(4);
@@ -226,7 +292,13 @@ final class HxAcSpawnTrip1202Cases {
         boolean rerun = a.equals("rerun");
         SameTick st = null;
         try (Settings set = new Settings(c).with(CFG, "Enabled", true).with(CFG, "DoorOnly", false)
-                .with(CFG, "Weapon", Mod.enumValue(CFG + "$Weapon", "HYPERION"))) {
+                .with(CFG, "Weapon", Mod.enumValue(CFG + "$Weapon", "HYPERION"))
+                .with(AURA_CFG, "SecretAuraEnabled", hand).with(AURA_CFG, "AuraChests", true)) {
+            if (hand) {
+                hookAgain();
+            }
+            int handed = 0;
+            int sneakNow = 0;
             stage(c, act == SameTick.Act.ATTACK);
             int warps0 = warps(c);
             int trips0 = trips(c);
@@ -271,7 +343,9 @@ final class HxAcSpawnTrip1202Cases {
                     boolean busy = c.onClient(mc -> {
                         boolean b = (Boolean) Mod.staticCall(look ? EXEC : AC, "isBusy");
                         Mod.staticCall(look ? EXEC : AC, "cancel");
-                        if (rerun) {
+                        if (rerun && hand) {
+                            again = next;
+                        } else if (rerun) {
                             // A second run of the feature itself, inside the first one's tick: start, stop, start.
                             start(next, look);
                             Mod.staticCall(look ? EXEC : AC, "cancel");
@@ -303,12 +377,24 @@ final class HxAcSpawnTrip1202Cases {
                 if (act == SameTick.Act.TP && i % 4 == 1) {
                     c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                 }
+                boolean began = hand && want != null && legTicks == 0 && pause == 0;
                 c.ctx().waitTick();
+                if (began) {
+                    handed++;
+                    sneakNow += c.onClient(mc -> mc.player.getLastSentInput().shift()) ? 1 : 0;
+                }
             }
             int landed = warps(c) - warps0;
             int went = trips(c) - trips0;
             c.note((look ? "door look " : "spawn trip ") + a + ": " + legs + " leg(s), " + arrived + " arrived, " + went + " spawn spot trip(s), "
                     + landed + " warp(s) landed on the server, " + restarts + " restart(s) of a running clear");
+            if (hand) {
+                c.note("hand-overs " + handed + ", the trip's sneak in the first tick of " + sneakNow);
+                if (act == null) {
+                    c.check(handed >= 4 && sneakNow >= handed - 1, "the trip's sneak went in the first tick of only " + sneakNow
+                            + " of " + handed + " hand-over(s)");
+                }
+            }
             if (act != null) {
                 c.note("uses: " + FEATURE_USES.get() + " the feature's, " + st.done() + " action(s) of his; server: " + landed
                         + " etherwarp(s), " + (dashes(c) - dashes0) + " Instant Transmission(s); put back in room A " + backs + " time(s)");
@@ -497,6 +583,10 @@ final class HxAcSpawnTrip1202Cases {
             Mod.staticCall(EXEC, "setExternalOwner", true);
             Mod.staticCall(EXEC, "etherPath", center(room.equals(ROOMS[0]) ? 0 : 1).below(), null);
             Mod.staticCall(EXEC, "endOnLanding");
+            return;
+        }
+        if (hand) {
+            handOver(room);
             return;
         }
         Runnable done = () -> { };
