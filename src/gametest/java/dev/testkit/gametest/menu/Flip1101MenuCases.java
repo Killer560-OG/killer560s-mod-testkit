@@ -13,10 +13,12 @@ import java.io.IOException;
 import dev.testkit.gametest.chat.ChatBatchSuite;
 import dev.testkit.gametest.hx.HxKit;
 import dev.testkit.gametest.LogTap;
+import dev.testkit.gametest.SameTickActs;
 import dev.testkit.gametest.hx.Hx;
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 
@@ -27,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * 2790-2796 (doc-flip-1101): the to-do Doc's "BAZAAR FLIPPER" and "AH FLIPPER" items of 2026-11-01. Every Bazaar case is
@@ -66,6 +69,10 @@ final class Flip1101MenuCases {
         MenuSuite.test(s, "1216-menu-ah-flipper-other-auction", c -> ahFlipper(c, true, false, "BIN Auction View"));
         // cookie-commands-1222: a menu of his own comes up instead: never clicked, never closed
         MenuSuite.test(s, "1222-menu-ah-flipper-foreign-menu", c -> ahFlipper(c, true, false, AhCookie1222MenuCases.HARP));
+        // grim-sametick-gaps-1222: his own action in the ticks of the macro's command and clicks
+        for (String how : List.of("click", "tp", "swap", "use", "attack")) {
+            MenuSuite.test(s, "1222-menu-ahflip-same-" + how, c -> ahFlipper(c, true, false, null, how));
+        }
         MenuSuite.test(s, "2797-menu-ah-split-migrate", Flip1101MenuCases::splitMigrate);
         MenuSuite.test(s, "3171-menu-ah-flipper-instant", Flip1101MenuCases::ahInstant);
         AhPurse1222Cases.register(s);
@@ -652,6 +659,11 @@ final class Flip1101MenuCases {
     /** {@code his} (1216, 1222): the title of a menu he opened himself in the window, a BIN Auction View of another item
      *  at another price or no auction at all: the macro must not click in it, must leave it open, and buys nothing. */
     static void ahFlipper(Session c, boolean macro, boolean card, String his) throws Exception {
+        ahFlipper(c, macro, card, his, null);
+    }
+
+    /** {@code how} (1222-menu-ahflip-same-*): his own action beside the macro's, see {@link SameTickActs#menuRound}. */
+    static void ahFlipper(Session c, boolean macro, boolean card, String his, String how) throws Exception {
         if (!newMod(c)) {
             return;
         }
@@ -673,6 +685,7 @@ final class Flip1101MenuCases {
         }
         MenuKit.reset(c);
         boolean gate = c.onClient(mc -> (Boolean) Mod.staticCall("util.SkyblockGate", "isEnabled"));
+        SameTickActs.Round round = null;
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
             LogTap.install();
             c.ctx().runOnClient(mc -> {
@@ -783,6 +796,7 @@ final class Flip1101MenuCases {
                     c.ctx().runOnClient(mc -> Mod.staticCall("ahflip.AhFlipMacro", "toggle"));
                 }
                 c.check(macroRunning(c), "Start did not start the macro");
+                round = how == null ? null : SameTickActs.menuRound(c, how);
                 c.ctx().runOnClient(mc -> {
                     Mod.staticCall("ahflip.AhFlipper", "resetForTest");
                     Mod.staticCall("ahflip.AhFlipper", "judgePageForTest", body, 0L);
@@ -804,16 +818,22 @@ final class Flip1101MenuCases {
                 c.check(stillOpen, "the macro closed the menu he had open");
                 return;
             }
-            c.waitUntil("the macro to buy", mc -> String.valueOf(Mod.staticCall("ahflip.AhFlipMacro", "statusForTest"))
-                    .startsWith("1|"), 400);
+            Predicate<Minecraft> bought = mc -> String.valueOf(Mod.staticCall("ahflip.AhFlipMacro", "statusForTest")).startsWith("1|");
+            if (round == null) {
+                c.waitUntil("the macro to buy", bought, 400);
+            } else {
+                round.until("the macro to buy", bought, 400);
+                round.judgeMenu("AH Flipper, his " + how);
+            }
             String status = c.onClient(mc -> String.valueOf(Mod.staticCall("ahflip.AhFlipMacro", "statusForTest")));
             c.check(status.startsWith("1|false|"), "macro status " + status + "; clicks " + FlipCroesusCases.allClicks(c)
                     + "; commands " + c.commands());
             c.check(c.commands().contains("viewauction " + id), "server commands " + c.commands());
-            c.check(FlipCroesusCases.clicksOn(c, "BIN Auction View").equals(List.of(31)),
-                    "BIN Auction View clicks " + FlipCroesusCases.clicksOn(c, "BIN Auction View"));
-            c.check(FlipCroesusCases.clicksOn(c, "Confirm Purchase").equals(List.of(11)),
-                    "Confirm Purchase clicks " + FlipCroesusCases.clicksOn(c, "Confirm Purchase"));
+            // his own click ("click") goes in the last slot of his inventory, under the menu's rows
+            List<Integer> onView = FlipCroesusCases.clicksOn(c, "BIN Auction View").stream().filter(slot -> slot < 54).toList();
+            List<Integer> onConfirm = FlipCroesusCases.clicksOn(c, "Confirm Purchase").stream().filter(slot -> slot < 27).toList();
+            c.check(onView.equals(List.of(31)), "BIN Auction View clicks " + onView);
+            c.check(onConfirm.equals(List.of(11)), "Confirm Purchase clicks " + onConfirm);
             String key = (String) m[0];
             long relist = c.onClient(mc -> (Long) Mod.staticCall("ahflip.AhPriceCopier", "remembered", key));
             c.check(relist > price, "relist price left for the copier: " + relist);
@@ -835,6 +855,10 @@ final class Flip1101MenuCases {
             c.note("Macro: bought " + name + " at " + price + " (lowest " + lowest + "), clicks "
                     + FlipCroesusCases.allClicks(c) + "; relist at " + relist);
         } finally {
+            if (round != null) {
+                round.close();
+                c.server().command("clear @a");
+            }
             c.ctx().runOnClient(mc -> {
                 Mod.staticCall("util.SkyblockGate", "setEnabled", gate);
                 Mod.staticCall("ahflip.AhFlipper", "resetForTest");

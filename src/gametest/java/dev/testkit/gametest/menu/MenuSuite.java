@@ -353,6 +353,7 @@ public class MenuSuite implements FabricClientGameTest {
                     // ---- 1104-menu-friends-* friendsfilter-1104: area drop-down and /pv on the friends list ----
                     Friends1104Cases.register(s);
                     BfScroll1130Cases.register(s);
+                    SameTickGaps1222Cases.register(s); // his own actions in Bazaar Flip's and Slot Binds' ticks (1222-menu-bzflip-same-*, 1222-menu-slotbinds-same-*)
                 });
     }
 }

@@ -5,6 +5,8 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 
 import dev.testkit.compat.McCompat;
+import dev.testkit.gametest.SameTick;
+import dev.testkit.gametest.SameTickActs;
 import dev.testkit.gametest.hx.Hx;
 import dev.testkit.gametest.hx.Session;
 import dev.testkit.gametest.mod.Mod;
@@ -14,6 +16,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 761-768 (2026-10-11): the Bazaar flipper's whole cycle against Hypixel-shaped Bazaar and Trades menus, and Auto
@@ -33,6 +36,10 @@ final class FlipCroesusCases {
         MenuSuite.test(s, "764-menu-bzflip-price-guard", FlipCroesusCases::flipPriceGuard);
         MenuSuite.test(s, "766-menu-croesus-key-revisit", c -> croesus(c, true));
         MenuSuite.test(s, "767-menu-croesus-no-key-chest", c -> croesus(c, false));
+        // grim-sametick-gaps-1222: the click on Croesus himself with his own action in its tick
+        for (String how : List.of("use", "attack", "swap", "click", "tp", "second")) {
+            MenuSuite.test(s, "1222-menu-croesus-npc-same-" + how, c -> croesus(c, true, how));
+        }
         // doc-auto-1101: Kismet rerolls a poor Bedrock chest BEFORE any chest is opened; Reroll Floors
         MenuSuite.test(s, "768-menu-croesus-kismet-first", c -> kismetFirst(c, true));
         MenuSuite.test(s, "769-menu-croesus-kismet-floor-off", c -> kismetFirst(c, false));
@@ -419,12 +426,27 @@ final class FlipCroesusCases {
      * Obsidian holds 600k: -100k after the key, so it claims Bedrock and never goes back.
      */
     static void croesus(Session c, boolean worthAKey) throws Exception {
+        croesus(c, worthAKey, null);
+    }
+
+    /**
+     * {@code how} (1222, cheat jar only): his own action in the tick of the NPC click. His back is to Croesus, so the body is
+     * turned to him first and the click goes the tick after. "second": Croesus never answers the right click, so Auto Croesus
+     * tries its one left click too (an attack needs its swing behind it, GrimAC PacketOrderB) and then stops.
+     */
+    static void croesus(Session c, boolean worthAKey, String how) throws Exception {
+        if (how != null && !Mod.isCheat()) {
+            c.skipLegit("legit jar: no Auto Croesus");
+            return;
+        }
+        boolean second = "second".equals(how);
         MenuKit.reset(c);
         Object prices = c.onClient(mc -> Mod.field(Mod.field("rngmeter.RngMeterEngine", "PRICES"), "bazaarSellPrice"));
         @SuppressWarnings("unchecked")
         Map<String, Long> map = (Map<String, Long>) prices;
         Map<String, Long> seeded = Map.of("TESTKIT_RELIC", 3_000_000L, "TESTKIT_IDOL", worthAKey ? 2_000_000L : 600_000L,
                 "DUNGEON_CHEST_KEY", 200_000L);
+        SameTickActs.Round round = null;
         try (MenuKit.Cfg cfg = new MenuKit.Cfg(c)) {
             cfg.set("croesus.CroesusConfig", "AutoCroesusEnabled", true)
                     .set("croesus.CroesusConfig", "AutoMinProfitK", 100)
@@ -450,10 +472,22 @@ final class FlipCroesusCases {
             // Croesus himself: an armor stand named Croesus beside the player; using it opens the post-claim menu.
             double[] at = c.onClient(mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()});
             c.hx().stand(at[0] + 1.6, at[1], at[2], "Croesus", "marker", false, "invisible", false);
-            c.hx().call("menu.onEntity", Hx.args("name", "Croesus", "menu", menuAfter));
+            if (!second) {
+                c.hx().call("menu.onEntity", Hx.args("name", "Croesus", "menu", menuAfter));
+            }
+            if (how != null) {
+                c.hx().give(4, "minecraft:stick");
+                c.hx().give(5, "minecraft:stick");
+                c.server().command("execute as @a at @s run tp @s ~ ~ ~ 90 0");
+                c.ctx().runOnClient(mc -> mc.player.getInventory().setSelectedSlot(4));
+            }
             c.ctx().waitTicks(10);
             c.hx().call("menu.show", croesusMenu(false, runBefore));
             MenuKit.awaitScreen(c, "Croesus", 100);
+            if (how != null) {
+                round = npcRound(c, how);
+                c.ctx().runOnClient(mc -> dev.testkit.harness.WireCapture.start());
+            }
             c.ctx().runOnClient(mc -> {
                 Mod.setField("croesus.AutoCroesusFeature", "armed", true);
                 Mod.setField("croesus.AutoCroesusFeature", "armedAtMs", System.currentTimeMillis());
@@ -464,8 +498,20 @@ final class FlipCroesusCases {
                 c.skipLegit("legit jar: armed by hand, Auto Croesus clicked nothing");
                 return;
             }
-            c.waitUntil("Auto Croesus to finish", mc -> !(Boolean) Mod.staticCall("croesus.AutoCroesusFeature", "isRunning")
-                    && c.events("menu.click").size() >= 3, 900);
+            java.util.function.Predicate<net.minecraft.client.Minecraft> over = mc ->
+                    !(Boolean) Mod.staticCall("croesus.AutoCroesusFeature", "isRunning") && c.events("menu.click").size() >= 3;
+            if (round == null) {
+                c.waitUntil("Auto Croesus to finish", over, 900);
+            } else {
+                round.until("Auto Croesus to finish", over, 900);
+            }
+            if (second) {
+                secondAttempt(c, round);
+                return;
+            }
+            if (how != null) {
+                round.judgeWorld("Croesus NPC click, his " + how, false);
+            }
             List<Integer> menuClicks = clicksOn(c, "Croesus");
             List<Integer> runClicks = clicksOn(c, RUN_TITLE);
             List<Integer> bedrock = clicksOn(c, "Bedrock Chest");
@@ -487,6 +533,11 @@ final class FlipCroesusCases {
             c.note((worthAKey ? "Obsidian worth 1.3M after the key: " : "Obsidian worth -100k after the key: ")
                     + "server got " + allClicks(c) + "NPC re-opened " + npcUses + "x");
         } finally {
+            if (round != null) {
+                round.close();
+                c.ctx().runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+                c.server().command("clear @a");
+            }
             c.ctx().runOnClient(mc -> {
                 Mod.staticCall("croesus.AutoCroesusFeature", "requestStop");
                 seeded.keySet().forEach(map::remove);
@@ -495,6 +546,36 @@ final class FlipCroesusCases {
             c.hx().removeStands();
             MenuKit.reset(c);
         }
+    }
+
+    private static boolean npcClick(net.minecraft.network.protocol.Packet<?> p, boolean orAttack) {
+        return p instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket
+                || orAttack && "attack".equals(p.type().id().getPath());
+    }
+
+    /** His action from the tick the body is turned to Croesus; teleports every other tick from the claim to the click. */
+    private static SameTickActs.Round npcRound(Session c, String how) {
+        String auto = "croesus.AutoCroesusFeature";
+        SameTick.Act act = SameTickActs.WORLD.get(how);
+        java.util.function.BooleanSupplier everyOther = SameTickActs.every(2);
+        java.util.function.BooleanSupplier when = act == SameTick.Act.TP
+                ? () -> Set.of("WAIT_AFTER_CLAIM", "WAIT_REOPEN").contains(String.valueOf(Mod.field(auto, "state"))) && everyOther.getAsBoolean()
+                : SameTickActs.firstTicks(() -> (Boolean) Mod.call(Mod.field(auto, "TURN"), "isTurned") ? "turned" : null,
+                        act == SameTick.Act.ATTACK ? 1 : 2);
+        return SameTickActs.round(c, act, when, p -> npcClick(p, act == null), 4, 5);
+    }
+
+    private static void secondAttempt(Session c, SameTickActs.Round round) {
+        c.check(!c.events("use_entity").isEmpty() && c.events("attack_entity").size() == 1, "want a right and one left click on"
+                + " Croesus, the server got " + c.events("use_entity").size() + " and " + c.events("attack_entity").size());
+        List<dev.testkit.harness.WireCapture.Sent> wire = c.onClient(mc -> dev.testkit.harness.WireCapture.snapshot());
+        List<String> types = wire.stream().map(p -> p.type().replaceAll(".*[:/]", "")).toList();
+        int hit = Math.max(types.indexOf("attack"), types.lastIndexOf("interact")); // 26.2 sends an attack as an interact
+        int end = hit < 0 ? -1 : hit + types.subList(hit, types.size()).indexOf("client_tick_end");
+        List<String> tick = hit < 0 || end < hit ? List.of() : types.subList(hit, end);
+        c.note("left click on Croesus, its packets to the tick's end: " + tick);
+        c.check(tick.contains(dev.testkit.compat.McPackets.swingId()), "the left click on Croesus sent no swing: " + tick);
+        round.judgeSecond("Croesus' right then left click", 2);
     }
 
     /**
