@@ -220,9 +220,9 @@ final class AuditData1216Cases {
             c.check(profileChanged.isEmpty(), profileChanged.size() + " file(s) of the active profile were overwritten while "
                     + "the restore was incomplete: " + profileChanged.subList(0, Math.min(8, profileChanged.size())));
         }
+        Map<Path, byte[]> after = snapshot(c);
         put(leap, leapWas);
         c.onClient(mc -> Mod.staticCall("leapmenu.LeapMenuConfig", "load"));
-        Map<Path, byte[]> after = snapshot(c);
         List<String> lost = new ArrayList<>();
         for (Map.Entry<Path, byte[]> e : before.entrySet()) {
             byte[] now = after.get(e.getKey());
