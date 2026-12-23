@@ -37,6 +37,9 @@ import net.minecraft.world.level.block.Blocks;
  *                              AutoUpdateCases; they run on the TEST thread (the installer cases wait seconds)
  * 991..993-logic-reboot-*     /reboot's launcher detection and its relauncher process (RebootCases), TEST thread
  * 1222-logic-picked-no-mainmenu a jar picked without Main Menu draws the mod's buttons (PickedDraw1222Cases), TEST thread
+ * 1222-logic-picked-links      every class links with only what its module requires (PickedLinks1222Cases), TEST thread
+ * 1222-logic-picked-calls      features on a jar picked without a module they used to call (PickedCalls1222Cases), TEST
+ *                              thread: it opens and closes a singleplayer world
  * 2776-logic-mana-world-reset the etherwarp mana hold (Stat Bars' action-bar reading) clears on every world change
  *                              (ManaResetCases), TEST thread: it opens and closes a singleplayer world
  * </pre>
@@ -53,6 +56,8 @@ public class LogicSuite implements FabricClientGameTest {
         CoreOnlyBootCases.run(ctx);
         PickedJarCases.run(ctx);
         PickedDraw1222Cases.run(ctx);
+        PickedLinks1222Cases.run(ctx);
+        PickedCalls1222Cases.run(ctx);
         LogicCase.run(ctx, ModuleSplit1206Cases.NAME, ModuleSplit1206Cases::run);
         LogicCase.run(ctx, ModuleCheatAutoCases.NAME, ModuleCheatAutoCases::run);
         LogicCase.run(ctx, ModuleChatCases.NAME, ModuleChatCases::run);
@@ -310,6 +315,14 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1105-logic-mapinfer-live", MapInfer1105Cases::live);
         LogicCase.run(ctx, "1105-logic-mapq-infer-noquestion", MapInfer1105Cases::noQuestion);
         LogicCase.run(ctx, "1105-logic-mapq-predict-unsure", MapInfer1105Cases::predictUnsure);
+        LogicCase.run(ctx, "1222-logic-layout-guess-shot", LayoutGuess1222Cases::shot);
+        LogicCase.run(ctx, "1222-logic-layout-guess-live", LayoutGuess1222Cases::live);
+        LogicCase.run(ctx, "1222-logic-layout-guess-idle", LayoutGuess1222Cases::idle);
+        LogicCase.run(ctx, "1222-logic-layout-guess-draw", LayoutGuess1222Cases::draw);
+        if (dev.testkit.gametest.mod.Mod.isCheat()) {
+            LogicCase.run(ctx, "1222-logic-layout-guess-scan", LayoutGuess1222Cases::scan);
+            LogicCase.run(ctx, "1222-logic-layout-guess-plan", LayoutGuess1222Cases::plan);
+        }
         LogicCase.run(ctx, "1118-logic-mapclick-predicted", MapClick1118Cases::predicted);
         LogicCase.run(ctx, "1208-logic-map-self-yaw", MapSpin1208Cases::selfYaw);
         LogicCase.run(ctx, "1106-maplabel-recenter", MapLabel1106Cases::recenter);
@@ -326,7 +339,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1118-logic-mapcycler-bounds", MapCycler1118Cases::bounds);
         LogicCase.run(ctx, "1121-logic-mapcycler-proof", MapCycler1118Cases::proof);
         LogicCase.run(ctx, "1121-logic-mapcycler-unproven", MapCycler1118Cases::unproven);
-        LogicCase.run(ctx, "1121-logic-mapcycler-history", MapCyclerHistoryCases::history);
+        LogicCase.runOffClient(ctx, "1121-logic-mapcycler-history", c -> MapCyclerHistoryCases.history(ctx, c));
         LogicCase.run(ctx, "1121-logic-map-atlas-split", MapAtlasSplit1121Cases::atlasSplit);
         LogicCase.run(ctx, "1204-logic-map-corner", MapCorner1204Cases::corner);
         LogicCase.run(ctx, "1216-logic-map-log-dedupe", MapLogDedupe1216Cases::dedupe); // mod bughunt-ps-1216
