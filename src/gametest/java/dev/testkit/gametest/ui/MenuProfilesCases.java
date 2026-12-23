@@ -80,7 +80,7 @@ final class MenuProfilesCases {
      * A real left click at the widget's center, through the screen (as a mouse press arrives). A widget outside the
      * visible pane (the narrow drawer of a testing build's Untested category) is scrolled into view first, as he would.
      */
-    private static void click(Screen s, AbstractWidget w) {
+    static void click(Screen s, AbstractWidget w) {
         int top = (Integer) Mod.field(s, "contentY");
         int view = (Integer) Mod.field(s, "visibleContentHeight");
         int scroll = (Integer) Mod.field(s, "scrollOffset");
@@ -112,11 +112,11 @@ final class MenuProfilesCases {
     }
 
     /** Shows the Profiles tab wherever it lives (its page; a drawer in a testing build's Untested category). */
-    private static void showProfiles(Screen s) {
+    static void showProfiles(Screen s) {
         Mod.call(s, "openFeature", MenuACases.leaf("ProfilesTab"));
     }
 
-    private static Path dir(String name) {
+    static Path dir(String name) {
         return ((Path) R.getStatic(R.cls(PM), "PROFILES_DIR")).resolve(name);
     }
 
@@ -129,13 +129,13 @@ final class MenuProfilesCases {
         }
     }
 
-    private static String marker() throws Exception {
+    static String marker() throws Exception {
         Path m = (Path) R.getStatic(R.cls(PM), "ACTIVE_MARKER");
         return Files.exists(m) ? Files.readString(m, StandardCharsets.UTF_8).trim() : null;
     }
 
     /** A real click on the card's Load; null, or why there was nothing to click. */
-    private static String clickLoad(Screen s, String profile) {
+    static String clickLoad(Screen s, String profile) {
         AbstractWidget card = panel(s, profile);
         AbstractWidget load = card == null ? null : buttonIn(s, card, "Load");
         if (load == null) {
@@ -146,7 +146,7 @@ final class MenuProfilesCases {
     }
 
     /** Load works in the background: ticks until {@code profile}'s card is the active one (no Load, no "Loading..."). */
-    private static void waitLoaded(UiCase c, Screen s, String profile) {
+    static void waitLoaded(UiCase c, Screen s, String profile) {
         for (int i = 0; i < 600; i++) {
             boolean active = c.onClient(mc -> {
                 AbstractWidget card = panel(s, profile);
@@ -731,7 +731,7 @@ final class MenuProfilesCases {
     }
 
     /** Ticks until no Load is under way. */
-    private static void waitSwitched(UiCase c) {
+    static void waitSwitched(UiCase c) {
         for (int i = 0; i < 1200 && Mod.staticField("gui.tab.ProfilesTab", "loading") != null; i++) {
             c.ticks(1);
         }
