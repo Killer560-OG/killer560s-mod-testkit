@@ -31,8 +31,8 @@ import java.util.TreeMap;
 
 /**
  * 401-ui-scoreboard-editor: the Custom Scoreboard's lists as redone on mod branch scoreboard-editor (killer560,
- * 2026-10-07: "redo the custom scoreboard such that things are draggable to be in order and it has the add and
- * trashcan system SkyHanni uses instead of an individual toggle system").
+ * 2026-10-07: "redo the custom scoreboard such that things are draggable to be in order", with an add and
+ * trashcan system instead of an individual toggle system).
  *
  * <ul>
  *   <li>DRAG: on a known six-line board, row 3 is dragged above row 1 with real mouse input (press on the row, move,

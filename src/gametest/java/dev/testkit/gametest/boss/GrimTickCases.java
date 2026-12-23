@@ -759,7 +759,7 @@ final class GrimTickCases {
                 if (turn < 0) {
                     continue; // the last shot: nothing turned after it
                 }
-                // A newly lit target outranks a shot that does not cover it (the mod's Noamm retarget): that turn is the
+                // A newly lit target outranks a shot that does not cover it (the mod's retarget): that turn is the
                 // rule, not the bug, so such a shot is counted apart instead of checked.
                 Vec3 pt = aimPoints.get(aim);
                 boolean lightUnder = false;
@@ -869,7 +869,7 @@ final class GrimTickCases {
                 Mod.set(AD_CFG, "setEnabled", true);
                 return null;
             });
-            // Odin's spawn burst over Red's and Orange's statues.
+            // The spawn burst over Red's and Orange's statues.
             c.server().command("particle minecraft:flame 27.0 19.0 59.0 2 3 2 0 20 force @a");
             c.server().command("particle minecraft:flame 85.0 19.0 56.0 2 3 2 0 20 force @a");
             c.waitUntil("a priority dragon spawning", mc -> Mod.staticCall("witherdragons.WitherDragonsFeature",

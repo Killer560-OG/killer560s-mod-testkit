@@ -27,7 +27,7 @@ import static dev.testkit.gametest.SimKit.chatSeen;
 import static dev.testkit.gametest.SimKit.logSeen;
 
 /**
- * The F7/M7 boss in the dungeon sim (mod doc-adm-boss-1101; killer560, 2026-11-01: "We have built the sim clear but not
+ * The F7/M7 boss in the dungeon sim (killer560, 2026-11-01: "We have built the sim clear but not
  * the actual boss ... the map and how the lava functions and all that and all the terms"). Each case starts the boss
  * straight at a phase (the sim menu's F7 Boss entry, {@code BossSim.start}) and drives it the way he would, then judges
  * what the mod's own trackers made of it - and first proves the thing under test happened (the line was said, the block
@@ -56,7 +56,7 @@ import static dev.testkit.gametest.SimKit.logSeen;
  * tower crystal nothing is picked up; walking within 1 block picks it up; a carried crystal is not placed 2 blocks from a
  * pad but is within 1; a right click (crystal 0) and a left click (crystal 1) from 3 blocks pick up. Each asserts the tower
  * crystal is gone, the Energy Crystal star is in slot 8 and the chat line came.</li>
- * <li>{@code 1103-boss-moves} (bossparity-1103, ADM's facts): where each boss is over time. Maxor holds at (73, 226, 53)
+ * <li>{@code 1103-boss-moves} (bossparity-1103, measured facts): where each boss is over time. Maxor holds at (73, 226, 53)
  * until t 84, then flies at the player at no more than 0.9 a tick; Storm flies his opening route at 0.4 a tick, parks
  * at (102.375, 183, 52.375) and chases from t 647, and Giga Lightning reaches an exposed player; Goldor walks his loop from
  * (80, 119, 40) at 0.048 a tick and sprints (0.6) to the S2 corner when S1's door opens with him still in S1; in the
@@ -1019,7 +1019,7 @@ public class SimBossTests implements FabricClientGameTest {
         expect(f, "two laser hits", call(FIGHT, "maxorLaserHits"), 2);
         // He dies 8-15 ticks after the second hit and his floor goes 59 after that. "I'M TOO YOUNG TO DIE AGAIN!" comes
         // 82 after the second stun line only while he is still there (before kill + 80): with a kill 8 ticks after the
-        // hit it never comes (ADM), so the floor is the verdict and the line is logged.
+        // hit it never comes, so the floor is the verdict and the line is logged.
         // His capture opens the hole where his P1 and P3 rooms differ (x 46-100, z 32-49 at y 215-224), not the plan's
         // (66-80, 56-70): find an open cell of P1's floor (y 220) in that box and fall through it.
         BlockPos[] holeAt = new BlockPos[1];
@@ -3036,7 +3036,7 @@ public class SimBossTests implements FabricClientGameTest {
         });
     }
 
-    /** Both tower crystals clicked from the towers' tops (ADM's standing spots), as Hypixel's are picked up. */
+    /** Both tower crystals clicked from the towers' tops (the usual standing spots), as Hypixel's are picked up. */
     private static boolean pickUpCrystals(ClientGameTestContext ctx, List<String> f, String what) {
         long m = LogTap.mark();
         tp(ctx, 63.5, 238, 49.5, 0, 0);
@@ -3076,7 +3076,7 @@ public class SimBossTests implements FabricClientGameTest {
         return true;
     }
 
-    /** Stands south of the beam on the strip (ADM's lure spot) until Maxor flies into it and the laser stuns him. */
+    /** Stands south of the beam on the strip (the usual lure spot) until Maxor flies into it and the laser stuns him. */
     private static boolean lureMaxor(ClientGameTestContext ctx, List<String> f, long m, String what) {
         tp(ctx, 73.5, 225, 76.5, 180, 0);
         if (!waitChatAny(ctx, m, new String[]{"[BOSS] Maxor: YOU TRICKED ME!", "[BOSS] Maxor: THAT BEAM! IT HURTS! IT HURTS!!"}, 260)) {

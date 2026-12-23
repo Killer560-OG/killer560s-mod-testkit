@@ -260,7 +260,7 @@ final class HxPingAutomationCases {
         double due = (firstWave ? 40 : 0) + 38 + 0.8;
         double y = 151.0;
         double z = -417.5;
-        // The mod's start is the stand's spot + the packet's WHOLE blocks (Noamm's integer division): 1 for 1.2.
+        // The mod's start is the stand's spot + the packet's WHOLE blocks (integer division): 1 for 1.2.
         double x0 = -420.5 - scale - 1.0;
         c.onClient(mc -> {
             Mod.setField(BC, "lastKillableAt", Double.NaN);
@@ -395,7 +395,7 @@ final class HxPingAutomationCases {
                     c.note("local, Trigger Offset -2: " + fmt(h));
                 }
                 c.check(a.tracked && b.tracked, "a trip was never tracked - nothing to measure");
-                // The box / kill sound: unchanged, Noamm's ping > time left.
+                // The box / kill sound: unchanged, ping > time left.
                 double want = (b.killPing - a.killPing) / 50.0;
                 double shift = b.killAt - a.killAt;
                 c.note(String.format(Locale.ROOT, "kill moment came %.1f ticks earlier; the ping difference is %.1f ticks",

@@ -28,7 +28,7 @@ import net.minecraft.world.level.block.Blocks;
  *                              typed Target Purse, the scan's NPC-limit cap (BazaarFlipLogicCases)
  * 2797-logic-flip-1101         Bazaar stack sizes and order limits, the max-orders line, AH fees and flips, the AH
  *                              chat lines (Flip1101LogicCases)
- * 362-logic-boss-timers        0.27.2 pacing (NoammAddons 1.2.9): Tick Timers, Blood Camp kill, Auto i4 prediction re-roll
+ * 362-logic-boss-timers        0.27.2 pacing: Tick Timers, Blood Camp kill, Auto i4 prediction re-roll
  * 402-logic-autokick-units     Auto Kick populate: fastest_time_s is milliseconds (real AntsRNG profile, 263003 -> 264 s)
  * 4101..4103-logic-banreport-* Auto Report Bans: a fake Hypixel ban screen builds one scrubbed report; off builds
  *                              nothing; other kicks, chat and other servers build nothing (BanReportCases)

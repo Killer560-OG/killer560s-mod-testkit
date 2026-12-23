@@ -134,8 +134,8 @@ final class TimerLagCases {
 
     /**
      * 1103-logic-timer-monotonic (mod branch timers2-1103; killer560, 2026-11-03: "they seem to normally count down then they
-     * will randomly kind of jump back up and they keep getting off"). The reference mods (Odin, NoammAddons) count one tick
-     * per non-zero ping and never move a countdown back. A realistic Hypixel pattern is fed to the clock by hand: single
+     * will randomly kind of jump back up and they keep getting off"). A plain clock counts one tick
+     * per non-zero ping and never moves a countdown back. A realistic Hypixel pattern is fed to the clock by hand: single
      * pings, a burst after a network spike, stalls of 20 / 60 / 120 client ticks (the last six failing windows), pings of
      * 2 and 3 a tick. The clock must never go down, must stay trusted through the stalls, and must end exactly on the number
      * of pings sent; Goldor's "Tick:" and Storm's "Lightning:" must read exactly what the clock says (a whole number of
