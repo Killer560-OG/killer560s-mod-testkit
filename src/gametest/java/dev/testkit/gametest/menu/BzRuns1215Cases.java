@@ -236,9 +236,10 @@ final class BzRuns1215Cases {
     }
 
     /**
-     * Chat, the mod's menu (each ended a session in his 12-15 logs) or his inventory opened while the flipper runs: in
-     * the middle of a step (its /bz sent, nothing opened yet) and between two steps it waits, sending and clicking nothing
-     * and leaving the screen open, and carries on once he closes it with the key he always uses.
+     * Chat, the mod's menu (each ended a session in his 12-15 logs) or his inventory open while the flipper runs: at its
+     * start (Start Both is a button of that menu), in the middle of a step (its /bz sent, nothing opened yet) and between
+     * two steps it waits, sending and clicking nothing and leaving the screen open, and carries on once he closes it with
+     * the key he always uses.
      */
     static void ownScreen(Session c) throws Exception {
         if (BazaarFlipCustomCases.cheatOnly(c) != null) {
@@ -247,8 +248,14 @@ final class BzRuns1215Cases {
         try (AutoCloseable w = world(c)) {
             // No /bz menu yet: the first command opens nothing, so chat can open in the middle of the step.
             c.hx().call("menu.onCommand", Hx.args("name", "trades", "menu", BazaarFlipCustomCases.trades(NPC, 0, null)));
+            c.ctx().runOnClient(mc -> McCompat.setScreen(mc, modMenu()));
             String refusal = FlipCroesusCases.start(c);
             c.check(refusal == null, "start refused: " + refusal);
+            c.ctx().waitTicks(20);
+            c.check(BazaarFlipCustomCases.running(c), "started under the mod's menu, it stopped: "
+                    + BazaarFlipCustomCases.stopReason(c));
+            c.check(FlipMarket.sent(c, "bz") == 0, "it worked under the mod's menu: " + c.commands());
+            c.ctx().getInput().pressKey(dev.testkit.compat.McKeys.nat(256));
             for (int i = 0; i < 200 && FlipMarket.sent(c, "bz") < 1; i++) {
                 c.ctx().waitTicks(1);
             }
@@ -257,13 +264,7 @@ final class BzRuns1215Cases {
             awaitSold(c, FIRST);
             under(c, "between steps", 256, mc -> new ChatScreen("", false), false);
             awaitSold(c, 2 * FIRST);
-            under(c, "between steps", 256, mc -> {
-                try {
-                    return (Screen) Mod.cls("gui.ModScreen").getConstructor(Screen.class).newInstance((Object) null);
-                } catch (ReflectiveOperationException e) {
-                    throw new AssertionError(e);
-                }
-            }, false);
+            under(c, "between steps", 256, mc -> modMenu(), false);
             awaitSold(c, 3 * FIRST);
             under(c, "between steps", 69, mc -> new InventoryScreen(mc.player), false); // E
             for (int i = 0; i < 600 && BazaarFlipCustomCases.given(c) < 4 * FIRST && BazaarFlipCustomCases.running(c); i++) {
@@ -273,8 +274,16 @@ final class BzRuns1215Cases {
             String reason = BazaarFlipCustomCases.stopReason(c);
             FlipCroesusCases.requestStop(c);
             c.check(given >= 4 * FIRST, "did not carry on: bought " + given + ", stop " + reason);
-            c.note("chat mid step, then chat, the mod's menu and his inventory between steps: waited under each, bought "
-                    + given);
+            c.note("the mod's menu at the start, chat mid step, then chat, the mod's menu and his inventory between steps: "
+                    + "waited under each, bought " + given);
+        }
+    }
+
+    private static Screen modMenu() {
+        try {
+            return (Screen) Mod.cls("gui.ModScreen").getConstructor(Screen.class).newInstance((Object) null);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
         }
     }
 
