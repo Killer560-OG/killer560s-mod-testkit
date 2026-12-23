@@ -274,6 +274,9 @@ measure a layout, the bookkeeping) are in .claude/rules/cases-ui.md.
   before the feature ever saved must `Files.createDirectories(p.getParent())` first (981 and six others did not,
   2026-10-26). 1026-layout-* (seed `fixtures/seed-layout-fixes-1026`) covers the layout; on an old jar 1026-layout-empty
   lists ~83 empty folders.
+- A case that needs one of the GAME's own options at a value sets it itself and puts back what it found: a run's
+  options.txt can start with something else than the default. 1223-logic-idle-speed took "Inactivity FPS Limit: AFK" for
+  granted and went red in its lane the day every run began to start with "Minimized" (2026-12-23).
 - `pattern-catalog.json` is generated, and goes stale with every mod commit that adds or moves a `Pattern.compile`:
   350/351 failed on 2026-10-05 for that alone. Regenerate it
   (`python -X utf8 tools/extract-patterns.py --mod-source <mod checkout>`) before reading a logic failure as a mod bug,
