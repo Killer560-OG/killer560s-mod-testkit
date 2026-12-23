@@ -108,7 +108,8 @@ public final class ClientChain {
             return false;
         }
         Run run = RUNS.get(at);
-        int rows = Report.rows().size();
+        // Some cases file a SKIP row whatever the filter is.
+        int rows = (int) Report.rows().stream().filter(r -> !"SKIP".equals(r.status())).count();
         boolean failed = SuiteVerdict.anyFailed() || rows == 0;
         double seconds = (System.currentTimeMillis() - runStart) / 1000.0;
         List<String> leaked = new ArrayList<>();

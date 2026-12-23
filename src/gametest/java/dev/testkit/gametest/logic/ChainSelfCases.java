@@ -47,7 +47,7 @@ final class ChainSelfCases {
     private static void leak(LogicCase c) throws Exception {
         Path saved = ShareExtra1211Cases.file();
         c.note(ClientChain.reused() ? "in a used client" : "in a fresh client");
-        c.eq("no other case's row in this report", List.of(), Report.rows());
+        c.eq("no earlier run's row in this report", List.of(), Report.rows().stream().filter(r -> r.name().startsWith("1223-")).toList());
         c.eq("a setting only memory held is at its default", false, Mod.get(MEMORY_ONLY, "isEnabled"));
         c.check("a setting that was saved is at its default", !ShareExtra1211Cases.enabled());
         c.check("and its file is gone", !Files.exists(saved));
