@@ -314,6 +314,11 @@ public final class SimWaterReplan1209Tests {
             long late = time <= 0.0 ? 0 : (mistake == Mistake.LATECLICK || mistake == Mistake.LAGLATE) && timedClicks == 0 ? precision < 0 ? 12 : precision + 1 : lateBy;
             boolean due = water ? opened == -1 || tick >= opened + Math.round(time * 20) + late
                     : time == 0.0 || opened != -1 && tick >= opened + Math.round(time * 20) + late;
+            if (mistake == Mistake.LATEALL && precision >= 0 && opened != -1 && time > 0.0 && tick == opened + Math.round(time * 20) + late - 1
+                    && t >= lastClickT + 2 && !aimedAt(ctx, pos)) {
+                click(ctx, t, pos); // only turns the body: the click itself then goes on the very tick
+                return;
+            }
             if (!due || t < lastClickT + 3) return;
             if (holdArmed && opened != -1 && time > 0.0) {
                 holdArmed = false;
@@ -326,6 +331,12 @@ public final class SimWaterReplan1209Tests {
                 lateness.add(tick - opened - Math.round(time * 20));
                 if (late > 8) mistakeT = t; // later than any plan's margin: new clicks have to follow
             }
+        }
+
+        /** Whether the look last told to the server meets {@code pos}: a lever click it does not meet turns the body and goes a tick later. */
+        private static boolean aimedAt(ClientGameTestContext ctx, BlockPos pos) {
+            return ctx.computeOnClient(mc -> Boolean.TRUE.equals(ModUnderTest.staticCall("com.killer560.hub.autopuzzles.AutoPuzzleUtil", "aimedAt",
+                    new Class<?>[]{net.minecraft.client.player.LocalPlayer.class, BlockPos.class}, new Object[]{mc.player, pos})));
         }
 
         /** The case's own mistake; true while it is busy with it. */
