@@ -347,7 +347,6 @@ public class SimAutoSecretBloodFirstTests implements FabricClientGameTest {
             Object solo = ModUnderTest.enumValue(AS_CONFIG + "$Mode", "SOLO_300");
             ModUnderTest.call(as, "setMode", new Class<?>[]{solo.getClass()}, new Object[]{solo});
             ModUnderTest.set(as, "setDisableAfterBloodRush", "DOOR".equals(mode) || "CLEAR".equals(mode));
-            ModUnderTest.set(as, "setBloodFirst", false);
             ModUnderTest.staticCall(KEYBINDS, "set", new Class<?>[]{String.class, int.class}, new Object[]{"AutoClearTab", RUSH_KEY});
         });
         int bloodCell = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),

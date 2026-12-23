@@ -110,6 +110,7 @@ public class SimAcRushFirst1223Tests implements FabricClientGameTest {
                 return;
             }
             SimAutoClearTests.setMode(ctx, "ANY_MOB_ROOM", "SPIRIT_SCEPTRE");
+            SimAutoClearTests.setSlot(ctx, 2, "SUPERBOOM_TNT");   // King Midas opens his altar with it
             ctx.waitFor(mc -> (Boolean) Mod.staticCall("roomsim.SimRun", "hasStarted"), 600);
             ctx.runOnClient(mc -> {
                 if (name.equals(DOOR)) {
