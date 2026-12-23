@@ -127,7 +127,7 @@ public class SimApHandover1223Tests implements FabricClientGameTest {
                 }
             }
             String row = String.format(Locale.US, "%s, %.0f blocks: handed %s, sneak +%d, first warp +%d, %d in that tick, there %s",
-                    r.name(), home.distanceTo(SimAcSpawnFar1202Tests.center(tiles[0]).getCenter()), handed, sneak, first, burst, in);
+                    r.name(), home.distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(SimAcSpawnFar1202Tests.center(tiles[0]))), handed, sneak, first, burst, in);
             println("ROOM " + row);
             if (!handed || first < 0) {
                 failures.add("nothing measured: " + row);
