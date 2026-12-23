@@ -106,6 +106,7 @@ public class SimJumpingSkulls1202Tests implements FabricClientGameTest {
                 t.printStackTrace(System.out);
             } finally {
                 ctx.runOnClient(mc -> SimBloodCampTests.prefs(false, false, false));
+                liveMobs(ctx, 0);   // the mob floor switch leaves mobs that were set directly on for the cases behind
                 SimMobFloorTests.leave(ctx);
             }
             facts.forEach(f -> System.out.println("[" + c + "] FACT " + f));
@@ -182,11 +183,16 @@ public class SimJumpingSkulls1202Tests implements FabricClientGameTest {
     }
 
     private void rooms(ClientGameTestContext ctx) {
+        liveMobs(ctx, 1);
         for (String room : SOLO) {
-            ctx.runOnClient(mc -> ModUnderTest.staticCall(LIVE, "configure", new Class<?>[]{int.class, double.class, boolean.class,
-                    boolean.class}, new Object[]{1, 1.0, false, true}));
             room(ctx, room);
         }
+    }
+
+    /** Standing 1 HP starred mobs in every mob room loaded from now on; 0 turns them off. */
+    private static void liveMobs(ClientGameTestContext ctx, int perTile) {
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(LIVE, "configure", new Class<?>[]{int.class, double.class, boolean.class,
+                boolean.class}, new Object[]{perTile, 1.0, false, true}));
     }
 
     /** Loads {@code room} on its own with its live mobs and has Auto Clear clear it. */
