@@ -1,6 +1,7 @@
 package dev.testkit.gametest;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
 
 import java.util.List;
@@ -228,15 +229,20 @@ public final class SimWaterReplan1209Tests {
             if (bad) untimed.add("plan " + (plansSeen - plans0) + " at tick " + t + ": [" + times + "]");
         }
 
-        /** Holds Auto Water Board off for 40 ticks once its first timed click is next. */
+        /**
+         * Keeps Auto Water Board from its first timed click: switched off for 110 ticks, or with a reaction time set held by
+         * his open inventory for 80, because the new clicks are his own to make (and wait for him) while it is off.
+         */
         private void autoLate(ClientGameTestContext ctx, int t) {
             Object cfg = ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig");
             if (injectStage == 0 && openedAt >= 0 && t >= openedAt + 5) {
-                ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setAutoWaterEnabled", false));
+                if (reaction >= 0) ctx.runOnClient(mc -> dev.testkit.compat.McCompat.setScreen(mc, new InventoryScreen(mc.player)));
+                else ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setAutoWaterEnabled", false));
                 injectStage = 1;
                 injectAt = t;
-            } else if (injectStage == 1 && t >= injectAt + 110) {
-                ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setAutoWaterEnabled", true));
+            } else if (injectStage == 1 && t >= injectAt + (reaction >= 0 ? 80 : 110)) {
+                if (reaction >= 0) ctx.runOnClient(mc -> dev.testkit.compat.McCompat.setScreen(mc, null));
+                else ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setAutoWaterEnabled", true));
                 injectStage = 2;
             }
         }
