@@ -60,7 +60,7 @@ import java.util.function.BooleanSupplier;
  *   <li>1222-autodebuff-keys: W walks him where his camera looks while his body is held on the shots.</li>
  *   <li>1222-same-autodebuff-use / -attack / -swap: his click or scroll every third tick and into the wand's swap, the jump and
  *   the dragon's first ticks. Never in one server tick with the feature's, his own uses keep his look, the spray still goes.</li>
- *   <li>1222-same-autodebuff-click: his inventory opened in the tick of a shot, then again over the spawn: nothing of the feature
+ *   <li>1222-same-autodebuff-click: his inventory opened a tick behind a shot, then again over the spawn: nothing of the feature
  *   goes out while it is open, and the spray goes once it is closed.</li>
  *   <li>1222-same-autodebuff-tp: server teleports all through it, one of them just before the spawn.</li>
  *   <li>1222-same-autodebuff-walk-use / -attack / -swap / -click / -tp: the same on the way there.</li>
@@ -70,6 +70,9 @@ import java.util.function.BooleanSupplier;
  *   <li>1223-autodebuff-dead: he dies in the middle of the shots: nothing goes out and his look is his until he is revived.</li>
  *   <li>1223-autodebuff-human / -next / -mage / -healer and 1223-same-autodebuff-human-...: the same with Human Mode on. Every look goes
  *   out as a hand turns it, in whole mouse counts, he sets off once he faces the way, and he stands beside the spot, never on it.</li>
+ *   <li>1223-autodebuff-players: four players stand on his straight way, the last right in front of the spot, and he runs through them
+ *       in time; 1223-same-autodebuff-rod: Mask Swap throws its Phoenix rod in the middle of a draw, and once with 12 ticks between
+ *       its steps during the hits, and the debuff goes on after both</li>
  * </ul>
  * GrimAC silent in all of them (the session's verdict), on default and on experimental checks.
  */
@@ -81,10 +84,10 @@ final class AutoDebuff1222Cases {
     private static final String WD_FEATURE = "witherdragons.WitherDragonsFeature";
 
     private enum Kind {
-        SIGHT, DRAW, MAGE, EARLY, SPRAY_ONLY, CLAYMORE, HEALER, TWO_DRAGONS, RESPAWN, NO_WAND, NO_MANA, HIS_SLOT, DEAD, KEYS, WALK, WALK_ROUND, WALK_KEYS, KNOCKED, WALK_NEXT, SPLIT, NO_SHOW;
+        SIGHT, DRAW, MAGE, EARLY, SPRAY_ONLY, CLAYMORE, HEALER, TWO_DRAGONS, RESPAWN, NO_WAND, NO_MANA, HIS_SLOT, DEAD, KEYS, WALK, WALK_ROUND, WALK_KEYS, KNOCKED, PLAYERS, WALK_NEXT, SPLIT, NO_SHOW, ROD;
 
         /** He starts away from the spot. */
-        boolean way() { return this == WALK || this == WALK_ROUND || this == WALK_KEYS || this == KNOCKED; }
+        boolean way() { return this == WALK || this == WALK_ROUND || this == WALK_KEYS || this == KNOCKED || this == PLAYERS; }
 
         boolean two() { return this == TWO_DRAGONS || this == WALK_NEXT || toOrange(); }
 
@@ -97,6 +100,9 @@ final class AutoDebuff1222Cases {
     /** Red's and Orange's: his block's x, z, and the dragon's spawn x, z. */
     private static final int[][] SPOTS = {{29, 56, 27, 59}, {82, 58, 85, 56}};
     private static final int FLOOR = 6;
+    /** Where the others stand on his straight way to Red's spot, the last one right in front of it: x, feet, z. */
+    private static final double[][] CROWD = {{26.0, 5, 25.7}, {27.25, 5, 36.7}, {28.5, 5, 47.5}, {29.4, 6, 55.3}};
+    private static final String MASK = "maskinvincibility.MaskInvincibilityConfig";
 
     private AutoDebuff1222Cases() {
     }
@@ -140,6 +146,8 @@ final class AutoDebuff1222Cases {
         s.test("1223-autodebuff-split-change", c -> run(c, Kind.SPLIT, null));
         s.test("1223-autodebuff-no-show", c -> run(c, Kind.NO_SHOW, null));
         s.test("1223-autodebuff-knockback", c -> run(c, Kind.KNOCKED, null));
+        s.test("1223-autodebuff-players", c -> run(c, Kind.PLAYERS, null));
+        s.test("1223-same-autodebuff-rod", c -> run(c, Kind.ROD, null));
         s.test("1223-autodebuff-human-keys", c -> human(c, Kind.KEYS, null));
         s.test("1223-autodebuff-human-walk-keys", c -> human(c, Kind.WALK_KEYS, null));
         s.test("1223-autodebuff-human", c -> human(c, Kind.WALK, null));
@@ -225,6 +233,9 @@ final class AutoDebuff1222Cases {
         private int walked, sprinted, inLava;
         /** The spot whose spawning dragon the arrows are for, and the hits he took with their red flash still on. */
         private int place, knocks, hurt;
+        /** The others whose bodies he ran through. */
+        private final java.util.Set<String> touched = new java.util.TreeSet<>();
+        private int rods;
         /** The tick the second dragon is put in, 0 before its burst: while Red lives the priority dragon's countdown is not Orange's. */
         private int secondAt;
         /** The most slot changes one client tick sent. Not PacketTrace's count: its tick starts behind the mod's START handlers. */
@@ -385,6 +396,8 @@ final class AutoDebuff1222Cases {
                     drawFrom = now;
                 } else if (slot == 2) {
                     sprays.add(use(mc));
+                } else if (slot == 6) {
+                    rods++; // the mask swap's
                 } else {
                     weaponUses++;
                     weaponAt.add(now);
@@ -598,6 +611,10 @@ final class AutoDebuff1222Cases {
             arena(c, kind, kind.healer() ? "Healer" : "Mage", kind.healer() ? "FLAMING_FLAY"
                     : kind == Kind.CLAYMORE ? "DARK_CLAYMORE" : "HYPERION", spots);
             if (kind == Kind.NO_WAND) c.server().command("item replace entity @a hotbar.2 with air");
+            if (kind == Kind.ROD) {
+                c.server().command("item replace entity @a hotbar.6 with fishing_rod");
+                on.with(MASK, "SwapStepDelayTicks", 0).with(MASK, "RodReturnToPreviousSlot", true);
+            }
             if (human) {
                 on.with(AD, "Human", true);
                 if (kind.way()) { // his back to the way
@@ -616,6 +633,11 @@ final class AutoDebuff1222Cases {
                 c.server().command("kill @e[type=minecraft:ender_dragon,tag=tkdebuff]");
                 c.ctx().waitTicks(20);
             }
+            for (int i = 0; kind == Kind.PLAYERS && i < CROWD.length; i++) {
+                c.server().command(String.format(Locale.ROOT, "testkit spawn Crowd%d %.2f %.2f %.2f", i, CROWD[i][0], CROWD[i][1], CROWD[i][2]));
+                c.server().command("testkit frozen Crowd" + i + " true");
+            }
+            if (kind == Kind.PLAYERS) c.waitUntil("the others on his way", mc -> mc.level.players().size() > CROWD.length, 100);
             c.server().sync(20);
             c.server().mark(); // the feature is still off: what the setup did is not its doing
             long mark = c.hx().head();
@@ -651,8 +673,9 @@ final class AutoDebuff1222Cases {
             boolean mana = false;
             int redAt = -1;     // Red's own time, once Orange is his
             int hit = 0;
+            int asked = 0;      // mask swaps
             double top = FLOOR;
-            for (int i = 0; i < 420 && !(!two && came == 1 && w.age >= 45); i++) {
+            for (int i = 0; i < 420 && !(!two && came == 1 && w.age >= (kind == Kind.ROD ? 75 : 45)); i++) {
                 int left = c.onClient(mc -> left());
                 if (act == SameTick.Act.TP) {
                     boolean near = !nearTp && left <= 5;
@@ -669,6 +692,9 @@ final class AutoDebuff1222Cases {
                         w.sprinted = Math.max(w.sprinted, (Integer) Mod.staticCall("pathfinding.ShortWalk", "sprintTicks"));
                     } catch (AssertionError e) {
                         // a jar without them
+                    }
+                    for (var o : mc.level.players()) {
+                        if (o != mc.player && o.getBoundingBox().intersects(mc.player.getBoundingBox())) w.touched.add(o.getScoreboardName());
                     }
                     w.knocks += mc.player.hurtTime > w.hurt ? 1 : 0;
                     w.hurt = mc.player.hurtTime;
@@ -742,6 +768,14 @@ final class AutoDebuff1222Cases {
                     refused = true;
                     dead(c, w);
                 }
+                if (kind == Kind.ROD && (asked == 0 && left <= 30 || asked == 1 && w.age >= 6)) {
+                    boolean slow = asked++ == 1; // the second one keeps the rod in hand for 24 ticks
+                    c.check(c.onClient(mc -> {
+                        if (slow) Mod.set(MASK, "setSwapStepDelayTicks", 12);
+                        return (Boolean) Mod.staticCall("maskinvincibility.MaskSwapper", "request",
+                                Mod.enumValue("maskinvincibility.MaskSwapper$Target", "PHOENIX"), "testkit");
+                    }), "the mask swap did not start");
+                }
                 if (kind == Kind.HIS_SLOT && w.age >= 8 && w.hisKey < 0) {
                     c.onClient(mc -> {
                         KeyMapping.click(mc.options.keyHotbarSlots[4].getDefaultKey());
@@ -795,6 +829,7 @@ final class AutoDebuff1222Cases {
             c.server().command("kill @e[type=minecraft:ender_dragon,tag=tkdebuff]");
             c.server().command("kill @e[type=minecraft:arrow]");
             c.server().command("kill @e[tag=sametick]");
+            if (kind == Kind.PLAYERS) c.server().command("testkit clear");
             c.server().command("clear @a");
             c.server().command("effect clear @a");
             c.server().command("attribute @p minecraft:movement_speed base set 0.10");
@@ -919,9 +954,11 @@ final class AutoDebuff1222Cases {
                 + " ms more round trip" : ""));
         int trip = (Math.max(lagMs, spikeMs) + 49) / 50;
         want(bad, kind != Kind.WALK || act != null || behind.stream().allMatch(b -> b <= trip + (human ? 9 : 3)), "the wand reached the server late: " + behind);
-        want(bad, !kind.way() || w.thereAt[0] >= (act != null ? human ? 0 : 8 : kind == Kind.WALK_KEYS ? human ? 0 : 14 : kind == Kind.KNOCKED ? 24 : human ? 20 : 38),
+        want(bad, !kind.way() || w.thereAt[0] >= (act != null ? human ? 0 : 8 : kind == Kind.WALK_KEYS ? human ? 0 : 14 : kind == Kind.KNOCKED ? 24 : kind == Kind.PLAYERS ? 32 : human ? 20 : 38),
                 "he was at the spot too late (" + w.thereAt[0] + " ticks left)");
         want(bad, kind != Kind.KNOCKED || w.knocks == 2, "want him hit twice, got " + w.knocks);
+        want(bad, kind != Kind.PLAYERS || w.touched.size() >= 3, "he did not run through the others on his way, only " + w.touched);
+        want(bad, kind != Kind.ROD || w.rods == 2 && seen.applyAsLong("fishing_rod") == 2, "want the rod thrown by both mask swaps, got " + w.rods);
         want(bad, kind != Kind.WALK_NEXT && !kind.toOrange() || w.thereAt[1] >= 16, "he was at Orange's spot too late (" + w.thereAt[1] + " ticks left)");
         if (kind != Kind.DRAW) {
             want(bad, w.sprays.stream().allMatch(u -> u.age >= 0), "the wand was used before the dragon was there: " + w.sprays);
@@ -938,9 +975,9 @@ final class AutoDebuff1222Cases {
                     "want " + jumps + " jump(s), got " + w.jumps + " (top y " + top + ")");
         }
         if (kind != Kind.SIGHT && kind != Kind.DEAD && act == null && !(human && kind == Kind.WALK_KEYS)) {
-            want(bad, w.draws.size() >= (kind.way() ? kind == Kind.WALK_KEYS || kind == Kind.KNOCKED || human ? 1 : 2 : human ? 2 : 3) && w.draws.stream().allMatch(d -> d >= 8 && d <= 12), "want more shots, or drawn 8-12 ticks, got "
+            want(bad, w.draws.size() >= (kind.way() ? kind == Kind.WALK_KEYS || kind == Kind.KNOCKED || human ? 1 : 2 : human || kind == Kind.ROD ? 2 : 3) && w.draws.stream().allMatch(d -> d >= 8 && d <= 12), "want more shots, or drawn 8-12 ticks, got "
                     + w.draws + " from " + w.bowUses + " use(s)");
-            want(bad, w.arrows >= (kind == Kind.WALK_KEYS || kind == Kind.KNOCKED || kind == Kind.NO_SHOW || human ? 1 : 2), "want 2 or more arrows where the dragon appears, got " + w.arrows);
+            want(bad, w.arrows >= (kind == Kind.WALK_KEYS || kind == Kind.KNOCKED || kind == Kind.NO_SHOW || kind == Kind.ROD || human ? 1 : 2), "want 2 or more arrows where the dragon appears, got " + w.arrows);
         }
         if (kind != Kind.SIGHT && kind != Kind.DRAW) {
             boolean swings = !kind.healer() && kind != Kind.SPRAY_ONLY;
