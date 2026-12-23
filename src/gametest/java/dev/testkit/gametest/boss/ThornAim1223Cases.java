@@ -1,6 +1,8 @@
 package dev.testkit.gametest.boss;
 
+import dev.testkit.compat.McCompat;
 import dev.testkit.compat.McPackets;
+import dev.testkit.gametest.ModScreenOpen;
 import dev.testkit.gametest.SameTick;
 import dev.testkit.gametest.hx.HxKit;
 import dev.testkit.gametest.hx.Session;
@@ -42,7 +44,8 @@ import java.util.function.Predicate;
  *       every throw's own look meets him, and none he was due is lost.</li>
  *   <li>1223-boss-thorn-wallgap: a look over a low wall, through the half block its collision has on top, holds.</li>
  *   <li>1223-boss-thorn-keys: no throw with the item of a hotbar key he just pressed, under the Emergency Cancel Key or in
- *       Freecam; the game's Use Item option on Toggle holds and lets go the same.</li>
+ *       Freecam; switched off in the mod's menu it lets go there and then; the game's Use Item option on Toggle holds and
+ *       lets go the same.</li>
  *   <li>1105-same-thorn-&lt;act&gt;, 1223-same-thorn-&lt;act&gt;: his own action in the throw's tick, GrimAC default and
  *       experimental.</li>
  * </ul>
@@ -189,6 +192,21 @@ final class ThornAim1223Cases {
         int n = throwsIn(c, 20);
         c.note(what + ": key " + (down ? "still held" : "up") + " after one tick, " + n + " throws in the next 20");
         c.check(!down && n == 0, what + ": it does not let go (key " + (down ? "held" : "up") + " after one tick, " + n + " throws)");
+    }
+
+    /** Switched off in the mod's own menu in the middle of a hold: the key is up under the menu and once it is closed. */
+    private static void offInMenu(Session c, String what) {
+        c.onClient(mc -> ModScreenOpen.open(mc, ModScreenOpen.Which.MENU));
+        c.ctx().waitTicks(3);
+        c.check(keyDown(c), what + ": the mod's menu alone ended the hold");
+        bot(c, false);
+        letsGo(c, what + ", switched off in the menu");
+        c.onClient(mc -> {
+            McCompat.setScreen(mc, null);
+            return null;
+        });
+        letsGo(c, what + ", the menu closed");
+        bot(c, true);
     }
 
     private static boolean keyDown(Session c) {
@@ -368,10 +386,14 @@ final class ThornAim1223Cases {
             letsGo(c, "Use Item on Toggle, looking away");
             TriggerTiming.look(c, thorn);
             holds(c, "Use Item on Toggle, back on Thorn");
+            offInMenu(c, "Use Item on Toggle");
             c.onClient(mc -> {
                 mc.options.toggleUse().set(false);
                 return null;
             });
+            holds(c, "Use Item on Hold");
+            offInMenu(c, "Use Item on Hold");
+            holds(c, "switched on again");
 
             c.onClient(mc -> {
                 Mod.setField("macrostop.MacroStop", "emergencyHold", true);
