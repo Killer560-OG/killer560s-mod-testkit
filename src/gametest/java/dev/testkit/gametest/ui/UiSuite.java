@@ -144,7 +144,9 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-08 HUD / menu / profiles list ({@link HudMenuProfilesCases}). Own block for merges. */
     static final String[] HUD_MENU_PROFILES_CASES = {"611-ui-hud-key-screens", "612-ui-hud-editor-clean",
             "613-ui-hud-editor-settings", "614-ui-bars-editor", "615-ui-menu-hud-scale", "616-ui-menu-factor-math",
-            "617-ui-profile-blank", "618-ui-profile-share", "1215-ui-config-module-folder"};
+            "617-ui-profile-blank", "618-ui-profile-share", "1215-ui-config-module-folder", "1216-ui-audit-autotrap-shared",
+            "1216-ui-audit-blank-locked", "1216-ui-audit-other-retired",
+            "1216-ui-audit-content-shared"};
     /** killer560's 2026-10-08 Chat Keybinds + Command Shortcuts merge ({@link ChatKeybindsMergeCases}); 623-625 are in the
      *  Hx session. Own block for merges. */
     static final String[] CHAT_KEYBINDS_MERGE_CASES = {"621-ui-chat-keybinds-merged-tab", "622-ui-chat-keybinds-migration"};
@@ -745,6 +747,10 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "617-ui-profile-blank", HudMenuProfilesCases::blankProfile);
                     UiCase.run(ctx, "618-ui-profile-share", HudMenuProfilesCases::shareProfile);
                     UiCase.run(ctx, "1215-ui-config-module-folder", HudMenuProfilesCases::configFolders);
+                    UiCase.run(ctx, "1216-ui-audit-autotrap-shared", AuditData1216Cases::autotrapShared);
+                    UiCase.run(ctx, "1216-ui-audit-blank-locked", AuditData1216Cases::blankLocked);
+                    UiCase.run(ctx, "1216-ui-audit-other-retired", AuditData1216Cases::otherRetired);
+                    UiCase.run(ctx, "1216-ui-audit-content-shared", AuditData1216Cases::contentShared);
                     // ---- chat keybinds merge (621-622) ----
                     UiCase.run(ctx, "621-ui-chat-keybinds-merged-tab", ChatKeybindsMergeCases::mergedTab);
                     UiCase.run(ctx, "622-ui-chat-keybinds-migration", ChatKeybindsMergeCases::migration);
