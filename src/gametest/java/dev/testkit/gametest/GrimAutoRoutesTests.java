@@ -13095,8 +13095,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 + "active_effects:[{id:\"minecraft:fire_resistance\",duration:99999,show_particles:0b}]}"
                 : "execute at @a[limit=1] run summon interaction ~ ~-1.5 ~ {width:5f,height:5f,Tags:[\"achypehit\"]}";
     }
-    /** Trip price every plan row starts from (0 = none learned); the walk row prices every etherwarp trip out. */
-    private static double acTripPrice;
+    /** The trip price of a plan row (0: its usual one); the walk row prices every etherwarp trip out. */
+    private static int acTripPrice;
     /** 62-argrim-1125-plan-moved: the server puts him in the middle of the arena when the plan's first etherwarp lands. */
     private static boolean acPlanShove;
     /**
@@ -13128,6 +13128,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     /** {@code tripArm}: with {@code plan}, his action is armed by this line instead and the plan is not required to act. */
     private static void caseAutoClearHype(Session c, dev.testkit.gametest.SameTick.Act act, boolean second, boolean chain,
             boolean plan, String tripArm) {
+        // The room plan beats the old choice in this layout only while a trip costs about 8.
+        SimKit.pinTripPrice(c.ctx(), !plan ? 0 : acTripPrice > 0 ? acTripPrice : 8);
+        try {
+            acHypeRow(c, act, second, chain, plan, tripArm);
+        } finally {
+            SimKit.pinTripPrice(c.ctx(), 0);
+        }
+    }
+
+    private static void acHypeRow(Session c, dev.testkit.gametest.SameTick.Act act, boolean second, boolean chain,
+            boolean plan, String tripArm) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
@@ -13147,20 +13158,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         boolean armed = chain || plan;
         String chainLine = plan ? "[AutoClear] Wither Impact (room plan)" : "[AutoClear] Wither Impact chain";
         boolean lag = acDeterministic(ctx, chain && (act != null || second));
-        if (plan) {
-            // The trip prices Auto Clear learned in the rows before (a 3-tick 2-warp trip after the plain row) price the old
-            // choice under the plan's margin, so no later row took the plan (2026-11-22 run 2): every plan row starts fresh.
-            // The per-distance table too: its cells, learned in the first two rows, priced the old choice at ~29 against
-            // ~32 and every later row kept it ("no sequence beats it by 3"), so his action was never armed.
-            ctx.runOnClient(mc -> {
-                for (String f : new String[]{"tripMean", "tripMeanAt"}) {
-                    java.util.Arrays.fill((double[]) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", f), acTripPrice);
-                }
-                for (String f : new String[]{"tripSeen", "tripSeenAt"}) {
-                    java.util.Arrays.fill((int[]) dev.testkit.gametest.mod.Mod.field("autoclear.AutoClearFeature", f), acTripPrice > 0 ? 1 : 0);
-                }
-            });
-        }
         int planMoves0 = plan && tripArm == null   // an origin jar has no killPlanMoves (trip row)
                 ? ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(auto, "killPlanMoves")) : 0;
         tpRel(ctx, 6.5, 15.5, -90f, 0f);
@@ -13719,6 +13716,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * Sceptre use and a Hyperion use went out on the wire, and GrimAC for the whole stretch.
      */
     private static void caseAutoClearBoth(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        // At what a warp really takes the Hyperion (trip and cast ~5) rightly keeps the lone mob too: the bat side runs only
+        // against a dear trip.
+        SimKit.pinTripPrice(c.ctx(), 8);
+        try {
+            acBothRow(c, act, second);
+        } finally {
+            SimKit.pinTripPrice(c.ctx(), 0);
+        }
+    }
+
+    private static void acBothRow(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
         ClientGameTestContext ctx = c.ctx();
         resetRoutes(ctx);
         arena(ctx, false);
@@ -13739,19 +13747,6 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             Object at = ModUnderTest.enumValue(autoCfg + "$OneTap", "AT_ONCE");
             ModUnderTest.call(cfg, "setOneTap", new Class<?>[]{at.getClass()}, new Object[]{at});
             return was;
-        });
-        // Trip prices are learned and outlive a run: after one row's trips a warp costs 1-2 ticks here and the Hyperion
-        // (trip and cast ~4) rightly keeps the lone mob too. Each row starts from the unlearned prices so the bat side runs.
-        ctx.runOnClient(mc -> {
-            try {
-                for (String f : new String[]{"tripSeen", "tripSeenAt"}) {
-                    java.lang.reflect.Field fd = Class.forName(auto).getDeclaredField(f);
-                    fd.setAccessible(true);
-                    java.util.Arrays.fill((int[]) fd.get(null), 0);
-                }
-            } catch (ReflectiveOperationException e) {
-                throw new AssertionError("Auto Clear's learned trip prices could not be reset", e);
-            }
         });
         c.hx().call("actionbar.packet", "text", "\u00a7c1000/1000\u2764     \u00a7b1000/1000\u270e Mana");
         tpRel(ctx, 5.5, 15.5, -90f, 0f);

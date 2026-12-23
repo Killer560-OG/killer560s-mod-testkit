@@ -10,9 +10,9 @@ import java.util.Set;
 /**
  * <b>1127-sim-ac-hypehops</b> (mod autoclear-hype-hops-more-1127, killer560 2026-11-27: "it doesnt use the hype to go in
  * a direction enough right now which would save it alot of time in smaller congested spaces") - Auto Clear prices an
- * etherwarp trip by the warps it is planned at AND how far it goes (AutoClearFeature.tripCell), learned from what such
- * trips took, so every hop-vs-trip, walk-vs-trip and room plan choice weighs a trip at its real time. (A room plan hop
- * that replaces a trip outright, a dash and the cast from its landing, was built and dropped in fix2: on this floor and
+ * etherwarp trip by the warps it is planned at AND how far it goes (livemap/autoclear/TripPrice), so every hop-vs-trip,
+ * walk-vs-trip and room plan choice weighs a trip at its real time. (A room plan hop that replaces a trip outright, a
+ * dash and the cast from its landing, was built and dropped in fix2: on this floor and
  * 1020-sim-ac-speed's six it never once beat the trip it would replace, and offered inside the plan search it made the
  * plans worse, 1127b/c.)
  * <p>
