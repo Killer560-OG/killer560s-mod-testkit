@@ -98,6 +98,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPartyState1118Cases.register(s); // partystate-1118: one party tracker, every line form, the tab widget
                     HxSongFix1106Cases.register(s); // songfix-1106: a non-supporter sees a supporter's song and name
                     HxYtLyrics1108Cases.register(s);
+                    HxVideoCaptions1222Cases.register(s); // lyrics-video-subs-1222: a video's captions when no lyrics are found
                     // Auto Meow replies in the trigger's channel, and Mod Chat sends (874, branch
                     // nt-automeow-channel), own block.
                     HxAutoMeowChannelCases.register(s);
