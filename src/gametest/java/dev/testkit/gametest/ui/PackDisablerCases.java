@@ -455,7 +455,7 @@ final class PackDisablerCases {
     }
 
     /** resource_major of the running client, from its own version.json. */
-    private static int resourceMajor() throws Exception {
+    static int resourceMajor() throws Exception {
         try (InputStream in = Minecraft.class.getResourceAsStream("/version.json")) {
             var o = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, StandardCharsets.UTF_8))
                     .getAsJsonObject();
@@ -534,7 +534,7 @@ final class PackDisablerCases {
         return px.length + " px, " + distinct.size() + " color(s), first " + Integer.toHexString(px[0]);
     }
 
-    private static void deleteTree(Path dir) {
+    static void deleteTree(Path dir) {
         try {
             if (Files.exists(dir)) {
                 try (var walk = Files.walk(dir)) {
