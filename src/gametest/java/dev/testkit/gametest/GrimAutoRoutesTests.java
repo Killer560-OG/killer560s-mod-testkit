@@ -7328,8 +7328,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     private static final int[][] TURNS = {{6, 6}, {12, 6}, {12, 14}, {22, 14}, {22, 7}, {17, 10}, {20, 19}, {11, 22}, {6, 14},
             {14, 18}, {24, 20}, {24, 10}};
     private static final int[] TURNS_END = {17, 15};
-    /** Ticks a lost chain may cost: its answers' round trip at 150 ms, the wait that calls them lost and the hold after it. */
-    private static final int LOST_CHAIN = 30;
+    /** Ticks a lost chain may cost at 150 ms each way: the wait that calls its warps lost (17), the hold after it (11), a load's jitter. */
+    private static final int LOST_CHAIN = 40;
 
     /** One flight of {@link #oneLookFlight}: ticks from the menu closing to the end (9999: never), uses the server dropped, most
      *  uses in one wire tick, the largest burst the log names, warps the server made, the first tile he was not put on in
@@ -12357,7 +12357,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * 62-argrim-1201-*landstart* (mod landcast-1201): 62-argrim-1130-fence-attack's start (in the open, one warp to the start
      * node (24,10), then the route's warp to (24,22)) at 150 ms each way with Start On Predicted Landing on: the route
      * must start on the trip's last warp ({@code ClearExecutor.arrivalsAhead}, a log line) with his action in every tick
-     * (the walk-out row's SameTick) and GrimAC silent. A jar without the switch is judged by GrimAC alone.
+     * (the walk-out row's SameTick) and GrimAC silent. The landing it starts on is measured from its own use: never called
+     * lost, never taken for a slow one. A jar without the switch is judged by GrimAC alone.
      */
     private static void caseLandStart(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
         String ce = "com.killer560.hub.livemap.autoclear.ClearExecutor";
@@ -12386,6 +12387,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             c.note("routes started on a landing in flight " + ahead + " (lines " + lines + "); ticks from the trip's last warp to the "
                     + "route's start: switch off " + offGap + ", on " + onGap);
             check(ahead > 0 && lines == ahead, "the route never started ahead of its start-node landing (" + ahead + ", lines " + lines + ")");
+            List<String> lost = LogTap.since(m).stream().filter(l -> l.contains("never landed")).toList();
+            check(lost.isEmpty(), "the landing the route started on was called lost: " + lost);
+            int slowest = ctx.computeOnClient(mc -> (Integer) dev.testkit.gametest.mod.Mod.staticCall("livemap.autoclear.WarpPace", "slowestRecentLanding"));
+            check(slowest < 60, "a landing was measured at " + slowest + " ticks");
             if (offGap >= 0) {
                 check(onGap >= 0 && offGap - onGap >= 1, "the route did not start sooner with the switch on (off " + offGap + ", on " + onGap + ")");
             }
