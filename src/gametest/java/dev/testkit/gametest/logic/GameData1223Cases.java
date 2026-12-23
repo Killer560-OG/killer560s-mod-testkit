@@ -399,6 +399,8 @@ public final class GameData1223Cases {
     static void priceFeed(LogicCase c) throws Exception {
         String offline = System.getProperty("killer560.net.offline");
         String repo = "itembrowser.SkyblockItemRepository";
+        Object asked = Mod.field(repo, "lastAttemptAtMs"), fetched = Mod.field(repo, "lastFetchAtMs");
+        Mod.setField(repo, "lastAttemptAtMs", System.currentTimeMillis()); // the list never asks Hypixel while the next lines let calls out
         Object items = Mod.staticCall(repo, "getItems");
         System.clearProperty("killer560.net.offline"); // the client below answers itself, nothing leaves the PC
         try {
@@ -453,9 +455,23 @@ public final class GameData1223Cases {
             refresh(prices);
             c.check("no answer at all keeps every price", Long.valueOf(1_000_000).equals(price(prices, "TK_BACK"))
                     && Long.valueOf(90).equals(price(prices, "TK_TRADED")), price(prices, "TK_BACK") + " " + price(prices, "TK_TRADED"));
+
+            // This is the client thread, and it waits here: only the feed's own thread can have read the list (4 MB on a player's disk).
+            System.setProperty("killer560.net.offline", "true");
+            Mod.setField(repo, "triedCache", false);
+            refresh(prices);
+            c.check("the price feed reads the item list before a menu asks for it", (Boolean) Mod.field(repo, "triedCache"), "not read");
+            Mod.setField(repo, "lastFetchAtMs", 0L);
+            Mod.setField(repo, "lastAttemptAtMs", 0L);
+            refresh(prices);
+            c.check("and has a list over 12 hours old fetched again", (Long) Mod.field(repo, "lastAttemptAtMs") > 0, "Hypixel was not asked");
         } finally {
             Mod.staticCall(repo, "setItems", items);
-            if (offline != null) {
+            Mod.setField(repo, "lastAttemptAtMs", asked);
+            Mod.setField(repo, "lastFetchAtMs", fetched);
+            if (offline == null) {
+                System.clearProperty("killer560.net.offline");
+            } else {
                 System.setProperty("killer560.net.offline", offline);
             }
         }
