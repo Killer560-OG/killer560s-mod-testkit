@@ -209,6 +209,20 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         : c -> c.note("legit jar: the puzzle autos are cheat-only, nothing to judge"));
             }
 
+            // water-refusedwarps-1223: Auto Water Board's lever clicks with the warps between them, three ticks after each click.
+            // Written out for a ready line's preflight: 62-argrim-1223-leverwarp-same-use, 62-argrim-1223-leverwarp-same-attack,
+            // 62-argrim-1223-leverwarp-same-swap, 62-argrim-1223-leverwarp-same-tp, 62-argrim-1223-leverwarp-same-click,
+            // 62-argrim-1223-leverwarp-second.
+            for (Object[] bc : new Object[][]{{"", null}, {"-same-use", dev.testkit.gametest.SameTick.Act.USE},
+                    {"-same-attack", dev.testkit.gametest.SameTick.Act.ATTACK}, {"-same-swap", dev.testkit.gametest.SameTick.Act.SWAP},
+                    {"-same-tp", dev.testkit.gametest.SameTick.Act.TP}, {"-same-click", dev.testkit.gametest.SameTick.Act.OPEN_CLICK}, {"-second", null}}) {
+                dev.testkit.gametest.SameTick.Act act = (dev.testkit.gametest.SameTick.Act) bc[1];
+                boolean second = "-second".equals(bc[0]);
+                s.test("62-argrim-1223-leverwarp" + bc[0], dev.testkit.gametest.mod.Mod.isCheat()
+                        ? c -> caseLeverWarp(c, act, second)
+                        : c -> c.note("legit jar: the puzzle autos are cheat-only, nothing to judge"));
+            }
+
             s.test("62-argrim-1213-mapcycler", dev.testkit.gametest.mod.Mod.isCheat() ? GrimAutoRoutesTests::caseMapCycler
                     : c -> c.note("SKIP: Map Cycler is cheat-only"));
             s.test("62-argrim-walk", GrimAutoRoutesTests::caseWalk);
@@ -6036,6 +6050,237 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             session.hx().call("dungeon.standingEye", "fresh", false);
             ctx.getInput().releaseKey(o -> o.keyShift);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
+        }
+    }
+
+    private static final String AUTO_WATER = "com.killer560.hub.autopuzzles.AutoWater";
+    private static final String PUZZLE_UTIL = "com.killer560.hub.autopuzzles.AutoPuzzleUtil";
+    private static volatile LeverChain leverChain;
+    private static boolean leverHooked;
+
+    /** A static method of the puzzle autos by name and argument count, the private ones too. */
+    private static Object puzzleCall(String cls, String method, Object... args) {
+        try {
+            for (var m : Class.forName(cls).getDeclaredMethods()) {
+                if (!m.getName().equals(method) || m.getParameterCount() != args.length) {
+                    continue;
+                }
+                m.setAccessible(true);
+                return m.invoke(null, args);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(cls + "." + method, e);
+        }
+        throw new AssertionError("no " + cls + "." + method + " with " + args.length + " argument(s)");
+    }
+
+    /**
+     * Auto Water Board between two levers out of each other's reach, step for step as its own tick goes and with its own warp
+     * ({@code AutoWater.REPOSITION}, sneak kept): land and turn to the lever, click it the tick after, start the way back in the
+     * click's tick.
+     */
+    private static final class LeverChain {
+        private final Object repo;
+        private final BlockPos[] spot;
+        private final BlockPos[] lever;
+        private final boolean twice;
+        private final int[] clicks = new int[2];
+        private int at;
+        private int legs;
+        private volatile boolean running = true;
+        /** Client tick ends from each lever click to the next use of an item. */
+        private final List<Integer> gaps = java.util.Collections.synchronizedList(new ArrayList<>());
+        private int ends;
+        private int clickAt = -1;
+
+        LeverChain(BlockPos[] spot, BlockPos[] lever, int legs, boolean twice) {
+            this.spot = spot;
+            this.lever = lever;
+            this.legs = legs;
+            this.twice = twice;
+            try {
+                var f = Class.forName(AUTO_WATER).getDeclaredField("REPOSITION");
+                f.setAccessible(true);
+                repo = f.get(null);
+                var k = Class.forName(REPOSITION).getDeclaredField("keepSneak");
+                k.setAccessible(true);
+                k.setBoolean(repo, true);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("AutoWater.REPOSITION", e);
+            }
+        }
+
+        void tick(net.minecraft.client.Minecraft mc) {
+            if (!running || mc.player == null) {
+                return;
+            }
+            if (beamsActive(repo)) {
+                beamsCall(repo, "tick", mc);
+                if (beamsActive(repo)) {
+                    return;
+                }
+            }
+            var player = mc.player;
+            if (player.getPose() == net.minecraft.world.entity.Pose.CROUCHING) {
+                player.setPose(net.minecraft.world.entity.Pose.STANDING);
+            }
+            if (!(Boolean) puzzleCall(PUZZLE_UTIL, "at", player, spot[at])) {
+                beamsStart(repo, mc, spot[at]); // his own action took him elsewhere, or the warp gave way to it
+                return;
+            }
+            if (legs == 0) {
+                running = false;
+                return;
+            }
+            if (!(Boolean) puzzleCall(PUZZLE_UTIL, "aimedAt", player, lever[at])
+                    || !(Boolean) puzzleCall(PUZZLE_UTIL, "heardLookMeets", player, puzzleCall(PUZZLE_UTIL, "settledEye", player), lever[at])) {
+                puzzleCall(AUTO_WATER, "aimBody", player, lever[at]);
+                return;
+            }
+            if (!(Boolean) puzzleCall(AUTO_WATER, "leverClickForTest", lever[at])) {
+                return; // the gate held it: next tick
+            }
+            clicks[at]++;
+            legs--;
+            at = 1 - at;
+            beamsStart(repo, mc, spot[at]);
+        }
+
+        void onSent(net.minecraft.network.protocol.Packet<?> p) {
+            if (p instanceof net.minecraft.network.protocol.game.ServerboundClientTickEndPacket) {
+                ends++;
+            } else if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket) {
+                clickAt = ends;
+            } else if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket && clickAt >= 0) {
+                gaps.add(ends - clickAt);
+                clickAt = -1;
+            }
+        }
+    }
+
+    /**
+     * water-refusedwarps-1223 (his 12-23 Hypixel run: five of Auto Water Board's warps ignored, each used two ticks after a lever
+     * click with the same AOTV): six lever clicks with a warp after each, every warp's use three client tick ends after its click,
+     * with nothing sent again. {@code act}: his own action in the same ticks, right behind the feature's packet for a use, else on
+     * a beat of its own; {@code second}: the whole step run twice every client tick. GrimAC silent is the harness's verdict.
+     */
+    private static void caseLeverWarp(Session c, dev.testkit.gametest.SameTick.Act act, boolean second) {
+        final int legs = 6;
+        ClientGameTestContext ctx = c.ctx();
+        resetRoutes(ctx);
+        arena(ctx, false);
+        ensureInRoom(ctx);
+        setBlocks(ctx, Map.of(new int[]{6, F, 8}, "minecraft:lever[face=floor,facing=east,powered=false]",
+                new int[]{14, F, 8}, "minecraft:lever[face=floor,facing=east,powered=false]"));
+        if (!leverHooked) {
+            leverHooked = true;
+            ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+                LeverChain l = leverChain;
+                if (l != null) {
+                    l.tick(mc);
+                    if (l.twice) {
+                        l.tick(mc);
+                    }
+                }
+            });
+        }
+        BlockPos[] spots = ctx.computeOnClient(mc -> new BlockPos[]{real(ModUnderTest.staticCall(FRAME, "current"), 6, F - 1, 6),
+                real(ModUnderTest.staticCall(FRAME, "current"), 14, F - 1, 6)});
+        BlockPos[] levers = ctx.computeOnClient(mc -> new BlockPos[]{real(ModUnderTest.staticCall(FRAME, "current"), 6, F, 8),
+                real(ModUnderTest.staticCall(FRAME, "current"), 14, F, 8)});
+        java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> prev = dev.testkit.harness.PacketTrace.tap;
+        dev.testkit.gametest.SameTick st = null;
+        try {
+            ctx.getInput().releaseKey(o -> o.keyShift);
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+            tpRel(ctx, 6.5, 6.5, 0f, 35f); // his own look is on the first lever's block, and after a warp on the other one's
+            ctx.waitTicks(6);
+            if (act == dev.testkit.gametest.SameTick.Act.ATTACK) {
+                for (BlockPos l : levers) {
+                    session.server().command(String.format(Locale.ROOT, "summon zombie %.1f %d %.1f {NoAI:1b,Invulnerable:1b,Silent:1b,"
+                            + "attributes:[{id:\"minecraft:max_health\",base:1000}],Health:1000f}", l.getX() + 0.5, l.getY(), l.getZ() + 0.5));
+                }
+                ctx.waitTicks(4);
+            }
+            JsonObject before = stats();
+            long m = LogTap.mark();
+            LeverChain chain = new LeverChain(spots, levers, legs, second);
+            st = ctx.computeOnClient(mc -> {
+                dev.testkit.harness.PacketTrace.tap = p -> {
+                    if (prev != null) prev.accept(p);
+                    chain.onSent(p);
+                };
+                dev.testkit.gametest.SameTick s = act == null ? null : dev.testkit.gametest.SameTick.start(act,
+                        act == dev.testkit.gametest.SameTick.Act.ATTACK ? 2 : act == dev.testkit.gametest.SameTick.Act.SWAP ? 5 : 3,
+                        p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
+                                || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4);
+                if (act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+                    s.behindFeature();
+                }
+                leverChain = chain;
+                return s;
+            });
+            for (int i = 0; i < 400 && chain.running; i++) {
+                if (act == dev.testkit.gametest.SameTick.Act.TP && i % 11 == 0) { // a foreign teleport holds the gate for 6 ticks
+                    session.server().command("execute as @p at @s run tp @s ~ ~ ~");
+                }
+                ctx.waitTicks(1);
+            }
+            boolean ended = !chain.running;
+            leverChain = null;
+            if (st != null) {
+                dev.testkit.gametest.SameTick s2 = st;
+                ctx.runOnClient(mc -> s2.close());
+            }
+            ctx.waitTicks(10);
+            boolean[] on = {(Boolean) blockState(ctx, 6, F, 8).getValue(net.minecraft.world.level.block.LeverBlock.POWERED),
+                    (Boolean) blockState(ctx, 14, F, 8).getValue(net.minecraft.world.level.block.LeverBlock.POWERED)};
+            int warps = delta(before, "etherwarps");
+            int resent = 0;
+            for (String l : LogTap.since(m)) {
+                resent += l.contains("sending the use again") ? 1 : 0;
+            }
+            int clicked = chain.clicks[0] + chain.clicks[1];
+            String told = clicked + " lever click(s) (" + chain.clicks[0] + " and " + chain.clicks[1] + "), " + warps + " server warp(s), "
+                    + resent + " sent again, tick ends from click to use " + chain.gaps + (ended ? "" : ", not finished in 400 ticks at " + relPos(ctx))
+                    + (st == null ? "" : "; " + act + ": " + st.report());
+            c.note("lever and warp chain: " + told);
+            // His use warps him away, his swap takes the AOTV out of his hand and his inventory lets every key go, the sneak too: the auto
+            // starts over each time, so half the way will do.
+            boolean his = act == dev.testkit.gametest.SameTick.Act.USE || act == dev.testkit.gametest.SameTick.Act.SWAP
+                    || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK;
+            check(clicked >= (his ? legs / 2 : legs) && warps >= (his ? legs / 2 : legs), "the chain did not do its clicks and warps: " + told);
+            check(his || ended, "the chain did not finish: " + told);
+            for (int i = 0; i < 2; i++) {
+                check(on[i] == (chain.clicks[i] % 2 == 1), "lever " + i + " is " + (on[i] ? "on" : "off") + " at the end, so the server missed a click: " + told);
+            }
+            if (act == null) {
+                check(resent == 0, "a warp was sent again: " + told);
+                check(chain.gaps.size() == legs && chain.gaps.stream().allMatch(g -> g == 3), "a warp's use did not go three tick ends after its lever click: " + told);
+            } else if (!his || act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK) {
+                check(chain.gaps.stream().allMatch(g -> g >= 3), "a warp's use went sooner than three tick ends after its lever click: " + told);
+            }
+            if (st != null) {
+                check(st.done() > 0 && st.featureWindows() > 0, act + ": his action or the feature never went out (nothing tested): " + told);
+                // His queued left click and a foreign teleport hold the auto for that tick, so those two only have to have gone out.
+                check(act == dev.testkit.gametest.SameTick.Act.ATTACK || act == dev.testkit.gametest.SameTick.Act.TP ? st.playerWindows() > 0 : st.both() > 0,
+                        act + ": no server tick carried the feature's packet and his: " + told);
+            }
+            noteFlags(c, List.of());
+        } finally {
+            leverChain = null;
+            dev.testkit.gametest.SameTick s3 = st;
+            ctx.runOnClient(mc -> {
+                if (s3 != null) {
+                    s3.close();
+                }
+                dev.testkit.harness.PacketTrace.tap = prev;
+                puzzleCall(AUTO_WATER, "reset", mc);
+                mc.player.getInventory().setSelectedSlot(3);
+            });
+            session.server().command("kill @e[type=minecraft:zombie]");
+            ctx.getInput().releaseKey(o -> o.keyShift);
+            setBlocks(ctx, Map.of(new int[]{6, F, 8}, "minecraft:air", new int[]{14, F, 8}, "minecraft:air"));
         }
     }
 
