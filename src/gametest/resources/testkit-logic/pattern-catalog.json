@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-23T02:31:50",
+ "generatedAt": "2026-12-23T12:55:44",
  "modSource": "batch",
- "modGitSha": "42c57ad16d1a3076e9d81e08cd86fdb4bca6a741",
+ "modGitSha": "bcf5579c31c00943ac80d4437a81c632066a83a8",
  "modSourceDirty": false,
- "count": 1110,
+ "count": 1111,
  "byKind": {
   "dynamic": 14,
   "element": 63,
-  "field": 986,
+  "field": 987,
   "local": 47
  },
  "unresolved": 180,
@@ -8738,6 +8738,30 @@
    "expr": "\"(?i).*(migrat|defaulted|seeded).*\""
   },
   {
+   "id": "profiles.ProfileData#CARRIED_FILE",
+   "cls": "profiles.ProfileData",
+   "field": "CARRIED_FILE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/profiles/ProfileData.java",
+   "line": 115,
+   "regex": "killer560smod-(?:cringe/cringe-lines\\.txt|customscoreboard/background\\.png|crosshair-presets/[A-Za-z0-9 _-]{1,32}\\.json)",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"killer560smod-(?:cringe/cringe-lines\\\\.txt\" + \"|customscoreboard/background\\\\.png|crosshair-presets/[A-Za-z0-9 _-]{1,32}\\\\.json)\""
+  },
+  {
+   "id": "profiles.ProfileManager#SETTING_FILE",
+   "cls": "profiles.ProfileManager",
+   "field": "SETTING_FILE",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/profiles/ProfileManager.java",
+   "line": 136,
+   "regex": "killer560smod-[a-z0-9._-]+\\.json",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"killer560smod-[a-z0-9._-]+\\\\.json\""
+  },
+  {
    "id": "profileviewer.api.ProfileViewerApi#NAME",
    "cls": "profileviewer.api.ProfileViewerApi",
    "field": "NAME",
@@ -13207,23 +13231,11 @@
    "field": "NAME",
    "index": null,
    "file": "src/main/java/com/killer560/hub/warpout/WarpOutCommand.java",
-   "line": 41,
+   "line": 42,
    "regex": "[A-Za-z0-9_]{1,16}",
    "flags": null,
    "kind": "field",
    "expr": "\"[A-Za-z0-9_]{1,16}\""
-  },
-  {
-   "id": "warpout.WarpOutCommand#NO_GUILD",
-   "cls": "warpout.WarpOutCommand",
-   "field": "NO_GUILD",
-   "index": null,
-   "file": "src/main/java/com/killer560/hub/warpout/WarpOutCommand.java",
-   "line": 43,
-   "regex": "^You(?: must be| are not| aren't|'re not) in a guild\\b.*",
-   "flags": null,
-   "kind": "field",
-   "expr": "\"^You(?: must be| are not| aren't|'re not) in a guild\\\\b.*\""
   },
   {
    "id": "witherdoors.WitherDoorsFeature#MORT_START",
@@ -13327,7 +13339,7 @@
    "field": "WITHER_KING_REGEX",
    "index": null,
    "file": "src/main/java/com/killer560/hub/witherdragons/WitherDragonsFeature.java",
-   "line": 71,
+   "line": 72,
    "regex": "^\\[BOSS] (?:The )?Wither King: (Oh, this one hurts!|I have more of those\\.|My soul is disposable\\.)$",
    "flags": null,
    "kind": "field",

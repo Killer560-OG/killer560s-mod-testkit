@@ -144,7 +144,7 @@ public class UiSuite implements FabricClientGameTest {
     /** killer560's 2026-10-08 HUD / menu / profiles list ({@link HudMenuProfilesCases}). Own block for merges. */
     static final String[] HUD_MENU_PROFILES_CASES = {"611-ui-hud-key-screens", "612-ui-hud-editor-clean",
             "613-ui-hud-editor-settings", "614-ui-bars-editor", "615-ui-menu-hud-scale", "616-ui-menu-factor-math",
-            "617-ui-profile-blank", "618-ui-profile-share", "1215-ui-config-module-folder"};
+            "617-ui-profile-blank", "1223-ui-profile-blank-live-kept", "618-ui-profile-share", "1215-ui-config-module-folder"};
     /** killer560's 2026-10-08 Chat Keybinds + Command Shortcuts merge ({@link ChatKeybindsMergeCases}); 623-625 are in the
      *  Hx session. Own block for merges. */
     static final String[] CHAT_KEYBINDS_MERGE_CASES = {"621-ui-chat-keybinds-merged-tab", "622-ui-chat-keybinds-migration"};
@@ -213,7 +213,8 @@ public class UiSuite implements FabricClientGameTest {
     /** Profiles carry everything, across jars (mod profiles-all, {@link ProfileDataCases}). Own block for merges. */
     static final String[] PROFILE_DATA_CASES = {"980-ui-profile-data-switch", "981-ui-profile-data-export",
             "982-ui-profile-import-robust", "983-ui-profile-old-format", "984-ui-profile-xfer-export",
-            "985-ui-profile-xfer-import", "1112-ui-profile-shared-routes", "1123-ui-leaporder-profile-kept"};
+            "985-ui-profile-xfer-import", "1112-ui-profile-shared-routes", "1123-ui-leaporder-profile-kept",
+            ProfileFiles1223Cases.IMPORT, ProfileFiles1223Cases.ON_DISK};
     /** Screen sweep B: standalone screens in the menu theme + Screen Theme (mod sweep-b, {@link ScreenSweepBCases}).
      *  Own block for merges. */
     static final String[] SWEEP_B_CASES = {"1020-ui-sweepb-profit", "1021-ui-sweepb-storage-search",
@@ -742,6 +743,7 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "615-ui-menu-hud-scale", HudMenuProfilesCases::menuScale);
                     UiCase.run(ctx, "616-ui-menu-factor-math", HudMenuProfilesCases::menuFactorMath);
                     UiCase.run(ctx, "617-ui-profile-blank", HudMenuProfilesCases::blankProfile);
+                    UiCase.run(ctx, "1223-ui-profile-blank-live-kept", HudMenuProfilesCases::blankKeepsLive);
                     UiCase.run(ctx, "618-ui-profile-share", HudMenuProfilesCases::shareProfile);
                     UiCase.run(ctx, "1215-ui-config-module-folder", HudMenuProfilesCases::configFolders);
                     // ---- chat keybinds merge (621-622) ----
@@ -1025,6 +1027,8 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1112-ui-profile-shared-routes", ProfileDataCases::sharedRoutes);
                     UiCase.run(ctx, "1123-ui-leaporder-profile-kept", ProfileDataCases::leapOrderKept);
                     UiCase.run(ctx, ProfileDataCases.HELD_BINDS, ProfileDataCases::heldBinds);
+                    UiCase.run(ctx, ProfileFiles1223Cases.IMPORT, ProfileFiles1223Cases::importShorts);
+                    UiCase.run(ctx, ProfileFiles1223Cases.ON_DISK, ProfileFiles1223Cases::onDisk);
                     // ---- screen sweep B (1020-1025) ----
                     UiCase.run(ctx, "1020-ui-sweepb-profit", ScreenSweepBCases::profit);
                     UiCase.run(ctx, "1021-ui-sweepb-storage-search", ScreenSweepBCases::storageSearch);
