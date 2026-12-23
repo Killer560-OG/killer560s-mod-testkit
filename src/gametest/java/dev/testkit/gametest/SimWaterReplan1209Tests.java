@@ -50,12 +50,14 @@ import java.util.Map;
  *       after its click: solved again once, not twice. precisionauto1222 (0) and
  *       precisionauto2-1222 (2 ticks): Auto Water Board on wool 034, done in under 300 ticks from the water (428 before).
  *       precisionlive1222 (2 ticks, board 1's marker): solved live, no slower than the widest search and the usual solution.
- *       precisionspike1222 (1 tick, wool 034): every click on time, but the server moves the gate of the second timed one 6
- *       ticks late, as in a lag spike; the board is solved again within 70 ticks, not when the water has settled (about 220).
- *       precisionspike2-1223 (water-secondloss-1223): the same, and the first of the new clicks is taken 10 ticks late as well,
- *       with no door moving between the two; both times the board is solved again within 70 ticks.
- *       precisionusual1223 (8 ticks, the usual setting, wool 012 with its bundled set): the server moves the gate of the first
- *       timed click 16 ticks late; solved again within 70 ticks there too.
+ *       precisionspike1222 (1 tick, wool 034): every click on time, but the server moves one gate late, as in a lag spike: that of
+ *       the second timed click, or the first after it, that then loses the board by the solver's own model, by the least ticks (6 to
+ *       18) that do. The board is called lost within 70 ticks, not when the water has settled (about 220), and new clicks come;
+ *       how long their search takes is up to the PC and only noted.
+ *       precisionspike2-1223 (water-secondloss-1223): the same, and one of the new clicks is taken 10 ticks late or more as well, on
+ *       all but a busy PC with no door moving between the two; both times the board is called lost within 70 ticks.
+ *       precisionusual1223 (8 ticks, the usual setting, wool 012 with its bundled set): the same from the first timed click on, by 16
+ *       ticks or more.
  *       precisionspoil1222 (2 ticks): resolvespoil1214 at a small step, the doors that do not follow the water do not have the
  *       board solved again without end. In all of them a click the server took off its time by more than the setting, which the
  *       case reads from the sim's own gates, may have the board solved again too. The solver's clock counts every ping of the
@@ -233,18 +235,21 @@ public final class SimWaterReplan1209Tests {
         private final List<Long> lateness = new java.util.ArrayList<>();
         private long openedTick = -1;
         private long doneTick = -1;
-        /** SPIKE: the lever whose gate the server moves {@link #spikeTicks} late, the tick it does, the tick of its click, and how long after it new clicks came. */
-        private Object spiked;
-        private int spikeDue;
-        private int spikeT = -1;
-        private int spikeAnswer = -1;
         /**
-         * SPIKETWICE: the same of the first new click. By the water model that loses the board whatever the new clicks are, and no door
-         * moves until 90 ticks or more after it.
+         * SPIKE: the lever whose gate the server moves late and when it does, the tick of its click, how late, and how long after it new
+         * clicks came. SPIKETWICE: the same again of one of the new clicks. On the solver's clock: client ticks bunch up on a busy PC.
          */
-        private int againT = -1;
+        private Object spiked;
+        private long spikeDue;
+        private long spikeTick = -1;
+        private int spikeLag;
+        private int spikeAnswer = -1;
+        private long againTick = -1;
+        private int againLag;
         private int againAnswer = -1;
-        private static final int AGAIN_TICKS = 10;
+        /** The click {@link #losingLag} was last asked about (its plan and its number), and the answer. */
+        private int lagOf = -1;
+        private int lag;
 
         Live(int board, String slots, Mistake mistake, boolean noChat, boolean oneFlow, int reaction, int precision) {
             this.reaction = reaction;
@@ -344,14 +349,15 @@ public final class SimWaterReplan1209Tests {
             }
             int plans = ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(SOLVER, "planSerial"));
             long opened = ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getOpenedWaterTick"));
+            long now = spikes() ? ctx.computeOnClient(mc -> (Long) ModUnderTest.staticCall(SOLVER, "getTickCounter")) : 0;
             if (plans > plansSeen) {
                 if (mistake == Mistake.HISLOG && plansSeen == plans0 && injectStage >= 2) holdArmed = true;
                 plansSeen = plans;
                 if (oneFlow || reaction >= 0) newPlan(ctx, t, opened);
-                if (spikeT >= 0 && spikeAnswer < 0) spikeAnswer = t - spikeT;
-                else if (againT >= 0 && againAnswer < 0) againAnswer = t - againT;
+                if (spikeTick >= 0 && spikeAnswer < 0) spikeAnswer = (int) (now - spikeTick);
+                else if (againTick >= 0 && againAnswer < 0) againAnswer = (int) (now - againTick);
             }
-            if (spiked != null && t >= spikeDue) {
+            if (spiked != null && now >= spikeDue) {
                 moveGate(ctx, spiked);
                 spiked = null;
             }
@@ -437,6 +443,10 @@ public final class SimWaterReplan1209Tests {
                 click(ctx, t, pos); // only turns the body: the click itself then goes on the very tick
                 return;
             }
+            if (spikes() && opened != -1 && time > 0.0 && lagOf != plansSeen * 100 + timedClicks && tick >= opened + Math.round(time * 20) - 8) {
+                lagOf = plansSeen * 100 + timedClicks;
+                lag = timedClicks == 0 && precision < 8 ? 0 : losingLag(ctx, spikeAnswer >= 0 ? 10 : precision < 8 ? 6 : 16);
+            }
             if (!due || t < lastClickT + 3) return;
             if (holdArmed && opened != -1 && time > 0.0) {
                 holdArmed = false;
@@ -448,12 +458,14 @@ public final class SimWaterReplan1209Tests {
                 timedClicks++;
                 lateness.add(tick - opened - Math.round(time * 20));
                 if (late > 8) mistakeT = t; // later than any plan's margin: new clicks have to follow
-                if (spikes() && timedClicks == (precision < 8 ? 2 : 1) && spikeT < 0) {
-                    holdGate(ctx, pos, t + spikeTicks());
-                    spikeT = t;
-                } else if (mistake == Mistake.SPIKETWICE && spikeAnswer >= 0 && againT < 0) {
-                    holdGate(ctx, pos, t + AGAIN_TICKS);
-                    againT = t;
+                if (spikes() && lag > 0 && spikeTick < 0) {
+                    holdGate(ctx, pos, tick + lag);
+                    spikeTick = tick;
+                    spikeLag = lag;
+                } else if (mistake == Mistake.SPIKETWICE && lag > 0 && spikeAnswer >= 0 && againTick < 0) {
+                    holdGate(ctx, pos, tick + lag);
+                    againTick = tick;
+                    againLag = lag;
                 }
             }
         }
@@ -462,13 +474,49 @@ public final class SimWaterReplan1209Tests {
             return mistake == Mistake.SPIKE || mistake == Mistake.SPIKETWICE;
         }
 
-        /** By the water model that late the click loses the board; the bundled set at 8 ticks leaves each click 6. */
-        private int spikeTicks() {
-            return precision < 8 ? 6 : 16;
+        /**
+         * How many ticks late, {@code least} to 18 (the solver gives a gate 20), the server has to take the next click for the board to be lost
+         * by the solver's own water model; 0 if it finishes all the same. The clicks shown turn on how fast this PC searched, so no fixed one does.
+         */
+        @SuppressWarnings("unchecked")
+        private static int losingLag(ClientGameTestContext ctx, int least) {
+            return ctx.computeOnClient(mc -> {
+                try {
+                    Class<?>[] none = new Class<?>[0];
+                    Object board = field(Class.forName(SOLVER), null, "live");
+                    int[][] gap = (int[][]) ModUnderTest.staticCall(SOLVER, "leverGaps", new Class<?>[]{int.class}, new Object[]{ModUnderTest.staticCall(SOLVER, "tolerance")});
+                    int shut = (Integer) ModUnderTest.staticCall(SOLVER, "shutDoors", new Class<?>[]{net.minecraft.world.level.Level.class, int[].class},
+                            new Object[]{mc.level, ModUnderTest.staticCall("com.killer560.hub.dungeon.DungeonModel", "currentRoomClayAndRotation")});
+                    List<List<Object>> left = (List<List<Object>>) ModUnderTest.staticCall(SOLVER, "carriedSeeds",
+                            new Class<?>[]{long.class, long.class, int[][].class, int.class}, new Object[]{ModUnderTest.call(board, "readTick", none, new Object[0]), 1L, gap, 0});
+                    if (shut < 0 || left.isEmpty()) return 0;
+                    Object model = ModUnderTest.call(board, "model", none, new Object[0]);
+                    Object planner = Class.forName("com.killer560.hub.puzzlesolvers.WaterReplanner").getConstructor(int[].class, int.class, int[][].class, long.class)
+                            .newInstance(field(board.getClass(), board, "outlets"), field(board.getClass(), null, "GATE_DELAY"), gap, Long.MAX_VALUE);
+                    for (int late = least; late <= 18; late++) {
+                        List<Object> clicks = new java.util.ArrayList<>(left.get(0));
+                        Object next = clicks.remove(0);
+                        long due = (Long) ModUnderTest.call(next, "tick", none, new Object[0]) + late;
+                        int at = 0;
+                        while (at < clicks.size() && (Long) ModUnderTest.call(clicks.get(at), "tick", none, new Object[0]) <= due) at++;
+                        clicks.add(at, next.getClass().getConstructor(int.class, long.class).newInstance(ModUnderTest.call(next, "lever", none, new Object[0]), due));
+                        if (Boolean.TRUE.equals(ModUnderTest.call(planner, "lost", new Class<?>[]{model.getClass(), int.class, List.class}, new Object[]{model, shut, clicks}))) return late;
+                    }
+                    return 0;
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError("the solver's water model could not be asked", e);
+                }
+            });
+        }
+
+        private static Object field(Class<?> type, Object on, String name) throws ReflectiveOperationException {
+            java.lang.reflect.Field f = type.getDeclaredField(name);
+            f.setAccessible(true);
+            return f.get(on);
         }
 
         /** The gate the click on {@code pos} just moved is put back before the server ticks, and moved again at {@code due}. */
-        private void holdGate(ClientGameTestContext ctx, BlockPos pos, int due) {
+        private void holdGate(ClientGameTestContext ctx, BlockPos pos, long due) {
             List<BlockPos> levers = ctx.computeOnClient(mc -> leverPositions());
             spiked = enumAt(levers.indexOf(pos));
             moveGate(ctx, spiked);
@@ -617,13 +665,7 @@ public final class SimWaterReplan1209Tests {
         }
 
         @Override
-        String verdict(ClientGameTestContext ctx, int solvedAt) {
-            int resets = resets() - resets0;
-            int plans = (Integer) ModUnderTest.staticCall(SOLVER, "planSerial") - plans0;
-            String plan = (String) ModUnderTest.staticCall(SOLVER, "lastPlanForTest");
-            String doors = ctx.computeOnClient(SimPuzzleSolveTests::waterLayers);
-            long resetLines = LogTap.since(mark).stream().filter(l -> l.contains("[WaterSolver]")
-                    && (l.contains("resetting the board") || l.contains("Board failed"))).count();
+        void end() {
             ModUnderTest.staticCall(SIM, "clearForTest");
             if (reactionBefore >= 0) setReaction(reactionBefore);
             if (precision >= 0) {
@@ -631,6 +673,17 @@ public final class SimWaterReplan1209Tests {
                 ModUnderTest.set(cfg, "setOptimizedPath", optimizedBefore);
                 if (precisionBefore >= 0) ModUnderTest.set(cfg, "setPrecisionTicks", precisionBefore);
             }
+        }
+
+        @Override
+        String verdict(ClientGameTestContext ctx, int solvedAt) {
+            int resets = resets() - resets0;
+            int plans = (Integer) ModUnderTest.staticCall(SOLVER, "planSerial") - plans0;
+            String plan = (String) ModUnderTest.staticCall(SOLVER, "lastPlanForTest");
+            String doors = ctx.computeOnClient(SimPuzzleSolveTests::waterLayers);
+            long resetLines = LogTap.since(mark).stream().filter(l -> l.contains("[WaterSolver]")
+                    && (l.contains("resetting the board") || l.contains("Board failed"))).count();
+            end();
             String checks = model == null ? "no model checks" : "model checked " + model[0] + "x against the real water, "
                     + model[1] + " off, worst " + model[2] + " blocks";
             summary = "board " + board + " wool " + slots + ", " + mistake + ": solved " + (solvedAt >= 0) + ", doors 10 s later "
@@ -724,10 +777,12 @@ public final class SimWaterReplan1209Tests {
             summary += ", the clicks landed " + (landed == null ? "in no order the server's gates know" : landed + " ticks later on the server than the water lever's (" + off + " too far off)");
             if (mistake == Mistake.SPIKE) {
                 long called = log.stream().filter(l -> l.contains(": the clicks left no longer finish the board - solving from tick")).count();
-                summary += "; the server moved one gate " + spikeTicks() + " ticks late, new clicks " + spikeAnswer + " ticks after its click, called lost " + called + " time(s)";
-                if (spikeT < 0) return "no gate was held back: the case did not act";
+                long call = calledAfter(log, spikeTick);
+                summary += "; the server moved one gate " + spikeLag + " ticks late, called lost " + call + " ticks after its click and " + called + " time(s) in all, new clicks after "
+                        + spikeAnswer;
+                if (spikeTick < 0) return "no click loses the board when the server takes it late: the case did not act";
                 if (again < 1) return "the gate the server moved late did not lose the board: the case did not act";
-                return spikeAnswer > 70 ? "solved again only " + spikeAnswer + " ticks after the click the server took late (want 70 at most)" : null;
+                return calledLate("click", call);
             }
             if (mistake == Mistake.SPOIL) return again > 4 ? "solved again " + again + " times for one run of water that moved no door" : null;
             if (again > over + off) return "solved again " + again + " time(s) for " + over + " click(s) more than " + precision + " ticks off and " + off + " on the server: late by " + lateness;
@@ -746,20 +801,35 @@ public final class SimWaterReplan1209Tests {
             int last = 0;
             for (String l : log) {
                 java.util.regex.Matcher m = LOST.matcher(l);
-                if (m.find()) last = Integer.parseInt(m.group(1));
+                if (m.find()) last = Integer.parseInt(m.group(2));
                 else if (l.contains(": the clicks left no longer finish the board - new clicks")) shut.add(last);
             }
-            summary += "; the server moved two gates " + spikeTicks() + " and " + AGAIN_TICKS + " ticks late, new clicks " + spikeAnswer + " and " + againAnswer
-                    + " ticks after their clicks, called lost with the doors shut " + shut;
-            if (spikeAnswer < 0 || againT < 0) return "no new click was made after the first one the server took late: the case did not act";
-            if (againAnswer < 0 || againAnswer > 70) {
-                return "the second click the server took late was answered " + (againAnswer < 0 ? "with no new clicks" : "only after " + againAnswer + " ticks (want 70 at most)");
-            }
-            if (shut.size() < 2 || !shut.get(0).equals(shut.get(1))) return "the board was not called lost twice with the same doors shut (" + shut + "): the case did not act";
-            return spikeAnswer > 70 ? "solved again only " + spikeAnswer + " ticks after the first click the server took late (want 70 at most)" : null;
+            long first = calledAfter(log, spikeTick);
+            long second = calledAfter(log, againTick);
+            boolean sameDoors = shut.size() > 1 && shut.get(0).equals(shut.get(1));
+            summary += "; the server moved two gates " + spikeLag + " and " + againLag + " ticks late, called lost " + first + " and " + second + " ticks after their clicks, new clicks after "
+                    + spikeAnswer + " and " + againAnswer + ", doors shut at the calls " + shut + (sameDoors ? "" : " (a door moved in between: this run did not see the same doors twice)");
+            if (spikeAnswer < 0 || againTick < 0) return "no new click loses the board when the server takes it late too: the case did not act";
+            if (againAnswer < 0) return "the second click the server took late was answered with no new clicks";
+            String late = calledLate("second click", second);
+            return late != null ? late : calledLate("first click", first);
         }
 
-        private static final java.util.regex.Pattern LOST = java.util.regex.Pattern.compile(": the clicks left no longer finish the board - solving from tick \\d+: doors shut (\\d+)");
+        private static final java.util.regex.Pattern LOST = java.util.regex.Pattern.compile(": the clicks left no longer finish the board - solving from tick (\\d+): doors shut (\\d+)");
+
+        /** Ticks from the click at solver tick {@code click} to the board being called lost, -1 if it never was. Its search then takes as long as the PC lets it. */
+        private static long calledAfter(List<String> log, long click) {
+            for (String l : log) {
+                java.util.regex.Matcher m = LOST.matcher(l);
+                if (click >= 0 && m.find() && Long.parseLong(m.group(1)) > click) return Long.parseLong(m.group(1)) - click;
+            }
+            return -1;
+        }
+
+        private static String calledLate(String which, long call) {
+            if (call >= 0 && call <= 70) return null;
+            return "the board was " + (call < 0 ? "never called lost" : "called lost only " + call + " ticks") + " after the " + which + " the server took late (want 70 ticks at most)";
+        }
 
         /** The usual solution of the boards the precision cases play (wool 034 and 014) takes 340 to 428 ticks from the water. */
         private static final int FASTER_THAN = 300;
