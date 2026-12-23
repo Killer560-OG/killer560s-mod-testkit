@@ -51,7 +51,7 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
     private static final String LIVE_MAP_CONFIG = "com.killer560.hub.livemap.LiveMapConfig";
     private static final String AUTO = "com.killer560.hub.autoclear.AutoClearFeature";
     private static final String AUTO_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
-    private static final Pattern ENDED = Pattern.compile("the Hyperion hop toward .* ended after (\\d+) tick");
+    static final Pattern ENDED = Pattern.compile("the Hyperion hop toward .* ended after (\\d+) tick");
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -348,7 +348,8 @@ public class SimAcHopRefused1127Tests implements FabricClientGameTest {
         });
     }
 
-    private static void refuseDashes(ClientGameTestContext ctx, int n) {
+    /** The next {@code n} Wither Impact dashes are refused, those of casts straight down counted too. */
+    static void refuseDashes(ClientGameTestContext ctx, int n) {
         ctx.runOnClient(mc -> {
             try {
                 ModUnderTest.staticCall(SIM_ABILITIES, "setTestRefuseWitherDashes", new Class<?>[]{int.class},

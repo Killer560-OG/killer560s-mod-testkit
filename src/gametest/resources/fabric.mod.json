@@ -160,6 +160,7 @@
 			"dev.testkit.gametest.SimAcHopTurn1128Tests",
 			"dev.testkit.gametest.SimAcImpactAnswer1223Tests",
 			"dev.testkit.gametest.SimAcCastLeave1223Tests",
+			"dev.testkit.gametest.SimAcHopLine1223Tests",
 			"dev.testkit.gametest.SimAcReaimhold1216Tests",
 			"dev.testkit.gametest.SimAcTeamkey1216Tests",
 			"dev.testkit.gametest.SimAcStalehold1216Tests",
