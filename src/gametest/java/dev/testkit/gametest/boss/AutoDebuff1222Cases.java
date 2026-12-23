@@ -520,6 +520,7 @@ final class AutoDebuff1222Cases {
         } else {
             c.server().command(room(spots[0]) + "stone hollow");
         }
+        c.server().command("kill @e[type=minecraft:ender_dragon]"); // an earlier case's would be taken for this one's
         c.server().command("clear @a");
         for (String e : new String[]{"resistance 120 4", "instant_health 1 10", "saturation 120 0", "night_vision 120 0"}) {
             c.server().command("effect give @a minecraft:" + e + " true");
@@ -538,7 +539,7 @@ final class AutoDebuff1222Cases {
         c.waitUntil("in P5 with the bow, the wand and arrows", mc -> mc.player.getInventory().getItem(1).is(net.minecraft.world.item.Items.BOW)
                 && mc.player.getInventory().getItem(2).is(net.minecraft.world.item.Items.BLAZE_ROD)
                 && mc.player.getInventory().getItem(9).is(net.minecraft.world.item.Items.ARROW)
-                && (Boolean) Mod.staticCall("witherdragons.P5State", "inP5"), 200);
+                && (Boolean) Mod.staticCall("witherdragons.P5State", "inP5") && dragon(mc) == null, 200);
     }
 
     private static void burst(Session c, int[] spot) {
