@@ -32,6 +32,11 @@ public final class LogTap {
      * a case acts inside the very tick a line is logged in). Null = none; a case sets it and clears it.
      */
     public static volatile java.util.function.Consumer<String> onModLine;
+    /**
+     * Parts of ERROR lines the running case causes on purpose (a planted fault the mod must report): {@link #modErrorsSince}
+     * leaves out a line holding one. {@code UiCase.run} empties it when the case ends.
+     */
+    public static final java.util.Set<String> EXPECTED_ERRORS = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static long seq;
 
     private LogTap() {
@@ -94,7 +99,8 @@ public final class LogTap {
         for (String line : since(mark)) {
             // "HH:MM:SS.fff ERROR (logger) message" - see the format in install().
             String[] parts = line.split(" ", 4);
-            if (parts.length >= 3 && parts[1].equals("ERROR") && parts[2].startsWith("(") && !line.contains(") planted ")) {
+            if (parts.length >= 3 && parts[1].equals("ERROR") && parts[2].startsWith("(") && !line.contains(") planted ")
+                    && EXPECTED_ERRORS.stream().noneMatch(line::contains)) {
                 out.add(line);
             }
         }
