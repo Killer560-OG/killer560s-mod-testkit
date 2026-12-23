@@ -70,8 +70,17 @@ public class SimApFix1123Tests implements FabricClientGameTest {
      * the room holds (a jar that values it by every unfound secret reads the full count).
      */
     private static final String COVERAGE = "1216-sim-ap-covsecrets";
+    /**
+     * aclt-settle-1223 (his ten newest runs: ~25 ticks each stood out in 10-tick settles after steps that had already ended):
+     * {@link #UNKROT} and {@link #GIVEUP} again, timed. EXPLORE: once the room he went to see reads, at most
+     * {@link #SETTLE_LEFT} ticks of settle are left (an origin jar: the rest of the 10). LEFT: a route left because its
+     * warp can land nowhere is followed by the next decision in that tick (an origin jar: 10 ticks of settle first).
+     */
+    private static final String EXPLORE = "1223-sim-ap-stepover-explore";
+    private static final String LEFT = "1223-sim-ap-stepover-giveup";
+    private static final int SETTLE_LEFT = 1;
     private static final List<String> ALL = List.of(WALK, HOLD, BELOW, ABOVE, PARTIAL, SHORT, OFF, AFTER, UNKROT, WALK_NEAR,
-            SEALED, GIVEUP, COVERAGE);
+            SEALED, GIVEUP, COVERAGE, EXPLORE, LEFT);
     /** The walk node of the last {@link #twoNodeRoute}. */
     private static BlockPos lastWalkNode;
     private static final String AS = "com.killer560.hub.autosecret.AutoSecretFeature";
@@ -216,11 +225,15 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         if (Scenario.named(SEALED)) {
             sealedCase(ctx, used, 0);
         }
-        if (Scenario.named(GIVEUP)) {
-            giveUpCase(ctx, used);
+        for (String name : List.of(GIVEUP, LEFT)) {
+            if (Scenario.named(name)) {
+                giveUpCase(ctx, name, used);
+            }
         }
-        if (Scenario.named(UNKROT)) {
-            unknownRotationCase(ctx, used);
+        for (String name : List.of(UNKROT, EXPLORE)) {
+            if (Scenario.named(name)) {
+                unknownRotationCase(ctx, name, used);
+            }
         }
         if (Scenario.named(SHORT)) {
             startNodeCase(ctx, SHORT, used);
@@ -348,7 +361,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
      * unknown until he stands in it (DungeonLayout.rotationHiddenForTest): the Autopilot must go to the room (the
      * "exploring" line), never skip it, and once there run its route (node 1 fires).
      */
-    private static void unknownRotationCase(ClientGameTestContext ctx, Set<String> used) {
+    private static void unknownRotationCase(ClientGameTestContext ctx, String name, Set<String> used) {
         String preBlood = ctx.computeOnClient(SimAutoSecretTests::preBloodName);
         int here = ctx.computeOnClient(mc -> (Integer) ModUnderTest.call(ModUnderTest.staticCall(LAYOUT, "capture"),
                 "currentRoom", new Class<?>[]{}, new Object[]{}));
@@ -370,7 +383,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
             }
         }
         if (room == null) {
-            row(UNKROT, "FAIL|no reachable room on this floor has 2 standable blocks 6+ apart in its main tile");
+            row(name, "FAIL|no reachable room on this floor has 2 standable blocks 6+ apart in its main tile");
             return;
         }
         used.add(room);
@@ -390,9 +403,11 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         boolean explored = false;
         boolean fired = false;
         boolean revealed = false;
+        int settled = 0;
         int tick = 0;
         for (; tick < 20 * 120 && Boolean.TRUE.equals(started) && !skipped && !fired; tick++) {
             ctx.waitTicks(1);
+            settled += revealed && settling(ctx) ? 1 : 0;
             if (!revealed && target.equals(ctx.computeOnClient(SimApFix1123Tests::roomHere))) {
                 revealed = true;
                 setHidden(null);   // its last tile has loaded now that he is in it
@@ -406,11 +421,17 @@ public class SimApFix1123Tests implements FabricClientGameTest {
         setHidden(null);
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
                 new Object[]{"test over", true}));
-        boolean pass = Boolean.TRUE.equals(started) && explored && revealed && fired && !skipped;
-        row(UNKROT, (pass ? "PASS" : "FAIL") + "|route in " + target + " (rotation unknown until he stands in it): started "
+        boolean pass = Boolean.TRUE.equals(started) && explored && revealed && fired && !skipped
+                && (!name.equals(EXPLORE) || settled <= SETTLE_LEFT);
+        row(name, (pass ? "PASS" : "FAIL") + "|route in " + target + " (rotation unknown until he stands in it): started "
                 + started + ", went to the room (exploring line) " + explored + ", in the room " + revealed
-                + ", route node 1 fired " + fired + ", skipped for no start-node warp " + skipped + " after " + tick
-                + " tick(s)");
+                + ", settle ticks once it read " + settled + ", route node 1 fired " + fired
+                + ", skipped for no start-node warp " + skipped + " after " + tick + " tick(s)");
+    }
+
+    /** Auto Secret stands in its settle wait now. */
+    private static boolean settling(ClientGameTestContext ctx) {
+        return "SETTLE".equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(AS, "phaseName")));
     }
 
     private static void setHidden(String name) {
@@ -759,10 +780,10 @@ public class SimApFix1123Tests implements FabricClientGameTest {
      * block. Passes when the route is left with "cannot aim its warp" 55-90 ticks after the hold began and #4 never fired;
      * origin held until Route Stall (10 s here) or his click.
      */
-    private static void giveUpCase(ClientGameTestContext ctx, Set<String> used) {
+    private static void giveUpCase(ClientGameTestContext ctx, String name, Set<String> used) {
         Map.Entry<String, JsonObject> pick = sealedPick(ctx, used);
         if (pick == null) {
-            row(GIVEUP, "FAIL|no reachable room on this floor fits the six-node route");
+            row(name, "FAIL|no reachable room on this floor fits the six-node route");
             return;
         }
         String room = pick.getKey();
@@ -794,14 +815,21 @@ public class SimApFix1123Tests implements FabricClientGameTest {
                 fourFired |= l.contains("[AutoRoutes] Node #4 ROTATE finished");
             }
         }
+        int settled = 0;
+        for (int t = 0; t < 20 && left >= 0; t++) {
+            settled += settling(ctx) ? 1 : 0;
+            ctx.waitTicks(1);
+        }
         ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
                 new Object[]{"test over", true}));
         shell(ctx, c, false);
         int after = held >= 0 && left >= 0 ? left - held : -1;
-        boolean pass = Boolean.TRUE.equals(started) && held >= 0 && after >= 55 && after <= 90 && !fourFired && !stalled;
-        row(GIVEUP, (pass ? "PASS" : "FAIL") + "|route in " + room + ", #4 shut in on " + c.toShortString() + ": started "
+        boolean pass = Boolean.TRUE.equals(started) && held >= 0 && after >= 55 && after <= 90 && !fourFired && !stalled
+                && (!name.equals(LEFT) || settled <= SETTLE_LEFT);
+        row(name, (pass ? "PASS" : "FAIL") + "|route in " + room + ", #4 shut in on " + c.toShortString() + ": started "
                 + started + ", #3's warp held at tick " + held + ", route left for no landing look at tick " + left + " ("
-                + after + " ticks after the hold, want 55-90), stalled instead " + stalled + ", #4 fired " + fourFired);
+                + after + " ticks after the hold, want 55-90), settle ticks after that " + settled + ", stalled instead "
+                + stalled + ", #4 fired " + fourFired);
     }
 
     /** {@link #sealedCase}'s route; null when the room's main tile does not fit it. Client thread. */
@@ -1062,7 +1090,7 @@ public class SimApFix1123Tests implements FabricClientGameTest {
     }
 
     /** {@code count} ROTATE nodes on standable blocks 6+ apart in the room's main tile, start flag on {@code startIdx}. */
-    private static JsonObject spreadRoute(SimAutoSecretTests.Room r, String name, int count, int startIdx,
+    static JsonObject spreadRoute(SimAutoSecretTests.Room r, String name, int count, int startIdx,
                                           int awaitIdx) {
         Object layout = ModUnderTest.staticCall(LAYOUT, "capture");
         int[] cr = (int[]) ModUnderTest.call(layout, "clayRotation", new Class<?>[]{int.class}, new Object[]{r.id()});
