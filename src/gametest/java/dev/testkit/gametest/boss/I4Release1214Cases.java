@@ -36,6 +36,7 @@ final class I4Release1214Cases {
                      .with(CFG, "StunGoldor", false).with(CFG, "AutoI4Rotate", true).with(CFG, "AutoI4Enabled", false)) {
             GrimTickCases.i4Platform(c, "TERMINATOR");
             c.hx().call("dungeon.shortbow", "enabled", true, "cooldownTicks", 6);
+            long since = c.hx().head(); // before its first shot: his swap takes the bow away in the first drawn tick
             c.onClient(mc -> {
                 mc.player.getInventory().setSelectedSlot(0);
                 Mod.set(CFG, "setAutoI4Enabled", true);
@@ -43,7 +44,6 @@ final class I4Release1214Cases {
             });
             c.ctx().waitTicks(10);
             int flags0 = c.scenario().flags().size();
-            long since = c.hx().head();
             WireCapture.start();
             st = c.onClient(mc -> {
                 // Armed at the end of a shot's tick (the bow is drawing), so his action lands in the release's tick. His use is
