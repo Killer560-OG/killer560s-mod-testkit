@@ -56,14 +56,13 @@ final class HxCarryPaid1223Cases {
         drain(c);
     }
 
-    /** A finished trade as Hypixel's chat tells it, then the action bar that ends its lines. */
+    /** A finished trade as Hypixel's chat tells it; it has to count without another chat line after it. */
     private static void trade(Session c, String who, String... moved) {
         c.hx().chat("Trade completed with " + who + "!");
         for (String line : moved) {
             c.hx().chat(line);
         }
-        c.hx().overlay("§c100/100❤     §b100/100✎ Mana");
-        c.ctx().waitTicks(4);
+        c.ctx().waitTicks(30);
         drain(c);
     }
 
