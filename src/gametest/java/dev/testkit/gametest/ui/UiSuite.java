@@ -110,7 +110,7 @@ public class UiSuite implements FabricClientGameTest {
             "425-ui-bazaar-icons", "427-ui-pack-disabler-models",
             "428-ui-pack-disabler-pack-push", "430-ui-pack-disabler-screens",
             "431-ui-pack-disabler-user-pack", "432-ui-pack-disabler-bazaar", "1105-ui-goblin-egg-look", "1105-ui-boss-chooser",
-            "1222-ui-online-look", "1222-ui-themed-frames",
+            "1222-ui-online-look", "1222-ui-themed-frames", "1223-ui-screens-onelook",
             "433-ui-pack-disabler-refresh", "434-ui-pack-disabler-menu-maps", "1213-ui-pack-disabler-028", "1214-ui-pack-disabler-accessory-heads", "1216-ui-pack-disabler-flatart-heads",
             "451-ui-hotbar-theme", "1213-ui-hover-pulse", "452-ui-inventory-theme-settings", "453-ui-storage-overlay-centre",
             "454-ui-storage-overlay-themes",
@@ -669,6 +669,7 @@ public class UiSuite implements FabricClientGameTest {
                     // three sim screens that drew flat buttons
                     UiCase.run(ctx, "1222-ui-online-look", OnlineLook1222Cases::online);
                     UiCase.run(ctx, "1222-ui-themed-frames", OnlineLook1222Cases::frames);
+                    UiCase.run(ctx, "1223-ui-screens-onelook", c -> ScreenGallery1223Cases.oneLook(c, deny));
                     if (ScreenGallery1223Cases.wanted()) {
                         // a picture of every screen, only when asked for by name: in no list, so no lane or nightly runs it
                         UiCase.run(ctx, "1223-ui-gallery-amber", c -> ScreenGallery1223Cases.gallery(c, deny, "AMBER"));

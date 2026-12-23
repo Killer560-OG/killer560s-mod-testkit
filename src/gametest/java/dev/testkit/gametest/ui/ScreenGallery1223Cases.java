@@ -21,7 +21,12 @@ import java.util.UUID;
 import java.util.function.Function;
 
 /**
- * 1223-ui-gallery-amber and -light: one picture of every screen the mod opens, with sample data, on the 854x480 canvas a
+ * 1223-ui-screens-onelook (mod screens-onelook-1223): the mod's windows each placed their own header, Back, boxes and
+ * buttons, so no two looked alike. Every window of {@link #ONE_LOOK} must now have the same header, title place, Back,
+ * padding, text box height and button height, with every control inside the padding and none over another, on a large
+ * canvas and on two small ones.
+ *
+ * <p>1223-ui-gallery-amber and -light: one picture of every screen the mod opens, with sample data, on the 854x480 canvas a
  * 2560x1440 monitor gives. A tool to look at the mod's screens side by side, not a check: {@link UiSuite} runs it only when
  * the scenario filter names it. {@code TESTKIT_GALLERY=Reminders,Carry} limits it to screens whose name holds one of the
  * parts. Beside the pictures it writes {@code gallery-<theme>.tsv}: every screen's panel and every control's box.
@@ -38,28 +43,156 @@ final class ScreenGallery1223Cases {
             {"social.BestFriendsScreen", "@60,90"}, {"social.FriendsListScreen", "@60,90"}, {"leapmenu.LeapOrderScreen", "Mage"},
             {"roomsim.SimMenuScreen", "Load a Room"}, {"lfg.LfgScreen", "Dungeons"}, {"scoreboard.ScoreboardEditorScreen", "Settings"}};
 
+    /** The windows built on the mod's one shared window. */
+    private static final List<String> ONE_LOOK = List.of("qol.RemindersScreen", "carrytracker.CarryScreen",
+            "autosell.AutoSellListScreen", "thorn.StunSpotListScreen");
+    /** Window width, height and GUI scale: the owner's 854x480 canvas, then 480x270 and 427x240. */
+    private static final int[][] CANVASES = {{1708, 960, 2}, {1920, 1080, 4}, {854, 480, 2}};
+
     private ScreenGallery1223Cases() {
     }
+
+    // ---- 1223-ui-screens-onelook ------------------------------------------------------------------------------------
+
+    static void oneLook(UiCase c, Deny deny) throws Exception {
+        // what is measured -> the value -> the windows that have it
+        Map<String, Map<String, List<String>>> seen = new java.util.TreeMap<>();
+        canvas(c, "AMBER", () -> {
+            sampleData(c);
+            for (int[] size : CANVASES) {
+                HudEditorCases.setWindow(c, size[0], size[1], size[2]);
+                for (JsonElement e : deny.screens.getAsJsonArray("screens")) {
+                    String rel = e.getAsJsonObject().get("class").getAsString();
+                    if (!ONE_LOOK.contains(rel)) {
+                        continue;
+                    }
+                    String at = rel.substring(rel.indexOf('.') + 1) + " on " + size[0] / size[2] + "x" + size[1] / size[2];
+                    Screen s = c.onClient(mc -> ScreenSweep.construct(c, mc, rel, e.getAsJsonObject()).get(0).screen());
+                    c.onClient(mc -> {
+                        McCompat.setScreen(mc, s);
+                        return null;
+                    });
+                    c.ticks(4);
+                    c.check(c.onClient(mc -> McCompat.screen(mc) == s), at + " did not open");
+                    c.onClient(mc -> measure(c, s, at)).forEach((what, value) -> seen
+                            .computeIfAbsent(what, k -> new java.util.TreeMap<>()).computeIfAbsent(value, k -> new ArrayList<>()).add(at));
+                    AbstractWidget back = c.onClient(mc -> control(s, "Back"));
+                    if (back != null) {
+                        c.clickWidget(s, back);
+                        c.ticks(2);
+                        c.check(c.onClient(mc -> McCompat.screen(mc) != s), at + ": Back left the window up");
+                    }
+                }
+            }
+        });
+        c.check(!seen.isEmpty(), "no window was measured");
+        seen.forEach((what, values) -> {
+            c.note(what + ": " + (values.size() == 1 ? values.keySet() : values));
+            if (values.size() > 1) {
+                c.problem(what + " is not the same on every window: " + values);
+            }
+        });
+    }
+
+    /** What must be alike on every window, and a problem for each control outside the padding or over another. */
+    private static Map<String, String> measure(UiCase c, Screen s, String at) {
+        Map<String, String> out = new java.util.TreeMap<>();
+        int[] p = (int[]) Mod.call(s, "themedPanelBounds");
+        AbstractWidget back = control(s, "Back");
+        out.put("Back's box in the panel", back == null ? "none" : box(back, p));
+        net.minecraft.client.renderer.state.gui.GuiRenderState state = new net.minecraft.client.renderer.state.gui.GuiRenderState();
+        s.extractRenderStateWithTooltipAndSubtitles(
+                new net.minecraft.client.gui.GuiGraphicsExtractor(Minecraft.getInstance(), state, -1, -1), -1, -1, 0.5f);
+        String title = s.getTitle().getString();
+        out.put("The title's place in the panel", "not drawn");
+        state.forEachText(t -> {
+            var b = TextRuns.box(t);
+            if (b != null && b.top() < p[1] + 26 && TextRuns.string(t).equals(title)) {
+                out.put("The title's place in the panel", (b.left() - p[0]) + "," + (b.top() - p[1]));
+            }
+        });
+        List<AbstractWidget> all = new ArrayList<>();
+        for (GuiEventListener l : s.children()) {
+            if (l instanceof AbstractWidget w && w.visible && w != back) {
+                all.add(w);
+            }
+        }
+        int boxLeft = Integer.MAX_VALUE;
+        for (int i = 0; i < all.size(); i++) {
+            AbstractWidget w = all.get(i);
+            boolean text = w instanceof net.minecraft.client.gui.components.EditBox;
+            String height = String.valueOf(w.getHeight());
+            String was = out.putIfAbsent(text ? "Text box height" : "Button height", height);
+            if (was != null && !was.equals(height)) {
+                c.problem(at + ": \"" + label(w) + "\" is " + height + " high beside others of " + was);
+            }
+            boxLeft = text ? Math.min(boxLeft, w.getX() - p[0]) : boxLeft;
+            if (w.getX() < p[0] + 8 || w.getY() < p[1] + 26 || w.getX() + w.getWidth() > p[0] + p[2] - 8
+                    || w.getY() + w.getHeight() > p[1] + p[3] - 8) {
+                c.problem(at + ": \"" + label(w) + "\" is outside the padding: " + box(w, p) + " in a panel of " + p[2] + "x" + p[3]);
+            }
+            for (int j = i + 1; j < all.size(); j++) {
+                AbstractWidget o = all.get(j);
+                if (w.getX() < o.getX() + o.getWidth() && o.getX() < w.getX() + w.getWidth() && w.getY() < o.getY() + o.getHeight()
+                        && o.getY() < w.getY() + w.getHeight()) {
+                    c.problem(at + ": \"" + label(w) + "\" lies over \"" + label(o) + "\"");
+                }
+            }
+        }
+        if (boxLeft != Integer.MAX_VALUE) {
+            out.put("The first text box, from the panel's left", String.valueOf(boxLeft));
+        }
+        return out;
+    }
+
+    private static String box(AbstractWidget w, int[] p) {
+        return (w.getX() - p[0]) + "," + (w.getY() - p[1]) + " " + w.getWidth() + "x" + w.getHeight();
+    }
+
+    private static AbstractWidget control(Screen s, String label) {
+        for (GuiEventListener l : s.children()) {
+            if (l instanceof AbstractWidget w && w.visible && label(w).equals(label)) {
+                return w;
+            }
+        }
+        return null;
+    }
+
+    // ---- 1223-ui-gallery --------------------------------------------------------------------------------------------
 
     static boolean wanted() {
         return System.getProperty("testkit.scenario", "").contains(NAME);
     }
 
-    static void gallery(UiCase c, Deny deny, String theme) throws Exception {
+    /** Runs {@code body} in {@code theme} on the owner's canvas with Auto Scale off, and puts everything back after. */
+    private static void canvas(UiCase c, String theme, Fill body) throws Exception {
         int[] window = HudEditorCases.windowSize(c);
         int gui = c.onClient(mc -> mc.options.guiScale().get());
         Object hud = c.onClient(mc -> Mod.cfg("hud.HudConfig"));
         boolean auto = c.onClient(mc -> (Boolean) Mod.call(hud, "isAutoScale"));
         String themeBefore = c.onClient(mc -> MenuACases.themeName());
-        StringBuilder boxes = new StringBuilder("screen\tkind\tlabel\tx\ty\tw\th\n");
         try {
-            HudEditorCases.setWindow(c, 1708, 960, 2);
             c.onClient(mc -> {
                 Mod.call(hud, "setAutoScale", false);
-                mc.resizeGui();
                 return null;
             });
+            HudEditorCases.setWindow(c, 1708, 960, 2);
             OnlineLook1222Cases.theme(c, theme);
+            body.run();
+        } finally {
+            c.onClient(mc -> {
+                McCompat.setScreen(mc, null);
+                Mod.call(hud, "setAutoScale", auto);
+                return null;
+            });
+            OnlineLook1222Cases.theme(c, themeBefore);
+            HudEditorCases.restoreWindow(c, window, gui);
+        }
+    }
+
+    static void gallery(UiCase c, Deny deny, String theme) throws Exception {
+        StringBuilder boxes = new StringBuilder("screen\tkind\tlabel\tx\ty\tw\th\n");
+        canvas(c, theme, () -> {
             sampleData(c);
             for (JsonElement e : deny.screens.getAsJsonArray("screens")) {
                 JsonObject spec = e.getAsJsonObject();
@@ -91,18 +224,10 @@ final class ScreenGallery1223Cases {
                     shoot(c, theme, e.getKey(), s, boxes);
                 }
             }
-        } finally {
-            Path out = Report.dir().resolve("screens").resolve("gallery-" + theme.toLowerCase(java.util.Locale.ROOT) + ".tsv");
-            Files.createDirectories(out.getParent());
-            Files.writeString(out, boxes);
-            c.onClient(mc -> {
-                McCompat.setScreen(mc, null);
-                Mod.call(hud, "setAutoScale", auto);
-                return null;
-            });
-            OnlineLook1222Cases.theme(c, themeBefore);
-            HudEditorCases.restoreWindow(c, window, gui);
-        }
+        });
+        Path out = Report.dir().resolve("screens").resolve("gallery-" + theme.toLowerCase(java.util.Locale.ROOT) + ".tsv");
+        Files.createDirectories(out.getParent());
+        Files.writeString(out, boxes);
     }
 
     private static boolean chosen(String rel) {
