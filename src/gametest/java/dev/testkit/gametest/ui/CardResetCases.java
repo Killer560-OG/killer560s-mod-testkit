@@ -42,7 +42,7 @@ final class CardResetCases {
         return instance(f.cfg.getClass().getName());
     }
 
-    private static boolean ready(UiCase c) throws InterruptedException {
+    static boolean ready(UiCase c) throws InterruptedException {
         c.onClient(mc -> MenuACases.leaves());
         for (int i = 0; i < 60; i++) {
             if ((Boolean) c.onClient(mc -> Mod.staticCall(RESET, "ready"))) {
@@ -167,11 +167,25 @@ final class CardResetCases {
         return out;
     }
 
-    private static List<?> parts(Object tab) {
+    /** The switches of the card's sections (mod flipper-inline-1223), then its own. */
+    private static List<Object> parts(Object tab) {
+        List<Object> out = new ArrayList<>();
+        try {
+            for (Object s : (List<?>) tab.getClass().getMethod("sections").invoke(tab)) {
+                out.addAll(parts(s));
+            }
+        } catch (NoSuchMethodException older) {
+            // a jar from before cards had sections
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
         try {
             Object m = Mod.cls("gui.FeatureCards").getMethod("masterSwitch", Mod.cls("gui.tab.BaseTab"), Runnable.class)
                     .invoke(null, tab, null);
-            return m == null ? List.of() : (List<?>) Mod.call(m, "parts");
+            if (m != null) {
+                out.addAll((List<?>) Mod.call(m, "parts"));
+            }
+            return out;
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
