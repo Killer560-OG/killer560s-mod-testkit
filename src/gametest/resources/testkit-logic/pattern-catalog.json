@@ -1,8 +1,8 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2026-12-23T11:55:54",
+ "generatedAt": "2026-12-23T12:32:02",
  "modSource": "flipfollow-1223",
- "modGitSha": "8d5ae529182255c487f0ca79b137fa385ffb7215",
+ "modGitSha": "e3a82ca71484d2c414e010f505e779d21489a888",
  "modSourceDirty": false,
  "count": 1110,
  "byKind": {
