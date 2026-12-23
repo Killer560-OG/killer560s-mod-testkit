@@ -1,6 +1,7 @@
 package dev.testkit.gametest.ui;
 
 import dev.testkit.compat.McCompat;
+import dev.testkit.gametest.FileCalls;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.gametest.mod.Quiet;
 
@@ -13,10 +14,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * The Profiles page of the Option A menu (mod menu-profiles-ctrlf; killer560, 2026-10-13: "I dont like how this profile
@@ -136,13 +141,100 @@ final class MenuProfilesCases {
 
     /** A real click on the card's Load; null, or why there was nothing to click. */
     static String clickLoad(Screen s, String profile) {
+        return clickOn(s, profile, "Load");
+    }
+
+    private static String clickOn(Screen s, String profile, String button) {
         AbstractWidget card = panel(s, profile);
-        AbstractWidget load = card == null ? null : buttonIn(s, card, "Load");
-        if (load == null) {
-            return "no Load on the " + profile + " card";
+        AbstractWidget b = card == null ? null : buttonIn(s, card, button);
+        if (b == null) {
+            return "no " + button + " on the " + profile + " card";
         }
-        click(s, load);
+        click(s, b);
         return null;
+    }
+
+    /** Types {@code name} into the page's name box and clicks {@code button}; null, or what was missing. */
+    private static String makeAs(Screen s, String name, String button) {
+        if (!(row(s, "Profile name") instanceof EditBox box)) {
+            return "no Profile name box on the page";
+        }
+        click(s, box);
+        box.setValue("");
+        MenuACases.type(s, name);
+        AbstractWidget b = row(s, button);
+        if (b == null) {
+            return "no " + button + " button";
+        }
+        click(s, b);
+        return null;
+    }
+
+    /** Clicks Rename on the card, types the new name and presses Enter; null, or what was missing. */
+    private static String rename(Screen s, String profile, String name) {
+        String why = clickOn(s, profile, "Rename");
+        if (why != null) {
+            return why;
+        }
+        Mod.call(s, "refresh");
+        if (!(row(s, "New name") instanceof EditBox box)) {
+            return "Rename did not turn the card's name into a box";
+        }
+        if (!profile.equals(box.getValue())) {
+            return "the rename box starts with '" + box.getValue() + "', not the current name";
+        }
+        click(s, box);
+        box.setValue("");
+        MenuACases.type(s, name);
+        if (!name.equals(box.getValue())) {
+            return "the rename box holds '" + box.getValue() + "' after typing";
+        }
+        if (buttonIn(s, panel(s, profile), "Cancel") == null) {
+            return "the renaming card lacks Cancel";
+        }
+        MenuACases.key(s, InputConstants.KEY_RETURN, 0);
+        return null;
+    }
+
+    /** Ticks until no button of the page is at work any more. */
+    static void waitPage(UiCase c) {
+        for (int i = 0; i < 1200 && working(); i++) {
+            c.ticks(1);
+        }
+        c.check(!working(), "a button of the page never got done");
+    }
+
+    /** Whether a button's work is under way; never in a jar that does it all inside the click. */
+    private static boolean working() {
+        try {
+            java.lang.reflect.Field running = Mod.cls("gui.tab.ProfilesTab").getDeclaredField("RUNNING");
+            running.setAccessible(true);
+            return !((java.util.Set<?>) running.get(null)).isEmpty();
+        } catch (NoSuchFieldException e) {
+            return false;
+        } catch (IllegalAccessException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** Keeps the mod's profile code busy from another thread until {@code release}, {@code seconds} at most. */
+    private static Thread keepBusy(UiCase c, CountDownLatch release, int seconds) throws Exception {
+        CountDownLatch held = new CountDownLatch(1);
+        Class<?> pm = R.cls(PM);
+        Thread busy = new Thread(() -> {
+            synchronized (pm) {
+                held.countDown();
+                try {
+                    release.await(seconds, TimeUnit.SECONDS);
+                } catch (InterruptedException ignored) {
+                    // the case is over
+                }
+            }
+        }, "testkit-profile-lock");
+        busy.setDaemon(true);
+        busy.start();
+        c.check(held.await(30, TimeUnit.SECONDS), "control: the profile code never became free");
+        return busy;
     }
 
     /** Load works in the background: ticks until {@code profile}'s card is the active one (no Load, no "Loading..."). */
@@ -248,24 +340,16 @@ final class MenuProfilesCases {
             });
             c.check(why == null, why);
             made.add(alpha);
+            waitPage(c);
             int alphaFiles = files(dir(alpha));
             c.note("Save Current As New wrote " + dir(alpha) + " with " + alphaFiles + " file(s)");
             c.check(alphaFiles >= 5, "Save Current As New wrote " + alphaFiles + " file(s) for " + alpha);
 
             // New Blank Profile, named from the box.
-            why = c.onClient(mc -> {
-                AbstractWidget box = row(s[0], "Profile name");
-                click(s[0], box);
-                MenuACases.type(s[0], blank);
-                AbstractWidget b = row(s[0], "New Blank Profile");
-                if (b == null) {
-                    return "no New Blank Profile button";
-                }
-                click(s[0], b);
-                return null;
-            });
+            why = c.onClient(mc -> makeAs(s[0], blank, "New Blank Profile"));
             c.check(why == null, why);
             made.add(blank);
+            waitPage(c);
             int blankFiles = files(dir(blank));
             c.note("New Blank Profile wrote " + dir(blank) + " with " + blankFiles + " file(s)");
             c.check(blankFiles >= 5, "New Blank Profile wrote " + blankFiles + " file(s) for " + blank);
@@ -327,29 +411,14 @@ final class MenuProfilesCases {
             c.check(why == null, why);
 
             // Delete asks for a second click.
-            why = c.onClient(mc -> {
-                AbstractWidget card = panel(s[0], blank);
-                AbstractWidget del = card == null ? null : buttonIn(s[0], card, "Delete");
-                if (del == null) {
-                    return "no Delete on the " + blank + " card";
-                }
-                click(s[0], del);
-                return null;
-            });
+            why = c.onClient(mc -> clickOn(s[0], blank, "Delete"));
             c.check(why == null, why);
             int afterOne = files(dir(blank));
             c.note("after one Delete click the folder holds " + afterOne + " file(s)");
             c.check(afterOne == blankFiles, "one Delete click already removed " + blank + " (" + afterOne + " files)");
-            why = c.onClient(mc -> {
-                AbstractWidget card = panel(s[0], blank);
-                AbstractWidget confirm = card == null ? null : buttonIn(s[0], card, "Confirm");
-                if (confirm == null) {
-                    return "the Delete button did not turn into Confirm";
-                }
-                click(s[0], confirm);
-                return null;
-            });
+            why = c.onClient(mc -> clickOn(s[0], blank, "Confirm"));
             c.check(why == null, why);
+            waitPage(c);
             boolean gone = !Files.exists(dir(blank));
             c.note("after Confirm the folder exists: " + !gone);
             c.check(gone, "Confirm did not delete " + dir(blank));
@@ -480,48 +549,18 @@ final class MenuProfilesCases {
             int filesBefore = files(dir(a));
             c.check(filesBefore > 0, "the saved profile has no files");
 
-            // Rename by a real click: Rename, type, Save.
-            String why = c.onClient(mc -> {
-                AbstractWidget card = panel(s[0], a);
-                AbstractWidget rename = card == null ? null : buttonIn(s[0], card, "Rename");
-                if (rename == null) {
-                    return "no Rename button on the " + a + " card";
-                }
-                click(s[0], rename);
-                Mod.call(s[0], "refresh");
-                card = panel(s[0], a);
-                AbstractWidget box = row(s[0], "New name");
-                if (!(box instanceof EditBox eb)) {
-                    return "Rename did not turn the card's name into a box";
-                }
-                if (!a.equals(eb.getValue())) {
-                    return "the rename box starts with '" + eb.getValue() + "', not the current name";
-                }
-                click(s[0], box);
-                eb.setValue("");
-                MenuACases.type(s[0], b);
-                if (!b.equals(eb.getValue())) {
-                    return "the rename box holds '" + eb.getValue() + "' after typing";
-                }
-                AbstractWidget save = buttonIn(s[0], card, "Save");
-                if (save == null || buttonIn(s[0], card, "Cancel") == null) {
-                    return "the renaming card lacks Save/Cancel";
-                }
-                click(s[0], save);
-                return null;
-            });
+            // Rename by a real click, the new name typed, Enter.
+            String why = c.onClient(mc -> rename(s[0], a, b));
             c.check(why == null, why);
+            waitPage(c);
             made.remove(a);
             made.add(b);
             c.check(Files.isDirectory(dir(b)) && !Files.exists(dir(a)), "the folder did not move from " + a + " to " + b);
             c.check(files(dir(b)) == filesBefore, "the renamed folder holds " + files(dir(b)) + " files, not " + filesBefore);
             c.ticks(2);
-            boolean cards = c.onClient(mc -> {
-                Mod.call(s[0], "refresh");
-                return panel(s[0], b) != null && panel(s[0], a) == null;
-            });
+            boolean cards = c.onClient(mc -> panel(s[0], b) != null && panel(s[0], a) == null);
             c.check(cards, "the page does not show a card for " + b + " and none for " + a);
-            c.note("Rename: a real click, typing and Save moved " + a + " to " + b + " with all " + filesBefore + " files");
+            c.note("Rename: a real click, typing and Enter moved " + a + " to " + b + " with all " + filesBefore + " files");
 
             // Refusals and the active marker.
             Object taken = Mod.staticCall(PM, "renameProfile", b, other);
@@ -600,7 +639,6 @@ final class MenuProfilesCases {
         Path healthFile = (Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-bosshealth.json");
         Path blessingsFile = (Path) Mod.staticCall("util.ModPaths", "config", "killer560smod-blessings.json");
         Map<Path, byte[]> before = MasterSweepCases.snapshotTree(root);
-        CountDownLatch held = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         Screen[] s = new Screen[1];
         try {
@@ -631,19 +669,7 @@ final class MenuProfilesCases {
             c.ticks(3);
             c.check(a.equals(marker()), "control: " + a + " is not active (marker '" + marker() + "')");
 
-            Thread busy = new Thread(() -> {
-                synchronized (pm) {
-                    held.countDown();
-                    try {
-                        release.await(8, TimeUnit.SECONDS);
-                    } catch (InterruptedException ignored) {
-                        // the case is over
-                    }
-                }
-            }, "testkit-profile-lock");
-            busy.setDaemon(true);
-            busy.start();
-            c.check(held.await(30, TimeUnit.SECONDS), "control: the profile code never became free");
+            Thread busy = keepBusy(c, release, 8);
             long start = System.nanoTime();
             String why = c.onClient(mc -> clickLoad(s[0], gone));
             long ms = (System.nanoTime() - start) / 1_000_000L;
@@ -659,7 +685,7 @@ final class MenuProfilesCases {
             c.check("Loading...".equals(label), "the card's button reads '" + label + "' during the switch");
             Files.move(dir(gone), dir(moved));
             release.countDown();
-            waitSwitched(c);
+            waitPage(c);
             Object shown = Mod.staticCall("notify.ModOverlayMessage", "current");
             c.check(String.valueOf(shown).contains("No profile named"), "a Load that failed shows '" + shown + "'");
             c.check(a.equals(marker()), "a Load that failed changed the active profile to '" + marker() + "'");
@@ -683,7 +709,7 @@ final class MenuProfilesCases {
             c.check(Files.readString(healthFile).contains("\"enabled\": false") && Files.exists(blessingsFile),
                     "control: the two late saves did not reach the disk");
             start = System.nanoTime();
-            waitSwitched(c);
+            waitPage(c);
             c.note("the click took " + ms + " ms, the files were in place after " + files + " ms, the reload was done "
                     + (System.nanoTime() - start) / 1_000_000L + " ms after the late saves");
             waitLoaded(c, s[0], b);
@@ -703,38 +729,218 @@ final class MenuProfilesCases {
             MenuACases.shot(c, s[0], "profile-loaded", null);
         } finally {
             release.countDown();
-            try {
-                waitSwitched(c);
-            } catch (Throwable ignored) {
-                // a jar from before "loading" existed: its Load is over when the click is
-            }
-            c.onClient(mc -> {
-                McCompat.setScreen(mc, null);
-                for (String p : new String[]{a, b, gone, moved}) {
-                    Mod.staticCall(PM, "deleteProfile", p);
-                }
-                return null;
-            });
-            if (activeBefore == null) {
-                Files.deleteIfExists(markerPath);
-            }
-            MasterSweepCases.restoreTree(root, before);
-            c.onClient(mc -> {
-                Mod.staticCall(PM, "reloadAllConfigs");
-                if (Quiet.enabled()) {
-                    Quiet.apply();
-                }
-                Mod.staticCall("util.SkyblockGate", "setEnabled", false);
-                return null;
-            });
+            putBack(c, root, before, activeBefore, a, b, gone, moved);
         }
     }
 
-    /** Ticks until no Load is under way. */
-    static void waitSwitched(UiCase c) {
-        for (int i = 0; i < 1200 && Mod.staticField("gui.tab.ProfilesTab", "loading") != null; i++) {
-            c.ticks(1);
+    /** Ends a case that changed live settings: its profiles go, every file and what is in memory is as before. */
+    private static void putBack(UiCase c, Path root, Map<Path, byte[]> before, String activeBefore, String... profiles) throws Exception {
+        waitPage(c);
+        c.onClient(mc -> {
+            McCompat.setScreen(mc, null);
+            for (String p : profiles) {
+                Mod.staticCall(PM, "deleteProfile", p);
+            }
+            return null;
+        });
+        if (activeBefore == null) {
+            Files.deleteIfExists((Path) R.getStatic(R.cls(PM), "ACTIVE_MARKER"));
         }
-        c.check(Mod.staticField("gui.tab.ProfilesTab", "loading") == null, "the switch never ended");
+        Mod.staticCall("shared.SharedWriter", "drain", 20_000L);
+        MasterSweepCases.restoreTree(root, before);
+        c.onClient(mc -> {
+            Mod.staticCall(PM, "reloadAllConfigs");
+            if (Quiet.enabled()) {
+                Quiet.apply();
+            }
+            Mod.staticCall("util.SkyblockGate", "setEnabled", false);
+            return null;
+        });
+    }
+
+    /**
+     * 1223: no button of the page keeps the game standing while files are written (killer560's log: 2.7 s for New Blank Profile). The
+     * mod's profile code is kept busy from another thread, so a button that does its work inside the click keeps the game standing
+     * exactly that long. Once it is free, everything the buttons were asked for is there, in the order clicked: the zip of a profile
+     * deleted right after. None of that work's file calls is the game's thread's, and closing the game right after a click waits for it.
+     */
+    static void pageNoStall(UiCase c) throws Exception {
+        String used = "tk-1223-used";
+        String old = "tk-1223-old";
+        String renamed = "tk-1223-renamed";
+        String made = "tk-1223-made";
+        String blank = "tk-1223-blank";
+        String last = "tk-1223-last";
+        String activeBefore = marker();
+        Path root = (Path) Mod.staticCall("util.ModPaths", "root");
+        Path zip = ((Path) Mod.staticCall(PM, "shareFolder")).resolve(used + ".zip");
+        Files.deleteIfExists(zip);
+        Map<Path, byte[]> before = MasterSweepCases.snapshotTree(root);
+        CountDownLatch release = new CountDownLatch(1);
+        Screen[] s = new Screen[1];
+        FileCalls files = null;
+        try {
+            c.onClient(mc -> {
+                Mod.staticCall(PM, "saveCurrentAsProfile", used);
+                Mod.staticCall(PM, "saveCurrentAsProfile", old);
+                try {
+                    s[0] = MenuACases.open(mc);
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+                showProfiles(s[0]);
+                return null;
+            });
+            c.ticks(3);
+            int oldFiles = files(dir(old));
+            Map<String, Supplier<String>> clicks = new LinkedHashMap<>();
+            clicks.put("Save Current As New", () -> makeAs(s[0], made, "Save Current As New"));
+            clicks.put("New Blank Profile", () -> makeAs(s[0], blank, "New Blank Profile"));
+            clicks.put("Export", () -> clickOn(s[0], used, "Export"));
+            clicks.put("Rename", () -> rename(s[0], old, renamed));
+            clicks.put("Delete", () -> clickOn(s[0], used, "Delete"));
+            clicks.put("Confirm", () -> clickOn(s[0], used, "Confirm"));
+
+            files = FileCalls.start();
+            Thread busy = keepBusy(c, release, 20);
+            StringBuilder took = new StringBuilder();
+            for (Map.Entry<String, Supplier<String>> e : clicks.entrySet()) {
+                long start = System.nanoTime();
+                String why = c.onClient(mc -> e.getValue().get());
+                long ms = (System.nanoTime() - start) / 1_000_000L;
+                c.check(why == null, why);
+                c.check(ms < 4000, "the click on " + e.getKey() + " kept the game standing for " + ms + " ms, until the files were done");
+                took.append(took.isEmpty() ? "" : ", ").append(e.getKey()).append(' ').append(ms).append(" ms");
+                c.ticks(1);
+            }
+            c.note("clicks with the profile code busy: " + took);
+            List<String> labels = c.onClient(mc -> rows(s[0]).stream().map(ModScreenDriver::label).toList());
+            for (String label : new String[]{"Saving...", "Creating...", "Exporting...", "Deleting..."}) {
+                c.check(labels.contains(label), "no button reads " + label + " while it works: " + labels);
+            }
+            c.check(busy.isAlive() && !Files.exists(dir(made)) && !Files.exists(dir(blank)) && !Files.exists(dir(renamed))
+                    && !Files.exists(zip) && Files.exists(dir(used)), "control: the profile code was free before every button was clicked");
+            release.countDown();
+            waitPage(c);
+            List<FileCalls.Call> calls = files.stop();
+            files = null;
+
+            c.check(files(dir(made)) >= 5, "Save Current As New wrote " + files(dir(made)) + " files");
+            c.check(files(dir(blank)) >= 100, "New Blank Profile wrote " + files(dir(blank)) + " files");
+            c.check(Files.isRegularFile(zip), "no zip of the profile that was exported, then deleted");
+            c.check(!Files.exists(dir(used)), "the deleted profile is still there");
+            c.check(!Files.exists(dir(old)) && files(dir(renamed)) == oldFiles,
+                    "the renamed profile holds " + files(dir(renamed)) + " files, not " + oldFiles);
+            String page = c.onClient(mc -> {
+                List<String> now = rows(s[0]).stream().map(ModScreenDriver::label).toList();
+                for (String p : new String[]{made, blank, renamed}) {
+                    if (panel(s[0], p) == null) {
+                        return "no card for " + p;
+                    }
+                }
+                return panel(s[0], used) != null || panel(s[0], old) != null ? "a card for a profile that is gone"
+                        : now.stream().anyMatch(l -> l.endsWith("ing...")) ? "a button still says it works: " + now : null;
+            });
+            c.check(page == null, page);
+
+            String[] work = {"ProfileManager.saveCurrentAsProfile", "ProfileManager.writeBlankProfile", "ProfileManager.shareProfile",
+                    "ProfileManager.renameProfile", "ProfileManager.deleteProfile", "ProfileData.", "BlankProfile."};
+            // a class loaded for the first time looks at its jar
+            List<FileCalls.Call> all = calls.stream().filter(f -> !f.in(".loadClass") && Stream.of(work).anyMatch(f::in)).toList();
+            List<FileCalls.Call> game = all.stream().filter(FileCalls.Call::onRenderThread).toList();
+            c.note(all.size() + " file calls of the page's buttons, " + game.size() + " of them on the game's thread");
+            c.check(all.size() > 300, "control: only " + all.size() + " file calls of the page's buttons were seen");
+            c.check(game.isEmpty(), game.size() + " file calls of the page's buttons on the game's thread: "
+                    + String.join(" | ", FileCalls.byPlace(game).stream().limit(8).toList()));
+
+            String closed = c.onClient(mc -> {
+                try {
+                    String why = makeAs(s[0], last, "Save Current As New");
+                    Mod.staticCall(PM, "finishPageWork", mc);   // the first thing the game's stop does
+                    return why != null ? why : working() ? "the click's work was still under way"
+                            : files(dir(last)) != files(dir(made)) ? "the profile holds " + files(dir(last)) + " files, not " + files(dir(made)) : null;
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+            });
+            c.check(closed == null, "the game closed right after a click on Save Current As New: " + closed);
+        } finally {
+            release.countDown();
+            if (files != null) {
+                files.stop();
+            }
+            putBack(c, root, before, activeBefore, used, old, renamed, made, blank, last);
+            Files.deleteIfExists(zip);
+        }
+    }
+
+    /**
+     * 1223: New Blank Profile changes nothing that is in use. It emptied the live files, switched every config off and put the files back,
+     * and the switches of the files it left out (Map Cycler, Leap Menu, Name Changer...) stayed off for good.
+     */
+    static void blankKeepsLive(UiCase c) throws Exception {
+        String blank = "tk-1223-blank";
+        // the Leap Menu's file is one every profile shares: a blank profile has no copy of it
+        String[][] on = {{"mapcycler.MapCyclerConfig", "Enabled", "killer560smod-mapcycler.json", "enabled"},
+                {"leapmenu.LeapMenuConfig", "ShowResetNotice", "killer560smod-leapmenu.json", "showResetNotice"}};
+        String activeBefore = marker();
+        Path root = (Path) Mod.staticCall("util.ModPaths", "root");
+        Map<Path, byte[]> before = MasterSweepCases.snapshotTree(root);
+        Screen[] s = new Screen[1];
+        try {
+            c.onClient(mc -> {
+                for (String[] o : on) {
+                    Mod.call(Mod.cfg(o[0]), "set" + o[1], true);
+                    Mod.call(Mod.cfg(o[0]), "save");
+                }
+                try {
+                    s[0] = MenuACases.open(mc);
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+                showProfiles(s[0]);
+                return null;
+            });
+            c.ticks(3);
+            Map<String, String> live = settings();
+            String why = c.onClient(mc -> makeAs(s[0], blank, "New Blank Profile"));
+            c.check(why == null, why);
+            waitPage(c);
+            Map<String, String> now = settings();
+            List<String> changed = new ArrayList<>();
+            for (String file : live.keySet()) {
+                if (!live.get(file).equals(now.get(file))) {
+                    changed.add(file);
+                }
+            }
+            c.note(live.size() + " live setting files compared, changed: " + changed);
+            c.check(live.size() >= 5 && live.containsKey(on[0][2]) && live.containsKey(on[1][2]), "control: live files " + live.keySet());
+            c.check(changed.isEmpty(), "making a blank profile changed the live files " + changed);
+            for (String[] o : on) {
+                boolean is = c.onClient(mc -> (Boolean) Mod.field(Mod.cfg(o[0]), o[3]));
+                c.check(is, "making a blank profile switched " + o[0] + " " + o[1] + " off");
+            }
+            c.check(!Files.exists(dir(blank).resolve(on[1][2])), "the blank profile has its own copy of the shared " + on[1][2]);
+            for (String file : new String[]{on[0][2], "killer560smod-termism.json", "killer560smod-autotrap.json"}) {
+                c.check(!com.google.gson.JsonParser.parseString(Files.readString(dir(blank).resolve(file))).getAsJsonObject()
+                        .get("enabled").getAsBoolean(), "the blank profile's " + file + " is switched on");
+            }
+            String hud = "killer560smod-hud.json";
+            c.check(!live.containsKey(hud) || live.get(hud).equals(Files.readString(dir(blank).resolve(hud))),
+                    "the blank profile's HUD layout is not the live one");
+        } finally {
+            putBack(c, root, before, activeBefore, blank);
+        }
+    }
+
+    /** Every live setting file's text, by name. */
+    @SuppressWarnings("unchecked")
+    private static Map<String, String> settings() throws Exception {
+        Mod.staticCall("shared.SharedWriter", "drain", 20_000L);
+        Map<String, String> out = new TreeMap<>();
+        for (Path p : (Iterable<Path>) Mod.staticCall("util.ModPaths", "settingFiles")) {
+            out.put(p.getFileName().toString(), Files.readString(p));
+        }
+        return out;
     }
 }

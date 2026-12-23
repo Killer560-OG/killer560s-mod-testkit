@@ -792,6 +792,7 @@ final class HudMenuProfilesCases {
             boolean took = c.onClient(mc -> pressRow(d, "New Blank Profile"));
             c.check(took, "the Profiles tab has no New Blank Profile row");
             c.ticks(2);
+            MenuProfilesCases.waitPage(c);
             c.onClient(mc -> {
                 McCompat.setScreen(mc, null);
                 return null;
@@ -1064,6 +1065,7 @@ final class HudMenuProfilesCases {
             });
             c.check(took, "no Export button on the \"" + name + "\" row of the Profiles tab");
             c.ticks(2);
+            MenuProfilesCases.waitPage(c);
             c.onClient(mc -> {
                 McCompat.setScreen(mc, null);
                 return null;

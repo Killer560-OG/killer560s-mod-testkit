@@ -206,7 +206,8 @@ public class UiSuite implements FabricClientGameTest {
             "986-ui-docmenu-drawer-reopens", "987-ui-docmenu-cycle-halves", "988-ui-docmenu-calculator",
             "989-ui-docmenu-saved-themes"};
     /** The Profiles page redesign (mod menu-profiles-ctrlf, {@link MenuProfilesCases}). Own block for merges. */
-    static final String[] MENU_PROFILES_CASES = {"948-ui-menu-profiles-page", "1223-ui-profile-load-no-stall"};
+    static final String[] MENU_PROFILES_CASES = {"948-ui-menu-profiles-page", "1223-ui-profile-load-no-stall",
+            "1223-ui-profile-page-no-stall", "1223-ui-profile-blank-live-kept"};
     /** killer560's 2026-10-15 custom names + profiles list (mod names-profiles-1015, {@link NamesProfilesCases}; 1553 is in
      *  {@link MenuProfilesCases}). Own block for merges. */
     static final String[] NAMES_PROFILES_CASES = {"1550-ui-np-command-names", "1551-ui-np-rank", "1552-ui-np-shared-names",
@@ -1003,6 +1004,8 @@ public class UiSuite implements FabricClientGameTest {
                     // ---- Profiles page (948) ----
                     UiCase.run(ctx, "948-ui-menu-profiles-page", MenuProfilesCases::page);
                     UiCase.run(ctx, "1223-ui-profile-load-no-stall", MenuProfilesCases::loadNoStall);
+                    UiCase.run(ctx, "1223-ui-profile-page-no-stall", MenuProfilesCases::pageNoStall);
+                    UiCase.run(ctx, "1223-ui-profile-blank-live-kept", MenuProfilesCases::blankKeepsLive);
                     UiCase.run(ctx, "1223-ui-settings-off-thread", SettingsWrite1223Cases::offThread);
                     UiCase.run(ctx, "1223-ui-settings-slow-disk", SettingsWrite1223Cases::slowDisk);
                     // ---- killer560's 2026-10-13 menu list (980-989) ----

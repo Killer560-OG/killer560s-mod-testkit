@@ -44,7 +44,12 @@ final class SettingsWrite1223Cases {
         try {
             FileCalls files = FileCalls.start();
             try {
-                c.onClient(mc -> Mod.staticCall("profiles.BlankProfile", "saveEverything"));
+                c.onClient(mc -> {
+                    for (Object name : (List<?>) Mod.staticCall("profiles.BlankProfile", "configClassNames")) {
+                        Mod.call(Mod.cfg(name.toString().substring(Mod.ROOT.length())), "save");
+                    }
+                    return null;
+                });
                 Mod.staticCall("shared.SharedWriter", "drain", 20_000L);
             } finally {
                 calls = files.stop();
@@ -137,7 +142,7 @@ final class SettingsWrite1223Cases {
                 }
                 c.note(ticks + " ticks while the disk held the file and the switch waited");
             }
-            MenuProfilesCases.waitSwitched(c);
+            MenuProfilesCases.waitPage(c);
             MenuProfilesCases.waitLoaded(c, s[0], other);
             Mod.staticCall("shared.SharedWriter", "drain", 20_000L);
             String kept = Files.readString(MenuProfilesCases.dir(own).resolve(file.getFileName()));
