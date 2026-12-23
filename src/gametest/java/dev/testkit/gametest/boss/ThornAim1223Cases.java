@@ -393,7 +393,10 @@ final class ThornAim1223Cases {
 
     // ---- same tick --------------------------------------------------------------------------------------------------
 
-    /** Vanilla sends each throw (the triggerbot only holds the key), in its own order with his action; GrimAC is the judge. */
+    /**
+     * Vanilla sends each throw (the triggerbot only holds the key), in its own order with his action; GrimAC is the judge.
+     * A throw is due every fourth tick, so an attack or a teleport every second tick can miss all of them: every third meets some.
+     */
     private static void same(Session c, SameTick.Act act) throws Exception {
         fight(c, thorn -> {
             TriggerTiming.look(c, thorn);
@@ -402,11 +405,12 @@ final class ThornAim1223Cases {
                 SameTickGapCases.zombie(c, 40.5, 170, 49.0);
             }
             long since = c.hx().head();
-            SameTick st = SameTickCases.start(c, act, p -> p instanceof ServerboundUseItemPacket);
+            SameTick st = c.onClient(mc -> SameTick.start(act, act == SameTick.Act.ATTACK ? 3 : 1,
+                    p -> p instanceof ServerboundUseItemPacket, 4, 5));
             try {
                 bot(c, true);
                 for (int t = 0; t < 60; t++) {
-                    if (act == SameTick.Act.TP && t % 2 == 0) {
+                    if (act == SameTick.Act.TP && t % 3 == 0) {
                         c.server().command("execute as @a at @s run tp @s ~ ~ ~");
                     }
                     c.ctx().waitTicks(1);
@@ -417,8 +421,7 @@ final class ThornAim1223Cases {
                 int heard = c.hx().events(since, "use_item").size();
                 c.note("holding " + holding + ", the server heard " + heard + " throws in 60 ticks");
                 c.check(holding && heard >= 5, "the triggerbot did not hold on Thorn: " + holding + ", " + heard + " throws in 60 ticks");
-                SameTick.judge(c, st, "thorn triggerbot, his " + act, act == SameTick.Act.OPEN_CLICK || act == SameTick.Act.TP
-                        ? SameTick.Expect.SHARE : SameTick.Expect.ACTED);
+                SameTick.judge(c, st, "thorn triggerbot, his " + act, SameTick.Expect.SHARE);
             } finally {
                 c.onClient(mc -> {
                     st.close();

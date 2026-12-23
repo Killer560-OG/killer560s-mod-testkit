@@ -527,7 +527,8 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
   judged by the look inside its own `use_item` packet, not by the camera read around it: a key set at the END of a tick is read
   by vanilla in the NEXT one, after the mouse has moved. `between` moves the look and clicks keys after the mod's END
   handlers, where his own mouse and keys move between two ticks. The client needs a tick after `setblock` shows before a
-  held key is judged as let go.
+  held key is judged as let go. A held use key fires every fourth tick, so an attack or a teleport every second tick (what
+  `SameTickCases.start` does for ATTACK) can miss every one of them and share no tick: put it in every third, want SHARE.
 - Hotbar swaps (mod hotbar-select-rest-1016, every slot change through `util/HotbarSelect`): 63-breaker-aura-autoswap,
   836-boss-grim-autoi4-swap, 837-boss-grim-autodebuff-swap, 1887-menu-automask-rod (Phoenix's rod route) and
   60-secret-triggerbot-swap each prove the swap reached the server (`held` events or `set_carried_item`), the feature
