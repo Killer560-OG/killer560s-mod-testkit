@@ -253,13 +253,17 @@ final class HxChatKeybindsCases {
         }
     }
 
-    /** 1223-hx-chat-controls: a mod line with a color code and a control character in it (a setting from a shared profile can
-     *  carry them; the server kicks for either) goes out with spaces there, and the player stays connected. */
+    /** 1223-hx-chat-controls: a mod line and a Command Keybinds line with a color code or a control character in them (a shared
+     *  profile can carry them; the server kicks for either) go out with spaces there, and the player stays connected. */
     private static void controls(Session c) throws Exception {
-        run(c, () -> Mod.staticCall("util.OutgoingChat", "command", "pc cf \u00a7cred\u0007 line"));
+        run(c, () -> {
+            Mod.staticCall("util.OutgoingChat", "command", "pc cf \u00a7cred\u0007 line");
+            Mod.staticCall("commandkeybinds.CommandKeybindsFeature", "send", net.minecraft.client.Minecraft.getInstance(), "/pc cf \u00a7ckey");
+        });
         c.ctx().waitTicks(20);
         c.check(c.onClient(mc -> mc.getConnection() != null && mc.level != null), "the server kicked for the line");
-        c.check(c.commands().contains("pc cf  cred  line"), "want 'pc cf  cred  line' at the server: " + c.commands());
+        c.check(c.commands().contains("pc cf  cred  line") && c.commands().contains("pc cf  ckey"),
+                "want 'pc cf  cred  line' and 'pc cf  ckey' at the server: " + c.commands());
     }
 
     private static void cmdFirst(Session c) {
