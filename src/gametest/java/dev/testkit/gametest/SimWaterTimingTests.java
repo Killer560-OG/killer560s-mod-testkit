@@ -27,8 +27,8 @@ import java.util.Locale;
  *   time*20)}. The auto ticks before the solver's counter moves, so a click in the tick right after the countdown turns
  *   "CLICK ME!" reads 1 - which is also exactly {@code time*20} ticks after the water lever's own click. Must be
  *   &lt;= 1.</li>
- *   <li>a lever click followed by a warp (an item use before the next lever click): the use must go on the very next
- *   tick (gap 1).</li>
+ *   <li>a lever click followed by a warp (an item use before the next lever click): the use must go on exactly the third
+ *   tick after the click ({@link SimWarpGap1223Tests}).</li>
  * </ul>
  * Not vacuous: needs the room solved (the base verdict), 2+ timed clicks and 2+ click-then-warp pairs measured.
  */
@@ -379,9 +379,7 @@ public final class SimWaterTimingTests {
                     long gap = use - c.tick();
                     worstGap = Math.max(worstGap, gap);
                     line += "; next warp's use " + gap + " tick(s) after the click";
-                    // two ticks after the click (puzzle-audit-1130: Hypixel dropped 83-87% of warps used the tick after
-                    // a lever click, every one two ticks after landed)
-                    if (gap != 2) {
+                    if (gap != SimWarpGap1223Tests.GAP) {
                         bad.add("click " + c.index() + "'s warp went " + gap + " tick(s) after it");
                     }
                 }
