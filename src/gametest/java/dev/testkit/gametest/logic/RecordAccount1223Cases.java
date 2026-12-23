@@ -93,7 +93,7 @@ final class RecordAccount1223Cases {
         }
     }
 
-    /** The last trades before the switch: one still waiting on the writer, one whose lines had not ended. */
+    /** The last trades before the switch: one still waiting on the writer, one whose lines had not ended; and an auction sale of a bought item. */
     static void tradeLog(LogicCase c) throws Exception {
         User first = Minecraft.getInstance().getUser();
         String cfg = "lowball.LowballConfig";
@@ -103,22 +103,28 @@ final class RecordAccount1223Cases {
         Path b = null;
         try {
             Mod.set(cfg, "setTradeLog", true);
-            traded("ZzSaved", true);
+            traded("ZzSaved", true, "1x Zz Blade");
             drain();
             c.check("a trade is logged", partners(a).contains("ZzSaved"), "partners " + partners(a));
 
             CountDownLatch hold = holdWriter();
             traded("ZzWaiting", true);
+            auctioned("Zz Blade", "990,000");
             traded("ZzOpen", false);
             signIn(second());
             b = path("TRADE_LOG");
             hold.countDown();
             Mod.staticCall(TRADES, "endLinesForTest"); // the second account's first action bar
             traded("ZzOther", true);
+            auctioned("Zz Blade", "880,000"); // no trade of this account holds one
             drain();
             c.check("the second account's log holds its own trades", !a.equals(b) && partners(b).equals(Set.of("ZzOther")), "partners " + partners(b));
             c.check("the first account's log has all of its trades", partners(a).containsAll(Set.of("ZzSaved", "ZzWaiting", "ZzOpen"))
                     && !partners(a).contains("ZzOther"), "partners " + partners(a));
+            c.check("a sale waiting at the switch is written onto its own account's trade", soldFor(a, "ZzSaved") == 990_000L,
+                    "sold for " + soldFor(a, "ZzSaved"));
+            c.check("the second account's sale is matched against its own trades alone", unmatched(b).equals(Set.of("Zz Blade"))
+                    && !unmatched(a).contains("Zz Blade"), "unmatched " + unmatched(b) + ", in the first account's log " + unmatched(a));
             signIn(first);
             JsonArray shown = (JsonArray) Mod.staticCall(TRADES, "tradesForTest");
             c.check("/tradelog reads the first account's again", names(shown, "with").contains("ZzOpen") && !names(shown, "with").contains("ZzOther"),
@@ -314,12 +320,34 @@ final class RecordAccount1223Cases {
         return out;
     }
 
-    private static void traded(String with, boolean ended) {
+    private static void traded(String with, boolean ended, String... got) {
         Mod.staticCall(TRADES, "messageForTest", "Trade completed with " + with + "!");
+        for (String item : got) {
+            Mod.staticCall(TRADES, "messageForTest", " + " + item);
+        }
         Mod.staticCall(TRADES, "messageForTest", " - 1,223 coins");
         if (ended) {
             Mod.staticCall(TRADES, "endLinesForTest");
         }
+    }
+
+    private static void auctioned(String item, String coins) {
+        Mod.staticCall(TRADES, "messageForTest", "You collected " + coins + " coins from selling " + item + " to ZzBuyer in an auction!");
+    }
+
+    /** What the first item of the trade with {@code with} sold for in the file, 0 while it is unsold. */
+    private static long soldFor(Path p, String with) throws IOException {
+        for (JsonElement e : read(p).getAsJsonArray("trades")) {
+            JsonObject t = e.getAsJsonObject();
+            if (t.get("with").getAsString().equals(with) && t.has("soldFor")) {
+                return t.getAsJsonObject("soldFor").get("0").getAsLong();
+            }
+        }
+        return 0;
+    }
+
+    private static Set<String> unmatched(Path p) throws IOException {
+        return names(read(p).getAsJsonArray("unmatched"), "item");
     }
 
     private static Set<String> partners(Path p) throws IOException {
