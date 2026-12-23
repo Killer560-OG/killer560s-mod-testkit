@@ -54,6 +54,7 @@ public final class SameTick implements AutoCloseable {
 
     public enum Act { USE, ATTACK, DIG, SWAP, CLICK, SCREEN_CLICK, TP, DIG_HELD, USE_KEY, OPEN_CLICK, CLOSE, USE_CLICK, KEY_OPEN_CLICK, MOVE }
 
+    private static final Identifier EARLY = Identifier.parse("testkit:sametick_early");
     private static final Identifier LATE = Identifier.parse("testkit:sametick_late");
     private static boolean hooked;
     private static volatile SameTick active;
@@ -111,12 +112,17 @@ public final class SameTick implements AutoCloseable {
     public static SameTick start(Act act, int every, Predicate<Packet<?>> feature, int slotA, int slotB) {
         if (!hooked) {
             hooked = true;
+            ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(EARLY, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
+            ClientTickEvents.START_CLIENT_TICK.register(EARLY, mc -> {
+                SameTick s = active;
+                if (s != null && s.act == Act.KEY_OPEN_CLICK && s.pressFirst) s.pressInventory(mc);
+            });
             ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, LATE);
             ClientTickEvents.START_CLIENT_TICK.register(LATE, mc -> {
                 SameTick s = active;
                 if (s != null && (s.act == Act.USE || s.behindFeature)) s.inject(mc);
                 if (s != null && s.act == Act.USE_CLICK && s.gapMs == 0) s.sendClick(mc);
-                if (s != null && s.act == Act.KEY_OPEN_CLICK) s.pressInventory(mc);
+                if (s != null && s.act == Act.KEY_OPEN_CLICK && !s.pressFirst) s.pressInventory(mc);
             });
             // With a gap his click goes at handleKeybinds, as vanilla's does: sent at START, gameMode.tick's own channel flush
             // (Connection.tick) puts it on the wire a gap before its movement packet, which no real click does (hopclick-flags-1203).
@@ -133,6 +139,17 @@ public final class SameTick implements AutoCloseable {
         PacketTrace.tap = s::onSent;
         active = s;
         return s;
+    }
+
+    private volatile boolean pressFirst;
+
+    /**
+     * KEY_OPEN_CLICK's press goes in ahead of the mod's START handlers. A real one is polled between two ticks, so a feature that
+     * acts at START has it in its queue already; {@code armedBy} then has to name the tick the feature is about to act in.
+     */
+    public SameTick pressFirst() {
+        pressFirst = true;
+        return this;
     }
 
     /** See {@link #behindFeature()}. */

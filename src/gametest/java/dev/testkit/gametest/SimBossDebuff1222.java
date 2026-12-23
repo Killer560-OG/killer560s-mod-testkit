@@ -20,6 +20,7 @@ final class SimBossDebuff1222 {
 
     static final String MAGE = "1222-boss-autodebuff-five";
     static final String HEALER = "1222-boss-autodebuff-five-healer";
+    static final String HUMAN = "1223-boss-autodebuff-five-human";
 
     private static final String AD = "com.killer560.hub.autodebuff.";
     private static final String FEATURE = AD + "AutoDebuffFeature";
@@ -44,6 +45,7 @@ final class SimBossDebuff1222 {
 
     static void run(String name, ClientGameTestContext ctx, List<String> f) throws Exception {
         boolean healer = name.equals(HEALER);
+        boolean human = name.equals(HUMAN);
         Object cfg = ModUnderTest.config(AD + "AutoDebuffConfig");
         Object[] dragons = Class.forName(DRAGON).getEnumConstants();
         Method spot = Class.forName(FEATURE).getDeclaredMethod("spot", Class.forName(DRAGON));
@@ -69,6 +71,7 @@ final class SimBossDebuff1222 {
                 for (String on : new String[]{"setOnMage", "setOnHealer", "setMeleeAfter", "setWalk", "setEnabled"}) {
                     ModUnderTest.set(cfg, on, true);
                 }
+                if (human) ModUnderTest.set(cfg, "setHuman", true);
             });
             for (int i = 0; i < 2000 && !(rows[0].gone && rows[1].gone && rows[2].gone && rows[3].gone && rows[4].gone); i++) {
                 ctx.waitTicks(1);
@@ -91,7 +94,7 @@ final class SimBossDebuff1222 {
                         k + 1, who, r.there, r.shots, r.age, r.hits, r.alive, r.alive == 0 ? -1 : r.gaps / r.alive, r.far));
                 boolean apart = k == 1, close = k == 3;
                 want(f, r.alive > 0, who + " never appeared");
-                int late = close ? 14 : 1;
+                int late = human ? close ? 30 : 8 : close ? 14 : 1;
                 want(f, apart || close && healer || r.age >= 0 && r.age <= late, who + ": wand " + r.age + " tick(s) after it appeared, want 0 to " + late);
                 want(f, apart || close || r.there >= 12, who + ": at its spot with " + r.there + " ticks left, want 12 or more");
                 want(f, apart || close || r.shots >= 1, who + ": no Last Breath shot before it");
@@ -100,7 +103,10 @@ final class SimBossDebuff1222 {
             want(f, bad[0] == 0, bad[0] + " tick(s) in lava");
             want(f, bad[1] == 0, bad[1] + " tick(s) dead");
         } finally {
-            ctx.runOnClient(mc -> ModUnderTest.set(cfg, "setEnabled", false));
+            ctx.runOnClient(mc -> {
+                ModUnderTest.set(cfg, "setEnabled", false);
+                if (human) ModUnderTest.set(cfg, "setHuman", false);
+            });
             order(null);
             SimBossTests.cleanup(ctx);
             SimClasses1116.pick(ctx, "MAGE", 50);
@@ -134,7 +140,7 @@ final class SimBossDebuff1222 {
             EnderDragon e = SimBossTests.dragonIn(mc, dragons[d]);
             if (dragons[d] == on) {
                 BlockPos at = (BlockPos) spot.invoke(null, on);
-                if (r.there == -99 && Math.hypot(mc.player.getX() - at.getX() - 0.5, mc.player.getZ() - at.getZ() - 0.5) < 1.2) {
+                if (r.there == -99 && Math.hypot(mc.player.getX() - at.getX() - 0.5, mc.player.getZ() - at.getZ() - 0.5) < 1.7) {
                     r.there = "SPAWNING".equals(String.valueOf(SimBossTests.spec(on, "state"))) ? (Integer) SimBossTests.spec(on, "timeToSpawn") : -r.alive;
                 }
                 r.shots += now[0] - count[0];

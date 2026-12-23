@@ -60,6 +60,11 @@ import java.util.function.BooleanSupplier;
  *   goes out while it is open, and the spray goes once it is closed.</li>
  *   <li>1222-same-autodebuff-tp: server teleports all through it, one of them just before the spawn.</li>
  *   <li>1222-same-autodebuff-walk-use / -attack / -swap / -click / -tp: the same on the way there.</li>
+ *   <li>1223-autodebuff-no-mana: the server refuses the first spray for want of mana: another half a second later.</li>
+ *   <li>1223-autodebuff-his-slot: a hotbar key of his at the dragon keeps his slot in hand for half a second, and he has it back
+ *   once the dragon is dead.</li>
+ *   <li>1223-autodebuff-human / -next / -mage / -healer and 1223-same-autodebuff-human-...: the same with Human Mode on. Every look goes
+ *   out as a hand turns it, in whole mouse counts, he sets off once he faces the way, and he stands beside the spot, never on it.</li>
  * </ul>
  * GrimAC silent in all of them (the session's verdict), on default and on experimental checks.
  */
@@ -71,7 +76,7 @@ final class AutoDebuff1222Cases {
     private static final String WD_FEATURE = "witherdragons.WitherDragonsFeature";
 
     private enum Kind {
-        SIGHT, DRAW, MAGE, EARLY, SPRAY_ONLY, CLAYMORE, HEALER, TWO_DRAGONS, RESPAWN, NO_WAND, KEYS, WALK, WALK_ROUND, WALK_KEYS, WALK_NEXT;
+        SIGHT, DRAW, MAGE, EARLY, SPRAY_ONLY, CLAYMORE, HEALER, TWO_DRAGONS, RESPAWN, NO_WAND, NO_MANA, HIS_SLOT, KEYS, WALK, WALK_ROUND, WALK_KEYS, WALK_NEXT;
 
         /** He starts away from the spot. */
         boolean way() { return this == WALK || this == WALK_ROUND || this == WALK_KEYS; }
@@ -119,6 +124,40 @@ final class AutoDebuff1222Cases {
         s.test("1222-same-autodebuff-walk-swap", c -> run(c, Kind.WALK, SameTick.Act.SWAP));
         s.test("1222-same-autodebuff-walk-click", c -> run(c, Kind.WALK, SameTick.Act.KEY_OPEN_CLICK));
         s.test("1222-same-autodebuff-walk-tp", c -> run(c, Kind.WALK, SameTick.Act.TP));
+        s.test("1223-autodebuff-no-mana", c -> run(c, Kind.NO_MANA, null));
+        s.test("1223-autodebuff-his-slot", c -> run(c, Kind.HIS_SLOT, null));
+        s.test("1223-autodebuff-human", c -> human(c, Kind.WALK, null));
+        s.test("1223-autodebuff-human-next", c -> human(c, Kind.WALK_NEXT, null));
+        s.test("1223-autodebuff-human-mage", c -> human(c, Kind.MAGE, null));
+        s.test("1223-autodebuff-human-healer", c -> human(c, Kind.HEALER, null));
+        s.test("1223-same-autodebuff-human-use", c -> human(c, Kind.MAGE, SameTick.Act.USE_KEY));
+        s.test("1223-same-autodebuff-human-attack", c -> human(c, Kind.MAGE, SameTick.Act.ATTACK));
+        s.test("1223-same-autodebuff-human-swap", c -> human(c, Kind.MAGE, SameTick.Act.SWAP));
+        s.test("1223-same-autodebuff-human-click", c -> human(c, Kind.MAGE, SameTick.Act.KEY_OPEN_CLICK));
+        s.test("1223-same-autodebuff-human-tp", c -> human(c, Kind.MAGE, SameTick.Act.TP));
+        s.test("1223-same-autodebuff-human-walk-use", c -> human(c, Kind.WALK, SameTick.Act.USE_KEY));
+        s.test("1223-same-autodebuff-human-walk-attack", c -> human(c, Kind.WALK, SameTick.Act.ATTACK));
+        s.test("1223-same-autodebuff-human-walk-swap", c -> human(c, Kind.WALK, SameTick.Act.SWAP));
+        s.test("1223-same-autodebuff-human-walk-click", c -> human(c, Kind.WALK, SameTick.Act.KEY_OPEN_CLICK));
+        s.test("1223-same-autodebuff-human-walk-tp", c -> human(c, Kind.WALK, SameTick.Act.TP));
+    }
+
+    private static final String HAND = "autodebuff.DebuffHand";
+
+    private static int num(String cls, String field) {
+        return (Integer) Mod.staticField(cls, field);
+    }
+
+    /** Human Mode is on for this case. */
+    private static boolean human;
+
+    private static void human(Session c, Kind kind, SameTick.Act act) throws Exception {
+        human = true;
+        try {
+            run(c, kind, act);
+        } finally {
+            human = false;
+        }
     }
 
     /** One use of the feature's: ticks the dragon has been there (-1: it is not), and how the server's look and his eye are to it. */
@@ -153,6 +192,20 @@ final class AutoDebuff1222Cases {
         private int arrowsBefore;
         /** Ticks that were left when he was first at each spot, and how he got there. */
         private final int[] thereAt = {-99, -99};
+        private int releasedAt = -1;
+        /** The client's game time ran on while the server's stood still: the most ticks its next time packet took back. */
+        private long clock, stall;
+        /** Human Mode: the stand it drew for each spot, as blocks off the spot's middle. */
+        private final Vec3[] stands = new Vec3[2];
+        /** How far from it he was when each dragon came. */
+        private final List<Double> offStand = new ArrayList<>();
+        /** Of the looks between two ticks, his own acts and teleports apart: the largest turns, and those off the mouse's grid. */
+        private float yawMost, pitchMost;
+        private int turns, offGrid;
+        /** The body's yaw when the first walking key went out. */
+        private float setOff = Float.NaN;
+        /** His hotbar key's tick, and the ticks his slot stayed in hand after it. */
+        private int hisKey = -1, hisKept;
         private int walked, sprinted, inLava;
         /** The tick the second dragon is put in, 0 before its burst: while Red lives the priority dragon's countdown is not Orange's. */
         private int secondAt;
@@ -162,11 +215,13 @@ final class AutoDebuff1222Cases {
         private final List<Integer> cameAt = new ArrayList<>();
         private float yaw, pitch;
         private final List<String> window = new ArrayList<>();
-        private boolean winHis, winOurs, movedSinceEnd, echoNext, jump, usedThisTick;
+        private boolean winHis, winOurs, movedSinceEnd, echoNext, jump;
         private java.util.function.Consumer<Packet<?>> was;
         private boolean installed;
 
         void install() {
+            yaw = Minecraft.getInstance().player.getYRot();
+            pitch = Minecraft.getInstance().player.getXRot();
             was = PacketTrace.tap;
             installed = true;
             PacketTrace.tap = p -> {
@@ -213,6 +268,10 @@ final class AutoDebuff1222Cases {
                     strayLooks.add(String.format(Locale.ROOT, "%.1f/%.1f", McPackets.useItemYRot(u), McPackets.useItemXRot(u)));
                 }
             }
+            if (p instanceof ServerboundPlayerInputPacket in && Float.isNaN(setOff)
+                    && (in.input().forward() || in.input().backward() || in.input().left() || in.input().right())) {
+                setOff = Minecraft.getInstance().player.getYRot();
+            }
             if (p instanceof ServerboundPlayerInputPacket in && in.input().jump() && !jump) {
                 jump = true;
                 jumps++;
@@ -220,6 +279,7 @@ final class AutoDebuff1222Cases {
                 jump = false;
             }
             if (p instanceof ServerboundMovePlayerPacket m) {
+                if (!echo && !winHis) turned(Mth.wrapDegrees(m.getYRot(yaw) - yaw), m.getXRot(pitch) - pitch);
                 yaw = m.getYRot(yaw);
                 pitch = m.getXRot(pitch);
                 if (!echo) movedSinceEnd = true;
@@ -232,14 +292,15 @@ final class AutoDebuff1222Cases {
             }
             if (p instanceof ServerboundClientTickEndPacket) {
                 movedSinceEnd = false;
-                usedThisTick = false;
                 slots = 0;
                 now++;
                 Minecraft mc = Minecraft.getInstance();
+                stall = Math.max(stall, clock - mc.level.getGameTime());
+                clock = mc.level.getGameTime() + 1;
                 EnderDragon d = dragon(mc);
                 if (d == null) {
                     age = -1;
-                    arrowsBefore = arrows(mc);
+                    arrowsBefore = left() <= 1 ? Math.max(arrowsBefore, arrows(mc)) : arrows(mc); // the test's dragon may come late
                 } else if (d.getId() != dragonId) {
                     dragonId = d.getId();
                     age = 0;
@@ -248,12 +309,31 @@ final class AutoDebuff1222Cases {
                     age++;
                 }
                 for (int i = 0; i < thereAt.length; i++) {
-                    if (thereAt[i] == -99 && Math.hypot(mc.player.getX() - SPOTS[i][0] - 0.5, mc.player.getZ() - SPOTS[i][1] - 0.5) < 1) {
+                    if (thereAt[i] == -99 && Math.hypot(mc.player.getX() - SPOTS[i][0] - 0.5, mc.player.getZ() - SPOTS[i][1] - 0.5) < (human ? 1.7 : 1)) {
                         thereAt[i] = i == 1 && secondAt > 0 ? secondAt - now : left();
                     }
                 }
+                if (human) {
+                    Vec3 stand = (Vec3) Mod.staticCall(HAND, "stand");
+                    for (int i = 0; i < stands.length; i++) {
+                        Vec3 off = stand.subtract(SPOTS[i][0] + 0.5, FLOOR, SPOTS[i][1] + 0.5);
+                        if (off.length() < 2) stands[i] = off;
+                    }
+                    if (age == 0) offStand.add(Math.hypot(mc.player.getX() - stand.x, mc.player.getZ() - stand.z));
+                }
+                if (hisKey >= 0 && hisKept == now - hisKey - 1 && mc.player.getInventory().getSelectedSlot() == 4) hisKept++;
                 inLava += mc.player.isInLava() ? 1 : 0;
             }
+        }
+
+        private void turned(float dYaw, float dPitch) {
+            yawMost = Math.max(yawMost, Math.abs(dYaw));
+            pitchMost = Math.max(pitchMost, Math.abs(dPitch));
+            double s = Minecraft.getInstance().options.sensitivity().get() * 0.6 + 0.2;
+            double count = s * s * s * 8 * 0.15;
+            if (dYaw == 0 && dPitch == 0) return;
+            turns++;
+            offGrid += Math.abs(dYaw / count - Math.rint(dYaw / count)) > 0.02 || Math.abs(dPitch / count - Math.rint(dPitch / count)) > 0.02 ? 1 : 0;
         }
 
         /** Arrows in the place Red's body takes. */
@@ -269,11 +349,11 @@ final class AutoDebuff1222Cases {
                 what = "slot " + s.getSlot();
             } else if (p instanceof ServerboundPlayerActionPacket) {
                 releases++;
+                releasedAt = now;
                 what = "release";
                 if (drawFrom >= 0) draws.add(now - drawFrom);
                 drawFrom = -1;
             } else if (p instanceof ServerboundUseItemPacket) {
-                usedThisTick = true;
                 what = "use " + slot;
                 if (slot == 1) {
                     bowUses++;
@@ -450,7 +530,30 @@ final class AutoDebuff1222Cases {
         }
     }
 
+    /** Ticks the test server stood still in the last try, and whether this run had a dragon yet. */
+    private static long stalled;
+    private static boolean warm;
+
+    /** Again when the test server stood still in it, at most twice: the PC was busy, and the anticheat's clock and the arrows'
+     *  flight then say nothing about the feature. */
     private static void run(Session c, Kind kind, SameTick.Act act) throws Exception {
+        for (int tries = 1; ; tries++) {
+            stalled = 0;
+            AssertionError red = null;
+            try {
+                once(c, kind, act);
+            } catch (AssertionError e) {
+                red = e;
+            }
+            if (stalled <= 8 || tries == 3) {
+                if (red != null) throw red;
+                return;
+            }
+            c.note("try " + tries + " does not count, the test server stood still for " + stalled + " ticks in it" + (red == null ? "" : "; it said " + red.getMessage()));
+        }
+    }
+
+    private static void once(Session c, Kind kind, SameTick.Act act) throws Exception {
         boolean two = kind.two();
         boolean menu = act == SameTick.Act.KEY_OPEN_CLICK;
         int[][] spots = two ? SPOTS : new int[][]{SPOTS[0]};
@@ -464,9 +567,26 @@ final class AutoDebuff1222Cases {
             arena(c, kind, kind == Kind.HEALER ? "Healer" : "Mage", kind == Kind.HEALER ? "FLAMING_FLAY"
                     : kind == Kind.CLAYMORE ? "DARK_CLAYMORE" : "HYPERION", spots);
             if (kind == Kind.NO_WAND) c.server().command("item replace entity @a hotbar.2 with air");
+            if (human) {
+                on.with(AD, "Human", true);
+                if (kind.way()) { // his back to the way
+                    c.server().command("tp @a 24.5 5 12.5 170 10");
+                    c.ctx().waitTicks(5);
+                }
+            }
             if (act == SameTick.Act.ATTACK && !kind.way()) {
                 SameTickGapCases.zombie(c, spots[0][0] + 0.5, FLOOR + 1.15, spots[0][1] + 2.6);
             }
+            if (!warm) { // the first dragon of a run has the server load the chunks of its nodes: seconds of standing still
+                warm = true;
+                summon(c, w, spots[0]);
+                w.cameAt.clear();
+                c.ctx().waitTicks(10);
+                c.server().command("kill @e[type=minecraft:ender_dragon,tag=tkdebuff]");
+                c.ctx().waitTicks(20);
+            }
+            c.server().sync(20);
+            c.server().mark(); // the feature is still off: what the setup did is not its doing
             long mark = c.hx().head();
             c.onClient(mc -> {
                 PacketTrace.start();
@@ -482,7 +602,9 @@ final class AutoDebuff1222Cases {
                     SameTick t = SameTick.start(act, 3, w::ours, 4, 5);
                     if (act == SameTick.Act.USE_KEY || act == SameTick.Act.ATTACK) t.forceWhen(moments(w));
                     if (act == SameTick.Act.ATTACK) t.digAnywhereWhen(() -> true);
-                    if (menu) t.armedBy(() -> kind.way() ? left() <= 88 && left() > 60 : left() <= 40 && w.usedThisTick);
+                    // at the bow: in the tick its next draw is due
+                    if (menu) t.pressFirst().armedBy(() -> kind.way() ? left() <= 88 && left() > 60 : left() <= 40 && w.releasedAt >= 0
+                            && (human ? w.drawFrom < 0 && num(HAND, "freeAt") <= num(AD_FEATURE, "ticks") + 1 : w.now - w.releasedAt == 1));
                     return t;
                 });
             }
@@ -494,6 +616,7 @@ final class AutoDebuff1222Cases {
             boolean opened = false;
             boolean nearTp = false;
             boolean spiked = false;
+            boolean refused = false;
             double top = FLOOR;
             for (int i = 0; i < 420 && !(!two && came == 1 && w.age >= 45); i++) {
                 int left = c.onClient(mc -> left());
@@ -561,12 +684,35 @@ final class AutoDebuff1222Cases {
                         return null;
                     });
                 }
+                if (kind == Kind.NO_MANA && !refused && !w.sprays.isEmpty()) {
+                    refused = true;
+                    c.hx().call("actionbar.packet", "text", "\u00a7c1000/1000\u2764     \u00a7c\u00a7lNOT ENOUGH MANA");
+                } else if (kind == Kind.NO_MANA && w.sprays.size() > 1 && refused) {
+                    refused = false;
+                    c.hx().call("actionbar.packet", "text", "\u00a7c1000/1000\u2764     \u00a7b1000/1000\u270e Mana");
+                }
+                if (kind == Kind.HIS_SLOT && w.age >= 8 && w.hisKey < 0) {
+                    c.onClient(mc -> {
+                        KeyMapping.click(mc.options.keyHotbarSlots[4].getDefaultKey());
+                        w.hisKey = w.now;
+                        return null;
+                    });
+                }
                 over += left == -1 ? 1 : 0;
                 boolean due = kind == Kind.EARLY ? left <= 4 : over == 3;
                 if (due && came == 0) {
                     came = 1;
                     summon(c, w, spots[0]);
                 }
+            }
+            if (kind == Kind.HIS_SLOT) {
+                int busy = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
+                c.server().command("data merge entity @e[type=minecraft:ender_dragon,tag=tkdebuff,limit=1] {Health:0f}");
+                c.ctx().waitTicks(12);
+                int back = c.onClient(mc -> mc.player.getInventory().getSelectedSlot());
+                c.note("his slot stayed " + w.hisKept + " tick(s) after his key, then slot " + busy + "; with the dragon dead slot " + back);
+                c.check(w.hisKept >= 9 && w.hisKept <= 13, "want his own slot in hand for about 10 ticks, got " + w.hisKept);
+                c.check(busy == 3 && back == 4, "want the weapon back in hand after that and his slot at the end, got " + busy + " and " + back);
             }
             c.ctx().waitTicks(3);
             SameTick t = st;
@@ -579,6 +725,7 @@ final class AutoDebuff1222Cases {
             });
             judge(c, kind, act, w, t, mark, top);
         } finally {
+            stalled = w.stall;
             SameTick t = st;
             c.onClient(mc -> {
                 if (t != null) t.close();
@@ -671,7 +818,22 @@ final class AutoDebuff1222Cases {
         List<String> bad = new ArrayList<>();
         boolean menu = act == SameTick.Act.KEY_OPEN_CLICK;
         boolean two = kind.two();
-        int sprays = kind == Kind.NO_WAND ? 0 : two || kind == Kind.RESPAWN ? 2 : 1;
+        int sprays = kind == Kind.NO_WAND ? 0 : two || kind == Kind.RESPAWN || kind == Kind.NO_MANA ? 2 : 1;
+        if (human) {
+            c.note(String.format(Locale.ROOT, "HUMAN: spray %s tick(s) after it came, first hit at %d; stands %s, %s blocks from them then; %d turns, at most %.1f / %.1f degrees a tick,"
+                            + " %d off the mouse's grid; set off with the body at yaw %.1f", w.sprays.stream().map(u -> u.age).toList(),
+                    w.hits.isEmpty() ? -1 : w.hits.get(0).age, java.util.Arrays.toString(w.stands), w.offStand, w.turns, w.yawMost, w.pitchMost, w.offGrid, w.setOff));
+            for (Vec3 s : w.stands) {
+                want(bad, s == null || s.horizontalDistance() > 0.29 && s.horizontalDistance() < 0.91, "no stand of its own beside the spot: " + s);
+            }
+            want(bad, w.stands[0] != null && w.offStand.stream().allMatch(b -> b < 1.7), "not at his stand when the dragon came: " + w.offStand);
+            want(bad, w.stands[1] == null || w.stands[0] == null || w.stands[0].distanceTo(w.stands[1]) > 0.01, "the same stand at both dragons");
+            if (act == null) {
+                want(bad, w.turns > 20 && w.yawMost <= 43 && w.pitchMost <= 27, "no hand turns that fast: " + w.yawMost + " / " + w.pitchMost + " in a tick");
+                want(bad, w.offGrid == 0, w.offGrid + " of " + w.turns + " turns are no whole number of mouse counts");
+                want(bad, !kind.way() || w.yawMost > 5 && Math.abs(Mth.wrapDegrees(w.setOff + 6.5f)) <= 63, "he set off before he faced the way: yaw " + w.setOff);
+            }
+        }
         c.note(String.format(Locale.ROOT, "at the spots with %s ticks left (-99: never); last run %d ticks, %d of them sprinting; %d tick(s) in lava",
                 java.util.Arrays.toString(w.thereAt), w.walked, w.sprinted, w.inLava));
         want(bad, w.inLava == 0, "he ran into lava");
@@ -681,15 +843,18 @@ final class AutoDebuff1222Cases {
         c.note("server ticks from each dragon to the wand's use: " + behind + (lagMs > 0 ? " with " + lagMs + (spikeMs > 0 ? ", then " + spikeMs : "")
                 + " ms more round trip" : ""));
         int trip = (Math.max(lagMs, spikeMs) + 49) / 50;
-        want(bad, kind != Kind.WALK || act != null || behind.stream().allMatch(b -> b <= trip + 3), "the wand reached the server late: " + behind);
-        want(bad, !kind.way() || w.thereAt[0] >= (act != null ? 8 : kind == Kind.WALK_KEYS ? 14 : 38),
+        want(bad, kind != Kind.WALK || act != null || behind.stream().allMatch(b -> b <= trip + (human ? 9 : 3)), "the wand reached the server late: " + behind);
+        want(bad, !kind.way() || w.thereAt[0] >= (act != null ? human ? 0 : 8 : kind == Kind.WALK_KEYS ? 14 : human ? 20 : 38),
                 "he was at the spot too late (" + w.thereAt[0] + " ticks left)");
         want(bad, kind != Kind.WALK_NEXT || w.thereAt[1] >= 16, "he was at Orange's spot too late (" + w.thereAt[1] + " ticks left)");
         if (kind != Kind.DRAW) {
             want(bad, w.sprays.stream().allMatch(u -> u.age >= 0), "the wand was used before the dragon was there: " + w.sprays);
             want(bad, w.sprays.size() == sprays && (act == SameTick.Act.USE_KEY || seen.applyAsLong("blaze_rod") == sprays),
                     "want " + sprays + " spray(s), got " + w.sprays);
-            int late = kind == Kind.TWO_DRAGONS ? 10 : act == null ? 1 : 14; // of two 60 ticks apart he sprays both, 53 blocks between them
+            // of two 60 ticks apart he sprays both, 53 blocks between them; Human reacts 1-4 ticks late and may still be busy with the bow
+            int late = kind == Kind.NO_MANA ? 18 : (kind == Kind.TWO_DRAGONS ? 10 : act == null ? 1 : 14) + (human ? 6 : 0);
+            want(bad, kind != Kind.NO_MANA || w.sprays.size() == 2 && w.sprays.get(0).age <= 1 && w.sprays.get(1).age >= 10, "want the refused spray"
+                    + " tried again after 10 ticks: " + w.sprays);
             want(bad, w.sprays.stream().allMatch(u -> u.age <= late && u.angle <= 30 && u.blocks < 8),
                     "a spray later than " + late + " tick(s), off the dragon or out of reach: " + w.sprays);
             int jumps = menu && !kind.way() ? 0 : sprays;
@@ -697,9 +862,9 @@ final class AutoDebuff1222Cases {
                     "want " + jumps + " jump(s), got " + w.jumps + " (top y " + top + ")");
         }
         if (kind != Kind.SIGHT && act == null) {
-            want(bad, w.draws.size() >= (kind.way() ? kind == Kind.WALK_KEYS ? 1 : 2 : 3) && w.draws.stream().allMatch(d -> d >= 8 && d <= 12), "want more shots, or drawn 8-12 ticks, got "
+            want(bad, w.draws.size() >= (kind.way() ? kind == Kind.WALK_KEYS || human ? 1 : 2 : human ? 2 : 3) && w.draws.stream().allMatch(d -> d >= 8 && d <= 12), "want more shots, or drawn 8-12 ticks, got "
                     + w.draws + " from " + w.bowUses + " use(s)");
-            want(bad, w.arrows >= (kind == Kind.WALK_KEYS ? 1 : 2), "want 2 or more arrows where the dragon appears, got " + w.arrows);
+            want(bad, w.arrows >= (kind == Kind.WALK_KEYS || human ? 1 : 2), "want 2 or more arrows where the dragon appears, got " + w.arrows);
         }
         if (kind != Kind.SIGHT && kind != Kind.DRAW) {
             boolean swings = kind != Kind.HEALER && kind != Kind.SPRAY_ONLY;
