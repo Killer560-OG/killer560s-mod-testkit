@@ -183,8 +183,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 }
             }
             if (!dev.testkit.gametest.mod.Mod.isCheat()) {
-                for (String n : List.of("boom", "crypt", "await", "secret", "kill")) {
-                    s.test("62-argrim-1212-mwproof-" + n, c -> c.note("legit jar: Multi Warp is cheat-only, nothing to judge"));
+                for (String n : List.of("1212-mwproof-boom", "1212-mwproof-crypt", "1212-mwproof-await", "1212-mwproof-secret",
+                        "1212-mwproof-kill", "1222-onelook-turns", "1222-onelook-ring", "1222-onelook-path", "1222-onelook-main",
+                        "1222-onelook-bank")) {
+                    s.test("62-argrim-" + n, c -> c.note("legit jar: Multi Warp is cheat-only, nothing to judge"));
                 }
             }
             if (dev.testkit.gametest.mod.Mod.isCheat()) {
@@ -627,6 +629,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.testExpectingFlags("62-argrim-1212-mwproof-await", c -> caseMwProof(c, "await"));
                 s.testExpectingFlags("62-argrim-1212-mwproof-secret", c -> caseMwProof(c, "secret"));
                 s.testExpectingFlags("62-argrim-1212-mwproof-kill", c -> caseMwProof(c, "kill"));
+                // mod mw-followup-1222: Hypixel main runs only the uses at a tick's first look (dungeon.oneLook).
+                s.testExpectingFlags("62-argrim-1222-onelook-turns", c -> caseOneLook(c, "turns"));
+                s.testExpectingFlags("62-argrim-1222-onelook-ring", c -> caseOneLook(c, "ring"));
+                s.testExpectingFlags("62-argrim-1222-onelook-path", c -> caseOneLook(c, "path"));
+                s.test("62-argrim-1222-onelook-main", GrimAutoRoutesTests::caseOneLookMain);
+                s.test("62-argrim-1222-onelook-bank", GrimAutoRoutesTests::caseOneLookBank);
                 s.testExpectingFlags("62-argrim-1130-nobk-route", c -> noBlinkMw(c, () -> caseChargedChain(c, false)));
                 // mwgaps-1204 (killer560 12-04: "not every auto route is multi-warped still"; his log: a path pair's last hop and an
                 // etherwarp node waited a round trip before the next path node, 32 of them with a secret await met from memory):
@@ -6974,15 +6982,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             List<String> wireProblems = new ArrayList<>();
             String wire = split ? ZpewMultiTickTests.splitWire(dev.testkit.harness.WireCapture.snapshot(), pts.length,
                     pts.length, wireProblems, "route chain split") : "";
-            int wireBurst = 0;
-            int inTick = 0;
-            for (dev.testkit.harness.WireCapture.Sent x : dev.testkit.harness.WireCapture.snapshot()) {
-                if (x.type().equals("minecraft:use_item")) {
-                    wireBurst = Math.max(wireBurst, ++inTick);
-                } else if (x.type().equals("minecraft:client_tick_end")) {
-                    inTick = 0;
-                }
-            }
+            int wireBurst = mostUsesInTick(dev.testkit.harness.WireCapture.snapshot());
             String line = String.format(Locale.ROOT, "%s chain: bank %d; largest burst %d warp(s) in one tick; server made %d "
                             + "etherwarp(s); %d acted; chained %d, confirmed %d, broken %d; %d correction line(s)%s",
                     split ? "tick split" : "charged", bank, bestBurst, serverWarps, acted, chained, confirmed, broken, corrections,
@@ -7144,24 +7144,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         int ticks = -1;
         List<dev.testkit.harness.WireCapture.Sent> wireAll = new ArrayList<>();
         try {
-            ctx.runOnClient(mc -> {
-                arChain(true, !off);
-                Object z = ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig");
-                ModUnderTest.set(z, "setNoBlink", nb);
-                ModUnderTest.set(z, "setAutoCharge", false);
-                ModUnderTest.set(z, "setWarpsPerTick", off ? 1 : 20);
-                dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", false);
-                dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setChargeTicks", 20);
-                dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setChatMessages", false);
-                ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
-                dev.testkit.harness.Latency.install(150);
-            });
-            ctx.waitTicks(40);
-            ctx.runOnClient(mc -> McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
-            ctx.waitTicks(3);
-            tpRel(ctx, pts[0][0] + 0.5, pts[0][1] + 0.5, relYawTo(pts[0][0], pts[0][1], pts[1][0], pts[1][1]), 0f);
-            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
-            ctx.waitTicks(10);
+            mwOnStart(ctx, off, nb, pts);
             if (mode.equals("blink")) {
                 autoChargeSet(ctx, true, true);
             }
@@ -7208,18 +7191,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.waitTicks(20);
             List<Sample> s = stopSampling(ctx);
             ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
-            int wire = 0;
-            int inTick = 0;
-            int uses = 0;
             wireAll.addAll(dev.testkit.harness.WireCapture.snapshot());
-            for (dev.testkit.harness.WireCapture.Sent x : wireAll) {
-                if (x.type().equals("minecraft:use_item")) {
-                    uses++;
-                    wire = Math.max(wire, ++inTick);
-                } else if (x.type().equals("minecraft:client_tick_end")) {
-                    inTick = 0;
-                }
-            }
+            int wire = mostUsesInTick(wireAll);
+            long uses = wireAll.stream().filter(x -> x.type().equals("minecraft:use_item")).count();
             double travelled = 0;
             for (int i = 1; i < s.size(); i++) {
                 travelled += s.get(i).pos().distanceTo(s.get(i - 1).pos());
@@ -7266,18 +7240,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 problems.add(tag + " no No Blink tick ran");
             }
         } finally {
-            ctx.runOnClient(mc -> {
-                McCompat.setScreen(mc, null);
-                dev.testkit.harness.Latency.remove();
-                dev.testkit.harness.WireCapture.stop();
-                ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
-                Object z = ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig");
-                ModUnderTest.set(z, "setNoBlink", false);
-                ModUnderTest.set(z, "setWarpsPerTick", 1);
-                arChain(false, false);
-            });
-            autoChargeSet(ctx, false, true);
-            ctx.runOnClient(mc -> ModUnderTest.staticCall(CHARGE, "reset", new Class<?>[]{String.class}, new Object[]{"test teardown"}));
+            mwDone(ctx);
             c.server().command("kill @e[type=minecraft:zombie]");
             c.server().command("kill @e[tag=mwproofbat]");
             if (mob != null) {
@@ -7305,6 +7268,297 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             println("mwproof " + tag + " wire at the flag (" + wireAll.size() + " packets):" + sb);
         }
         return ticks < 0 ? 9999 : ticks;
+    }
+
+    /** Multi Warps off, Blink or No Blink ({@code nb}) at 150 ms, the Blink card off, him on the route's start under a menu:
+     *  nothing fires until it closes. */
+    private static void mwOnStart(ClientGameTestContext ctx, boolean off, boolean nb, int[][] pts) {
+        ctx.runOnClient(mc -> {
+            arChain(true, !off);
+            Object z = ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig");
+            ModUnderTest.set(z, "setNoBlink", nb);
+            ModUnderTest.set(z, "setAutoCharge", false);
+            ModUnderTest.set(z, "setWarpsPerTick", off ? 1 : 20);
+            dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", false);
+            dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setChargeTicks", 20);
+            dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setChatMessages", false);
+            ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+            dev.testkit.harness.Latency.install(150);
+        });
+        ctx.waitTicks(40);
+        ctx.runOnClient(mc -> McCompat.setScreen(mc, new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+        ctx.waitTicks(3);
+        tpRel(ctx, pts[0][0] + 0.5, pts[0][1] + 0.5, relYawTo(pts[0][0], pts[0][1], pts[1][0], pts[1][1]), 0f);
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+        ctx.waitTicks(10);
+    }
+
+    /** Undoes {@link #mwOnStart}, a bank and a wire capture. */
+    private static void mwDone(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            McCompat.setScreen(mc, null);
+            dev.testkit.harness.Latency.remove();
+            dev.testkit.harness.WireCapture.stop();
+            ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test"});
+            Object z = ModUnderTest.config("com.killer560.hub.zpew.ZeroPingEtherwarpConfig");
+            ModUnderTest.set(z, "setNoBlink", false);
+            ModUnderTest.set(z, "setWarpsPerTick", 1);
+            arChain(false, false);
+        });
+        autoChargeSet(ctx, false, true);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall(CHARGE, "reset", new Class<?>[]{String.class}, new Object[]{"test teardown"}));
+    }
+
+    /** The most {@code use_item} packets between two tick ends. */
+    private static int mostUsesInTick(List<dev.testkit.harness.WireCapture.Sent> wire) {
+        int most = 0;
+        int inTick = 0;
+        for (dev.testkit.harness.WireCapture.Sent x : wire) {
+            if (x.type().equals("minecraft:use_item")) {
+                most = Math.max(most, ++inTick);
+            } else if (x.type().equals("minecraft:client_tick_end")) {
+                inTick = 0;
+            }
+        }
+        return most;
+    }
+
+    private static final String ZPEW = "zpew.ZeroPingEtherwarp";
+    /** Twelve hops that each turn: of a tick that sends several of them Hypixel main runs only the first. */
+    private static final int[][] TURNS = {{6, 6}, {12, 6}, {12, 14}, {22, 14}, {22, 7}, {17, 10}, {20, 19}, {11, 22}, {6, 14},
+            {14, 18}, {24, 20}, {24, 10}};
+    private static final int[] TURNS_END = {17, 15};
+    /** Ticks a lost chain may cost: its answers' round trip at 150 ms, the wait that calls them lost and the hold after it. */
+    private static final int LOST_CHAIN = 30;
+
+    /** One flight of {@link #oneLookFlight}: ticks from the menu closing to the end (9999: never), uses the server dropped, most
+     *  uses in one wire tick, the largest burst the log names, warps the server made, the first tile he was not put on in
+     *  order (null: every one), GrimAC's lines. */
+    private record Flight(String tag, int ticks, int dropped, int wire, int burst, int warps, String skipped, List<String> flags) {
+    }
+
+    /**
+     * 62-argrim-1222-onelook-{turns,ring,path}: a server that runs only the uses at a tick's first look, which the mod does
+     * not know yet. The first No Blink chain loses the rest: the route must call them lost by the look, warp again from the
+     * first lost one, skip no tile and end where it should; the next flight sends one look a tick and is no slower than Multi
+     * Warps off. {@code turns}: twelve etherwarp nodes that each turn. {@code ring}: the first three share a look, so three
+     * of the tick's uses are answered. {@code path}: the same turns as two PATH pairs.
+     */
+    private static void caseOneLook(Session c, String shape) {
+        List<String> problems = new ArrayList<>();
+        try {
+            oneLookServer(c, true, false);
+            Flight off = oneLookFlight(c, shape, "off");
+            Flight lost = oneLookFlight(c, shape, "noblink");
+            Flight next = oneLookFlight(c, shape, "noblink");
+            judgeFlight(off, off, problems);
+            judgeFlight(next, off, problems);
+            if (lost.wire() < 3 || lost.dropped() < 1) {
+                problems.add("the first No Blink chain lost nothing (nothing tested): " + lost);
+            }
+            if (lost.skipped() != null) {
+                problems.add("after the lost chain the route skipped a warp: " + lost);
+            }
+            if (lost.ticks() > off.ticks() + LOST_CHAIN) {
+                problems.add("the lost chain cost " + (lost.ticks() - off.ticks()) + " ticks: " + lost);
+            }
+            if (lost.flags().stream().anyMatch(f -> !f.contains("BadPacketsJ"))) {
+                problems.add("the lost chain drew more than No Blink's BadPacketsJ: " + lost.flags());
+            }
+        } finally {
+            oneLookServer(c, false, false);
+        }
+        check(problems.isEmpty(), "onelook " + shape + ": " + problems);
+    }
+
+    /** Joined at Hypixel main's address, the first No Blink chain already goes one look a tick; alpha and other servers run them all. */
+    private static void caseOneLookMain(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        List<String> problems = new ArrayList<>();
+        try {
+            for (String at : new String[]{"mc.hypixel.net", "play.hypixel.net", "proxy.hypixel.net:25565", "alpha.hypixel.net", "localhost"}) {
+                oneLookServer(c, true, false);
+                boolean known = joinedAt(ctx, at);
+                if (known != (at.contains("hypixel") && !at.contains("alpha"))) {
+                    problems.add("joined at " + at + ": one look a tick known " + known);
+                }
+            }
+            oneLookServer(c, true, false);
+            Flight off = oneLookFlight(c, "turns", "off");
+            joinedAt(ctx, "mc.hypixel.net");
+            judgeFlight(oneLookFlight(c, "turns", "noblink"), off, problems);
+        } finally {
+            oneLookServer(c, false, false);
+        }
+        check(problems.isEmpty(), "onelook main: " + problems);
+    }
+
+    /** A one-look server, his own Charge bank: No Blink's chain goes from the bank as Blink's does, not one warp a tick. */
+    private static void caseOneLookBank(Session c) {
+        List<String> problems = new ArrayList<>();
+        try {
+            oneLookServer(c, true, true);
+            Flight blink = oneLookFlight(c, "turns", "blink-bank");
+            Flight nb = oneLookFlight(c, "turns", "noblink-bank");
+            judgeFlight(blink, blink, problems);
+            judgeFlight(nb, blink, problems);
+            for (Flight f : List.of(blink, nb)) {
+                if (f.burst() < 5) {
+                    problems.add(f.tag() + " sent no chain from the bank: " + f);
+                }
+            }
+        } finally {
+            oneLookServer(c, false, false);
+        }
+        check(problems.isEmpty(), "onelook bank: " + problems);
+    }
+
+    /** Every warp made once and in order, none dropped, GrimAC silent, and on the end no later than {@code ref}. */
+    private static void judgeFlight(Flight f, Flight ref, List<String> problems) {
+        if (f.dropped() != 0 || f.warps() != TURNS.length || f.skipped() != null || !f.flags().isEmpty()) {
+            problems.add("not clean: " + f);
+        }
+        if (f.ticks() > Math.min(ref.ticks(), 600) + 2) { // a tick of arrival phase, a tick of an answer's
+            problems.add(f.tag() + " took " + f.ticks() + " ticks, " + ref.tag() + " " + ref.ticks());
+        }
+    }
+
+    /** The one-look rule on the server, and what the mod has learned about it ({@code known}; its burst ceiling is up again). */
+    private static void oneLookServer(Session c, boolean on, boolean known) {
+        c.hx().call("dungeon.oneLook", "on", on);
+        c.ctx().runOnClient(mc -> {
+            dev.testkit.gametest.mod.Mod.setField(ZPEW, oneLookField(), known);
+            dev.testkit.gametest.mod.Mod.setField(ZPEW, "sameTickStrikes", 0);
+            dev.testkit.gametest.mod.Mod.setField(ZPEW, "ceiling", Integer.MAX_VALUE);
+            dev.testkit.gametest.mod.Mod.setField(ZPEW, "cleanBursts", 0);
+        });
+    }
+
+    /** The mod's "one look a tick" flag; a jar from before mw-followup-1222 calls it one use a tick. */
+    static String oneLookField() {
+        return java.util.Arrays.stream(dev.testkit.gametest.mod.Mod.cls(ZPEW).getDeclaredFields())
+                .anyMatch(f -> f.getName().equals("oneLookPerTick")) ? "oneLookPerTick" : "oneUsePerTick";
+    }
+
+    /** Tells the mod it joined at {@code address} (a jar that learns nothing at the join is told nothing); the flag after it. */
+    private static boolean joinedAt(ClientGameTestContext ctx, String address) {
+        return ctx.computeOnClient(mc -> {
+            if (java.util.Arrays.stream(dev.testkit.gametest.mod.Mod.cls(ZPEW).getDeclaredMethods()).anyMatch(m -> m.getName().equals("joined"))) {
+                dev.testkit.gametest.mod.Mod.staticCall(ZPEW, "joined", address);
+            }
+            return (Boolean) dev.testkit.gametest.mod.Mod.field(ZPEW, oneLookField());
+        });
+    }
+
+    /** Flies {@code shape}'s twelve warps from the start node to the end in {@code mode} (off, noblink, and blink or noblink
+     *  with "-bank": his own Charge key held for a full bank first). */
+    private static Flight oneLookFlight(Session c, String shape, String mode) {
+        ClientGameTestContext ctx = c.ctx();
+        String tag = shape + "/" + mode;
+        boolean bank = mode.endsWith("-bank");
+        int[][] pts = shape.equals("ring") ? ArChainMeasure.CHAIN : TURNS;
+        int[] end = shape.equals("ring") ? ArChainMeasure.END : TURNS_END;
+        resetRoutes(ctx);
+        arena(ctx, false);
+        List<JsonObject> n = new ArrayList<>();
+        if (shape.equals("path")) {
+            n.add(pathSource(pts, 0, pts[6], 6, true));
+            n.add(node("PATH", pts[6][0], pts[6][1], 0f, 0f));
+            n.add(pathSource(pts, 6, end, 6, false));
+            n.add(node("PATH", end[0], end[1], 0f, 0f));
+        } else {
+            for (int i = 0; i < pts.length; i++) {
+                int[] to = i + 1 < pts.length ? pts[i + 1] : end;
+                n.add(ew(pts[i][0], pts[i][1], to[0], to[1], i == 0));
+            }
+        }
+        tpRel(ctx, 15.5, 15.5, 0f, 0f);
+        ctx.waitTicks(3);
+        writeRoute(ctx, n);
+        int flags0 = c.scenario().flags().size();
+        List<Vec3> landings = java.util.Collections.synchronizedList(new ArrayList<>());
+        int ticks = 9999;
+        int dropped;
+        int wire;
+        int burst = 0;
+        int warps;
+        long m;
+        try {
+            mwOnStart(ctx, mode.equals("off"), mode.startsWith("noblink"), pts);
+            if (bank) {
+                chainSettings(ctx, true);
+                check(chargeFull(ctx) >= pts.length, tag + ": his Charge key banked only " + chargeNum(ctx, "banked"));
+            } else {
+                ctx.waitTicks(35); // the same stand with or without a bank
+            }
+            JsonObject before = stats();
+            int dropped0 = c.hx().call("dungeon.oneLook").getAsInt();
+            m = LogTap.mark();
+            ctx.runOnClient(mc -> {
+                PacketTrace.inTap = p -> {
+                    if (p instanceof net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket pp) {
+                        landings.add(pp.change().position());
+                    }
+                };
+                dev.testkit.harness.WireCapture.start();
+                McCompat.setScreen(mc, null);
+            });
+            for (int i = 1; i <= 600 && ticks == 9999; i++) {
+                ctx.waitTicks(1);
+                if (waitLanded(ctx, end[0], end[1], 0) != null) {
+                    ticks = i;
+                }
+            }
+            ctx.waitTicks(20);
+            if (waitLanded(ctx, end[0], end[1], 0) == null) {
+                ticks = 9999; // passed over the end, or was taken off it again
+            }
+            ctx.runOnClient(mc -> dev.testkit.harness.WireCapture.stop());
+            wire = mostUsesInTick(dev.testkit.harness.WireCapture.snapshot());
+            warps = delta(before, "etherwarps");
+            dropped = c.hx().call("dungeon.oneLook").getAsInt() - dropped0;
+        } finally {
+            ctx.runOnClient(mc -> PacketTrace.inTap = null);
+            if (bank) {
+                chainSettings(ctx, null);
+            }
+            mwDone(ctx);
+        }
+        java.util.regex.Pattern sent = java.util.regex.Pattern.compile("Charged Chain: (\\d+) warp\\(s\\) fired in one tick");
+        for (String l : LogTap.since(m)) {
+            java.util.regex.Matcher b = sent.matcher(l);
+            if (b.find()) {
+                burst = Math.max(burst, Integer.parseInt(b.group(1)));
+            }
+            if (l.contains("[AutoRoutes]") && l.matches(".*(etherwarp chain|chain broke|Charged Chain:|retry \\d|let go|fires again|begins:|nothing follows).*")
+                    || l.contains("Multi Warps:")) {
+                println("  " + tag + ": " + l);
+            }
+        }
+        c.server().command("execute as @p at @s run tp @s ~ ~ ~"); // a kept bank's flag fires on the next teleport
+        ctx.waitTicks(40);
+        List<String> flags = c.scenario().flags();
+        Flight f = new Flight(tag, ticks, dropped, wire, burst, warps, skippedTile(ctx, landings, pts, end),
+                List.copyOf(flags.subList(Math.min(flags0, flags.size()), flags.size())));
+        println("onelook " + f);
+        c.note("onelook " + f);
+        return f;
+    }
+
+    /** The first of the route's tiles the server did not put him on in order, or null. */
+    private static String skippedTile(ClientGameTestContext ctx, List<Vec3> landings, int[][] pts, int[] end) {
+        return ctx.computeOnClient(mc -> {
+            Object frame = ModUnderTest.staticCall(FRAME, "current");
+            int next = 1;
+            for (Vec3 at : List.copyOf(landings)) {
+                Vec3 p = (Vec3) ModUnderTest.staticCall(COORDS, "toRelative", new Class<?>[]{frame.getClass(), Vec3.class}, new Object[]{frame, at});
+                int[] want = next < pts.length ? pts[next] : end;
+                if (next <= pts.length && Math.floor(p.x) == want[0] && Math.floor(p.z) == want[1]) {
+                    next++;
+                }
+            }
+            return next > pts.length ? null : "#" + (next + 1) + " " + java.util.Arrays.toString(next < pts.length ? pts[next] : end);
+        });
     }
 
     private static final String CLEAR = "com.killer560.hub.livemap.autoclear.ClearExecutor";
