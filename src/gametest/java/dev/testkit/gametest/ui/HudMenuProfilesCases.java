@@ -1143,10 +1143,12 @@ final class HudMenuProfilesCases {
             c.check(Files.readString(a).contains("other") && !Files.exists(other.resolve(newer)),
                     "a newer other/ copy was not taken over: " + Files.readString(a) + ", other copy still there "
                             + Files.exists(other.resolve(newer)));
-            c.check(Files.readString(b).contains("home") && Files.exists(other.resolve(older)),
-                    "an older other/ copy replaced the live file: " + Files.readString(b));
+            c.check(Files.readString(b).contains("home"), "an older other/ copy replaced the live file: " + Files.readString(b));
+            c.check(!Files.exists(other.resolve(older)) && Files.exists(root.resolve("retired").resolve(older)),
+                    "an older other/ copy did not go to retired/");
         } finally {
-            for (Path p : new Path[]{home.resolve(newer), other.resolve(newer), home.resolve(older), other.resolve(older)}) {
+            for (Path p : new Path[]{home.resolve(newer), other.resolve(newer), home.resolve(older), other.resolve(older),
+                    root.resolve("retired").resolve(older)}) {
                 Files.deleteIfExists(p);
             }
         }
