@@ -37,6 +37,9 @@ import java.util.function.BooleanSupplier;
  *       either, for every wool set of boards 0 and 3; its own plan leaves every walk its time, the one from the water lever too.</li>
  *   <li>A plan made at a step for water that is running or at rest finishes the board and has the same room and the walks, its
  *       first click no sooner than asked for.</li>
+ *   <li>Looking at the running water every 5 ticks, the planner never calls the clicks left of a fast set lost while each one
+ *       comes at its time, and does call them lost before the water rests in every flow that one click 1 to 6 ticks later than the step
+ *       makes fail (steps 0, 1 and 3 on board 0).</li>
  * </ul>
  */
 public class WaterPrecision1222LogicTests implements FabricClientGameTest {
@@ -91,6 +94,7 @@ public class WaterPrecision1222LogicTests implements FabricClientGameTest {
             for (int board : new int[]{0, 3}) steps(board, problems);
             beside(problems);
             running(problems);
+            looks(problems);
         } catch (Throwable t) {
             problems.add("threw: " + t + (t.getCause() == null ? "" : " / " + t.getCause()));
         }
@@ -475,6 +479,73 @@ public class WaterPrecision1222LogicTests implements FabricClientGameTest {
         System.out.println("[" + NAME + "] running water: " + n + " board reads, " + planned + " plans, " + full + " with the full room of their step");
         if (n != 65 || planned < 50) problems.add(n + " board reads, " + planned + " plans (want 65 and 50 or more)");
         if (full * 10 < planned * 8) problems.add("only " + full + " of " + planned + " plans have the full room of their step");
+    }
+
+    /** The fast sets of board 0 with every click at its time and with one a tick later than the step: which flows the planner calls lost, and when. */
+    private void looks(List<String> problems) throws Exception {
+        Method stillSeed = method(FEATURE, "stillSeed", Map.class, int[][].class);
+        Method byLever = method(BOARDS, "byLever", Map.class);
+        int[][] gates = new int[7][];
+        Object still = WaterOneFlow1222LogicTests.model(WaterOneFlow1222LogicTests.read("water-still0-1222.txt", gates).get(0), gates);
+        for (int t : new int[]{0, 1, 3}) {
+            int[][] gap = gaps(t);
+            Object planner = planner(t, gap, 1);
+            int good = 0;
+            int failing = 0;
+            long wait = 0;
+            for (String wool : wools()) {
+                List<?> clicks = (List<?>) stillSeed.invoke(null, byLever.invoke(null, fast(t, 0, wool)), gap);
+                int[] lever = new int[clicks.size()];
+                long[] at = new long[clicks.size()];
+                int water = -1;
+                for (int k = 0; k < lever.length; k++) {
+                    lever[k] = (Integer) WaterOneFlow1222LogicTests.inv(clicks.get(k), "lever");
+                    at[k] = (Long) WaterOneFlow1222LogicTests.inv(clicks.get(k), "tick");
+                    if (lever[k] == WATER) water = k;
+                }
+                long said = calledLost(planner, still, shut(wool), lever, at, at, water);
+                if (said >= 0) problems.add("wool " + wool + " at " + t + " ticks: called lost at tick " + said + " with every click at its time");
+                good++;
+                for (int k = water + 1; k < lever.length; k++) for (int late = t + 1; late <= t + 6; late++) {
+                    long[] real = at.clone();
+                    real[k] += late;
+                    if (k + 1 < lever.length && real[k] >= at[k + 1] || done(still, shut(wool), lever, real) >= 0) continue;
+                    failing++;
+                    said = calledLost(planner, still, shut(wool), lever, at, real, water);
+                    if (said < 0) problems.add("wool " + wool + " at " + t + " ticks: click " + (k + 1) + " " + late + " late loses the board, and the clicks left were never called lost");
+                    else wait += said - real[k];
+                }
+            }
+            System.out.println("[" + NAME + "] looks at " + t + " ticks: " + good + " good flows, " + failing + " lost ones called "
+                    + (failing == 0 ? "-" : wait / failing) + " ticks after the late click");
+            if (failing < 20 || wait > 30L * failing) problems.add("looks at " + t + " ticks: " + failing + " lost flows, called " + wait + " ticks after the late click in all (want 20 or more, 30 each)");
+        }
+    }
+
+    /** The tick at which the clicks left are called lost, -1 when they never are: {@code at} is when each click is planned, {@code real} when it comes. */
+    private long calledLost(Object planner, Object start, int shut, int[] lever, long[] at, long[] real, int water) throws ReflectiveOperationException {
+        Method lost = method(planner.getClass().getName(), "lost", start.getClass(), int.class, List.class);
+        var click = Class.forName(planner.getClass().getName() + "$Click").getDeclaredConstructor(int.class, long.class);
+        click.setAccessible(true);
+        Object m = invoke(copy, start);
+        byte[] cells = (byte[]) kind.get(m);
+        int doors = shut;
+        int wet = wet(cells);
+        int made = 0;
+        for (int now = 0; now < 1200; now++) {
+            while (made < lever.length && real[made] <= now) invoke(toggle, m, lever[made++], 4);
+            if (made == lever.length && !(Boolean) invoke(busy, m)) return -1;
+            if (now % 5 == 0 && made > water && (made == lever.length || at[made] > now)) {
+                List<Object> left = new ArrayList<>();
+                for (int k = made; k < lever.length; k++) left.add(click.newInstance(lever[k], at[k])); // on the model's own clock
+                if ((Boolean) invoke(lost, planner, m, doors, left)) return now;
+            }
+            invoke(step, m);
+            int w = wet(cells);
+            doors ^= w & ~wet;
+            wet = w;
+        }
+        return -1;
     }
 
     private static Number number(Object target, String name) {
