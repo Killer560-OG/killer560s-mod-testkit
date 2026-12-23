@@ -48,6 +48,7 @@ import java.util.function.BooleanSupplier;
  *   <li>1222-autodebuff-walk-next: Red lives on; he hits it, leaves in time and is at Orange first.</li>
  *   <li>1222-autodebuff-two-dragons: Orange counts down beside Red, the split pair: he stays until Red is dead, then runs over and
  *   sprays Orange late.</li>
+ *   <li>1222-autodebuff-respawn: Red is gone without a death the client saw and counts down again: a second jump and spray.</li>
  *   <li>1222-autodebuff-no-wand: shots, no jump, nothing used in the wand's place, and the hits.</li>
  *   <li>1222-autodebuff-keys: W walks him where his camera looks while his body is held on the shots.</li>
  *   <li>1222-same-autodebuff-use / -attack / -swap: his click or scroll every third tick and into the wand's swap, the jump and
@@ -67,7 +68,7 @@ final class AutoDebuff1222Cases {
     private static final String WD_FEATURE = "witherdragons.WitherDragonsFeature";
 
     private enum Kind {
-        SIGHT, DRAW, MAGE, EARLY, SPRAY_ONLY, CLAYMORE, HEALER, TWO_DRAGONS, NO_WAND, KEYS, WALK, WALK_ROUND, WALK_KEYS, WALK_NEXT;
+        SIGHT, DRAW, MAGE, EARLY, SPRAY_ONLY, CLAYMORE, HEALER, TWO_DRAGONS, RESPAWN, NO_WAND, KEYS, WALK, WALK_ROUND, WALK_KEYS, WALK_NEXT;
 
         /** He starts away from the spot. */
         boolean way() { return this == WALK || this == WALK_ROUND || this == WALK_KEYS; }
@@ -94,6 +95,7 @@ final class AutoDebuff1222Cases {
         s.test("1213-boss-autodebuff-wdoff", c -> run(c, Kind.CLAYMORE, null));
         s.test("1222-autodebuff-healer-flay", c -> run(c, Kind.HEALER, null));
         s.test("1222-autodebuff-two-dragons", c -> run(c, Kind.TWO_DRAGONS, null));
+        s.test("1222-autodebuff-respawn", c -> run(c, Kind.RESPAWN, null));
         s.test("1222-autodebuff-no-wand", c -> run(c, Kind.NO_WAND, null));
         s.test("1222-autodebuff-keys", c -> run(c, Kind.KEYS, null));
         s.test("1222-same-autodebuff-use", c -> run(c, Kind.MAGE, SameTick.Act.USE_KEY));
@@ -145,6 +147,10 @@ final class AutoDebuff1222Cases {
         /** Ticks that were left when he was first at each spot, and how he got there. */
         private final int[] thereAt = {-99, -99};
         private int walked, sprinted, inLava;
+        /** The tick the second dragon is put in, 0 before its burst: while Red lives the priority dragon's countdown is not Orange's. */
+        private int secondAt;
+        /** The most slot changes one client tick sent. Not PacketTrace's count: its tick starts behind the mod's START handlers. */
+        private int slots, slotsInTick;
         private float yaw, pitch;
         private final List<String> window = new ArrayList<>();
         private boolean winHis, winOurs, movedSinceEnd, echoNext, jump, usedThisTick;
@@ -184,6 +190,7 @@ final class AutoDebuff1222Cases {
             boolean echo = echoNext && p instanceof ServerboundMovePlayerPacket;
             echoNext = p instanceof ServerboundAcceptTeleportationPacket;
             window.add(p.type().id().getPath());
+            if (p instanceof ServerboundSetCarriedItemPacket) slotsInTick = Math.max(slotsInTick, ++slots);
             boolean vanillaRelease = p instanceof ServerboundPlayerActionPacket a
                     && a.getAction() == ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM && !ours(p); // the draw a menu of his ended
             if (vanillaRelease) drawFrom = -1;
@@ -217,6 +224,7 @@ final class AutoDebuff1222Cases {
             if (p instanceof ServerboundClientTickEndPacket) {
                 movedSinceEnd = false;
                 usedThisTick = false;
+                slots = 0;
                 now++;
                 Minecraft mc = Minecraft.getInstance();
                 EnderDragon d = dragon(mc);
@@ -232,7 +240,7 @@ final class AutoDebuff1222Cases {
                 }
                 for (int i = 0; i < thereAt.length; i++) {
                     if (thereAt[i] == -99 && Math.hypot(mc.player.getX() - SPOTS[i][0] - 0.5, mc.player.getZ() - SPOTS[i][1] - 0.5) < 1) {
-                        thereAt[i] = left();
+                        thereAt[i] = i == 1 && secondAt > 0 ? secondAt - now : left();
                     }
                 }
                 inLava += mc.player.isInLava() ? 1 : 0;
@@ -300,11 +308,13 @@ final class AutoDebuff1222Cases {
         }
     }
 
+    /** The living dragon, the newest of two. */
     private static EnderDragon dragon(Minecraft mc) {
+        EnderDragon newest = null;
         for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
-            if (e instanceof EnderDragon d && !d.isRemoved() && !d.isDeadOrDying()) return d;
+            if (e instanceof EnderDragon d && !d.isRemoved() && !d.isDeadOrDying() && (newest == null || d.getId() > newest.getId())) newest = d;
         }
-        return null;
+        return newest;
     }
 
     private static boolean containerUp(Minecraft mc) {
@@ -442,8 +452,6 @@ final class AutoDebuff1222Cases {
 
             int came = 0;       // dragons put in
             int over = 0;       // ticks since the countdown's end
-            boolean orange = false;
-            int orangeAt = 0;
             boolean opened = false;
             boolean nearTp = false;
             double top = FLOOR;
@@ -475,20 +483,23 @@ final class AutoDebuff1222Cases {
                     opened = true;
                     hisWay(c);
                 }
-                if (two && !orange && (kind == Kind.TWO_DRAGONS ? left <= 40 : w.age >= 20)) {
-                    orange = true;
-                    burst(c, spots[1]);
-                    orangeAt = c.onClient(mc -> w.now) + 103;
+                if (w.secondAt == 0 && (kind == Kind.TWO_DRAGONS ? left <= 40 : (two || kind == Kind.RESPAWN) && w.age >= 20)) {
+                    if (kind == Kind.RESPAWN) {
+                        came = 2;
+                        c.server().command("kill @e[type=minecraft:ender_dragon,tag=tkdebuff]"); // removes it: no death for the client
+                    }
+                    burst(c, spots[spots.length - 1]);
+                    w.secondAt = c.onClient(mc -> w.now) + 103;
                 }
                 if (kind == Kind.TWO_DRAGONS && came == 1 && w.age >= 40) { // Red dies, and he goes on to Orange
                     c.server().command("data merge entity @e[type=minecraft:ender_dragon,tag=tkdebuff,limit=1] {Health:0f}");
                     came = 2;
                 }
-                if (orange && came >= 1 && came < 3 && c.onClient(mc -> w.now) >= orangeAt) {
+                if (w.secondAt > 0 && came >= 1 && came < 3 && w.now >= w.secondAt) {
                     came = 3;
-                    summon(c, spots[1]);
+                    summon(c, spots[spots.length - 1]);
                 }
-                if (came == 3 && (w.sprays.size() >= 2 && w.now > orangeAt + 60 || w.now > orangeAt + 110)) break;
+                if (came == 3 && (w.sprays.size() >= 2 && w.now > w.secondAt + 60 || w.now > w.secondAt + 110)) break;
                 if (menu && !kind.way() && !opened && left <= 14) { // open over the wand's swap, the jump and the spawn
                     opened = true;
                     c.onClient(mc -> {
@@ -613,7 +624,7 @@ final class AutoDebuff1222Cases {
         List<String> bad = new ArrayList<>();
         boolean menu = act == SameTick.Act.KEY_OPEN_CLICK;
         boolean two = kind.two();
-        int sprays = kind == Kind.NO_WAND ? 0 : two ? 2 : 1;
+        int sprays = kind == Kind.NO_WAND ? 0 : two || kind == Kind.RESPAWN ? 2 : 1;
         c.note(String.format(Locale.ROOT, "at the spots with %s ticks left (-99: never); last run %d ticks, %d of them sprinting; %d tick(s) in lava",
                 java.util.Arrays.toString(w.thereAt), w.walked, w.sprinted, w.inLava));
         want(bad, w.inLava == 0, "he ran into lava");
@@ -648,7 +659,7 @@ final class AutoDebuff1222Cases {
             }
         }
         want(bad, w.whileOpen.isEmpty(), "sent while his inventory was open: " + w.whileOpen);
-        want(bad, act == SameTick.Act.SWAP || PacketTrace.maxPerTick("set_carried_item") <= 1, "a slot went out twice in one tick (BadPacketsA)");
+        want(bad, w.slotsInTick <= 1, w.slotsInTick + " slot changes in one tick (BadPacketsA)");
         List<String> outside = PacketTrace.sentOutsideTick().stream().filter(o -> !o.endsWith(" container_click")).toList();
         want(bad, outside.isEmpty(), "sent outside a tick (after its client_tick_end, before the next tick): " + outside);
         want(bad, server.stream().noneMatch(e -> e.get("item").getAsString().isEmpty()), "a use with an empty hand on the server");
