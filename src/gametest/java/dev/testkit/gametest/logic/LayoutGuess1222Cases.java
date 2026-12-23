@@ -38,9 +38,9 @@ import java.util.Locale;
  *   <li>1222-logic-layout-guess-idle: one guess is worked out when the map changes and none over 40000 more ticks, which
  *       allocate nothing, nor when the map item is read again unchanged; the shared layout answers type, confidence (1
  *       for a known room) and the Blood Room pick; the corner turns into the real room when the map shows it.</li>
- *   <li>1222-logic-layout-guess-draw: the guessed corner is filled in its type's color, darker than a real room, inside
- *       a thin outline in the menu theme's color; no shown room is painted over; nothing once the map shows the room or
- *       with the switch off.</li>
+ *   <li>1222-logic-layout-guess-draw: the guessed corner is split into the special rooms it can be, the likeliest the
+ *       widest, each darker than a real one, inside a thin outline in the menu theme's color; no shown room is painted
+ *       over; nothing once the map shows the room or with the switch off.</li>
  *   <li>1222-logic-layout-guess-scan (cheat): the scanned trap room replaces the wrong puzzle guess, in the view and,
  *       with Funny Map on, through the shared layout and the painter; the unscanned rest stays guessed.</li>
  *   <li>1222-logic-layout-guess-plan (cheat): what a deciding feature asks. Before the start (no map item) the maps have
@@ -49,7 +49,7 @@ import java.util.Locale;
  *       works out neither again.</li>
  * </ul>
  */
-final class LayoutGuess1222Cases {
+public final class LayoutGuess1222Cases {
 
     private static final String PL = "livemap.PredictedLayout";
     private static final String LMF = "livemap.LiveMapFeature";
@@ -64,7 +64,7 @@ final class LayoutGuess1222Cases {
     /** His picture: Cathedral (2x2) at columns 2-3, Grand Library (2x2) beside it behind a wither door, the Entrance
      *  under the Library, a puzzle room open above it, a wither door up out of Cathedral, and gray rooms behind three
      *  doors: above Cathedral, below it, and the bottom right corner (its other side is the Entrance's wall). */
-    static final String[] SHOT = {
+    public static final String[] SHOT = {
             ". . . . . .",
             "           ",
             ". . . . . .",
@@ -76,7 +76,7 @@ final class LayoutGuess1222Cases {
             ". .#N=NWN=N",
             "    D # E D",
             ". . ? .#E#?"};
-    private static final String[] OPENED = MapInfer1105Cases.with(SHOT, 10, ". . ? .#E#P");
+    public static final String[] OPENED = MapInfer1105Cases.with(SHOT, 10, ". . ? .#E#P");
     /** The block scan's floor: only the corner, the trap room. */
     private static final String[] CORNER_SCAN = {"", "", "", "", "", "", "", "", "", "", "          a"};
     private static final String[] TRAP_ROOM = {"New Trap|1x1|TRAP"};
@@ -222,25 +222,33 @@ final class LayoutGuess1222Cases {
             Mod.staticCall(LMF, "testLoadMapColors", (Object) SHOT);
             Object layout = poll(false);
             String type = String.valueOf(Mod.call(layout, "type", CORNER));
-            int real = (Integer) Mod.staticCall("livemap.MapPainter", "typeColor", type, saved[0]);
+            List<String> kinds = kinds(layout);
             int outline = (Integer) Mod.staticCall("gui.ThemeAccent", "accent", 0xFFCC6600) & 0x00FFFFFF | 0xC0000000;
             List<int[]> all = fills(saved[0]);
             List<int[]> corner = on(all, CORNER_RECT);
-            int[] tile = null;
-            int edges = 0;
-            for (int[] f : corner) {
-                if (f[4] == outline && (f[2] - f[0] == 1 || f[3] - f[1] == 1)) {
-                    edges++;
-                } else if (Arrays.equals(Arrays.copyOf(f, 4), CORNER_RECT)) {
-                    tile = f;
-                }
+            List<int[]> strips = new ArrayList<>(corner);
+            strips.removeIf(f -> f[4] == outline && (f[2] - f[0] == 1 || f[3] - f[1] == 1));
+            c.check("his corner can be more than one special room, " + type + " the likeliest",
+                    kinds.size() > 1 && kinds.contains(type), kinds.toString());
+            boolean joined = strips.size() == kinds.size();
+            boolean dark = joined;
+            int left = CORNER_RECT[0];
+            int widest = 0;
+            for (int i = 0; joined && i < strips.size(); i++) {
+                int[] f = strips.get(i);
+                joined = f[0] == left && f[1] == CORNER_RECT[1] && f[3] == CORNER_RECT[3];
+                dark &= darker(f[4], (Integer) Mod.staticCall("livemap.MapPainter", "typeColor", kinds.get(i), saved[0]));
+                left = f[2];
+                widest = Math.max(widest, f[2] - f[0]);
             }
-            c.check("the guessed corner room is drawn: its tile is filled (the painter acted)", tile != null, show(corner));
-            c.check("... in its guessed type's color (" + type + "), darker than a real room of that type",
-                    tile != null && darker(tile[4], real),
-                    tile == null ? "no fill" : String.format(Locale.ROOT, "%08X against %08X", tile[4], real));
+            joined &= left == CORNER_RECT[2];
+            c.check("the corner is split into them side by side over its whole tile (the painter acted)", joined,
+                    kinds + ": " + show(corner));
+            c.check("... each in its own color, darker than a real room of that kind", joined && dark, show(strips));
+            int[] own = joined ? strips.get(kinds.indexOf(type)) : CORNER_RECT;
+            c.check("... the likeliest the widest", joined && own[2] - own[0] == widest, kinds + ": " + show(strips));
             c.check("... inside a thin outline in the menu theme's color on its four sides, and nothing else",
-                    edges == 4 && corner.size() == 5, show(corner));
+                    corner.size() - strips.size() == 4, show(corner));
             List<int[]> over = new ArrayList<>();
             over.addAll(on(all, 40, 60, 76, 96)); // Cathedral
             over.addAll(on(all, 80, 60, 116, 96)); // Grand Library
@@ -389,6 +397,14 @@ final class LayoutGuess1222Cases {
     private static String about(Object layout, int idx) {
         return Mod.call(layout, "type", idx) + " " + Mod.call(layout, "confidence", idx) + " "
                 + Mod.call(layout, "guessed", idx);
+    }
+
+    /** The special rooms the corner is split into, left to right: each at least half as likely as the likeliest. */
+    public static List<String> kinds(Object layout) {
+        List<String> out = new ArrayList<>(List.of("CHAMPION", "TRAP", "PUZZLE"));
+        float least = (Float) Mod.call(layout, "confidence", CORNER) / 2;
+        out.removeIf(kind -> (Float) Mod.call(layout, "chance", CORNER, kind) < least);
+        return out;
     }
 
     /** Funny Map off, the switch on, the Skyblock gate out of the way, guesses worked out at once on F7 and none

@@ -195,6 +195,7 @@
 			"dev.testkit.gametest.SimInteractiveMapTests",
 			"dev.testkit.gametest.SimMapHudTests",
 			"dev.testkit.gametest.SimMapItemTests",
+			"dev.testkit.gametest.SimLayoutGuess1222Tests",
 			"dev.testkit.gametest.SimMapBloodTests",
 			"dev.testkit.gametest.SimMapPrerunTests",
 			"dev.testkit.gametest.SimMapDoorColorTests",
