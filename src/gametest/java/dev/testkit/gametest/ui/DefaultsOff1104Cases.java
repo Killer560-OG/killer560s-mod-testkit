@@ -91,6 +91,7 @@ final class DefaultsOff1104Cases {
             {"mapcycler.MapCyclerConfig", "hudGreenOnly"},
             {"mapcycler.MapCyclerConfig", "autoEnable"},
             {"qolvisuals.QolVisualsConfig", "enabled"},
+            {"lowball.LowballConfig", "ads", "sellerHighlight"},
     };
 
     /**

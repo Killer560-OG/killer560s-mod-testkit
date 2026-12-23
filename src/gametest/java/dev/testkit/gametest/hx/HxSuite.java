@@ -67,6 +67,8 @@ public class HxSuite implements FabricClientGameTest {
                     HxCmdShortcutsCases.register(s);
                     // Chat Keybinds with Command Shortcuts merged in (623-625), own block.
                     HxChatKeybindsCases.register(s);
+                    // Lowball Ads and Seller Highlight (1222-hx-lowball-ad-send, 1222-hx-seller-highlight), own block.
+                    HxLowball1222Cases.register(s);
                     // Profile Viewer + Nickhider changes (691-698, branch nt-pv-nick), own block.
                     HxPvNickCases.register(s);
                     // GUI/HUD items of 2026-10-11 (716-726, branch nt-gui-hud), own block.
@@ -96,6 +98,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxPartyState1118Cases.register(s); // partystate-1118: one party tracker, every line form, the tab widget
                     HxSongFix1106Cases.register(s); // songfix-1106: a non-supporter sees a supporter's song and name
                     HxYtLyrics1108Cases.register(s);
+                    HxVideoCaptions1222Cases.register(s); // lyrics-video-subs-1222: a video's captions when no lyrics are found
                     // Auto Meow replies in the trigger's channel, and Mod Chat sends (874, branch
                     // nt-automeow-channel), own block.
                     HxAutoMeowChannelCases.register(s);

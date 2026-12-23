@@ -229,3 +229,11 @@ branch and compare the lines. Checks whose hook a jar lacks note n/a. The Dungeo
 ```
 A filter part that CONTAINS a session's name (`100-hx-session+`) starts the session without selecting all its cases;
 the other parts pick the cases. A part the session name contains (`-hx-`, `100-hx-session`) runs every case.
+
+## Reading 95-perf-gate (moved from CLAUDE.md, 2026-12-22, testkit-claudemd-condense-1222)
+
+- 95-perf-gate's FIRST round runs ~6x more frames than rounds 2-3 (n=40000 vs 600 for DEFAULTS) and reads far lower
+  totals (ALL ON 232 vs 383-397 us), and the gate takes the minimum, so its ALL ON total is lenient; the per-feature
+  OVER lines of ship 6 (chocolatefactory, util, mining, miningqol) were features newer than the 10-15 baseline (Hoppity
+  egg HUD 10-19), now in perf/perf-baseline.properties. 95-perf-features -PperfOnly=... names the callbacks:
+  RoomPredictor tick allocates 156 KB per tick and the Hoppity Eggs HUD 12.9 KB per frame (WORKQUEUE perfalloc-1105).
