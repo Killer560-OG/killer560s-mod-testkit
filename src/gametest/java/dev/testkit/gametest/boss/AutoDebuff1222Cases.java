@@ -62,11 +62,12 @@ import java.util.function.Consumer;
  *   <li>1222-autodebuff-no-wand: shots, no jump, nothing used in the wand's place, and the hits.</li>
  *   <li>1222-autodebuff-keys: W walks him where his camera looks while his body is held on the shots.</li>
  *   <li>1222-same-autodebuff-use / -attack: his click every third tick, and in the very tick each thing the feature does is due (see
- *   {@link #aimClicks}). Never in one server tick with the feature's, his own uses keep his look, and the spray goes in the first
- *   tick he leaves it. -swap: a scroll every 16 ticks.</li>
+ *   {@link #aim}). Never in one server tick with the feature's, his own uses keep his look, and the spray goes in the first
+ *   tick he leaves it. -swap: his number key in the tick of a release, of the spray and of a hit; his slot stays for a while.</li>
  *   <li>1222-same-autodebuff-click: his inventory opened a tick behind a shot, then again over the spawn: nothing of the feature
  *   goes out while it is open, and the spray goes once it is closed.</li>
- *   <li>1222-same-autodebuff-tp: server teleports all through it, in every tick of one whole shot and one just before the spawn.</li>
+ *   <li>1222-same-autodebuff-tp: server teleports all through it, in every tick until two things of the feature's were due beside an answer
+ *   (its gate lets only a swap go in such a tick), and one just before the spawn.</li>
  *   <li>1222-same-autodebuff-walk-use / -attack / -swap / -click / -tp: the same on the way there.</li>
  *   <li>1223-autodebuff-no-mana: the server refuses the first spray for want of mana: another half a second later.</li>
  *   <li>1223-autodebuff-his-slot: a hotbar key of his at the dragon keeps his slot in hand for half a second, and he has it back
@@ -263,14 +264,14 @@ final class AutoDebuff1222Cases {
         private boolean winHis, winOurs, movedSinceEnd, echoNext, jump;
         /** What was due at the running client tick's START (aimed clicks only), whether his click was queued then, and who acted in it. */
         private Due due;
-        private boolean pressed, tickHis, tickOurs;
+        private boolean pressed, tickHis, tickOurs, swaps;
         /** Per Due, the ticks his click was in while it was due. */
         private final int[] met = new int[Due.values().length];
         /** Ticks the spray was due in with neither his click nor the spray. */
         private int idle;
-        /** Server ticks with a teleport's answer, those with a packet of the feature's too, and those with his acts, clicks and answers on the way to the spot. */
-        private int answers, answersOurs, onWay;
-        private boolean winAnswer;
+        /** Ticks with a teleport's answer, those of them something of the feature's was due in, and those with his acts, clicks and answers on the way to the spot. */
+        private int answers, answersDue, onWay;
+        private boolean winAnswer, tickAnswer;
         private Consumer<Packet<?>> was;
         private boolean installed;
 
@@ -309,6 +310,7 @@ final class AutoDebuff1222Cases {
             boolean echo = echoNext && p instanceof ServerboundMovePlayerPacket;
             echoNext = p instanceof ServerboundAcceptTeleportationPacket;
             winAnswer |= echoNext;
+            tickAnswer |= echoNext;
             window.add(p.type().id().getPath());
             if (p instanceof ServerboundSetCarriedItemPacket) slotsInTick = Math.max(slotsInTick, ++slots);
             if (p instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket) {
@@ -349,8 +351,6 @@ final class AutoDebuff1222Cases {
             if (p instanceof ServerboundMovePlayerPacket && !echo || p instanceof ServerboundClientTickEndPacket && !movedSinceEnd) {
                 hisTicks += winHis ? 1 : 0;
                 if (winHis && winOurs) shared.add(String.join(" ", window));
-                answers += winAnswer ? 1 : 0;
-                answersOurs += winAnswer && winOurs ? 1 : 0;
                 onWay += (winHis || winAnswer) && thereAt[0] == -99 && left() <= 100 ? 1 : 0;
                 winHis = winOurs = winAnswer = false;
                 window.clear();
@@ -360,12 +360,14 @@ final class AutoDebuff1222Cases {
                 slots = 0;
                 now++;
                 if (due != null) {
-                    // With a bow drawn vanilla drops his click: there it only has to have been pressed.
-                    if (due == Due.JUMP || due == Due.RELEASE ? pressed : tickHis) met[due.ordinal()]++;
+                    // With a bow drawn vanilla drops his click, and a slot he picks goes out a tick later: there it only has to have been pressed.
+                    if (due == Due.JUMP || due == Due.RELEASE || swaps ? pressed : tickHis) met[due.ordinal()]++;
                     else if (due == Due.SPRAY && !tickOurs) idle++;
                 }
+                answers += tickAnswer ? 1 : 0;
+                answersDue += tickAnswer && due != null ? 1 : 0;
                 due = null;
-                pressed = tickHis = tickOurs = false;
+                pressed = tickHis = tickOurs = tickAnswer = false;
                 Minecraft mc = Minecraft.getInstance();
                 stall = Math.max(stall, clock - mc.level.getGameTime());
                 clock = mc.level.getGameTime() + 1;
@@ -538,11 +540,16 @@ final class AutoDebuff1222Cases {
                 >= Math.cos(Math.toRadians(slack));
     }
 
+    /** His number key only where a packet of the feature's would go out ahead of it; each one keeps his slot in hand for 10 ticks. */
+    private static boolean meets(SameTick.Act act, Due due) {
+        return act != SameTick.Act.SWAP || due == Due.RELEASE || due == Due.SPRAY || due == Due.HIT;
+    }
+
     /**
      * His click in the first tick each {@link Due} comes up in: pressed at that tick's START ahead of the mod, which sees it queued as
      * it sees a press between two ticks. Not foretold at the END before: a countdown value that comes twice or never makes it miss.
      */
-    private static void aimClicks(SameTick st, SameTick.Act act, Wire w) {
+    private static void aim(SameTick st, SameTick.Act act, Wire w) {
         if (!hooked) {
             hooked = true;
             ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(AHEAD, Event.DEFAULT_PHASE);
@@ -553,9 +560,18 @@ final class AutoDebuff1222Cases {
         }
         boolean[] now = {false};
         st.forceWhen(() -> now[0]);
+        w.swaps = act == SameTick.Act.SWAP;
         ahead = mc -> {
             KeyMapping key = act == SameTick.Act.ATTACK ? mc.options.keyAttack : mc.options.keyUse;
             w.due = due(mc, w);
+            if (act == SameTick.Act.TP) return;
+            if (w.swaps) {
+                if (w.due != null && meets(act, w.due) && w.met[w.due.ordinal()] == 0) {
+                    KeyMapping.click(mc.options.keyHotbarSlots[mc.player.getInventory().getSelectedSlot() == 4 ? 5 : 4].getDefaultKey());
+                }
+                w.pressed = (Boolean) Mod.staticCall("util.ActionGate", "hisAttackOrSwapQueued", mc);
+                return;
+            }
             // One of his every-third clicks may be queued for this tick already: it is the aimed one then.
             if (w.due != null && w.met[w.due.ordinal()] == 0 && !(Boolean) Mod.staticCall("util.ActionGate", "hisClickQueued", key)) {
                 now[0] = true;
@@ -695,7 +711,7 @@ final class AutoDebuff1222Cases {
     private static void once(Session c, Kind kind, SameTick.Act act) throws Exception {
         boolean two = kind.two();
         boolean menu = act == SameTick.Act.KEY_OPEN_CLICK;
-        boolean aimed = !kind.way() && (act == SameTick.Act.USE_KEY || act == SameTick.Act.ATTACK);
+        boolean aimed = !kind.way() && act != null && !menu;
         int[][] spots = two ? SPOTS : new int[][]{SPOTS[0]};
         Wire w = new Wire();
         w.place = kind.toOrange() ? 1 : 0;
@@ -750,8 +766,8 @@ final class AutoDebuff1222Cases {
             });
             if (act != null) {
                 st = c.onClient(mc -> {
-                    SameTick t = SameTick.start(act, act == SameTick.Act.SWAP ? 16 : 3, w::ours, 4, 5); // a slot he picks stays his for 10
-                    if (aimed) aimClicks(t, act, w);
+                    SameTick t = SameTick.start(act, act != SameTick.Act.SWAP ? 3 : aimed ? 10_000 : 16, w::ours, 4, 5); // a slot he picks stays his for 10
+                    if (aimed) aim(t, act, w);
                     if (act == SameTick.Act.ATTACK) t.digAnywhereWhen(() -> true);
                     // at the bow: in the tick its next draw is due
                     if (menu) t.pressFirst().armedBy(() -> kind.way() ? left() <= 88 && left() > 60 : left() <= 40 && w.releasedAt >= 0
@@ -778,8 +794,7 @@ final class AutoDebuff1222Cases {
                 if (act == SameTick.Act.TP) {
                     boolean near = !nearTp && left <= 5;
                     nearTp |= near;
-                    // Every tick of one whole shot, so its use and its release each go out beside an answer.
-                    boolean shot = !kind.way() && left <= 40 && left > 26;
+                    boolean shot = aimed && left <= 42 && left > 10 && w.answersDue < 2;
                     if (near || shot || i % (human && kind.way() ? 20 : 12) == 0) { // on the way: to where he is, a block back (a hand needs longer over the step)
                         c.server().command(kind.way() && w.thereAt[0] == -99 ? "execute as @a at @s run tp @s ~ ~ ~-1 0 0"
                                 : "tp @a " + (spots[0][0] + 0.5) + " " + FLOOR + " " + (spots[0][1] + 0.5) + " 0 0");
@@ -1100,14 +1115,14 @@ final class AutoDebuff1222Cases {
         want(bad, server.stream().noneMatch(e -> e.get("item").getAsString().isEmpty()), "a use with an empty hand on the server");
         if (act != null) {
             want(bad, act == SameTick.Act.TP || w.hisTicks > 0 || menu, "his action never reached the wire (nothing tested)");
-            c.note(w.onWay + " tick(s) with his action or an answer on the way; " + w.answers + " with a teleport's answer, " + w.answersOurs + " of them with the feature's too");
+            c.note(w.onWay + " tick(s) with his action or an answer on the way; " + w.answers + " with a teleport's answer, something of the feature's due in " + w.answersDue + " of them");
             want(bad, !kind.way() || w.onWay > 0, "nothing of his fell on the way (nothing tested)");
-            want(bad, act != SameTick.Act.TP || kind.way() || w.answersOurs > 0, "the feature never acted in the tick of a teleport's answer (nothing tested)");
-            if (!kind.way() && (act == SameTick.Act.USE_KEY || act == SameTick.Act.ATTACK)) {
+            want(bad, act != SameTick.Act.TP || kind.way() || w.answersDue > 0, "nothing of the feature's was due in the tick of a teleport's answer (nothing tested)");
+            if (!kind.way() && !menu && act != SameTick.Act.TP) {
                 String met = java.util.Arrays.stream(Due.values()).map(d -> d + " " + w.met[d.ordinal()]).collect(java.util.stream.Collectors.joining(", "));
                 c.note("ticks with his click while it was due: " + met + "; ticks the spray was due in with neither: " + w.idle);
-                want(bad, java.util.Arrays.stream(w.met).allMatch(n -> n > 0), "his click was not in a tick with each thing due (nothing tested): " + met);
-                want(bad, w.idle == 0, "the spray was due in " + w.idle + " tick(s) without his click and did not go");
+                want(bad, java.util.Arrays.stream(Due.values()).allMatch(d -> w.met[d.ordinal()] > 0 || !meets(act, d)), "his action was not in a tick with each thing due (nothing tested): " + met);
+                want(bad, w.swaps || w.idle == 0, "the spray was due in " + w.idle + " tick(s) without his click and did not go");
             }
             want(bad, act == SameTick.Act.TP || w.shared.isEmpty(), "his action and the feature's in one server tick: " + w.shared);
             want(bad, w.strayLooks.isEmpty(), "his own uses went with another look than his camera's: " + w.strayLooks);
